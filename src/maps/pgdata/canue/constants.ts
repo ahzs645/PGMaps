@@ -1,3 +1,4 @@
+import { heatLayers } from '@/lib/mapApps/heatLegend'
 import { MONTH_NAMES, MONTH_SHORT_NAMES } from '@/lib/format'
 import {
   BOUNDARY_SOURCE_OPTIONS as ALL_BOUNDARY_SOURCE_OPTIONS,
@@ -8,11 +9,7 @@ import {
 } from '@/lib/studyArea'
 import type { BoundaryLevelConfig, CanueBoundaryLevel, CanueBoundarySource, MiscLayerId } from './types'
 
-export const MISC_LAYERS: Array<{ id: MiscLayerId; label: string; color: string }> = [
-  { id: 'trees', label: 'Tree canopy proxy', color: '#16a34a' },
-  { id: 'forests', label: 'Forests', color: '#15803d' },
-  { id: 'facilities', label: 'Cooling access proxy', color: '#0ea5e9' },
-]
+export const MISC_LAYERS: Array<{ id: MiscLayerId; label: string; color: string }> = [...heatLayers]
 
 export const CANUE_SUPPORTED_SOURCES = new Set<string>([
   'bcHealth',

@@ -2,6 +2,7 @@ import { resolveLayer, paneZoomOffset, buildLegend } from '@pgmaps/geo-toolkit/s
 import type { ResolvedLayer } from '@pgmaps/geo-toolkit/stories/storyScene'
 import type {
   ProjectStoryLayerDef,
+  ProjectStoryOptionsDef,
   ProjectStoryPlaceDef,
   ProjectSceneDef,
 } from '@pgmaps/geo-toolkit/projects/storyTypes'
@@ -27,18 +28,16 @@ export type SceneBook = {
     accent?: string
     layers: LayerDefinition[]
     places?: ProjectStoryPlaceDef[]
-    options?: { cameraFit?: string }
+    options?: Pick<Partial<ProjectStoryOptionsDef>, 'layout' | 'sidecarVariant' | 'mobileSheet' | 'cameraFit'>
   }
 }
 const missing = '#94a3b8'
 const scale = ['#f0f9e8', '#bae4bc', '#7bccc4', '#43a2ca', '#0868ac']
 export const indexMeasure: Measure = { property: 'indexScore', units: '/ 100', breaks: [20, 40, 60, 80] }
 /** Score is keyed to an existing feature. Edits update paint without resending polygon coordinates. */
-export function indexPaint(id: string, readings: Record<string, { score: number }>) {
-  const matches = Object.entries(readings).flatMap(([key, r]) => [key, r.score])
-  if (!matches.length) return missing
-  const score = ['match', ['to-string', ['get', id]], ...matches, -1]
-  return ['step', score, missing, 0, scale[0], ...indexMeasure.breaks.flatMap((b, i) => [b, scale[i + 1]])]
+export function indexPaint(id: string, readings: Record<string, { color: string }>) {
+  const matches = Object.entries(readings).flatMap(([key, r]) => [key, r.color])
+  return matches.length ? ['match', ['to-string', ['get', id]], ...matches, missing] : missing
 }
 function ramp(l: LayerDefinition) {
   if (l.measure) return { ...l.measure, colors: scale }
@@ -89,6 +88,7 @@ export function sceneCamera(book: SceneBook, scene: Chapter, view: ViewChoice, w
   return validCamera(target) ? target : undefined
 }
 export function sceneKey(scene: Chapter, visible: SceneLayer[], color = accent) {
+  if (!visible.length) return []
   const ids = new Set(visible.map((l) => l.layer.id))
   return buildLegend(scene, visible, ids, color, (l) => {
     const c = ramp(l)

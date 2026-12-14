@@ -1,0 +1,77 @@
+# Start on the map in a fresh session with the default icon view.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/canue?lng=-122.76&lat=53.912&z=12"
+- extendedWaitUntil:
+    visible:
+      id: open-legend
+    timeout: 35000
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- assertVisible:
+    id: mode-food
+- waitForAnimationToEnd
+- takeScreenshot: gallery
+- swipe:
+    start: 47%,74%
+    end: 47%,37%
+    duration: 680
+- waitForAnimationToEnd
+- assertVisible: Map options
+- assertNotVisible: Find a map
+- assertVisible:
+    id: map-tabs-compact
+- takeScreenshot: scrolled
+- tapOn:
+    id: "bookmark[.]fill"
+- assertVisible: Favourites
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- waitForAnimationToEnd
+- assertVisible: Map options
+- assertNotVisible: Find a map
+- takeScreenshot: returned
+- scrollUntilVisible:
+    element: Find a map
+    direction: UP
+- tapOn: Map options
+- tapOn: Map appearance
+- assertVisible: "Light"
+- waitForAnimationToEnd
+- takeScreenshot: appearance
+- tapOn: Map options
+- tapOn: Show as list
+- waitForAnimationToEnd
+- takeScreenshot: detail
+- tapOn: Map options
+- tapOn: Show as icons
+- tapOn: Find a map
+- inputText: "parcel"
+- tapOn:
+    id: mode-parcelmap
+- assertVisible: "Map legend, ParcelMap.*"
+- tapOn:
+    id: open-legend
+- assertVisible: "Initial candidate parcel"
+- assertVisible: "Selected parcel"
+- waitForAnimationToEnd
+- takeScreenshot: parcels
+- tapOn: Close
+- openLink: "pgmaps-field-dev://map/canue?lng=-122.76&lat=53.912&z=12"
+- extendedWaitUntil:
+    visible: "Map legend, Annual mean PM2.5.*"
+    timeout: 35000
+- tapOn:
+    id: open-legend
+- scrollUntilVisible:
+    element:
+      id: toggle-boundaries
+    direction: DOWN
+- tapOn:
+    id: toggle-boundaries
+- waitForAnimationToEnd
+- takeScreenshot: outlines
+- tapOn: Close

@@ -1,16 +1,18 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useState, useEffect, useMemo } from 'react'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
-import { Swatch } from '../maps/Legend'
+import { StoryLegend } from './StoryLegend'
 import type { ToolProps } from '../tools/registry'
 import type { StoredMap } from './archive'
 
 export function DownloadedScene({
+  compact,
   saved,
   host,
   index,
   go,
 }: {
+  compact: boolean
   saved: StoredMap
   host: ToolProps
   index: number
@@ -27,6 +29,7 @@ export function DownloadedScene({
     if (index === chapter) showProject(visible)
     return () => showProject()
   }, [index, chapter, visible, showProject])
+  if (compact) return null
   if (index !== chapter)
     return (
       <FieldGroup.Section>
@@ -58,17 +61,7 @@ export function DownloadedScene({
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
-      {visible.layers.some((l) => l.legend?.length) ? (
-        <FieldGroup.Section title="Legend">
-          {visible.layers
-            .flatMap((l) => l.legend ?? [])
-            .map((item, i) => (
-              <ListItem key={i} leading={<Swatch color={item.color} />}>
-                {item.label}
-              </ListItem>
-            ))}
-        </FieldGroup.Section>
-      ) : null}
+      <StoryLegend frame={visible} />
     </>
   )
 }

@@ -2,7 +2,9 @@ import { it, expect, vi } from 'vitest'
 import { updateBatch } from '../src/offline/checkUpdates'
 import { inventory } from '../src/offline/inventory'
 import { validArea, type Area } from '../src/offline/area'
-import { sourceVersion, planet } from '../src/offline/versions'
+import { reader } from '../src/maps/source'
+import { contentRevision, revisionPath, revisionSources } from '@/lib/mapApps/sourceRevisions'
+import { sourceVersion, planet, type Version } from '../src/offline/versions'
 
 const path = '/data/citypg/parks.json'
 const saved: Area = {
@@ -35,6 +37,8 @@ it('shares manifest reads, compares project and basemap editions independently, 
   )
   const [same, different] = await Promise.all([check(area), check({ ...area, basemapVersion: '20261001_1' })])
   expect(same.label).toBe('Checked versions match')
+  expect(same.basemap).toEqual({ status: 'same', edition: '20261201_1' })
+  expect(different.basemap).toEqual({ status: 'changed', edition: '20261201_1' })
   expect(different.changed).toBe(true)
   expect(different.detail).toContain('basemap edition')
   guide.revision = '123456abcdef'
@@ -84,4 +88,64 @@ it('never follows an imported URL or a query and stops work on cancellation', as
   c.abort()
   expect((await check(saved)).failed).toBe(true)
   expect(request).not.toHaveBeenCalled()
+})
+
+it('does not promote a Pages rebuild or an older mirror to an update', async () => {
+  const timestamp = (seconds: number, bytes: number) => ({
+    path,
+    tag: '"' + seconds.toString(16) + '-' + bytes.toString(16) + '"',
+    modified: new Date(seconds * 1000).toUTCString(),
+  })
+  const original = timestamp(1780000000, 400)
+  const run = (after: Version) =>
+    updateBatch(
+      signal(),
+      none,
+      async () => new Response(null, { headers: { etag: 'W/' + after.tag, 'last-modified': after.modified! } }),
+    )({ ...saved, versions: [original] })
+  expect((await run(original)).label).toBe('Checked versions match')
+  expect((await run(timestamp(1780100000, 400))).label).toBe('Version unavailable')
+  expect((await run(timestamp(1779900000, 450))).changed).toBe(false)
+  expect((await run(timestamp(1780100000, 402))).changed).toBe(true)
+})
+
+it('verifies exact Food Safety inputs across rebuilds and catches equal-length edits in a single shared read', async () => {
+  const path = revisionSources[0]
+  const text = '[{"name":"Café"}]'
+  const versions: Version[] = []
+  const get = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(text, { headers: { etag: '"first"' } }))
+  try {
+    expect(await (await reader(signal(), versions).raw(path)).json()).toEqual(JSON.parse(text))
+  } finally {
+    get.mockRestore()
+  }
+  expect(versions[0].revision).toBe(contentRevision(text))
+  const request = vi.fn(async () => reply({ [path]: contentRevision(text) }))
+  const check = updateBatch(signal(), none, request)
+  const [food, explorer] = await Promise.all([
+    check({ ...saved, mode: 'food', versions }),
+    check({
+      ...saved,
+      mode: 'explorer',
+      versions: [{ path, revision: contentRevision(text.replace('Café', 'Caff')) }],
+    }),
+  ])
+  expect(food.label).toBe('Checked versions match')
+  expect(explorer.changed).toBe(true)
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining(revisionPath),
+    expect.objectContaining({ method: 'GET' }),
+  )
+  expect(validArea({ ...saved, versions: [{ path, revision: 'malformed' }] })).toBe(false)
+})
+
+it('falls back to HEAD when a site lacks content revisions', async () => {
+  const path = revisionSources[0]
+  const revision = contentRevision('[]')
+  const request = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+    init?.method === 'HEAD' ? new Response(null, { headers: { etag: '"old"' } }) : new Response(null, { status: 404 }),
+  )
+  const result = await updateBatch(signal(), none, request)({ ...saved, versions: [{ path, tag: '"old"', revision }] })
+  expect(result.label).toBe('Checked versions match')
+  expect(request).toHaveBeenCalledTimes(2)
 })

@@ -1,18 +1,46 @@
+import { revisionPath, revisionSources } from '@/lib/mapApps/sourceRevisions'
 import { RESTAURANT_SOURCE_PATHS } from '@/maps/foodmap/restaurantData'
 import type { Place } from '@/lib/mapApps/places'
 import { stationPath } from '../tools/stationData'
 import { withBase } from '../maps/source'
 import type { Area } from './area'
-import { basemapVersion, planet, publicPath, sourceVersion, type Version } from './versions'
+import { basemapVersion, planet, publicPath, sourceVersion, validRevision, type Version } from './versions'
 
 type Result = 'changed' | 'same' | 'unknown' | 'failed'
-export type Check = { at: number; label: string; changed: boolean; detail: string; failed: boolean }
+export type Check = {
+  basemap?: { status: Result; edition?: string }
+  at: number
+  label: string
+  changed: boolean
+  detail: string
+  failed: boolean
+}
+
+// Pages can use the file's modification time and length as its ETag.
+// A site rebuild changes that timestamp without changing any map data.
+// Only interpret this format when Last-Modified confirms the embedded time.
+function timestampTag(v: Version) {
+  const parts = v.tag?.match(/^"([0-9a-f]+)-([0-9a-f]+)"$/i)
+  if (parts && v.modified && parseInt(parts[1], 16) * 1000 === Date.parse(v.modified)) return parseInt(parts[2], 16)
+}
 
 function compare(before: Version, after: Version, savedAt: string): Result {
-  if (before.tag && after.tag) return before.tag === after.tag ? 'same' : 'changed'
-  if (after.modified) {
-    if (before.modified) return Date.parse(after.modified) === Date.parse(before.modified) ? 'same' : 'changed'
-    if (Date.parse(after.modified) > Date.parse(savedAt)) return 'changed'
+  if (before.tag && before.tag === after.tag) return 'same'
+  const previous = before.modified && Date.parse(before.modified)
+  const current = after.modified && Date.parse(after.modified)
+  if (previous && current && current < previous) return 'unknown'
+  const size = timestampTag(after)
+  if (size !== undefined) {
+    const originalSize = timestampTag(before)
+    // A different length confirms a change. Equal lengths alone prove neither
+    // equality nor a change for older downloads without a content revision.
+    if (originalSize === undefined || originalSize === size) return 'unknown'
+    return 'changed'
+  }
+  if (before.tag && after.tag) return 'changed'
+  if (current) {
+    if (previous) return current === previous ? 'same' : 'changed'
+    if (current > Date.parse(savedAt)) return 'changed'
   }
   return 'unknown'
 }
@@ -24,6 +52,7 @@ export function updateBatch(
   request: typeof fetch = fetch,
 ) {
   const requests = new Map<string, Promise<Version>>()
+  let revisions: Promise<Record<string, unknown> | undefined> | undefined
   let catalogue: Promise<Map<string, string>> | undefined, tiles: Promise<string | undefined> | undefined
   async function fetchVersion<T>(
     url: string,
@@ -45,6 +74,14 @@ export function updateBatch(
     }
   }
   async function header(url: string, before: Version, a: Area): Promise<Result> {
+    if (before.revision && revisionSources.includes(before.path)) {
+      revisions ??= fetchVersion(withBase(revisionPath), 'GET', async (res) => {
+        const data: unknown = await res.json()
+        return data && typeof data === 'object' ? (data as Record<string, unknown>) : undefined
+      }).catch(() => undefined)
+      const current = (await revisions)?.[before.path]
+      if (validRevision(current)) return before.revision === current ? 'same' : 'changed'
+    }
     if (!requests.has(url))
       requests.set(
         url,
@@ -106,13 +143,16 @@ export function updateBatch(
             : same + (same === 1 ? ' source file matches.' : ' source files match.'),
         )
     }
+    let basemap: Check['basemap']
     if (a.tiles) {
+      let edition: string | undefined
       let status: Result = 'unknown'
       if (a.basemapVersion) {
         tiles ??= fetchVersion(planet, 'GET', async (res) => basemapVersion((await res.json()).tiles?.[0]))
-        const current = await tiles.catch(() => undefined)
-        status = !current ? 'failed' : current === a.basemapVersion ? 'same' : 'changed'
+        edition = await tiles.catch(() => undefined)
+        status = !edition ? 'failed' : edition === a.basemapVersion ? 'same' : 'changed'
       }
+      basemap = { status, edition }
       if (status === 'same') details.push('Basemap version matches.')
       if (status === 'changed') details.push('A different basemap edition is available.')
       checks.push(status)
@@ -120,9 +160,11 @@ export function updateBatch(
     const changed = checks.includes('changed'),
       failed = checks.includes('failed'),
       unknown = checks.includes('unknown')
-    if (unknown) details.push('Some sources lack comparable version information. Check the dates below.')
+    if (unknown)
+      details.push('Some sources could not be verified. A new file date alone may reflect a website rebuild.')
     if (failed) details.push('Could not reach or verify a source. Try again when connected.')
     return {
+      basemap,
       at: Date.now(),
       changed,
       failed,

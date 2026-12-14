@@ -1,9 +1,7 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
-import { Alert, Linking } from 'react-native'
 import { useMemo, useState } from 'react'
 import { haversineKm } from '@/lib/geo'
 import { cameraFor, type Place } from '@/lib/mapApps/places'
-import { directions } from '../components/native/directions'
 import { Supporting } from '../components/native/Supporting'
 import { Keep, Choose, NoData, PlaceActions, usePlaces, useRead } from './controls'
 import { SeriesChart } from '../widgets/SeriesChart'
@@ -47,22 +45,6 @@ export function Parks(props: ToolProps) {
         {trail ? <Text>{Math.round(trail.length).toLocaleString() + ' m · mapped segment'}</Text> : null}
         <Text>{p.detail.join(' · ')}</Text>
         <PlaceActions p={p} host={props} />
-        <ListItem
-          onPress={() =>
-            void Linking.openURL(directions(lat, lng)).catch(() => Alert.alert('Unable to open directions'))
-          }
-        >
-          Directions in Maps
-        </ListItem>
-        <FieldGroup.SectionFooter>
-          <Text>
-            {(trail
-              ? 'Start of the mapped segment'
-              : p.layer === 'Parks'
-                ? 'Centre of the mapped area'
-                : 'Mapped amenity') + '. Check entrances and access before you go.'}
-          </Text>
-        </FieldGroup.SectionFooter>
       </FieldGroup.Section>
       {trail ? (
         meters ? (

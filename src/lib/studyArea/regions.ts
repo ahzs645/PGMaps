@@ -1,3 +1,4 @@
+import { regions as areaDefinitions } from '../mapApps/boundaries'
 import area from '@turf/area'
 import bbox from '@turf/bbox'
 import union from '@turf/union'
@@ -48,30 +49,30 @@ const BOUNDARY_INDEX_PATH = '/data/boundaries/BCMoH/index.json'
 // the full-detail canada-csd province chunks; north_south comes baked in.
 const CANADA_CSD_SIMPLIFIED_PATH = '/data/census/canada-csd-simplified.geojson'
 const CENSUS_FILE_BY_LEVEL: Record<CensusBoundaryLevel, string> = {
-  cd: '/data/census/prince_george_cd.geo.json',
+  cd: areaDefinitions.cd.file,
   csd: CANADA_CSD_SIMPLIFIED_PATH,
   northSouthCsd: CANADA_CSD_SIMPLIFIED_PATH,
-  ct: '/data/census/prince_george_ct.geo.json',
-  da: '/data/census/prince_george_da.geo.json',
-  db: '/data/census/prince_george_db.geo.json',
+  ct: areaDefinitions.ct.file,
+  da: areaDefinitions.da.file,
+  db: areaDefinitions.db.file,
   bcDaSimplified: '/data/census/bc-da-simplified/manifest.json',
 }
 const CITY_FILE_BY_LEVEL: Record<CityBoundaryLevel, string> = {
-  elementarySchoolCatchment: '/data/boundaries/CityPG/elementary_school_catchments.geojson',
-  secondarySchoolCatchment: '/data/boundaries/CityPG/secondary_school_catchments.geojson',
+  elementarySchoolCatchment: areaDefinitions.elementarySchoolCatchment.file,
+  secondarySchoolCatchment: areaDefinitions.secondarySchoolCatchment.file,
 }
 // The walkability snapshot carries the exact same 31 CityPG community polygons
 // (matching OBJECTIDs/geometry) plus precomputed walkability variant scores, so the
 // community boundary source loads it directly and the plain boundary file stays as
 // a fallback. This keeps "Community polygons" and walkability metrics on one source.
 const COMMUNITY_FILE_BY_LEVEL: Record<CommunityBoundaryLevel, string> = {
-  communityPolygon: '/data/walkability/community_walkability.geojson',
+  communityPolygon: areaDefinitions.communityPolygon.file,
 }
 const COMMUNITY_FALLBACK_FILE_BY_LEVEL: Record<CommunityBoundaryLevel, string> = {
   communityPolygon: '/data/citypg/community_boundaries.geojson',
 }
 const REGIONAL_DISTRICT_FILE_BY_LEVEL: Record<RegionalDistrictBoundaryLevel, string> = {
-  regionalDistrict: '/data/boundaries/BC/regional_districts.geojson',
+  regionalDistrict: areaDefinitions.regionalDistrict.file,
 }
 const MUNICIPALITY_FILE_BY_LEVEL: Record<MunicipalityBoundaryLevel, string> = {
   municipality: '/data/boundaries/BC/municipalities.geojson',

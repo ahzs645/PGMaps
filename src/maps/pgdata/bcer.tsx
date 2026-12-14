@@ -1,3 +1,4 @@
+import { BCER_ORIENTATION_BUCKETS } from '@/lib/mapApps/wellLegend'
 import { useAtomValue } from '@effect/atom-react'
 import { useCallback, useMemo, useState } from 'react'
 import { ArrowUpRight, Flame } from 'lucide-react'
@@ -21,7 +22,6 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
 import {
   type BcerWellProperties,
-  type BcerOrientation,
   type BcerOrientationFilter,
   type BcerProductionFilter,
   type BcerWellCollection,
@@ -78,11 +78,6 @@ export const BCER_ORIENTATION_OPTIONS: Array<{ value: BcerOrientationFilter; lab
 export const BCER_PRODUCTION_OPTIONS: Array<{ value: BcerProductionFilter; label: string }> = [
   { value: 'all', label: 'All wells' },
   { value: 'producing', label: 'Producing (5-yr gas > 0)' },
-]
-
-const BCER_ORIENTATION_BUCKETS: Array<{ id: BcerOrientation; label: string; color: string }> = [
-  { id: 'horizontal', label: 'Horizontal', color: '#f97316' },
-  { id: 'vertical', label: 'Vertical', color: '#2563eb' },
 ]
 
 export function useBcerData(active: boolean) {

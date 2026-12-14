@@ -5,7 +5,7 @@ import type { Place } from '@/lib/mapApps/places'
 import { strFromU8, unzipSync } from 'fflate'
 import { resultCsv, resultWorkbook } from '../src/features/map/tableExport'
 import { EMPTY_STATE, parseAppState, serializeAppState, withTableLayout } from '../src/storage/state'
-import { displayedColumns, resultTable, tableInView, tableSelection } from '@/lib/mapApps/resultTable'
+import { displayedColumns, resultTable, tableInView, tableSelection, tableSources } from '@/lib/mapApps/resultTable'
 import { nextSortDirection } from '@/lib/mapApps/table'
 import { resultGridLayout, rowFields } from '../src/features/map/resultGridLayout'
 
@@ -14,6 +14,46 @@ function visit(date: string, n: number) {
   return { date, findings: Array<string>(n).fill('Finding'), critical: n, other: 0, rating: 'Low' }
 }
 describe('tables follow the map', () => {
+  it('keeps layer and legend choices stable when the extent has no matches and scopes exports', () => {
+    const rows: Place[] = [
+      {
+        ...base,
+        title: 'Cafe North',
+        geometry: { type: 'Point', coordinates: [-122, 54] },
+        dining: { rating: 'High' } as Place['dining'],
+      },
+      {
+        ...base,
+        title: 'Cafe South',
+        geometry: { type: 'Point', coordinates: [-122, 51] },
+        dining: { rating: 'Low' } as Place['dining'],
+      },
+      {
+        ...base,
+        title: 'Cafe East',
+        geometry: { type: 'Point', coordinates: [-122, 54] },
+        dining: { rating: 'Low' } as Place['dining'],
+      },
+    ]
+    const legend = mapColours('food', rows, { kind: 'hazard' })
+    const all = resultTable(rows, rows, legend)
+    const visible = tableInView(all, [-123, 53, -121, 55])
+    const groups = tableSources(visible, legend)
+    expect(groups.filter((g) => g.kind === 'layer')).toEqual([])
+    const low = groups.find((g) => g.label === 'Low')!
+    expect(low).toMatchObject({ count: 1, kind: 'band', symbol: 'point' })
+    const selected = tableSelection(visible, 'cafe', low)
+    expect(selected.map((r) => r.place.title)).toEqual(['Cafe East'])
+    expect(resultCsv(selected, displayedColumns(all))).not.toMatch(/South|North/)
+    const multi = resultTable([rows[0], { ...rows[1], layer: 'Parks' }], [])
+    const empty = tableInView(multi, [0, 0, 1, 1])
+    const choices = tableSources(empty)
+    expect(choices.map((g) => [g.label, g.count])).toEqual([
+      ['Food', 0],
+      ['Parks', 0],
+    ])
+    expect(tableSelection(multi, '', choices[1]).map((r) => r.place.layer)).toEqual(['Parks'])
+  })
   it('scopes search and export to features overlapping the open map, preserving unlocated records in All', () => {
     const places: Place[] = [
       { ...base, title: 'Edge', geometry: { type: 'Point', coordinates: [-123, 54] } },

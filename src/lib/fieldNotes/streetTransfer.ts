@@ -11,10 +11,17 @@ import {
   planet,
 } from './streetTiles'
 import type { MapBounds } from '@/lib/mapApps/places'
-type Selection = { places: unknown[]; bounds: MapBounds; reason?: string }
+import type { StreetPolygon } from './streetPolygon'
+type Selection = { polygon?: StreetPolygon; places: unknown[]; bounds: MapBounds; reason?: string }
 export type Progress = { done: number; total: number; bytes: number }
 export type Download = { selection: Selection; name: string; includeData: boolean; zoom?: Detail }
+export interface TileCheckpoint {
+  read(version: string, id: number): Promise<Uint8Array | undefined>
+  save(version: string, id: number, body: Uint8Array): Promise<void>
+}
+
 export interface Output {
+  checkpoint?: TileCheckpoint
   get(url: string): Promise<Uint8Array>
   write(filename: string, body: Uint8Array): Promise<void>
   append(body: Uint8Array): Promise<void>
@@ -32,7 +39,7 @@ export async function transfer(
   onProgress: (p: Progress) => void,
 ) {
   const { bounds, places } = selection
-  const { tiles, count } = zoom ? planTiles(bounds, zoom) : { tiles: [], count: 0 }
+  const { tiles, count } = zoom ? planTiles(bounds, zoom, selection.polygon) : { tiles: [], count: 0 }
   if (count !== tiles.length) throw Error('Too many tiles. Zoom in or choose less detail.')
   if (includeData && (!places.length || selection.reason)) throw Error('No data selected.')
   if (!zoom && !includeData) throw Error('Choose data or a basemap.')
@@ -92,14 +99,18 @@ export async function transfer(
     for (let i = 0; i < count; i += 2) {
       const pair = tiles.slice(i, i + 2)
       const bodies = await Promise.all(
-        pair.map(({ z, x, y }) =>
-          read(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))),
-        ),
+        pair.map(async ({ id, z, x, y }) => {
+          // A new planet must never contain cached tiles from the previous version.
+          const cached = await out.checkpoint?.read(version!, id)
+          if (cached && (!cached.length || cached[0] === 26)) return cached
+          return read(template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)))
+        }),
       )
       for (const [j, body] of bodies.entries()) {
         add(body.length)
+        if (body.length && body[0] !== 26) throw Error('The server returned an invalid map tile.')
+        await out.checkpoint?.save(version, pair[j].id, body)
         if (!body.length) continue // 204 for an empty tile
-        if (body[0] !== 26) throw Error('The server returned an invalid map tile.')
         entries.push({ id: pair[j].id, length: body.length })
         await out.append(body)
       }

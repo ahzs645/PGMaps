@@ -1,4 +1,20 @@
-import { DEFAULT_YEAR, DROUGHT_LEVELS, droughtPaint, selectBasinReport } from '../../maps/drought/constants'
+import { getScorePaletteProfile } from '../../maps/scorebuilder/constants/palettes'
+import { getNetworkColor } from '../../maps/airquality/constants'
+import { CANUE_SCALE_COLORS } from '../../maps/pgdata/canue/paint'
+import { hexToRgb, rgbToHex } from '@pgmaps/geo-toolkit/scales/color'
+import { openingViews, BIVARIATE_3X3_PALETTE } from './defaults'
+import { getCrimeCategory, CRIME_CATEGORY_COLORS } from '../../maps/pgdata/constants'
+import { getSpeciesColor } from './wildlifeLegend'
+import { assessmentBand, assessmentBands } from './assessmentLegend'
+import { heatLayers } from './heatLegend'
+import { remediationSite, geometrySymbol, type LegendSymbol } from './legend'
+import {
+  DEFAULT_YEAR,
+  droughtMissing,
+  DROUGHT_LEVELS,
+  droughtPaint,
+  selectBasinReport,
+} from '../../maps/drought/constants'
 import { getHazardBandIndex, HAZARD_RATINGS } from './foodBands'
 import { explorerLayers } from './explorer'
 import { getViolationBucketIndex, VIOLATION_BUCKET_STYLES } from '../../maps/foodmap/violationBuckets'
@@ -10,7 +26,7 @@ import type { Place } from './places'
 
 /** A portable map selection. Dates are the actual report keys, never row numbers in a second series. */
 export type ColourChoice =
-  | { kind: 'canue'; series: number; index: number; fixed?: boolean }
+  | { kind: 'canue'; series: number; index: number; fixed?: boolean; annual?: boolean }
   | { kind: 'census'; ages: boolean; index: number }
   | { kind: 'drought'; date: string; annual?: boolean }
   | { kind: 'food'; index: number }
@@ -19,9 +35,10 @@ export type ColourChoice =
   | { kind: 'air'; date: string; days?: number; readings: Record<string, Reading> }
   | { kind: 'trail'; name: string; start: number[]; lng: number; lat: number; meters: number; elevation: number }
 
-type Key = { label: string; color: string; noData?: boolean }
-export type LegendBin = Key & { count: number }
+type Key = { label: string; color: string; noData?: boolean; detail?: string }
+export type LegendBin = Key & { count: number; symbol?: LegendSymbol }
 type Scale = {
+  exact?: (p: Place) => string | undefined
   violationBands?: boolean
   title: string
   subtitle: string
@@ -30,6 +47,7 @@ type Scale = {
   keys: Key[]
   classify: (p: Place) => number
   reading?: (p: Place) => string
+  measurementLabel?: string
   measurement?: (p: Place) => Reading | undefined
   unit?: string
 }
@@ -56,7 +74,7 @@ function numeric(
   unit: string,
   cuts: number[],
   value: (p: Place) => Reading | undefined,
-  colors = blues,
+  colors: readonly string[] = blues,
 ): Scale {
   const keys = colors.map((color, i) => ({
     color,
@@ -89,9 +107,88 @@ function numeric(
     },
   }
 }
+// Keep the legend compact while preserving continuous and bivariate web colours on the actual shapes.
+const amber = ['#fef3c7', '#fde68a', '#fbbf24', '#f59e0b', '#b45309']
+function ranged(
+  domain: Place[],
+  title: string,
+  subtitle: string,
+  unit: string,
+  value: NonNullable<Scale['measurement']>,
+  colors: readonly string[] = amber,
+): Scale {
+  const values = domain.map(value).filter((n): n is number => n != null && Number.isFinite(n))
+  const lo = Math.min(...values),
+    hi = Math.max(...values)
+  if (!(hi > lo)) return numeric(title, subtitle, unit, [], value, [colors[Math.floor(colors.length / 2)]])
+  const cuts = colors.slice(1).map((_, i) => lo + ((hi - lo) * (i + 1)) / colors.length)
+  const result = numeric(title, subtitle, unit, cuts, value, colors)
+  result.ends = [number(lo), number(hi)]
+  return result
+}
+function annualScale(domain: Place[]): Scale {
+  const value = (p: Place) => p.facts?.annualPm25
+  const values = domain.map(value).filter((n): n is number => n != null)
+  const lo = Math.min(...values),
+    span = Math.max(...values) - lo
+  const stops = CANUE_SCALE_COLORS.map(hexToRgb)
+  function color(t: number) {
+    const i = t < 0.5 ? 0 : 1
+    const channel = (c: number) => Math.round(stops[i][c] + (stops[i + 1][c] - stops[i][c]) * (2 * t - i))
+    return rgbToHex([channel(0), channel(1), channel(2)])
+  }
+  return {
+    ...ranged(
+      domain,
+      'Annual mean PM2.5',
+      String(openingViews.canue.year),
+      'µg/m³',
+      value,
+      Array.from({ length: 5 }, (_, i) => color(i / 4)),
+    ),
+    exact: (p) => {
+      const n = value(p)
+      return n == null ? 'transparent' : color(span ? (n - lo) / span : 0)
+    },
+  }
+}
+function labScale(kind: 'index' | 'density' | 'correlate', domain: Place[]): Scale {
+  const value = (p: Place) => p.facts?.lab?.value
+  if (kind === 'correlate') {
+    const levels = ['Low', 'Medium', 'High']
+    const keys = BIVARIATE_3X3_PALETTE.flatMap((row, y) =>
+      row.map((color, x) => ({ color, label: levels[x] + ' population · ' + levels[y] + ' crime' })),
+    )
+    return {
+      title: 'Population vs crime',
+      subtitle: 'Density per km²',
+      keys,
+      classify: (p) => keys.findIndex((k) => k.color === p.color),
+      reading: (p) => {
+        const x = value(p),
+          y = p.facts?.lab?.y
+        return x == null || y == null ? missing.label : number(x) + ' people · ' + number(y) + ' crimes per km²'
+      },
+    }
+  }
+  const scale =
+    kind === 'density'
+      ? ranged(domain, 'Monitor density', '', 'per 1,000 km²', value)
+      : ranged(
+          domain,
+          openingViews.labs.index,
+          'Index score',
+          '',
+          value,
+          getScorePaletteProfile(null, openingViews.labs.recipe).colors,
+        )
+  return { ...scale, exact: (p) => p.color }
+}
 export function defaultChoice(id: MapAppId, places: Place[]): ColourChoice | undefined {
-  if (id === 'canue') return { kind: 'canue', series: 0, index: 0 }
-  if (id === 'census') return { kind: 'census', ages: false, index: 0 }
+  if (id === 'canue')
+    return { kind: 'canue', series: 0, index: 0, annual: places.some((p) => p.facts?.annualPm25 !== undefined) }
+  if (id === 'census')
+    return { kind: 'census', ages: false, index: places.some((p) => (p.facts?.census?.length ?? 0) >= 4) ? 3 : 0 }
   if (id === 'drought') {
     let latest = ''
     let preferred = ''
@@ -158,6 +255,7 @@ function scaleFor(
   mode: 'light' | 'dark',
 ): Scale {
   if (choice?.kind === 'canue' && id === 'canue') {
+    if (choice.annual) return annualScale(domain)
     const { series, index } = choice
     const measure = domain.find((p) => p.facts?.air)?.facts?.air?.[series]
     if (measure) {
@@ -182,6 +280,8 @@ function scaleFor(
   }
   if (choice?.kind === 'census' && id === 'census') {
     const { ages, index } = choice
+    if (!ages && index === 3)
+      return ranged(domain, 'Population density', '2021 Census', 'people/km²', (p) => p.facts?.census?.[3])
     const title = ages ? 'Ages ' + ageLabels[index] : censusLabels[index]
     const cuts = ages
       ? index === 1
@@ -206,9 +306,13 @@ function scaleFor(
         return [p, report?.[1]]
       }),
     )
-    const keys: Key[] = DROUGHT_LEVELS.map(({ level, color }) => ({ label: 'Level ' + level, color }))
-    const noLevel = keys.push({ label: 'No numeric level', noData: true, color: droughtPaint.noLevelColor }) - 1
-    const noReport = keys.push({ label: 'No report', noData: true, color: droughtPaint.noReportColor }) - 1
+    const keys: Key[] = DROUGHT_LEVELS.map(({ level, color, label }) => ({
+      label: 'Level ' + level,
+      color,
+      detail: label === 'Level ' + level ? undefined : label,
+    }))
+    const noLevel = keys.push({ ...droughtMissing.noLevel, noData: true }) - 1
+    const noReport = keys.push({ ...droughtMissing.noReport, noData: true }) - 1
     return {
       title: 'Drought level',
       measurement: (p) => levels.get(p),
@@ -224,8 +328,24 @@ function scaleFor(
   if (choice?.kind === 'air' && id === 'air') {
     return numeric('PM2.5', choice.date + ' UTC', 'µg/m³', [5, 10, 15, 25], (p) => choice.readings[stationKey(p)], gold)
   }
-  if (id === 'air')
-    return numeric('PM2.5', 'Station snapshots', 'µg/m³', [5, 10, 15, 25], (p) => p.facts?.station?.pm25, gold)
+  if (id === 'air') {
+    const networks = [...new Set(domain.map((p) => p.facts?.station?.network || p.layer))]
+    return {
+      title: 'Monitoring networks',
+      measurementLabel: 'PM2.5',
+      subtitle: 'Air quality',
+      measurement: (p) => p.facts?.station?.pm25,
+      unit: 'µg/m³',
+      keys: networks.map((label) => ({ label, color: getNetworkColor(label) })),
+      classify: (p) => networks.indexOf(p.facts?.station?.network || p.layer),
+      reading: (p) => {
+        const n = p.facts?.station?.pm25
+        return n == null ? missing.label : number(n) + ' µg/m³'
+      },
+    }
+  }
+  const lab = domain[0]?.facts?.lab
+  if (lab) return labScale(lab.kind, domain)
   if (id === 'food' || (id === 'explorer' && choice?.kind === 'food')) {
     if (choice?.kind === 'food')
       return numeric(
@@ -266,6 +386,18 @@ function scaleFor(
           : 2,
     }
   }
+  if (id === 'assessment' && places.some((p) => p.facts?.assessed !== undefined)) {
+    return {
+      title: 'Assessed Value',
+      subtitle: 'Assessment parcels · CAD',
+      ends: [assessmentBands[0].label, assessmentBands[assessmentBands.length - 1].label],
+      keys: assessmentBands,
+      classify: (p) => assessmentBand(p.facts?.assessed),
+      measurement: (p) => p.facts?.assessed,
+      reading: (p) => (p.facts?.assessed == null ? missing.label : '$' + number(p.facts.assessed)),
+      unit: 'CAD',
+    }
+  }
   if (id === 'crime') {
     if (choice?.kind === 'crime')
       return {
@@ -283,11 +415,26 @@ function scaleFor(
             ? 0
             : 1,
       }
+    const types = Object.keys(CRIME_CATEGORY_COLORS) as (keyof typeof CRIME_CATEGORY_COLORS)[]
     return {
       title: 'Crime reports',
-      subtitle: 'Date recorded',
-      keys: [{ label: 'Reported incident', color: '#8453a6' }],
-      classify: () => 0,
+      subtitle: 'Incident category',
+      keys: types.map((label) => ({ label, color: CRIME_CATEGORY_COLORS[label] })),
+      classify: (p) => types.indexOf(getCrimeCategory(p.title)),
+    }
+  }
+  if (id === 'remediation')
+    return { title: remediationSite.label, subtitle: '', keys: [remediationSite], classify: () => 0 }
+  if (id === 'wars') {
+    const counts = new Map<string, number>()
+    for (const p of places) counts.set(p.title, (counts.get(p.title) ?? 0) + 1)
+    const species = [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)!)
+    const indices = new Map(species.map((name, i) => [name, i]))
+    return {
+      title: 'Wildlife collisions',
+      subtitle: 'Reports by species',
+      keys: species.map((label) => ({ label, color: getSpeciesColor(label) })),
+      classify: (p) => indices.get(p.title) ?? -1,
     }
   }
   if (id === 'ev') {
@@ -308,6 +455,44 @@ function scaleFor(
   }
   const community = places.find((p) => p.facts?.community)?.facts?.community
   if (community) return numeric(community.label, 'Communities', '', community.cuts, (p) => p.facts?.community?.value)
+  const titles: Partial<Record<MapAppId, string>> = {
+    parks: 'Parks & Trails',
+    transit: 'Transit layers',
+    water: 'Facilities by hazard',
+    flood: 'Station return periods',
+    monitoring: 'Kind of site',
+    bcer: 'Well orientation',
+  }
+  const title = titles[id]
+  if (title && places.some((p) => p.legendLabel)) {
+    const category = (p: Place) => p.legendLabel || p.layer
+    const categories = new Map<string, Place>()
+    for (const place of places) if (!categories.has(category(place))) categories.set(category(place), place)
+    const ordered = [...categories.entries()].sort(
+      ([, a], [, b]) => (a.legendOrder ?? Number.MAX_SAFE_INTEGER) - (b.legendOrder ?? Number.MAX_SAFE_INTEGER),
+    )
+    const positions = new Map(ordered.map(([label], index) => [label, index]))
+    return {
+      title,
+      subtitle: '',
+      keys: ordered.map(([label, p]) => ({ label, color: p.color ?? missing.color })),
+      classify: (p) => positions.get(category(p)) ?? -1,
+    }
+  }
+  if (id === 'heatShade') {
+    const classes: Record<string, (typeof heatLayers)[number]> = {
+      Trees: heatLayers[0],
+      Forest: heatLayers[1],
+      Facilities: heatLayers[2],
+    }
+    const names = [...new Set(places.map((p) => p.layer))]
+    return {
+      title: 'Heat & Shade',
+      subtitle: 'Trees, forests and facilities',
+      keys: names.map((name) => classes[name] ?? { label: name, color: missing.color }),
+      classify: (p) => names.indexOf(p.layer),
+    }
+  }
   const layers = [...new Set(places.map((p) => p.layer))]
   const colors = ['#245fb0', '#09816f', '#ba551c', '#7446a6', '#b3395d', '#857120']
   return {
@@ -346,13 +531,27 @@ export function mapColours(
       }
     }
     indices[i].push(row)
+    const symbol = geometrySymbol(p.geometry?.type)
+    if (!bins[i].count) bins[i].symbol = symbol
+    else if (bins[i].symbol !== symbol) bins[i].symbol = undefined
     bins[i].count++
-    return bins[i]
+    const exact = scale.exact?.(p)
+    return exact ? { ...bins[i], color: exact } : bins[i]
   })
   // Use a solid paint for one class, and the largest class as fallback for the other rows.
-  const largest = indices.reduce((a, b, i) => (b.length > indices[a].length ? i : a), 0)
-  const fallback = bins[largest]?.color ?? missing.color
-  const cases = indices.flatMap((rows, i) => (i === largest || !rows.length ? [] : [{ rows, color: bins[i].color }]))
+  const byColor = new Map<string, number[]>()
+  keys.forEach(({ color }, i) => {
+    const rows = byColor.get(color)
+    if (rows) rows.push(i)
+    else byColor.set(color, [i])
+  })
+  const groups = Array.from(byColor, ([color, rows]) => ({ color, rows }))
+  const largest = groups.reduce((a, b) => (b.rows.length > a.rows.length ? b : a), {
+    color: missing.color,
+    rows: [] as number[],
+  })
+  const fallback = largest.color
+  const cases = groups.filter((g) => g !== largest)
   const [first, ...rest] = cases
   const paint: string | ['match', ['get', 'row'], number[], string, ...(number[] | string)[], string] = first
     ? ['match', ['get', 'row'], first.rows, first.color, ...rest.flatMap(({ rows, color }) => [rows, color]), fallback]
@@ -365,6 +564,7 @@ export function mapColours(
     basinLine,
     bands: scale.violationBands ? keys.map((key) => bins.indexOf(key)) : undefined,
     measurement: scale.measurement,
+    measurementLabel: scale.measurementLabel ?? scale.title,
     unit: scale.unit,
     title: scale.title,
     subtitle: scale.subtitle,

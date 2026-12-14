@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { ageLabels, censusLabels, inspectionCounts, inspectionLabels } from '@/lib/mapApps/colours'
 import { align, months } from '@/lib/mapApps/insights'
 import type { Place } from '@/lib/mapApps/places'
+import { facilityInfo } from '@/lib/mapApps/facility'
+import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { SeriesChart } from '../widgets/SeriesChart'
 import { Compare, Menu, NoData, PlaceActions, usePlaces } from './controls'
 import type { ToolProps } from './registry'
@@ -25,6 +27,13 @@ export function Canue(props: ToolProps) {
   const current = measures[index]
   return (
     <>
+      {a.facts?.annualPm25 !== undefined ? (
+        <FieldGroup.Section>
+          <ListItem onPress={() => props.setMapChoice(undefined)}>
+            {choice?.annual ? 'Showing annual mean PM2.5' : 'Show annual mean PM2.5'}
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       <SeriesChart
         control={
           <Menu
@@ -42,7 +51,7 @@ export function Canue(props: ToolProps) {
         second={b?.facts?.air?.[index].values}
         names={titles(a, b)}
         unit={current.unit}
-        caption="Tap a bar or slide to map that month in 2023. Grid cells are grouped by centroid within census areas."
+        caption="Tap a bar or slide to map that month in 2023. Grid cells are grouped by centroid within the selected boundaries."
       />
       <FieldGroup.Section title="Map colours">
         <Menu
@@ -52,7 +61,7 @@ export function Canue(props: ToolProps) {
           onChange={(i) => props.setMapChoice({ kind: 'canue', fixed: i === 1, series: index, index: month })}
         />
       </FieldGroup.Section>
-      <Compare pair={pair} label="Dissemination area" />
+      <Compare pair={pair} label="Area" />
       <FieldGroup.Section title={a.title}>
         <PlaceActions p={a} host={props} />
       </FieldGroup.Section>
@@ -118,6 +127,13 @@ export function Census(props: ToolProps) {
   const values = (p: Place) => (age ? (p.facts?.ages ?? [null, null, null]) : p.facts!.census!.slice(0, 3))
   return (
     <>
+      {a.facts!.census!.length >= 4 ? (
+        <FieldGroup.Section>
+          <ListItem onPress={() => props.setMapChoice(undefined)}>
+            {!age && choice?.index === 3 ? 'Showing population density' : 'Show population density'}
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       <SeriesChart
         control={
           a.facts?.ages || age ? (
@@ -131,7 +147,7 @@ export function Census(props: ToolProps) {
         }
         title={age ? 'Residents by age' : '2021 Census · counts'}
         dates={age ? ageLabels : censusLabels}
-        index={choice?.index ?? 0}
+        index={choice?.index === 3 ? 0 : (choice?.index ?? 0)}
         onSelect={(index) => props.setMapChoice({ kind: 'census', ages: age, index })}
         first={values(a)}
         second={b && values(b)}
@@ -140,7 +156,7 @@ export function Census(props: ToolProps) {
         initial={0}
         caption="Small-area census counts can be rounded or suppressed. Age totals may differ from population."
       />
-      <Compare pair={pair} label="Dissemination area" />
+      <Compare pair={pair} label="Area" />
       {[a, b].map((p) =>
         p ? (
           <FieldGroup.Section key={p.title} title={p.title}>
@@ -159,37 +175,43 @@ function InspectionList({ p, host }: { p: Place; host: ToolProps }) {
   const [index, setIndex] = useState(-1)
   const [limit, more] = useState(5)
   const rows = p.facts?.inspections
+  const { address, rating } = facilityInfo(p)
   return (
-    <FieldGroup.Section title={p.title}>
-      <Text>{p.detail[0]}</Text>
-      <Text>{'Hazard rating · ' + (p.dining?.rating ?? 'Unknown')}</Text>
-      <PlaceActions p={p} host={host} />
-      {rows?.length ? (
-        rows.slice(0, limit).map((r, i) => (
-          <ListItem
-            key={i}
-            onPress={() => setIndex(i === index ? -1 : i)}
-            supportingText={
-              <Text>
-                {[
-                  (r.critical ?? 'Unknown') + ' critical · ' + (r.other ?? 'Unknown') + ' other',
-                  ...(index === i ? (r.findings.length ? r.findings : ['No further details on file.']) : []),
-                ].join('\n')}
-              </Text>
-            }
-          >
-            {r.date + ' · ' + r.rating}
-          </ListItem>
-        ))
-      ) : rows ? (
-        <Text>No inspection on file</Text>
-      ) : (
-        <ListItem onPress={() => host.inspect(p)}>View saved inspection summaries</ListItem>
-      )}
-      {rows && rows.length > limit ? (
-        <ListItem onPress={() => more((n) => n + 10)}>Earlier inspections</ListItem>
-      ) : null}
-    </FieldGroup.Section>
+    <>
+      <FieldGroup.Section title="Inspection history">
+        <ListItem supportingText={address ? <Text>{address}</Text> : undefined}>{p.title}</ListItem>
+        {rating ? <Text>{'Hazard rating · ' + rating}</Text> : null}
+        {rows?.length ? (
+          rows.slice(0, limit).map((r, i) => (
+            <ListItem
+              key={i}
+              testID={'visit-' + i}
+              onPress={() => setIndex(i === index ? -1 : i)}
+              supportingText={
+                <Text>
+                  {[
+                    (r.critical ?? 'Unknown') + ' critical · ' + (r.other ?? 'Unknown') + ' other',
+                    ...(index === i ? (r.findings.length ? r.findings : ['No further details on file.']) : []),
+                  ].join('\n')}
+                </Text>
+              }
+            >
+              {r.date + ' · ' + r.rating}
+            </ListItem>
+          ))
+        ) : rows ? (
+          <Text>No inspection on file</Text>
+        ) : (
+          <ListItem onPress={() => host.inspect(p)}>View saved inspection summaries</ListItem>
+        )}
+        {rows && rows.length > limit ? (
+          <ListItem onPress={() => more((n) => n + 10)}>Earlier inspections</ListItem>
+        ) : null}
+      </FieldGroup.Section>
+      <FieldGroup.Section>
+        <PlaceActions p={p} host={host} />
+      </FieldGroup.Section>
+    </>
   )
 }
 
@@ -197,24 +219,45 @@ export function Inspections(props: ToolProps) {
   const pair = usePlaces(props, food)
   const { first: a, second: b } = pair
   if (!a) return <NoData {...props} />
+  const selected = props.selected === a
+  const primary = <InspectionList key={'a' + pair.options.indexOf(a)} p={a} host={props} />
+  const metric = props.colourChoice?.kind === 'food' ? props.colourChoice.index : undefined
+  const counts = inspectionCounts(a)
   return (
     <>
-      {a.facts?.inspections || b ? (
+      {selected && !b ? primary : null}
+      <Compare pair={pair} label="Restaurant or facility" fixedFirst={selected} isSaved={props.isSaved} />
+      {b ? (
         <SeriesChart
-          index={props.colourChoice?.kind === 'food' ? props.colourChoice.index : 0}
+          categorical
+          index={metric ?? 0}
           onSelect={(index) => props.setMapChoice({ kind: 'food', index })}
-          title="Recorded inspections and violations"
+          title="All recorded visits"
           dates={inspectionLabels}
-          first={inspectionCounts(a)}
-          second={b && inspectionCounts(b)}
-          names={b && a.title === b.title ? [a.detail[0], b.detail[0]] : titles(a, b)}
+          first={counts}
+          second={inspectionCounts(b)}
+          names={a.title === b.title ? [a.detail[0] ?? a.title, b.detail[0] ?? b.title] : titles(a, b)}
           unit=""
-          initial={0}
-          caption="Totals cover all inspections on file. Dates and numbers of visits can differ."
+          caption="Tap a bar to colour the map. Visit dates and totals can differ."
         />
+      ) : a.facts?.inspections?.length ? (
+        <FieldGroup.Section title="Map colours · all visits">
+          {inspectionLabels.map((label, index) => (
+            <ListItem
+              testID={'inspection-metric-' + index}
+              key={label}
+              onPress={() => props.setMapChoice(metric === index ? undefined : { kind: 'food', index })}
+              trailing={metric === index ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
+            >
+              {(index ? label + ' violations' : label) + ' · ' + (counts[index] ?? 'Unknown')}
+            </ListItem>
+          ))}
+          <FieldGroup.SectionFooter>
+            <Text>Choose a total to colour the map. Tap it again to reset.</Text>
+          </FieldGroup.SectionFooter>
+        </FieldGroup.Section>
       ) : null}
-      <Compare pair={pair} label="Restaurant or facility" isSaved={props.isSaved} />
-      <InspectionList key={'a' + pair.options.indexOf(a)} p={a} host={props} />
+      {!selected || b ? primary : null}
       {b ? <InspectionList key={'b' + pair.options.indexOf(b)} p={b} host={props} /> : null}
     </>
   )

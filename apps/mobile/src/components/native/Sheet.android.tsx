@@ -1,15 +1,19 @@
+import { FilterSearch } from './FilterSearch'
+import { SidePanel } from './SidePanel'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FullScreen } from './FullScreen'
 import { usePreview } from '../../dev/usePreview'
 import { Progress } from './Progress'
 import { BottomSheet, Button, Column, FieldGroup, Row, Spacer, Text, TextInput } from '@expo/ui'
 import type { SheetProps } from './Sheet.types'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Host, DropdownMenu, DropdownMenuItem, IconButton, RNHostView } from '@expo/ui/jetpack-compose'
-import { semantics } from '@expo/ui/jetpack-compose/modifiers'
+import { semantics, weight } from '@expo/ui/jetpack-compose/modifiers'
 import { RowIcon } from './RowIcon'
 
 export { useNativeState as useSheetSearch } from '@expo/ui/jetpack-compose'
+export const tableUsesSheet = false
+export const supportsPeek = false
 export type { SheetProps } from './Sheet.types'
 
 function SheetMenu({ label, items }: NonNullable<SheetProps['menu']>) {
@@ -51,6 +55,11 @@ function SheetMenu({ label, items }: NonNullable<SheetProps['menu']>) {
  */
 export function Sheet(props: SheetProps) {
   const preview = usePreview()
+  const wasVisible = useRef(false)
+  useEffect(() => {
+    if (wasVisible.current && !props.visible) props.onDismiss?.()
+    wasVisible.current = props.visible
+  }, [props.visible, props.onDismiss])
   const search = props.search ? (
     <TextInput
       value={props.search.value}
@@ -63,11 +72,27 @@ export function Sheet(props: SheetProps) {
   const content = (
     <Column>
       <Row style={{ paddingLeft: 24, paddingRight: 12, paddingBottom: 8 }}>
-        <Text textStyle={{ fontSize: 22, fontWeight: '500' }} numberOfLines={1}>
-          {props.title}
-        </Text>
-        <Spacer />
-        <Button variant="text" label="Close" onPress={props.onClose} />
+        {props.page === 'subpage' ? (
+          <IconButton
+            onClick={props.onClose}
+            modifiers={[semantics({ contentDescription: 'Back to ' + props.backTitle })]}
+          >
+            <RNHostView matchContents>
+              <RowIcon name={{ ios: 'chevron.backward', android: 'arrow_back' }} />
+            </RNHostView>
+          </IconButton>
+        ) : null}
+        {props.titleContent ? (
+          <Column modifiers={[weight(1)]}>{props.titleContent}</Column>
+        ) : (
+          <Text textStyle={{ fontSize: 22, fontWeight: '500' }} numberOfLines={1}>
+            {props.title}
+          </Text>
+        )}
+        {!props.titleContent ? <Spacer /> : null}
+        {props.page !== 'tab' && props.page !== 'subpage' ? (
+          <Button variant="text" label="Close" onPress={props.onClose} />
+        ) : null}
         {props.menu ? (
           <SheetMenu {...props.menu} />
         ) : props.action ? (
@@ -85,9 +110,16 @@ export function Sheet(props: SheetProps) {
           <Progress />
         </Column>
       ) : null}
-      {props.fullScreen ? (
+      {props.ownsScroll ? (
         <>
-          {search ? <Column style={{ paddingHorizontal: 16 }}>{search}</Column> : null}
+          {props.search ? (
+            <Row alignment="center" spacing={8} style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+              <Column modifiers={[weight(1)]}>
+                <FilterSearch {...props.search} />
+              </Column>
+              {props.searchAccessory}
+            </Row>
+          ) : null}
           {props.children}
         </>
       ) : (
@@ -98,7 +130,23 @@ export function Sheet(props: SheetProps) {
       )}
     </Column>
   )
-  if (props.fullScreen)
+  if (props.visible && props.page)
+    return (
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={{ flex: 1, paddingHorizontal: 12 }}
+        onTouchMove={props.onPageScroll}
+      >
+        <Host style={{ flex: 1 }}>{content}</Host>
+      </SafeAreaView>
+    )
+  if (props.visible && props.sideWidth)
+    return (
+      <SidePanel width={props.sideWidth}>
+        <Host style={{ flex: 1 }}>{content}</Host>
+      </SidePanel>
+    )
+  if (props.ownsScroll)
     return props.visible ? (
       <FullScreen onClose={props.onClose}>
         <SafeAreaView style={{ flex: 1 }}>

@@ -29,6 +29,8 @@ export const ROW_ICONS = {
   camera: { ios: 'camera', android: 'photo_camera' },
   photos: { ios: 'photo.on.rectangle', android: 'photo_library' },
   place: { ios: 'mappin.and.ellipse', android: 'pin_drop' },
+  directions: { ios: 'arrow.triangle.turn.up.right.diamond', android: 'directions' },
+  forward: { ios: 'chevron.forward', android: 'chevron_right' },
   dining: { ios: 'fork.knife', android: 'restaurant' },
   online: { ios: 'globe', android: 'public' },
   offline: { ios: 'internaldrive', android: 'sd_card' },

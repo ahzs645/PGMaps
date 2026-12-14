@@ -8,6 +8,8 @@ import {
   type LineLayerSpecification,
   type FilterSpecification,
 } from '@maplibre/maplibre-react-native'
+import { above } from '../maps/layerOrder'
+import type { countStyle } from '../basemap/styles'
 import { Alert } from 'react-native'
 import { memo } from 'react'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
@@ -21,7 +23,11 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
     const { title, detail } = featureDetails(entry, feature.properties)
     Alert.alert(title, detail)
   }
-  const props = { 'source-layer': l.sourceLayer, filter: style.filter as FilterSpecification | undefined }
+  const props = {
+    beforeId: l.geometry === 'point' ? above.points : above.shapes,
+    'source-layer': l.sourceLayer,
+    filter: style.filter as FilterSpecification | undefined,
+  }
   const geometry = l.geometry
   const children =
     geometry === 'point'
@@ -74,7 +80,7 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
     const { opacity, ...tiles } = entry.raster
     return (
       <RasterSource id={id} {...tiles}>
-        <Layer id={id + '-imagery'} type="raster" paint={{ 'raster-opacity': opacity }} />
+        <Layer id={id + '-imagery'} type="raster" beforeId={above.shapes} paint={{ 'raster-opacity': opacity }} />
       </RasterSource>
     )
   }
@@ -90,7 +96,13 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
     </VectorSource>
   )
 }
-export const ProjectLayers = memo(function ProjectLayers({ frame }: { frame: Frame }) {
+export const ProjectLayers = memo(function ProjectLayers({
+  frame,
+  labels,
+}: {
+  frame: Frame
+  labels?: ReturnType<typeof countStyle>
+}) {
   return (
     <>
       {frame.layers.map((entry, i) => {
@@ -112,14 +124,35 @@ export const ProjectLayers = memo(function ProjectLayers({ frame }: { frame: Fra
         >
           <Layer
             id="chapter-place-dots"
+            beforeId={above.pins}
             type="circle"
             paint={{
               'circle-color': ['get', 'color'],
               'circle-radius': 7,
               'circle-stroke-color': 'white',
-              'circle-stroke-width': 2,
+              'circle-stroke-width': 2.5,
             }}
           />
+          {labels ? (
+            <Layer
+              id="chapter-place-labels"
+              beforeId={above.pins}
+              type="symbol"
+              layout={{
+                'text-field': ['get', 'label'],
+                'text-font': labels.font,
+                'text-size': 13,
+                'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+                'text-radial-offset': 1,
+                'text-max-width': 11,
+              }}
+              paint={{
+                'text-color': labels.ring.text,
+                'text-halo-color': labels.ring.center,
+                'text-halo-width': 2,
+              }}
+            />
+          ) : null}
         </GeoJSONSource>
       ) : null}
     </>

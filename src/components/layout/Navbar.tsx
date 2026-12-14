@@ -1,3 +1,4 @@
+import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useHorizontalWheel } from '@/components/ui/horizontal-scroll'
 import { useScrollEdges } from '@/hooks/useScrollEdges'
@@ -7,21 +8,14 @@ import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
 import { phoneLink, readCamera } from '@/lib/mapApps/links'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
-  Activity,
-  Compass,
   Smartphone,
   Map,
   FlaskConical,
-  Wind,
-  FolderKanban,
-  Trees,
   Sun,
   Moon,
   HardDrive,
   Palette,
   ShieldAlert,
-  Building2,
-  UtensilsCrossed,
   Database,
   ChevronDown,
   ChevronLeft,
@@ -38,14 +32,14 @@ import { StorageDialog } from '@/components/ui/storage-dialog'
 
 const navLinks = [
   { path: '/', label: 'Home', icon: Map },
-  { path: mapApp('explorer').path, label: mapApp('explorer').title, icon: Compass },
-  { path: mapApp('food').path, label: 'Food Safety', icon: UtensilsCrossed },
-  { path: mapApp('air').path, label: 'Air Quality', icon: Wind },
-  { path: mapApp('parks').path, label: 'Parks & Trails', icon: Trees },
-  { path: mapApp('projects').path, label: 'Projects', icon: FolderKanban },
-  { path: mapApp('monitoring').path, label: 'Monitoring', icon: Activity },
+  mapLink('explorer'),
+  mapLink('food'),
+  mapLink('air'),
+  mapLink('parks'),
+  mapLink('projects'),
+  mapLink('monitoring'),
   { path: '/labs', label: 'Labs', icon: FlaskConical },
-  { path: mapApp('assessment').path, label: 'Assessment', icon: Building2 },
+  mapLink('assessment'),
   { path: '/pgdata', label: 'PG Data', icon: ShieldAlert },
   { path: '/misc', label: 'MISC', icon: Database },
 ]

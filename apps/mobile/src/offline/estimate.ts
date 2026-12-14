@@ -1,0 +1,62 @@
+import { strToU8 } from 'fflate'
+import type { Place } from '@/lib/mapApps/places'
+import { PREFIX } from './archive'
+import { MIN_ZOOM, sizeLabel, type Tile } from './area'
+
+// Download records are immutable. Count the UTF-8 JSON once per object as
+// records enter the frame, including the commas and brackets in records.json.
+const sizes = new WeakMap<Place, number>()
+export function recordsSize(places: readonly Place[]) {
+  if (!places.length) return 0
+  let bytes = places.length + 1
+  for (const place of places) {
+    let size = sizes.get(place)
+    if (size === undefined) {
+      size = strToU8(JSON.stringify(place)).length
+      sizes.set(place, size)
+    }
+    bytes += size
+  }
+  return bytes
+}
+
+// Approximate uncompressed offline storage, calibrated on existing Prince
+// George archives. Zoom 6–9 tiles cover large regions. For finer levels,
+// interpolate the observed totals so a wider view doesn't shrink the estimate
+// just because it includes more sparsely mapped outskirts. Never fetch tiles
+// for a preview. The transfer enforces the limit against actual bytes.
+const regionalKB = [83, 84, 49, 52]
+const localSamples = [
+  // [number of zoom 10–14 tiles, total KB]
+  [0, 0],
+  [9, 360],
+  [32, 840],
+  [46, 1260],
+  [97, 1890],
+  [148, 2310],
+  [435, 3355],
+] as const
+
+export function streetEstimate(tiles: readonly Tile[]) {
+  if (!tiles.length) return 0
+  let bytes = PREFIX + 427000 // metadata and five font ranges
+  let fine = 0
+  for (const { z } of tiles) {
+    if (z <= 9) bytes += regionalKB[z - MIN_ZOOM] * 1000
+    else fine++
+  }
+  for (let i = 1; i < localSamples.length; i++) {
+    const [count, total] = localSamples[i]
+    if (fine > count && i < localSamples.length - 1) continue
+    const [previousCount, previousTotal] = localSamples[i - 1]
+    const fraction = (fine - previousCount) / (count - previousCount)
+    return bytes + Math.round(1000 * (previousTotal + fraction * (total - previousTotal)))
+  }
+  return bytes
+}
+
+export function sizePreview(places: readonly Place[], kind: string, basemapBytes = 0) {
+  const records = kind === 'map' ? 0 : recordsSize(places)
+  const bytes = records + (kind === 'data' ? 0 : basemapBytes)
+  return { records, bytes, label: (kind === 'data' ? 'Data size ' : 'Estimated size ') + sizeLabel(bytes) }
+}

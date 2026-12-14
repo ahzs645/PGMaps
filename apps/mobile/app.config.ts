@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config'
+import { launchBackground } from './src/components/launch.ts'
 import { easProjectId, updatesSettings } from './src/updates/updatesConfig.ts'
 
 /**
@@ -55,7 +56,7 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     name: variant.name,
     owner: 'firstform',
     slug: 'pgmaps',
-    version: '0.2.0',
+    version: '0.3.0',
     scheme: variant.scheme,
     orientation: 'default',
     // The chrome and the sheets follow the phone's light or dark appearance (`src/components/theme.ts`).
@@ -81,7 +82,7 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     android: {
       package: variant.id,
       // The same mark inside the adaptive icon's safe zone, on its own blue.
-      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#0ea5e9' },
+      adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: launchBackground.light },
       permissions: ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'],
       // The image picker would otherwise ask for the microphone; the app records no video or sound.
       blockedPermissions: ['android.permission.RECORD_AUDIO'],
@@ -95,7 +96,16 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
         'expo-dev-client',
         variantName === 'development' ? { toolsButton: false, skipOnboarding: true } : { addGeneratedScheme: false },
       ],
-      ['expo-splash-screen', { backgroundColor: '#0ea5e9', image: './assets/adaptive-icon.png', imageWidth: 208 }],
+      [
+        'expo-splash-screen',
+        {
+          // The white path from public/favicon.svg floats over either launch colour.
+          image: './assets/launch-pin.png',
+          imageWidth: 208,
+          backgroundColor: launchBackground.light,
+          dark: { backgroundColor: launchBackground.dark },
+        },
+      ],
       '@maplibre/maplibre-react-native',
       [
         'expo-location',

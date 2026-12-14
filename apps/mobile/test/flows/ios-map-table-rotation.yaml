@@ -9,6 +9,13 @@ appId: com.pgmaps.mobile.dev
 - tapOn: "Map table"
 - assertVisible: "All"
 - tapOn: "Visible"
+- waitForAnimationToEnd
+- takeScreenshot: sheet
+- swipe:
+    start: 50%,48%
+    end: 50%,8%
+    duration: 530
+- waitForAnimationToEnd
 - tapOn: "Sort by Violations"
 - tapOn: "Sort by Violations"
 - waitForAnimationToEnd
@@ -20,6 +27,17 @@ appId: com.pgmaps.mobile.dev
 - assertNotVisible:
     id: table-row-0
 - takeScreenshot: down
+# The native accessibility tree also includes buffered off-screen rows.
+# Tap a visible cell in the middle of the scrolled Name column.
+- tapOn:
+    point: 22%,55%
+- assertVisible: "Table"
+- tapOn: "Table"
+- waitForAnimationToEnd
+- assertVisible: "Sort by Violations"
+- assertNotVisible:
+    id: table-row-0
+- takeScreenshot: afterDetail
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd
 - assertVisible: "Sort by Hazard rating"

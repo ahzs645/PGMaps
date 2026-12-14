@@ -1,0 +1,49 @@
+# Start on the map. Compare a catalogue opened from the header and from Maps.
+appId: com.pgmaps.mobile.dev
+---
+- openLink: "pgmaps-field-dev://map/projects"
+- extendedWaitUntil:
+    visible: Search names and details
+    timeout: 30000
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
+- assertVisible: Search maps and places
+- setOrientation: PORTRAIT
+- tapOn:
+    point: 50%,9%
+- assertVisible: Search names and details
+- assertVisible:
+    id: BackButton
+- waitForAnimationToEnd
+- takeScreenshot: fromHeader
+- swipe:
+    start: 1%,39%
+    end: 17%,39%
+    duration: 800
+- waitForAnimationToEnd
+- assertVisible: Search names and details
+- swipe:
+    start: 1%,43%
+    end: 87%,43%
+    duration: 1250
+- waitForAnimationToEnd
+- takeScreenshot: backToMap
+- assertVisible: Search maps and places
+- assertNotVisible: Find a map
+- tapOn:
+    point: 50%,9%
+- assertVisible: Search names and details
+- tapOn:
+    id: BackButton
+- assertVisible: Search maps and places
+- assertNotVisible: Find a map
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- tapOn:
+    id: mode-projects
+- assertVisible: Search names and details
+- tapOn:
+    id: BackButton
+- assertVisible: Find a map
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card

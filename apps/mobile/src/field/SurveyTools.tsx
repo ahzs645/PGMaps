@@ -6,6 +6,8 @@ import { FieldGroup, ListItem, Text } from '@expo/ui'
 import * as Sharing from 'expo-sharing'
 import type { AppState } from '../storage/state'
 import { deletePhoto, writeExport } from '../storage/expoStorage'
+import { RoundMenu } from '../components/MapChrome'
+import type { MapAction } from '@/lib/mapApps/controls'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { Tracking } from '../location/Tracking'
@@ -139,6 +141,42 @@ export function surveyHint(s: Survey, tracking: boolean) {
     ? 'Tap the map to add points · ' + labels[s.kind]
     : description(s) + ' · ' + s.points.length + ' points'
 }
+export function MeasureMenu({
+  tools,
+  create,
+  advanced,
+  tracking,
+}: {
+  tools: ReturnType<typeof useSurvey>
+  create(action: MapAction): void
+  advanced(): void
+  tracking: boolean
+}) {
+  return (
+    <RoundMenu
+      symbol="measure"
+      id="measure-menu"
+      title="Measurements"
+      actions={[
+        { id: 'draw-line', label: 'Draw a line', icon: 'line', onPress: () => create('line') },
+        { id: 'draw-area', label: 'Draw a polygon', icon: 'polygon', onPress: () => create('polygon') },
+        {
+          id: 'snap-vertices',
+          label: 'Snap to vertices (5 m)',
+          selected: tools.snap,
+          onPress: () => tools.enable(!tools.snap),
+        },
+        {
+          id: 'measure-options',
+          label: tracking ? 'Manage GPS track' : 'GPS and saved measurements',
+          icon: 'settings',
+          onPress: advanced,
+        },
+      ]}
+    />
+  )
+}
+
 export function SurveyTools({
   visible,
   close,
@@ -174,15 +212,6 @@ export function SurveyTools({
   return (
     <Sheet visible={visible} title="Measurements" onClose={close}>
       <FieldGroup.Section>
-        <ListItem testID="draw-line" onPress={() => begin('line')}>
-          Draw a line
-        </ListItem>
-        <ListItem testID="draw-area" onPress={() => begin('polygon')}>
-          Draw a polygon
-        </ListItem>
-        <ListItem onPress={() => tools.enable(!tools.snap)}>
-          {tools.snap ? 'Snap to saved vertices within 5 m · On' : 'Snap to saved vertices within 5 m · Off'}
-        </ListItem>
         <ListItem testID="record-track" onPress={canTrack && !tracking.session ? () => begin('track') : undefined}>
           Record a GPS track
         </ListItem>

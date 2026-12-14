@@ -1,10 +1,11 @@
-import { Column, FieldGroup, Picker, Row, Spacer } from '@expo/ui'
+import { TableSources } from './TableSources'
+import { Column, FieldGroup } from '@expo/ui'
 import { ResultGrid } from './ResultGrid'
 import { Supporting } from '../../components/native/Supporting'
 import type { SheetProps } from '../../components/native/Sheet.types'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, useWindowDimensions } from 'react-native'
-import type { ViewportBounds } from '@/lib/featureBounds'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Sharing from 'expo-sharing'
 import { resultCsv, resultWorkbook } from './tableExport'
 import { ColumnOptions, ColumnSummary, tablePages } from './TableOptions'
@@ -16,6 +17,8 @@ import {
   type TableLayout,
   resultTable,
   tableInView,
+  tableSources,
+  type TableSource,
   tableSelection,
   type ResultSort,
   type ResultRow,
@@ -33,51 +36,43 @@ const scopes = [
 export function useResultTable(w: Workspace, query: string) {
   const visible = w.panel === 'table'
   const { width, height } = useWindowDimensions()
-  const wide = width > height && width >= 640
+  const { presentation } = w
+  const anchor = useRef({ row: 0, field: 1 })
+  const compactPanel = !!presentation.sideWidth && height < 540
+  const safe = useSafeAreaInsets()
+  // Keep filters out of the navigation bar. iOS adds a second glass surround there.
+  const wide = !presentation.sideWidth && width > height && width - safe.left - safe.right >= 640
   const [scope, setScope] = useState<'all' | 'visible'>('all')
-  const [bounds, setBounds] = useState<ViewportBounds>()
-  const currentView = w.currentView
-  const [layer, choose] = useState('')
+  const bounds = w.tableBounds
+  const [source, choose] = useState<Pick<TableSource, 'kind' | 'label'>>()
   const [sort, setSort] = useState<ResultSort>()
   const [section, changeSection] = useState<(typeof tablePages)[number]['value']>('rows')
   const [saving, setSaving] = useState(false)
   const [sharing, setSharing] = useState<'csv' | 'xlsx'>()
   useEffect(() => {
-    choose('')
+    anchor.current = { row: 0, field: 1 }
+    choose(undefined)
     setSort(undefined)
     changeSection('rows')
     setScope('all')
-    setBounds(undefined)
-    if (!visible) return
-    // Snapshot the map the user opened the table from. Rotation can change
-    // the hidden map's bounds but must not change the records being reviewed.
-    let active = true
-    void currentView()
-      ?.then(({ bounds }) => {
-        if (active) setBounds(bounds)
-      })
-      .catch(() => {
-        // The map may not be ready. All results remain usable.
-      })
-    return () => {
-      active = false
-    }
-  }, [visible, w.app.id, w.offline?.id, currentView])
+  }, [presentation.reading, w.app.id, w.offline?.id])
   const all = useMemo(
-    () => (visible ? resultTable(w.results, w.toolInputs.places, w.colours) : emptyTable),
-    [visible, w.results, w.toolInputs.places, w.colours],
+    () => (presentation.reading ? resultTable(w.results, w.toolInputs.places, w.colours) : emptyTable),
+    [presentation.reading, w.results, w.toolInputs.places, w.colours],
   )
   const located = useMemo(() => all.rows.some((row) => row.place.geometry), [all])
   const inView = scope === 'visible' && located
   const table = useMemo(() => (inView && bounds ? tableInView(all, bounds) : all), [all, bounds, inView])
-  const currentLayer = table.layers.includes(layer) ? layer : ''
+  const sources = useMemo(() => tableSources(table, w.colours), [table, w.colours])
+  const selected = sources.find((s) => s.kind === source?.kind && s.label === source.label)
+  const currentLayer = selected?.kind === 'layer' ? selected.label : ''
   const layout = w.tableLayout(currentLayer) ?? allColumns
   const columns = useMemo(() => displayedColumns(table, layout), [table, layout])
   const searching = !!query.trim()
   const index = useMemo(() => (searching ? resultSearchIndex(table, columns) : undefined), [searching, table, columns])
   const rows = useMemo(
-    () => tableSelection(table, query, currentLayer, sort, columns, index),
-    [table, query, currentLayer, sort, columns, index],
+    () => tableSelection(table, query, selected ?? '', sort, columns, index),
+    [table, query, selected, sort, columns, index],
   )
   async function save(layout: TableLayout) {
     if (saving) return
@@ -94,9 +89,7 @@ export function useResultTable(w: Workspace, query: string) {
   if (!visible) return
   const period = w.colours?.period || (w.colours?.bands ? w.colours.subtitle : '')
   function select(row: ResultRow) {
-    const guide = row.place.project && w.tools?.find((t) => t.accepts?.(row.place))
-    if (guide) w.openTool(guide, row.place)
-    else w.inspect(row.place)
+    w.selectResult(row.place)
   }
   async function share(format: 'csv' | 'xlsx') {
     if (sharing || !rows.length) return
@@ -108,7 +101,7 @@ export function useResultTable(w: Workspace, query: string) {
         ? await resultWorkbook(
             rows,
             columns,
-            currentLayer || w.app.title,
+            selected?.label || w.app.title,
             () => new Promise((resolve) => setTimeout(resolve, 0)),
           )
         : resultCsv(rows, columns)
@@ -128,7 +121,29 @@ export function useResultTable(w: Workspace, query: string) {
   const menu: SheetProps['menu'] = {
     label: 'Table options',
     items: [
+      ...(compactPanel
+        ? tablePages
+            .filter((page) => page.value !== section)
+            .map((page) => ({ label: page.label, onPress: () => changeSection(page.value) }))
+        : []),
+      ...(presentation.canSplit
+        ? [
+            {
+              label: presentation.sideWidth ? 'Full-width table' : 'Show beside map',
+              onPress: presentation.toggleSplit,
+            },
+          ]
+        : []),
       { label: 'Results', onPress: () => w.setPanel('results') },
+      ...(located
+        ? [
+            {
+              label: 'Fit rows on map',
+              onPress: () => w.fitResults(rows.map((row) => row.place)),
+              disabled: !rows.some((row) => row.place.geometry),
+            },
+          ]
+        : []),
       { label: 'Share CSV', onPress: () => share('csv'), disabled: !!sharing || !rows.length },
       { label: 'Share Excel', onPress: () => share('xlsx'), disabled: !!sharing || !rows.length },
     ],
@@ -143,53 +158,53 @@ export function useResultTable(w: Workspace, query: string) {
       onChange={changeSection}
     />
   )
+  const title = selected?.label ?? (table.layers.length === 1 ? table.layers[0] : 'All layers')
+  const titleContent = (
+    <TableSources
+      options={sources}
+      selected={selected}
+      title={table.layers.length === 1 ? table.layers[0] : 'All layers'}
+      metric={w.colours?.title}
+      status={status}
+      total={table.rows.length}
+      visibleOnly={located && bounds ? inView : undefined}
+      onScope={(on) => setScope(on ? 'visible' : 'all')}
+      select={(next) => {
+        if (selected === next) return
+        setSort(undefined)
+        anchor.current = { row: 0, field: 1 }
+        choose(next ? { kind: next.kind, label: next.label } : undefined)
+      }}
+    />
+  )
+  const searchAccessory = (
+    <>
+      {located && bounds ? (
+        <Column style={{ width: Math.min(156, Math.round((presentation.sideWidth || width) * 0.41)) }}>
+          <SegmentedPicker<'all' | 'visible'> label="Map extent" value={scope} options={scopes} onChange={setScope} />
+        </Column>
+      ) : null}
+      {wide ? <Column style={{ width: 280 }}>{sections}</Column> : null}
+    </>
+  )
   const content = (
     <>
-      <Column spacing={8} style={{ paddingHorizontal: 16, paddingVertical: wide ? 4 : 8 }}>
-        <Row spacing={12} alignment="center">
-          {located && bounds ? (
-            <Column style={{ width: 156 }}>
-              <SegmentedPicker<'all' | 'visible'>
-                label="Map extent"
-                value={scope}
-                options={scopes}
-                onChange={setScope}
-              />
-            </Column>
-          ) : null}
-          {wide ? <Column style={{ width: 280 }}>{sections}</Column> : null}
-          <Spacer />
-          <Column alignment="end">
-            <Supporting>{status}</Supporting>
-            {period ? <Supporting>{period}</Supporting> : null}
-          </Column>
-        </Row>
-        {wide ? null : sections}
-        {table.layers.length > 1 ? (
-          <Picker
-            accessibilityLabel="Table layer"
-            selectedValue={currentLayer}
-            onValueChange={(value: string) => {
-              setSort(undefined)
-              choose(value)
-            }}
-          >
-            <Picker.Item label="All layers" value="" />
-            {table.layers.map((item) => (
-              <Picker.Item key={item} label={item} value={item} />
-            ))}
-          </Picker>
-        ) : null}
-      </Column>
+      {!compactPanel && !wide ? (
+        <Column spacing={8} style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+          {sections}
+          {period && presentation.expanded ? <Supporting>{period}</Supporting> : null}
+        </Column>
+      ) : null}
       {section === 'rows' ? (
         <ResultGrid
+          anchor={anchor}
           rows={rows}
           columns={columns}
           sort={sort}
           onSort={setSort}
           onSelect={select}
           emptyMessage={
-            inView && !table.rows.length
+            inView && !searching
               ? 'No records in this map view. Choose All to see every result.'
               : 'No matching records'
           }
@@ -205,5 +220,5 @@ export function useResultTable(w: Workspace, query: string) {
       )}
     </>
   )
-  return { menu, content }
+  return { menu, title, titleContent, searchAccessory, content }
 }

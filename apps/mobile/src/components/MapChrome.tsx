@@ -6,6 +6,9 @@
  * The primary action carries the app's tint; the two camera controls are round buttons at the
  * right edge, where a thumb reaches them, as the platforms' own map apps place theirs.
  */
+import { Host, RNHostView } from '@expo/ui'
+import { MapEntry } from './native/MapEntry'
+import type { MapEntryProps } from './native/MapEntry.types'
 import { usePreview } from '../dev/usePreview'
 import { ActivityIndicator } from 'react-native'
 import { SymbolView, type SymbolViewProps } from 'expo-symbols'
@@ -16,7 +19,11 @@ import { useTheme } from './theme'
 
 type SymbolName = SymbolViewProps['name']
 
+export const mapControlInset = 12
+
 const SYMBOLS = {
+  search: { ios: 'magnifyingglass', android: 'search' },
+  info: { ios: 'info.circle', android: 'info' },
   table: { ios: 'tablecells', android: 'table_chart' },
   layers: { ios: 'square.3.layers.3d', android: 'layers' },
   retry: { ios: 'arrow.clockwise', android: 'refresh' },
@@ -29,6 +36,7 @@ const SYMBOLS = {
   place: { ios: 'mappin.and.ellipse', android: 'pin_drop' },
   cancel: { ios: 'xmark', android: 'close' },
   list: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  examples: { ios: 'books.vertical', android: 'menu_book' },
   dining: { ios: 'fork.knife', android: 'restaurant' },
   area: { ios: 'viewfinder', android: 'center_focus_strong' },
   centre: { ios: 'location.fill', android: 'my_location' },
@@ -95,6 +103,28 @@ export function PositionLine(props: { text: string }) {
         {props.text}
       </Text>
     </Glass>
+  )
+}
+
+export function RoundMenu({
+  symbol,
+  title,
+  id,
+  actions,
+}: Pick<MapEntryProps, 'title' | 'id' | 'actions'> & { symbol: keyof typeof SYMBOLS }) {
+  const theme = useTheme()
+  return (
+    <Host matchContents>
+      <MapEntry title={title} id={id} actions={actions}>
+        <RNHostView matchContents>
+          <View pointerEvents="none">
+            <Glass style={styles.round}>
+              <Symbol name={SYMBOLS[symbol]} color={theme.label} />
+            </Glass>
+          </View>
+        </RNHostView>
+      </MapEntry>
+    </Host>
   )
 }
 

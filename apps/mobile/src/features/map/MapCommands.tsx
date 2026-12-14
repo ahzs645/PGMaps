@@ -1,3 +1,6 @@
+import { BoundaryControls } from '../../maps/BoundaryControls'
+import { LegendDisplay } from '../../maps/Legend'
+import { BareRow } from '../../components/native/BareRow'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Image, View } from 'react-native'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -153,13 +156,16 @@ export function LayersSheet({
       {settings ? (
         <>
           {appearance}
+          <LegendDisplay w={w} />
           <FieldGroup.Section title="App appearance">
-            <SegmentedPicker
-              label="App appearance"
-              options={mapAppearances}
-              value={prefs.appAppearance ?? 'system'}
-              onChange={(appAppearance) => change({ appAppearance })}
-            />
+            <BareRow>
+              <SegmentedPicker
+                label="App appearance"
+                options={mapAppearances}
+                value={prefs.appAppearance ?? 'system'}
+                onChange={(appAppearance) => change({ appAppearance })}
+              />
+            </BareRow>
           </FieldGroup.Section>
           <FieldGroup.Section title="Accent colour">
             {accents.map(({ value, label, light, dark: night }) => (
@@ -225,6 +231,7 @@ export function LayersSheet({
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
+          <BoundaryControls w={w} />
           <FieldGroup.Section title="Show on map">
             <ListItem onPress={toggleNotes} trailing={check(showNotes)}>
               Field notes and photos

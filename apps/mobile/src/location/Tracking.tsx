@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Alert, AppState as Life } from 'react-native'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Input } from '../field/Fields'
-import { surveyId } from '../field/survey'
+import { pointLimit, surveyId } from '../field/survey'
 import type { AppState } from '../storage/state'
-import { progress, registered, clearRoute, startRoute, finishRoute, stopRoute } from './background'
+import { recoverInterrupted, progress, registered, clearRoute, startRoute, finishRoute, stopRoute } from './background'
 import { receiverFix } from './receiver'
 import type { Fix } from './useLocation'
 
 type Update = (edit: (s: AppState) => AppState) => Promise<void>
 export function useTracking(update: Update) {
   const [session, set] = useState<ReturnType<typeof progress>>(null)
+  const working = useRef(false)
   const [busy, lock] = useState(false)
   const [endpoint, connect] = useState('')
   const [status, report] = useState('')
@@ -53,10 +54,11 @@ export function useTracking(update: Update) {
     async function refresh() {
       try {
         const running = await registered()
-        if (!active) return
+        if (!active || working.current) return
+        if (!running) recoverInterrupted()
         const route = progress()
-        set(route && !running ? { ...route, stopped: 1 } : route)
-        if (running && !route) await stopRoute()
+        set(route)
+        if (running && (!route || route.stopped)) await stopRoute()
       } catch (e) {
         if (active) fail(String(e))
       }
@@ -78,7 +80,8 @@ export function useTracking(update: Update) {
     }
   }, [session?.id, session?.stopped])
   async function run(action: () => Promise<void>) {
-    if (busy) return
+    if (working.current) return
+    working.current = true
     lock(true)
     try {
       await action()
@@ -86,8 +89,13 @@ export function useTracking(update: Update) {
     } catch (e) {
       Alert.alert('Background track', String(e))
     } finally {
+      working.current = false
       lock(false)
-      set(progress())
+      try {
+        set(progress())
+      } catch (e) {
+        fail(String(e))
+      }
     }
   }
   return {
@@ -102,16 +110,18 @@ export function useTracking(update: Update) {
       connect(url)
     },
     start: () => void run(startRoute),
+    pause: () => void run(stopRoute),
+    resume: () => void run(() => startRoute(true)),
     clear: () => void run(clearRoute),
     finish: () =>
       void run(async () => {
-        const survey = await finishRoute()
+        const tracks = await finishRoute()
         await update((s) => ({
           ...s,
-          surveys: [survey, ...(s.surveys ?? []).filter((v) => surveyId(v) !== survey.id)],
+          surveys: [...tracks, ...(s.surveys ?? []).filter((v) => !tracks.some((track) => surveyId(v) === track.id))],
         }))
         await clearRoute()
-        Alert.alert('Track saved', survey.points.length + ' fixes saved in Field notes.')
+        Alert.alert('Track saved', tracks.reduce((n, s) => n + s.points.length, 0) + ' fixes saved in Field notes.')
       }),
   }
 }
@@ -123,9 +133,51 @@ export function Tracking({ tracking: t }: { tracking: ReturnType<typeof useTrack
         {t.issue ? <Text>{t.issue}</Text> : null}
         {t.session ? (
           <>
-            <Text>{(t.session.stopped ? 'Stopped' : 'Recording') + ' · ' + t.session.count + ' fixes'}</Text>
+            <Text>{(t.session.stopped ? 'Paused' : 'Recording') + ' · ' + t.session.count + ' fixes'}</Text>
             {t.session.problem ? <Text>{t.session.problem}</Text> : null}
-            <ListItem testID="stop-background" onPress={t.busy ? undefined : t.finish}>
+            <Text>
+              {t.session.duration +
+                ' active · ' +
+                (t.session.km >= 1 ? t.session.km.toFixed(2) + ' km' : Math.round(t.session.km * 1000) + ' m')}
+            </Text>
+            <Text>
+              {t.session.last
+                ? 'Last fix ' +
+                  new Date(t.session.last.t).toLocaleTimeString() +
+                  ' · ±' +
+                  Math.round(t.session.last.accuracy) +
+                  ' m'
+                : 'Waiting for an accurate position'}
+            </Text>
+            {t.session.stopped ? (
+              t.session.count < pointLimit ? (
+                <ListItem testID="resume-background" onPress={t.busy ? undefined : t.resume}>
+                  Resume recording
+                </ListItem>
+              ) : (
+                <Text>Recording limit reached. Save this track to start another.</Text>
+              )
+            ) : (
+              <ListItem testID="pause-background" onPress={t.busy ? undefined : t.pause}>
+                Pause recording
+              </ListItem>
+            )}
+            <Text>Pauses separate the track into sections. A section needs two fixes to save.</Text>
+            <ListItem
+              testID="stop-background"
+              onPress={
+                t.busy
+                  ? undefined
+                  : t.session.isolated && t.session.tracks.length
+                    ? () =>
+                        Alert.alert(
+                          'Save complete sections?',
+                          'Isolated fixes cannot form a line and will be left out.',
+                          [{ text: 'Cancel' }, { text: 'Save sections', onPress: t.finish }],
+                        )
+                    : t.finish
+              }
+            >
               Stop and save track
             </ListItem>
             <ListItem

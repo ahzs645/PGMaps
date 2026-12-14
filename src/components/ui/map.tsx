@@ -8,6 +8,7 @@ import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from '
 import { MapExtras } from './map-extras'
 import { Map as ToolkitMap, type MapProps as ToolkitMapProps, type MapRef } from '@pgmaps/geo-toolkit/map/map'
 export * from '@pgmaps/geo-toolkit/map/map'
+export { MapScaleBar } from './map-scale-bar'
 
 export type MapProps = ToolkitMapProps & {
   /**

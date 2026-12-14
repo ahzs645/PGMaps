@@ -2,9 +2,10 @@
  * The BCER wells read for the map's tab, kept free of React and the DOM so the tab's state atom
  * (`state/bcer.ts`) can call it. The files are BCER Data Viewer exports (`src/lib/bcer/`).
  */
+import { wellOrientation, type BcerOrientation } from '@/lib/mapApps/wellLegend'
 import { MONTH_SHORT_NAMES } from '@/lib/format'
 
-export type BcerOrientation = 'horizontal' | 'vertical'
+export type { BcerOrientation }
 export type BcerOrientationFilter = 'all' | BcerOrientation
 export type BcerProductionFilter = 'all' | 'producing'
 
@@ -78,9 +79,7 @@ export function formatYearMonth(value: number | null | undefined): string {
 }
 
 export function toFeature(well: BcerWellRecord): BcerWellFeature {
-  const orientation: BcerOrientation = (well.orientation ?? '').toUpperCase().startsWith('H')
-    ? 'horizontal'
-    : 'vertical'
+  const orientation = wellOrientation(well.orientation)
   const gas5Yr = Number.isFinite(well.gasProd5Yr) ? well.gasProd5Yr : 0
   return {
     type: 'Feature',

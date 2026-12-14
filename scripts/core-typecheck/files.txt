@@ -653,6 +653,9 @@ src/maps/nechako/state/catalogue.ts
 # modules (docs/state-atoms.md), leaving out their web bindings (`state/web.ts`), and the pure
 # control history the state atom holds.
 src/maps/scorebuilder/lib/controlHistory.ts
+src/maps/scorebuilder/lib/recipeCatalogue.ts
+src/maps/scorebuilder/lib/scoreScale.ts
+src/maps/scorebuilder/lib/visibleRankings.ts
 src/maps/scorebuilder/state/controls.ts
 src/maps/scorebuilder/state/reads.ts
 

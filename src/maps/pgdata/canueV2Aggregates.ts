@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { collectTimelineValues, resolveBoundaryTimelineScale, type CanueColorScale } from './canue/timelineScale'
 import type { CanueVariableSelection } from './canueV2'
 
-const CANUE_V2_AGGREGATES_BASE_URL = 'https://data.map.ahmad.sh/canue/aggregates-v2'
+import { CANUE_V2_AGGREGATES_BASE_URL } from '@/lib/mapApps/defaults'
 
 type BoundaryGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
 type BoundaryCollection = GeoJSON.FeatureCollection<BoundaryGeometry>

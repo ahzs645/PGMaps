@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PG_DATA_TABS } from '@/maps/pgdata/pgDataTabs'
 import { MISC_TABS } from '@/maps/pgdata/miscDataTabs'
 import { SCORE_LABS } from '@/maps/scorebuilder/lib/labs'
-import { MAP_APPS, appAtPath, mapApp } from './catalogue'
+import { MAP_APPS, appAtPath, findMaps, mapApp, mapLabel } from './catalogue'
 import { phoneLink, readCamera, readPhoneLink, webPath } from './links'
 import { resolveDataPath } from '../resolveDataPath'
 
@@ -28,6 +28,15 @@ describe('public map destinations', () => {
     expect(appAtPath(url.pathname, url.search)?.id).toBe(id)
     expect(readCamera(url.search)).toEqual(camera)
     expect(readPhoneLink(phoneLink({ id, camera }))).toEqual({ id, camera })
+  })
+  it('finds all destinations by name, web tab and tool', () => {
+    for (const app of MAP_APPS) {
+      expect(findMaps(app.title)).toContain(app)
+      expect(findMaps(mapLabel(app))).toContain(app)
+    }
+    expect(findMaps('  restaurant ')).toContain(mapApp('food'))
+    expect(findMaps('spinner').map((a) => a.id)).toEqual(['explorer', 'food'])
+    expect(findMaps('story maps')).toContain(mapApp('projects'))
   })
   it('only hands off known destinations and valid views', () => {
     expect(readPhoneLink('pgmaps-field://map/file?path=/private')).toBeUndefined()

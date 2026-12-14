@@ -7,6 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'http'
 import { aqmapApiPlugin } from './src/maps/aqmap/server/aqmapApiPlugin'
 import { remediationDevDataPlugin } from './scripts/remediation-dev-data'
 import { waterTempDevDataPlugin } from './scripts/water-temp-dev-data'
+import { sourceRevisions } from './scripts/source-revisions-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
 
 // Local review only: restricted EDI caches never enter public/ or the build.
@@ -89,6 +90,7 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? '/',
   plugins: [
     react(),
+    sourceRevisions(),
     webUpdateNotice({
       versionType: 'git_commit_hash',
       checkInterval: 5 * 60 * 1000,

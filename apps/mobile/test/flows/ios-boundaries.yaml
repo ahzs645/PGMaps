@@ -1,0 +1,42 @@
+# Start from an online map with the compact key.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/census?lng=-122.75&lat=53.915&z=11"
+- extendedWaitUntil:
+    visible: "Map legend, Population density.*"
+    timeout: 35000
+- tapOn:
+    id: open-legend
+- tapOn:
+    id: boundary-level
+- waitForAnimationToEnd
+- takeScreenshot: geography
+- tapOn: Census tracts
+- assertVisible: "Find and zoom to an area"
+- tapOn: Close
+- assertVisible: ".*23 results.*"
+- takeScreenshot: tracts
+- openLink: "pgmaps-field-dev://map/air?lng=-122.75&lat=53.915&z=11"
+- extendedWaitUntil:
+    visible: "Map legend, Monitoring networks.*"
+    timeout: 35000
+- tapOn:
+    id: open-legend
+- tapOn:
+    id: boundary-level
+- tapOn: Communities
+- extendedWaitUntil:
+    visible: "Total sensors.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: sensors
+- tapOn: "Find and zoom to an area"
+- scrollUntilVisible:
+    element:
+      id: pick-0
+    direction: DOWN
+- tapOn:
+    id: pick-0
+- waitForAnimationToEnd
+- takeScreenshot: zoomed

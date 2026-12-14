@@ -4,6 +4,13 @@ appId: com.pgmaps.mobile.dev
 - tapOn: "Map table"
 - assertVisible: "Sort by Violations"
 - assertVisible: "Sort by Critical"
+- waitForAnimationToEnd
+- takeScreenshot: sheet
+- swipe:
+    start: 50%,48%
+    end: 50%,8%
+    duration: 530
+- waitForAnimationToEnd
 - takeScreenshot: defaultRows
 - tapOn: "Sort by Violations"
 - tapOn: "Sort by Violations"
@@ -46,10 +53,11 @@ appId: com.pgmaps.mobile.dev
     id: "show-column-critical"
 - tapOn: "Rows"
 - waitForAnimationToEnd
+- assertVisible: "Sort by Name"
+- assertVisible: "Sort by Hazard rating"
+- takeScreenshot: restoredColumns
 - tapOn:
     id: "table-row-0"
-- assertVisible: "Results"
-- tapOn: "Results"
 - assertVisible: "Table"
 - tapOn: "Table"
 - assertVisible: "Sort by Name"

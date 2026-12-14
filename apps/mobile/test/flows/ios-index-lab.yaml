@@ -1,0 +1,52 @@
+# Use the online catalogue and a clean development profile. The edit stays unsaved.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: 'pgmaps-field-dev://map/index'
+- extendedWaitUntil:
+    visible: Browse examples
+    timeout: 30000
+- tapOn: Browse examples
+- extendedWaitUntil:
+    visible: 'Index Lab examples.*'
+    timeout: 20000
+- assertNotVisible: Table
+- tapOn: Search names and details
+- inputText: 'community sensor gaps'
+- extendedWaitUntil:
+    visible: 'Community Sensor Gaps.*'
+    timeout: 22000
+- waitForAnimationToEnd
+- tapOn:
+    id: result-0
+- extendedWaitUntil:
+    visible:
+      id: edit-model
+    timeout: 30000
+- assertVisible: '.*32 of 135 areas.*'
+- waitForAnimationToEnd
+- takeScreenshot: overview
+- tapOn:
+    id: edit-model
+- extendedWaitUntil:
+    visible:
+      id: coverage-filter
+    timeout: 12000
+- tapOn:
+    id: coverage-filter
+- assertVisible: '.*135 of 135 areas.*'
+- tapOn:
+    id: coverage-filter
+- assertVisible: '.*32 of 135 areas.*'
+- waitForAnimationToEnd
+- takeScreenshot: editor
+- scrollUntilVisible:
+    element:
+      id: increase-weight
+    direction: DOWN
+- tapOn:
+    id: increase-weight
+- scrollUntilVisible:
+    element: 'Edited.*'
+    direction: UP
+- assertVisible: 'Edited.*'

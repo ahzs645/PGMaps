@@ -1,4 +1,23 @@
 import proj4 from 'proj4'
+import { validPoint } from './sheets'
+import type { ObservationDraft } from '../observations/model'
+
+export type Position = Pick<ObservationDraft, 'coordinate' | 'source' | 'accuracyM'>
+export type CoordinateInput = { latitude: string; longitude: string }
+
+export function positionFromInput(original: Position, edit?: CoordinateInput): Position | undefined {
+  if (!edit) return original
+  const decimal = (s: string) => {
+    const value = s.trim().replace(',', '.').replace('−', '-')
+    return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : NaN
+  }
+  const lng = decimal(edit.longitude),
+    lat = decimal(edit.latitude)
+  if (lng === original.coordinate[0] && lat === original.coordinate[1]) return original
+  const coordinate = [lng, lat].map((n) => Math.round(n * 1e7) / 1e7)
+  if (!validPoint(coordinate)) return
+  return { coordinate, source: 'map' }
+}
 
 // Show the hemisphere explicitly. These are WGS84 coordinates, not a transformation to a survey grid.
 export function gridLabel([lon, lat]: readonly number[]) {

@@ -1,3 +1,5 @@
+import { scoreScale } from '@/maps/scorebuilder/lib/scoreScale'
+import { summarizeScores } from '@/maps/scorebuilder/lib/scoreSummaries'
 import { indexPaint } from '@/lib/mapApps/projectScene'
 import { toByteArray } from 'base64-js'
 import { gunzipSync, strFromU8 } from 'fflate'
@@ -100,10 +102,19 @@ export function computeScores(model: Model, edits = baseEdits) {
   }
 }
 export type Results = ReturnType<typeof computeScores>
-export function scoreMap(scores: Results, fc: GeoJSON.FeatureCollection, id: string) {
+export function scoreMap(scores: Results, fc: GeoJSON.FeatureCollection, id: string, model: Model) {
+  const { paletteProfile, settings } = model
+  const scale = scoreScale(paletteProfile, settings, summarizeScores(scores))
+  const legend = paletteProfile.colors.map((color, i) => ({
+    color,
+    label: scale.binned
+      ? i * 20 + '–' + (i + 1) * 20
+      : String(Math.round(scale.min + ((scale.max - scale.min) * i) / (paletteProfile.colors.length - 1))),
+  }))
+
   const byId = new Map(scores.map((s) => [s.region.id.split(':').at(-1), s]))
   let matched = 0
-  const readings: Record<string, { score: number; detail: string }> = {}
+  const readings: Record<string, { score: number; detail: string; color: string }> = {}
   for (const f of fc.features) {
     const key = String(f.properties?.[id])
     const match = byId.get(key)
@@ -111,8 +122,10 @@ export function scoreMap(scores: Results, fc: GeoJSON.FeatureCollection, id: str
     matched++
     const detail =
       'Rank ' + match.rank + ' of ' + scores.length + ' · ' + Math.round(100 * match.dataCoverageScore) + '% coverage'
-    readings[key] = { score: match.score, detail }
+    readings[key] = { score: match.score, detail, color: scale.color(match.score) }
   }
-  if (!matched) throw Error('These boundaries no longer match the index. Open the updated project on the web.')
-  return { readings, fillColor: indexPaint(id, readings) }
+  if (scores.length && !matched)
+    throw Error('These boundaries no longer match the index. Open the updated project on the web.')
+  if (matched < fc.features.length) legend.push({ label: 'Unranked', color: '#94a3b8' })
+  return { readings, fillColor: indexPaint(id, readings), legend: matched ? legend : legend.slice(-1) }
 }

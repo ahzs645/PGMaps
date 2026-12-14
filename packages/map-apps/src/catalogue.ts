@@ -1,6 +1,8 @@
 import { foodApp } from './food-safety/definition'
 const transitApp = {
   id: 'transit',
+  tone: 'indigo',
+  keywords: 'bus',
   tools: [
     { id: 'transit', title: 'Departures', summary: 'Stop schedules, routes and favourites', snapshot: 'transit' },
   ],
@@ -11,6 +13,8 @@ const transitApp = {
 } as const
 const parksApp = {
   id: 'parks',
+  tone: 'green',
+  keywords: 'park boundaries trail surfaces hiking cycling playground',
   tools: [
     {
       id: 'parks',
@@ -23,12 +27,13 @@ const parksApp = {
   title: 'Parks & Trails',
   path: '/pgdata?tab=parks',
   topic: 'Around town',
-  summary: 'Park boundaries, trail surfaces and amenities',
+  summary: 'Parks, trails, and amenities',
 } as const
 /** One identity per destination, independent of icons, platform, and presentation order. */
 export const MAP_APPS = [
   {
     id: 'explorer',
+    tone: 'blue',
     tools: [...foodApp.tools, ...parksApp.tools, ...transitApp.tools],
     title: 'Explorer',
     path: '/explorer',
@@ -40,6 +45,8 @@ export const MAP_APPS = [
   transitApp,
   {
     id: 'ev',
+    tone: 'teal',
+    keywords: 'electric car charging',
     tools: [{ id: 'chargers', title: 'Charger filters', summary: 'Choose connectors and charging levels' }],
     title: 'EV Chargers',
     path: '/misc?tab=ev',
@@ -48,6 +55,8 @@ export const MAP_APPS = [
   },
   {
     id: 'projects',
+    tone: 'rose',
+    keywords: 'story maps',
     openResults: true,
     tools: [
       {
@@ -65,6 +74,8 @@ export const MAP_APPS = [
   },
   {
     id: 'air',
+    tone: 'sky',
+    keywords: 'air quality map pollution',
     tools: [
       {
         id: 'air',
@@ -81,6 +92,7 @@ export const MAP_APPS = [
   },
   {
     id: 'heatShade',
+    tone: 'orange',
     title: 'Heat & Shade',
     path: '/misc?tab=heatShade',
     topic: 'Environment',
@@ -88,6 +100,8 @@ export const MAP_APPS = [
   },
   {
     id: 'water',
+    tone: 'blue',
+    compactTitle: 'Water',
     title: 'Drinking water',
     path: '/misc?tab=water',
     topic: 'Environment',
@@ -95,6 +109,7 @@ export const MAP_APPS = [
   },
   {
     id: 'flood',
+    tone: 'indigo',
     title: 'Flood',
     path: '/misc?tab=flood',
     topic: 'Environment',
@@ -102,6 +117,7 @@ export const MAP_APPS = [
   },
   {
     id: 'drought',
+    tone: 'amber',
     tools: [{ id: 'drought', title: 'Basin history', summary: 'Compare levels by report date', preview: 'chart' }],
     title: 'Drought',
     path: '/misc?tab=drought',
@@ -110,6 +126,7 @@ export const MAP_APPS = [
   },
   {
     id: 'monitoring',
+    tone: 'teal',
     title: 'Monitoring',
     path: '/monitoring',
     topic: 'Environment',
@@ -117,6 +134,8 @@ export const MAP_APPS = [
   },
   {
     id: 'canue',
+    tone: 'violet',
+    keywords: 'air pollution exposure',
     tools: [
       { id: 'canue', title: 'Monthly air quality', summary: 'Explore PM2.5 and ozone across areas', preview: 'chart' },
     ],
@@ -127,6 +146,7 @@ export const MAP_APPS = [
   },
   {
     id: 'openLitterMap',
+    tone: 'green',
     title: 'Litter',
     path: '/misc?tab=openLitterMap',
     topic: 'Environment',
@@ -134,6 +154,8 @@ export const MAP_APPS = [
   },
   {
     id: 'census',
+    tone: 'blue',
+    keywords: 'census data demographics',
     tools: [
       { id: 'census', title: 'Compare areas', summary: 'Age groups, households and dwellings', preview: 'chart' },
     ],
@@ -144,6 +166,8 @@ export const MAP_APPS = [
   },
   {
     id: 'crime',
+    tone: 'rose',
+    compactTitle: 'Crime',
     tools: [
       {
         id: 'crime',
@@ -160,6 +184,7 @@ export const MAP_APPS = [
   },
   {
     id: 'walkability',
+    tone: 'green',
     title: 'Walkability',
     path: '/misc?tab=walkability',
     topic: 'Communities',
@@ -167,6 +192,9 @@ export const MAP_APPS = [
   },
   {
     id: 'network',
+    tone: 'violet',
+    compactTitle: 'Network',
+    keywords: 'cell towers',
     title: 'Network coverage',
     path: '/misc?tab=network',
     topic: 'Communities',
@@ -174,6 +202,8 @@ export const MAP_APPS = [
   },
   {
     id: 'icbc',
+    tone: 'orange',
+    compactTitle: 'ICBC',
     title: 'ICBC crashes',
     path: '/misc?tab=icbc',
     topic: 'Communities',
@@ -181,6 +211,8 @@ export const MAP_APPS = [
   },
   {
     id: 'wars',
+    tone: 'amber',
+    compactTitle: 'WARS',
     title: 'WARS wildlife collisions',
     path: '/misc?tab=wars',
     topic: 'Communities',
@@ -188,6 +220,9 @@ export const MAP_APPS = [
   },
   {
     id: 'assessment',
+    tone: 'indigo',
+    compactTitle: 'Assessment',
+    keywords: 'property values',
     title: 'BC Assessment',
     path: '/bc-assessment',
     topic: 'Land',
@@ -195,6 +230,8 @@ export const MAP_APPS = [
   },
   {
     id: 'parcelmap',
+    tone: 'teal',
+    keywords: 'property boundaries',
     search: false,
     title: 'ParcelMap',
     path: '/misc?tab=parcelmap',
@@ -203,6 +240,8 @@ export const MAP_APPS = [
   },
   {
     id: 'bcer',
+    tone: 'amber',
+    compactTitle: 'BCER',
     title: 'BCER wells',
     path: '/misc?tab=bcer',
     topic: 'Land',
@@ -210,6 +249,7 @@ export const MAP_APPS = [
   },
   {
     id: 'remediation',
+    tone: 'green',
     title: 'Remediation',
     path: '/misc?tab=remediation',
     topic: 'Land',
@@ -217,6 +257,7 @@ export const MAP_APPS = [
   },
   {
     id: 'index',
+    tone: 'violet',
     title: 'Index Lab',
     path: '/score-builder',
     topic: 'Labs',
@@ -224,6 +265,7 @@ export const MAP_APPS = [
   },
   {
     id: 'density',
+    tone: 'blue',
     title: 'Density Lab',
     path: '/density-lab',
     topic: 'Labs',
@@ -231,6 +273,7 @@ export const MAP_APPS = [
   },
   {
     id: 'correlate',
+    tone: 'indigo',
     title: 'Correlation Lab',
     path: '/correlation-lab',
     topic: 'Labs',
@@ -239,6 +282,10 @@ export const MAP_APPS = [
 ] as const
 
 export type MapApp = (typeof MAP_APPS)[number]
+export type MapTone = MapApp['tone']
+export function mapLabel(app: MapApp) {
+  return 'compactTitle' in app ? app.compactTitle : app.title
+}
 export type MapAppId = MapApp['id']
 export const MAP_TOPICS = [...new Set(MAP_APPS.map((app) => app.topic))]
 export function mapApp(id: MapAppId): MapApp {
@@ -276,8 +323,12 @@ export function searchable(app: MapApp) {
 export function findMaps(query: string) {
   const term = query.trim().toLowerCase()
   return MAP_APPS.filter((app) =>
-    [app.title, app.topic, app.summary, ...toolsFor(app).flatMap((t) => [t.title, t.summary])].some((value) =>
-      value.toLowerCase().includes(term),
-    ),
+    [
+      app.title,
+      app.topic,
+      app.summary,
+      'keywords' in app ? app.keywords : '',
+      ...toolsFor(app).flatMap((t) => [t.title, t.summary]),
+    ].some((value) => value.toLowerCase().includes(term)),
   )
 }

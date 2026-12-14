@@ -1,7 +1,7 @@
 import { accents, basemaps, imagery, mapActions, mapPreferences, reference, topographic } from '@/lib/mapApps/controls'
 import { countStyle, onlineStyle } from '../src/basemap/styles'
 import { transition } from '../src/navigation/routes'
-import { measureMapScale } from '../src/maps/mapScale'
+import { measureMapScale, scaleClearance } from '../src/maps/mapScale'
 
 import { describe, expect, it } from 'vitest'
 import { localStyle } from '@/lib/fieldNotes/streetStyle'
@@ -9,6 +9,42 @@ import { ONLINE_DARK_STYLE_URL, ONLINE_STYLE_URL, onlineStyleUrl, usesDarkMap } 
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 
 describe('map appearance', () => {
+  it('keeps the scale across launches and safely reads old settings', () => {
+    const scale = { unit: 'nautical', style: 'blocks' } as const
+    expect(parseAppState(serializeAppState({ ...EMPTY_STATE, scale })).scale).toEqual(scale)
+    expect(parseAppState(JSON.stringify({ ...EMPTY_STATE, scale: { unit: 'bad', style: 'blocks' } })).scale).toEqual({
+      unit: 'metric',
+      style: 'blocks',
+    })
+    expect(parseAppState(serializeAppState(EMPTY_STATE)).scale).toBeUndefined()
+  })
+
+  it('remembers the legend preference and a bounded list of known destinations', () => {
+    for (const legendMode of ['compact', 'expanded'] as const) {
+      const prefs = parseAppState(
+        serializeAppState({
+          ...EMPTY_STATE,
+          legendMode,
+          recentMaps: ['food', 'food', 'transit', 'parks', 'ev', 'crime', 'canue'],
+        }),
+      )
+      expect(prefs.legendMode).toBe(legendMode)
+      expect(prefs.recentMaps).toEqual(['food', 'transit', 'parks', 'ev', 'crime'])
+    }
+    expect(parseAppState(JSON.stringify({ ...EMPTY_STATE, legendMode: 'collapsed' })).legendMode).toBe('compact')
+    const legacy = parseAppState(
+      JSON.stringify({ ...EMPTY_STATE, legendMode: 'bad', recentMaps: ['', 42, 'food', 'bad'] }),
+    )
+    expect(legacy.legendMode).toBeUndefined()
+    expect(legacy.recentMaps).toEqual(['food'])
+  })
+  it('follows a table drag, stops at the tabs and returns to the resting height on cancellation', () => {
+    const clearance = (y?: number) => scaleClearance(844, 82, 394, y)
+    expect([undefined, 410, 510, 700, 770, 855, 600, 394, 45].map(clearance)).toEqual([
+      450, 434, 334, 144, 82, 82, 244, 450, 450,
+    ])
+    expect(scaleClearance(390, 92, 390)).toBe(92)
+  })
   it('uses the map midline and latitude for metric scale, hiding it at steep pitch', async () => {
     const project = (lat: number) => ({
       async unproject([x, y]: [number, number]): Promise<[number, number]> {

@@ -11,6 +11,7 @@ import {
   wheelSoundOptions,
   type WheelSound,
 } from '@/lib/mapApps/wheel'
+import { BareRow } from '../../../components/native/BareRow'
 import { SegmentedPicker } from '../../../components/native/SegmentedPicker'
 import { RowIcon, ROW_ICONS } from '../../../components/native/RowIcon'
 import { Supporting } from '../../../components/native/Supporting'
@@ -82,13 +83,15 @@ export function FoodSpinner(props: ToolProps) {
   return (
     <>
       <FieldGroup.Section>
-        <SegmentedPicker<(typeof sections)[number]['value']>
-          label="Food spinner view"
-          options={sections}
-          value={section}
-          disabled={spinning}
-          onChange={setSection}
-        />
+        <BareRow>
+          <SegmentedPicker<(typeof sections)[number]['value']>
+            label="Food spinner view"
+            options={sections}
+            value={section}
+            disabled={spinning}
+            onChange={setSection}
+          />
+        </BareRow>
       </FieldGroup.Section>
       {section === 'wheel' && entries.length ? (
         <Wheel
@@ -178,12 +181,14 @@ export function FoodSpinner(props: ToolProps) {
       {section === 'options' ? (
         <>
           <FieldGroup.Section title="Wheel sounds">
-            <SegmentedPicker<WheelSound>
-              label="Wheel sounds"
-              options={wheelSoundOptions}
-              value={sound}
-              onChange={chooseSound}
-            />
+            <BareRow>
+              <SegmentedPicker<WheelSound>
+                label="Wheel sounds"
+                options={wheelSoundOptions}
+                value={sound}
+                onChange={chooseSound}
+              />
+            </BareRow>
           </FieldGroup.Section>
           <FieldGroup.Section title="Wheel size">
             <Picker selectedValue={size} onValueChange={(v) => change(() => setSize(v))}>

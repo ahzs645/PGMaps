@@ -1,4 +1,4 @@
-import type { useNativeState } from '@expo/ui/swift-ui'
+import type { FilterSearchProps } from './FilterSearch.types'
 import type { ReactNode } from 'react'
 
 export type SheetAction = { label: string; onPress(): void; disabled?: boolean }
@@ -11,13 +11,28 @@ export type SheetAction = { label: string; onPress(): void; disabled?: boolean }
  */
 export interface SheetProps {
   visible: boolean
+  /** Tabs use the bottom bar. Standalone search still needs a way back. */
+  onPageScroll?(): void
+  page?: 'tab' | 'search' | 'subpage'
+  backTitle?: string
+  sideWidth?: number
+  peek?: { height: number; selected: boolean; minimized: boolean; stripHeight: number; onChange(): void }
+  onShare?: () => void
+  expanded?: boolean
+  onExpand?(expanded: boolean): void
+  onRest?(top: number): void
+  onDismiss?(): void
   title: string
+  titleContent?: ReactNode
+  searchAccessory?: ReactNode
+  /** Story reader with its own chapter heading directly beneath the toolbar. */
+  reader?: boolean
   /** The close button, and a drag down unless `locked`. */
   onClose(): void
   /** FieldGroup sections by default. A view with its own scrolling can opt out of the form. */
   children: ReactNode
-  /** A dedicated screen with its own scroll surface, e.g. a table. */
-  fullScreen?: boolean
+  /** Content such as a virtualized table owns the scroll surface instead of the form. */
+  ownsScroll?: boolean
   /** The sheet's one confirming action, placed where the platform puts it. */
   action?: SheetAction
   menu?: { label: string; items: SheetAction[] }
@@ -29,5 +44,5 @@ export interface SheetProps {
   /** Always full height, for a form with a keyboard; otherwise it rests at half and pulls up. */
   full?: boolean
   /** Search lives in the navigation area on iOS and above the results on Android. */
-  search?: { value: ReturnType<typeof useNativeState<string>>; prompt: string; onChange(text: string): void }
+  search?: Pick<FilterSearchProps, 'value' | 'prompt' | 'onChange' | 'hasText'>
 }

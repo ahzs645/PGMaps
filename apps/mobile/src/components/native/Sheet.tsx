@@ -1,10 +1,11 @@
-import { useWindowDimensions } from 'react-native'
-import { FullScreen } from './FullScreen'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { BareRow } from './BareRow'
+import { FilterSearch } from './FilterSearch'
+import { SidePanel } from './SidePanel'
 import { usePreview } from '../../dev/usePreview'
 import {
   VStack,
   ProgressView,
-  TextField,
   Text,
   HStack,
   BottomSheet,
@@ -19,20 +20,26 @@ import {
 } from '@expo/ui/swift-ui'
 import {
   font,
-  frame,
-  autocorrectionDisabled,
-  textFieldStyle,
   controlSize,
   disabled,
   accessibilityLabel,
   labelStyle,
   interactiveDismissDisabled,
   navigationBarTitleDisplayMode,
+  onGeometryChange,
+  padding,
+  fixedSize,
+  lineLimit,
+  minimumScaleFactor,
+  multilineTextAlignment,
   navigationTitle,
   presentationBackgroundInteraction,
   presentationDetents,
   presentationDragIndicator,
   scrollDismissesKeyboard,
+  buttonStyle,
+  scrollEdgeEffectStyle,
+  onScrollPhaseChange,
   searchable,
   listSectionSpacing,
   tint,
@@ -41,6 +48,8 @@ import { useTheme } from '../theme'
 import type { SheetProps } from './Sheet.types'
 
 export { useNativeState as useSheetSearch } from '@expo/ui/swift-ui'
+export const tableUsesSheet = true
+export const supportsPeek = true
 export type { SheetProps } from './Sheet.types'
 
 /**
@@ -49,118 +58,221 @@ export type { SheetProps } from './Sheet.types'
  * behind stays live, as the system's own map sheets leave theirs. SwiftUI moves the form clear of
  * the keyboard itself.
  */
-export function Sheet(props: SheetProps) {
+export function Sheet(next: SheetProps) {
+  // Keep the table and its detent until SwiftUI finishes sliding it out. Replacing
+  // it with an empty, full-height form during dismissal makes the table blink out.
+  const table = useRef<SheetProps | null>(null)
+  const [retained, retain] = useState(false)
+  useLayoutEffect(() => {
+    if (!next.visible) return
+    table.current = next.ownsScroll && !next.sideWidth ? next : null
+    // Leave the presenter mounted through the closing animation. A closed
+    // form should never build its list of native rows on map and tab changes.
+    retain(!next.page && !next.sideWidth)
+  }, [next])
+  const props = !next.visible && retained && table.current ? table.current : next
   const theme = useTheme()
   const preview = usePreview()
-  const { width, height } = useWindowDimensions()
-  const inlineSearch = props.fullScreen && width > height && width >= 640 ? props.search : undefined
+  if (!next.visible && !retained) return null
+  const search =
+    props.ownsScroll && props.search ? (
+      <HStack spacing={8} modifiers={[padding({ horizontal: 16, top: 4, bottom: 8 })]}>
+        <FilterSearch {...props.search} />
+        {props.searchAccessory}
+      </HStack>
+    ) : null
   const contentModifiers = [
     navigationTitle(props.title),
     navigationBarTitleDisplayMode('inline'),
-    ...(props.search && !inlineSearch
+    ...(props.search && !props.page && !props.ownsScroll
       ? [
           searchable(props.search.value, {
             placement: 'navigationBarDrawer',
             prompt: props.search.prompt,
-            onChange: props.search.onChange,
+            onChange: (text) => {
+              props.search?.onChange(text)
+            },
           }),
         ]
       : []),
   ]
-  const content = (
-    <NavigationStack>
-      <Toolbar>
-        {props.fullScreen ? (
-          <VStack spacing={0} modifiers={contentModifiers}>
-            {props.children}
-          </VStack>
-        ) : (
-          <Form modifiers={[...contentModifiers, scrollDismissesKeyboard('interactively'), listSectionSpacing(10)]}>
-            {props.children}
-          </Form>
-        )}
-        <Toolbar.Content>
-          {inlineSearch ? (
-            <ToolbarItem placement="principal">
-              <HStack spacing={16}>
-                <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
-                <TextField
-                  text={inlineSearch.value}
-                  placeholder={inlineSearch.prompt}
-                  onTextChange={inlineSearch.onChange}
-                  modifiers={[
-                    textFieldStyle('roundedBorder'),
-                    autocorrectionDisabled(),
-                    frame({ width: 224 }),
-                    accessibilityLabel(inlineSearch.prompt),
-                  ]}
-                />
-              </HStack>
-            </ToolbarItem>
-          ) : preview ? (
-            <ToolbarItem placement="principal">
-              <VStack spacing={0}>
-                <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
-                <HStack spacing={4}>
-                  <ProgressView modifiers={[controlSize('mini')]} />
-                  <Text modifiers={[font({ size: 11 })]}>Updating preview</Text>
-                </HStack>
-              </VStack>
-            </ToolbarItem>
+  const projectTitle = (
+    <Text
+      modifiers={[
+        font({ size: 15, weight: 'semibold' }),
+        multilineTextAlignment('center'),
+        lineLimit(2),
+        fixedSize({ horizontal: false, vertical: true }),
+        minimumScaleFactor(0.85),
+      ]}
+    >
+      {props.title}
+    </Text>
+  )
+  const toolbar = (
+    <Toolbar>
+      {props.ownsScroll ? (
+        <VStack spacing={0} modifiers={contentModifiers}>
+          {search}
+          {props.children}
+        </VStack>
+      ) : (
+        <Form
+          modifiers={[
+            ...contentModifiers,
+            scrollDismissesKeyboard('interactively'),
+            listSectionSpacing(10),
+            ...(props.onPageScroll
+              ? [
+                  onScrollPhaseChange((phase) => {
+                    if (phase === 'interacting') props.onPageScroll?.()
+                  }),
+                ]
+              : []),
+            // Let map browsing and story content fade beneath the native title as it scrolls.
+            ...(props.page || props.reader ? [scrollEdgeEffectStyle('soft', 'top')] : []),
+            ...(props.page && props.search ? [padding({ top: -36 })] : []),
+            ...(props.reader ? [padding({ top: props.peek && !props.peek.selected ? -32 : -16 })] : []),
+          ]}
+        >
+          {/* SwiftUI can hide the search drawer after a pop. Keep search in
+              the first row so the user can start typing without a pull-down. */}
+          {props.page && props.search ? (
+            <BareRow>
+              <FilterSearch {...props.search} />
+            </BareRow>
           ) : null}
+          {props.children}
+        </Form>
+      )}
+      <Toolbar.Content>
+        {props.titleContent ? (
+          <ToolbarItem placement="principal">
+            {/* Keep the title and its nested layer sheet in one toolbar item. */}
+            <HStack spacing={0}>{props.titleContent}</HStack>
+          </ToolbarItem>
+        ) : preview ? (
+          <ToolbarItem placement="principal">
+            <VStack spacing={0}>
+              <Text modifiers={[font({ weight: 'semibold', size: 16 })]}>{props.title}</Text>
+              <HStack spacing={4}>
+                <ProgressView modifiers={[controlSize('mini')]} />
+                <Text modifiers={[font({ size: 11 })]}>Updating preview</Text>
+              </HStack>
+            </VStack>
+          </ToolbarItem>
+        ) : props.peek?.minimized ? (
+          <ToolbarItem placement="principal">
+            <Button
+              testID="expand-project"
+              onPress={() => props.onExpand?.(false)}
+              modifiers={[buttonStyle('plain'), accessibilityLabel('Expand ' + props.title)]}
+            >
+              {projectTitle}
+            </Button>
+          </ToolbarItem>
+        ) : props.reader ? (
+          <ToolbarItem placement="principal">{projectTitle}</ToolbarItem>
+        ) : null}
+        {!props.page || props.page === 'search' ? (
           <ToolbarItem placement="cancellationAction">
-            {/* The system draws the close role as its own cross and names it for VoiceOver. */}
             <Button role="close" onPress={props.onClose} />
           </ToolbarItem>
-          {props.menu ? (
-            <ToolbarItem placement="topBarTrailing">
-              <Menu
-                label={props.menu.label}
-                systemImage="ellipsis"
-                modifiers={[labelStyle('iconOnly'), accessibilityLabel(props.menu.label)]}
-              >
-                {props.menu.items.map((item) => (
-                  <Button
-                    key={item.label}
-                    label={item.label}
-                    onPress={item.onPress}
-                    modifiers={[disabled(!!item.disabled)]}
-                  />
-                ))}
-              </Menu>
-            </ToolbarItem>
-          ) : props.action ? (
-            <ToolbarItem placement="confirmationAction">
-              <Button
-                label={props.action.label}
-                onPress={props.action.onPress}
-                modifiers={[disabled(!!props.action.disabled)]}
-              />
-            </ToolbarItem>
-          ) : null}
-        </Toolbar.Content>
-      </Toolbar>
-    </NavigationStack>
+        ) : null}
+        {props.reader && props.onShare ? (
+          <ToolbarItem placement="topBarTrailing">
+            <Button
+              label="Share project"
+              systemImage="square.and.arrow.up"
+              modifiers={[labelStyle('iconOnly'), accessibilityLabel('Share project')]}
+              onPress={props.onShare}
+            />
+          </ToolbarItem>
+        ) : props.menu ? (
+          <ToolbarItem placement="topBarTrailing">
+            <Menu
+              label={props.menu.label}
+              systemImage="ellipsis"
+              modifiers={[labelStyle('iconOnly'), accessibilityLabel(props.menu.label)]}
+            >
+              {props.menu.items.map((item) => (
+                <Button
+                  key={item.label}
+                  label={item.label}
+                  onPress={item.onPress}
+                  modifiers={[disabled(!!item.disabled)]}
+                />
+              ))}
+            </Menu>
+          </ToolbarItem>
+        ) : props.action ? (
+          <ToolbarItem placement="confirmationAction">
+            <Button
+              label={props.action.label}
+              onPress={props.action.onPress}
+              modifiers={[disabled(!!props.action.disabled)]}
+            />
+          </ToolbarItem>
+        ) : null}
+      </Toolbar.Content>
+    </Toolbar>
   )
-  if (props.fullScreen)
-    return props.visible ? (
-      <FullScreen onClose={props.onClose}>
-        <Host style={{ flex: 1 }}>
-          <Group modifiers={[tint(theme.tint)]}>{content}</Group>
-        </Host>
-      </FullScreen>
-    ) : null
+  // Tab pages share their parent's native stack. Sheets and side panels own theirs.
+  if (props.visible && props.page) return toolbar
+  const content = <NavigationStack>{toolbar}</NavigationStack>
+  if (props.visible && props.sideWidth)
+    return (
+      <SidePanel width={props.sideWidth}>
+        <Host style={{ flex: 1 }}>{content}</Host>
+      </SidePanel>
+    )
   return (
     <Host style={{ position: 'absolute' }} pointerEvents="none">
       <BottomSheet
-        isPresented={props.visible}
+        isPresented={next.visible}
+        onDismiss={() => {
+          table.current = null
+          retain(false)
+          next.onDismiss?.()
+        }}
         onIsPresentedChange={(presented) => {
-          if (!presented) props.onClose()
+          if (!presented && next.visible) next.onClose()
         }}
       >
         <Group
           modifiers={[
-            presentationDetents(props.full ? ['large'] : ['medium', 'large']),
+            // Selecting a row in an expanded table should reveal the feature above its detail sheet.
+            presentationDetents(
+              props.full
+                ? ['large']
+                : props.peek
+                  ? [
+                      { height: props.peek.stripHeight },
+                      ...(props.peek.selected ? [{ height: props.peek.height }] : []),
+                      'medium',
+                      'large',
+                    ]
+                  : ['medium', 'large'],
+              {
+                selection:
+                  props.full || props.expanded
+                    ? 'large'
+                    : props.peek?.minimized
+                      ? { height: props.peek.stripHeight }
+                      : props.peek?.selected
+                        ? { height: props.peek.height }
+                        : 'medium',
+                onSelectionChange:
+                  props.peek || props.onExpand
+                    ? (detent) => {
+                        if (props.peek && typeof detent === 'object') {
+                          if ('height' in detent && detent.height === props.peek.stripHeight) props.peek.onChange()
+                        } else props.onExpand?.(detent === 'large')
+                      }
+                    : undefined,
+              },
+            ),
+            ...(next.visible && next.onRest ? [onGeometryChange(({ y }) => next.onRest?.(y))] : []),
             presentationDragIndicator('visible'),
             presentationBackgroundInteraction(
               props.full ? 'automatic' : { type: 'enabledUpThrough', detent: 'medium' },

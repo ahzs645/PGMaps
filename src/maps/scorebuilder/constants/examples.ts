@@ -1,3 +1,4 @@
+import { openingViews } from '@/lib/mapApps/defaults'
 import type { ScoreExample, ScoreMethodSettings } from '../types'
 import { MODULE_PERCENTILE_METHOD, PERCENTILE_METHOD, WINSORIZED_METHOD, Z_SCORE_METHOD } from './methodSettings'
 import { ZERO_WEIGHTS } from './weights'
@@ -7,13 +8,13 @@ export const SCORE_EXAMPLES: ScoreExample[] = [
 
   // 31 CityPG community areas — the default cold-start recipe
   {
-    key: 'greenestNeighbourhoods',
-    label: 'Greenest Neighbourhoods',
+    key: openingViews.labs.recipe,
+    label: openingViews.labs.index,
     question: 'Which parts of PG have the best park and trail access?',
     description:
       'Scores each of the 31 CityPG communities by park coverage, trail density, and amenity access. High-scoring areas have more green space per resident.',
     boundarySource: 'cityCommunity',
-    boundaryLevel: 'communityPolygon',
+    boundaryLevel: openingViews.labs.level,
     dataSources: ['parks', 'census'],
     networkFilter: 'none',
     weights: {

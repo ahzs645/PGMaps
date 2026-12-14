@@ -1,4 +1,5 @@
-import { gunzipSync, strFromU8 } from 'fflate'
+import { Gunzip, strFromU8 } from 'fflate'
+import { contentRevision, revisionSources } from '@/lib/mapApps/sourceRevisions'
 import { publicPath, sourceVersion, type Version } from '../offline/versions'
 import config from '@/config/data-hosts.json'
 import { parseDataHosts } from '@/lib/dataHosts'
@@ -12,15 +13,66 @@ export function withBase(path: string) {
   return resolveDataPath(path, site, hosts)
 }
 
+// A microtask would keep the JS thread until the entire response is ready.
+// Give native gestures and a newer map's AbortController a turn between batches.
+export async function yieldToNavigation(signal: AbortSignal) {
+  await new Promise<void>((resume) => setTimeout(resume, 0))
+  if (signal.aborted) throw Error('Cancelled')
+}
+
+async function inflate(bytes: Uint8Array, signal: AbortSignal) {
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const stream = new Gunzip((chunk) => {
+    chunks.push(chunk)
+    size += chunk.length
+  })
+  const step = 16 * 1024
+  let start = performance.now()
+  for (let i = 0; i < bytes.length; i += step) {
+    stream.push(bytes.subarray(i, i + step), i + step >= bytes.length)
+    if (performance.now() - start >= 14) {
+      await yieldToNavigation(signal)
+      start = performance.now()
+    }
+  }
+  // Decode once so UTF-8 characters split across chunks stay intact.
+  const result = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    result.set(chunk, offset)
+    offset += chunk.length
+  }
+  return result
+}
+
 export function reader(signal: AbortSignal, versions?: Version[]) {
-  const raw = async (path: string) => {
+  const request = async (path: string) => {
     const response = await fetch(withBase(path), { signal })
-    if (response.ok && versions && publicPath(path) && versions.length < 32)
-      versions.push(sourceVersion(path, response.headers))
-    return response
+    let version: Version | undefined
+    if (response.ok && versions && publicPath(path) && versions.length < 32) {
+      version = sourceVersion(path, response.headers)
+      versions.push(version)
+    }
+    return { response, version }
+  }
+  // The restaurant reader handles missing optional sources itself.
+  const raw = async (path: string) => {
+    const { response, version } = await request(path)
+    if (!version || !revisionSources.includes(path)) return response
+    return {
+      ok: response.ok,
+      status: response.status,
+      async json() {
+        const text = await response.text()
+        if (signal.aborted) throw Error('Cancelled')
+        version.revision = contentRevision(text)
+        return JSON.parse(text)
+      },
+    }
   }
   const get = async (path: string) => {
-    const response = await raw(path)
+    const { response } = await request(path)
     if (!response.ok) throw Error('Data request failed (' + response.status + ').')
     return response
   }
@@ -30,7 +82,10 @@ export function reader(signal: AbortSignal, versions?: Version[]) {
     // A host may have already removed a gzip content encoding.
     const bytes = new Uint8Array(await response.arrayBuffer())
     if (signal.aborted) throw Error('Cancelled')
-    return JSON.parse(strFromU8(bytes[0] === 31 && bytes[1] === 139 ? gunzipSync(bytes) : bytes))
+    const data = bytes[0] === 31 && bytes[1] === 139 ? await inflate(bytes, signal) : bytes
+    const text = strFromU8(data)
+    if (data.length >= 1024 * 1024) await yieldToNavigation(signal)
+    return JSON.parse(text)
   }
   const geo = async (path: string) => {
     const { features } = await json<GeoJSON.FeatureCollection>(path)

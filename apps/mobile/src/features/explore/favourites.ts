@@ -7,6 +7,10 @@ import type { AppState } from '../../storage/state'
 import { editFavourites, samePlace } from '../../state/favourites'
 import { site } from '../../maps/source'
 
+export function savedHref(item: SavedPlace) {
+  return site + (item.project ? '/projects/' + item.project : webPath({ id: item.mode, camera: item.camera }))
+}
+
 export function favourites(
   app: MapApp,
   camera: RefObject<MapCamera>,
@@ -24,8 +28,7 @@ export function favourites(
     }
   }
   function href(place?: Place) {
-    const p = target(place)
-    return site + (p.project ? '/projects/' + p.project : webPath({ id: p.mode, camera: p.camera }))
+    return savedHref(target(place))
   }
 
   function isSaved(place: Place) {

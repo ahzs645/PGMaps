@@ -1,50 +1,32 @@
+import { FeatureInspector, Matches } from '../features/map/FeatureInspector'
 import { DatasetLayers } from '../features/map/MapCommands'
 import { useResultTable } from '../features/map/ResultTable'
-import { Legend, Swatch } from './Legend'
+import { record } from '../features/diagnostics/log'
+import { exampleLayer } from './projects'
+import { BoundaryControls } from './BoundaryControls'
+import { Legend, LegendDisplay, Swatch } from './Legend'
 import { filterTitle } from '@/lib/mapApps/insights'
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
-import { nearbyRows, distanceLabel, distanceKmToGeometry } from '@/lib/mapApps/proximity'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { resultSubtitle } from '@/lib/mapApps/featureDetails'
+import { nearbyRows } from '@/lib/mapApps/proximity'
+import type { RecordTarget } from '../components/RecordSheet'
+import { Component, useEffectEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Linking, Share } from 'react-native'
-import { findMaps, searchable, MAP_TOPICS, mapApp } from '@/lib/mapApps/catalogue'
+import { ProjectCatalogue } from '../projects/ProjectCatalogue'
+import { useLiveAction } from '../components/useLiveAction'
+import { useMapEntries } from '../features/map/MapCatalogue'
+import { MapBrowser } from '../features/map/MapBrowser'
+import { FavouriteDetails, SavedPage } from '../features/map/SavedPage'
+import { MapPage, MapPageTransition, type Destination } from '../navigation/MapPage'
+import { searchable } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
-import { DownloadManager, DownloadsLink } from '../offline/DownloadManager'
+import { areaDownloadLabel, canDownloadArea, mapDownloads } from '../offline/area'
+import { useDownloadPages } from '../offline/DownloadManager'
 import { DownloadAction, useDownloadForm } from '../offline/DownloadPanels'
 import type { Workspace } from './useMapWorkspace'
-
-function Catalogue({ w, search }: { w: Workspace; search: string }) {
-  const apps = findMaps(search)
-  return (
-    <>
-      {!apps.length ? (
-        <FieldGroup.Section>
-          <Text>No matching maps</Text>
-        </FieldGroup.Section>
-      ) : null}
-      {MAP_TOPICS.map((topic) => {
-        const rows = apps.filter((d) => d.topic === topic)
-        return rows.length ? (
-          <FieldGroup.Section key={topic} title={topic}>
-            {rows.map((d) => (
-              <ListItem
-                key={d.id}
-                testID={'mode-' + d.id}
-                onPress={() => w.open(d.id)}
-                trailing={w.app.id === d.id && !w.inField ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
-                supportingText={<Supporting>{d.summary}</Supporting>}
-              >
-                {d.title}
-              </ListItem>
-            ))}
-          </FieldGroup.Section>
-        ) : null
-      })}
-    </>
-  )
-}
 
 function Links({ w, place }: { w: Workspace; place?: Place }) {
   const onError = (e: unknown) => Alert.alert('Could not open link', String(e))
@@ -75,42 +57,6 @@ function Links({ w, place }: { w: Workspace; place?: Place }) {
   )
 }
 
-function Saved({ w }: { w: Workspace }) {
-  return (
-    <>
-      <DownloadsLink w={w} />
-      <FieldGroup.Section title="Favourites">
-        {!w.saved.length ? <Text>Choose a map and save a view or a place to return to it here.</Text> : null}
-        {w.saved.map((item, i) => (
-          <ListItem
-            key={i}
-            onPress={() =>
-              Alert.alert(item.title, mapApp(item.mode).title, [
-                { text: 'Open', onPress: () => w.visit(item) },
-                { text: 'Remove', style: 'destructive', onPress: () => w.remove(item) },
-                { text: 'Cancel', style: 'cancel' },
-              ])
-            }
-            leading={<RowIcon name={ROW_ICONS.place} />}
-            supportingText={
-              <Supporting>
-                {item.project
-                  ? 'Project guide'
-                  : mapApp(item.mode).title + ' · ' + item.camera.lat.toFixed(4) + ', ' + item.camera.lng.toFixed(4)}
-              </Supporting>
-            }
-          >
-            {item.title}
-          </ListItem>
-        ))}
-        <FieldGroup.SectionFooter>
-          <Text>Favourites open the online map. Use Downloads to keep data on this phone.</Text>
-        </FieldGroup.SectionFooter>
-      </FieldGroup.Section>
-    </>
-  )
-}
-
 function Tools({ w, place }: { w: Workspace; place?: Place }) {
   const tools = w.tools?.filter((t) => !place || t.accepts?.(place))
   if (!tools?.length) return null
@@ -122,7 +68,15 @@ function Tools({ w, place }: { w: Workspace; place?: Place }) {
           testID={'open-' + t.id}
           leading={<RowIcon name={ROW_ICONS[t.icon]} />}
           onPress={() => w.openTool(t, place)}
-          supportingText={<Supporting>{t.summary}</Supporting>}
+          supportingText={
+            <Supporting>
+              {t.id === 'inspections' && place?.facts?.inspections
+                ? place.facts.inspections.length === 1
+                  ? '1 recorded visit'
+                  : place.facts.inspections.length + ' recorded visits'
+                : t.summary}
+            </Supporting>
+          }
         >
           {t.title}
         </ListItem>
@@ -168,16 +122,14 @@ function Results({ w }: { w: Workspace }) {
                   }
                 />
               ) : w.colours?.keys[i] ? (
-                <Swatch color={w.colours.keys[i].color} />
+                <Swatch color={w.colours.keys[i].color} symbol={w.colours.keys[i].symbol} />
               ) : undefined
             }
-            onPress={() => {
-              const guide = item.project && w.tools?.find((t) => t.accepts?.(item))
-              if (guide) w.openTool(guide, item)
-              else w.inspect(item)
-            }}
+            onPress={() => w.selectResult(item)}
             supportingText={
-              <Supporting>{[distanceLabel(km), item.layer, item.detail[0]].filter(Boolean).join(' · ')}</Supporting>
+              <Supporting>
+                {item.layer === exampleLayer ? item.detail[0] : resultSubtitle(w.app.id, item, km)}
+              </Supporting>
             }
           >
             {item.title}
@@ -188,7 +140,20 @@ function Results({ w }: { w: Workspace }) {
     ) : null
   return (
     <>
-      {projects ? null : <Tools w={w} />}
+      {searching ? rows : null}
+      {w.browseExamples && !searching ? (
+        <FieldGroup.Section>
+          <ListItem
+            testID="browse-examples"
+            leading={<RowIcon name={ROW_ICONS.chart} />}
+            onPress={w.browseExamples}
+            supportingText={<Supporting>Choose a study area and adjust its weights</Supporting>}
+          >
+            Browse examples
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
+      {!projects && !searching ? <Tools w={w} /> : null}
       {w.filter ? (
         <FieldGroup.Section title="Active filter">
           <ListItem
@@ -215,6 +180,7 @@ function Results({ w }: { w: Workspace }) {
             <Picker.Item label="Near me" value="gps" />
             <Picker.Item label="Nearest to map centre" value="center" />
           </Picker>
+          <ListItem onPress={() => w.fitResults(w.results)}>Fit results on map</ListItem>
           {gps && w.toolInputs.position ? (
             <ListItem onPress={() => setFix(w.toolInputs.position)}>Update my position</ListItem>
           ) : null}
@@ -248,7 +214,7 @@ function Results({ w }: { w: Workspace }) {
           </Picker>
         </FieldGroup.Section>
       ) : null}
-      {searching || origin || projects ? rows : null}
+      {!searching && (origin || projects) ? rows : null}
       {w.note || w.error || w.pending ? (
         <FieldGroup.Section>
           <Text>{w.error || (w.pending ? 'Loading…' : w.note)}</Text>
@@ -265,41 +231,73 @@ function Results({ w }: { w: Workspace }) {
         </FieldGroup.Section>
       ) : null}
       {!projects && w.layers.length > 1 ? <DatasetLayers w={w} /> : null}
-      <Links w={w} />
+      {!projects || w.offline ? <Links w={w} /> : null}
       {!projects && !searching && !origin ? rows : null}
+      {!projects && searching ? <Tools w={w} /> : null}
     </>
   )
 }
 
-export function MapPanels({ workspace: w, mapAppearance }: { workspace: Workspace; mapAppearance: ReactNode }) {
-  const [search, setSearch] = useState('')
-  const mapSearch = useSheetSearch('')
-  const resultsSearch = useSheetSearch('')
+type PanelProps = {
+  workspace: Workspace
+  pages: ReturnType<typeof useMapPages>
+  onRecord: (target: RecordTarget) => void
+}
+
+// Keep a table rendering failure local to the panel. The map, current filters
+// and unsaved field state stay mounted. Other errors use the app boundary.
+export class MapPanels extends Component<PanelProps> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error: Error) {
+    if (this.props.workspace.panel !== 'table') throw error
+    record('table')
+  }
+  render() {
+    const w = this.props.workspace
+    if (!this.state.failed) return <PanelContent {...this.props} />
+    const leave = (panel: 'results' | null) => {
+      w.setPanel(panel)
+      this.setState({ failed: false })
+    }
+    return (
+      <Sheet visible title="Table unavailable" onClose={() => leave(null)}>
+        <FieldGroup.Section>
+          <Text>PGMaps couldn’t display this table. You can still browse the results or return to the map.</Text>
+          <ListItem onPress={() => leave('results')}>Browse results</ListItem>
+        </FieldGroup.Section>
+      </Sheet>
+    )
+  }
+}
+
+function PanelContent({ workspace: w, pages: { resultsSearch, overlay }, onRecord }: PanelProps) {
+  const queued = useRef<RecordTarget | null>(null)
+  function edit(target: RecordTarget) {
+    w.pinMode()
+    if (w.presentation.sideWidth) return onRecord(target)
+    queued.current = target
+    w.setPanel(null)
+  }
+  function afterDismiss() {
+    const target = queued.current
+    queued.current = null
+    if (target) onRecord(target)
+  }
   const tableSearch = useSheetSearch('')
   const [tableQuery, filterTable] = useState('')
   useEffect(() => {
-    if (w.panel !== 'table') {
+    if (!w.presentation.reading) {
       tableSearch.set('')
       filterTable('')
     }
-  }, [w.panel, tableSearch])
-  useEffect(() => {
-    if (w.panel !== 'maps') {
-      mapSearch.set('')
-      setSearch('')
-    }
-  }, [w.panel, mapSearch])
-  useEffect(() => {
-    resultsSearch.set('')
-  }, [w.app.id, w.offline?.id, resultsSearch])
-  useEffect(() => {
-    if (!w.query) resultsSearch.set('')
-  }, [w.query, resultsSearch])
+  }, [w.presentation.reading, tableSearch])
   const table = useResultTable(w, tableQuery)
   const download = useDownloadForm(w)
   const detail = w.selected
-  const km =
-    detail?.geometry && w.toolInputs.position ? distanceKmToGeometry(w.toolInputs.position, detail.geometry) : undefined
+  const reader = w.presentation.reader
   const chart = w.panel === 'legend' ? w.tools?.find((t) => t.preview === 'chart') : undefined
   const title =
     w.panel === 'results' && w.offline && !w.offline.records
@@ -308,88 +306,307 @@ export function MapPanels({ workspace: w, mapAppearance }: { workspace: Workspac
         ? w.selection?.toolName
           ? 'Save offline'
           : 'Download area'
-        : w.panel === 'downloads'
-          ? 'Downloads'
-          : w.panel === 'maps'
-            ? 'Maps'
-            : w.panel === 'saved'
-              ? 'Saved'
-              : w.app.title
-  return (
+        : w.app.title
+  const sheet = (
     <Sheet
       visible={w.panel !== null}
+      sideWidth={w.presentation.sideWidth}
+      peek={reader?.peek}
+      reader={!!reader}
+      expanded={reader ? reader.mode === 'full' : !!table && w.presentation.expanded}
+      onExpand={
+        reader?.peek ? (full) => reader.choose(full ? 'full' : 'half') : table ? w.presentation.setExpanded : undefined
+      }
+      onRest={w.previewSheet ? w.presentation.measure : undefined}
+      onDismiss={afterDismiss}
       search={
         w.panel === 'table'
           ? { value: tableSearch, prompt: 'Search table', onChange: filterTable }
-          : w.panel === 'maps'
-            ? { value: mapSearch, prompt: 'Find a map', onChange: setSearch }
-            : w.panel === 'results' && (!w.offline || w.offline.records > 0) && searchable(w.app)
-              ? { value: resultsSearch, prompt: 'Search names and details', onChange: w.setQuery }
-              : undefined
+          : w.panel === 'results' && (!w.offline || w.offline.records > 0) && searchable(w.app)
+            ? {
+                value: resultsSearch,
+                prompt: 'Search names and details',
+                onChange: w.setQuery,
+              }
+            : undefined
       }
       menu={table?.menu}
-      fullScreen={!!table}
+      titleContent={table?.titleContent}
+      searchAccessory={table?.searchAccessory}
+      ownsScroll={!!table}
       full={!w.previewSheet}
-      title={w.panel === 'legend' ? 'Map legend' : w.panel === 'tool' && w.tool ? w.tool.title : title}
-      locked={!!w.downloads.progress}
+      title={
+        table?.title ??
+        (w.panel === 'legend'
+          ? 'Map legend'
+          : w.panel === 'tool' && w.tool
+            ? reader && w.selected?.title
+              ? w.selected.title
+              : w.tool.title
+            : title)
+      }
+      onShare={
+        reader && w.selected
+          ? () => {
+              void Share.share({ message: w.href(w.selected) }).catch((e) =>
+                Alert.alert('Could not share project', String(e)),
+              )
+            }
+          : undefined
+      }
+      locked={!!w.downloads.progress || !!reader?.peek}
       onClose={() => {
-        if (w.downloads.progress) w.downloads.cancel()
-        w.setPanel(null)
+        if (w.downloads.progress) w.downloads.pause()
+        w.back()
       }}
       action={
-        w.panel === 'results' && w.results.length
-          ? { label: 'Table', onPress: () => w.setPanel('table') }
-          : w.panel === 'downloads'
-            ? { label: 'Saved', onPress: () => w.setPanel('saved') }
-            : chart
-              ? { label: 'Chart', onPress: () => w.openTool(chart) }
-              : w.panel === 'legend' || w.panel === 'detail' || w.panel === 'tool'
-                ? { label: 'Results', onPress: () => w.setPanel('results') }
-                : download?.action
+        reader
+          ? undefined
+          : w.returnLabel
+            ? { label: w.returnLabel, onPress: w.back }
+            : w.presentation.returning || (w.panel === 'results' && w.canOpenTable)
+              ? { label: 'Table', onPress: () => w.setPanel('table') }
+              : chart
+                ? { label: 'Chart', onPress: () => w.openTool(chart) }
+                : w.panel === 'legend' || w.panel === 'detail' || w.panel === 'tool'
+                  ? { label: 'Results', onPress: () => w.setPanel('results') }
+                  : download?.action
       }
     >
       {w.panel === 'tool' && w.tool ? (
-        <w.tool.Panel {...w.toolInputs} />
+        <>
+          <w.tool.Panel {...w.toolInputs} />
+          {reader && (!reader.peek || reader.mode === 'full') ? <BoundaryControls w={w} /> : null}
+        </>
       ) : w.panel === 'legend' ? (
-        <Legend w={w} />
+        <>
+          <LegendDisplay w={w} />
+          <BoundaryControls w={w} />
+          <Legend w={w} />
+        </>
       ) : download ? (
         download.content
-      ) : w.panel === 'maps' ? (
-        <>
-          {search.trim() ? null : mapAppearance}
-          <Catalogue w={w} search={search} />
-        </>
-      ) : w.panel === 'downloads' ? (
-        <DownloadManager w={w} />
-      ) : w.panel === 'saved' ? (
-        <Saved w={w} />
       ) : table ? (
         table.content
       ) : w.panel === 'results' ? (
         <Results key={w.app.id} w={w} />
+      ) : w.panel === 'matches' ? (
+        <Matches w={w} />
       ) : w.panel === 'detail' && detail ? (
-        <>
-          <FieldGroup.Section title={detail.layer}>
-            <Text textStyle={{ fontWeight: '600' }}>{detail.title}</Text>
-            {km !== undefined ? <Text>{distanceLabel(km) + ' from your position · straight line'}</Text> : null}
-            {w.colours && w.colourChoice && w.results.includes(detail) ? (
-              <Text>{[w.colours.title, w.colours.period, w.colours.describe(detail)].filter(Boolean).join(' · ')}</Text>
-            ) : null}
-            {detail.detail.slice(0, 2).map((line, i) => (
-              <Text key={i}>{line}</Text>
-            ))}
-          </FieldGroup.Section>
-          <Tools w={w} place={detail} />
-          <Links w={w} place={detail} />
-          {detail.detail.length > 2 ? (
-            <FieldGroup.Section title="Details">
-              {detail.detail.slice(2).map((line, i) => (
-                <Text key={i}>{line}</Text>
-              ))}
-            </FieldGroup.Section>
-          ) : null}
-        </>
+        <FeatureInspector
+          w={w}
+          edit={edit}
+          tools={<Tools w={w} place={detail} />}
+          links={<Links w={w} place={detail} />}
+        />
       ) : null}
     </Sheet>
   )
+  return (
+    <>
+      {!w.history && !w.drawingArea && !download?.frame ? sheet : null}
+      {download?.frame ?? <MapPageTransition overMap={w.history?.root === 'map'} browser={overlay} saved={null} />}
+    </>
+  )
+}
+
+// Build the library pages independently of the live map. iOS gives each one
+// a stable native tab, while Android transitions between them above the map.
+export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: ReactNode) {
+  const [search, setSearch] = useState('')
+  const [mapList, setMapList] = useState(false)
+  const [showAppearance, setShowAppearance] = useState(false)
+  const root = w.history?.root
+  const browser = root === 'maps'
+  const { maps, search: searching, favourite } = w.pageContext
+  const placeLayer = useState<string | undefined>(undefined)
+  const mapLayer = useState<string | undefined>(undefined)
+  const resetPlaces = placeLayer[1]
+  const resetMaps = mapLayer[1]
+  const downloads = useDownloadPages(w)
+  const placesSearch = useSheetSearch('')
+  const [placesQuery, setPlacesQuery] = useState('')
+  useEffect(() => {
+    if (!searching) {
+      placesSearch.set('')
+      resetPlaces(undefined)
+      setPlacesQuery('')
+    }
+  }, [placesSearch, searching, resetPlaces])
+  const mapSearch = useSheetSearch('')
+  const resultsSearch = useSheetSearch('')
+  useEffect(() => {
+    if (!maps) {
+      resetMaps(undefined)
+      mapSearch.set('')
+      setShowAppearance(false)
+      setSearch('')
+    }
+  }, [maps, mapSearch, resetMaps])
+  // Restore a remembered query on entry only. Writing each keystroke back across
+  // the native bridge can overwrite letters already typed by the user.
+  const restoreSearch = useEffectEvent(() => resultsSearch.set(w.query))
+  useEffect(() => {
+    if (w.panel === 'results') restoreSearch()
+  }, [w.panel, w.app.id, w.offline?.id])
+  useEffect(() => {
+    if (!w.query) resultsSearch.set('')
+  }, [w.query, resultsSearch])
+  const mode = w.app.id
+  const projects = mode === 'projects' && !w.offline
+  const copies = useMemo(
+    () => (projects ? mapDownloads(w.downloads.areas, 'projects') : []),
+    [projects, w.downloads.areas],
+  )
+  const [showCopies, setShowCopies] = useState(false)
+  const downloadedProjects = w.panel === 'results' && !!copies.length && showCopies
+  useEffect(() => {
+    if (!projects || w.panel !== 'results') setShowCopies(false)
+  }, [projects, w.panel])
+  // The warm tabs outlive map changes. Pass just what their rows use, so
+  // reopening Maps or Saved never compares two entire map geometries.
+  const entries = useMapEntries(w)
+  const browse = {
+    entries,
+    app: w.app,
+    recentMaps: w.recentMaps,
+    layers: w.layers,
+    hidden: w.hidden,
+    setHidden: w.setHidden,
+    selectResult: useLiveAction(w.selectResult),
+    pending: w.pending,
+  }
+  const saved = {
+    app: w.app,
+    inField: w.inField,
+    saved: w.saved,
+    favourite,
+    popPage: useLiveAction(w.popPage),
+    onPageScroll: w.onPageScroll,
+    showFavourite: w.showFavourite,
+    returnOnline: useLiveAction(w.returnOnline),
+    prepare: useLiveAction(w.prepare),
+    offline: w.offline,
+    downloads: { areas: entries.actions.areas },
+    setPanel: entries.actions.setPanel,
+    useArea: entries.actions.useArea,
+  }
+  const placesPage = {
+    title: 'Search',
+    search: {
+      value: placesSearch,
+      hasText: !!placesQuery,
+      prompt: 'Search places, layers and maps',
+      onChange: setPlacesQuery,
+    },
+    children: (
+      <MapBrowser
+        w={{ ...browse, results: placesQuery.trim() || placeLayer[0] ? w.results : [] }}
+        searchingPlaces
+        layer={placeLayer}
+        query={placesQuery}
+        list={mapList}
+        clear={() => {
+          placesSearch.set('')
+          setPlacesQuery('')
+        }}
+      />
+    ),
+  }
+  const destinations: Destination[] =
+    w.history?.path.map((name, depth) => {
+      const page = {
+        name,
+        onClose: () => w.popPage(depth),
+        onPageScroll: w.tabPage ? w.onPageScroll : undefined,
+        tabHeight: w.tabPage ? tabHeight : undefined,
+      }
+      switch (name) {
+        case 'mapSearch':
+          return { ...page, ...placesPage }
+        case 'downloads':
+          return { ...page, title: 'Downloads', children: downloads?.list }
+        case 'downloadInfo':
+          return { ...page, title: 'Download details', children: downloads?.detail }
+        case 'favourite':
+          return {
+            ...page,
+            title: 'Favourite',
+            children: favourite ? <FavouriteDetails w={w} item={favourite} /> : null,
+          }
+        case 'results':
+          return {
+            ...page,
+            title:
+              !downloadedProjects &&
+              w.layers.includes(exampleLayer) &&
+              !w.hidden.includes(exampleLayer) &&
+              w.hidden.length === w.layers.length - 1
+                ? 'Index Lab'
+                : w.app.title,
+            search: {
+              value: resultsSearch,
+              hasText: !!w.query,
+              prompt: downloadedProjects ? 'Search downloaded projects' : 'Search names and details',
+              onChange: w.setQuery,
+            },
+            children: (
+              <ProjectCatalogue w={w} copies={copies} downloaded={downloadedProjects} onChange={setShowCopies}>
+                <Results key={w.app.id} w={w} />
+              </ProjectCatalogue>
+            ),
+          }
+      }
+    }) ?? []
+  const overlay =
+    root === 'map' ? (
+      <MapPage overMap title="Map" tabHeight={tabHeight} destinations={destinations} onClose={w.back}>
+        {null}
+      </MapPage>
+    ) : root === 'search' ? (
+      <MapPage {...placesPage} destinations={destinations} onClose={() => w.setPanel(null)} />
+    ) : null
+  const browserPage = (
+    <MapPage
+      title="Maps"
+      destinations={browser ? destinations : []}
+      onPageScroll={w.onPageScroll}
+      tabHeight={tabHeight}
+      onClose={() => w.setPanel(null)}
+      search={{ value: mapSearch, hasText: !!search, prompt: 'Find a map', onChange: setSearch }}
+      menu={{
+        label: 'Map options',
+        items: [
+          ...(!w.inField ? [{ label: 'Search current map', onPress: () => w.setPanel('mapSearch') }] : []),
+          ...(!w.inField && canDownloadArea(mode)
+            ? [{ label: areaDownloadLabel(mode), onPress: () => w.prepareMap(mode) }]
+            : []),
+          { label: 'Manage downloads', onPress: () => w.setPanel('downloads') },
+          { label: mapList ? 'Show as icons' : 'Show as list', onPress: () => setMapList(!mapList) },
+          {
+            label: showAppearance ? 'Hide appearance' : 'Map appearance',
+            onPress: () => setShowAppearance(!showAppearance),
+          },
+        ],
+      }}
+    >
+      {showAppearance ? mapAppearance : null}
+      <MapBrowser
+        w={{ ...browse, results: search.trim() || mapLayer[0] ? w.results : [] }}
+        query={search}
+        layer={mapLayer}
+        list={mapList}
+        clear={() => {
+          mapSearch.set('')
+          setSearch('')
+        }}
+      />
+    </MapPage>
+  )
+  return {
+    resultsSearch,
+    overlay,
+    maps: browserPage,
+    saved: <SavedPage w={saved} tabHeight={tabHeight} destinations={root === 'saved' ? destinations : []} />,
+  }
 }

@@ -27,6 +27,30 @@ link or [download the current area](#basemaps-and-offline-areas). A favourite re
 and mode. On reopening, an exact name and location match brings up that record. Otherwise the
 map returns to the saved view. A download stores a dated copy on this device.
 
+**Back and swipe gestures.** On iPhone, hold the bottom bar and slide to a different icon.
+Lift to open the selected tab. The active map title opens
+the current results. Opening Projects there returns to the live map. Opening it through Maps
+returns to Maps. Saved places and individual download details use the same page history.
+Swipe from the leading edge to return one page. Android uses system Back and a toolbar arrow.
+Map tools, tables and area previews stay over the map.
+
+Tap the legend arrow to switch between compact and expanded keys. Tap its title for settings.
+When adding a field point, tap **Place** to see its WGS84 grid reference. For independent
+points, edit latitude and longitude in decimal degrees or restore the original fix before saving.
+Manual coordinates clear the GPS accuracy. A linked point keeps its feature location.
+
+**Map details.** Search, overlapping features and the detail sheet share the presentation rules
+in `src/lib/mapApps/featureDetails.ts`. The sheet leads with the selected reading or main facts.
+Directions are available for food facilities, public chargers, stops, parks, trails and amenities.
+A park pin marks the centre of the mapped bounds. A trail pin marks the start of the drawn segment.
+Neither identifies a confirmed entrance.
+
+**Food Safety.** Open a facility for its address, hazard rating and directions. Distance is a
+straight-line estimate when a position is available. On iOS choose Apple Maps or Google Maps.
+On Android the system handles the destination. Under **Inspections**, tap a visit for findings.
+Choose a second facility to compare or choose a total to colour the map. Totals cover all recorded
+visits. A missing count is shown as unknown.
+
 For mapped records, choose **Near me** to rank the filtered list by the last foreground position,
 or **Nearest to map centre** to explore another location. With no position the list uses the map
 centre and explains why. **Update my position** refreshes the ranking without moving rows as you
@@ -80,7 +104,7 @@ For manual lines and polygons, enable snapping from the ruler and use **Edit** t
 1. In **Field**, open the top map bar and choose **Import georeferenced PDF**. Select the original file in Files. PGMaps reads its embedded coordinates, shows the registered map frame, and keeps a local image for each supported page. Select a page in the same list to return to it. Removing a sheet keeps the original document, observations and measurements.
 2. Check alignment against a known landmark before using the map. The registration estimate covers the fitted coordinates and a sample of the display grid. GPS uncertainty and errors in the original map are separate. Use the fit button if your position falls outside the sheet.
 3. Choose **Record here** or **Place** with or without a pack. Check the WGS84 position and UTM zone, pick an optional category and attach a note or photograph. KML and KMZ carry the category as a separate field. The road designer still matches checks using its existing identifiers and text.
-4. Use the ruler to draw a line or polygon, or record a foreground track. Only fixes up to 15 seconds old, within 25 m reported accuracy and at least 5 m from the previous accepted point count. For screen lock, choose **Start background track** separately and allow background location. Stop and save or discard from Measurements. Use an up-to-date native build with Expo TaskManager, SQLite and the location configuration. External GPSD WebSocket bridges work in the foreground only. Saved measurements are independent of the issue and export together as WGS84 GeoJSON. Measure simple, non-crossing shapes. Areas and lengths are approximate.
+4. Tap the ruler to draw a line or polygon or change snapping. Choose **GPS and saved measurements** to record a foreground track, connect a receiver or review saved measurements. Only fixes up to 15 seconds old, within 25 m reported accuracy and at least 5 m from the previous accepted point count. For screen lock, choose **Start background track** separately and allow background location. Stop and save or discard from Measurements. Use an up-to-date native build with Expo TaskManager, SQLite and the location configuration. External GPSD WebSocket bridges work in the foreground only. Saved measurements are independent of the issue and export together as WGS84 GeoJSON. Measure simple, non-crossing shapes. Areas and lengths are approximate.
 
 The importer accepts up to 32 MB and eight pages. It uses the web reader for projected ISO GEO viewports, checks the page crop and orientation, and samples a 7 by 7 grid against both MapLibre triangle splits. A fit residual over 3 m or sampled display deviation over 3 m is rejected. Core Graphics on iOS and PdfRenderer on Android produce a cropped JPEG up to 4,096 pixels per side and nine megapixels. High resolution in a project uses that same budget per quadrant, up to 36 megapixels total. A build with the native PDF module is necessary to attach a document on the phone. Ordinary scans, rotated or clipped frames, legacy TerraGo metadata, and manual calibration remain outside this importer.
 
@@ -90,8 +114,8 @@ See the [field workflow comparison](../../docs/field-workflows.md) for follow-up
 
 - The native maps show selected layers and fields. Project chapters can drive the map, with
   the full editorial layout and the scoring workspace available on the web.
-  Labs use published community measures with preset comparisons. Crime shows up to 2,000 recent
-  reports and CANUE shows monthly PM2.5 and ozone for 2023 in Prince George dissemination areas.
+  The three Labs use dated web results for their opening maps. Crime shows up to 2,000 recent
+  reports. CANUE covers annual PM2.5 and monthly PM2.5 and ozone for 2023.
   Use **Full map on the web** for advanced tools, complete histories and analysis settings.
 - Road Design imports point checks from KML or KMZ. Use **Map notes → Field forms** to exchange geographic annotations, photos and answers in Field GeoJSON.
 - Camera calibration needs a starting location and a distinctive terrain skyline. The **Camera** controls offer nearby, 250 m and 1 km searches, plus a radial correction up to ±8% at the corner. Check the suggested position and alignment against landmarks. Use desktop Visual Quality for detailed forest rendering and impact assessment.
@@ -221,13 +245,20 @@ app and an Android phone a Material one from one set of screens.
   `X.types.ts` the props both take. Metro picks the file; a screen imports `./native/X`.
   - `Sheet`: on iOS a SwiftUI sheet holding a navigation stack, so the title, the close button and
     the confirming action or overflow menu live in the system bar. The sheet normally holds a
-    `Form`. The table uses a full-screen host with its own scrollable content on both platforms. The sheet rests at half height
-    with the map live behind it and pulls up, and `locked` holds it against a drag down. On Android
-    a Material 3 modal bottom sheet with a title row.
-  - `MapNavigation` floats four icon-only SwiftUI buttons with accessibility labels on one `Glass` surface over the iOS map.
-    A full `TabView` draws an extra page background around the controls even with empty pages.
-    Android uses a Compose navigation bar. Map search uses the iOS navigation bar's search
-    drawer or an Android text field beneath the title.
+    `Form`. The table owns its scroll surface inside the same iOS sheet. It rests at half height
+    with the map live behind it and pulls up. The `locked` option prevents drag dismissal.
+    Android uses a Material 3 modal bottom sheet and keeps its dedicated full-screen table.
+  - `MapNavigation` keeps one MapLibre view mounted for Explore and Field. Switching between
+    them retains loaded Explore data and remembers a panned Field view for the active source.
+    Maps and Saved share the page transition and warm at idle on iOS. A separate SwiftUI
+    `TabView` owns selection and dragging. Its icon-only bar and glass scale together in both
+    dimensions during map use and scrolling. The map keeps its size. VoiceOver gets named tabs.
+    The iOS flows target the native symbol identifiers.
+    Android uses a Compose navigation bar. Full pages keep their native search field in the
+    first row, so returning from a subpage can reveal the search without a pull-down.
+  - `PageStack` presents the route chain from `navigation/routes.ts` with a SwiftUI navigation
+    stack on iOS and native-driver transitions with system Back on Android. Only browse pages
+    enter the stack. Detail sheets retain a link to their parent for a contextual return.
   - `DangerButton`: the destructive button role on iOS, a text button on Android.
   - `RowIcon` and `Supporting` are the same on both (an `expo-symbols` icon, a quieter second line).
 - **Over the map** (`MapChrome.tsx`) the pack bar, the position line and the buttons are `Glass`:
@@ -405,12 +436,18 @@ Choose **Appearance** there to set street and app appearance independently and
 pick an accent colour. Preferences stay on this device. A browser saves its own
 preferences. On web, download a field file to keep new notes when leaving a map.
 
+Tap or hold the scale on the map to choose metric, imperial, nautical or dual units, and
+a line or alternating blocks. Click or right-click the scale on the website. The choice
+applies across maps and is saved separately on each device and browser.
+
 For a map with result rows, tap the grid below Layers or tap the map title and
-choose **Table**. The full-screen table opens on **All** matching results.
-Choose **Visible** for records whose geographic bounds overlap the map area
-you opened it from. This includes places inside clusters. Rotating to landscape
-reveals more fields and keeps that same area. Reopen after moving the map to
-use a new area. Search, pick a layer and swipe across or
+choose **Table**. On iOS, drag the sheet up for a larger grid or down to use the map above it.
+Tap the title to pick a layer or category. The count below it reflects the current filters.
+The **All** and **Visible** switch beside search starts on **All** matching results.
+Choose **Visible** for records whose geographic bounds overlap the open map
+above the resting iOS sheet or beside a split panel. This includes places inside clusters. Panning or zooming the
+map behind the iOS sheet updates **Visible**. Rotating to landscape reveals
+more fields and keeps the same area. Search, pick a layer and swipe across or
 use the arrows to see the next fields. Each swipe fits whole columns
 beside Name. Scroll through all records continuously. The headings and
 Name column stay in view. Tap a heading to sort or a row to open its record.
@@ -421,6 +458,30 @@ column across the filtered rows. The top-right **…** menu opens **Results**,
 matching rows in order, with just the visible columns. A tile-only map without
 result rows has no table. See
 [Map presentation across clients](../../docs/map-presentation.md).
+
+After selecting a row, use **Table** in the detail header to return to the
+same search, layer, sort, row and fields. **Close** ends the session. In landscape
+on a wide phone, use **… → Show beside map** or **Full-width table**. The short
+side panel puts **Rows**, **Columns** and **Summary** in that menu. Switching
+layouts explicitly measures a new area. Expanding the sheet only changes how
+many rows can be read at once.
+
+Use **Fit results on map** from Results, or **… → Fit rows on map** for the current
+table search, layer and extent. Records without a location are skipped. A point
+keeps a closer zoom. A line or area fits its bounds. Tap a cluster to zoom to
+the level where the group splits. If the records have identical coordinates,
+pick one from the list instead. The detail sheet includes **Add field note**
+and **Add photo and markup** for mapped records. The association uses the map,
+layer, feature title and position and stays on this device. The annotation and
+its attachments can still travel in the existing field formats. For a line or
+area, verify the proposed vertex or use Add to place a point yourself.
+
+Open **Measurements** on any mini-app to check the background track, active
+duration, distance, fix time and accuracy. **Pause recording** keeps the journal
+on the device. **Resume recording** starts a separate section, so the distance
+travelled while paused is excluded. After an interruption, review the last fix
+and resume explicitly. Saving requires two fixes in a section. If some sections
+only have a single fix, confirm before leaving them out.
 
 Food Safety starts with the last 12 months ending in the most recent month in
 the loaded inspection records. In the table, **No inspection** means there was
@@ -446,17 +507,35 @@ legend to return to the default. The map shows individual points while a point c
 | Map | Tool and coverage |
 | --- | --- |
 | Food Safety | **Inspections** compares counts and recorded violations. Tap an inspection to read individual findings. Saved restaurants appear first in the picker. |
-| CANUE | **Monthly air quality** compares available 2023 monthly PM2.5, 8-hour ozone and mean ozone across two census areas. Month scale uses the city's distribution for the selected month. For a fixed set of breaks across dates choose **Compare months on one scale**. The ranges describe the data and have no health interpretation. Basemap downloads only. |
+| CANUE | Opens on 2023 annual mean PM2.5 in B.C. community health service areas. **Monthly air quality** compares PM2.5, 8-hour ozone and mean ozone. **Compare months on one scale** keeps the breaks fixed across dates. The ranges describe the data and have no health interpretation. Basemap downloads only. |
 | Parks & Trails | **Park guide** shows the mapped segment length, surface, nearby mapped amenities and a link to directions. The destination is a mapped point, which may differ from an entrance. A user-requested elevation chart samples up to 40 points on the line from at most 10 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) at zoom 13, fetched sequentially. |
 | Transit | **Departures** reads the [BC Transit Prince George feed](https://bct.tmix.se/Tmix.Cap.TdExport.WebApi/gtfs/?operatorIds=22) when opened. Today and tomorrow use Pacific service dates, including exceptions and trips past midnight. Times are scheduled. Choose a departure for the route, or save a stop to see it first in the picker. |
 | EV Chargers | **Charger filters** combines connector and charging level at station level. Port availability is unknown. |
-| Air Quality | **Station history** compares hourly PM2.5 for 24 hours or daily means over 7 or 30 days. Charts use the latest available archive timestamps in UTC, from the B.C. hourly station files or AQmap. The map inventory is a separate dated snapshot. Blank readings stay blank. |
+| Air Quality | Station colours identify monitoring networks. Adding reference boundaries shades areas by total matching sensors. **Station history** compares hourly PM2.5 for 24 hours or daily means over 7 or 30 days. Charts use the latest available archive timestamps in UTC, from the B.C. hourly station files or AQmap. The map inventory is a separate dated snapshot. Blank readings stay blank. |
 | Crime | **Report trends** counts the loaded reports in the selected category and inclusive date range. The source is limited to the most recent 2,000 reports. |
-| Census | **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
+| Census | Opens on people per km² by dissemination area. **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
 | Drought | **Basin history** opens with each basin’s annual high. Tap a report in the chart to display that start date. Use **Show highest level** to return to the year. Grey means a report without a numeric level, and transparent means no report. |
 | Projects | Open a **Project guide** and choose a chapter. The map follows that chapter. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
 
+### Boundaries and opening measurements
+
+Open **Map layers** or **Map legend** and choose **Boundaries**. CANUE has four health levels and three Prince George census levels. Census has five levels. The three Labs support communities, census tracts and dissemination areas. A change loads the measurements for that geography. **Find and zoom to an area** moves the camera. Other maps offer **Reference boundaries** and keep their own features and measures.
+
+The app remembers a choice for each map during the session. Opening an explicit map link starts from the default. Downloads keep the geometry of the saved records. Changing geography and adding reference outlines require an online map.
+
+The defaults in `src/lib/mapApps/defaults.ts` and the sources in `src/lib/mapApps/boundaries.ts` are shared with the website. The opening Labs show Greenest Neighbourhoods, monitors per 1,000 km², and population versus crime density.
+
+From the repository root, run `node apps/mobile/scripts/lab-inputs.mjs --check` with Playwright Chromium installed or set `CHROME_PATH`. It opens the three web Labs at all three geographies and compares the recipe, selected measures, regional values and colours against the dated mobile snapshot. After reviewing a change, omit `--check` to refresh the snapshot. Run `npm --prefix apps/mobile test -- mapBoundaries` to verify the joins to map geometry.
+
 ### Project maps
+
+Use the arrows or tap the chapter count to navigate. Swipe across the text to move one chapter.
+On a portrait iPhone, pull the project down to a short strip with Share, the project title
+and Close. The map remains interactive. Tap the title or drag back up to return to the chapter.
+The middle position prioritizes reading. In scrolling stories and continuous sidecars,
+scroll the narrative to follow the chapters on the map. Pull all the way up for project tools.
+
+Tap a story pin to see its name and note. Basemaps with a label font can also show place names beside the pins. Reference boundaries sit above map areas and below points, clusters and chapter pins, even when you add the boundaries after opening a chapter.
 
 The online reader uses the phone's MapLibre map. Chapter choices, highlights and legends use
 the same story definitions as the web. The reader also supports research locations, EcoLens
@@ -478,9 +557,18 @@ It reads distinct sources, probes vector archives with a byte range and samples 
 
 ### Save a tool for offline use
 
+**Projects** opens a catalogue. Choose one project and expand the reader fully for its download options.
+**Save story offline** or **Save project guide offline** saves its chapters. When the chapter
+has a map that can be saved, **Save this map and guide offline** includes its loaded layers.
+The preview names the selected project. Review the contents before tapping **Download**.
+
+**Projects → Downloaded** appears when this device has at least one saved project. Search by
+the name you gave the copy and tap to open it directly in the reader. Older copies that contain
+only street tiles stay in **Saved → Downloads**.
+
 Open the tool online and use its **Save … offline** action once its data loads. Review the name and
-contents, then choose **Download**. Data alone is the default. An optional basemap covers only the
-current view, even when the tool includes records outside that view. Open the download from
+contents, then choose **Download**. Data alone is the default. The optional street basemap has its own area selection.
+Changing that area leaves the tool records unchanged. Open the download from
 **Saved → Downloads → Open offline**, then tap the tool or the saved project. The app reuses the saved data without querying its
 online source. Older area downloads may lack these extras.
 
@@ -502,7 +590,8 @@ and layer selection before tool filters, and `results` for the actual map rows. 
 selection, navigation, favourites and filters. Keep optional data in `Place.facts` so offline
 snapshots can retain it without parsing display labels. Put portable calculations under
 `src/lib/mapApps` at the repository root. Use `controls.tsx` for pickers and cancellable reads,
-and `widgets/SeriesChart.tsx` for two series on one scale with a native timeline slider.
+and `widgets/SeriesChart.tsx` for two series on one scale. Use the native slider for timelines and
+set `categorical` for discrete bars.
 Pass the selected measure or date through `colourChoice` and `setMapChoice`. The shared
 `src/lib/mapApps/colours.ts` classifies the filtered rows for both legend counts and native
 paint expressions. Keep the GeoJSON stable while moving a chart cursor. For on-demand snapshots
@@ -567,9 +656,28 @@ inspection counts, branch disambiguation, the spinner audio manager and the clip
 
 ### Download current area
 
+In **Maps**, press and hold a map in the grid, list or search results. Choose **Download area** to
+preview the visible area without switching maps. The current online map keeps its filters. Another
+map uses its default data for the same area. **Download basemap only** saves the street map where
+area records are unavailable. [Projects and tool snapshots](#save-a-tool-for-offline-use) have their own actions.
+Choose **Adjust area on map** to pan and pinch beneath the white frame. The estimate updates during
+movement. **Download** becomes available after the final area has been checked. **Cancel** returns
+to the settings without saving. Named boundaries and field polygons have a fixed outline under
+**Preview boundary on map**.
+
+The preview measures the selected records as UTF-8 JSON. It estimates the space on the device for
+whole street tiles, metadata and labels using local samples from Prince George. Dense cities and
+sparse areas can differ substantially. Previewing a selection requests no offline tiles.
+Actual bytes appear as the download runs.
+
+An arrow on a map icon marks a saved copy. The checkmark takes its place on the current map.
+Hold a map to open either of its two most recent copies, or choose **Manage downloads** for the full list.
+For maps that support area downloads, the same action is available under **Map options**.
+
 Pan and zoom, then choose **Saved → Download current area**. Choose a name, data, a basemap or
-both, and either Overview (zooms 6–12) or Streets (6–14). The preview shows the tile and record
-counts. Tap **Download**, then select the entry under **Saved → Downloads → Open offline**.
+both. Use the current view, a named boundary, a saved field polygon or a polygon drawn for
+this download. The basemap includes whole street tiles intersecting the area. Choose Regional
+(zooms 6–9), Overview (6–12) or Streets (6–14). Review the tile count and record count. Tap **Download**, then select the entry under **Saved → Downloads → Open offline**.
 An open area is restored on launch. Switch to Field to use its basemap under the road and notes.
 Return to the online map from Saved, or open a different map. Removing an area leaves field packs,
 photos, observations and favourites alone.
@@ -577,15 +685,21 @@ photos, observations and favourites alone.
 **Downloads** shows storage used by saved areas and tool snapshots, available device space, and
 data and basemap sizes per entry. Sort by size or save date. **Review age** flags expired Pacific
 service days, station readings at least 24 hours old and other copies saved at least 30 days ago.
-Report periods and basin dates are shown separately where available.
+Report periods and basin dates are shown separately where available. Open an individual copy
+to see its download date and street edition where recorded. Use **Check for updates** there
+to check only that copy.
 
 Opening **Downloads** checks supported versions automatically while the app is active and
 using an online map. Results stay in memory for an hour. Choose **Check for updates** to
 check immediately or **Updates available** to list changed copies. Checks pause in the
 background and while viewing an offline map. The check compares catalogue revisions for
 guides, OpenFreeMap editions for newer basemaps and HTTP version headers for supported
-files. It sends requests for the catalogue, tile manifest or source headers, including a
-station identifier for a saved station archive. It sends no saved bounds or field records.
+files. The website build also writes a small `offline-revisions.json` manifest for the four
+Food Safety inputs used by Food Safety and Explorer. New copies compare their content fingerprints
+with that manifest. Older copies use HTTP headers. A timestamp change on a file of the same length
+with a timestamp-based tag is unverified. Republishing the site can change these tags.
+Checks request the catalogue, manifests or source headers, including a station identifier for
+a saved station archive. It sends no saved bounds or field records.
 An edition match covers only the sources listed in the check. A dated timetable can still expire
 and a guide's linked layers can change separately. When metadata is missing or a check fails,
 review the dates. Use **View online map** or **View online project** and save a new copy to
@@ -598,7 +712,9 @@ refresh it. The check never replaces a download.
   Heat & Shade, Flood, Drought, Census, ICBC, Monitoring, Walkability and the three Labs. The other
   modes offer a basemap through this area menu. Separate tool downloads above also support Crime
   totals and Projects chapters. Field packs and observations are already on the phone.
-- Each user-started download has a 512-tile and 40 MB limit. The app requests at most two tiles
+- PGMaps limits each user-started download to 512 tiles and 40 MB. The byte limit applies
+  to both the transfer and the stored files, including records and labels. This leaves headroom
+  below OpenFreeMap's 50 MB per-download allowance. The app requests at most two tiles
   at once with its own User-Agent, within [OpenFreeMap's limits](https://openfreemap.org/tos/).
   The downloader reads a single version of OpenFreeMap's vector tiles, saves five ranges of
   Noto Sans Regular for local labels and uses the app's light or dark style. Other scripts can
@@ -606,8 +722,13 @@ refresh it. The check never replaces a download.
 - `offline/transfer.ts` streams pairs of tiles in Hilbert order into a
   [PMTiles v3 archive](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md).
   Files live under `Documents/map-areas/<uuid>`. The index in the field document is updated after
-  the files are complete. Closing the download cancels it. Partial folders are cleared after an
-  interrupted launch. A new attempt starts over.
+  the files are complete. **Pause download** or closing the panel keeps a basemap
+  request and completed tiles under `Documents/map-resume/<uuid>`. Open
+  **Saved → Downloads** to resume or discard a partial download. Reopening the app
+  clears unfinished output archives and keeps the checkpoints. Resume checks the
+  current basemap version, rebuilds the archive in order and fetches missing tiles.
+  A new version requires new tiles. Checkpoints take temporary extra space.
+  **Cancel download** removes them. Data-only saves do not use the network or checkpoints.
 - [QField's area workflow](https://docs.qfield.org/get-started/tutorials/get-started-qfs/) and
   [CoMapeo's offline resources](https://github.com/digidem/comapeo-map-server) informed the design.
 

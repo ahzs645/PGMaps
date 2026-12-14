@@ -15,6 +15,7 @@ export interface Theme {
   /** Text and icons on a bar or button. */
   label: ColorValue
   secondaryLabel: ColorValue
+  card: string
   tableSurface: ColorValue
   tableHeader: ColorValue
   /** The app's accent: the primary action and the selected state. */
@@ -54,6 +55,7 @@ export function useTheme(): Theme {
     return {
       dark,
       label: PlatformColor('label'),
+      card: dark ? '#1c1c1e' : '#ffffff',
       tableSurface: PlatformColor('systemBackground'),
       tableHeader: PlatformColor('secondarySystemBackground'),
       secondaryLabel: PlatformColor('secondaryLabel'),
@@ -67,6 +69,7 @@ export function useTheme(): Theme {
   return {
     dark,
     ...ANDROID[mode],
+    card: dark ? '#272830' : '#ffffff',
     tableSurface: ANDROID[mode].surface,
     tableHeader: dark ? '#292b31' : '#e2e5ee',
     tint: tint[mode],
@@ -74,6 +77,10 @@ export function useTheme(): Theme {
     onNotice: dark ? '#2f3036' : '#f1f0f7',
   }
 }
+
+// Match the regular segmented control in each native toolkit. Filters use
+// this as a minimum so large text is free to increase the row height.
+export const filterControlHeight = Platform.select({ ios: 32, default: 48 })
 
 // MapLibre iOS positions ornaments inside the safe area. Android uses the map's bounds.
 export const ornamentsRespectSafeArea = Platform.OS === 'ios'

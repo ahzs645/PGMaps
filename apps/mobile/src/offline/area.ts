@@ -13,6 +13,7 @@ import { validVersions, type Version } from './versions'
 import { validDataDate, type DataDate } from './inventory'
 import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
 import { validCamera, type MapCamera } from '@/lib/mapApps/links'
+import { rowsInView } from '@/lib/mapApps/table'
 import { boundsFor, type MapBounds, type Place } from '@/lib/mapApps/places'
 
 export type View = { camera: MapCamera; bounds: MapBounds }
@@ -24,12 +25,16 @@ export type Area = View & {
   dataDate?: DataDate
   versions?: Version[]
   basemapVersion?: string
+  coverage?: string
+  detail?: import('@/lib/fieldNotes/streetTiles').Detail
   note?: string
   records: number
   tiles: number
   bytes: number
 }
 export type Selection = View & {
+  polygon?: import('@/lib/fieldNotes/streetPolygon').StreetPolygon
+  coverage?: string
   versions?: Version[]
   toolName?: string
   mode: MapAppId
@@ -59,6 +64,8 @@ export function validArea(a: Area) {
     (a.basemapVersion === undefined ||
       (typeof a.basemapVersion === 'string' && /^[a-z0-9_-]{1,100}$/i.test(a.basemapVersion))) &&
     (a.dataDate === undefined || validDataDate(a.dataDate)) &&
+    (a.coverage === undefined || (typeof a.coverage === 'string' && a.coverage.length <= 160)) &&
+    (a.detail === undefined || a.detail === 9 || a.detail === 12 || a.detail === 14) &&
     (a.note === undefined || typeof a.note === 'string')
   )
 }
@@ -82,20 +89,34 @@ const dataModes = new Set<MapAppId>([
   'density',
   'correlate',
 ])
+export function supportsAreaData(mode: MapAppId) {
+  return dataModes.has(mode)
+}
+// A project is saved from its reader. The collection has no shared download.
+export type AreaMapId = Exclude<MapAppId, 'projects'>
+export function canDownloadArea(mode: MapAppId): mode is AreaMapId {
+  return mode !== 'projects'
+}
+
+export function mapDownloads(areas: readonly Area[], mode: MapAppId) {
+  // Older street-only downloads are still available in the download manager.
+  return areas.filter((a) => a.mode === mode && (mode !== 'projects' || a.records > 0))
+}
+
+export function areaDownloadLabel(mode: AreaMapId) {
+  return supportsAreaData(mode) ? 'Download area' : 'Download basemap only'
+}
+
 export function validateView(view: View) {
   if (!validCamera(view.camera) || !validBounds(view.bounds))
     throw Error('Zoom in and keep the area on one side of the date line.')
 }
 export function selectArea(view: View, mode: MapAppId, results: Place[], note?: string, reason?: string): Selection {
   validateView(view)
-  const [west, south, east, north] = view.bounds
-  if (!dataModes.has(mode)) reason = 'This map supports basemap downloads only.'
+  if (!supportsAreaData(mode)) reason = 'This map supports basemap downloads only.'
   const places = reason
     ? []
-    : results.filter((p) => {
-        const box = p.geometry && boundsFor(p.geometry)
-        return box && box[0] <= east && box[2] >= west && box[1] <= north && box[3] >= south
-      })
+    : rowsInView(results, view.bounds, { getRowBounds: (p) => (p.geometry ? (boundsFor(p.geometry) ?? null) : null) })
   return {
     ...view,
     mode,

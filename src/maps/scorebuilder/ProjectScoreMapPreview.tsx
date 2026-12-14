@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useWalkabilityMiBands } from '@/maps/pgdata/useWalkabilityMiBands'
 import { toWalkabilityMiLegendBands } from '@/maps/pgdata/walkabilityMiBands'
+import { scoreScale } from './lib/scoreScale'
 import { SCORE_METRICS } from './constants'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
@@ -157,11 +158,20 @@ function ProjectScoreMapPreviewContent({
     [bcEnviroScreenColorBins, bcEnviroScreenMapViewCache, bcEnviroScreenMapVariable],
   )
 
-  const hiddenFillColors = useMemo(() => {
-    if (showScoreSurface) return null
-    return Object.fromEntries(results.scoredRegions.map((entry) => [entry.region.id, TRANSPARENT_FILL]))
-  }, [results.scoredRegions, showScoreSurface])
-  const regionFillColors = bcEnviroScreenMapView?.regionFillColors ?? hiddenFillColors
+  const palette = results.scorePaletteProfile
+  const scale = useMemo(
+    () => scoreScale(palette, previewControl.methodSettings, results.scoreSpread),
+    [palette, previewControl.methodSettings, results.scoreSpread],
+  )
+  const regionFillColors = useMemo(() => {
+    if (bcEnviroScreenMapView) return bcEnviroScreenMapView.regionFillColors
+    return Object.fromEntries(
+      results.scoredRegions.map((entry) => [
+        entry.region.id,
+        showScoreSurface ? scale.color(entry.score) : TRANSPARENT_FILL,
+      ]),
+    )
+  }, [bcEnviroScreenMapView, results.scoredRegions, scale, showScoreSurface])
   const selectedRegion = useMemo(
     () => results.scoredRegions.find((entry) => entry.region.id === selectedRegionId) ?? null,
     [results.scoredRegions, selectedRegionId],
@@ -185,7 +195,6 @@ function ProjectScoreMapPreviewContent({
     [bcEnviroScreenMapActive],
   )
 
-  const palette = results.scorePaletteProfile
   const foodRisk = useFoodRiskPoints({
     restaurants: datasets.restaurants,
     weights: previewControl.weights,
@@ -270,8 +279,8 @@ function ProjectScoreMapPreviewContent({
             <>
               <MapGradientLegendItem
                 colors={[...palette.colors]}
-                minLabel={palette.legend.low}
-                maxLabel={palette.legend.high}
+                minLabel={scale.min.toFixed(0) + ' · ' + palette.legend.low}
+                maxLabel={palette.legend.high + ' · ' + scale.max.toFixed(0)}
               />
               <div className="text-xs leading-snug text-muted-foreground">
                 {results.scoredRegions.length.toLocaleString(DEFAULT_LOCALE)} regions scored with the project recipe.

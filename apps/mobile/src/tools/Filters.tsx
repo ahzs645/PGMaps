@@ -1,6 +1,7 @@
 import { FieldGroup, ListItem, Slider, Text } from '@expo/ui'
 import { useState } from 'react'
 import { dailyCounts, matches, type MapFilter } from '@/lib/mapApps/insights'
+import { resultSubtitle } from '@/lib/mapApps/featureDetails'
 import { SeriesChart } from '../widgets/SeriesChart'
 import { Supporting } from '../components/native/Supporting'
 import { Keep, Menu, NoData } from './controls'
@@ -27,7 +28,7 @@ function ShowResults({ host, filter }: { host: ToolProps; filter: MapFilter }) {
             <ListItem
               key={i}
               onPress={() => host.inspect(p)}
-              supportingText={<Supporting>{p.detail.slice(0, 4).join(' · ')}</Supporting>}
+              supportingText={<Supporting>{resultSubtitle(filter.kind, p)}</Supporting>}
             >
               {p.title}
             </ListItem>

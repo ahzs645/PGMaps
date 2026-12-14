@@ -1,8 +1,9 @@
 import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { filteredPlaces, type Place } from '@/lib/mapApps/places'
 import { distanceKmToGeometry } from '@/lib/mapApps/proximity'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
+import { Directions } from '../components/Directions'
 import { Supporting } from '../components/native/Supporting'
 import { reader, type Reader } from '../maps/source'
 import type { ToolSnapshot } from '../offline/toolSnapshots'
@@ -28,7 +29,17 @@ export function Menu({
   )
 }
 
-export function Keep({ host, snapshot, label }: { host: ToolProps; snapshot: ToolSnapshot; label: string }) {
+export function Keep({
+  host,
+  snapshot,
+  label,
+  children,
+}: {
+  host: ToolProps
+  snapshot: ToolSnapshot
+  label: string
+  children?: ReactNode
+}) {
   if (host.downloaded) return null
   return (
     <FieldGroup.Section>
@@ -39,6 +50,7 @@ export function Keep({ host, snapshot, label }: { host: ToolProps; snapshot: Too
       >
         {label}
       </ListItem>
+      {children}
     </FieldGroup.Section>
   )
 }
@@ -87,6 +99,7 @@ export function Choose({
   options,
   except,
   onPick,
+  prompt,
   optional = false,
   isSaved,
 }: {
@@ -95,6 +108,7 @@ export function Choose({
   options: Place[]
   except?: Place
   onPick: (place: Place) => void
+  prompt?: string
   optional?: boolean
   isSaved?: (place: Place) => boolean
 }) {
@@ -118,7 +132,7 @@ export function Choose({
     search.set('')
   }
   function subtitle(p: Place) {
-    if (p.facts?.air) return 'Prince George · 2023'
+    if (p.facts?.air) return p.detail[0] || 'CANUE · 2023'
     if (p.facts?.drought) return 'B.C. drought basin'
     if (p.facts?.station) return p.layer + ' · ' + p.facts.station.id
     return [isSaved?.(p) ? '★' : '', p.layer, p.detail[0], p.layer === 'Trails' ? p.detail[1] : '']
@@ -133,7 +147,7 @@ export function Choose({
         leading={<RowIcon name={ROW_ICONS.search} />}
         supportingText={value && !show ? <Supporting>{subtitle(value)}</Supporting> : undefined}
       >
-        {show ? 'Cancel search' : (value?.title ?? 'Choose to compare')}
+        {show ? 'Cancel search' : (value?.title ?? prompt ?? 'Choose to compare')}
       </ListItem>
       {show ? (
         <>
@@ -172,14 +186,18 @@ export function Compare({
   pair,
   label,
   isSaved,
+  fixedFirst,
 }: {
+  fixedFirst?: boolean
   pair: ReturnType<typeof usePlaces>
   label: string
   isSaved?: ToolProps['isSaved']
 }) {
   return (
     <>
-      <Choose label={label} value={pair.first} options={pair.options} onPick={pair.setPrimary} isSaved={isSaved} />
+      {!fixedFirst ? (
+        <Choose label={label} value={pair.first} options={pair.options} onPick={pair.setPrimary} isSaved={isSaved} />
+      ) : null}
       {pair.options.length > 1 ? (
         <Choose
           optional
@@ -203,6 +221,7 @@ export function Compare({
 export function PlaceActions({ p, host }: { p: Place; host: ToolProps }) {
   return (
     <>
+      <Directions place={p} />
       <ListItem onPress={() => host.locate(p)} leading={<RowIcon name={ROW_ICONS.place} />}>
         Show on map
       </ListItem>

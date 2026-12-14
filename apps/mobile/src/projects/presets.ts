@@ -3,44 +3,7 @@ import { indexMeasure } from '@/lib/mapApps/projectScene'
 import { modelFor } from './model'
 import type { Book, Package } from './book'
 
-type Region = { file: string; label: string; id: string; name: string; credit: string; province?: boolean }
-const health = (file: string, label: string, key: string): Region => ({
-  file: '/data/boundaries/BCMoH/simplified/' + file + '.json',
-  label,
-  id: key + '_CODE',
-  name: key + '_NAME',
-  province: true,
-  credit: 'B.C. Ministry of Health',
-})
-const census = (level: string, label: string): Region => ({
-  file: '/data/census/prince_george_' + level + '.geo.json',
-  label,
-  id: 'id',
-  name: 'name',
-  credit: 'Statistics Canada · Census',
-})
-const regions: Record<string, Region> = {
-  da: census('da', 'Dissemination areas'),
-  ct: census('ct', 'Census tracts'),
-  chsa: health('community_health_service_areas', 'Community health service areas', 'CMNTY_HLTH_SERV_AREA'),
-  lha: health('local_health_areas', 'Local health areas', 'LOCAL_HLTH_AREA'),
-  hsda: health('health_service_delivery_areas', 'Health service delivery areas', 'HLTH_SERVICE_DLVR_AREA'),
-  healthAuthority: health('health_authorities', 'Health authorities', 'HLTH_AUTHORITY'),
-  elementarySchoolCatchment: {
-    file: '/data/boundaries/CityPG/elementary_school_catchments.geojson',
-    label: 'Elementary catchments',
-    id: 'OBJECTID',
-    name: 'SchoolName',
-    credit: 'City of Prince George',
-  },
-  communityPolygon: {
-    file: '/data/walkability/community_walkability.geojson',
-    label: 'Communities',
-    id: 'communityId',
-    name: 'communityName',
-    credit: 'City of Prince George · PGMaps walkability',
-  },
-}
+import { regions, type AreaLevel } from '@/lib/mapApps/boundaries'
 const dimensions: Record<string, string> = {
   composite: 'Composite',
   residentialInstability: 'Residential instability',
@@ -51,7 +14,7 @@ const dimensions: Record<string, string> = {
 export function presetBook(lab: NonNullable<Package['lab']>, scenes: Book['scenes'], slug: string): Book | undefined {
   const level = lab.boundaryLevel
   if (!level || !Object.hasOwn(regions, level)) return
-  const region = regions[level]
+  const region = regions[level as AreaLevel]
   const layers: LayerDefinition[] = [],
     views: ViewChoice[] = []
   const cimd = level === 'da' && Object.keys(lab.weights ?? {}).some((k) => k.startsWith('cimd'))

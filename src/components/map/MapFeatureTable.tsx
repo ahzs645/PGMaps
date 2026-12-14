@@ -715,27 +715,30 @@ function TableBody<TRow, TLayerId extends string>({
      name is just the pane's heading. */
   const pickerShowsOnlyInView = showOnlyInViewEnabled && !showViewModeToggle
   const canPickLayer = layers.length > 1 || pickerShowsOnlyInView
-  const headingClass = paneActions ? 'max-w-[18rem] text-base font-semibold' : 'max-w-[13rem] text-sm font-medium'
+  const headingClass = cn(
+    'h-9 touch:h-12',
+    paneActions ? 'max-w-[18rem] text-base font-semibold' : 'max-w-[13rem] text-sm font-medium',
+  )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 border-b border-border px-3 py-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-wrap">
           {activeLayer && !canPickLayer && (
-            <h2 className={cn('flex items-center gap-2 px-2 py-1.5', headingClass)}>
+            <h2 className={cn('flex min-w-0 items-center gap-2 px-2 max-sm:flex-1', headingClass)}>
               <LayerSwatch color={activeLayer.color} shape={activeLayer.shape ?? 'fill'} />
               <span className="truncate">{activeLayer.label}</span>
             </h2>
           )}
           {activeLayer && canPickLayer && (
-            <div className="relative" data-layer-picker-root="true">
+            <div className="relative min-w-0 max-sm:flex-1" data-layer-picker-root="true">
               {/* Doubles as the pane heading, the way Felt's table titles its layer. */}
               <button
                 ref={layerPickerAnchorRef}
                 type="button"
                 role="heading"
                 aria-level={2}
-                className={cn('flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted', headingClass)}
+                className={cn('flex w-full items-center gap-2 rounded-md px-2 hover:bg-muted', headingClass)}
                 aria-haspopup="listbox"
                 aria-expanded={layerPickerOpen}
                 onClick={() => onLayerPickerOpenChange(!layerPickerOpen)}
@@ -764,7 +767,7 @@ function TableBody<TRow, TLayerId extends string>({
 
           {showViewModeToggle && (
             <>
-              <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+              <span className="hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
               <ViewModeToggle
                 labels={labels}
                 showOnlyInView={showOnlyInView}
@@ -773,7 +776,7 @@ function TableBody<TRow, TLayerId extends string>({
             </>
           )}
 
-          <div className="min-w-0 flex-1" />
+          <div className="hidden min-w-0 flex-1 sm:block" />
 
           <span className="hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline">
             {rows.length === totalRowCount
@@ -787,7 +790,7 @@ function TableBody<TRow, TLayerId extends string>({
           {showOnlyInViewEnabled && !showViewModeToggle && (
             <button
               type="button"
-              className={cn('rounded-md p-2 hover:bg-muted', showOnlyInView && 'bg-muted')}
+              className={cn(tableIconClass, showOnlyInView && 'bg-muted')}
               aria-label="Show only features in view"
               onClick={() => onShowOnlyInViewChange?.(!showOnlyInView)}
             >
@@ -800,6 +803,7 @@ function TableBody<TRow, TLayerId extends string>({
           {(exportable || columnPicker) && (
             <ActionMenu
               label={labels.options}
+              triggerClassName={tableIconClass}
               width={260}
               items={[
                 exportable && {
@@ -842,7 +846,7 @@ function TableBody<TRow, TLayerId extends string>({
               {paneActions.expandable && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-md p-2 hover:bg-muted"
+                  className={tableIconClass}
                   onClick={paneActions.onToggleExpanded}
                   aria-label={paneActions.expanded ? labels.collapse : labels.expand}
                   aria-pressed={paneActions.expanded}
@@ -850,12 +854,7 @@ function TableBody<TRow, TLayerId extends string>({
                   {paneActions.expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                 </button>
               )}
-              <button
-                type="button"
-                className="shrink-0 rounded-md p-2 hover:bg-muted"
-                onClick={paneActions.onClose}
-                aria-label={labels.close}
-              >
+              <button type="button" className={tableIconClass} onClick={paneActions.onClose} aria-label={labels.close}>
                 <X className="size-4" />
               </button>
             </>
@@ -889,6 +888,11 @@ function TableBody<TRow, TLayerId extends string>({
   )
 }
 
+// Keep the search trigger, menu and pane actions level with the regular
+// segmented control including its larger touch target on coarse pointers.
+const tableSearchClass = 'h-9 rounded-md border-border py-0 focus:ring-1 touch:h-12'
+const tableIconClass = 'inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted touch:size-12'
+
 /** Felt-style All/Visible segmented control. Maps onto the showOnlyInView flag. */
 function ViewModeToggle({
   labels,
@@ -902,7 +906,7 @@ function ViewModeToggle({
   return (
     <SegmentedControl
       label="View mode"
-      size="sm"
+      size="md"
       fullWidth={false}
       className="shrink-0"
       value={showOnlyInView ? 'visible' : 'all'}
@@ -937,19 +941,14 @@ function TableSearch({
 
   if (!expanded) {
     return (
-      <button
-        type="button"
-        className="shrink-0 rounded-md p-2 hover:bg-muted"
-        aria-label={labels.search}
-        onClick={() => setOpen(true)}
-      >
+      <button type="button" className={tableIconClass} aria-label={labels.search} onClick={() => setOpen(true)}>
         <Search className="size-4" />
       </button>
     )
   }
 
   return (
-    <div className="w-[min(15rem,42vw)] max-w-52 shrink-0">
+    <div className="order-last w-full sm:order-none sm:max-w-52">
       <SearchInput
         ref={inputRef}
         icon
@@ -969,7 +968,7 @@ function TableSearch({
         }}
         placeholder={labels.searchPlaceholder}
         aria-label={labels.search}
-        className="h-9 rounded-md border-border py-0 focus:ring-1"
+        className={tableSearchClass}
       />
     </div>
   )
@@ -1471,16 +1470,14 @@ function LayerPicker<TLayerId extends string>({
       }}
     >
       <div className="shrink-0 border-b border-border p-2">
-        <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <input
-            value={layerQuery}
-            onChange={(event) => setLayerQuery(event.target.value)}
-            placeholder="Search layers…"
-            aria-label="Search layers"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-        </div>
+        <SearchInput
+          icon
+          value={layerQuery}
+          onChange={(event) => setLayerQuery(event.target.value)}
+          placeholder="Search layers…"
+          aria-label="Search layers"
+          className={tableSearchClass}
+        />
       </div>
       <div role="listbox" aria-label="Table layer" className="min-h-0 flex-1 overflow-auto py-1">
         {visibleLayers.map((item) => (

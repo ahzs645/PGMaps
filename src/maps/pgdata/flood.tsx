@@ -1,3 +1,4 @@
+import { FLOOD_POINT_BUCKETS } from '@/lib/mapApps/floodLegend'
 import { useAtom, useAtomValue } from '@effect/atom-react'
 import { useCallback, useMemo, useState } from 'react'
 import { AlertTriangle, Waves } from 'lucide-react'
@@ -50,14 +51,6 @@ function filterByRisk(feature: FloodStationFeature, riskFilter: FloodRiskFilter)
   if (riskFilter === '2y') return feature.properties.riskScore >= 2
   return feature.properties.riskScore >= 5
 }
-
-const FLOOD_POINT_BUCKETS = [
-  { id: 'normal', label: '< 2 year / normal', color: '#38bdf8', test: (score: number) => score >= 0 && score < 2 },
-  { id: 'twoyear', label: '2-5 year', color: '#facc15', test: (score: number) => score >= 2 && score < 5 },
-  { id: 'fiveyear', label: '5-10 year', color: '#f97316', test: (score: number) => score >= 5 && score < 10 },
-  { id: 'tenyear', label: '>= 10 year', color: '#dc2626', test: (score: number) => score >= 10 },
-  { id: 'nodata', label: 'No data', color: '#94a3b8', test: (score: number) => score < 0 },
-]
 
 // Return periods read like "2-5 year", so both columns sort on the score the map colours by.
 const FLOOD_STATION_COLUMNS = [

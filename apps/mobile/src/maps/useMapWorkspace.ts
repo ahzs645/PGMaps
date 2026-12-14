@@ -1,67 +1,131 @@
 import { getHazardBandIndex } from '@/lib/mapApps/foodBands'
-import { cityView } from '@/lib/mapApps/controls'
+import { defaultScale, type ScaleSettings } from '@/lib/mapApps/scale'
+import { cityView, type LegendMode } from '@/lib/mapApps/controls'
 import type { WheelSound } from '@/lib/mapApps/wheel'
 import { useTheme } from '../components/theme'
+import { exampleLayer, orderProjects } from './projects'
 import { storedMap } from '../projects/archive'
 import type { Frame } from '../projects/sources'
 import { mapColours, defaultChoice, type ColourChoice, type MapColours } from '@/lib/mapApps/colours'
 import { matches, type MapFilter } from '@/lib/mapApps/insights'
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useBoundaries } from './useBoundaries'
+import { areaLevels, regions, type AreaLevel } from '@/lib/mapApps/boundaries'
+import { useCallback, useEffectEvent, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Alert } from 'react-native'
 import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
+import { resultTarget, clusterZoom, type CameraTarget } from '@/lib/mapApps/resultCamera'
+import { useMapPresentation } from './useMapPresentation'
+import { fieldSite, hitPlaces, samePosition } from '@/lib/mapApps/interaction'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { cameraFor, featuresFor, filteredPlaces, type Place, type SavedPlace } from '@/lib/mapApps/places'
 import { haptic } from '../components/haptics'
-import type { FieldMapHandle } from '../components/FieldMap'
-import type { Tab } from '../components/native/MapNavigation.types'
+import type { CameraPose, FieldMapHandle, TabCamera } from '../components/FieldMap'
+import { createTabActivity, type Tab } from '../components/native/MapNavigation.types'
 import { withTableLayout, type AppState } from '../storage/state'
 import type { TableLayout } from '@/lib/mapApps/resultTable'
 import { readDataset, type Dataset } from './datasets'
+import type { CatalogueRequest } from '../offline/catalogue'
+import type { FrameRect } from '../offline/frame'
 import { useDownloads } from '../offline/useDownloads'
 import { selectTool, type ToolSnapshot } from '../offline/toolSnapshots'
 import { readArea } from '../offline/files'
-import { MIN_ZOOM, selectArea, type Area, type Selection } from '../offline/area'
+import {
+  MIN_ZOOM,
+  canDownloadArea,
+  selectArea,
+  supportsAreaData,
+  type Area,
+  type AreaMapId,
+  type Selection,
+  type View,
+} from '../offline/area'
 import { nativeTools, type MapTool } from '../tools/registry'
 import { favourites } from '../features/explore/favourites'
 
 import type { PanelNavigation } from '../navigation/useNavigation'
-import { selectedTab } from '../navigation/routes'
+import { pageHistory, pageContext, returnLabel, selectedTab } from '../navigation/routes'
 
 const city: MapCamera = cityView
 const empty: Place[] = []
+const featureColor: ['get', 'color'] = ['get', 'color']
 type Options = {
+  drawingArea: boolean
+  drawArea: (done: (survey: import('../field/survey').Survey) => void) => void
   map: RefObject<FieldMapHandle | null>
   state: AppState | null
   update: (edit: (s: AppState) => AppState) => Promise<void>
   position?: { lng: number; lat: number }
   navigation: PanelNavigation
-  onField: () => void
+  fieldBounds: View['bounds'] | null
+  fieldSource?: string | import('@/lib/fieldNotes/projectMaps').ProjectMap
 }
-type Loaded = { colours?: MapColours; area?: string; id: MapAppId; data: Dataset }
+type Loaded = { level?: AreaLevel; colours?: MapColours; area?: string; id: MapAppId; data: Dataset }
 
 /** The basemap and camera belong to the shell. A mode contributes just its records and controls. */
-export function useMapWorkspace({ map, state, update, navigation, onField, position }: Options) {
+export function useMapWorkspace({
+  map,
+  state,
+  update,
+  navigation,
+  fieldBounds,
+  fieldSource,
+  position,
+  drawingArea,
+  drawArea,
+}: Options) {
   const downloads = useDownloads(state, update)
   const { offline } = downloads
+  const [levels, setLevels] = useState<Partial<Record<MapAppId, AreaLevel>>>({})
   const [online, setActive] = useState<MapAppId>('explorer')
   const active = offline?.mode ?? online
+  const levelsForMap = areaLevels(active)
+  const level = offline ? undefined : (levels[active] ?? levelsForMap?.[0])
   const { dark } = useTheme()
   const [selection, setSelection] = useState<Selection>()
+  const [areaRecords, setAreaRecords] = useState<Place[]>()
+  const { panel, setPanel } = navigation
+  const [frameTarget, setFrameTarget] = useState<Selection>()
+  const framing = panel === 'download' ? frameTarget : undefined
+  const [frameMoving, setFrameMoving] = useState(false)
+  const [frameRevision, updateFrame] = useState(0)
+  const readFrame = useCallback((rect: FrameRect) => map.current?.frameView(rect), [map])
+  useEffect(() => {
+    if (!framing) return
+    const restore = map.current?.beginFrame()
+    if (framing.polygon) map.current?.fit(framing.bounds)
+    return restore
+  }, [framing, map])
+  const previewFrame = useCallback((target?: Selection) => {
+    setFrameMoving(false)
+    setFrameTarget(target)
+  }, [])
+  const [catalogueRequest, setCatalogueRequest] = useState<CatalogueRequest>()
   const [field, setField] = useState<boolean>()
   const inField =
     field ?? (!offline && !!(state?.packs.length || state?.observations.length || state?.basemap.kind === 'pdf'))
   const [projectFrame, showProject] = useState<Frame>()
-  const { panel, setPanel } = navigation
+  const [matchesAtPoint, setMatchesAtPoint] = useState<Place[]>([])
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<string[]>([])
   const [choice, setChoice] = useState(0)
   const [mapChoice, setMapChoice] = useState<ColourChoice>()
   const [selected, setSelected] = useState<Place>()
   const [bookmark, setBookmark] = useState<SavedPlace>()
+  const initialProjectLayer = useRef<string | undefined>(undefined)
+  const [requestedGuide, setRequestedGuide] = useState<string>()
   const [selectionId, bumpSelection] = useState(0)
   const [ordering, setOrdering] = useState<'original' | 'gps' | 'center'>('original')
+  const [contrast, setContrast] = useState(false)
   const [highlight, setHighlight] = useState<Place>()
   const [tool, setTool] = useState<MapTool>()
+  const projectPreview = panel === 'download' && tool?.id === 'stories' && selection?.mode === 'projects'
+  const presentation = useMapPresentation(
+    map,
+    panel,
+    active + '-' + (offline?.id ?? ''),
+    !!tool?.preview,
+    panel === 'tool' && tool?.id === 'stories',
+  )
   const [toolCenter, setToolCenter] = useState(city)
   const [filter, setFilter] = useState<MapFilter>()
   function apply(next?: MapFilter, list = false) {
@@ -72,6 +136,7 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     setPanel(list ? 'results' : null)
   }
   function openTool(next: MapTool, place?: Place) {
+    if (panel === 'table') presentation.rememberTable()
     setSelected(place)
     setTool(next)
     setToolCenter(ordering === 'gps' && position ? { ...camera.current, ...position } : camera.current)
@@ -84,11 +149,39 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const [jump, setJump] = useState<MapCamera>()
+  const [jump, setJump] = useState<CameraTarget>()
+  const firstVisit = useRef<MapAppId | undefined>(undefined)
+  const [tabActivity] = useState(createTabActivity)
+  function onMapInteraction() {
+    tabActivity.compact()
+    cancelAutoFocus()
+  }
+  const gesture = useRef(0)
+  function cancelAutoFocus() {
+    firstVisit.current = undefined
+    gesture.current++
+  }
   const camera = useRef<MapCamera>(city)
-  const exploreCamera = useRef<MapCamera>(city)
+  const pose = useRef<CameraPose | undefined>(undefined)
+  const exploreCamera = useRef<TabCamera>(city)
+  // A chosen Field view is local to its active pack, sheet or offline area.
+  // Programmatic fits and in-flight camera transitions must never replace it.
+  const fieldCamera = useRef<TabCamera | undefined>(undefined)
+  const localFile = state?.basemap.kind === 'pmtiles' ? state.basemap.file : undefined
+  useEffect(() => {
+    fieldCamera.current = undefined
+  }, [fieldSource, localFile, offline?.id, state?.basemap.kind])
   const [outside, setOutside] = useState(false)
-  function onCamera(view: MapCamera) {
+  function onCamera(view: MapCamera, gestureBounds: View['bounds'] | undefined, orientation: CameraPose) {
+    pose.current = orientation
+    if (framing) {
+      setFrameMoving(false)
+      updateFrame((n) => n + 1)
+    }
+    if (gestureBounds) {
+      presentation.onGesture()
+      if (inField && !framing) fieldCamera.current = { ...view, ...orientation }
+    }
     camera.current = view
     const box = offline?.bounds
     setOutside(
@@ -107,24 +200,45 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     setOutside(false)
   }, [offline?.id])
   useEffect(() => {
-    if (panel !== 'download') setSelection(undefined)
-    if (panel !== 'tool') setTool(undefined)
-  }, [panel])
+    if (panel !== 'download') {
+      setAreaRecords(undefined)
+      setFrameTarget(undefined)
+      setSelection(undefined)
+      setCatalogueRequest(undefined)
+    }
+    if (panel !== 'tool' && !projectPreview) setTool(undefined)
+  }, [panel, projectPreview])
+  const acceptDataset = useEffectEvent((data: Dataset) => {
+    if (level && last?.id === active && last.level && last.level !== level) {
+      resetFilters()
+      if (regions[last.level].province !== regions[level].province) {
+        firstVisit.current = active
+      }
+    }
+    const requested = initialProjectLayer.current
+    initialProjectLayer.current = undefined
+    if (active === 'projects' && !offline && requested) {
+      const labels = new Set(data.places.map((place) => place.layer))
+      if (labels.delete(requested)) setHidden([...labels])
+    }
+    setLoaded({ id: active, data, area: offline?.id, level })
+    setHeld(undefined)
+  })
   const ready = !!state
   const app = mapApp(active)
   const availableTools = useMemo(() => nativeTools(app), [app])
 
+  // Leaving a loaded Explore map for Field doesn't change its data source.
+  // Starting in Field still defers the first read until Explore is opened.
+  const readExplore = ready && (!inField || (last?.id === active && last.area === offline?.id && last.level === level))
   useEffect(() => {
-    if (!ready || inField) return
+    if (!readExplore) return
     const c = new AbortController()
     setPending(true)
     setError('')
-    void (offline ? readArea(offline) : readDataset(active, c.signal))
+    void (offline ? readArea(offline) : readDataset(active, c.signal, level))
       .then((data) => {
-        if (!c.signal.aborted) {
-          setLoaded({ id: active, data, area: offline?.id })
-          setHeld(undefined)
-        }
+        if (!c.signal.aborted) acceptDataset(data)
       })
       .catch((e) => {
         if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'Map could not be read.')
@@ -133,9 +247,10 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
         if (!c.signal.aborted) setPending(false)
       })
     return () => c.abort()
-  }, [ready, inField, active, attempt, offline])
+  }, [readExplore, active, attempt, offline, level])
 
   function resetFilters() {
+    setMatchesAtPoint([])
     setOrdering('original')
     setQuery('')
     setHighlight(undefined)
@@ -161,6 +276,7 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       resetFilters()
       setActive(area.mode)
       setField(asField)
+      setRequestedGuide(!asField && area.mode === 'projects' && area.records === 1 ? area.id : undefined)
       setPanel(area.records && !asField ? 'results' : null)
       setJump(area.camera)
       exploreCamera.current = area.camera
@@ -168,19 +284,31 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       Alert.alert('Could not open download', String(e))
     }
   }
+  function prepareMap(mode: AreaMapId) {
+    const live = !inField && !offline && mode === active
+    if (live && supportsAreaData(mode) && (pending || !current || error)) {
+      Alert.alert('Map data unavailable', error || 'Wait for this map to finish loading, then try again.')
+      return
+    }
+    setCatalogueRequest({
+      mode,
+      current: live ? { places: results, note: areaNote, versions: loaded?.data.versions } : undefined,
+    })
+    setPanel('download')
+  }
   async function prepare(snapshot?: ToolSnapshot) {
     try {
-      if (!map.current) return
+      if (!map.current || (!snapshot && !inField && !canDownloadArea(active))) return
       const reason = inField
         ? 'Field packs and notes are already kept on this phone.'
         : pending || error || !current
           ? 'Wait for the data to load to include records.'
           : undefined
-      const note = [data?.choices?.[choice], data?.note].filter(Boolean).join(' · ')
       const view = await map.current.view()
       const draft = snapshot
         ? selectTool(view, active, snapshot)
-        : selectArea(view, inField ? 'explorer' : active, results, note, reason)
+        : selectArea(view, inField ? 'explorer' : active, results, areaNote, reason)
+      setAreaRecords(snapshot || reason ? undefined : results)
       setSelection({
         ...draft,
         versions: snapshot?.kind === 'projects' || snapshot?.kind === 'air' ? undefined : loaded?.data.versions,
@@ -204,7 +332,8 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       }
     >(),
   )
-  async function open(id: MapAppId, view?: MapCamera, item?: SavedPlace) {
+  async function open(id: MapAppId, view?: MapCamera, item?: SavedPlace, external = false, projectLayer?: string) {
+    initialProjectLayer.current = projectLayer
     if (offline) {
       try {
         await update((s) => ({ ...s, activeArea: undefined }))
@@ -222,8 +351,14 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
         filter,
         mapChoice,
       })
+    cancelAutoFocus()
     setBookmark(item)
-    if (item) resetFilters()
+    if (external) {
+      // An explicit URL starts a new view even when reopening the current project list.
+      resetFilters()
+      setLevels((s) => ({ ...s, [id]: undefined }))
+      reference.clear(id)
+    } else if (item) resetFilters()
     if (inField || view) setJump(view ?? exploreCamera.current)
     setField(false)
     if (active !== id || offline) {
@@ -232,7 +367,8 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       setError('')
       setPending(true)
       resetFilters()
-      const prior = !offline && !view && !item && views.current.get(id)
+      const prior = !projectLayer && !external && !offline && !view && !item && views.current.get(id)
+      if (!prior && !view && !item && !offline && !inField) firstVisit.current = id
       if (prior) {
         setJump(prior.camera)
         setQuery(prior.query)
@@ -243,45 +379,89 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       }
     }
     setSelected(undefined)
-    setPanel('openResults' in mapApp(id) ? 'results' : null)
+    if (external && 'openResults' in mapApp(id)) navigation.openLinkedCatalogue()
+    else setPanel('openResults' in mapApp(id) ? 'results' : null)
   }
 
   useEffect(() => {
     if (!jump || !ready) return
-    camera.current = jump
+    if (!('bounds' in jump)) camera.current = jump
     // Let native sheet insets settle first. Changing the inset cancels a camera move on iOS.
     const frame = requestAnimationFrame(() => {
-      map.current?.move(jump)
+      if ('bounds' in jump) map.current?.fit(jump.bounds)
+      else map.current?.move(jump)
       setJump(undefined)
     })
     return () => cancelAnimationFrame(frame)
   }, [jump, ready, map])
 
   function navigate(tab: Tab) {
+    if (panel === 'downloads' && downloads.progress) downloads.pause()
+    tabActivity.expand()
+    cancelAutoFocus()
     if (tab === 'maps' || tab === 'saved') return setPanel(tab)
     setPanel(null)
     if (tab === 'field') {
       if (!inField) {
-        exploreCamera.current = camera.current
+        exploreCamera.current = { ...camera.current, ...pose.current }
         setField(true)
-        onField()
+        setJump(fieldCamera.current ?? (fieldBounds ? { bounds: fieldBounds } : undefined))
       }
     } else if (inField) {
       setField(false)
       setJump(exploreCamera.current)
     }
   }
-  const tab = selectedTab(panel, inField)
+  const catalogue = 'openResults' in app
+  const history = pageHistory(navigation.mapRoute, catalogue && !offline)
+  const tabPage = !!history && history.root !== 'search'
+  const tab = selectedTab(history, inField)
   const current = loaded?.id === active
+  // Record a visit once the destination is available. Never store searches, locations or offline filenames.
+  const recentMaps = useMemo(
+    () => (state?.recentMaps ?? []).filter((id) => inField || id !== active).slice(0, 4),
+    [state?.recentMaps, inField, active],
+  )
+  const recorded = useRef<MapAppId | undefined>(undefined)
+  useEffect(() => {
+    if (!current || pending || error || inField || offline || recorded.current === active) return
+    recorded.current = active
+    if (state?.recentMaps?.[0] === active) return
+    void update((s) => ({
+      ...s,
+      recentMaps: [active, ...(s.recentMaps ?? []).filter((id) => id !== active)].slice(0, 5),
+    })).catch(() => {
+      /* Recents must not interrupt a working map. */
+    })
+  }, [active, current, pending, error, inField, offline, state?.recentMaps, update])
   const data = useMemo(
     () => (current && choice && loaded.data.select ? loaded.data.select(choice) : loaded?.data),
     [current, loaded, choice],
   )
+  const areaNote = [data?.choices?.[choice], data?.note].filter(Boolean).join(' · ')
   const places = data?.places ?? empty
   const offlineFrame = useMemo(
     () => (offline && active === 'projects' ? storedMap(places[0])?.frame : undefined),
     [places, active, offline],
   )
+  // A saved project contains a single guide. Wait for its own local record before
+  // opening the reader, without hijacking later visits to the list or app startup.
+  useEffect(() => {
+    if (!requestedGuide) return
+    if (panel !== 'results' || offline?.id !== requestedGuide || error) {
+      setRequestedGuide(undefined)
+      return
+    }
+    if (!current || pending) return
+    setRequestedGuide(undefined)
+    const project = places[0]
+    const guide = project?.project && availableTools?.find((t) => t.accepts?.(project))
+    if (guide) {
+      setSelected(project)
+      setTool(guide)
+      setPanel('tool')
+    }
+  }, [requestedGuide, panel, offline?.id, error, current, pending, places, availableTools, setPanel])
   useEffect(() => {
     if (!bookmark || !current || pending) return
     setBookmark(undefined)
@@ -309,14 +489,16 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     }
   }, [bookmark, current, pending, active, places, offline, inField, error, panel])
   const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
-  const available = useMemo(
-    () => (current ? filteredPlaces(places, query, hidden) : places),
-    [places, query, hidden, current],
-  )
+  const available = useMemo(() => {
+    if (!current || (!query.trim() && !hidden.length)) return places
+    const found = filteredPlaces(places, query, hidden)
+    return active === 'projects' ? orderProjects(found, query) : found
+  }, [places, query, hidden, current, active])
   const results = useMemo(
     () => (current && filter ? available.filter((p) => matches(p, filter)) : available),
     [current, filter, available],
   )
+  const reference = useBoundaries(active, !offline && readExplore, results)
   const colourChoice = useMemo(
     () => (current ? (mapChoice ?? defaultChoice(active, places)) : undefined),
     [current, mapChoice, active, places],
@@ -359,6 +541,7 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     return {
       points,
       shapes,
+      areas: shapes.features.some((f) => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'),
       explorer,
       drought: loaded?.id === 'drought',
       groups: Array.from(groups, ([id, data]) => ({
@@ -368,10 +551,63 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
       })),
     }
   }, [results, baseColours, loaded?.id])
-  function expandCluster(lng: number, lat: number) {
-    setJump({ lng, lat, z: Math.min(18, camera.current.z + 2) })
+  // First visit only. Never fight a gesture, a restored view, a link, an
+  // offline camera or an in-progress search while a source is loading.
+  useEffect(() => {
+    if (!current || pending || firstVisit.current !== active || inField || offline || error || panel || query) return
+    let cancelled = false
+    void map.current
+      ?.view()
+      .then(({ camera, bounds }) => {
+        if (cancelled || firstVisit.current !== active) return
+        firstVisit.current = undefined
+        const target = resultTarget(results, camera.z, bounds)
+        if (target) setJump(target)
+      })
+      .catch(() => {
+        // The map can disappear between a source loading and the native read.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [current, active, pending, inField, offline, error, panel, query, map, results])
+  function fitResults(places: readonly Place[]) {
+    cancelAutoFocus()
+    const target = resultTarget(places, camera.current.z)
+    if (!target) return
+    setPanel(null)
+    setJump(target)
   }
-  const previous = !current && loaded ? mapApp(loaded.id).title : undefined
+  function chooseHits(hits: readonly { properties?: GeoJSON.GeoJsonProperties }[]) {
+    if (!current || inField) return
+    const found = hitPlaces(results, hits)
+    if (found.length === 1) return inspect(found[0], true)
+    if (found.length > 1) {
+      cancelAutoFocus()
+      if (panel === 'table') presentation.rememberTable()
+      setMatchesAtPoint(found)
+      setPanel('matches')
+    }
+  }
+  async function expandCluster(
+    lng: number,
+    lat: number,
+    expansion?: Promise<number>,
+    leaves?: Promise<GeoJSON.Feature[]>,
+  ) {
+    cancelAutoFocus()
+    const request = gesture.current
+    const [zoom, collection] = await Promise.all([expansion?.catch(() => undefined), leaves?.catch(() => undefined)])
+    if (request !== gesture.current) return
+    if (collection?.length && samePosition(hitPlaces(results, collection))) return chooseHits(collection)
+    setJump({ lng, lat, z: clusterZoom(camera.current.z, zoom) })
+  }
+  const previous =
+    !current && loaded
+      ? mapApp(loaded.id).title
+      : loaded?.level && loaded.level !== level
+        ? regions[loaded.level].label
+        : undefined
   const count = results.length.toLocaleString()
   const status = error
     ? 'Tap to retry'
@@ -392,32 +628,43 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
               : results.length === 1
                 ? ' result'
                 : ' results') +
-            ' · Search and filter'
-  function inspect(place: Place) {
+            (layers.length > 1 ? ' · ' + layers.length + ' layers' : '')
+  function focus(place: Place, tapped: boolean) {
+    const view = resultTarget([place], camera.current.z)
+    if (!view) return
+    if (colourChoice?.kind === 'trail') setMapChoice(undefined)
+    setHighlight(place)
+    bumpSelection((n) => n + 1)
+    if (tapped && !('bounds' in view)) {
+      const id = gesture.current
+      requestAnimationFrame(() => {
+        if (id === gesture.current)
+          void map.current?.reveal(view.lng, view.lat, () => id === gesture.current).catch(() => {})
+      })
+    } else setJump(view)
+    haptic.select()
+  }
+  function inspect(place: Place, tapped = false) {
     if (!current || inField) return
-    const view = place.geometry && cameraFor(place.geometry)
-    if (view) {
-      if (colourChoice?.kind === 'trail') setMapChoice(undefined)
-      setHighlight(place)
-      bumpSelection((n) => n + 1)
-      setJump({ ...view, z: place.geometry?.type === 'Point' ? Math.max(15, camera.current.z) : view.z })
-      haptic.select()
-    }
+    cancelAutoFocus()
+    if (panel === 'table') presentation.rememberTable()
+    focus(place, tapped)
     setSelected(place)
     setPanel('detail')
   }
   function locate(place: Place) {
-    const view = place.geometry && cameraFor(place.geometry)
-    if (view) {
-      if (!results.includes(place)) resetFilters()
-      if (colourChoice?.kind === 'trail') setMapChoice(undefined)
-      setHighlight(place)
-      bumpSelection((n) => n + 1)
-      haptic.select()
-      setJump(view)
-    }
+    cancelAutoFocus()
+    if (place.geometry && !results.includes(place)) resetFilters()
+    focus(place, false)
     setPanel(null)
   }
+  function selectResult(place: Place) {
+    const guide = place.project && availableTools?.find((t) => t.accepts?.(place))
+    if (guide && (!offline || offline.records > 0)) openTool(guide, place)
+    else inspect(place)
+  }
+  const site = selected && panel === 'detail' ? fieldSite(active, selected) : undefined
+  const siteNotes = site ? (state?.observations.filter((note) => note.siteKey === site.key) ?? []) : []
   const saved = state?.saved ?? []
   const { href, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
   const currentView = useCallback(() => map.current?.view(), [map])
@@ -425,8 +672,54 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     void open(item.mode, item.camera, item)
   }
   return {
-    previewSheet: panel === 'legend' || panel === 'detail' || (panel === 'tool' && !!tool?.preview),
+    boundary: {
+      options: levelsForMap,
+      level,
+      displayed: current ? (loaded.level ?? places[0]?.facts?.boundary) : undefined,
+      select: (next: AreaLevel) => {
+        if (levelsForMap?.includes(next)) setLevels((s) => ({ ...s, [active]: next }))
+      },
+      reference,
+    },
+    history,
+    tabPage,
+    back: navigation.back,
+    returnLabel: returnLabel(navigation.mapRoute),
+    pageContext: pageContext(navigation.mapRoute),
+    downloadId: navigation.mapRoute?.downloadId,
+    showFavourite: navigation.showFavourite,
+    showDownload: navigation.showDownload,
+    popPage: (depth: number) => {
+      if (panel === 'downloads' && downloads.progress) downloads.pause()
+      navigation.popPage(depth)
+    },
+    drawingArea,
+    drawArea,
+    surveys: state?.surveys,
+    canOpenTable: !catalogue && current && !pending && !error && results.length > 0,
+    tableBounds: presentation.bounds,
+    presentation,
+    matchesAtPoint,
+    selectResult,
+    site,
+    siteNotes,
+    chooseHits,
+    previewSheet: presentation.preview,
+    contrast,
+    setContrast,
+    scale: state?.scale ?? defaultScale,
+    setScale: (scale: ScaleSettings) => {
+      void update((s) => ({ ...s, scale })).catch((error) => Alert.alert('Could not save map scale', String(error)))
+    },
+    legendMode: state?.legendMode ?? 'compact',
+    setLegendMode: (legendMode: LegendMode) => {
+      if (legendMode === state?.legendMode) return
+      void update((s) => ({ ...s, legendMode })).catch((error) =>
+        Alert.alert('Could not save legend display', String(error)),
+      )
+    },
     app,
+    recentMaps,
     currentView,
     tableLayout: (layer: string) =>
       state?.tableLayouts?.find((layout) => layout.map === app.id && layout.layer === layer),
@@ -462,13 +755,15 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
           : ('hazard' as const)
         : undefined,
     individualPoints: colourChoice?.kind === 'air' || colourChoice?.kind === 'food' || colourChoice?.kind === 'crime',
-    paint: colourChoice && colours ? colours.paint : (['get', 'color'] as ['get', 'color']),
+    paint: colourChoice && colours ? colours.paint : featureColor,
     colours: current ? colours : undefined,
     colourChoice,
     canReset: !!mapChoice,
     setMapChoice,
     projectFrame: !inField && active === 'projects' ? (panel === 'tool' ? projectFrame : offlineFrame) : undefined,
     toolInputs: {
+      returnToResults: () => setPanel(presentation.returning ? 'table' : 'results'),
+      reader: presentation.reader,
       wheelSound: state?.wheelSound,
       saveWheelSound: (wheelSound: WheelSound) => update((s) => ({ ...s, wheelSound })),
       models: state?.models,
@@ -504,6 +799,16 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     offline,
     downloads,
     selection,
+    areaRecords,
+    readFrame,
+    framing,
+    previewFrame,
+    frameRevision,
+    frameMoving,
+    setFrameMoving,
+    projectPreview,
+    catalogueRequest: panel === 'download' ? catalogueRequest : undefined,
+    prepareMap,
     prepare: () => prepare(),
     useArea,
     inField,
@@ -511,6 +816,11 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     tab,
     navigate,
     open,
+    browseExamples:
+      active === 'index' && !offline
+        ? () => void open('projects', undefined, undefined, false, exampleLayer)
+        : undefined,
+    openLink: (id: MapAppId, view?: MapCamera) => open(id, view, undefined, true),
     panel,
     setPanel,
     selected,
@@ -529,6 +839,10 @@ export function useMapWorkspace({ map, state, update, navigation, onField, posit
     error,
     pending,
     expandCluster,
+    fitResults,
+    onMapInteraction,
+    tabActivity,
+    onPageScroll: tabActivity.compact,
     features,
     results: current ? results : empty,
     layers: current ? layers : [],

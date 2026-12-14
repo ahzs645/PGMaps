@@ -16,6 +16,9 @@ export function validMap(map: StoredMap) {
     typeof map.title === 'string' &&
     !!map.frame &&
     collection(map.frame.pins) &&
+    (map.frame.sceneLegend === undefined ||
+      (Array.isArray(map.frame.sceneLegend) &&
+        map.frame.sceneLegend.every((e) => typeof e?.label === 'string' && typeof e?.color === 'string'))) &&
     Array.isArray(map.frame.layers) &&
     map.frame.layers.every(
       (l) => !l?.raster && l?.style?.layer && l.style.layer.format !== 'pmtiles' && collection(l.source),
@@ -25,7 +28,16 @@ export function validMap(map: StoredMap) {
 }
 export function archiveMap(chapter: number, title: string, frame: Frame): StoredMap | undefined {
   const layers = frame.layers.filter((l) => !l.raster && !!l.source && l.style.layer.format !== 'pmtiles')
-  const map = { chapter, title, frame: { layers, pins: frame.pins }, omitted: frame.layers.length - layers.length }
+  const map = {
+    chapter,
+    title,
+    frame: {
+      layers,
+      pins: frame.pins,
+      sceneLegend: layers.length === frame.layers.length ? frame.sceneLegend : undefined,
+    },
+    omitted: frame.layers.length - layers.length,
+  }
   if (validMap(map)) return map
 }
 export function storedMap(place?: Place) {

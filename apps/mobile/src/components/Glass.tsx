@@ -33,6 +33,7 @@ export function Glass(props: {
   tint?: string
   /** A control: the glass reacts to a touch. */
   interactive?: boolean
+  clear?: boolean
 }) {
   const theme = useTheme()
   const mapTint = useContext(MapTint)
@@ -40,9 +41,9 @@ export function Glass(props: {
     return (
       <GlassView
         style={props.style}
-        glassEffectStyle="regular"
+        glassEffectStyle={props.clear ? 'clear' : 'regular'}
         isInteractive={props.interactive}
-        tintColor={props.tint ?? mapTint}
+        tintColor={props.tint ?? (props.clear ? undefined : mapTint)}
       >
         {props.children}
       </GlassView>

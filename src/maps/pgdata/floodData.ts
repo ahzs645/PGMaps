@@ -1,3 +1,4 @@
+import { getReturnPeriodScore } from '@/lib/mapApps/floodLegend'
 /**
  * The BC River Forecast Centre's stations for the flood tab, kept free of React and the DOM so the
  * tab's read atom (`state/flood.ts`) can call it. It reads the network only through the `fetch` it
@@ -88,16 +89,7 @@ function cleanText(value: unknown, fallback = 'Not reported'): string {
   return value.replace(/^=/, '').trim() || fallback
 }
 
-export function getReturnPeriodScore(value: string): number {
-  const normalized = value.replace(/^=/, '').trim().toLowerCase()
-  if (!normalized || normalized.includes('n/a') || normalized.includes('no data') || normalized.includes('no rtp'))
-    return -1
-  if (normalized.includes('<1')) return 0
-  const rangeMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*y?/)
-  if (rangeMatch) return Number(rangeMatch[1])
-  const singleMatch = normalized.match(/(\d+(?:\.\d+)?)\s*y/)
-  return singleMatch ? Number(singleMatch[1]) : 0
-}
+export { getReturnPeriodScore }
 
 function formatArcGisDate(value: number | undefined): string {
   if (!value) return 'Unknown'

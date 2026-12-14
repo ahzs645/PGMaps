@@ -1,0 +1,67 @@
+# Open with a development client on the map. No stored project is required.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: 'pgmaps-field-dev://map/projects'
+- extendedWaitUntil:
+    visible: Search names and details
+    timeout: 30000
+- assertVisible:
+    id: BackButton
+- tapOn:
+    id: BackButton
+- assertVisible: Find a map
+- waitForAnimationToEnd
+- tapOn:
+    id: mode-projects
+- assertVisible: Search names and details
+- waitForAnimationToEnd
+- takeScreenshot: pushed
+- swipe:
+    start: 1%,46%
+    end: 17%,46%
+    duration: 850
+- waitForAnimationToEnd
+- assertVisible: Search names and details
+- takeScreenshot: cancel
+- swipe:
+    start: 1%,46%
+    end: 87%,46%
+    duration: 850
+- waitForAnimationToEnd
+- takeScreenshot: popped
+- assertVisible: Find a map
+- assertNotVisible:
+    id: BackButton
+- tapOn: Map options
+- tapOn: Search current map
+- assertVisible: Search places, layers and maps
+- assertVisible:
+    id: BackButton
+- waitForAnimationToEnd
+- takeScreenshot: newsearch
+- tapOn: Search places, layers and maps
+- inputText: 'prov'
+- waitForAnimationToEnd
+- takeScreenshot: query
+- assertVisible: Clear search
+- tapOn: Clear search
+- assertNotVisible: Clear search
+- inputText: 'prov'
+- swipe:
+    start: 1%,37%
+    end: 87%,37%
+    duration: 820
+- waitForAnimationToEnd
+- takeScreenshot: aftersearch
+- assertVisible: Find a map
+- assertNotVisible:
+    id: BackButton
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
+- tapOn: Search maps and places
+- assertVisible: Search places, layers and maps
+- assertVisible: Close
+- assertNotVisible:
+    id: BackButton
+- tapOn: Close

@@ -1,3 +1,4 @@
+import { getSpeciesColor, SPECIES_FALLBACK_COLORS } from '@/lib/mapApps/wildlifeLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { LoaderCircle, PawPrint } from 'lucide-react'
@@ -143,24 +144,6 @@ function getHotspotSize(yearCount: number): number {
   return 18 + Math.min(yearCount, 20) * 1.2
 }
 
-const SPECIES_COLORS: Record<string, string> = {
-  Moose: '#92400e',
-  Deer: '#d97706',
-  Bear: '#171717',
-  Elk: '#dc2626',
-  Porcupine: '#525252',
-  Coyote: '#facc15',
-  Fox: '#ea580c',
-  Wolf: '#1d4ed8',
-  Beaver: '#15803d',
-  Caribou: '#0d9488',
-  Buffalo: '#7c2d12',
-  Lynx: '#9333ea',
-  Unknown: '#94a3b8',
-}
-
-const SPECIES_FALLBACK_COLORS = ['#0891b2', '#65a30d', '#db2777', '#0369a1', '#ca8a04', '#be185d', '#4338ca', '#059669']
-
 const WINTER_RANGE_SOURCE_COLOR = [
   'match',
   ['slice', ['upcase', ['to-string', ['get', 'SPECIES_1']]], 0, 6],
@@ -181,17 +164,6 @@ const WINTER_RANGE_SOURCE_COLOR = [
 
 function parseWinterRangeMode(value: string | null): WarsWinterRangeMode {
   return value === 'blob' ? 'blob' : 'inline'
-}
-
-function hashSpeciesName(name: string): number {
-  let hash = 0
-  for (let i = 0; i < name.length; i++) hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0
-  return Math.abs(hash)
-}
-
-function getSpeciesColor(species: string): string {
-  if (SPECIES_COLORS[species]) return SPECIES_COLORS[species]
-  return SPECIES_FALLBACK_COLORS[hashSpeciesName(species) % SPECIES_FALLBACK_COLORS.length]
 }
 
 function getWarsMarkerSize(quantity: number): number {

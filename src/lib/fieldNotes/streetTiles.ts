@@ -1,9 +1,10 @@
+import { polygonTiles, type StreetPolygon } from './streetPolygon'
 import type { MapBounds } from '@/lib/mapApps/places'
 // User-initiated downloads only. Leave headroom below https://openfreemap.org/tos/ for resources and transport.
 export const MAX_TILES = 512
 export const MAX_BYTES = 40_000_000
 export const MIN_ZOOM = 6
-export type Detail = 12 | 14
+export type Detail = 9 | 12 | 14
 
 export type Tile = { z: number; x: number; y: number; id: number }
 
@@ -49,9 +50,11 @@ export function tileId(z: number, x: number, y: number) {
 }
 
 /** Count before enumerating, even if someone asks for an entire continent. */
-export function planTiles(bounds: MapBounds, maxZoom: Detail) {
+export function planTiles(bounds: MapBounds, maxZoom: Detail, polygon?: StreetPolygon) {
   const [west, south, east, north] = bounds
-  if (!validBounds(bounds) || !(maxZoom === 12 || maxZoom === 14)) throw Error('Invalid download area.')
+  if (!validBounds(bounds) || !(maxZoom === 9 || maxZoom === 12 || maxZoom === 14))
+    throw Error('Invalid download area.')
+  if (polygon !== undefined) return polygonTiles(polygon, bounds, MIN_ZOOM, maxZoom, MAX_TILES, tileId)
   let count = 0
   const tiles: Tile[] = []
   for (let z = MIN_ZOOM; z <= maxZoom; z++) {

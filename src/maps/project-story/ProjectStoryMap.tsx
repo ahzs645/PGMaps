@@ -1,3 +1,4 @@
+import { chapterSwipe, readingChapter, READING_LINE_FRACTION } from '@/lib/mapApps/storyNavigation'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { useSceneStoryController } from '@pgmaps/geo-toolkit/stories/useSceneStoryController'
@@ -37,8 +38,6 @@ const StoryClimateLayers = lazy(() => import('./StoryClimateLayers'))
 const PROGRAMMATIC_SCROLL_MS = 300
 /** A muted scroll keeps extending the mute until events stop for this long. */
 const SCROLL_SETTLE_MS = 160
-/** The card under this fraction of the viewport height is the active scene. */
-const READING_LINE_FRACTION = 0.35
 /**
  * The authored `map.minZoom` says how far a reader may pinch out; it is not a
  * statement about how the renderer may frame a scene. So when the pane fit
@@ -399,8 +398,9 @@ function SlidesStory({
       const dx = touch.clientX - start.x
       const dy = touch.clientY - start.y
       // A mostly-horizontal swipe advances the slide; vertical stays a scroll.
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        onStepScene(dx < 0 ? 1 : -1)
+      const direction = chapterSwipe(dx, dy)
+      if (direction) {
+        onStepScene(direction)
         return true
       }
       return false
@@ -898,19 +898,11 @@ function StoryMapRuntime({
 
     const pickIndex = () => {
       const rootRect = root.getBoundingClientRect()
-      const readingLine = rootRect.top + rootRect.height * READING_LINE_FRACTION
-      let bestIndex = -1
-      let bestDistance = Infinity
-      cardRefs.current.forEach((card, index) => {
-        if (!card) return
-        const rect = card.getBoundingClientRect()
-        const distance = readingLine < rect.top ? rect.top - readingLine : Math.max(0, readingLine - rect.bottom)
-        if (distance < bestDistance) {
-          bestDistance = distance
-          bestIndex = index
-        }
-      })
-      return bestIndex
+      return readingChapter(
+        cardRefs.current.map((card) => card?.getBoundingClientRect()),
+        rootRect.top,
+        rootRect.height,
+      )
     }
 
     const pickAndApply = () => {

@@ -21,6 +21,7 @@ import type { SavedPlace } from '@/lib/mapApps/places'
 import { readFieldPack, type FieldPack } from '../pack/readPack'
 import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
 import { categories, type PhoneObservation } from '../observations/model'
+import { scaleSettings, type ScaleSettings } from '@/lib/mapApps/scale'
 import { mapPreferences, type MapPreferences } from '@/lib/mapApps/controls'
 
 export const STATE_VERSION = 1
@@ -38,6 +39,7 @@ export type BasemapChoice =
   | { kind: 'pmtiles'; file: string; tileType: string }
 
 export interface AppState extends MapPreferences {
+  scale?: ScaleSettings
   version: typeof STATE_VERSION
   packs: StoredPack[]
   /** The pack new observations are recorded under. */
@@ -52,6 +54,7 @@ export interface AppState extends MapPreferences {
   sheets?: FieldSheet[]
   saved?: SavedPlace[]
   tableLayouts?: SavedColumns[]
+  recentMaps?: MapAppId[]
   wheelSound?: WheelSound
   areas?: Area[]
   activeArea?: string
@@ -158,9 +161,13 @@ export function parseAppState(text: string): AppState {
         : { kind: 'online' }
   const areas = Array.isArray(raw.areas) ? raw.areas.filter(validArea) : []
   const tableLayouts = readTableLayouts(raw.tableLayouts)
+  const recentMaps = Array.isArray(raw.recentMaps)
+    ? [...new Set(raw.recentMaps.filter((id) => MAP_APPS.some((app) => app.id === id)))].slice(0, 5)
+    : []
   return {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),
+    ...(recentMaps.length ? { recentMaps } : {}),
     ...(tableLayouts.length ? { tableLayouts } : {}),
     ...(raw.wheelSound !== undefined ? { wheelSound: wheelSound(raw.wheelSound).value } : {}),
     ...(areas.some((a) => a.id === raw.activeArea) ? { activeArea: raw.activeArea } : {}),
@@ -174,6 +181,7 @@ export function parseAppState(text: string): AppState {
     ...(sheets.length ? { sheets } : {}),
     basemap,
     ...mapPreferences(raw),
+    ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),
     ...(Array.isArray(raw.saved)
       ? {
           saved: raw.saved.filter(

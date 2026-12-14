@@ -540,7 +540,7 @@ function FoodMapPage() {
       >
         <div className="relative h-full">
           <MapTableBridge table={table} />
-          <MapScaleBar position="bottom-left" className="max-md:hidden" />
+          <MapScaleBar position="bottom-left" />
           <RestaurantMap
             restaurants={geocodedRestaurants}
             selectedRestaurant={selectedRestaurant}

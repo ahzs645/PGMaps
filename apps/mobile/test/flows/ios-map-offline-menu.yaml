@@ -1,0 +1,88 @@
+# Check adjacent tiles individually. A menu applied to a whole row can preview the wrong map.
+# Start on the online map with the default icon view. Cancel all previews before saving.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: Map table
+    timeout: 30000
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- assertVisible: Find a map
+- assertNotVisible: Close
+- waitForAnimationToEnd
+- takeScreenshot: mapsForDownload
+- scrollUntilVisible:
+    element:
+      id: mode-transit
+    direction: DOWN
+- longPressOn:
+    id: mode-transit
+- assertVisible: Download area
+- waitForAnimationToEnd
+- takeScreenshot: menutransit
+- tapOn: Download area
+- extendedWaitUntil:
+    visible:
+      id: area-name
+    timeout: 22000
+- waitForAnimationToEnd
+- assertVisible: Transit
+- takeScreenshot: previewtransit
+- tapOn: Close
+- assertVisible: Find a map
+- scrollUntilVisible:
+    element:
+      id: mode-ev
+    direction: DOWN
+- longPressOn:
+    id: mode-ev
+- assertVisible: Download area
+- waitForAnimationToEnd
+- takeScreenshot: menuev
+- tapOn: Download area
+- extendedWaitUntil:
+    visible:
+      id: area-name
+    timeout: 22000
+- waitForAnimationToEnd
+- assertVisible: EV Chargers
+- takeScreenshot: previewev
+- tapOn: Close
+- assertVisible: Find a map
+- scrollUntilVisible:
+    element:
+      id: mode-food
+    direction: DOWN
+- longPressOn:
+    id: mode-food
+- assertVisible: Download area
+- waitForAnimationToEnd
+- takeScreenshot: menufood
+- tapOn: Download area
+- extendedWaitUntil:
+    visible:
+      id: area-name
+    timeout: 22000
+- waitForAnimationToEnd
+- assertVisible: Food Safety
+- takeScreenshot: previewfood
+- tapOn: Close
+- assertVisible: Find a map
+- tapOn: Find a map
+- inputText: "parcel"
+- waitForAnimationToEnd
+- longPressOn:
+    id: mode-parcelmap
+- assertVisible: Download basemap only
+- takeScreenshot: basemapMenu
+- tapOn: Download basemap only
+- assertVisible: Basemap only
+- assertVisible: "This map supports basemap downloads only."
+- waitForAnimationToEnd
+- takeScreenshot: basemap
+- tapOn: Close
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
+- assertVisible: "Food Safety.*"

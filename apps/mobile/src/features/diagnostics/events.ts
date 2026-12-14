@@ -1,5 +1,6 @@
 export const categories = {
   render: 'Screen could not be displayed',
+  table: 'Map table could not be displayed',
   open: 'Library could not be opened',
   save: 'Library edit failed',
   recovery: 'Previous save recovered',

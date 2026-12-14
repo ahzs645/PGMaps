@@ -32,7 +32,7 @@ const TAB_LABELS: Record<RecipesTab, string> = {
   mine: 'My indexes',
 }
 const TAB_DESCRIPTIONS: Record<RecipesTab, string> = {
-  examples: 'Story-driven recipes that wire a boundary, data sources, and weights together.',
+  examples: 'Choose a study area and question. You can adjust the weights on the map.',
   presets: 'Planning presets that reset the active weights and required data sources.',
   projects: 'Guided project packages. Opening one loads its recipe and pins it as the comparison baseline.',
   mine: 'Name and reload index recipes saved on this device, or download one as a package.',
@@ -194,7 +194,7 @@ export function RecipesDialog({
   // Project packages load lazily on first open.
   const [projects, setProjects] = useState<ProjectPackage[] | null>(null)
   useEffect(() => {
-    if (!open || projects !== null) return
+    if (!open || activeTab !== 'projects' || projects !== null) return
     let cancelled = false
     loadStaticProjectPackages()
       .then((staticPackages) => {
@@ -209,7 +209,7 @@ export function RecipesDialog({
     return () => {
       cancelled = true
     }
-  }, [open, projects])
+  }, [open, activeTab, projects])
 
   const filteredProjects = useMemo(() => {
     if (!projects) return []
@@ -248,7 +248,10 @@ export function RecipesDialog({
         <TabBar
           value={activeTab}
           options={tabOptions}
-          onChange={setActiveTab}
+          onChange={(tab) => {
+            setQuery('')
+            setActiveTab(tab)
+          }}
           label="Recipe sources"
           className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         />

@@ -1,3 +1,4 @@
+import { openingViews } from '@/lib/mapApps/defaults'
 import { useEffect, useMemo } from 'react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -26,11 +27,11 @@ import type {
 
 const levelCodec = stringUnionCodec<CensusHierarchyLevel>(
   CENSUS_HIERARCHIES.map((option) => option.key),
-  'da',
+  openingViews.census.level,
 )
 const metricCodec = stringUnionCodec<CensusMetricKey>(
   CENSUS_METRICS.map((metric) => metric.key),
-  'populationDensity',
+  openingViews.census.metric,
 )
 const queryCodec = stringCodec('')
 /** Nullable id param: absent from the URL means nothing is selected. */

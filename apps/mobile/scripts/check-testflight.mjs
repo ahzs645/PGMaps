@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
+import { decode } from 'fast-png'
 import ignore from 'ignore'
 
 if (process.platform !== 'darwin') throw Error('Use a Mac or the manual Field iOS release workflow.')
@@ -55,6 +56,8 @@ const version = json(join(mobile, 'package.json')).version
 
 function checkApp(info, updates) {
   assert.equal(info.CFBundleDisplayName, 'PGMaps Field')
+  assert.equal(info.UIUserInterfaceStyle, 'Automatic')
+  assert.equal(info.UILaunchStoryboardName, 'SplashScreen')
   assert.equal(info.CFBundleShortVersionString, version)
   assert(info.CFBundleVersion)
   assert.deepEqual(info.UIBackgroundModes, ['location'])
@@ -126,7 +129,24 @@ try {
   assert.match(image, /hasAlpha: no/)
   assert.match(image, /pixelWidth: 1024/)
   assert.match(image, /pixelHeight: 1024/)
-  assert(existsSync(join(images, 'SplashScreenLogo.imageset/Contents.json')))
+  const logo = join(images, 'SplashScreenLogo.imageset')
+  const pin = json(join(logo, 'Contents.json')).images.find((image) => image.scale === '2x')
+  const { data, channels, width, height } = decode(readFileSync(join(logo, pin.filename)))
+  // A blue icon tile is invisible in light mode but leaves a square on the dark background.
+  assert.equal(channels, 4, 'Launch pin needs an alpha channel')
+  assert.equal(data[3], 0, 'Launch pin background must be transparent')
+  assert.equal(data[(Math.floor(height / 2) * width + Math.floor(width / 2)) * channels + 3], 0, 'Opaque pin hole')
+  assert(
+    data.some((value, index) => index % channels === 3 && value > 0),
+    'Empty launch pin',
+  )
+  const { colors } = json(join(images, 'SplashScreenBackground.colorset/Contents.json'))
+  const light = colors.find((entry) => !entry.appearances)
+  const dark = colors.find((entry) =>
+    entry.appearances?.some(({ appearance, value }) => appearance === 'luminosity' && value === 'dark'),
+  )
+  assert(light && dark, 'Missing light or dark launch background')
+  assert.notDeepEqual(light.color.components, dark.color.components)
   run(expo, 'export', '--platform', 'ios', '--max-workers', '2')
   const dist = join(cwd, 'dist')
   const ios = json(join(dist, 'metadata.json')).fileMetadata.ios

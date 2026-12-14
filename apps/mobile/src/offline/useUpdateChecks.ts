@@ -1,28 +1,41 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { updateBatch, type Check } from './checkUpdates'
 import { readArea } from './files'
 import type { Area } from './area'
 import { AppState } from 'react-native'
 
 const interval = 60 * 60 * 1000
-export function useUpdateChecks(areas: Area[], offline: boolean, cache: Map<string, Check>) {
+export function useUpdateChecks(areas: Area[], offline: boolean, cache: Map<string, Check>, enabled: boolean) {
   const [checks, publish] = useState(() => new Map(cache))
   const [batch, setBatch] = useState<{ done: number; total: number }>()
+  const requested = useRef<string | undefined>(undefined)
   const [manual, retry] = useState(0)
   const [active, setActive] = useState(AppState.currentState === 'active')
   const [tick, advance] = useState(0)
   useEffect(() => {
+    if (!enabled) return
+    setActive(AppState.currentState === 'active')
     const listener = AppState.addEventListener('change', (s) => setActive(s === 'active'))
     const timer = setInterval(() => advance((n) => n + 1), interval)
     return () => {
       clearInterval(timer)
       listener.remove()
     }
-  }, [])
+  }, [enabled])
   useEffect(() => {
+    if (!enabled) {
+      requested.current = undefined
+      setBatch(undefined)
+      return
+    }
     const ids = new Set(areas.map((a) => a.id))
     for (const key of cache.keys()) if (!ids.has(key)) cache.delete(key)
-    const queue = areas.filter((a) => Date.now() - (cache.get(a.id)?.at ?? 0) >= interval)
+    publish(new Map(cache))
+    const selected = requested.current
+    requested.current = undefined
+    const queue = areas.filter((a) =>
+      selected ? a.id === selected : Date.now() - (cache.get(a.id)?.at ?? 0) >= interval,
+    )
     if (!active || !queue.length || offline) {
       setBatch(undefined)
       return
@@ -47,14 +60,15 @@ export function useUpdateChecks(areas: Area[], offline: boolean, cache: Map<stri
       if (!c.signal.aborted) setBatch(undefined)
     })
     return () => c.abort()
-  }, [areas, offline, cache, manual, tick, active])
+  }, [areas, offline, cache, manual, tick, active, enabled])
   return {
     checks,
     running: !!batch,
     batch,
-    refresh: () => {
+    refresh: (id?: string) => {
       if (batch || offline) return
-      cache.clear()
+      requested.current = id
+      if (!id) cache.clear()
       retry((n) => n + 1)
     },
   }

@@ -1,3 +1,4 @@
+import { parcels } from '@/lib/mapApps/legend'
 import { useEffect, useState } from 'react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Map, MapPopup, useMap } from '@/components/ui/map'
@@ -77,13 +78,13 @@ function ParcelMap({
         url={BASE + manifest.resource}
         sourceLayer={manifest.layer}
         idSource="feature"
-        fillColor="#0f766e"
-        fillOpacity={0.48}
-        lineColor="#115e59"
+        fillColor={parcels.candidate.color}
+        fillOpacity={parcels.opacity}
+        lineColor={parcels.line}
         lineWidth={0.6}
         lineOpacity={0.8}
         selectedId={selected?.id}
-        selectionColor="#f97316"
+        selectionColor={parcels.selected.color}
         selectionWidth={2.5}
         onFeatureClick={(id, _event, properties, lngLat) => {
           const numericId = Number(id)
@@ -119,8 +120,8 @@ function ParcelMap({
       </MapOverlay>
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">
-          <LegendItem color="#0f766e" label="Initial candidate parcel" active />
-          <LegendItem color="#f97316" label="Selected parcel" active />
+          <LegendItem color={parcels.candidate.color} label={parcels.candidate.label} active />
+          <LegendItem color={parcels.selected.color} label={parcels.selected.label} active />
         </div>
       </MapLegendPanel>
       {selected && (

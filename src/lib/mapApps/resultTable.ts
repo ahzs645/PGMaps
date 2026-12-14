@@ -1,3 +1,4 @@
+import { geometrySymbol, type LegendSymbol } from './legend'
 import { foodPeriod, foodStats, type MapColours } from './colours'
 import type { Place } from './places'
 import { featuresBounds, type ViewportBounds } from '../featureBounds'
@@ -8,6 +9,7 @@ export type Cell = string | number | null
 export interface ResultRow {
   place: Place
   color?: string
+  band?: string
   cells: Cell[]
   /** A reason for a missing value, for display only. The raw cell stays null. */
   missing?: Readonly<Record<string, string>>
@@ -26,7 +28,7 @@ export function resultTable(places: Place[], domain: Place[], colours?: MapColou
   if (metric)
     columns.push({
       id: 'measure',
-      label: [colours.title, colours.unit].filter(Boolean).join(' · '),
+      label: [colours.measurementLabel, colours.unit].filter(Boolean).join(' · '),
       width: 156,
       numeric: !!colours.measurement,
     })
@@ -57,6 +59,18 @@ export function resultTable(places: Place[], domain: Place[], colours?: MapColou
     extra.push({ id: 'stop-id', label: 'Stop ID', width: 118, read: (p) => p.facts?.stop ?? null })
   if (places.some((p) => p.facts?.route))
     extra.push({ id: 'route', label: 'Route', width: 120, read: (p) => p.facts?.route ?? null })
+  if (places.some((p) => p.facts?.lab?.kind === 'correlate')) {
+    extra.push(
+      {
+        id: 'peopleDensity',
+        label: 'People / km²',
+        width: 145,
+        numeric: true,
+        read: (p) => p.facts?.lab?.value ?? null,
+      },
+      { id: 'crimeDensity', label: 'Crimes / km²', width: 145, numeric: true, read: (p) => p.facts?.lab?.y ?? null },
+    )
+  }
   if (places.some((p) => p.facts?.station))
     extra.push({ id: 'network', label: 'Network', width: 126, read: (p) => p.facts?.station?.network ?? null })
   columns.push(...extra)
@@ -100,7 +114,13 @@ export function resultTable(places: Place[], domain: Place[], colours?: MapColou
       const coords = place.geometry?.type === 'Point' ? place.geometry.coordinates : undefined
       cells.push(coords?.[1] ?? null, coords?.[0] ?? null)
     }
-    return { place, cells, missing, color: colours?.keys[index]?.color ?? place.color }
+    return {
+      place,
+      cells,
+      missing,
+      band: colours?.keys[index]?.label,
+      color: colours?.keys[index]?.color ?? place.color,
+    }
   })
   return { columns, layers, rows }
 }
@@ -139,16 +159,54 @@ export function resultSearchIndex(table: ResultTableData, columns: DisplayedColu
   )
 }
 
+export type TableSource = {
+  label: string
+  kind: 'layer' | 'band'
+  count: number
+  color?: string
+  symbol?: LegendSymbol
+}
+
+/** Keep source choices available even after panning to an empty extent.
+ * Counts follow the extent, independently of the two search boxes. */
+export function tableSources(table: ResultTableData, colours?: MapColours) {
+  const layers = new Map<string, TableSource>(table.layers.map((label) => [label, { label, kind: 'layer', count: 0 }]))
+  const bands = new Map<string, TableSource>()
+  if (colours && colours.bins.length > 1 && colours.bins.some((bin) => !layers.has(bin.label))) {
+    for (const { label, color, symbol } of colours.bins)
+      bands.set(label, { label, color, symbol, count: 0, kind: 'band' })
+  }
+  for (const row of table.rows) {
+    const layer = layers.get(row.place.layer)
+    if (layer) {
+      const symbol = geometrySymbol(row.place.geometry?.type)
+      if (layer.count === 0) {
+        layer.color = row.color
+        layer.symbol = symbol
+      } else {
+        if (layer.color !== row.color) layer.color = undefined
+        if (layer.symbol !== symbol) layer.symbol = undefined
+      }
+      layer.count++
+    }
+    const band = row.band && bands.get(row.band)
+    if (band) band.count++
+  }
+  return [...(layers.size > 1 ? layers.values() : []), ...bands.values()]
+}
+
 export function tableSelection(
   table: ResultTableData,
   query: string,
-  layer: string,
+  layer: string | Pick<TableSource, 'kind' | 'label'>,
   sort?: ResultSort,
   columns = displayedColumns(table),
   index?: string[],
 ) {
   const matches = query.trim() ? searchRows(table.rows, index ?? resultSearchIndex(table, columns), query) : table.rows
-  const rows = layer ? matches.filter((row) => row.place.layer === layer) : matches
+  const name = typeof layer === 'string' ? layer : layer.label
+  const band = typeof layer !== 'string' && layer.kind === 'band'
+  const rows = name ? matches.filter((row) => (band ? row.band : row.place.layer) === name) : matches
   if (!sort || !columns.some((c) => c.index === sort.index)) return rows
   return orderRows(rows, (row) => row.cells[sort.index] ?? null, sort.direction)
 }

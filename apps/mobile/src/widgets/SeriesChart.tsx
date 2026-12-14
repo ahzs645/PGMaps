@@ -5,6 +5,8 @@ import type { Reading } from '@/lib/mapApps/insights'
 import { useTheme } from '../components/theme'
 
 type Props = {
+  /** Discrete categories use the labelled bars. Only a continuous series needs a slider. */
+  categorical?: boolean
   dates: string[]
   first: Reading[]
   second?: Reading[]
@@ -25,6 +27,7 @@ export const formatReading = (v: Reading, unit: string) =>
 /** Both series share a scale and a cursor. A missing reading never draws a zero. */
 export function SeriesChart({
   dates,
+  categorical,
   first,
   second,
   names,
@@ -163,7 +166,7 @@ export function SeriesChart({
           </View>
         </View>
       </RNHostView>
-      {end > 0 ? (
+      {!categorical && end > 0 ? (
         <Slider
           testID="chart-timeline"
           value={i}

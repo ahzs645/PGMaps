@@ -42,18 +42,7 @@ export const COLOR_METRICS: { value: ColorMetric; label: string }[] = [
   { value: 'yearBuilt', label: 'Year Built' },
 ]
 
-/** Value-to-color stops for the assessed value choropleth. */
-export const VALUE_STOPS: [number, string][] = [
-  [0, '#eff6ff'],
-  [100_000, '#bfdbfe'],
-  [200_000, '#93c5fd'],
-  [350_000, '#60a5fa'],
-  [500_000, '#3b82f6'],
-  [750_000, '#2563eb'],
-  [1_000_000, '#1d4ed8'],
-  [2_000_000, '#1e3a8a'],
-  [5_000_000, '#172554'],
-]
+export { VALUE_STOPS } from '@/lib/mapApps/assessmentLegend'
 
 /** Year-built color stops (older = warmer, newer = cooler). */
 export const YEAR_STOPS: [number, string][] = [

@@ -1,3 +1,6 @@
+import { chapterPosition } from '../src/projects/reading'
+import { layerKey, withStoryKey, storyKey } from '../src/projects/legend'
+import { archiveMap } from '../src/projects/archive'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { sceneChoices, sceneCamera, sceneLayers, sceneKey, scenePlaces } from '@/lib/mapApps/projectScene'
@@ -149,7 +152,7 @@ it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
         const layers = await cache.load(reader(AbortSignal.timeout(45000)), visible)
         expect(layers.length).toBeGreaterThan(0)
         if (book.model) {
-          const fc = scoreMap(computeScores(book.model), layers[0].source!, visible[0].layer.idProperty)
+          const fc = scoreMap(computeScores(book.model), layers[0].source!, visible[0].layer.idProperty, book.model)
           expect(Object.keys(fc.readings).length, slug).toBe(book.model.rows.length)
         }
         if (slug === 'heat-shade-priority') {
@@ -242,3 +245,52 @@ it.skipIf(process.env.PGMAPS_LIVE_PROJECT_SOURCES !== '1')(
   },
   600000,
 )
+
+it('uses the authored map layouts for native reading positions', () => {
+  const book = find('where-is-north-bc')
+  expect(chapterPosition(book, 0)).toBe('peek')
+  expect(chapterPosition(find('bc-population-distribution'), 0)).toBe('peek')
+  expect(chapterPosition(find('roadless-areas-bc-ecoregions'), 0)).toBe('half')
+  const [first] = book.scenes
+  const mixed = {
+    ...book,
+    workspace: { ...book.workspace, options: { layout: 'sidecar' as const, sidecarVariant: 'floating' as const } },
+    scenes: [
+      first,
+      { ...first, presentation: 'docked' as const },
+      { ...first, camera: undefined, visibleLayerIds: [], placeIds: [] },
+    ],
+  }
+  expect(mixed.scenes.map((_, i) => chapterPosition(mixed, i))).toEqual(['peek', 'half', 'full'])
+  for (const p of all) {
+    const b = projectBook(p)
+    if (b) b.scenes.forEach((_, i) => expect(['full', 'half', 'peek']).toContain(chapterPosition(b, i)))
+  }
+})
+
+it('keeps outline, highlight and scene-wide keys with the drawn frame and downloaded layers', () => {
+  const book = find('where-is-north-bc')
+  const scene = book.scenes[1]
+  const styles = sceneLayers(book, scene, scene.visibleLayerIds)
+  const style = styles[0]
+  const outline = layerKey({ ...style, fillOpacity: 0, lineOpacity: 1 })
+  expect(outline).toMatchObject({ symbol: 'outline', color: style.layer.lineColor })
+  const pins = scenePlaces(book, scene)
+  const source = { type: 'FeatureCollection' as const, features: [] }
+  const layers = styles.map((style) => ({ style, source }))
+  const live = { ...withStoryKey(scene, book.workspace.accent, layers), pins }
+  expect(storyKey(live).some((item) => item.symbol === 'outline')).toBe(true)
+  const custom = {
+    ...scene,
+    legend: [
+      { label: 'Chapter key', color: '#102030' },
+      { layerId: style.layer.id, label: 'Boundaries', color: '#336699' },
+    ],
+  }
+  const frame = { ...withStoryKey(custom, undefined, layers), pins }
+  expect(storyKey(frame).map((k) => k.label)).toContain('Chapter key')
+  expect(storyKey({ ...frame, layers: [] })).toEqual([])
+  expect(sceneKey(custom, [])).toEqual([])
+  const saved = archiveMap(1, scene.label, frame)!
+  expect(storyKey(saved.frame)).toEqual(storyKey(frame))
+})

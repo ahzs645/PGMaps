@@ -1,3 +1,4 @@
+import { openingViews } from '@/lib/mapApps/defaults'
 import { useMemo, useState, type ReactNode } from 'react'
 import { listCanueV2Selections, type CanueV2Catalog, type CanueVariableSelection } from './canueV2'
 import {
@@ -35,7 +36,7 @@ export function useCanueV2Selection({ catalog, metadata, searchParams }: UseCanu
     searchParams.get('measure'),
   )
   const [requestedCanueV2Cadence, setSelectedCanueV2Cadence] = useState<CanueV2Cadence>(() =>
-    searchParams.get('cadence') === 'monthly' || searchParams.has('gridMonth') ? 'monthly' : 'annual',
+    searchParams.get('cadence') === 'monthly' || searchParams.has('gridMonth') ? 'monthly' : openingViews.canue.cadence,
   )
   const [requestedCanueV2Month, setSelectedCanueV2Month] = useState<string | null>(() => searchParams.get('gridMonth'))
   const [requestedCanueV2Property, setSelectedCanueV2Property] = useState<string | null>(() =>
@@ -47,7 +48,7 @@ export function useCanueV2Selection({ catalog, metadata, searchParams }: UseCanu
     if (!canueV2Families.length) return null
     return (
       canueV2Families.find((family) => family.id === requestedCanueV2Family) ??
-      canueV2Families.find((family) => family.id === 'air-quality') ??
+      canueV2Families.find((family) => family.id === openingViews.canue.family) ??
       canueV2Families[0]
     )
   }, [canueV2Families, requestedCanueV2Family])

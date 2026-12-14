@@ -18,6 +18,11 @@ export const droughtPaint = {
   noReportColor: 'rgba(0, 0, 0, 0)',
 } as const
 
+export const droughtMissing = {
+  noLevel: { label: 'Not updated / no numeric level', color: droughtPaint.noLevelColor },
+  noReport: { label: 'No report', color: droughtPaint.noReportColor },
+}
+
 /** Select the most severe report in a period. The detailed reader also needs
  * the latest end date when several reports have the same level. */
 export function selectBasinReport<T>(

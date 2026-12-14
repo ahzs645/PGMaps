@@ -1,6 +1,7 @@
 import { METRIC_CATEGORY_LABELS } from '../types'
 import type {
   ScoreDataSource,
+  ScoreMetricKey,
   ScoreMetricWeightMap,
   ScoreMethodSettings,
   ScorePreset,
@@ -977,6 +978,20 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   return null
 }
 
+// A metric's catalogue category only identifies its primary dataset.
+export function additionalMetricSources(key: ScoreMetricKey): readonly ScoreDataSource[] {
+  switch (key) {
+    case 'crimePerCapita':
+      return ['census']
+    case 'parkTransit20Access':
+      return ['transit']
+    case 'serviceAccessComposite':
+      return ['parks', 'heatShade']
+    default:
+      return []
+  }
+}
+
 export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): ScoreDataSource[] {
   const sources = new Set<ScoreDataSource>()
 
@@ -984,7 +999,7 @@ export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): Sc
     if ((weights[metric.key] ?? 0) === 0) return
     const source = metricCategoryToDataSource(metric.category)
     if (source) sources.add(source)
-    if (metric.key === 'crimePerCapita') sources.add('census')
+    for (const dependency of additionalMetricSources(metric.key)) sources.add(dependency)
   })
 
   return SCORE_DATA_SOURCE_ORDER.filter((source) => sources.has(source))

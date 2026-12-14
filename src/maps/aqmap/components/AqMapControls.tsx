@@ -1,12 +1,12 @@
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink } from '@/components/ui/text-button'
 import { Crosshair, Info, Layers as LayersIcon, Loader2, Maximize, Minus, Plus, RotateCcw } from 'lucide-react'
-import { useMap } from '@/components/ui/map'
+import { MapScaleBar, useMap } from '@/components/ui/map'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { cn } from '@/lib/utils'
-import { isMobileViewport } from '@/hooks/useIsMobile'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { WMS_LAYERS, type WmsLayerKey } from '../lib/wmsLayers'
 import type { SmokeLayerDefinition, SmokeLayerKey } from '../lib/smokeLayers'
 import {
@@ -810,36 +810,7 @@ export function MapUtilityControls({
 }
 
 export function MapStatusBar({ latestDate, locale }: { latestDate: string | null | undefined; locale: AqmapLocale }) {
-  const { map } = useMap()
-  const [scale, setScale] = useState({ width: 80, label: '500 km' })
-
-  useEffect(() => {
-    if (!map) return
-
-    const updateScale = () => {
-      const center = map.getCenter()
-      const metersPerPixel =
-        (Math.cos((center.lat * Math.PI) / 180) * 2 * Math.PI * 6378137) / (512 * 2 ** map.getZoom())
-      const maxWidth = isMobileViewport() ? 72 : 100
-      const rawDistanceMeters = metersPerPixel * maxWidth
-      const niceDistances = [
-        1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000,
-      ]
-      const distance = [...niceDistances].reverse().find((value) => value <= rawDistanceMeters) ?? 1
-      const width = Math.max(36, Math.round(distance / metersPerPixel))
-      setScale({
-        width,
-        label: distance >= 1000 ? `${distance / 1000} km` : `${distance} m`,
-      })
-    }
-
-    updateScale()
-    map.on('move', updateScale)
-    return () => {
-      map.off('move', updateScale)
-    }
-  }, [map])
-
+  const mobile = useIsMobile()
   return (
     <MapFloatingPanel
       reserveLegendSpace={false}
@@ -872,13 +843,8 @@ export function MapStatusBar({ latestDate, locale }: { latestDate: string | null
           <MapInfoText latestDate={latestDate} locale={locale} attributionClassName="mt-0.5" />
         </div>
       </details>
-      <div
-        data-aqmap-scale-bar="true"
-        data-map-chrome=""
-        className="flex h-8 shrink-0 flex-col justify-center rounded border border-border bg-background/95 px-2 text-xs leading-none text-foreground shadow-md"
-      >
-        <div className="h-1 border-x border-b border-foreground" style={{ width: scale.width }} />
-        <div className="mt-1 text-center">{scale.label}</div>
+      <div data-aqmap-scale-bar="true" className="shrink-0">
+        <MapScaleBar maxWidth={mobile ? 72 : 100} className="static border border-border bg-background/95 shadow-md" />
       </div>
     </MapFloatingPanel>
   )

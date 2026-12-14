@@ -1,0 +1,50 @@
+# Exercise the preview and its return path without writing an offline area.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: 'pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12'
+- extendedWaitUntil:
+    visible: Map table
+    timeout: 30000
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- assertVisible: Find a map
+- waitForAnimationToEnd
+- takeScreenshot: current
+- tapOn: Map options
+- tapOn: Download area
+- assertVisible: Data and basemap
+- waitForAnimationToEnd
+- takeScreenshot: config
+- tapOn:
+    id: preview-download
+- assertVisible: Pan and zoom to select the area
+- waitForAnimationToEnd
+- assertVisible: 'Estimated size .*'
+- takeScreenshot: before
+- doubleTapOn:
+    point: 50%,41%
+- waitForAnimationToEnd
+- assertVisible: 'Estimated size .*'
+- takeScreenshot: closer
+- swipe:
+    start: 34%,35%
+    end: 74%,63%
+    duration: 650
+- waitForAnimationToEnd
+- assertVisible: 'Estimated size .*'
+- assertVisible: '.*records.*tiles.*'
+- takeScreenshot: after
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: frame-download
+- takeScreenshot: wide
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd
+- tapOn: Cancel
+- assertVisible: Data and basemap
+- tapOn: Close
+- assertVisible: Find a map
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card

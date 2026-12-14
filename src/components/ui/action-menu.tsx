@@ -12,6 +12,8 @@ export type ActionMenuItem =
       /** A second line under the label: what the action does, or why it is off. Read as the item's description. */
       description?: string
       icon?: ReactNode
+      /** Visual sample beside the label, independent of the radio or checkbox indicator. */
+      preview?: ReactNode
       /** Draw the icon after the label, for a forward action such as "Next". The shortcut then leads. */
       iconPosition?: 'start' | 'end'
       /**
@@ -48,6 +50,7 @@ export function ActionMenu({
   triggerClassName,
   align = 'end',
   width = 224,
+  openOnContextMenu = false,
   onOpenChange,
 }: {
   /** Accessible name of the trigger and the menu, e.g. "Options for Sidewalks". */
@@ -57,6 +60,7 @@ export function ActionMenu({
   triggerClassName?: string
   align?: 'start' | 'end'
   width?: number
+  openOnContextMenu?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const menuId = useId()
@@ -122,6 +126,15 @@ export function ActionMenu({
           open && !trigger && 'bg-muted text-foreground',
           triggerClassName,
         )}
+        onContextMenu={
+          openOnContextMenu
+            ? (event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setOpen(true)
+              }
+            : undefined
+        }
         onClick={(event) => {
           event.stopPropagation()
           setOpen(!open)
@@ -218,6 +231,11 @@ export function ActionMenu({
                   </span>
                 ) : (
                   <span className={cn('min-w-0 flex-1 truncate', iconAtEnd && 'text-right')}>{item.label}</span>
+                )}
+                {item.preview && (
+                  <span className="shrink-0" aria-hidden="true">
+                    {item.preview}
+                  </span>
                 )}
                 {!iconAtEnd && shortcut}
                 {iconAtEnd && menuIcon}

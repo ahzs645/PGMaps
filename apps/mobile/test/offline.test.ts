@@ -3,9 +3,25 @@ import { sceneLayers, type LayerDefinition } from '@/lib/mapApps/projectScene'
 import { describe, it, expect } from 'vitest'
 import { strFromU8, strToU8, gzipSync } from 'fflate'
 import { point, type Place } from '@/lib/mapApps/places'
+import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
+import { areaLevels } from '@/lib/mapApps/boundaries'
+import { frameView, reframe } from '../src/offline/frame'
+import { recordsSize, sizePreview, streetEstimate } from '../src/offline/estimate'
+import { planCoverage } from '../src/offline/coverage'
+import { catalogueSelection } from '../src/offline/catalogue'
 import { selectTool, savedBoard, type ToolSnapshot } from '../src/offline/toolSnapshots'
 import { windowed } from '../src/tools/stationData'
-import { MAX_TILES, planTiles, selectArea, tileId, type View } from '../src/offline/area'
+import {
+  MAX_TILES,
+  canDownloadArea,
+  mapDownloads,
+  planTiles,
+  selectArea,
+  supportsAreaData,
+  tileId,
+  type Area,
+  type View,
+} from '../src/offline/area'
 import { localStyle } from '../src/offline/localStyle'
 import { transfer, type Download, type Output } from '../src/offline/transfer'
 import { readPmtilesHeader } from '../src/basemap/pmtilesHeader'
@@ -182,7 +198,168 @@ describe('offline tool data', () => {
   })
 })
 
+describe('polygon basemap coverage', () => {
+  const ring = (a: number, b: number, c: number, d: number) => [
+    [a, b],
+    [a, d],
+    [c, d],
+    [c, b],
+    [a, b],
+  ]
+  it('keeps thin corridors, cuts out holes, and deduplicates overlapping parts', () => {
+    const frame = ring(0.01, 0.01, 0.21, 0.21)
+    const cutout = ring(0.04, 0.04, 0.16, 0.16)
+    const bounds: View['bounds'] = [0.01, 0.01, 0.21, 0.21]
+    const polygon = { type: 'Polygon' as const, coordinates: [frame, cutout] }
+    const result = planTiles(bounds, 14, polygon)
+    expect(result.count).toBeLessThan(planTiles(bounds, 14).count)
+    const centre = tileId(14, 8196, 8187)
+    expect(result.tiles.some((t) => t.id === centre)).toBe(false)
+    const sliver = ring(0.098, 0.01, 0.099, 0.21)
+    const parts = planTiles(bounds, 14, { type: 'MultiPolygon', coordinates: [[frame, cutout], [sliver], [sliver]] })
+    expect(parts.tiles.some((t) => t.id === centre)).toBe(true)
+    expect(new Set(parts.tiles.map((t) => t.id)).size).toBe(parts.count)
+  })
+  it('uses the same polygon in the count, transfer and PMTiles header without changing the data', async () => {
+    const geometry: GeoJSON.Polygon = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [0, 0],
+          [0.28, 0],
+          [0, 0.28],
+          [0, 0],
+        ],
+      ],
+    }
+    const area = { ...pointInView, geometry }
+    const preview = planCoverage(selection, area, 14)
+    expect(preview.selection.places).toBe(selection.places)
+    expect(preview.count).toBeLessThan(planTiles(preview.selection.bounds, 14).count)
+    const { out, urls, chunks } = fakeOutput()
+    const info = await transfer(
+      { ...request, selection: preview.selection, includeData: false },
+      out,
+      new AbortController().signal,
+      () => {},
+    )
+    expect(info.tiles).toBe(preview.count)
+    expect(urls.filter((url) => url.includes('/planet/'))).toHaveLength(preview.count)
+    expect(readPmtilesHeader(chunks[0]).bounds).toEqual(preview.selection.bounds)
+  })
+  it('uses regional detail for large areas and rejects open or invalid outlines', () => {
+    const geometry: GeoJSON.Polygon = { type: 'Polygon', coordinates: [ring(-125, 50, -120, 54)] }
+    expect(planCoverage(selection, { ...pointInView, geometry }).zoom).toBe(9)
+    geometry.coordinates[0].pop()
+    expect(() => planCoverage(selection, { ...pointInView, geometry })).toThrow()
+    expect(() => planCoverage(selection, pointInView)).toThrow()
+  })
+})
+
+describe('map catalogue downloads', () => {
+  const versions = [{ path: '/data/example.json', tag: 'revision' }]
+  it.each(MAP_APPS)('previews $title in the current extent, respecting its offline policy', async ({ id }) => {
+    if (id === 'projects') {
+      expect(canDownloadArea(id)).toBe(false)
+      return
+    }
+    expect(canDownloadArea(id)).toBe(true)
+    const calls: MapAppId[] = []
+    const { signal } = new AbortController()
+    const { selection: preview, records } = await catalogueSelection(
+      view,
+      { mode: id },
+      signal,
+      async (mode, sourceSignal, level) => {
+        calls.push(mode)
+        expect(sourceSignal).toBe(signal)
+        expect(level).toBe(areaLevels(id)?.[0])
+        return { places: [pointInView, { ...pointInView, geometry: point(0, 0) }], versions }
+      },
+    )
+    expect(records?.length).toBe(supportsAreaData(id) ? 2 : undefined)
+    expect(preview.mode).toBe(id)
+    expect(preview.bounds).toEqual(view.bounds)
+    const data = supportsAreaData(id)
+    expect(calls).toEqual(data ? [id] : [])
+    expect(preview.places).toEqual(data ? [pointInView] : [])
+    expect(preview.versions).toEqual(data ? versions : undefined)
+    if (!data) expect(preview.reason).toContain('basemap downloads only')
+  })
+  it('only lists downloaded guides and project maps in Projects, including renamed copies', () => {
+    const copy: Area = {
+      ...view,
+      mode: 'projects',
+      id: 'a',
+      name: 'Field trip',
+      records: 1,
+      tiles: 0,
+      savedAt: '2026-12-12',
+      bytes: 1024,
+    }
+    const map = { ...copy, id: 'b', tiles: 50 }
+    const streets = { ...map, id: 'c', records: 0 }
+    const transit = { ...streets, id: 'd', mode: 'transit' as const }
+    const areas = [copy, map, streets, transit]
+    expect(mapDownloads(areas, 'projects')).toEqual([copy, map])
+    expect(mapDownloads(areas, 'transit')).toEqual([transit])
+    expect(mapDownloads([streets], 'projects')).toEqual([])
+  })
+  it('keeps the current filtered selection including an empty filter, without fetching again', async () => {
+    const current = { places: [], versions, note: 'Filtered' }
+    const { selection: draft } = await catalogueSelection(
+      view,
+      { mode: 'food', current },
+      new AbortController().signal,
+      async () => {
+        throw Error('unexpected network request')
+      },
+    )
+    expect(draft).toMatchObject(current)
+    expect(draft.reason).toContain('No matching records')
+  })
+  it('discards a late response after leaving the preview', async () => {
+    const controller = new AbortController()
+    await expect(
+      catalogueSelection(view, { mode: 'ev' }, controller.signal, async () => {
+        controller.abort()
+        return { places: [pointInView] }
+      }),
+    ).rejects.toThrow('Cancelled')
+  })
+})
+
 describe('offline map areas', () => {
+  it('rebuilds a paused archive byte for byte and only reuses tiles from the same planet', async () => {
+    const tiles = new Map<string, Uint8Array>()
+    const checkpoint = {
+      async read(version: string, id: number) {
+        return tiles.get(version + '/' + id)
+      },
+      async save(version: string, id: number, body: Uint8Array) {
+        tiles.set(version + '/' + id, body)
+      },
+    }
+    const first = fakeOutput()
+    const c = new AbortController()
+    await expect(
+      transfer(request, { ...first.out, checkpoint }, c.signal, (p) => {
+        if (p.done === 4) c.abort()
+      }),
+    ).rejects.toThrow(/Cancelled/)
+    expect(tiles.size).toBe(4)
+    const resumed = fakeOutput(),
+      fresh = fakeOutput()
+    const signal = new AbortController().signal
+    const stats = await transfer(request, { ...resumed.out, checkpoint }, signal, () => {})
+    expect(await transfer(request, fresh.out, signal, () => {})).toEqual(stats)
+    expect(resumed.urls.length).toBe(fresh.urls.length - 4)
+    expect(resumed.chunks).toEqual(fresh.chunks)
+    expect(resumed.files).toEqual(fresh.files)
+    const replacement = fakeOutput(source.replace('20261122', '20261212'))
+    await transfer(request, { ...replacement.out, checkpoint }, signal, () => {})
+    expect(replacement.urls).toHaveLength(fresh.urls.length)
+  })
   it('selects complete intersecting shapes from the current results and excludes unsupported sources', () => {
     const line: Place = {
       ...pointInView,
@@ -280,5 +457,53 @@ describe('offline map areas', () => {
     const state = { ...EMPTY_STATE, areas: [item, { ...item, id: '../field-review' }], activeArea: item.id }
     expect(parseAppState(JSON.stringify(state))).toEqual({ ...state, areas: [item] })
     expect(parseAppState(JSON.stringify({ ...state, activeArea: '../field-review' })).activeArea).toBeUndefined()
+  })
+})
+
+describe('on-map download selection', () => {
+  const rect = { x: 20, y: 80, width: 300, height: 540 }
+  const camera = { zoom: 13, bearing: 0, pitch: 0 }
+  const unproject = async ([x, y]: [number, number]): Promise<[number, number]> => [x / 100, 10 - y / 100]
+  it('uses the actual frame corners and the off-centre midpoint after layout', async () => {
+    const v = await frameView(rect, camera, unproject)
+    expect(v.bounds).toEqual([0.2, 3.8, 3.2, 9.2])
+    expect(v.camera).toEqual({ lng: 1.7, lat: 6.5, z: 13 })
+    const into = { ...pointInView, title: 'After pan', geometry: point(2, 5) }
+    const framed = reframe(selection, v, [pointInView, into])
+    expect(framed.places).toEqual([into])
+    expect(selection.places).toEqual([pointInView])
+    expect(reframe({ ...selection, toolName: 'Saved guide' }, v, [into]).places).toEqual([pointInView])
+    expect(reframe(selection, v, undefined).bounds).toEqual(v.bounds)
+    expect(reframe({ ...selection, polygon: { type: 'Polygon', coordinates: [] } }, v, []).bounds).toEqual(
+      selection.bounds,
+    )
+  })
+  it('refuses tilted, empty and wrapped rectangles', async () => {
+    await expect(frameView(rect, { ...camera, bearing: 90 }, unproject)).rejects.toThrow()
+    await expect(frameView(rect, { ...camera, pitch: 15 }, unproject)).rejects.toThrow()
+    await expect(frameView({ ...rect, width: 0 }, camera, unproject)).rejects.toThrow()
+    await expect(frameView(rect, camera, async ([x, y]) => [x === 20 ? 179 : -179, 10 - y / 100])).rejects.toThrow()
+  })
+})
+
+describe('offline size preview', () => {
+  it('counts actual UTF-8 JSON including delimiters and excludes unwanted content', () => {
+    const places = [pointInView, { ...pointInView, title: 'Rivière 👣 "North"' }]
+    const exact = strToU8(JSON.stringify(places)).length
+    expect(recordsSize(places)).toBe(exact)
+    expect(sizePreview(places, 'data', 999).bytes).toBe(exact)
+    expect(sizePreview(places, 'map', 999).bytes).toBe(999)
+    expect(sizePreview(places, 'both', 999).bytes).toBe(exact + 999)
+    expect(recordsSize([])).toBe(0)
+  })
+  it('uses the chosen zoom, intersecting tiles and the fixed font and metadata cost', () => {
+    const bounds: [number, number, number, number] = [-122.81, 53.86, -122.7, 53.94]
+    const detailed = planTiles(bounds, 14).tiles
+    const fewer = planTiles(bounds, 9).tiles
+    expect(streetEstimate([])).toBe(0)
+    expect(streetEstimate(fewer)).toBeGreaterThan(400000)
+    expect(streetEstimate(detailed)).toBeGreaterThan(streetEstimate(fewer))
+    expect(planCoverage({ ...selection, bounds }, undefined, 14).basemapBytes).toBe(streetEstimate(detailed))
+    expect(streetEstimate(detailed.slice(0, 5))).toBeLessThan(streetEstimate(detailed))
   })
 })

@@ -1,3 +1,4 @@
+import { facilityRating } from '@/lib/mapApps/waterLegend'
 import { formatDate } from '../shared'
 import { WATER_BOUNDARY_METRIC_OPTIONS, WATER_DATE_MAX_YEAR, WATER_DATE_MIN_YEAR, WATER_MONTH_INDEX } from './constants'
 import type {
@@ -160,11 +161,7 @@ export function normalizeFacility(record: Record<string, unknown>, index: number
   ])
   const validLatitude = latitude != null && Math.abs(latitude) <= 90 ? latitude : null
   const validLongitude = longitude != null && Math.abs(longitude) <= 180 ? longitude : null
-  const hazardRating = firstString(
-    record,
-    ['current_hazard_rating', 'hazard_rating', 'hazardRating', 'hazard'],
-    'Unknown',
-  )
+  const hazardRating = facilityRating(record)
   return {
     id: firstString(
       record,

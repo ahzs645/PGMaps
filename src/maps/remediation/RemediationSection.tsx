@@ -1,3 +1,4 @@
+import { remediationSite } from '@/lib/mapApps/legend'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Map, MapClusterLayer, MapPopup, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
@@ -30,7 +31,7 @@ import {
 } from './data'
 
 const EMPTY: SiteCollection = { type: 'FeatureCollection', features: [] }
-const SITE_COLOR = '#d97706'
+const SITE_COLOR = remediationSite.color
 const SITE_RECORDS_URL =
   'https://www2.gov.bc.ca/gov/content/environment/air-land-water/site-remediation/site-information'
 
@@ -123,7 +124,7 @@ function SiteMap({
       <MapScaleBar position="bottom-left" />
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">
-          <LegendItem color={SITE_COLOR} label="Registry site location" active />
+          <LegendItem color={SITE_COLOR} label={remediationSite.label} active />
           <p className="text-muted-foreground">
             Numbered circles group nearby sites. Click a cluster to zoom or a site for details.
           </p>

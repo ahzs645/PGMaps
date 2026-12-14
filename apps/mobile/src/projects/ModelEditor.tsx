@@ -1,4 +1,5 @@
 import { FieldGroup, ListItem, Slider, Text } from '@expo/ui'
+import { MINIMUM_DATA_COVERAGE } from '@/maps/scorebuilder/types'
 import { useState } from 'react'
 import { Alert } from 'react-native'
 import { cameraFor } from '@/lib/mapApps/places'
@@ -9,24 +10,31 @@ import { baseEdits, inputsDate, methods, type Model, type Edits, type Results } 
 import type { PaintedLayer } from './sources'
 
 export function ModelEditor({
+  compact,
   model,
   edits,
   change,
   results,
+  includeSparse,
+  onIncludeSparse,
   host,
   slug,
   layer,
 }: {
+  compact: boolean
   model: Model
   edits: Edits
   change: (e: Edits) => void
   results: Results
+  includeSparse: boolean
+  onIncludeSparse: (include: boolean) => void
   host: ToolProps
   slug: string
   layer?: PaintedLayer
 }) {
   const [selected, pick] = useState(0)
-  const [editing, toggle] = useState(false)
+  const [open, toggle] = useState(false)
+  const editing = !compact && open
   const [rank, choose] = useState(0)
   const { settings, weights, factors } = model
   const { key, label } = factors[selected]
@@ -59,11 +67,27 @@ export function ModelEditor({
             method.replace(/([A-Z])/g, ' $1').toLowerCase() +
             ' · ' +
             results.length +
+            ' of ' +
+            model.rows.length +
             ' areas'}
         </Text>
-        <ListItem testID="edit-model" onPress={() => toggle(!editing)}>
+        <ListItem
+          testID="edit-model"
+          onPress={() => {
+            if (compact) host.reader?.choose('full')
+            toggle(!editing)
+          }}
+        >
           {editing ? 'Close editor' : 'Edit model'}
         </ListItem>
+        {!compact && (includeSparse || results.length !== model.rows.length) ? (
+          <ListItem testID="coverage-filter" onPress={() => onIncludeSparse(!includeSparse)}>
+            {(includeSparse ? 'Hide' : 'Include') +
+              ' areas below ' +
+              Math.round(100 * MINIMUM_DATA_COVERAGE) +
+              '% coverage'}
+          </ListItem>
+        ) : null}
         {editing ? (
           <>
             {settings.aggregation !== 'additive' ? (
@@ -117,15 +141,17 @@ export function ModelEditor({
             </ListItem>
           </>
         ) : null}
-        <FieldGroup.SectionFooter>
-          <Text>
-            {'PGMaps-derived scores · Input snapshot ' +
-              inputsDate +
-              '. Relative to the full study area. CIMD composites are derived by PGMaps. Tap an area for rank and coverage.'}
-          </Text>
-        </FieldGroup.SectionFooter>
+        {!compact ? (
+          <FieldGroup.SectionFooter>
+            <Text>
+              {'PGMaps-derived scores · Input snapshot ' +
+                inputsDate +
+                '. Relative to the full study area. CIMD composites are derived by PGMaps. Tap an area for rank and coverage.'}
+            </Text>
+          </FieldGroup.SectionFooter>
+        ) : null}
       </FieldGroup.Section>
-      {top.length && layer ? (
+      {!compact && top.length > 0 && layer ? (
         <SeriesChart
           title="Highest scores"
           dates={top.map((r) => r.region.name)}
@@ -134,7 +160,7 @@ export function ModelEditor({
           unit="/ 100"
           minimum={0}
           maximum={100}
-          index={rank}
+          index={Math.min(rank, top.length - 1)}
           onSelect={(i) => {
             choose(i)
             const id = top[i]?.region.id.split(':').at(-1)

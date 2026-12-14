@@ -1,3 +1,4 @@
+import type { LegendSymbol } from '@/lib/mapApps/legend'
 import { webMapLayers } from './arcgis'
 import type { SceneLayer, LayerDefinition } from '@/lib/mapApps/projectScene'
 import { readQueryInParts } from '@/lib/arcgisQueryParts'
@@ -8,16 +9,22 @@ import type { View } from '../offline/area'
 import { joinCimd } from './presets'
 import { ClimateBlocks, portalGrid } from './climate'
 
+export type StoryKeyEntry = { label: string; color: string; symbol?: LegendSymbol }
 export type PaintedLayer = {
   style: SceneLayer
   source?: GeoJSON.FeatureCollection
   readings?: Record<string, { score: number; detail: string }>
   raster?: { tiles: string[]; tileSize?: number; minzoom?: number; maxzoom?: number; opacity: number }
   units?: string
-  legend?: { label: string; color: string }[]
+  legend?: StoryKeyEntry[]
   credit?: string
 }
-export type Frame = { layers: PaintedLayer[]; pins: GeoJSON.FeatureCollection }
+export type Frame = {
+  chapter?: number
+  layers: PaintedLayer[]
+  pins: GeoJSON.FeatureCollection
+  sceneLegend?: StoryKeyEntry[]
+}
 function allowed(path: string) {
   return (
     publicPath(path) ||

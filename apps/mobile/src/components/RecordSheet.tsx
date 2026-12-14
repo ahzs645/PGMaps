@@ -8,7 +8,7 @@ import { withCameraFix } from '@/lib/fieldNotes/alignment'
 import type { Fix } from '../location/useLocation'
 import { captureFrom } from '@/components/field-notes/cameraCapture'
 import { storeImage } from '../storage/expoStorage'
-import { gridLabel } from '../field/coordinates'
+import { gridLabel, positionFromInput, type CoordinateInput } from '../field/coordinates'
 import { categories, type Category } from '../observations/model'
 import * as ImagePicker from 'expo-image-picker'
 import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
@@ -31,6 +31,7 @@ import { Sheet } from './native/Sheet'
 import { Supporting } from './native/Supporting'
 
 export interface RecordTarget {
+  site?: { key: string; title: string; vertex: boolean }
   photoFirst?: boolean
   observation?: PhoneObservation
   survey?: Survey
@@ -62,9 +63,15 @@ const NO_CHECK = ''
 
 /** Records one observation: its place, which check it answers, a note and optionally a photo. */
 export function RecordSheet(props: Props) {
+  const target = props.target
+  const [expanded, expand] = useState(false)
+  const [input, setInput] = useState<CoordinateInput>()
+  const position = useMemo(() => (target ? positionFromInput(target, input) : undefined), [target, input])
+  const moved = position !== target && !!target
   const original = props.target?.observation
   const shape = props.target?.survey
   const initial = original ?? shape
+  const initialTitle = initial?.title ?? props.target?.site?.title.slice(0, 120) ?? ''
   const [title, setTitle] = useState('')
   const titleField = useNativeState('')
   const [pictures, setPictures] = useState<Attachment<'photo'>[]>([])
@@ -94,6 +101,8 @@ export function RecordSheet(props: Props) {
   const issue = props.issues.find((i) => i.id === issueId) ?? null
 
   useEffect(() => {
+    setInput(undefined)
+    expand(false)
     if (!props.target) {
       setPictures([])
     } else {
@@ -107,25 +116,25 @@ export function RecordSheet(props: Props) {
       respond(initial?.submission)
       paint(initial?.color)
       point(shape?.arrow)
-      setTitle(initial?.title ?? '')
-      titleField.set(initial?.title ?? '')
+      setTitle(initialTitle)
+      titleField.set(initialTitle)
     }
     // A new target is a new observation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.target])
 
   const draft = useMemo(() => {
-    if (!props.target) return null
+    if (!position) return null
     try {
       return makeObservation(
-        { issueId, checkId, category, note, ...props.target, ...(photo ? { photo } : {}) },
+        { issueId, checkId, category, note, ...position, ...(photo ? { photo } : {}) },
         id,
         new Date(),
       )
     } catch {
       return null
     }
-  }, [props.target, issueId, checkId, category, note, photo, id])
+  }, [position, issueId, checkId, category, note, photo, id])
   const preview = draft ? previewObservation(props.issues, draft) : null
 
   async function attach(fromCamera: boolean) {
@@ -162,11 +171,11 @@ export function RecordSheet(props: Props) {
     }
   }
 
-  const target = props.target
   const dirty =
+    moved ||
     category !== initial?.category ||
     note !== (initial?.note ?? '') ||
-    title !== (initial?.title ?? '') ||
+    title !== initialTitle ||
     color !== initial?.color ||
     arrow !== shape?.arrow ||
     submission !== initial?.submission ||
@@ -276,7 +285,7 @@ export function RecordSheet(props: Props) {
       onClose={() => {
         if (saving || !target) return
         if (!dirty) return discard()
-        Alert.alert('Discard changes?', 'The note and photo entered here have not been saved.', [
+        Alert.alert('Discard changes?', 'Your edits have not been saved.', [
           { text: 'Keep editing', style: 'cancel' },
           { text: 'Discard', style: 'destructive', onPress: discard },
         ])
@@ -301,10 +310,10 @@ export function RecordSheet(props: Props) {
             else
               await props.onSave({
                 ...makeObservation(draft, id, new Date()),
+                siteKey: original?.siteKey ?? target?.site?.key,
                 ...details,
-                ...(original
-                  ? { coordinate: original.coordinate, recordedAt: original.recordedAt, accuracyM: original.accuracyM }
-                  : {}),
+                ...(original ? { recordedAt: original.recordedAt } : {}),
+                ...(original && !moved ? { coordinate: original.coordinate, accuracyM: original.accuracyM } : {}),
               })
             for (const p of originals) if (!pictures.some((v) => v.photo === p.photo)) props.discardPhoto(p.photo)
           } catch (e) {
@@ -329,19 +338,83 @@ export function RecordSheet(props: Props) {
       {target && !shape ? (
         <FieldGroup.Section title="Place">
           <ListItem
+            testID="point-location"
             leading={<RowIcon name={ROW_ICONS.place} tone="muted" />}
+            trailing={
+              <RowIcon
+                name={
+                  expanded
+                    ? { ios: 'chevron.up', android: 'expand_less' }
+                    : { ios: 'chevron.down', android: 'expand_more' }
+                }
+                tone="muted"
+              />
+            }
+            onPress={() => expand(!expanded)}
             supportingText={
               <Supporting>
-                {target.source === 'gps'
-                  ? `Phone position${target.accuracyM ? `, ±${Math.round(target.accuracyM)} m` : ', accuracy not reported'}`
-                  : 'Placed on the map by hand'}
+                {position
+                  ? position.coordinate[1].toFixed(6) + ', ' + position.coordinate[0].toFixed(6)
+                  : 'Check latitude and longitude'}
               </Supporting>
             }
           >
-            {`${target.coordinate[1].toFixed(6)}, ${target.coordinate[0].toFixed(6)}`}
+            {moved
+              ? 'Manual position'
+              : target.source === 'gps'
+                ? 'GPS position' + (target.accuracyM != null ? ' · ±' + Math.round(target.accuracyM) + ' m' : '')
+                : target.site?.vertex
+                  ? 'First mapped vertex · verify before saving'
+                  : target.site || original?.siteKey
+                    ? 'Linked map feature'
+                    : 'Map pin'}
           </ListItem>
-          {gridLabel(target.coordinate) ? <Text>{gridLabel(target.coordinate)}</Text> : null}
-          {issue ? (
+          {expanded ? (
+            <>
+              {!target.site && !original?.siteKey ? (
+                <>
+                  <Text>Latitude</Text>
+                  <Input
+                    key={id + '-lat'}
+                    id="point-latitude"
+                    label="Latitude"
+                    initial={input?.latitude ?? target.coordinate[1].toFixed(7)}
+                    change={(latitude) =>
+                      setInput((prev) => ({ latitude, longitude: prev?.longitude ?? String(target.coordinate[0]) }))
+                    }
+                    max={24}
+                  />
+                  <Text>Longitude</Text>
+                  <Input
+                    key={id + '-lng'}
+                    id="point-longitude"
+                    label="Longitude"
+                    initial={input?.longitude ?? target.coordinate[0].toFixed(7)}
+                    change={(longitude) =>
+                      setInput((prev) => ({ longitude, latitude: prev?.latitude ?? String(target.coordinate[1]) }))
+                    }
+                    max={24}
+                  />
+                  {!position ? (
+                    <Text>Use decimal degrees. Latitude must be between −85 and 85, longitude from −180 to 180.</Text>
+                  ) : null}
+                  {moved ? (
+                    <ListItem
+                      testID="reset-position"
+                      onPress={() => {
+                        setInput(undefined)
+                        expand(false)
+                      }}
+                    >
+                      Restore original position
+                    </ListItem>
+                  ) : null}
+                </>
+              ) : null}
+              {position && gridLabel(position.coordinate) ? <Text>{gridLabel(position.coordinate)}</Text> : null}
+            </>
+          ) : null}
+          {issue && preview ? (
             <FieldGroup.SectionFooter>
               <Text>
                 {preview?.stations.length

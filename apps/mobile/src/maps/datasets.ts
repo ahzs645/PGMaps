@@ -1,3 +1,7 @@
+import { facilityRating, WATER_HAZARD_DOT_COLORS } from '@/lib/mapApps/waterLegend'
+import { FLOOD_POINT_BUCKETS, getReturnPeriodScore } from '@/lib/mapApps/floodLegend'
+import { ENMODS_CATEGORIES, categoryIndex } from '@/lib/mapApps/monitoringLegend'
+import { BCER_ORIENTATION_BUCKETS, wellOrientation } from '@/lib/mapApps/wellLegend'
 import { parseCsvRecords } from '@/lib/parseCsv'
 import { reading } from '@/lib/mapApps/insights'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
@@ -7,8 +11,9 @@ import { BCER_DATA_BASE } from '@/lib/bcer/data'
 import type { BcerWellRecord } from '@/maps/pgdata/bcerData'
 import { projects } from './projects'
 import { explorer, food, parks, transit } from './local'
+import { areaLevels, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { communityData, census, drought } from './regions'
-import { reader, type Reader } from './source'
+import { reader, yieldToNavigation, type Reader } from './source'
 
 import type { Version } from '../offline/versions'
 export type Dataset = {
@@ -18,7 +23,7 @@ export type Dataset = {
   choices?: string[]
   select?: (i: number) => Dataset
 }
-type Read = (r: Reader) => Promise<Dataset>
+type Read = (r: Reader, level?: AreaLevel) => Promise<Dataset>
 type Props = Record<string, unknown>
 
 function text(value: unknown): string {
@@ -27,20 +32,30 @@ function text(value: unknown): string {
 }
 
 /** Only the columns listed for a mode reach the phone's search, details and map. */
-function layer(path: string, name: string, title: string, fields: Record<string, string>, note?: string): Read {
+function layer(
+  path: string,
+  name: string,
+  title: string,
+  fields: Record<string, string>,
+  note?: string,
+  category?: (attrs: Props) => Pick<Place, 'color' | 'legendLabel' | 'legendOrder' | 'facts'>,
+): Read {
+  const columns = Object.entries(fields)
   return async (r) => {
     const rows = await r.geo(path)
-    return {
-      note,
-      places: rows.map(({ properties, geometry }) => {
-        const attrs: Props = properties!
-        const detail = Object.entries(fields).flatMap(([field, label]) => {
-          const value = text(attrs[field])
-          return value ? [label + ' · ' + value] : []
-        })
-        return { geometry, layer: name, title: text(attrs[title]) || name, detail }
-      }),
+    const places: Place[] = []
+    for (let i = 0; i < rows.length; i++) {
+      if (rows.length >= 4096 && i % 2048 === 0) await yieldToNavigation(r.signal)
+      const { properties, geometry } = rows[i]
+      const attrs: Props = properties!
+      const detail: string[] = []
+      for (const [field, label] of columns) {
+        const value = text(attrs[field])
+        if (value) detail.push(label + ' · ' + value)
+      }
+      places.push({ geometry, layer: name, title: text(attrs[title]) || name, detail, ...category?.(attrs) })
     }
+    return { note, places }
   }
 }
 
@@ -109,13 +124,18 @@ const water: Read = async (r) => {
     note: 'Facility locations only. Confirm the serving system and check current notices with the issuer.',
     places: rows.flatMap((p) => {
       const geometry = point(p.longitude, p.latitude)
+      const rating = facilityRating(p)
+      const order = Object.keys(WATER_HAZARD_DOT_COLORS).indexOf(rating)
       return geometry
         ? [
             {
               title: p.facility_name || p.name,
               layer: 'Water systems',
+              legendLabel: rating,
+              color: WATER_HAZARD_DOT_COLORS[rating] ?? WATER_HAZARD_DOT_COLORS.Unknown,
+              legendOrder: order < 0 ? undefined : order,
               geometry,
-              detail: [p.city, p.facility_type, p.last_inspection].filter(Boolean),
+              detail: [p.city, p.facility_type, 'Facility rating · ' + rating, p.last_inspection].filter(Boolean),
             },
           ]
         : []
@@ -125,21 +145,25 @@ const water: Read = async (r) => {
 
 const wells: Read = async (r) => {
   const rows = await r.json<BcerWellRecord[]>(BCER_DATA_BASE + '/wells/search.json.gz')
-  return {
-    places: rows.flatMap((w) => {
-      const geometry = point(w.surfLon, w.surfLat)
-      return geometry
-        ? [
-            {
-              title: w.wellName || 'Well ' + w.waNum,
-              layer: 'Wells',
-              geometry,
-              detail: ['WA ' + w.waNum, w.operator ?? '', w.areaDesc ?? '', w.formDesc ?? ''].filter(Boolean),
-            },
-          ]
-        : []
-    }),
+  const places: Place[] = []
+  for (let i = 0; i < rows.length; i++) {
+    if (rows.length >= 4096 && i % 2048 === 0) await yieldToNavigation(r.signal)
+    const w = rows[i]
+    const geometry = point(w.surfLon, w.surfLat)
+    if (!geometry) continue
+    const order = BCER_ORIENTATION_BUCKETS.findIndex((item) => item.id === wellOrientation(w.orientation))
+    const bucket = BCER_ORIENTATION_BUCKETS[order]
+    places.push({
+      title: w.wellName || 'Well ' + w.waNum,
+      layer: 'Wells',
+      legendLabel: bucket.label,
+      color: bucket.color,
+      legendOrder: order,
+      geometry,
+      detail: ['WA ' + w.waNum, w.operator ?? '', w.areaDesc ?? '', w.formDesc ?? ''].filter(Boolean),
+    })
   }
+  return { places }
 }
 
 const remediation: Read = async (r) => {
@@ -164,16 +188,22 @@ const flood: Read = async (r) => {
     note: 'Station observations only. Check the issuing agency for current notices.',
     places: data.features.flatMap(({ attributes: a }) => {
       const geometry = point(+a.LONGITUDE, +a.LATITUDE)
+      const score = getReturnPeriodScore(text(a.Return_Period))
+      const order = FLOOD_POINT_BUCKETS.findIndex((item) => item.test(score))
+      const bucket = FLOOD_POINT_BUCKETS[order]
       return geometry
         ? [
             {
               title: String(a.Station_Name || a.Station_ID),
               layer: 'River stations',
+              legendLabel: bucket.label,
+              color: bucket.color,
+              legendOrder: order,
               geometry,
               detail: [
                 String(a.Station_ID),
-                text(a.Current_Reading_),
-                text(a.Return_Period),
+                text(a.Current_Reading_) && 'Reading · ' + text(a.Current_Reading_),
+                text(a.Return_Period) && 'Return period · ' + text(a.Return_Period),
                 a.Updated_at ? new Date(+a.Updated_at).toLocaleString() : 'Update time unavailable',
               ].filter(Boolean),
             },
@@ -236,13 +266,20 @@ const sources: Record<MapAppId, Read> = {
   remediation,
   heatShade: heat,
   bcer: wells,
-  assessment: layer('/data/bc-assessment/parcels.geojson', 'Properties', 'address', {
-    val: 'Assessed ($)',
-    land: 'Land ($)',
-    bldg: 'Building ($)',
-    yr: 'Built',
-    pid: 'PID',
-  }),
+  assessment: layer(
+    '/data/bc-assessment/parcels.geojson',
+    'Properties',
+    'address',
+    {
+      val: 'Assessed ($)',
+      land: 'Land ($)',
+      bldg: 'Building ($)',
+      yr: 'Built',
+      pid: 'PID',
+    },
+    undefined,
+    (attrs) => ({ facts: { assessed: reading(attrs.val) } }),
+  ),
   ev: async (r) => ({
     note: 'Station inventory · live availability unknown.',
     places: (await r.geo('/data/ev-charging/stations.geojson')).map(({ properties, geometry }) => {
@@ -256,7 +293,7 @@ const sources: Record<MapAppId, Read> = {
         title: text(p.name) || 'Charger',
         geometry,
         layer: 'Chargers',
-        facts: { charger: { connectors, fast, level2 } },
+        facts: { charger: { access: text(p.access), connectors, fast, level2 } },
         detail: [
           [p.city, p.province].filter(Boolean).join(', '),
           text(p.network),
@@ -269,12 +306,23 @@ const sources: Record<MapAppId, Read> = {
       }
     }),
   }),
-  monitoring: layer('/data/enmods/enmods_locations.geojson.gz', 'Monitoring sites', 'NAME', {
-    ID: 'ID',
-    TYPE: 'Type',
-    FIELD_VISIT_COUNT: 'Visits',
-    LATEST_FIELD_VISIT: 'Last visit',
-  }),
+  monitoring: layer(
+    '/data/enmods/enmods_locations.geojson.gz',
+    'Monitoring sites',
+    'NAME',
+    {
+      ID: 'ID',
+      TYPE: 'Type',
+      FIELD_VISIT_COUNT: 'Visits',
+      LATEST_FIELD_VISIT: 'Last visit',
+    },
+    undefined,
+    (attrs) => {
+      const order = categoryIndex(text(attrs.TYPE))
+      const bucket = ENMODS_CATEGORIES[order]
+      return { legendOrder: order, legendLabel: bucket.label, color: bucket.color }
+    },
+  ),
   network: layer(
     '/data/canada/cell-sites/cell-sites.geojson.gz',
     'Cell sites',
@@ -300,19 +348,20 @@ const sources: Record<MapAppId, Read> = {
     geocodeMatchType: 'Location match',
   }),
   drought,
-  canue: (r) => census(r, true),
-  census: (r) => census(r, false),
+  canue: (r, level) => census(r, true, level),
+  census: (r, level) => census(r, false, level),
   walkability: (r) => communityData(r, 'walkability'),
-  index: (r) => communityData(r, 'index'),
-  density: (r) => communityData(r, 'density'),
-  correlate: (r) => communityData(r, 'correlate'),
+  index: (r, level) => communityData(r, 'index', level),
+  density: (r, level) => communityData(r, 'density', level),
+  correlate: (r, level) => communityData(r, 'correlate', level),
   parcelmap: async () => ({
     places: [],
     note: 'Zoom in and tap a screened parcel for its PID and region. Research candidates only. Verify access separately.',
   }),
 }
-export async function readDataset(id: MapAppId, signal: AbortSignal): Promise<Dataset> {
+export async function readDataset(id: MapAppId, signal: AbortSignal, level?: AreaLevel): Promise<Dataset> {
   const versions: Version[] = []
-  const data = await sources[id](reader(signal, versions))
+  if (level && !areaLevels(id)?.includes(level)) throw Error('No measurements for that boundary.')
+  const data = await sources[id](reader(signal, versions), level)
   return versions.length ? { ...data, versions } : data
 }

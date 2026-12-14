@@ -10,10 +10,12 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: "Map legend, Hazard rating.*"
 - waitForAnimationToEnd
 - takeScreenshot: hazardGroups
-- tapOn: "Field"
+- tapOn:
+    id: "map[.]fill"
 - assertVisible:
     id: "place-on-map"
-- tapOn: "Explore"
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
 - assertVisible: "Map legend, Hazard rating.*"
 - waitForAnimationToEnd
 - takeScreenshot: hazardAfterField
@@ -33,6 +35,8 @@ appId: com.pgmaps.mobile.dev
       text: "Show highest level in .*"
     direction: DOWN
 - tapOn: "Show highest level in .*"
+- tapOn: "Close"
+- assertVisible: "Basin history.*"
 - tapOn: "Close"
 - assertVisible: "Map legend, Drought level, .*Highest level.*"
 - openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12"

@@ -22,11 +22,15 @@ export type ReportTrend = {
   stride: number
 }
 export type ToolData = {
+  assessed?: Reading
   trend?: ReportTrend
   hours?: [string, number][]
   profile?: number[]
   chapters?: StoryChapter[]
   schedule?: { date: string; rows: Departure[] }
+  boundary?: import('./boundaries').AreaLevel
+  annualPm25?: Reading
+  lab?: { kind: 'index' | 'density' | 'correlate'; value: Reading; y?: number }
   station?: { id: string; network: string; pm25?: Reading }
   community?: { label: string; cuts: number[]; value: number }
   stop?: string
@@ -41,12 +45,13 @@ export type ToolData = {
     source: string
     metrics: string[]
   }
-  charger?: { connectors: string[]; fast: number | null; level2: number | null }
+  charger?: { access?: string; connectors: string[]; fast: number | null; level2: number | null }
   day?: string
   census?: Reading[]
   ages?: Reading[]
   air?: Series[]
   drought?: [string, Reading][]
+  facility?: { address: string; category: string }
   inspections?: { date: string; rating: string; critical: Reading; other: Reading; findings: string[] }[]
 }
 export type MapFilter =

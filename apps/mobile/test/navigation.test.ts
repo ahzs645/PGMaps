@@ -2,11 +2,27 @@ import { describe, expect, it } from 'vitest'
 import { MAP_APPS, findMaps, mapApp, searchable, supportsSnapshot, toolsFor } from '@/lib/mapApps/catalogue'
 import { phoneLink } from '@/lib/mapApps/links'
 import { incomingLink, enqueue, fromLibrary, type Incoming } from '../src/navigation/inbox'
-import { selectedTab, transition, type Route } from '../src/navigation/routes'
+import { createTabActivity, destinations, nativeTab } from '../src/components/native/MapNavigation.types'
+import { pageContext, pageHistory, returnLabel, selectedTab, transition, type Route } from '../src/navigation/routes'
 import { editFavourites } from '../src/state/favourites'
 import { incidents, report } from '../src/features/diagnostics/events'
 
 describe('native navigation', () => {
+  it('updates the bar once per change across gestures, reselection and unmount', () => {
+    const activity = createTabActivity()
+    const sizes: boolean[] = []
+    expect(activity.snapshot()).toBe(false)
+    const unsubscribe = activity.subscribe(() => sizes.push(activity.snapshot()))
+    activity.compact()
+    activity.compact()
+    activity.expand()
+    activity.expand()
+    unsubscribe()
+    activity.compact()
+    expect(sizes).toEqual([true, false])
+    expect(activity.snapshot()).toBe(true)
+  })
+
   it('keeps a record editor open across a late dismissal or a tab request', () => {
     const notes: Route = { kind: 'field', sheet: 'observations' }
     const record: Route = { kind: 'record', target: { coordinate: [1, 2], source: 'map' } }
@@ -14,9 +30,115 @@ describe('native navigation', () => {
     expect(transition(editor, { kind: 'dismiss', owner: 'field' })).toBe(record)
     expect(transition(editor, { kind: 'map', panel: 'saved' })).toBe(record)
     expect(transition(editor, { kind: 'dismiss', owner: 'record' })).toBeNull()
-    expect(selectedTab('maps', true)).toBe('maps')
-    expect(selectedTab(null, true)).toBe('field')
-    expect(selectedTab('tool', false)).toBe('explore')
+  })
+  it('accepts only the four registered native tab destinations', () => {
+    expect(destinations.map(({ id }) => nativeTab(id))).toEqual(['explore', 'maps', 'saved', 'field'])
+    expect(nativeTab('downloads')).toBeUndefined()
+  })
+  it('selects the tab that opened a page and keeps results over the current map', () => {
+    for (const root of ['maps', 'saved'] as const) {
+      const from = { kind: 'map', panel: root } as const
+      const manager = transition(from, { kind: 'map', panel: 'downloads' })
+      if (manager?.kind !== 'map') throw new Error('No manager')
+      expect(selectedTab(pageHistory(manager, false), true)).toBe(root)
+    }
+    expect(selectedTab(undefined, true)).toBe('field')
+    expect(selectedTab(undefined, false)).toBe('explore')
+    const header = { kind: 'map', panel: 'results' } as const
+    expect(selectedTab(pageHistory(header, true), false)).toBe('explore')
+    expect(transition(header, { kind: 'popPage', from: header, depth: 0 })).toBeNull()
+  })
+  it('keeps map-dependent controls in sheets and uses the actual catalogue parent', () => {
+    const previous = { kind: 'map', panel: 'maps' } as const
+    expect(pageHistory({ kind: 'map', panel: 'mapSearch', previous }, false)).toEqual({
+      root: 'maps',
+      path: ['mapSearch'],
+    })
+    expect(pageHistory({ kind: 'map', panel: 'search' }, true)).toEqual({ root: 'search', path: [] })
+    expect(pageHistory({ kind: 'map', panel: 'results' }, true)).toEqual({ root: 'map', path: ['results'] })
+    for (const panel of ['tool', 'table', 'detail', 'download', 'legend', 'matches', 'results'] as const)
+      expect(pageHistory({ kind: 'map', panel }, false)).toBeUndefined()
+    expect(pageHistory(undefined, true)).toBeUndefined()
+  })
+  it.each(['mapSearch', 'results'] as const)('only accepts Back for the same visit to %s', (panel) => {
+    const from = { kind: 'map', panel, previous: { kind: 'map', panel: 'maps' } } as const
+    const back = { kind: 'popPage', from, depth: 0 } as const
+    const root = transition(from, back)
+    expect(root).toEqual({ kind: 'map', panel: 'maps' })
+    expect(transition(root, back)).toBe(root)
+    for (const route of [
+      null,
+      { ...from },
+      { kind: 'map', panel: 'saved' },
+      { kind: 'map', panel: 'tool' },
+      { kind: 'field', sheet: 'packs' },
+    ] as const)
+      expect(transition(route, back)).toBe(route)
+  })
+  it.each(['maps', 'saved', 'search', 'mapSearch'] as const)('keeps %s under the manager and its detail', (panel) => {
+    const source = {
+      kind: 'map',
+      panel,
+      ...(panel === 'mapSearch' ? { previous: { kind: 'map', panel: 'maps' } as const } : {}),
+    } as const
+    const root = panel === 'mapSearch' ? 'maps' : panel
+    const manager = transition(source, { kind: 'map', panel: 'downloads' })
+    const from = transition(manager, { kind: 'showDownload', id: 'area' })
+    if (from?.kind !== 'map' || manager?.kind !== 'map') throw new Error('No download pages')
+    const path = panel === 'mapSearch' ? ['mapSearch', 'downloads', 'downloadInfo'] : ['downloads', 'downloadInfo']
+    expect(pageHistory(from, false)).toEqual({ root, path })
+    const back = { kind: 'popPage', from, depth: path.length - 1 } as const
+    expect(transition(from, back)).toEqual(manager)
+    expect(transition(manager, back)).toBe(manager)
+    expect(transition(from, { ...back, depth: 0 })).toEqual({ kind: 'map', panel: root })
+    expect(transition(manager, { ...back, from: manager, depth: path.length - 2 })).toEqual(source)
+    expect(transition(from, { ...back, depth: path.length })).toBe(from)
+    expect(transition(from, { ...back, depth: -1 })).toBe(from)
+    const form = transition(source, { kind: 'map', panel: 'download' })
+    expect(transition(form, { kind: 'map', panel: 'downloads' })).toEqual(manager)
+  })
+  it('returns to Layers when it opened Downloads', () => {
+    const direct = transition({ kind: 'field', sheet: 'layers' }, { kind: 'map', panel: 'downloads' })
+    expect(pageHistory(direct?.kind === 'map' ? direct : undefined, false)).toEqual({
+      root: 'map',
+      path: ['downloads'],
+    })
+    if (direct?.kind === 'map')
+      expect(transition(direct, { kind: 'popPage', from: direct, depth: 0 })).toEqual({
+        kind: 'field',
+        sheet: 'layers',
+      })
+  })
+  it('restores the selected record from its tool and the matching table or search from the record', () => {
+    for (const panel of ['results', 'mapSearch', 'matches', 'table', 'search'] as const) {
+      const source = { kind: 'map', panel } as const
+      const detail = transition(source, { kind: 'map', panel: 'detail' })!
+      const tool = transition(detail, { kind: 'map', panel: 'tool' })!
+      const form = transition(tool, { kind: 'map', panel: 'download' })!
+      if (tool.kind === 'map' && detail.kind === 'map') {
+        expect(returnLabel(tool)).toBe('Details')
+        expect(pageContext(tool).search).toBe(panel === 'mapSearch' || panel === 'search')
+        expect(returnLabel(detail)).toBe(panel === 'mapSearch' ? 'Search' : panel[0].toUpperCase() + panel.slice(1))
+      }
+      expect(transition(form, { kind: 'back', from: form })).toBe(tool)
+      expect(transition(tool, { kind: 'back', from: tool })).toBe(detail)
+      expect(transition(detail, { kind: 'back', from: detail })).toBe(source)
+      expect(transition(tool, { kind: 'back', from: detail })).toBe(tool)
+    }
+  })
+  it.each(MAP_APPS)('uses the same favourite detail and catalogue rule for $title', (app) => {
+    const saved = { kind: 'map', panel: 'saved' } as const
+    const item = { title: app.title, mode: app.id, camera: { lng: 2, lat: 3, z: 5 } }
+    const action = { kind: 'showFavourite', item } as const
+    const from = transition(saved, action)
+    if (from?.kind !== 'map') throw new Error('No favourite page')
+    expect(from.favourite).toBe(item)
+    expect(pageHistory(from, false)).toEqual({ root: 'saved', path: ['favourite'] })
+    expect(transition(from, { kind: 'popPage', from, depth: 0 })).toEqual(saved)
+    expect(transition(saved, { kind: 'showDownload', id: 'missing' })).toBe(saved)
+    const results = { kind: 'map', panel: 'results' } as const
+    expect(transition(results, action)).toBe(results)
+    expect(pageHistory(results, 'openResults' in app)?.root).toBe('openResults' in app ? 'map' : undefined)
   })
   it('deduplicates launch events and accepts only explicit picker files', () => {
     const first = incomingLink('pgmaps-field://map/food')!

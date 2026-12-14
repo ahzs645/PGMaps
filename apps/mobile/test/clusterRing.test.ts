@@ -18,3 +18,12 @@ it('draws proportional clockwise bands with a clear centre for native count labe
   expect(clusterRing([0], ['#ffffff'])).toBeUndefined()
   expect(clusterRing([1], [])).toBeUndefined()
 })
+
+it('reuses the same wedges across counts while keeping hazard and violation colours distinct', () => {
+  const colors = ['#123456', '#ffffff', '#abcabc']
+  const first = clusterRing([1, 0, 2], colors)
+  expect(first).toBeDefined()
+  expect(clusterRing([2, 0, 4], colors)).toBe(first)
+  expect(clusterRing([1, 0, 2], colors.slice().reverse())).not.toBe(first)
+  expect(clusterRing([1, 2, 0], colors)).not.toBe(first)
+})

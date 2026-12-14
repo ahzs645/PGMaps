@@ -23,6 +23,8 @@ export { categories, type Category } from '@/lib/fieldNotes/notebook'
 export type PositionSource = 'gps' | 'map'
 
 export interface PhoneObservation extends Details {
+  /** Local feature association only. Never include this key in a map URL. */
+  siteKey?: string
   /** Made on the phone once; written as the placemark id and `obs_id`, never changed. */
   id: string
   /** The pack's issue id it was recorded under, or null when no pack was open. */

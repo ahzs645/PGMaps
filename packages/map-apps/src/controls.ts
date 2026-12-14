@@ -14,6 +14,12 @@ export const mapAppearances = [
 ] as const
 export type MapAppearance = (typeof mapAppearances)[number]['value']
 
+export const legendModes = [
+  { value: 'compact', label: 'Compact' },
+  { value: 'expanded', label: 'Expanded' },
+] as const
+export type LegendMode = (typeof legendModes)[number]['value']
+
 export const accents = [
   { value: 'blue', label: 'Blue', light: '#1f5fbf', dark: '#8fb4ff' },
   { value: 'pine', label: 'Pine', light: '#006b58', dark: '#76debf' },
@@ -30,6 +36,7 @@ export const basemaps = [
 ] as const
 export type Basemap = (typeof basemaps)[number]['value']
 export interface MapPreferences {
+  legendMode?: LegendMode
   mapAppearance?: MapAppearance
   appAppearance?: MapAppearance
   accent?: Accent
@@ -44,6 +51,10 @@ export function mapPreferences(raw: unknown): MapPreferences {
     const match = mapAppearances.find((item) => item.value === values[key])
     if (match) prefs[key] = match.value
   }
+  // Existing clients stored an icon-only key. Keep its small footprint on upgrade.
+  const mode = values.legendMode === 'collapsed' ? 'compact' : values.legendMode
+  const legend = legendModes.find((item) => item.value === mode)
+  if (legend) prefs.legendMode = legend.value
   const accent = accents.find((item) => item.value === values.accent)
   const layer = basemaps.find((item) => item.value === values.baseLayer)
   if (accent) prefs.accent = accent.value

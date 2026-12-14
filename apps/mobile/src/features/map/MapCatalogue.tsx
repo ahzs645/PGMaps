@@ -1,0 +1,273 @@
+import { memo, useMemo } from 'react'
+import { useLiveAction } from '../../components/useLiveAction'
+import { Column, FieldGroup, RNHostView, Row, Spacer, Text } from '@expo/ui'
+import { SymbolView, type SymbolViewProps } from 'expo-symbols'
+import { useWindowDimensions, View } from 'react-native'
+import { findMaps, mapApp, MAP_TOPICS, type MapApp, type MapAppId, type MapTone } from '@/lib/mapApps/catalogue'
+import { ROW_ICONS } from '../../components/native/RowIcon'
+import { BareRow } from '../../components/native/BareRow'
+import { MapEntry } from '../../components/native/MapEntry'
+import type { MapEntryProps } from '../../components/native/MapEntry.types'
+import type { Workspace } from '../../maps/useMapWorkspace'
+import { areaDownloadLabel, canDownloadArea, mapDownloads } from '../../offline/area'
+import { useTheme } from '../../components/theme'
+
+const symbols = {
+  explorer: { ios: 'safari.fill', android: 'explore' },
+  food: ROW_ICONS.dining,
+  parks: ROW_ICONS.trail,
+  transit: ROW_ICONS.bus,
+  ev: { ios: 'bolt.car.fill', android: 'ev_station' },
+  projects: ROW_ICONS.story,
+  air: { ios: 'wind', android: 'air' },
+  heatShade: { ios: 'sun.max.fill', android: 'wb_sunny' },
+  water: { ios: 'drop.fill', android: 'water_drop' },
+  flood: { ios: 'water.waves', android: 'waves' },
+  drought: { ios: 'sun.haze.fill', android: 'sunny' },
+  monitoring: { ios: 'waveform.path.ecg', android: 'monitor_heart' },
+  canue: { ios: 'cloud.sun.fill', android: 'cloud' },
+  openLitterMap: { ios: 'trash.fill', android: 'delete' },
+  census: { ios: 'person.3.fill', android: 'groups' },
+  crime: { ios: 'shield.fill', android: 'shield' },
+  walkability: { ios: 'figure.walk', android: 'directions_walk' },
+  network: { ios: 'antenna.radiowaves.left.and.right', android: 'cell_tower' },
+  icbc: { ios: 'car.fill', android: 'directions_car' },
+  wars: { ios: 'pawprint.fill', android: 'pets' },
+  assessment: { ios: 'house.fill', android: 'home' },
+  parcelmap: { ios: 'square.split.2x2', android: 'grid_view' },
+  bcer: { ios: 'flame.fill', android: 'local_fire_department' },
+  remediation: { ios: 'leaf.fill', android: 'eco' },
+  index: ROW_ICONS.chart,
+  density: { ios: 'circle.grid.3x3.fill', android: 'apps' },
+  correlate: { ios: 'chart.xyaxis.line', android: 'show_chart' },
+} satisfies Record<MapAppId, SymbolViewProps['name']>
+const tones = {
+  blue: '#2467C9',
+  green: '#178452',
+  orange: '#D25A19',
+  sky: '#087EBA',
+  teal: '#07847F',
+  indigo: '#5356BE',
+  amber: '#B9750B',
+  violet: '#8650C7',
+  rose: '#C04168',
+} satisfies Record<MapTone, string>
+
+export function MapIcon({
+  app,
+  size,
+  selected,
+  downloaded,
+}: {
+  app: MapApp
+  size: number
+  selected?: boolean
+  downloaded?: boolean
+}) {
+  const theme = useTheme()
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: size * 0.28,
+        backgroundColor: tones[app.tone],
+      }}
+    >
+      <SymbolView name={symbols[app.id]} size={size / 2} tintColor="#ffffff" />
+      {selected || downloaded ? (
+        <View
+          style={{
+            position: 'absolute',
+            bottom: -3,
+            right: -4,
+            backgroundColor: selected ? theme.tint : theme.tableSurface,
+            borderRadius: 11,
+            borderWidth: 2,
+            borderColor: theme.tableSurface,
+            width: 22,
+            height: 22,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {selected ? (
+            <SymbolView name={ROW_ICONS.selected} size={12} tintColor={theme.onTint} />
+          ) : (
+            <SymbolView
+              name={{ ios: 'arrow.down.circle.fill', android: 'offline_pin' }}
+              size={18}
+              tintColor={theme.secondaryLabel}
+            />
+          )}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+// Menu actions use current filters and bounds even after the card has been
+// reused. A tab change alone doesn't alter the menu or any of its symbols.
+export function useMapEntries(w: Workspace) {
+  const open = useLiveAction(w.open)
+  const setPanel = useLiveAction(w.setPanel)
+  const prepareMap = useLiveAction(w.prepareMap)
+  const useArea = useLiveAction(w.useArea)
+  const { areas } = w.downloads
+  const actions = useMemo(
+    () => ({ open, setPanel, prepareMap, useArea, areas, offline: w.offline }),
+    [open, setPanel, prepareMap, useArea, areas, w.offline],
+  )
+  const active = w.inField ? undefined : w.app.id
+  return useMemo(() => ({ actions, active }), [actions, active])
+}
+type Entries = ReturnType<typeof useMapEntries>
+type DestinationProps = {
+  app: MapApp
+  cellWidth?: number
+  current?: boolean
+}
+
+export function MapDestination({ w, ...props }: DestinationProps & { w: Entries }) {
+  return <MapCard {...props} w={w.actions} selected={props.app.id === w.active} />
+}
+
+const MapCard = memo(function MapCard({
+  w,
+  app,
+  cellWidth,
+  current = false,
+  selected,
+}: DestinationProps & { w: Entries['actions']; selected: boolean }) {
+  const theme = useTheme()
+  const card = { borderRadius: 18, backgroundColor: theme.card }
+  const title = current && w.offline ? w.offline.name : app.title
+  const mode = app.id
+  const open = () => {
+    if (mode !== 'projects' && selected && (current || !w.offline)) w.setPanel(null)
+    else void w.open(mode)
+  }
+  const copies = mapDownloads(w.areas, mode)
+  const duplicateNames = copies.length > 1 && copies[0].name === copies[1].name
+  const actions: MapEntryProps['actions'] = [
+    { id: 'open', label: mode === 'projects' ? 'Browse projects' : 'Open map', icon: 'open', onPress: open },
+  ]
+  if (canDownloadArea(mode))
+    actions.push({
+      id: 'download',
+      label: areaDownloadLabel(mode),
+      icon: 'download',
+      onPress: () => w.prepareMap(mode),
+    })
+  copies.slice(0, 2).forEach((area, index) => {
+    actions.push({
+      id: area.id,
+      label: duplicateNames
+        ? index === 0
+          ? 'Open latest offline copy'
+          : 'Open previous offline copy'
+        : 'Open offline · ' + area.name,
+      icon: 'offline',
+      onPress: () => void w.useArea(area),
+    })
+  })
+  if (copies.length)
+    actions.push({ id: 'manage', label: 'Manage downloads', icon: 'manage', onPress: () => w.setPanel('downloads') })
+  const icon = (
+    <RNHostView matchContents>
+      <MapIcon app={app} size={cellWidth ? 46 : 40} selected={selected} downloaded={copies.length > 0} />
+    </RNHostView>
+  )
+  return (
+    <MapEntry id={'mode-' + app.id} title={title} onPress={open} actions={actions}>
+      {cellWidth ? (
+        <Column alignment="center" spacing={5} style={{ width: cellWidth, height: 107, ...card }}>
+          <Spacer />
+          {icon}
+          <Text
+            numberOfLines={2}
+            textStyle={{
+              fontSize: 13,
+              fontWeight: selected ? '700' : '500',
+              textAlign: 'center',
+              color: selected ? theme.tint : theme.label,
+            }}
+          >
+            {title}
+          </Text>
+          <Spacer />
+        </Column>
+      ) : (
+        <Row
+          alignment="center"
+          spacing={14}
+          style={{ width: '100%', paddingVertical: 12, paddingHorizontal: 12, ...card }}
+        >
+          {icon}
+          <Column spacing={3}>
+            <Text textStyle={{ fontWeight: '600', color: theme.label }}>{title}</Text>
+            <Text textStyle={{ fontSize: 14, color: theme.secondaryLabel }}>{app.summary}</Text>
+          </Column>
+          <Spacer />
+        </Row>
+      )}
+    </MapEntry>
+  )
+})
+
+interface Props {
+  w: Entries
+  recentMaps: MapAppId[]
+  search: string
+  list: boolean
+}
+
+export function useMapCards(list: boolean) {
+  const { width, fontScale } = useWindowDimensions()
+  const columns = width >= 620 ? 4 : 3
+  const gap = 9
+  const cellWidth = Math.floor((Math.min(width, 520) - 44 - (columns - 1) * gap) / columns)
+  return { columns, gap, cellWidth: list || fontScale > 1.2 || width < 350 ? undefined : cellWidth }
+}
+
+export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, list }: Props) {
+  const { active } = w
+  const apps = findMaps(search)
+  const { columns, cellWidth, gap } = useMapCards(list || !!search.trim())
+  const recentIds = search.trim() ? [] : recentMaps.slice(0, columns)
+  const groups: { topic: string; group: MapApp[] }[] = MAP_TOPICS.map((topic) => ({
+    topic,
+    group: apps.filter(
+      (app) => app.topic === topic && (search.trim() || (app.id !== active && !recentIds.includes(app.id))),
+    ),
+  }))
+  if (recentIds.length) groups.unshift({ topic: 'Recently opened', group: recentIds.map(mapApp) })
+  return (
+    <>
+      {groups.map(({ topic, group }) => {
+        if (!group.length) return null
+        return (
+          <FieldGroup.Section key={topic} title={topic}>
+            {!cellWidth
+              ? group.map((app) => (
+                  <BareRow key={app.id}>
+                    <MapDestination w={w} app={app} />
+                  </BareRow>
+                ))
+              : Array.from({ length: Math.ceil(group.length / columns) }, (_, row) => (
+                  <BareRow key={row}>
+                    <Row spacing={gap} style={{ width: '100%', paddingVertical: 2 }}>
+                      {group.slice(row * columns, (row + 1) * columns).map((app) => (
+                        <MapDestination key={app.id} w={w} app={app} cellWidth={cellWidth} />
+                      ))}
+                    </Row>
+                  </BareRow>
+                ))}
+          </FieldGroup.Section>
+        )
+      })}
+    </>
+  )
+})

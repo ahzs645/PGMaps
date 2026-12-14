@@ -1,0 +1,49 @@
+# An online development build with no sheet open. Exercise live geometry and rotation.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/projects"
+- tapOn: "Where Does Northern.*"
+- assertVisible:
+    id: story-legend
+- waitForAnimationToEnd
+- takeScreenshot: story
+- tapOn:
+    id: next-chapter
+- assertVisible: "2 of 9.*"
+- waitForAnimationToEnd
+- tapOn:
+    id: story-legend
+- waitForAnimationToEnd
+- takeScreenshot: legend
+- swipe:
+    start: 50%,77%
+    end: 50%,55%
+    duration: 720
+- waitForAnimationToEnd
+- takeScreenshot: read
+- tapOn:
+    id: previous-chapter
+- assertVisible: "1 of 9.*"
+- swipe:
+    start: 50%,50%
+    end: 50%,80%
+    duration: 610
+- waitForAnimationToEnd
+- assertVisible:
+    id: expand-project
+- takeScreenshot: map
+- tapOn:
+    id: expand-project
+- waitForAnimationToEnd
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible:
+    id: next-chapter
+- waitForAnimationToEnd
+- takeScreenshot: wide
+- tapOn:
+    id: next-chapter
+- assertVisible: "2 of 9.*"
+- setOrientation: PORTRAIT
+- assertVisible: "2 of 9.*"
+- tapOn: Close

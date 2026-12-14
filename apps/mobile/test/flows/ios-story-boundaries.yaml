@@ -1,0 +1,65 @@
+appId: com.pgmaps.mobile.dev
+---
+- openLink: "pgmaps-field-dev://map/projects"
+- tapOn: "Where Does Northern.*"
+- assertVisible:
+    id: story-legend
+- swipe:
+    start: 50%,77%
+    end: 50%,55%
+    duration: 720
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,52%
+    end: 50%,15%
+    duration: 650
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: boundary-level
+    direction: DOWN
+    timeout: 36000
+- tapOn:
+    id: boundary-level
+- tapOn: Health authorities
+- scrollUntilVisible:
+    element: "Find and zoom to an area"
+    direction: DOWN
+    timeout: 30000
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,7%
+    end: 50%,44%
+    duration: 750
+- waitForAnimationToEnd
+- assertVisible:
+    id: next-chapter
+- takeScreenshot: overlay
+# Prince George in the first scene above the half-height reader. A line added later
+# must leave the named place as the first tap target.
+- tapOn:
+    point: 57%,28%
+- assertVisible: "Prince George"
+- tapOn: OK
+- assertVisible:
+    id: next-chapter
+- tapOn:
+    id: next-chapter
+- assertVisible: "2 of 9.*"
+- tapOn:
+    id: next-chapter
+- assertVisible: "3 of 9.*"
+- tapOn:
+    id: next-chapter
+- assertVisible: "4 of 9.*"
+- extendedWaitUntil:
+    visible: "Chapter 4 legend"
+    timeout: 45000
+- waitForAnimationToEnd
+- assertVisible: "Health boundaries zoom from province to community"
+- takeScreenshot: four-levels
+- tapOn:
+    point: 56%,28%
+- assertVisible: "Prince George"
+- tapOn: OK
+- tapOn: Close

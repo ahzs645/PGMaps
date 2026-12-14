@@ -1,0 +1,81 @@
+# Projects opens the catalogue. Only preview a download from the individual reader.
+# Uses the published Heat + Shade preset. No pre-existing downloads are required.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/projects"
+- extendedWaitUntil:
+    visible: "Search names and details"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: projectList
+- assertNotVisible: Table
+- assertNotVisible: Close
+- tapOn:
+    id: BackButton
+- assertVisible: Find a map
+- assertNotVisible: Close
+- longPressOn:
+    id: mode-projects
+- assertVisible: Browse projects
+- assertNotVisible: Download area
+- assertNotVisible: Download basemap only
+- waitForAnimationToEnd
+- takeScreenshot: browseMenu
+- tapOn: Browse projects
+- assertVisible: Search names and details
+- assertNotVisible: Table
+- assertVisible:
+    id: BackButton
+- waitForAnimationToEnd
+- tapOn: "Heat .*Shade Relief Priority.*"
+- extendedWaitUntil:
+    visible: "1 of 4.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- swipe:
+    start: 50%,52%
+    end: 50%,15%
+    duration: 650
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    direction: DOWN
+    element:
+      id: keep-project-map
+    timeout: 30000
+- assertVisible:
+    id: keep-projects
+- waitForAnimationToEnd
+- takeScreenshot: saveChoices
+- tapOn:
+    id: keep-project-map
+- assertVisible:
+    id: area-name
+- assertVisible: "Heat .*Shade Relief Priority"
+- assertVisible: Data only
+- waitForAnimationToEnd
+- takeScreenshot: mapPreview
+- tapOn: Close
+- extendedWaitUntil:
+    visible: "1 of 4.*"
+    timeout: 30000
+- tapOn:
+    id: next-chapter
+- assertVisible: "2 of 4.*"
+- scrollUntilVisible:
+    element:
+      id: keep-projects
+    direction: DOWN
+- tapOn:
+    id: keep-projects
+- assertVisible:
+    id: area-name
+- waitForAnimationToEnd
+- takeScreenshot: guidePreview
+- tapOn: Close
+- extendedWaitUntil:
+    visible: "2 of 4.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: restored
+- tapOn: Close

@@ -2,21 +2,28 @@
 # This exercise changes no saved data. It needs the public Food Safety feed.
 appId: com.pgmaps.mobile.dev
 ---
-- tapOn: "Maps"
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
 - assertVisible: "Find a map"
+- tapOn: "Map options"
+- tapOn: "Map appearance"
 - assertVisible: "Map appearance"
 - assertVisible: "System"
 - assertVisible: "Light"
 - assertVisible: "Dark"
 - waitForAnimationToEnd
-- tapOn: "Close"
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
 - assertNotVisible: "Find a map"
-- tapOn: "Saved"
+- tapOn:
+    id: "bookmark[.]fill"
 - assertVisible: "Favourites"
 - waitForAnimationToEnd
-- tapOn: "Close"
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
 - assertNotVisible: "Favourites"
-- tapOn: "Field"
+- tapOn:
+    id: "map[.]fill"
 - tapOn:
     point: 50%,9%
 - assertVisible: "Packs and basemaps"
@@ -45,9 +52,11 @@ appId: com.pgmaps.mobile.dev
 - extendedWaitUntil:
     visible: "Food Safety.*"
     timeout: 15000
-- tapOn: "Field"
+- tapOn:
+    id: "map[.]fill"
 - assertNotVisible: "Food Safety.*"
-- tapOn: "Explore"
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
 - assertVisible: "Food Safety.*"
 - tapOn:
     point: 50%,9%

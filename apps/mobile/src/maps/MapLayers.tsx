@@ -1,50 +1,141 @@
+import { above, referenceLine, referenceHalo } from './layerOrder'
+import { boundaryFill } from '@/maps/airquality/constants'
+import { openingViews } from '@/lib/mapApps/defaults'
+import { CANUE_BOUNDARY_FILL_OPACITY } from '@/maps/pgdata/canue/paint'
+import { parcels } from '@/lib/mapApps/legend'
 import { droughtPaint } from '@/maps/drought/constants'
 import { explorerPaint, explorerPoints } from '@/lib/mapApps/explorer'
-import { useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
+import { useLiveAction } from '../components/useLiveAction'
 import { ClusterImages, clusterBands, ringNames } from './ClusterImages'
 import { foodView } from '@/lib/mapApps/foodView'
-import { GeoJSONSource, Layer, VectorSource } from '@maplibre/maplibre-react-native'
+import { GeoJSONSource, Layer, VectorSource, type GeoJSONSourceRef } from '@maplibre/maplibre-react-native'
 import type { countStyle } from '../basemap/styles'
 import { ProjectLayers } from '../projects/ProjectLayers'
 import type { Workspace } from './useMapWorkspace'
 
-type MapLayerProps = {
+const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+type MapLayerProps = Pick<
+  Workspace,
+  | 'features'
+  | 'shown'
+  | 'foodRings'
+  | 'individualPoints'
+  | 'paint'
+  | 'contrast'
+  | 'colours'
+  | 'projectFrame'
+  | 'inField'
+  | 'app'
+  | 'inspect'
+  | 'chooseHits'
+  | 'expandCluster'
+> & {
   counts: ReturnType<typeof countStyle>
-  workspace: Workspace
   labels: boolean
   drawing: boolean
 }
 
-export function MapLayers({ styleRevision, ...props }: MapLayerProps & { styleRevision: number }) {
+type Props = Pick<MapLayerProps, 'counts' | 'labels' | 'drawing'> & { workspace: Workspace; styleRevision: number }
+
+// Forward only the inputs which affect native rendering. A new workspace is built
+// on every screen update, and re-rendering a source can serialize all its GeoJSON.
+export function MapLayers({ workspace: w, ...props }: Props) {
+  const inspect = useLiveAction(w.inspect)
+  const chooseHits = useLiveAction(w.chooseHits)
+  const expandCluster = useLiveAction(w.expandCluster)
+  return (
+    <NativeLayers
+      {...props}
+      overlay={w.boundary.reference.overlay}
+      features={w.features}
+      shown={w.shown}
+      foodRings={w.foodRings}
+      individualPoints={w.individualPoints}
+      paint={w.paint}
+      contrast={w.contrast}
+      colours={w.colours}
+      projectFrame={w.projectFrame}
+      inField={w.inField}
+      app={w.app}
+      inspect={inspect}
+      chooseHits={chooseHits}
+      expandCluster={expandCluster}
+    />
+  )
+}
+
+const NativeLayers = memo(function NativeLayers({
+  styleRevision,
+  overlay,
+  ...props
+}: MapLayerProps & {
+  styleRevision: number
+  overlay: Workspace['boundary']['reference']['overlay']
+}) {
   const [icons, setIcons] = useState(0)
   // A Field sheet can temporarily replace the street style. Keep the generated
   // images while the Food source is hidden, even if the PDF has no labels.
   return (
     <>
-      {props.workspace.foodRings ? <ClusterImages revision={styleRevision} refresh={setIcons} /> : null}
+      {props.foodRings ? <ClusterImages revision={styleRevision} refresh={setIcons} /> : null}
+      <GeoJSONSource id="map-order" data={empty}>
+        {Object.values(above).map((id) => (
+          <Layer key={id} type="circle" id={id} />
+        ))}
+      </GeoJSONSource>
+      {!props.inField && overlay ? (
+        <GeoJSONSource id="map-reference-areas" data={overlay.data}>
+          {overlay.max !== undefined ? (
+            <Layer
+              type="fill"
+              id="map-reference-counts"
+              beforeId={above.reference}
+              paint={{ 'fill-color': boundaryFill(openingViews.air.boundaryMetric, overlay.max), 'fill-opacity': 0.26 }}
+            />
+          ) : null}
+          <Layer type="line" id="map-reference-halo" beforeId={above.reference} paint={referenceHalo} />
+          <Layer type="line" id="map-reference" beforeId={above.reference} paint={referenceLine} />
+        </GeoJSONSource>
+      ) : null}
       <DatasetLayers {...props} icons={icons} />
     </>
   )
-}
+})
 
 /** The geometry stays in stable native sources throughout pan, zoom and filter edits. */
-function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLayerProps & { icons: number }) {
+function DatasetLayers(w: MapLayerProps & { icons: number }) {
+  const { counts, labels, icons } = w
+  const disabled = w.drawing || w.inField
+  const sources = useRef(new Map<string, GeoJSONSourceRef>())
   const { explorer, groups, drought } = w.features
+  // MapLibre serializes object props on every render. Keep the exact wire
+  // payload for the current dataset when returning from Field or changing paint.
+  const shapes = useMemo(() => JSON.stringify(w.features.shapes), [w.features.shapes])
+  const sourcesByGroup = useMemo(
+    () => groups.map(({ data, ...group }) => ({ ...group, data: JSON.stringify(data) })),
+    [groups],
+  )
   const { sizes, opacity } = explorerPoints(groups.length)
   const color = w.paint
   const clusters = labels && !w.individualPoints
   const rings = clusters && !!w.foodRings
   const countColor = rings ? counts.ring.text : '#ffffff'
   const stroke = rings ? counts.ring.center : '#ffffff'
-  if (w.inField) return null
-  if (w.projectFrame) return <ProjectLayers frame={w.projectFrame} />
+  // Field shares the native map. Suppress drawing and hit testing together
+  // without sending a new multi-megabyte source on the way back to Explore.
+  // Tile-backed ParcelMap must not fetch anything while Field is active.
+  if (w.inField && (!w.shown || w.shown === 'parcelmap' || w.shown === 'projects')) return null
+  const visibility = w.inField ? 'none' : 'visible'
+  if (w.projectFrame) return <ProjectLayers frame={w.projectFrame} labels={labels ? counts : undefined} />
   if (w.shown === 'parcelmap')
     return (
       <VectorSource
         id="candidate-parcels"
         url="pmtiles://https://data.map.ahmad.sh/bc/parcelmap/v1/public-land-candidates.pmtiles"
         onPress={
-          drawing
+          disabled
             ? undefined
             : (event) => {
                 const feature = event.nativeEvent.features[0]
@@ -67,9 +158,14 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
       >
         <Layer
           id="candidates-fill"
+          beforeId={above.shapes}
           type="fill"
           source-layer="candidate_parcels"
-          paint={{ 'fill-color': '#0f766e', 'fill-opacity': 0.48, 'fill-outline-color': '#115e59' }}
+          paint={{
+            'fill-color': parcels.candidate.color,
+            'fill-opacity': parcels.opacity,
+            'fill-outline-color': parcels.line,
+          }}
         />
       </VectorSource>
     )
@@ -77,29 +173,38 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
     <>
       <GeoJSONSource
         id="map-results"
-        data={w.features.shapes}
+        data={shapes}
         onPress={
-          drawing
+          disabled
             ? undefined
             : (event) => {
-                const feature = event.nativeEvent.features[0]
-                const row = w.results[feature?.properties?.row]
-                if (row) w.inspect(row)
+                w.chooseHits(event.nativeEvent.features)
               }
         }
       >
         <Layer
           id="map-areas"
+          layout={{ visibility }}
+          beforeId={above.shapes}
           type="fill"
           filter={['==', ['geometry-type'], 'Polygon']}
           paint={{
             'fill-color': color,
-            'fill-opacity': explorer ? explorerPaint.fillOpacity : drought ? droughtPaint.fillOpacity : 0.58,
-            'fill-outline-color': color,
+            'fill-opacity': explorer
+              ? explorerPaint.fillOpacity
+              : drought
+                ? droughtPaint.fillOpacity
+                : w.shown === 'canue'
+                  ? CANUE_BOUNDARY_FILL_OPACITY
+                  : 0.58,
+            'fill-outline-color':
+              w.contrast && !drought ? '#475569' : w.shown === 'canue' ? 'rgba(51,65,85,0.38)' : color,
           }}
         />
         <Layer
           id="map-lines"
+          layout={{ visibility }}
+          beforeId={above.shapes}
           type="line"
           // Keep layer order and IDs stable when changing apps. Basins are all polygons.
           filter={['==', ['geometry-type'], drought ? 'Polygon' : 'LineString']}
@@ -111,9 +216,13 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
         />
       </GeoJSONSource>
       {/* MapLibre freezes layer IDs. Rebuild the point source when its cluster and label support changes. */}
-      {groups.map((group) => (
+      {sourcesByGroup.map((group) => (
         <GeoJSONSource
           key={group.id + (rings ? 'food-clusters' : clusters ? 'clusters' : 'points')}
+          ref={(source) => {
+            if (source) sources.current.set(group.id, source)
+            else sources.current.delete(group.id)
+          }}
           clusterProperties={rings ? clusterBands : undefined}
           id={'map-point-' + group.id}
           data={group.data}
@@ -121,22 +230,33 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
           clusterRadius={explorer ? explorerPaint.clusterRadius : w.app.id === 'food' ? foodView.clusterRadius : 32}
           clusterMaxZoom={w.app.id === 'food' ? foodView.clusterMaxZoom : 14}
           onPress={
-            drawing
+            disabled
               ? undefined
               : (event) => {
                   const feature = event.nativeEvent.features[0]
                   if (feature?.properties?.cluster && feature.geometry.type === 'Point') {
                     const [lng, lat] = feature.geometry.coordinates
-                    w.expandCluster(lng, lat)
+                    const id = feature.properties.cluster_id
+                    const expansion = Number.isInteger(id)
+                      ? sources.current.get(group.id)?.getClusterExpansionZoom(id)
+                      : undefined
+                    // Inspect small clusters only. Never send a city's entire inventory over the bridge.
+                    const count = Number(feature.properties.point_count)
+                    const leaves =
+                      Number.isInteger(id) && count > 1 && count <= 100
+                        ? sources.current.get(group.id)?.getClusterLeaves(id, count, 0)
+                        : undefined
+                    void w.expandCluster(lng, lat, expansion, leaves)
                     return
                   }
-                  const row = w.results[feature?.properties?.row]
-                  if (row) w.inspect(row)
+                  w.chooseHits(event.nativeEvent.features)
                 }
           }
         >
           <Layer
             id={'result-clusters-' + group.id}
+            layout={{ visibility }}
+            beforeId={above.points}
             type="circle"
             filter={['has', 'point_count']}
             paint={{
@@ -161,6 +281,8 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
           />
           <Layer
             id={'map-points-' + group.id}
+            layout={{ visibility }}
+            beforeId={above.points}
             type="circle"
             filter={['!', ['has', 'point_count']]}
             paint={{
@@ -176,8 +298,10 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
               key={w.foodRings + '-' + icons}
               type="symbol"
               id="result-rings"
+              beforeId={above.points}
               filter={['has', 'point_count']}
               layout={{
+                visibility,
                 'icon-image': ringNames[w.foodRings ?? 'violations'],
                 'icon-size': ['step', ['get', 'point_count'], 0.375, 10, 0.45, 25, 0.525, 50, 0.6],
                 'icon-allow-overlap': true,
@@ -188,9 +312,11 @@ function DatasetLayers({ counts, workspace: w, labels, drawing, icons }: MapLaye
           {clusters ? (
             <Layer
               id={'result-counts-' + group.id}
+              beforeId={above.points}
               type="symbol"
               filter={['has', 'point_count']}
               layout={{
+                visibility,
                 'text-field': ['to-string', ['get', 'point_count_abbreviated']],
                 'text-font': counts.font,
                 'text-anchor': 'center',

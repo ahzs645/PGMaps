@@ -207,7 +207,27 @@ export function useScoreBuilderDatasets({
     loadingHeatShade ||
     loadingTransit ||
     loadingCimd ||
-    bcEnviroScreen.loading
+    bcEnviroScreen.loading ||
+    [
+      walkabilitySidewalks,
+      walkabilityWalkways,
+      walkabilityIntersections,
+      walkabilityCrossings,
+      walkabilityChildcare,
+      walkabilityOsmDaycares,
+      walkabilityClass3Crosswalks,
+      walkabilitySupplementalPoi,
+      walkabilityIntercityStops,
+      walkabilityPedestrianCrashes,
+      healthyPlanBusinessPois,
+      healthyPlanEducationFacilities,
+      healthyPlanBusinessLicences,
+      censusAgeVariables,
+      censusVisibleMinorityVariables,
+      censusImmigrationVariables,
+      censusHouseholdVariables,
+      censusIncomeVariables,
+    ].some((source) => source.loading)
 
   const dataErrors = useMemo(() => {
     const errors: string[] = []

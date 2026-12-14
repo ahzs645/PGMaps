@@ -23,6 +23,34 @@ const headerWidths = (scope: ReturnType<typeof pane>) =>
       ),
     )
 
+for (const width of [1280, 390, 320]) {
+  test.describe(`map table controls at ${width}px`, () => {
+    const touch = width < 640
+    test.use({ viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch })
+
+    test('keeps the filters level and the menu in reach when searching', async ({ page }) => {
+      await stubBasemap(page)
+      await page.goto('/foodmap')
+      await page.getByRole('button', { name: 'Open table' }).click()
+      const options = page.getByRole('button', { name: 'Table options' })
+      const scope = page.getByRole('group', { name: 'View mode' })
+      const search = page.getByRole('button', { name: 'Search table' })
+      const height = touch ? '48px' : '36px'
+      await expect(scope).toHaveCSS('height', height)
+      await expect(search).toHaveCSS('height', height)
+      await expect(options).toHaveCSS('height', height)
+      await expect(options).toBeInViewport({ ratio: 1 })
+      await search.click()
+      const input = page.getByRole('textbox', { name: 'Search table' })
+      await expect(input).toHaveCSS('height', height)
+      await expect(input).toBeInViewport({ ratio: 1 })
+      await expect(options).toBeInViewport({ ratio: 1 })
+      await options.click()
+      await expect(page.getByRole('menuitem', { name: /Download CSV/ })).toBeVisible()
+    })
+  })
+}
+
 test.describe('the map table on desktop', () => {
   test.use({ viewport: { width: 1280, height: 860 } })
 

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { getChoroplethColor } from '@/components/ui/map-styles'
-import { getScorePaletteOutputColor, getWalkabilityReportMiColor, type ScorePaletteProfile } from '../constants'
+import { scoreScale } from '../lib/scoreScale'
+import { getWalkabilityReportMiColor, type ScorePaletteProfile } from '../constants'
 import {
   computeCorrelation,
   topMetricCorrelations,
@@ -108,22 +109,10 @@ export function useScoreBuilderMapColors({
     // Binned output is always absolute (fixed 0-20/20-40/... bands via each region's scoreColor fallback).
     if (visualOutput === 'binned') return null
     const colors: Record<string, string> = {}
-    if (mapColorScale === 'absolute') {
-      // Map each region's raw 0-100 score straight onto the palette so colors stay put as the model changes.
-      for (const region of scoredRegions) {
-        colors[region.region.id] = getScorePaletteOutputColor(region.score, scorePaletteProfile, visualOutput)
-      }
-      return colors
-    }
-    // Relative: stretch colors between the current lowest/highest scores for maximum contrast.
-    if (scoreSpread.max <= scoreSpread.min) return null
-    const span = scoreSpread.max - scoreSpread.min
-    for (const region of scoredRegions) {
-      const stretchedScore = ((region.score - scoreSpread.min) / span) * 100
-      colors[region.region.id] = getScorePaletteOutputColor(stretchedScore, scorePaletteProfile, visualOutput)
-    }
+    const scale = scoreScale(scorePaletteProfile, { mapColorScale, visualOutput }, scoreSpread)
+    for (const region of scoredRegions) colors[region.region.id] = scale.color(region.score)
     return colors
-  }, [visualOutput, mapColorScale, scoredRegions, scorePaletteProfile, scoreSpread.max, scoreSpread.min])
+  }, [visualOutput, mapColorScale, scoredRegions, scorePaletteProfile, scoreSpread])
 
   const mapRegionFillColors = correlateMode
     ? correlateRegionFillColors

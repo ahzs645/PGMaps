@@ -1,12 +1,8 @@
 import { bucketIndex, quantileBreaks } from './correlation'
 import { hexToRgb, rgbToHex } from '@/lib/color'
 
-export const BIVARIATE_3X3_PALETTE: string[][] = [
-  ['#e8e8e8', '#b5d3e7', '#6c83b5'],
-  ['#e4acac', '#ad9ea5', '#7d6892'],
-  ['#c85a5a', '#985356', '#574249'],
-]
-
+import { BIVARIATE_3X3_PALETTE } from '@/lib/mapApps/defaults'
+export { BIVARIATE_3X3_PALETTE }
 export const BIVARIATE_NEUTRAL_FILL = '#3f3f46'
 
 export interface BivariateBreaks {

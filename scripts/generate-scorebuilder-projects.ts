@@ -1,3 +1,4 @@
+import { recipeSlug as slugify } from '../src/maps/scorebuilder/lib/recipeSlug.ts'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -79,14 +80,6 @@ const generatedDir = path.join(projectsDir, 'scorebuilder')
 const GENERATED_PREFIX = 'scorebuilder/'
 const OWNER = 'PGMaps Index Lab'
 const UPDATED = 'Generated'
-
-function slugify(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
 
 function nonZeroWeights(weights: ScoreMetricWeightMap): Record<string, number> {
   return Object.fromEntries(

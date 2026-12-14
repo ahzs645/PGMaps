@@ -1,0 +1,28 @@
+# Start with Explore visible on a portrait iPhone. The system owns the drag and selection.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
+- waitForAnimationToEnd
+- swipe:
+    start: 20%,94%
+    end: 60%,94%
+    duration: 1650
+- waitForAnimationToEnd
+- assertVisible: Favourites
+- takeScreenshot: savedAfterDrag
+- swipe:
+    start: 60%,94%
+    end: 40%,94%
+    duration: 900
+- waitForAnimationToEnd
+- assertVisible: Find a map
+- swipe:
+    start: 40%,94%
+    end: 80%,94%
+    duration: 850
+- assertVisible: Record here
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
+- assertVisible: Search maps and places

@@ -1,3 +1,4 @@
+import { BareRow } from '../../components/native/BareRow'
 import { FieldGroup, Text } from '@expo/ui'
 import { mapAppearances, type MapAppearance } from '../../basemap/styles'
 import { SegmentedPicker } from '../../components/native/SegmentedPicker'
@@ -11,7 +12,9 @@ interface Props {
 export function MapAppearanceSection({ value, onChange, fixedMap }: Props) {
   return (
     <FieldGroup.Section title="Map appearance">
-      <SegmentedPicker label="Map appearance" options={mapAppearances} value={value} onChange={onChange} />
+      <BareRow>
+        <SegmentedPicker label="Map appearance" options={mapAppearances} value={value} onChange={onChange} />
+      </BareRow>
       {fixedMap ? (
         <FieldGroup.SectionFooter>
           <Text>Only Streets follows this choice. Imagery, terrain and imported maps keep their original colours.</Text>

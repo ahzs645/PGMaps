@@ -1,3 +1,4 @@
+import { visibleRankings } from '../lib/visibleRankings'
 import { useCallback, useMemo } from 'react'
 import type { RegionLevel } from '@/maps/airquality'
 import { SCORE_BUILDER_EXAMPLES, SCORE_PALETTE_PROFILES, SCORE_PRESETS, getScorePaletteProfile } from '../constants'
@@ -230,10 +231,7 @@ export function useScoreBuilderResults({
   }, [unfilteredScoredRegions])
 
   const rankedRegions = useMemo<ScoredBoundaryRegion[]>(() => {
-    const filtered = unfilteredScoredRegions.filter((entry) => {
-      // Coverage first: a region scored almost entirely from zero-filled metrics is
-      // not a low-scoring region, it is an unmeasured one.
-      if (scoreFilters.requireCoverage && entry.dataCoverageScore < MINIMUM_DATA_COVERAGE) return false
+    const ranked = visibleRankings(unfilteredScoredRegions, scoreFilters.requireCoverage, (entry) => {
       if (scoreFilters.requirePopulation && entry.counts.populationSum <= 0) return false
       if (
         scoreFilters.requireParks &&
@@ -246,11 +244,6 @@ export function useScoreBuilderResults({
       if (scoreFilters.limitFoodRisk && entry.metrics.foodRiskScore > filterThresholds.foodRiskScore) return false
       return true
     })
-    const ranked = filtered.map((row, index) => ({
-      ...row,
-      rank: index + 1,
-      rankInterval: [index + 1, index + 1] as [number, number],
-    }))
     const referenceById = new Map(
       referenceRegionScores.map((entry, index) => [entry.region.id, { ...entry, rank: index + 1 }]),
     )

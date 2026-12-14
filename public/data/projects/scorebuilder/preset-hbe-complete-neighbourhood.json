@@ -3,7 +3,7 @@
   "slug": "score-preset-hbe-complete-neighbourhood",
   "title": "HBE Complete Neighbourhood",
   "kind": "index-preset",
-  "theme": "blue",
+  "theme": "amber",
   "owner": "PGMaps Index Lab",
   "updated": "Generated",
   "region": "Prince George DA",
@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Parks, Food, Census, Property, Safety, Transit"
+      "detail": "Parks, Heat, Food, Census, Property, Safety, Transit"
     }
   ],
   "lab": {

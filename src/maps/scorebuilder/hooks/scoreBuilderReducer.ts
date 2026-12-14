@@ -1,3 +1,4 @@
+import { openingViews } from '@/lib/mapApps/defaults'
 import { setMetricWeight } from '@pgmaps/geo-toolkit/index-lab/state'
 import type {
   BoundaryLevel,
@@ -23,6 +24,7 @@ import {
   SCORE_PRESETS,
   createDefaultWeights,
   decodeWeightsFromParams,
+  additionalMetricSources,
   getScoreDataSourcesForWeights,
 } from '../constants'
 import { metricToDataSource } from '../lib/metrics'
@@ -320,6 +322,7 @@ function enableDataForMetric(
   state: ScoreBuilderControlState,
   metric: ScoreMetricKey,
   allNetworks: string[],
+  showPoints = true,
 ): ScoreBuilderControlState {
   const definition = activeMetricDefinitionsFor(state).find((entry) => entry.key === metric)
   const source = definition ? metricToDataSource(definition.category) : null
@@ -332,11 +335,13 @@ function enableDataForMetric(
   if (source === 'airQuality') {
     if (!next.selectedNetworks.length) next = { ...next, selectedNetworks: allNetworks }
     if (allNetworks.length === 0) next = { ...next, pendingNetworkSelectAll: true }
-    next = { ...next, showPoints: true }
+    if (showPoints) next = { ...next, showPoints: true }
   }
-  if (metric === 'foodRiskScore') next = { ...next, showPoints: true }
-  if (metric === 'crimePerCapita' && !next.enabledDataSources.includes('census')) {
-    next = { ...next, enabledDataSources: [...next.enabledDataSources, 'census'] }
+  if (showPoints && metric === 'foodRiskScore') next = { ...next, showPoints: true }
+  for (const dependency of additionalMetricSources(metric)) {
+    if (!next.enabledDataSources.includes(dependency)) {
+      next = { ...next, enabledDataSources: [...next.enabledDataSources, dependency] }
+    }
   }
   return next
 }
@@ -356,11 +361,12 @@ function pruneOrphanedDataSource(
   if (!removedSource || !state.enabledDataSources.includes(removedSource)) return state
 
   const stillNeeded = definitions.some(
-    (entry) => (state.weights[entry.key] ?? 0) !== 0 && metricToDataSource(entry.category) === removedSource,
+    (entry) =>
+      (state.weights[entry.key] ?? 0) !== 0 &&
+      (metricToDataSource(entry.category) === removedSource ||
+        additionalMetricSources(entry.key).includes(removedSource)),
   )
-  // Per-capita crime borrows census population, so census outlives its own metrics.
-  const borrowed = removedSource === 'census' && (state.weights.crimePerCapita ?? 0) !== 0
-  if (stillNeeded || borrowed) return state
+  if (stillNeeded) return state
 
   return {
     ...state,
@@ -423,25 +429,12 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
       return next
     }
     case 'addMetric': {
-      let next: ScoreBuilderControlState = {
+      const next = {
         ...state,
         activeExampleKey: null,
         weights: setMetricWeight(state.weights, action.metric, action.value),
       }
-      const definition = activeMetricDefinitionsFor(state).find((entry) => entry.key === action.metric)
-      const source = definition ? metricToDataSource(definition.category) : null
-      if (!source) return next
-      if (!next.enabledDataSources.includes(source)) {
-        next = { ...next, enabledDataSources: [...next.enabledDataSources, source] }
-      }
-      if (source === 'airQuality' && !next.selectedNetworks.length) {
-        next = {
-          ...next,
-          selectedNetworks: action.allNetworks,
-          pendingNetworkSelectAll: action.allNetworks.length === 0,
-        }
-      }
-      return next
+      return enableDataForMetric(next, action.metric, action.allNetworks, false)
     }
     case 'applyExample': {
       const example = SCORE_BUILDER_EXAMPLES.find((entry) => entry.key === action.exampleKey)
@@ -801,11 +794,11 @@ export function createInitialScoreBuilderState(
     mapSurface: parseMapSurface(searchParams.get('surface')),
     walkabilitySurfaceTuning: parseWalkabilitySurfaceTuning(searchParams.get('wsurf')),
     showPoints: true,
-    densityMetric: 'overallDensity',
+    densityMetric: openingViews.labs.density,
     densityMode: false,
     correlateMode: false,
-    correlateMetricX: 'populationDensity',
-    correlateMetricY: 'crimeDensity',
+    correlateMetricX: openingViews.labs.x,
+    correlateMetricY: openingViews.labs.y,
     correlateVisStyle: 'bivariate',
     correlateClusterVariable: 'y',
     clusterMap: searchParams.get(LAB_URL_PARAMS.clusterMap) === 'clusters',

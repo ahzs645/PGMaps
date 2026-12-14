@@ -2445,12 +2445,12 @@
     },
     {
       "file": "scorebuilder/preset-active-living-walkability.json",
-      "revision": "d7dff4a4cf59",
+      "revision": "2ddf7be42b48",
       "catalog": {
         "slug": "score-preset-active-living-walkability",
         "title": "Active Living / Walkability",
         "kind": "index-preset",
-        "theme": "blue",
+        "theme": "amber",
         "owner": "PGMaps Index Lab",
         "updated": "Generated",
         "region": "Prince George DA",
@@ -2487,7 +2487,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Transit, Walkability"
+            "detail": "Parks, Heat, Transit, Walkability"
           }
         ],
         "lab": {
@@ -3011,7 +3011,7 @@
     },
     {
       "file": "scorebuilder/preset-flood-vulnerability-proxy.json",
-      "revision": "9dcc70b6a3ee",
+      "revision": "2be36d2a5c49",
       "catalog": {
         "slug": "score-preset-flood-vulnerability-proxy",
         "title": "Flood Vulnerability Proxy",
@@ -3053,7 +3053,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Heat, Census, Property, Transit, CIMD"
+            "detail": "Parks, Heat, Census, Property, Transit, CIMD"
           }
         ],
         "lab": {
@@ -3284,12 +3284,12 @@
     },
     {
       "file": "scorebuilder/preset-hbe-complete-neighbourhood.json",
-      "revision": "eb66174695a3",
+      "revision": "4993ad4dabd1",
       "catalog": {
         "slug": "score-preset-hbe-complete-neighbourhood",
         "title": "HBE Complete Neighbourhood",
         "kind": "index-preset",
-        "theme": "blue",
+        "theme": "amber",
         "owner": "PGMaps Index Lab",
         "updated": "Generated",
         "region": "Prince George DA",
@@ -3326,7 +3326,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Food, Census, Property, Safety, Transit"
+            "detail": "Parks, Heat, Food, Census, Property, Safety, Transit"
           }
         ],
         "lab": {
@@ -3354,7 +3354,7 @@
     },
     {
       "file": "scorebuilder/preset-hbe-food-access-resilience.json",
-      "revision": "903c94edca1c",
+      "revision": "4c0ae17b1074",
       "catalog": {
         "slug": "score-preset-hbe-food-access-resilience",
         "title": "HBE Food Access + Resilience",
@@ -3396,7 +3396,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Food, Census, Transit, CIMD"
+            "detail": "Parks, Heat, Food, Census, Transit, CIMD"
           }
         ],
         "lab": {
@@ -3570,7 +3570,7 @@
     },
     {
       "file": "scorebuilder/preset-hbe-natural-environment-access.json",
-      "revision": "be6e18d1b51b",
+      "revision": "3e6eab0210fc",
       "catalog": {
         "slug": "score-preset-hbe-natural-environment-access",
         "title": "HBE Nature + Cooling Access",
@@ -3612,7 +3612,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Heat"
+            "detail": "Parks, Heat, Transit"
           }
         ],
         "lab": {
@@ -4467,7 +4467,7 @@
     },
     {
       "file": "scorebuilder/preset-park-access-equity.json",
-      "revision": "34a3210149a7",
+      "revision": "1fc8924394c2",
       "catalog": {
         "slug": "score-preset-park-access-equity",
         "title": "Park Access Equity",
@@ -4509,7 +4509,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Census, CIMD"
+            "detail": "Parks, Census, Transit, CIMD"
           }
         ],
         "lab": {
@@ -4683,7 +4683,7 @@
     },
     {
       "file": "scorebuilder/preset-pg-social-environmental-rank.json",
-      "revision": "55f5fd7cf441",
+      "revision": "6bff4d52ea4d",
       "catalog": {
         "slug": "score-preset-pg-social-environmental-rank",
         "title": "PG Social-Environmental Rank",
@@ -4725,7 +4725,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Food, Census, Property, Safety, Transit, CIMD"
+            "detail": "Parks, Heat, Food, Census, Property, Safety, Transit, CIMD"
           }
         ],
         "lab": {
@@ -5159,7 +5159,7 @@
     },
     {
       "file": "scorebuilder/preset-smoke-vulnerability-proxy.json",
-      "revision": "ef17f1e4deca",
+      "revision": "b98f1cf4176b",
       "catalog": {
         "slug": "score-preset-smoke-vulnerability-proxy",
         "title": "Smoke Vulnerability Proxy",
@@ -5201,7 +5201,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Air, Heat, Census, Property, Transit, CIMD"
+            "detail": "Air, Parks, Heat, Census, Property, Transit, CIMD"
           }
         ],
         "lab": {

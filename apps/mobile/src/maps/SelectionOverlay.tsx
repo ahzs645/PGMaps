@@ -1,29 +1,10 @@
+import { above } from './layerOrder'
 import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native'
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
+import { Animated, Easing, StyleSheet, View } from 'react-native'
+import { parcels } from '@/lib/mapApps/legend'
 import { cameraFor } from '@/lib/mapApps/places'
 import type { Workspace } from './useMapWorkspace'
-
-export function useReduceMotion() {
-  const [reduced, set] = useState(true)
-  useEffect(() => {
-    let active = true
-    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
-      active = false
-      set(value)
-    })
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => {
-        if (active) set(value)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-      listener.remove()
-    }
-  }, [])
-  return reduced
-}
 
 // One short pulse on the native animation driver. No React renders per frame or repeating effects.
 function Pulse({ color, center }: { color: string; center: { lat: number; lng: number } }) {
@@ -64,26 +45,39 @@ export function SelectionOverlay({ w, reduced }: { w: Workspace; reduced: boolea
   const p = w.highlight
   if (w.inField || !p?.geometry) return null
   const g = p.geometry
-  const color = w.colourChoice?.kind === 'trail' ? '#e16b16' : '#1467bd'
+  const color =
+    w.app.id === 'parcelmap' ? parcels.selected.color : w.colourChoice?.kind === 'trail' ? '#e16b16' : '#1467bd'
   const center = cameraFor(g)
+  // The native press handler ranks an entire source by its highest layer,
+  // including filtered-out circles. Keep all five layers in the same band.
+  const ceiling = g.type === 'Point' || g.type === 'MultiPoint' ? above.pins : above.reference
   const selectedLine: ['!=', ['geometry-type'], 'Point'] = ['!=', ['geometry-type'], 'Point']
   return (
     <>
-      <GeoJSONSource id="selected-result" data={g} onPress={() => w.inspect(p)}>
+      <GeoJSONSource key={ceiling} id="selected-result" data={g} onPress={() => w.inspect(p)}>
         <Layer
+          beforeId={ceiling}
           type="fill"
           id="selection-area"
           filter={['==', ['geometry-type'], 'Polygon']}
           paint={{ 'fill-color': color, 'fill-opacity': 0.12 }}
         />
         <Layer
+          beforeId={ceiling}
           type="line"
           id="selection-casing"
           filter={selectedLine}
           paint={{ 'line-color': '#fff', 'line-width': 6, 'line-opacity': 0.95 }}
         />
-        <Layer type="line" id="selection-edge" filter={selectedLine} paint={{ 'line-color': color, 'line-width': 3 }} />
         <Layer
+          beforeId={ceiling}
+          type="line"
+          id="selection-edge"
+          filter={selectedLine}
+          paint={{ 'line-color': color, 'line-width': 3 }}
+        />
+        <Layer
+          beforeId={ceiling}
           type="circle"
           id="result-highlight"
           filter={['==', ['geometry-type'], 'Point']}
@@ -95,6 +89,7 @@ export function SelectionOverlay({ w, reduced }: { w: Workspace; reduced: boolea
           }}
         />
         <Layer
+          beforeId={ceiling}
           type="circle"
           id="result-centre"
           filter={['==', ['geometry-type'], 'Point']}

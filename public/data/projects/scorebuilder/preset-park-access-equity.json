@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Parks, Census, CIMD"
+      "detail": "Parks, Census, Transit, CIMD"
     }
   ],
   "lab": {

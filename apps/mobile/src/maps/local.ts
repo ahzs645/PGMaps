@@ -1,6 +1,7 @@
 import { loadRestaurants, RESTAURANT_SOURCE_PATHS } from '@/maps/foodmap/restaurantData'
 import { diningFacts } from '@/maps/foodmap/roulette'
-import { LAYER_IDS } from '@/maps/parks/constants'
+import { routeColor, routeSortValue, stopCategory, transitStops } from '@/lib/mapApps/transitLegend'
+import { LAYER_IDS, getClassificationColor, getTrailColor } from '@/maps/parks/constants'
 import { parseParks, parseTrails, parseAmenities, queryUrl } from '@/maps/parks/parkData'
 import {
   TRANSIT_STOPS_PATH,
@@ -23,6 +24,7 @@ export async function food({ signal, raw }: Reader): Promise<Place[]> {
         layer: 'Food',
         dining,
         facts: {
+          facility: { address: r.address, category: r.establishment_type || r.facility_type },
           inspections: (r.inspections ?? []).map((i) => ({
             date: i.date || i.inspection_date || 'Date unknown',
             rating: i.hazard_rating,
@@ -83,14 +85,16 @@ export async function parks({ json }: Reader): Promise<Place[]> {
       title: p.name,
       layer: 'Parks',
       geometry: p.geometry,
-      color: '#22844a',
+      color: getClassificationColor(p.classification),
+      legendLabel: p.classification ?? 'Other park',
       detail: [p.classification ?? 'Park', p.subType ?? ''].filter(Boolean),
     })),
     ...parseTrails(trails).map((t) => ({
       title: t.name,
       layer: 'Trails',
       geometry: { type: 'LineString' as const, coordinates: t.coordinates },
-      color: '#008682',
+      color: getTrailColor(t.userClass),
+      legendLabel: t.userClass ? t.userClass + ' Trail' : 'Other trail',
       detail: [
         t.parkName ?? '',
         t.userClass ?? '',
@@ -120,7 +124,9 @@ export async function transit(r: Reader, routes = true): Promise<Place[]> {
       title: [p!.routeShortName, p!.routeLongName].join(' · '),
       layer: 'Routes',
       facts: { route: String(p!.routeId) },
-      color: '#703ac4',
+      color: routeColor(String(p!.routeShortName), p!.routeColor || '#703ac4'),
+      legendLabel: [p!.routeShortName, p!.routeLongName].filter(Boolean).join(' '),
+      legendOrder: routeSortValue(String(p!.routeShortName)),
       geometry,
       detail: [...(p!.headsigns ?? [])],
     })),
@@ -128,7 +134,8 @@ export async function transit(r: Reader, routes = true): Promise<Place[]> {
       title: s.name,
       layer: 'Stops',
       facts: { stop: s.id },
-      color: '#1565ce',
+      color: transitStops[stopCategory(s)].color,
+      legendLabel: transitStops[stopCategory(s)].label,
       geometry: point(s.longitude, s.latitude),
       detail: [
         'Stop ' + s.id,

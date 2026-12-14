@@ -1,9 +1,10 @@
+import { checkpoint } from './checkpoint'
 import { dataDate } from './inventory'
 import { randomUUID } from 'expo-crypto'
 import { Directory, File, Paths } from 'expo-file-system'
 import { fetch } from 'expo/fetch'
 import type { Place } from '@/lib/mapApps/places'
-import { validId, type Area } from './area'
+import { MAX_BYTES, validId, type Area } from './area'
 import { transfer, type Download, type Progress } from './transfer'
 import { localStyle } from './localStyle'
 
@@ -16,7 +17,7 @@ const archive = (dir: Directory) => new File(dir, 'map.pmtiles')
 export async function streetFiles(area: Area, ranges: string[]) {
   const dir = folder(area.id)
   const file = archive(dir)
-  if (!area.tiles || !file.exists || file.size > 40000000)
+  if (!area.tiles || !file.exists || file.size > MAX_BYTES)
     throw Error('Saved street map unavailable. Download the area again.')
   return {
     tiles: await file.bytes(),
@@ -62,6 +63,7 @@ export async function writeArea(
   request: Download,
   cancel: AbortController,
   progress: (p: Progress) => void,
+  resumeId?: string,
 ): Promise<Area> {
   const id = randomUUID()
   const dir = new Directory(root(), 'pending-' + id)
@@ -78,12 +80,13 @@ export async function writeArea(
     const stats = await transfer(
       request,
       {
+        checkpoint: resumeId ? await checkpoint(resumeId, request) : undefined,
         async get(url) {
           const response = await fetch(url, {
             signal,
             headers: { 'User-Agent': 'PGMaps-Field/0.1 (https://pgmaps.ahmadjalil.com)' },
           })
-          if (!response.ok)
+          if (response.status !== 200 && response.status !== 204)
             throw Error('Basemap download failed (' + response.status + '). Check the connection and try again.')
           return new Uint8Array(await response.arrayBuffer())
         },
@@ -104,6 +107,8 @@ export async function writeArea(
       id,
       name,
       mode: selection.mode,
+      coverage: request.zoom ? selection.coverage?.slice(0, 160) : undefined,
+      detail: request.zoom,
       camera: selection.camera,
       bounds: selection.bounds,
       versions: request.includeData ? selection.versions : undefined,

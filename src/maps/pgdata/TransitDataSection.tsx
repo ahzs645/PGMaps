@@ -1,3 +1,11 @@
+import {
+  stopCategory,
+  transitStops,
+  DISPLAYED_ROUTES,
+  routeColor,
+  routeSortValue,
+  type StopCategory,
+} from '@/lib/mapApps/transitLegend'
 import { useCallback, useMemo, useState } from 'react'
 import { Bus, MapPin, Route } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -37,70 +45,10 @@ import { transitRoutesAtom, type RouteFeatureProperties } from './state/transit'
 import { useReadStatus } from './state/web'
 
 type TransitLayerId = 'stops' | 'routes'
-type StopCategory = 'shelter' | 'accessible' | 'other'
-
-function stopCategory(stop: TransitStop): StopCategory {
-  if (stop.hasShelter) return 'shelter'
-  if (stop.accessible) return 'accessible'
-  return 'other'
-}
-
 const LAYER_OPTIONS: Array<{ id: TransitLayerId; label: string }> = [
   { id: 'stops', label: 'Stops' },
   { id: 'routes', label: 'Routes' },
 ]
-
-const ROUTE_PALETTE: Record<string, string> = {
-  '1': '#005A9C',
-  '5': '#F7931D',
-  '10': '#7AC143',
-  '11': '#F48BB8',
-  '12': '#4B1A78',
-  '15': '#EC008C',
-  '16': '#22B8B0',
-  '19': '#B77BB4',
-  '46': '#8A1238',
-  '47': '#00A64F',
-  '55': '#13A8D8',
-  '88': '#FFC20E',
-  '89': '#0073AE',
-  '91': '#A13A9D',
-  '96': '#A7C539',
-  '97': '#4F7F2A',
-  '161': '#00843D',
-}
-
-const ROUTE_ORDER = [
-  '1',
-  '11',
-  '10',
-  '5',
-  '55',
-  '12',
-  '15',
-  '16',
-  '19',
-  '46',
-  '47',
-  '88',
-  '89',
-  '91',
-  '96',
-  '97',
-  '161',
-]
-const DISPLAYED_ROUTES = new Set(ROUTE_ORDER)
-
-function routeSortValue(routeShortName: string): number {
-  const index = ROUTE_ORDER.indexOf(routeShortName)
-  if (index >= 0) return index
-  const numeric = Number(routeShortName)
-  return Number.isFinite(numeric) ? 1000 + numeric : 9999
-}
-
-function routeColor(routeShortName: string, fallback: string): string {
-  return ROUTE_PALETTE[routeShortName] ?? fallback
-}
 
 function subtypeLabel(subtype: number | null): string {
   if (subtype === 3) return 'Bus shelter'
@@ -492,20 +440,20 @@ export default function TransitDataSection() {
               {activeLayers.includes('stops') && (
                 <>
                   <LegendItem
-                    color="#0891b2"
-                    label="Shelter / exchange"
+                    color={transitStops.shelter.color}
+                    label={transitStops.shelter.label}
                     active={!hiddenStopCategories.has('shelter')}
                     onClick={() => toggleStopCategory('shelter')}
                   />
                   <LegendItem
-                    color="#0d9488"
-                    label="Accessible / sidewalk proxy"
+                    color={transitStops.accessible.color}
+                    label={transitStops.accessible.label}
                     active={!hiddenStopCategories.has('accessible')}
                     onClick={() => toggleStopCategory('accessible')}
                   />
                   <LegendItem
-                    color="#64748b"
-                    label="Other stop"
+                    color={transitStops.other.color}
+                    label={transitStops.other.label}
                     active={!hiddenStopCategories.has('other')}
                     onClick={() => toggleStopCategory('other')}
                   />

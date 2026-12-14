@@ -14,10 +14,11 @@ import {
 import { nextSortDirection } from '@/lib/mapApps/table'
 import type { DisplayedColumns, ResultRow, ResultSort } from '@/lib/mapApps/resultTable'
 import { useTheme } from '../../components/theme'
-import { useReduceMotion } from '../../maps/SelectionOverlay'
+import { useReduceMotion } from '../../components/useMapMotion'
 import { resultGridLayout, rowFields } from './resultGridLayout'
 
 type GridProps = {
+  anchor: { current: { row: number; field: number } }
   emptyMessage: string
   columns: DisplayedColumns
   rows: ResultRow[]
@@ -28,11 +29,26 @@ type GridProps = {
 
 /** One horizontal surface for the header and the list. The native scroll offset
  * holds Name in place without synchronizing JS scroll handlers across rows. */
-export function ResultGrid({ columns, rows, sort, onSort, onSelect, emptyMessage }: GridProps) {
+export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, emptyMessage }: GridProps) {
   const theme = useTheme()
   // The native sheet offers the remaining space below search and the tabs.
   // A flex-only child here takes the intrinsic height of the entire inventory.
   const [{ height, width: viewport }, resize] = useState({ height: 0, width: 0 })
+  const frame = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  function measure(width: number, height: number) {
+    // During presentation SwiftUI proposes intermediate sizes (including
+    // zero height). Mounting paragraphs then can deadlock Fabric's text
+    // measurement on the main and JS threads. Wait for a quiet layout frame
+    // and constrain the child to the last complete size during resizing.
+    cancelAnimationFrame(frame.current)
+    if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = requestAnimationFrame(() => {
+        resize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }))
+      })
+    })
+  }
   const list = useRef<FlatList<ResultRow>>(null)
   const horizontal = useRef<ScrollViewInstance>(null)
   const reduced = useReduceMotion()
@@ -40,39 +56,50 @@ export function ResultGrid({ columns, rows, sort, onSort, onSelect, emptyMessage
   const [group, setGroup] = useState(0)
   const { fontScale } = useWindowDimensions()
   const compact = viewport >= 560 && height < 450
-  const rowHeight = Math.ceil(40 * Math.max(1, fontScale) + (compact ? 6 : 16))
-  const firstRow = useRef(0)
+  const rowHeight = Math.ceil(40 * Math.max(1, fontScale) + (compact || height < 250 ? 6 : 16))
+  const firstRow = useRef(anchor.current.row)
+  const previousRows = useRef(rows)
   const layout = useMemo(() => resultGridLayout(columns, viewport, fontScale), [columns, viewport, fontScale])
   const { width, step, ranges } = layout
   const range = ranges[group]
   const scrollable = ranges.length > 1
   function jump(next: number) {
+    anchor.current.field = ranges[next]?.start ?? 1
     setGroup(next)
     horizontal.current?.scrollTo({ x: step * next, animated: !reduced })
   }
   useEffect(() => {
+    if (previousRows.current === rows) return
+    previousRows.current = rows
+    anchor.current.row = 0
     if (!rows.length) {
       x.setValue(0)
       setGroup(0)
     }
     firstRow.current = 0
     list.current?.scrollToOffset({ offset: 0, animated: false })
-  }, [rows, x])
+  }, [rows, x, anchor])
   // Keep the same record and field on screen when the phone rotates.
   useLayoutEffect(() => {
     list.current?.scrollToOffset({ offset: firstRow.current * rowHeight, animated: false })
-  }, [rowHeight])
-  const previousRanges = useRef(ranges)
+  }, [rowHeight, viewport])
+  const previousRanges = useRef<typeof ranges>([])
   useLayoutEffect(() => {
-    const first = previousRanges.current[group]?.start ?? 1
+    if (!viewport) return
+    const first = previousRanges.current[group]?.start ?? anchor.current.field
     previousRanges.current = ranges
     const next = Math.max(
       0,
       ranges.findIndex((r) => first >= r.start && first <= r.end),
     )
+    anchor.current.field = ranges[next]?.start ?? 1
     if (next !== group) setGroup(next)
-    horizontal.current?.scrollTo({ x: step * next, animated: false })
-  }, [layout])
+    // A new native view can restore the scroll position before its animation
+    // listener attaches. Seed the frozen column with the same offset.
+    const offset = step * next
+    x.setValue(offset)
+    horizontal.current?.scrollTo({ x: offset, animated: false })
+  }, [layout, x])
   const pin = {
     flexDirection: 'row' as const,
     zIndex: 1,
@@ -206,25 +233,39 @@ export function ResultGrid({ columns, rows, sort, onSort, onSelect, emptyMessage
       </View>
     )
   }
+  // Keep the native host alive through rotation. Expo attaches touches to
+  // its first native child. Renew that child once the sheet has a real width
+  // so the new grid handles taps as well as native scroll gestures.
   return (
     <RNHostView
-      onLayout={({ nativeEvent: { layout } }) => resize({ height: layout.height, width: Math.floor(layout.width) })}
+      onLayout={({ nativeEvent: { layout } }) => measure(Math.floor(layout.width), Math.floor(layout.height))}
     >
-      <View style={{ height, backgroundColor: theme.tableSurface }}>
-        {rows.length && viewport ? (
+      <View
+        key={compact ? 'wide' : 'tall'}
+        collapsable={false}
+        style={{ width: viewport, height, backgroundColor: theme.tableSurface }}
+      >
+        {!viewport || !height ? null : rows.length ? (
           <>
             <Animated.ScrollView
               ref={horizontal}
               style={styles.grid}
               horizontal
               scrollEnabled={scrollable}
+              bounces={false}
+              alwaysBounceHorizontal={false}
+              overScrollMode="never"
+              contentInsetAdjustmentBehavior="never"
               showsHorizontalScrollIndicator={false}
               snapToInterval={scrollable ? step : undefined}
               disableIntervalMomentum
               decelerationRate="fast"
-              onMomentumScrollEnd={({ nativeEvent }) =>
-                setGroup(Math.max(0, Math.min(ranges.length - 1, Math.round(nativeEvent.contentOffset.x / step))))
-              }
+              onMomentumScrollEnd={({ nativeEvent }) => {
+                if (!scrollable || !step) return
+                const index = Math.max(0, Math.min(ranges.length - 1, Math.round(nativeEvent.contentOffset.x / step)))
+                anchor.current.field = ranges[index].start
+                setGroup(index)
+              }}
               directionalLockEnabled
               nestedScrollEnabled
               testID="table-columns"
@@ -242,13 +283,18 @@ export function ResultGrid({ columns, rows, sort, onSort, onSelect, emptyMessage
                   testID="table-rows"
                   scrollEventThrottle={32}
                   onScroll={({ nativeEvent }) => {
-                    firstRow.current = Math.max(0, nativeEvent.contentOffset.y / rowHeight)
+                    anchor.current.row = firstRow.current = Math.max(0, nativeEvent.contentOffset.y / rowHeight)
                   }}
+                  alwaysBounceHorizontal={false}
                   nestedScrollEnabled
                   directionalLockEnabled
                   keyboardDismissMode="on-drag"
                   keyboardShouldPersistTaps="handled"
-                  initialNumToRender={14}
+                  initialScrollIndex={
+                    firstRow.current >= 1 ? Math.min(rows.length - 1, Math.floor(firstRow.current)) : undefined
+                  }
+                  initialNumToRender={10}
+                  maxToRenderPerBatch={8}
                   windowSize={5}
                   getItemLayout={(_, index) => ({ index, length: rowHeight, offset: rowHeight * index })}
                   renderItem={({ item, index }) => line(item, index)}

@@ -42,6 +42,17 @@ test.describe('Global Search', () => {
     await expect(page.getByPlaceholder('Search monitors, city, network, parameter...')).toBeFocused()
   })
 
+  test('finds a mini-app by alias and routes dataset links to their intended tabs', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Open search' }).click()
+    const search = page.getByPlaceholder('Search projects, restaurants, parks, maps...')
+    await search.fill('electric car')
+    await expect(page.getByRole('option', { name: /EV Chargers/ })).toBeVisible()
+    await search.fill('Heat and shade proxy')
+    await page.getByRole('option', { name: /Heat and shade proxy layers/ }).click()
+    await expect(page).toHaveURL(/misc\?tab=heatShade/)
+  })
+
   test('closes on Escape', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
 

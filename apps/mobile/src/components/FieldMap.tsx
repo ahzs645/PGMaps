@@ -1,15 +1,27 @@
 import { cityView } from '@/lib/mapApps/controls'
 import { ornamentsRespectSafeArea } from './theme'
+import { mapControlInset } from './MapChrome'
 import { MapScale, type MapScaleHandle } from './MapScale'
 import type { View } from '../offline/area'
+import { frameView, type FrameRect } from '../offline/frame'
 import type { MapCamera } from '@/lib/mapApps/links'
-import { SelectionOverlay, useReduceMotion } from '../maps/SelectionOverlay'
+import { SelectionOverlay } from '../maps/SelectionOverlay'
+import { useReduceMotion } from './useMapMotion'
 import { previewLimit } from '@/lib/fieldNotes/notebook'
 import { photoUri } from '../storage/expoStorage'
 import { surveyId, surveyData, type Survey } from '../field/survey'
 import { MapLayers } from '../maps/MapLayers'
 import type { Workspace } from '../maps/useMapWorkspace'
-import { Camera, GeoJSONSource, Marker, Layer, Map, type MapRef, type CameraRef } from '@maplibre/maplibre-react-native'
+import {
+  Camera,
+  GeoJSONSource,
+  Marker,
+  Layer,
+  Map,
+  type ViewState,
+  type MapRef,
+  type CameraRef,
+} from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,16 +31,29 @@ import { accuracyRing, type Fix } from '../location/useLocation'
 import { observationFeatures, packFeatures } from '../pack/mapFeatures'
 import type { PhoneObservation } from '../observations/model'
 import type { FieldIssue } from '../shared/roadDesigner'
+import { openBounds, revealCenter } from '@/lib/mapApps/interaction'
+
+// Native fits use asymmetric padding to clear the map controls. The map's
+// reported centre refers to that padded viewport, even after panning.
+export type CameraPose = { fitted: boolean; pitch: number; bearing: number }
+export type TabCamera = MapCamera & Partial<CameraPose>
 
 export interface FieldMapHandle {
+  followTable(top: number): void
+  showAttribution(): Promise<void>
+  visibleBounds(): Promise<View['bounds']>
+  reveal(lng: number, lat: number, current: () => boolean): Promise<void>
   view(): Promise<View>
-  move(view: MapCamera): void
+  frameView(rect: FrameRect): Promise<View>
+  beginFrame(): () => void
+  move(view: TabCamera): void
   fit(bounds: [number, number, number, number]): void
   centre(lon: number, lat: number): void
 }
 
 interface Props {
-  headerHeight: number
+  attributionPosition?: { top: number; right: number }
+  footerHeight: number
   landscape: boolean
   workspace: Workspace
   mapStyle: string | object
@@ -66,15 +91,24 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const reduced = useReduceMotion()
   const camera = useRef<CameraRef>(null)
   const native = useRef<MapRef>(null)
+  const lastCamera = useRef<Pick<ViewState, 'center' | 'zoom' | 'bearing' | 'pitch'> | undefined>(undefined)
+  const fitted = useRef(!props.workspace.offline && props.workspace.inField)
   const scale = useRef<MapScaleHandle>(null)
   const [styleRevision, setStyleRevision] = useState(0)
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   // Keep the camera target above the half-height chart and below the key.
-  const sheetInset = props.workspace.previewSheet ? Math.round(height * 0.34) : 0
-  // In landscape the scale and attribution share the top row with the shortened map title.
+  const { frame } = props.workspace.presentation
+  const covered = frame.left || frame.bottom < height
+  const focusPadding = covered
+    ? {
+        top: insets.top + 36,
+        left: frame.left + 30,
+        right: insets.right + 30,
+        bottom: height - frame.bottom + 36,
+      }
+    : undefined
   const safe = ornamentsRespectSafeArea ? { top: 0, right: 0 } : insets
-  const ornamentTop = safe.top + (props.landscape ? 18 : Math.max(112, props.headerHeight - insets.top + 10))
   // The app's own labels are set light on the dark basemap and dark on the light one.
   const dark = props.darkMap
   const labelPaint = { 'text-color': dark ? '#f2f2f7' : '#1c1c1e', 'text-halo-color': dark ? '#000000' : '#ffffff' }
@@ -90,19 +124,75 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   useImperativeHandle(
     ref,
     () => ({
+      followTable(top) {
+        if (props.workspace.panel === 'table') scale.current?.followTable(top)
+      },
+      async showAttribution() {
+        if (!native.current) throw Error('Wait for the map to open.')
+        await native.current.showAttribution()
+      },
       async view() {
         if (!native.current) throw Error('Wait for the map to open.')
         const { center, zoom, bounds } = await native.current.getViewState()
         return { camera: { lng: center[0], lat: center[1], z: zoom }, bounds }
       },
-      move: ({ lng, lat, z }) => {
-        if (reduced) camera.current?.jumpTo({ center: [lng, lat], zoom: z })
-        else camera.current?.flyTo({ center: [lng, lat], zoom: z, duration: 460 })
+      beginFrame() {
+        const original = lastCamera.current
+        const inset = fitted.current ? padding : undefined
+        if (original && (original.bearing || original.pitch))
+          camera.current?.jumpTo({ center: original.center, bearing: 0, pitch: 0, padding: inset })
+        return () => {
+          if (original) camera.current?.jumpTo({ ...original, padding: inset })
+        }
       },
-      fit: (bounds) => camera.current?.fitBounds(bounds, { padding, duration: 600 }),
-      centre: (lon, lat) => camera.current?.flyTo({ center: [lon, lat], zoom: 16, duration: 600 }),
+      async frameView(rect) {
+        const renderer = native.current
+        if (!renderer) throw Error('Wait for the map to open.')
+        return frameView(rect, await renderer.getViewState(), (point) => renderer.unproject(point))
+      },
+      async visibleBounds() {
+        const renderer = native.current
+        if (!renderer) throw Error('Wait for the map to open.')
+        const { bounds } = await renderer.getViewState()
+        return openBounds(frame, bounds, (point) => renderer.unproject(point))
+      },
+      async reveal(lng, lat, current) {
+        const renderer = native.current
+        if (!renderer) return
+        const point = await renderer.project([lng, lat])
+        const pixel = revealCenter(frame, point, insets.top)
+        if (!pixel) return
+        const center = await renderer.unproject(pixel)
+        if (current() && renderer === native.current && center.every(Number.isFinite)) {
+          fitted.current = false
+          camera.current?.easeTo({ center, duration: reduced ? 0 : 280 })
+        }
+      },
+      move: ({ lng, lat, z, fitted: restoreFit, pitch, bearing }) => {
+        fitted.current = !!restoreFit && !focusPadding
+        const target = {
+          center: [lng, lat] as [number, number],
+          padding: fitted.current ? padding : focusPadding,
+          zoom: z,
+          pitch,
+          bearing,
+        }
+        if (reduced) camera.current?.jumpTo(target)
+        else camera.current?.flyTo({ ...target, duration: 460 })
+      },
+      fit: (bounds) => {
+        fitted.current = !focusPadding
+        camera.current?.fitBounds(bounds, {
+          padding: focusPadding ?? padding,
+          duration: reduced ? 0 : 600,
+        })
+      },
+      centre: (lon, lat) => {
+        fitted.current = false
+        camera.current?.flyTo({ center: [lon, lat], zoom: 16, duration: 600 })
+      },
     }),
-    [padding, reduced],
+    [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel],
   )
   const measurements = useMemo(
     () => surveyData(props.surveys ?? [], props.draft, props.activeVertex),
@@ -169,25 +259,46 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     [props.pending],
   )
 
+  const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
   const map = (
     <Map
       ref={native}
       style={StyleSheet.absoluteFill}
       mapStyle={props.mapStyle as string}
-      contentInset={{ bottom: sheetInset }}
-      attribution
-      attributionPosition={{ top: ornamentTop, right: safe.right + 23 }}
-      compassPosition={{ top: safe.top + 72, right: safe.right + (props.landscape ? 76 : 16) }}
+      // The shared information control opens the native attribution dialog.
+      attribution={false}
+      attributionPosition={
+        props.attributionPosition && {
+          top: Math.max(0, props.attributionPosition.top - (ornamentsRespectSafeArea ? insets.top : 0)),
+          right: Math.max(0, props.attributionPosition.right - (ornamentsRespectSafeArea ? insets.right : 0)),
+        }
+      }
+      compassPosition={{
+        top: safe.top + (props.landscape ? 12 : 126),
+        right: safe.right + (props.landscape ? 78 : 16),
+      }}
       logo={false}
-      compass
+      compass={!props.workspace.framing}
+      touchRotate={!props.workspace.framing}
+      touchPitch={!props.workspace.framing}
       scaleBar={false}
-      onRegionWillChange={() => scale.current?.hide()}
+      onRegionWillChange={({ nativeEvent }) => {
+        if (props.workspace.framing) props.workspace.setFrameMoving(true)
+        if (nativeEvent.userInteraction) props.workspace.onMapInteraction()
+      }}
+      onRegionIsChanging={({ nativeEvent }) => scale.current?.update(nativeEvent.pitch, true)}
       onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
       onRegionDidChange={({ nativeEvent: v }) => {
+        lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
         scale.current?.update(v.pitch)
-        props.workspace.onCamera({ lng: v.center[0], lat: v.center[1], z: v.zoom })
+        props.workspace.onCamera(
+          { lng: v.center[0], lat: v.center[1], z: v.zoom },
+          v.userInteraction ? v.bounds : undefined,
+          { fitted: fitted.current, pitch: v.pitch, bearing: v.bearing },
+        )
       }}
       onPress={(event) => {
+        props.workspace.onMapInteraction()
         const { lngLat } = event.nativeEvent
         props.onPress([lngLat[0], lngLat[1]])
       }}
@@ -206,12 +317,22 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         }
       />
       <MapLayers
-        counts={countStyle(props.mapStyle, dark)}
+        counts={counts}
         styleRevision={styleRevision}
         workspace={props.workspace}
         labels={props.labels}
         drawing={props.drawing}
       />
+      {props.workspace.framing?.polygon ? (
+        <GeoJSONSource
+          id="download-preview"
+          data={{ type: 'Feature', properties: {}, geometry: props.workspace.framing.polygon }}
+        >
+          <Layer type="fill" id="download-shape" paint={{ 'fill-color': '#007aff', 'fill-opacity': 0.15 }} />
+          <Layer type="line" id="download-halo" paint={{ 'line-color': '#ffffff', 'line-width': 5 }} />
+          <Layer type="line" id="download-outline" paint={{ 'line-color': '#007aff', 'line-width': 2.5 }} />
+        </GeoJSONSource>
+      ) : null}
       <SelectionOverlay w={props.workspace} reduced={reduced} />
 
       {measurements.features.length ? (
@@ -417,13 +538,19 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   return (
     <>
       {map}
-      <MapScale
-        ref={scale}
-        map={native}
-        styleRevision={styleRevision}
-        top={ornamentTop + insets.top - safe.top}
-        right={insets.right + 60}
-      />
+      {!props.workspace.framing ? (
+        <MapScale
+          ref={scale}
+          settings={props.workspace.scale}
+          onChange={props.workspace.setScale}
+          reduced={reduced}
+          map={native}
+          styleRevision={styleRevision}
+          left={Math.max(insets.left, frame.left) + mapControlInset}
+          footer={Math.max(insets.bottom, props.footerHeight)}
+          sheetTop={frame.bottom}
+        />
+      ) : null}
     </>
   )
 })

@@ -1,5 +1,6 @@
 import { Picker, Text } from '@expo/ui/swift-ui'
-import { accessibilityLabel, disabled, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers'
+import { filterControlHeight } from '../theme'
+import { accessibilityLabel, controlSize, disabled, frame, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers'
 import type { SegmentedPickerProps } from './SegmentedPicker.types'
 
 export function SegmentedPicker<T extends string>({
@@ -13,7 +14,13 @@ export function SegmentedPicker<T extends string>({
     <Picker
       selection={value}
       onSelectionChange={onChange}
-      modifiers={[pickerStyle('segmented'), accessibilityLabel(label), disabled(!!busy)]}
+      modifiers={[
+        pickerStyle('segmented'),
+        controlSize('regular'),
+        frame({ minHeight: filterControlHeight }),
+        accessibilityLabel(label),
+        disabled(!!busy),
+      ]}
     >
       {options.map((option) => (
         <Text key={option.value} modifiers={[tag(option.value)]}>

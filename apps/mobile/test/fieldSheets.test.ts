@@ -2,7 +2,7 @@ import { PDFDocument, degrees } from 'pdf-lib'
 import { it, expect } from 'vitest'
 import { addMapViewports, WEB_MERCATOR_WKT, type MapViewport } from '@/lib/geoPdf/writeViewport'
 import { checkSize, inspectSheets, boundsOf, onSheet, validSheet } from '../src/field/sheets'
-import { gridLabel } from '../src/field/coordinates'
+import { gridLabel, positionFromInput, type Position } from '../src/field/coordinates'
 import { sheetStyle } from '../src/field/sheetStyle'
 import { parseAppState, EMPTY_STATE } from '../src/storage/state'
 import { makeObservation } from '../src/observations/model'
@@ -84,4 +84,17 @@ it('records a structured category without changing notes or check IDs and shows 
   const observations = parseAppState(JSON.stringify({ ...EMPTY_STATE, observations: [o] })).observations
   expect(observations[0]).toEqual(o)
   expect(observationsKml({ observations, issues: [], exportedAt: o.recordedAt })).toContain('Crossing')
+})
+
+it('validates typed coordinates and clears GPS accuracy only after a change', () => {
+  const fix: Position = { coordinate: [-122.5, 53.5], source: 'gps', accuracyM: 8 }
+  expect(positionFromInput(fix)).toBe(fix)
+  expect(positionFromInput(fix, { latitude: '53,5', longitude: '−122.50' })).toBe(fix)
+  expect(positionFromInput(fix, { latitude: '53.75000004', longitude: '-121' })).toEqual({
+    source: 'map',
+    coordinate: [-121, 53.75],
+  })
+  for (const latitude of ['', '85', '90', '53..25', '1e1', 'N54', '-'])
+    expect(positionFromInput(fix, { latitude, longitude: '-121' })).toBeUndefined()
+  expect(positionFromInput(fix, { latitude: '53.1', longitude: '181' })).toBeUndefined()
 })

@@ -1,3 +1,11 @@
-export function directions(lat: number, lng: number) {
-  return 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng
+import { Alert, Linking } from 'react-native'
+import { googleDirections, type Destination } from './directions.types'
+
+// Let Android send the point to the preferred map app, or offer its chooser.
+export function directions(destination: Destination) {
+  const { lat, lng, name } = destination
+  const point = lat + ',' + lng
+  void Linking.openURL('geo:' + point + '?q=' + point + '(' + encodeURIComponent(name) + ')')
+    .catch(() => Linking.openURL(googleDirections(destination)))
+    .catch(() => Alert.alert('Unable to open directions'))
 }

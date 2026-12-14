@@ -1,0 +1,48 @@
+# Start from the map in the development client. No stored favourites or downloads are required.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- assertVisible: "Find a map"
+- assertNotVisible: "Close"
+- tapOn:
+    id: "bookmark[.]fill"
+- assertVisible: "Search favourites and downloads"
+- assertVisible: Favourites
+- assertNotVisible: "Close"
+- assertVisible:
+    id: map-tabs-expanded
+- waitForAnimationToEnd
+- takeScreenshot: savedPage
+- tapOn:
+    id: manage-downloads
+- assertVisible: "Storage on this device"
+- tapOn:
+    id: BackButton
+- assertVisible: "Search favourites and downloads"
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn: "Search favourites and downloads"
+- inputText: "Food"
+- waitForAnimationToEnd
+- takeScreenshot: searchSaved
+- inputText: "zzzzqx"
+- assertVisible: "No matching favourites or downloads."
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn:
+    id: "square[.]grid[.]2x2[.]fill"
+- assertVisible: "Find a map"
+- assertNotVisible: "Close"
+- tapOn:
+    id: "bookmark[.]fill"
+- assertVisible: Favourites
+- assertNotVisible: "Close"
+- assertVisible:
+    id: manage-downloads
+- tapOn:
+    point: 20%,94% # Explore tab, distinct from the Explorer card
+- assertVisible: "Search maps and places"

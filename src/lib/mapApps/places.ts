@@ -11,6 +11,9 @@ export type Place = {
   /** When selecting a project, open that package rather than the whole catalogue. */
   project?: string
   color?: string
+  /** A category within the data layer, retained with offline rows. */
+  legendLabel?: string
+  legendOrder?: number
   dining?: DiningFacts
   facts?: ToolData
 }

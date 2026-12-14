@@ -30,14 +30,7 @@ export const WATER_POINT_COLORS: Record<WaterPointCategory, string> = {
 
 export { WATER_POINT_CATEGORIES } from './types'
 
-export const WATER_HAZARD_DOT_COLORS: Record<string, string> = {
-  Low: '#22c55e',
-  Moderate: '#f59e0b',
-  High: '#dc2626',
-  Unknown: '#6b7280',
-  'Boil Water Notice': '#dc2626',
-  'Water Quality Advisory': '#f97316',
-}
+export { WATER_HAZARD_DOT_COLORS } from '@/lib/mapApps/waterLegend'
 
 export const WATER_BOUNDARY_METRIC_OPTIONS: Array<{ value: WaterBoundaryMetric; label: string }> = [
   { value: 'avgSamplesPerFacility', label: 'Avg sample rows / facility' },

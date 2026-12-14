@@ -18,6 +18,8 @@ import { AirHistory } from './AirHistory'
 
 /** Results follow all filters. Available rows ignore the tool filter, and places allow comparisons outside search. */
 export type ToolProps = {
+  returnToResults(): void
+  reader?: ReturnType<typeof import('../maps/useMapPresentation').useMapPresentation>['reader']
   wheelSound?: WheelSound
   saveWheelSound(sound: WheelSound): Promise<void>
   colourChoice?: ColourChoice
