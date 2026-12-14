@@ -267,17 +267,17 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   const failed = Object.values(sourceStatus).includes('error')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
-  const location = useLocation()
-  const useMapSearch = mapSearchPaths.has(location.pathname)
+  // GitHub Pages redirects direct map visits to the directory URL.
+  const pathname = useLocation().pathname.replace(/\/+$/, '')
 
   const openSearch = useCallback(() => {
-    if (location.pathname === '/dev/interact') {
+    if (pathname === '/dev/interact') {
       window.dispatchEvent(new CustomEvent('pgmaps:open-map-search'))
       return
     }
-    if (useMapSearch && requestMapSearch()) return
+    if (mapSearchPaths.has(pathname) && requestMapSearch()) return
     setOpen(true)
-  }, [location.pathname, useMapSearch])
+  }, [pathname])
 
   // Sources publish independently. Static navigation never waits on data or live APIs.
   useEffect(() => {

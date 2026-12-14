@@ -32,15 +32,17 @@ test.describe('Global Search', () => {
     await expect(page.getByText('Air Quality Map')).toBeVisible()
   })
 
-  test('opens the map search panel on mobile', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/airquality', { waitUntil: 'domcontentloaded' })
-    const handle = page.locator('[data-map-mobile-sheet-handle]')
-    await expect(handle).toBeVisible()
-    await page.getByRole('button', { name: 'Open search' }).click()
-    await expect(handle).toHaveAttribute('aria-valuenow', '2')
-    await expect(page.getByPlaceholder('Search monitors, city, network, parameter...')).toBeFocused()
-  })
+  for (const path of ['/airquality', '/airquality/']) {
+    test(`opens the map search panel on mobile at ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      const handle = page.locator('[data-map-mobile-sheet-handle]')
+      await expect(handle).toBeVisible()
+      await page.getByRole('button', { name: 'Open search' }).click()
+      await expect(handle).toHaveAttribute('aria-valuenow', '2')
+      await expect(page.getByPlaceholder('Search monitors, city, network, parameter...')).toBeFocused()
+    })
+  }
 
   test('finds a mini-app by alias and routes dataset links to their intended tabs', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
