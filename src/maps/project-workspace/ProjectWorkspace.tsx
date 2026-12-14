@@ -34,6 +34,7 @@ import { LegendItem, MapGradientLegendItem, MapLegendPanel } from '@/components/
 import { Slider } from '@/components/ui/slider'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { fetchJson } from '@/lib/fetchJson'
 import {
@@ -70,6 +71,8 @@ import {
   type ProjectVectorPick,
 } from './ProjectPortalVectorLayer'
 import { withBase } from '@/lib/dataUrl'
+const ProjectGlobe = lazy(() => import('./ProjectGlobe'))
+
 type ControllerTab = 'layers' | 'project' | 'factors'
 const CONTROLLER_TABS: readonly TabOption<ControllerTab>[] = [
   { value: 'layers', label: 'Layers' },
@@ -568,6 +571,7 @@ function ProjectController({
   onRasterOpacityChange,
   factors,
   factorsHostRef,
+  styleHostRef,
   className,
 }: {
   project: ProjectPackage
@@ -579,6 +583,7 @@ function ProjectController({
   onRasterOpacityChange: (value: number) => void
   factors: ProjectFactors
   factorsHostRef: (element: HTMLDivElement | null) => void
+  styleHostRef?: (element: HTMLDivElement | null) => void
   className?: string
 }) {
   const recipeBars = projectRecipeBars(project)
@@ -611,6 +616,7 @@ function ProjectController({
               rasterOpacity={rasterOpacity}
               onRasterOpacityChange={onRasterOpacityChange}
             />
+            {styleHostRef && <div ref={styleHostRef} />}
           </div>
         )}
 
@@ -671,7 +677,9 @@ function clampPanelWidth(width: number, fallback: number) {
 
 function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const isMobile = useIsMobile()
-  const [selectedTab, setActiveTab] = useState<ControllerTab>('project')
+  const [selectedTab, setActiveTab] = useState<ControllerTab>(project.globeMap ? 'layers' : 'project')
+  const [routesHost, setRoutesHost] = useState<HTMLDivElement | null>(null)
+  const [styleHost, setStyleHost] = useState<HTMLDivElement | null>(null)
   const [activeSceneIndex, setActiveSceneIndex] = useState(0)
   // The factor controls live in the map preview (lazy, with the score pipeline)
   // and are portalled into whichever host the layout shows.
@@ -689,7 +697,9 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
     project.portalMap?.rasterLayers.some((layer) => layer.vectorManifest) ? 100 : 82,
   )
   const [visibleLayerIds, setVisibleLayerIds] = useState<Set<string>>(() => defaultVisibleLayerIds(project))
-  const [showRightSidebar, setShowRightSidebar] = useState(true)
+  const wide = useMediaQuery('(min-width: 1100px)')
+  const [rightOpen, setShowRightSidebar] = useState<boolean>()
+  const showRightSidebar = rightOpen ?? (!project.globeMap || wide)
   const [sidebarWidth, setSidebarWidth] = useState(() => clampPanelWidth(320, 320))
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => clampPanelWidth(360, 360))
 
@@ -764,6 +774,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           ]}
         />
 
+        {project.globeMap && <div ref={setRoutesHost} />}
         {showScenes && (
           <div className="mb-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -817,6 +828,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       onRasterOpacityChange={setRasterOpacity}
       factors={factors}
       factorsHostRef={setDesktopFactorsHost}
+      styleHostRef={project.globeMap && !isMobile ? setStyleHost : undefined}
       className="h-full rounded-none border-0 border-l shadow-none"
     />
   )
@@ -835,6 +847,12 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       )}
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {project.globeMap && (
+          <>
+            <ProjectBackButton onBack={onBack} />
+            <div ref={setRoutesHost} />
+          </>
+        )}
         {showScenes && (
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -873,6 +891,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           onRasterOpacityChange={setRasterOpacity}
         />
 
+        {project.globeMap && <div ref={setStyleHost} />}
         {factors.available && <FactorsSection model={factors.model} hostRef={setMobileFactorsHost} />}
       </div>
     </div>
@@ -898,19 +917,28 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
         showMobilePeek
         rightSidebar={rightSidebar}
         showDesktopRightSidebar={showRightSidebar}
-        onToggleDesktopRightSidebar={() => setShowRightSidebar((current) => !current)}
+        onToggleDesktopRightSidebar={() => setShowRightSidebar(!showRightSidebar)}
         desktopRightSidebarWidth={rightSidebarWidth}
         onDesktopRightSidebarWidthChange={setRightSidebarWidth}
       >
         <div className="relative h-full min-h-0">
-          <ProjectWorkspaceMap
-            project={project}
-            visibleLayerIds={visibleLayerIds}
-            rasterOpacity={rasterOpacity}
-            factorsHost={isMobile ? mobileFactorsHost : desktopFactorsHost}
-            onFactorsChange={onFactorsChange}
-            className="h-full min-h-0"
-          />
+          {project.globeMap ? (
+            <ProjectGlobe
+              config={project.globeMap}
+              visibleLayerIds={visibleLayerIds}
+              routesHost={routesHost}
+              styleHost={styleHost}
+            />
+          ) : (
+            <ProjectWorkspaceMap
+              project={project}
+              visibleLayerIds={visibleLayerIds}
+              rasterOpacity={rasterOpacity}
+              factorsHost={isMobile ? mobileFactorsHost : desktopFactorsHost}
+              onFactorsChange={onFactorsChange}
+              className="h-full min-h-0"
+            />
+          )}
         </div>
       </MapSectionLayout>
     </div>

@@ -75,6 +75,7 @@ const FILTER_OPTIONS: Array<{ value: CatalogFilter; label: string }> = [
 ]
 
 const FEATURED_PROJECT_SLUGS = [
+  'flight-paths',
   'canada-administrative-divisions',
   'echoscreen-climate-health',
   'score-preset-pedestrian-network-study-mi',

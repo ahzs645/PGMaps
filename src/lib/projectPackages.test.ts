@@ -695,3 +695,26 @@ describe('imported editorial story document', () => {
     expect(normalizeProjectPackage(raw)?.workspace).toBeUndefined()
   })
 })
+
+describe('Flight paths project', () => {
+  const airports = [
+    { code: 'LHR', city: 'London', location: [51.47, -0.45] },
+    { code: 'HND', city: 'Tokyo', location: [35.55, 139.78] },
+  ]
+  const parse = (rows: unknown[]) =>
+    normalizeProjectPackage({
+      slug: 'flight-paths',
+      title: 'Flight paths',
+      kind: 'map-story',
+      globeMap: { airports: rows },
+    })
+  it('preserves latitude-first coordinates through project imports', () => {
+    expect(parse(airports)?.globeMap?.airports).toEqual(airports)
+  })
+  it('rejects missing destinations, duplicate anchors and invalid locations', () => {
+    expect(parse(airports.slice(0, 1))).toBeNull()
+    expect(parse([...airports, airports[0]])).toBeNull()
+    expect(parse([airports[0], { ...airports[1], code: 'bad id' }])).toBeNull()
+    expect(parse([airports[0], { ...airports[1], location: [139, 35] }])).toBeNull()
+  })
+})

@@ -22,7 +22,6 @@ const spaRoutes = [
   'density-lab',
   'correlation-lab',
   'projects',
-  'projects/flight-paths',
   'dev',
   'dev/view',
   'dev/georeference',

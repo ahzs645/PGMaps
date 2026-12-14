@@ -215,6 +215,36 @@ export type ProjectWorkspaceDef =
   | ProjectStoryWorkspaceDef
   | ProjectAreaExplorerWorkspaceDef
 
+export interface ProjectGlobeMap {
+  airports: { code: string; city: string; location: [number, number] }[]
+}
+
+function normalizeGlobeMap(value: unknown): ProjectGlobeMap | undefined {
+  const rows = (value as { airports?: unknown } | null)?.airports
+  if (!Array.isArray(rows) || rows.length < 2) return
+  const airports: ProjectGlobeMap['airports'] = []
+  const codes = new Set<string>()
+  for (const item of rows) {
+    const { code, city, location } = item ?? {}
+    // Codes double as COBE CSS anchor identifiers. Coordinates use latitude first.
+    if (
+      typeof code !== 'string' ||
+      !/^[A-Z]{3}$/.test(code) ||
+      codes.has(code) ||
+      typeof city !== 'string' ||
+      !city.trim() ||
+      !Array.isArray(location) ||
+      location.length !== 2
+    )
+      return
+    const [lat, lon] = location
+    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) return
+    codes.add(code)
+    airports.push({ code, city, location: [lat, lon] })
+  }
+  return { airports }
+}
+
 export interface ProjectPackage {
   version: 1
   slug: string
@@ -238,6 +268,7 @@ export interface ProjectPackage {
   scenes: ProjectSceneDef[]
   files: Array<{ label: string; detail: string }>
   lab?: ProjectLabRecipe
+  globeMap?: ProjectGlobeMap
   portalMap?: ProjectPortalMapDef
   workspace?: ProjectWorkspaceDef
   /** Runtime flag: package came from this device (import or lab export), not the manifest. */
@@ -863,6 +894,8 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
     typeof lab.weights === 'object' &&
     lab.weights !== null
 
+  const globeMap = normalizeGlobeMap(candidate.globeMap)
+  if (candidate.globeMap !== undefined && !globeMap) return null
   const portalMap = candidate.portalMap as ProjectPortalMapDef | undefined
   const hasPortalMap =
     typeof portalMap === 'object' &&
@@ -903,6 +936,7 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
       : [],
     files: asArray(candidate.files, isFileItem),
     lab: hasLab ? lab : undefined,
+    globeMap,
     portalMap: hasPortalMap ? portalMap : undefined,
     workspace: normalizeWorkspace(candidate.workspace),
     local: candidate.local === true,
