@@ -16,6 +16,8 @@ import { useHeatShadeData } from './useHeatShadeData'
 import { useScoreBuilderRegions } from './useScoreBuilderRegions'
 import { useTransitData } from './useTransitData'
 import { useBcEnviroScreenData } from './useBcEnviroScreenData'
+import { inClimateHealthRegion, useClimateHealthData, type ClimateHealthDaRow } from './useClimateHealthData'
+import type { ClimateHealthRegion } from '../constants/climateHealthMetrics'
 
 const CENSUS_VARIABLE_LEVEL_VALUES = new Set<CensusHierarchyLevel>(['cd', 'csd', 'ct', 'da', 'db'])
 
@@ -30,11 +32,34 @@ export function limitToBcSubdivisions<T extends { source: string; level: string;
   return regions.filter((region) => region.code.startsWith('59'))
 }
 
+/**
+ * Under the climate-health method the index is scored within one group of dissemination areas, as
+ * the report scored within its health authorities: the other DAs are left out of the study area,
+ * so the z-scores, the category standardization and the ranks are all relative to the group.
+ * Other boundaries, or before the release has loaded, keep every region.
+ */
+export function limitToClimateHealthRegion<T extends { source: string; level: string; code: string }>(
+  regions: T[],
+  rowsByDauid: ReadonlyMap<string, Pick<ClimateHealthDaRow, 'ha' | 'cma'>>,
+  region: ClimateHealthRegion | null,
+): T[] {
+  if (!region || region === 'bc' || !rowsByDauid.size || !regions.length) return regions
+  if (regions[0].source !== 'census' || (regions[0].level !== 'da' && regions[0].level !== 'bcDaSimplified')) {
+    return regions
+  }
+  return regions.filter((entry) => {
+    const row = rowsByDauid.get(entry.code)
+    return row ? inClimateHealthRegion(row, region) : false
+  })
+}
+
 export interface ScoreBuilderDatasetsOptions {
   enabledSourceSet: ReadonlySet<ScoreDataSource>
   boundarySource: BoundarySource
   selectedRegionLevel: RegionLevel
   customMetricRecipes: MetricRecipe[]
+  /** The climate-health method's group of DAs, or null when that method is not in use. */
+  climateHealthRegion?: ClimateHealthRegion | null
 }
 
 /**
@@ -46,6 +71,7 @@ export function useScoreBuilderDatasets({
   boundarySource,
   selectedRegionLevel,
   customMetricRecipes,
+  climateHealthRegion = null,
 }: ScoreBuilderDatasetsOptions) {
   const censusDataEnabled = enabledSourceSet.has('census') || enabledSourceSet.has('deprivation')
 
@@ -72,7 +98,16 @@ export function useScoreBuilderDatasets({
     loading: loadingRegions,
     error: regionsError,
   } = useScoreBuilderRegions(boundarySource, selectedRegionLevel)
-  const regions = useMemo(() => limitToBcSubdivisions(studyAreaRegions), [studyAreaRegions])
+  const climateHealth = useClimateHealthData(enabledSourceSet.has('climateHealth'))
+  const regions = useMemo(
+    () =>
+      limitToClimateHealthRegion(
+        limitToBcSubdivisions(studyAreaRegions),
+        climateHealth.rowsByDauid,
+        climateHealthRegion,
+      ),
+    [climateHealth.rowsByDauid, climateHealthRegion, studyAreaRegions],
+  )
   const {
     properties,
     loading: loadingProperties,
@@ -208,6 +243,7 @@ export function useScoreBuilderDatasets({
     loadingTransit ||
     loadingCimd ||
     bcEnviroScreen.loading ||
+    climateHealth.loading ||
     [
       walkabilitySidewalks,
       walkabilityWalkways,
@@ -242,6 +278,7 @@ export function useScoreBuilderDatasets({
     if (transitError) errors.push(transitError)
     if (cimdError) errors.push(cimdError)
     if (bcEnviroScreen.error) errors.push(bcEnviroScreen.error)
+    if (climateHealth.error) errors.push(climateHealth.error)
     if (walkabilitySidewalks.error) errors.push(walkabilitySidewalks.error)
     if (walkabilityWalkways.error) errors.push(walkabilityWalkways.error)
     if (walkabilityIntersections.error) errors.push(walkabilityIntersections.error)
@@ -273,6 +310,7 @@ export function useScoreBuilderDatasets({
     transitError,
     cimdError,
     bcEnviroScreen.error,
+    climateHealth.error,
     walkabilitySidewalks.error,
     walkabilityWalkways.error,
     walkabilityIntersections.error,
@@ -310,6 +348,7 @@ export function useScoreBuilderDatasets({
     transitStops,
     cimdRecords,
     bcEnviroScreen,
+    climateHealthRowsByDauid: climateHealth.rowsByDauid,
     walkabilityCollections: {
       sidewalks: walkabilitySidewalks.data,
       walkways: walkabilityWalkways.data,

@@ -20,7 +20,7 @@ import { filterControlHeight } from '../theme'
 import type { FilterSearchProps } from './FilterSearch.types'
 
 /** Shared search field for tables and pushed pages. */
-export function FilterSearch({ value, prompt, onChange, testID, hasText }: FilterSearchProps) {
+export function FilterSearch({ value, prompt, onChange, testID, hasText, regular, autoFocus }: FilterSearchProps) {
   // The library stays mounted offscreen. SwiftUI otherwise restores the
   // last text field's focus (and the keyboard) when switching back.
   const input = useRef<ComponentRef<typeof TextField>>(null)
@@ -39,9 +39,10 @@ export function FilterSearch({ value, prompt, onChange, testID, hasText }: Filte
         background(PlatformColor('tertiarySystemFill'), shapes.capsule()),
       ]}
     >
-      <Image systemName="magnifyingglass" size={13} modifiers={[foregroundStyle('secondary')]} />
+      <Image systemName="magnifyingglass" size={regular ? 17 : 13} modifiers={[foregroundStyle('secondary')]} />
       <TextField
         ref={input}
+        autoFocus={autoFocus}
         onFocusChange={(value) => {
           focused.current = value
         }}
@@ -51,9 +52,9 @@ export function FilterSearch({ value, prompt, onChange, testID, hasText }: Filte
         onTextChange={onChange}
         modifiers={[
           textFieldStyle('plain'),
-          frame({ minHeight: filterControlHeight }),
+          frame({ minHeight: regular ? 44 : filterControlHeight }),
           autocorrectionDisabled(),
-          font({ textStyle: 'footnote' }),
+          font({ textStyle: regular ? 'body' : 'footnote' }),
           accessibilityLabel(prompt),
         ]}
       />

@@ -195,6 +195,176 @@ Rules for a run:
 
 ## What was measured
 
+### Mini map ZIPs, 14 December 2026
+
+`/mini-maps` reads the vector tiles in a validated PGMaps ZIP from the local
+file or browser copy. One MapLibre source serves all its layers. The legend
+changes each layer's visibility and keeps the source in place. A map that
+starts below the first tile zoom tells the reader to zoom in.
+
+The browser checks each compressed and decoded tile or directory against
+`MAX_BLOCK_BYTES` (16 MiB) and each directory against `MAX_DIRECTORY_ENTRIES`
+(65,536) in `src/lib/mapApps/trailTiles.ts`. The 200 MiB ZIP limit
+(`MAX_MINI_APP_BYTES`) applies to the download stream as well as a picked file.
+The browser saves each ZIP and a short listing locally. Home and search
+read those listings without opening the ZIPs. Streets and imagery still
+use the online providers. Older `/mini-apps` links retain the package URL.
+
+Indexed ZIPs pair the tiles with a feature list validated on open. The browser
+materializes that list on the first search or table request and keeps it for
+the session with that map. `miniMapIndex.ts` limits the list to 40 MiB
+(`maxIndexBytes`), 250,000 features and 4,096 characters per row
+(`maxIndexLine`). Only 60 matches (`pageSize`) appear at a time in the
+search palette. A nonempty map search includes hidden layers. Choosing a
+result reveals the layer, fits the stored bounds and highlights its tile ID.
+Line labels share their source and colours with the lines. They start at zoom 12.5
+for layers with hiking data or a difficulty palette, and 12 elsewhere.
+The table and search do not require any feature to be on screen.
+
+This page had no earlier tile layer. The baseline used the first working
+viewer and the second run used the final legend, zoom notice and feature
+details. Both used the BC Trails open package, 1,100 × 760, Chromium with
+SwiftShader. Set `PGMAPS_MINI_APP_ZIP` to that file, then run the measurement
+with `--setup scripts/map-loading/setups/mini-apps.mjs --layer-prefix mini-app-
+--center -123.9,49.65 --zoom 9 --host cartocdn.com --host pgmini`.
+Without that variable the setup opens the small test map near Prince George.
+
+| Gesture | Frames before / after | Missing layer frames | Requests during isolated gestures | Peak extra empty share before / after |
+| --- | --- | --- | --- | --- |
+| Drag | 293 / 275 | 0 / 0 | 0 / 0 | 1.4% / 1.4% |
+| Zoom in | 66 / 64 | 0 / 0 | 0 / 0 | 0% / 0% |
+| Zoom out | 69 / 83 | 0 / 0 | 0 / 0 | 1.5% / 1.5% |
+
+The captures show trail lines mid-drag and at every stop. Only 1–4% of
+each settled view has linework, too little for the sampler's automatic
+empty-frame test. Raster timing on SwiftShader does not predict phone speed.
+
+The indexed runs also tracked `--layer-prefix mini-label-`. The setup
+collapses the legend so longer layer lists do not intercept the drag.
+The open ZIP used the same camera as above. The local review ZIP used
+`--center -122.954,50.110 --zoom 13` to show labelled trails in Whistler.
+Both runs recorded zero missing layer frames and zero requests to either
+monitored host during isolated gestures.
+
+| ZIP | Drag / zoom in / zoom out frames | Peak extra empty share in that order |
+| --- | --- | --- |
+| Indexed open | 164 / 28 / 38 | 1.5% / 0.1% / 1.5% |
+| Indexed local review | 171 / 27 / 33 | 0% / 1.8% / 9.8% |
+
+In the Whistler captures, coloured labels followed dashed and solid lines
+mid-drag and after zooming in. The zoom out crossed below the label threshold
+and reached settled coverage 362 ms after the gesture.
+
+The local review ZIP with start checks and purple access roads used
+`--center -117.879,49.181 --zoom 14` in a 1100 × 760 SwiftShader viewport.
+The first two runs compare a shared highlight ID with a distinct ID per
+source layer. Switching from a line to a point and back previously reused
+incompatible paint bindings. The third run adds embedded trail details.
+Every run kept the layer present in every frame and made zero requests to
+the monitored hosts during isolated gestures. Weather loads on selection.
+
+| Run | Drag / zoom in / zoom out frames | Peak extra empty share in that order |
+| --- | --- | --- |
+| Before | 311 / 88 / 102 | 0.2% / 0.7% / 0.7% |
+| Per-layer highlights | 275 / 52 / 86 | 0.2% / 0.6% / 0.7% |
+| With trail details | 300 / 86 / 109 | 0.3% / 0.6% / 0.7% |
+
+The local review package at `--center -122.839,53.897 --zoom 13` (1100 × 760,
+SwiftShader, `--layer-prefix mini-app-`) kept every layer present while panning
+and zooming before and after adding hiking effort colours. The recorded
+direction determines both line and label colour. The map applies new ratings
+by tile feature ID without replacing the source. Both runs made zero requests
+to the monitored hosts during isolated gestures. An elevation lookup runs only
+on selecting a trail with missing data. It samples up to 100 points and rejects
+fragments more than 5% off the stored length.
+
+| Run | Drag / zoom in / zoom out frames | Peak extra empty share in that order |
+| --- | --- | --- |
+| Source colours | 268 / 69 / 80 | 5.1% / 1.7% / 12.3% |
+| With hiking estimates | 207 / 42 / 76 | 5.2% / 1.7% / 12.9% |
+
+The same route compared the local review ZIP with and without embedded
+Copernicus profiles. Both kept the trail layer present on every frame.
+The isolated gestures made zero requests to CARTO, the package host and
+Open-Meteo. The terrain edition styles `hike_m2` from each local vector
+tile, including at first paint. Both a direct tap and search opened the
+same Trout profile with the browser offline. The build samples every 30 m
+or closer and stores at most 101 heights per continuous line. See the
+[builder guide](../scripts/mini-maps/BC-Trails.md) for sampling and limits.
+
+| Local review ZIP | Drag / zoom in / zoom out frames | Peak extra empty share in that order |
+| --- | --- | --- |
+| On selection | 249 / 66 / 80 | 5.1% / 1.5% / 12.2% |
+| Embedded terrain | 239 / 48 / 63 | 5.3% / 1.6% / 12.7% |
+
+The private BC Offline Maps comparison used `--center -122.8314,53.8942
+--zoom 13`, 1100 × 760, SwiftShader and `--layer-prefix mini-app-`.
+Both ZIPs kept the layer present throughout, with no completely empty
+gesture frame and no requests to the monitored `.pmtiles` host.
+The new ZIP keeps close government alternatives in a separate layer.
+The offline browser opened the Trout, Molli Malarkey and Connaught Hill
+profiles using the local index and tiles.
+
+| BC Trails ZIP | Drag / zoom in / zoom out frames | Peak extra empty share in that order |
+| --- | --- | --- |
+| Local review with terrain | 276 / 68 / 75 | 1.5% / 0% / 12.8% |
+| Offline Maps | 197 / 53 / 66 | 2.0% / 0.4% / 12.5% |
+| Trailforks only | 277 / 73 / 90 | 0% / 0% / 3.6% |
+| OSM sample, paths and tracks | 297 / 70 / 86 | 1.1% / 0.1% / 6.8% |
+| BC-wide OSM paths and bridleways | 326 / 77 / 98 | 0.2% / 0.1% / 4.4% |
+
+The single-source packages used the same camera and gestures as Offline Maps.
+All kept the layer present, with no empty gesture frames or requests to the
+monitored PMTiles host. The BC-wide edition starts with cycleways hidden.
+An offline switch between Trailforks and the BC-wide edition kept the centre
+and zoom at Cranbrook Hill. Both opened local profiles without elevation requests.
+
+The same Trailforks run compared the constant 2.5 px stroke with source ratings
+and zoom-dependent styling. In drag, zoom in and zoom out order, the baseline
+had 201 / 60 / 94 frames and the update had 202 / 59 / 66. Neither lost a layer
+or had a wholly blank gesture frame. Both had zero isolated gesture requests to
+CARTO, pgmini, PMTiles or Open-Meteo. Peak extra empty share was 0.1 / 0 / 3.7%
+before and 0.1 / 0 / 2.5% after. These are sparse trails. The drag can end
+between trails, so the zoom-in sample alone cannot establish coverage.
+
+Rated and terrain strokes interpolate through 0.65, 0.9, 1.35, 1.9 and 2.3 px
+at zooms 5, 9, 12, 15 and 18. Opacity rises from 65% at zoom 5 through 90%
+at zoom 10 to full opacity at zoom 12. A black source line has a light edge.
+The selection is 3 px wider than a trail. Changing **Use hiking estimates**
+updates the paint and legend in place, keeping the same local vector source.
+
+### Mini map selection and parking, 14 December 2026
+
+BC Trails, Trailforks edition, zoom 13 at Cranbrook Hill. The isolated drag,
+zoom in and zoom out captured 203 / 60 / 94 frames before and 189 / 76 / 78
+with the parking symbols and new selection layers. Both runs kept the layer
+on every frame, with zero entirely blank gesture frames and zero requests
+during those gestures to CARTO, pgmini, PMTiles or Open-Meteo. Peak extra
+empty share was 0.2 / 0 / 2.5% before and 0.1 / 0 / 2.7% after. These
+software-rendered runs measure presence, not hardware frame rates.
+
+The selection outlines use the existing source and feature ID. On selection,
+`readTrailTrace` reads the original local tile and up to four parents, stopping
+at the first usable path. `trailTrace` accepts a single continuous line with
+2 to 100,000 vertices within 5% of mapped length. A missing trace leaves the
+profile and line highlight available. Scrubbing changes only the marker by
+interpolating cumulative distance. A touch drag across Bears made no network
+requests. Parking symbols appear from zoom 10 and keep their own local image
+when line labels are hidden.
+
+Field builds an outline only for layers with a black rating. An absent
+outline previously left a null item in the layer array. MapLibre Native’s
+React wrapper tried to clone it and stopped rendering. A local component
+check using the installed MapLibre 11.5.2 clone helper failed for all seven
+BC packages before the fix and passed for all seven afterwards. That check
+uses a stand-in for the native map view.
+
+The separate browser check at the same centre and zoom captured 189 / 76 / 95
+frames before and 203 / 74 / 95 after for drag, zoom in and zoom out.
+Both runs had zero missing layers, entirely blank gesture frames or gesture
+requests to CARTO, pgmini, PMTiles and Open-Meteo. Peak extra empty share
+was 0.1 / 0 / 2.7% in both runs.
+
 ### Mini-app basemaps, 12 December 2026
 
 Explorer at 390 × 844, Prince George, zoom 12, live imagery. The baseline used
@@ -261,6 +431,9 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Mini map ZIP measurements start after opening the file. Download time,
+  browser storage quotas and offline page startup are outside this check.
 
 - Mini-app Satellite, Hybrid and Terrain need a connection. The imagery check above
   covers the main satellite surface. It does not time the extra Hybrid labels,

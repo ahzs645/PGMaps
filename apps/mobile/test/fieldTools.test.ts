@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { acceptsFix, surveyData, validSurvey, type Survey } from '../src/field/survey'
+import { acceptsFix, description, surveyData, validSurvey, type Survey } from '../src/field/survey'
 import { EMPTY_STATE, parseAppState } from '../src/storage/state'
 
 it('saves lines, tracks and polygons as WGS84 features with metric measurements', () => {
@@ -49,4 +49,32 @@ it('skips stale, inaccurate and near-duplicate fixes', () => {
   expect(acceptsFix([], { ...fix, accuracyM: 26 }, 1001)).toBe(false)
   expect(acceptsFix([[0.00001, 0]], fix, 1001)).toBe(false)
   expect(acceptsFix([[0.001, 0]], fix, 1001)).toBe(true)
+})
+
+it('keeps the preview area but only draws and measures the closing edge once finished', () => {
+  const draft: Survey = {
+    kind: 'polygon',
+    points: [
+      [0, 0],
+      [0.001, 0],
+    ],
+    at: '2026-12-11',
+  }
+  expect(description(draft, 'drawing')).toBe('Path 111 m')
+  const [segment] = surveyData([], draft).features
+  expect(segment.geometry).toEqual({ type: 'LineString', coordinates: draft.points })
+  expect(segment.properties?.metres).toBeCloseTo(111, 0)
+  expect(segment.properties).not.toHaveProperty('squareMetres')
+  draft.points.push([0.001, 0.001])
+  const [fill, outline] = surveyData([], draft).features
+  expect(fill.geometry.type).toBe('Polygon')
+  expect(outline.geometry).toEqual({ type: 'LineString', coordinates: draft.points })
+  expect(outline.properties?.metres).toBeCloseTo(222, 0)
+  expect(description(draft, 'drawing')).toBe('0.6 ha · Path 222 m')
+  const saved = surveyData([draft]).features
+  expect(saved).toHaveLength(1)
+  expect(saved[0].geometry).toEqual(fill.geometry)
+  expect(saved[0].properties?.squareMetres).toEqual(fill.properties?.squareMetres)
+  expect(saved[0].properties?.metres).toBeCloseTo(380, 0)
+  expect(description(draft)).toBe('0.6 ha · Perimeter 380 m')
 })

@@ -9,7 +9,8 @@ import { SelectionOverlay } from '../maps/SelectionOverlay'
 import { useReduceMotion } from './useMapMotion'
 import { previewLimit } from '@/lib/fieldNotes/notebook'
 import { photoUri } from '../storage/expoStorage'
-import { surveyId, surveyData, type Survey } from '../field/survey'
+import { MeasurementLayers } from './MeasurementLayers'
+import { surveyId, type Survey } from '../field/survey'
 import { MapLayers } from '../maps/MapLayers'
 import type { Workspace } from '../maps/useMapWorkspace'
 import {
@@ -27,7 +28,8 @@ import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { countStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
-import { accuracyRing, type Fix } from '../location/useLocation'
+import type { Fix } from '../location/useLocation'
+import { PositionLayer } from './PositionLayer'
 import { observationFeatures, packFeatures } from '../pack/mapFeatures'
 import type { PhoneObservation } from '../observations/model'
 import type { FieldIssue } from '../shared/roadDesigner'
@@ -194,10 +196,6 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     }),
     [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel],
   )
-  const measurements = useMemo(
-    () => surveyData(props.surveys ?? [], props.draft, props.activeVertex),
-    [props.surveys, props.draft, props.activeVertex],
-  )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const previews = useMemo(() => {
     const pins: {
@@ -230,25 +228,6 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     return pins.sort((a, b) => b.date.localeCompare(a.date)).slice(0, previewLimit)
   }, [props.observations, props.surveys])
   const observed = useMemo(() => observationFeatures(props.observations), [props.observations])
-  const position = useMemo<GeoJSON.FeatureCollection>(() => {
-    const fix = props.fix
-    if (!fix) return { type: 'FeatureCollection', features: [] }
-    return {
-      type: 'FeatureCollection',
-      features: [
-        ...(fix.accuracyM
-          ? [
-              {
-                type: 'Feature' as const,
-                properties: { kind: 'accuracy' },
-                geometry: { type: 'Polygon' as const, coordinates: [accuracyRing(fix.lon, fix.lat, fix.accuracyM)] },
-              },
-            ]
-          : []),
-        { type: 'Feature', properties: { kind: 'fix' }, geometry: { type: 'Point', coordinates: [fix.lon, fix.lat] } },
-      ],
-    }
-  }, [props.fix])
   const pending = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -335,44 +314,12 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       ) : null}
       <SelectionOverlay w={props.workspace} reduced={reduced} />
 
-      {measurements.features.length ? (
-        <GeoJSONSource
-          id="measurements"
-          data={measurements}
-          onPress={
-            props.onNote
-              ? (event) => {
-                  const id = event.nativeEvent.features[0]?.properties?.id
-                  if (typeof id === 'string') props.onNote?.(id)
-                }
-              : undefined
-          }
-        >
-          <Layer
-            type="fill"
-            id="survey-fill"
-            filter={['==', ['geometry-type'], 'Polygon']}
-            paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.22 }}
-          />
-          <Layer
-            type="line"
-            id="survey-edges"
-            filter={['!=', ['geometry-type'], 'Point']}
-            paint={{ 'line-color': ['case', ['get', 'draft'], '#b34703', ['get', 'color']], 'line-width': 3 }}
-          />
-          <Layer
-            type="circle"
-            id="survey-vertices"
-            filter={['==', ['geometry-type'], 'Point']}
-            paint={{
-              'circle-color': ['case', ['boolean', ['get', 'selectedVertex'], false], '#2563eb', '#b34703'],
-              'circle-radius': ['case', ['boolean', ['get', 'selectedVertex'], false], 10, 5],
-              'circle-stroke-width': 1.5,
-              'circle-stroke-color': '#ffffff',
-            }}
-          />
-        </GeoJSONSource>
-      ) : null}
+      <MeasurementLayers
+        surveys={props.surveys}
+        draft={props.draft}
+        activeVertex={props.activeVertex}
+        onNote={props.onNote}
+      />
       <GeoJSONSource id="issued-lines" data={pack.lines}>
         <Layer
           type="line"
@@ -514,25 +461,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         />
       </GeoJSONSource>
 
-      <GeoJSONSource id="position" data={position}>
-        <Layer
-          type="fill"
-          id="position-accuracy"
-          filter={['==', ['get', 'kind'], 'accuracy']}
-          paint={{ 'fill-color': '#2a7de1', 'fill-opacity': 0.15, 'fill-outline-color': '#2a7de1' }}
-        />
-        <Layer
-          type="circle"
-          id="position-dot"
-          filter={['==', ['get', 'kind'], 'fix']}
-          paint={{
-            'circle-radius': 7,
-            'circle-color': '#2a7de1',
-            'circle-stroke-color': '#ffffff',
-            'circle-stroke-width': 2.5,
-          }}
-        />
-      </GeoJSONSource>
+      <PositionLayer fix={props.fix} />
     </Map>
   )
   return (

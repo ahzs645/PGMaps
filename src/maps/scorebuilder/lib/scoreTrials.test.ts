@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCORE_METRICS, SCORE_PALETTE_PROFILES, SCORE_PRESETS } from '../constants'
+import { CLIMATE_HEALTH_EXAMPLES } from '../constants/climateHealthExamples'
+import { CLIMATE_HEALTH_METRICS } from '../constants/climateHealthMetrics'
 import { createInitialScoreBuilderState } from '../hooks/scoreBuilderReducer'
 import type {
   ScoredBoundaryRegion,
@@ -114,6 +116,44 @@ describe('rankRegionScores', () => {
                 order(plain(weights, settings)),
               )
             }
+          }
+        }
+      }
+    },
+    FULL_PASS_TIMEOUT_MS,
+  )
+
+  it(
+    'gives the full pass’s order and scores for the climate-health index',
+    () => {
+      const climateMetrics = [...METRICS, ...CLIMATE_HEALTH_METRICS]
+      const draw = seeded(11)
+      const climateRows = rows.map((row) => ({
+        ...row,
+        metrics: {
+          ...row.metrics,
+          ...Object.fromEntries(
+            CLIMATE_HEALTH_METRICS.map((metric) => [metric.key, draw() < 0.03 ? Number.NaN : draw() * 40]),
+          ),
+        },
+      })) as RegionMetricRow[]
+      const ranges = buildMetricRanges(climateRows, climateMetrics)
+      const lists = buildMetricValueLists(climateRows, climateMetrics)
+      const input = { rows: climateRows, metricRanges: ranges, metricValueLists: lists, metrics: climateMetrics }
+      for (const example of CLIMATE_HEALTH_EXAMPLES.slice(0, 4)) {
+        for (const normalization of ['minMax', 'zScore'] as const) {
+          for (const missingData of ['zero', 'neutral'] as const) {
+            const settings = {
+              ...baseSettings,
+              ...example.methodSettings,
+              normalization,
+              missingData,
+            } as ScoreMethodSettings
+            expect(settings.aggregation).toBe('climateHealthCategories')
+            expect(
+              order(rankRegionScores({ ...input, weights: example.weights, settings })),
+              `${example.key} ${normalization} ${missingData}`,
+            ).toEqual(order(scoreRegionRows({ ...input, weights: example.weights, settings, paletteProfile })))
           }
         }
       }

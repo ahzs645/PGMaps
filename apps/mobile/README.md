@@ -21,9 +21,10 @@ unsigned Release build, signing, upload and the first tester's checklist.
 
 ## What this version does
 
-Choose **Maps** to search by topic, then tap the title over the map to search records and filter
-layers. Tap a cluster to zoom in or a record to inspect its details. Save a favourite, share a web
-link or [download the current area](#basemaps-and-offline-areas). A favourite remembers a location
+In **Maps**, tap the magnifier to reveal the search field and filter maps and downloads in place.
+Close search to clear it. On the live map, the magnifier opens a sheet for places and layers
+in that map. Tap the map title for the current results and tools. Tap a cluster to zoom in or a record to inspect its details. Save a favourite, share a web
+link or [download records and basemaps](#basemaps-and-offline-areas). A favourite remembers a location
 and mode. On reopening, an exact name and location match brings up that record. Otherwise the
 map returns to the saved view. A download stores a dated copy on this device.
 
@@ -34,7 +35,9 @@ returns to Maps. Saved places and individual download details use the same page 
 Swipe from the leading edge to return one page. Android uses system Back and a toolbar arrow.
 Map tools, tables and area previews stay over the map.
 
-Tap the legend arrow to switch between compact and expanded keys. Tap its title for settings.
+Tap the legend arrow to switch between compact and expanded keys. Tap a layer row to hide or
+restore it. Measurement bands explain colours. Tap the legend title for settings. The scale
+uses the same sampling, units and line or block styles as the web. Preferences stay on the device.
 When adding a field point, tap **Place** to see its WGS84 grid reference. For independent
 points, edit latitude and longitude in decimal degrees or restore the original fix before saving.
 Manual coordinates clear the GPS accuracy. A linked point keeps its feature location.
@@ -96,6 +99,8 @@ In Explorer, **Prepare offline terrain** downloads elevations around the photo G
 The exchange is a WGS84 GeoJSON FeatureCollection marked `pgmaps-field-notes/v2` when new metadata is present. Both clients continue to read and write v1 for simpler records. Keep the original for editing since other GIS writers can discard IDs, embedded images or normalized pen strokes. A file holds up to 2,000 items and 32 MiB, with up to 5,000 vertices per shape and 6 MiB per JPEG, PNG or WebP. Large collections can share individual items. Basemaps and issued packs stay separate. The road designer's KML and KMZ exchange remains available for points. Sending changed content to that importer can create a new observation.
 
 **Field → Notes → Forms and links** creates, versions, loads and saves blank templates. Choose a form on the record sheet. Required answers and ranges are checked before Save. The office equivalent is **Explorer → Field notes → Manage forms**. Share templates via JSON or a link. Map links use **Share map view**, **Share item link** or **Share map with all notes**. A link carries a copy including the chosen item's exact locations and text. The full GeoJSON is needed for photos, form answers and track samples. This is separate from the existing map and camera deep link. See [formats and sharing](../../docs/field-workflows.md).
+
+While drawing a polygon, **Path** measures the edges placed so far. The area preview starts at the third corner. **Next** shows the full **Perimeter**, including the closing edge.
 
 For manual lines and polygons, enable snapping from the ruler and use **Edit** to select a vertex. Cycle to a different vertex, tap the map to move it, or choose **Remove**. In Notes, choose **Edit vertices** to reopen a saved drawing. Recorded tracks keep their original geometry. Both clients import GPX tracks, routes and waypoints and export GPX waypoints and tracks. Use **Open field notes** to import editable WGS84 GeoPackage copies. Export a new GeoPackage on the web. Under **Team revisions**, merge a file manually or keep copies of matching IDs and save a new snapshot. Each snapshot includes all notes, photos and exact locations.
 
@@ -251,12 +256,12 @@ app and an Android phone a Material one from one set of screens.
     Android uses a Material 3 modal bottom sheet and keeps its dedicated full-screen table.
   - `MapNavigation` keeps one MapLibre view mounted for Explore and Field. Switching between
     them retains loaded Explore data and remembers a panned Field view for the active source.
-    Maps and Saved share the page transition and warm at idle on iOS. A separate SwiftUI
-    `TabView` owns selection and dragging. Its icon-only bar and glass scale together in both
-    dimensions during map use and scrolling. The map keeps its size. VoiceOver gets named tabs.
-    The iOS flows target the native symbol identifiers.
-    Android uses a Compose navigation bar. Full pages keep their native search field in the
-    first row, so returning from a subpage can reveal the search without a pull-down.
+    Maps and Saved share the page transition and warm at idle on iOS. The local `map-tabs`
+    module mounts one UIKit `UITabBar` over the map. UIKit draws its glass and handles selection
+    and dragging. Only the icon bar scales down during map use and scrolling. VoiceOver gets
+    destination names and the iOS flows target `map-tab-<destination>` identifiers.
+    Android uses a Compose navigation bar. Maps reveals its search field below the toolbar.
+    The project catalogue keeps a regular search field in the first row.
   - `PageStack` presents the route chain from `navigation/routes.ts` with a SwiftUI navigation
     stack on iOS and native-driver transitions with system Back on Android. Only browse pages
     enter the stack. Detail sheets retain a link to their parent for a contextual return.
@@ -496,7 +501,7 @@ layer, feature title and position and stays on this device. The annotation and
 its attachments can still travel in the existing field formats. For a line or
 area, verify the proposed vertex or use Add to place a point yourself.
 
-Open **Measurements** on any mini-app to check the background track, active
+Open **Measurements** on any map to check the background track, active
 duration, distance, fix time and accuracy. **Pause recording** keeps the journal
 on the device. **Resume recording** starts a separate section, so the distance
 travelled while paused is excluded. After an interruption, review the last fix
@@ -535,11 +540,101 @@ legend to return to the default. The map shows individual points while a point c
 | Crime | **Report trends** counts the loaded reports in the selected category and inclusive date range. The source is limited to the most recent 2,000 reports. |
 | Census | Opens on people per km² by dissemination area. **Compare areas** shows 2021 age group totals and compares population, household and dwelling counts. Suppressed counts stay missing. |
 | Drought | **Basin history** opens with each basin’s annual high. Tap a report in the chart to display that start date. Use **Show highest level** to return to the year. Grey means a report without a numeric level, and transparent means no report. |
-| Projects | Open a **Project guide** and choose a chapter. The map follows that chapter. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
+| Projects | Stories follow chapters. Explorers list mapped features. Presets offer sections and model controls. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
+
+### Open a mini map ZIP
+
+In **Maps → Map options → Mini maps**, choose **Open ZIP** to pick a file, or paste a direct
+HTTPS URL and choose **Open link**. Review the address and tap **Download** to continue.
+A `pgmaps-field://mini-map?url=<encoded HTTPS URL>` link goes straight to **Import map**.
+Append `&id=<manifest-id>` to let Field offer **Check for update** when it finds a saved copy.
+Field downloads only on confirmation and checks the package ID before saving anything.
+Older `mini-app` links still work. Release builds require HTTPS. A development build also accepts
+HTTP on localhost or a `.pgmaps.zip` served on port 18986 of the connected Metro computer's
+private IPv4 address. Open `pgmaps-field-dev://mini-map?url=<encoded ZIP URL>` with Field Dev
+connected to that computer on trusted Wi-Fi.
+
+Field accepts Mini map ZIPs up to 200 MiB. Version 2 contains `manifest.json`, `map.pmtiles`
+and `index.ndjson`. Older two-file packages still display. Import a version 2 ZIP to search
+the features or open their table. Field verifies the archive and saves a local copy. The
+original file stays untouched. Saved copies appear under **Mini maps** in the Maps tab.
+When you import another ZIP with the same map ID, Field compares it locally and offers
+**Update existing** for a newer revision. Choose **Keep both** to save a separate copy.
+An update preserves the default map. Field never polls a download link.
+Search by title, description or layer name, or tap a card to open the map directly.
+With two or more saved Mini maps, tap the title to switch between them.
+Field keeps your location on the map, zoom and orientation when the next map covers that point.
+Otherwise it fits the new map. Switching leaves your default unchanged.
+
+Hold a Mini map in Maps and choose **Remove from device**, or use **Map options → Mini maps**.
+Confirming removes only that copy. The original ZIP and any other copies stay intact.
+Tap a legend row to hide or show its layer, a map feature for details, or the information
+button for background options and **Sources and credits**. Streets load online. The imported layers
+also work against a plain background offline. Field uses its foreground location if a recent
+fix is inside the map. Otherwise the map opens at its full extent. **Fit mini map to screen**
+returns to that extent. **Explore** keeps the active map while you browse Maps and Saved.
+
+Inside a Mini map, use **Search this map** to find a feature anywhere in the ZIP. Search
+matches names, layers, regions, activities, difficulty and source when supplied. The
+**Map table** starts with visible layers. Choosing a result zooms to its bounds and reveals
+its layer. Tap **Measurements** to draw a line or polygon with the same controls and saved
+measurements as Explorer. In the legend, **Line labels** shows names along rated trails from
+zoom 12.5 and other lines from zoom 12, where space permits. Trail strokes narrow as you zoom out.
+Maps with both ratings and terrain open with source colours. In the legend, turn on
+**Use hiking estimates** to switch the lines, names, search, table and profile together.
+Maps with only estimates, including the OSM terrain packages, keep the hiking colours.
+Street tiles and uncached label fonts need a connection. See the [package guide](../../scripts/mini-maps/README.md).
+
+For ZIPs with trail details, tap a line or select the same record from search or the table.
+Trail results show the name, colour and distance. Use `profile` to find a chart.
+If several visible trails meet where you tap, tap the same spot again or use the
+arrows beside the trail name to cycle through them. Tap the name to pick from the list.
+The selected line has a light outline and a wider band in its trail colour.
+Tap or drag along the elevation chart to move the marker on the trail. The green
+circle marks the start and the red square marks the finish. **Reverse** swaps
+them along with ascent and descent. If the saved geometry is incomplete, the
+chart still works and the app leaves the position off the map.
+
+Maps with the **Parking** layer show blue P symbols from zoom 10. Tap one or
+search for parking to get driving directions, share a map link or copy the
+coordinates. For earlier BC packages without parking, import the updated ZIP.
+
+**Est. hiking effort** uses distance and known ascent. Zero measured gain falls in Easiest,
+even on a steep descent. The sheet uses the displayed direction.
+The map, legend, search and table use the original direction. A source rating remains where
+an estimate is unavailable. Hiking effort leaves technical bike difficulty out of the calculation.
+
+The BC Trails **Offline terrain** ZIPs include Copernicus 30 m estimates where recordings
+are missing. A local tile property supplies the input for hiking colours at first paint.
+Open the new ZIP once to save it alongside any older copy. The chart, totals, search and
+table need no elevation service. Separate segments have totals only. Access roads and
+chair lifts retain their own styles. See the [builder guide](../../scripts/mini-maps/BC-Trails.md).
+
+If ascent and profile are missing, opening a trail of at least 90 m tries one Open-Meteo
+elevation lookup for up to 100 samples of its mapped line. A complete line must be available
+within 5% of its packaged length. The lookup sends trail coordinates rounded to four decimals.
+The approximate profile uses a 90 m grid, which can miss short climbs. The map keeps successful
+estimates in memory until you close it. Activities stay in search and the map table.
+Swipe up for grade, direction, trail type, forecast and description when supplied. The weather panel’s
+information button opens the provider, licence and units in a popover.
+Weather uses the packaged point rounded to two decimals. Cached readings last five minutes.
+The native `src/components/LocalWeather.tsx` and web `src/components/weather/LocalWeather.tsx`
+accept the same props, e.g. `<LocalWeather at={[-122.83, 53.89]} location="Prince George" />`.
+Both use the shared Open-Meteo reader in `src/lib/mapApps/localWeather.ts` in the repository root.
+The location label is optional. The coordinates determine the forecast.
+
+Press and hold a map card and choose **Make default** to open that map when Field starts.
+The information button in a mini map offers the same choice. **Use Explorer as default**
+returns startup to Explorer. A shared link takes precedence. Removing the selected mini map
+also restores Explorer.
 
 ### Boundaries and opening measurements
 
 Open **Map layers** or **Map legend** and choose **Boundaries**. CANUE has four health levels and three Prince George census levels. Census has five levels. The three Labs support communities, census tracts and dissemination areas. A change loads the measurements for that geography. **Find and zoom to an area** moves the camera. Other maps offer **Reference boundaries** and keep their own features and measures.
+
+**All boundaries** groups and searches the web explorer’s 42 types. Field can draw 19 reference
+types with the existing overlay reader. The catalogue labels local coverage, types available on
+other maps and web-only choices. Choose **Open web boundary explorer** for the complete browser.
 
 The app remembers a choice for each map during the session. Opening an explicit map link starts from the default. Downloads keep the geometry of the saved records. Changing geography and adding reference outlines require an online map.
 
@@ -549,7 +644,25 @@ From the repository root, run `node apps/mobile/scripts/lab-inputs.mjs --check` 
 
 ### Project maps
 
-Use the arrows or tap the chapter count to navigate. Swipe across the text to move one chapter.
+**Projects** uses the website’s featured order and collection membership. Search inside a
+folder to narrow its entries. Expand a project to read **Project notes and sources** or choose
+**Open full project in Field · Online** for the site's interactive workspace. This opens only
+on request, with the native bridge disabled. **Return to Field** keeps the native map and
+model settings. The web workspace has its own state.
+
+Map explorers and area explorers list the features drawn on the map. Tap a row to zoom in.
+Nechako and EcoLens share record search, category filters and location grouping with the web.
+In Nechako, filter by decade and switch **Locations** to all publications, regional publications
+or a single research location. Records without pins are included in the publication lists. In BCTS, choose
+the level and colour field with **Map view**, then filter the areas to update the summary.
+Live BCTS boundaries and streamed tiles stay online.
+
+Flight Paths draws great-circle routes from the selected airport. Choose a destination to
+isolate a route. Prince George Census uses the linked atlas’s colours and values. Choose
+two indicators and tap **Swap indicators** to switch the one drawn on the map. The animated
+globe and simultaneous linked maps are available in the full project.
+
+In map stories, use the arrows or tap the chapter count to navigate. Swipe across the text to move one chapter.
 On a portrait iPhone, pull the project down to a short strip with Share, the project title
 and Close. The map remains interactive. Tap the title or drag back up to return to the chapter.
 The middle position prioritizes reading. In scrolling stories and continuous sidecars,
@@ -565,11 +678,13 @@ Fine snow grids need zoom 7 or closer. Pan to the area of interest and choose **
 in this view**. The reader limits a grid to 45,000 cells and retains up to 24 MiB of decoded
 block data for the open project.
 
-Index Lab opens supported presets with scores, a legend and the highest-ranked areas. Select a bar to move to the area, or tap a polygon for score, rank and coverage. **Edit model** changes the active factors' weights and normalization. A local model can be saved per project, discarded or reset. Special formulas keep their original rules until you choose a weighted sum. Use the web for custom inputs, changing the study area, formula-specific controls, sensitivity analysis and exports.
+Index Lab opens presets with scores, a legend and the highest-ranked areas. Select a bar to move to the area, or tap a polygon for score, rank and coverage. Choose an individual factor in **Map view** to see its values by area. **Edit model** changes factor weights, normalization and, for climate and health projects, the three category weights. A local model can be saved per project, discarded or reset. Special formulas keep their original rules until you choose a weighted sum. The full project provides custom inputs, study area selection, sensitivity analysis and exports.
 
 Scoring runs on the phone with the web engine and a dated snapshot of public regional aggregates. The input generator runs the web preview's dataset hooks, stores compressed columns, and captures reference results for the parity test. To refresh all inputs, run `INDEX_CACHE="$(mktemp -d)" node apps/mobile/scripts/index-inputs.mjs` at the repository root with Playwright Chromium installed. Set `CHROME_PATH` to use another local Chromium executable. Use a new scratch directory for each fresh capture. Run `npm --prefix apps/mobile test -- test/projectScores.test.ts` and inspect the changes before publishing a new bundle. A changed recipe falls back to source measures until matching inputs are available.
 
 Published editorial guides include map steps, comparisons, tour stops and on-demand media. Prague uses the shared ArcGIS web-map adapter for raster services and bounded polygon queries, with a closer initial view for dense building comparisons. Pan and use **Load ArcGIS features in this view** to change the query area. The map and controls are native. The radial hierarchy, category dots, video and images use a local Expo DOM component. The full story layout, specialist explorer tools and unsupported services remain available on the web.
+
+For a local comparison, initialize the data submodules and run `npm run data:sync-from-bcdatamapper` before capturing inputs. Run `PGMAPS_PROJECT_REPORT=/tmp/field-projects.json npm --prefix apps/mobile test -- test/projectParity.test.ts test/projectScores.test.ts` from the repository root. This reads the project index, follows linked documents, checks Field's map choices against the package definitions and compares regional scores with the web capture. The JSON lists the package checks and counts for each project. It does not test screen rendering.
 
 Run `PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test` for the published guide and example
 map checks. For a larger network run use `PGMAPS_LIVE_PROJECT_SOURCES=1 npm --prefix apps/mobile test`.
@@ -625,13 +740,14 @@ Tap the fork and knife on **Food Safety**, or open the results sheet on **Food S
 to keep labels legible. Change the size, shuffle, pick categories or narrow the choices by
 distance, inspection history and hazard rating. The distance origin is fixed when you open the
 tool. The pool follows search and visible layers. An offline area uses its downloaded records.
-Tap the blue centre or **Spin the wheel**. After a draw, tap the centre again to spin the same
+Tap the blue centre. After a draw, tap the centre again to spin the same
 choices, or choose **Shuffle places** for a new sample. **Places** lists every
-restaurant on that wheel. **Options** contains the wheel size, filters and
+restaurant on that wheel. **Options** lets you adjust size one place at a time or use all eligible places. It also contains filters and
 **Wheel sounds**. Choose **Off**, **Subtle** (the default) or **Standard**.
 The phone remembers your sound level. Both clips work offline.
-Tap the winning place for inspection details, save it or choose **Show on map** to highlight
-the correct branch. Reduce Motion uses a direct draw.
+Tap the winning place for inspection details or the pin beside its hazard rating to highlight
+the correct branch on the map. While the canvas starts, you can pick immediately. Reduce Motion
+uses a direct draw.
 
 The shared [map definitions](../../packages/map-apps/src/catalogue.ts) supply the map IDs,
 web paths, tool membership and order, previews, shortcuts and snapshot support. The same
@@ -655,8 +771,8 @@ tag. After Expo upgrades, try both quick chapter changes in the editorial exampl
 through **Show on map**.
 
 `widgets/WheelDOM.tsx` renders the pinned spinner canvas source. Its input is a list of display
-labels and opaque IDs plus the spin state and the two bundled audio clips. An 80-point native target over the centre and the
-row below use the same action. The host validates the winner and handles navigation and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
+labels and opaque IDs plus the spin state. The canvas asks for the two bundled audio clips
+once and stays mounted across the three sections. An 80-point native target covers the centre. The host validates the winner and handles navigation and haptics. The module bridge stays off. No remote page, coordinates, photos or inspection
 history are passed into the widget. The browser and phone share the dining rules, sampling,
 inspection counts, branch disambiguation, the spinner audio manager and the clips in `public/media`.
 
@@ -674,12 +790,35 @@ inspection counts, branch disambiguation, the spinner audio manager and the clip
   background. A local style has no glyphs, so tick and check labels are not drawn over it. This is
   written and unit-tested to the style it hands MapLibre; it has not drawn on a device.
 
+### Download data
+
+In **Maps**, press and hold Food Safety or another supported map and choose **Download data**.
+**Entire dataset** saves all records available to the phone for the selected layer or period, including
+records outside the screen. For the active map, **Current filters** keeps the filtered results by
+default. Choose **All records** to include the rest. Another map uses its default dataset.
+The app may need a connection to load the source records or boundary library before the preview.
+
+Choose **Named boundary** to select a municipality, health area or another library shape.
+**Custom polygon** accepts a field polygon or one drawn for this download. Both include complete
+features intersecting the outline, respecting islands and holes. **Current view** includes records
+whose bounds overlap the screen. Check the record count and data size before saving.
+[Projects and tool snapshots](#save-a-tool-for-offline-use) have their own actions.
+
+### Download a basemap
+
+Choose **Maps → Map options → Download basemap** or **Saved → Download basemap**.
+**BC overview** covers British Columbia at zooms 4–7 with major roads, places and water.
+For local detail choose a view, named boundary or custom polygon and a zoom level.
+Maps without downloadable records offer **Download basemap only** in their own menu.
+
+Under **Saved → Downloads**, open a data copy to choose an **Offline basemap**.
+Automatic selection prefers the most detailed covering archive. A named or drawn outline
+must also match the saved coverage name. Pick a different archive to use its streets
+where available, or choose **Plain background**. Without a matching archive the background
+stays plain. The data copy holds only a reference, so removing a basemap leaves the records intact.
+
 ### Download current area
 
-In **Maps**, press and hold a map in the grid, list or search results. Choose **Download area** to
-preview the visible area without switching maps. The current online map keeps its filters. Another
-map uses its default data for the same area. **Download basemap only** saves the street map where
-area records are unavailable. [Projects and tool snapshots](#save-a-tool-for-offline-use) have their own actions.
 Choose **Adjust area on map** to pan and pinch beneath the white frame. The estimate updates during
 movement. **Download** becomes available after the final area has been checked. **Cancel** returns
 to the settings without saving. Named boundaries and field polygons have a fixed outline under
@@ -725,9 +864,9 @@ and a guide's linked layers can change separately. When metadata is missing or a
 review the dates. Use **View online map** or **View online project** and save a new copy to
 refresh it. The check never replaces a download.
 
-- Data snapshots keep the current search, layer and measure results whose geometry bounds overlap
-  the screen, including complete shapes. Data alone draws over a plain background. A snapshot can
-  be older than its download date. Read the dates on individual records.
+- Area snapshots keep the current search, layer and measure results whose geometry bounds overlap
+  the screen, including complete shapes. In a combined download, changing the basemap outline
+  only changes the tiles. A snapshot can be older than its download date. Read the dates on individual records.
 - The 16 area snapshot modes are Explorer, Food Safety, Parks & Trails, Transit, EV Chargers, Air Quality,
   Heat & Shade, Flood, Drought, Census, ICBC, Monitoring, Walkability and the three Labs. The other
   modes offer a basemap through this area menu. Separate tool downloads above also support Crime

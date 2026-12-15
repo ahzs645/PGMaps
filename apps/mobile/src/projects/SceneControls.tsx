@@ -8,11 +8,12 @@ import { Swatch } from '../maps/Legend'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import type { View } from '../offline/area'
 import type { ToolProps } from '../tools/registry'
+import { ProjectFeatures } from './ProjectFeatures'
 import { MediaPanel } from './MediaPanel'
 import { ModelEditor } from './ModelEditor'
 import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
-import { baseEdits, computeScores, scoreMap } from './model'
-import { archiveMap, type StoredMap } from './archive'
+import { baseEdits, computeScores, scoreMap, factorMap } from './model'
+import { archivable, archiveMap, type StoredMap } from './archive'
 import { Keep, Menu } from '../tools/controls'
 import { SeriesChart } from '../widgets/SeriesChart'
 import { chapterViews, type Book } from './book'
@@ -20,6 +21,7 @@ import { SceneSources, type Frame } from './sources'
 import { reader } from '../maps/source'
 
 type Props = {
+  suspended?: boolean
   compact: boolean
   book: Book
   host: ToolProps
@@ -27,7 +29,7 @@ type Props = {
   go: (n: number) => void
   guide: Extract<import('../offline/toolSnapshots').ToolSnapshot, { kind: 'projects' }>
 }
-type Settings = { chapter: number; choice: number; hidden: string[]; view?: View }
+type Settings = { chapter: number; choice: number; hidden: string[]; filters?: Record<string, string>; view?: View }
 export function SaveProject({ host, guide, copy }: Pick<Props, 'host' | 'guide'> & { copy?: StoredMap }) {
   return (
     <Keep
@@ -48,7 +50,8 @@ export function SaveProject({ host, guide, copy }: Pick<Props, 'host' | 'guide'>
   )
 }
 
-export function SceneControls({ compact, book, host, index, go, guide }: Props) {
+export function SceneControls({ suspended, compact, book, host, index, go, guide }: Props) {
+  const story = !!guide.story.facts?.story
   const slug = guide.story.project!
   const [edits, change] = useState(host.models?.[slug] ?? baseEdits)
   const [includeSparse, setIncludeSparse] = useState(false)
@@ -60,13 +63,13 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
   const height = pane ? Math.max(1, pane.bottom - 100) : window.height * 0.44
   const choices = useMemo(() => chapterViews(book, index), [book, index])
   const [settings, set] = useState<Settings>()
-  const active = useMemo(
+  const active = useMemo<Settings>(
     () => (settings?.chapter === index ? settings : { chapter: index, choice: 0, hidden: [] }),
     [settings, index],
   )
   const view = choices[active.choice] ?? choices[0]
   const scene = view.scene ?? book.scenes[index]
-  const sources = useMemo(() => new SceneSources(), [book])
+  const sources = useMemo(() => new SceneSources(book), [book])
   const [retry, again] = useState(0)
   const [last, finish] = useState<{ title: string; frame: Frame; settings: Settings }>()
   const [error, fail] = useState<string>()
@@ -122,16 +125,18 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
           }
         : undefined)
     void sources
-      .load(reader(signal), styles, area)
+      .load(reader(signal), styles, area, active.filters)
       .then((layers) => {
         if (signal.aborted) return
         const display = layers.map((l) => {
-          if (!book.model || !results || !l.source || l.style.layer.measure?.property !== 'indexScore') return l
+          if (!book.model || !results || !l.source) return l
+          if (l.style.layer.measure?.property !== 'indexScore') return factorMap(book.model, l)
           const { fillColor, readings, legend } = scoreMap(results, l.source, l.style.layer.idProperty, book.model)
           return { ...l, style: { ...l.style, fillColor }, readings, legend }
         })
         const frame = {
-          chapter: active.chapter,
+          chapter: story ? active.chapter : undefined,
+          explorer: book.explorer,
           ...withStoryKey(scene, book.workspace.accent, display),
           pins: scenePlaces(book, scene),
         }
@@ -146,7 +151,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
       clearTimeout(timer)
       controller.abort()
     }
-  }, [active, book, scene, sources, showProject, styles, retry, view, results])
+  }, [active, book, scene, sources, showProject, styles, retry, view, results, story])
   const current = last?.settings === active ? last.frame : undefined
   const interaction = scene.interaction
   const bars = interaction?.type === 'bars' && interaction.items.every((i) => typeof i.share === 'number')
@@ -162,6 +167,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
     () => (current && last ? archiveMap(index, last.title, current) : undefined),
     [current, last, index],
   )
+  if (suspended) return null
   const media = book.media?.[index]
   const save = !compact ? <SaveProject host={host} guide={guide} copy={copy} /> : null
   if (!book.workspace.layers.length && !interaction && !book.notice && !media?.length) return save
@@ -196,12 +202,26 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
   return (
     <>
       {editor}
-      {!book.model ? save : null}
-      <FieldGroup.Section title="Chapter map">
+      {story && !book.model ? save : null}
+      {last && book.explorer && last.settings.chapter === index && last.settings.choice === active.choice ? (
+        <ProjectFeatures
+          key={last.settings.choice}
+          query={last.settings.filters?.query}
+          frame={last.frame}
+          host={host}
+          onFilter={(filters) =>
+            set((s) => {
+              const current = s?.chapter === index ? s : active
+              return { ...current, filters: { ...current.filters, ...filters } }
+            })
+          }
+        />
+      ) : null}
+      <FieldGroup.Section title={story ? 'Chapter map' : 'Project map'}>
         {choices.length > 1 ? (
           <Menu
             title="Map view"
-            options={choices.map((v) => v.label)}
+            options={choices.map((v) => (!story && v.label === 'Chapter view' ? 'Default view' : v.label))}
             value={active.choice}
             onChange={(choice) => set({ chapter: index, choice, hidden: [] })}
           />
@@ -226,7 +246,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
         {current?.pins.features.length ? (
           <Text>{current.pins.features.length + ' marked · Tap a pin for details'}</Text>
         ) : null}
-        {current && styles.length ? (
+        {!book.explorer && current && styles.length ? (
           <Text>
             {count
               ? count.toLocaleString() + ' features · Tap the map for details'
@@ -240,10 +260,13 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
             testID="reset-chapter-map"
             onPress={() => {
               if (fine && active.view) set({ ...active, view: undefined })
-              preview(target)
+              if (book.explorer && authored) {
+                go(index)
+                preview(authored)
+              } else preview(target)
             }}
           >
-            Return to chapter view
+            {story ? 'Return to chapter view' : 'Reset map view'}
           </ListItem>
         ) : null}
         {visible.map((style, i) => {
@@ -268,6 +291,9 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
             </ListItem>
           )
         })}
+        {current?.layers.some((l) => l.source && !archivable(l)) ? (
+          <Text>Live boundaries are excluded from downloads.</Text>
+        ) : null}
         {current && current.layers.some((l) => !l.source) ? (
           <Text>Streaming tiles require a connection and are excluded from downloads.</Text>
         ) : null}
@@ -279,7 +305,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
         ) : null}
       </FieldGroup.Section>
       {media?.length ? <MediaPanel key={index} items={media} /> : null}
-      {book.model ? save : null}
+      {book.model || !story ? save : null}
       {current ? <StoryLegend frame={current} /> : null}
       {interaction && bars ? (
         <SeriesChart

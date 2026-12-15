@@ -1818,17 +1818,17 @@
     },
     {
       "file": "scorebuilder/example-pg-climate-health-vulnerability-da.json",
-      "revision": "963c6891797c",
+      "revision": "f2a47f331171",
       "catalog": {
         "slug": "score-example-pg-climate-health-vulnerability-da",
-        "title": "PG Climate + Health Vulnerability Proxy (DA)",
+        "title": "PG Local Climate-Health Screen (DA, city datasets)",
         "kind": "index-preset",
         "theme": "amber",
         "owner": "PGMaps Index Lab",
         "updated": "Generated",
         "region": "Prince George DA",
         "status": "Ready",
-        "summary": "Research-backed starter index that combines exposure proxies, population sensitivity, property vulnerability, and adaptive capacity. High scores mark areas needing closer review.",
+        "summary": "A quick local screen built only from Prince George city datasets (parks, tree cover, cooling sites, assessments, crime): exposure proxies, sensitivity, property vulnerability and adaptive capacity with hand-set weights. It does not follow the VCH/Fraser Health method; for that, open the four \"(Prince George, DA)\" heat, flood, smoke and ozone examples. High scores mark areas needing closer review.",
         "sourceNote": "Generated from the score-builder example \"pgClimateHealthVulnerabilityDa\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
         "details": [
           "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -9795,6 +9795,652 @@
         ],
         "layerCount": 2,
         "sceneCount": 0
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-flood-pg.json",
+      "revision": "f2a6c62baab2",
+      "catalog": {
+        "slug": "score-example-climate-flood-pg",
+        "title": "Flooding vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 flooding vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 34.5 / 18.7 / 46.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateFloodPg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Residents in a floodplain or on low-lying land, Children under 5, Adults 65 and over, Asthma prevalence, No certificate, diploma or degree, Speaks neither English nor French."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.floodExposure": 100,
+            "climateHealth.under5": 43,
+            "climateHealth.over65": 43,
+            "climateHealth.asthma": 13,
+            "climateHealth.noCert": 14,
+            "climateHealth.neitherLang": 11,
+            "climateHealth.visMin": 14,
+            "climateHealth.indigenous": 14,
+            "climateHealth.recentImm": 12,
+            "climateHealth.majorRepairs": 11,
+            "climateHealth.onePersonHh": 10,
+            "climateHealth.popDensity": 14
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 34.5,
+              "sensitivity": 18.7,
+              "adaptiveCapacity": 46.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-flood-vch-fh.json",
+      "revision": "47693aeeef51",
+      "catalog": {
+        "slug": "score-example-climate-flood-vch-fh",
+        "title": "Flooding vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 flooding vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 34.5 / 18.7 / 46.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateFloodVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Residents in a floodplain or on low-lying land, Children under 5, Adults 65 and over, Asthma prevalence, No certificate, diploma or degree, Speaks neither English nor French."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.floodExposure": 100,
+            "climateHealth.under5": 42,
+            "climateHealth.over65": 35,
+            "climateHealth.asthma": 23,
+            "climateHealth.noCert": 12,
+            "climateHealth.neitherLang": 14,
+            "climateHealth.visMin": 13,
+            "climateHealth.indigenous": 13,
+            "climateHealth.recentImm": 13,
+            "climateHealth.majorRepairs": 10,
+            "climateHealth.onePersonHh": 12,
+            "climateHealth.popDensity": 13
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 34.5,
+              "sensitivity": 18.7,
+              "adaptiveCapacity": 46.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-heat-pg.json",
+      "revision": "335cb77027de",
+      "catalog": {
+        "slug": "score-example-climate-heat-pg",
+        "title": "Extreme heat vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 extreme heat vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 11.1 / 28.0 / 60.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateHeatPg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Mean daily maximum temperature, Children under 5, Adults 65 and over, Asthma prevalence, Heart failure prevalence, No certificate, diploma or degree."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.tmaxMean": 100,
+            "climateHealth.under5": 43,
+            "climateHealth.over65": 43,
+            "climateHealth.asthma": 13,
+            "climateHealth.heartFailure": 1,
+            "climateHealth.noCert": 16,
+            "climateHealth.visMin": 16,
+            "climateHealth.indigenous": 15,
+            "climateHealth.notSuitable": 12,
+            "climateHealth.onePersonHh": 10,
+            "climateHealth.popDensity": 15,
+            "climateHealth.lackOfGreen": 16
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 11.1,
+              "sensitivity": 28,
+              "adaptiveCapacity": 60.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-heat-vch-fh.json",
+      "revision": "0be545577c60",
+      "catalog": {
+        "slug": "score-example-climate-heat-vch-fh",
+        "title": "Extreme heat vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 extreme heat vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 11.1 / 28.0 / 60.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateHeatVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Mean daily maximum temperature, Children under 5, Adults 65 and over, Asthma prevalence, Heart failure prevalence, No certificate, diploma or degree."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.tmaxMean": 100,
+            "climateHealth.under5": 25,
+            "climateHealth.over65": 23,
+            "climateHealth.asthma": 26,
+            "climateHealth.heartFailure": 26,
+            "climateHealth.noCert": 15,
+            "climateHealth.visMin": 16,
+            "climateHealth.indigenous": 13,
+            "climateHealth.notSuitable": 15,
+            "climateHealth.onePersonHh": 16,
+            "climateHealth.popDensity": 13,
+            "climateHealth.lackOfGreen": 11
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 11.1,
+              "sensitivity": 28,
+              "adaptiveCapacity": 60.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-ozone-pg.json",
+      "revision": "b2438b19e63e",
+      "catalog": {
+        "slug": "score-example-climate-ozone-pg",
+        "title": "Ground-level ozone vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 ground-level ozone vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 20.5 / 50.6 / 28.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateOzonePg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Ozone, Children and youth under 20, Adults 65 and over, COPD prevalence, Diabetes prevalence, Hypertension prevalence."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "13"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "13 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.ozone2015": 100,
+            "climateHealth.under19": 21,
+            "climateHealth.over65": 18,
+            "climateHealth.copd": 19,
+            "climateHealth.diabetes": 21,
+            "climateHealth.hypertension": 21,
+            "climateHealth.materialDep": 13,
+            "climateHealth.socialDep": 17,
+            "climateHealth.visMin": 18,
+            "climateHealth.indigenous": 13,
+            "climateHealth.immigrants": 17,
+            "climateHealth.nonurban": 11,
+            "climateHealth.lowTransit": 10
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 20.5,
+              "sensitivity": 50.6,
+              "adaptiveCapacity": 28.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-ozone-vch-fh.json",
+      "revision": "09e853052f10",
+      "catalog": {
+        "slug": "score-example-climate-ozone-vch-fh",
+        "title": "Ground-level ozone vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 ground-level ozone vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 20.5 / 50.6 / 28.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateOzoneVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Ozone, Children and youth under 20, Adults 65 and over, COPD prevalence, Diabetes prevalence, Hypertension prevalence."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "13"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "13 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.ozone2015": 100,
+            "climateHealth.under19": 21,
+            "climateHealth.over65": 19,
+            "climateHealth.copd": 16,
+            "climateHealth.diabetes": 22,
+            "climateHealth.hypertension": 22,
+            "climateHealth.socialDep": 14,
+            "climateHealth.visMin": 16,
+            "climateHealth.indigenous": 14,
+            "climateHealth.immigrants": 14,
+            "climateHealth.unemployment": 14,
+            "climateHealth.nonurban": 14,
+            "climateHealth.lowTransit": 14
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 20.5,
+              "sensitivity": 50.6,
+              "adaptiveCapacity": 28.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-smoke-pg.json",
+      "revision": "80adee5ba26d",
+      "catalog": {
+        "slug": "score-example-climate-smoke-pg",
+        "title": "Wildfire smoke vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 wildfire smoke vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 30.0 / 54.3 / 15.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateSmokePg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Wildfire smoke PM2.5, 2017-2022, Children under 5, Adults 65 and over, Asthma prevalence, Hypertension prevalence, Material deprivation score."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "10"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "10 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.smokeRecent": 100,
+            "climateHealth.under5": 24,
+            "climateHealth.over65": 24,
+            "climateHealth.asthma": 25,
+            "climateHealth.hypertension": 28,
+            "climateHealth.materialDep": 22,
+            "climateHealth.visMin": 23,
+            "climateHealth.indigenous": 23,
+            "climateHealth.female": 8,
+            "climateHealth.recentImm": 23
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 30,
+              "sensitivity": 54.3,
+              "adaptiveCapacity": 15.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-smoke-vch-fh.json",
+      "revision": "b8e65d804187",
+      "catalog": {
+        "slug": "score-example-climate-smoke-vch-fh",
+        "title": "Wildfire smoke vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 wildfire smoke vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 30.0 / 54.3 / 15.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateSmokeVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Children under 5, Adults 65 and over, Asthma prevalence, Hypertension prevalence, No certificate, diploma or degree, Visible minority."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "10"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "10 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.under5": 24,
+            "climateHealth.over65": 24,
+            "climateHealth.asthma": 27,
+            "climateHealth.hypertension": 25,
+            "climateHealth.noCert": 20,
+            "climateHealth.visMin": 24,
+            "climateHealth.indigenous": 22,
+            "climateHealth.female": 13,
+            "climateHealth.recentImm": 21,
+            "climateHealth.smokeDaysReport": 100
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 30,
+              "sensitivity": 54.3,
+              "adaptiveCapacity": 15.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
       }
     }
   ]

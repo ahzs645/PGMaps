@@ -31,6 +31,7 @@ import type { ScorePaletteKey } from '../constants/paletteTypes'
 import type { ScoreDataSource, ScoreMetricKey, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
 import type { MetricRecipe } from './metricRecipes'
 import { BC_ENVIRO_SCREEN_DEFAULT_FORMULA, type BcEnviroScreenFormulaSettings } from './bcEnviroScreenFormula'
+import type { ClimateHealthRegion } from '../constants/climateHealthMetrics'
 
 export const ALL_DATA_SOURCES: ScoreDataSource[] = [
   'airQuality',
@@ -45,6 +46,7 @@ export const ALL_DATA_SOURCES: ScoreDataSource[] = [
   'deprivation',
   'healthyPlanPg',
   'bcEnviroScreen',
+  'climateHealth',
 ]
 
 const HEALTH_BOUNDARY_LEVEL_VALUES = new Set<BoundaryLevel>(HEALTH_BOUNDARY_LEVEL_OPTIONS.map((option) => option.value))
@@ -170,11 +172,25 @@ export function parseAggregationMethod(value: string | null): ScoreMethodSetting
     value === 'modulePercentileRankedSum' ||
     value === 'bcEnviroScreenProduct' ||
     value === 'healthyPlanPairwisePriority' ||
-    value === 'accessThreshold'
+    value === 'accessThreshold' ||
+    value === 'climateHealthCategories'
   ) {
     return value
   }
   return 'additive'
+}
+
+const CLIMATE_HEALTH_REGION_VALUES = new Set<ClimateHealthRegion>(['vchFh', 'princeGeorge', 'northern', 'bc'])
+
+export function parseClimateHealthRegion(value: string | null): ClimateHealthRegion {
+  return CLIMATE_HEALTH_REGION_VALUES.has(value as ClimateHealthRegion) ? (value as ClimateHealthRegion) : 'vchFh'
+}
+
+/** A category weight: 0 to 100 (shares, normalized when scored), 1 when absent or unreadable. */
+export function parseClimateHealthCategoryWeight(value: string | null): number {
+  if (value == null || value === '') return 1
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 1
 }
 
 export function parseBcEnviroScreenComponentWeight(value: string | null, fallback: number): number {

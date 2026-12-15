@@ -340,6 +340,7 @@ src/pages/dev-forestry/photoPlanStyle.ts
 src/pages/dev-forestry/photoPose.ts
 src/pages/dev-forestry/photoQueue.ts
 src/pages/dev-forestry/photoRecords.ts
+src/pages/dev-forestry/photoWater.ts
 src/pages/dev-forestry/photoWork.ts
 src/pages/dev-forestry/planGrid.ts
 src/pages/dev-forestry/planLayers.ts

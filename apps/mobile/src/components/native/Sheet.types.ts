@@ -11,9 +11,10 @@ export type SheetAction = { label: string; onPress(): void; disabled?: boolean }
  */
 export interface SheetProps {
   visible: boolean
-  /** Tabs use the bottom bar. Standalone search still needs a way back. */
+  /** Toggle a search field on the current tab without pushing a new destination. */
+  onSearch?(): void
   onPageScroll?(): void
-  page?: 'tab' | 'search' | 'subpage'
+  page?: 'tab' | 'subpage'
   backTitle?: string
   sideWidth?: number
   peek?: { height: number; selected: boolean; minimized: boolean; stripHeight: number; onChange(): void }
@@ -26,7 +27,9 @@ export interface SheetProps {
   titleContent?: ReactNode
   searchAccessory?: ReactNode
   /** Story reader with its own chapter heading directly beneath the toolbar. */
-  reader?: boolean
+  reader?: 'story' | 'project'
+  /** A segmented control immediately follows the navigation title. */
+  compactHeader?: boolean
   /** The close button, and a drag down unless `locked`. */
   onClose(): void
   /** FieldGroup sections by default. A view with its own scrolling can opt out of the form. */
@@ -43,6 +46,12 @@ export interface SheetProps {
   locked?: boolean
   /** Always full height, for a form with a keyboard; otherwise it rests at half and pulls up. */
   full?: boolean
+  /** Optional resting height for short forms. They can still expand with a drag. */
+  compactHeight?: number
+  /** Pin the selected height and form while an embedded control owns a drag. */
+  holdPosition?: boolean
+  /** Override the system backdrop when content behind the sheet competes with its text. */
+  containerColor?: string
   /** Search lives in the navigation area on iOS and above the results on Android. */
   search?: Pick<FilterSearchProps, 'value' | 'prompt' | 'onChange' | 'hasText'>
 }

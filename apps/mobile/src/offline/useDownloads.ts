@@ -5,7 +5,7 @@ import { Alert } from 'react-native'
 import type { AppState } from '../storage/state'
 import { cleanStaging, removeFiles, writeArea } from './files'
 import type { Check } from './checkUpdates'
-import type { Area } from './area'
+import { offlineBasemap, type Area } from './area'
 import type { Download, Progress } from './transfer'
 
 const emptyAreas: Area[] = []
@@ -13,6 +13,7 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
   const [checks] = useState(() => new Map<string, Check>())
   const areas = state?.areas ?? emptyAreas
   const offline = areas.find((a) => a.id === state?.activeArea)
+  const basemap = offline && offlineBasemap(offline, areas)
   const [progress, setProgress] = useState<Progress>()
   const [pending, setPending] = useState<PendingDownload[]>([])
   const [jobName, setJobName] = useState('')
@@ -85,11 +86,23 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
       setProgress(undefined)
     }
   }
+  async function chooseBasemap(area: Area, basemapId?: string) {
+    try {
+      await update((s) => ({
+        ...s,
+        areas: s.areas?.map((a) => (a.id === area.id ? { ...a, basemapId } : a)),
+      }))
+    } catch (e) {
+      Alert.alert('Could not change basemap', String(e))
+    }
+  }
   async function remove(area: Area) {
     try {
       await update((s) => ({
         ...s,
-        areas: s.areas?.filter((a) => a.id !== area.id),
+        areas: s.areas
+          ?.filter((a) => a.id !== area.id)
+          .map((a) => (a.basemapId === area.id ? { ...a, basemapId: undefined } : a)),
         activeArea: s.activeArea === area.id ? undefined : s.activeArea,
       }))
       removeFiles(area.id)
@@ -118,6 +131,8 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
     areas,
     checks,
     offline,
+    basemap,
+    chooseBasemap,
     start,
     progress,
     resumable,

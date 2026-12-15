@@ -1,6 +1,12 @@
 import { mapApp } from '@/lib/mapApps/catalogue'
+import { useSavedMaps } from '@/components/map/mini-apps/savedMaps'
+import { DefaultMapButton } from '@/components/map/mini-apps/DefaultMapButton'
+import { formatBytes } from '@/lib/format'
 import { Link } from 'react-router-dom'
 import {
+  PackageOpen,
+  Map as MapIcon,
+  Star,
   UtensilsCrossed,
   Wind,
   BarChart3,
@@ -23,11 +29,21 @@ interface MapCardProps {
   href: string
   color: string
   status: 'available' | 'coming-soon'
+  savedKey?: number
 }
 
-function MapCard({ title, description, icon: Icon, href, color, status }: MapCardProps) {
+function MapCard({
+  title,
+  description,
+  icon: Icon,
+  href,
+  color,
+  status,
+  savedKey,
+  selected = false,
+}: MapCardProps & { selected?: boolean }) {
   const isAvailable = status === 'available'
-  const firstSentenceEnd = description.indexOf('.')
+  const firstSentenceEnd = description.indexOf('. ')
   const compactDescription = firstSentenceEnd > -1 ? description.slice(0, firstSentenceEnd + 1) : description
   const cardClasses = cn(
     'group relative flex h-full flex-col rounded-lg border bg-card p-4 transition-all duration-200 sm:rounded-xl sm:p-6',
@@ -46,7 +62,7 @@ function MapCard({ title, description, icon: Icon, href, color, status }: MapCar
         <Icon className="h-4 w-4 text-white sm:h-6 sm:w-6" />
       </div>
 
-      <h3 className="mb-2 text-lg font-semibold text-foreground sm:text-xl">{title}</h3>
+      <h3 className="mb-2 break-words text-lg font-semibold text-foreground sm:text-xl">{title}</h3>
       <p className="flex-1 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-relaxed">
         <span className="sm:hidden">{compactDescription}</span>
         <span className="hidden sm:inline">{description}</span>
@@ -72,9 +88,16 @@ function MapCard({ title, description, icon: Icon, href, color, status }: MapCar
   }
 
   return (
-    <Link to={href} className={cardClasses}>
-      {cardContent}
-    </Link>
+    <div className="relative">
+      <Link to={href} state={savedKey ? { savedMiniMap: savedKey } : undefined} className={cardClasses}>
+        {cardContent}
+      </Link>
+      {(savedKey || href !== '/mini-maps') && (
+        <div className="absolute right-3 top-3 sm:right-4 sm:top-4">
+          <DefaultMapButton choice={savedKey ?? href} title={title} selected={selected} compact />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -123,6 +146,14 @@ const mapProjects: MapCardProps[] = [
     status: 'available',
   },
   {
+    title: 'Mini maps',
+    description: 'Open a shared map from a ZIP file or link. Browse its layers and keep a copy in this browser.',
+    icon: PackageOpen,
+    href: '/mini-maps',
+    color: 'bg-teal-600',
+    status: 'available',
+  },
+  {
     title: 'Labs',
     description: 'Analyze regions three ways: build weighted indices, map a single metric, or correlate two metrics.',
     icon: FlaskConical,
@@ -168,7 +199,20 @@ const mapProjects: MapCardProps[] = [
 ]
 
 export default function Home() {
-  const availableProjects = mapProjects.filter((project) => project.status === 'available')
+  const { maps, preferred } = useSavedMaps()
+  const imported = maps.map(
+    ({ title, key, size }): MapCardProps => ({
+      title,
+      savedKey: key,
+      href: '/mini-maps',
+      icon: MapIcon,
+      color: 'bg-teal-600',
+      status: 'available',
+      description: 'Mini map saved in this browser · ' + formatBytes(size),
+    }),
+  )
+  const availableProjects = [...imported, ...mapProjects.filter((project) => project.status === 'available')]
+  const primary = availableProjects.find((item) => (item.savedKey ?? item.href) === preferred)
   const upcomingProjects = mapProjects.filter((project) => project.status === 'coming-soon')
 
   return (
@@ -184,6 +228,21 @@ export default function Home() {
             custom scores, and discover insights about your community.
           </p>
         </div>
+
+        {primary && (
+          <Link
+            to={primary.href}
+            state={primary.savedKey ? { savedMiniMap: primary.savedKey } : undefined}
+            className="mx-auto mb-5 flex max-w-xl items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 hover:bg-primary/10"
+          >
+            <Star className="size-5 shrink-0 fill-current text-primary" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <span className="block text-sm text-muted-foreground">Open default map</span>
+              <span className="block truncate text-lg font-semibold">{primary.title}</span>
+            </div>
+            <ArrowRight aria-hidden className="size-5 shrink-0" />
+          </Link>
+        )}
 
         {/* Quick Actions */}
         <div className="mb-8 flex flex-row justify-center gap-3 sm:mb-12 sm:gap-4">
@@ -208,7 +267,7 @@ export default function Home() {
           </h2>
           <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
             {availableProjects.map((project) => (
-              <MapCard key={project.href} {...project} />
+              <MapCard key={project.savedKey ?? project.href} {...project} selected={primary === project} />
             ))}
           </div>
         </section>

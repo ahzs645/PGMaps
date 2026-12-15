@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "slug": "score-example-climate-smoke-vch-fh",
+  "title": "Wildfire smoke vulnerability (Vancouver Coastal + Fraser, DA)",
+  "kind": "index-preset",
+  "theme": "slate",
+  "owner": "PGMaps Index Lab",
+  "updated": "Generated",
+  "region": "Prince George BCDASIMPLIFIED",
+  "status": "Ready",
+  "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 wildfire smoke vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 30.0 / 54.3 / 15.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+  "sourceNote": "Generated from the score-builder example \"climateSmokeVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+  "details": [
+    "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+    "Primary active metrics include Children under 5, Adults 65 and over, Asthma prevalence, Hypertension prevalence, No certificate, diploma or degree, Visible minority."
+  ],
+  "links": [],
+  "catalogMetrics": [
+    {
+      "label": "Source",
+      "value": "Example"
+    },
+    {
+      "label": "Boundary",
+      "value": "BCDASIMPLIFIED"
+    },
+    {
+      "label": "Metrics",
+      "value": "10"
+    }
+  ],
+  "layers": [
+    {
+      "id": "base",
+      "label": "Muted streets",
+      "type": "base",
+      "checked": true,
+      "locked": true
+    },
+    {
+      "id": "score-surface",
+      "label": "Score surface",
+      "type": "raster",
+      "checked": true,
+      "role": "score"
+    },
+    {
+      "id": "points",
+      "label": "Facility points",
+      "type": "point",
+      "checked": true,
+      "role": "points"
+    }
+  ],
+  "legend": [
+    {
+      "label": "Lower score",
+      "color": "#dbeafe"
+    },
+    {
+      "label": "Mid score",
+      "color": "#fde68a"
+    },
+    {
+      "label": "Higher score",
+      "color": "#fb923c"
+    },
+    {
+      "label": "Highest score",
+      "color": "#b91c1c"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Overview",
+      "title": "Wildfire smoke vulnerability (Vancouver Coastal + Fraser, DA) score surface",
+      "text": "Review the generated example across BCDASIMPLIFIED boundaries.",
+      "focus": "Score surface",
+      "visibleLayerIds": [
+        "base",
+        "score-surface",
+        "points"
+      ]
+    },
+    {
+      "label": "Surface",
+      "title": "Score surface only",
+      "text": "Hide point context to read the ranked boundary surface on its own.",
+      "focus": "Score gradient",
+      "visibleLayerIds": [
+        "base",
+        "score-surface"
+      ]
+    },
+    {
+      "label": "Recipe",
+      "title": "Index Lab handoff",
+      "text": "Open the same JSON recipe in Index Lab to change weights, methods, and boundary choices.",
+      "focus": "Editable recipe",
+      "visibleLayerIds": [
+        "base",
+        "score-surface"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "label": "Project package",
+      "detail": "Generated JSON project recipe"
+    },
+    {
+      "label": "Index recipe",
+      "detail": "10 active metrics; climateHealthCategories aggregation"
+    },
+    {
+      "label": "Data sources",
+      "detail": "Climate & Health"
+    }
+  ],
+  "lab": {
+    "boundarySource": "census",
+    "boundaryLevel": "bcDaSimplified",
+    "weights": {
+      "climateHealth.under5": 24,
+      "climateHealth.over65": 24,
+      "climateHealth.asthma": 27,
+      "climateHealth.hypertension": 25,
+      "climateHealth.noCert": 20,
+      "climateHealth.visMin": 24,
+      "climateHealth.indigenous": 22,
+      "climateHealth.female": 13,
+      "climateHealth.recentImm": 21,
+      "climateHealth.smokeDaysReport": 100
+    },
+    "normalization": "zScore",
+    "aggregation": "climateHealthCategories",
+    "missingData": "neutral",
+    "mapSurface": "boundary",
+    "climateHealth": {
+      "region": "vchFh",
+      "categoryWeights": {
+        "exposure": 30,
+        "sensitivity": 54.3,
+        "adaptiveCapacity": 15.8
+      }
+    }
+  }
+}

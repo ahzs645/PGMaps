@@ -67,6 +67,11 @@ describe('sketchReducer', () => {
 })
 
 describe('sketchStats', () => {
+  it('never doubles a two-point polygon, even if a caller asks for a finished shape', () => {
+    expect(sketchStats('polygon', [A, B], true)).toEqual(sketchStats('line', [A, B], true))
+    expect(sketchFeatures('polygon', 'complete', [A, B], null).outline.features[0].geometry.coordinates).toEqual([A, B])
+  })
+
   it('measures an open perimeter while drawing and a closed one when finished', () => {
     const open = sketchStats('polygon', [A, B, C], false)!
     const closed = sketchStats('polygon', [A, B, C], true)!
@@ -131,6 +136,8 @@ describe('helpers', () => {
   it('formats in metres, kilometres and hectares', () => {
     expect(formatSketchDistance(0.4567)).toBe('457 m')
     expect(formatSketchDistance(1.234)).toBe('1.23 km')
+    expect(formatSketchArea(0.4)).toBe('<1 m²')
+    expect(formatSketchArea(204)).toBe('204 m²')
     expect(formatSketchArea(12_345)).toBe('1.2 ha')
   })
 })

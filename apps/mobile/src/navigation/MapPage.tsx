@@ -9,7 +9,10 @@ import { Sheet, type SheetProps } from '../components/native/Sheet'
 import { useReduceMotion } from '../components/useMapMotion'
 import { useTheme } from '../components/theme'
 
-type PageProps = Pick<SheetProps, 'title' | 'children' | 'search' | 'menu' | 'onClose' | 'onPageScroll'> & {
+type PageProps = Pick<
+  SheetProps,
+  'title' | 'children' | 'search' | 'onSearch' | 'menu' | 'onClose' | 'onPageScroll'
+> & {
   tabHeight?: number
 }
 
@@ -31,7 +34,7 @@ export function MapPage({
       }))}
       onClose={root.onClose}
     >
-      {page(root, root.tabHeight === undefined ? 'search' : 'tab')}
+      {page(root, 'tab')}
     </PageStack>
   )
 }

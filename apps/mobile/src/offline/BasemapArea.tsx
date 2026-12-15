@@ -9,9 +9,9 @@ import type { Reader } from '../maps/source'
 import type { Workspace } from '../maps/useMapWorkspace'
 import type { Survey } from '../field/survey'
 import type { Detail, Selection } from './area'
-import { planCoverage } from './coverage'
+import { bcOverview, dataCoverage, planCoverage } from './coverage'
 
-type Source = 'view' | 'boundary' | 'polygon'
+type Source = 'dataset' | 'province' | 'view' | 'boundary' | 'polygon'
 const levels = Object.keys(regions) as AreaLevel[]
 async function loadAreas(reader: Reader, level: AreaLevel) {
   const areas = referencePlaces(await reader.geo(regions[level].file), level)
@@ -27,11 +27,23 @@ function customArea(survey: Survey): Place {
   }
 }
 
-export function useBasemapArea(w: Workspace, input: Selection | undefined, kind: string, preferred?: Detail) {
-  const [source, setSource] = useState<Source>('view')
+export function useDownloadArea(
+  w: Workspace,
+  input: Selection | undefined,
+  kind: string,
+  preferred?: Detail,
+  records?: Place[],
+  filtered = false,
+  noView = false,
+) {
+  const data = kind === 'data' && !!records
+  const [choice, setSource] = useState<Source>()
+  const source =
+    choice === 'province' && kind !== 'map' ? 'view' : (choice ?? (data ? 'dataset' : noView ? 'province' : 'view'))
+  const shape = source === 'boundary' || source === 'polygon'
   const [level, setLevel] = useState<AreaLevel>('communityPolygon')
   const [area, pick] = useState<Place>()
-  const enabled = !!input && kind !== 'data'
+  const enabled = !!input && (kind !== 'data' || data)
   const { reference, displayed } = w.boundary
   const boundary = enabled && source === 'boundary'
   const current = boundary && level === reference.displayed ? reference.overlay?.areas : undefined
@@ -42,25 +54,33 @@ export function useBasemapArea(w: Workspace, input: Selection | undefined, kind:
   )
   useEffect(() => {
     if (!input) {
-      setSource('view')
+      setSource(undefined)
       pick(undefined)
     }
   }, [input])
   const result = useMemo<Partial<ReturnType<typeof planCoverage>> & { error?: string }>(() => {
-    if (!input || !enabled || (source !== 'view' && !area)) return {}
+    if (!input || !enabled || (shape && !area)) return {}
     try {
+      if (source === 'province') {
+        return planCoverage({ ...input, ...bcOverview, coverage: 'British Columbia' }, undefined, 7)
+      }
+      if (data && records) {
+        const scope = source === 'dataset' || source === 'view' ? source : area
+        if (scope) return { selection: dataCoverage(input, records, scope, filtered) }
+        return {}
+      }
       return planCoverage(input, area, preferred)
     } catch (e) {
       return { error: e instanceof Error ? e.message : 'Unable to use this polygon.' }
     }
-  }, [input, enabled, source, area, preferred])
+  }, [input, enabled, source, area, preferred, data, shape, records, filtered])
   const options = current ?? value
   const content = enabled ? (
     <>
-      <FieldGroup.Section title="Basemap area">
+      <FieldGroup.Section title={data ? 'Data coverage' : 'Basemap area'}>
         <Picker
-          testID="basemap-area"
-          accessibilityLabel="Basemap area"
+          testID={data ? 'data-coverage' : 'basemap-area'}
+          accessibilityLabel={data ? 'Data coverage' : 'Basemap area'}
           selectedValue={source}
           onValueChange={(next: Source) => {
             setSource(next)
@@ -68,7 +88,9 @@ export function useBasemapArea(w: Workspace, input: Selection | undefined, kind:
             pick(undefined)
           }}
         >
-          <Picker.Item label="Current view" value="view" />
+          {data ? <Picker.Item label={filtered ? 'Filtered results' : 'Entire dataset'} value="dataset" /> : null}
+          {kind === 'map' ? <Picker.Item label="BC overview" value="province" /> : null}
+          {!noView ? <Picker.Item label="Current view" value="view" /> : null}
           <Picker.Item label="Named boundary" value="boundary" />
           <Picker.Item label="Custom polygon" value="polygon" />
         </Picker>
@@ -92,11 +114,17 @@ export function useBasemapArea(w: Workspace, input: Selection | undefined, kind:
             {area ? 'Draw another polygon' : 'Draw on map'}
           </ListItem>
         ) : null}
-        {source !== 'view' ? (
+        {source === 'province' ? (
+          <FieldGroup.SectionFooter>
+            <Text>Major roads, water and places across British Columbia. Save a smaller area for street detail.</Text>
+          </FieldGroup.SectionFooter>
+        ) : shape ? (
           <FieldGroup.SectionFooter>
             <Text>
               {(boundary ? regions[level].credit + ' · ' : '') +
-                'Saves whole street tiles touching the shape.' +
+                (data
+                  ? 'Includes whole records that intersect the shape.'
+                  : 'Saves whole street tiles touching the shape.') +
                 (kind === 'both' ? ' The data selection stays unchanged.' : '')}
             </Text>
           </FieldGroup.SectionFooter>
@@ -121,5 +149,10 @@ export function useBasemapArea(w: Workspace, input: Selection | undefined, kind:
       ) : null}
     </>
   ) : null
-  return { ...result, content, incomplete: enabled && !result.selection }
+  return {
+    ...result,
+    content,
+    fixed: source === 'dataset' || source === 'province',
+    incomplete: enabled && !result.selection,
+  }
 }

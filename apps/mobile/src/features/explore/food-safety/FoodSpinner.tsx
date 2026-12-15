@@ -1,16 +1,14 @@
-import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
+import { Column, FieldGroup, ListItem, Picker, Row, Text } from '@expo/ui'
 import { useCallback, useMemo, useState } from 'react'
 import { Alert } from 'react-native'
 import { DINING_CATEGORIES, ROULETTE_CATEGORIES, type RouletteCategory } from '@/maps/foodmap/dining'
+import { HAZARD_RATINGS } from '@/lib/mapApps/foodBands'
+import { HAZARD_HEX_COLORS } from '@/maps/foodmap/hazard'
+import { MapActionRow } from '../../../components/native/MapActionRow'
+import { SizeStepper } from '../../../components/native/SizeStepper'
+import { useTheme } from '../../../components/theme'
 import type { HazardRating } from '@/maps/foodmap/types'
-import {
-  sampleWheel,
-  wheelChoices,
-  wheelSizes,
-  wheelSound,
-  wheelSoundOptions,
-  type WheelSound,
-} from '@/lib/mapApps/wheel'
+import { sampleWheel, wheelChoices, wheelSound, wheelSoundOptions, type WheelSound } from '@/lib/mapApps/wheel'
 import { BareRow } from '../../../components/native/BareRow'
 import { SegmentedPicker } from '../../../components/native/SegmentedPicker'
 import { RowIcon, ROW_ICONS } from '../../../components/native/RowIcon'
@@ -20,7 +18,31 @@ import { haptic } from '../../../components/haptics'
 import { foodChoices } from './foodChoices'
 import type { ToolProps } from '../../../tools/registry'
 
-const ratings: HazardRating[] = ['Low', 'Moderate', 'High', 'Unknown']
+function FoodDetail({ description, rating }: { description: string; rating: HazardRating }) {
+  const { dark } = useTheme()
+  const color = HAZARD_HEX_COLORS[dark ? 'dark' : 'light'][rating]
+  return (
+    <Column spacing={5}>
+      <Supporting>{description}</Supporting>
+      <Row
+        alignment="center"
+        spacing={5}
+        style={{
+          backgroundColor: color + (dark ? '42' : '24'),
+          borderRadius: 14,
+          paddingHorizontal: 9,
+          paddingVertical: 4,
+        }}
+      >
+        <Row style={{ backgroundColor: color, width: 8, height: 8, borderRadius: 4 }} />
+        <Text textStyle={{ fontSize: 13, fontWeight: '600' }}>
+          {rating === 'Unknown' ? 'Hazard unknown' : rating + ' hazard'}
+        </Text>
+      </Row>
+    </Column>
+  )
+}
+
 const sections = [
   { value: 'wheel', label: 'Wheel' },
   { value: 'places', label: 'Places' },
@@ -82,39 +104,34 @@ export function FoodSpinner(props: ToolProps) {
   )
   return (
     <>
-      <FieldGroup.Section>
-        <BareRow>
-          <SegmentedPicker<(typeof sections)[number]['value']>
-            label="Food spinner view"
-            options={sections}
-            value={section}
-            disabled={spinning}
-            onChange={setSection}
-          />
-        </BareRow>
-      </FieldGroup.Section>
-      {section === 'wheel' && entries.length ? (
-        <Wheel
-          title={count}
-          sound={sound}
-          again={!!chosen}
-          entries={entries}
-          spinning={spinning}
-          onReset={stop}
-          onStart={() => {
-            setWinner(undefined)
-            setSpinning(true)
-          }}
-          onFinish={(id) => {
-            const index = entries.findIndex((e) => e.id === id)
-            stop()
-            if (index >= 0) {
-              setWinner(index)
-              haptic.done()
-            }
-          }}
+      <Wheel
+        visible={section === 'wheel'}
+        sound={sound}
+        again={!!chosen}
+        entries={entries}
+        spinning={spinning}
+        onReset={stop}
+        onStart={() => {
+          setWinner(undefined)
+          setSpinning(true)
+        }}
+        onFinish={(id) => {
+          const index = entries.findIndex((e) => e.id === id)
+          stop()
+          if (index >= 0) {
+            setWinner(index)
+            haptic.done()
+          }
+        }}
+      >
+        <SegmentedPicker<(typeof sections)[number]['value']>
+          label="Food spinner view"
+          options={sections}
+          value={section}
+          disabled={spinning}
+          onChange={setSection}
         />
-      ) : null}
+      </Wheel>
       {section === 'places' && draw.length ? (
         <FieldGroup.Section title={count}>
           {shuffleAction}
@@ -123,9 +140,7 @@ export function FoodSpinner(props: ToolProps) {
               key={entries[index].id}
               onPress={() => props.inspect(place)}
               supportingText={
-                <Supporting>
-                  {[place.detail[0], category, 'Hazard rating · ' + rating].filter(Boolean).join(' · ')}
-                </Supporting>
+                <FoodDetail description={[place.detail[0], category].filter(Boolean).join(' · ')} rating={rating} />
               }
               trailing={winner === index ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
             >
@@ -136,30 +151,26 @@ export function FoodSpinner(props: ToolProps) {
       ) : null}
       {section === 'wheel' && chosen ? (
         <FieldGroup.Section title="Your pick">
-          <ListItem
-            testID="wheel-winner"
-            onPress={() => props.inspect(chosen.place)}
-            supportingText={
-              <Supporting>
-                {[
-                  chosen.place.detail[0],
-                  chosen.category,
-                  'Hazard rating · ' + chosen.rating,
-                  chosen.distance !== undefined ? chosen.distance.toFixed(1) + ' km' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Supporting>
-            }
-          >
-            {chosen.place.title}
-          </ListItem>
-          <ListItem leading={<RowIcon name={ROW_ICONS.place} />} onPress={() => props.locate(chosen.place)}>
-            Show on map
-          </ListItem>
-          <ListItem leading={<RowIcon name={ROW_ICONS.add} />} onPress={() => props.save(chosen.place)}>
-            Save to favourites
-          </ListItem>
+          <MapActionRow onLocate={() => props.locate(chosen.place)}>
+            <ListItem
+              testID="wheel-winner"
+              onPress={() => props.inspect(chosen.place)}
+              supportingText={
+                <FoodDetail
+                  rating={chosen.rating}
+                  description={[
+                    chosen.place.detail[0],
+                    chosen.category,
+                    chosen.distance !== undefined ? chosen.distance.toFixed(1) + ' km' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
+              }
+            >
+              {chosen.place.title}
+            </ListItem>
+          </MapActionRow>
         </FieldGroup.Section>
       ) : null}
       {section !== 'options' && !spinning && (!draw.length || section === 'wheel') ? (
@@ -191,11 +202,25 @@ export function FoodSpinner(props: ToolProps) {
             </BareRow>
           </FieldGroup.Section>
           <FieldGroup.Section title="Wheel size">
-            <Picker selectedValue={size} onValueChange={(v) => change(() => setSize(v))}>
-              {wheelSizes.map((n) => (
-                <Picker.Item key={n} label={n ? String(n) : 'All'} value={n} />
-              ))}
-            </Picker>
+            {eligible.length > 2 ? (
+              <SizeStepper
+                label={size ? draw.length + ' places' : 'All ' + draw.length + ' places'}
+                value={draw.length}
+                min={2}
+                max={eligible.length}
+                onChange={(n) => change(() => setSize(n === eligible.length ? 0 : n))}
+              />
+            ) : (
+              <Text>{draw.length === 1 ? '1 place' : draw.length + ' places'}</Text>
+            )}
+            {eligible.length > 2 ? (
+              <ListItem
+                onPress={() => change(() => setSize(size ? 0 : Math.min(8, eligible.length)))}
+                trailing={!size ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
+              >
+                Use all eligible places
+              </ListItem>
+            ) : null}
             <ListItem onPress={() => change(reset)}>Reset filters</ListItem>
             <FieldGroup.SectionFooter>
               <Text>{count}</Text>
@@ -229,7 +254,7 @@ export function FoodSpinner(props: ToolProps) {
             ))}
           </FieldGroup.Section>
           <FieldGroup.Section title="Include hazard ratings">
-            {ratings.map((r) => (
+            {HAZARD_RATINGS.map((r) => (
               <ListItem
                 key={r}
                 onPress={() => change(() => setExcluded(toggle(excluded, r)))}

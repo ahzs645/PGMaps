@@ -8,6 +8,16 @@ function collection(value?: GeoJSON.FeatureCollection) {
 }
 // A map copy is self-contained. A missing source normally means a remote PMTiles
 // archive, so check again when restoring from disk before creating a native layer.
+export function archivable(l: Frame['layers'][number]) {
+  const layer = l?.style?.layer
+  return (
+    !!layer &&
+    !l.raster &&
+    layer.format !== 'pmtiles' &&
+    !layer.data?.startsWith('https://maps.gov.bc.ca/') &&
+    collection(l.source)
+  )
+}
 export function validMap(map: StoredMap) {
   return (
     !!map &&
@@ -20,20 +30,21 @@ export function validMap(map: StoredMap) {
       (Array.isArray(map.frame.sceneLegend) &&
         map.frame.sceneLegend.every((e) => typeof e?.label === 'string' && typeof e?.color === 'string'))) &&
     Array.isArray(map.frame.layers) &&
-    map.frame.layers.every(
-      (l) => !l?.raster && l?.style?.layer && l.style.layer.format !== 'pmtiles' && collection(l.source),
-    ) &&
+    map.frame.layers.every(archivable) &&
     (map.frame.layers.length > 0 || map.frame.pins.features.length > 0)
   )
 }
 export function archiveMap(chapter: number, title: string, frame: Frame): StoredMap | undefined {
-  const layers = frame.layers.filter((l) => !l.raster && !!l.source && l.style.layer.format !== 'pmtiles')
+  const layers = frame.layers
+    .filter(archivable)
+    .map(({ controls: _controls, search: _search, records: _records, ...layer }) => layer)
   const map = {
     chapter,
     title,
     frame: {
       layers,
       pins: frame.pins,
+      explorer: frame.explorer,
       sceneLegend: layers.length === frame.layers.length ? frame.sceneLegend : undefined,
     },
     omitted: frame.layers.length - layers.length,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MAP_APPS } from '@/lib/mapApps/catalogue'
 import {
   areaLevels,
+  boundaryDirectory,
   canueAggregate,
   labLevels,
   referenceLevels,
@@ -39,6 +40,18 @@ function local(features: GeoJSON.Feature[], rows: unknown[] = []): Reader {
   }
 }
 describe('shared map geographies', () => {
+  it('lists every explorer level and separates local coverage from wider web and measured geographies', () => {
+    const ids = boundaryDirectory.map((row) => row.value)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain('bcDaSimplified')
+    expect(ids).toHaveLength(42)
+    expect(boundaryDirectory.filter((row) => row.source.value === 'namedWatershed')).toHaveLength(10)
+    expect(boundaryDirectory.find((row) => row.value === 'csd')?.coverage).toBe('Prince George area')
+    expect(new Set(referenceLevels)).toEqual(new Set(Object.keys(regions)))
+    expect(referenceLevels).toContain('municipality')
+    expect(areaLevels('census')).not.toContain('municipality')
+    expect(areaLevels('canue')).not.toContain('cd')
+  })
   it('resolves the default and reference choices for every map', () => {
     for (const { id } of MAP_APPS) {
       const choices = areaLevels(id) ?? referenceLevels

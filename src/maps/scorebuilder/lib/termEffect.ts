@@ -1,4 +1,5 @@
 import { BC_ENVIRO_SCREEN_METRICS } from '../constants/bcEnviroScreenMetrics'
+import { CLIMATE_HEALTH_CATEGORY_BY_METRIC, CLIMATE_HEALTH_CATEGORY_LABELS } from '../constants/climateHealthMetrics'
 import { SCORE_ACCESS_THRESHOLD_METRICS } from '../constants/metrics'
 import type { ScoreAggregationMethod, ScoreMetricComponent, ScoreMetricDefinition } from '../types'
 
@@ -148,5 +149,24 @@ export function equationTermEffect(
         summary: 'the pairwise priority uses its own two metrics',
         signReason: 'The pairwise priority uses its own two metrics.',
       }
+    case 'climateHealthCategories': {
+      const category = CLIMATE_HEALTH_CATEGORY_BY_METRIC.get(metric.key)
+      if (!category) {
+        return {
+          counted: false,
+          usesSign: false,
+          usesWeight: false,
+          raises: null,
+          summary: 'not a climate-health indicator, so the category-weighted index leaves it out',
+        }
+      }
+      return {
+        counted: true,
+        usesSign: true,
+        usesWeight: true,
+        raises: signed,
+        summary: `${slope(signed)}; weighted within ${CLIMATE_HEALTH_CATEGORY_LABELS[category].toLowerCase()}`,
+      }
+    }
   }
 }

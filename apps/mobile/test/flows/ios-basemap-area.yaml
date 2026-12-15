@@ -6,8 +6,8 @@ appId: com.pgmaps.mobile.dev
     visible: Map table
     timeout: 30000
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: Find a map
+    id: map-tab-maps
+- assertVisible: Search maps
 - assertNotVisible: Close
 - waitForAnimationToEnd
 - takeScreenshot: current
@@ -18,13 +18,16 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - takeScreenshot: scroll
 - scrollUntilVisible:
-    element: Find a map
+    element: Current map
     direction: UP
 - tapOn: Map options
-- tapOn: Download area
-- assertVisible: Data and basemap
-- tapOn: Data and basemap
-- tapOn: Basemap only
+- tapOn: Download basemap
+- assertVisible: Basemap area
+- tapOn:
+    id: basemap-area
+- tapOn: BC overview
+- assertVisible: 'Estimated size .*118 tiles.*'
+- assertNotVisible: Adjust area on map
 - waitForAnimationToEnd
 - takeScreenshot: basemapOptions
 - tapOn:
@@ -80,4 +83,4 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: Custom polygon
 - tapOn: Close
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore

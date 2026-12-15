@@ -15,18 +15,34 @@ type Props = {
   choices: string
   spinning: boolean
   sound: WheelSound
-  sounds?: WheelSounds
+  loadSounds(): Promise<WheelSounds>
   onReady(): Promise<void>
   onFinish(id: string): Promise<void>
 }
 
 /** The only code in the web view. No URL, map, location, file access or native module bridge. */
-export default function WheelDOM({ choices, spinning, sound, sounds, onReady, onFinish }: Props) {
+export default function WheelDOM({ choices, spinning, sound, loadSounds, onReady, onFinish }: Props) {
   // Each native prop update crosses a serialization boundary. Keep the canvas' input stable
   // when only the spin state changes, or its idle animation restarts during the draw.
   const entries = useMemo<WheelChoice[]>(() => JSON.parse(choices), [choices])
   const [scale, setScale] = useState(0.5)
   const audio = useRef<AudioManager | null>(null)
+  // Load bundled audio once per canvas. Sending two base64 strings on each
+  // prop update would also put them on the path from press to first frame.
+  const [sounds, setSounds] = useState<WheelSounds>()
+  const audible = sound !== 'off'
+  useEffect(() => {
+    if (!audible || sounds) return
+    let live = true
+    void loadSounds()
+      .then((data) => {
+        if (live) setSounds(data)
+      })
+      .catch(() => {}) // Drawing still works if audio is unavailable.
+    return () => {
+      live = false
+    }
+  }, [audible, sounds])
   const tick = sounds?.tick
   const celebration = sounds?.celebration
   useEffect(() => {

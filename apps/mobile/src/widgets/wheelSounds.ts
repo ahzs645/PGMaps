@@ -12,7 +12,15 @@ async function audioData(source: number | string) {
   return 'data:audio/mpeg;base64,' + (await new File(asset.localUri).base64())
 }
 
-export async function wheelSounds(): Promise<WheelSounds> {
+let cached: Promise<WheelSounds> | undefined
+export function wheelSounds() {
+  return (cached ??= readSounds().catch((e) => {
+    cached = undefined
+    throw e
+  }))
+}
+
+async function readSounds(): Promise<WheelSounds> {
   const [click, winner] = await Promise.all([audioData(tick), audioData(celebration)])
   return { tick: click, celebration: winner }
 }

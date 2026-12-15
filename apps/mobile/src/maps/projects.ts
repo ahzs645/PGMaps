@@ -1,3 +1,10 @@
+import {
+  FEATURED_PROJECT_ORDER,
+  getCollectionForProject,
+  getProjectCollection,
+  collectionMembers,
+} from '@/lib/projectCollections'
+import type { ProjectPackage } from '@/lib/projectTypes'
 import { exampleCatalogue } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import type { Place } from '@/lib/mapApps/places'
 import type { Reader } from './source'
@@ -6,17 +13,10 @@ import type { Dataset } from './datasets'
 interface Entry {
   file: string
   revision?: string
-  catalog?: {
-    slug: string
-    title: string
-    kind: string
-    sceneCount?: number
-    region: string
-    summary: string
-    updated: string
-    sourceNote: string
-    catalogMetrics?: { label: string; value: string }[]
-  }
+  catalog?: Pick<
+    ProjectPackage,
+    'slug' | 'title' | 'kind' | 'region' | 'summary' | 'updated' | 'sourceNote' | 'catalogMetrics'
+  > & { sceneCount?: number }
 }
 export const exampleLayer = 'Index Lab examples'
 const examples = new Map(exampleCatalogue.map((item) => [item.slug, item]))
@@ -27,9 +27,20 @@ const groups = new Map([
   ['raster-story', 'Climate maps'],
 ])
 // A title match should stay above incidental matches in the question and metadata.
-export function orderProjects(matches: Place[], query: string) {
+export function orderProjects(matches: Place[], query: string, folder?: string) {
+  const collection = getProjectCollection(folder)
+  if (collection)
+    return collectionMembers(
+      collection,
+      matches.map((place) => ({ slug: place.project ?? '', place })),
+    ).map((x) => x.place)
   const phrase = query.trim().toLowerCase()
-  if (!phrase) return matches
+  if (!phrase)
+    return [...matches].sort(
+      (a, b) =>
+        (FEATURED_PROJECT_ORDER.get(a.project ?? '') ?? Infinity) -
+        (FEATURED_PROJECT_ORDER.get(b.project ?? '') ?? Infinity),
+    )
   const byName = (p: Place) => Number(p.title.toLowerCase().includes(phrase))
   return matches.sort((a, b) => byName(b) - byName(a))
 }
@@ -47,7 +58,15 @@ export async function projects(r: Reader): Promise<Dataset> {
       title: c.title,
       project: c.slug,
       layer: recipe ? exampleLayer : (groups.get(c.kind) ?? c.kind),
-      detail: [c.region, c.updated, c.summary, ...metrics, ...(recipe?.keywords ?? [])].filter(Boolean),
+      detail: [
+        c.region,
+        c.updated,
+        c.summary,
+        ...metrics,
+        c.slug,
+        getCollectionForProject(c.slug)?.title ?? '',
+        ...(recipe?.keywords ?? []),
+      ].filter(Boolean),
       facts: {
         story: c.kind === 'map-story' && c.sceneCount !== 0 ? file : undefined,
         guide: {

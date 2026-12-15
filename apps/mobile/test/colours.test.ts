@@ -5,6 +5,13 @@ import { featuresFor, point, type Place } from '@/lib/mapApps/places'
 
 const place: Place = { title: 'Centre', layer: 'Areas', detail: [], geometry: point(-122.75, 53.913) }
 describe('chart selections on the map', () => {
+  it('targets real layers and keeps colours stable when the first layer is hidden', () => {
+    const rows = ['Food', 'Parks', 'Trails', 'Other'].map((layer) => ({ ...place, layer }))
+    const all = mapColours('explorer', rows)
+    expect(all.bins.map((bin) => bin.layer)).toEqual(rows.map((p) => p.layer))
+    expect(mapColours('explorer', rows.slice(1), undefined, rows).bins).toEqual(all.bins.slice(1))
+    expect(mapColours('food', rows.slice(0, 1), { kind: 'hazard' }).bins.every((bin) => !bin.layer)).toBe(true)
+  })
   it('uses exactly the legend colours in a paint update, retaining row numbers and missing values', () => {
     const rows = [0, 250, 400, 550, 750, 1200, null].map((v, i) => ({
       ...place,

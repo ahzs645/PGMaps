@@ -1,3 +1,4 @@
+import { bcDaManifest, overviewPaths, daCode } from './bcDa'
 import { regions as areaDefinitions } from '../mapApps/boundaries'
 import area from '@turf/area'
 import bbox from '@turf/bbox'
@@ -55,7 +56,7 @@ const CENSUS_FILE_BY_LEVEL: Record<CensusBoundaryLevel, string> = {
   ct: areaDefinitions.ct.file,
   da: areaDefinitions.da.file,
   db: areaDefinitions.db.file,
-  bcDaSimplified: '/data/census/bc-da-simplified/manifest.json',
+  bcDaSimplified: bcDaManifest,
 }
 const CITY_FILE_BY_LEVEL: Record<CityBoundaryLevel, string> = {
   elementarySchoolCatchment: areaDefinitions.elementarySchoolCatchment.file,
@@ -413,15 +414,9 @@ async function loadCensusRegions(level: CensusBoundaryLevel, signal?: AbortSigna
   }
 
   if (level === 'bcDaSimplified') {
-    const manifest = await fetchJson<{
-      chunks: Array<{ path: string }>
-      levels?: Array<{ id: string; chunks: Array<{ path: string }> }>
-    }>(CENSUS_FILE_BY_LEVEL[level], signal)
-    const chunks = manifest.levels?.find((entry) => entry.id === 'overview')?.chunks ?? manifest.chunks
+    const manifest = await fetchJson<Parameters<typeof overviewPaths>[0]>(CENSUS_FILE_BY_LEVEL[level], signal)
     const collections = await Promise.all(
-      chunks.map((chunk) =>
-        fetchJson<BoundaryFeatureCollection>(`/data/census/bc-da-simplified/${chunk.path}`, signal),
-      ),
+      overviewPaths(manifest).map((path) => fetchJson<BoundaryFeatureCollection>(path, signal)),
     )
     const sortedRegions = sortRegions(
       collections.flatMap((collection) =>
@@ -431,7 +426,7 @@ async function loadCensusRegions(level: CensusBoundaryLevel, signal?: AbortSigna
             if (!feature) return null
 
             const properties = (feature.properties ?? {}) as Record<string, unknown>
-            const code = String(properties.boundaryCode ?? properties.DAUID ?? properties.id ?? '').trim()
+            const code = daCode(properties)
             if (!code) return null
 
             const displayName =

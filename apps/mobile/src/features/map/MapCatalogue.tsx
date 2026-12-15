@@ -9,6 +9,8 @@ import { BareRow } from '../../components/native/BareRow'
 import { MapEntry } from '../../components/native/MapEntry'
 import type { MapEntryProps } from '../../components/native/MapEntry.types'
 import type { Workspace } from '../../maps/useMapWorkspace'
+import { sizeLabel, type SavedMiniApp } from '../../miniapps/files'
+import type { MapLibrary } from '../../miniapps/useMapLibrary'
 import { areaDownloadLabel, canDownloadArea, mapDownloads } from '../../offline/area'
 import { useTheme } from '../../components/theme'
 
@@ -53,13 +55,16 @@ const tones = {
   rose: '#C04168',
 } satisfies Record<MapTone, string>
 
+type CatalogueMap = MapApp | SavedMiniApp
+const mapKey = (app: CatalogueMap) => ('manifest' in app ? app.key : app.id)
+
 export function MapIcon({
   app,
   size,
   selected,
   downloaded,
 }: {
-  app: MapApp
+  app: CatalogueMap
   size: number
   selected?: boolean
   downloaded?: boolean
@@ -73,10 +78,14 @@ export function MapIcon({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: size * 0.28,
-        backgroundColor: tones[app.tone],
+        backgroundColor: 'manifest' in app ? tones.teal : tones[app.tone],
       }}
     >
-      <SymbolView name={symbols[app.id]} size={size / 2} tintColor="#ffffff" />
+      <SymbolView
+        name={'manifest' in app ? { ios: 'map.fill', android: 'map' } : symbols[app.id]}
+        size={size / 2}
+        tintColor="#ffffff"
+      />
       {selected || downloaded ? (
         <View
           style={{
@@ -110,28 +119,28 @@ export function MapIcon({
 
 // Menu actions use current filters and bounds even after the card has been
 // reused. A tab change alone doesn't alter the menu or any of its symbols.
-export function useMapEntries(w: Workspace) {
+export function useMapEntries(w: Workspace, library: MapLibrary) {
   const open = useLiveAction(w.open)
   const setPanel = useLiveAction(w.setPanel)
   const prepareMap = useLiveAction(w.prepareMap)
   const useArea = useLiveAction(w.useArea)
   const { areas } = w.downloads
   const actions = useMemo(
-    () => ({ open, setPanel, prepareMap, useArea, areas, offline: w.offline }),
-    [open, setPanel, prepareMap, useArea, areas, w.offline],
+    () => ({ open, setPanel, prepareMap, useArea, areas, offline: w.offline, library }),
+    [open, setPanel, prepareMap, useArea, areas, w.offline, library],
   )
-  const active = w.inField ? undefined : w.app.id
+  const active = w.inField || library.current ? undefined : w.app.id
   return useMemo(() => ({ actions, active }), [actions, active])
 }
 type Entries = ReturnType<typeof useMapEntries>
 type DestinationProps = {
-  app: MapApp
+  app: CatalogueMap
   cellWidth?: number
   current?: boolean
 }
 
 export function MapDestination({ w, ...props }: DestinationProps & { w: Entries }) {
-  return <MapCard {...props} w={w.actions} selected={props.app.id === w.active} />
+  return <MapCard {...props} w={w.actions} selected={mapKey(props.app) === w.active} />
 }
 
 const MapCard = memo(function MapCard({
@@ -141,8 +150,39 @@ const MapCard = memo(function MapCard({
   current = false,
   selected,
 }: DestinationProps & { w: Entries['actions']; selected: boolean }) {
-  const theme = useTheme()
-  const card = { borderRadius: 18, backgroundColor: theme.card }
+  if ('manifest' in app) {
+    const home = typeof w.library.home === 'object' && app.key === w.library.home.mini
+    const open = () => w.library.open(app)
+    const actions: MapEntryProps['actions'] = [
+      { id: 'open', label: 'Open map', icon: 'open', onPress: open },
+      {
+        id: 'default-mini-' + app.manifest.id,
+        label: home ? 'Use Explorer as default' : 'Make default',
+        onPress: () => w.library.makeDefault(home ? 'explorer' : { mini: app.key }),
+      },
+      { id: 'manage', label: 'Manage mini maps', icon: 'manage', onPress: () => w.library.show({}) },
+      {
+        id: 'remove-mini-' + app.key,
+        label: 'Remove from device',
+        icon: 'remove',
+        destructive: true,
+        onPress: () => w.library.confirmRemove(app),
+      },
+    ]
+    return (
+      <Card
+        app={app}
+        cellWidth={cellWidth}
+        selected={app.key === w.library.current?.key}
+        downloaded
+        id={'mini-map-' + app.manifest.id}
+        title={app.manifest.title}
+        onPress={open}
+        actions={actions}
+        summary={(home ? 'Default · ' : '') + app.manifest.layers.length + ' layers · ' + sizeLabel(app.bytes)}
+      />
+    )
+  }
   const title = current && w.offline ? w.offline.name : app.title
   const mode = app.id
   const open = () => {
@@ -175,13 +215,53 @@ const MapCard = memo(function MapCard({
   })
   if (copies.length)
     actions.push({ id: 'manage', label: 'Manage downloads', icon: 'manage', onPress: () => w.setPanel('downloads') })
+  if (!(current && w.offline)) {
+    const home = mode === w.library.home
+    actions.push({
+      id: 'default-map-' + mode,
+      label: home ? (mode === 'explorer' ? 'Default map' : 'Use Explorer as default') : 'Make default',
+      selected: home,
+      onPress: () => w.library.makeDefault(home ? 'explorer' : mode),
+    })
+  }
+  return (
+    <Card
+      app={app}
+      cellWidth={cellWidth}
+      selected={selected}
+      downloaded={copies.length > 0}
+      id={'mode-' + mode}
+      title={title}
+      onPress={open}
+      actions={actions}
+      summary={(w.library.home === mode && !current ? 'Default · ' : '') + app.summary}
+    />
+  )
+})
+
+function Card({
+  app,
+  cellWidth,
+  selected,
+  downloaded,
+  summary,
+  ...entry
+}: DestinationProps &
+  Omit<MapEntryProps, 'children'> & {
+    selected: boolean
+    downloaded: boolean
+    summary: string
+  }) {
+  const theme = useTheme()
+  const card = { borderRadius: 18, backgroundColor: theme.card }
+  const { title } = entry
   const icon = (
     <RNHostView matchContents>
-      <MapIcon app={app} size={cellWidth ? 46 : 40} selected={selected} downloaded={copies.length > 0} />
+      <MapIcon app={app} size={cellWidth ? 46 : 40} selected={selected} downloaded={downloaded} />
     </RNHostView>
   )
   return (
-    <MapEntry id={'mode-' + app.id} title={title} onPress={open} actions={actions}>
+    <MapEntry {...entry}>
       {cellWidth ? (
         <Column alignment="center" spacing={5} style={{ width: cellWidth, height: 107, ...card }}>
           <Spacer />
@@ -208,16 +288,17 @@ const MapCard = memo(function MapCard({
           {icon}
           <Column spacing={3}>
             <Text textStyle={{ fontWeight: '600', color: theme.label }}>{title}</Text>
-            <Text textStyle={{ fontSize: 14, color: theme.secondaryLabel }}>{app.summary}</Text>
+            <Text textStyle={{ fontSize: 14, color: theme.secondaryLabel }}>{summary}</Text>
           </Column>
           <Spacer />
         </Row>
       )}
     </MapEntry>
   )
-})
+}
 
 interface Props {
+  miniMaps: SavedMiniApp[]
   w: Entries
   recentMaps: MapAppId[]
   search: string
@@ -232,18 +313,20 @@ export function useMapCards(list: boolean) {
   return { columns, gap, cellWidth: list || fontScale > 1.2 || width < 350 ? undefined : cellWidth }
 }
 
-export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, list }: Props) {
+export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, list, miniMaps }: Props) {
   const { active } = w
   const apps = findMaps(search)
   const { columns, cellWidth, gap } = useMapCards(list || !!search.trim())
   const recentIds = search.trim() ? [] : recentMaps.slice(0, columns)
-  const groups: { topic: string; group: MapApp[] }[] = MAP_TOPICS.map((topic) => ({
+  const groups: { topic: string; group: CatalogueMap[] }[] = MAP_TOPICS.map((topic) => ({
     topic,
     group: apps.filter(
       (app) => app.topic === topic && (search.trim() || (app.id !== active && !recentIds.includes(app.id))),
     ),
   }))
   if (recentIds.length) groups.unshift({ topic: 'Recently opened', group: recentIds.map(mapApp) })
+  const imports = search.trim() ? miniMaps : miniMaps.filter((map) => map.key !== w.actions.library.current?.key)
+  if (imports.length) groups.unshift({ topic: 'Mini maps', group: imports })
   return (
     <>
       {groups.map(({ topic, group }) => {
@@ -252,7 +335,7 @@ export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, 
           <FieldGroup.Section key={topic} title={topic}>
             {!cellWidth
               ? group.map((app) => (
-                  <BareRow key={app.id}>
+                  <BareRow key={mapKey(app)}>
                     <MapDestination w={w} app={app} />
                   </BareRow>
                 ))
@@ -260,7 +343,7 @@ export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, 
                   <BareRow key={row}>
                     <Row spacing={gap} style={{ width: '100%', paddingVertical: 2 }}>
                       {group.slice(row * columns, (row + 1) * columns).map((app) => (
-                        <MapDestination key={app.id} w={w} app={app} cellWidth={cellWidth} />
+                        <MapDestination key={mapKey(app)} w={w} app={app} cellWidth={cellWidth} />
                       ))}
                     </Row>
                   </BareRow>

@@ -33,7 +33,8 @@ import {
   validGeometry,
   type FieldNote,
 } from '@/lib/fieldNotes/notebook'
-import { sketchStats, formatSketchDistance, formatSketchArea } from '@/lib/geo/mapSketch'
+import { removeSketchVertex } from '@/lib/geo/mapSketch'
+import { cycleVertex, describeMeasurement } from '@/lib/fieldNotes/drawing'
 import { formsAtom, notebookAtom, draftAtom, frameAtom, unsavedAtom, readFieldFileAtom } from '../state/fieldNotes'
 
 const names = { point: 'Point', line: 'Line', polygon: 'Polygon', track: 'GPS track' }
@@ -48,7 +49,7 @@ function encodePhoto(data: ArrayBuffer) {
   return btoa(value)
 }
 
-function describe(n: FieldNote) {
+function describe(n: FieldNote, drawing = false) {
   if (n.kind === 'point')
     return n.points.length
       ? n.points[0]
@@ -57,12 +58,7 @@ function describe(n: FieldNote) {
           .map((v) => v.toFixed(5))
           .join(', ')
       : 'Click the map to place a point.'
-  const stats = sketchStats(n.kind === 'polygon' ? 'polygon' : 'line', n.points, true)
-  return [
-    n.points.length + ' vertices',
-    stats && formatSketchDistance(stats.length),
-    stats?.area ? formatSketchArea(stats.area) : null,
-  ]
+  return [n.points.length + ' vertices', describeMeasurement(n, drawing ? 'drawing' : 'complete')]
     .filter(Boolean)
     .join(' · ')
 }
@@ -97,6 +93,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
       d
         ? {
             ...d,
+            snapped: changes.points ? false : d.snapped,
             vertex: drawing === undefined ? d.vertex : undefined,
             item: { ...d.item, ...changes },
             drawing: drawing ?? d.drawing,
@@ -242,7 +239,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
             </div>
             {draft.photoFirst && attachPhoto}
             <div className="space-y-2 rounded-md bg-muted p-3">
-              <p>{describe(item)}</p>
+              <p>{describe(item, draft.drawing)}</p>
               {issue && <p className="text-danger">{issue}</p>}
               {item.kind !== 'track' && (
                 <>
@@ -264,7 +261,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
                           setDraft({
                             ...draft,
                             drawing: true,
-                            vertex: ((draft.vertex ?? 0) + item.points.length - 1) % item.points.length,
+                            vertex: cycleVertex(item.points, draft.vertex, -1),
                           })
                         }
                       >
@@ -274,7 +271,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
                         size="xs"
                         variant="outline"
                         onClick={() =>
-                          setDraft({ ...draft, drawing: true, vertex: ((draft.vertex ?? -1) + 1) % item.points.length })
+                          setDraft({ ...draft, drawing: true, vertex: cycleVertex(item.points, draft.vertex) })
                         }
                       >
                         {draft.vertex === undefined ? 'Move vertex' : 'Next'}
@@ -283,7 +280,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
                         <Button
                           variant="outline"
                           size="xs"
-                          onClick={() => patch({ points: item.points.filter((_, i) => i !== draft.vertex) }, true)}
+                          onClick={() => patch({ points: removeSketchVertex(item.points, draft.vertex) }, true)}
                         >
                           Remove
                         </Button>
@@ -316,7 +313,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
                         size="xs"
                         variant="outline"
                         disabled={!item.points.length}
-                        onClick={() => patch({ points: item.points.slice(0, -1) }, true)}
+                        onClick={() => patch({ points: removeSketchVertex(item.points) }, true)}
                       >
                         <Undo2 />
                         Undo vertex

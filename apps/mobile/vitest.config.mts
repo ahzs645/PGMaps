@@ -13,6 +13,8 @@ const exact = (id: string) => new RegExp('^' + id.replace(/[.*+?^${}()|[\]\\]/g,
 
 export default defineConfig({
   resolve: {
+    // Shared chart hooks must use the app renderer's React, just as in Metro.
+    dedupe: ['react'],
     alias: [
       ...shared.modules
         .filter((m) => m.only !== 'types')

@@ -1,3 +1,20 @@
+import { completeLabRecipe } from '@/maps/scorebuilder/lib/recipeCatalogue'
+import type {
+  ProjectKind,
+  ProjectTheme,
+  ProjectLayerDef,
+  ProjectPortalMapDef,
+  ProjectLabRecipe,
+  ProjectExplorerCategoryDef,
+  ProjectExplorerSummaryItemDef,
+  ProjectExplorerFeatureDef,
+  ProjectMapExplorerWorkspaceDef,
+  ProjectWorkspaceDef,
+  ProjectPackage,
+} from './projectTypes'
+export type * from './projectTypes'
+import { normalizeGlobeMap } from './mapApps/projectMaps'
+export type { ProjectGlobeMap } from './mapApps/projectMaps'
 import {
   createProjectCodec,
   createProjectCollectionStore,
@@ -7,7 +24,7 @@ import {
   parseProjectJson,
   type ProjectRepository,
 } from '@pgmaps/geo-toolkit/projects'
-import { normalizeAreaExplorerWorkspace, type ProjectAreaExplorerWorkspaceDef } from './projectAreaExplorer'
+import { normalizeAreaExplorerWorkspace } from './projectAreaExplorer'
 import type {
   ProjectSceneHighlightDef,
   ProjectStoryCategoryDef,
@@ -39,254 +56,9 @@ import {
   getScoreDataSourcesForWeights,
 } from '@/maps/scorebuilder/constants'
 import type { ScoreBuilderShareState } from '@/maps/scorebuilder/lib/shareState'
-import {
-  encodeWalkabilitySurfaceTuning,
-  walkabilitySurfaceTuningFor,
-  type WalkabilitySurfaceModel,
-} from '@/maps/scorebuilder/lib/walkabilitySurface'
-import type { ScoreMetricWeightMap, ScoreMethodSettings } from '@/maps/scorebuilder/types'
+import { encodeWalkabilitySurfaceTuning, walkabilitySurfaceTuningFor } from '@/maps/scorebuilder/lib/walkabilitySurface'
+import type { ScoreMetricWeightMap } from '@/maps/scorebuilder/types'
 import { withBase } from './dataUrl'
-
-/**
- * Serializable "project package" shared by the dev projects catalog, the project
- * workspace, and the Index Lab. Static packages live in public/data/projects/*.json;
- * user-imported and lab-exported packages persist in localStorage with `local: true`.
- */
-export type ProjectKind = 'map-story' | 'raster-story' | 'index-preset' | 'research-pack'
-export type ProjectTheme = 'cyan' | 'amber' | 'emerald' | 'blue' | 'slate'
-
-export interface ProjectLayerDef {
-  id: string
-  label: string
-  type: 'raster' | 'boundary' | 'point' | 'line' | 'base'
-  checked: boolean
-  locked?: boolean
-  /** Binds the layer to a real element of the scored lab map instead of a narrative chip. */
-  role?: 'score' | 'points'
-}
-
-export interface ProjectPortalRasterLayerDef {
-  id: string
-  layerName: string
-  mapPath?: string
-  /** Exact numeric grid polygons with a source colour ramp; replaces WMS for this layer. */
-  vectorManifest?: string
-}
-
-export interface ProjectPortalContextLayerDef {
-  id: string
-  layerName: string
-  mapPath?: string
-  /** Local GeoJSON assembled at build time; when set, replaces the portal WMS tile layer. */
-  data?: string
-  /** Optional exact feature match within a shared local GeoJSON collection. */
-  featureProperty?: string
-  featureValue?: string | number
-  idProperty?: string
-  geometry?: 'polygon' | 'point'
-  /** SVG icon used for local point features. */
-  icon?: string
-  labelProperty?: string
-  opacity: number
-  legendColor: string
-  legendLabel: string
-  legendShape?: 'circle' | 'square' | 'line' | 'dashed-line'
-  fillOpacity?: number
-  lineColor?: string
-  lineOpacity?: number
-  lineWidth?: number
-}
-
-export interface ProjectPortalMapDef {
-  endpoint: string
-  defaultMapPath: string
-  bounds: [number, number, number, number]
-  center: [number, number]
-  zoom: number
-  rasterLayers: ProjectPortalRasterLayerDef[]
-  contextLayers: ProjectPortalContextLayerDef[]
-  /** Layer id rendered from the local BCMoH Northern Health boundary. */
-  localBoundaryLayerId?: string
-}
-
-export interface ProjectLabRecipe {
-  /** Optional preset provenance, for display only — weights below are authoritative. */
-  presetKey?: string
-  boundarySource: string
-  boundaryLevel: string
-  weights: Record<string, number>
-  normalization?: string
-  aggregation?: string
-  missingData?: ScoreMethodSettings['missingData']
-  sensitivity?: boolean
-  visualOutput?: ScoreMethodSettings['visualOutput']
-  mapColorScale?: ScoreMethodSettings['mapColorScale']
-  paletteOverride?: string
-  mapSurface?: 'source' | 'boundary'
-  /** `report` opens the walkability source surface on the report-fidelity Mobility Index. */
-  walkabilitySurface?: WalkabilitySurfaceModel
-  selectedNetworks?: string[] | 'all'
-  accessThreshold?: Partial<ScoreMethodSettings['accessThreshold']>
-  healthyPlanPriority?: Partial<ScoreMethodSettings['healthyPlanPriority']>
-  bcEnviroScreenComponentWeights?: Partial<ScoreMethodSettings['bcEnviroScreenComponentWeights']>
-  bcEnviroScreenFormula?: ScoreMethodSettings['bcEnviroScreenFormula']
-}
-
-export interface ProjectExplorerCategoryDef {
-  id: string
-  label: string
-  color: string
-}
-
-export type ProjectExplorerSummaryMetric = 'records' | 'locations' | 'year-range'
-export type ProjectExplorerSummaryIcon = 'book-open' | 'map-pin' | 'calendar'
-export interface ProjectExplorerSummaryItemDef {
-  metric: ProjectExplorerSummaryMetric
-  label: string
-  icon: ProjectExplorerSummaryIcon
-}
-
-export type ProjectExplorerFeatureDef =
-  | {
-      type: 'summary-stats'
-      items: ProjectExplorerSummaryItemDef[]
-    }
-  | {
-      type: 'timeline'
-      title: string
-      granularity: 'decade'
-      showLabel: string
-      hideLabel: string
-    }
-  | { type: 'category-filter'; title: string }
-  | {
-      type: 'aggregate-boundary'
-      title: string
-      data: string
-      idProperty: string
-      featureId: string
-      description: string
-    }
-  | {
-      type: 'aggregate-records'
-      triggerTemplate: string
-      modalTitle: string
-      modalDescription: string
-    }
-  | { type: 'search'; placeholder: string; fields: Array<'title' | 'author' | 'tags'> }
-  | { type: 'ranked-list'; title: string; limit: number }
-  | { type: 'map-legend'; title: string; description: string }
-  | { type: 'location-popup'; maxCategories: number }
-
-export interface ProjectMapExplorerWorkspaceDef {
-  type: 'map-explorer'
-  schema: 'map-explorer-v1'
-  data: {
-    categories: ProjectExplorerCategoryDef[]
-    aggregateLocationIds: string[]
-  } & (
-    | {
-        adapter: 'research-records-v1'
-        baseUrl: string
-        files: { overview: string; records: string; locations: string; timeline: string }
-      }
-    | { adapter: 'geojson-points-v1'; url: string }
-  )
-  map: {
-    center: [number, number]
-    zoom: number
-    minZoom: number
-    maxZoom: number
-  }
-  labels: {
-    recordSingular: string
-    recordPlural: string
-    locationSingular: string
-    locationPlural: string
-    yearPlural: string
-    loading: string
-    unavailable: string
-  }
-  features: ProjectExplorerFeatureDef[]
-}
-
-export interface ProjectLinkedMapsWorkspaceDef {
-  type: 'linked-maps'
-  schema: 'linked-maps-v1'
-  data: string
-  initial: string[]
-}
-
-export type ProjectWorkspaceDef =
-  | ProjectLinkedMapsWorkspaceDef
-  | ProjectMapExplorerWorkspaceDef
-  | ProjectStoryWorkspaceDef
-  | ProjectAreaExplorerWorkspaceDef
-
-export interface ProjectGlobeMap {
-  airports: { code: string; city: string; location: [number, number] }[]
-}
-
-function normalizeGlobeMap(value: unknown): ProjectGlobeMap | undefined {
-  const rows = (value as { airports?: unknown } | null)?.airports
-  if (!Array.isArray(rows) || rows.length < 2) return
-  const airports: ProjectGlobeMap['airports'] = []
-  const codes = new Set<string>()
-  for (const item of rows) {
-    const { code, city, location } = item ?? {}
-    // Codes double as COBE CSS anchor identifiers. Coordinates use latitude first.
-    if (
-      typeof code !== 'string' ||
-      !/^[A-Z]{3}$/.test(code) ||
-      codes.has(code) ||
-      typeof city !== 'string' ||
-      !city.trim() ||
-      !Array.isArray(location) ||
-      location.length !== 2
-    )
-      return
-    const [lat, lon] = location
-    if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) return
-    codes.add(code)
-    airports.push({ code, city, location: [lat, lon] })
-  }
-  return { airports }
-}
-
-export interface ProjectPackage {
-  version: 1
-  slug: string
-  title: string
-  kind: ProjectKind
-  theme: ProjectTheme
-  owner: string
-  created?: string
-  updated: string
-  region: string
-  status: string
-  summary: string
-  sourceNote: string
-  angledLegendLabels?: boolean
-  details?: string[]
-  image?: { src: string; alt: string }
-  links?: Array<{ label: string; href: string }>
-  catalogMetrics: Array<{ label: string; value: string }>
-  layers: ProjectLayerDef[]
-  legend: Array<{ label: string; color: string }>
-  scenes: ProjectSceneDef[]
-  files: Array<{ label: string; detail: string }>
-  lab?: ProjectLabRecipe
-  globeMap?: ProjectGlobeMap
-  portalMap?: ProjectPortalMapDef
-  workspace?: ProjectWorkspaceDef
-  /** Runtime flag: package came from this device (import or lab export), not the manifest. */
-  local?: boolean
-  /**
-   * Present on catalog summaries built from index.json metadata, where
-   * `layers`/`scenes` are empty: the real counts for catalog display.
-   */
-  catalogCounts?: { layers: number; scenes: number }
-}
 
 const MANIFEST_URL = '/data/projects/index.json'
 const LOCAL_STORAGE_KEY = 'pgmaps.projects.local'
@@ -958,7 +730,7 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
       ? candidate.scenes.map(normalizeSceneDef).filter((scene): scene is ProjectSceneDef => scene !== null)
       : [],
     files: asArray(candidate.files, isFileItem),
-    lab: hasLab ? lab : undefined,
+    lab: hasLab ? completeLabRecipe(slug, lab) : undefined,
     globeMap,
     portalMap: hasPortalMap ? portalMap : undefined,
     workspace: normalizeWorkspace(candidate.workspace),
@@ -1207,6 +979,17 @@ export function buildProjectLabParams(pkg: ProjectPackage): URLSearchParams | nu
       params.set('bcFormula', pkg.lab.bcEnviroScreenFormula.expression)
     }
   }
+  const climateHealth = pkg.lab.climateHealth
+  if (climateHealth?.region) params.set('chRegion', climateHealth.region)
+  if (typeof climateHealth?.categoryWeights?.exposure === 'number') {
+    params.set('chExp', String(climateHealth.categoryWeights.exposure))
+  }
+  if (typeof climateHealth?.categoryWeights?.sensitivity === 'number') {
+    params.set('chSens', String(climateHealth.categoryWeights.sensitivity))
+  }
+  if (typeof climateHealth?.categoryWeights?.adaptiveCapacity === 'number') {
+    params.set('chAc', String(climateHealth.categoryWeights.adaptiveCapacity))
+  }
   params.set('project', pkg.slug)
   return params
 }
@@ -1347,6 +1130,10 @@ export function buildProjectPackageFromShareState(
       healthyPlanPriority: share.methodSettings?.healthyPlanPriority,
       bcEnviroScreenComponentWeights: share.methodSettings?.bcEnviroScreenComponentWeights,
       bcEnviroScreenFormula: share.methodSettings?.bcEnviroScreenFormula,
+      climateHealth:
+        share.methodSettings?.aggregation === 'climateHealthCategories'
+          ? share.methodSettings.climateHealth
+          : undefined,
     },
   }
 }

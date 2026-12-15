@@ -16,6 +16,7 @@ import type { AirMonitor } from '@/maps/airquality'
 import { HAZARD_HEX_COLORS } from '@/maps/foodmap/hazard'
 import type { FoodRiskPoints } from '../lib/foodRiskPoints'
 import { resolveWalkabilitySurfaceModel, type WalkabilitySurfaceTuning } from '../lib/walkabilitySurface'
+import { relativeLensFillColor, type RelativeLensClasses } from '../lib/relativeLens'
 import type { ScoreMetricWeightMap, ScoredBoundaryRegion } from '../types'
 
 interface ScoreBuilderMapProps {
@@ -40,7 +41,17 @@ interface ScoreBuilderMapProps {
   table?: MapTableController
   /** Restaurants by hazard rating, drawn while the food risk term is in the equation. */
   foodRiskPoints?: FoodRiskPoints['collection'] | null
+  /**
+   * The "compare to" lens: a class per region as feature state (`relClass`) and the fill colour
+   * that reads it. Null colours regions by their own score.
+   */
+  relativeLens?: { featureState: Record<string, { relClass: number }>; classes: RelativeLensClasses } | null
+  /** The region under the pointer as it changes, null when the pointer leaves the regions. */
+  onRegionHover?: (regionId: string | null) => void
 }
+
+const SCORE_FILL_COLOR = ['coalesce', ['get', 'scoreColor'], '#475569']
+const NO_FEATURE_STATE: Record<string, { relClass: number }> = {}
 
 interface WalkabilityHeatmapManifest {
   citywideGrid?: { path?: string | null } | null
@@ -117,6 +128,8 @@ export function ScoreBuilderMap({
   regionTooltips,
   table,
   foodRiskPoints = null,
+  relativeLens = null,
+  onRegionHover,
 }: ScoreBuilderMapProps) {
   const mapRef = useRef<MapRef | null>(null)
   const [mapReady, setMapReady] = useState(false)
@@ -127,6 +140,11 @@ export function ScoreBuilderMap({
       onMapInstance?.(instance)
     },
     [onMapInstance],
+  )
+
+  const fillColor = useMemo(
+    () => (relativeLens ? relativeLensFillColor(relativeLens.classes, SCORE_FILL_COLOR) : SCORE_FILL_COLOR),
+    [relativeLens],
   )
 
   const featureCollection = useMemo<
@@ -227,8 +245,10 @@ export function ScoreBuilderMap({
 
         <MapFillLayer
           data={featureCollection}
-          fillColor={['coalesce', ['get', 'scoreColor'], '#475569']}
+          fillColor={fillColor as never}
           fillOpacity={walkabilitySourceSurface ? 0 : 0.72}
+          featureState={relativeLens?.featureState ?? NO_FEATURE_STATE}
+          onFeatureHover={onRegionHover}
           hoverHtml={regionTooltip}
           hoverFillOpacity={walkabilitySourceSurface ? 0 : 0.88}
           lineColor="#0f172a"

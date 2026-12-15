@@ -14,9 +14,13 @@ export function ChapterStep(props: ChapterStepProps) {
   const step = chapterSteps[props.direction]
   return (
     <Button
-      testID={step.id}
+      testID={props.subject === 'trail' ? props.direction + '-trail' : step.id}
       onPress={props.onPress}
-      modifiers={[buttonStyle('borderless'), disabled(!!props.disabled), accessibilityLabel(step.name)]}
+      modifiers={[
+        buttonStyle('borderless'),
+        disabled(!!props.disabled),
+        accessibilityLabel(props.subject === 'trail' ? step.name + ' trail' : step.name),
+      ]}
     >
       <Image
         systemName={step.icon}

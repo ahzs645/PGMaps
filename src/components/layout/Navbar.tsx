@@ -8,6 +8,7 @@ import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
 import { phoneLink, readCamera } from '@/lib/mapApps/links'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
+  PackageOpen,
   Smartphone,
   Map,
   FlaskConical,
@@ -37,6 +38,7 @@ const navLinks = [
   mapLink('air'),
   mapLink('parks'),
   mapLink('projects'),
+  { path: '/mini-maps', label: 'Mini maps', icon: PackageOpen },
   mapLink('monitoring'),
   { path: '/labs', label: 'Labs', icon: FlaskConical },
   mapLink('assessment'),
@@ -135,6 +137,7 @@ export function Navbar() {
     if (path === '/misc') {
       return location.pathname === '/misc'
     }
+    if (path === '/mini-maps') return location.pathname.replace(/\/+$/, '') === path
     if (path === '/labs') return LAB_PATHS.has(location.pathname)
     if (path === '/projects') return location.pathname === '/projects' || location.pathname.startsWith('/projects/')
     return location.pathname === path

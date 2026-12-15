@@ -41,7 +41,7 @@ const parcelKey = {
   ends: undefined,
 }
 function mapKey(w: Workspace) {
-  return w.shown === 'parcelmap' ? parcelKey : w.colours
+  return w.shown === 'parcelmap' ? parcelKey : w.legend
 }
 
 export function LegendDisplay({ w }: { w: Workspace }) {
@@ -67,34 +67,122 @@ export function useLegendExpansion(expanded: boolean) {
   return visible
 }
 
+type LegendEntry = {
+  palette?: readonly { color: string; label: string }[]
+  dashed?: boolean
+  label: string
+  color: string
+  symbol?: LegendSymbol
+  count?: number
+  layer?: string
+}
+
 export function LegendRows({
   entries,
   maxHeight,
+  footer,
+  layers,
 }: {
-  entries: readonly { label: string; color: string; symbol?: LegendSymbol; count?: number }[]
+  footer?: React.ReactNode
+  entries: readonly LegendEntry[]
   maxHeight: number
+  layers?: Pick<Workspace, 'hidden' | 'toggleLayer'>
 }) {
   const theme = useTheme()
   return (
     <ScrollView
       nestedScrollEnabled
-      style={{ maxHeight: Math.min(maxHeight, entries.length * 26 + 10), flexGrow: 0 }}
-      contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 12, gap: 8 }}
+      style={{ maxHeight, flexGrow: 0 }}
+      contentContainerStyle={{ paddingHorizontal: 11, paddingBottom: 7 }}
     >
-      {entries.map((entry, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <Swatch color={entry.color} symbol={entry.symbol} />
-          <Label style={{ color: theme.label, flexShrink: 1, fontSize: 14 }}>{entry.label}</Label>
-          {entry.count != null ? (
-            <Label
-              style={{ marginLeft: 'auto', fontVariant: ['tabular-nums'], fontSize: 13, color: theme.secondaryLabel }}
-            >
-              {entry.count.toLocaleString()}
+      {entries.map(({ label, color, symbol, count, layer, dashed, palette }, i) => {
+        const hidden = layer && layers?.hidden.includes(layer)
+        const content = (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 3 }}>
+            {hidden ? (
+              <SymbolView
+                name={{ ios: 'eye.slash', android: 'visibility_off' }}
+                size={14}
+                tintColor={theme.secondaryLabel}
+              />
+            ) : palette?.length ? (
+              <View style={{ flexDirection: 'row', width: 22, gap: dashed ? 1 : 0 }}>
+                {palette.map((item) => (
+                  <View key={item.label} style={{ backgroundColor: item.color, height: 4, flex: 1 }} />
+                ))}
+              </View>
+            ) : dashed ? (
+              <View style={{ flexDirection: 'row', gap: 2 }}>
+                {[0, 1].map((i) => (
+                  <View key={i} style={{ width: 5, height: 3, backgroundColor: color }} />
+                ))}
+              </View>
+            ) : (
+              <Swatch small color={color} symbol={symbol} />
+            )}
+            <Label style={{ color: hidden ? theme.secondaryLabel : theme.label, flexShrink: 1, fontSize: 13 }}>
+              {label}
             </Label>
-          ) : null}
-        </View>
-      ))}
+            {count != null ? (
+              <Label
+                style={{ marginLeft: 'auto', fontVariant: ['tabular-nums'], fontSize: 12, color: theme.secondaryLabel }}
+              >
+                {count.toLocaleString()}
+              </Label>
+            ) : null}
+          </View>
+        )
+        return layer && layers ? (
+          <Pressable
+            key={layer}
+            testID={'legend-layer-' + layer}
+            accessibilityRole="switch"
+            accessibilityLabel={label + ' layer' + (count == null ? '' : ', ' + count.toLocaleString())}
+            accessibilityState={{ checked: !hidden }}
+            onPress={() => layers.toggleLayer(layer)}
+            style={({ pressed }) => ({ minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.55 : 1 })}
+          >
+            {content}
+          </Pressable>
+        ) : (
+          <View key={i}>{content}</View>
+        )
+      })}
+      {footer}
     </ScrollView>
+  )
+}
+
+/** Story readers and imported maps share the same expandable map key. */
+export function CompactLegend({
+  testID,
+  label,
+  initiallyExpanded = false,
+  ...rows
+}: React.ComponentProps<typeof LegendRows> & { testID: string; label: string; initiallyExpanded?: boolean }) {
+  const theme = useTheme()
+  const [expanded, setOpen] = useState(initiallyExpanded)
+  const open = useLegendExpansion(expanded)
+  return (
+    <Glass style={{ alignSelf: 'flex-start', maxWidth: '80%', borderRadius: 20 }}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{ flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 8, paddingHorizontal: 14 }}
+      >
+        <SymbolView name={{ ios: 'square.3.layers.3d', android: 'layers' }} size={17} tintColor={theme.label} />
+        <Label style={{ color: theme.label, fontSize: 14, fontWeight: '600' }}>Legend</Label>
+        <SymbolView
+          name={open ? { ios: 'chevron.up', android: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more' }}
+          size={12}
+          tintColor={theme.secondaryLabel}
+        />
+      </Pressable>
+      {open ? <LegendRows {...rows} /> : null}
+    </Glass>
   )
 }
 
@@ -104,12 +192,14 @@ export function MapKey({ w }: { w: Workspace }) {
   const expanded = useLegendExpansion(w.legendMode === 'expanded')
   const c = mapKey(w)
   if (!c || w.inField || !c.bins.length) return null
-  const ramp = c.ends ? c.bins.filter((b) => !b.noData) : c.bins
+  const ramp = c.ends
+    ? c.bins.filter((b) => !b.noData)
+    : c.bins.filter((b) => !('layer' in b && b.layer && w.hidden.includes(b.layer)))
   const endpointStyle = { fontSize: 11, color: theme.label, fontWeight: '500' as const }
   const matrix = w.shown === 'correlate' && w.toolInputs.places[0]?.facts?.lab?.kind === 'correlate'
   const label = ['Map legend', c.title, c.subtitle, ...(c.ends ?? [])].filter(Boolean).join(', ')
   return (
-    <Glass style={{ alignSelf: 'flex-start', minWidth: expanded ? 222 : 154, maxWidth: '96%', borderRadius: 18 }}>
+    <Glass style={{ alignSelf: 'flex-start', maxWidth: '96%', borderRadius: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Pressable
           testID="open-legend"
@@ -121,8 +211,8 @@ export function MapKey({ w }: { w: Workspace }) {
             flexShrink: 1,
             flexGrow: 1,
             minHeight: 44,
-            paddingLeft: 13,
-            paddingVertical: 9,
+            paddingLeft: 11,
+            paddingVertical: 6,
             gap: 4,
             justifyContent: 'center',
           }}
@@ -141,7 +231,7 @@ export function MapKey({ w }: { w: Workspace }) {
             </Label>
           ) : null}
           {!expanded ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               {c.ends ? <Label style={endpointStyle}>{c.ends[0]}</Label> : null}
               {matrix ? (
                 <>
@@ -161,6 +251,7 @@ export function MapKey({ w }: { w: Workspace }) {
                 </>
               ) : !c.ends ? (
                 <>
+                  {!ramp.length ? <Label style={endpointStyle}>All hidden</Label> : null}
                   {ramp.slice(0, 7).map((bin, i) => (
                     <Swatch small key={i} color={bin.color} symbol={bin.symbol} />
                   ))}
@@ -205,7 +296,11 @@ export function MapKey({ w }: { w: Workspace }) {
         </Pressable>
       </View>
       {expanded ? (
-        <LegendRows entries={c.bins} maxHeight={Math.min(244, Math.round(height * (width > height ? 0.25 : 0.31)))} />
+        <LegendRows
+          entries={c.bins}
+          layers={w}
+          maxHeight={Math.min(244, Math.round(height * (width > height ? 0.25 : 0.31)))}
+        />
       ) : null}
     </Glass>
   )
@@ -213,7 +308,7 @@ export function MapKey({ w }: { w: Workspace }) {
 
 export function Legend({ w }: { w: Workspace }) {
   const theme = useTheme()
-  const c = w.colours
+  const c = w.legend
   if (w.shown === 'parcelmap')
     return (
       <FieldGroup.Section title={parcelKey.subtitle}>
@@ -238,24 +333,31 @@ export function Legend({ w }: { w: Workspace }) {
         </FieldGroup.Section>
       ) : null}
       <FieldGroup.Section title={[c.title, c.subtitle].filter(Boolean).join(' · ')}>
-        {c.bins.map(({ label, color, count, symbol, detail }, i) => (
+        {c.bins.map(({ label, color, count, symbol, detail, layer }, i) => (
           <ListItem
             key={i}
-            leading={<Swatch color={color} symbol={symbol} />}
+            onPress={layer ? () => w.toggleLayer(layer) : undefined}
+            leading={
+              layer && w.hidden.includes(layer) ? (
+                <RowIcon name={{ ios: 'eye.slash', android: 'visibility_off' }} tone="muted" />
+              ) : (
+                <Swatch color={color} symbol={symbol} />
+              )
+            }
             trailing={
               <Label style={{ color: theme.label, fontVariant: ['tabular-nums'], fontSize: 16, fontWeight: '500' }}>
                 {count.toLocaleString()}
               </Label>
             }
           >
-            {detail ? label + ' · ' + detail : label}
+            {layer && w.hidden.includes(layer) ? label + ' · Hidden' : detail ? label + ' · ' + detail : label}
           </ListItem>
         ))}
         <FieldGroup.SectionFooter>
           <Text>
             {w.results.length.toLocaleString() +
               (w.results.length === 1 ? ' matching record.' : ' matching records across the map.') +
-              (w.features.points.features.length && !w.individualPoints && (!w.offline || w.offline.tiles)
+              (w.features.points.features.length && !w.individualPoints && (!w.offline || w.downloads.basemap)
                 ? w.foodRings
                   ? ' Rings show the proportion of places in each band. The number counts places.'
                   : w.features.explorer

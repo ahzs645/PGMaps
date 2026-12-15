@@ -10,7 +10,7 @@ import {
 } from '@maplibre/maplibre-react-native'
 import { above } from '../maps/layerOrder'
 import type { countStyle } from '../basemap/styles'
-import { Alert } from 'react-native'
+import { Alert, Linking } from 'react-native'
 import { memo } from 'react'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
 
@@ -21,7 +21,13 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
   function select(feature?: GeoJSON.Feature) {
     if (!feature?.properties) return
     const { title, detail } = featureDetails(entry, feature.properties)
-    Alert.alert(title, detail)
+    const url = feature.properties.url
+    if (l.id === 'records' && typeof url === 'string' && url.startsWith('https://')) {
+      Alert.alert(title, detail, [
+        { text: 'Close', style: 'cancel' },
+        { text: 'Read story', onPress: () => void Linking.openURL(url).catch(() => Alert.alert('Cannot open story')) },
+      ])
+    } else Alert.alert(title, detail)
   }
   const props = {
     beforeId: l.geometry === 'point' ? above.points : above.shapes,
@@ -49,32 +55,39 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
           />,
         ]
       : [
-          geometry !== 'line' ? (
-            <Layer
-              key="area"
-              id={id + '-areas'}
-              type="fill"
-              {...props}
-              paint={
-                { 'fill-color': style.fillColor, 'fill-opacity': style.fillOpacity } as FillLayerSpecification['paint']
-              }
-            />
-          ) : null,
-          style.lineOpacity > 0 ? (
-            <Layer
-              key="line"
-              id={id + '-lines'}
-              type="line"
-              {...props}
-              paint={
-                {
-                  'line-color': style.lineColor,
-                  'line-opacity': style.lineFeatureOpacity ?? style.lineOpacity,
-                  'line-width': style.lineWidth,
-                } as LineLayerSpecification['paint']
-              }
-            />
-          ) : null,
+          ...(geometry !== 'line'
+            ? [
+                <Layer
+                  key="area"
+                  id={id + '-areas'}
+                  type="fill"
+                  {...props}
+                  paint={
+                    {
+                      'fill-color': style.fillColor,
+                      'fill-opacity': style.fillOpacity,
+                    } as FillLayerSpecification['paint']
+                  }
+                />,
+              ]
+            : []),
+          ...(style.lineOpacity > 0
+            ? [
+                <Layer
+                  key="line"
+                  id={id + '-lines'}
+                  type="line"
+                  {...props}
+                  paint={
+                    {
+                      'line-color': style.lineColor,
+                      'line-opacity': style.lineFeatureOpacity ?? style.lineOpacity,
+                      'line-width': style.lineWidth,
+                    } as LineLayerSpecification['paint']
+                  }
+                />,
+              ]
+            : []),
         ]
   if (entry.raster) {
     const { opacity, ...tiles } = entry.raster

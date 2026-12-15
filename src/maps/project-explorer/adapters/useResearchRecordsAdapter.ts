@@ -1,3 +1,4 @@
+import { researchMap } from './researchMap'
 import { filterResearchRecords, summarizeResearchDecades } from './filterResearchRecords'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -5,7 +6,6 @@ import { fetchJson } from '@/lib/fetchJson'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
 import type {
-  ExplorerLocationFeatureProperties,
   ResearchRecord,
   ResearchRecordsLocation,
   ResearchRecordsOverview,
@@ -31,10 +31,6 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null)
   const [locationFilterId, setLocationFilterId] = useState<string | null>(null)
   const [excludedLocationIds, setExcludedLocationIds] = useState<Set<string>>(new Set())
-  const resourceTypeColors = useMemo(
-    () => Object.fromEntries(config.data.categories.map((type) => [type.id, type.color])),
-    [config.data.categories],
-  )
   const resourceTypeLabels = useMemo(
     () => Object.fromEntries(config.data.categories.map((type) => [type.id, type.label])),
     [config.data.categories],
@@ -107,72 +103,10 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
     [matchingSubmissions, effectiveDecade],
   )
 
-  const regionalOnlySubmissions = useMemo(
-    () =>
-      filteredSubmissions.filter(
-        (submission) =>
-          submission.locationIds.length > 0 &&
-          submission.locationIds.every((locationId) => regionalLocationIds.has(locationId)),
-      ),
-    [filteredSubmissions, regionalLocationIds],
+  const { filteredLocations, locationGeoJSON, regionalOnlySubmissions, resourceTypeColors } = useMemo(
+    () => researchMap(filteredSubmissions, locations, regionalLocationIds, config.data.categories),
+    [config.data.categories, filteredSubmissions, locations, regionalLocationIds],
   )
-
-  const locationStatsMap = useMemo(() => {
-    const stats = new Map<string, { count: number; resourceTypes: Record<string, number> }>()
-    for (const submission of filteredSubmissions) {
-      for (const locationId of submission.locationIds) {
-        const current = stats.get(locationId) ?? { count: 0, resourceTypes: {} }
-        current.count += 1
-        current.resourceTypes[submission.resourceTypeMain] =
-          (current.resourceTypes[submission.resourceTypeMain] ?? 0) + 1
-        stats.set(locationId, current)
-      }
-    }
-    return stats
-  }, [filteredSubmissions])
-
-  const filteredLocations = useMemo(
-    () =>
-      locations
-        .filter((location) => !regionalLocationIds.has(location.id))
-        .map((location) => ({
-          ...location,
-          filteredCount: locationStatsMap.get(location.id)?.count ?? 0,
-          filteredResourceTypes: locationStatsMap.get(location.id)?.resourceTypes ?? {},
-        }))
-        .filter((location) => location.filteredCount > 0)
-        .sort((a, b) => b.filteredCount - a.filteredCount),
-    [locationStatsMap, locations, regionalLocationIds],
-  )
-
-  const locationGeoJSON = useMemo((): GeoJSON.FeatureCollection<GeoJSON.Point, ExplorerLocationFeatureProperties> => {
-    const maxCount = Math.max(1, ...filteredLocations.map((location) => location.filteredCount))
-    return {
-      type: 'FeatureCollection',
-      features: filteredLocations
-        .filter((location) => location.coordinates)
-        .map((location) => {
-          const dominantType =
-            Object.entries(location.filteredResourceTypes).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'other'
-          return {
-            type: 'Feature',
-            geometry: {
-              type: 'Point',
-              coordinates: [location.coordinates!.lon, location.coordinates!.lat],
-            },
-            properties: {
-              id: location.id,
-              name: location.name,
-              count: location.filteredCount,
-              color: resourceTypeColors[dominantType] ?? resourceTypeColors.other ?? '#94a3b8',
-              radius: 6 + Math.sqrt(location.filteredCount / maxCount) * 20,
-              dominantType,
-              bandCounts: config.data.categories.map((category) => location.filteredResourceTypes[category.id] ?? 0),
-            },
-          }
-        }),
-    }
-  }, [config.data.categories, filteredLocations, resourceTypeColors])
 
   const filteredStats = useMemo(() => {
     const typeBreakdown = new Map<string, number>()

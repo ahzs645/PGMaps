@@ -7,6 +7,7 @@ import {
 } from '@pgmaps/geo-toolkit/index-lab/scoring'
 import { normalizeWithMethod as normalizeWithIndexMethod } from '@pgmaps/geo-toolkit/index-lab/scoring'
 export { clampScore, normalizeMetric } from '@pgmaps/geo-toolkit/index-lab/scoring'
+import { CLIMATE_HEALTH_CATEGORIES, CLIMATE_HEALTH_CATEGORY_BY_METRIC } from '../constants/climateHealthMetrics'
 import {
   SCORE_ACCESS_THRESHOLD_METRICS,
   SCORE_METRICS,
@@ -208,8 +209,17 @@ function indexCalculations(
   const metricKeys = metrics.map((metric) => metric.key)
   const { normalization } = settings
   const prepared =
-    prepareAll || normalization === 'percentile' || normalization === 'zScore'
+    prepareAll ||
+    normalization === 'percentile' ||
+    normalization === 'zScore' ||
+    settings.aggregation === 'climateHealthCategories'
       ? normalizedRows(rows, metricKeys, metricValueLists, metricRanges, normalization)
+      : null
+  // The climate-health index standardizes each category's score over every region before it
+  // weights them, so it is worked out for the whole set here and only read per region below.
+  const climateHealthScores =
+    settings.aggregation === 'climateHealthCategories' && prepared
+      ? climateHealthIndexScores(rows, (row) => prepared.get(row) ?? row.metrics, weights, settings.climateHealth)
       : null
   // A metric with no weight adds a contribution of +0 and takes no part in the product, the
   // coverage share or (but under access threshold, which may read every access metric) the
@@ -231,8 +241,9 @@ function indexCalculations(
       : metricRanges,
     metricValueLists,
     hasCoverage: (row, key) => metricHasCoverage(key, row.counts),
-    aggregate:
-      settings.aggregation === 'accessThreshold' || settings.aggregation === 'cumulativeBurden'
+    aggregate: climateHealthScores
+      ? ({ row }) => climateHealthScores.get(row) ?? 0
+      : settings.aggregation === 'accessThreshold' || settings.aggregation === 'cumulativeBurden'
         ? ({ row, normalizedMetrics }) => {
             const fullNormalizedMetrics = { ...createMetricValueMap(0), ...normalizedMetrics }
             return settings.aggregation === 'accessThreshold'
@@ -367,6 +378,60 @@ function weightedAverage(values: Array<{ value: number; weight: number }>): numb
   const totalWeight = values.reduce((sum, item) => sum + item.weight, 0)
   if (totalWeight <= 0) return 0
   return values.reduce((sum, item) => sum + item.value * item.weight, 0) / totalWeight
+}
+
+/**
+ * The climate-health vulnerability index of every region, as the VCH/Fraser Health report built it:
+ * each category's score is the weighted mean of its indicators (already normalized; a negative
+ * weight reads an indicator the other way), standardized over the regions with data, and the index
+ * is the categories' weighted sum. A region's score is its mid-rank percentile among those regions,
+ * so 0.2, 0.4, 0.6 and 0.8 are the report's quintile breaks. Regions without the data score 0.
+ */
+export function climateHealthIndexScores(
+  rows: readonly RegionMetricRow[],
+  normalizedOf: (row: RegionMetricRow) => ScoreMetricValueMap,
+  weights: ScoreMetricWeightMap,
+  settings: ScoreMethodSettings['climateHealth'],
+): Map<RegionMetricRow, number> {
+  const scores = new Map<RegionMetricRow, number>(rows.map((row) => [row, 0]))
+  const covered = rows.filter((row) => row.counts.climateHealthJoinedCount > 0)
+  const categories = CLIMATE_HEALTH_CATEGORIES.map((category) => ({
+    category,
+    weight: Math.max(0, settings.categoryWeights[category] ?? 0),
+    terms: [...CLIMATE_HEALTH_CATEGORY_BY_METRIC]
+      .filter(([key, entry]) => entry === category && (weights[key] ?? 0) !== 0)
+      .map(([key]) => ({ key, weight: weights[key] })),
+  })).filter((entry) => entry.weight > 0 && entry.terms.length > 0)
+  const totalCategoryWeight = categories.reduce((sum, entry) => sum + entry.weight, 0)
+  if (!covered.length || totalCategoryWeight <= 0) return scores
+
+  const combined = new Map<RegionMetricRow, number>(covered.map((row) => [row, 0]))
+  for (const { weight: categoryWeight, terms } of categories) {
+    const termWeight = terms.reduce((sum, term) => sum + Math.abs(term.weight), 0)
+    const raw = covered.map((row) => {
+      const values = normalizedOf(row)
+      return (
+        terms.reduce((sum, term) => {
+          const value = Number.isFinite(values[term.key]) ? values[term.key] : 0.5
+          return sum + Math.abs(term.weight) * (term.weight >= 0 ? value : 1 - value)
+        }, 0) / termWeight
+      )
+    })
+    const mean = raw.reduce((sum, value) => sum + value, 0) / raw.length
+    const spread = Math.sqrt(raw.reduce((sum, value) => sum + (value - mean) ** 2, 0) / raw.length)
+    covered.forEach((row, index) => {
+      const z = spread > 0 ? (raw[index] - mean) / spread : 0
+      combined.set(row, combined.get(row)! + (categoryWeight / totalCategoryWeight) * z)
+    })
+  }
+
+  const sorted = [...combined.values()].sort((a, b) => a - b)
+  for (const [row, value] of combined) {
+    const below = lowerBound(sorted, value)
+    const equal = lowerBound(sorted, value, true) - below
+    scores.set(row, (below + equal / 2) / sorted.length)
+  }
+  return scores
 }
 
 function calculateCumulativeBurden(normalizedMetrics: ScoreMetricValueMap, weights: ScoreMetricWeightMap): number {

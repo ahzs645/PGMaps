@@ -7,33 +7,36 @@ appId: com.pgmaps.mobile.dev
     visible: Map table
     timeout: 30000
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: Find a map
+    id: map-tab-maps
+- assertVisible: Search maps
 - waitForAnimationToEnd
 - takeScreenshot: current
 - tapOn: Map options
-- tapOn: Download area
-- assertVisible: Data and basemap
+- tapOn: Download data
+- assertVisible: Entire dataset
+- tapOn:
+    id: data-coverage
+- tapOn: Current view
 - waitForAnimationToEnd
 - takeScreenshot: config
 - tapOn:
     id: preview-download
 - assertVisible: Pan and zoom to select the area
 - waitForAnimationToEnd
-- assertVisible: 'Estimated size .*'
+- assertVisible: 'Data size .*'
 - takeScreenshot: before
 - doubleTapOn:
     point: 50%,41%
 - waitForAnimationToEnd
-- assertVisible: 'Estimated size .*'
+- assertVisible: 'Data size .*'
 - takeScreenshot: closer
 - swipe:
     start: 34%,35%
     end: 74%,63%
     duration: 650
 - waitForAnimationToEnd
-- assertVisible: 'Estimated size .*'
-- assertVisible: '.*records.*tiles.*'
+- assertVisible: 'Data size .*'
+- assertVisible: '.*records.*'
 - takeScreenshot: after
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd
@@ -43,8 +46,8 @@ appId: com.pgmaps.mobile.dev
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd
 - tapOn: Cancel
-- assertVisible: Data and basemap
+- assertVisible: Current view
 - tapOn: Close
-- assertVisible: Find a map
+- assertVisible: Search maps
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore

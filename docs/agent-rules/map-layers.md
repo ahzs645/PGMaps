@@ -4,6 +4,16 @@
 
 ## Map layer loading
 
+- In Field, omit missing layers from arrays inside MapLibre sources. MapLibre 11 removes empty direct children but still calls React’s `cloneElement` on nested entries. A `null` outline for parking or an unrated trail crashes the whole map.
+
+- Mini map chart drags update only the marker. Resolve the selected trail by ID and layer from the local archive once, measure along its vertices and keep clipped fragments off the chart. Parking symbols use packaged coordinates for actions so the tap offset cannot move a destination.
+
+- Keep the source palette alongside terrain when building a Mini map. Web and Field use the same zoom expressions for trail widths and label colours. Switch ratings in place so the local tiles, selection and camera survive a change.
+
+- Mini map hiking colours use the same recorded direction for lines and labels. For a package with embedded terrain, style the numeric `hike_m2` tile property directly so the first view needs no feature ID list. Older packages can gain an estimated profile on selection. Change their paint by feature ID in place. Never request terrain for all the lines in a viewport or use the rounded weather point as a route.
+
+- Mini map ZIPs use one local vector source per map. Keep line labels, selection and strokes on that source. Give each source layer a stable highlight ID. Reusing the same ID for line and point highlights can leave stale paint bindings when the camera moves. Change layer visibility in place so other layers and their tile cache survive a toggle. Search the package index, since rendered tiles omit hidden and offscreen features. Keep tile addresses local to the validated archive and display credits as plain text so a file cannot supply HTML or network requests.
+
 - Keep the Food Safety ring image cache mounted above the conditional dataset layers while switching between Explore and Field. Re-register the cached images when the style changes so the coloured wedges return with the counts.
 - Keep Food Safety ring centres and counts in the native circle and text layers. Their contrast follows the basemap, which can be different from the phone's appearance. Baking a centre into the cached wedge image would keep the earlier colour after a style change.
 

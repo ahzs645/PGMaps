@@ -56,9 +56,15 @@ export function useMapPresentation(
   const minimized = peek && override === 'strip'
   // The native toolbar sits below the grabber. Leave equal room under its controls.
   const stripHeight = 78
-  const sideWidth = storyPane || (split && (isTable || panel === 'detail' || panel === 'matches') ? available : 0)
+  const sideWidth =
+    storyPane || (split && (isTable || panel === 'search' || panel === 'detail' || panel === 'matches') ? available : 0)
   const preview =
-    isTable || panel === 'detail' || panel === 'matches' || panel === 'legend' || (panel === 'tool' && toolPreview)
+    isTable ||
+    panel === 'search' ||
+    panel === 'detail' ||
+    panel === 'matches' ||
+    panel === 'legend' ||
+    (panel === 'tool' && toolPreview)
   const aboveSheet = preview && (!isTable || tableUsesSheet) && height > width
   const top = minimized
     ? height - stripHeight - safe.bottom
@@ -123,10 +129,10 @@ export function useMapPresentation(
           minimized,
           exploring,
           area,
-          focusArea: (area: MapCamera) => {
+          focusArea: (area: MapCamera, position: 'half' | 'peek' = 'peek') => {
             exploring.current = false
             setPosition({ chapter, area })
-            if (peek) choose('peek')
+            if (peek) choose(position)
           },
           go,
           headline,

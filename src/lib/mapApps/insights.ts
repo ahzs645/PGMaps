@@ -44,6 +44,7 @@ export type ToolData = {
     weights?: { label: string; value: number }[]
     source: string
     metrics: string[]
+    resources?: Pick<import('../projectTypes').ProjectPackage, 'details' | 'links' | 'owner' | 'status' | 'files'>
   }
   charger?: { access?: string; connectors: string[]; fast: number | null; level2: number | null }
   day?: string

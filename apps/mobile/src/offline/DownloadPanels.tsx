@@ -11,21 +11,53 @@ import { ONLINE_STYLE_CREDIT } from '../basemap/styles'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Supporting } from '../components/native/Supporting'
 import type { Workspace } from '../maps/useMapWorkspace'
-import { useBasemapArea } from './BasemapArea'
+import { useDownloadArea } from './BasemapArea'
 import { sizePreview } from './estimate'
-import { MAX_BYTES, MAX_TILES, canDownloadArea, sizeLabel, type Detail, type Selection } from './area'
+import {
+  MAX_BYTES,
+  MAX_TILES,
+  firstZoom,
+  canDownloadArea,
+  supportsAreaData,
+  sizeLabel,
+  type Detail,
+  type Selection,
+} from './area'
 
-export type DownloadActionProps = Pick<Workspace, 'offline' | 'inField' | 'app' | 'returnOnline' | 'prepare'>
+export type DownloadActionProps = Pick<
+  Workspace,
+  'offline' | 'inField' | 'app' | 'returnOnline' | 'prepare' | 'prepareMap'
+>
 export function DownloadAction({ w }: { w: DownloadActionProps }) {
-  if (!w.inField && !w.offline && !canDownloadArea(w.app.id)) return null
+  const mode = w.app.id
   return w.offline ? (
     <ListItem leading={<RowIcon name={ROW_ICONS.online} />} onPress={w.returnOnline}>
       Return to online map
     </ListItem>
   ) : (
-    <ListItem testID="download-area" leading={<RowIcon name={ROW_ICONS.update} />} onPress={w.prepare}>
-      Download current area
-    </ListItem>
+    <>
+      {!w.inField && canDownloadArea(mode) && supportsAreaData(mode) ? (
+        <ListItem
+          testID="download-data"
+          leading={<RowIcon name={ROW_ICONS.update} />}
+          onPress={() => w.prepareMap(mode)}
+        >
+          Download data
+        </ListItem>
+      ) : null}
+      <ListItem
+        testID="download-basemap"
+        leading={<RowIcon name={ROW_ICONS.place} />}
+        onPress={() => w.prepareMap('explorer', true)}
+      >
+        Download basemap
+      </ListItem>
+      {!w.inField && supportsAreaData(mode) ? (
+        <ListItem testID="download-area" leading={<RowIcon name={ROW_ICONS.offline} />} onPress={w.prepare}>
+          Download current area
+        </ListItem>
+      ) : null}
+    </>
   )
 }
 
@@ -59,7 +91,12 @@ export function TransferStatus({ w, name }: { w: Workspace; name?: string }) {
 }
 
 function useCataloguePreview({ catalogueRequest: request, toolInputs: { currentView } }: Workspace) {
-  const [preview, setPreview] = useState<{ selection?: Selection; records?: Dataset['places']; error?: string }>({})
+  const [preview, setPreview] = useState<{
+    selection?: Selection
+    records?: Dataset['places']
+    noView?: boolean
+    error?: string
+  }>({})
   const [attempt, retry] = useState(0)
   useEffect(() => {
     if (!request) return
@@ -67,8 +104,8 @@ function useCataloguePreview({ catalogueRequest: request, toolInputs: { currentV
     const signal = controller.signal
     async function prepare() {
       if (!request) return
-      const view = await currentView()
-      if (!view || signal.aborted) throw Error('Wait for the map to open.')
+      const view = await currentView()?.catch(() => undefined)
+      if (signal.aborted) return
       return catalogueSelection(view, request, signal, readDataset)
     }
     void prepare().then(
@@ -95,13 +132,30 @@ export function useDownloadForm(w: Workspace) {
   const name = useNativeState('')
   const [label, setLabel] = useState('')
   const selection = request ? preview.selection : w.panel === 'download' ? w.selection : undefined
-  const candidates = request ? preview.records : w.areaRecords
+  const [useAll, setUseAll] = useState(false)
+  const filtered = !!request?.unfiltered && !useAll
+  const candidates = request ? (useAll && request.unfiltered ? request.unfiltered : preview.records) : w.areaRecords
   const hasData = !!selection?.places.length || !!candidates?.length
-  const kind = hasData ? (choice ?? (selection?.toolName ? 'data' : 'both')) : 'map'
-  const coverage = useBasemapArea(w, selection, kind, preferred)
+  const kind = request
+    ? request.basemapOnly
+      ? 'map'
+      : 'data'
+    : hasData
+      ? (choice ?? (selection?.toolName ? 'data' : 'both'))
+      : 'map'
+  const coverage = useDownloadArea(
+    w,
+    selection,
+    kind,
+    preferred,
+    request ? candidates : undefined,
+    filtered,
+    preview.noView,
+  )
   useEffect(() => {
     if (!selection) {
       setKind(undefined)
+      setUseAll(false)
       setZoom(undefined)
       name.set('')
       setLabel('')
@@ -119,7 +173,7 @@ export function useDownloadForm(w: Workspace) {
             </>
           ) : (
             <>
-              <Text>Checking the current area…</Text>
+              <Text>{request.basemapOnly ? 'Preparing basemap…' : 'Checking map records…'}</Text>
               <Progress />
             </>
           )}
@@ -132,11 +186,11 @@ export function useDownloadForm(w: Workspace) {
   const { start, progress } = w.downloads
   const defaultName = (s: Selection) =>
     s.toolName ??
-    (w.inField && !request ? 'Field' : mapApp(s.mode).title) +
+    (kind === 'map' ? 'Basemap' : w.inField && !request ? 'Field' : mapApp(s.mode).title) +
       ' · ' +
       (s.coverage ?? s.camera.lat.toFixed(3) + ', ' + s.camera.lng.toFixed(3))
-  const title = defaultName(s)
-  const records = kind === 'map' ? 0 : s.places.length
+  const title = coverage.incomplete ? 'Name this download' : defaultName(s)
+  const records = kind === 'map' || coverage.incomplete ? 0 : s.places.length
   const project = s.mode === 'projects' ? storedMap(s.places[0]) : undefined
   const size =
     coverage.incomplete || count > MAX_TILES || (!records && !count)
@@ -157,6 +211,7 @@ export function useDownloadForm(w: Workspace) {
     .filter(Boolean)
     .join(' · ')
   async function download(selected: Selection, detail?: Detail) {
+    if (coverage.incomplete || (kind !== 'map' && (!selected.places.length || selected.reason))) return
     w.previewFrame()
     if (
       await start({
@@ -184,18 +239,27 @@ export function useDownloadForm(w: Workspace) {
       label: 'Download',
       onPress: () => download(s, kind === 'data' ? undefined : zoom),
       disabled:
-        coverage.incomplete || (size?.records ?? 0) > MAX_BYTES || count > MAX_TILES || (kind !== 'map' && !records),
+        coverage.incomplete ||
+        (size?.records ?? 0) > MAX_BYTES ||
+        count > MAX_TILES ||
+        (kind !== 'map' && (!records || !!s.reason)),
     },
     content: (
       <>
         <FieldGroup.Section
           title={
-            s.mode === 'projects' && s.toolName ? s.places[0]?.title : request ? mapApp(s.mode).title : 'Area name'
+            s.mode === 'projects' && s.toolName
+              ? s.places[0]?.title
+              : request?.basemapOnly
+                ? 'Basemap'
+                : request
+                  ? mapApp(s.mode).title
+                  : 'Area name'
           }
         >
           <TextInput
             testID="area-name"
-            accessibilityLabel="Area name"
+            accessibilityLabel="Download name"
             returnKeyType="done"
             value={name}
             onChangeText={setLabel}
@@ -203,7 +267,10 @@ export function useDownloadForm(w: Workspace) {
             placeholder={title}
           />
           <FieldGroup.SectionFooter>
-            <Text>{[size?.label, summary, s.coverage].filter(Boolean).join(' · ')}</Text>
+            {!coverage.incomplete ? (
+              <Text>{[size?.label, summary, s.coverage].filter(Boolean).join(' · ')}</Text>
+            ) : null}
+            {!coverage.incomplete && request && s.reason ? <Text>{s.reason}</Text> : null}
             {size && size.bytes > MAX_BYTES ? (
               <Text>
                 {size.records > MAX_BYTES
@@ -213,7 +280,20 @@ export function useDownloadForm(w: Workspace) {
             ) : null}
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>
-        {!coverage.incomplete && !(s.toolName && kind === 'data') ? (
+        {request?.unfiltered ? (
+          <FieldGroup.Section title="Records">
+            <Picker
+              accessibilityLabel="Records"
+              selectedValue={useAll ? 'all' : 'filtered'}
+              onValueChange={(value) => setUseAll(value === 'all')}
+            >
+              <Picker.Item label={'Current filters · ' + preview.records?.length.toLocaleString()} value="filtered" />
+              <Picker.Item label={'All records · ' + request.unfiltered.length.toLocaleString()} value="all" />
+            </Picker>
+          </FieldGroup.Section>
+        ) : null}
+        {request ? coverage.content : null}
+        {!coverage.incomplete && !coverage.fixed && !(s.toolName && kind === 'data') ? (
           <FieldGroup.Section>
             <ListItem
               testID="preview-download"
@@ -224,60 +304,79 @@ export function useDownloadForm(w: Workspace) {
             </ListItem>
           </FieldGroup.Section>
         ) : null}
-        <FieldGroup.Section title="Include">
-          {hasData ? (
-            <Picker selectedValue={kind} onValueChange={setKind}>
-              <Picker.Item label="Data and basemap" value="both" />
-              <Picker.Item label="Data only" value="data" />
-              {!s.toolName ? <Picker.Item label="Basemap only" value="map" /> : null}
-            </Picker>
-          ) : (
-            <Text>Basemap only</Text>
-          )}
-          {project ? (
-            <ListItem
-              leading={<RowIcon name={ROW_ICONS.place} />}
-              supportingText={
-                <Supporting>
-                  {kind === 'data'
-                    ? 'Interactive layers on a plain background'
-                    : 'Interactive layers with streets and labels'}
-                </Supporting>
-              }
-            >
-              {project.title}
-            </ListItem>
-          ) : kind !== 'map' && s.note ? (
-            <Text>{s.note}</Text>
-          ) : null}
-          <FieldGroup.SectionFooter>
-            <Text>
-              {project
-                ? 'Saved copies stay as downloaded. Media and streaming tiles need a connection.'
-                : s.toolName
-                  ? 'Includes the selected tool data even outside this view. Snapshots do not update automatically.'
-                  : s.reason ||
-                    (kind === 'data'
-                      ? 'Search and view matching records on a plain background.'
-                      : kind === 'map'
-                        ? 'Only the street map and its labels will be saved.'
-                        : 'Includes filtered records whose bounds overlap this area. Snapshots do not update automatically.')}
-            </Text>
-          </FieldGroup.SectionFooter>
-        </FieldGroup.Section>
-        {coverage.content}
+        {request ? (
+          kind === 'data' ? (
+            <FieldGroup.Section>
+              {s.note ? <Text>{s.note}</Text> : null}
+              <Text>Includes map records and details. Saved basemaps are shared across maps.</Text>
+            </FieldGroup.Section>
+          ) : null
+        ) : (
+          <>
+            <FieldGroup.Section title="Include">
+              {hasData ? (
+                <Picker selectedValue={kind} onValueChange={setKind}>
+                  <Picker.Item label="Data and basemap" value="both" />
+                  <Picker.Item label="Data only" value="data" />
+                  {!s.toolName ? <Picker.Item label="Basemap only" value="map" /> : null}
+                </Picker>
+              ) : (
+                <Text>Basemap only</Text>
+              )}
+              {project ? (
+                <ListItem
+                  leading={<RowIcon name={ROW_ICONS.place} />}
+                  supportingText={
+                    <Supporting>
+                      {kind === 'data'
+                        ? 'Interactive layers on a plain background'
+                        : 'Interactive layers with streets and labels'}
+                    </Supporting>
+                  }
+                >
+                  {project.title}
+                </ListItem>
+              ) : kind !== 'map' && s.note ? (
+                <Text>{s.note}</Text>
+              ) : null}
+              <FieldGroup.SectionFooter>
+                <Text>
+                  {project
+                    ? 'Saved copies stay as downloaded. Media and streaming tiles need a connection.'
+                    : s.toolName
+                      ? 'Includes the selected tool data even outside this view. Snapshots do not update automatically.'
+                      : s.reason ||
+                        (kind === 'data'
+                          ? 'Search and view matching records. Saved basemaps can be reused.'
+                          : kind === 'map'
+                            ? 'Only the street map and its labels will be saved.'
+                            : 'Includes filtered records whose bounds overlap this area. Snapshots do not update automatically.')}
+                </Text>
+              </FieldGroup.SectionFooter>
+            </FieldGroup.Section>
+            {coverage.content}
+          </>
+        )}
         {count ? (
           <FieldGroup.Section title="Basemap detail">
-            <Picker selectedValue={zoom} onValueChange={setZoom}>
-              <Picker.Item label="Regional" value={9} />
-              <Picker.Item label="Overview" value={12} />
-              <Picker.Item label="Streets" value={14} />
-            </Picker>
+            {coverage.fixed ? (
+              <Text>BC overview</Text>
+            ) : (
+              <Picker selectedValue={zoom} onValueChange={setZoom}>
+                <Picker.Item label="Regional" value={9} />
+                <Picker.Item label="Overview" value={12} />
+                <Picker.Item label="Streets" value={14} />
+              </Picker>
+            )}
             <FieldGroup.SectionFooter>
               <Text>
-                {'Zoom 6–' +
+                {'Zoom ' +
+                  firstZoom(zoom) +
+                  '–' +
                   zoom +
-                  (zoom !== 14 && preferred === undefined ? ' · Reduced detail to stay within the tile limit.' : '')}
+                  (!coverage.fixed && zoom !== 14 && preferred === undefined
+                    ? ' · Reduced detail to stay within the tile limit.'
+                    : '')}
               </Text>
               <Text>{ONLINE_STYLE_CREDIT}</Text>
             </FieldGroup.SectionFooter>

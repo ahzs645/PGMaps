@@ -1,5 +1,9 @@
-import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
-import { regions, referenceLevels, type AreaLevel } from '@/lib/mapApps/boundaries'
+import { useState } from 'react'
+import { Alert, Keyboard, Linking } from 'react-native'
+import { site } from './source'
+import { Supporting } from '../components/native/Supporting'
+import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
+import { boundaryDirectory, regions, referenceLevels, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { openingViews } from '@/lib/mapApps/defaults'
 import { boundaryLabel } from '@/lib/mapApps/legend'
 import { cameraFor } from '@/lib/mapApps/places'
@@ -7,7 +11,81 @@ import { Choose } from '../tools/controls'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import type { Workspace } from './useMapWorkspace'
 
-export function BoundaryControls({ w }: { w: Workspace }) {
+function BoundaryDirectory({
+  choices,
+  selected,
+  select,
+}: {
+  choices: readonly AreaLevel[]
+  selected?: AreaLevel
+  select: (level: AreaLevel) => void
+}) {
+  const [query, setQuery] = useState('')
+  const text = useNativeState('')
+  const term = query.trim().toLowerCase()
+  const matches = boundaryDirectory.filter(({ source, value, label, coverage }) =>
+    [source.group, source.label, label, value, coverage].join(' ').toLowerCase().includes(term),
+  )
+  const groups = [...new Set(matches.map(({ source }) => source.group))]
+  return (
+    <>
+      <FieldGroup.Section>
+        <TextInput
+          value={text}
+          placeholder="Search boundary types"
+          accessibilityLabel="Search boundary types"
+          autoCorrect={false}
+          returnKeyType="done"
+          onChangeText={setQuery}
+        />
+        <ListItem
+          leading={<RowIcon name={ROW_ICONS.online} />}
+          onPress={() =>
+            void Linking.openURL(site + '/dev/boundaries').catch(() => Alert.alert('Cannot open the boundary explorer'))
+          }
+        >
+          Open web boundary explorer
+        </ListItem>
+        <FieldGroup.SectionFooter>
+          <Text>
+            {matches.length
+              ? 'Select a type available on this map, then find an area by name or code.'
+              : 'No matching boundary types.'}
+          </Text>
+        </FieldGroup.SectionFooter>
+      </FieldGroup.Section>
+      {groups.map((group) => (
+        <FieldGroup.Section title={group} key={group}>
+          {matches
+            .filter((row) => row.source.group === group)
+            .map(({ source, value, label, level, coverage }) => {
+              const available = level && choices.includes(level)
+              const name = source.value === 'namedWatershed' ? source.label + ' · ' + label : label
+              return available && level ? (
+                <ListItem
+                  key={value}
+                  testID={'boundary-' + value}
+                  supportingText={<Supporting>{coverage!}</Supporting>}
+                  trailing={selected === level ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
+                  onPress={() => {
+                    Keyboard.dismiss()
+                    select(level)
+                  }}
+                >
+                  {name}
+                </ListItem>
+              ) : (
+                <Text key={value}>{name + (level ? ' · Other maps' : ' · Web only')}</Text>
+              )
+            })}
+        </FieldGroup.Section>
+      ))}
+    </>
+  )
+}
+
+export function BoundaryControls({ w, onBrowse }: { w: Workspace; onBrowse?: () => void }) {
+  const [browse, setBrowse] = useState(false)
   if (w.inField) return null
   const { reference, level, displayed, options, select } = w.boundary
   const measured = !!options
@@ -23,6 +101,23 @@ export function BoundaryControls({ w }: { w: Workspace }) {
   const counts = reference.overlay?.max
   const label = boundaryLabel(w.app.id, active ?? (w.offline && w.app.id === 'canue' ? 'da' : undefined))
   if (w.offline && !w.features.areas) return null
+  if (browse && !w.offline)
+    return (
+      <>
+        <FieldGroup.Section title="All boundaries">
+          <ListItem onPress={() => setBrowse(false)}>Close boundary list</ListItem>
+        </FieldGroup.Section>
+        <BoundaryDirectory
+          choices={choices}
+          selected={requested}
+          select={(next) => {
+            if (measured) select(next)
+            else reference.select(next)
+            setBrowse(false)
+          }}
+        />
+      </>
+    )
   return (
     <>
       <FieldGroup.Section title={measured ? 'Boundaries' : 'Reference boundaries'}>
@@ -45,6 +140,18 @@ export function BoundaryControls({ w }: { w: Workspace }) {
             ))}
           </Picker>
         )}
+        {!w.offline ? (
+          <ListItem
+            testID="all-boundaries"
+            leading={<RowIcon name={ROW_ICONS.search} />}
+            onPress={() => {
+              setBrowse(true)
+              onBrowse?.()
+            }}
+          >
+            All boundaries
+          </ListItem>
+        ) : null}
         {w.features.areas && !w.features.drought ? (
           <ListItem
             testID="toggle-boundaries"
@@ -87,7 +194,7 @@ export function BoundaryControls({ w }: { w: Workspace }) {
             if (!reader) return w.fitResults([p])
             const camera = p.geometry && cameraFor(p.geometry)
             if (camera) {
-              reader.focusArea(camera)
+              reader.focusArea(camera, w.selected?.facts?.story ? 'peek' : 'half')
               w.toolInputs.preview(camera)
             }
           }}
