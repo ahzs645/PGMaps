@@ -5,6 +5,7 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@/components/map/TrailProfile": ["../../src/components/map/TrailProfile.tsx"],
       "@pgmaps/geo-toolkit/map-scale": ["../../packages/geo-toolkit/src/map/map-scale.ts"],
       "@pgmaps/geo-toolkit/export": ["../../packages/geo-toolkit/src/export/csv.ts"],
       "@pgmaps/geo-toolkit/scales/color": ["../../packages/geo-toolkit/src/scales/color.ts"],
