@@ -30,8 +30,10 @@ import { ScoreBuilderSidebar } from './components/ScoreBuilderSidebar'
 import { ScoreBuilderWalkabilitySurfacePanel } from './components/ScoreBuilderWalkabilitySurfacePanel'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
 import { RelativeLensControl } from './components/RelativeLensControl'
+import { useCommutingData } from './hooks/useCommutingData'
 import { useRelativeLens } from './hooks/useRelativeLens'
-import type { RelativeLensMode } from './lib/relativeLens'
+import { COMMUTE_LEVELS } from './lib/commuteLens'
+import { isCommuteMode, type RelativeLensMode } from './lib/relativeLens'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useScoreBuilderDatasets } from './hooks/useScoreBuilderDatasets'
 import { useScoreBuilderMapColors } from './hooks/useScoreBuilderMapColors'
@@ -356,11 +358,17 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     !state.correlateMode &&
     !spatial.clusterShown &&
     !sb.showWalkabilitySourceSurface
+  // Commuting flows are per census subdivision: offered where the regions map to one.
+  const commuteAvailable = COMMUTE_LEVELS.has(results.scoredRegions[0]?.region.level ?? '')
+  const effectiveLensMode =
+    !relativeLensAvailable || (isCommuteMode(relativeLensMode) && !commuteAvailable) ? 'off' : relativeLensMode
+  const commuting = useCommutingData(isCommuteMode(effectiveLensMode))
   const lens = useRelativeLens({
-    mode: relativeLensAvailable ? relativeLensMode : 'off',
+    mode: effectiveLensMode,
     regions: results.scoredRegions,
     weights: state.weights,
     pinnedId: state.selectedRegionId,
+    commuting: commuting.data,
   })
   const relativeLens = useMemo(
     () => (lens.classes ? { featureState: lens.featureState, classes: lens.classes } : null),
@@ -1047,9 +1055,12 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
 
                   {relativeLensAvailable && (
                     <RelativeLensControl
-                      mode={relativeLensMode}
+                      mode={effectiveLensMode}
                       onModeChange={setRelativeLensMode}
                       classes={lens.classes}
+                      commuteAvailable={commuteAvailable}
+                      commuteFocus={lens.commuteFocus}
+                      commuteStatus={commuting.loading ? 'loading' : commuting.missing ? 'missing' : 'ready'}
                       activeName={lens.activeRegion?.region.name ?? null}
                       pinned={lens.pinned}
                       isDesktop={isDesktop}
@@ -1144,29 +1155,32 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                     />
                   )}
 
-                  <ScoreBuilderMapLegend
-                    correlateMode={state.correlateMode}
-                    correlateMetricX={state.correlateMetricX}
-                    correlateMetricY={state.correlateMetricY}
-                    correlateVisStyle={state.correlateVisStyle}
-                    correlationResult={correlationResult}
-                    densityMode={state.densityMode}
-                    densityMetric={state.densityMetric}
-                    densityRange={metricRanges[state.densityMetric]}
-                    showWalkabilitySourceSurface={sb.showWalkabilitySourceSurface}
-                    canUseWalkabilitySourceSurface={sb.canUseWalkabilitySourceSurface}
-                    methodSettings={state.methodSettings}
-                    scorePaletteProfile={results.scorePaletteProfile}
-                    scoreSpread={results.scoreSpread}
-                    enabledDataSourceCount={state.enabledDataSources.length}
-                    regionCount={datasets.regions.length}
-                    thinCoverageCount={results.thinCoverageCount}
-                    lowCoverageExcludedCount={results.lowCoverageExcludedCount}
-                    bcEnviroScreenMapView={bcEnviroScreenMapView}
-                    sensorDataDate={sensorDataDate}
-                    clusterLegend={spatial.legend}
-                    foodRiskCounts={foodRisk?.counts ?? null}
-                  />
+                  {/* While the compare lens recolours the map, its panel is the key: one legend at a time. */}
+                  {!relativeLens && (
+                    <ScoreBuilderMapLegend
+                      correlateMode={state.correlateMode}
+                      correlateMetricX={state.correlateMetricX}
+                      correlateMetricY={state.correlateMetricY}
+                      correlateVisStyle={state.correlateVisStyle}
+                      correlationResult={correlationResult}
+                      densityMode={state.densityMode}
+                      densityMetric={state.densityMetric}
+                      densityRange={metricRanges[state.densityMetric]}
+                      showWalkabilitySourceSurface={sb.showWalkabilitySourceSurface}
+                      canUseWalkabilitySourceSurface={sb.canUseWalkabilitySourceSurface}
+                      methodSettings={state.methodSettings}
+                      scorePaletteProfile={results.scorePaletteProfile}
+                      scoreSpread={results.scoreSpread}
+                      enabledDataSourceCount={state.enabledDataSources.length}
+                      regionCount={datasets.regions.length}
+                      thinCoverageCount={results.thinCoverageCount}
+                      lowCoverageExcludedCount={results.lowCoverageExcludedCount}
+                      bcEnviroScreenMapView={bcEnviroScreenMapView}
+                      sensorDataDate={sensorDataDate}
+                      clusterLegend={spatial.legend}
+                      foodRiskCounts={foodRisk?.counts ?? null}
+                    />
+                  )}
                 </div>
               </div>
             </MapSectionLayout>

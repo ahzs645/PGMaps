@@ -43,6 +43,10 @@ type IndicatorSeed = {
 const CENSUS = 'Statistics Canada 2021 Census profile'
 const CANUE = 'CANUE'
 const MHCCA = 'BC MHCCA chronic disease rates by FSA'
+const CHSA_HEALTH = 'BC Chronic Disease Registry by CHSA (BC Community Health Data)'
+const CHSA_HEALTH_CAVEAT =
+  'Age-standardized lifetime prevalence per 1,000, FY 2018/19-2020/21, by community health service area: every DA in a CHSA shares its rate.'
+const HMS = 'NOAA Hazard Mapping System smoke plumes'
 
 const SEEDS: IndicatorSeed[] = [
   // Exposure
@@ -79,7 +83,7 @@ const SEEDS: IndicatorSeed[] = [
     format: 'count',
     source: CANUE,
     caveat:
-      'Mean summer smoke PM2.5 (CanOSSEM) for 2010, 2014, 2015 and 2017; the report also used 2009 and counted days at or above 25 µg/m³, which needs daily data.',
+      'Mean summer smoke PM2.5 (CanOSSEM) for 2010, 2014, 2015 and 2017. The indices use heavy-smoke days instead, the report’s kind of measure.',
   },
   {
     key: 'smokeRecent',
@@ -87,7 +91,8 @@ const SEEDS: IndicatorSeed[] = [
     category: 'exposure',
     format: 'count',
     source: CANUE,
-    caveat: 'Mean summer smoke PM2.5 for 2017-2020 and 2022, the seasons that hit the north hardest.',
+    caveat:
+      'Mean summer smoke PM2.5 for 2017-2020 and 2022. Prince George’s smoke index uses it: heavy-smoke days barely vary inside one city.',
   },
   { key: 'ozone2015', label: 'Ozone', category: 'exposure', format: 'count', source: CANUE },
   // Sensitivity
@@ -100,9 +105,30 @@ const SEEDS: IndicatorSeed[] = [
     source: CENSUS,
   },
   { key: 'over65', label: 'Adults 65 and over', category: 'sensitivity', format: 'rawPercent', source: CENSUS },
-  { key: 'asthma', label: 'Asthma prevalence', category: 'sensitivity', format: 'rawPercent', source: MHCCA },
-  { key: 'copd', label: 'COPD prevalence', category: 'sensitivity', format: 'rawPercent', source: MHCCA },
-  { key: 'diabetes', label: 'Diabetes prevalence', category: 'sensitivity', format: 'rawPercent', source: MHCCA },
+  {
+    key: 'asthma',
+    label: 'Asthma prevalence',
+    category: 'sensitivity',
+    format: 'count',
+    source: CHSA_HEALTH,
+    caveat: CHSA_HEALTH_CAVEAT,
+  },
+  {
+    key: 'copd',
+    label: 'COPD prevalence',
+    category: 'sensitivity',
+    format: 'count',
+    source: CHSA_HEALTH,
+    caveat: CHSA_HEALTH_CAVEAT,
+  },
+  {
+    key: 'diabetes',
+    label: 'Diabetes prevalence',
+    category: 'sensitivity',
+    format: 'count',
+    source: CHSA_HEALTH,
+    caveat: CHSA_HEALTH_CAVEAT,
+  },
   {
     key: 'heartFailure',
     label: 'Heart failure prevalence',
@@ -114,8 +140,9 @@ const SEEDS: IndicatorSeed[] = [
     key: 'hypertension',
     label: 'Hypertension prevalence',
     category: 'sensitivity',
-    format: 'rawPercent',
-    source: MHCCA,
+    format: 'count',
+    source: CHSA_HEALTH,
+    caveat: CHSA_HEALTH_CAVEAT,
   },
   // Adaptive capacity (higher values mean less capacity to adapt)
   {
@@ -217,6 +244,25 @@ const SEEDS: IndicatorSeed[] = [
     source: CANUE,
     caveat: 'One minus the median Landsat NDVI of 2015.',
   },
+  // Added after the first release: appended so saved weight links keep their positions.
+  {
+    key: 'smokeDaysReport',
+    label: 'Heavy-smoke days, report years',
+    category: 'exposure',
+    format: 'rawPercent',
+    source: HMS,
+    caveat:
+      'Share of May-September days in 2010, 2014, 2015 and 2017 with a heavy smoke plume overhead, standing in for the report’s days over 25 µg/m³. Plumes measure the whole air column and are tens of km wide.',
+  },
+  {
+    key: 'smokeDaysRecent',
+    label: 'Heavy-smoke days, 2017-2023',
+    category: 'exposure',
+    format: 'rawPercent',
+    source: HMS,
+    caveat:
+      'Share of May-September days in 2017-2023 with a heavy smoke plume overhead. Plumes measure the whole air column and are tens of km wide.',
+  },
 ]
 
 const GENERIC_COMPONENT: Record<ClimateHealthCategory, ScoreMetricDefinition['component']> = {
@@ -242,7 +288,16 @@ export const CLIMATE_HEALTH_METRICS: ScoreMetricDefinition[] = SEEDS.map((seed) 
   uncertainty: seed.caveat ? 'high' : 'medium',
   caveat: seed.caveat,
   directionLabel: 'higher means more vulnerable',
-  freshnessLabel: seed.source === CENSUS ? '2021 Census' : seed.source === MHCCA ? 'MHCCA release' : 'See source',
+  freshnessLabel:
+    seed.source === CENSUS
+      ? '2021 Census'
+      : seed.source === MHCCA
+        ? 'MHCCA release'
+        : seed.source === CHSA_HEALTH
+          ? 'FY 2018/19-2020/21'
+          : seed.source === HMS
+            ? 'Fire seasons to 2023'
+            : 'See source',
   comparisonBasis: 'Dissemination areas of the chosen climate-health region',
   valueBehavior: 'continuous',
   missingDataPolicy: 'excludeRegion',

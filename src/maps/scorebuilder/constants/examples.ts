@@ -179,10 +179,10 @@ export const SCORE_EXAMPLES: ScoreExample[] = [
   },
   {
     key: 'pgClimateHealthVulnerabilityDa',
-    label: 'PG Climate + Health Vulnerability Proxy (DA)',
+    label: 'PG Local Climate-Health Screen (DA, city datasets)',
     question: 'Which small areas have higher cumulative climate and community-health vulnerability?',
     description:
-      'Research-backed starter index that combines exposure proxies, population sensitivity, property vulnerability, and adaptive capacity. High scores mark areas needing closer review.',
+      'A quick local screen built only from Prince George city datasets (parks, tree cover, cooling sites, assessments, crime): exposure proxies, sensitivity, property vulnerability and adaptive capacity with hand-set weights. It does not follow the VCH/Fraser Health method; for that, open the four "(Prince George, DA)" heat, flood, smoke and ozone examples. High scores mark areas needing closer review.',
     boundarySource: 'census',
     boundaryLevel: 'da',
     dataSources: ['airQuality', 'parks', 'heatShade', 'restaurants', 'census', 'bcAssessment', 'crime'],

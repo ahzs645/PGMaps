@@ -51,7 +51,13 @@ const RANK_CONFIDENCE_BY_STABILITY: Record<RobustnessResult['stability'], Scored
 const REFERENCE_PRESET = SCORE_PRESETS.find((preset) => preset.key === 'balancedCoverage') || SCORE_PRESETS[0]
 
 /** Methods `scoreRegionRows` scores, which `rankRegionScores` can rank without building whole regions. */
-const RANKABLE_AGGREGATIONS = new Set(['additive', 'geometric', 'accessThreshold', 'cumulativeBurden'])
+const RANKABLE_AGGREGATIONS = new Set([
+  'additive',
+  'geometric',
+  'accessThreshold',
+  'cumulativeBurden',
+  'climateHealthCategories',
+])
 
 export interface ScoreBuilderResultsOptions {
   control: ScoreBuilderControlState

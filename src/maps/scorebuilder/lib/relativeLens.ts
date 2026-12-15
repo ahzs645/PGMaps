@@ -6,10 +6,22 @@
  * pointer goes, and only the hovered region changes what is compared.
  */
 import type { ScoreMetricKey, ScoreMetricWeightMap } from '../types'
+import type { CommuteDirection } from './commuteLens'
 
-export type RelativeLensMode = 'off' | 'difference' | 'similarity'
+export type RelativeLensMode = 'off' | 'difference' | 'similarity' | CommuteDirection
+/** The modes that compare scores or profiles (the commuting modes compare places by flows). */
+export type ScoreLensMode = 'difference' | 'similarity'
 
-export const RELATIVE_LENS_MODES: Array<{ value: RelativeLensMode; label: string; description: string }> = [
+export const isCommuteMode = (mode: RelativeLensMode): mode is CommuteDirection =>
+  mode === 'commuteOut' || mode === 'commuteIn'
+
+export const RELATIVE_LENS_MODES: Array<{
+  value: RelativeLensMode
+  label: string
+  description: string
+  /** Shown only where regions map to census subdivisions and the commuting flows loaded. */
+  commuting?: boolean
+}> = [
   { value: 'off', label: 'Off', description: 'Colour regions by their own score.' },
   {
     value: 'difference',
@@ -20,6 +32,20 @@ export const RELATIVE_LENS_MODES: Array<{ value: RelativeLensMode; label: string
     value: 'similarity',
     label: 'Similar to hovered',
     description: 'How alike each region is to the hovered one across the weighted indicators.',
+  },
+  {
+    value: 'commuteOut',
+    label: 'Where residents work',
+    description:
+      "Share of the hovered place's commuters who work in each place (2021 Census, by census subdivision: every DA of a municipality shares its colour).",
+    commuting: true,
+  },
+  {
+    value: 'commuteIn',
+    label: 'Where workers live',
+    description:
+      'Share of the people working in the hovered place who live in each place (2021 Census, BC residents, by census subdivision).',
+    commuting: true,
   },
 ]
 
@@ -115,7 +141,7 @@ export function profileDistance(
 
 /** The lens's classes for this set of regions and weights: fixed while only the hovered region changes. */
 export function relativeLensClasses(
-  mode: Exclude<RelativeLensMode, 'off'>,
+  mode: ScoreLensMode,
   regions: readonly RelativeLensRegion[],
   weights: ScoreMetricWeightMap,
 ): RelativeLensClasses {
@@ -168,7 +194,7 @@ export function relativeLensClass(value: number, breaks: readonly number[]): num
  * (`relClass`); the active region is -2. Empty when nothing is active or it is not in the set.
  */
 export function relativeLensFeatureState(
-  mode: RelativeLensMode,
+  mode: 'off' | ScoreLensMode,
   regions: readonly RelativeLensRegion[],
   activeId: string | null,
   weights: ScoreMetricWeightMap,

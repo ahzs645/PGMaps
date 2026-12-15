@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "slug": "score-example-climate-flood-pg",
+  "title": "Flooding vulnerability (Prince George, DA)",
+  "kind": "index-preset",
+  "theme": "slate",
+  "owner": "PGMaps Index Lab",
+  "updated": "Generated",
+  "region": "Prince George DA",
+  "status": "Ready",
+  "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 flooding vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 34.5 / 18.7 / 46.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+  "sourceNote": "Generated from the score-builder example \"climateFloodPg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+  "details": [
+    "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+    "Primary active metrics include Residents in a floodplain or on low-lying land, Children under 5, Adults 65 and over, Asthma prevalence, No certificate, diploma or degree, Speaks neither English nor French."
+  ],
+  "links": [],
+  "catalogMetrics": [
+    {
+      "label": "Source",
+      "value": "Example"
+    },
+    {
+      "label": "Boundary",
+      "value": "DA"
+    },
+    {
+      "label": "Metrics",
+      "value": "12"
+    }
+  ],
+  "layers": [
+    {
+      "id": "base",
+      "label": "Muted streets",
+      "type": "base",
+      "checked": true,
+      "locked": true
+    },
+    {
+      "id": "score-surface",
+      "label": "Score surface",
+      "type": "raster",
+      "checked": true,
+      "role": "score"
+    },
+    {
+      "id": "points",
+      "label": "Facility points",
+      "type": "point",
+      "checked": true,
+      "role": "points"
+    }
+  ],
+  "legend": [
+    {
+      "label": "Lower score",
+      "color": "#dbeafe"
+    },
+    {
+      "label": "Mid score",
+      "color": "#fde68a"
+    },
+    {
+      "label": "Higher score",
+      "color": "#fb923c"
+    },
+    {
+      "label": "Highest score",
+      "color": "#b91c1c"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Overview",
+      "title": "Flooding vulnerability (Prince George, DA) score surface",
+      "text": "Review the generated example across DA boundaries.",
+      "focus": "Score surface",
+      "visibleLayerIds": [
+        "base",
+        "score-surface",
+        "points"
+      ]
+    },
+    {
+      "label": "Surface",
+      "title": "Score surface only",
+      "text": "Hide point context to read the ranked boundary surface on its own.",
+      "focus": "Score gradient",
+      "visibleLayerIds": [
+        "base",
+        "score-surface"
+      ]
+    },
+    {
+      "label": "Recipe",
+      "title": "Index Lab handoff",
+      "text": "Open the same JSON recipe in Index Lab to change weights, methods, and boundary choices.",
+      "focus": "Editable recipe",
+      "visibleLayerIds": [
+        "base",
+        "score-surface"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "label": "Project package",
+      "detail": "Generated JSON project recipe"
+    },
+    {
+      "label": "Index recipe",
+      "detail": "12 active metrics; climateHealthCategories aggregation"
+    },
+    {
+      "label": "Data sources",
+      "detail": "Climate & Health"
+    }
+  ],
+  "lab": {
+    "boundarySource": "census",
+    "boundaryLevel": "da",
+    "weights": {
+      "climateHealth.floodExposure": 100,
+      "climateHealth.under5": 43,
+      "climateHealth.over65": 43,
+      "climateHealth.asthma": 13,
+      "climateHealth.noCert": 14,
+      "climateHealth.neitherLang": 11,
+      "climateHealth.visMin": 14,
+      "climateHealth.indigenous": 14,
+      "climateHealth.recentImm": 12,
+      "climateHealth.majorRepairs": 11,
+      "climateHealth.onePersonHh": 10,
+      "climateHealth.popDensity": 14
+    },
+    "normalization": "zScore",
+    "aggregation": "climateHealthCategories",
+    "missingData": "neutral",
+    "mapSurface": "boundary"
+  }
+}

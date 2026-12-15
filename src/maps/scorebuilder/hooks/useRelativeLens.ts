@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  commuteFeatureState,
+  commuteFocus,
+  commuteLensClasses,
+  regionCsd,
+  type CommutingData,
+} from '../lib/commuteLens'
+import {
+  isCommuteMode,
   relativeLensClasses,
   relativeLensFeatureState,
   type RelativeLensMode,
@@ -20,11 +28,14 @@ export function useRelativeLens({
   regions,
   weights,
   pinnedId,
+  commuting = null,
 }: {
   mode: RelativeLensMode
   regions: readonly ScoredBoundaryRegion[]
   weights: ScoreMetricWeightMap
   pinnedId: string | null
+  /** The commuting flows, for the commuting modes; until they load those modes colour nothing. */
+  commuting?: CommutingData | null
 }) {
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [lastHoveredId, setLastHoveredId] = useState<string | null>(null)
@@ -49,9 +60,10 @@ export function useRelativeLens({
     [],
   )
 
+  const commute = isCommuteMode(mode)
   const lensRegions = useMemo<RelativeLensRegion[]>(
     () =>
-      mode === 'off'
+      mode === 'off' || isCommuteMode(mode)
         ? []
         : regions.map((entry) => ({
             id: entry.region.id,
@@ -60,23 +72,43 @@ export function useRelativeLens({
           })),
     [mode, regions],
   )
-  const classes = useMemo(
-    () => (mode === 'off' || lensRegions.length < 2 ? null : relativeLensClasses(mode, lensRegions, weights)),
-    [lensRegions, mode, weights],
+  const classes = useMemo(() => {
+    if (mode === 'off') return null
+    if (isCommuteMode(mode)) return commuting ? commuteLensClasses(mode) : null
+    return lensRegions.length < 2 ? null : relativeLensClasses(mode, lensRegions, weights)
+  }, [commuting, lensRegions, mode, weights])
+  const commuteRegions = useMemo(
+    () =>
+      commute
+        ? regions.map((entry) => ({ id: entry.region.id, level: entry.region.level, code: entry.region.code }))
+        : [],
+    [commute, regions],
   )
   const byId = useMemo(() => new Map(regions.map((entry) => [entry.region.id, entry])), [regions])
   const candidateId = pinnedId ?? hoveredId ?? lastHoveredId
   const activeId = candidateId && byId.has(candidateId) ? candidateId : null
-  const featureState = useMemo(
-    () => (mode === 'off' ? NO_STATE : relativeLensFeatureState(mode, lensRegions, activeId, weights, classes)),
-    [activeId, classes, lensRegions, mode, weights],
+  const featureState = useMemo(() => {
+    if (mode === 'off') return NO_STATE
+    if (isCommuteMode(mode))
+      return commuting ? commuteFeatureState(mode, commuteRegions, activeId, commuting) : NO_STATE
+    return relativeLensFeatureState(mode, lensRegions, activeId, weights, classes)
+  }, [activeId, classes, commuteRegions, commuting, lensRegions, mode, weights])
+  const activeEntry = activeId ? (byId.get(activeId) ?? null) : null
+  const focus = useMemo(
+    () =>
+      isCommuteMode(mode) && commuting && activeEntry
+        ? commuteFocus(mode, regionCsd(activeEntry.region, commuting), commuting)
+        : null,
+    [activeEntry, commuting, mode],
   )
 
   return {
     onRegionHover,
     featureState,
     classes,
-    activeRegion: activeId ? (byId.get(activeId) ?? null) : null,
+    activeRegion: activeEntry,
+    /** In a commuting mode, the hovered place's CSD and its commuters. */
+    commuteFocus: focus,
     pinned: Boolean(pinnedId && activeId === pinnedId),
   }
 }

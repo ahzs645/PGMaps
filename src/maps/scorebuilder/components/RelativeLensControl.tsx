@@ -1,6 +1,8 @@
 import { GitCompareArrows } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { CommuteFocus } from '../lib/commuteLens'
 import {
+  isCommuteMode,
   RELATIVE_LENS_ACTIVE_COLOR,
   RELATIVE_LENS_MODES,
   type RelativeLensClasses,
@@ -11,6 +13,10 @@ interface RelativeLensControlProps {
   mode: RelativeLensMode
   onModeChange: (mode: RelativeLensMode) => void
   classes: RelativeLensClasses | null
+  /** Whether the regions map to census subdivisions, so the commuting modes apply. */
+  commuteAvailable?: boolean
+  commuteFocus?: CommuteFocus | null
+  commuteStatus?: 'loading' | 'missing' | 'ready'
   activeName: string | null
   pinned: boolean
   isDesktop: boolean
@@ -24,11 +30,16 @@ export function RelativeLensControl({
   mode,
   onModeChange,
   classes,
+  commuteAvailable = false,
+  commuteFocus = null,
+  commuteStatus = 'ready',
   activeName,
   pinned,
   isDesktop,
 }: RelativeLensControlProps) {
   const description = RELATIVE_LENS_MODES.find((entry) => entry.value === mode)?.description
+  const modes = RELATIVE_LENS_MODES.filter((entry) => commuteAvailable || !entry.commuting)
+  const commute = isCommuteMode(mode)
   return (
     <section
       className={cn(
@@ -43,7 +54,7 @@ export function RelativeLensControl({
         Compare regions
       </div>
       <div className="grid grid-cols-3 gap-1 rounded-md border border-border bg-muted/40 p-0.5" role="radiogroup">
-        {RELATIVE_LENS_MODES.map((entry) => (
+        {modes.map((entry) => (
           <button
             key={entry.value}
             type="button"
@@ -66,7 +77,28 @@ export function RelativeLensControl({
       {mode !== 'off' && (
         <div className="mt-2 space-y-1.5">
           <p className="leading-snug text-muted-foreground">
-            {activeName ? (
+            {commute && commuteStatus !== 'ready' ? (
+              commuteStatus === 'loading' ? (
+                'Loading commuting flows…'
+              ) : (
+                'Commuting flows are not available in this build.'
+              )
+            ) : commute && activeName && !commuteFocus?.workers ? (
+              <>
+                No commuting flows recorded for <span className="font-semibold text-foreground">{activeName}</span>.
+              </>
+            ) : commute && commuteFocus ? (
+              <>
+                {pinned ? 'Pinned: ' : ''}
+                <span className="font-semibold text-foreground">{commuteFocus.name}</span>
+                {mode === 'commuteOut' ? ': ' : ' jobs: '}
+                {commuteFocus.workers.toLocaleString()}
+                {mode === 'commuteOut' ? ' commuters, ' : ' workers, '}
+                {Math.round(commuteFocus.ownShare * 100)}%{' '}
+                {mode === 'commuteOut' ? 'working there too' : 'living there too'}
+                {activeName && activeName !== commuteFocus.name ? ` (from ${activeName})` : ''}
+              </>
+            ) : activeName ? (
               <>
                 {pinned ? 'Pinned: ' : 'Compared with '}
                 <span className="font-semibold text-foreground">{activeName}</span>
@@ -80,7 +112,7 @@ export function RelativeLensControl({
             <ul className="space-y-0.5" aria-label={description}>
               <li className="flex items-center gap-1.5">
                 <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: RELATIVE_LENS_ACTIVE_COLOR }} />
-                <span>The compared region</span>
+                <span>{commute ? 'The hovered region' : 'The compared region'}</span>
               </li>
               {classes.colors.map((color, index) => (
                 <li key={color} className="flex items-center gap-1.5">

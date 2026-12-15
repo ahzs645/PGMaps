@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "slug": "score-example-climate-ozone-pg",
+  "title": "Ground-level ozone vulnerability (Prince George, DA)",
+  "kind": "index-preset",
+  "theme": "slate",
+  "owner": "PGMaps Index Lab",
+  "updated": "Generated",
+  "region": "Prince George DA",
+  "status": "Ready",
+  "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 ground-level ozone vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 20.5 / 50.6 / 28.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+  "sourceNote": "Generated from the score-builder example \"climateOzonePg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+  "details": [
+    "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+    "Primary active metrics include Ozone, Children and youth under 20, Adults 65 and over, COPD prevalence, Diabetes prevalence, Hypertension prevalence."
+  ],
+  "links": [],
+  "catalogMetrics": [
+    {
+      "label": "Source",
+      "value": "Example"
+    },
+    {
+      "label": "Boundary",
+      "value": "DA"
+    },
+    {
+      "label": "Metrics",
+      "value": "13"
+    }
+  ],
+  "layers": [
+    {
+      "id": "base",
+      "label": "Muted streets",
+      "type": "base",
+      "checked": true,
+      "locked": true
+    },
+    {
+      "id": "score-surface",
+      "label": "Score surface",
+      "type": "raster",
+      "checked": true,
+      "role": "score"
+    },
+    {
+      "id": "points",
+      "label": "Facility points",
+      "type": "point",
+      "checked": true,
+      "role": "points"
+    }
+  ],
+  "legend": [
+    {
+      "label": "Lower score",
+      "color": "#dbeafe"
+    },
+    {
+      "label": "Mid score",
+      "color": "#fde68a"
+    },
+    {
+      "label": "Higher score",
+      "color": "#fb923c"
+    },
+    {
+      "label": "Highest score",
+      "color": "#b91c1c"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Overview",
+      "title": "Ground-level ozone vulnerability (Prince George, DA) score surface",
+      "text": "Review the generated example across DA boundaries.",
+      "focus": "Score surface",
+      "visibleLayerIds": [
+        "base",
+        "score-surface",
+        "points"
+      ]
+    },
+    {
+      "label": "Surface",
+      "title": "Score surface only",
+      "text": "Hide point context to read the ranked boundary surface on its own.",
+      "focus": "Score gradient",
+      "visibleLayerIds": [
+        "base",
+        "score-surface"
+      ]
+    },
+    {
+      "label": "Recipe",
+      "title": "Index Lab handoff",
+      "text": "Open the same JSON recipe in Index Lab to change weights, methods, and boundary choices.",
+      "focus": "Editable recipe",
+      "visibleLayerIds": [
+        "base",
+        "score-surface"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "label": "Project package",
+      "detail": "Generated JSON project recipe"
+    },
+    {
+      "label": "Index recipe",
+      "detail": "13 active metrics; climateHealthCategories aggregation"
+    },
+    {
+      "label": "Data sources",
+      "detail": "Climate & Health"
+    }
+  ],
+  "lab": {
+    "boundarySource": "census",
+    "boundaryLevel": "da",
+    "weights": {
+      "climateHealth.ozone2015": 100,
+      "climateHealth.under19": 21,
+      "climateHealth.over65": 18,
+      "climateHealth.copd": 19,
+      "climateHealth.diabetes": 21,
+      "climateHealth.hypertension": 21,
+      "climateHealth.materialDep": 13,
+      "climateHealth.socialDep": 17,
+      "climateHealth.visMin": 18,
+      "climateHealth.indigenous": 13,
+      "climateHealth.immigrants": 17,
+      "climateHealth.nonurban": 11,
+      "climateHealth.lowTransit": 10
+    },
+    "normalization": "zScore",
+    "aggregation": "climateHealthCategories",
+    "missingData": "neutral",
+    "mapSurface": "boundary"
+  }
+}
