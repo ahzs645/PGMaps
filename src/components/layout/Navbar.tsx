@@ -88,6 +88,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/viewshed': 'Viewshed',
   '/dev/illustrated-map': 'Illustrated map',
   '/dev/forestry/road-design': 'Road design',
+  '/dev/forestry/timber-sales': 'BC Timber Sales',
   '/dev/forestry/roads': 'Road design',
   '/dev/atlas': 'Atlanta Atlas',
   '/dev/aqmap': 'AQ Map',

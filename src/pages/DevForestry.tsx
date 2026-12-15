@@ -1,9 +1,10 @@
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { Droplets, Eye, Layers, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
+import { Droplets, Eye, FileText, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { CCISS_SHINY_APP, FOREST_DISTRICT_MAP, TIMBER_SALES_MAP } from './forestryLinks'
 
 const forestryTools: DevEntry[] = [
   {
@@ -99,11 +100,34 @@ const forestryTools: DevEntry[] = [
   {
     title: 'CCISS suitability',
     description:
-      'Inspect CCISS historical suitability tiles and exact numeric GeoTIFF cells for a selected BC location.',
+      'Check historical tree species suitability at a B.C. location, or import a report from the CCISS Shiny app to compare species and climate periods.',
     href: '/dev/forestry/cciss-suitability',
     icon: Sprout,
     color: 'bg-emerald-700',
     label: '/dev/forestry/cciss-suitability',
+    relatedLink: { label: 'CCISS Shiny app', href: CCISS_SHINY_APP },
+  },
+  {
+    title: 'BC Timber Sales',
+    description:
+      'Explore timber sale licences by business area and quarter. Zoom to scheduled blocks, compare harvesting authority boundaries and check provincial auction results.',
+    href: TIMBER_SALES_MAP,
+    icon: FileText,
+    color: 'bg-amber-700',
+    label: TIMBER_SALES_MAP,
+    relatedLink: {
+      label: 'Sales schedule map',
+      href: 'https://governmentofbc.maps.arcgis.com/apps/dashboards/dcb7f87d8f45434bb1801e00b6256e1e',
+    },
+  },
+  {
+    title: 'Forest district map',
+    description:
+      'Explore B.C.’s Natural Resource District boundaries. Filter by district name or code, zoom to a district and compare it with other boundaries.',
+    href: FOREST_DISTRICT_MAP,
+    icon: MapPinned,
+    color: 'bg-teal-700',
+    label: '/dev/boundaries',
   },
   {
     title: 'LiDAR forestry',
@@ -138,7 +162,7 @@ export default function DevForestry() {
           eyebrowIcon={TreePine}
           eyebrowClassName="text-muted-foreground"
           title="Forestry tools"
-          description="Planning utilities for forest roads, cutblocks and stands: terrain, volume, visual quality, climate suitability, landscape scenarios and LiDAR structure."
+          description="Plan forest roads, cutblocks and stands. Explore district boundaries, timber sales, climate suitability, landscape scenarios and LiDAR structure."
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

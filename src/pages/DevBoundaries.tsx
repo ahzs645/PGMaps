@@ -1072,8 +1072,20 @@ function DevBoundaries() {
   const initialShareToken = useRef(initialShareTokenValue)
   const lastEncodedShareToken = useRef<string | null>(initialShareTokenValue)
   const [shareStateReady, setShareStateReady] = useState(() => !initialShareTokenValue)
-  const [activeSources, setActiveSources] = useState<BoundarySource[]>([])
-  const [sourceLevels, setSourceLevels] = useState<Record<BoundarySource, RegionLevel>>(() => DEFAULT_SOURCE_LEVELS)
+  // A tool can open one layer directly. A shared workspace always takes precedence.
+  const [initialLayer] = useState(() => {
+    const source = searchParams.get('source')
+    if (initialShareTokenValue || !isBoundarySource(source)) return null
+    const requestedLevel = searchParams.get('level')
+    const level = getLevelOptionsForSource(source).find((option) => option.value === requestedLevel)?.value
+    return level ? { source, level } : null
+  })
+  const [activeSources, setActiveSources] = useState<BoundarySource[]>(() =>
+    initialLayer ? [initialLayer.source] : [],
+  )
+  const [sourceLevels, setSourceLevels] = useState<Record<BoundarySource, RegionLevel>>(() =>
+    initialLayer ? { ...DEFAULT_SOURCE_LEVELS, [initialLayer.source]: initialLayer.level } : DEFAULT_SOURCE_LEVELS,
+  )
   const [query, setQuery] = useState('')
   const [boundarySearchQuery, setBoundarySearchQuery] = useState('')
   const [boundarySearchMatchMode, setBoundarySearchMatchMode] = useState<BoundarySearchMatchMode>('contains')
@@ -1879,6 +1891,8 @@ function DevBoundaries() {
       .then((token) => {
         if (cancelled || token === lastEncodedShareToken.current) return
         const url = new URL(window.location.href)
+        url.searchParams.delete('source')
+        url.searchParams.delete('level')
         url.searchParams.set('s', token)
         window.history.replaceState(null, '', url)
         lastEncodedShareToken.current = token

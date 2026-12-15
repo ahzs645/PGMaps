@@ -18,6 +18,7 @@ import {
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './forestryLinks'
 
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
@@ -236,11 +237,12 @@ const devEntries: DevEntry[] = [
   {
     title: 'Forestry tools',
     description:
-      'Castor forest scenarios, drought risk, visual quality viewsheds, AVAST block volume, CCISS suitability and LiDAR forestry views, gathered on one page.',
+      'Explore forest districts and timber sales alongside Castor scenarios, drought risk, visual quality, AVAST block volume, CCISS suitability and LiDAR forestry views.',
     href: '/dev/forestry',
     icon: TreePine,
     color: 'bg-emerald-700',
     label: '/dev/forestry',
+    relatedLink: { label: 'Timber Sale Licences', href: TIMBER_SALE_LICENCES },
     subpages: [
       { label: 'Block planning', href: '/dev/forestry/block-planning' },
       { label: 'Legal rules workbench', href: '/dev/legal-rules' },
@@ -251,6 +253,8 @@ const devEntries: DevEntry[] = [
       { label: 'AVAST volume', href: '/dev/forestry/avast-volume' },
       { label: 'THLB impact', href: '/dev/forestry/thlb-impact' },
       { label: 'CCISS suitability', href: '/dev/forestry/cciss-suitability' },
+      { label: 'BC Timber Sales', href: TIMBER_SALES_MAP },
+      { label: 'Forest district map', href: FOREST_DISTRICT_MAP },
       { label: 'LiDAR forestry', href: '/dev/lidar/forestry/' },
     ],
   },

@@ -61,6 +61,7 @@ const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
+const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
 const DevForestryBlockSheets = lazy(() => import('@/pages/DevForestryBlockSheets'))
@@ -193,6 +194,7 @@ function Application() {
             <Route path="/dev/health/wait/specialist" element={<DevWaitSpecialist />} />
             <Route path="/dev/fallout" element={<DevFallout />} />
             <Route path="/dev/forestry" element={<DevForestry />} />
+            <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
