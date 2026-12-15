@@ -17,6 +17,8 @@ import type { RegionDataCounts, ScoreBuilderRegion, ScoreMetricDefinition, Score
 import type { ScoreBuilderPointRecords } from './useScoreBuilderPointRecords'
 import type { BcEnviroScreenLhaRow } from '../lib/bcEnviroScreenRelease'
 import { BC_ENVIRO_SCREEN_METRIC_KEYS, BC_ENVIRO_SCREEN_METRIC_PREFIX } from '../constants/bcEnviroScreenMetrics'
+import { CLIMATE_HEALTH_METRIC_KEYS, CLIMATE_HEALTH_METRIC_PREFIX } from '../constants/climateHealthMetrics'
+import type { ClimateHealthDaRow } from './useClimateHealthData'
 
 const CURRENT_YEAR = new Date().getFullYear()
 
@@ -31,6 +33,8 @@ export interface ScoreBuilderMetricRowsOptions {
   /** Per-region mean MI band from the walkability raster, keyed by region id. */
   walkabilityMiByRegion?: Map<string, { mean: number; cellCount: number }>
   bcEnviroScreenRowsByLhaCode?: ReadonlyMap<string, BcEnviroScreenLhaRow>
+  /** Climate-health indicators by DAUID, joined to census DAs (PG's own and the BC-wide set). */
+  climateHealthRowsByDauid?: ReadonlyMap<string, ClimateHealthDaRow>
 }
 
 function readNumericProperty(properties: Record<string, unknown>, keys: string[]): number | null {
@@ -66,6 +70,7 @@ export function useScoreBuilderMetricRows({
   activeMetricDefinitions,
   walkabilityMiByRegion,
   bcEnviroScreenRowsByLhaCode,
+  climateHealthRowsByDauid,
 }: ScoreBuilderMetricRowsOptions) {
   const {
     monitorPointRecords,
@@ -237,6 +242,7 @@ export function useScoreBuilderMetricRows({
         cimdSituationalVulnerabilitySum: 0,
         cimdEthnoCulturalCompositionSum: 0,
         bcEnviroScreenJoinedCount: 0,
+        climateHealthJoinedCount: 0,
       }
       const networks = new Set<string>()
       const parameters = new Set<string>()
@@ -423,6 +429,9 @@ export function useScoreBuilderMetricRows({
       BC_ENVIRO_SCREEN_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
+      CLIMATE_HEALTH_METRIC_KEYS.forEach((key) => {
+        metricValues[key] = Number.NaN
+      })
       metricValues.overallDensity = counts.monitorCount / safeArea
       metricValues.lowCostDensity = counts.lowCostCount / safeArea
       metricValues.referenceDensity = counts.referenceCount / safeArea
@@ -558,6 +567,17 @@ export function useScoreBuilderMetricRows({
         })
       }
 
+      const climateHealthRow =
+        region.source === 'census' && (region.level === 'da' || region.level === 'bcDaSimplified')
+          ? climateHealthRowsByDauid?.get(region.code)
+          : undefined
+      if (climateHealthRow) {
+        counts.climateHealthJoinedCount = 1
+        Object.entries(climateHealthRow.values).forEach(([indicatorKey, value]) => {
+          metricValues[`${CLIMATE_HEALTH_METRIC_PREFIX}${indicatorKey}`] = value == null ? Number.NaN : value
+        })
+      }
+
       return { region, metrics: metricValues, counts, bcEnviroScreenSourceStatuses }
     })
   }, [
@@ -571,6 +591,7 @@ export function useScoreBuilderMetricRows({
     regions,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode,
+    climateHealthRowsByDauid,
   ])
 
   const metricRanges = useMemo(

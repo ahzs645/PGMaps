@@ -1,6 +1,7 @@
 import type { BoundarySource, RegionLevel, StudyAreaRegion } from '@/lib/studyArea/types'
 import type { ScorePaletteKey } from './constants/paletteTypes'
 import type { BcEnviroScreenFormulaSettings } from './lib/bcEnviroScreenFormula'
+import type { ClimateHealthCategory, ClimateHealthRegion } from './constants/climateHealthMetrics'
 import type { WalkabilitySurfaceModel } from './lib/walkabilitySurface'
 
 export type ScoreMetricCategory =
@@ -16,6 +17,7 @@ export type ScoreMetricCategory =
   | 'deprivation'
   | 'healthyPlanPg'
   | 'bcEnviroScreen'
+  | 'climateHealth'
   | 'custom'
 
 export type ScoreIndexModule =
@@ -149,6 +151,7 @@ export type ScoreAggregationMethod =
   | 'bcEnviroScreenProduct'
   | 'healthyPlanPairwisePriority'
   | 'accessThreshold'
+  | 'climateHealthCategories'
 export type ScoreNormalizationScope = 'activeBoundaryLevel'
 export type ScoreMetricDirection = 'higherIsBetter' | 'higherIsWorse'
 export type ScoreMetricComponent =
@@ -198,6 +201,14 @@ export interface ScoreMethodSettings {
     socioeconomicFactors: number
   }
   bcEnviroScreenFormula: BcEnviroScreenFormulaSettings
+  /**
+   * The climate-health vulnerability method (`climateHealthCategories`): the group of dissemination
+   * areas scored together, and the weight of each category's score in the index.
+   */
+  climateHealth: {
+    region: ClimateHealthRegion
+    categoryWeights: Record<ClimateHealthCategory, number>
+  }
   metricModuleOverrides: Partial<Record<ScoreMetricKey, ScoreIndexModule>>
 }
 
@@ -224,6 +235,8 @@ export interface ScoreMetricDefinition {
   missingDataPolicy?: ScoreMissingDataPolicy
   proxyLevel?: 'official' | 'proxy' | 'experimental'
   bcEnviroScreenComponent?: 'exposures' | 'environmentalEffects' | 'sensitivePopulations' | 'socioeconomicFactors'
+  /** The climate-health category an indicator scores in under `climateHealthCategories`. */
+  climateHealthCategory?: ClimateHealthCategory
   /**
    * Boundary sources the metric actually populates on. Omitted means "every
    * boundary"; a list means the metric is joined from a snapshot that only
@@ -346,6 +359,7 @@ export interface RegionDataCounts {
   cimdSituationalVulnerabilitySum: number
   cimdEthnoCulturalCompositionSum: number
   bcEnviroScreenJoinedCount: number
+  climateHealthJoinedCount: number
 }
 
 export interface RegionEquityAudit {
@@ -451,6 +465,7 @@ export type ScoreDataSource =
   | 'deprivation'
   | 'healthyPlanPg'
   | 'bcEnviroScreen'
+  | 'climateHealth'
 
 export type ScoreFilterKey = 'requireCoverage' | 'requirePopulation' | 'requireParks' | 'limitCrime' | 'limitFoodRisk'
 
@@ -512,6 +527,11 @@ export const SCORE_DATA_SOURCES: Array<{ id: ScoreDataSource; label: string; des
     label: 'BC EnviroScreen',
     description: 'Calculation-ready reconstruction inputs for all 89 BC Local Health Areas',
   },
+  {
+    id: 'climateHealth',
+    label: 'Climate & Health',
+    description: 'Heat, flood, smoke and ozone vulnerability indicators for BC dissemination areas',
+  },
 ]
 
 export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
@@ -527,5 +547,6 @@ export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
   deprivation: 'Deprivation',
   healthyPlanPg: 'HealthyPlan PG',
   bcEnviroScreen: 'BC EnviroScreen',
+  climateHealth: 'Climate & Health',
   custom: 'Custom',
 }

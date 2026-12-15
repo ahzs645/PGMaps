@@ -83,6 +83,13 @@ export function buildScoreBuilderSearchParams(
   if (state.methodSettings.bcEnviroScreenFormula.mode === 'custom') {
     params.set('bcFormula', state.methodSettings.bcEnviroScreenFormula.expression)
   }
+  if (state.methodSettings.aggregation === 'climateHealthCategories') {
+    const { region, categoryWeights } = state.methodSettings.climateHealth
+    params.set('chRegion', region)
+    params.set('chExp', String(categoryWeights.exposure))
+    params.set('chSens', String(categoryWeights.sensitivity))
+    params.set('chAc', String(categoryWeights.adaptiveCapacity))
+  }
   const walkabilitySurfaceToken = encodeWalkabilitySurfaceTuning(state.walkabilitySurfaceTuning)
   if (walkabilitySurfaceToken) params.set('wsurf', walkabilitySurfaceToken)
   if (lab === 'density') {

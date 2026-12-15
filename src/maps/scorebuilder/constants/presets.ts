@@ -867,6 +867,7 @@ function formatPresetNormalization(method: Partial<ScoreMethodSettings> | undefi
   if (method?.aggregation === 'bcEnviroScreenProduct') return 'BC EnviroScreen percentile product'
   if (method?.aggregation === 'modulePercentileRankedSum') return 'EJI-style module percentile ranks'
   if (method?.aggregation === 'accessThreshold') return 'Access threshold count'
+  if (method?.aggregation === 'climateHealthCategories') return 'Z-score + climate-health category weights'
   if (method?.aggregation === 'cumulativeBurden') return 'Percentile + cumulative burden'
   if (method?.normalization === 'winsorizedMinMax') return 'Winsorized min-max'
   if (method?.normalization === 'zScore') return 'Z-score'
@@ -960,6 +961,7 @@ const SCORE_DATA_SOURCE_ORDER: ScoreDataSource[] = [
   'deprivation',
   'healthyPlanPg',
   'bcEnviroScreen',
+  'climateHealth',
 ]
 
 function metricCategoryToDataSource(category: string): ScoreDataSource | null {
@@ -975,6 +977,7 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   if (category === 'deprivation') return 'deprivation'
   if (category === 'healthyPlanPg') return 'healthyPlanPg'
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
+  if (category === 'climateHealth') return 'climateHealth'
   return null
 }
 

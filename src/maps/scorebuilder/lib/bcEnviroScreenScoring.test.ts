@@ -30,6 +30,7 @@ const settings: ScoreMethodSettings = {
     mode: 'reconstruction',
     expression: 'landscape_burden * population_characteristics',
   },
+  climateHealth: { region: 'vchFh', categoryWeights: { exposure: 1, sensitivity: 1, adaptiveCapacity: 1 } },
   metricModuleOverrides: {},
 }
 

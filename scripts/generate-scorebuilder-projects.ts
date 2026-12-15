@@ -107,6 +107,7 @@ function sourceLabel(source: ScoreDataSource): string {
     deprivation: 'CIMD',
     healthyPlanPg: 'HealthyPlan',
     bcEnviroScreen: 'BC EnviroScreen',
+    climateHealth: 'Climate & Health',
   }
   return labels[source]
 }

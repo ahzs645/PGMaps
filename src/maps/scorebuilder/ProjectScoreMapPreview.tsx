@@ -103,6 +103,10 @@ function ProjectScoreMapPreviewContent({
     boundarySource: control.boundarySource,
     selectedRegionLevel,
     customMetricRecipes: control.customMetricRecipes,
+    climateHealthRegion:
+      control.methodSettings.aggregation === 'climateHealthCategories'
+        ? control.methodSettings.climateHealth.region
+        : null,
   })
   const selectedNetworks = useMemo(() => {
     if (!control.pendingNetworkSelectAll) return control.selectedNetworks
@@ -136,6 +140,7 @@ function ProjectScoreMapPreviewContent({
     activeMetricDefinitions: SCORE_METRICS,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
+    climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
   })
 
   const results = useScoreBuilderResults({

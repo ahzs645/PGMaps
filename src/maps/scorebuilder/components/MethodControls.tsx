@@ -15,6 +15,7 @@ import type {
 } from '../types'
 import { isHealthyPlanDemographicMetric, isHealthyPlanEnvironmentMetric } from './scoreBuilderPanelUtils'
 import { BcEnviroScreenEquationEditor } from './BcEnviroScreenEquationEditor'
+import { ClimateHealthCategoryEditor } from './ClimateHealthCategoryEditor'
 
 interface MethodControlsProps {
   className?: string
@@ -77,6 +78,7 @@ export function MethodControls({
             { value: 'bcEnviroScreenProduct', label: 'BC EnviroScreen percentile product' },
             { value: 'healthyPlanPairwisePriority', label: 'HealthyPlan-style pairwise priority' },
             { value: 'accessThreshold', label: 'Access threshold score' },
+            { value: 'climateHealthCategories', label: 'Climate-health category-weighted index' },
           ]}
           triggerClassName="h-8 rounded text-xs focus:ring-1 focus:ring-cyan-500"
         />
@@ -84,6 +86,15 @@ export function MethodControls({
 
       {methodSettings.aggregation === 'bcEnviroScreenProduct' && (
         <BcEnviroScreenEquationEditor
+          weights={weights}
+          metrics={metrics}
+          methodSettings={methodSettings}
+          onMethodSettingsChange={onMethodSettingsChange}
+        />
+      )}
+
+      {methodSettings.aggregation === 'climateHealthCategories' && (
+        <ClimateHealthCategoryEditor
           weights={weights}
           metrics={metrics}
           methodSettings={methodSettings}

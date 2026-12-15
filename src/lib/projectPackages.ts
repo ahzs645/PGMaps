@@ -130,6 +130,10 @@ export interface ProjectLabRecipe {
   healthyPlanPriority?: Partial<ScoreMethodSettings['healthyPlanPriority']>
   bcEnviroScreenComponentWeights?: Partial<ScoreMethodSettings['bcEnviroScreenComponentWeights']>
   bcEnviroScreenFormula?: ScoreMethodSettings['bcEnviroScreenFormula']
+  climateHealth?: {
+    region?: ScoreMethodSettings['climateHealth']['region']
+    categoryWeights?: Partial<ScoreMethodSettings['climateHealth']['categoryWeights']>
+  }
 }
 
 export interface ProjectExplorerCategoryDef {
@@ -1207,6 +1211,17 @@ export function buildProjectLabParams(pkg: ProjectPackage): URLSearchParams | nu
       params.set('bcFormula', pkg.lab.bcEnviroScreenFormula.expression)
     }
   }
+  const climateHealth = pkg.lab.climateHealth
+  if (climateHealth?.region) params.set('chRegion', climateHealth.region)
+  if (typeof climateHealth?.categoryWeights?.exposure === 'number') {
+    params.set('chExp', String(climateHealth.categoryWeights.exposure))
+  }
+  if (typeof climateHealth?.categoryWeights?.sensitivity === 'number') {
+    params.set('chSens', String(climateHealth.categoryWeights.sensitivity))
+  }
+  if (typeof climateHealth?.categoryWeights?.adaptiveCapacity === 'number') {
+    params.set('chAc', String(climateHealth.categoryWeights.adaptiveCapacity))
+  }
   params.set('project', pkg.slug)
   return params
 }
@@ -1347,6 +1362,10 @@ export function buildProjectPackageFromShareState(
       healthyPlanPriority: share.methodSettings?.healthyPlanPriority,
       bcEnviroScreenComponentWeights: share.methodSettings?.bcEnviroScreenComponentWeights,
       bcEnviroScreenFormula: share.methodSettings?.bcEnviroScreenFormula,
+      climateHealth:
+        share.methodSettings?.aggregation === 'climateHealthCategories'
+          ? share.methodSettings.climateHealth
+          : undefined,
     },
   }
 }

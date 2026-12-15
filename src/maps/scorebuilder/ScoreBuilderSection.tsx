@@ -29,6 +29,9 @@ import { ScoreBuilderSettingsDialog } from './components/ScoreBuilderSettingsDia
 import { ScoreBuilderSidebar } from './components/ScoreBuilderSidebar'
 import { ScoreBuilderWalkabilitySurfacePanel } from './components/ScoreBuilderWalkabilitySurfacePanel'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
+import { RelativeLensControl } from './components/RelativeLensControl'
+import { useRelativeLens } from './hooks/useRelativeLens'
+import type { RelativeLensMode } from './lib/relativeLens'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useScoreBuilderDatasets } from './hooks/useScoreBuilderDatasets'
 import { useScoreBuilderMapColors } from './hooks/useScoreBuilderMapColors'
@@ -226,6 +229,8 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     boundarySource: state.boundarySource,
     selectedRegionLevel: sb.selectedRegionLevel,
     customMetricRecipes: state.customMetricRecipes,
+    climateHealthRegion:
+      state.methodSettings.aggregation === 'climateHealthCategories' ? state.methodSettings.climateHealth.region : null,
   })
 
   // User-uploaded datasets (Dexie/IndexedDB) join the recipe pipeline as `user.*` sources.
@@ -279,6 +284,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     activeMetricDefinitions: sb.activeMetricDefinitions,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
+    climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
   })
 
   const results = useScoreBuilderResults({
@@ -340,6 +346,26 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     panelOpen: spatialPanelOpen,
     boundarySurface: !sb.showWalkabilitySourceSurface,
   })
+
+  // The "compare to" lens: only on the Index Lab's own score map (not the density, correlation
+  // or cluster views, nor the walkability source surface, which recolour the map themselves).
+  const [relativeLensMode, setRelativeLensMode] = useState<RelativeLensMode>('off')
+  const relativeLensAvailable =
+    isIndexLab &&
+    !state.densityMode &&
+    !state.correlateMode &&
+    !spatial.clusterShown &&
+    !sb.showWalkabilitySourceSurface
+  const lens = useRelativeLens({
+    mode: relativeLensAvailable ? relativeLensMode : 'off',
+    regions: results.scoredRegions,
+    weights: state.weights,
+    pinnedId: state.selectedRegionId,
+  })
+  const relativeLens = useMemo(
+    () => (lens.classes ? { featureState: lens.featureState, classes: lens.classes } : null),
+    [lens.classes, lens.featureState],
+  )
 
   const resolvedMapRegionFillColors =
     spatial.fillColors ?? bcEnviroScreenMapView?.regionFillColors ?? mapRegionFillColors
@@ -1015,7 +1041,20 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                     regionTooltips={regionTooltips}
                     table={table}
                     foodRiskPoints={foodRisk?.collection ?? null}
+                    relativeLens={relativeLens}
+                    onRegionHover={relativeLens ? lens.onRegionHover : undefined}
                   />
+
+                  {relativeLensAvailable && (
+                    <RelativeLensControl
+                      mode={relativeLensMode}
+                      onModeChange={setRelativeLensMode}
+                      classes={lens.classes}
+                      activeName={lens.activeRegion?.region.name ?? null}
+                      pinned={lens.pinned}
+                      isDesktop={isDesktop}
+                    />
+                  )}
 
                   {isDesktop && table.button && <div className="absolute left-3 top-3 z-20">{table.button}</div>}
 

@@ -2,6 +2,7 @@ import { openingViews } from '@/lib/mapApps/defaults'
 import type { ScoreExample, ScoreMethodSettings } from '../types'
 import { MODULE_PERCENTILE_METHOD, PERCENTILE_METHOD, WINSORIZED_METHOD, Z_SCORE_METHOD } from './methodSettings'
 import { ZERO_WEIGHTS } from './weights'
+import { CLIMATE_HEALTH_EXAMPLES } from './climateHealthExamples'
 
 export const SCORE_EXAMPLES: ScoreExample[] = [
   // ── Community polygons ───────────────────────────────────────────────
@@ -643,6 +644,9 @@ export const SCORE_EXAMPLES: ScoreExample[] = [
       monitorCount: 7,
     },
   },
+
+  // ── Climate-health vulnerability (census dissemination areas) ───────
+  ...CLIMATE_HEALTH_EXAMPLES,
 ]
 
 function getRecommendedExampleMethodSettings(example: ScoreExample): Partial<ScoreMethodSettings> {
@@ -659,6 +663,9 @@ export const SCORE_BUILDER_EXAMPLES: ScoreExample[] = SCORE_EXAMPLES.map((exampl
 })).filter(
   (example) =>
     example.boundarySource === 'cityCommunity' ||
-    (example.boundarySource === 'census' && (example.boundaryLevel === 'ct' || example.boundaryLevel === 'da')) ||
+    (example.boundarySource === 'census' &&
+      (example.boundaryLevel === 'ct' ||
+        example.boundaryLevel === 'da' ||
+        example.boundaryLevel === 'bcDaSimplified')) ||
     example.boundarySource === 'bcHealth',
 )

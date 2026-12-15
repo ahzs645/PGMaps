@@ -139,7 +139,7 @@ export const STUDY_AREA_LEVEL_LABELS: Record<StudyAreaLevelWithDb, string> = {
   fsa: 'FSA (3 characters, 2021)',
   ct: 'Census Tract',
   da: 'Dissemination Area',
-  bcDaSimplified: 'BC-wide DA chunks',
+  bcDaSimplified: 'Dissemination Area (all BC)',
   db: 'Dissemination Block',
   communityPolygon: 'Community polygons',
   elementarySchoolCatchment: 'Elementary School Catchment',
@@ -208,7 +208,7 @@ export const ECONOMIC_REGION_BOUNDARY_LEVEL_OPTIONS: BoundaryLevelOption<Economi
 ]
 
 export const CENSUS_BOUNDARY_LEVEL_OPTIONS: BoundaryLevelOption<CensusBoundaryLevel>[] = [
-  ...createStudyAreaLevelOptions(['cd', 'csd', 'northSouthCsd', 'ct', 'da', 'db'] as const),
+  ...createStudyAreaLevelOptions(['cd', 'csd', 'northSouthCsd', 'ct', 'da', 'bcDaSimplified', 'db'] as const),
 ]
 
 export const COMMUNITY_BOUNDARY_LEVEL_OPTIONS: BoundaryLevelOption<CommunityBoundaryLevel>[] = [

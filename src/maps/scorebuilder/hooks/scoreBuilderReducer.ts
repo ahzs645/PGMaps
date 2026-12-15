@@ -45,6 +45,8 @@ import {
   parseAggregationMethod,
   parseBcEnviroScreenComponentWeight,
   parseBcEnviroScreenFormulaSettings,
+  parseClimateHealthCategoryWeight,
+  parseClimateHealthRegion,
   parseBcerBoundaryLevel,
   parseBoundarySource,
   parseCensusBoundaryLevel,
@@ -767,6 +769,14 @@ export function createInitialScoreBuilderState(
       searchParams.get('bcFormulaMode'),
       searchParams.get('bcFormula'),
     ),
+    climateHealth: {
+      region: parseClimateHealthRegion(searchParams.get('chRegion')),
+      categoryWeights: {
+        exposure: parseClimateHealthCategoryWeight(searchParams.get('chExp')),
+        sensitivity: parseClimateHealthCategoryWeight(searchParams.get('chSens')),
+        adaptiveCapacity: parseClimateHealthCategoryWeight(searchParams.get('chAc')),
+      },
+    },
     metricModuleOverrides: {},
   }
 

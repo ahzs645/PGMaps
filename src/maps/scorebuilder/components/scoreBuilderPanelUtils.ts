@@ -46,6 +46,7 @@ export function formatAggregationMethod(method: ScoreMethodSettings['aggregation
   if (method === 'healthyPlanPairwisePriority') return 'HealthyPlan-style pairwise priority'
   if (method === 'modulePercentileRankedSum') return 'EJI-style module ranked sum'
   if (method === 'accessThreshold') return 'access threshold'
+  if (method === 'climateHealthCategories') return 'climate-health category-weighted'
   if (method === 'cumulativeBurden') return 'cumulative burden'
   if (method === 'geometric') return 'geometric mean'
   return 'weighted average'
