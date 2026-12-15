@@ -86,6 +86,7 @@ const pathMappings = [
   ['datascrapers/bc/ecolens/output', 'ecolens'],
   ['datascrapers/bc/laep/output', 'bc/laep'],
   ['datascrapers/bc/mhcca-cvi/output', 'climate-vulnerability'],
+  ['datascrapers/climate/climatedata-ca/bc-climate-areas/output', 'climate-areas'],
   ['datascrapers/manual/output/acknowledgement', 'acknowledgement'],
   ['datascrapers/manual/output/indicators', 'indicators'],
   ['data-sources/healthdata/bc_wait_times/output/bc-wait-specialists.json', 'bc-wait-specialists.json'],

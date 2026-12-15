@@ -691,4 +691,8 @@ src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
 src/maps/scorebuilder/lib/transitStops.ts
 src/maps/foodmap/roulette.ts
+src/pages/climate-vulnerability/areaProfile.ts
+src/pages/climate-vulnerability/climate.ts
+src/pages/climate-vulnerability/climateChart.ts
 src/pages/climate-vulnerability/scores.ts
+src/pages/climate-vulnerability/types.ts
