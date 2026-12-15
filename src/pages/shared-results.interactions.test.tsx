@@ -168,8 +168,9 @@ describe('shared searchable result integrations', () => {
       name: `Area ${index}`,
       mapped: true,
       values: { [field]: value },
+      scores: {},
     }))
-    rows.push({ fsa: 'V7X', name: 'No polygon source row', mapped: false, values: { [field]: 80 } })
+    rows.push({ fsa: 'V7X', name: 'No polygon source row', mapped: false, values: { [field]: 80 }, scores: {} })
     const data = {
       variables: [
         {
@@ -184,6 +185,7 @@ describe('shared searchable result integrations', () => {
       ],
       rows,
       summary: { missingSelected: [] },
+      scores: { capturedOn: [], survey: {} },
       cautions: [],
     } as unknown as CviData
     fixtures.regions = rows
@@ -201,7 +203,10 @@ describe('shared searchable result integrations', () => {
     let renderer: ReturnType<typeof create>
     await act(async () => {
       renderer = create(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter
+          initialEntries={[`/?variable=${field}`]}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
           <DevClimateVulnerability />
         </MemoryRouter>,
       )

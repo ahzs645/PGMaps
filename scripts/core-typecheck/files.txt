@@ -691,3 +691,4 @@ src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
 src/maps/scorebuilder/lib/transitStops.ts
 src/maps/foodmap/roulette.ts
+src/pages/climate-vulnerability/scores.ts
