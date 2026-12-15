@@ -1,0 +1,18 @@
+--- a/shared_workers.py
++++ b/shared_workers.py
+@@ -3,0 +4 @@
++from priority import next_product, next_read
+@@ -136,0 +138 @@
++    started_reads = started_products = 0
+@@ -159 +161 @@
+-                s=next((s for s in todo if s in pending and s in decoded and all(k in decoded for k in by[s]['neighbours'])),None)
++                s=next_product(todo, pending, decoded, by, detail, started_products)
+@@ -162,0 +165 @@
++                    started_products += 1
+@@ -166 +169 @@
+-                    s=ready[0]
++                    s=next_read(ready, detail, started_reads)
+@@ -169 +172,2 @@
+-                    ready.pop(0)
++                    started_reads += 1
++                    ready.remove(s)

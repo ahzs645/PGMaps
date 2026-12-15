@@ -1,0 +1,37 @@
+{
+ "release": "pipeline-qo7Klnu4",
+ "sha256": {
+  "rs_tile": "90baaebdfb37843fa62375136e398a0c3a1fd589a613575fc8b75e877e123963",
+  "area_products_job.py": "5d089d30d62914e246bab1c80dd508b5dfcd21e4394188840f1145a11cc0cc98",
+  "area_rs_job.py": "0234c0a3bb7b1d8ff7424b402ccb891b81d14fa5f0f6ca411dbd01f26689f041",
+  "sources.py": "e1cb51c855b62329c9eb2584cbe044af9992d8187205747825480bf113018509",
+  "outlines.py": "a86bc6a73e133507a56589a191f1abb84a1036d95c0b3ed79fead590ff7596fc",
+  "canopy_only.py": "b335826544776d52713074a8d93c90394c7ba12b4263f7641fb59512c3146591",
+  "production_tiles.py": "6a3ad347ede4ee9e8a567fd688937b65f4d317e6a0a4ec6c01803f2c2e0fe733",
+  "checked_mosaic.py": "d731b1c6226592eb083d6a21278247df1b0320fa716651e683e466f551f1d4a9",
+  "shared_workers.py": "05a12d2eb36c38f739f26d76261381e8bf67c076e7a9346be84a4dd5df32a552",
+  "parallel.py": "6cb7cf0acd7348404c8689a78e616bc30d26c2aab1c2758a80d3af19f72b141a"
+ },
+ "format": {
+  "name": "lerc-deflate",
+  "compress": "LERC_DEFLATE",
+  "max_z_error": 0.005,
+  "lossless": false,
+  "says": "LERC within 5 mm, then DEFLATE (Esri's codec; ArcGIS, QGIS and PGMaps read it)",
+  "gdal": "3.10.3",
+  "rasterio_gdal": "3.10.3"
+ },
+ "started": "2026-12-15T19:57:28+00:00",
+ "previous_sha256": "44ab53a0d34d2d98667a49da77e3103a9d2cc89da77cb7f280fa929c51087ea9",
+ "source_sha256": "e94a660ef8f05085234821c53c838b210bea53a63ea69b028c4778573d8ed66b",
+ "validation": {
+  "network.json": "8374e293b10e1b4893be4bce2b68bff27266eef2c34e2dbd634df3f5c9965350",
+  "network_passed.json": "98c70ab2d017bf76a36226b38b4cc5e5d8890de1111bce61b2041d02ee3d0fb6",
+  "paired_passed.json": "327c3aae3a19d67b1e35b756ddcbff433581a57b4df7cb6735f4e3405dce2d1b",
+  "schedule_passed.json": "5aae4d001c7d061abebc0ddfce11fcd83768aa71e8ef3069e514578d0b602211",
+  "checkpoint.json": "6b17402b22ba20d343eec76c945fb31a90c0be222d6d37633694666daed83d86",
+  "selection.json": "aa08433adebfdcdb2bfa5f687f889dd95fc3be83f2443a571c93069a732a80a0",
+  "smoke_passed.json": "9b00b51fd0a57f10cac82b3483138685dc56d226ba553b42dd18b1200e3a7317",
+  "stress_passed.json": "efdfa4995a5be034a3795f4df429ca5704028221680e08b111e84ba190264504"
+ }
+}

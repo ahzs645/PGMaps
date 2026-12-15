@@ -8,7 +8,7 @@
 //!
 //! - The LAZ is read a batch of chunks at a time (`READ_BATCH_POINTS`, 8 million returns by default)
 //!   and each batch decompressed in parallel (laz-rs), only the fields used (XY, returns, Z,
-//!   classification and its flags) unless `--fields all`. Returns are kept as f32 offsets from the
+//!   classification and its flags) unless `--fields all`. Returns are kept as i32 offsets from the
 //!   tile's centre with a flags byte, 13 bytes a return, so the largest LidarBC tile (488 million
 //!   returns) fits in about 8 GB. Peak memory at each step is written to `rs_tile.json`.
 //! - `--albers` moves every return from NAD83(CSRS) UTM to BC Albers (EPSG:3153) in closed form, the
@@ -231,6 +231,7 @@ impl Returns {
         self.on_quantum(self.yf(i))
     }
     fn on_quantum(&self, v: f64) -> f64 {
+        if !self.round_after { return v; }
         let q = quantum();
         if self.round_after && q > 0.0 { (v / q).round() * q } else { v }
     }
@@ -341,7 +342,6 @@ fn note_memory(at: &str) {
 const GROUND: u8 = 1; // class 2, not withheld
 const METRIC: u8 = 2; // classes 1, 3, 4, 5: what FAIB's lascanopy commands keep
 const FIRST: u8 = 4; // return number 1
-const KEPT: u8 = 16; // while reading only: the return is kept (never stored; metrics::HELD is 8)
 const OVER: u8 = 32; // the overlap flag or class 12, kept when `DROP_OVERLAP=chm`
 const NOCHM: u8 = 64; // a class `CHM_DROP_CLASSES` leaves out of the CHM (kept in the ground)
 
@@ -479,58 +479,78 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         // formats 6-10: X Y Z at 0, 4, 8; return number in byte 14's low bits; flags in byte 15
         // (withheld bit 2); class in byte 16. Formats 0-5: return number in byte 14's low 3 bits,
         // class in byte 15's low 5 bits, withheld its bit 7.
-        let parsed: Vec<Option<(f64, f64, f64, u8)>> = raw
-            .par_chunks_exact(item_size)
-            .map(|p| {
-                let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
-                let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
-                if cls == 7 || cls == 18 || (drop_overlap && over) {
-                    return Some((f64::NAN, 0.0, 0.0, 1));
-                }
-                let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
-                let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
-                let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
-                let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
-                let (x, y) = match (&lattice, albers) {
-                    (Some(l), _) => l.at(x, y),
-                    (None, Some(a)) => a.from_utm(x, y, zone),
-                    (None, None) => (x, y),
+        // Quantize and pack on the worker that parsed each block. Indexed collection
+        // preserves LAS order, including ties that affect the ground triangulation.
+        #[derive(Default)]
+        struct Block {
+            x: Vec<i32>,
+            y: Vec<i32>,
+            z: Vec<i32>,
+            flags: Vec<u8>,
+            held: usize,
+            noise: usize,
+            outside: usize,
+        }
+        let blocks: Vec<_> = raw
+            .par_chunks(item_size * 8192)
+            .map(|bytes| {
+                let n = bytes.len() / item_size;
+                let mut part = Block {
+                    x: Vec::with_capacity(n),
+                    y: Vec::with_capacity(n),
+                    z: Vec::with_capacity(n),
+                    flags: Vec::with_capacity(n),
+                    ..Block::default()
                 };
-                let (x, y) = (x + shift.0, y + shift.1);
-                let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
-                let (x, y) = if after { (x, y) } else { (xq, yq) };
-                if let Some((bx0, bx1, by0, by1)) = keep {
-                    if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
-                        return None;
+                for p in bytes.chunks_exact(item_size) {
+                    let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
+                    let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
+                    if cls == 7 || cls == 18 || (drop_overlap && over) {
+                        part.noise += 1;
+                        continue;
                     }
+                    let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
+                    let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
+                    let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
+                    let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
+                    let (x, y) = match (&lattice, albers) {
+                        (Some(l), _) => l.at(x, y),
+                        (None, Some(a)) => a.from_utm(x, y, zone),
+                        (None, None) => (x, y),
+                    };
+                    let (x, y) = (x + shift.0, y + shift.1);
+                    let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
+                    let (x, y) = if after { (x, y) } else { (xq, yq) };
+                    if let Some((bx0, bx1, by0, by1)) = keep {
+                        if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
+                            part.outside += 1;
+                            continue;
+                        }
+                    }
+                    let f = if cls == 2 && !held { GROUND } else { 0 }
+                        | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
+                        | if ret == 1 { FIRST } else { 0 }
+                        | if held { metrics::HELD } else { 0 }
+                        | if mark_overlap && over { OVER } else { 0 }
+                        | if chm_drop.contains(&cls) { NOCHM } else { 0 };
+                    part.x.push(r.units(x - ox));
+                    part.y.push(r.units(y - oy));
+                    part.z.push(z_units(z));
+                    part.flags.push(f & (15 | OVER | NOCHM));
+                    part.held += usize::from(f & metrics::HELD != 0);
                 }
-                let f = if cls == 2 && !held { GROUND } else { 0 }
-                    | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
-                    | if ret == 1 { FIRST } else { 0 }
-                    | if held { metrics::HELD } else { 0 }
-                    | if mark_overlap && over { OVER } else { 0 }
-                    | if chm_drop.contains(&cls) { NOCHM } else { 0 };
-                Some((x, y, z, f | KEPT))
+                part
             })
             .collect();
-        for p in &parsed {
-            match p {
-                None => outside += 1,
-                Some((x, y, z, f)) if f & KEPT == KEPT => {
-                    let (xu, yu) = (r.units(*x - ox), r.units(*y - oy));
-                    r.x.push(xu);
-                    r.y.push(yu);
-                    r.z.push(z_units(*z));
-                    r.flags.push(f & (15 | OVER | NOCHM));
-                    if f & metrics::HELD != 0 {
-                        held += 1;
-                    }
-                }
-                Some((_, _, _, 1)) => noise += 1,
-                Some(_) => held += 1,
-            }
+        for part in blocks {
+            r.x.extend_from_slice(&part.x);
+            r.y.extend_from_slice(&part.y);
+            r.z.extend_from_slice(&part.z);
+            r.flags.extend_from_slice(&part.flags);
+            held += part.held;
+            noise += part.noise;
+            outside += part.outside;
         }
-        drop(parsed);
         if let (Some(l), Some(a)) = (&lattice, albers) {
             let worst = raw
                 .par_chunks_exact(item_size)
@@ -1045,21 +1065,39 @@ fn main() {
                 boxes.iter().any(|b| x >= b[0] && x < b[2] && y > b[1] && y <= b[3])
             }
         };
-        let mut b: Vec<u8> = Vec::new();
-        let mut kept = 0usize;
-        for i in 0..own {
-            let (x, y) = (r.xf(i), r.yf(i));
-            if wanted(x, y) {
-                b.extend_from_slice(&x.to_le_bytes());
-                b.extend_from_slice(&y.to_le_bytes());
-                b.extend_from_slice(&r.zf(i).to_le_bytes());
-                b.push(r.flags[i]);
-                kept += 1;
+        // Assemble borders in parallel, writing each bounded batch in input order.
+        // A wide overlap should never require a second full-tile buffer.
+        use std::io::Write;
+        let mut file = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&path).unwrap());
+        let mut bytes = 0usize;
+        const BLOCK: usize = 65536;
+        for base in (0..own).step_by(32 * BLOCK) {
+            let blocks: Vec<_> = (0..32)
+                .into_par_iter()
+                .map(|j| {
+                    let first = base + j * BLOCK;
+                    let mut out = Vec::new();
+                    for i in first..own.min(first + BLOCK) {
+                        let (x, y) = (r.xf(i), r.yf(i));
+                        if wanted(x, y) {
+                            out.extend_from_slice(&x.to_le_bytes());
+                            out.extend_from_slice(&y.to_le_bytes());
+                            out.extend_from_slice(&r.zf(i).to_le_bytes());
+                            out.push(r.flags[i]);
+                        }
+                    }
+                    out
+                })
+                .collect();
+            for block in blocks {
+                file.write_all(&block).unwrap();
+                bytes += block.len();
             }
         }
-        std::fs::write(&path, &b).unwrap();
+        file.flush().unwrap();
+        let kept = bytes / BORDER_RECORD;
         t.push(("border_out_s".into(), t0.elapsed().as_secs_f64()));
-        border_out = serde_json::json!({"returns": kept, "share_of_tile": kept as f64 / own.max(1) as f64, "bytes": b.len()});
+        border_out = serde_json::json!({"returns": kept, "share_of_tile": kept as f64 / own.max(1) as f64, "bytes": bytes});
     }
     // `--dump-returns FILE`: this tile's returns as read, for a later `--returns FILE` run, so a
     // reader can decode the next tiles while a worker makes this one's products

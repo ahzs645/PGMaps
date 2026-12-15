@@ -1,0 +1,23 @@
+{
+ "transfers": 6,
+ "transfer_seconds": {
+  "6": 582.6937860120088,
+  "8": 600.3907503075898
+ },
+ "retries": {
+  "6": 1,
+  "8": 0
+ },
+ "reader": "new",
+ "binary": "90baaebdfb37843fa62375136e398a0c3a1fd589a613575fc8b75e877e123963",
+ "read_seconds": {
+  "old": 3191.916,
+  "new": 3010.778
+ },
+ "wins": 29,
+ "schedule": "grid",
+ "schedule_seconds": {
+  "grid": 682.63,
+  "dense": 683.073
+ }
+}

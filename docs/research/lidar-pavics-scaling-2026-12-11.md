@@ -1,5 +1,8 @@
 # How many CPU workers to use for LidarBC tiles on PAVICS
 
+For the production settings, see the [15 December BCTS canopy run](lidar-pavics-chm-2026-12-15.md).
+That queue uses up to ten four-thread workers with automatic throttling and a newer Rust build.
+
 **Start with six workers × four threads (24 threads).** This used the fewest CPU hours for the
 24 tiles. **Ten workers × four threads (40 threads)** finished fastest, saving 55 seconds over
 six workers. Use that setting when the shared host has capacity. Eight workers saved only 9 seconds.
