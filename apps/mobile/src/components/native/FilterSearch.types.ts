@@ -5,5 +5,7 @@ export interface FilterSearchProps {
   prompt: string
   onChange(text: string): void
   hasText?: boolean
+  regular?: boolean
+  autoFocus?: boolean
   testID?: string
 }

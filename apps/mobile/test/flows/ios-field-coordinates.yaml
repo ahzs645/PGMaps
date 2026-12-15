@@ -1,7 +1,7 @@
 appId: com.pgmaps.mobile.dev
 ---
 - tapOn:
-    id: "map[.]fill"
+    id: map-tab-field
 - tapOn:
     id: place-on-map
 - tapOn:
@@ -20,4 +20,4 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: coordinates
 - tapOn: Close
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore

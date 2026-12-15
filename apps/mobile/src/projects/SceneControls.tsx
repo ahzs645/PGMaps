@@ -8,6 +8,7 @@ import { Swatch } from '../maps/Legend'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import type { View } from '../offline/area'
 import type { ToolProps } from '../tools/registry'
+import { ProjectFeatures } from './ProjectFeatures'
 import { MediaPanel } from './MediaPanel'
 import { ModelEditor } from './ModelEditor'
 import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
@@ -49,6 +50,7 @@ export function SaveProject({ host, guide, copy }: Pick<Props, 'host' | 'guide'>
 }
 
 export function SceneControls({ compact, book, host, index, go, guide }: Props) {
+  const story = !!guide.story.facts?.story
   const slug = guide.story.project!
   const [edits, change] = useState(host.models?.[slug] ?? baseEdits)
   const [includeSparse, setIncludeSparse] = useState(false)
@@ -131,7 +133,8 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
           return { ...l, style: { ...l.style, fillColor }, readings, legend }
         })
         const frame = {
-          chapter: active.chapter,
+          chapter: story ? active.chapter : undefined,
+          explorer: book.explorer,
           ...withStoryKey(scene, book.workspace.accent, display),
           pins: scenePlaces(book, scene),
         }
@@ -146,7 +149,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
       clearTimeout(timer)
       controller.abort()
     }
-  }, [active, book, scene, sources, showProject, styles, retry, view, results])
+  }, [active, book, scene, sources, showProject, styles, retry, view, results, story])
   const current = last?.settings === active ? last.frame : undefined
   const interaction = scene.interaction
   const bars = interaction?.type === 'bars' && interaction.items.every((i) => typeof i.share === 'number')
@@ -196,12 +199,13 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
   return (
     <>
       {editor}
-      {!book.model ? save : null}
-      <FieldGroup.Section title="Chapter map">
+      {story && !book.model ? save : null}
+      {current && book.explorer ? <ProjectFeatures frame={current} host={host} /> : null}
+      <FieldGroup.Section title={story ? 'Chapter map' : 'Project map'}>
         {choices.length > 1 ? (
           <Menu
             title="Map view"
-            options={choices.map((v) => v.label)}
+            options={choices.map((v) => (!story && v.label === 'Chapter view' ? 'Default view' : v.label))}
             value={active.choice}
             onChange={(choice) => set({ chapter: index, choice, hidden: [] })}
           />
@@ -226,7 +230,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
         {current?.pins.features.length ? (
           <Text>{current.pins.features.length + ' marked · Tap a pin for details'}</Text>
         ) : null}
-        {current && styles.length ? (
+        {!book.explorer && current && styles.length ? (
           <Text>
             {count
               ? count.toLocaleString() + ' features · Tap the map for details'
@@ -240,10 +244,13 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
             testID="reset-chapter-map"
             onPress={() => {
               if (fine && active.view) set({ ...active, view: undefined })
-              preview(target)
+              if (book.explorer && authored) {
+                go(index)
+                preview(authored)
+              } else preview(target)
             }}
           >
-            Return to chapter view
+            {story ? 'Return to chapter view' : 'Reset map view'}
           </ListItem>
         ) : null}
         {visible.map((style, i) => {
@@ -279,7 +286,7 @@ export function SceneControls({ compact, book, host, index, go, guide }: Props) 
         ) : null}
       </FieldGroup.Section>
       {media?.length ? <MediaPanel key={index} items={media} /> : null}
-      {book.model ? save : null}
+      {book.model || !story ? save : null}
       {current ? <StoryLegend frame={current} /> : null}
       {interaction && bars ? (
         <SeriesChart

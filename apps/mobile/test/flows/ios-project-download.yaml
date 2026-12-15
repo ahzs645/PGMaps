@@ -13,7 +13,7 @@ appId: com.pgmaps.mobile.dev
 - assertNotVisible: Close
 - tapOn:
     id: BackButton
-- assertVisible: Find a map
+- assertVisible: Search maps
 - assertNotVisible: Close
 - longPressOn:
     id: mode-projects
@@ -30,7 +30,7 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - tapOn: "Heat .*Shade Relief Priority.*"
 - extendedWaitUntil:
-    visible: "1 of 4.*"
+    visible: "Overview"
     timeout: 30000
 - waitForAnimationToEnd
 - swipe:
@@ -57,11 +57,13 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: mapPreview
 - tapOn: Close
 - extendedWaitUntil:
-    visible: "1 of 4.*"
+    visible: "Overview"
     timeout: 30000
-- tapOn:
+- assertNotVisible:
     id: next-chapter
-- assertVisible: "2 of 4.*"
+- tapOn: Overview
+- tapOn: Surface
+- assertVisible: "Surface"
 - scrollUntilVisible:
     element:
       id: keep-projects
@@ -74,7 +76,7 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: guidePreview
 - tapOn: Close
 - extendedWaitUntil:
-    visible: "2 of 4.*"
+    visible: "Surface"
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: restored

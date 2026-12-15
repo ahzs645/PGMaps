@@ -55,20 +55,33 @@ export function canFinishSketch(shape: SketchShape, points: readonly LngLat[]): 
   return points.length >= minimumSketchPoints(shape)
 }
 
+export function appendSketchPoint(points: LngLat[], point: LngLat): LngLat[] {
+  const last = points.at(-1)
+  if (last && last[0] === point[0] && last[1] === point[1]) return points
+  return [...points, point]
+}
+
+/** Omitting the index undoes the last placement. */
+export function removeSketchVertex(points: LngLat[], vertex = points.length - 1): LngLat[] {
+  return points.filter((_, i) => i !== vertex)
+}
+
 export function sketchReducer(state: SketchState, action: SketchAction): SketchState {
   switch (action.type) {
     case 'start':
       return { mode: 'drawing', shape: action.shape, points: [], redo: [] }
     case 'clear':
       return IDLE_SKETCH
-    case 'add':
+    case 'add': {
       if (state.shape === 'circle') {
         if (state.mode === 'idle') return state
         if (state.points.length === 0) return { ...state, mode: 'drawing', points: [action.point], redo: [] }
         return { ...state, mode: 'complete', points: [state.points[0], action.point], redo: [] }
       }
       if (state.mode !== 'drawing') return state
-      return { ...state, points: [...state.points, action.point], redo: [] }
+      const points = appendSketchPoint(state.points, action.point)
+      return points === state.points ? state : { ...state, points, redo: [] }
+    }
     case 'radius':
       if (state.shape !== 'circle' || state.points.length === 0) return state
       return { ...state, mode: 'complete', points: [state.points[0], action.point], redo: [] }
@@ -81,7 +94,7 @@ export function sketchReducer(state: SketchState, action: SketchAction): SketchS
       return {
         ...state,
         mode: state.mode === 'complete' ? 'drawing' : state.mode,
-        points: state.points.slice(0, -1),
+        points: removeSketchVertex(state.points),
         redo: [removed, ...state.redo],
       }
     }
@@ -147,7 +160,7 @@ export function sketchStats(
   if (shape === 'line') return { length: lineLengthKm(points), area: 0 }
   const polygon = sketchPolygon(points)
   return {
-    length: lineLengthKm(complete ? closeRing(points) : points),
+    length: lineLengthKm(complete && polygon ? closeRing(points) : points),
     area: polygon ? area({ type: 'Feature', properties: {}, geometry: polygon }) : 0,
   }
 }
@@ -173,7 +186,7 @@ export function sketchFeatures(
     return { fill: EMPTY(), outline: EMPTY(), preview: EMPTY(), circle: circleCollection(center, edge) }
   }
   const polygon = shape === 'polygon' ? sketchPolygon(points) : null
-  const closed = shape === 'polygon' && mode === 'complete'
+  const closed = polygon && mode === 'complete'
   const last = points[points.length - 1]
   const previewCoordinates =
     drawing && last && cursor
@@ -203,6 +216,8 @@ export function formatSketchDistance(km: number): string {
 }
 
 export function formatSketchArea(squareMeters: number): string {
+  if (squareMeters > 0 && squareMeters < 1000)
+    return squareMeters < 1 ? '<1 m²' : formatNumber(Math.round(squareMeters)) + ' m²'
   const squareKm = squareMeters / 1_000_000
   if (squareKm >= 1) return formatSquareKm(squareKm, { digits: 2 })
   return `${formatNumber(squareMeters / 10_000, { maximumFractionDigits: 1 })} ha`

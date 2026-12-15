@@ -8,8 +8,8 @@ appId: com.pgmaps.mobile.dev
     visible: Map table
     timeout: 30000
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: Find a map
+    id: map-tab-maps
+- assertVisible: Search maps
 - assertNotVisible: Close
 - waitForAnimationToEnd
 - takeScreenshot: mapsForDownload
@@ -31,7 +31,7 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: Transit
 - takeScreenshot: previewtransit
 - tapOn: Close
-- assertVisible: Find a map
+- assertVisible: Search maps
 - scrollUntilVisible:
     element:
       id: mode-ev
@@ -50,7 +50,7 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: EV Chargers
 - takeScreenshot: previewev
 - tapOn: Close
-- assertVisible: Find a map
+- assertVisible: Search maps
 - scrollUntilVisible:
     element:
       id: mode-food
@@ -69,7 +69,8 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: Food Safety
 - takeScreenshot: previewfood
 - tapOn: Close
-- assertVisible: Find a map
+- assertVisible: Search maps
+- tapOn: Search maps
 - tapOn: Find a map
 - inputText: "parcel"
 - waitForAnimationToEnd
@@ -84,5 +85,5 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: basemap
 - tapOn: Close
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible: "Food Safety.*"

@@ -33,7 +33,7 @@ import { MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/ma
 import { StatGroup } from '@/components/ui/stat-group'
 import { StudyAreaSourcePickerDialog, StudyAreaSourcePickerPanel } from '@/components/StudyAreaSourcePicker'
 import {
-  BOUNDARY_SOURCE_OPTIONS,
+  BOUNDARY_EXPLORER_SOURCE_OPTIONS,
   getDefaultLevelForSource,
   getLevelOptionsForSource,
   getStudyAreaLevelLabel,
@@ -46,7 +46,6 @@ import {
   type BoundarySearchRecord,
   type BoundarySearchMatchMode,
   type BoundarySource,
-  type BoundarySourceOption,
   type RegionLevel,
   type StudyAreaRegion,
 } from '@/lib/studyArea'
@@ -300,24 +299,6 @@ const NORTH_SOUTH_CSD_LINE_EXPRESSION = [
   NORTH_SOUTH_CSD_COLORS.South.line,
   '#475569',
 ]
-
-const NAMED_WATERSHED_SOURCE_OPTION: BoundarySourceOption = {
-  value: 'namedWatershed',
-  label: 'Named watersheds',
-  description: 'Cumulative drainage areas separated by official FWA stream order',
-  group: 'Natural / resource',
-}
-
-const BOUNDARY_EXPLORER_SOURCE_OPTIONS = BOUNDARY_SOURCE_OPTIONS.flatMap((option) =>
-  option.value === 'watershed' ? [option, NAMED_WATERSHED_SOURCE_OPTION] : [option],
-).map((option) =>
-  option.value === 'census'
-    ? {
-        ...option,
-        description: 'BC census hierarchy and national North/South CSDs',
-      }
-    : option,
-)
 
 const DEFAULT_SOURCE_LEVELS = BOUNDARY_EXPLORER_SOURCE_OPTIONS.reduce<Record<BoundarySource, RegionLevel>>(
   (acc, option) => {

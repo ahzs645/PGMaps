@@ -3,7 +3,7 @@ appId: com.pgmaps.mobile.dev
 ---
 - setOrientation: PORTRAIT
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: Favourites
 - waitForAnimationToEnd
 - takeScreenshot: saved
@@ -55,14 +55,14 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - assertVisible: Favourites
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: Find a map
+    id: map-tab-maps
+- assertVisible: Search maps
 - tapOn: Map options
 - tapOn: Manage downloads
 - assertVisible: Storage on this device
 - tapOn:
     id: BackButton
-- assertVisible: Find a map
+- assertVisible: Search maps
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
-- assertVisible: Search maps and places
+    id: map-tab-explore
+- assertVisible: Search this map

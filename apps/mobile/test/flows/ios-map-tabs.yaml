@@ -7,7 +7,7 @@ appId: com.pgmaps.mobile.dev
     visible: "Map table"
     timeout: 35000
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible:
     id: map-tabs-expanded
 - waitForAnimationToEnd
@@ -23,7 +23,7 @@ appId: com.pgmaps.mobile.dev
     id: map-scale
 - takeScreenshot: compact
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible:
     id: map-tabs-expanded
 - waitForAnimationToEnd
@@ -35,26 +35,26 @@ appId: com.pgmaps.mobile.dev
 - assertVisible:
     id: map-tabs-compact
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: "Find a map"
+    id: map-tab-maps
+- assertVisible: "Search maps"
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: "Favourites"
 - assertVisible:
     id: map-tabs-expanded
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: "Find a map"
+    id: map-tab-maps
+- assertVisible: "Search maps"
 - assertNotVisible: "Close"
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible:
     id: map-tabs-expanded
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: "Favourites"
 - tapOn:
-    id: "map[.]fill"
+    id: map-tab-field
 - assertVisible: "Record here"
 - waitForAnimationToEnd
 - swipe:
@@ -66,22 +66,22 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - takeScreenshot: fieldMoved
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible: "CANUE.*"
 - assertNotVisible: "Record here"
 - waitForAnimationToEnd
 - takeScreenshot: exploreRestored
 - tapOn:
-    id: "map[.]fill"
+    id: map-tab-field
 - assertVisible: "Record here"
 - waitForAnimationToEnd
 - takeScreenshot: fieldRestored
 - tapOn:
-    point: 20%,94%
+    id: map-tab-explore
 - assertVisible: "CANUE.*"
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd
 - assertVisible:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - takeScreenshot: landscape
 - setOrientation: PORTRAIT

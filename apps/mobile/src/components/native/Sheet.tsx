@@ -20,6 +20,8 @@ import {
 } from '@expo/ui/swift-ui'
 import {
   font,
+  animation,
+  Animation,
   controlSize,
   disabled,
   accessibilityLabel,
@@ -44,6 +46,7 @@ import {
   listSectionSpacing,
   tint,
 } from '@expo/ui/swift-ui/modifiers'
+import { useReduceMotion } from '../useMapMotion'
 import { useTheme } from '../theme'
 import type { SheetProps } from './Sheet.types'
 
@@ -73,7 +76,9 @@ export function Sheet(next: SheetProps) {
   const props = !next.visible && retained && table.current ? table.current : next
   const theme = useTheme()
   const preview = usePreview()
+  const reduced = useReduceMotion()
   if (!next.visible && !retained) return null
+  const resting = props.compactHeight ? { height: props.compactHeight } : 'medium'
   const search =
     props.ownsScroll && props.search ? (
       <HStack spacing={8} modifiers={[padding({ horizontal: 16, top: 4, bottom: 8 })]}>
@@ -109,41 +114,57 @@ export function Sheet(next: SheetProps) {
       {props.title}
     </Text>
   )
+  const body = props.ownsScroll ? (
+    <VStack spacing={0} modifiers={contentModifiers}>
+      {search}
+      {props.children}
+    </VStack>
+  ) : (
+    <Form
+      modifiers={[
+        ...contentModifiers,
+        scrollDismissesKeyboard('interactively'),
+        listSectionSpacing(10),
+        ...(props.onPageScroll
+          ? [
+              onScrollPhaseChange((phase) => {
+                if (phase === 'interacting') props.onPageScroll?.()
+              }),
+            ]
+          : []),
+        // Use the system fade beneath the navigation bar on every scrolling form.
+        scrollEdgeEffectStyle('soft', 'top'),
+        ...(props.page && props.search && !props.onSearch ? [padding({ top: -36 })] : []),
+        ...(props.compactHeader ? [padding({ top: -26 })] : []),
+        ...(props.reader === 'story' ? [padding({ top: props.peek && !props.peek.selected ? -32 : -16 })] : []),
+      ]}
+    >
+      {/* SwiftUI can hide the search drawer after a pop. Keep search in
+              the first row so the user can start typing without a pull-down. */}
+      {props.page && props.search && !props.onSearch ? (
+        <BareRow>
+          <FilterSearch {...props.search} regular />
+        </BareRow>
+      ) : null}
+      {props.children}
+    </Form>
+  )
   const toolbar = (
     <Toolbar>
-      {props.ownsScroll ? (
-        <VStack spacing={0} modifiers={contentModifiers}>
-          {search}
-          {props.children}
+      {props.onSearch ? (
+        <VStack
+          spacing={0}
+          modifiers={reduced ? [] : [animation(Animation.easeInOut({ duration: 0.24 }), !!props.search)]}
+        >
+          {props.search ? (
+            <HStack modifiers={[padding({ horizontal: 16, top: 6, bottom: 6 })]}>
+              <FilterSearch {...props.search} regular autoFocus />
+            </HStack>
+          ) : null}
+          {body}
         </VStack>
       ) : (
-        <Form
-          modifiers={[
-            ...contentModifiers,
-            scrollDismissesKeyboard('interactively'),
-            listSectionSpacing(10),
-            ...(props.onPageScroll
-              ? [
-                  onScrollPhaseChange((phase) => {
-                    if (phase === 'interacting') props.onPageScroll?.()
-                  }),
-                ]
-              : []),
-            // Let map browsing and story content fade beneath the native title as it scrolls.
-            ...(props.page || props.reader ? [scrollEdgeEffectStyle('soft', 'top')] : []),
-            ...(props.page && props.search ? [padding({ top: -36 })] : []),
-            ...(props.reader ? [padding({ top: props.peek && !props.peek.selected ? -32 : -16 })] : []),
-          ]}
-        >
-          {/* SwiftUI can hide the search drawer after a pop. Keep search in
-              the first row so the user can start typing without a pull-down. */}
-          {props.page && props.search ? (
-            <BareRow>
-              <FilterSearch {...props.search} />
-            </BareRow>
-          ) : null}
-          {props.children}
-        </Form>
+        body
       )}
       <Toolbar.Content>
         {props.titleContent ? (
@@ -174,9 +195,19 @@ export function Sheet(next: SheetProps) {
         ) : props.reader ? (
           <ToolbarItem placement="principal">{projectTitle}</ToolbarItem>
         ) : null}
-        {!props.page || props.page === 'search' ? (
+        {!props.page ? (
           <ToolbarItem placement="cancellationAction">
             <Button role="close" onPress={props.onClose} />
+          </ToolbarItem>
+        ) : null}
+        {props.onSearch ? (
+          <ToolbarItem placement="topBarLeading">
+            <Button
+              label={props.search ? 'Close search' : 'Search maps'}
+              systemImage={props.search ? 'xmark' : 'magnifyingglass'}
+              modifiers={[labelStyle('iconOnly'), accessibilityLabel(props.search ? 'Close search' : 'Search maps')]}
+              onPress={props.onSearch}
+            />
           </ToolbarItem>
         ) : null}
         {props.reader && props.onShare ? (
@@ -252,7 +283,7 @@ export function Sheet(next: SheetProps) {
                       'medium',
                       'large',
                     ]
-                  : ['medium', 'large'],
+                  : [resting, 'large'],
               {
                 selection:
                   props.full || props.expanded
@@ -261,7 +292,7 @@ export function Sheet(next: SheetProps) {
                       ? { height: props.peek.stripHeight }
                       : props.peek?.selected
                         ? { height: props.peek.height }
-                        : 'medium',
+                        : resting,
                 onSelectionChange:
                   props.peek || props.onExpand
                     ? (detent) => {
@@ -274,9 +305,7 @@ export function Sheet(next: SheetProps) {
             ),
             ...(next.visible && next.onRest ? [onGeometryChange(({ y }) => next.onRest?.(y))] : []),
             presentationDragIndicator('visible'),
-            presentationBackgroundInteraction(
-              props.full ? 'automatic' : { type: 'enabledUpThrough', detent: 'medium' },
-            ),
+            presentationBackgroundInteraction(props.full ? 'automatic' : { type: 'enabledUpThrough', detent: resting }),
             interactiveDismissDisabled(!!props.locked),
             // Pickers, links and the confirming action take the app's accent, as its map controls do.
             tint(theme.tint),

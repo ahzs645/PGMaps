@@ -7,6 +7,7 @@ const icons = {
   download: 'arrow.down.circle',
   offline: 'internaldrive',
   manage: 'tray.full',
+  remove: 'trash',
   line: 'point.topleft.down.to.point.bottomright.curvepath',
   polygon: 'pentagon',
   settings: 'slider.horizontal.3',
@@ -24,7 +25,7 @@ export function MapEntry({ id, title, children, onPress, actions }: MapEntryProp
         buttonStyle('plain'),
         contentShape(shapes.rectangle()),
         accessibilityLabel(title),
-        ...(onPress ? [accessibilityHint('Press and hold for offline options')] : []),
+        ...(onPress ? [accessibilityHint('Press and hold for map options')] : []),
       ]}
     >
       {actions.map((item) => (
@@ -32,6 +33,7 @@ export function MapEntry({ id, title, children, onPress, actions }: MapEntryProp
           key={item.id}
           testID={item.id}
           label={item.label}
+          role={item.destructive ? 'destructive' : undefined}
           systemImage={item.icon ? icons[item.icon] : item.selected ? 'checkmark' : undefined}
           onPress={item.onPress}
         />

@@ -90,8 +90,16 @@ export function Sheet(props: SheetProps) {
           </Text>
         )}
         {!props.titleContent ? <Spacer /> : null}
-        {props.page !== 'tab' && props.page !== 'subpage' ? (
-          <Button variant="text" label="Close" onPress={props.onClose} />
+        {!props.page ? <Button variant="text" label="Close" onPress={props.onClose} /> : null}
+        {props.onSearch ? (
+          <IconButton
+            onClick={props.onSearch}
+            modifiers={[semantics({ contentDescription: props.search ? 'Close search' : 'Search maps' })]}
+          >
+            <RNHostView matchContents>
+              <RowIcon name={{ ios: 'magnifyingglass', android: props.search ? 'close' : 'search' }} />
+            </RNHostView>
+          </IconButton>
         ) : null}
         {props.menu ? (
           <SheetMenu {...props.menu} />

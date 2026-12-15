@@ -5,7 +5,6 @@ import type { Tab } from '../components/native/MapNavigation.types'
 export type Panel =
   | 'maps'
   | 'search'
-  | 'mapSearch'
   | 'saved'
   | 'results'
   | 'table'
@@ -16,7 +15,7 @@ export type Panel =
   | 'legend'
   | 'tool'
 export type FieldSheet = 'add' | 'layers' | 'packs' | 'observations' | 'measure'
-export type PageName = 'results' | 'mapSearch' | 'downloads' | 'downloadInfo' | 'favourite'
+export type PageName = 'results' | 'downloads' | 'downloadInfo' | 'favourite'
 type FieldRoute = { kind: 'field'; sheet: FieldSheet }
 type MapRoute = {
   kind: 'map'
@@ -28,7 +27,7 @@ type MapRoute = {
 export type Route = MapRoute | FieldRoute | { kind: 'record'; target: RecordTarget }
 
 export interface PageHistory {
-  root: 'map' | 'maps' | 'saved' | 'search'
+  root: 'map' | 'maps' | 'saved'
   path: PageName[]
 }
 
@@ -36,7 +35,7 @@ function pageName(route: MapRoute, onlineCatalogue: boolean): PageName | undefin
   if (route.favourite) return 'favourite'
   if (route.downloadId) return 'downloadInfo'
   const { panel } = route
-  if (panel === 'downloads' || panel === 'mapSearch' || (panel === 'results' && onlineCatalogue)) return panel
+  if (panel === 'downloads' || (panel === 'results' && onlineCatalogue)) return panel
 }
 
 function library(panel: Panel) {
@@ -51,7 +50,7 @@ export function pageHistory(route: MapRoute | undefined, onlineCatalogue: boolea
   while (current?.kind === 'map') {
     const name = pageName(current, onlineCatalogue)
     if (name) path.unshift(name)
-    else if (library(current.panel)) return { root: current.panel, path }
+    else if (current.panel === 'maps' || current.panel === 'saved') return { root: current.panel, path }
     else break
     current = current.previous
   }
@@ -79,7 +78,7 @@ export function pageContext(route: MapRoute | undefined) {
   let favourite: SavedPlace | undefined
   for (let node: MapRoute | FieldRoute | undefined = route; node?.kind === 'map'; node = node.previous) {
     if (node.panel === 'maps') maps = true
-    if (node.panel === 'search' || node.panel === 'mapSearch') search = true
+    if (node.panel === 'search') search = true
     if (node.favourite) favourite = node.favourite
   }
   return { maps, search, favourite }
@@ -99,7 +98,6 @@ export function returnLabel(route: MapRoute | undefined) {
     case 'table':
       return 'Table'
     case 'search':
-    case 'mapSearch':
       return 'Search'
     case 'maps':
       return 'Maps'
@@ -116,10 +114,10 @@ function parentFor(route: MapRoute | FieldRoute | null, panel: Panel) {
   if (panel === 'download') return route
   if (panel === 'downloads') {
     const source = route.panel === 'download' ? route.previous : route
-    if (source?.kind === 'map' && (library(source.panel) || source.panel === 'mapSearch')) return source
+    if (source?.kind === 'map' && library(source.panel)) return source
     return
   }
-  if (library(route.panel) || route.panel === 'mapSearch') return route
+  if (library(route.panel)) return route
   // Tools opened from a feature return to it. A feature opened from a table
   // or list returns to that source, including when another tool was on top.
   if (panel === 'tool' && ['results', 'legend', 'detail', 'table', 'matches'].includes(route.panel)) return route

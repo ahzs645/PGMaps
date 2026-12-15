@@ -104,7 +104,13 @@ export function selectTool(view: View, mode: MapAppId, snapshot: ToolSnapshot): 
       return selection(
         (map ? 'Map · ' : story.facts.story ? 'Story · ' : 'Project · ') + story.title,
         chapters.length +
-          (chapters.length === 1 ? ' chapter.' : ' chapters.') +
+          (story.facts.story
+            ? chapters.length === 1
+              ? ' chapter.'
+              : ' chapters.'
+            : chapters.length === 1
+              ? ' section.'
+              : ' sections.') +
           (map
             ? ' Includes ' +
               map.title +

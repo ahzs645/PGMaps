@@ -55,4 +55,4 @@ appId: com.pgmaps.mobile.dev
 - assertVisible:
     id: BackButton
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore

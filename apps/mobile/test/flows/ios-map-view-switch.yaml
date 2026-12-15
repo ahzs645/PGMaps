@@ -11,11 +11,11 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - takeScreenshot: hazardGroups
 - tapOn:
-    id: "map[.]fill"
+    id: map-tab-field
 - assertVisible:
     id: "place-on-map"
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible: "Map legend, Hazard rating.*"
 - waitForAnimationToEnd
 - takeScreenshot: hazardAfterField

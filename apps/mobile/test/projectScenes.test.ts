@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { sceneChoices, sceneCamera, sceneLayers, sceneKey, scenePlaces } from '@/lib/mapApps/projectScene'
 import { linkedBook } from '../src/projects/documents'
 import { chapterViews, factorWeights, projectBook, type Package } from '../src/projects/book'
-import { SceneSources, featureDetails, sourceKey } from '../src/projects/sources'
+import { SceneSources, explorerRows, featureDetails, sourceKey } from '../src/projects/sources'
 import { computeScores, scoreMap } from '../src/projects/model'
 import { reader } from '../src/maps/source'
 
@@ -20,6 +20,31 @@ it.each(['flight-paths', 'prince-george-census'])('opens %s as a guide with a we
   expect(book.notice).toContain('on the web')
   expect(book.workspace.layers).toEqual([])
   expect(chapterPosition(book, 0)).toBe('full')
+})
+it('browses the displayed research sites in publication order using web names, without another fetch', async () => {
+  const book = find('nechako-watershed-research-portal')
+  expect(book.explorer).toBe('locations')
+  expect(find('ecolens').explorer).toBe('pins')
+  expect(find('bcts-operating-areas-lidar').explorer).toBe('areas')
+  const styles = sceneLayers(book, book.scenes[0], book.scenes[0].visibleLayerIds)
+  const r = {
+    ...reader(new AbortController().signal),
+    json: async <T>() =>
+      [
+        { id: 'takla_lake', name: 'takla_lake', totalPublications: 1, coordinates: { lon: -125, lat: 55 } },
+        { id: 'prince_george', name: 'prince_george', totalPublications: 22, coordinates: { lon: -122, lat: 54 } },
+        { id: 'missing', name: 'missing', totalPublications: 200 },
+      ] as T,
+  }
+  const layers = await new SceneSources().load(r, styles)
+  const frame = { layers, pins: scenePlaces(book, book.scenes[0]), explorer: book.explorer }
+  expect(explorerRows(frame)).toMatchObject([
+    { title: 'Prince George', detail: ['22 publications'] },
+    { title: 'Takla Lake', detail: ['1 publication'] },
+  ])
+  expect(explorerRows({ ...frame, layers: [] })).toEqual([])
+  expect(explorerRows({ ...frame, explorer: undefined })).toEqual([])
+  expect(archiveMap(0, 'Locations', frame)?.frame.explorer).toBe('locations')
 })
 it('resolves every project and chapter, including map actions, comparison sides, links and presets', () => {
   let maps = 0,

@@ -6,9 +6,9 @@ import { MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
 import { MapMarker, MarkerContent, useMap } from '@/components/ui/map'
-import { sketchPolygon, type LngLat } from '@/lib/geo/mapSketch'
-import { validLocation, maxPoints, previewLimit } from '@/lib/fieldNotes/notebook'
-import { snapVertex } from '@/lib/fieldNotes/geometry'
+import { removeSketchVertex, sketchPolygon, type LngLat } from '@/lib/geo/mapSketch'
+import { previewLimit } from '@/lib/fieldNotes/notebook'
+import { placeVertex } from '@/lib/fieldNotes/drawing'
 import { arrowHead } from '@/lib/fieldNotes/markup'
 import { photoPointAtom, cameraAtom, jumpAtom, draftAtom, frameAtom, notebookAtom } from '../state/fieldNotes'
 
@@ -103,26 +103,18 @@ export function FieldNotesLayer() {
   }
   function add(p: LngLat) {
     setDraft((d) => {
-      if (!d || !d.drawing || !validLocation(p) || (d.vertex === undefined && d.item.points.length >= maxPoints))
-        return d
+      if (!d?.drawing) return d
+      const edit = placeVertex(d.item, p, d.vertex, d.snap ? notes.filter((n) => n.id !== d.item.id) : undefined)
+      if (!edit) return d
       const point = d.item.kind === 'point'
-      const location = d.snap
-        ? snapVertex(
-            p,
-            notes.filter((n) => n.id !== d.item.id),
-          )
-        : p
       return {
         ...d,
         vertex: undefined,
-        snapped: location !== p,
+        snapped: edit.snapped,
         drawing: !point && d.vertex === undefined,
         item: {
           ...d.item,
-          points:
-            d.vertex === undefined
-              ? [...d.item.points, location]
-              : d.item.points.map((v, i) => (i === d.vertex ? location : v)),
+          points: edit.points,
           ...(point ? { source: 'map', accuracyM: undefined } : {}),
         },
       }
@@ -213,7 +205,14 @@ export function FieldNotesLayer() {
           }
           onRemoveLast={() =>
             setDraft((d) =>
-              d ? { ...d, vertex: undefined, item: { ...d.item, points: d.item.points.slice(0, -1) } } : null,
+              d
+                ? {
+                    ...d,
+                    vertex: undefined,
+                    snapped: false,
+                    item: { ...d.item, points: removeSketchVertex(d.item.points) },
+                  }
+                : null,
             )
           }
         />

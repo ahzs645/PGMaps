@@ -62,6 +62,9 @@ import { areaStyle } from './offline/files'
 import { StoryMapKey } from './projects/StoryLegend'
 import { MapKey } from './maps/Legend'
 import { MapPanels, useMapPages } from './maps/MapPanels'
+import { MiniApps } from './miniapps/MiniApps'
+import { MiniAppViewer } from './miniapps/MiniAppViewer'
+import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
 
@@ -118,6 +121,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const { draft } = tools
   const [areaSketch, setAreaSketch] = useState<{ done: (survey: Survey) => void }>()
   const map = useRef<FieldMapHandle>(null)
+  const miniCamera = useRef<Pick<FieldMapHandle, 'fit'>>(null)
   const [placing, setPlacing] = useState<'point' | 'photo' | false>(false)
   const [fieldNotes, setFieldNotes] = useState(true)
   const [exploreNotes, setExploreNotes] = useState(false)
@@ -135,6 +139,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const [photoPoint, markPhotoPoint] = useState<Coordinate | null>(null)
   const [project, setProject] = useState(newAssets)
   const [busy, setBusy] = useState(false)
+  const [miniApps, setMiniApps] = useState<MiniMapRequest>()
   const theme = useTheme()
   const dark = usesDarkMap(state?.mapAppearance, theme.dark)
 
@@ -191,6 +196,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   }
   const inbox = useInbox(
     !!state &&
+      !miniApps &&
       (!sheet || sheet === 'observations') &&
       !busy &&
       !target &&
@@ -202,6 +208,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     sheet === 'observations',
     async (item) => {
       if (!state) return
+      if (item.kind === 'mini-app') return setMiniApps({ url: item.url })
+      workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination.id, item.destination.camera)
       if (item.kind !== 'notes') return reviewField(item, update, showShared)
       const notes = await openNotes(item, state, update)
@@ -213,6 +221,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       setNotice(`Opened ${notes.length} field ${notes.length === 1 ? 'note' : 'notes'}. Tap Notes to see all.`)
     },
   )
+  const miniMaps = useMapLibrary(store, workspace, inbox, setMiniApps, !!miniApps)
   function pick(kind: 'notes' | 'form') {
     void exchange(async () => {
       const item = await pickIncoming(kind)
@@ -336,7 +345,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       }}
     />
   )
-  const pages = useMapPages(workspace, tabHeight, mapAppearance)
+  const pages = useMapPages(workspace, tabHeight, mapAppearance, miniMaps.catalogue)
 
   if (!state) {
     const backgroundColor = notice ? theme.tableSurface : launchBackground[theme.dark ? 'dark' : 'light']
@@ -408,7 +417,116 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       />
     </View>
   )
-  return (
+  const selectedMap = !inField && workspace.miniMap
+  const measurements = {
+    surveys: tracking.session ? [...(visibleSurveys ?? []), ...tracking.session.tracks] : visibleSurveys,
+    draft,
+    activeVertex: tools.vertex,
+    onNote:
+      showNotes && !draft && !placing && !target && !sheet && !workspace.panel
+        ? (id: string) => {
+            const item = state.observations.find((o) => o.id === id) ?? state.surveys?.find((s) => surveyId(s) === id)
+            if (item) editItem(item)
+          }
+        : undefined,
+  }
+  const measureMenu = (
+    <MeasureMenu tools={tools} create={create} advanced={() => setSheet('measure')} tracking={!!tracking.session} />
+  )
+  const sketchActions = draft ? (
+    <>
+      <PositionLine
+        text={
+          tools.vertex !== undefined
+            ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
+            : (tools.error ?? surveyHint(draft, tools.recording))
+        }
+      />
+      <View style={ui.actions}>
+        <ActionButton
+          symbol="save"
+          primary
+          label={areaSketch ? 'Use area' : 'Next'}
+          testID="save-survey"
+          disabled={!validSurvey(draft) || !!tools.error}
+          onPress={() => {
+            if (areaSketch) {
+              areaSketch.done(draft)
+              setAreaSketch(undefined)
+              tools.finish()
+              return
+            }
+            tools.pause()
+            editItem(draft)
+          }}
+        />
+        {draft.kind !== 'track' ? (
+          <>
+            <ActionButton
+              symbol="place"
+              label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
+              disabled={!draft.points.length}
+              onPress={tools.next}
+            />
+            <ActionButton
+              symbol="undo"
+              label={tools.vertex === undefined ? 'Undo' : 'Remove'}
+              disabled={!draft.points.length}
+              onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
+            />
+          </>
+        ) : null}
+        <RoundButton
+          symbol="cancel"
+          label="Cancel"
+          onPress={
+            areaSketch
+              ? () => {
+                  setAreaSketch(undefined)
+                  tools.finish()
+                }
+              : tools.cancel
+          }
+        />
+      </View>
+    </>
+  ) : null
+  const miniViewer = selectedMap ? (
+    <MiniAppViewer
+      key={selectedMap.key}
+      fitRef={miniCamera}
+      measurements={measurements}
+      measureMenu={measureMenu}
+      onMapPress={onMapPress}
+      onCancel={tools.cancel}
+      sketchActions={
+        draft ? (
+          <SafeAreaView
+            edges={['left', 'right', 'bottom']}
+            style={[ui.bottom, controlsHidden && ui.hidden]}
+            pointerEvents="box-none"
+          >
+            {sketchActions}
+          </SafeAreaView>
+        ) : null
+      }
+      app={selectedMap}
+      maps={miniMaps.catalogue.maps}
+      onSwitch={workspace.switchMiniMap}
+      defaultKey={miniMaps.defaultKey}
+      chooseDefault={miniMaps.chooseDefault}
+      fix={phone.fix}
+      dark={dark}
+      scale={workspace.scale}
+      setScale={workspace.setScale}
+      tabHeight={tabHeight}
+      close={() => {
+        workspace.closeMiniMap()
+        workspace.navigate('maps')
+      }}
+    />
+  ) : null
+  const main = (
     <MapNavigation
       pages={pages}
       mapDark={fixedMap ? undefined : darkMap}
@@ -418,7 +536,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       onHeight={setTabHeight}
       visible={showTabs}
     >
-      <MapSurface dark={fixedMap ? undefined : darkMap}>
+      <MapSurface dark={fixedMap ? undefined : darkMap} overlay={miniViewer}>
         <StatusBar style={fixedMap ? 'auto' : darkMap ? 'light' : 'dark'} />
         <FieldMap
           ref={map}
@@ -434,19 +552,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           activeIssueId={state.activeIssueId}
           observations={showNotes ? state.observations : []}
           fix={fix}
-          draft={draft}
-          activeVertex={tools.vertex}
-          surveys={tracking.session ? [...(visibleSurveys ?? []), ...tracking.session.tracks] : visibleSurveys}
+          {...measurements}
           pending={target?.survey ? null : (target?.coordinate ?? (!draft && !placing ? photoPoint : null))}
-          onNote={
-            showNotes && !draft && !placing && !target && !sheet && !workspace.panel
-              ? (id) => {
-                  const item =
-                    state.observations.find((o) => o.id === id) ?? state.surveys?.find((s) => surveyId(s) === id)
-                  if (item) editItem(item)
-                }
-              : undefined
-          }
           initialBounds={fieldBounds}
           onPress={onMapPress}
         />
@@ -522,11 +629,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                   </Animated.View>
                 </View>
                 {!inField && !draft && !placing && !sideWidth ? (
-                  <RoundButton
-                    symbol="search"
-                    label="Search maps and places"
-                    onPress={() => workspace.setPanel('search')}
-                  />
+                  <RoundButton symbol="search" label="Search this map" onPress={() => workspace.setPanel('search')} />
                 ) : null}
                 {infoInHeader ? (
                   <>
@@ -607,14 +710,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             {workspace.offline ? (
               <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} />
             ) : null}
-            {!placing && !draft ? (
-              <MeasureMenu
-                tools={tools}
-                create={create}
-                advanced={() => setSheet('measure')}
-                tracking={!!tracking.session}
-              />
-            ) : null}
+            {!placing && !draft ? (selectedMap ? null : measureMenu) : null}
             {inField && !projectMap && pdf ? (
               <RoundButton symbol="area" label="Fit PDF map" onPress={() => map.current?.fit(boundsOf(pdf.corners))} />
             ) : null}
@@ -639,62 +735,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             onLayout={({ nativeEvent }) => setFooterHeight(Math.ceil(nativeEvent.layout.height))}
           >
             {draft ? (
-              <>
-                <PositionLine
-                  text={
-                    tools.vertex !== undefined
-                      ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
-                      : (tools.error ?? surveyHint(draft, tools.recording))
-                  }
-                />
-                <View style={ui.actions}>
-                  <ActionButton
-                    symbol="save"
-                    primary
-                    label={areaSketch ? 'Use area' : 'Next'}
-                    testID="save-survey"
-                    disabled={!validSurvey(draft) || !!tools.error}
-                    onPress={() => {
-                      if (areaSketch) {
-                        areaSketch.done(draft)
-                        setAreaSketch(undefined)
-                        tools.finish()
-                        return
-                      }
-                      tools.pause()
-                      editItem(draft)
-                    }}
-                  />
-                  {draft.kind !== 'track' ? (
-                    <>
-                      <ActionButton
-                        symbol="place"
-                        label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
-                        disabled={!draft.points.length}
-                        onPress={tools.next}
-                      />
-                      <ActionButton
-                        symbol="undo"
-                        label={tools.vertex === undefined ? 'Undo' : 'Remove'}
-                        disabled={!draft.points.length}
-                        onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
-                      />
-                    </>
-                  ) : null}
-                  <RoundButton
-                    symbol="cancel"
-                    label="Cancel"
-                    onPress={
-                      areaSketch
-                        ? () => {
-                            setAreaSketch(undefined)
-                            tools.finish()
-                          }
-                        : tools.cancel
-                    }
-                  />
-                </View>
-              </>
+              selectedMap ? null : (
+                sketchActions
+              )
             ) : placing ? (
               <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
             ) : inField ? (
@@ -791,7 +834,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           close={() => navigation.closeSheet('measure')}
           items={state.surveys ?? []}
           canTrack={location.status === 'watching'}
-          fit={(bounds) => map.current?.fit(bounds)}
+          fit={(bounds) => (selectedMap ? miniCamera.current : map.current)?.fit(bounds)}
         />
         <RecordSheet
           fix={fix}
@@ -949,6 +992,24 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         ) : null}
       </MapSurface>
     </MapNavigation>
+  )
+  return (
+    <>
+      {main}
+      {miniApps ? (
+        <MiniApps
+          url={miniApps.url}
+          rows={miniMaps.rows}
+          setRows={miniMaps.setRows}
+          defaultKey={miniMaps.defaultKey}
+          confirmRemove={miniMaps.catalogue.confirmRemove}
+          close={(item) => {
+            setMiniApps(undefined)
+            if (item) workspace.openMiniMap(item)
+          }}
+        />
+      ) : null}
+    </>
   )
 }
 

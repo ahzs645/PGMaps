@@ -58,6 +58,7 @@ export type Book = SceneBook & {
   options?: { label: string; scene: Chapter }[][]
   notice?: string
   webOnly?: boolean
+  explorer?: 'locations' | 'pins' | 'areas'
 }
 
 export function isGlobeProject(p: Package) {
@@ -161,6 +162,7 @@ export function projectBook(p: Package): Book | undefined {
       }
     return {
       scenes,
+      explorer: 'areas',
       layers: views.map((v) => ({ id: v.ids[0], label: v.label })),
       views,
       workspace: { map: w.map, layers },
@@ -187,6 +189,7 @@ export function projectBook(p: Package): Book | undefined {
       selectionDetailProperty: locations ? 'count' : 'month',
     }
     return {
+      explorer: locations ? 'locations' : 'pins',
       scenes: scenes.map((s) => ({ ...s, visibleLayerIds: [layer.id] })),
       layers: [{ id: layer.id, label: locations ? 'Publications by location' : 'Story pins' }],
       workspace: { map: w.map, layers: [layer] },

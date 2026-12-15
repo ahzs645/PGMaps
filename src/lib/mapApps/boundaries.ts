@@ -1,6 +1,8 @@
 import type { MapAppId } from './catalogue'
 import { openingViews, CANUE_V2_AGGREGATES_BASE_URL } from './defaults'
 import {
+  BOUNDARY_EXPLORER_SOURCE_OPTIONS,
+  getLevelOptionsForSource,
   BOUNDARY_CODE_PROPERTY_BY_LEVEL,
   BOUNDARY_FILE_BY_LEVEL,
   BOUNDARY_NAME_PROPERTY_BY_LEVEL,
@@ -22,7 +24,21 @@ const census = (level: string, label: string): Region => ({
   name: 'name',
   credit: 'Statistics Canada · Census',
 })
+const provincial = (path: string, label: string, credit = 'Province of B.C.'): Region => ({
+  file: '/data/boundaries/' + path + '.geojson',
+  label,
+  id: 'boundaryCode',
+  name: 'boundaryName',
+  province: true,
+  credit,
+})
 export const regions = {
+  municipality: provincial('BC/municipalities', 'Municipalities'),
+  bcerAdminZone: provincial('BCER/admin_zones', 'BCER admin zones', 'BC Energy Regulator'),
+  nrArea: provincial('BCNR/nr_areas', 'Natural resource areas'),
+  nrRegion: provincial('BCNR/nr_regions', 'Natural resource regions'),
+  nrDistrict: provincial('BCNR/nr_districts', 'Natural resource districts'),
+  rfcSnowBasin: provincial('BCSnowSurvey/snow_survey_admin_basins', 'Snow survey basins', 'BC River Forecast Centre'),
   da: census('da', 'Dissemination areas'),
   ct: census('ct', 'Census tracts'),
   db: census('db', 'Dissemination blocks'),
@@ -66,19 +82,17 @@ export const regions = {
   },
 } satisfies Record<string, Region>
 export type AreaLevel = keyof typeof regions
-export const referenceLevels: readonly AreaLevel[] = [
-  'communityPolygon',
-  'ct',
-  'da',
-  'db',
-  'elementarySchoolCatchment',
-  'secondarySchoolCatchment',
-  'regionalDistrict',
-  'healthAuthority',
-  'hsda',
-  'lha',
-  'chsa',
-]
+// Reference choices and the web explorer use the same grouping and order.
+// Only offer a local action when Field knows the actual file and its schema.
+export const boundaryDirectory = BOUNDARY_EXPLORER_SOURCE_OPTIONS.flatMap((source) =>
+  getLevelOptionsForSource(source.value).map(({ value, label }) => {
+    const level = Object.hasOwn(regions, value) ? (value as AreaLevel) : undefined
+    const coverage = level ? (regions[level].province ? 'British Columbia' : 'Prince George area') : undefined
+    return { source, value, level, coverage, label: level ? regions[level].label : label }
+  }),
+)
+export const referenceLevels: readonly AreaLevel[] = boundaryDirectory.flatMap(({ level }) => (level ? [level] : []))
+
 export const labLevels = [openingViews.labs.level, 'ct', 'da'] as const
 export type LabLevel = (typeof labLevels)[number]
 const measuredLevels: Partial<Record<MapAppId, readonly AreaLevel[]>> = {

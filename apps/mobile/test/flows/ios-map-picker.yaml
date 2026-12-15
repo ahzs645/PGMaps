@@ -49,8 +49,8 @@ appId: com.pgmaps.mobile.dev
     visible: "Map legend, Violations.*"
     timeout: 30000
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: "Find a map"
+    id: map-tab-maps
+- assertVisible: "Search maps"
 - tapOn: Table
 - assertVisible: "Sort by Name"
 - tapOn:

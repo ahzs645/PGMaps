@@ -49,18 +49,13 @@ describe('native navigation', () => {
     expect(transition(header, { kind: 'popPage', from: header, depth: 0 })).toBeNull()
   })
   it('keeps map-dependent controls in sheets and uses the actual catalogue parent', () => {
-    const previous = { kind: 'map', panel: 'maps' } as const
-    expect(pageHistory({ kind: 'map', panel: 'mapSearch', previous }, false)).toEqual({
-      root: 'maps',
-      path: ['mapSearch'],
-    })
-    expect(pageHistory({ kind: 'map', panel: 'search' }, true)).toEqual({ root: 'search', path: [] })
+    expect(pageHistory({ kind: 'map', panel: 'search' }, true)).toBeUndefined()
     expect(pageHistory({ kind: 'map', panel: 'results' }, true)).toEqual({ root: 'map', path: ['results'] })
     for (const panel of ['tool', 'table', 'detail', 'download', 'legend', 'matches', 'results'] as const)
       expect(pageHistory({ kind: 'map', panel }, false)).toBeUndefined()
     expect(pageHistory(undefined, true)).toBeUndefined()
   })
-  it.each(['mapSearch', 'results'] as const)('only accepts Back for the same visit to %s', (panel) => {
+  it.each(['downloads', 'results'] as const)('only accepts Back for the same visit to %s', (panel) => {
     const from = { kind: 'map', panel, previous: { kind: 'map', panel: 'maps' } } as const
     const back = { kind: 'popPage', from, depth: 0 } as const
     const root = transition(from, back)
@@ -75,22 +70,21 @@ describe('native navigation', () => {
     ] as const)
       expect(transition(route, back)).toBe(route)
   })
-  it.each(['maps', 'saved', 'search', 'mapSearch'] as const)('keeps %s under the manager and its detail', (panel) => {
+  it.each(['maps', 'saved', 'search'] as const)('keeps %s under the manager and its detail', (panel) => {
     const source = {
       kind: 'map',
       panel,
-      ...(panel === 'mapSearch' ? { previous: { kind: 'map', panel: 'maps' } as const } : {}),
     } as const
-    const root = panel === 'mapSearch' ? 'maps' : panel
+    const root = panel === 'search' ? 'map' : panel
     const manager = transition(source, { kind: 'map', panel: 'downloads' })
     const from = transition(manager, { kind: 'showDownload', id: 'area' })
     if (from?.kind !== 'map' || manager?.kind !== 'map') throw new Error('No download pages')
-    const path = panel === 'mapSearch' ? ['mapSearch', 'downloads', 'downloadInfo'] : ['downloads', 'downloadInfo']
+    const path = ['downloads', 'downloadInfo']
     expect(pageHistory(from, false)).toEqual({ root, path })
     const back = { kind: 'popPage', from, depth: path.length - 1 } as const
     expect(transition(from, back)).toEqual(manager)
     expect(transition(manager, back)).toBe(manager)
-    expect(transition(from, { ...back, depth: 0 })).toEqual({ kind: 'map', panel: root })
+    expect(transition(from, { ...back, depth: 0 })).toEqual(source)
     expect(transition(manager, { ...back, from: manager, depth: path.length - 2 })).toEqual(source)
     expect(transition(from, { ...back, depth: path.length })).toBe(from)
     expect(transition(from, { ...back, depth: -1 })).toBe(from)
@@ -110,15 +104,15 @@ describe('native navigation', () => {
       })
   })
   it('restores the selected record from its tool and the matching table or search from the record', () => {
-    for (const panel of ['results', 'mapSearch', 'matches', 'table', 'search'] as const) {
+    for (const panel of ['results', 'matches', 'table', 'search'] as const) {
       const source = { kind: 'map', panel } as const
       const detail = transition(source, { kind: 'map', panel: 'detail' })!
       const tool = transition(detail, { kind: 'map', panel: 'tool' })!
       const form = transition(tool, { kind: 'map', panel: 'download' })!
       if (tool.kind === 'map' && detail.kind === 'map') {
         expect(returnLabel(tool)).toBe('Details')
-        expect(pageContext(tool).search).toBe(panel === 'mapSearch' || panel === 'search')
-        expect(returnLabel(detail)).toBe(panel === 'mapSearch' ? 'Search' : panel[0].toUpperCase() + panel.slice(1))
+        expect(pageContext(tool).search).toBe(panel === 'search')
+        expect(returnLabel(detail)).toBe(panel[0].toUpperCase() + panel.slice(1))
       }
       expect(transition(form, { kind: 'back', from: form })).toBe(tool)
       expect(transition(tool, { kind: 'back', from: tool })).toBe(detail)

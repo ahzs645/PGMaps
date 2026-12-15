@@ -3,11 +3,11 @@ appId: com.pgmaps.mobile.dev
 ---
 - setOrientation: PORTRAIT
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: "Find a map"
+    id: map-tab-maps
+- assertVisible: "Search maps"
 - assertNotVisible: "Close"
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: "Search favourites and downloads"
 - assertVisible: Favourites
 - assertNotVisible: "Close"
@@ -34,15 +34,15 @@ appId: com.pgmaps.mobile.dev
 - assertVisible:
     id: map-tabs-expanded
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: "Find a map"
+    id: map-tab-maps
+- assertVisible: "Search maps"
 - assertNotVisible: "Close"
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: Favourites
 - assertNotVisible: "Close"
 - assertVisible:
     id: manage-downloads
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
-- assertVisible: "Search maps and places"
+    id: map-tab-explore
+- assertVisible: "Search this map"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { scaleGroups, scaleReading, scaleSettings, scaleUnits } from '@/lib/mapApps/scale'
+import { scaleGroups, scaleReading, scaleSample, scaleSettings, scaleUnits } from '@/lib/mapApps/scale'
 import { greatCircleMeters, scaleBarFor } from './map-scale'
 
 describe('scale bar length', () => {
@@ -32,6 +32,14 @@ describe('great-circle distance', () => {
 })
 
 describe('scale menu shared by the map clients', () => {
+  it('samples the same midline and pitch limit with explicit map overrides', () => {
+    expect(scaleSample(390, 60)).toEqual({ start: [0, 195], end: [100, 195], width: 100 })
+    expect(scaleSample(390, 61)).toBeNull()
+    expect(scaleSample(390, 61, 75, 70)).toEqual({ start: [0, 195], end: [75, 195], width: 75 })
+    expect(scaleSample(0, 0)).toBeNull()
+    expect(scaleSample(390, 0, 0)).toBeNull()
+  })
+
   it('fits the displayed distance to the projected length for every unit and width', () => {
     for (const { value } of scaleUnits) {
       for (const max of [72, 100, 120]) {

@@ -3,8 +3,8 @@
 appId: com.pgmaps.mobile.dev
 ---
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
-- assertVisible: "Find a map"
+    id: map-tab-maps
+- assertVisible: "Search maps"
 - tapOn: "Map options"
 - tapOn: "Map appearance"
 - assertVisible: "Map appearance"
@@ -13,17 +13,17 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: "Dark"
 - waitForAnimationToEnd
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertNotVisible: "Find a map"
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: "Favourites"
 - waitForAnimationToEnd
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertNotVisible: "Favourites"
 - tapOn:
-    id: "map[.]fill"
+    id: map-tab-field
 - tapOn:
     point: 50%,9%
 - assertVisible: "Packs and basemaps"
@@ -53,10 +53,10 @@ appId: com.pgmaps.mobile.dev
     visible: "Food Safety.*"
     timeout: 15000
 - tapOn:
-    id: "map[.]fill"
+    id: map-tab-field
 - assertNotVisible: "Food Safety.*"
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - assertVisible: "Food Safety.*"
 - tapOn:
     point: 50%,9%
@@ -74,22 +74,35 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - assertVisible: "Subtle"
 - assertVisible: "Reset filters"
+- tapOn: "8 places, Increment"
+- assertVisible: "9 places"
+- tapOn: "9 places, Decrement"
+- tapOn: "Use all eligible places"
+- assertVisible: "All .* places"
+- tapOn: "Reset filters"
+- assertVisible: "8 places"
 - tapOn: "Wheel"
 - extendedWaitUntil:
-    visible: "Spin the wheel"
+    visible:
+      id: "spin-wheel-centre"
     timeout: 15000
 - tapOn:
     id: "spin-wheel-centre"
 - extendedWaitUntil:
     visible: "Your pick"
     timeout: 12000
-- assertVisible: "Spin again"
+- assertVisible: "Spin wheel again"
+- assertNotVisible: "Spin again"
+- assertNotVisible: "Save to favourites"
+- assertVisible: "Show on map"
+- assertVisible: ".*[Hh]azard.*"
 - tapOn: "Places"
 - waitForAnimationToEnd
 - tapOn: "Shuffle places.*"
 - tapOn: "Wheel"
 - extendedWaitUntil:
-    visible: "Spin the wheel"
+    visible:
+      id: "spin-wheel-centre"
     timeout: 15000
 - tapOn:
     id: "spin-wheel-centre"
@@ -97,3 +110,7 @@ appId: com.pgmaps.mobile.dev
 - extendedWaitUntil:
     visible: "Your pick"
     timeout: 12000
+- tapOn:
+    id: locate-winner
+- assertVisible: "Food Safety.*"
+- assertNotVisible: "Your pick"

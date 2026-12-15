@@ -42,6 +42,8 @@ import {
 import { nativeTools, type MapTool } from '../tools/registry'
 import { favourites } from '../features/explore/favourites'
 
+import type { SavedMiniApp } from '../miniapps/files'
+import type { MiniMapView } from '@/lib/mapApps/miniApp'
 import type { PanelNavigation } from '../navigation/useNavigation'
 import { pageHistory, pageContext, returnLabel, selectedTab } from '../navigation/routes'
 
@@ -78,6 +80,11 @@ export function useMapWorkspace({
   const [levels, setLevels] = useState<Partial<Record<MapAppId, AreaLevel>>>({})
   const [online, setActive] = useState<MapAppId>('explorer')
   const active = offline?.mode ?? online
+  const [miniMap, setMiniMap] = useState<SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean }>()
+  function openMiniMap(item: SavedMiniApp) {
+    setMiniMap(item)
+    navigate('explore')
+  }
   const levelsForMap = areaLevels(active)
   const level = offline ? undefined : (levels[active] ?? levelsForMap?.[0])
   const { dark } = useTheme()
@@ -274,6 +281,7 @@ export function useMapWorkspace({
     try {
       await update((s) => ({ ...s, activeArea: area.id }))
       resetFilters()
+      setMiniMap(undefined)
       setActive(area.mode)
       setField(asField)
       setRequestedGuide(!asField && area.mode === 'projects' && area.records === 1 ? area.id : undefined)
@@ -290,6 +298,7 @@ export function useMapWorkspace({
       Alert.alert('Map data unavailable', error || 'Wait for this map to finish loading, then try again.')
       return
     }
+    setMiniMap(undefined)
     setCatalogueRequest({
       mode,
       current: live ? { places: results, note: areaNote, versions: loaded?.data.versions } : undefined,
@@ -352,6 +361,7 @@ export function useMapWorkspace({
         mapChoice,
       })
     cancelAutoFocus()
+    setMiniMap(undefined)
     setBookmark(item)
     if (external) {
       // An explicit URL starts a new view even when reopening the current project list.
@@ -414,7 +424,7 @@ export function useMapWorkspace({
   }
   const catalogue = 'openResults' in app
   const history = pageHistory(navigation.mapRoute, catalogue && !offline)
-  const tabPage = !!history && history.root !== 'search'
+  const tabPage = !!history
   const tab = selectedTab(history, inField)
   const current = loaded?.id === active
   // Record a visit once the destination is available. Never store searches, locations or offline filenames.
@@ -489,11 +499,15 @@ export function useMapWorkspace({
     }
   }, [bookmark, current, pending, active, places, offline, inField, error, panel])
   const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
-  const available = useMemo(() => {
-    if (!current || (!query.trim() && !hidden.length)) return places
-    const found = filteredPlaces(places, query, hidden)
+  const searched = useMemo(() => {
+    if (!current || !query.trim()) return places
+    const found = filteredPlaces(places, query, [])
     return active === 'projects' ? orderProjects(found, query) : found
-  }, [places, query, hidden, current, active])
+  }, [places, query, current, active])
+  const available = useMemo(
+    () => (current && hidden.length ? filteredPlaces(searched, '', hidden) : searched),
+    [searched, hidden, current],
+  )
   const results = useMemo(
     () => (current && filter ? available.filter((p) => matches(p, filter)) : available),
     [current, filter, available],
@@ -514,6 +528,18 @@ export function useMapWorkspace({
     () => (colourChoice && baseColours ? mapColours(active, results, colourChoice, places, dark) : baseColours),
     [active, results, colourChoice, baseColours, places, dark],
   )
+  // The legend is also the way back to a hidden layer, even after hiding the last one.
+  // Keep the search and tool filters, and never put hidden rows in the map, table or tools.
+  const legend = useMemo(() => {
+    if (!current || !hidden.length || (colours && !colours.bins.some((bin) => bin.layer))) return colours
+    const rows = filter ? searched.filter((p) => matches(p, filter)) : searched
+    if (!rows.some((p) => p.geometry)) return colours
+    const all = mapColours(active, rows, colourChoice, places, dark)
+    return all.bins.some((bin) => bin.layer) ? all : colours
+  }, [current, hidden, colours, filter, searched, active, colourChoice, places, dark])
+  function toggleLayer(layer: string) {
+    setHidden((current) => (current.includes(layer) ? current.filter((name) => name !== layer) : [...current, layer]))
+  }
   const features = useMemo(() => {
     const all = featuresFor(results, baseColours?.keys)
     const bands = baseColours?.bands
@@ -609,6 +635,7 @@ export function useMapWorkspace({
         ? regions[loaded.level].label
         : undefined
   const count = results.length.toLocaleString()
+  const visibleLayers = layers.filter((layer) => !hidden.includes(layer)).length
   const status = error
     ? 'Tap to retry'
     : pending
@@ -628,7 +655,7 @@ export function useMapWorkspace({
               : results.length === 1
                 ? ' result'
                 : ' results') +
-            (layers.length > 1 ? ' · ' + layers.length + ' layers' : '')
+            (layers.length > 1 ? ' · ' + visibleLayers + (visibleLayers === 1 ? ' layer' : ' layers') : '')
   function focus(place: Place, tapped: boolean) {
     const view = resultTarget([place], camera.current.z)
     if (!view) return
@@ -720,6 +747,11 @@ export function useMapWorkspace({
     },
     app,
     recentMaps,
+    miniMap,
+    openMiniMap,
+    switchMiniMap: (item: SavedMiniApp, view: MiniMapView, streetsHidden: boolean) =>
+      setMiniMap({ ...item, switchedFrom: view, streetsHidden }),
+    closeMiniMap: () => setMiniMap(undefined),
     currentView,
     tableLayout: (layer: string) =>
       state?.tableLayouts?.find((layout) => layout.map === app.id && layout.layer === layer),
@@ -757,6 +789,8 @@ export function useMapWorkspace({
     individualPoints: colourChoice?.kind === 'air' || colourChoice?.kind === 'food' || colourChoice?.kind === 'crime',
     paint: colourChoice && colours ? colours.paint : featureColor,
     colours: current ? colours : undefined,
+    legend: current ? legend : undefined,
+    toggleLayer,
     colourChoice,
     canReset: !!mapChoice,
     setMapChoice,

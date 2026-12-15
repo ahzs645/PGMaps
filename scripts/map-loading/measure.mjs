@@ -12,6 +12,7 @@
 //   --setup <file.mjs>     Page-specific steps. Exports `setup({ page, findMap })` to turn the layer
 //                          on, and optionally `actions`: [{ name, run({ page }), holdMs? }] measured
 //                          as extra phases (a release change, a basemap switch).
+//                          Optional `beforeMap({page})` opens a file on pages that first need one.
 //                          `setup` may return `{ layers: [ids] }` to follow ids only known once the
 //                          layer is on (the toolkit's generated `fill-layer-…` ids).
 //   --center <lon,lat>     Jump here first.          --zoom <z>   …at this zoom.
@@ -138,6 +139,7 @@ const settle = (timeout = 40_000) =>
   )
 
 await page.goto(url)
+await steps.beforeMap?.({ page })
 await findMap()
 if (center || zoom !== undefined)
   await page.evaluate(

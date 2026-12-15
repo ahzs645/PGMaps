@@ -70,6 +70,7 @@ const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
 const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
+const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
@@ -138,6 +139,8 @@ function Application() {
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/mini-maps" element={<MiniApps />} />
+            <Route path="/mini-apps" element={<LegacyRedirect to="/mini-maps" />} />
             <Route path="/explorer" element={<ExplorerSection />} />
             <Route path="/monitoring" element={<EnmodsSection />} />
             <Route element={<SharedMapLayout />}>
