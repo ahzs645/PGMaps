@@ -14,7 +14,13 @@ import { cn } from '@/lib/utils'
 import { sameCamera, type AcceptancePose } from './photoAcceptance'
 import { PHOTO_MATCHERS } from './photoMatchers'
 import { NEIGHBOUR_AGREE_DEGREES, type PhotoOption } from './photoOptions'
-import { photoModelViews, type FieldPhotoState, type ModelViewImage, type OwnPhotoWork } from './useFieldPhoto'
+import {
+  photoModelViews,
+  photoReadyForChecks,
+  type FieldPhotoState,
+  type ModelViewImage,
+  type OwnPhotoWork,
+} from './useFieldPhoto'
 
 const signed = (value: number, digits = 1) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(digits)}°`
 
@@ -90,6 +96,41 @@ function rowEvidence(
   return { facts, details }
 }
 
+function WaterCheck({ work, current }: { work: OwnPhotoWork; current: AcceptancePose | null }) {
+  const { water } = work
+  if (!current || !photoReadyForChecks(work)) return null
+  const message = () => {
+    if (!water) return 'Checking nearby rivers and lakes…'
+    switch (water.status) {
+      case 'empty':
+        return 'No mapped rivers or lakes nearby.'
+      case 'failed':
+        return `River and lake check unavailable. ${water.message}`
+      case 'weak':
+        return 'No clear shoreline match within 5 km.'
+      case 'ambiguous':
+        return 'Several headings fit the shoreline. Check a landmark.'
+      case 'match':
+        if (
+          water.pose.lng !== current.lng ||
+          water.pose.lat !== current.lat ||
+          water.pose.altitudeMeters !== current.altitudeMeters
+        )
+          return 'The shoreline was checked from a different position. Search again from here.'
+        return `The mapped ${water.kind === 'river' ? 'river banks' : 'lake edges'} fit best at ${water.pose.bearing.toFixed(1)}°.`
+    }
+  }
+  return (
+    <p
+      data-testid="water-match"
+      data-status={water?.status ?? 'working'}
+      className="text-2xs leading-4 text-muted-foreground"
+    >
+      {message()}
+    </p>
+  )
+}
+
 export function PhotoOptionsCard({
   photo,
   onAdjust,
@@ -118,6 +159,7 @@ export function PhotoOptionsCard({
               ? 'Searching for the camera…'
               : 'No candidate yet. The queue searches each photo in turn; Adjust holds the hand tools.'}
         </p>
+        <WaterCheck work={work} current={current} />
         <Button type="button" variant="outline" size="sm" className="touch:h-10" onClick={onAdjust}>
           <SlidersHorizontal className="h-4 w-4" />
           Adjust
@@ -199,7 +241,7 @@ export function PhotoOptionsCard({
                   <figcaption className="min-h-4 text-3xs leading-4 text-muted-foreground tabular-nums">
                     {thumb
                       ? Number.isFinite(thumb.score)
-                        ? `Agreement ${thumb.score.toFixed(2)}`
+                        ? `Model fit ${thumb.score.toFixed(2)}`
                         : 'Insufficient ground imagery'
                       : ''}
                   </figcaption>
@@ -273,6 +315,7 @@ export function PhotoOptionsCard({
           )
         })}
       </ol>
+      <WaterCheck work={work} current={current} />
     </section>
   )
 }

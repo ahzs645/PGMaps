@@ -75,7 +75,7 @@ export function createPhotoWorkClient(makeWorker: () => PhotoWorkerLike): PhotoW
     sent.clear()
   }
   const keysOf = (job: PhotoWorkJob) => ({
-    photo: job.kind === 'drape' || job.kind === 'modelView' || job.kind === 'cameraCues' ? (job.photo ?? null) : null,
+    photo: 'photo' in job ? (job.photo ?? null) : null,
     imagery: job.kind === 'modelView' || job.kind === 'cameraCues' ? job.imagery : null,
     features: job.kind === 'overlay' ? job.features : null,
   })
@@ -212,6 +212,17 @@ export async function renderPhotoModelView(
     'modelView',
   )
   return { image: result.image, agreement: result.agreement }
+}
+
+export async function comparePhotoWater(
+  input: Omit<Extract<PhotoWorkJob, { kind: 'water' }>, 'kind' | 'photo'> & { photo: PhotoResource<Rgba> },
+  signal: AbortSignal,
+) {
+  const { photo, ...rest } = input
+  return expect(
+    await client().run({ kind: 'water', ...rest, photo: photo.key }, { photo: photo.value }, signal),
+    'water',
+  ).result
 }
 
 /**

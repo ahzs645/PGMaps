@@ -102,6 +102,15 @@ function inThread(options: { now?: () => number } = {}) {
 const photoPixels = (): Rgba => renderModelView(pose, hill, imagerySampler([mosaic()]), 120)
 
 describe('the own-photo worker', () => {
+  it('uses the cached pixels for the shoreline check without asking for imagery', async () => {
+    const { client, requests } = inThread()
+    const job = { kind: 'water' as const, terrain: spec, cameras: [pose], water: [], photo: 'frame' }
+    const expected = { kind: 'water', result: { status: 'empty' } }
+    expect(await client.run(job, { photo: photoPixels() })).toEqual(expected)
+    expect(await client.run(job, {})).toEqual(expected)
+    expect(requests).toHaveLength(2)
+  })
+
   it('casts the hit buffer and the horizon as the page would, loading each terrain range once', async () => {
     const { client, loads } = inThread()
     const hits = await client.run({ kind: 'hitBuffer', pose, terrain: spec, width: 60 }, {})

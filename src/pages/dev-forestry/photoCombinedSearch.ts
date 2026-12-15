@@ -10,7 +10,7 @@ import {
 } from './photoCombined'
 import { estimatePhotoDepth, type DepthGrid, type PhotoDepthModel } from './photoDepth'
 import { ownPhotoPose } from './exifPose'
-import type { PhotoOption } from './photoOptions'
+import type { PhotoOption, PhotoOptionsInput } from './photoOptions'
 import type { Rgba } from './photoViews'
 import { photoCameraCues, type ImageryLayer, type PhotoResource, type PhotoTerrainSpec } from './photoWorkClient'
 import { photoSkyline } from './skylineFit'
@@ -27,6 +27,8 @@ type Seed = {
 export type CombinedCandidate = Seed & { cues: CameraCues; score: number }
 export type CombinedResult = {
   candidates: CombinedCandidate[]
+  /** The leading camera only when ground appearance and available depth independently favour it. */
+  ground: NonNullable<PhotoOptionsInput['ground']> | null
   tested: number
   depthSamples: number
   depthModel: PhotoDepthModel | null
@@ -58,8 +60,10 @@ function seedsFor(
   for (const { id, kind, label, pose, evidence, warnings, overlap } of options) {
     if (!useSkyline && (kind === 'winner' || kind === 'runner-up')) continue
     const span = evidence.skySpanShare ?? 0
+    // Only the winner has column counts. An unsettled skyline supplies both cameras to compare,
+    // but awarding its agreement to the winner alone would decide the tie all over again.
     const skyline =
-      useSkyline && (evidence.skyColumns ?? 0) >= 12 && span >= 0.14
+      useSkyline && evidence.settled && (evidence.skyColumns ?? 0) >= 12 && span >= 0.14
         ? unit(span / 0.7) * (evidence.agreeShare ?? 0)
         : undefined
     const pointsPx = kind === 'points' && !warnings.length ? evidence.worstPairPixels : null
@@ -90,6 +94,19 @@ function seedsFor(
 
 function groundFromSkyline(photo: Rgba): number[] {
   return photoSkyline(photo, COMBINED_SAMPLE_WIDTH).map((point) => (point?.y ?? 0) / photo.height)
+}
+
+/** Check every heading before the list is shortened for display. Skyline and paired points are separate evidence. */
+function groundPreference(ranked: CombinedCandidate[]): CombinedResult['ground'] {
+  const ground = ranked.flatMap((candidate) => {
+    const { appearance, depth } = candidate.cues
+    if (appearance == null && !depth) return []
+    return [{ candidate, bearing: candidate.pose.bearing, score: cameraCueScore({ appearance, depth }) }]
+  })
+  if (ground.length < 2 || undecidedHeadings(ground)) return null
+  const best = ground.reduce((a, b) => (b.score > a.score ? b : a)).candidate
+  if (best !== ranked[0]) return null
+  return { bearing: best.pose.bearing, pitch: best.pose.pitch, depth: !!best.cues.depth }
 }
 
 export async function comparePhotoCameras({
@@ -188,13 +205,15 @@ export async function comparePhotoCameras({
       distinct.push(result)
     if (distinct.length === 3) break
   }
+  const undecided = undecidedHeadings(results.map(({ pose, score }) => ({ bearing: pose.bearing, score })))
   return {
     candidates: distinct,
+    ground: undecided ? null : groundPreference(results),
     tested: candidates.length,
     depthSamples: comparison?.samples ?? 0,
     depthModel: comparison ? model : null,
     depthIssue,
     coarse,
-    undecided: undecidedHeadings(results.map(({ pose, score }) => ({ bearing: pose.bearing, score }))),
+    undecided,
   }
 }

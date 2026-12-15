@@ -51,6 +51,23 @@ const sun = (over: Partial<SunCheck>): SunCheck => ({
 })
 
 describe('photoOptions', () => {
+  it('offers a water match ahead of an ambiguous skyline, preserving a settled winner and the tested position', () => {
+    const pose = { ...base, bearing: 64, pitch: -18, roll: 0 }
+    const water = { pose, kind: 'river' as const }
+    const input = { base, water, search: { result: search({ trustworthy: false, ambiguous: true }) } }
+    expect(photoOptions(input)[0]).toMatchObject({ kind: 'water', pose, label: 'River match' })
+    expect(photoOptions({ ...input, search: { result: search() } })[0].kind).toBe('winner')
+    expect(photoOptions({ ...input, base: { ...base, lat: 54 } }).some((row) => row.kind === 'water')).toBe(false)
+  })
+
+  it('notes a confirming lake on the same camera without offering a duplicate', () => {
+    const result = search({ trustworthy: false, ambiguous: true })
+    const pose = { ...base, bearing: 312, pitch: -4, roll: 1 }
+    const rows = photoOptions({ base, search: { result }, water: { pose, kind: 'lake' } })
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ kind: 'runner-up', notes: ['Lake shore agrees'] })
+  })
+
   it('offers the phone’s heading from high ground at the GPS altitude, on the ground and with its own lens', () => {
     const rows = photoOptions({
       base,

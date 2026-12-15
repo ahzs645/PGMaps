@@ -267,6 +267,7 @@ export function methodForOption(kind: PhotoOptionKind): PhotoCameraMethod {
       return 'landmark'
     case 'points':
       return 'points'
+    case 'water':
     case 'matched':
       return 'matched'
   }
@@ -321,6 +322,8 @@ export function sourcesForOption(
     // A heading the ground favours: a start the skyline search then refines, the reviewer's choice as a typed value is.
     case 'ground':
       return { heading: 'reviewer', pitch: 'reviewer', roll: 'level' }
+    case 'water':
+      return { heading: 'matched', pitch: 'matched', roll: 'matched' }
     case 'phone':
       return { heading: 'exif', pitch: 'exif', roll: 'level' }
     // The phone's angles from ground at its GPS altitude: the place is the guess, the lens is the photo's own.

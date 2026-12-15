@@ -39,6 +39,7 @@ export type PhotoOptionKind =
   | 'neighbour'
   | 'points'
   | 'matched'
+  | 'water'
   | 'landmark'
   | 'high-ground'
   /** The skyline searched from another place the photo may have been taken (`photoPlaces.ts`). */
@@ -55,6 +56,8 @@ export type PhotoOption = {
   warnings: string[]
   /** Evidence beside the row that the record does not keep: the look of the ground favouring it. */
   notes?: string[]
+  /** Also set when the shoreline confirms another option at the same camera. */
+  shoreline?: 'river' | 'lake'
   /** For a row that moves the camera's place: where that place came from (`place` rows). */
   positionSource?: PoseSource
   overlap?: Pick<FlightCameraProposal, 'basis' | 'matches' | 'controls' | 'medianPx' | 'p90Px' | 'matcher'>
@@ -107,6 +110,7 @@ export interface PhotoOptionsInput {
   places?: readonly PhotoPlaceInput[]
   /** The heading the look of the ground favours (`comparePhotoCameras`), when the comparison named one. */
   ground?: { bearing: number; pitch: number; depth: boolean } | null
+  water?: { pose: AcceptancePose; kind: 'river' | 'lake' } | null
   /** Model-view scores (`modelAgreement`), for the cameras they were drawn for. */
   modelScores?: ReadonlyArray<{ pose: AcceptancePose; score: number }>
   /** The phone's recorded heading, and the tilt sensor's pitch when it read gravity alone. */
@@ -178,6 +182,7 @@ function scoreFor(input: PhotoOptionsInput, pose: AcceptancePose): number | null
  *
  * 0. A camera that independent evidence fixes: a trustworthy skyline winner; a point solve whose worst held-out pair
  *    is inside the acceptance limit; a matched camera with nothing to check.
+ * 0.5. A distinctive shoreline match, still to check against another landmark.
  * 1. A camera with evidence that leaves doubt: a skyline winner that is not settled; a burst neighbour's accepted
  *    camera (right for another frame, a prior for this one); a point solve or matched camera with warnings.
  * 2. The skyline's runner-up.
@@ -195,6 +200,7 @@ function scoreFor(input: PhotoOptionsInput, pose: AcceptancePose): number | null
  */
 const KIND_ORDER: readonly PhotoOptionKind[] = [
   'points',
+  'water',
   'winner',
   'place',
   'landmark',
@@ -605,6 +611,33 @@ export function photoOptions(input: PhotoOptionsInput): PhotoOption[] {
         tier: 2,
         score: scoreFor(input, pose),
       })
+    }
+  }
+
+  // The shoreline is a suggestion at the tested place, never a reason to move the camera's position or
+  // to outrank an independently settled fit. Say when it confirms a camera already offered.
+  if (input.water) {
+    const { pose, kind } = input.water
+    if (pose.lng === base.lng && pose.lat === base.lat && pose.altitudeMeters === base.altitudeMeters) {
+      const existing = rows.find((row) => row.kind !== 'ground' && sameCamera(row.pose, pose))
+      if (existing) {
+        existing.shoreline = kind
+        existing.notes = [...(existing.notes ?? []), kind === 'river' ? 'River banks agree' : 'Lake shore agrees']
+        existing.tier = Math.min(existing.tier, 0.5)
+      } else {
+        rows.push({
+          id: 'water',
+          kind: 'water',
+          shoreline: kind,
+          label: kind === 'river' ? 'River match' : 'Lake match',
+          pose,
+          evidence: { modelScore: scoreFor(input, pose) },
+          notes: ['Check the shoreline and a second landmark'],
+          warnings: ['Check the mapped shoreline and an independent landmark before accepting'],
+          tier: 0.5,
+          score: scoreFor(input, pose),
+        })
+      }
     }
   }
 

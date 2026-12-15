@@ -7,6 +7,8 @@ import {
   photoFeatureUrl,
   photoFeaturesForOverlay,
   photoSeenBounds,
+  photoWaterBounds,
+  readPhotoWater,
   readPhotoFeatures,
   type Box,
   type PhotoFeatureSourceId,
@@ -52,6 +54,31 @@ function stubFetch(replies: Partial<Record<string, unknown>>, fail: string[] = [
   }) as typeof fetch
   return { fetcher, seen }
 }
+
+describe('all-direction shoreline read', () => {
+  it('shares a box across nearby frames and reads only lake and river polygons', async () => {
+    const box = photoWaterBounds(-122.5, 53.7)
+    expect(photoWaterBounds(-122.501, 53.701)).toEqual(box)
+    expect(box[0]).toBeLessThan(-122.58)
+    expect(box[2]).toBeGreaterThan(-122.42)
+    const { fetcher, seen } = stubFetch({
+      [source('lakes').typeName]: { features: [{ geometry: polygon }, { geometry: line }] },
+      [source('rivers').typeName]: { features: [{ geometry: polygon }] },
+    })
+    expect(await readPhotoWater(box, fetcher)).toEqual([
+      { kind: 'lake', geometry: polygon },
+      { kind: 'river', geometry: polygon },
+    ])
+    expect(seen).toHaveLength(2)
+  })
+
+  it('never interprets a missing or incomplete source as dry land', async () => {
+    const short = stubFetch({ [source('lakes').typeName]: { features: [], numberMatched: 10 } })
+    await expect(readPhotoWater(BOX, short.fetcher)).rejects.toThrow('only part')
+    const failed = stubFetch({}, [source('rivers').typeName])
+    await expect(readPhotoWater(BOX, failed.fetcher)).rejects.toThrow('503')
+  })
+})
 
 describe('photoFeatureUrl', () => {
   it('puts the box in CQL_FILTER longitude first on the named geometry field', () => {
