@@ -6,6 +6,8 @@
 //!   [--neighbours a.laz,b.border,...] [--metrics [--cells x0,y1,w,h]] [--border-out FILE] [--dump-returns FILE]
 //!   [--read-only]`, or `rs_tile --returns FILE <out dir> ...` in place of the LAZ
 //!
+//! - `--cache-utm` caches exact per-axis Krüger terms for dense files.
+//!   `--direct-returns` loads a saved .ret file directly into its final arrays.
 //! - The LAZ is read a batch of chunks at a time (`READ_BATCH_POINTS`, 8 million returns by default)
 //!   and each batch decompressed in parallel (laz-rs), only the fields used (XY, returns, Z,
 //!   classification and its flags) unless `--fields all`. Returns are kept as i32 offsets from the
@@ -66,6 +68,8 @@ use std::time::Instant;
 #[cfg(feature = "gpu")]
 mod gpu;
 mod metrics;
+mod utm_cache;
+mod direct_returns;
 
 const CHUNK: f64 = 250.0;
 const DEFAULT_BUFFER: f64 = 20.0;
@@ -127,6 +131,10 @@ impl Albers {
 
     fn from_utm(&self, x: f64, y: f64, zone: i32) -> (f64, f64) {
         let (phi, lam) = if tm_snyder() { utm_inverse_snyder(x, y, zone) } else { self.utm_inverse(x, y, zone) };
+        self.project(phi, lam)
+    }
+
+    fn project(&self, phi: f64, lam: f64) -> (f64, f64) {
         let s = phi.sin();
         let e2 = self.e2;
         let q = (1.0 - e2) * (s / (1.0 - e2 * s * s) - (1.0 / (2.0 * self.e)) * ((1.0 - self.e * s) / (1.0 + self.e * s)).ln());
@@ -146,6 +154,10 @@ impl Albers {
             xp -= b * (k * xi).sin() * (k * eta).cosh();
             ep -= b * (k * xi).cos() * (k * eta).sinh();
         }
+        self.finish_utm(xp, ep, zone)
+    }
+
+    fn finish_utm(&self, xp: f64, ep: f64, zone: i32) -> (f64, f64) {
         let chi = (xp.sin() / ep.cosh()).asin();
         let lam = ((-183 + 6 * zone) as f64).to_radians() + ep.sinh().atan2(xp.cos());
         let mut phi = chi;
@@ -357,7 +369,7 @@ fn read_bytes(f: &mut std::fs::File, at: u64, len: usize) -> Vec<u8> {
 /// and the decompressed records of one batch are held at once, and each return is parsed into the
 /// arrays as its batch is done. Withheld returns are kept, flagged `HELD`: never ground, never in
 /// the CHM, counted only in the metrics' `chm_all`. `keep` (Albers or UTM metres: x0, x1, y0, y1) drops returns outside a box as they are read.
-fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step: f64, keep: Option<(f64, f64, f64, f64)>, origin: Option<(f64, f64)>, t: &mut Vec<(String, f64)>) -> (Returns, Header) {
+fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step: f64, cache_utm: bool, keep: Option<(f64, f64, f64, f64)>, origin: Option<(f64, f64)>, t: &mut Vec<(String, f64)>) -> (Returns, Header) {
     let t0 = Instant::now();
     let mut file = std::fs::File::open(path).expect("open laz");
     let file_len = file.metadata().unwrap().len();
@@ -450,8 +462,16 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         };
         (cx.round(), cy.round())
     });
+    let header_s = t0.elapsed().as_secs_f64();
+    let table_start = Instant::now();
+    let axes = match albers {
+        Some(a) if cache_utm && lattice.is_none() => utm_cache::Cache::new(a, scale, offset,
+            [f64_at(&data, 187), f64_at(&data, 203), f64_at(&data, 179), f64_at(&data, 195)], n),
+        _ => None,
+    };
+    if axes.is_some() { t.push(("utm_table_s".into(), table_start.elapsed().as_secs_f64())); }
     let mut r = Returns::new(ox, oy);
-    let (mut read_s, mut decompress_s, mut parse_s) = (t0.elapsed().as_secs_f64(), 0.0, 0.0);
+    let (mut read_s, mut decompress_s, mut parse_s) = (header_s, 0.0, 0.0);
     let (mut held, mut noise, mut outside) = (0usize, 0usize, 0usize);
     let mut lattice_error_m: f64 = 0.0;
     let mut raw: Vec<u8> = Vec::new();
@@ -513,10 +533,11 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
                     let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
                     let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
-                    let (x, y) = match (&lattice, albers) {
-                        (Some(l), _) => l.at(x, y),
-                        (None, Some(a)) => a.from_utm(x, y, zone),
-                        (None, None) => (x, y),
+                    let (x, y) = match (&lattice, &axes, albers) {
+                        (Some(l), _, _) => l.at(x, y),
+                        (_, Some(table), Some(a)) => table.project(a, [i32_at(p,0), i32_at(p,4)], x, y, zone),
+                        (_, _, Some(a)) => a.from_utm(x, y, zone),
+                        (_, _, None) => (x, y),
                     };
                     let (x, y) = (x + shift.0, y + shift.1);
                     let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
@@ -976,6 +997,7 @@ fn main() {
     let start = Instant::now();
     let mut t: Vec<(String, f64)> = vec![];
     // `--albers-lattice M`: interpolate Albers from exact nodes every M metres (0, the default: exact)
+    let cache_utm = args.iter().any(|a| a == "--cache-utm");
     let lattice_step: f64 = opt("--albers-lattice").map(|b| b.parse().unwrap()).unwrap_or(0.0);
     let (mut r, hdr) = if let Some(dims) = opt("--synthetic") {
         let d: Vec<f64> = dims.split('x').map(|v| v.parse().unwrap()).collect();
@@ -985,12 +1007,16 @@ fn main() {
         (r, Header { scale: [0.01; 3], offset: [0.0; 3], zone: 10, lattice_error_m: 0.0, total: 0, held: 0, noise: 0, outside: 0, format: 6 })
     } else if let Some(path) = opt("--returns") {
         let t0 = Instant::now();
-        let r = load_returns(&path);
+        let r = if args.iter().any(|a| a == "--direct-returns") {
+            direct_returns::load(&path).expect("load return arrays")
+        } else {
+            load_returns(&path)
+        };
         t.push(("load_returns_s".into(), t0.elapsed().as_secs_f64()));
         note_memory("read");
         (r, Header { scale: [0.01; 3], offset: [0.0; 3], zone: 10, lattice_error_m: 0.0, total: 0, held: 0, noise: 0, outside: 0, format: 0 })
     } else {
-        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, None, None, &mut t)
+        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, None, None, &mut t)
     };
     let own = r.x.len();
     // heights for the metrics on the file's z lattice, as FAIB's are (`HEIGHT_STEP=0`: unrounded)
@@ -1029,7 +1055,7 @@ fn main() {
             let nr = if p.ends_with(".border") {
                 read_border(p, bbox, (r.ox, r.oy))
             } else {
-                read_laz(p, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, Some(bbox), Some((r.ox, r.oy)), &mut tn).0
+                read_laz(p, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, Some(bbox), Some((r.ox, r.oy)), &mut tn).0
             };
             neighbour_returns += nr.x.len();
             r.x.extend_from_slice(&nr.x);

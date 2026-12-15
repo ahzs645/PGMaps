@@ -45,7 +45,7 @@ def mosaic_in_windows(tiles, tif_dir, polygon, buffer_m, out, format_options, *,
     profile = dict(driver='GTiff', count=1, width=w, height=h, transform=affine,
                    dtype='float32', crs='EPSG:3153', nodata=np.nan, tiled=True,
                    blockxsize=512, blockysize=512, bigtiff='YES',
-                   compress='deflate', predictor=3, SPARSE_OK='YES')
+                   compress='none', SPARSE_OK='YES')
     with ExitStack() as manager:
         dst = [manager.enter_context(rasterio.open(path, 'w', **profile)) for path in staging]
         manager.callback(lambda: [src.close() for src in cache.values()])

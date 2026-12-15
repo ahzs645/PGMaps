@@ -4,7 +4,9 @@ This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.
 The [earlier scaling trial](../../../../docs/research/lidar-pavics-scaling-2026-12-11.md)
-used a different workload.
+used a different workload. See [the 59-tile trial](#reproduce-the-59-tile-comparison)
+for the current build and [the 46-tile trial](#reproduce-the-46-tile-comparison)
+for the earlier reader and scheduling tests.
 
 ## Check the mirror
 
@@ -47,37 +49,101 @@ files match. A new executable needs its own validation and manifest.
 
 ## Check synthetic tiles locally
 
-From `scripts/lidar/speed/pavics`, reconstruct the control from the original
-commit plus the first release's early return. The hash check pins that source
-before building. Use a separate target directory per build. Install the
+From `scripts/lidar/speed/pavics`, build the previous reader from commit
+`1a3e102a` in a separate target directory. Install the
 [LiDAR Python dependencies](../../requirements.txt) in your test environment.
 
 ```sh
 set -e
 scratch=$(mktemp -d)
 python3 -B check_sources.py --stage "$scratch/staged"
-cp -R "$scratch/staged/rust" "$scratch/control"
-python3 -B - "$scratch/control/src/main.rs" <<'PY'
-import hashlib, pathlib, subprocess, sys
-src = subprocess.check_output(["git", "show", "d8ae306c:scripts/lidar/speed/rs_tile/src/main.rs"])
-start = b"    fn on_quantum(&self, v: f64) -> f64 {"
-src = src.replace(start, start + b"\n        if !self.round_after { return v; }")
-assert hashlib.sha256(src).hexdigest() == "a01753d36275bfdab053fc26209ab14b8b5a90736f802726584be56d1a3b06f0"
-pathlib.Path(sys.argv[1]).write_bytes(src)
-PY
+mkdir "$scratch/control"
+git -C "$(git rev-parse --show-toplevel)" archive 1a3e102a:scripts/lidar/speed/rs_tile Cargo.lock Cargo.toml src | tar -x -C "$scratch/control"
 cargo build --release --locked --manifest-path "$scratch/control/Cargo.toml" --target-dir "$scratch/old"
 cargo build --release --locked --manifest-path "$scratch/staged/rust/Cargo.toml" --target-dir "$scratch/new"
 python3 -B benchmark/compare_readers.py "$scratch/old/release/rs_tile" "$scratch/new/release/rs_tile"
+cargo test --release --locked --manifest-path "$scratch/staged/rust/Cargo.toml" --target-dir "$scratch/new"
+python3 -B benchmark/compare_readers.py --axes "$scratch/old/release/rs_tile" "$scratch/new/release/rs_tile"
 python3 -B benchmark/compare_mosaic.py
 ```
 
 The test generates temporary LAS point formats 3 and 6 in LAZ files. It checks
 decoded return order, borders, both rasters and the late-rounding path across
 one and four threads, including partial blocks, overlap and withheld flags.
+With `--axes` it also checks that dense UTM data uses the exact cache and
+that a direct reload reproduces the original columns and both rasters.
 The mosaic check reverses two overlapping rasters and verifies the higher
 canopy at a seam, zero height, missing cells, CRS and identical file bytes.
 
-## Reproduce the dense trial
+## Reproduce the 59-tile comparison
+
+This trial compares against `pipeline-qo7Klnu4` at Git commit `1a3e102a`.
+It needs the private queue, its reference products, and the matching fieldwork
+helpers. Use a separate copy of the workspace. The comparison requires a
+stopped controller, its queue lock and a pause marker owned by the trial.
+The test files never belong under production `products/`. Keep at least
+650 GB free before starting. Allow about 73 GB of downloads.
+
+1. Use the queue root as the working directory and a new subdirectory of
+   `releases/` as `T`. Export `T` as an absolute path. Use the same Birdy
+   Python, `PATH`, thread limits and `PROJ_NETWORK` setting as
+   [the launcher](workspace/start.sh). For these scripts only, set
+   `PYTHONPATH="$T:$PWD"`. Use `python -Bu` with assertions enabled.
+   Set the pause marker's entire contents to the trial folder name without
+   a newline. Check the paused phase and the prior manifest before starting.
+2. Stage the [Rust crate](../rs_tile/) under `$T/rust`. Run
+   `cargo test --locked --offline --release` and
+   `cargo build --locked --offline --release` with the same toolchain
+   and preloaded dependencies. Use a separate target directory. Place the
+   executable beside `Cargo.toml`. Save a JSON object mapping the relative
+   paths of `Cargo.toml`, `Cargo.lock` and all files inside `src/` to
+   their SHA-256 digests in `$T/build_sources.json`.
+3. Place `benchmark/axes/cache_dense.py` at the trial root. Copy the other
+   scripts from `benchmark/axes/` to `$T/bench/`. Copy the Python files
+   from `release/` to the trial root. Copy `app/` into `$T/app/`.
+   Put a copy of `production_tiles.py` in `$T/template/` with
+   `CACHE_UTM = True`, `DIRECT_RETURNS = True` and
+   `RAM_BUDGET = 16 * 2**30`. The candidate temporary GeoTIFF in
+   `$T/app/canopy_only.py` must have `compress='none'`, with no predictor.
+   The final COG options stay unchanged.
+4. Run the following commands in order. The downloads can overlap the
+   mosaic trial. The paired reads start as soon as the mosaics pass and
+   validated inputs become available. The control and challenger for a
+   given tile use the same four CPU cores in alternating order.
+
+```sh
+python -Bu "$T/cache_dense.py" >"$T/cache.log" 2>&1 &
+downloads=$!
+python -Bu "$T/bench/check_mosaics.py" >"$T/mosaic.log" 2>&1 &&
+  python -Bu "$T/bench/paired_axes.py" >"$T/paired.log" 2>&1 &&
+  wait "$downloads" &&
+  python -Bu "$T/activate_axes.py" --checkpoint &&
+  python -Bu "$T/bench/select_axes.py" &&
+  python -Bu "$T/activate_axes.py" --check
+```
+
+5. Inspect `selection.json`, `areas_passed.json`, `REPORT.md` and the
+   checkpoint for the selected build. The comparison requires all 59
+   return files and borders, every original two-band tile and all three
+   final CHMs to match. A setting changes only with less total elapsed time
+   in its stage and a majority of paired wins. Exact file comparisons,
+   readback and coverage checks run outside the projection and scratch
+   timers. The mosaic wall times include final readback and hashing.
+   No production file is replaced by `--check`. The release-specific
+   `--apply` command validates again under lock, backs up the previous
+   configuration and clears the owned pause marker. Follow the
+   [restart steps](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#check-progress-or-resume)
+   and verify new receipts before removing any test copies.
+
+The paired trial allows up to 32 GiB of anonymous scratch. Its production
+template would allow up to 16 GiB across concurrent areas if that method
+won. RAM lost to direct reads from disk, so the deployed `RAM_BUDGET` is
+zero. Scratch files are disposable. The completed GeoTIFF and its verified
+receipt are the restart point.
+
+## Reproduce the 46-tile comparison
+
+Use the sources at commit `1a3e102a` for this historical trial.
 
 These comparison scripts depend on the frozen `dense-QBGbu1tB` controller,
 its receipts for Snowshoe and Tranquille Lake and the December plans. Use a

@@ -12,16 +12,19 @@ import laspy
 import numpy as np
 
 
-def write_points(path, fmt):
+def write_points(path, fmt, centimetres=False):
     rng = np.random.default_rng(416)
     n = 154_733  # partial LAZ chunks and non-aligned packing and border blocks
     header = laspy.LasHeader(point_format=fmt, version="1.4" if fmt >= 6 else "1.2")
-    header.scales = [0.001] * 3
+    header.scales = [0.01, 0.01, 0.001] if centimetres else [0.001] * 3
     header.offsets = [500000.0, 5940000.0, 0.0]
     las = laspy.LasData(header)
     las.X = rng.integers(-31000, 31001, size=n, dtype=np.int32)
     las.Y = rng.integers(-31000, 31001, size=n, dtype=np.int32)
     las.Z = rng.integers(450000, 483000, size=n, dtype=np.int32)
+    if centimetres:
+        las.X = las.X // 10
+        las.Y = las.Y // 10
     las.classification = rng.choice([1, 2, 2, 3, 4, 5, 7, 9, 12, 18], n).astype(np.uint8)
     las.withheld = (np.arange(n) % 23 == 0).astype(np.uint8)
     if fmt >= 6:
@@ -31,7 +34,7 @@ def write_points(path, fmt):
     las.write(path)
 
 
-def run(binary, source, folder, albers, settings, threads):
+def run(binary, source, folder, albers, settings, threads, axes=False, reload=False):
     env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
     env.update(settings)
     args = [
@@ -45,8 +48,14 @@ def run(binary, source, folder, albers, settings, threads):
         "--threads",
         str(threads),
     ]
+    if axes and albers and not reload:
+        args.append("--cache-utm")
+    if reload:
+        args.extend(["--returns", source, "--direct-returns"])
+        args[1] = "x"
     if albers:
-        args.append("--albers")
+        if not reload:
+            args.append("--albers")
     else:
         args.extend(
             [
@@ -70,6 +79,7 @@ def run(binary, source, folder, albers, settings, threads):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--axes", action="store_true", help="verify exact UTM caching and direct reload")
     parser.add_argument("control", type=Path)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
@@ -79,7 +89,7 @@ def main():
         base = Path(temp)
         for fmt in (3, 6):
             source = base / f"synthetic-{fmt}.laz"
-            write_points(source, fmt)
+            write_points(source, fmt, args.axes)
             for albers, extra in [
                 (False, {}),
                 (True, {}),
@@ -88,8 +98,24 @@ def main():
             ]:
                 settings = {"READ_BATCH_POINTS": "60000", **extra}
                 control = run(args.control.resolve(), source, base / "old", albers, settings, 1)
-                candidate = run(args.candidate.resolve(), source, base / "new", albers, settings, 4)
+                candidate = run(
+                    args.candidate.resolve(), source, base / "new", albers, settings, 4, axes=args.axes
+                )
                 assert control == candidate, (fmt, albers, extra, control, candidate)
+                if args.axes:
+                    if albers:
+                        meta = json.loads((base / "new" / "rs_tile.json").read_text())
+                        assert "utm_table_s" in meta["timings_s"]
+                    loaded = run(
+                        args.candidate.resolve(),
+                        base / "new" / "r.ret",
+                        base / "loaded",
+                        albers,
+                        settings,
+                        4,
+                        reload=True,
+                    )
+                    assert loaded == control, (fmt, albers, extra, loaded, control)
                 print("identical", fmt, albers, json.dumps(extra))
 
 

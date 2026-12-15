@@ -175,7 +175,7 @@ def batch(shapes,slots,build):
 
 def release_hashes():
     paths=[B,C/'area_products_job.py',C/'area_rs_job.py',R/'sources.py',R/'outlines.py',
-           APP/'canopy_only.py',APP/'production_tiles.py',APP/'checked_mosaic.py',APP/'shared_workers.py',APP/'parallel.py']
+           APP/'canopy_only.py',APP/'production_tiles.py',APP/'checked_mosaic.py',APP/'shared_workers.py',APP/'parallel.py',APP/'return_store.py']
     return {p.name:sha(p) for p in paths}
 
 def main():

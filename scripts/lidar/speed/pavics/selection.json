@@ -1,23 +1,53 @@
 {
- "transfers": 6,
- "transfer_seconds": {
-  "6": 582.6937860120088,
-  "8": 600.3907503075898
- },
- "retries": {
-  "6": 1,
-  "8": 0
- },
- "reader": "new",
- "binary": "90baaebdfb37843fa62375136e398a0c3a1fd589a613575fc8b75e877e123963",
- "read_seconds": {
-  "old": 3191.916,
-  "new": 3010.778
- },
- "wins": 29,
  "schedule": "grid",
- "schedule_seconds": {
-  "grid": 682.63,
-  "dense": 683.073
- }
+ "transfers": 6,
+ "cache_utm": true,
+ "direct": true,
+ "ram": false,
+ "plain": true,
+ "projection": {
+  "control": 3359.46,
+  "candidate": 1933.02,
+  "wins": 59,
+  "n": 59
+ },
+ "reader": {
+  "control": 5701.29,
+  "candidate": 4353.03,
+  "wins": 58,
+  "n": 59
+ },
+ "scratch": {
+  "control": 352.73,
+  "candidate": 224.76,
+  "wins": 59,
+  "n": 59
+ },
+ "disk_reload": {
+  "control": 257.05,
+  "candidate": 125.02,
+  "wins": 59,
+  "n": 59
+ },
+ "ram_vs_disk": {
+  "control": 220.7,
+  "candidate": 224.76,
+  "wins": 28,
+  "n": 59
+ },
+ "mosaic_wall": {
+  "control": 113.5701,
+  "candidate": 82.2228,
+  "wins": 6,
+  "n": 6
+ },
+ "mosaic_assembly": {
+  "control": 92.29,
+  "candidate": 62.91,
+  "wins": 6,
+  "n": 6
+ },
+ "retained": 11243460903,
+ "input_bytes": 72861769977,
+ "binary": "939941ff9973ba6457c36fd39c137457544f58ec99b7c04870d2728aae2d7d8e"
 }

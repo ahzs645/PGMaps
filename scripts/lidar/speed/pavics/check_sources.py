@@ -40,6 +40,21 @@ def check_selection(manifest):
     dense = selected["schedule"] == "dense"
     if dense != ("priority.py" in manifest["sha256"]):
         raise ValueError("Unexpected tile order")
+    if "cache_utm" in selected:
+        tiles = ast.parse((BASE / "app/production_tiles.py").read_bytes())
+        choices = {
+            node.targets[0].id: node.value
+            for node in tiles.body
+            if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+        }
+        for key, flag in (("CACHE_UTM", "cache_utm"), ("DIRECT_RETURNS", "direct")):
+            if ast.literal_eval(choices[key]) != selected[flag]:
+                raise ValueError(f"Release does not match {flag}")
+        if ast.unparse(choices["RAM_BUDGET"]) != ("16 * 2 ** 30" if selected["ram"] else "0"):
+            raise ValueError("Unexpected RAM budget")
+        temporary = "compress='none'" in (BASE / "app/canopy_only.py").read_text()
+        if selected["plain"] != temporary:
+            raise ValueError("Unexpected temporary mosaic compression")
     tree = ast.parse((BASE / "app/shared_workers.py").read_bytes())
     limits = [
         ast.literal_eval(node.value)
@@ -54,8 +69,21 @@ def check_selection(manifest):
 def check_sources(target=None):
     manifest = json.loads((BASE / "engine.json").read_text())
     hashes = manifest["sha256"]
-    if not manifest["release"].startswith(("pipeline-", "dense-")):
+    if not manifest["release"].startswith(("axes-", "pipeline-", "dense-")):
         raise ValueError("Unrecognized release")
+    if "rust_sources" in manifest:
+        crate = SPEED / "rs_tile"
+        pinned = manifest["rust_sources"]
+        files = [
+            crate / "Cargo.toml",
+            crate / "Cargo.lock",
+            *(crate / "src").glob("*.rs"),
+            *(crate / "src").glob("*.wgsl"),
+        ]
+        if set(pinned) != {path.relative_to(crate).as_posix() for path in files}:
+            raise ValueError("Unexpected Rust source list")
+        for path in files:
+            check(path, pinned[path.relative_to(crate).as_posix()])
     if "source_sha256" in manifest:
         check(SPEED / "rs_tile/src/main.rs", manifest["source_sha256"])
     if "selection.json" in manifest["validation"]:

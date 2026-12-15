@@ -8,6 +8,8 @@ TRANSFERS = 6
 
 class Capacity:
     def __init__(self, groups):
+        from return_store import ReturnStore
+        self.returns = ReturnStore(RAM_BUDGET)
         self.groups = groups
         self.available = list(reversed(groups))
         self.limit = len(groups)
@@ -49,7 +51,7 @@ class Capacity:
 
     def sample(self):
         proc = psutil.Process()
-        rss = proc.memory_info().rss
+        rss = proc.memory_info().rss + self.returns.reserved
         for child in proc.children(recursive=True):
             try: rss+=child.memory_info().rss
             except psutil.NoSuchProcess: pass
@@ -74,6 +76,7 @@ class Capacity:
             return dict(areas=items,active=sum(self.per_area.values()),limit=self.limit,capacity=len(self.groups),
                         fetching=sum(self.transfers.values()),peak_workers=self.peak,peak_transfers=self.peak_io,transfer_limit=TRANSFERS,
                         peak_compute_areas=self.peak_areas,held=self.hold,fault=self.fault,
+                        ram_reserved_GiB=round(self.returns.reserved/2**30,2),
                         scratch_GB=round(sum(self.scratch.values())/1e9,2),**self.stats)
 
     def allow_next(self,running,large):
@@ -158,13 +161,13 @@ def run_tiles(i,by,d,work,cap,progress):
             while True:
                 s=next((s for s in todo if s in pending and s in decoded and all(k in decoded for k in by[s]['neighbours'])),None)
                 if s is not None:
-                    f=cap.submit(i,produce,by[s],work,d,detail[s])
+                    f=cap.submit(i,produce,by[s],work,d,detail[s],cap.returns)
                     if f is None: break
                     pending.remove(s)
                     active[f]=('tile',s)
                 elif ready:
                     s=ready[0]
-                    f=cap.submit(i,decode,by[s],by,work,s in left)
+                    f=cap.submit(i,decode,by[s],by,work,s in left,cap.returns)
                     if f is None: break
                     ready.pop(0)
                     active[f]=('read',s)
@@ -199,4 +202,5 @@ def run_tiles(i,by,d,work,cap,progress):
                     progress(done,downloads=len(detail),decoded=len(decoded))
     finally:
         cf.wait([*active,*net])
+        cap.returns.release_area(work)
         with cap.lock: cap.scratch.pop(i,None)

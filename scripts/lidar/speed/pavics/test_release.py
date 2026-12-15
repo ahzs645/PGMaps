@@ -1,6 +1,9 @@
 """Offline checks for the December PAVICS release. No production files or network."""
 
 import concurrent.futures
+import os
+import struct
+import tempfile
 import runpy
 import sys
 import threading
@@ -12,6 +15,10 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 choose = runpy.run_path(str(HERE / "release/decisions.py"))["choose"]
+choose_axes = runpy.run_path(str(HERE / "benchmark/axes/choose_axes.py"))["choose"]
+resources = types.SimpleNamespace(virtual_memory=lambda: types.SimpleNamespace(available=256 * 2**30))
+with patch.dict(sys.modules, {"psutil": resources}):
+    store = runpy.run_path(str(HERE / "app/return_store.py"))
 priority = runpy.run_path(str(HERE / "benchmark/tests/priority.py"))
 
 
@@ -133,10 +140,16 @@ class Schedule(unittest.TestCase):
         stub.threading = threading
         stub.time = time
         stub.now = lambda: "test"
-        modules = {"checked_mosaic": stub, "priority": types.SimpleNamespace(**priority)}
+        stub.RAM_BUDGET = 16 * 2**30
+        modules = {
+            "checked_mosaic": stub,
+            "priority": types.SimpleNamespace(**priority),
+            "return_store": types.SimpleNamespace(**store),
+        }
         with patch.dict(sys.modules, modules):
             worker = runpy.run_path(str(HERE / "app/shared_workers.py"))
-        cap = worker["Capacity"](list(range(10)))
+        with patch.dict(sys.modules, modules):
+            cap = worker["Capacity"](list(range(10)))
         gate = threading.Event()
         try:
             cap.put(1, phase="tiles", total=1161)
@@ -163,6 +176,116 @@ class Schedule(unittest.TestCase):
         finally:
             gate.set()
             cap.close()
+
+
+class ScratchFiles(unittest.TestCase):
+    def test_reservation_from_las_header(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "source.laz"
+            head = bytearray(375)
+            head[:4] = b"LASF"
+            struct.pack_into("<H", head, 94, 227)
+            struct.pack_into("<I", head, 107, 99)
+            p.write_bytes(head)
+            self.assertEqual(store["return_size"](p), 32 + 13 * 99)
+            struct.pack_into("<H", head, 94, 375)
+            struct.pack_into("<Q", head, 247, 2**33)
+            p.write_bytes(head)
+            self.assertEqual(store["return_size"](p), 32 + 13 * 2**33)
+            p.write_bytes(b"LASF")
+            self.assertEqual(store["return_size"](p), 0)
+
+    def test_capacity_and_failed_area_cleanup(self):
+        cache = store["ReturnStore"](100)
+        one, two, three = map(Path, ["a/1/r.ret", "b/2/r.ret", "b/3/r.ret"])
+        with tempfile.TemporaryFile() as f, patch.dict(
+            cache.allocate.__globals__, anonymous_fd=lambda: os.dup(f.fileno())
+        ):
+            self.assertTrue(cache.allocate(one, 55))
+            self.assertTrue(cache.allocate(two, 45))
+            self.assertFalse(cache.allocate(three, 1))
+            self.assertEqual(cache.handle(three), (three, ()))
+            old = cache.handle(one)[1][0]
+            cache.release_area(Path("a"))
+            with self.assertRaises(OSError):
+                os.fstat(old)
+            self.assertEqual(cache.reserved, 45)
+            os.fstat(cache.handle(two)[1][0])
+            cache.discard(two)
+            self.assertEqual(cache.reserved, 0)
+            self.assertEqual(cache.peak, 100)
+            with patch.object(
+                resources, "virtual_memory", return_value=types.SimpleNamespace(available=2**30)
+            ):
+                self.assertFalse(cache.allocate(one, 1))
+        with patch.dict(cache.allocate.__globals__, anonymous_fd=lambda: None):
+            self.assertFalse(cache.allocate(one, 1))
+
+
+def dense_example():
+    inputs, rows, tiles = [], [], []
+    for i, n in [(543, 30), (364, 12), (402, 17)]:
+        for k in range(n):
+            source = dict(i=i, key=str(k), returns=180_000_000)
+            inputs.append(dict(**source, download_bytes=800_000_000))
+            old = dict(load=4, file=k, border=k, timings=dict(parse_s=10, total_s=19, dump_returns_s=4))
+            new = dict(
+                load=1,
+                file=k,
+                border=k,
+                timings=dict(parse_s=4, total_s=10, dump_returns_s=2, utm_table_s=1),
+            )
+            rows.append(
+                dict(
+                    **source,
+                    first="new" if len(rows) % 2 else "old",
+                    new_binary="b",
+                    old_binary="a",
+                    old=old,
+                    new=new,
+                    disk_load=2,
+                    ram_sha256="a" * 64,
+                    edge_sha256="b" * 64,
+                )
+            )
+        for name in ("deflate", "plain", "plain", "deflate"):
+            t = 10 if name == "deflate" else 7
+            tiles.append(dict(i=i, method=name, tiles=n, sha256=str(i), elapsed=t + 1, assembly=t))
+    return inputs, dict(rows=rows, peak_workers=10, peak_gib=65, peak_scratch=100), dict(rows=tiles)
+
+
+class AxisDecisions(unittest.TestCase):
+    def test_independent_choices(self):
+        sources, pairs, areas = dense_example()
+        decision = choose_axes(sources, pairs, areas)
+        self.assertTrue(all(decision[k] for k in ("cache_utm", "direct", "ram", "plain")))
+        for r in pairs["rows"]:
+            r["new"]["timings"]["utm_table_s"] = 7
+            r["new"]["timings"]["dump_returns_s"] = 5.5
+        for a in areas["rows"]:
+            a["elapsed"] = 12
+        decision = choose_axes(sources, pairs, areas)
+        self.assertFalse(decision["cache_utm"])
+        self.assertTrue(decision["direct"])
+        self.assertFalse(decision["ram"])
+        self.assertFalse(decision["plain"])
+
+    def test_incomplete_or_invalid_evidence(self):
+        for failure in ("size", "mosaic", "border", "cpu", "nan"):
+            with self.subTest(failure=failure):
+                inputs, pairs, areas = dense_example()
+                if failure == "size":
+                    inputs.pop()
+                elif failure == "mosaic":
+                    areas["rows"][0]["sha256"] = "wrong"
+                elif failure == "border":
+                    pairs["rows"][0]["new"]["border"] = 1234
+                elif failure == "cpu":
+                    pairs["peak_workers"] = 11
+                else:
+                    pairs["rows"][0]["old"]["timings"]["total_s"] = float("nan")
+                with self.assertRaises(AssertionError):
+                    choose_axes(inputs, pairs, areas)
 
 
 if __name__ == "__main__":

@@ -40,8 +40,13 @@ def record(d,t,source,**kwargs):
     s=t['sheet'];p=tilefile(d,s)
     cells=checktile(p,t)
     save(receipt(d,s),dict(sheet=s,file=t['filename'],signature=t['signature'],year=t['year'],neighbours=t['neighbours'],sha256=sha(p),bytes=p.stat().st_size,cells=cells,source=source,utc=now(),**kwargs))
-def engine(args,cores):
-    p=subprocess.run(['taskset','-c',cores,B,*args,'--threads','4'],capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS='4'))
+# The release checks select each setting independently before a new queue starts.
+CACHE_UTM = True
+DIRECT_RETURNS = True
+RAM_BUDGET = 0
+
+def engine(args,cores,fds=()):
+    p=subprocess.run(['taskset','-c',cores,B,*args,'--threads','4'],pass_fds=fds,capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS='4'))
     if p.returncode:raise RuntimeError(str(p.returncode)+' '+p.stderr[-950:])
     return json.loads(p.stdout.strip().splitlines()[-1])
 def fetch(t,local):
@@ -111,24 +116,39 @@ def validate_source(t,target,start):
             f.seek(h+22);f.write(f'UTM zone {guess}N'.encode().ljust(32,bytes(1)))
             tagged=True;zone=guess
     return dict(download_s=round(time.time()-start,2),download_bytes=target.stat().st_size,zone=zone,scratch_zone_tag=tagged)
-def decode(t,by,work,need_ret,cores):
+def decode(t,by,work,need_ret,store,cores):
+    from return_store import return_size
     s=t['sheet'];local=work/s;grid=','.join(map(str,t['grid']))
     args=[local/'source.laz',local/'read','--albers','--grid',grid,'--border-out',local/'edge.border','--border-boxes',ar.border_boxes(t,by).strip('"')]
     if '_bcalb_' in t['filename'].lower():args.remove('--albers')
-    if need_ret:args+=['--dump-returns',local/'r.ret']
-    v=engine([*args,'--read-only'],cores)
+    elif CACHE_UTM:args.append('--cache-utm')
+    ram=False
+    fds=()
+    if need_ret:
+        key=local/'r.ret'
+        if store.budget:
+            ram=store.allocate(key,return_size(local/'source.laz'))
+        target,fds=store.handle(key)
+        args+=['--dump-returns',target]
+    v=engine([*args,'--read-only'],cores,fds)
+    if need_ret:
+        assert Path(target).stat().st_size==32+13*v['returns_kept']
     (local/'download.ok').unlink(missing_ok=True)
     (local/'source.laz').unlink()
-    return dict(returns=v['returns_kept'],read_s=v['timings_s']['total_s'])
-def produce(t,work,d,details,cores):
+    return dict(returns=v['returns_kept'],read_s=v['timings_s']['total_s'],
+                scratch='ram' if ram else 'disk' if need_ret else 'border',
+                utm_cache='utm_table_s' in v['timings_s'],dump_s=v['timings_s'].get('dump_returns_s',0))
+def produce(t,work,d,details,store,cores):
     start=time.time();s=t['sheet'];local=work/s;grid=','.join(map(str,t['grid']))
-    args=['x',local/'out','--returns',local/'r.ret','--grid',grid]
+    target,fds=store.handle(local/'r.ret')
+    args=['x',local/'out','--returns',target,'--grid',grid]
+    if DIRECT_RETURNS:args.append('--direct-returns')
     edge=[work/k/'edge.border' for k in t['neighbours']]
     assert all(p.is_file() for p in edge)
     if edge:args+=['--neighbours',','.join(map(str,edge))]
-    v=engine(args,cores)
+    v=engine(args,cores,fds)
     p=tilefile(d,s);tmp=p.with_suffix('.part.tif')
     job.write_tile_tif(local/'out',tmp);tmp.replace(p)
-    record(d,t,'rs_tile',engine_release=APP.parent.name,**details,products_s=round(time.time()-start,2),neighbour_returns=v['neighbour_returns'])
-    (local/'r.ret').unlink()
+    record(d,t,'rs_tile',engine_release=APP.parent.name,**details,products_s=round(time.time()-start,2),neighbour_returns=v['neighbour_returns'],load_s=v['timings_s']['load_returns_s'])
+    store.discard(local/'r.ret')
     return s

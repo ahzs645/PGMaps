@@ -47,23 +47,23 @@ def store(path, record):
     temp.replace(path)
 
 
-def guard(lock):
+def guard(lock, *, baseline=prior):
     if not __debug__ or root != Path.cwd() or release.parent != root / "releases":
         raise SystemExit("Run from the workspace root with assertions enabled")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     assert (root / "PAUSE").read_text() == release.name
     assert get(root / "summary.json")["phase"] == "paused"
-    assert get(root / "engine.json")["release"] == prior.name
-    assert digest(root / "engine.json") == digest(prior / "engine.json")
-    assert digest(root / "start.sh") == digest(prior / "start.sh")
+    assert get(root / "engine.json")["release"] == baseline.name
+    assert digest(root / "engine.json") == digest(baseline / "engine.json")
+    assert digest(root / "start.sh") == digest(baseline / "start.sh")
     assert not (release / "activated.json").exists()
 
 
-def collect():
-    sys.path.insert(0, str(prior / "app"))
+def collect(*, baseline=prior):
+    sys.path.insert(0, str(baseline / "app"))
     import parallel as queue
 
-    assert queue.APP == prior / "app" and queue.release_hashes() == get(root / "engine.json")["sha256"]
+    assert queue.APP == baseline / "app" and queue.release_hashes() == get(root / "engine.json")["sha256"]
     backup.mkdir(exist_ok=True)
     for name in files:
         if not (backup / name).exists():

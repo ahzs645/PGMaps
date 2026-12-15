@@ -6,10 +6,11 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
-The active release at the latest restart was `pipeline-qo7Klnu4`. It uses the faster Rust
-reader, the original grid order and six simultaneous downloads. The limit remains ten
-four-thread workers with automatic throttling. See the [comparison results](#dense-tile-comparisons)
-and the [selected settings](../../scripts/lidar/speed/pavics/selection.json).
+The latest restart used `axes-6EuHalzc` with exact coordinate tables,
+direct loading of return files and an uncompressed temporary mosaic. The
+queue keeps the grid order, six simultaneous downloads and ten four-thread
+workers with automatic throttling. See the [59-tile comparison](#results-on-59-dense-tiles)
+and [deployed manifest](../../scripts/lidar/speed/pavics/engine.json).
 
 ## Check progress or resume
 
@@ -199,8 +200,8 @@ for a thousand-tile operating area with downloads in progress.
 Both orders reproduced all 46 original two-band tiles and both complete canopy mosaics
 byte for byte. The checks covered **92 tile files and four final CHMs**. Readback also
 matched cells in the boundary, valid cells, cells including the buffer and the height
-range. The selected binary, code and validation hashes are pinned in
-[`engine.json`](../../scripts/lidar/speed/pavics/engine.json). On PAVICS, the release
+range. Commit `1a3e102a` records that release’s binary, source and validation hashes
+in `scripts/lidar/speed/pavics/engine.json`. On PAVICS, the release
 directory under `releases/` contains the report, checkpoint, previous launcher and
 manifest, and the full comparison records. Keep them with the earlier release.
 
@@ -222,3 +223,95 @@ The first 469 seconds averaged 391.5 tiles/hour including startup. The mean inpu
 only 265 MB per finished tile and most of the larger in-flight tiles were still being
 processed. This short window cannot establish a change in sustained queue throughput.
 Use the longer pre-trial window for planning until more large mosaics finish.
+
+## Exact coordinate tables, temporary returns and mosaics
+
+The third comparison used 59 different UTM tiles with verified reference products
+from Nanaimo (30), Adelphi (12) and Glen Lake (17). The inputs spanned UTM zones
+10 and 11, 72,861,769,977 compressed bytes and 11,243,460,903 retained returns.
+Every tile had more than 100 million retained returns. Of these, 54 exceeded
+150 million and 19 exceeded 200 million. Production drained its active areas
+and paused at 20:30:34 UTC with 173 finished records, 2,880 checked entries and
+no failures. Benchmark copies and scratch files stayed in a separate release.
+
+- **Coordinates.** The exact inverse UTM series repeats work for points that
+  share an easting or northing. The Rust reader evaluates those terms once
+  per integer LAS coordinate. It retains the original arithmetic order and
+  final BC Albers projection. The cache skips sparse or overlarge ranges
+  and uses the original calculation outside its bounds. No interpolation is
+  involved. Both Linux builds used Rust 1.100.1 with the same Cargo lockfile.
+- **Temporary returns.** Each decoded tile has a 32-byte header followed by
+  three integer columns and flags. The candidate reads directly into the
+  final arrays, avoiding an extra full-file copy. We also tested a Linux memory
+  file as an alternative to writing returns to the workspace. The test
+  reloaded every tile both ways and compared the resulting bytes. Earlier data remains readable.
+- **Mosaics.** Each area ran four times with the same tiles, using DEFLATE,
+  uncompressed, uncompressed and DEFLATE staging, in that order. The final
+  LERC_DEFLATE GeoTIFF, error bound, mask, buffer and readback checks stay
+  the same. The historical count of cells in a discarded terrain mosaic
+  applies only to the earlier pipeline. Both bands in each intermediate
+  tile still have to match.
+
+### Results on 59 dense tiles
+
+For each tile the two readers used the same LAZ file and the same four
+CPU cores on PAVICS. The prior reader ran first on 30 tiles, and the new
+reader ran first on the other 29.
+Every pair produced identical return columns, flags and border bytes.
+The direct reader also reproduced each file from disk and from RAM.
+
+| Measured step | Previous seconds | Trial seconds | Time saved | Faster pairs |
+| --- | ---: | ---: | ---: | ---: |
+| Point parsing and projection, including table setup | 3,359.46 | 1,933.02 | 42.5% | 59/59 |
+| Whole reader excluding the return write | 5,701.29 | 4,353.03 | 23.6% | 58/59 |
+| Reload intermediate returns from disk | 257.05 | 125.02 | 51.4% | 59/59 |
+| Assemble the canopy mosaic | 92.29 | 62.91 | 31.8% | 6/6 |
+| Mosaic including checks and readback | 113.57 | 82.22 | 27.6% | 6/6 |
+
+The two reader rows overlap, as do the two mosaic rows. Reader times sum
+the individual tile timings across concurrent workers. Mosaic times sum
+six runs per method, including two runs for each area. The longer mosaic
+timing includes validation of the inputs and the final checksum. The
+independent byte checks follow those timers. Downloads, waiting for
+neighbours and canopy computation affect overall production throughput.
+These measurements do not establish a queue-wide speedup.
+
+Direct disk loading won on every tile. Adding the RAM buffer took 224.76
+seconds for writes and direct reloads against 220.70 on disk. RAM won only
+28 of 59 comparisons, so the production setting is `RAM_BUDGET = 0`.
+The exact coordinate cache, direct reads and uncompressed temporary mosaic
+each reduced total time and won a majority of the paired comparisons
+for their stage. The [selection file](../../scripts/lidar/speed/pavics/selection.json)
+records all comparisons. See the [reproduction guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-59-tile-comparison)
+for the setup and checks.
+
+### Full replay and restart
+
+Before switching the queue, the production scheduler rebuilt all three areas
+from the cached LAZ files. Every two-band tile and every final CHM matched
+the saved production SHA-256. The replay checked both canopy and bare-earth
+data in the tiles, neighbouring returns, and the valid area and height
+range in the final CHMs. All 12 additional mosaic comparisons above
+matched the same three reference files.
+
+| Area | Matching tiles | Tile processing (s) | Mosaic assembly (s) | Peak sampled memory (GiB) |
+| --- | ---: | ---: | ---: | ---: |
+| Nanaimo | 30/30 | 491.26 | 9.66 | 37.4 |
+| Adelphi | 12/12 | 224.81 | 9.74 | 45.4 |
+| Glen Lake | 17/17 | 292.69 | 5.57 | 38.8 |
+
+The isolated replay used the selected settings and ten four-thread workers
+with automatic throttling. The tile times exclude downloads and mosaic
+assembly. There was no second timed run of the whole previous pipeline.
+
+At 21:24:30 UTC, PAVICS activated `axes-6EuHalzc` after the release checks
+passed. The controller revalidated all 173 prior records and preserved the
+2,880 checked tile entries. That included 159 verified CHMs and 14 areas
+with no valid cells inside. Processing resumed at Talunkwan Island and
+Gloucester Amendment with 212 areas pending or active. The private release
+directory contains the validation results, checkpoint and previous launcher.
+
+At 21:26:51 UTC a second check confirmed one controller, the same 173
+records and four fresh Talunkwan Island tiles with matching SHA-256 values.
+Three used the UTM cache. The tile with 3,242 retained returns used the
+uncached calculation. All four read intermediate returns from disk.
