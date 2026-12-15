@@ -101,6 +101,7 @@ export function Choose({
   onPick,
   prompt,
   optional = false,
+  browse = false,
   isSaved,
 }: {
   label: string
@@ -110,6 +111,7 @@ export function Choose({
   onPick: (place: Place) => void
   prompt?: string
   optional?: boolean
+  browse?: boolean
   isSaved?: (place: Place) => boolean
 }) {
   const [show, setShow] = useState(false)
@@ -117,14 +119,14 @@ export function Choose({
   const [limit, setLimit] = useState(10)
   const search = useNativeState('')
   const list = useMemo(() => {
-    if (!show) return []
+    if (!show && !browse) return []
     const rows = filteredPlaces(options, query, []).filter((p) => p !== except)
     if (!isSaved) return rows
     const kept: Place[] = [],
       rest: Place[] = []
     for (const p of rows) (isSaved(p) ? kept : rest).push(p)
     return [...kept, ...rest]
-  }, [show, query, options, except, isSaved])
+  }, [show, browse, query, options, except, isSaved])
   function toggle() {
     setShow(!show)
     setLimit(10)
@@ -141,20 +143,22 @@ export function Choose({
   }
   return (
     <FieldGroup.Section title={label}>
-      <ListItem
-        testID={optional ? 'choose-second' : 'choose-first'}
-        onPress={toggle}
-        leading={<RowIcon name={ROW_ICONS.search} />}
-        supportingText={value && !show ? <Supporting>{subtitle(value)}</Supporting> : undefined}
-      >
-        {show ? 'Cancel search' : (value?.title ?? prompt ?? 'Choose to compare')}
-      </ListItem>
-      {show ? (
+      {!browse ? (
+        <ListItem
+          testID={optional ? 'choose-second' : 'choose-first'}
+          onPress={toggle}
+          leading={<RowIcon name={ROW_ICONS.search} />}
+          supportingText={value && !show ? <Supporting>{subtitle(value)}</Supporting> : undefined}
+        >
+          {show ? 'Cancel search' : (value?.title ?? prompt ?? 'Choose to compare')}
+        </ListItem>
+      ) : null}
+      {show || browse ? (
         <>
           <TextInput
             value={search}
-            placeholder={optional ? 'Search by name or details' : 'Find ' + label.toLowerCase()}
-            accessibilityLabel={'Find ' + label.toLowerCase()}
+            placeholder={browse ? prompt : optional ? 'Search by name or details' : 'Find ' + label.toLowerCase()}
+            accessibilityLabel={browse ? prompt : 'Find ' + label.toLowerCase()}
             returnKeyType="done"
             onChangeText={(s) => {
               setQuery(s)
@@ -164,13 +168,21 @@ export function Choose({
           {!list.length ? <Text>No matches</Text> : null}
           {list.slice(0, limit).map((p, i) => (
             <ListItem
-              testID={'pick-' + i}
+              testID={(browse ? 'project-feature-' : 'pick-') + i}
               key={i}
               onPress={() => {
                 onPick(p)
-                toggle()
+                if (!browse) toggle()
               }}
-              supportingText={<Supporting>{subtitle(p)}</Supporting>}
+              supportingText={
+                browse ? (
+                  p.detail.length ? (
+                    <Supporting>{p.detail.join(' · ')}</Supporting>
+                  ) : undefined
+                ) : (
+                  <Supporting>{subtitle(p)}</Supporting>
+                )
+              }
             >
               {p.title}
             </ListItem>

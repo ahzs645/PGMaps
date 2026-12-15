@@ -15,7 +15,7 @@ import { validSheet, type FieldSheet } from '../field/sheets'
 import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
 import type { TableLayout } from '@/lib/mapApps/resultTable'
 import { wheelSound, type WheelSound } from '@/lib/mapApps/wheel'
-import { validArea, type Area } from '../offline/area'
+import { validArea, validId, type Area } from '../offline/area'
 import { validCamera } from '@/lib/mapApps/links'
 import type { SavedPlace } from '@/lib/mapApps/places'
 import { readFieldPack, type FieldPack } from '../pack/readPack'
@@ -38,6 +38,9 @@ export type BasemapChoice =
   | { kind: 'online' }
   | { kind: 'pmtiles'; file: string; tileType: string }
 
+/** An imported map is addressed by its local copy ID, never a path or a remote URL. */
+export type DefaultMap = MapAppId | { mini: string }
+
 export interface AppState extends MapPreferences {
   scale?: ScaleSettings
   version: typeof STATE_VERSION
@@ -55,6 +58,7 @@ export interface AppState extends MapPreferences {
   saved?: SavedPlace[]
   tableLayouts?: SavedColumns[]
   recentMaps?: MapAppId[]
+  defaultMap?: DefaultMap
   wheelSound?: WheelSound
   areas?: Area[]
   activeArea?: string
@@ -161,6 +165,11 @@ export function parseAppState(text: string): AppState {
         : { kind: 'online' }
   const areas = Array.isArray(raw.areas) ? raw.areas.filter(validArea) : []
   const tableLayouts = readTableLayouts(raw.tableLayouts)
+  const home = raw.defaultMap
+  const defaultMap =
+    home && typeof home === 'object' && validId(home.mini)
+      ? { mini: home.mini }
+      : MAP_APPS.find((app) => app.id === home)?.id
   const recentMaps = Array.isArray(raw.recentMaps)
     ? [...new Set(raw.recentMaps.filter((id) => MAP_APPS.some((app) => app.id === id)))].slice(0, 5)
     : []
@@ -168,6 +177,7 @@ export function parseAppState(text: string): AppState {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),
     ...(recentMaps.length ? { recentMaps } : {}),
+    ...(defaultMap ? { defaultMap } : {}),
     ...(tableLayouts.length ? { tableLayouts } : {}),
     ...(raw.wheelSound !== undefined ? { wheelSound: wheelSound(raw.wheelSound).value } : {}),
     ...(areas.some((a) => a.id === raw.activeArea) ? { activeArea: raw.activeArea } : {}),

@@ -111,7 +111,7 @@ try {
   // Clone only the standalone mobile install. The repository's web dependencies must be absent.
   run('cp', '-cR', join(mobile, 'node_modules'), join(cwd, 'node_modules'))
   assert(!existsSync(join(work, 'node_modules')))
-  for (const module of ['cable-layout', 'field-pdf']) {
+  for (const module of ['cable-layout', 'field-pdf', 'map-tabs']) {
     assert(existsSync(join(cwd, 'modules', module, 'expo-module.config.json')), 'Missing ' + module)
   }
   run('npx', '--yes', 'expo-doctor@1.21.9')
@@ -162,7 +162,7 @@ try {
     )
   }
   const views = readdirSync(join(dist, 'www.bundle')).filter((file) => file.endsWith('.html'))
-  assert(views.length >= 4, 'Expected photo, terrain, story and spinner views')
+  assert(views.length >= 5, 'Expected photo, terrain, story, spinner and trail profile views')
   console.log('TestFlight inputs, iOS prebuild and Hermes export passed for com.ahmadjalil.pgmaps.')
   if (process.argv.includes('--native')) compile()
 } finally {

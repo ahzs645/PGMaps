@@ -35,7 +35,7 @@ export type ColourChoice =
   | { kind: 'air'; date: string; days?: number; readings: Record<string, Reading> }
   | { kind: 'trail'; name: string; start: number[]; lng: number; lat: number; meters: number; elevation: number }
 
-type Key = { label: string; color: string; noData?: boolean; detail?: string }
+type Key = { label: string; color: string; layer?: string; noData?: boolean; detail?: string }
 export type LegendBin = Key & { count: number; symbol?: LegendSymbol }
 type Scale = {
   exact?: (p: Place) => string | undefined
@@ -489,21 +489,24 @@ function scaleFor(
     return {
       title: 'Heat & Shade',
       subtitle: 'Trees, forests and facilities',
-      keys: names.map((name) => classes[name] ?? { label: name, color: missing.color }),
+      keys: names.map((name) => ({ ...(classes[name] ?? { label: name, color: missing.color }), layer: name })),
       classify: (p) => names.indexOf(p.layer),
     }
   }
   const layers = [...new Set(places.map((p) => p.layer))]
+  // Layer identity and fallback colours survive hiding a preceding layer.
+  const order = domain === places ? layers : [...new Set(domain.map((p) => p.layer))]
   const colors = ['#245fb0', '#09816f', '#ba551c', '#7446a6', '#b3395d', '#857120']
   return {
     title: layers.length === 1 ? layers[0] : 'Map layers',
     subtitle: '',
-    keys: layers.map((label, i) => ({
+    keys: layers.map((label) => ({
       label,
+      layer: label,
       color:
         (id === 'explorer' ? Object.values(explorerLayers).find((d) => d.layer === label)?.color : undefined) ??
         places.find((p) => p.layer === label)?.color ??
-        colors[i % colors.length],
+        colors[Math.max(0, order.indexOf(label)) % colors.length],
     })),
     classify: (p) => layers.indexOf(p.layer),
   }

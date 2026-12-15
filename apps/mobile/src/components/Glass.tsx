@@ -16,12 +16,20 @@ const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable()
 // Against an opposite-brightness map the system glass alone can leave white labels on pale roads.
 const MapTint = createContext<string | undefined>(undefined)
 
-export function MapSurface({ dark, children }: { dark?: boolean; children: ReactNode }) {
+export function MapSurface({ dark, children, overlay }: { dark?: boolean; children: ReactNode; overlay?: ReactNode }) {
   const theme = useTheme()
   const tint = dark !== undefined && dark !== theme.dark ? theme.mapGlassTint : undefined
   return (
     <MapTint value={tint}>
-      <View style={{ flex: 1 }}>{children}</View>
+      <View
+        style={{ flex: 1 }}
+        pointerEvents={overlay ? 'none' : 'auto'}
+        accessibilityElementsHidden={!!overlay}
+        importantForAccessibility={overlay ? 'no-hide-descendants' : 'auto'}
+      >
+        {children}
+      </View>
+      {overlay}
     </MapTint>
   )
 }

@@ -1,0 +1,585 @@
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Download, Info, Layers, Scan } from 'lucide-react'
+import type { LayerSpecification, MapMouseEvent, StyleSpecification } from 'maplibre-gl'
+import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { MapTableBridge } from '@/components/map/useMapTable'
+import { CheckboxField } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/styled-select'
+import type { SavedMiniMap } from './library'
+import { Button } from '@/components/ui/button'
+import { Map, MapMarker, MarkerContent, MapPopup, MapScaleBar, useMap, type MapRef } from '@/components/ui/map'
+import { LegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { downloadBlob } from '@/lib/download'
+import { formatBytes, formatNumber } from '@/lib/format'
+import {
+  miniMapCamera,
+  switchMiniMapView,
+  type MiniMapView,
+  miniMapLocationWait,
+  initialHidden,
+  miniAppLegend,
+  miniAppPaint,
+  toggleMiniAppLayer,
+} from '@/lib/mapApps/miniApp'
+import { miniMapSummary } from '@/lib/mapApps/miniMapPresentation'
+import { miniMapColour, miniMapLineLabel, miniMapPalette, miniMapRatingColour } from '@/lib/mapApps/miniMapStyle'
+import {
+  type HikingGroups,
+  miniMapEffort,
+  miniMapRowDetails,
+  miniMapRowTitle,
+  type MiniMapRow,
+} from '@/lib/mapApps/miniMapIndex'
+import { usePackageFeatures } from './PackageFeatures'
+import { Atom } from 'effect/reactivity'
+import { terrainTarget, terrainGroups, withTerrain, type TerrainCache } from '@/lib/mapApps/trailTerrain'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { hikingScale } from '@/lib/mapApps/trailDetails'
+import {
+  mapPickKey,
+  miniMapHits,
+  tapSelection,
+  trailChooser,
+  type MapSelection,
+  type MapPick,
+} from '@/lib/mapApps/miniMapSelection'
+import { TrailSheet } from './TrailSheet'
+import { originalTrailLines, registerTiles } from './tiles'
+import { terrainAtom, type OpenedMap } from './state/web'
+
+const source = 'mini-app'
+const layerId = (id: string) => 'mini-app-' + id
+const labelId = (id: string) => 'mini-label-' + id
+// MapLibre can still have a previous tile's paint bindings in flight. A point
+// highlight must never reuse the ID of a line highlight, or vice versa.
+const selectionId = (id: string) => 'mini-selected-' + id
+const plain = (color: string): StyleSpecification => ({
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': color } }],
+})
+const fallback = { light: plain('#e7eeeb'), dark: plain('#202a32') }
+const shapes = { line: 'line', polygon: 'square', point: 'circle' } as const
+const types = { line: 'line', polygon: 'fill', point: 'circle' } as const
+const fit = { padding: 42, maxZoom: 16 }
+type Pick = MapPick & { longitude: number; latitude: number }
+interface LayerProps {
+  app: OpenedMap
+  hiking?: HikingGroups
+  hidden: string[]
+  setHidden: (hidden: string[]) => void
+  pick?: Pick
+  setSelection: Dispatch<SetStateAction<MapSelection<Pick> | undefined>>
+}
+
+// Use the street style's own server font while it is underneath an imagery
+// layer. A tile-free fallback has no glyph server, so MapLibre draws locally.
+function labelFont(map: MapRef) {
+  if (!map.getGlyphs()) return ['sans-serif']
+  const fonts = map.getStyle().layers.flatMap((layer) => {
+    if (layer.type !== 'symbol') return []
+    const font = layer.layout?.['text-font']
+    return Array.isArray(font) && font.every((value) => typeof value === 'string') ? [font as string[]] : []
+  })
+  return fonts.find((stack) => stack.some((name) => /bold/i.test(name))) ?? fonts[0]
+}
+
+function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: LayerProps) {
+  const { map, isLoaded } = useMap()
+  const { manifest, tiles } = app
+  const [labels, setLabels] = useState(true)
+  const palette = miniMapPalette(manifest)
+  const hasHiking = !!hiking?.size || manifest.layers.some((layer) => layer.hiking)
+  const [failed, setFailed] = useState(false)
+  const [zoomIn, setZoomIn] = useState(false)
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const protocol = registerTiles(tiles.archive, () => setFailed(true))
+    map.addSource(source, {
+      type: 'vector',
+      tiles: [protocol.template],
+      minzoom: tiles.minZoom,
+      maxzoom: tiles.maxZoom,
+      bounds: [...manifest.bounds],
+    })
+    const ids = manifest.layers.map((layer) => layerId(layer.id))
+    for (const layer of manifest.layers) {
+      map.addLayer({
+        id: layerId(layer.id),
+        source,
+        'source-layer': layer.id,
+        type: types[layer.geometry],
+        paint: miniAppPaint(layer),
+      } as LayerSpecification)
+    }
+    const font = labelFont(map)
+    for (const layer of manifest.layers) {
+      if (layer.geometry !== 'line') continue
+      const label = miniMapLineLabel(layer)
+      map.addLayer({
+        id: labelId(layer.id),
+        source,
+        'source-layer': layer.id,
+        type: 'symbol',
+        ...label,
+        layout: { ...label.layout, 'text-font': font ?? label.layout['text-font'] },
+      })
+    }
+    function click({ point, lngLat, target, defaultPrevented }: MapMouseEvent) {
+      if (defaultPrevented || target.getCanvasContainer().classList.contains('placing-field-vertex')) return
+      const { x, y } = point
+      const features = target.queryRenderedFeatures(
+        [
+          [x - 7, y - 7],
+          [x + 7, y + 7],
+        ],
+        { layers: ids },
+      )
+      const items = miniMapHits(features, manifest).map((row) => ({
+        ...row,
+        longitude: lngLat.lng,
+        latitude: lngLat.lat,
+      }))
+      setSelection((current) => tapSelection(current, items))
+    }
+    const checkZoom = () => setZoomIn(map.getZoom() < tiles.minZoom)
+    checkZoom()
+    map.on('zoomend', checkZoom)
+    map.on('click', click)
+    return () => {
+      map.off('zoomend', checkZoom)
+      map.off('click', click)
+      for (const layer of manifest.layers) {
+        const selection = selectionId(layer.id)
+        if (map.getLayer(selection)) map.removeLayer(selection)
+        const label = labelId(layer.id)
+        if (layer.geometry === 'line' && map.getLayer(label)) map.removeLayer(label)
+      }
+      for (const id of ids) if (map.getLayer(id)) map.removeLayer(id)
+      if (map.getSource(source)) map.removeSource(source)
+      protocol.unregister()
+    }
+  }, [manifest, tiles, map, isLoaded, setSelection])
+
+  // Change both paints without rebuilding the local vector source.
+  useEffect(() => {
+    if (!map || !isLoaded || !hiking) return
+    for (const layer of manifest.layers) {
+      if (layer.geometry !== 'line' || !hiking.has(layer.id)) continue
+      const color = miniMapColour(layer, hiking)
+      map.setPaintProperty(layerId(layer.id), 'line-color', color)
+      map.setPaintProperty(labelId(layer.id), 'text-color', color)
+    }
+  }, [map, isLoaded, hiking, manifest])
+
+  // Keep the source and its tile cache intact across every legend change.
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    for (const layer of manifest.layers) {
+      const visible = !hidden.includes(layer.id)
+      map.setLayoutProperty(layerId(layer.id), 'visibility', visible ? 'visible' : 'none')
+      if (layer.geometry === 'line')
+        map.setLayoutProperty(labelId(layer.id), 'visibility', visible && labels ? 'visible' : 'none')
+    }
+  }, [map, isLoaded, manifest, hidden, labels])
+
+  // The feature's MVT id is stable across clipped tiles and zoom levels. A
+  // halo follows the complete feature even when the pick came from the table.
+  useEffect(() => {
+    if (!map || !isLoaded || pick?.id === undefined) return
+    const layer = manifest.layers.find((l) => l.id === pick.layer)
+    if (!layer) return
+    const id = selectionId(layer.id)
+    map.addLayer(
+      {
+        id,
+        source,
+        'source-layer': layer.id,
+        filter: ['==', ['id'], pick.id],
+        ...(layer.geometry === 'point'
+          ? { type: 'circle', paint: { 'circle-radius': 10, 'circle-color': '#145aca', 'circle-opacity': 0.6 } }
+          : {
+              type: 'line',
+              paint: { 'line-color': miniMapEffort(pick)?.color ?? '#145aca', 'line-width': 8, 'line-opacity': 0.5 },
+            }),
+      },
+      layerId(layer.id),
+    )
+    return () => {
+      if (map.getLayer(id)) map.removeLayer(id)
+    }
+  }, [map, isLoaded, manifest, pick])
+
+  return (
+    <>
+      <MapLegendPanel
+        title="Legend"
+        icon={<Layers className="size-4" />}
+        collapsible
+        defaultCollapsed="mobile"
+        width="fit"
+      >
+        <MapLegendSection>
+          {miniAppLegend(manifest, hidden).map((layer) => (
+            <LegendItem
+              key={layer.id}
+              label={layer.label}
+              title={layer.label}
+              active={!layer.hidden}
+              color={layer.color}
+              swatchShape={layer.dashed ? 'dashed-line' : shapes[layer.geometry]}
+              swatch={
+                layer.swatches?.length ? (
+                  <span aria-hidden className={layer.dashed ? 'flex w-5 gap-px' : 'flex w-5'}>
+                    {layer.swatches.map((item) => (
+                      <span className="h-1 flex-1" key={item.label} style={{ backgroundColor: item.color }} />
+                    ))}
+                  </span>
+                ) : undefined
+              }
+              value={formatNumber(layer.count)}
+              className="min-h-7 touch:min-h-9"
+              onClick={() => {
+                if (pick?.layer === layer.id) setSelection(undefined)
+                setHidden(toggleMiniAppLayer(hidden, layer.id))
+              }}
+            />
+          ))}
+        </MapLegendSection>
+        {manifest.layers.some((l) => l.geometry === 'line') && (
+          <CheckboxField
+            className="mt-1 border-t pt-2"
+            label="Line labels"
+            checked={labels}
+            onCheckedChange={setLabels}
+          />
+        )}
+        {hasHiking && (
+          <details className="mt-2 border-t pt-2 text-xs">
+            <summary className="cursor-pointer font-medium">Est. hiking effort</summary>
+            <MapLegendSection>
+              {hikingScale.map((item) => (
+                <LegendItem key={item.label} label={item.label} color={item.color} swatchShape="line" />
+              ))}
+            </MapLegendSection>
+          </details>
+        )}
+        {palette.length > 0 && (
+          <details className="mt-2 border-t pt-2 text-xs">
+            <summary className="cursor-pointer font-medium">{hasHiking ? 'Source ratings' : 'Difficulty'}</summary>
+            <MapLegendSection>
+              {palette.map((item) => (
+                <LegendItem key={item.label} label={item.label} color={item.color} swatchShape="line" />
+              ))}
+            </MapLegendSection>
+          </details>
+        )}
+      </MapLegendPanel>
+      {pick && !pick.trail && (
+        <MapPopup
+          longitude={pick.longitude}
+          latitude={pick.latitude}
+          closeOnClick={false}
+          closeButton
+          onClose={() => setSelection(undefined)}
+        >
+          <div className="max-h-[40dvh] max-w-[min(15rem,70vw)] space-y-1 overflow-y-auto break-words pr-4">
+            <strong>{pick.name}</strong>
+            <p className="text-xs">{miniMapRowDetails({ ...pick, source: '', quality: '' })}</p>
+            {pick.source && <p className="text-xs text-muted-foreground">Source · {pick.source}</p>}
+            {pick.quality && <p className="text-xs">Quality · {pick.quality}</p>}
+          </div>
+        </MapPopup>
+      )}
+      {zoomIn && !failed && (
+        <p role="status" className="absolute left-2 top-2 z-10 max-w-[70%] rounded-lg bg-background p-2 text-sm">
+          Zoom in to see the map layers.
+        </p>
+      )}
+      {failed && (
+        <p
+          role="alert"
+          className="absolute left-2 top-2 z-10 max-w-[70%] rounded-lg bg-background p-2 text-sm text-danger"
+        >
+          Some tiles could not be read. Try another copy of the ZIP.
+        </p>
+      )}
+    </>
+  )
+}
+
+export function PackageMap({
+  app,
+  close,
+  maps,
+  switching,
+  switchError,
+  onSwitch,
+}: {
+  app: OpenedMap
+  close: () => void
+  maps: SavedMiniMap[]
+  switching: boolean
+  switchError: string
+  onSwitch(key: number, view: MiniMapView): void
+}) {
+  const { manifest, saved, zip } = app
+  const map = useRef<MapRef>(null)
+  const previous = switchMiniMapView(manifest.bounds, app.view)
+  function switchTo(value: string) {
+    const instance = map.current
+    const key = Number(value)
+    if (!instance || app.key === key || !maps.some((m) => m.key === key)) return
+    stopLocating.current()
+    const { lng, lat } = instance.getCenter()
+    onSwitch(key, {
+      center: [lng, lat],
+      zoom: instance.getZoom(),
+      bearing: instance.getBearing(),
+      pitch: instance.getPitch(),
+    })
+  }
+  const [plainMap, setPlainMap] = useState(false)
+  const [position, setPosition] = useState<[number, number]>()
+  const stopLocating = useRef<() => void>(() => {})
+  const host = useRef<HTMLDivElement>(null)
+  const [hidden, setHidden] = useState(() => initialHidden(manifest))
+  const [selection, setSelection] = useState<MapSelection<Pick>>()
+  const pick = selection?.items[selection.index]
+  function select(row: MiniMapRow) {
+    stopLocating.current()
+    setHidden((old) => (old.includes(row.layer) ? toggleMiniAppLayer(old, row.layer) : old))
+    const [west, south, east, north] = row.bounds
+    const longitude = (west + east) / 2,
+      latitude = (south + north) / 2
+    setSelection({ items: [{ ...row, longitude, latitude, name: miniMapRowTitle(row, manifest) }], index: 0 })
+    const instance = map.current
+    if (!instance) return
+    if (west === east && south === north) {
+      instance.easeTo({ center: [longitude, latitude], zoom: 16, duration: 350 })
+    } else {
+      const padding = Math.min(
+        64,
+        Math.floor(Math.min(instance.getCanvas().clientHeight, instance.getCanvas().clientWidth) / 5),
+      )
+      instance.fitBounds(row.bounds, { padding, maxZoom: 16, duration: 350 })
+    }
+  }
+  const [terrain, remember] = useState<TerrainCache>(() => new globalThis.Map())
+  const [lookup, request] = useOwnedRun(terrainAtom)
+  useEffect(() => {
+    const target = terrainTarget(pick, terrain)
+    if (!target || !pick) return
+    request({
+      ...target,
+      onEstimate(estimate) {
+        remember((old) => new globalThis.Map(old).set(estimate.id, estimate))
+      },
+      lines: async (step, signal) => {
+        const originals = await originalTrailLines(app.tiles, target, [pick.longitude, pick.latitude], step, signal)
+        if (originals.length) return originals
+        return (
+          map.current?.querySourceFeatures(source, {
+            sourceLayer: target.layer,
+            filter: ['==', ['id'], target.id],
+          }) ?? []
+        )
+      },
+    })
+    return () => {
+      request(Atom.Reset)
+    }
+  }, [pick, terrain, request, app.tiles])
+  const hiking = useMemo(() => terrainGroups(app.hiking, terrain), [app.hiking, terrain])
+  const shown = useMemo(() => pick && withTerrain(pick, terrain), [pick, terrain])
+  const { table, controls } = usePackageFeatures({ app, hidden, selected: pick?.id, select, host, terrain })
+  // Opening someone else's ZIP never requests a new permission. Show the full map
+  // immediately, and abandon initial positioning on a gesture, fit or unmount.
+  function locateOnOpen(instance: MapRef) {
+    let stopped = false
+    const stop = () => {
+      stopped = true
+    }
+    stopLocating.current = stop
+    const timer = window.setTimeout(stop, miniMapLocationWait)
+    // MapLibre emits movestart during its initial container resize too.
+    const container = instance.getContainer()
+    container.addEventListener('pointerdown', stop)
+    container.addEventListener('wheel', stop)
+    container.addEventListener('keydown', stop)
+    async function locate() {
+      try {
+        if (!navigator.geolocation || !navigator.permissions) return
+        const permission = await navigator.permissions.query({ name: 'geolocation' })
+        if (stopped || permission.state !== 'granted') return
+        navigator.geolocation.getCurrentPosition(
+          ({ coords, timestamp }) => {
+            if (stopped) return
+            const target = miniMapCamera(
+              manifest.bounds,
+              { lon: coords.longitude, lat: coords.latitude, at: timestamp, accuracyM: coords.accuracy },
+              Date.now(),
+            )
+            if (!target) return
+            setPosition(target.center)
+            instance.jumpTo({ ...target, zoom: Math.max(target.zoom, app.tiles.minZoom) })
+          },
+          stop,
+          { timeout: miniMapLocationWait, maximumAge: 0 },
+        )
+      } catch {
+        // Some browsers expose geolocation but cannot query its permission.
+      }
+    }
+    void locate()
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+      container.removeEventListener('pointerdown', stop)
+      container.removeEventListener('wheel', stop)
+      container.removeEventListener('keydown', stop)
+    }
+  }
+  return (
+    <section
+      data-mini-map-viewer
+      aria-label="Mini map"
+      className="flex h-full min-h-0 flex-col pt-[calc(env(safe-area-inset-top)+3.5rem)] md:pt-0"
+    >
+      <div className="flex items-center gap-1 border-b px-2 py-1 md:px-4">
+        <Button variant="ghost" size="icon" aria-label="Back to Mini maps" title="Back to Mini maps" onClick={close}>
+          <ArrowLeft />
+        </Button>
+        {maps.length > 1 && maps.some((m) => m.key === app.key) ? (
+          <div className="min-w-0 flex-1">
+            <h1 className="sr-only">{manifest.title}</h1>
+            <StyledSelect
+              aria-label="Switch mini map"
+              disabled={switching}
+              value={app.key}
+              onValueChange={switchTo}
+              className="w-full max-w-xs min-w-0 border-0 bg-transparent px-1 font-semibold shadow-none"
+            >
+              {maps.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.title}
+                </option>
+              ))}
+            </StyledSelect>
+          </div>
+        ) : (
+          <h1 className="min-w-0 flex-1 truncate font-semibold">{manifest.title}</h1>
+        )}
+        {controls}
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Fit map"
+          title="Fit map"
+          onClick={() => {
+            stopLocating.current()
+            map.current?.fitBounds([...manifest.bounds], fit)
+          }}
+        >
+          <Scan />
+        </Button>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Map information and credits"
+              title="Map information and credits"
+            >
+              <Info />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="max-h-[60dvh] w-80 max-w-[90vw] space-y-3 overflow-y-auto break-words text-sm"
+          >
+            <strong>{manifest.title}</strong>
+            <p className="text-xs text-muted-foreground">{miniMapSummary(manifest)}</p>
+            <details>
+              <summary className="cursor-pointer font-medium">Sources and credits</summary>
+              <p className="mt-2">{manifest.description}</p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{manifest.attribution}</p>
+            </details>
+            <Button variant="outline" size="sm" onClick={() => downloadBlob(zip, manifest.id + '.pgmaps.zip')}>
+              <Download /> Download ZIP · {formatBytes(zip.size)}
+            </Button>
+          </PopoverContent>
+        </Popover>
+      </div>
+      {!saved && (
+        <p role="status" className="bg-muted px-4 py-2 text-sm">
+          This map is open for this session only. The browser could not save a copy.
+        </p>
+      )}
+      {plainMap && (
+        <p role="status" className="bg-muted px-4 py-2 text-sm">
+          The online basemap is unavailable. Showing package layers only.
+        </p>
+      )}
+      {switchError && (
+        <p role="alert" className="px-4 py-2 text-sm text-destructive">
+          {switchError}
+        </p>
+      )}
+      <div ref={host} className="relative min-h-0 flex-1">
+        <MapSectionLayout sidebar={null} disableSidebar table={table}>
+          <Map
+            ref={map}
+            deferResize={table.deferResize}
+            onMapCreate={app.view ? undefined : locateOnOpen}
+            {...(previous ?? { bounds: manifest.bounds })}
+            fitBoundsOptions={fit}
+            fallbackStyles={fallback}
+            onStyleFallback={() => setPlainMap(true)}
+          >
+            <MapScaleBar />
+            <MapTableBridge table={table} />
+            <PackageLayers
+              app={app}
+              hidden={hidden}
+              setHidden={setHidden}
+              pick={shown}
+              setSelection={setSelection}
+              hiking={hiking}
+            />
+            {position && (
+              <MapMarker longitude={position[0]} latitude={position[1]}>
+                <MarkerContent>
+                  <span
+                    role="img"
+                    aria-label="Location at open"
+                    className="block size-4 rounded-full border-2 border-white bg-blue-600 shadow ring-4 ring-blue-600/20"
+                  />
+                </MarkerContent>
+              </MapMarker>
+            )}
+          </Map>
+        </MapSectionLayout>
+      </div>
+      {shown?.trail && (
+        <TrailSheet
+          chooser={trailChooser(selection, manifest, hidden, setSelection)}
+          routeKey={mapPickKey(shown)}
+          reversed={!!selection?.reversed}
+          reverse={() => setSelection((current) => current && { ...current, reversed: !current.reversed })}
+          estimating={lookup.waiting}
+          row={{
+            ...shown,
+            trail: shown.trail,
+            ratingColor: miniMapRatingColour(
+              manifest.layers.find((layer) => layer.id === shown.layer),
+              shown.difficulty,
+            ),
+          }}
+          close={() => setSelection(undefined)}
+        />
+      )}
+    </section>
+  )
+}

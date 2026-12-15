@@ -3,7 +3,7 @@ appId: com.pgmaps.mobile.dev
 ---
 - setOrientation: PORTRAIT
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
+    id: map-tab-explore
 - waitForAnimationToEnd
 - swipe:
     start: 20%,94%
@@ -17,12 +17,12 @@ appId: com.pgmaps.mobile.dev
     end: 40%,94%
     duration: 900
 - waitForAnimationToEnd
-- assertVisible: Find a map
+- assertVisible: Search maps
 - swipe:
     start: 40%,94%
     end: 80%,94%
     duration: 850
 - assertVisible: Record here
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
-- assertVisible: Search maps and places
+    id: map-tab-explore
+- assertVisible: Search this map

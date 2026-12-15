@@ -1,6 +1,7 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { findMaps } from '@/lib/mapApps/catalogue'
+import { matchingMiniMaps } from '../../miniapps/catalogue'
 import { resultSubtitle } from '@/lib/mapApps/featureDetails'
 import { filteredPlaces } from '@/lib/mapApps/places'
 import { RowIcon, ROW_ICONS } from '../../components/native/RowIcon'
@@ -16,11 +17,9 @@ export function MapBrowser({
   query,
   list,
   clear,
-  searchingPlaces = false,
   layer,
 }: {
-  layer: [string | undefined, (next: string | undefined) => void]
-  searchingPlaces?: boolean
+  layer?: [string | undefined, (next: string | undefined) => void]
   w: Pick<
     Workspace,
     'app' | 'layers' | 'hidden' | 'setHidden' | 'selectResult' | 'recentMaps' | 'pending' | 'results'
@@ -29,41 +28,49 @@ export function MapBrowser({
   }
   query: string
   list: boolean
-  clear(): void
+  clear?(): void
 }) {
   const search = useDeferredValue(query.trim())
-  const [within, setWithin] = layer
+  const searchingPlaces = !!layer
+  const within = layer?.[0]
+  const setWithin = layer?.[1]
   const [limit, show] = useState(12)
   const term = search.toLowerCase()
   const browse = !search && !within && !searchingPlaces
   const { entries } = w
-  const active = !!entries.active
+  const active = !!entries.active && searchingPlaces
   const matches = useMemo(() => {
     if (!active || (!search && !within)) return []
     const places = within ? w.results.filter((place) => place.layer === within) : w.results
     return search ? filteredPlaces(places, search, []) : places
   }, [w.results, search, within, active])
   const layers = active && !within ? w.layers.filter((name) => name.toLowerCase().includes(term)) : []
-  const saved = search && !within ? matchingDownloads(entries.actions.areas, term) : []
-  const maps = !within && (browse || (!!search && findMaps(search).length > 0))
-  const catalogue = maps ? <MapCatalogue w={entries} recentMaps={w.recentMaps} search={search} list={list} /> : null
+  const saved = search && !searchingPlaces ? matchingDownloads(entries.actions.areas, term) : []
+  const miniMaps = useMemo(
+    () => matchingMiniMaps(entries.actions.library.maps, search),
+    [entries.actions.library.maps, search],
+  )
+  const maps = !searchingPlaces && (browse || miniMaps.length > 0 || (!!search && findMaps(search).length > 0))
+  const catalogue = maps ? (
+    <MapCatalogue w={entries} miniMaps={miniMaps} recentMaps={w.recentMaps} search={search} list={list} />
+  ) : null
   return (
     <>
-      {active && !search && !within ? (
+      {(entries.active || entries.actions.library.current) && browse ? (
         <FieldGroup.Section title="Current map">
           <BareRow>
-            <MapDestination w={entries} app={w.app} current />
+            <MapDestination w={entries} app={entries.actions.library.current ?? w.app} current />
           </BareRow>
         </FieldGroup.Section>
       ) : null}
-      {!searchingPlaces ? catalogue : null}
+      {catalogue}
       {!browse ? (
         <>
           {within ? (
             <FieldGroup.Section>
               <ListItem
                 testID="clear-search-layer"
-                onPress={() => setWithin(undefined)}
+                onPress={() => setWithin?.(undefined)}
                 trailing={<RowIcon name={{ ios: 'xmark.circle', android: 'cancel' }} />}
               >
                 {within}
@@ -80,7 +87,17 @@ export function MapBrowser({
                 <ListItem
                   key={index}
                   testID={'match-place-' + index}
-                  leading={<RowIcon name={place.project ? ROW_ICONS.story : ROW_ICONS.place} />}
+                  leading={
+                    <RowIcon
+                      name={
+                        place.facts?.story
+                          ? ROW_ICONS.story
+                          : place.facts?.guide?.kind === 'index-preset'
+                            ? ROW_ICONS.chart
+                            : ROW_ICONS.place
+                      }
+                    />
+                  }
                   supportingText={<Supporting>{resultSubtitle(w.app.id, place)}</Supporting>}
                   onPress={() => w.selectResult(place)}
                 >
@@ -100,8 +117,8 @@ export function MapBrowser({
                   supportingText={w.hidden.includes(layer) ? <Supporting>Hidden · Tap to show</Supporting> : undefined}
                   onPress={() => {
                     if (w.hidden.includes(layer)) w.setHidden((prev) => prev.filter((s) => s !== layer))
-                    clear()
-                    setWithin(layer)
+                    clear?.()
+                    setWithin?.(layer)
                   }}
                 >
                   {layer}
@@ -117,13 +134,12 @@ export function MapBrowser({
                   ? 'Loading map…'
                   : search
                     ? 'No matches. Try another name or check the active map filters.'
-                    : 'Search map names, tools and downloads.'}
+                    : 'Search for places in this map.'}
               </Text>
             </FieldGroup.Section>
           ) : null}
         </>
       ) : null}
-      {searchingPlaces ? catalogue : null}
     </>
   )
 }

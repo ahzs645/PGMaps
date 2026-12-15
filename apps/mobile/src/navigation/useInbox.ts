@@ -6,18 +6,25 @@ import { enqueue, fromLibrary, incomingLink, type Incoming } from './inbox'
 
 export function useInbox(ready: boolean, libraryOpen: boolean, handle: (request: Incoming) => Promise<void>) {
   const [queue, setQueue] = useState<Incoming[]>([])
+  const [launch, setLaunch] = useState<'pending' | 'linked' | 'home'>('pending')
   const running = useRef(false)
   const add = useCallback((request: Incoming) => setQueue((q) => enqueue(q, request)), [])
   useEffect(() => {
     let active = true
     const receive = (url: string | null | undefined) => {
       const request = url && incomingLink(url)
-      if (active && request) add(request)
+      if (active && request) {
+        setLaunch('linked')
+        add(request)
+      }
     }
     const sub = Linking.addEventListener('url', (e) => receive(e.url))
     void Linking.getInitialURL()
       .then(receive)
       .catch(() => {})
+      .finally(() => {
+        if (active) setLaunch((previous) => (previous === 'pending' ? 'home' : previous))
+      })
     return () => {
       active = false
       sub.remove()
@@ -43,5 +50,5 @@ export function useInbox(ready: boolean, libraryOpen: boolean, handle: (request:
         setQueue((q) => q.filter((item) => item !== first))
       })
   }, [ready, first, handle])
-  return { add, pending: queue.length }
+  return { add, pending: queue.length, launch }
 }

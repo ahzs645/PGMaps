@@ -66,6 +66,9 @@
 !/src/components
 /src/components/*
 !/src/components/field-notes
+!/src/components/map
+/src/components/map/*
+!/src/components/map/TrailProfile.tsx
 /src/**/*.test.*
 /src/**/__fixtures__/
 /src/**/fixtures/

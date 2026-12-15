@@ -26,6 +26,15 @@ export function scaleSettings(raw: unknown): ScaleSettings {
   }
 }
 
+export const defaultScaleWidth = 100
+
+/** Sample the same span across the map's midline on web and native, in layout units. */
+export function scaleSample(height: number, pitch: number, width = defaultScaleWidth, hideAbovePitch = 60) {
+  if (height <= 0 || width <= 0 || pitch > hideAbovePitch) return null
+  const y = height / 2
+  return { start: [0, y] as [number, number], end: [width, y] as [number, number], width }
+}
+
 type Reading = { meters: number; pixels: number; label: string }
 const foot = 0.3048
 const mile = 1609.344
@@ -35,7 +44,7 @@ export function scaleReading(
   metric: Reading | null,
   unit: ScaleSettings['unit'],
   round: (unitsPerPixel: number, maxPixels: number) => Reading | null,
-  maxPixels = 100,
+  maxPixels = defaultScaleWidth,
 ): Reading | null {
   if (!metric || unit === 'metric') return metric
   if (unit === 'dual') {

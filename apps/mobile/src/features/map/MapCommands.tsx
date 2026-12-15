@@ -96,15 +96,7 @@ export function DatasetLayers({ w }: { w: Workspace }) {
   return (
     <FieldGroup.Section title="Data layers">
       {w.layers.map((label) => (
-        <ListItem
-          key={label}
-          trailing={check(!w.hidden.includes(label))}
-          onPress={() =>
-            w.setHidden((current) =>
-              current.includes(label) ? current.filter((s) => s !== label) : [...current, label],
-            )
-          }
-        >
+        <ListItem key={label} trailing={check(!w.hidden.includes(label))} onPress={() => w.toggleLayer(label)}>
           {label}
         </ListItem>
       ))}
@@ -143,13 +135,19 @@ export function LayersSheet({
 }) {
   const theme = useTheme()
   const [settings, setSettings] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   useEffect(() => {
-    if (!visible) setSettings(false)
+    if (!visible) {
+      setSettings(false)
+      setExpanded(false)
+    }
   }, [visible])
   return (
     <Sheet
       visible={visible}
       onClose={close}
+      expanded={expanded}
+      onExpand={setExpanded}
       title={settings ? 'Appearance' : 'Map layers'}
       action={{ label: settings ? 'Layers' : 'Appearance', onPress: () => setSettings(!settings) }}
     >
@@ -231,7 +229,7 @@ export function LayersSheet({
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
-          <BoundaryControls w={w} />
+          <BoundaryControls w={w} onBrowse={() => setExpanded(true)} />
           <FieldGroup.Section title="Show on map">
             <ListItem onPress={toggleNotes} trailing={check(showNotes)}>
               Field notes and photos

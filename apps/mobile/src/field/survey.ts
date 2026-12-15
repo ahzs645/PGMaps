@@ -8,7 +8,8 @@ import {
   maxPoints,
   type Details,
 } from '@/lib/fieldNotes/notebook'
-import { sketchStats, sketchPolygon, formatSketchArea, formatSketchDistance, type LngLat } from '@/lib/geo/mapSketch'
+import { sketchFeatures, sketchPolygon, type LngLat } from '@/lib/geo/mapSketch'
+import { describeMeasurement, drawingStats, type DrawingMode } from '@/lib/fieldNotes/drawing'
 import { distanceKm } from '@/lib/geo'
 import { validPoint } from './sheets'
 import type { Fix } from '../location/useLocation'
@@ -26,7 +27,6 @@ export type Survey = Details & {
 }
 export const labels = { line: 'Distance', polygon: 'Area', track: 'GPS track' }
 export const pointLimit = maxPoints
-export const shape = (kind: Kind) => (kind === 'polygon' ? 'polygon' : 'line')
 export function validSurvey(s: Survey) {
   return (
     !!s &&
@@ -57,31 +57,34 @@ export function acceptsFix(points: LngLat[], fix: Fix, now: number) {
     return false
   return points.length < pointLimit && (!points.length || distanceKm(points[points.length - 1], p) >= 0.005)
 }
-export function description({ points, kind }: Survey) {
-  const stats = sketchStats(shape(kind), points, true)
-  if (!stats) return labels[kind] + ' · ' + points.length + ' points'
-  return [
-    kind === 'polygon' && stats.area ? formatSketchArea(stats.area) : labels[kind],
-    formatSketchDistance(stats.length),
-  ].join(' · ')
+export function description(s: Survey, mode: DrawingMode = 'complete') {
+  const measurement = describeMeasurement(s, mode)
+  if (!measurement) return labels[s.kind] + ' · ' + s.points.length + ' points'
+  return s.kind === 'polygon' ? measurement : labels[s.kind] + ' · ' + measurement
 }
 export function surveyData(items: Survey[], draft?: Survey, activeVertex?: number): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
   for (const s of draft ? [...items, draft] : items) {
     const { points, kind, at } = s
-    const stats = sketchStats(shape(kind), points, true)
-    const polygon = kind === 'polygon' ? sketchPolygon(points) : null
+    const drawing = s === draft
+    const stats = drawingStats(s, drawing ? 'drawing' : 'complete')
+    const preview = drawing && kind === 'polygon' ? sketchFeatures(kind, 'drawing', points, null) : null
+    const polygon = preview ? preview.fill.features[0]?.geometry : kind === 'polygon' ? sketchPolygon(points) : null
     const properties = {
       kind,
       started: at,
       id: surveyId(s),
       hasPhoto: !!s.photo,
       color: s.color ?? '#007c76',
-      draft: s === draft,
+      draft: drawing,
       metres: stats ? stats.length * 1000 : 0,
       ...(polygon ? { squareMetres: stats?.area } : {}),
     }
-    if (points.length >= 2)
+    if (preview) {
+      // The preview fill closes for area, while the measured outline ends at the last tap.
+      for (const feature of [...preview.fill.features, ...preview.outline.features])
+        features.push({ ...feature, properties })
+    } else if (points.length >= 2)
       features.push({ type: 'Feature', properties, geometry: polygon ?? { type: 'LineString', coordinates: points } })
     const head = s.arrow && kind === 'line' ? arrowHead(points) : null
     if (head)

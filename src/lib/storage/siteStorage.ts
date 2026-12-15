@@ -81,6 +81,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     caches: ['pgmaps-inventory-copies-v1'],
   },
   {
+    id: 'mini-apps',
+    label: 'Mini maps',
+    detail: 'Map packages you opened from a ZIP file or link.',
+    role: 'work',
+    note: 'Remove individual copies under Mini maps.',
+    databases: [{ name: 'pgmaps-mini-apps-v1' }],
+    href: '/mini-maps',
+  },
+  {
     id: 'road-projects',
     label: 'Road projects',
     detail: 'Every project in the road designer, with its terrain.',

@@ -8,6 +8,8 @@ const indexPath = join(root, 'dist', 'index.html')
 const fallbackPath = join(root, 'dist', '404.html')
 const spaRoutes = [
   'explorer',
+  'mini-maps',
+  'mini-apps',
   'monitoring',
   'foodmap',
   'airquality',

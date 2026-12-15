@@ -1,8 +1,10 @@
+import { miniMapMatches } from '@/lib/mapApps/miniMapPresentation'
+import { useSavedMaps } from '@/components/map/mini-apps/savedMaps'
 import { mapDestination } from '@/components/map/mini-apps/mapPresentation'
 import { findMaps, type MapAppId } from '@/lib/mapApps/catalogue'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Search, ShieldAlert, MapPin, Database, LayoutGrid } from 'lucide-react'
+import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen } from 'lucide-react'
 import { fetchJson } from '@/lib/fetchJson'
 import { requestMapSearch } from '@/lib/mapSearch'
 import { CANUE_V2_CATALOG_URL, type CanueV2Catalog } from '@/maps/pgdata/canueV2'
@@ -22,6 +24,8 @@ interface SearchItem {
   icon: React.ElementType
   iconColor: string
   params?: Record<string, string>
+  savedMiniMap?: number
+  miniMapSearch?: string
 }
 
 interface GlobalSearchProps {
@@ -36,6 +40,7 @@ const mapSearchPaths = new Set([
   '/explorer',
   '/foodmap',
   '/misc',
+  '/mini-maps',
   '/pgdata',
   '/score-builder',
   '/density-lab',
@@ -69,6 +74,15 @@ function staticSearchIndex(): SearchItem[] {
 
   // Browser collection pages sit alongside the shared, individually addressable maps.
   const sections: SearchItem[] = [
+    {
+      id: 'nav-mini-maps',
+      label: 'Mini maps',
+      sublabel: 'Open a ZIP, a map link or a saved map',
+      section: 'Maps',
+      sectionPath: '/mini-maps',
+      icon: PackageOpen,
+      iconColor: 'text-teal-600',
+    },
     {
       id: 'nav-census-atlas',
       label: 'Prince George Census Atlas',
@@ -257,9 +271,26 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
       mountedRef.current = false
     }
   }, [])
+  const { maps: savedMaps } = useSavedMaps(open)
   const index = useMemo(
-    () => [...STATIC_INDEX, ...SEARCH_SOURCES.flatMap((source) => sourceItems[source.key] ?? [])],
-    [sourceItems],
+    () => [
+      ...savedMaps.map(
+        ({ key, title, search }): SearchItem => ({
+          id: 'mini-map-' + key,
+          label: title,
+          sublabel: 'Mini map saved in this browser',
+          section: 'Maps',
+          sectionPath: '/mini-maps',
+          savedMiniMap: key,
+          miniMapSearch: search,
+          icon: PackageOpen,
+          iconColor: 'text-teal-600',
+        }),
+      ),
+      ...STATIC_INDEX,
+      ...SEARCH_SOURCES.flatMap((source) => sourceItems[source.key] ?? []),
+    ],
+    [sourceItems, savedMaps],
   )
   const includeProperties = query.trim().length >= 2
   const includeCrime = /crime|theft|break|mischief/i.test(query)
@@ -333,7 +364,11 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
     if (!q) return [...maps, ...index.filter((i) => i.section === 'Maps')]
     const matches = [
       ...maps,
-      ...index.filter((i) => i.label.toLowerCase().includes(q) || i.sublabel.toLowerCase().includes(q)),
+      ...index.filter((i) =>
+        i.miniMapSearch
+          ? miniMapMatches(i.miniMapSearch, q)
+          : i.label.toLowerCase().includes(q) || i.sublabel.toLowerCase().includes(q),
+      ),
     ].slice(0, 20)
     // Render order and keyboard selection must agree when sections interleave.
     const groups = new Map<string, SearchItem[]>()
@@ -348,7 +383,10 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
       const params = new URLSearchParams(sectionQuery)
       for (const [key, value] of Object.entries(item.params ?? {})) params.set(key, value)
       const query = params.toString()
-      navigate(query ? `${pathname}?${query}` : pathname)
+      navigate(
+        query ? `${pathname}?${query}` : pathname,
+        item.savedMiniMap ? { state: { savedMiniMap: item.savedMiniMap } } : undefined,
+      )
       setQuery('')
     },
     [navigate],
@@ -416,6 +454,9 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
         className={cn(
           'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-input bg-background/80 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
           className,
+          // The open viewer has its own search button. Keep the shell shortcut
+          // active and the normal search button available in the ZIP library.
+          pathname === '/mini-maps' && '[body:has([data-mini-map-viewer])_&]:hidden',
         )}
       >
         <Search className="h-4 w-4" />

@@ -1,65 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import {
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  mkdirSync,
-  writeFileSync,
-  statSync,
-  existsSync,
-  rmSync,
-  renameSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Download } from '../src/offline/transfer'
+import { Directory, File, storage } from './fileSystem'
 
-const storage = mkdtempSync(join(tmpdir(), 'pgmaps-stage-'))
-class Entry {
-  path: string
-  constructor(parent: Entry | string, name: string) {
-    this.path = join(typeof parent === 'string' ? parent : parent.path, name)
-  }
-  get exists() {
-    return existsSync(this.path)
-  }
-  get name() {
-    return basename(this.path)
-  }
-  get size() {
-    return statSync(this.path).size
-  }
-  delete() {
-    rmSync(this.path, { recursive: true })
-  }
-}
-class Directory extends Entry {
-  create() {
-    mkdirSync(this.path, { recursive: true })
-  }
-  list() {
-    return readdirSync(this.path, { withFileTypes: true }).map((v) =>
-      v.isDirectory() ? new Directory(this, v.name) : new File(this, v.name),
-    )
-  }
-}
-class File extends Entry {
-  textSync() {
-    return readFileSync(this.path, 'utf8')
-  }
-  async text() {
-    return this.textSync()
-  }
-  async bytes() {
-    return new Uint8Array(readFileSync(this.path))
-  }
-  async write(body: string | Uint8Array) {
-    writeFileSync(this.path, body)
-  }
-  async move(other: File) {
-    renameSync(this.path, other.path)
-  }
-}
 vi.mock('expo-file-system', () => ({ Directory, File, Paths: { document: storage } }))
 afterEach(() => rmSync(storage, { recursive: true, force: true }))
 

@@ -10,7 +10,7 @@ appId: com.pgmaps.mobile.dev
     id: BackButton
 - tapOn:
     id: BackButton
-- assertVisible: Find a map
+- assertVisible: Search maps
 - waitForAnimationToEnd
 - tapOn:
     id: mode-projects
@@ -30,37 +30,33 @@ appId: com.pgmaps.mobile.dev
     duration: 850
 - waitForAnimationToEnd
 - takeScreenshot: popped
-- assertVisible: Find a map
+- assertVisible: Search maps
 - assertNotVisible:
     id: BackButton
-- tapOn: Map options
-- tapOn: Search current map
-- assertVisible: Search places, layers and maps
-- assertVisible:
+- assertNotVisible: Find a map
+- tapOn: Search maps
+- extendedWaitUntil:
+    visible: Find a map
+    timeout: 4000
+- assertNotVisible:
     id: BackButton
-- waitForAnimationToEnd
-- takeScreenshot: newsearch
-- tapOn: Search places, layers and maps
 - inputText: 'prov'
-- waitForAnimationToEnd
-- takeScreenshot: query
 - assertVisible: Clear search
 - tapOn: Clear search
 - assertNotVisible: Clear search
-- inputText: 'prov'
-- swipe:
-    start: 1%,37%
-    end: 87%,37%
-    duration: 820
-- waitForAnimationToEnd
-- takeScreenshot: aftersearch
-- assertVisible: Find a map
+- inputText: 'food'
+- assertVisible:
+    id: mode-food
+- tapOn: Close search
+- assertNotVisible: Find a map
+- assertVisible: Search maps
+- assertVisible: Current map
 - assertNotVisible:
     id: BackButton
 - tapOn:
-    point: 20%,94% # Explore tab, distinct from the Explorer card
-- tapOn: Search maps and places
-- assertVisible: Search places, layers and maps
+    id: map-tab-explore
+- tapOn: Search this map
+- assertVisible: Search places and layers
 - assertVisible: Close
 - assertNotVisible:
     id: BackButton

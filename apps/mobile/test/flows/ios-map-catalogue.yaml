@@ -8,7 +8,7 @@ appId: com.pgmaps.mobile.dev
       id: open-legend
     timeout: 35000
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
+    id: map-tab-maps
 - assertVisible:
     id: mode-food
 - waitForAnimationToEnd
@@ -24,18 +24,18 @@ appId: com.pgmaps.mobile.dev
     id: map-tabs-compact
 - takeScreenshot: scrolled
 - tapOn:
-    id: "bookmark[.]fill"
+    id: map-tab-saved
 - assertVisible: Favourites
 - assertVisible:
     id: map-tabs-expanded
 - tapOn:
-    id: "square[.]grid[.]2x2[.]fill"
+    id: map-tab-maps
 - waitForAnimationToEnd
 - assertVisible: Map options
 - assertNotVisible: Find a map
 - takeScreenshot: returned
 - scrollUntilVisible:
-    element: Find a map
+    element: Current map
     direction: UP
 - tapOn: Map options
 - tapOn: Map appearance
@@ -48,6 +48,7 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: detail
 - tapOn: Map options
 - tapOn: Show as icons
+- tapOn: Search maps
 - tapOn: Find a map
 - inputText: "parcel"
 - tapOn:

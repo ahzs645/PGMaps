@@ -1,4 +1,6 @@
-import { geometryError, snapVertex } from '@/lib/fieldNotes/geometry'
+import { geometryError } from '@/lib/fieldNotes/geometry'
+import { cycleVertex, placeVertex } from '@/lib/fieldNotes/drawing'
+import { removeSketchVertex } from '@/lib/geo/mapSketch'
 import { randomUUID } from 'expo-crypto'
 import { useEffect, useState } from 'react'
 import { Alert, AppState as Life } from 'react-native'
@@ -12,7 +14,7 @@ import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { Tracking } from '../location/Tracking'
 import type { Fix } from '../location/useLocation'
-import { boundsOf, validPoint } from './sheets'
+import { boundsOf } from './sheets'
 import { acceptsFix, surveyId, description, labels, pointLimit, surveyData, type Kind, type Survey } from './survey'
 
 export function useSurvey(
@@ -59,26 +61,22 @@ export function useSurvey(
     set({ id: randomUUID(), kind, at: new Date().toISOString(), points: [] })
   }
   function add(p: [number, number]) {
-    if (
-      !draft ||
-      draft.kind === 'track' ||
-      !validPoint(p) ||
-      (vertex === undefined && draft.points.length >= pointLimit)
-    )
-      return
-    if (snap && state)
-      p = snapVertex(p, [
-        ...(state.surveys ?? []).filter((s) => surveyId(s) !== surveyId(draft)),
-        ...state.observations.map((o) => ({ points: [o.coordinate] })),
-      ])
-    if (vertex !== undefined) {
-      set({ ...draft, points: draft.points.map((v, i) => (i === vertex ? p : v)) })
-      select(undefined)
-      return
-    }
-    const last = draft.points.at(-1)
-    if (last && last[0] === p[0] && last[1] === p[1]) return
-    set({ ...draft, points: [...draft.points, p] })
+    if (!draft) return
+    const targets =
+      snap && state
+        ? [
+            ...(state.surveys ?? []).filter((s) => surveyId(s) !== surveyId(draft)),
+            ...state.observations.map((o) => ({ points: [o.coordinate] })),
+          ]
+        : undefined
+    const edit = placeVertex(draft, p, vertex, targets)
+    if (!edit) return
+    set({ ...draft, points: edit.points })
+    select(undefined)
+  }
+  function remove(vertex?: number) {
+    set((d) => (d && d.kind !== 'track' ? { ...d, points: removeSketchVertex(d.points, vertex) } : d))
+    select(undefined)
   }
   function cancel() {
     if (!draft?.points.length) set(undefined)
@@ -104,19 +102,14 @@ export function useSurvey(
       }
     },
     next: () => {
-      if (draft?.points.length) select(((vertex ?? -1) + 1) % draft.points.length)
+      if (draft) select(cycleVertex(draft.points, vertex))
     },
-    removeVertex: () => {
-      if (draft && vertex !== undefined) {
-        set({ ...draft, points: draft.points.filter((_, i) => i !== vertex) })
-        select(undefined)
-      }
-    },
+    removeVertex: () => remove(vertex),
     add,
     cancel,
     finish: () => set(undefined),
     pause: () => stop(true),
-    undo: () => set((d) => (d ? { ...d, points: d.points.slice(0, -1) } : d)),
+    undo: () => remove(),
     remove: async (item: Survey) => {
       try {
         await update((s) => ({ ...s, surveys: s.surveys?.filter((row) => surveyId(row) !== surveyId(item)) }))
@@ -139,7 +132,7 @@ export function surveyHint(s: Survey, tracking: boolean) {
       : 'Track stopped · Save or discard'
   return s.points.length < 2
     ? 'Tap the map to add points · ' + labels[s.kind]
-    : description(s) + ' · ' + s.points.length + ' points'
+    : description(s, 'drawing') + ' · ' + s.points.length + ' points'
 }
 export function MeasureMenu({
   tools,

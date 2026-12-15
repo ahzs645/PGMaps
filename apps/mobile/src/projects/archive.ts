@@ -34,6 +34,7 @@ export function archiveMap(chapter: number, title: string, frame: Frame): Stored
     frame: {
       layers,
       pins: frame.pins,
+      explorer: frame.explorer,
       sceneLegend: layers.length === frame.layers.length ? frame.sceneLegend : undefined,
     },
     omitted: frame.layers.length - layers.length,

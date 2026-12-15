@@ -45,14 +45,15 @@ export function Stories(props: ToolProps) {
   const layout = value?.book?.workspace.options?.layout
   const overview =
     index === 0 && value?.book?.model ? exampleCatalogue.find((item) => item.slug === p.project) : undefined
-  const narrative = !!p.facts?.story && !!scenes && scenes.length > 1
+  const narrative = !!p.facts?.story
+  const explorer = value?.book?.explorer ?? saved?.frame.explorer
   const compact = narrative && !!reader.peek?.selected
   // A portrait phone has a dedicated third detent for project tools.
-  const textOnly = !!reader.peek && reader.mode !== 'full'
+  const textOnly = reader.minimized || (!!reader.peek && reader.mode !== 'full' && (narrative || !!value?.book?.model))
   const navAbove = !compact || reader.headline.controlsFirst
   const last = index === (scenes?.length ?? 0) - 1
   const navigation =
-    scenes && scenes.length > 1 ? (
+    narrative && scenes && scenes.length > 1 ? (
       <BareRow>
         <Row alignment="center" spacing={8}>
           <Menu
@@ -74,12 +75,15 @@ export function Stories(props: ToolProps) {
       {!reader.minimized ? status : null}
       {props.downloaded && !scenes ? (
         <FieldGroup.Section>
-          <Text>No chapters in this download.</Text>
+          <Text>No guide in this download.</Text>
         </FieldGroup.Section>
       ) : null}
-      {!reader.minimized && scenes && scene ? (
+      {!reader.minimized && !explorer && scenes && scene ? (
         <FieldGroup.Section>
           {navAbove ? navigation : null}
+          {!narrative && scenes.length > 1 ? (
+            <Menu title="Project section" options={scenes.map((s) => s.label)} value={index} onChange={setIndex} />
+          ) : null}
           {narrative ? (
             <BareRow>
               <ChapterReader
@@ -97,11 +101,11 @@ export function Stories(props: ToolProps) {
                 }
               />
             </BareRow>
-          ) : (
+          ) : overview || scene.title !== p.title ? (
             <BareRow>
               <Text textStyle={{ fontSize: 20, fontWeight: '600' }}>{overview?.example.question ?? scene.title}</Text>
             </BareRow>
-          )}
+          ) : null}
           {!navAbove ? navigation : null}
           {!textOnly && value?.book?.views && !value.book.model && weights?.length ? (
             <Text textStyle={{ fontWeight: '600' }}>
@@ -188,8 +192,16 @@ export function Stories(props: ToolProps) {
           </FieldGroup.Section>
           {guide ? (
             <FieldGroup.Section title="About this project">
+              {explorer
+                ? scenes?.map((item, i) => (
+                    <BareRow key={'section-' + i}>
+                      {item.title !== p.title ? <Text textStyle={{ fontWeight: '600' }}>{item.title}</Text> : null}
+                      <Text>{[item.text, ...(item.paragraphs ?? []), item.callout].filter(Boolean).join('\n\n')}</Text>
+                    </BareRow>
+                  ))
+                : null}
               {guide.metrics.map((line, i) => (
-                <Text key={i}>{line}</Text>
+                <Text key={'metric-' + i}>{line}</Text>
               ))}
               {guide.source ? <Text>{guide.source}</Text> : null}
             </FieldGroup.Section>

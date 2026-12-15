@@ -1,7 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useMap } from '@pgmaps/geo-toolkit/map/map-context'
 import { cn } from '@/lib/utils'
-import { defaultScale, scaleGroups, scaleReading, scaleSettings, type ScaleSettings } from '@/lib/mapApps/scale'
+import {
+  defaultScale,
+  defaultScaleWidth,
+  scaleGroups,
+  scaleReading,
+  scaleSample,
+  scaleSettings,
+  type ScaleSettings,
+} from '@/lib/mapApps/scale'
 import { ActionMenu, type ActionMenuItem } from './action-menu'
 import { MAP_OVERLAY_Z } from './map-overlay'
 import { greatCircleMeters, scaleBarFor, type ScaleBar } from './map-scale'
@@ -44,7 +52,12 @@ type Props = {
 }
 
 /** Measure the same mid-screen span as MapLibre Native, even on rotated maps. */
-export function MapScaleBar({ position = 'bottom-left', maxWidth = 100, hideAbovePitch = 60, className }: Props) {
+export function MapScaleBar({
+  position = 'bottom-left',
+  maxWidth = defaultScaleWidth,
+  hideAbovePitch,
+  className,
+}: Props) {
   const { map, isLoaded } = useMap()
   const [metric, setMetric] = useState<ScaleBar | null>(null)
   const settings = useSyncExternalStore(
@@ -55,13 +68,14 @@ export function MapScaleBar({ position = 'bottom-left', maxWidth = 100, hideAbov
   useEffect(() => {
     if (!map || !isLoaded) return
     function measure() {
-      if (!map || map.getPitch() > hideAbovePitch) {
+      if (!map) return
+      const sample = scaleSample(map.getContainer().clientHeight, map.getPitch(), maxWidth, hideAbovePitch)
+      if (!sample) {
         setMetric(null)
         return
       }
-      const y = map.getContainer().clientHeight / 2
-      const span = greatCircleMeters(map.unproject([0, y]), map.unproject([maxWidth, y]))
-      setMetric(scaleBarFor(span / maxWidth, maxWidth))
+      const span = greatCircleMeters(map.unproject(sample.start), map.unproject(sample.end))
+      setMetric(scaleBarFor(span / sample.width, sample.width))
     }
     measure()
     map.on('move', measure)

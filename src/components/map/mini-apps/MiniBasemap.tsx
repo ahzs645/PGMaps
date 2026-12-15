@@ -14,8 +14,11 @@ export function MiniBasemap({ base }: { base: Basemap }) {
     if (!map || !isLoaded || !raster) return
     const place = () => {
       const layers = (map.getStyle()?.layers ?? []).filter((l) => !l.id.startsWith('mini-basemap'))
+      // With the plain fallback style the package itself can be the only
+      // vector source. It belongs above imagery, just as it does on Streets.
       const first = layers.find(
-        (l) => 'source' in l && l.type !== 'raster' && map.getSource(l.source)?.type === 'vector',
+        (l) =>
+          'source' in l && l.type !== 'raster' && l.source !== 'mini-app' && map.getSource(l.source)?.type === 'vector',
       )
       const source = first && 'source' in first ? first.source : undefined
       let last = -1

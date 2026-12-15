@@ -1,6 +1,7 @@
 {
   "about": "What PGMaps Field takes from outside apps/mobile, as paths from the repository root. metro.config.js and vitest.config.mts read this file; tsconfig.json's paths and the repository's .easignore cannot, so scripts/check-shared-paths.mjs (npm run paths:check, and test/sharedPaths.test.ts) holds them to it. README, Shared code.",
   "modules": [
+    { "id": "@/components/map/TrailProfile", "file": "src/components/map/TrailProfile.tsx" },
     { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
     { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
     { "id": "@pgmaps/geo-toolkit/index-lab/scoring", "file": "packages/geo-toolkit/src/index-lab/scoring.ts" },

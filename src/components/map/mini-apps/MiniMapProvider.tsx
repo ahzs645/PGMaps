@@ -14,7 +14,8 @@ const tools = (
 
 export function MiniMapProvider({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation()
-  const enabled = !!appAtPath(pathname, search) || pathname.startsWith('/projects/')
+  const enabled =
+    pathname.replace(/\/+$/, '') === '/mini-maps' || !!appAtPath(pathname, search) || pathname.startsWith('/projects/')
   const { mapTheme } = useMiniDisplay()
   // Coalesce rapid changes to both pickers. Interrupting a style diff with
   // the original style can leave the persistent map waiting for styledata.

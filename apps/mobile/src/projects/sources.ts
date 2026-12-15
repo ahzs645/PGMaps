@@ -2,6 +2,7 @@ import type { LegendSymbol } from '@/lib/mapApps/legend'
 import { webMapLayers } from './arcgis'
 import type { SceneLayer, LayerDefinition } from '@/lib/mapApps/projectScene'
 import { readQueryInParts } from '@/lib/arcgisQueryParts'
+import { researchLocationDisplayName } from '@/maps/project-explorer/adapters/researchLocationNames'
 import type { ResearchRecordsLocation } from '@/maps/project-explorer/adapters/researchRecordsTypes'
 import type { Reader } from '../maps/source'
 import { publicPath } from '../offline/versions'
@@ -21,6 +22,7 @@ export type PaintedLayer = {
 }
 export type Frame = {
   chapter?: number
+  explorer?: import('./book').Book['explorer']
   layers: PaintedLayer[]
   pins: GeoJSON.FeatureCollection
   sceneLegend?: StoryKeyEntry[]
@@ -45,7 +47,12 @@ async function collection(r: Reader, l: LayerDefinition): Promise<GeoJSON.Featur
           {
             type: 'Feature' as const,
             geometry: { type: 'Point' as const, coordinates: [c.lon, c.lat] },
-            properties: { id, name, dominant, count: totalPublications + ' publications' },
+            properties: {
+              id,
+              name: researchLocationDisplayName({ id, name }),
+              dominant,
+              count: totalPublications + (totalPublications === 1 ? ' publication' : ' publications'),
+            },
           },
         ]
       }),
@@ -135,4 +142,28 @@ export function featureDetails({ style, units, readings }: PaintedLayer, p: Reco
       [...new Set(rows.filter((x) => x != null && x !== '' && x !== title).map(String))].join('\n') ||
       'Selected map feature',
   }
+}
+
+/** Use the same visible features and titles as a tap on the project map. */
+export function explorerRows(frame: Frame): import('@/lib/mapApps/places').Place[] {
+  if (!frame.explorer) return []
+  const rows = frame.layers.flatMap((layer) =>
+    (layer.source?.features ?? []).flatMap(({ properties, geometry }) => {
+      if (!geometry || !properties) return []
+      const { title, detail } = featureDetails(layer, properties)
+      const lines = detail.split('\n').filter((line) => line !== layer.style.label)
+      return [
+        {
+          title,
+          geometry,
+          layer: layer.style.label,
+          detail: frame.explorer === 'locations' ? lines.slice(0, 1) : lines,
+        },
+      ]
+    }),
+  )
+  return rows.sort((a, b) => {
+    const count = frame.explorer === 'locations' ? parseInt(b.detail[0]) - parseInt(a.detail[0]) : 0
+    return count || a.title.localeCompare(b.title)
+  })
 }
