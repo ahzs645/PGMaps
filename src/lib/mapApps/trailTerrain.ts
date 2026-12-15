@@ -54,8 +54,9 @@ function metres(a: Point, b: Point) {
 // A tile can contain duplicate buffers, clipped fragments or a disconnected
 // multipart feature. Never connect disjoint ends or extrapolate a short piece
 // to the full route. Pick the single trace closest to the packaged length.
-export function terrainSamples(target: TrailTarget, features: readonly GeoJSON.Feature[]) {
-  let best: { path: Point[]; distances: number[]; total: number } | undefined
+export type TrailTrace = { path: Point[]; distances: number[]; total: number }
+export function trailTrace(target: TrailTarget, features: readonly GeoJSON.Feature[]) {
+  let best: TrailTrace | undefined
   for (const feature of features) {
     if (Number(feature.id) !== target.id) continue
     const g = feature.geometry
@@ -82,23 +83,34 @@ export function terrainSamples(target: TrailTarget, features: readonly GeoJSON.F
         best = { path, distances, total }
     }
   }
+  return best
+}
+
+// The chart samples are equally spaced by distance, while the line's
+// vertices may be metres apart in a bend and hundreds apart on a straight.
+export function tracePoint({ path, distances, total }: TrailTrace, fraction: number): [number, number] {
+  const at = total * Math.min(1, Math.max(0, fraction))
+  let lo = 0,
+    hi = path.length - 1
+  while (hi - lo > 1) {
+    const middle = (lo + hi) >>> 1
+    if (distances[middle] < at) lo = middle
+    else hi = middle
+  }
+  const a = path[lo],
+    b = path[hi]
+  const ratio = (at - distances[lo]) / (distances[hi] - distances[lo] || 1)
+  return [a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio]
+}
+
+export function terrainSamples(target: TrailTarget, features: readonly GeoJSON.Feature[]) {
+  const best = trailTrace(target, features)
   if (!best) return
-  const { path, distances, total } = best
+  const { total } = best
   // Open-Meteo uses Copernicus GLO-90 and accepts up to 100 points per call.
   // https://open-meteo.com/en/docs/elevation-api
   const intervals = Math.min(99, Math.max(1, Math.round(total / 90)))
-  const points: Point[] = [path[0]]
-  let j = 1
-  for (let i = 1; i < intervals; i++) {
-    const at = (total * i) / intervals
-    while (distances[j] < at) j++
-    const a = path[j - 1],
-      b = path[j]
-    const ratio = (at - distances[j - 1]) / (distances[j] - distances[j - 1])
-    points.push([a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio])
-  }
-  points.push(path[path.length - 1])
-  return points
+  return Array.from({ length: intervals + 1 }, (_, i) => tracePoint(best, i / intervals))
 }
 
 export function terrainProfile(target: TrailTarget, response: unknown, count: number): TerrainEstimate {

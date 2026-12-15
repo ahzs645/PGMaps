@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { strToU8, unzipSync, zipSync } from 'fflate'
+import { compareCopy, decideImport, miniMapLinkPrompt, sameMapBytes } from './miniMapImport'
 import { miniMapLineLabel, miniMapPalette } from './miniMapStyle'
 import { miniMapRowTitle, miniMapRowDetails, parseMiniMapIndex, searchMiniMap } from './miniMapIndex'
 import { storedZipParts } from '../storedZip'
@@ -44,6 +45,72 @@ const files = (map = tile, config = manifest) => ({
 })
 
 describe('PGMaps mini maps', () => {
+  it('shows only the shared file and host, including for signed links, before download', () => {
+    const url = new URL('https://example.org/private/BC%20trails.pgmaps.zip?token=secret')
+    const prompt = miniMapLinkPrompt(url)
+    expect(prompt).toMatchObject({ host: 'example.org', filename: 'BC trails.pgmaps.zip', action: 'Import map' })
+    expect(JSON.stringify(prompt)).not.toMatch(/secret|private/)
+    expect(miniMapLinkPrompt(url, 'BC trails').action).toBe('Check for update')
+    for (const name of ['download', 'bad%F.zip', 'a%2Fb.zip', 'fake%E2%80%AE.zip'])
+      expect(miniMapLinkPrompt(new URL('https://example.org/' + name)).filename).toBe('Mini map ZIP')
+  })
+
+  it('validates release revisions independently of the archive format', async () => {
+    expect(parseMiniAppManifest(manifest).revision).toBeUndefined()
+    for (const revision of [0, -1, 1.1, Number.MAX_SAFE_INTEGER + 1, null, true, '2'])
+      expect(() => parseMiniAppManifest({ ...manifest, revision })).toThrow(/revision/)
+    expect((await readMiniApp(pack(files(tile, { ...manifest, revision: 12 })))).manifest.revision).toBe(12)
+  })
+
+  it('matches by ID, prioritizes an exact copy and checks bytes beyond the first chunk', async () => {
+    const signal = new AbortController().signal
+    const data = new Uint8Array(524289)
+    const other = data.slice()
+    other[524288] = 1
+    expect(await sameMapBytes(source(data), source(other), signal)).toBe(false)
+    expect(await sameMapBytes(source(data), source(data), signal)).toBe(true)
+    const incoming = { ...manifest, revision: 2 }
+    const copies = [
+      { key: 1, manifest: { ...incoming, id: 'unrelated' } },
+      { key: 2, manifest: { ...manifest, revision: 1 } },
+      { key: 3, manifest: incoming },
+    ]
+    const result = await decideImport(
+      incoming,
+      copies,
+      async ({ key }) => key === 3,
+      async (_, matches) => {
+        expect(matches).toHaveLength(1)
+        expect(matches[0]).toMatchObject({ key: 3, status: 'identical' })
+        return { action: 'open', key: 3 }
+      },
+      signal,
+    )
+    expect(result).toEqual({ action: 'open', saved: copies[2] })
+  })
+
+  it('flags a reused revision and describes layer changes without guessing the age of legacy data', async () => {
+    const incoming = { ...manifest, revision: 2 }
+    const old = { ...manifest, layers: [{ ...walks, count: walks.count + 1 }] }
+    await decideImport(
+      incoming,
+      [
+        { key: 1, manifest: incoming },
+        { key: 2, manifest: old },
+      ],
+      async () => false,
+      async (_, matches) => {
+        expect(matches.map((match) => match.status)).toEqual(['conflict', 'unknown'])
+        expect(compareCopy(incoming, matches[1]).changes).toEqual([
+          walks.label + ' · ' + (walks.count + 1) + ' → ' + walks.count,
+          'Added ' + manifest.layers[1].label + ' · ' + manifest.layers[1].count,
+        ])
+        return { action: 'both' }
+      },
+      new AbortController().signal,
+    )
+  })
+
   it('centres only on recent in-bounds positions, and widens the view for coarse fixes', () => {
     const b = manifest.bounds
     const now = 120000

@@ -5,7 +5,11 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@pgmaps/atlas/model": ["../../standalone/atlas/src/model.ts"],
+      "@pgmaps/geo-toolkit/projects": ["../../packages/geo-toolkit/src/projects/index.ts"],
       "@/components/map/TrailProfile": ["../../src/components/map/TrailProfile.tsx"],
+      "@/components/map/useTrailCursor": ["../../src/components/map/useTrailCursor.ts"],
+      "@/components/map/mini-apps/useImportReview": ["../../src/components/map/mini-apps/useImportReview.ts"],
       "@pgmaps/geo-toolkit/map-scale": ["../../packages/geo-toolkit/src/map/map-scale.ts"],
       "@pgmaps/geo-toolkit/export": ["../../packages/geo-toolkit/src/export/csv.ts"],
       "@pgmaps/geo-toolkit/scales/color": ["../../packages/geo-toolkit/src/scales/color.ts"],

@@ -1,3 +1,4 @@
+import type { Scrub } from '@/components/map/useTrailCursor'
 import { useState } from 'react'
 import { Column, FieldGroup, RNHostView, Row, Spacer, Text as FormText } from '@expo/ui'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
@@ -14,7 +15,14 @@ import { useTheme } from '../components/theme'
 import { Swatch } from '../maps/Legend'
 import TrailProfileDOM from '../widgets/TrailProfileDOM'
 
-type TrailProps = { row: TrailRecord; estimating: boolean; routeKey: string; reversed: boolean; reverse(): void }
+type TrailProps = {
+  onScrub: Scrub
+  row: TrailRecord
+  estimating: boolean
+  routeKey: string
+  reversed: boolean
+  reverse(): void
+}
 
 function TrailTitle({ name, chooser }: { name: string; chooser: TrailChooser }) {
   const theme = useTheme()
@@ -56,17 +64,25 @@ export function TrailSheet({
   routeKey,
   reversed,
   reverse,
+  onScrub,
 }: TrailProps & { close(): void; chooser?: TrailChooser }) {
   const [visible, setVisible] = useState(true)
+  const [expanded, setExpanded] = useState(false)
+  const [scrubbing, setScrubbing] = useState(false)
   const theme = useTheme()
   const { trail } = row
   const terrainInfo = terrainInfoFor(trail)
-  const profileHeight = trail.relative ? 140 : 164
+  const profileHeight = trail.relative ? 122 : 146
   const { stats, place, length, facts, profile, canReverse, profileColor } = trailSummary(row, reversed)
   const hasSummary = !!place || canReverse || stats.length > 0
   return (
     <Sheet
       compactHeader
+      compactHeight={profile ? 334 : undefined}
+      containerColor={theme.dark ? theme.card + 'f0' : undefined}
+      expanded={expanded}
+      onExpand={setExpanded}
+      holdPosition={!!profile && scrubbing}
       title={row.name}
       visible={visible}
       onClose={() => setVisible(false)}
@@ -144,11 +160,20 @@ export function TrailSheet({
                     ))}
                   </View>
                 ) : null}
+                {/* The reading stays on the map after release. Hold the sheet during
+                    the touch without waiting for a round trip through the chart. */}
                 {profile && length > 0 ? (
-                  <View style={{ height: profileHeight }}>
+                  <View
+                    style={{ height: profileHeight }}
+                    collapsable={false}
+                    onTouchStart={() => setScrubbing(true)}
+                    onTouchEnd={() => setScrubbing(false)}
+                    onTouchCancel={() => setScrubbing(false)}
+                  >
                     <TrailProfileDOM
                       routeKey={routeKey}
                       samples={profile}
+                      onScrub={onScrub}
                       color={profileColor}
                       reversed={reversed}
                       distance={length}
@@ -157,6 +182,8 @@ export function TrailSheet({
                       dom={{
                         style: { height: profileHeight, width: '100%', backgroundColor: 'transparent' },
                         scrollEnabled: false,
+                        nestedScrollEnabled: true,
+                        bounces: false,
                         unstable_useExpoModulesBridge: false,
                       }}
                     />

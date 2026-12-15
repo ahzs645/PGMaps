@@ -42,7 +42,8 @@ export function streetEstimate(tiles: readonly Tile[]) {
   let bytes = PREFIX + 427000 // metadata and five font ranges
   let fine = 0
   for (const { z } of tiles) {
-    if (z <= 9) bytes += regionalKB[z - MIN_ZOOM] * 1000
+    // Use the coarsest regional sample as a proxy for overview tiles.
+    if (z <= 9) bytes += regionalKB[Math.max(0, z - MIN_ZOOM)] * 1000
     else fine++
   }
   for (let i = 1; i < localSamples.length; i++) {
@@ -58,5 +59,7 @@ export function streetEstimate(tiles: readonly Tile[]) {
 export function sizePreview(places: readonly Place[], kind: string, basemapBytes = 0) {
   const records = kind === 'map' ? 0 : recordsSize(places)
   const bytes = records + (kind === 'data' ? 0 : basemapBytes)
-  return { records, bytes, label: (kind === 'data' ? 'Data size ' : 'Estimated size ') + sizeLabel(bytes) }
+  // Small boundary changes can disappear when rounded to tenths of a MB.
+  const size = kind === 'data' && bytes >= 1e6 && bytes < 1e7 ? (bytes / 1e6).toFixed(2) + ' MB' : sizeLabel(bytes)
+  return { records, bytes, label: (kind === 'data' ? 'Data size ' : 'Estimated size ') + size }
 }

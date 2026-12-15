@@ -12,28 +12,31 @@ appId: com.pgmaps.mobile.dev
 - waitForAnimationToEnd
 - takeScreenshot: current
 - tapOn: Map options
-- tapOn: Download area
-- assertVisible: Data and basemap
+- tapOn: Download data
+- assertVisible: Entire dataset
+- tapOn:
+    id: data-coverage
+- tapOn: Current view
 - waitForAnimationToEnd
 - takeScreenshot: config
 - tapOn:
     id: preview-download
 - assertVisible: Pan and zoom to select the area
 - waitForAnimationToEnd
-- assertVisible: 'Estimated size .*'
+- assertVisible: 'Data size .*'
 - takeScreenshot: before
 - doubleTapOn:
     point: 50%,41%
 - waitForAnimationToEnd
-- assertVisible: 'Estimated size .*'
+- assertVisible: 'Data size .*'
 - takeScreenshot: closer
 - swipe:
     start: 34%,35%
     end: 74%,63%
     duration: 650
 - waitForAnimationToEnd
-- assertVisible: 'Estimated size .*'
-- assertVisible: '.*records.*tiles.*'
+- assertVisible: 'Data size .*'
+- assertVisible: '.*records.*'
 - takeScreenshot: after
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd
@@ -43,7 +46,7 @@ appId: com.pgmaps.mobile.dev
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd
 - tapOn: Cancel
-- assertVisible: Data and basemap
+- assertVisible: Current view
 - tapOn: Close
 - assertVisible: Search maps
 - tapOn:

@@ -21,10 +21,13 @@ appId: com.pgmaps.mobile.dev
     element: Current map
     direction: UP
 - tapOn: Map options
-- tapOn: Download area
-- assertVisible: Data and basemap
-- tapOn: Data and basemap
-- tapOn: Basemap only
+- tapOn: Download basemap
+- assertVisible: Basemap area
+- tapOn:
+    id: basemap-area
+- tapOn: BC overview
+- assertVisible: 'Estimated size .*118 tiles.*'
+- assertNotVisible: Adjust area on map
 - waitForAnimationToEnd
 - takeScreenshot: basemapOptions
 - tapOn:

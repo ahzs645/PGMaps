@@ -14,12 +14,10 @@ const dir = new URL('../../../public/data/projects/', import.meta.url)
 const entries: { file: string }[] = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8')).projects
 const all: Package[] = entries.map((e) => JSON.parse(readFileSync(new URL(e.file, dir), 'utf8')))
 const find = (slug: string) => projectBook(all.find((p) => p.slug === slug)!)!
-it.each(['flight-paths', 'prince-george-census'])('opens %s as a guide with a web action and no empty map', (slug) => {
+it.each(['flight-paths', 'prince-george-census'])('opens %s with a native map and a guide', (slug) => {
   const book = find(slug)
-  expect(book.webOnly).toBe(true)
-  expect(book.notice).toContain('on the web')
-  expect(book.workspace.layers).toEqual([])
-  expect(chapterPosition(book, 0)).toBe('full')
+  expect(book.workspace.layers.length).toBeGreaterThan(0)
+  expect(chapterPosition(book, 0)).toBe('half')
 })
 it('browses the displayed research sites in publication order using web names, without another fetch', async () => {
   const book = find('nechako-watershed-research-portal')
@@ -29,14 +27,27 @@ it('browses the displayed research sites in publication order using web names, w
   const styles = sceneLayers(book, book.scenes[0], book.scenes[0].visibleLayerIds)
   const r = {
     ...reader(new AbortController().signal),
-    json: async <T>() =>
-      [
-        { id: 'takla_lake', name: 'takla_lake', totalPublications: 1, coordinates: { lon: -125, lat: 55 } },
-        { id: 'prince_george', name: 'prince_george', totalPublications: 22, coordinates: { lon: -122, lat: 54 } },
-        { id: 'missing', name: 'missing', totalPublications: 200 },
-      ] as T,
+    json: async <T>(path: string) => {
+      if (path.includes('watershed')) return { type: 'FeatureCollection', features: [] } as T
+      if (path.includes('submissions'))
+        return Array.from({ length: 23 }, (_, i) => ({
+          title: i === 22 ? 'River study' : 'Lake survey',
+          author: i === 22 ? 'Regional team' : 'Local team',
+          tags: ['water'],
+          resourceTypeMain: 'report',
+          decade: 2000,
+          publicationYear: 2001,
+          locationIds: i === 22 ? ['nechako_watershed'] : i ? ['prince_george'] : ['prince_george', 'takla_lake'],
+        })) as T
+      return [
+        { id: 'takla_lake', name: 'takla_lake', coordinates: { lon: -125, lat: 55 } },
+        { id: 'prince_george', name: 'prince_george', coordinates: { lon: -122, lat: 54 } },
+        { id: 'missing', name: 'missing' },
+      ] as T
+    },
   }
-  const layers = await new SceneSources().load(r, styles)
+  const cache = new SceneSources(book)
+  const layers = await cache.load(r, styles)
   const frame = { layers, pins: scenePlaces(book, book.scenes[0]), explorer: book.explorer }
   expect(explorerRows(frame)).toMatchObject([
     { title: 'Prince George', detail: ['22 publications'] },
@@ -45,6 +56,17 @@ it('browses the displayed research sites in publication order using web names, w
   expect(explorerRows({ ...frame, layers: [] })).toEqual([])
   expect(explorerRows({ ...frame, explorer: undefined })).toEqual([])
   expect(archiveMap(0, 'Locations', frame)?.frame.explorer).toBe('locations')
+  const list = async (list: string, query: string, decade = '2000') => {
+    const next = await cache.load(r, styles, undefined, { list, query, decade })
+    return next.find((l) => l.controls)!
+  }
+  const regional = await list('regional', 'Regional team')
+  expect(regional.source!.features).toHaveLength(0)
+  expect(regional.records?.rows).toMatchObject([{ title: 'River study' }])
+  expect((await list('at:takla_lake', 'water')).records?.rows).toHaveLength(1)
+  expect((await list('all', 'water')).records?.rows).toHaveLength(23)
+  expect((await list('all', 'water', '1990')).records?.rows).toHaveLength(0)
+  expect(archiveMap(0, 'Regional', { ...frame, layers: [regional] })!.frame.layers[0].records).toBeUndefined()
 })
 it('resolves every project and chapter, including map actions, comparison sides, links and presets', () => {
   let maps = 0,
@@ -180,7 +202,7 @@ it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
         const book = find(slug),
           scene = book.scenes[n]
         const visible = sceneLayers(book, scene, (book.views ?? sceneChoices(scene))[0].ids)
-        const cache = new SceneSources()
+        const cache = new SceneSources(book)
         const layers = await cache.load(reader(AbortSignal.timeout(45000)), visible)
         expect(layers.length).toBeGreaterThan(0)
         if (book.model) {
@@ -196,6 +218,7 @@ it.skipIf(process.env.PGMAPS_LIVE_MAPS !== '1')(
           expect(sceneKey(scene, measure)).toHaveLength(6)
         }
         for (const l of layers) {
+          if (l.raster) continue
           const f = l.source?.features[0]
           expect(f, l.style.label).toBeDefined()
           expect(featureDetails(l, f!.properties!).title).toBeTruthy()
@@ -237,7 +260,7 @@ it.skipIf(process.env.PGMAPS_LIVE_PROJECT_SOURCES !== '1')(
           if (layer.webMap) {
             const scene = book.options!.flat().find((o) => o.scene.visibleLayerIds.includes(layer.id))!.scene
             const [lng, lat] = scene.camera!.center
-            const result = await new SceneSources().load(r, sceneLayers(book, scene, [layer.id]), {
+            const result = await new SceneSources(book).load(r, sceneLayers(book, scene, [layer.id]), {
               camera: { lng, lat, z: scene.camera!.zoom },
               bounds: [lng - 0.006, lat - 0.004, lng + 0.006, lat + 0.004],
             })
@@ -248,7 +271,11 @@ it.skipIf(process.env.PGMAPS_LIVE_PROJECT_SOURCES !== '1')(
             }
             continue
           }
-          const [painted] = await new SceneSources().load(r, sceneLayers(book, book.scenes[0], [layer.id]), view)
+          const [painted] = await new SceneSources(book).load(r, sceneLayers(book, book.scenes[0], [layer.id]), view)
+          if (painted.raster) {
+            expect(painted.raster.tiles[0]).toContain('REQUEST=GetMap')
+            continue
+          }
           if (layer.format === 'pmtiles') {
             const res = await fetch(layer.data, { headers: { Range: 'bytes=0-7' }, signal: r.signal })
             if (res.status !== 206) {

@@ -1,9 +1,10 @@
-import { MAX_BYTES, MAX_TILES, validBounds } from '@/lib/fieldNotes/streetTiles'
+import { MAX_BYTES, MAX_TILES, validBounds, validDetail } from '@/lib/fieldNotes/streetTiles'
 export {
   MAX_BYTES,
   MAX_TILES,
   validBounds,
   MIN_ZOOM,
+  firstZoom,
   tileId,
   planTiles,
   type Tile,
@@ -25,6 +26,8 @@ export type Area = View & {
   dataDate?: DataDate
   versions?: Version[]
   basemapVersion?: string
+  /** An optional reference to a separately saved basemap. Omit for automatic matching. */
+  basemapId?: string
   coverage?: string
   detail?: import('@/lib/fieldNotes/streetTiles').Detail
   note?: string
@@ -65,7 +68,8 @@ export function validArea(a: Area) {
       (typeof a.basemapVersion === 'string' && /^[a-z0-9_-]{1,100}$/i.test(a.basemapVersion))) &&
     (a.dataDate === undefined || validDataDate(a.dataDate)) &&
     (a.coverage === undefined || (typeof a.coverage === 'string' && a.coverage.length <= 160)) &&
-    (a.detail === undefined || a.detail === 9 || a.detail === 12 || a.detail === 14) &&
+    (a.detail === undefined || validDetail(a.detail)) &&
+    (a.basemapId === undefined || a.basemapId === 'none' || validId(a.basemapId)) &&
     (a.note === undefined || typeof a.note === 'string')
   )
 }
@@ -104,7 +108,27 @@ export function mapDownloads(areas: readonly Area[], mode: MapAppId) {
 }
 
 export function areaDownloadLabel(mode: AreaMapId) {
-  return supportsAreaData(mode) ? 'Download area' : 'Download basemap only'
+  return supportsAreaData(mode) ? 'Download data' : 'Download basemap only'
+}
+
+/** Keep the records and their basemap as separate files. Never substitute
+ * streets for a combined archive, or fetch a missing background online. */
+export function offlineBasemap(data: Area, areas: readonly Area[]) {
+  if (data.tiles) return data
+  if (data.basemapId === 'none') return
+  const [west, south, east, north] = data.bounds
+  let best: Area | undefined
+  for (const area of areas) {
+    if (!area.tiles) continue
+    if (area.id === data.basemapId) return area
+    const [w, s, e, n] = area.bounds
+    if (w > west || s > south || e < east || n < north) continue
+    // Named and drawn outlines can have holes. Only pick one automatically
+    // for matching coverage. The BC preset is a rectangular archive.
+    if (area.coverage && area.detail !== 7 && area.coverage !== data.coverage) continue
+    if (!best || (area.detail ?? 0) > (best.detail ?? 0)) best = area
+  }
+  return best
 }
 
 export function validateView(view: View) {

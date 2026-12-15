@@ -134,6 +134,7 @@ export interface TrailRecord {
   quality: string
   difficulty: string
   ratingColor?: string
+  sourceRatings?: boolean
   activities: string
   lengthM: number
   region: string
@@ -200,7 +201,7 @@ export function trailSummary(row: TrailRecord, reversed = false) {
   // Activities remain available in search and the table. Keep the sheet
   // focused on this route and put a lone distance and rating side by side.
   const facts: TrailFact[] = []
-  const effort = t.route ? undefined : hikingRating(length, climb)
+  const effort = t.route || row.sourceRatings ? undefined : hikingRating(length, climb)
   if (t.route) {
     facts.push(['Route type', t.route])
   } else if (effort) {
@@ -217,5 +218,13 @@ export function trailSummary(row: TrailRecord, reversed = false) {
   if (t.grade != null)
     facts.push([estimated ? 'Est. grade' : 'Avg grade', +(reverse ? -t.grade : t.grade).toFixed(1) + '%'])
   const place = [t.area, row.region].filter(Boolean).join(' · ')
-  return { length, stats, facts, place, profile, canReverse, profileColor: effort?.color }
+  return {
+    length,
+    stats,
+    facts,
+    place,
+    profile,
+    canReverse,
+    profileColor: row.sourceRatings ? row.ratingColor : effort?.color,
+  }
 }

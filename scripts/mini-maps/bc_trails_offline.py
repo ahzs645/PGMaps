@@ -38,6 +38,9 @@ PRIORITY = {
 TRAIL_ID = 10_000_000
 ROUTE_ID = 30_000_000
 POINT_ID = 50_000_000
+# Publisher revisions for the December snapshot. Bump the affected editions
+# when releasing changed contents, independently of the ZIP schema.
+REVISIONS = {"trails": 2, "trailforks": 2, "routes": 2, "osm": 1}
 
 
 def clean(s):
@@ -369,6 +372,7 @@ def save_map(
         "The organisations in charge of the Copernicus programme by law or by delegation do not incur "
         "any liability for any use of the Copernicus WorldDEM-30."
     )
+    palette = list(base.local_styles(source)[0].values()) if kind != "osm" else []
     merge_names(rows, duplicates)
     kept = [r for r in rows if r.fid not in duplicates]
     missing = [(r.fid, r.line, r.line.length) for r in kept if "climb" not in r.detail]
@@ -396,6 +400,7 @@ def save_map(
             "starts": ("Provider start checks", "#2D55A0", False),
             "routes": ("Offline routes", "#168352", True),
             "places": ("Places", "#d96421", False),
+            "parking": ("Parking", "#159FD5", True),
         }
     )
     if osm_edition:
@@ -450,12 +455,24 @@ def save_map(
         if kind == "trails":
             for fid, props, point in base.start_checks(db, TO_WORLD, POINT_ID):
                 emit(fid, "starts", point, props, props["region"], None)
-        elif kind == "routes":
+        if kind in ("trails", "trailforks", "routes"):
+            with closing(sqlite3.connect(
+                (source / "extract/offline/Trailforks-BC-offline.sqlite").resolve().as_uri()
+                + "?mode=ro&immutable=1", uri=True,
+            )) as offline:
+                offline.execute("PRAGMA trusted_schema=OFF")
+                regions = {int(i): clean(n) for i, n in offline.execute(
+                    "select id,title from regions_info where downloadrid=3002"
+                )}
             seen = set()
             for i, (p, g) in enumerate(geojson(source, "places"), 1):
+                # Category 2 is parking, including named lots without "parking" in the title.
+                parking = p["type"] == "poi" and p["catid"] == 2 and p["featureonmap"] == 1
+                if not parking and kind != "routes":
+                    continue
                 pt = shapely.Point(g["coordinates"])
-                name = clean(p["title"])
-                key = (name, pt.x, pt.y)
+                name = clean(p["title"]) or ("Parking" if parking else "Place")
+                key = (parking, "" if parking else name, pt.x, pt.y)
                 if not valid_area(pt) or key in seen:
                     exceptions.append(
                         (
@@ -470,13 +487,19 @@ def save_map(
                 props = dict(
                     name=name,
                     source_label="Trailforks",
-                    source_id=str(p["key"]),
-                    quality_label="Offline place",
+                    source_id=str(p["id"]),
+                    quality_label="Parking" if parking else "Offline place",
                     difficulty="",
                     activities="",
                     length_m=0,
                 )
-                emit(POINT_ID + i, "places", pt, props, "", None)
+                if parking:
+                    # Retain the point before zoom-dependent vector tile quantisation.
+                    props.update(longitude=pt.x, latitude=pt.y)
+                    emit(60_000_000 + int(p["id"]), "parking", pt, props,
+                         regions.get(p["rid"], ""), None)
+                else:
+                    emit(POINT_ID + i, "places", pt, props, "", None)
     print("Saved profiles", stats, "Index bytes", (tmp / "index.ndjson").stat().st_size, flush=True)
     bounds = np.asarray(extents)
     bounds = [float(v) for v in (*bounds[:, :2].min(axis=0), *bounds[:, 2:].max(axis=0))]
@@ -484,7 +507,7 @@ def save_map(
     for key, (label, color, visible) in legend.items():
         if key not in ids:
             continue
-        point = key in ("starts", "places")
+        point = key in ("starts", "places", "parking")
         layer = dict(
             id=key,
             label=label,
@@ -497,8 +520,8 @@ def save_map(
             layer["dashed"] = True
         if not point and key not in ("fsr", "fsr-review"):
             layer["hiking"] = True
-            if key in ("offline", "trailforks-overview", "restricted"):
-                layer["palette"] = [dict(label="Chair lift", color="#666666")]
+            if palette and key in ("offline", "trailforks-overview", "restricted", "routes"):
+                layer["palette"] = palette
         layers.append(layer)
     title = "BC Trails · Offline Maps" if kind == "trails" else "BC Routes & Places"
     description = (
@@ -524,12 +547,15 @@ def save_map(
             "Excludes lifts, named access roads and tracks flagged closed, planned, hidden or restricted. "
             "May include unsanctioned trails. Some profiles use estimated terrain. Check access and current conditions."
         )
+    if "parking" in ids:
+        description += " Includes mapped parking locations. Check posted restrictions."
     if osm_edition:
         title = osm_edition.title
         description = osm_edition.description
     manifest = dict(
         format="pgmaps-minimap-v2",
         id="bc-offline-" + (osm_edition.slug if osm_edition else kind),
+        revision=REVISIONS[kind],
         title=title,
         description=description,
         attribution=attribution,

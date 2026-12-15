@@ -1,3 +1,4 @@
+import { PROJECT_COLLECTIONS } from '@/lib/projectCollections'
 import { FeatureInspector, Matches } from '../features/map/FeatureInspector'
 import { DatasetLayers } from '../features/map/MapCommands'
 import { useResultTable } from '../features/map/ResultTable'
@@ -24,7 +25,7 @@ import type { Place } from '@/lib/mapApps/places'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
-import { areaDownloadLabel, canDownloadArea, mapDownloads } from '../offline/area'
+import { areaDownloadLabel, canDownloadArea, mapDownloads, supportsAreaData } from '../offline/area'
 import { useDownloadPages } from '../offline/DownloadManager'
 import { DownloadAction, useDownloadForm } from '../offline/DownloadPanels'
 import type { Workspace } from './useMapWorkspace'
@@ -197,7 +198,20 @@ function Results({ w }: { w: Workspace }) {
         </FieldGroup.Section>
       ) : null}
       {projects && w.layers.length > 1 ? (
-        <FieldGroup.Section title="Project type">
+        <FieldGroup.Section title="Browse projects">
+          <Picker
+            accessibilityLabel="Project folder"
+            selectedValue={w.projectFolder}
+            onValueChange={(folder: string) => {
+              w.setProjectFolder(folder)
+              setLimit(20)
+            }}
+          >
+            <Picker.Item label="All folders" value="" />
+            {PROJECT_COLLECTIONS.map((folder) => (
+              <Picker.Item key={folder.slug} label={folder.title} value={folder.slug} />
+            ))}
+          </Picker>
           <Picker
             accessibilityLabel="Project type"
             selectedValue={
@@ -308,9 +322,13 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
     w.panel === 'results' && w.offline && !w.offline.records
       ? 'Offline basemap'
       : w.panel === 'download'
-        ? w.selection?.toolName
-          ? 'Save offline'
-          : 'Download area'
+        ? w.catalogueRequest
+          ? w.catalogueRequest.basemapOnly
+            ? 'Download basemap'
+            : 'Download data'
+          : w.selection?.toolName
+            ? 'Save offline'
+            : 'Download area'
         : w.app.title
   const sheet = (
     <Sheet
@@ -505,6 +523,7 @@ export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: Reac
     showFavourite: w.showFavourite,
     returnOnline: useLiveAction(w.returnOnline),
     prepare: useLiveAction(w.prepare),
+    prepareMap: entries.actions.prepareMap,
     offline: w.offline,
     downloads: { areas: entries.actions.areas },
     setPanel: entries.actions.setPanel,
@@ -598,9 +617,10 @@ export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: Reac
       menu={{
         label: 'Map options',
         items: [
-          ...(!w.inField && canDownloadArea(mode)
+          ...(!w.inField && canDownloadArea(mode) && supportsAreaData(mode)
             ? [{ label: areaDownloadLabel(mode), onPress: () => w.prepareMap(mode) }]
             : []),
+          { label: 'Download basemap', onPress: () => w.prepareMap('explorer', true) },
           { label: 'Manage downloads', onPress: () => w.setPanel('downloads') },
           { label: 'Mini maps', onPress: () => library.show({}) },
           { label: mapList ? 'Show as icons' : 'Show as list', onPress: () => setMapList(!mapList) },

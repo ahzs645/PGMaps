@@ -35,9 +35,13 @@ import {
   minimumScaleFactor,
   multilineTextAlignment,
   navigationTitle,
+  presentationBackground,
+  type PresentationDetent,
   presentationBackgroundInteraction,
   presentationDetents,
   presentationDragIndicator,
+  scrollContentBackground,
+  scrollDisabled,
   scrollDismissesKeyboard,
   buttonStyle,
   scrollEdgeEffectStyle,
@@ -79,6 +83,14 @@ export function Sheet(next: SheetProps) {
   const reduced = useReduceMotion()
   if (!next.visible && !retained) return null
   const resting = props.compactHeight ? { height: props.compactHeight } : 'medium'
+  const selected: PresentationDetent =
+    props.full || props.expanded
+      ? 'large'
+      : props.peek?.minimized
+        ? { height: props.peek.stripHeight }
+        : props.peek?.selected
+          ? { height: props.peek.height }
+          : resting
   const search =
     props.ownsScroll && props.search ? (
       <HStack spacing={8} modifiers={[padding({ horizontal: 16, top: 4, bottom: 8 })]}>
@@ -125,6 +137,8 @@ export function Sheet(next: SheetProps) {
         ...contentModifiers,
         scrollDismissesKeyboard('interactively'),
         listSectionSpacing(10),
+        ...(props.containerColor ? [scrollContentBackground('hidden')] : []),
+        ...(props.holdPosition !== undefined ? [scrollDisabled(props.holdPosition)] : []),
         ...(props.onPageScroll
           ? [
               onScrollPhaseChange((phase) => {
@@ -274,8 +288,8 @@ export function Sheet(next: SheetProps) {
           modifiers={[
             // Selecting a row in an expanded table should reveal the feature above its detail sheet.
             presentationDetents(
-              props.full
-                ? ['large']
+              props.full || props.holdPosition
+                ? [selected]
                 : props.peek
                   ? [
                       { height: props.peek.stripHeight },
@@ -285,14 +299,7 @@ export function Sheet(next: SheetProps) {
                     ]
                   : [resting, 'large'],
               {
-                selection:
-                  props.full || props.expanded
-                    ? 'large'
-                    : props.peek?.minimized
-                      ? { height: props.peek.stripHeight }
-                      : props.peek?.selected
-                        ? { height: props.peek.height }
-                        : resting,
+                selection: selected,
                 onSelectionChange:
                   props.peek || props.onExpand
                     ? (detent) => {
@@ -305,8 +312,13 @@ export function Sheet(next: SheetProps) {
             ),
             ...(next.visible && next.onRest ? [onGeometryChange(({ y }) => next.onRest?.(y))] : []),
             presentationDragIndicator('visible'),
-            presentationBackgroundInteraction(props.full ? 'automatic' : { type: 'enabledUpThrough', detent: resting }),
-            interactiveDismissDisabled(!!props.locked),
+            ...(props.containerColor ? [presentationBackground(props.containerColor)] : []),
+            presentationBackgroundInteraction(
+              props.full || (props.holdPosition && props.expanded)
+                ? 'automatic'
+                : { type: 'enabledUpThrough', detent: resting },
+            ),
+            interactiveDismissDisabled(!!props.locked || !!props.holdPosition),
             // Pickers, links and the confirming action take the app's accent, as its map controls do.
             tint(theme.tint),
           ]}

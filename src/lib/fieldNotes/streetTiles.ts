@@ -4,7 +4,11 @@ import type { MapBounds } from '@/lib/mapApps/places'
 export const MAX_TILES = 512
 export const MAX_BYTES = 40_000_000
 export const MIN_ZOOM = 6
-export type Detail = 9 | 12 | 14
+export type Detail = 7 | 9 | 12 | 14
+// A province-wide overview needs the low levels to fit on a phone. Keep
+// existing local archives and in-progress downloads on their original grid.
+export const firstZoom = (detail?: Detail) => (detail === 7 ? 4 : MIN_ZOOM)
+export const validDetail = (z: unknown): z is Detail => z === 7 || z === 9 || z === 12 || z === 14
 
 export type Tile = { z: number; x: number; y: number; id: number }
 
@@ -52,12 +56,12 @@ export function tileId(z: number, x: number, y: number) {
 /** Count before enumerating, even if someone asks for an entire continent. */
 export function planTiles(bounds: MapBounds, maxZoom: Detail, polygon?: StreetPolygon) {
   const [west, south, east, north] = bounds
-  if (!validBounds(bounds) || !(maxZoom === 9 || maxZoom === 12 || maxZoom === 14))
-    throw Error('Invalid download area.')
-  if (polygon !== undefined) return polygonTiles(polygon, bounds, MIN_ZOOM, maxZoom, MAX_TILES, tileId)
+  if (!validBounds(bounds) || !validDetail(maxZoom)) throw Error('Invalid download area.')
+  const min = firstZoom(maxZoom)
+  if (polygon !== undefined) return polygonTiles(polygon, bounds, min, maxZoom, MAX_TILES, tileId)
   let count = 0
   const tiles: Tile[] = []
-  for (let z = MIN_ZOOM; z <= maxZoom; z++) {
+  for (let z = min; z <= maxZoom; z++) {
     const n = 2 ** z
     const index = (v: number) => Math.max(0, Math.min(n - 1, Math.floor(v * n)))
     const col = (lng: number) => index((lng + 180) / 360)
@@ -155,7 +159,7 @@ export function archivePrefix(entries: Entry[], bounds: MapBounds, maxZoom: Deta
     entries.length,
     entries.length,
   ].forEach((v, i) => header.setUint32(8 + i * 8, v, true))
-  prefix.set([1, 1, 1, 1, MIN_ZOOM, maxZoom], 96) // clustered, uncompressed directory and tiles, MVT
+  prefix.set([1, 1, 1, 1, firstZoom(maxZoom), maxZoom], 96) // clustered, uncompressed directory and tiles, MVT
   const coord = (at: number, n: number) => header.setInt32(at, Math.round(n * 1e7), true)
   bounds.forEach((n, i) => coord(102 + i * 4, n))
   prefix[118] = maxZoom

@@ -85,7 +85,12 @@ export function DownloadFrame({ workspace: w, source, records, kind, preferred, 
             : 'Zoom in to stay within ' + MAX_TILES + ' tiles.',
         }
       const n = selected.places.length
-      if (!n && kind !== 'map') return { message: 'No matching records here. Move the map or choose basemap only.' }
+      if (!n && kind !== 'map')
+        return {
+          message: fixed
+            ? 'No matching records in this boundary.'
+            : 'No matching records here. Move the map to include data.',
+        }
       const size = sizePreview(selected.places, kind, plan.basemapBytes)
       if (size.records > MAX_BYTES)
         return { message: 'Data exceeds ' + MAX_BYTES / 1e6 + ' MB. Select fewer records.', size }

@@ -204,7 +204,7 @@ starts below the first tile zoom tells the reader to zoom in.
 
 The browser checks each compressed and decoded tile or directory against
 `MAX_BLOCK_BYTES` (16 MiB) and each directory against `MAX_DIRECTORY_ENTRIES`
-(65,536) in `src/pages/mini-apps/tiles.ts`. The 200 MiB ZIP limit
+(65,536) in `src/lib/mapApps/trailTiles.ts`. The 200 MiB ZIP limit
 (`MAX_MINI_APP_BYTES`) applies to the download stream as well as a picked file.
 The browser saves each ZIP and a short listing locally. Home and search
 read those listings without opening the ZIPs. Streets and imagery still
@@ -217,7 +217,8 @@ the session with that map. `miniMapIndex.ts` limits the list to 40 MiB
 (`maxIndexLine`). Only 60 matches (`pageSize`) appear at a time in the
 search palette. A nonempty map search includes hidden layers. Choosing a
 result reveals the layer, fits the stored bounds and highlights its tile ID.
-Line labels start at zoom 12 and share their source and colours with the lines.
+Line labels share their source and colours with the lines. They start at zoom 12.5
+for layers with hiking data or a difficulty palette, and 12 elsewhere.
 The table and search do not require any feature to be on screen.
 
 This page had no earlier tile layer. The baseline used the first working
@@ -317,6 +318,52 @@ All kept the layer present, with no empty gesture frames or requests to the
 monitored PMTiles host. The BC-wide edition starts with cycleways hidden.
 An offline switch between Trailforks and the BC-wide edition kept the centre
 and zoom at Cranbrook Hill. Both opened local profiles without elevation requests.
+
+The same Trailforks run compared the constant 2.5 px stroke with source ratings
+and zoom-dependent styling. In drag, zoom in and zoom out order, the baseline
+had 201 / 60 / 94 frames and the update had 202 / 59 / 66. Neither lost a layer
+or had a wholly blank gesture frame. Both had zero isolated gesture requests to
+CARTO, pgmini, PMTiles or Open-Meteo. Peak extra empty share was 0.1 / 0 / 3.7%
+before and 0.1 / 0 / 2.5% after. These are sparse trails. The drag can end
+between trails, so the zoom-in sample alone cannot establish coverage.
+
+Rated and terrain strokes interpolate through 0.65, 0.9, 1.35, 1.9 and 2.3 px
+at zooms 5, 9, 12, 15 and 18. Opacity rises from 65% at zoom 5 through 90%
+at zoom 10 to full opacity at zoom 12. A black source line has a light edge.
+The selection is 3 px wider than a trail. Changing **Use hiking estimates**
+updates the paint and legend in place, keeping the same local vector source.
+
+### Mini map selection and parking, 14 December 2026
+
+BC Trails, Trailforks edition, zoom 13 at Cranbrook Hill. The isolated drag,
+zoom in and zoom out captured 203 / 60 / 94 frames before and 189 / 76 / 78
+with the parking symbols and new selection layers. Both runs kept the layer
+on every frame, with zero entirely blank gesture frames and zero requests
+during those gestures to CARTO, pgmini, PMTiles or Open-Meteo. Peak extra
+empty share was 0.2 / 0 / 2.5% before and 0.1 / 0 / 2.7% after. These
+software-rendered runs measure presence, not hardware frame rates.
+
+The selection outlines use the existing source and feature ID. On selection,
+`readTrailTrace` reads the original local tile and up to four parents, stopping
+at the first usable path. `trailTrace` accepts a single continuous line with
+2 to 100,000 vertices within 5% of mapped length. A missing trace leaves the
+profile and line highlight available. Scrubbing changes only the marker by
+interpolating cumulative distance. A touch drag across Bears made no network
+requests. Parking symbols appear from zoom 10 and keep their own local image
+when line labels are hidden.
+
+Field builds an outline only for layers with a black rating. An absent
+outline previously left a null item in the layer array. MapLibre Native’s
+React wrapper tried to clone it and stopped rendering. A local component
+check using the installed MapLibre 11.5.2 clone helper failed for all seven
+BC packages before the fix and passed for all seven afterwards. That check
+uses a stand-in for the native map view.
+
+The separate browser check at the same centre and zoom captured 189 / 76 / 95
+frames before and 203 / 74 / 95 after for drag, zoom in and zoom out.
+Both runs had zero missing layers, entirely blank gesture frames or gesture
+requests to CARTO, pgmini, PMTiles and Open-Meteo. Peak extra empty share
+was 0.1 / 0 / 2.7% in both runs.
 
 ### Mini-app basemaps, 12 December 2026
 

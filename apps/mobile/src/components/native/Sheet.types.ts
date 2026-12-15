@@ -48,6 +48,10 @@ export interface SheetProps {
   full?: boolean
   /** Optional resting height for short forms. They can still expand with a drag. */
   compactHeight?: number
+  /** Pin the selected height and form while an embedded control owns a drag. */
+  holdPosition?: boolean
+  /** Override the system backdrop when content behind the sheet competes with its text. */
+  containerColor?: string
   /** Search lives in the navigation area on iOS and above the results on Android. */
   search?: Pick<FilterSearchProps, 'value' | 'prompt' | 'onChange' | 'hasText'>
 }

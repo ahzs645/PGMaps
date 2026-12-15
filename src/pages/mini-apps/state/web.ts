@@ -3,7 +3,8 @@ import { Atom } from 'effect/reactivity'
 import { MAX_MINI_APP_BYTES, miniAppUrl, readMiniApp, type MiniMapView } from '@/lib/mapApps/miniApp'
 import { parseMiniMapIndex } from '@/lib/mapApps/miniMapIndex'
 import { formatBytes } from '@/lib/format'
-import { db, removeMap, saveMap } from '../library'
+import { decideImport, sameMapBytes, type ReviewImport } from '@/lib/mapApps/miniMapImport'
+import { blobSource, db, matchingCopies, removeMap, saveMap } from '../library'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch, type FetchFn } from '@/lib/state/services'
 import { lookupTerrain, type TerrainRequest, type TerrainEstimate } from '@/lib/mapApps/trailTerrain'
@@ -36,7 +37,9 @@ export const terrainAtom = toolRuntime
   )
   .pipe(Atom.keepAlive, Atom.withLabel('mini-maps:terrain'))
 
-type Request = { file: File } | { url: string } | { key: number; view?: MiniMapView }
+type Request =
+  | (({ file: File } | { url: string; expectedId?: string }) & { review: ReviewImport<number> })
+  | { key: number; view?: MiniMapView }
 
 export const removeAtom = toolRuntime
   .fn((key: number) =>
@@ -77,44 +80,62 @@ async function download(raw: string, fetch: FetchFn, signal: AbortSignal) {
   }
 }
 
-async function open(request: Request, fetch: FetchFn, signal: AbortSignal) {
-  const zip =
-    'file' in request
-      ? request.file
-      : 'url' in request
-        ? await download(request.url, fetch, signal)
-        : await db.archives.get(request.key)
+async function loadArchive(zip: Blob | undefined, signal: AbortSignal, key?: number, view?: MiniMapView) {
   if (!zip) throw Error('This copy is missing. Open the ZIP or link again.')
-  const { manifest, offset, length, index, hiking } = await readMiniApp({
-    size: zip.size,
-    read: async (start, count) => {
-      signal.throwIfAborted()
-      return new Uint8Array(await zip.slice(start, start + count).arrayBuffer())
-    },
-  })
-  const tiles = await openTiles(zip.slice(offset, offset + length))
+  const { manifest, offset, length, index, hiking } = await readMiniApp(blobSource(zip, signal))
+  const tileData = zip.slice(offset, offset + length)
+  const tiles = await openTiles(tileData)
   signal.throwIfAborted()
-  let key = 'key' in request ? request.key : undefined
-  if (!('key' in request)) {
-    try {
-      key = await saveMap(manifest, zip, signal)
-    } catch {
-      signal.throwIfAborted()
-    }
-  }
-  return {
-    manifest,
-    zip,
-    tiles,
-    saved: key !== undefined,
-    key,
-    index,
-    hiking,
-    view: 'key' in request ? request.view : undefined,
-  }
+  return { manifest, zip, tiles, tileData, saved: key !== undefined, key, index, hiking, view }
 }
 
-export type OpenedMap = Awaited<ReturnType<typeof open>>
+export type OpenedMap = Awaited<ReturnType<typeof loadArchive>>
+
+async function open(request: Request, fetch: FetchFn, signal: AbortSignal): Promise<OpenedMap> {
+  if ('key' in request) return loadArchive(await db.archives.get(request.key), signal, request.key, request.view)
+  const zip = 'file' in request ? request.file : await download(request.url, fetch, signal)
+  const app = await loadArchive(zip, signal)
+  const { manifest, index } = app
+  const copies = await matchingCopies(manifest.id, signal).catch(() => {
+    signal.throwIfAborted()
+    return undefined
+  })
+  if (!copies) return app
+  const decision = await decideImport<number, (typeof copies)[number]>(
+    manifest,
+    copies,
+    async (copy) => {
+      if (index?.length !== copy.index?.size) return false
+      if (!(await sameMapBytes(blobSource(app.tileData, signal), blobSource(copy.tiles, signal), signal))) return false
+      return (
+        !index ||
+        (!!copy.index &&
+          sameMapBytes(
+            blobSource(zip.slice(index.offset, index.offset + index.length), signal),
+            blobSource(copy.index, signal),
+            signal,
+          ))
+      )
+    },
+    request.review,
+    signal,
+    'url' in request ? request.expectedId : undefined,
+  )
+  signal.throwIfAborted()
+  if (decision.action === 'open') {
+    const key = decision.saved.key
+    return loadArchive(await db.archives.get(key), signal, key)
+  }
+  try {
+    const key = await saveMap(manifest, zip, signal, decision.action === 'update' ? decision.saved : undefined)
+    return { ...app, key, saved: true }
+  } catch (error) {
+    signal.throwIfAborted()
+    if (decision.action === 'update') throw error
+    // Storage may be unavailable or full. A new map can still open temporarily.
+    return app
+  }
+}
 
 export const openAtom = toolRuntime
   .fn((request: Request) =>

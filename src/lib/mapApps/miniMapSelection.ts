@@ -1,14 +1,40 @@
 import { miniAppFeature, type MiniAppManifest } from './miniApp'
 import { miniMapDistance, type MiniMapRow } from './miniMapIndex'
+import { isParking } from './miniMapParking'
 import { trailHit } from './trailDetails'
 
-export type MapPick = Omit<MiniMapRow, 'bounds' | 'id'> & { id?: number }
+export type MapPick = Omit<MiniMapRow, 'bounds' | 'id'> & { id?: number; parking?: [number, number] }
 export type MapSelection<T extends MapPick = MapPick> = { items: T[]; index: number; reversed?: boolean }
 type Hit = { id?: number | string; properties: Record<string, unknown> | null; sourceLayer?: string }
 
 // A rendered line can be returned once per tile, label and selection overlay.
 // Keep distinct provider records even when they share the same trail name.
 export function miniMapHits(hits: readonly Hit[], manifest: MiniAppManifest): MapPick[] {
+  // A parking symbol at a trailhead sits above the line. Use the exact
+  // source coordinates even if the tap was on the edge of the symbol.
+  const parking = manifest.layers.find(isParking)
+  if (parking)
+    for (const hit of hits) {
+      const props = hit.properties
+      if (!props || (hit.sourceLayer ?? props.layer_id) !== parking.id) continue
+      const { longitude, latitude } = props
+      if (
+        typeof longitude !== 'number' ||
+        typeof latitude !== 'number' ||
+        !(Math.abs(longitude) <= 180 && Math.abs(latitude) <= 90)
+      )
+        continue
+      const id = Number(hit.id)
+      return [
+        {
+          ...miniAppFeature(props, parking.label),
+          trail: undefined,
+          layer: parking.id,
+          id: Number.isSafeInteger(id) ? id : undefined,
+          parking: [longitude, latitude],
+        },
+      ]
+    }
   const first = trailHit(hits)
   if (!first) return []
   const items: MapPick[] = []

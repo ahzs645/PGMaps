@@ -1,3 +1,4 @@
+import { bcDaManifest } from '@/lib/studyArea/bcDa'
 import type { LayerDefinition, Measure, ViewChoice } from '@/lib/mapApps/projectScene'
 import { indexMeasure } from '@/lib/mapApps/projectScene'
 import { modelFor } from './model'
@@ -13,8 +14,18 @@ const dimensions: Record<string, string> = {
 
 export function presetBook(lab: NonNullable<Package['lab']>, scenes: Book['scenes'], slug: string): Book | undefined {
   const level = lab.boundaryLevel
-  if (!level || !Object.hasOwn(regions, level)) return
-  const region = regions[level as AreaLevel]
+  const regional = level === 'bcDaSimplified'
+  if (!level || (!regional && !Object.hasOwn(regions, level))) return
+  const region = regional
+    ? {
+        file: bcDaManifest,
+        id: 'boundaryCode',
+        name: 'boundaryName',
+        label: 'B.C. dissemination areas',
+        credit: 'Statistics Canada · Census',
+        province: true,
+      }
+    : regions[level as AreaLevel]
   const layers: LayerDefinition[] = [],
     views: ViewChoice[] = []
   const cimd = level === 'da' && Object.keys(lab.weights ?? {}).some((k) => k.startsWith('cimd'))
@@ -63,6 +74,11 @@ export function presetBook(lab: NonNullable<Package['lab']>, scenes: Book['scene
     add('Park amenities', { property: 'parkAmenityCount', units: 'amenities', breaks: [1, 2, 5, 10] })
     add('Transit stops', { property: 'transitStopCount', units: 'stops', breaks: [1, 5, 10, 20] })
   }
+  for (const { key, label } of model?.factors ?? []) {
+    if (layers.some((l) => l.measure?.property.replace(/_/g, '').toLowerCase() === key.toLowerCase())) continue
+    layers.push({ ...layers[0], id: 'factor-' + key, measure: undefined, selectionDetailProperty: 'factorValue' })
+    views.push({ label: 'Factor · ' + label, ids: ['factor-' + key] })
+  }
   add(region.label)
   return {
     scenes,
@@ -71,7 +87,12 @@ export function presetBook(lab: NonNullable<Package['lab']>, scenes: Book['scene
     layers: views.map((v) => ({ id: v.ids[0], label: v.label })),
     workspace: {
       layers,
-      map: region.province ? { center: [-125, 54.5], zoom: 4.4 } : { center: [-122.75, 53.914], zoom: 11.3 },
+      map:
+        regional && lab.climateHealth?.region === 'vchFh'
+          ? { center: [-123.1, 49.35], zoom: 8 }
+          : region.province
+            ? { center: [-125, 54.5], zoom: 4.4 }
+            : { center: [-122.75, 53.914], zoom: 11.3 },
     },
     notice: model
       ? region.label + ' · PGMaps index and source measures.'

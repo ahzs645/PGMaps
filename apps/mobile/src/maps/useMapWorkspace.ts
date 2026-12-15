@@ -30,7 +30,7 @@ import { useDownloads } from '../offline/useDownloads'
 import { selectTool, type ToolSnapshot } from '../offline/toolSnapshots'
 import { readArea } from '../offline/files'
 import {
-  MIN_ZOOM,
+  firstZoom,
   canDownloadArea,
   selectArea,
   supportsAreaData,
@@ -113,6 +113,7 @@ export function useMapWorkspace({
   const [projectFrame, showProject] = useState<Frame>()
   const [matchesAtPoint, setMatchesAtPoint] = useState<Place[]>([])
   const [query, setQuery] = useState('')
+  const [projectFolder, setProjectFolder] = useState('')
   const [hidden, setHidden] = useState<string[]>([])
   const [choice, setChoice] = useState(0)
   const [mapChoice, setMapChoice] = useState<ColourChoice>()
@@ -197,7 +198,7 @@ export function useMapWorkspace({
           view.lng > box[2] ||
           view.lat < box[1] ||
           view.lat > box[3] ||
-          (!!offline?.tiles && view.z < MIN_ZOOM)),
+          (!!offline?.tiles && view.z < firstZoom(offline.detail))),
     )
   }
   function recenter() {
@@ -260,6 +261,7 @@ export function useMapWorkspace({
     setMatchesAtPoint([])
     setOrdering('original')
     setQuery('')
+    setProjectFolder('')
     setHighlight(undefined)
     setChoice(0)
     setMapChoice(undefined)
@@ -292,8 +294,8 @@ export function useMapWorkspace({
       Alert.alert('Could not open download', String(e))
     }
   }
-  function prepareMap(mode: AreaMapId) {
-    const live = !inField && !offline && mode === active
+  function prepareMap(mode: AreaMapId, basemapOnly = !supportsAreaData(mode)) {
+    const live = !basemapOnly && !inField && !offline && mode === active
     if (live && supportsAreaData(mode) && (pending || !current || error)) {
       Alert.alert('Map data unavailable', error || 'Wait for this map to finish loading, then try again.')
       return
@@ -301,6 +303,8 @@ export function useMapWorkspace({
     setMiniMap(undefined)
     setCatalogueRequest({
       mode,
+      basemapOnly,
+      unfiltered: live && results.length !== places.length ? places : undefined,
       current: live ? { places: results, note: areaNote, versions: loaded?.data.versions } : undefined,
     })
     setPanel('download')
@@ -500,10 +504,10 @@ export function useMapWorkspace({
   }, [bookmark, current, pending, active, places, offline, inField, error, panel])
   const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
   const searched = useMemo(() => {
-    if (!current || !query.trim()) return places
-    const found = filteredPlaces(places, query, [])
-    return active === 'projects' ? orderProjects(found, query) : found
-  }, [places, query, current, active])
+    if (!current) return places
+    const found = query.trim() ? filteredPlaces(places, query, []) : places
+    return active === 'projects' && !offline ? orderProjects(found, query, projectFolder) : found
+  }, [places, query, current, active, offline, projectFolder])
   const available = useMemo(
     () => (current && hidden.length ? filteredPlaces(searched, '', hidden) : searched),
     [searched, hidden, current],
@@ -824,7 +828,7 @@ export function useMapWorkspace({
       center: toolCenter,
       position,
       keep: prepare,
-      hasBasemap: !offline || !!offline.tiles,
+      hasBasemap: !offline || !!downloads.basemap,
       downloaded: offline?.savedAt,
       save,
       locate,
@@ -864,6 +868,8 @@ export function useMapWorkspace({
     setHidden,
     query,
     setQuery,
+    projectFolder,
+    setProjectFolder,
     choice,
     setChoice,
     choices: current ? loaded.data.choices : undefined,

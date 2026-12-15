@@ -1,5 +1,5 @@
 import { type ReactNode, type Ref, useImperativeHandle, useEffect, useMemo, useRef, useState } from 'react'
-import { FieldGroup, Host, ListItem, Row, Text as FormText } from '@expo/ui'
+import { FieldGroup, Host, ListItem, Row, Spacer, Text as FormText } from '@expo/ui'
 import { MapEntry } from '../components/native/MapEntry'
 import { Sheet } from '../components/native/Sheet'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Camera,
   Layer,
+  Images,
   Map,
   VectorSource,
   type VectorSourceRef,
@@ -25,17 +26,25 @@ import {
   miniAppPaint,
   toggleMiniAppLayer,
 } from '@/lib/mapApps/miniApp'
-import { miniMapLineLabel, miniMapRatingColour } from '@/lib/mapApps/miniMapStyle'
 import {
-  miniMapEffort,
-  type HikingGroups,
-  miniMapRowTitle,
-  miniMapRowDetails,
-  type MiniMapRow,
-} from '@/lib/mapApps/miniMapIndex'
+  canChooseRatings,
+  darkTrailEdge,
+  miniMapLineLabel,
+  miniMapRatingColour,
+  miniMapRowColour,
+  trailSelectionWidth,
+  trailHighlight,
+} from '@/lib/mapApps/miniMapStyle'
+import { type HikingGroups, miniMapRowTitle, miniMapRowDetails, type MiniMapRow } from '@/lib/mapApps/miniMapIndex'
 import { MeasurementLayers, type MeasurementProps } from '../components/MeasurementLayers'
 import { MiniMapTools } from './MiniMapTools'
 import { mapPickKey, miniMapHits, tapSelection, trailChooser, type MapSelection } from '@/lib/mapApps/miniMapSelection'
+import { type LocatedTrail, useTrailCursor } from '@/components/map/useTrailCursor'
+import { fromByteArray } from 'base64-js'
+import { encode } from 'fast-png'
+import { isParking, parkingIcon, parkingLayout, parkingZoom } from '@/lib/mapApps/miniMapParking'
+import { ParkingSheet } from './ParkingSheet'
+import { TrailMarkers } from './TrailMarkers'
 import { TrailSheet } from './TrailSheet'
 import { MiniMapKey } from './MiniMapKey'
 import { miniMapSummary } from '@/lib/mapApps/miniMapPresentation'
@@ -51,7 +60,7 @@ import { useReduceMotion } from '../components/useMapMotion'
 import { CompactLegend } from '../maps/Legend'
 import type { Workspace } from '../maps/useMapWorkspace'
 import type { Fix } from '../location/useLocation'
-import { readSavedHiking, type SavedMiniApp } from './files'
+import { openSavedTrailTiles, readSavedHiking, type SavedMiniApp } from './files'
 import {
   terrainTarget,
   terrainGroups,
@@ -113,6 +122,16 @@ export function MiniAppViewer({
   chooseDefault,
 }: Props) {
   const { manifest } = app
+  const parkingImages = useMemo(
+    () =>
+      manifest.layers.some(isParking)
+        ? {
+            'pgmaps-parking':
+              'data:image/png;base64,' + fromByteArray(encode({ ...parkingIcon(), channels: 4, depth: 8 })),
+          }
+        : undefined,
+    [manifest],
+  )
   const camera = useRef<CameraRef>(null)
   const native = useRef<MapRef>(null)
   const ruler = useRef<MapScaleHandle>(null)
@@ -121,12 +140,14 @@ export function MiniAppViewer({
     app.streetsHidden ? 'local' : 'connecting',
   )
   const local = background === 'local'
+  // Inset the glass only. The menu keeps its full-height tap target.
+  const titleInset = !local && maps.length > 1 ? 4 : 0
   const theme = useTheme()
   const safe = useSafeAreaInsets()
   const reduced = useReduceMotion()
   const drawing = !!measurements.draft
   const [labels, toggleLabels] = useState(true)
-  const [selection, setSelection] = useState<MapSelection>()
+  const [selection, setSelection] = useState<MapSelection<LocatedTrail>>()
   const pick = selection?.items[selection.index]
   const [legendKey, resetLegend] = useState(0)
   const vector = useRef<VectorSourceRef>(null)
@@ -144,7 +165,7 @@ export function MiniAppViewer({
       active = false
     }
   }, [app])
-  const selected = pick && withTerrain(pick, terrain)
+  const selected = useMemo(() => pick && withTerrain(pick, terrain), [pick, terrain])
   const target = useMemo(() => terrainTarget(pick, terrain), [pick, terrain])
   const request = useMemo(() => {
     if (!target) return
@@ -173,7 +194,10 @@ export function MiniAppViewer({
     pitch: number
   }>()
   const [hidden, setHidden] = useState(() => initialHidden(manifest))
-  const rows = miniAppLegend(manifest, hidden)
+  const [estimates, setEstimates] = useState(false)
+  const canChoose = canChooseRatings(manifest, hiking)
+  const sourceRatings = canChoose && !estimates
+  const rows = miniAppLegend(manifest, hidden, sourceRatings)
   const left = safe.left + mapControlInset
   const right = safe.right + mapControlInset
   const top = safe.top + mapControlInset
@@ -220,26 +244,53 @@ export function MiniAppViewer({
     )
   }
   useImperativeHandle(fitRef, () => ({ fit }))
-  function details(features: GeoJSON.Feature[]) {
-    const items = miniMapHits(features, manifest).filter((row) => !hidden.includes(row.layer))
+  function details(features: GeoJSON.Feature[], [longitude, latitude]: number[]) {
+    const items = miniMapHits(features, manifest)
+      .filter((row) => !hidden.includes(row.layer))
+      .map((row) => ({ ...row, longitude: row.parking?.[0] ?? longitude, latitude: row.parking?.[1] ?? latitude }))
     const first = items[0]
     if (!first) return
-    if (!first.trail) return Alert.alert(first.name, miniMapRowDetails(first) || 'No additional details.')
+    if (!first.trail && !first.parking)
+      return Alert.alert(first.name, miniMapRowDetails(first) || 'No additional details.')
     setSelection((current) => tapSelection(current, items))
     if (!pick) resetLegend((key) => key + 1)
   }
   function show(row: MiniMapRow) {
     setHidden((old) => old.filter((key) => key !== row.layer))
-    setSelection({ items: [{ ...row, name: miniMapRowTitle(row, manifest) }], index: 0 })
+    const [west, south, east, north] = row.bounds
+    setSelection({
+      items: [
+        { ...row, longitude: (west + east) / 2, latitude: (south + north) / 2, name: miniMapRowTitle(row, manifest) },
+      ],
+      index: 0,
+    })
     // Mount the compact legend already collapsed when switching sheets.
     // A global layout animation here can target native rows being removed.
     resetLegend((key) => key + 1)
     fit(row.bounds)
   }
+  const getTiles = useMemo(() => {
+    let pending: ReturnType<typeof openSavedTrailTiles> | undefined
+    return () => (pending ??= openSavedTrailTiles(app.uri))
+  }, [app.uri])
+  const { trace, controller } = useTrailCursor(selected, !!selection?.reversed, getTiles, (bounds) => {
+    if (short || (selection?.items.length ?? 0) > 1) return
+    const dx = Math.max(0, 0.001 - (bounds[2] - bounds[0])) / 2,
+      dy = Math.max(0, 0.0007 - (bounds[3] - bounds[1])) / 2
+    const side = Math.min(85, Math.floor(width * 0.22))
+    camera.current?.fitBounds([bounds[0] - dx, bounds[1] - dy, bounds[2] + dx, bounds[3] + dy], {
+      padding: {
+        top: Math.min(top + 136, height * 0.24),
+        left: side,
+        right: side,
+        bottom: Math.min(height * 0.56, 334 + safe.bottom + 38),
+      },
+      duration: reduced ? 0 : 300,
+    })
+  })
   const chosen = selected && rows.find((l) => l.id === selected.layer)
   const labelLayers = rows.filter((l) => l.geometry === 'line')
-  const featureColor =
-    (selected && miniMapEffort(selected)?.color) ?? miniMapRatingColour(chosen, selected?.difficulty) ?? chosen?.color
+  const featureColor = selected && miniMapRowColour(chosen, selected, sourceRatings)
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -311,6 +362,7 @@ export function MiniAppViewer({
           onRegionDidChange={({ nativeEvent }) => ruler.current?.update(nativeEvent.pitch)}
         >
           <Camera ref={camera} initialViewState={streetView ?? initial ?? { bounds: manifest.bounds, padding }} />
+          {parkingImages && <Images images={parkingImages} />}
           <VectorSource
             ref={vector}
             id="mini-app"
@@ -322,30 +374,68 @@ export function MiniAppViewer({
                 : (e) => {
                     e.stopPropagation()
                     waiting.current = false
-                    details(e.nativeEvent.features)
+                    details(e.nativeEvent.features, e.nativeEvent.lngLat)
                   }
             }
           >
+            {/* MapLibre clones every nested child. Omit absent edges entirely. */}
+            {rows.flatMap((layer) => {
+              const edge = darkTrailEdge(layer)
+              if (!edge) return []
+              return (
+                <Layer
+                  key={'edge:' + layer.id}
+                  id={'edge:' + layer.id}
+                  source-layer={layer.id}
+                  type="line"
+                  filter={edge.filter as LineLayerSpecification['filter']}
+                  layout={{ visibility: !layer.hidden && (sourceRatings || !canChoose) ? 'visible' : 'none' }}
+                  paint={edge.paint as LineLayerSpecification['paint']}
+                />
+              )
+            })}
             {rows.map((layer) => {
               const shared = {
                 id: 'mini-' + layer.id,
                 'source-layer': layer.id,
                 layout: { visibility: layer.hidden ? ('none' as const) : ('visible' as const) },
               }
-              const paint = miniAppPaint(layer, hiking)
+              if (isParking(layer))
+                return (
+                  <Layer
+                    key={layer.id}
+                    {...shared}
+                    type="symbol"
+                    minzoom={parkingZoom}
+                    layout={{ ...parkingLayout, ...shared.layout } as SymbolLayerSpecification['layout']}
+                  />
+                )
+              const paint = miniAppPaint(layer, hiking, sourceRatings)
               if (layer.geometry === 'line')
                 return <Layer key={layer.id} {...shared} type="line" paint={paint as LineLayerSpecification['paint']} />
               if (layer.geometry === 'point') return <Layer key={layer.id} {...shared} type="circle" paint={paint} />
               return <Layer key={layer.id} {...shared} type="fill" paint={paint} />
             })}
-            {selected?.id != null && chosen && chosen.geometry !== 'point' ? (
+            {selected?.id != null && chosen?.geometry === 'line' && selected.trail ? (
+              trailHighlight(featureColor ?? '#145aca').map((stroke) => (
+                <Layer
+                  key={chosen.id + stroke.suffix}
+                  type="line"
+                  id={'selected-mini-line:' + chosen.id + stroke.suffix}
+                  source-layer={chosen.id}
+                  filter={['==', ['id'], selected.id!]}
+                  layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                  paint={stroke.paint as LineLayerSpecification['paint']}
+                />
+              ))
+            ) : selected?.id != null && chosen && chosen.geometry !== 'point' ? (
               <Layer
                 key={'selected:' + chosen.id}
                 type="line"
                 id="selected-mini-line"
                 source-layer={chosen.id}
                 filter={['==', ['id'], selected.id]}
-                paint={{ 'line-color': featureColor, 'line-width': 8, 'line-opacity': 0.52 }}
+                paint={{ 'line-color': featureColor, 'line-width': trailSelectionWidth, 'line-opacity': 0.52 }}
               />
             ) : null}
             {selected?.id != null && chosen?.geometry === 'point' ? (
@@ -355,11 +445,21 @@ export function MiniAppViewer({
                 id="selected-mini-point"
                 source-layer={chosen.id}
                 filter={['==', ['id'], selected.id]}
-                paint={{ 'circle-radius': 11, 'circle-color': featureColor, 'circle-opacity': 0.4 }}
+                paint={
+                  isParking(chosen)
+                    ? {
+                        'circle-radius': 16,
+                        'circle-color': '#145aca',
+                        'circle-opacity': 0.16,
+                        'circle-stroke-color': '#148cf0',
+                        'circle-stroke-width': 2,
+                      }
+                    : { 'circle-radius': 11, 'circle-color': featureColor, 'circle-opacity': 0.4 }
+                }
               />
             ) : null}
             {labelLayers.map((layer) => {
-              const label = miniMapLineLabel(layer, hiking)
+              const label = miniMapLineLabel(layer, hiking, sourceRatings)
               return (
                 <Layer
                   key={'label:' + layer.id}
@@ -379,6 +479,7 @@ export function MiniAppViewer({
               )
             })}
           </VectorSource>
+          {trace && <TrailMarkers trace={trace} controller={controller} color={featureColor ?? '#145aca'} />}
           <MeasurementLayers {...measurements} />
           <PositionLayer fix={fix} />
         </Map>
@@ -394,6 +495,7 @@ export function MiniAppViewer({
           styleRevision={styleRevision}
         />
         <MiniMapTools
+          sourceRatings={sourceRatings}
           terrain={terrain}
           app={app}
           hidden={hidden}
@@ -406,14 +508,17 @@ export function MiniAppViewer({
                 <View pointerEvents="box-none" style={{ position: 'absolute', left, right, top, gap: 10 }}>
                   <View pointerEvents="box-none" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                     <RoundButton symbol="cancel" label="Close mini map" onPress={close} />
-                    <Glass
+                    <View
                       style={{
                         flex: 1,
-                        borderRadius: 24,
                         paddingHorizontal: 12,
                         paddingVertical: maps.length > 1 ? 0 : 10,
+                        paddingBottom: local ? 8 : undefined,
                       }}
                     >
+                      <Glass
+                        style={{ ...StyleSheet.absoluteFill, top: titleInset, bottom: titleInset, borderRadius: 24 }}
+                      />
                       {maps.length > 1 ? (
                         <Host style={{ height: 44, width: '100%' }}>
                           <MapEntry
@@ -426,7 +531,8 @@ export function MiniAppViewer({
                               onPress: () => void switchTo(item),
                             }))}
                           >
-                            <Row alignment="center" spacing={6}>
+                            <Row alignment="center" spacing={4} style={{ width: '100%', height: 44 }}>
+                              <Spacer />
                               <FormText
                                 testID="mini-app-title"
                                 numberOfLines={1}
@@ -435,6 +541,7 @@ export function MiniAppViewer({
                                 {manifest.title}
                               </FormText>
                               <FormText textStyle={{ fontSize: 14, color: theme.secondaryLabel }}>⌄</FormText>
+                              <Spacer />
                             </Row>
                           </MapEntry>
                         </Host>
@@ -452,7 +559,7 @@ export function MiniAppViewer({
                           Offline background
                         </Text>
                       ) : null}
-                    </Glass>
+                    </View>
                     {search}
                   </View>
                   <View
@@ -466,6 +573,8 @@ export function MiniAppViewer({
                       initiallyExpanded={!short && legendKey === 0}
                       footer={
                         <MiniMapKey
+                          sourceRatings={sourceRatings}
+                          toggleRatings={canChoose ? () => setEstimates((value) => !value) : undefined}
                           hiking={!!hiking?.size || manifest.layers.some((layer) => layer.hiking)}
                           manifest={manifest}
                           labels={labels}
@@ -526,7 +635,7 @@ export function MiniAppViewer({
                     />
                   ) : null}
                 </View>
-                {selected && !selected.trail && (
+                {selected && !selected.trail && !isParking(chosen) && (
                   <View
                     pointerEvents="box-none"
                     style={{ position: 'absolute', left, right: right + 60, bottom: bottom + 52 }}
@@ -536,7 +645,7 @@ export function MiniAppViewer({
                         {selected.name}
                       </Text>
                       <Text numberOfLines={2} style={{ fontSize: 13, color: theme.secondaryLabel }}>
-                        {miniMapRowDetails(selected)}
+                        {miniMapRowDetails(selected, sourceRatings)}
                       </Text>
                     </Glass>
                   </View>
@@ -545,14 +654,27 @@ export function MiniAppViewer({
             )
           }
         />
+        {selected && isParking(chosen) && (
+          <ParkingSheet
+            key={mapPickKey(selected)}
+            row={selected}
+            close={() => setSelection((current) => (current === selection ? undefined : current))}
+          />
+        )}
         {selected?.trail && (
           <TrailSheet
+            onScrub={controller.move}
             chooser={trailChooser(selection, manifest, hidden, setSelection)}
             routeKey={mapPickKey(selected)}
             reversed={!!selection?.reversed}
             reverse={() => setSelection((current) => current && { ...current, reversed: !current.reversed })}
             estimating={!!target && estimate === undefined}
-            row={{ ...selected, trail: selected.trail, ratingColor: miniMapRatingColour(chosen, selected.difficulty) }}
+            row={{
+              ...selected,
+              sourceRatings,
+              trail: selected.trail,
+              ratingColor: miniMapRatingColour(chosen, selected.difficulty),
+            }}
             close={() => setSelection((current) => (current === selection ? undefined : current))}
           />
         )}

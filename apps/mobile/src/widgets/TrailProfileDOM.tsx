@@ -1,5 +1,6 @@
 'use dom'
 
+import type { Scrub } from '@/components/map/useTrailCursor'
 import type { DOMProps } from 'expo/dom'
 import { TrailProfile } from '@/components/map/TrailProfile'
 
@@ -7,6 +8,7 @@ import { TrailProfile } from '@/components/map/TrailProfile'
 // forecast requests and the enclosing sheet stay in the native app.
 type Props = {
   dom?: DOMProps
+  onScrub: Scrub
   samples: number[]
   color?: string
   distance: number
@@ -16,7 +18,16 @@ type Props = {
   routeKey: string
 }
 
-export default function TrailProfileDOM({ samples, distance, relative, dark, reversed, routeKey, color }: Props) {
+export default function TrailProfileDOM({
+  samples,
+  distance,
+  relative,
+  dark,
+  reversed,
+  routeKey,
+  color,
+  onScrub,
+}: Props) {
   return (
     <>
       <style>{'body{margin:0;background:transparent}'}</style>
@@ -27,6 +38,7 @@ export default function TrailProfileDOM({ samples, distance, relative, dark, rev
         relative={relative}
         dark={dark}
         color={color}
+        onScrub={onScrub}
       />
     </>
   )

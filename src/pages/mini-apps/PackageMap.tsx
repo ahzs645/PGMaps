@@ -23,14 +23,18 @@ import {
   toggleMiniAppLayer,
 } from '@/lib/mapApps/miniApp'
 import { miniMapSummary } from '@/lib/mapApps/miniMapPresentation'
-import { miniMapColour, miniMapLineLabel, miniMapPalette, miniMapRatingColour } from '@/lib/mapApps/miniMapStyle'
 import {
-  type HikingGroups,
-  miniMapEffort,
-  miniMapRowDetails,
-  miniMapRowTitle,
-  type MiniMapRow,
-} from '@/lib/mapApps/miniMapIndex'
+  canChooseRatings,
+  darkTrailEdge,
+  miniMapColour,
+  miniMapLineLabel,
+  miniMapPalette,
+  miniMapRatingColour,
+  miniMapRowColour,
+  trailSelectionWidth,
+  trailHighlight,
+} from '@/lib/mapApps/miniMapStyle'
+import { type HikingGroups, miniMapRowDetails, miniMapRowTitle, type MiniMapRow } from '@/lib/mapApps/miniMapIndex'
 import { usePackageFeatures } from './PackageFeatures'
 import { Atom } from 'effect/reactivity'
 import { terrainTarget, terrainGroups, withTerrain, type TerrainCache } from '@/lib/mapApps/trailTerrain'
@@ -44,12 +48,19 @@ import {
   type MapSelection,
   type MapPick,
 } from '@/lib/mapApps/miniMapSelection'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useTrailCursor, useTrailMarkers, type TrailCursor } from '@/components/map/useTrailCursor'
+import type { TrailTrace } from '@/lib/mapApps/trailTerrain'
+import { ParkingDetails } from './ParkingDetails'
+import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
+import { isParking, parkingIcon, parkingLayout, parkingZoom } from '@/lib/mapApps/miniMapParking'
 import { TrailSheet } from './TrailSheet'
 import { originalTrailLines, registerTiles } from './tiles'
 import { terrainAtom, type OpenedMap } from './state/web'
 
 const source = 'mini-app'
 const layerId = (id: string) => 'mini-app-' + id
+const edgeId = (id: string) => 'mini-edge-' + id
 const labelId = (id: string) => 'mini-label-' + id
 // MapLibre can still have a previous tile's paint bindings in flight. A point
 // highlight must never reuse the ID of a line highlight, or vice versa.
@@ -65,6 +76,8 @@ const types = { line: 'line', polygon: 'fill', point: 'circle' } as const
 const fit = { padding: 42, maxZoom: 16 }
 type Pick = MapPick & { longitude: number; latitude: number }
 interface LayerProps {
+  sourceRatings: boolean
+  setEstimates: (checked: boolean) => void
   app: OpenedMap
   hiking?: HikingGroups
   hidden: string[]
@@ -85,12 +98,72 @@ function labelFont(map: MapRef) {
   return fonts.find((stack) => stack.some((name) => /bold/i.test(name))) ?? fonts[0]
 }
 
-function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: LayerProps) {
+function TrailMarkers({ trace, controller, color }: { trace: TrailTrace; controller: TrailCursor; color: string }) {
+  const { start, finish, point, reading } = useTrailMarkers(trace, controller)
+  return (
+    <>
+      <MapMarker longitude={start[0]} latitude={start[1]} className="pointer-events-none">
+        <MarkerContent>
+          <span
+            role="img"
+            aria-label="Trail start"
+            className="block size-3.5 rounded-full border-2 border-white bg-green-600 shadow-md"
+          />
+        </MarkerContent>
+      </MapMarker>
+      <MapMarker longitude={finish[0]} latitude={finish[1]} className="pointer-events-none">
+        <MarkerContent>
+          <span
+            role="img"
+            aria-label="Trail finish"
+            className="block size-3.5 rounded-[3px] border-2 border-white bg-red-600 shadow-md"
+          />
+        </MarkerContent>
+      </MapMarker>
+      {point && reading && (
+        <MapMarker longitude={point[0]} latitude={point[1]} className="pointer-events-none z-10" subpixelPositioning>
+          <MarkerContent>
+            <span
+              role="img"
+              aria-label="Trail profile position"
+              className="block size-4 rounded-full border-[3px] border-white shadow-md ring-2 ring-black/25"
+              style={{ backgroundColor: color }}
+            />
+            <div className="absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 gap-3 whitespace-nowrap rounded-xl bg-zinc-950/90 px-3 py-1.5 text-center text-sm font-semibold text-white shadow-md tabular-nums">
+              {reading.elevation && (
+                <div>
+                  {reading.elevation}
+                  <span className="block text-[10px] font-normal text-zinc-200">Elevation</span>
+                </div>
+              )}
+              <div>
+                {reading.distance}
+                <span className="block text-[10px] font-normal text-zinc-200">Distance</span>
+              </div>
+            </div>
+          </MarkerContent>
+        </MapMarker>
+      )}
+    </>
+  )
+}
+
+function PackageLayers({
+  app,
+  hidden,
+  setHidden,
+  pick,
+  setSelection,
+  hiking,
+  sourceRatings,
+  setEstimates,
+}: LayerProps) {
   const { map, isLoaded } = useMap()
   const { manifest, tiles } = app
   const [labels, setLabels] = useState(true)
   const palette = miniMapPalette(manifest)
   const hasHiking = !!hiking?.size || manifest.layers.some((layer) => layer.hiking)
+  const canChoose = canChooseRatings(manifest, hiking)
   const [failed, setFailed] = useState(false)
   const [zoomIn, setZoomIn] = useState(false)
   useEffect(() => {
@@ -103,8 +176,40 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
       maxzoom: tiles.maxZoom,
       bounds: [...manifest.bounds],
     })
+    const parking = manifest.layers.some(isParking)
+    const sprite = parking ? parkingIcon() : undefined
+    const restoreParking = ({ id }: { id: string }) => {
+      if (sprite && id === parkingLayout['icon-image'] && !map.hasImage(id))
+        addSymbolImage(map, { id, image: { ...sprite, data: new Uint8ClampedArray(sprite.data) }, pixelRatio: 1 })
+    }
+    if (parking) {
+      restoreParking({ id: parkingLayout['icon-image'] })
+      map.on('styleimagemissing', restoreParking)
+    }
     const ids = manifest.layers.map((layer) => layerId(layer.id))
     for (const layer of manifest.layers) {
+      const edge = darkTrailEdge(layer)
+      if (edge)
+        map.addLayer({
+          id: edgeId(layer.id),
+          source,
+          'source-layer': layer.id,
+          type: 'line',
+          ...edge,
+        } as LayerSpecification)
+    }
+    for (const layer of manifest.layers) {
+      if (isParking(layer)) {
+        map.addLayer({
+          id: layerId(layer.id),
+          source,
+          'source-layer': layer.id,
+          type: 'symbol',
+          minzoom: parkingZoom,
+          layout: parkingLayout,
+        } as LayerSpecification)
+        continue
+      }
       map.addLayer({
         id: layerId(layer.id),
         source,
@@ -138,8 +243,8 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
       )
       const items = miniMapHits(features, manifest).map((row) => ({
         ...row,
-        longitude: lngLat.lng,
-        latitude: lngLat.lat,
+        longitude: row.parking?.[0] ?? lngLat.lng,
+        latitude: row.parking?.[1] ?? lngLat.lat,
       }))
       setSelection((current) => tapSelection(current, items))
     }
@@ -151,38 +256,50 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
       map.off('zoomend', checkZoom)
       map.off('click', click)
       for (const layer of manifest.layers) {
-        const selection = selectionId(layer.id)
-        if (map.getLayer(selection)) map.removeLayer(selection)
+        const edge = edgeId(layer.id)
+        if (map.getLayer(edge)) map.removeLayer(edge)
+        for (const suffix of ['', '-halo', '-rim']) {
+          const selection = selectionId(layer.id) + suffix
+          if (map.getLayer(selection)) map.removeLayer(selection)
+        }
         const label = labelId(layer.id)
         if (layer.geometry === 'line' && map.getLayer(label)) map.removeLayer(label)
       }
       for (const id of ids) if (map.getLayer(id)) map.removeLayer(id)
       if (map.getSource(source)) map.removeSource(source)
+      if (parking) map.off('styleimagemissing', restoreParking)
+      if (parking && map.hasImage(parkingLayout['icon-image'])) map.removeImage(parkingLayout['icon-image'])
       protocol.unregister()
     }
   }, [manifest, tiles, map, isLoaded, setSelection])
 
   // Change both paints without rebuilding the local vector source.
   useEffect(() => {
-    if (!map || !isLoaded || !hiking) return
+    if (!map || !isLoaded) return
     for (const layer of manifest.layers) {
-      if (layer.geometry !== 'line' || !hiking.has(layer.id)) continue
-      const color = miniMapColour(layer, hiking)
+      if (layer.geometry !== 'line' || (!layer.hiking && !hiking?.has(layer.id))) continue
+      const color = miniMapColour(layer, hiking, sourceRatings)
       map.setPaintProperty(layerId(layer.id), 'line-color', color)
       map.setPaintProperty(labelId(layer.id), 'text-color', color)
     }
-  }, [map, isLoaded, hiking, manifest])
+  }, [map, isLoaded, hiking, manifest, sourceRatings])
 
   // Keep the source and its tile cache intact across every legend change.
   useEffect(() => {
     if (!map || !isLoaded) return
     for (const layer of manifest.layers) {
       const visible = !hidden.includes(layer.id)
+      if (map.getLayer(edgeId(layer.id)))
+        map.setLayoutProperty(
+          edgeId(layer.id),
+          'visibility',
+          visible && (sourceRatings || !canChoose) ? 'visible' : 'none',
+        )
       map.setLayoutProperty(layerId(layer.id), 'visibility', visible ? 'visible' : 'none')
       if (layer.geometry === 'line')
         map.setLayoutProperty(labelId(layer.id), 'visibility', visible && labels ? 'visible' : 'none')
     }
-  }, [map, isLoaded, manifest, hidden, labels])
+  }, [map, isLoaded, manifest, hidden, labels, sourceRatings, canChoose])
 
   // The feature's MVT id is stable across clipped tiles and zoom levels. A
   // halo follows the complete feature even when the pick came from the table.
@@ -191,6 +308,27 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
     const layer = manifest.layers.find((l) => l.id === pick.layer)
     if (!layer) return
     const id = selectionId(layer.id)
+    if (layer.geometry === 'line' && pick.trail) {
+      const strokes = trailHighlight(miniMapRowColour(layer, pick, sourceRatings) ?? '#145aca')
+      const before = manifest.layers.find((l) => l.geometry === 'line')
+      for (const stroke of strokes) {
+        map.addLayer(
+          {
+            id: id + stroke.suffix,
+            source,
+            'source-layer': layer.id,
+            type: 'line',
+            filter: ['==', ['id'], pick.id],
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: stroke.paint,
+          },
+          before ? labelId(before.id) : undefined,
+        )
+      }
+      return () => {
+        for (const stroke of strokes) if (map.getLayer(id + stroke.suffix)) map.removeLayer(id + stroke.suffix)
+      }
+    }
     map.addLayer(
       {
         id,
@@ -198,10 +336,21 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
         'source-layer': layer.id,
         filter: ['==', ['id'], pick.id],
         ...(layer.geometry === 'point'
-          ? { type: 'circle', paint: { 'circle-radius': 10, 'circle-color': '#145aca', 'circle-opacity': 0.6 } }
+          ? {
+              type: 'circle',
+              paint: {
+                'circle-radius': isParking(layer) ? 16 : 10,
+                'circle-color': '#145aca',
+                'circle-opacity': isParking(layer) ? 0.32 : 0.6,
+              },
+            }
           : {
               type: 'line',
-              paint: { 'line-color': miniMapEffort(pick)?.color ?? '#145aca', 'line-width': 8, 'line-opacity': 0.5 },
+              paint: {
+                'line-color': miniMapRowColour(layer, pick, sourceRatings) ?? '#145aca',
+                'line-width': trailSelectionWidth,
+                'line-opacity': 0.5,
+              },
             }),
       },
       layerId(layer.id),
@@ -209,7 +358,7 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
     return () => {
       if (map.getLayer(id)) map.removeLayer(id)
     }
-  }, [map, isLoaded, manifest, pick])
+  }, [map, isLoaded, manifest, pick, sourceRatings])
 
   return (
     <>
@@ -221,7 +370,7 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
         width="fit"
       >
         <MapLegendSection>
-          {miniAppLegend(manifest, hidden).map((layer) => (
+          {miniAppLegend(manifest, hidden, sourceRatings).map((layer) => (
             <LegendItem
               key={layer.id}
               label={layer.label}
@@ -255,7 +404,15 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
             onCheckedChange={setLabels}
           />
         )}
-        {hasHiking && (
+        {canChoose && (
+          <CheckboxField
+            className="mt-1"
+            label="Use hiking estimates"
+            checked={!sourceRatings}
+            onCheckedChange={setEstimates}
+          />
+        )}
+        {hasHiking && !sourceRatings && (
           <details className="mt-2 border-t pt-2 text-xs">
             <summary className="cursor-pointer font-medium">Est. hiking effort</summary>
             <MapLegendSection>
@@ -265,7 +422,7 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
             </MapLegendSection>
           </details>
         )}
-        {palette.length > 0 && (
+        {palette.length > 0 && (!canChoose || sourceRatings) && (
           <details className="mt-2 border-t pt-2 text-xs">
             <summary className="cursor-pointer font-medium">{hasHiking ? 'Source ratings' : 'Difficulty'}</summary>
             <MapLegendSection>
@@ -284,12 +441,16 @@ function PackageLayers({ app, hidden, setHidden, pick, setSelection, hiking }: L
           closeButton
           onClose={() => setSelection(undefined)}
         >
-          <div className="max-h-[40dvh] max-w-[min(15rem,70vw)] space-y-1 overflow-y-auto break-words pr-4">
-            <strong>{pick.name}</strong>
-            <p className="text-xs">{miniMapRowDetails({ ...pick, source: '', quality: '' })}</p>
-            {pick.source && <p className="text-xs text-muted-foreground">Source · {pick.source}</p>}
-            {pick.quality && <p className="text-xs">Quality · {pick.quality}</p>}
-          </div>
+          {isParking(manifest.layers.find((l) => l.id === pick.layer)) ? (
+            <ParkingDetails key={mapPickKey(pick)} row={pick} />
+          ) : (
+            <div className="max-h-[40dvh] max-w-[min(15rem,70vw)] space-y-1 overflow-y-auto break-words pr-4">
+              <strong>{pick.name}</strong>
+              <p className="text-xs">{miniMapRowDetails({ ...pick, source: '', quality: '' }, sourceRatings)}</p>
+              {pick.source && <p className="text-xs text-muted-foreground">Source · {pick.source}</p>}
+              {pick.quality && <p className="text-xs">Quality · {pick.quality}</p>}
+            </div>
+          )}
         </MapPopup>
       )}
       {zoomIn && !failed && (
@@ -346,6 +507,7 @@ export function PackageMap({
   const host = useRef<HTMLDivElement>(null)
   const [hidden, setHidden] = useState(() => initialHidden(manifest))
   const [selection, setSelection] = useState<MapSelection<Pick>>()
+  const mobile = useIsMobile()
   const pick = selection?.items[selection.index]
   function select(row: MiniMapRow) {
     stopLocating.current()
@@ -393,7 +555,32 @@ export function PackageMap({
   }, [pick, terrain, request, app.tiles])
   const hiking = useMemo(() => terrainGroups(app.hiking, terrain), [app.hiking, terrain])
   const shown = useMemo(() => pick && withTerrain(pick, terrain), [pick, terrain])
-  const { table, controls } = usePackageFeatures({ app, hidden, selected: pick?.id, select, host, terrain })
+  const getTiles = useMemo(() => () => app.tiles, [app.tiles])
+  const { controller, trace } = useTrailCursor(shown, !!selection?.reversed, getTiles, (bounds) => {
+    // Preserve a crossing under the finger for repeated taps.
+    const instance = map.current
+    if (!instance || (selection?.items.length ?? 0) > 1) return
+    const canvas = instance.getCanvas()
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight
+    const side = Math.min(84, Math.floor(width * 0.22))
+    const top = Math.min(98, Math.floor(height * 0.26))
+    const bottom = mobile ? Math.round(Math.min(height * 0.66, window.innerHeight * 0.45 + 28)) : 52
+    const right = side + (mobile ? 0 : Math.min(384, Math.floor(width * 0.56)))
+    if (width - side - right < 60 || height - bottom - top < 50) return
+    instance.fitBounds(bounds, { padding: { top, bottom, left: side, right }, duration: 320, maxZoom: 17 })
+  })
+  const [estimates, setEstimates] = useState(false)
+  const sourceRatings = canChooseRatings(manifest, hiking) && !estimates
+  const { table, controls } = usePackageFeatures({
+    app,
+    hidden,
+    selected: pick?.id,
+    select,
+    host,
+    terrain,
+    sourceRatings,
+  })
   // Opening someone else's ZIP never requests a new permission. Show the full map
   // immediately, and abandon initial positioning on a gesture, fit or unmount.
   function locateOnOpen(instance: MapRef) {
@@ -541,6 +728,8 @@ export function PackageMap({
             <MapScaleBar />
             <MapTableBridge table={table} />
             <PackageLayers
+              sourceRatings={sourceRatings}
+              setEstimates={setEstimates}
               app={app}
               hidden={hidden}
               setHidden={setHidden}
@@ -548,6 +737,19 @@ export function PackageMap({
               setSelection={setSelection}
               hiking={hiking}
             />
+            {trace && shown && (
+              <TrailMarkers
+                trace={trace}
+                controller={controller}
+                color={
+                  miniMapRowColour(
+                    manifest.layers.find((l) => l.id === shown.layer),
+                    shown,
+                    sourceRatings,
+                  ) ?? '#145aca'
+                }
+              />
+            )}
             {position && (
               <MapMarker longitude={position[0]} latitude={position[1]}>
                 <MarkerContent>
@@ -564,6 +766,7 @@ export function PackageMap({
       </div>
       {shown?.trail && (
         <TrailSheet
+          onScrub={controller.move}
           chooser={trailChooser(selection, manifest, hidden, setSelection)}
           routeKey={mapPickKey(shown)}
           reversed={!!selection?.reversed}
@@ -571,6 +774,7 @@ export function PackageMap({
           estimating={lookup.waiting}
           row={{
             ...shown,
+            sourceRatings,
             trail: shown.trail,
             ratingColor: miniMapRatingColour(
               manifest.layers.find((layer) => layer.id === shown.layer),

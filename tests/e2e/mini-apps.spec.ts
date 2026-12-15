@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8, strToU8 } from 'fflate'
+import { storedZipParts } from '../../src/lib/storedZip'
 
 const fixture = 'tests/fixtures/example.pgmaps.zip'
 const link = 'https://packages.example.org/trails.zip'
@@ -11,6 +13,98 @@ test.beforeEach(async ({ page }) => {
       ? route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: 'base', type: 'background' }] } })
       : route.abort(),
   )
+})
+
+async function mapRevision(revision: number, source = fixture) {
+  const files = unzipSync(await readFile(source))
+  const manifest = JSON.parse(strFromU8(files['manifest.json']))
+  files['manifest.json'] = strToU8(JSON.stringify({ ...manifest, revision }))
+  return {
+    name: 'renamed.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.concat(storedZipParts(files, 1000000, 'Too large')),
+  }
+}
+
+test('reviews a link against a local ZIP, updates in place and protects newer or identical copies', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const original = await mapRevision(1)
+  const next = await mapRevision(2, 'tests/fixtures/indexed.pgmaps.zip')
+  let downloads = 0
+  await page.route(link, (route) => {
+    downloads++
+    return route.fulfill({ body: next.buffer, headers: { 'access-control-allow-origin': '*' } })
+  })
+  await page.goto('/mini-maps')
+  const upload = page.getByLabel('Mini map ZIP files')
+  const back = page.getByRole('button', { name: 'Back to Mini maps' })
+  const saved = page.getByRole('button', { name: /^Trail sample/ })
+  const dialog = page.getByRole('dialog')
+  const openLink = page.getByRole('button', { name: 'Open link' })
+  await upload.setInputFiles(original)
+  await back.click()
+  await page.getByRole('button', { name: /Make default.*Trail sample/ }).click()
+  await page.getByLabel('Package link').fill(link)
+  await openLink.click()
+  await expect(dialog).toContainText('Revision 1 · Default')
+  await expect(dialog).toContainText('Revision 2')
+  await expect(dialog).toContainText('Added search and table')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(saved).toContainText('Rev. 1')
+  await openLink.click()
+  await dialog.getByRole('button', { name: 'Update existing' }).click()
+  await expect(page.getByRole('button', { name: 'Search this map' })).toBeVisible()
+  await back.click()
+  await page.reload()
+  await expect(saved).toHaveCount(1)
+  await expect(saved).toContainText('Rev. 2')
+  await expect(page.getByRole('button', { name: /Clear default.*Trail sample/ })).toBeVisible()
+  await upload.setInputFiles(original)
+  await expect(dialog).toContainText('You have a newer map')
+  await expect(dialog.getByRole('button', { name: /Update|Replace/ })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Keep both' }).click()
+  await back.click()
+  await expect(saved).toHaveCount(2)
+  await upload.setInputFiles(next)
+  await expect(dialog).toContainText('Already saved')
+  await expect(dialog.getByRole('button', { name: 'Keep both' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Open saved map' }).click()
+  await back.click()
+  await expect(saved).toHaveCount(2)
+  await upload.setInputFiles(await mapRevision(3))
+  await dialog.getByRole('button', { name: /Copy .*Revision 1/ }).click()
+  await dialog.getByRole('button', { name: 'Update existing' }).click()
+  await back.click()
+  await expect(saved).toHaveCount(2)
+  await expect(saved.filter({ hasText: 'Rev. 3' })).toHaveCount(1)
+  await expect(saved.filter({ hasText: 'Rev. 2' })).toHaveCount(1)
+  expect(downloads).toBe(2)
+})
+
+test('a second tab cannot replace a map that changed during review', async ({ page, context }) => {
+  test.setTimeout(60000)
+  await page.goto('/mini-maps')
+  const upload = page.getByLabel('Mini map ZIP files')
+  const back = page.getByRole('button', { name: 'Back to Mini maps' })
+  await upload.setInputFiles(await mapRevision(1))
+  await back.click()
+  await upload.setInputFiles(await mapRevision(2))
+  const confirm = page.getByRole('button', { name: 'Update existing' })
+  await expect(confirm).toBeVisible()
+  const other = await context.newPage()
+  await other.route(/^https:\/\//, (route) => route.abort())
+  await other.goto('/mini-maps')
+  await other.getByLabel('Mini map ZIP files').setInputFiles(await mapRevision(3))
+  await other.getByRole('button', { name: 'Update existing' }).click()
+  await expect(other.getByRole('button', { name: 'Back to Mini maps' })).toBeVisible()
+  await confirm.click()
+  await expect(page.getByText(/Saved map changed/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: /^Trail sample/ })).toContainText('Rev. 3')
 })
 
 test('switch the map from its title and keep the library and search separate', async ({ page }) => {
@@ -104,7 +198,10 @@ test('a shared link waits for confirmation on a phone and offers the same legend
     })
   })
   await page.goto('/mini-apps/?url=' + encodeURIComponent(link))
-  await expect(page.getByLabel('Package link')).toHaveValue(link)
+  await expect(page.getByRole('dialog', { name: 'Import mini map?' })).toBeVisible()
+  await expect(page.getByText('trails.zip')).toBeVisible()
+  await expect(page.getByLabel('Package link')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Open link' })).toHaveCount(0)
   await expect(page.getByText('packages.example.org')).toBeVisible()
   const canonical = new URL('/mini-maps?url=' + encodeURIComponent(link), page.url()).href
   await expect(page).toHaveURL(canonical)
@@ -115,7 +212,7 @@ test('a shared link waits for confirmation on a phone and offers the same legend
     'pgmaps-field-dev://mini-map?url=' + encodeURIComponent(link),
   )
   expect(downloads).toBe(0)
-  await page.getByRole('button', { name: 'Open link' }).click()
+  await page.getByRole('button', { name: 'Import map' }).click()
   await expect(page.getByRole('heading', { name: 'Trail sample' })).toBeVisible()
   await page.getByRole('button', { name: 'Legend', exact: true }).click()
   const bikes = page.getByRole('button', { name: /Cycling trails 1/ })
@@ -125,6 +222,49 @@ test('a shared link waits for confirmation on a phone and offers the same legend
   await expect(page.getByRole('button', { name: 'Map layers and appearance' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Map scale/ })).toBeVisible()
   expect(downloads).toBe(1)
+})
+
+test('an incoming package offers to compare a saved map and only fetches on confirmation', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const shared = '/mini-maps?url=' + encodeURIComponent(link) + '&id=trail-sample'
+  const next = await mapRevision(2)
+  let downloads = 0
+  await page.route(link, (route) => {
+    downloads++
+    return route.fulfill({ body: next.buffer, headers: { 'access-control-allow-origin': '*' } })
+  })
+  await page.goto('/mini-maps')
+  await page.getByLabel('Mini map ZIP files').setInputFiles(await mapRevision(1))
+  await page.getByRole('button', { name: 'Back to Mini maps' }).click()
+  await page.goto(shared)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Update mini map?')
+  await expect(dialog).toContainText('Trail sample')
+  await expect(dialog.getByRole('link', { name: 'Open in Field' })).toHaveAttribute(
+    'href',
+    'pgmaps-field-dev://mini-map?url=' + encodeURIComponent(link) + '&id=trail-sample',
+  )
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByLabel('Package link')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Open link' })).toHaveCount(0)
+  expect(downloads).toBe(0)
+  await page.goto(shared)
+  await dialog.getByRole('button', { name: 'Check for update' }).click()
+  await expect(dialog).toContainText('Revision 2')
+  await dialog.getByRole('button', { name: 'Update existing' }).click()
+  await page.getByRole('button', { name: 'Back to Mini maps' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Trail sample/ })).toContainText('Rev. 2')
+  expect(downloads).toBe(1)
+  await page.goto(shared.replace('id=trail-sample', 'id=other-map'))
+  await dialog.getByRole('button', { name: 'Import map' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('does not match')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /^Trail sample/ })).toHaveCount(1)
+  await page.getByLabel('Package link').fill(link)
+  await expect(page.getByRole('button', { name: 'Open link' })).toBeVisible()
+  expect(downloads).toBe(2)
 })
 
 test('invalid ZIPs, unsafe links and unavailable downloads do not enter the library', async ({ page }) => {
@@ -243,7 +383,21 @@ test('a trail tap keeps its profile offline, then retries weather for that trail
   }).toPass({ timeout: 15000 })
   await expect(sheet).toContainText('Forecast unavailable')
   const slider = sheet.getByRole('slider')
+  const start = page.getByRole('img', { name: 'Trail start', exact: true })
+  const finish = page.getByRole('img', { name: 'Trail finish', exact: true })
+  const position = page.getByRole('img', { name: 'Trail profile position' })
+  await expect(start).toBeVisible()
+  await expect(finish).toBeVisible()
+  const atMarker = async (marker: typeof start) => {
+    const a = await marker.boundingBox()
+    const b = await position.boundingBox()
+    if (!a || !b) return false
+    return Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) < 3
+  }
+  await slider.press('Home')
+  await expect.poll(() => atMarker(start)).toBe(true)
   await slider.press('End')
+  await expect.poll(() => atMarker(finish)).toBe(true)
   await expect(slider).toHaveAttribute('aria-valuetext', '700 m · 808 m elevation')
   await page.route('https://api.open-meteo.com/**', (route) =>
     route.fulfill({
@@ -266,10 +420,12 @@ test('a trail tap keeps its profile offline, then retries weather for that trail
   await expect(climbValue).toHaveText('10 m')
   await reverse.click()
   await expect(reverse).toHaveAttribute('aria-pressed', 'true')
+  await expect(position).toHaveCount(0)
   await expect(climbValue).toHaveText('3 m')
   await expect(sheet).toContainText('-1%')
   await slider.press('End')
   await expect(slider).toHaveAttribute('aria-valuetext', '700 m · 801 m elevation')
+  await expect.poll(() => atMarker(finish)).toBe(true)
   await reverse.click()
   await expect(climbValue).toHaveText('10 m')
   await expect(sheet.getByText(/^(Tags|Source|Geometry|Activities|Details)$/)).toHaveCount(0)
@@ -291,6 +447,9 @@ test('a trail tap keeps its profile offline, then retries weather for that trail
   await expect(popover).toBeHidden()
   await expect(sheet).toBeVisible()
   await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(start).toHaveCount(0)
+  await expect(finish).toHaveCount(0)
+  await expect(position).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Search this map' }).click()
   await page.getByRole('combobox', { name: 'Search this map' }).fill('ridge profile')

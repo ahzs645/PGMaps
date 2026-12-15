@@ -8,7 +8,7 @@ import { mapApp } from '@/lib/mapApps/catalogue'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { Supporting } from '../components/native/Supporting'
 import type { Workspace } from '../maps/useMapWorkspace'
-import { sizeLabel, type Area } from './area'
+import { firstZoom, offlineBasemap, sizeLabel, type Area } from './area'
 import { DownloadAction, TransferStatus, type DownloadActionProps } from './DownloadPanels'
 import { availableSpace, downloadFiles, readArea } from './files'
 import { useUpdateChecks } from './useUpdateChecks'
@@ -143,12 +143,15 @@ export function useDownloadPages(w: Workspace) {
   if (area) {
     const a = area
     const item = freshness(a, now)
+    const backgrounds = a.tiles ? [] : areas.filter((entry) => entry.tiles && downloadFiles(entry))
+    const automatic = !a.tiles && offlineBasemap({ ...a, basemapId: undefined }, backgrounds)
     const checked = checks.get(a.id)
     detail = (
       <>
         <FieldGroup.Section title={mapApp(a.mode).title}>
           <Text textStyle={{ fontSize: 19, fontWeight: '600' }}>{a.name}</Text>
           <Text>{contents(a) + ' · ' + sizeLabel(a.bytes)}</Text>
+          {!a.tiles && a.coverage ? <Text>{a.coverage}</Text> : null}
           <Text>{'Downloaded ' + new Date(a.savedAt).toLocaleString()}</Text>
           {files ? (
             <ListItem
@@ -179,11 +182,33 @@ export function useDownloadPages(w: Workspace) {
         </FieldGroup.Section>
         {a.tiles ? (
           <FieldGroup.Section title="Street basemap">
-            <Text>{(a.coverage ?? 'Map view') + (a.detail ? ' · Zoom 6–' + a.detail : '')}</Text>
+            <Text>
+              {(a.coverage ?? 'Map view') + (a.detail ? ' · Zoom ' + firstZoom(a.detail) + '–' + a.detail : '')}
+            </Text>
             <Text>{'Saved edition · ' + (a.basemapVersion ?? 'Unknown')}</Text>
             {checked?.basemap?.edition ? <Text>{'Published edition · ' + checked.basemap.edition}</Text> : null}
           </FieldGroup.Section>
-        ) : null}
+        ) : (
+          <FieldGroup.Section title="Offline basemap">
+            {backgrounds.length ? (
+              <Picker
+                accessibilityLabel="Offline basemap"
+                selectedValue={a.basemapId ?? 'auto'}
+                onValueChange={(id: string) => void w.downloads.chooseBasemap(a, id === 'auto' ? undefined : id)}
+              >
+                <Picker.Item label={'Automatic · ' + (automatic ? automatic.name : 'Plain background')} value="auto" />
+                <Picker.Item label="Plain background" value="none" />
+                {backgrounds.map((b) => (
+                  <Picker.Item key={b.id} label={b.name} value={b.id} />
+                ))}
+              </Picker>
+            ) : null}
+            <ListItem onPress={() => w.prepareMap('explorer', true)}>Download basemap</ListItem>
+            <FieldGroup.SectionFooter>
+              <Text>Reuse a saved basemap across downloads. Streets appear only inside its coverage.</Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+        )}
         <FieldGroup.Section title={a.records ? 'Data freshness' : 'Basemap updates'}>
           {batch && !offline ? (
             <>

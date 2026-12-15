@@ -2,7 +2,7 @@ import { Gunzip, strFromU8 } from 'fflate'
 import { PMTILES_HEADER_BYTES, readPmtilesHeader, validBounds } from '../fieldNotes/streetTiles'
 import { crc, storedDirectory } from '../storedZip'
 import { indexReader, maxIndexBytes, maxIndexLine, type HikingGroups } from './miniMapIndex'
-import { miniMapColour } from './miniMapStyle'
+import { miniMapColour, restoreTrailPalette, trailOpacity, trailWidth } from './miniMapStyle'
 import { hikingScale, tileTrailDetails } from './trailDetails'
 import type { MapBounds } from './places'
 
@@ -21,6 +21,7 @@ export interface MiniAppLayer {
 export interface MiniAppManifest {
   format: 'pgmaps-minimap-v1' | 'pgmaps-minimap-v2'
   id: string
+  revision?: number
   title: string
   description: string
   attribution: string
@@ -66,15 +67,22 @@ function text(value: unknown, max = 128) {
   )
   return value.trim()
 }
+export function validMiniMapId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+}
 function slug(value: unknown) {
-  check(
-    typeof value === 'string' && value.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value),
-    'Use lowercase letters, numbers and hyphens for mini map and layer IDs.',
-  )
+  check(validMiniMapId(value), 'Use lowercase letters, numbers and hyphens for mini map and layer IDs.')
   return value
 }
 export function parseMiniAppManifest(input: unknown): MiniAppManifest {
-  fields(input, ['format', 'id', 'title', 'description', 'attribution', 'bounds', 'layers'])
+  const keys = ['format', 'id', 'title', 'description', 'attribution', 'bounds', 'layers']
+  if (input && typeof input === 'object' && 'revision' in input) keys.push('revision')
+  fields(input, keys)
+  const revision = input.revision
+  check(
+    revision === undefined || (typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0),
+    'Invalid mini map revision.',
+  )
   const indexed = input.format === 'pgmaps-minimap-v2'
   check(
     indexed || input.format === 'pgmaps-minimap-v1' || input.format === 'pgmaps-miniapp-v1',
@@ -87,6 +95,7 @@ export function parseMiniAppManifest(input: unknown): MiniAppManifest {
     'A mini map needs 1 to 32 layers.',
   )
   const ids = new Set<string>()
+  const packageId = slug(input.id)
   const swatches = new Map<string, string>()
   const layers = input.layers.map((item: unknown): MiniAppLayer => {
     const keys = ['id', 'label', 'color', 'geometry', 'count', 'visible']
@@ -135,6 +144,7 @@ export function parseMiniAppManifest(input: unknown): MiniAppManifest {
         return { label, color }
       })
     }
+    restoreTrailPalette(packageId, layer)
     return layer
   })
   check(
@@ -143,7 +153,8 @@ export function parseMiniAppManifest(input: unknown): MiniAppManifest {
   )
   return {
     format: indexed ? 'pgmaps-minimap-v2' : 'pgmaps-minimap-v1',
-    id: slug(input.id),
+    id: packageId,
+    ...(revision === undefined ? {} : { revision }),
     title: text(input.title),
     description: text(input.description, 2000),
     attribution: text(input.attribution, 2000),
@@ -152,7 +163,7 @@ export function parseMiniAppManifest(input: unknown): MiniAppManifest {
   }
 }
 
-export function miniAppUrl(raw: string, allowLocalhost = false): string {
+export function miniAppUrl(raw: string, allowLocalhost = false, developmentOrigin?: string): string {
   const value = raw.trim()
   const message = 'Enter a direct HTTPS link to a mini map ZIP.'
   check(/^https?:\/\/[^/]/i.test(value) && !/[\s\\]/.test(value), message)
@@ -162,7 +173,10 @@ export function miniAppUrl(raw: string, allowLocalhost = false): string {
   } catch {
     throw Error(message)
   }
-  const local = allowLocalhost && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  const local =
+    allowLocalhost &&
+    (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      (developmentOrigin && url.origin === developmentOrigin && url.pathname.endsWith('.pgmaps.zip')))
   check(
     url.hostname &&
       !url.username &&
@@ -183,12 +197,16 @@ function json(bytes: Uint8Array): unknown {
 
 function metadata(bytes: Uint8Array, compressed: boolean) {
   if (!compressed) return json(bytes)
+  return json(boundedGunzip(bytes, 2 * 1024 * 1024, 'Map metadata exceeds 2 MiB.'))
+}
+
+export function boundedGunzip(bytes: Uint8Array, limit: number, message: string) {
   // Feed small slices so a highly compressed block cannot allocate an unbounded output.
   const blocks: Uint8Array[] = []
   let size = 0
   const gunzip = new Gunzip((chunk) => {
     size += chunk.length
-    check(size <= 2 * 1024 * 1024, 'Map metadata exceeds 2 MiB.')
+    check(size <= limit, message)
     blocks.push(chunk)
   })
   for (let i = 0; i < bytes.length; i += 1024) gunzip.push(bytes.subarray(i, i + 1024), i + 1024 >= bytes.length)
@@ -198,16 +216,11 @@ function metadata(bytes: Uint8Array, compressed: boolean) {
     data.set(block, pos)
     pos += block.length
   }
-  return json(data)
+  return data
 }
 
-/** Read only the known entries for this package version. A native caller can stream into a temporary file.
- * Commit it only once the entire archive has passed validation, including every CRC. */
-export async function readMiniApp(
-  source: MiniAppSource,
-  onTileChunk?: (chunk: Uint8Array) => void | Promise<void>,
-  onIndexChunk?: (chunk: Uint8Array) => void | Promise<void>,
-): Promise<OpenMiniApp> {
+/** Read a saved ZIP's identity without loading its tiles or search index. */
+export async function miniMapDirectory(source: MiniAppSource) {
   check(
     Number.isSafeInteger(source.size) && source.size > 22 && source.size <= MAX_MINI_APP_BYTES,
     'Choose a mini map ZIP up to 200 MiB.',
@@ -236,6 +249,17 @@ export async function readMiniApp(
     next.value.size === (indexed ? 3 : 2) && (!indexed || (index && index.end - index.start <= maxIndexBytes)),
     'Incorrect files for this mini map version.',
   )
+  return { manifest, map, index, read }
+}
+
+/** Read only the known entries for this package version. A native caller can stream into a temporary file.
+ * Commit it only once the entire archive has passed validation, including every CRC. */
+export async function readMiniApp(
+  source: MiniAppSource,
+  onTileChunk?: (chunk: Uint8Array) => void | Promise<void>,
+  onIndexChunk?: (chunk: Uint8Array) => void | Promise<void>,
+): Promise<OpenMiniApp> {
+  const { manifest, map, index, read } = await miniMapDirectory(source)
   const offset = map.start,
     length = map.end - offset
   const header = await read(offset, PMTILES_HEADER_BYTES)
@@ -310,19 +334,20 @@ export function initialHidden(manifest: MiniAppManifest) {
 export function toggleMiniAppLayer(hidden: readonly string[], id: string) {
   return hidden.includes(id) ? hidden.filter((other) => other !== id) : [...hidden, id]
 }
-export function miniAppLegend(manifest: MiniAppManifest, hidden: readonly string[]) {
+export function miniAppLegend(manifest: MiniAppManifest, hidden: readonly string[], sourceRatings = false) {
   return manifest.layers.map((layer) => ({
     ...layer,
-    swatches: layer.hiking ? hikingScale : layer.palette,
+    swatches: layer.hiking && !sourceRatings ? hikingScale : layer.palette,
     hidden: hidden.includes(layer.id),
   }))
 }
-export function miniAppPaint(layer: MiniAppLayer, hiking?: HikingGroups) {
+export function miniAppPaint(layer: MiniAppLayer, hiking?: HikingGroups, sourceRatings = false) {
+  const trail = layer.hiking || !!layer.palette?.length
   if (layer.geometry === 'line')
     return {
-      'line-color': miniMapColour(layer, hiking),
-      'line-width': 2.5,
-      'line-opacity': layer.palette ? 1 : 0.9,
+      'line-color': miniMapColour(layer, hiking, sourceRatings),
+      'line-width': trail ? trailWidth : 2.5,
+      'line-opacity': trail ? trailOpacity : 0.9,
       ...(layer.dashed ? { 'line-dasharray': [3, 2] } : {}),
     }
   if (layer.geometry === 'point')

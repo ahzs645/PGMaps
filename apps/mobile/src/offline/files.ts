@@ -107,7 +107,7 @@ export async function writeArea(
       id,
       name,
       mode: selection.mode,
-      coverage: request.zoom ? selection.coverage?.slice(0, 160) : undefined,
+      coverage: selection.coverage?.slice(0, 160),
       detail: request.zoom,
       camera: selection.camera,
       bounds: selection.bounds,

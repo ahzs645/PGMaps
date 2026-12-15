@@ -589,10 +589,6 @@ def build(source, output_dir, edition, tmp, supplement=None, dem_cache=None, fet
             if key not in ("starts", "fsr", "fsr-review"):
                 style = styles.setdefault(key, {})
                 style["hiking"] = True
-                palette_items = style.pop("palette", [])
-                lifts = [item for item in palette_items if item["label"] == "Chair lift"]
-                if lifts and key == "trailforks-overview":
-                    style["palette"] = lifts
     uri = (source / "data/trails_deduped.gpkg").resolve().as_uri() + "?mode=ro&immutable=1"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.execute("PRAGMA trusted_schema=OFF")

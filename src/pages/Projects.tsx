@@ -1,5 +1,6 @@
 import { ProjectFolderCard, ProjectFolderRow } from '@/components/projects/ProjectFolderEntries'
 import {
+  FEATURED_PROJECT_ORDER,
   collectionMembers,
   projectCatalogDestination,
   getCollectionForProject,
@@ -73,32 +74,6 @@ const FILTER_OPTIONS: Array<{ value: CatalogFilter; label: string }> = [
   { value: 'index-preset', label: 'Index presets' },
   { value: 'research-pack', label: 'Research packs' },
 ]
-
-const FEATURED_PROJECT_SLUGS = [
-  'flight-paths',
-  'prince-george-census',
-  'canada-administrative-divisions',
-  'echoscreen-climate-health',
-  'score-preset-pedestrian-network-study-mi',
-  'where-is-north-bc',
-  'nechako-watershed-research-portal',
-  'roadless-areas-bc-ecoregions',
-  'bc-big-tree-registry',
-  'inaturalist-species-at-risk-bc',
-  'inaturalist-species-at-risk-live-bc',
-  'air-quality-bylaws-bc',
-  'fine-particulate-matter-bc',
-  'ground-level-ozone-bc',
-  'nitrogen-dioxide-bc',
-  'sulphur-dioxide-bc',
-  'lidarbc-data-availability',
-  'bc-population-distribution',
-  'grizzly-bear-conservation-bc',
-  'invasive-species-bc',
-  'municipal-solid-waste-bc',
-] as const
-
-const FEATURED_PROJECT_ORDER = new Map<string, number>(FEATURED_PROJECT_SLUGS.map((slug, index) => [slug, index]))
 
 function accentClass(project: ProjectPackage): string {
   return THEME_ACCENT[project.theme]

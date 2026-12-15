@@ -140,6 +140,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const [project, setProject] = useState(newAssets)
   const [busy, setBusy] = useState(false)
   const [miniApps, setMiniApps] = useState<MiniMapRequest>()
+  const [miniMapIdle, setMiniMapIdle] = useState(false)
   const theme = useTheme()
   const dark = usesDarkMap(state?.mapAppearance, theme.dark)
 
@@ -195,20 +196,21 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     workspace.openShared(camera)
   }
   const inbox = useInbox(
-    !!state &&
-      !miniApps &&
-      (!sheet || sheet === 'observations') &&
-      !busy &&
-      !target &&
-      !draft &&
-      !placing &&
-      (!workspace.panel || workspace.tabPage) &&
-      !library.importing &&
-      !workspace.downloads.progress,
+    miniApps
+      ? !miniApps.url && miniMapIdle && 'mini-map'
+      : !!state &&
+          (!sheet || sheet === 'observations') &&
+          !busy &&
+          !target &&
+          !draft &&
+          !placing &&
+          (!workspace.panel || workspace.tabPage) &&
+          !library.importing &&
+          !workspace.downloads.progress,
     sheet === 'observations',
     async (item) => {
       if (!state) return
-      if (item.kind === 'mini-app') return setMiniApps({ url: item.url })
+      if (item.kind === 'mini-app') return setMiniApps({ url: item.url, packageId: item.packageId })
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination.id, item.destination.camera)
       if (item.kind !== 'notes') return reviewField(item, update, showShared)
@@ -235,7 +237,10 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
 
   const mapStyle = useMemo(() => {
     if (projectMap) return { ...projectMapStyle(projectMap, dark), fixed: projectMap.kind === 'pdf' }
-    if (workspace.offline) return { style: areaStyle(workspace.offline, dark), labels: !!workspace.offline.tiles }
+    if (workspace.offline) {
+      const base = workspace.downloads.basemap
+      return { style: areaStyle(base ?? workspace.offline, dark), labels: !!base }
+    }
     if (inField && library.style) return { style: library.style, labels: false, fixed: true }
     if (state?.basemap.kind === 'pmtiles') {
       const chosen = state.basemap
@@ -253,7 +258,17 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       imagery: base !== 'streets',
       dark: base === 'streets' ? dark : base !== 'terrain',
     }
-  }, [projectMap, state?.baseLayer, state?.basemap, state?.basemaps, workspace.offline, dark, inField, library.style])
+  }, [
+    projectMap,
+    state?.baseLayer,
+    state?.basemap,
+    state?.basemaps,
+    workspace.offline,
+    workspace.downloads.basemap,
+    dark,
+    inField,
+    library.style,
+  ])
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true)
@@ -493,7 +508,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   ) : null
   const miniViewer = selectedMap ? (
     <MiniAppViewer
-      key={selectedMap.key}
+      key={selectedMap.uri}
       fitRef={miniCamera}
       measurements={measurements}
       measureMenu={measureMenu}
@@ -999,6 +1014,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       {miniApps ? (
         <MiniApps
           url={miniApps.url}
+          packageId={miniApps.packageId}
+          onIdle={setMiniMapIdle}
           rows={miniMaps.rows}
           setRows={miniMaps.setRows}
           defaultKey={miniMaps.defaultKey}

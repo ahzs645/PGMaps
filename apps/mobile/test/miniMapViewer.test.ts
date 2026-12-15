@@ -1,4 +1,4 @@
-import { createElement, type ComponentProps, type ReactNode } from 'react'
+import { Children, cloneElement, createElement, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -34,6 +34,7 @@ vi.mock('expo-symbols', () => ({ SymbolView: mock.nil }))
 vi.mock('@expo/ui', () => ({
   Host: mock.wrapper,
   Row: mock.wrapper,
+  Spacer: mock.nil,
   FieldGroup: { Section: mock.wrapper, SectionFooter: mock.wrapper },
   Text: mock.wrapper,
   ListItem: mock.nil,
@@ -68,7 +69,12 @@ vi.mock('../src/miniapps/TrailSheet', () => ({ TrailSheet: mock.nil }))
 vi.mock('@maplibre/maplibre-react-native', () => {
   function source(props: Container & { id: string; onPress?: unknown; data?: GeoJSON.FeatureCollection }) {
     mock.sources.set(props.id, props)
-    return props.children
+    // MapLibre 11 removes empty direct children, then clones every layer
+    // React visits, including entries inside nested arrays.
+    const children = Array.isArray(props.children) ? props.children : [props.children]
+    return Children.map(children.filter(Boolean), (child) =>
+      cloneElement(child as ReactElement<{ source: string }>, { source: props.id }),
+    )
   }
   return {
     Map: (props: Container & { onPress: typeof mock.tap; ref: { current: unknown } }) => {
@@ -77,6 +83,7 @@ vi.mock('@maplibre/maplibre-react-native', () => {
       return props.children
     },
     Camera: mock.nil,
+    Images: mock.nil,
     VectorSource: source,
     GeoJSONSource: source,
     Layer: (p: { id: string; paint?: Record<string, unknown> }) => {
@@ -86,10 +93,26 @@ vi.mock('@maplibre/maplibre-react-native', () => {
   }
 })
 
-async function render(kind?: 'polygon' | 'line', multiple = false) {
+async function render(kind?: 'polygon' | 'line', multiple = false, rated = false, parking = false) {
   const data = readFileSync(new URL('../../../tests/fixtures/indexed.pgmaps.zip', import.meta.url))
   const { manifest } = await readMiniApp({ size: data.length, read: (start, n) => data.subarray(start, start + n) })
   manifest.layers[0].visible = false
+  if (parking)
+    manifest.layers.push({
+      id: 'parking',
+      label: 'Parking',
+      geometry: 'point',
+      color: '#159FD5',
+      visible: true,
+      count: 1,
+    })
+  if (rated) {
+    manifest.layers[1].hiking = true
+    manifest.layers[1].palette = [
+      { label: 'Intermediate', color: '#148CF0' },
+      { label: 'Very difficult', color: '#000000' },
+    ]
+  }
   mock.layers.clear()
   mock.sources.clear()
   mock.press.mockClear()
@@ -130,6 +153,18 @@ async function render(kind?: 'polygon' | 'line', multiple = false) {
   return renderToStaticMarkup(createElement(MiniAppViewer, props))
 }
 
+it('renders parking alongside rated trails without cloning an empty edge layer', async () => {
+  await render(undefined, false, true, true)
+  expect(mock.layers.get('edge:bikes')).toMatchObject({ source: 'mini-app', type: 'line' })
+  expect(mock.layers.has('edge:parking')).toBe(false)
+  expect(mock.layers.get('mini-parking')).toMatchObject({
+    source: 'mini-app',
+    type: 'symbol',
+    minzoom: 10,
+    layout: { 'icon-image': 'pgmaps-parking', visibility: 'visible' },
+  })
+})
+
 it('offers the other saved maps in the title and switches with the current native camera', async () => {
   await render()
   expect(mock.menu).not.toHaveBeenCalled()
@@ -166,6 +201,18 @@ it('composes the Explorer controls, matching label colours and layer visibility 
   )
   expect(mock.sources.get('mini-app')?.onPress).toBeTypeOf('function')
 })
+it('starts a rated trail map in source colours with a zoom-aware stroke and a readable black line', async () => {
+  const view = await render(undefined, true, true)
+  expect(view).toContain('Use hiking estimates')
+  expect(view).toContain('Source ratings')
+  const paint = mock.layers.get('mini-bikes')?.paint
+  expect(paint?.['line-color']).toContain('#148CF0')
+  expect(paint?.['line-color']).not.toContain('case')
+  expect(paint?.['line-width']).toContainEqual(['zoom'])
+  expect(mock.layers.get('label:bikes')?.paint?.['text-color']).toEqual(paint?.['line-color'])
+  expect(mock.layers.get('edge:bikes')?.layout?.visibility).toBe('visible')
+})
+
 it.each(['line', 'polygon'] as const)(
   'routes taps to the shared %s sketch without opening trail details',
   async (kind) => {

@@ -1,3 +1,4 @@
+import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
 import NativeEditorialStory from '@/maps/project-story/editorial/NativeEditorialStory'
 import {
   BookOpen,
@@ -108,23 +109,6 @@ function FactorsSection({ model, hostRef }: { model: string; hostRef: (element: 
 
 const HEALTH_AUTHORITY_BOUNDARIES_URL = withBase('/data/boundaries/BCMoH/simplified/health_authorities.json')
 const NORTHERN_HEALTH_FILTER = ['==', ['get', 'HLTH_AUTHORITY_NAME'], 'Northern']
-
-function buildPortalWmsTileUrl(portal: ProjectPortalMapDef, layerName: string, mapPath?: string) {
-  return [
-    `${portal.endpoint}?MAP=${encodeURIComponent(mapPath ?? portal.defaultMapPath)}`,
-    'SERVICE=WMS',
-    'VERSION=1.1.1',
-    'REQUEST=GetMap',
-    `LAYERS=${encodeURIComponent(layerName)}`,
-    'STYLES=',
-    'FORMAT=image/png',
-    'TRANSPARENT=TRUE',
-    'SRS=EPSG:3857',
-    'WIDTH=256',
-    'HEIGHT=256',
-    'BBOX={bbox-epsg-3857}',
-  ].join('&')
-}
 
 function buildPortalWmsLegendUrl(portal: ProjectPortalMapDef, layerName: string, mapPath?: string) {
   const params = new URLSearchParams({

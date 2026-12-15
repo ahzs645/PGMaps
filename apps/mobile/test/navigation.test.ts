@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MAP_APPS, findMaps, mapApp, searchable, supportsSnapshot, toolsFor } from '@/lib/mapApps/catalogue'
 import { phoneLink } from '@/lib/mapApps/links'
 import { incomingLink, enqueue, fromLibrary, type Incoming } from '../src/navigation/inbox'
@@ -6,6 +6,8 @@ import { createTabActivity, destinations, nativeTab } from '../src/components/na
 import { pageContext, pageHistory, returnLabel, selectedTab, transition, type Route } from '../src/navigation/routes'
 import { editFavourites } from '../src/state/favourites'
 import { incidents, report } from '../src/features/diagnostics/events'
+
+vi.mock('expo-constants', () => ({ default: {} }))
 
 describe('native navigation', () => {
   it('updates the bar once per change across gestures, reselection and unmount', () => {

@@ -357,7 +357,7 @@ export function Legend({ w }: { w: Workspace }) {
           <Text>
             {w.results.length.toLocaleString() +
               (w.results.length === 1 ? ' matching record.' : ' matching records across the map.') +
-              (w.features.points.features.length && !w.individualPoints && (!w.offline || w.offline.tiles)
+              (w.features.points.features.length && !w.individualPoints && (!w.offline || w.downloads.basemap)
                 ? w.foodRings
                   ? ' Rings show the proportion of places in each band. The number counts places.'
                   : w.features.explorer

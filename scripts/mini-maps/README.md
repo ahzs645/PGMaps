@@ -21,12 +21,12 @@ Tap a legend row to show or hide that layer. Counts cover the whole layer. Tap a
 Use **Search this map** to find a name anywhere in the package, even on a hidden layer. Search also matches regions, sources, difficulty and activities. Choose a result to zoom and reveal that layer. The **Map table** starts with visible layers. Select a row to focus the feature, or use the search field to narrow the list.
 
 - On the web use **+** to draw. In Field use the ruler → **Draw a line** or **Draw a polygon**. These use the same editing controls as Explorer. Drawings stay separate from the imported map.
-- **Line labels** in the legend shows names following lines from zoom level 12 where space permits. Unnamed features still appear in the table. Fonts may need a connection on first use.
-- Expand **Est. hiking effort** for calculated colours and **Source ratings** for the remaining ones. Maps with only supplied ratings show **Difficulty**. For the private BC Trails edition, try “Reflection lake loop trail” or “Raven Lake Trail”. The standard open edition uses separate colours by provider. Both offline terrain editions use hiking colours for trails. Try “Connaught Hill Park East Side Trail”.
+- **Line labels** shows names where space permits, from zoom 12.5 on rated or terrain trails and zoom 12 elsewhere. Unnamed features still appear in the table. Fonts may need a connection on first use.
+- Maps with a palette and terrain start with **Source ratings**. Enable **Use hiking estimates** in the legend for **Est. hiking effort**. Maps with only supplied ratings show **Difficulty**. The standard open BC edition uses separate colours by provider. Its terrain edition uses hiking colours. Try “Connaught Hill Park East Side Trail”.
 
-**Trail sheets** open from a line, search result or table row on maps with trail metadata. Search for `profile` to find charts. Tap or drag on a graph, or use arrow keys on the web. **Reverse** reads a profile from its other end, swaps climb and descent and changes the sign of average grade. Tapping again restores the recording. Recorded distance and average time stay fixed. This only changes the display. Any direction restrictions still apply. A relative profile carries no elevation units.
+**Trail sheets** open from a line, search result or table row on maps with trail metadata. Search for `profile` to find charts. Tap or drag on a graph, or use arrow keys on the web. A marker follows distance along the selected line, from the green circle to the red square. The map reads the original tile and up to four parents once on selection. It omits the marker if no continuous path of 2 to 100,000 vertices matches the mapped length within 5%. **Reverse** reads a profile from its other end, swaps climb and descent and changes the sign of average grade. Tapping again restores the recording. Recorded distance and average time stay fixed. This only changes the display. Any direction restrictions still apply. A relative profile carries no elevation units.
 
-**Source rating** comes from the provider. **Est. hiking effort** uses the [Shenandoah National Park method](https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm) when distance and ascent are available. Known zero gain falls in the easiest band even for steep descents. It uses the square root of twice the ascent in feet multiplied by distance in miles. The estimate is for one traversal in the displayed direction. The calculation omits technical features, surface, steep sections and weather. Net grade alone cannot establish cumulative ascent. The map lines, labels, legend, search and table show the estimate for the original direction. The sheet updates the estimate when reversed. The package preserves the original data. When the estimate is unavailable the sheet identifies any source rating separately. Activities remain searchable and in the table. Older ZIPs must be reimported from a new build to include the extra metadata.
+**Source rating** comes from the provider. **Est. hiking effort** uses the [Shenandoah National Park method](https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm) when distance and ascent are available. Known zero gain falls in the easiest band even for steep descents. It uses the square root of twice the ascent in feet multiplied by distance in miles. The estimate is for one traversal in the displayed direction. The calculation omits technical features, surface, steep sections and weather. Net grade alone cannot establish cumulative ascent. In estimate mode, the map lines, labels, legend, search and table show the estimate for the original direction. The sheet updates the estimate when reversed. The package preserves the original data. When the estimate is unavailable the sheet identifies any source rating separately. Activities remain searchable and in the table. Older ZIPs must be reimported from a new build to include the extra metadata.
 
 **Offline terrain** ZIPs include estimated profiles and totals from the [Copernicus 30 m surface model](https://registry.opendata.aws/copernicus-dem/). Measured statistics take priority. Tap the information symbol beside the profile for the source. Multipart features have totals without a continuous chart. A short mapped segment can score Easiest even on a challenging route. See [Build with offline terrain](BC-Trails.md#add-terrain-for-offline-use).
 
@@ -34,16 +34,24 @@ Use **Search this map** to find a name anywhere in the package, even on a hidden
 
 The shared **Local weather** panel uses the selected feature’s rounded coordinates and [Open-Meteo](https://open-meteo.com/en/docs). The request contains no feature name or device GPS reading. Weather needs a connection. Successful responses are reused in memory for up to five minutes. Tap the information icon for weather credits and units. A failed forecast can be retried without closing the local trail details. The public endpoint is for [non-commercial use](https://open-meteo.com/en/pricing).
 
-Earlier two-file ZIPs still open as display maps. To search a map you already imported, open its new ZIP and select that copy. If it was your default, set the new copy as default before removing the old one.
+## Update a saved map
+
+Choose **Open ZIP** or **Open link** when you have a new package. Field and the browser validate the import and compare its map ID with local copies. They never poll the link. Earlier two-file ZIPs still open as display maps.
+
+- Choose **Update existing** to replace a saved copy with a newer revision. Its local ID and default setting stay the same. If you have several copies, select the one you want first. **Keep both** saves a separate copy.
+- An identical package opens the saved map without another copy. If the only change to an unversioned map is the addition of a revision, choose **Save revision**.
+- A lower revision cannot replace a higher one. If the contents differ and either revision is missing or both revisions are equal, check the source and layer changes before choosing **Replace existing**. **Cancel** leaves the saved map untouched.
 
 ## Share a link
 
 Host the ZIP at a direct HTTPS URL that returns the file with a successful GET, without a login, redirect or intermediate page. For cross-origin use, allow the PGMaps website origin with the `Access-Control-Allow-Origin` response header. Test that the URL works without your own login. Only use public URLs intended for sharing.
 
-Paste that URL into Mini maps on the web. **Copy map link** creates a link that pre-fills the address. **Open in Field** hands it to the installed app. The recipient chooses when to download. You can also construct the links by percent-encoding the complete ZIP URL.
+Paste that URL into Mini maps on the web. **Copy map link** creates a link that opens an import prompt. **Open in Field** hands it to the installed app. Only pasted addresses use **Open link**. Shared links show the file and host and wait for confirmation before downloading. You can also construct the links by percent-encoding the complete ZIP URL.
 
 - Web path — `/mini-maps?url=<encoded-zip-url>`
 - Field — `pgmaps-field://mini-map?url=<encoded-zip-url>`
+
+Optionally append `&id=<manifest-id>` to either link, outside the encoded URL. This lets the recipient see **Check for update** when a saved map has that ID. The app checks the actual downloaded manifest before saving anything. Links without the ID start with **Import map** and get the same comparison after downloading.
 
 The development app uses `pgmaps-field-dev`. Loopback HTTP is for local development only. Sharing a file from your computer does not require hosting. Choosing a local ZIP does not publish it.
 
@@ -61,6 +69,7 @@ node --import tsx scripts/mini-maps/pack.ts --check sample.pgmaps.zip
 Choose a new output filename. The packer writes a classic ZIP up to 200 MiB with exactly three stored entries at the root. It checks the manifest, vector layer match and checksums.
 
 - `manifest.json` (up to 64 KiB) contains `format` set to `pgmaps-minimap-v2`, `id`, `title`, `description`, `attribution`, `bounds` in west, south, east, north order and a `layers` array.
+- Keep the same `id` across releases of one map. Add an optional positive integer such as `"revision": 1` and increase it every time you publish changes. Give independent editions separate IDs. The format describes the ZIP structure. Older clients with strict manifest readers need an app update to open ZIPs with a revision.
 - Each layer has a unique `id`, a `label`, `geometry` (point, line or polygon), `color` (#RRGGBB), `count` (whole number) and `visible` (boolean). Use 1–32 layers and start with at least one visible. Use lowercase letters, digits and single hyphens for map and layer IDs.
 - `map.pmtiles` contains PMTiles v3 vector tiles (MVT, gzip or uncompressed). Its `vector_layers` IDs must match the legend exactly. For useful feature details include `name`, `source_label` and `quality_label` in your tile properties.
 - A line layer can optionally set `dashed` to true and supply a `palette` array of `{ "label": "Intermediate", "color": "#148CF0" }` entries. The text in the feature’s `difficulty` property selects its colour. Use `activities` and numeric `length_m` properties to provide details on tap.

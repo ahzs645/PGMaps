@@ -1,20 +1,12 @@
+import { scoreProjectRegions } from '../lib/scoreProjectRegions'
 import { visibleRankings } from '../lib/visibleRankings'
 import { useCallback, useMemo } from 'react'
 import type { RegionLevel } from '@/maps/airquality'
 import { SCORE_BUILDER_EXAMPLES, SCORE_PALETTE_PROFILES, SCORE_PRESETS, getScorePaletteProfile } from '../constants'
-import { scoreRegionRowsWithHealthyPlanPriority } from '../lib/healthyPlanPriorityScoring'
-import { scoreRegionRowsWithModulePercentiles } from '../lib/modulePercentileScoring'
-import { scoreRegionRowsWithBcEnviroScreen } from '../lib/bcEnviroScreenScoring'
 import { computePopulationWeightedEquitySummary, type PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { getActivePresetKey, scoreDataSourcesEqual, scoreWeightsEqual } from '../lib/presets'
 import { getScoreDrivers } from '../lib/scoreDrivers'
-import {
-  clampScore,
-  rankRegionScores,
-  scoreRegionRows,
-  type MetricValueListMap,
-  type RegionMetricRow,
-} from '../lib/scoring'
+import { clampScore, rankRegionScores, type MetricValueListMap, type RegionMetricRow } from '../lib/scoring'
 import { buildScoreBandSummary, summarizeScores } from '../lib/scoreSummaries'
 import {
   perturbedTrialWeights,
@@ -145,37 +137,7 @@ export function useScoreBuilderResults({
 
   const scoreRows = useCallback(
     (weightMap: ScoreMetricWeightMap, settings = methodSettings): ScoredBoundaryRegion[] => {
-      if (settings.aggregation === 'healthyPlanPairwisePriority') {
-        return scoreRegionRowsWithHealthyPlanPriority({
-          rows: regionMetricRows,
-          weights: weightMap,
-          settings,
-          metricRanges,
-          metricValueLists,
-          paletteProfile: scorePaletteProfile,
-          demographicMetricKey: settings.healthyPlanPriority.demographicMetric,
-          environmentMetricKey: settings.healthyPlanPriority.environmentMetric,
-        })
-      }
-      if (settings.aggregation === 'modulePercentileRankedSum') {
-        return scoreRegionRowsWithModulePercentiles({
-          rows: regionMetricRows,
-          weights: weightMap,
-          settings,
-          metricRanges,
-          metricValueLists,
-          paletteProfile: scorePaletteProfile,
-        })
-      }
-      if (settings.aggregation === 'bcEnviroScreenProduct') {
-        return scoreRegionRowsWithBcEnviroScreen({
-          rows: regionMetricRows,
-          weights: weightMap,
-          settings,
-          paletteProfile: scorePaletteProfile,
-        })
-      }
-      return scoreRegionRows({
+      return scoreProjectRegions({
         rows: regionMetricRows,
         weights: weightMap,
         settings,

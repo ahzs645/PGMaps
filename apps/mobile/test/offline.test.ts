@@ -7,7 +7,7 @@ import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
 import { areaLevels } from '@/lib/mapApps/boundaries'
 import { frameView, reframe } from '../src/offline/frame'
 import { recordsSize, sizePreview, streetEstimate } from '../src/offline/estimate'
-import { planCoverage } from '../src/offline/coverage'
+import { bcOverview, dataCoverage, planCoverage } from '../src/offline/coverage'
 import { catalogueSelection } from '../src/offline/catalogue'
 import { selectTool, savedBoard, type ToolSnapshot } from '../src/offline/toolSnapshots'
 import { windowed } from '../src/tools/stationData'
@@ -15,6 +15,7 @@ import {
   MAX_TILES,
   canDownloadArea,
   mapDownloads,
+  offlineBasemap,
   planTiles,
   selectArea,
   supportsAreaData,
@@ -257,6 +258,123 @@ describe('polygon basemap coverage', () => {
 })
 
 describe('map catalogue downloads', () => {
+  it('saves a whole dataset even without a visible map, with exact bytes and no basemap requests', async () => {
+    const records = [pointInView, { ...pointInView, title: 'Café', geometry: point(-122, 54) }]
+    const signal = new AbortController().signal
+    const preview = await catalogueSelection(undefined, { mode: 'food' }, signal, async () => ({ places: records }))
+    expect(preview.noView).toBe(true)
+    const whole = dataCoverage(preview.selection, records, 'dataset')
+    expect(whole.coverage).toBe('Entire dataset')
+    expect(whole.bounds[0]).toBeLessThan(-122.75)
+    expect(whole.bounds[2]).toBeGreaterThan(-122)
+    const { out, files, urls } = fakeOutput()
+    const saved = await transfer({ selection: whole, includeData: true, name: 'Food' }, out, signal, () => {})
+    expect(saved).toMatchObject({ records: 2, tiles: 0, bytes: sizePreview(records, 'data').bytes })
+    expect(JSON.parse(strFromU8(files.get('records.json')!))).toEqual(records)
+    expect(urls).toEqual([])
+    const single = dataCoverage(selection, [pointInView], 'dataset', true)
+    expect(single.coverage).toBe('Filtered results')
+    expect(single.bounds[0]).toBeLessThan(single.bounds[2])
+    expect(single.bounds[1]).toBeLessThan(single.bounds[3])
+    expect(dataCoverage(selection, records, 'view').places).toEqual([pointInView])
+    expect(dataCoverage(selection, [], 'dataset', true).reason).toMatch(/No matching/)
+  })
+  it('uses the chosen shape, including holes and islands, independently of the visible area', () => {
+    const ring = (x: number, y: number, size: number) => [
+      [x, y],
+      [x + size, y],
+      [x + size, y + size],
+      [x, y + size],
+      [x, y],
+    ]
+    const boundary: Place = {
+      ...pointInView,
+      title: 'Two parts',
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [[ring(0, 0, 4), ring(1, 1, 2)], [ring(6, 6, 1)]],
+      },
+    }
+    const records: Place[] = [
+      ...[0, 0.5, 2, 5, 6.5].map((x) => ({ ...pointInView, geometry: point(x, x) })),
+      {
+        ...pointInView,
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-1, 2],
+            [5, 2],
+          ],
+        },
+      },
+      { ...pointInView, geometry: { type: 'Polygon', coordinates: [ring(1.5, 1.5, 0.2)] } },
+    ]
+    const clipped = dataCoverage({ ...selection, reason: 'No records in view' }, records, boundary)
+    expect(clipped.places).toEqual([records[0], records[1], records[4], records[5]])
+    expect(clipped.reason).toBeUndefined()
+    expect(clipped.bounds).toEqual([0, 0, 7, 7])
+    expect(clipped.coverage).toBe('Two parts')
+    expect(reframe(clipped, view, records)).toBe(clipped)
+    expect(dataCoverage(selection, [pointInView], boundary).reason).toMatch(/boundary/)
+  })
+  it('plans a small BC overview without reading a dataset, and encodes its actual zoom range', async () => {
+    const signal = new AbortController().signal
+    const draft = await catalogueSelection(view, { mode: 'explorer', basemapOnly: true }, signal, async () => {
+      throw Error('Unexpected data fetch')
+    })
+    const plan = planCoverage({ ...draft.selection, ...bcOverview }, undefined, 7)
+    expect(plan.count).toBe(118)
+    expect(plan.basemapBytes).toBeGreaterThan(0)
+    expect(plan.basemapBytes).toBeLessThan(40_000_000)
+    const { out, chunks, files } = fakeOutput()
+    const saved = await transfer(
+      { name: 'BC', selection: plan.selection, zoom: 7, includeData: false },
+      out,
+      signal,
+      () => {},
+    )
+    expect(saved).toMatchObject({ records: 0, tiles: plan.count })
+    expect(files.has('records.json')).toBe(false)
+    expect(readPmtilesHeader(chunks[0])).toMatchObject({ minZoom: 4, maxZoom: 7, bounds: bcOverview.bounds })
+  })
+  it('reuses the most detailed covering basemap and honours manual choices and removal', () => {
+    const data: Area = {
+      ...view,
+      mode: 'food',
+      name: 'Data',
+      records: 1,
+      tiles: 0,
+      bytes: 200,
+      id: '16000000-0000-4000-8000-000000000001',
+      savedAt: '2026-12-14',
+    }
+    const bc: Area = {
+      ...data,
+      ...bcOverview,
+      id: '16000000-0000-4000-8000-000000000002',
+      records: 0,
+      name: 'BC',
+      tiles: 118,
+      detail: 7,
+    }
+    const local: Area = {
+      ...data,
+      id: '16000000-0000-4000-8000-000000000003',
+      records: 0,
+      name: 'Local',
+      tiles: 13,
+      detail: 14,
+    }
+    const areas = [bc, local, data]
+    expect(offlineBasemap(data, areas)).toBe(local)
+    expect(offlineBasemap({ ...data, basemapId: bc.id }, areas)).toBe(bc)
+    expect(offlineBasemap({ ...data, basemapId: 'none' }, areas)).toBeUndefined()
+    expect(offlineBasemap({ ...data, basemapId: local.id }, [bc])).toBe(bc)
+    expect(offlineBasemap(data, [{ ...local, coverage: 'Custom polygon' }, bc])).toBe(bc)
+    expect(offlineBasemap({ ...data, bounds: [0, 0, 1, 1] }, areas)).toBeUndefined()
+    expect(offlineBasemap(local, areas)).toBe(local)
+    expect(parseAppState(JSON.stringify({ ...EMPTY_STATE, areas })).areas).toEqual(areas)
+  })
   const versions = [{ path: '/data/example.json', tag: 'revision' }]
   it.each(MAP_APPS)('previews $title in the current extent, respecting its offline policy', async ({ id }) => {
     if (id === 'projects') {

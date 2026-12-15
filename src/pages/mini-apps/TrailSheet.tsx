@@ -1,3 +1,4 @@
+import type { Scrub } from '@/components/map/useTrailCursor'
 import { useRef } from 'react'
 import { ArrowRightLeft, ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -72,7 +73,9 @@ export function TrailSheet({
   routeKey,
   reversed,
   reverse,
+  onScrub,
 }: {
+  onScrub: Scrub
   estimating: boolean
   row: TrailRecord
   close(): void
@@ -105,7 +108,13 @@ export function TrailSheet({
             event.preventDefault()
         }}
         // Keep a crossing at the map centre tappable above a phone's bottom sheet.
-        className={chooser ? 'max-h-[40dvh] workspace-sm:max-h-none' : 'max-h-[76dvh] workspace-sm:max-h-none'}
+        className={
+          chooser
+            ? 'max-h-[40dvh] workspace-sm:max-h-none'
+            : profile
+              ? 'max-h-[45dvh] workspace-sm:max-h-none'
+              : 'max-h-[76dvh] workspace-sm:max-h-none'
+        }
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           title.current?.focus({ preventScroll: true })
@@ -184,6 +193,7 @@ export function TrailSheet({
             <TrailProfile
               key={String(reversed)}
               samples={profile}
+              onScrub={onScrub}
               color={profileColor}
               distance={length}
               relative={trail.relative}

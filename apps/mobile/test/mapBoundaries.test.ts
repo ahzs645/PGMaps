@@ -41,7 +41,10 @@ function local(features: GeoJSON.Feature[], rows: unknown[] = []): Reader {
 }
 describe('shared map geographies', () => {
   it('lists every explorer level and separates local coverage from wider web and measured geographies', () => {
-    expect(new Set(boundaryDirectory.map((row) => row.value)).size).toBe(41)
+    const ids = boundaryDirectory.map((row) => row.value)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain('bcDaSimplified')
+    expect(ids).toHaveLength(42)
     expect(boundaryDirectory.filter((row) => row.source.value === 'namedWatershed')).toHaveLength(10)
     expect(boundaryDirectory.find((row) => row.value === 'csd')?.coverage).toBe('Prince George area')
     expect(new Set(referenceLevels)).toEqual(new Set(Object.keys(regions)))

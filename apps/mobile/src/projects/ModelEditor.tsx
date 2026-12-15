@@ -1,6 +1,10 @@
+import {
+  CLIMATE_HEALTH_CATEGORIES,
+  CLIMATE_HEALTH_CATEGORY_LABELS,
+} from '@/maps/scorebuilder/constants/climateHealthMetrics'
 import { FieldGroup, ListItem, Slider, Text } from '@expo/ui'
 import { MINIMUM_DATA_COVERAGE } from '@/maps/scorebuilder/types'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Alert } from 'react-native'
 import { cameraFor } from '@/lib/mapApps/places'
 import { Menu } from '../tools/controls'
@@ -42,6 +46,8 @@ export function ModelEditor({
   const norm = edits.normal ?? settings.normalization
   const options = Object.keys(methods) as (keyof typeof methods)[]
   const method = edits.additive ? 'additive' : settings.aggregation
+  const climate = method === 'climateHealthCategories'
+  const categoryWeights = edits.categories ?? settings.climateHealth?.categoryWeights
   const standard = method === 'additive' || method === 'cumulativeBurden'
   const top = results.slice(0, 10)
   const saved = host.models?.[slug]
@@ -95,15 +101,37 @@ export function ModelEditor({
                 {edits.additive ? 'Use original formula' : 'Switch to weighted sum'}
               </ListItem>
             ) : null}
-            {standard ? (
+            {climate
+              ? CLIMATE_HEALTH_CATEGORIES.map((category) => (
+                  <Fragment key={category}>
+                    <Text>{CLIMATE_HEALTH_CATEGORY_LABELS[category] + ' · ' + categoryWeights[category]}</Text>
+                    <Slider
+                      testID={'climate-weight-' + category}
+                      value={categoryWeights[category]}
+                      min={0}
+                      max={100}
+                      step={0.1}
+                      onValueChange={(value) => {
+                        const categories = { ...categoryWeights, [category]: Math.round(value * 10) / 10 }
+                        if (Object.values(categories).some((v) => v > 0)) change({ ...edits, categories })
+                      }}
+                    />
+                  </Fragment>
+                ))
+              : null}
+            {standard || climate ? (
               <>
-                <Text>Normalization</Text>
-                <Menu
-                  title="Normalization"
-                  options={Object.values(methods)}
-                  value={options.indexOf(norm)}
-                  onChange={(i) => change({ ...edits, normal: options[i] })}
-                />
+                {standard ? (
+                  <>
+                    <Text>Normalization</Text>
+                    <Menu
+                      title="Normalization"
+                      options={Object.values(methods)}
+                      value={options.indexOf(norm)}
+                      onChange={(i) => change({ ...edits, normal: options[i] })}
+                    />
+                  </>
+                ) : null}
                 <Text>Factor</Text>
                 <Menu title="Factor" options={factors.map((f) => f.label)} value={selected} onChange={pick} />
                 <Text>{label + ' · ' + value + ' (published ' + weights[key] + ')'}</Text>
@@ -146,7 +174,9 @@ export function ModelEditor({
             <Text>
               {'PGMaps-derived scores · Input snapshot ' +
                 inputsDate() +
-                '. Relative to the full study area. CIMD composites are derived by PGMaps. Tap an area for rank and coverage.'}
+                '. Relative to the full study area. ' +
+                (factors.some((f) => f.key.startsWith('cimd')) ? 'CIMD composites are derived by PGMaps. ' : '') +
+                'Tap an area for rank and coverage.'}
             </Text>
           </FieldGroup.SectionFooter>
         ) : null}

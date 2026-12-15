@@ -137,6 +137,14 @@
     "normalization": "zScore",
     "aggregation": "climateHealthCategories",
     "missingData": "neutral",
-    "mapSurface": "boundary"
+    "mapSurface": "boundary",
+    "climateHealth": {
+      "region": "princeGeorge",
+      "categoryWeights": {
+        "exposure": 34.5,
+        "sensitivity": 18.7,
+        "adaptiveCapacity": 46.8
+      }
+    }
   }
 }

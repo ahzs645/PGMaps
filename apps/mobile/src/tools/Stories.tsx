@@ -1,5 +1,6 @@
 import { FieldGroup, ListItem, Row, Spacer, Text } from '@expo/ui'
-import { useEffect } from 'react'
+import { ProjectResources, OnlineProject } from '../projects/ProjectResources'
+import { useEffect, useState } from 'react'
 import { exampleCatalogue } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { ChapterReader } from '../projects/ChapterReader'
 import { ChapterStep } from '../components/native/ChapterStep'
@@ -24,6 +25,8 @@ export function Stories(props: ToolProps) {
     : props.results.find(story)
   const saved = props.downloaded ? storedMap(p) : undefined
   const { reader } = props
+  const [web, setWeb] = useState<string>()
+  const online = !!p?.project && web === p.project && !props.downloaded
   const index = reader?.chapter ?? saved?.chapter ?? 0
   const { value, status } = useRead(props.downloaded ? undefined : p, readProject)
   const scenes = props.downloaded ? p?.facts?.chapters : value?.scenes
@@ -34,14 +37,16 @@ export function Stories(props: ToolProps) {
       : 'half'
   const prefer = reader?.prefer
   useEffect(() => {
-    prefer?.(preferred)
-  }, [prefer, preferred])
+    prefer?.(online ? 'full' : preferred)
+  }, [prefer, preferred, online])
   if (!p || !reader) return <NoData {...props} />
   const setIndex = reader.go
   const scene = scenes?.[index]
   const weights = value?.weights ?? p.facts?.guide?.weights
-  const guide = p.facts?.guide
-  const snapshot = scenes?.length ? { kind: 'projects' as const, story: p, chapters: scenes, weights } : undefined
+  const original = p.facts?.guide
+  const guide = original && value?.resources ? { ...original, resources: value.resources } : original
+  const entry = guide && guide !== original ? { ...p, facts: { ...p.facts, guide } } : p
+  const snapshot = scenes?.length ? { kind: 'projects' as const, story: entry, chapters: scenes, weights } : undefined
   const layout = value?.book?.workspace.options?.layout
   const overview =
     index === 0 && value?.book?.model ? exampleCatalogue.find((item) => item.slug === p.project) : undefined
@@ -72,13 +77,14 @@ export function Stories(props: ToolProps) {
     ) : null
   return (
     <>
-      {!reader.minimized ? status : null}
+      {online ? <OnlineProject key={p.project} slug={p.project!} close={() => setWeb(undefined)} /> : null}
+      {!online && !reader.minimized ? status : null}
       {props.downloaded && !scenes ? (
         <FieldGroup.Section>
           <Text>No guide in this download.</Text>
         </FieldGroup.Section>
       ) : null}
-      {!reader.minimized && !explorer && scenes && scene ? (
+      {!online && !reader.minimized && !explorer && scenes && scene ? (
         <FieldGroup.Section>
           {navAbove ? navigation : null}
           {!narrative && scenes.length > 1 ? (
@@ -148,8 +154,9 @@ export function Stories(props: ToolProps) {
       {saved ? (
         <DownloadedScene compact={textOnly} key={p.project} saved={saved} host={props} index={index} go={setIndex} />
       ) : null}
-      {value?.book && !value.book.webOnly && scene && snapshot ? (
+      {value?.book && scene && snapshot ? (
         <SceneControls
+          suspended={online}
           compact={textOnly}
           key={p.project}
           book={value.book}
@@ -158,10 +165,10 @@ export function Stories(props: ToolProps) {
           index={index}
           go={setIndex}
         />
-      ) : !textOnly && snapshot ? (
+      ) : !online && !textOnly && snapshot ? (
         <SaveProject host={props} guide={snapshot} />
       ) : null}
-      {!textOnly ? (
+      {!online && !textOnly ? (
         <>
           {weights?.length && !value?.book?.model ? (
             <SeriesChart
@@ -179,17 +186,25 @@ export function Stories(props: ToolProps) {
             <ListItem onPress={props.returnToResults}>
               {props.downloaded ? 'Back to download' : 'Back to projects'}
             </ListItem>
+            {!props.downloaded && p.project ? (
+              <ListItem
+                testID="full-project"
+                onPress={() => {
+                  reader.choose('full')
+                  setWeb(p.project)
+                }}
+              >
+                Open full project in Field · Online
+              </ListItem>
+            ) : null}
             <ListItem
               onPress={() => void Linking.openURL(props.href(p)).catch(() => Alert.alert('Cannot open project'))}
             >
-              {value?.book?.webOnly
-                ? value.book.notice
-                : guide?.kind === 'index-preset'
-                  ? 'Open interactive preset on the web'
-                  : 'Open full project on the web'}
+              Open in browser
             </ListItem>
             {!props.isSaved(p) ? <ListItem onPress={() => props.save(p)}>Save to favourites</ListItem> : null}
           </FieldGroup.Section>
+          {guide ? <ProjectResources key={p.project} guide={guide} /> : null}
           {guide ? (
             <FieldGroup.Section title="About this project">
               {explorer

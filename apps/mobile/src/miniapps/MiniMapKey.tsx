@@ -10,11 +10,15 @@ import { Swatch } from '../maps/Legend'
 export function MiniMapKey({
   manifest,
   hiking,
+  sourceRatings,
+  toggleRatings,
   labels,
   toggle,
 }: {
   manifest: MiniAppManifest
   hiking: boolean
+  sourceRatings: boolean
+  toggleRatings?: () => void
   labels: boolean
   toggle(): void
 }) {
@@ -43,9 +47,35 @@ export function MiniMapKey({
           />
         </View>
       </Pressable>
+      {toggleRatings ? (
+        <Pressable
+          testID="mini-map-estimates"
+          accessibilityRole="switch"
+          accessibilityState={{ checked: !sourceRatings }}
+          accessibilityLabel="Use hiking estimates"
+          style={style}
+          onPress={toggleRatings}
+        >
+          <SymbolView name={{ ios: 'figure.hiking', android: 'hiking' }} size={14} tintColor={theme.label} />
+          <Text style={text}>Use hiking estimates</Text>
+          <View style={{ marginLeft: 'auto' }}>
+            <SymbolView
+              name={
+                sourceRatings
+                  ? { ios: 'circle', android: 'radio_button_unchecked' }
+                  : { ios: 'checkmark.circle.fill', android: 'check_circle' }
+              }
+              size={14}
+              tintColor={sourceRatings ? theme.secondaryLabel : theme.tint}
+            />
+          </View>
+        </Pressable>
+      ) : null}
       {[
-        ...(hiking ? [{ title: 'Est. hiking effort', items: hikingScale }] : []),
-        ...(palette.length ? [{ title: hiking ? 'Source ratings' : 'Difficulty', items: palette }] : []),
+        ...(hiking && !sourceRatings ? [{ title: 'Est. hiking effort', items: hikingScale }] : []),
+        ...(palette.length && (!toggleRatings || sourceRatings)
+          ? [{ title: hiking ? 'Source ratings' : 'Difficulty', items: palette }]
+          : []),
       ].map(({ title, items }) => (
         <View key={title}>
           <Pressable

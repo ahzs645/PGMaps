@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { ONLINE_STYLE_CREDIT, pmtilesNote } from '../basemap/styles'
 import type { FieldPack } from '../pack/readPack'
 import type { AppState } from '../storage/state'
+import { offlineBasemap } from '../offline/area'
 import type { AboutView } from '../updates/appUpdates'
 import { haptic } from './haptics'
 import { DangerButton } from './native/DangerButton'
@@ -38,6 +39,7 @@ export function PacksSheet(props: Props) {
   const counts = new Map<string, number>()
   for (const o of state.observations) if (o.issueId) counts.set(o.issueId, (counts.get(o.issueId) ?? 0) + 1)
   const area = state.areas?.find((a) => a.id === state.activeArea)
+  const streets = area && offlineBasemap(area, state.areas ?? [])
   const online = !area && state.basemap.kind === 'online'
   return (
     <Sheet visible={props.visible} title="Packs and basemaps" onClose={props.onClose}>
@@ -114,10 +116,10 @@ export function PacksSheet(props: Props) {
             leading={<RowIcon name={ROW_ICONS.offline} />}
             trailing={<RowIcon name={ROW_ICONS.selected} />}
             supportingText={
-              <Supporting>{area.tiles ? 'Offline · ' + ONLINE_STYLE_CREDIT : 'Data only · no basemap'}</Supporting>
+              <Supporting>{streets ? 'Offline · ' + ONLINE_STYLE_CREDIT : 'Data only · no basemap'}</Supporting>
             }
           >
-            {area.name}
+            {streets?.name ?? area.name}
           </ListItem>
         ) : null}
         <ListItem

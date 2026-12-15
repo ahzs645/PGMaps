@@ -1,31 +1,57 @@
+import type { Scrub } from './useTrailCursor'
 import { useState, type PointerEvent } from 'react'
 
-type Props = { samples: number[]; distance: number; relative?: boolean; dark?: boolean; color?: string }
+type Props = {
+  samples: number[]
+  distance: number
+  relative?: boolean
+  dark?: boolean
+  color?: string
+  onScrub?: Scrub
+}
 
 /** Samples are equally spaced by ground distance. A relative trace has no
  * known vertical units, so it never displays a height or a computed grade. */
-export function TrailProfile({ samples, distance, relative, dark, color }: Props) {
+export function TrailProfile({ samples, distance, relative, dark, color, onScrub }: Props) {
   const [cursor, setCursor] = useState<number>()
   const low = Math.min(...samples),
     high = Math.max(...samples),
     span = high - low || 1
-  const ink = color ?? (dark ? '#73d990' : '#268246')
+  const ink = dark && color === '#000000' ? '#e2e8f0' : (color ?? (dark ? '#73d990' : '#268246'))
   const count = samples.length - 1
   const x = (i: number) => 8 + (i * 304) / count
   const y = (v: number) => 70 - ((v - low) * 62) / span
   const line = samples.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' ')
   const metres = (v: number) => (v >= 1000 ? +(v / 1000).toFixed(2) + ' km' : Math.round(v) + ' m')
+  const heightAt = (i: number) => {
+    const lower = Math.floor(i),
+      upper = Math.ceil(i)
+    return samples[lower] + (samples[upper] - samples[lower]) * (i - lower)
+  }
+  function move(i?: number) {
+    setCursor(i)
+    if (onScrub)
+      void onScrub(
+        i == null
+          ? null
+          : {
+              fraction: i / count,
+              distance: metres((distance * i) / count),
+              elevation: relative ? null : Math.round(heightAt(i)) + ' m',
+            },
+      ).catch(() => {})
+  }
   const detail =
     cursor === undefined
       ? relative
         ? 'Relative elevation'
         : low + ' – ' + high + ' m'
-      : metres((distance * cursor) / count) + (relative ? ' from start' : ' · ' + samples[cursor] + ' m elevation')
+      : metres((distance * cursor) / count) +
+        (relative ? ' from start' : ' · ' + +heightAt(cursor).toFixed(1) + ' m elevation')
   const base = relative ? 81 : 93
   function point(e: PointerEvent<SVGSVGElement>) {
     const b = e.currentTarget.getBoundingClientRect()
-    if (b.width)
-      setCursor(Math.round(Math.max(0, Math.min(1, (((e.clientX - b.left) * 320) / b.width - 8) / 304)) * count))
+    if (b.width) move(Math.max(0, Math.min(1, (((e.clientX - b.left) * 320) / b.width - 8) / 304)) * count)
   }
   return (
     <div style={{ width: '100%', fontFamily: 'system-ui,sans-serif', color: dark ? '#bfd0c9' : '#496458' }}>
@@ -42,21 +68,34 @@ export function TrailProfile({ samples, distance, relative, dark, color }: Props
         aria-valuemax={count}
         aria-valuenow={cursor ?? 0}
         aria-valuetext={detail}
-        style={{ display: 'block', width: '100%', maxHeight: 146, cursor: 'crosshair', touchAction: 'pan-y' }}
+        style={{
+          display: 'block',
+          width: '100%',
+          maxHeight: relative ? 102 : 126,
+          cursor: 'crosshair',
+          touchAction: 'none',
+          userSelect: 'none',
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
             e.preventDefault()
-            setCursor(Math.max(0, Math.min(count, (cursor ?? 0) + (e.key === 'ArrowRight' ? 1 : -1))))
-          } else if (e.key === 'Home') setCursor(0)
-          else if (e.key === 'End') setCursor(count)
+            move(Math.max(0, Math.min(count, Math.round(cursor ?? 0) + (e.key === 'ArrowRight' ? 1 : -1))))
+          } else if (e.key === 'Home' || e.key === 'End') {
+            e.preventDefault()
+            move(e.key === 'Home' ? 0 : count)
+          }
         }}
         preserveAspectRatio="none"
         onPointerMove={(e) => {
           if (e.pointerType === 'mouse' || e.buttons === 1) point(e)
         }}
-        onPointerDown={point}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          point(e)
+        }}
+        onPointerCancel={() => move()}
         onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') setCursor(undefined)
+          if (e.pointerType === 'mouse' && !e.buttons) move()
         }}
       >
         {[0, 1, 2, 3, 4].map((i) => (
@@ -86,12 +125,12 @@ export function TrailProfile({ samples, distance, relative, dark, color }: Props
             )
           })}
         <path d={'M8 ' + base + ' H312'} stroke="currentColor" opacity=".22" />
-        <circle cx={8} cy={y(samples[0])} r={3.5} fill={ink} />
-        <rect x={309} y={y(samples[count]) - 3} width={6} height={6} fill={ink} />
+        <circle cx={8} cy={y(samples[0])} r={3.5} fill="#16a34a" stroke="white" />
+        <rect x={309} y={y(samples[count]) - 3} width={6} height={6} fill="#dc2626" stroke="white" />
         {cursor !== undefined && (
           <>
             <path d={'M' + x(cursor) + ' 5V' + base} stroke="currentColor" strokeDasharray="2 2" />
-            <circle cx={x(cursor)} cy={y(samples[cursor])} r={4} fill={ink} stroke="white" />
+            <circle cx={x(cursor)} cy={y(heightAt(cursor))} r={4} fill={ink} stroke="white" />
           </>
         )}
         {[0, 0.5, 1].map((t) => (

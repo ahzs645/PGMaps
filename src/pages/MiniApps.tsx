@@ -4,13 +4,23 @@ import { Atom } from 'effect/reactivity'
 import { ArrowRight, Map as MapIcon, PackageOpen } from 'lucide-react'
 import { DefaultMapButton } from '@/components/map/mini-apps/DefaultMapButton'
 import { useSavedMaps } from '@/components/map/mini-apps/savedMaps'
+import { useImportReview } from '@/components/map/mini-apps/useImportReview'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { formatBytes } from '@/lib/format'
-import { MAX_MINI_APP_BYTES, miniAppUrl } from '@/lib/mapApps/miniApp'
+import { miniMapLinkPrompt } from '@/lib/mapApps/miniMapImport'
+import { MAX_MINI_APP_BYTES, miniAppUrl, validMiniMapId } from '@/lib/mapApps/miniApp'
 import { failureText, lastRead } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
@@ -25,12 +35,16 @@ function mapLink(url: string) {
   }
 }
 
-function Library({ initial, savedKey }: { initial: string; savedKey?: number }) {
+function Library({ initial, packageId, savedKey }: { initial: string; packageId?: string; savedKey?: number }) {
   const navigate = useNavigate()
   const pagePath = useHref('/mini-maps')
-  const [url, setUrl] = useState(initial)
-  const [fileError, setFileError] = useState('')
+  const sharedLink = mapLink(initial)
+  const [url, setUrl] = useState('')
+  const [fileError, setFileError] = useState(
+    initial && !sharedLink ? 'Enter a direct HTTPS link to a mini map ZIP.' : '',
+  )
   const { maps: saved, preferred, error: storageError } = useSavedMaps()
+  const { review, prompt } = useImportReview<number>(preferred)
   const [opened, open] = useOwnedRun(openAtom)
   const [removed, remove] = useOwnedRun(removeAtom)
   // Only a choice made in this browser can open a local saved copy. Never
@@ -38,6 +52,10 @@ function Library({ initial, savedKey }: { initial: string; savedKey?: number }) 
   useEffect(() => {
     if (savedKey !== undefined) open({ key: savedKey })
   }, [open, savedKey])
+  function cancel() {
+    open(Atom.Reset)
+    if (sharedLink || savedKey !== undefined) navigate('/mini-maps', { replace: true })
+  }
   const { data: app, error: switchError } = lastRead(opened)
   if (app)
     return (
@@ -48,18 +66,33 @@ function Library({ initial, savedKey }: { initial: string; savedKey?: number }) 
         switching={opened.waiting}
         switchError={switchError}
         onSwitch={(key, view) => open({ key, view })}
-        close={() => {
-          if (savedKey !== undefined) navigate('/mini-maps', { replace: true })
-          else open(Atom.Reset)
-        }}
+        close={cancel}
       />
     )
   const error =
     fileError || failureText(opened, 'Could not open this ZIP.') || failureText(removed, 'Could not remove this copy.')
   const busy = opened.waiting || removed.waiting
-  const link = mapLink(url)
-  const query = link ? '?url=' + encodeURIComponent(link.href) : ''
+  const matched = packageId && saved.find((entry) => entry.packageId === packageId)
+  const shared = sharedLink && miniMapLinkPrompt(sharedLink, matched ? matched.title : undefined)
+  const link = sharedLink ?? mapLink(url)
+  const query = link
+    ? '?url=' + encodeURIComponent(link.href) + (sharedLink && packageId ? '&id=' + packageId : '')
+    : ''
   const fieldScheme = import.meta.env.DEV ? 'pgmaps-field-dev' : 'pgmaps-field'
+  const shareButtons = link && (
+    <div className="flex flex-wrap gap-2">
+      <CopyButton
+        key={query}
+        className={buttonVariants({ size: 'sm', variant: 'outline' })}
+        text={new URL(pagePath + query, window.location.origin).href}
+      >
+        Copy map link
+      </CopyButton>
+      <Button asChild variant="outline" size="sm">
+        <a href={fieldScheme + '://mini-map' + query}>Open in Field</a>
+      </Button>
+    </div>
+  )
   return (
     <section className="mx-auto max-w-2xl px-4 pb-12 pt-[calc(env(safe-area-inset-top)+5rem)] md:pt-12">
       <div className="mb-6 flex items-center gap-3">
@@ -72,74 +105,170 @@ function Library({ initial, savedKey }: { initial: string; savedKey?: number }) 
         </div>
       </div>
       <div className="space-y-4 rounded-xl border bg-card p-4 shadow-sm sm:p-6">
-        <FileDropField
-          label="Mini map ZIP"
-          filesLabel="Open ZIP"
-          accept=".zip,application/zip"
-          multiple={false}
-          disabled={busy}
-          dropHint="or drop a PGMaps ZIP here"
-          className="justify-center bg-muted/30 py-5"
-          onError={() => setFileError('Could not read this file. Use Open ZIP to choose it again.')}
-          onFiles={(files) => {
-            if (files.length !== 1) return setFileError('Choose one ZIP at a time.')
-            setFileError('')
-            open({ file: files[0].file })
-          }}
-        />
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            setFileError('')
-            open({ url })
-          }}
-        >
-          <FormField className="min-w-36 flex-1" label="Package link">
-            <input
-              className={FORM_INPUT_CLASS}
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
+        {shared && sharedLink ? (
+          !busy && (
+            <Dialog
+              open
+              onOpenChange={(next) => {
+                if (!next) cancel()
+              }}
+            >
+              <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>{shared.title}</DialogTitle>
+                  <DialogDescription>{shared.description}</DialogDescription>
+                </DialogHeader>
+                <div className="flex min-w-0 items-center gap-3 rounded-lg bg-muted p-3">
+                  <PackageOpen className="size-5 shrink-0 text-primary" aria-hidden />
+                  <div className="min-w-0 break-all text-sm">
+                    <p className="font-medium">{shared.filename}</p>
+                    <p className="text-muted-foreground">{shared.host}</p>
+                  </div>
+                </div>
+                {error && (
+                  <p role="alert" className="text-sm text-danger">
+                    {error}
+                  </p>
+                )}
+                {shareButtons}
+                <DialogFooter>
+                  <Button variant="ghost" onClick={cancel}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => open({ url: sharedLink.href, expectedId: packageId, review })}>
+                    {shared.action}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )
+        ) : (
+          <>
+            <FileDropField
+              label="Mini map ZIP"
+              filesLabel="Open ZIP"
+              accept=".zip,application/zip"
+              multiple={false}
               disabled={busy}
-              placeholder="https://…/map.pgmaps.zip"
+              dropHint="or drop a PGMaps ZIP here"
+              className="justify-center bg-muted/30 py-5"
+              onError={() => setFileError('Could not read this file. Use Open ZIP to choose it again.')}
+              onFiles={(files) => {
+                if (files.length !== 1) return setFileError('Choose one ZIP at a time.')
+                setFileError('')
+                open({ file: files[0].file, review })
+              }}
             />
-          </FormField>
-          <Button type="submit" size="field" disabled={!url.trim() || busy}>
-            Open link <ArrowRight />
-          </Button>
-        </form>
-        {link && (
-          <div className="space-y-2">
-            <p className="break-all text-sm">
-              Open link downloads the ZIP from <strong>{link.host}</strong>.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <CopyButton
-                key={query}
-                className={buttonVariants({ size: 'sm', variant: 'outline' })}
-                text={new URL(pagePath + query, window.location.origin).href}
-              >
-                Copy map link
-              </CopyButton>
-              <Button asChild variant="outline" size="sm">
-                <a href={fieldScheme + '://mini-map' + query}>Open in Field</a>
-              </Button>
-            </div>
-          </div>
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                setFileError('')
+                open({ url, review })
+              }}
+            >
+              <FormField className="min-w-36 flex-1" label="Package link">
+                <input
+                  className={FORM_INPUT_CLASS}
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={url}
+                  onChange={(event) => setUrl(event.target.value)}
+                  disabled={busy}
+                  placeholder="https://…/map.pgmaps.zip"
+                />
+              </FormField>
+              {url.trim() && (
+                <Button type="submit" size="field" disabled={busy}>
+                  Open link <ArrowRight />
+                </Button>
+              )}
+            </form>
+            {link && (
+              <div className="space-y-2">
+                <p className="break-all text-sm">
+                  Open link downloads the ZIP from <strong>{link.host}</strong>.
+                </p>
+                {shareButtons}
+              </div>
+            )}
+          </>
         )}
-        {opened.waiting && (
+        {prompt && (
+          <Dialog
+            open
+            onOpenChange={(next) => {
+              if (!next) cancel()
+            }}
+          >
+            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>{prompt.title}</DialogTitle>
+                <DialogDescription>{prompt.description}</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <p className="mb-1 text-xs text-muted-foreground">Importing</p>
+                  <p className="break-words font-medium">{prompt.incoming}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    {prompt.saved.length > 1 ? 'Choose the saved copy' : 'Saved in this browser'}
+                  </p>
+                  {prompt.saved.map((item) =>
+                    prompt.saved.length === 1 ? (
+                      <p key={item.key} className="break-words">
+                        {item.label}
+                      </p>
+                    ) : (
+                      <Button
+                        key={item.key}
+                        className="h-auto w-full justify-start whitespace-normal break-words text-left"
+                        variant={item.selected ? 'secondary' : 'outline'}
+                        aria-pressed={item.selected}
+                        onClick={item.select}
+                      >
+                        {item.selected && '✓ '}
+                        {item.label}
+                      </Button>
+                    ),
+                  )}
+                </div>
+                {!!prompt.changes.length && (
+                  <ul aria-label="Layer changes" className="space-y-1 rounded-lg bg-muted p-3">
+                    {prompt.changes.map((change, index) => (
+                      <li key={index} className="break-words">
+                        {change}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="ghost" onClick={cancel}>
+                  Cancel
+                </Button>
+                {!prompt.identical && (
+                  <Button variant="outline" onClick={prompt.keep}>
+                    Keep both
+                  </Button>
+                )}
+                <Button onClick={prompt.confirm}>{prompt.update ?? 'Open saved map'}</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+        {opened.waiting && !prompt && (
           <div role="status" className="flex items-center justify-between text-sm">
             Opening map…{' '}
-            <Button size="sm" variant="outline" onClick={() => open(Atom.Reset)}>
+            <Button size="sm" variant="outline" onClick={cancel}>
               Cancel
             </Button>
           </div>
         )}
-        {error && (
+        {error && !shared && (
           <p role="alert" className="text-sm text-danger">
             {error}
           </p>
@@ -170,7 +299,10 @@ function Library({ initial, savedKey }: { initial: string; savedKey?: number }) 
                 >
                   <MapIcon aria-hidden className="size-5 shrink-0 text-primary" />
                   <span className="flex-1 truncate text-sm font-medium">{entry.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(entry.size)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {entry.revision && 'Rev. ' + entry.revision + ' · '}
+                    {formatBytes(entry.size)}
+                  </span>
                 </button>
                 <DefaultMapButton choice={entry.key} title={entry.title} selected={preferred === entry.key} />
                 <ConfirmRemoveButton
@@ -195,10 +327,11 @@ export default function MiniApps() {
   const initial = params.get('url') ?? ''
   const key = location.state?.savedMiniMap
   const savedKey = !params.has('url') && Number.isSafeInteger(key) && key > 0 ? key : undefined
-  // A link only prefills the form. Nothing is fetched until Open link is pressed.
+  const id = params.get('id')
+  // The optional package ID can suggest an update. Only the confirmed ZIP can prove a match.
   return (
     <ToolState key={location.key}>
-      <Library initial={initial} savedKey={savedKey} />
+      <Library initial={initial} packageId={validMiniMapId(id) ? id : undefined} savedKey={savedKey} />
     </ToolState>
   )
 }

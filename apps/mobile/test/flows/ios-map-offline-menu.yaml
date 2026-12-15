@@ -19,10 +19,10 @@ appId: com.pgmaps.mobile.dev
     direction: DOWN
 - longPressOn:
     id: mode-transit
-- assertVisible: Download area
+- assertVisible: Download data
 - waitForAnimationToEnd
 - takeScreenshot: menutransit
-- tapOn: Download area
+- tapOn: Download data
 - extendedWaitUntil:
     visible:
       id: area-name
@@ -38,10 +38,10 @@ appId: com.pgmaps.mobile.dev
     direction: DOWN
 - longPressOn:
     id: mode-ev
-- assertVisible: Download area
+- assertVisible: Download data
 - waitForAnimationToEnd
 - takeScreenshot: menuev
-- tapOn: Download area
+- tapOn: Download data
 - extendedWaitUntil:
     visible:
       id: area-name
@@ -57,17 +57,36 @@ appId: com.pgmaps.mobile.dev
     direction: DOWN
 - longPressOn:
     id: mode-food
-- assertVisible: Download area
+- assertVisible: Download data
 - waitForAnimationToEnd
 - takeScreenshot: menufood
-- tapOn: Download area
+- tapOn: Download data
 - extendedWaitUntil:
     visible:
       id: area-name
     timeout: 22000
 - waitForAnimationToEnd
 - assertVisible: Food Safety
+- assertVisible: Entire dataset
+- assertVisible: 'Data size .*records.*'
+- assertNotVisible: Basemap detail
 - takeScreenshot: previewfood
+- tapOn:
+    id: data-coverage
+- tapOn: Named boundary
+- extendedWaitUntil:
+    visible: Choose an area
+    timeout: 30000
+- tapOn: Choose an area
+- scrollUntilVisible:
+    element:
+      id: pick-0
+    direction: DOWN
+- tapOn:
+    id: pick-0
+- waitForAnimationToEnd
+- assertVisible: Preview boundary on map
+- assertNotVisible: Basemap detail
 - tapOn: Close
 - assertVisible: Search maps
 - tapOn: Search maps
@@ -79,7 +98,7 @@ appId: com.pgmaps.mobile.dev
 - assertVisible: Download basemap only
 - takeScreenshot: basemapMenu
 - tapOn: Download basemap only
-- assertVisible: Basemap only
+- assertVisible: Download basemap
 - assertVisible: "This map supports basemap downloads only."
 - waitForAnimationToEnd
 - takeScreenshot: basemap

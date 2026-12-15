@@ -8,7 +8,7 @@ import type { DefaultMap } from '../storage/state'
 import type { useAppStore } from '../storage/useAppStore'
 import { removeMiniApp, savedMiniApps, type LibraryItem, type SavedMiniApp } from './files'
 
-export type MiniMapRequest = { url?: string }
+export type MiniMapRequest = { url?: string; packageId?: string }
 export type MapLibrary = {
   maps: SavedMiniApp[]
   current?: SavedMiniApp

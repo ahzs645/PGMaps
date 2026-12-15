@@ -1,4 +1,32 @@
-import type { ProjectPackage } from './projectPackages'
+import type { ProjectPackage } from './projectTypes'
+
+const FEATURED_PROJECT_SLUGS = [
+  'flight-paths',
+  'prince-george-census',
+  'canada-administrative-divisions',
+  'echoscreen-climate-health',
+  'score-preset-pedestrian-network-study-mi',
+  'where-is-north-bc',
+  'nechako-watershed-research-portal',
+  'roadless-areas-bc-ecoregions',
+  'bc-big-tree-registry',
+  'inaturalist-species-at-risk-bc',
+  'inaturalist-species-at-risk-live-bc',
+  'air-quality-bylaws-bc',
+  'fine-particulate-matter-bc',
+  'ground-level-ozone-bc',
+  'nitrogen-dioxide-bc',
+  'sulphur-dioxide-bc',
+  'lidarbc-data-availability',
+  'bc-population-distribution',
+  'grizzly-bear-conservation-bc',
+  'invasive-species-bc',
+  'municipal-solid-waste-bc',
+] as const
+
+export const FEATURED_PROJECT_ORDER = new Map<string, number>(
+  FEATURED_PROJECT_SLUGS.map((slug, index) => [slug, index]),
+)
 
 /** Catalog-only folders: members keep their original packages and URLs. */
 export interface ProjectCollection {
@@ -81,7 +109,7 @@ export function projectCatalogDestination(projectSlug: string | null | undefined
   }
 }
 
-export function collectionMembers(collection: ProjectCollection, projects: readonly ProjectPackage[]) {
+export function collectionMembers<T extends { slug: string }>(collection: ProjectCollection, projects: readonly T[]) {
   const bySlug = new Map(projects.map((project) => [project.slug, project]))
   return collection.projectSlugs.flatMap((slug) => {
     const project = bySlug.get(slug)

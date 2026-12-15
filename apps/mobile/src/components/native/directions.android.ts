@@ -5,7 +5,11 @@ import { googleDirections, type Destination } from './directions.types'
 export function directions(destination: Destination) {
   const { lat, lng, name } = destination
   const point = lat + ',' + lng
-  void Linking.openURL('geo:' + point + '?q=' + point + '(' + encodeURIComponent(name) + ')')
-    .catch(() => Linking.openURL(googleDirections(destination)))
+  void Linking.openURL(
+    destination.driving
+      ? googleDirections(destination)
+      : 'geo:' + point + '?q=' + point + '(' + encodeURIComponent(name) + ')',
+  )
+    .catch(() => Linking.openURL(destination.driving ? 'geo:' + point + '?q=' + point : googleDirections(destination)))
     .catch(() => Alert.alert('Unable to open directions'))
 }

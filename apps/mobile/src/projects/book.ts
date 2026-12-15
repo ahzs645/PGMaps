@@ -1,55 +1,25 @@
+import { completeLabRecipe } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { sceneChoices } from '@/lib/mapApps/projectScene'
 import type { Chapter, LayerDefinition, SceneBook, ViewChoice } from '@/lib/mapApps/projectScene'
-import type { ProjectStoryWorkspaceDef } from '@pgmaps/geo-toolkit/projects/storyTypes'
+import type { ProjectPackage, ProjectPortalMapDef } from '@/lib/projectTypes'
+import { normalizeGlobeMap } from '@/lib/mapApps/projectMaps'
 import { presetBook } from './presets'
-type MapCenter = { center: [number, number]; zoom: number }
-type Class = { label: string; value: string; color: string }
-type AreaLevel = Pick<LayerDefinition, 'data' | 'parts' | 'attributes' | 'idProperty' | 'id'> & {
-  label: string
-  nameProperty: string
-  colourBy: { property: string; classes: Class[]; label: string }[]
-}
-type Explorer = {
-  type: 'map-explorer'
-  map: MapCenter
-  data: {
-    adapter: string
-    url: string
-    baseUrl: string
-    files: { locations: string }
-    categories: { id: string; color: string; label: string }[]
-  }
-}
-type Portal = MapCenter & {
-  contextLayers: {
-    id: string
-    data?: string
-    layerName: string
-    idProperty: string
-    featureProperty?: string
-    featureValue?: string | number
-    geometry?: 'point'
-    lineColor?: string
-    fillOpacity?: number
-  }[]
-  rasterLayers: { id: string; vectorManifest: string; layerName: string }[]
-}
-export type Package = {
-  slug: string
-  kind: string
-  title: string
-  summary: string
-  scenes: Chapter[]
-  layers: SceneBook['layers']
-  workspace?:
-    | ProjectStoryWorkspaceDef
-    | Explorer
-    | { type: 'area-explorer'; map: MapCenter; levels: AreaLevel[] }
-    | { type: 'linked-maps'; schema: 'linked-maps-v1' }
-  globeMap?: { airports: unknown[] }
-  portalMap?: Portal
-  lab?: { boundaryLevel?: string; weights?: Record<string, number>; normalization?: string; aggregation?: string }
-}
+export type Package = Pick<
+  ProjectPackage,
+  | 'slug'
+  | 'title'
+  | 'kind'
+  | 'summary'
+  | 'layers'
+  | 'scenes'
+  | 'workspace'
+  | 'lab'
+  | 'globeMap'
+  | 'portalMap'
+  | 'details'
+  | 'links'
+> &
+  Partial<Pick<ProjectPackage, 'owner' | 'status' | 'files'>>
 export type Book = SceneBook & {
   scenes: Chapter[]
   media?: import('./documents').StoryItem[][]
@@ -57,14 +27,12 @@ export type Book = SceneBook & {
   views?: ViewChoice[]
   options?: { label: string; scene: Chapter }[][]
   notice?: string
-  webOnly?: boolean
-  explorer?: 'locations' | 'pins' | 'areas'
+  explorer?: 'locations' | 'pins' | 'areas' | 'airports' | 'census'
+  project?: Package
 }
 
 export function isGlobeProject(p: Package) {
-  return (
-    p.kind === 'map-story' && !p.workspace && Array.isArray(p.globeMap?.airports) && p.globeMap.airports.length >= 2
-  )
+  return p.kind === 'map-story' && !p.workspace && !!normalizeGlobeMap(p.globeMap)
 }
 
 export function chapterViews(book: Book, index: number): (ViewChoice & { scene?: Chapter })[] {
@@ -82,32 +50,44 @@ const base = {
   lineWidth: 1,
   lineOpacity: 0.8,
 }
-function portalLayers(p: Portal) {
+function portalLayers(p: ProjectPortalMapDef) {
   const layers: LayerDefinition[] = p.rasterLayers.map(({ id, vectorManifest }) => ({
     ...base,
     id,
-    data: vectorManifest,
-    numeric: true,
+    data: vectorManifest ?? p.endpoint,
+    numeric: !!vectorManifest,
     lineOpacity: 0,
     fillOpacity: 0.85,
   }))
   for (const l of p.contextLayers) {
-    if (!l.data) continue
     const previous = layers.find((x) => x.id === l.id)
     if (previous) {
-      if (previous.restrict && l.featureValue != null) previous.restrict.values.push(l.featureValue)
+      if (previous.restrict && l.featureValue != null) {
+        previous.restrict.values.push(l.featureValue)
+        if (previous.category) previous.category.colors[String(l.featureValue)] = l.legendColor
+      }
       continue
     }
     layers.push({
       ...base,
       id: l.id,
-      data: l.data,
+      data: l.data ?? p.endpoint,
       geometry: l.geometry,
-      idProperty: l.idProperty,
-      fillColor: l.geometry === 'point' ? '#ce4040' : base.fillColor,
-      labelProperty: l.featureProperty ?? 'name',
-      lineColor: l.lineColor ?? '#fff',
-      fillOpacity: l.fillOpacity ?? 0.87,
+      idProperty: l.idProperty ?? base.idProperty,
+      fillColor: l.legendColor,
+      labelProperty: l.labelProperty ?? l.featureProperty ?? 'name',
+      lineColor: l.lineColor ?? l.legendColor,
+      lineOpacity: l.lineOpacity ?? 1,
+      lineWidth: l.lineWidth ?? 1.5,
+      fillOpacity: l.fillOpacity ?? l.opacity,
+      category:
+        l.featureProperty && l.featureValue != null
+          ? {
+              property: l.featureProperty,
+              colors: { [String(l.featureValue)]: l.legendColor },
+              fallback: l.legendColor,
+            }
+          : undefined,
       restrict:
         l.featureProperty && l.featureValue != null ? { key: l.featureProperty, values: [l.featureValue] } : undefined,
     })
@@ -119,16 +99,48 @@ export function projectBook(p: Package): Book | undefined {
   const scenes = p.scenes.length
     ? p.scenes
     : [{ title: p.title, text: p.summary, label: 'Overview', visibleLayerIds: [], focus: '' }]
-  // These workspaces have an offline guide but no native scene layers to load or archive.
-  const linked = w?.type === 'linked-maps' && w.schema === 'linked-maps-v1'
-  if (linked || isGlobeProject(p))
+  if (w?.type === 'linked-maps' && w.schema === 'linked-maps-v1') {
+    const id = 'linked-areas'
     return {
+      project: p,
       scenes,
-      layers: [],
-      workspace: { layers: [] },
-      webOnly: true,
-      notice: linked ? 'Open linked maps on the web' : 'Open the interactive globe on the web',
+      explorer: 'census',
+      views: [{ ids: [id], label: 'Linked maps' }],
+      layers: [{ id, label: 'Census areas' }],
+      workspace: {
+        map: { center: [-122.767, 53.917], zoom: 10.5 },
+        layers: [{ ...base, id, data: w.data, selectionDetailProperty: 'comparison' }],
+      },
+      notice: 'Choose two indicators. Tap an area to compare them, or swap which indicator colours the map.',
     }
+  }
+  if (isGlobeProject(p)) {
+    const ids = ['routes', 'airports']
+    const airport = p.globeMap!.airports[0]
+    return {
+      project: p,
+      scenes,
+      explorer: 'airports',
+      views: [{ ids, label: 'Flights' }],
+      layers: p.layers,
+      workspace: {
+        map: { center: [airport.location[1], airport.location[0] * 0.5], zoom: 0.8 },
+        layers: ids.map((id, i) => ({
+          ...base,
+          id,
+          data: 'flight-paths',
+          geometry: i ? 'point' : 'line',
+          selectionDetailProperty: 'distance',
+          fillColor: '#1474bc',
+          lineColor: i ? '#ffffff' : '#d26114',
+          lineWidth: i ? 1.25 : 2,
+          fillOpacity: 1,
+          circleRadius: 6,
+        })),
+      },
+      notice: 'Great-circle distances. The animated 3D globe is available in the full project.',
+    }
+  }
   if (w?.type === 'story-map')
     return {
       scenes,
@@ -154,7 +166,7 @@ export function projectBook(p: Package): Book | undefined {
           category: {
             property: c.property,
             colors: Object.fromEntries(c.classes.map((x) => [x.value, x.color])),
-            fallback: '#94a3b8',
+            fallback: c.otherColor,
           },
           attribution: 'BC Timber Sales · LidarBC',
         })
@@ -162,6 +174,7 @@ export function projectBook(p: Package): Book | undefined {
       }
     return {
       scenes,
+      project: p,
       explorer: 'areas',
       layers: views.map((v) => ({ id: v.ids[0], label: v.label })),
       views,
@@ -178,33 +191,52 @@ export function projectBook(p: Package): Book | undefined {
       data: locations ? d.baseUrl + d.files.locations : d.url,
       geometry: 'point',
       circleRadius: 6,
-      locations,
       fillOpacity: 0.91,
       category: {
-        property: locations ? 'dominant' : 'region',
+        property: 'dominant',
         colors: Object.fromEntries(d.categories.map((x) => [x.id, x.color])),
         fallback: '#64748b',
       },
-      labelProperty: locations ? 'name' : 'title',
-      selectionDetailProperty: locations ? 'count' : 'month',
+      labelProperty: 'name',
+      selectionDetailProperty: 'detail',
     }
+    const boundary = w.features.find((f) => f.type === 'aggregate-boundary')
+    const overlays: LayerDefinition[] = boundary
+      ? [
+          {
+            ...base,
+            id: 'watershed',
+            data: boundary.data,
+            idProperty: boundary.idProperty,
+            restrict: { key: boundary.idProperty, values: [boundary.featureId] },
+            fillOpacity: 0.05,
+            lineColor: '#0284c7',
+            lineWidth: 1.5,
+          },
+        ]
+      : []
     return {
+      project: p,
       explorer: locations ? 'locations' : 'pins',
-      scenes: scenes.map((s) => ({ ...s, visibleLayerIds: [layer.id] })),
-      layers: [{ id: layer.id, label: locations ? 'Publications by location' : 'Story pins' }],
-      workspace: { map: w.map, layers: [layer] },
+      scenes: scenes.map((s) => ({ ...s, visibleLayerIds: [...overlays.map((l) => l.id), layer.id] })),
+      layers: [
+        ...overlays.map((l) => ({ id: l.id, label: boundary!.title })),
+        { id: layer.id, label: locations ? 'Publications by location' : 'Story pins' },
+      ],
+      workspace: { map: w.map, layers: [...overlays, layer] },
       notice: locations
-        ? 'Colour shows the most frequent resource type at each location. The full research timeline is on the web.'
-        : 'Tap a pin for its title and date.',
+        ? 'Colour shows the most frequent resource type at each location.'
+        : 'Tap a pin to read its story.',
     }
   }
-  if (p.lab) return presetBook(p.lab, scenes, p.slug)
+  if (p.lab) return presetBook(completeLabRecipe(p.slug, p.lab), scenes, p.slug)
   if (p.portalMap)
     return {
       scenes,
+      project: p,
       layers: p.layers,
       workspace: { map: p.portalMap, layers: portalLayers(p.portalMap) },
-      notice: 'Climate surfaces, hospitals and boundaries. Additional reference layers are on the web.',
+      notice: 'Climate surfaces, hospitals and boundaries. Water features and labels stream while online.',
     }
 }
 export function factorWeights(lab: Package['lab']) {

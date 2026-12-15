@@ -1,9 +1,12 @@
+import type { ProjectLabRecipe } from '@/lib/projectTypes'
+import { getStudyAreaLevelLabel } from '@/lib/studyArea/options'
 import { regions, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { SCORE_BUILDER_EXAMPLES } from '../constants/examples'
 import type { ScoreDataSource } from '../types'
 import { recipeSlug } from './recipeSlug'
 
 export function getDataSourceLabel(source: ScoreDataSource): string {
+  if (source === 'climateHealth') return 'Climate & Health'
   if (source === 'airQuality') return 'Air'
   if (source === 'parks') return 'Parks'
   if (source === 'heatShade') return 'Heat/Shade'
@@ -20,7 +23,7 @@ export function getDataSourceLabel(source: ScoreDataSource): string {
 // Keep source names, study areas and project identifiers with the same recipe on all clients.
 export const exampleCatalogue = SCORE_BUILDER_EXAMPLES.map((example) => {
   const level = example.boundaryLevel
-  const boundary = level in regions ? regions[level as AreaLevel].label : level
+  const boundary = level in regions ? regions[level as AreaLevel].label : getStudyAreaLevelLabel(level)
   const sources = example.dataSources.map(getDataSourceLabel)
   const keywords = [level, boundary, ...sources, ...example.dataSources, example.question, example.description]
   return {
@@ -43,4 +46,21 @@ export function exampleGroups(query: string) {
     else groups.set(item.boundary, [item])
   }
   return Array.from(groups, ([boundary, items]) => ({ boundary, items }))
+}
+
+// The first published climate packages omitted this part of the method. Restore
+// it only for the original boundary and indicator weights, including cached guides.
+export function completeLabRecipe(slug: string, lab: ProjectLabRecipe): ProjectLabRecipe {
+  if (lab.aggregation !== 'climateHealthCategories' || lab.climateHealth) return lab
+  const recipe = exampleCatalogue.find((entry) => entry.slug === slug)?.example
+  if (
+    !recipe?.methodSettings?.climateHealth ||
+    recipe.boundarySource !== lab.boundarySource ||
+    recipe.boundaryLevel !== lab.boundaryLevel
+  )
+    return lab
+  const active = Object.entries(recipe.weights).filter(([, weight]) => weight !== 0)
+  if (active.length !== Object.keys(lab.weights).length || active.some(([key, weight]) => lab.weights[key] !== weight))
+    return lab
+  return { ...lab, climateHealth: recipe.methodSettings.climateHealth }
 }

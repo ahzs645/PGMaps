@@ -1,8 +1,9 @@
 import { readPhoneLink, type Destination } from '@/lib/mapApps/links'
-import { miniAppUrl } from '@/lib/mapApps/miniApp'
+import { validMiniMapId } from '@/lib/mapApps/miniApp'
+import { fieldMiniMapUrl } from '../miniapps/url'
 
 export type Incoming =
-  | { kind: 'mini-app'; url: string }
+  | { kind: 'mini-app'; url: string; packageId?: string }
   | { kind: 'map'; url: string; destination: Destination }
   | { kind: 'field'; url: string; pasted?: boolean }
   | { kind: 'notes'; url: string; name: string }
@@ -12,13 +13,15 @@ export function incomingLink(url: string): Incoming | undefined {
   if (url.length > 8192) return
   const destination = readPhoneLink(url)
   if (destination) return { kind: 'map', url, destination }
-  // A shared link only fills the download form. Files always come from the system picker.
-  const mini = /^pgmaps-field(?:-preview|-dev)?:\/\/mini-(?:map|app)\?url=([^&#]+)$/.exec(url)
+  // Show the import prompt before any network access. Files still require the system picker.
+  const mini = /^pgmaps-field(?:-preview|-dev)?:\/\/mini-(?:map|app)\?url=([^&#]+)(?:&id=([^&#]+))?$/.exec(url)
   if (mini) {
+    if (mini[2] !== undefined && !validMiniMapId(mini[2])) return
     try {
       return {
         kind: 'mini-app',
-        url: miniAppUrl(decodeURIComponent(mini[1]), typeof __DEV__ !== 'undefined' && __DEV__),
+        url: fieldMiniMapUrl(decodeURIComponent(mini[1])),
+        ...(mini[2] ? { packageId: mini[2] } : {}),
       }
     } catch {
       return
@@ -31,6 +34,13 @@ export function incomingLink(url: string): Incoming | undefined {
 // in the sandbox. Keep the queue in memory since links may carry private locations.
 export function fromLibrary(item: Incoming) {
   return item.kind === 'form' || item.kind === 'notes' || (item.kind === 'field' && item.pasted)
+}
+
+export function nextIncoming(queue: Incoming[], ready: boolean | 'mini-map', libraryOpen: boolean) {
+  if (!ready) return
+  // The empty Mini maps form can accept another map. Other links stay queued.
+  if (ready === 'mini-map') return queue.find((item) => item.kind === 'mini-app')
+  return libraryOpen ? queue.find(fromLibrary) : queue[0]
 }
 
 export function enqueue(queue: Incoming[], request: Incoming) {

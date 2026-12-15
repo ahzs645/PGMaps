@@ -2,7 +2,7 @@ import { createExpression } from '@maplibre/maplibre-gl-style-spec'
 import { describe, expect, it } from 'vitest'
 import { miniAppFeature, miniAppLegend, miniAppPaint, parseMiniAppManifest } from './miniApp'
 import { indexReader, miniMapDifficulty, parseMiniMapIndex, searchMiniMap } from './miniMapIndex'
-import { miniMapLineLabel } from './miniMapStyle'
+import { canChooseRatings, darkTrailEdge, miniMapLineLabel, miniMapRowColour, trailWidth } from './miniMapStyle'
 import { hikingLimits, hikingRating, hikingScale, parseTrailDetails, trailHit, trailSummary } from './trailDetails'
 import { terrainInfoFor, terrainTarget } from './trailTerrain'
 
@@ -33,6 +33,70 @@ const line =
   ]) + '\n'
 
 describe('Packaged terrain', () => {
+  it('restores the old BC source colours and keeps estimates selectable across all presentations', async () => {
+    const legacy = {
+      ...manifest,
+      id: 'bc-offline-trailforks',
+      layers: [{ ...paths, id: 'offline', palette: [{ label: 'Chair lift', color: '#666666' }] }],
+    }
+    const parsed = parseMiniAppManifest(legacy)
+    const layer = parsed.layers[0]
+    expect(canChooseRatings(parsed)).toBe(true)
+    expect(miniAppLegend(parsed, [], true)[0].swatches).toHaveLength(14)
+    expect(miniAppLegend(parsed, [], false)[0].swatches).toEqual(hikingScale)
+    expect(parseMiniAppManifest({ ...legacy, id: 'unrelated' }).layers[0].palette).toEqual(legacy.layers[0].palette)
+    const [row] = await parseMiniMapIndex(line.replace('"paths"', '"offline"'), parsed)
+    const colour = miniMapRowColour(layer, row, true)
+    expect(colour).toBe('#46B414')
+    expect(miniMapRowColour(layer, row, false)).toBe(hikingScale[2].color)
+    expect(miniMapDifficulty(row, true)).toBe('Easy')
+    expect(searchMiniMap([row], 'Example Easy', true)).toEqual([row])
+    expect(searchMiniMap([row], 'Example strenuous', true)).toEqual([])
+    expect(searchMiniMap([row], 'Example strenuous', false)).toEqual([row])
+    const summary = trailSummary({ ...row, sourceRatings: true, ratingColor: colour, trail: row.trail! }, true)
+    expect(summary.profileColor).toBe(colour)
+    expect(summary.facts[0]).toEqual(['Source rating', 'Easy', colour])
+    const ink = miniMapLineLabel(layer, undefined, true).paint['text-color']
+    expect(miniAppPaint(layer, undefined, true)).toMatchObject({ 'line-color': ink })
+    const expr = createExpression(ink, 'layers[0].paint.line-color')
+    if (expr.result === 'error') throw Error(JSON.stringify(expr.value))
+    for (const [difficulty, expected] of [
+      ['Intermediate', '#148CF0'],
+      ['Very difficult', '#000000'],
+      ['Easy', '#46B414'],
+      ['Extremely difficult', '#BE0014'],
+    ]) {
+      expect(
+        expr.value.evaluateWithoutErrorHandling(
+          { zoom: 12 },
+          { type: 'LineString', properties: { difficulty, hike_m2: 1 } },
+        ),
+      ).toBe(expected)
+    }
+    expect(darkTrailEdge(layer)?.filter).toEqual([
+      'in',
+      ['get', 'difficulty'],
+      ['literal', ['Very difficult', 'Severe']],
+    ])
+    const custom = [{ label: 'Easy', color: '#778899' }]
+    expect(
+      parseMiniAppManifest({ ...legacy, layers: [{ ...legacy.layers[0], palette: custom }] }).layers[0].palette,
+    ).toEqual(custom)
+  })
+
+  it('thins trails at overview zooms without hiding them or changing unrelated line layers', () => {
+    const layer = parseMiniAppManifest(manifest).layers[0]
+    const paint = miniAppPaint(layer)
+    expect(paint).toHaveProperty('line-width', trailWidth)
+    const expr = createExpression(trailWidth, 'layers[0].paint.line-width')
+    if (expr.result === 'error') throw Error(JSON.stringify(expr.value))
+    expect([5, 9, 12, 15, 18].map((zoom) => expr.value.evaluateWithoutErrorHandling({ zoom }))).toEqual([
+      0.65, 0.9, 1.35, 1.9, 2.3,
+    ])
+    expect(miniMapLineLabel(layer).minzoom).toBe(12.5)
+    expect(miniAppPaint({ ...layer, hiking: undefined })).toHaveProperty('line-width', 2.5)
+  })
+
   it('colours the first vector tile and its label without indexing thousands of IDs', async () => {
     const app = parseMiniAppManifest(manifest)
     const reader = indexReader(app)

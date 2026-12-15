@@ -18,7 +18,7 @@ appId: com.pgmaps.mobile.dev
 - longPressOn:
     id: mode-projects
 - assertVisible: Browse projects
-- assertNotVisible: Download area
+- assertNotVisible: Download data
 - assertNotVisible: Download basemap only
 - waitForAnimationToEnd
 - takeScreenshot: browseMenu

@@ -1,5 +1,7 @@
 # BC Trails for PGMaps
 
+The Offline Maps builder uses a stable ID per edition. The parking release is revision 2 for Trailforks, combined trails and routes. OSM starts at revision 1. Bump the applicable entry in `REVISIONS` in `bc_trails_offline.py` for each changed release. Reimport the ZIP to compare it with a saved copy. Older unnumbered maps require a manual comparison the first time.
+
 `build_bc_trails.py` converts the 12 December 2026 BC Trails consolidation into one map ZIP. Both editions read `data/trails_deduped.gpkg` and `source/Sources.csv` inside the input directory. The private edition also reads the supplied style tables, QGIS styles, start checks and available recorded tracks. The standard build runs offline. The terrain build downloads missing DEM tiles only with an explicit flag. The script leaves the source untouched and replaces any previous ZIP of the same edition in the output directory after checking the new one.
 
 | Edition                        | File                         | Unique lines | Legend rows |
@@ -47,13 +49,13 @@ With the Python environment and paths from the build instructions above, run the
 
 Omit `--fetch-dem` to use only previously downloaded DEM tiles. The optional `--terrain-base` accepts the original verified local terrain ZIP for this exact snapshot to accelerate the build. The optional `--trail-details` reads a private JSON supplement keyed by trail ID. The offline track supplies the geometry and statistics in preference to the old record. The builder decodes elevation deltas, checks the profile and mapped length and samples the DEM when the supplied profile is missing or fails those checks.
 
-Import **BC-Trails-Offline.pgmaps.zip** in Mini maps. The 29,773 offline IDs replaced 28,817 older IDs and added 953 usable paths. Three unusable paths appear in the exceptions file. Four identical paths share a feature. The other 13,381 legacy Trailforks IDs remain accounted for in the audit. The map has 84,701 lines across all sources and 111 optional provider points. It includes 84,489 profiles. Disconnected lines have totals without a continuous chart. The separate open-government edition is unchanged.
+Import **BC-Trails-Offline.pgmaps.zip** in Mini maps. The 29,773 offline IDs replaced 28,817 older IDs and added 953 usable paths. Three unusable paths appear in the exceptions file. Four identical paths share a feature. The other 13,381 legacy Trailforks IDs remain accounted for in the audit. The map has 84,701 lines across all sources, 1,947 parking locations and 111 optional provider points. It includes 84,489 profiles. Disconnected lines have totals without a continuous chart. The separate open-government edition is unchanged.
 
 Matching uses BC Albers metres, a spatial index and samples at intervals of 10 m or less along every part. A match requires equal geometry, close agreement in both directions including endpoints, or a shorter section tightly contained by a preferred alignment. A name alone cannot remove a trail. Offline tracks take priority over government traces. An access-flagged offline track cannot suppress a government line. Exact route duplicates share one feature, separate from individual trails.
 
 The **Possible overlaps** layer starts hidden. It holds 2,746 government alternatives near a visible line. At least 95% of samples on each alternative fall within 12 m of that line. The builder also checks the closest, median and largest offsets and applies tighter limits to short sections. These are approximate matches and may include separate paths. Search includes hidden records. Turn the layer on to compare them.
 
-Import **BC-Routes-Places.pgmaps.zip** separately to see 4,699 itineraries and an optional layer of 7,237 places. This keeps itineraries from drawing over their constituent trails. The maps use the regional table for names. They omit the standalone polygons, activity database and basemap cache. The builder's rectangular extent is a coarse plausibility check, not a provincial boundary.
+Import **BC-Routes-Places.pgmaps.zip** separately to see 4,699 itineraries, the same 1,947 parking locations and 5,288 optional places. This keeps itineraries from drawing over their constituent trails. The maps use the regional table for names. They omit the standalone polygons, activity database and basemap cache. The builder's rectangular extent is a coarse plausibility check, not a provincial boundary.
 
 **BC-Trails-audit.zip** is a report. It contains source IDs and names, retained feature IDs, merge evidence, possible overlaps, review pairs and exceptions. Counts of pairs can include the same feature many times. The supplied source data remains unchanged.
 
@@ -61,7 +63,7 @@ Import **BC-Routes-Places.pgmaps.zip** separately to see 4,699 itineraries and a
 
 Add `--source-only trailforks` or `--source-only osm` to the offline command above. Each run builds an independent Mini map before matching sources. The other source cannot appear in search or the table. Existing combined editions are unchanged.
 
-- **BC-Trails-Trailforks.pgmaps.zip** contains 28,613 distinct Offline Maps tracks. It omits older overview lines, named access roads, lifts and tracks flagged closed, planned, restricted or hidden. Four identical geometries share a record. Keep this map private.
+- **BC-Trails-Trailforks.pgmaps.zip** contains 28,613 distinct Offline Maps tracks and 1,947 parking locations. It omits older overview lines, named access roads, lifts and tracks flagged closed, planned, restricted or hidden. Four identical geometries share a record. Keep this map private.
 - **BC-Trails-OSM-sample.pgmaps.zip** covers Cranbrook Hill and the areas around 111 sample starts. It is a partial extract. Of the 6,713 ways, 2,517 have the supplied trail-like classification. The builder omits 39 tagged with private or prohibited access or foot use. Paths, tracks and bridleways start visible (607). Footways, cycleways, pedestrian ways and steps are optional (1,871). The OSM identity supplies the name and tags even for lines shared with another source. Only modelled terrain is reused.
 
 To compare the same area, open Trout in the Trailforks map and Lake View Trail in the OSM sample. These lines partly overlap and have different endpoints. A street basemap can still show faint background paths.
@@ -94,9 +96,11 @@ These are individual ways. A named trail can span several ways. The filter exclu
 
 Import **BC-OSM-trails** alongside a saved trail map. Select the map title to compare sources at the same location. For example, switch near Cranbrook Hill in Prince George. Use the legend to show cycleways. Each map has its own search and table.
 
+The builder reads category 2 POIs marked for display from the offline places file. Of 1,954 records, five fall outside the working extent and two duplicate a coordinate. The **Parking** layer starts visible at zoom 10. Its tiles retain the original coordinates for navigation and sharing. The locations reflect a snapshot and do not establish access or availability.
+
 ## Add terrain for offline use
 
-The two **Offline terrain** editions include charts and hiking colours at first open. Use the current PGMaps client and import the new ZIP once. Older saved copies remain separate. After opening a new map, pan, search, open the table or tap a trail without an elevation service. The online street background, new fonts and live weather still need a connection.
+The two **Offline terrain** editions include charts and the data for hiking estimates. The private edition opens with source ratings. Use the current PGMaps client and import the new ZIP once. Older saved copies remain separate. After opening a new map, pan, search, open the table or tap a trail without an elevation service. The online street background, new fonts and live weather still need a connection.
 
 Keep `bc_trails_dem.py` beside the builder. Run from the same shell as above. Set `cache` to a directory on a drive with room for about 6 GiB of GeoTIFFs and allow another 2 GiB for intermediate files. The first command that uses `--fetch-dem` needs curl and internet access. Only tile names go to the public host. Both editions share the cache. Omit `--fetch-dem` to require a completely offline build, which stops if a tile is missing.
 
@@ -117,9 +121,9 @@ For the private review build, add `--trail-details` pointing to the separate pri
 
 The private map samples 4,400,525 positions on 85,000 lines using 213 [Copernicus GLO-30 tiles](https://registry.opendata.aws/copernicus-dem/). The data is a surface model and may include trees or structures. The sampler follows the original BC Albers geometry at intervals up to 30 m. It interpolates across neighbouring grid posts, including changes in grid width. A 1–2–1 moving average reduces isolated peaks while keeping both endpoints. Gain and loss use all smoothed samples before reducing each continuous profile to at most 101 whole-metre heights. The 362 multipart records aggregate each part separately and omit the continuous chart and grade. This avoids inventing a hill between disconnected segments.
 
-The 305 recorded profiles take precedence. Five other tracks and the private supplement keep their supplied statistics with a modelled chart. The original supplement remains separate. Estimated heights can miss short or steep sections. The 486 access roads retain a purple dash and 321 chair lifts retain a separate type. The remaining lines use the [Shenandoah hiking effort calculation](https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm) in their mapped direction. A known zero gain falls in the lowest band even on a steep descent. The result applies to a single mapped line, which may be only part of a route. Technical riding difficulty and conditions require separate assessment.
+The 305 recorded profiles take precedence. Five other tracks and the private supplement keep their supplied statistics with a modelled chart. The original supplement remains separate. Estimated heights can miss short or steep sections. The 486 access roads retain a purple dash and 321 chair lifts retain a separate type. In estimate mode, the remaining lines use the [Shenandoah hiking effort calculation](https://www.nps.gov/shen/planyourvisit/how-to-determine-hiking-difficulty.htm) in their mapped direction. A known zero gain falls in the lowest band even on a steep descent. The result applies to a single mapped line, which may be only part of a route. Technical riding difficulty and conditions require separate assessment.
 
-The ZIP stores profiles and summaries, with no raster tiles or credentials. The original provider difficulty stays in the tiles and index. The display uses the hiking estimate where available. Both the manifest and PMTiles include the [Copernicus source notice](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM).
+The ZIP stores profiles and summaries, with no raster tiles or credentials. Original difficulty stays in the tiles and index. Trailforks layers retain the full colour table even when terrain is included. The legend starts with source colours and offers **Use hiking estimates**. PGMaps restores the missing table when opening an earlier BC terrain package. Both the manifest and PMTiles include the [Copernicus source notice](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM).
 
 ## How the map is made
 

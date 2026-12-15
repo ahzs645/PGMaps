@@ -137,6 +137,14 @@
     "normalization": "zScore",
     "aggregation": "climateHealthCategories",
     "missingData": "neutral",
-    "mapSurface": "boundary"
+    "mapSurface": "boundary",
+    "climateHealth": {
+      "region": "vchFh",
+      "categoryWeights": {
+        "exposure": 11.1,
+        "sensitivity": 28,
+        "adaptiveCapacity": 60.9
+      }
+    }
   }
 }

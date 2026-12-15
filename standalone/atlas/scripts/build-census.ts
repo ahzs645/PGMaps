@@ -9,7 +9,8 @@ import { palettes } from '../src/palettes'
 
 const here = fileURLToPath(new URL('../', import.meta.url))
 const mobileFile = resolve(here, 'src/pg.generated.json')
-if (process.argv.includes('--if-missing') && existsSync(mobileFile)) process.exit(0)
+const cli = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (cli && process.argv.includes('--if-missing') && existsSync(mobileFile)) process.exit(0)
 const root = resolve(here, '../..')
 // Only used in the PGMaps checkout. The standalone download carries the compiled snapshot.
 const { createDataSourceResolver } = await import(resolve(root, 'scripts/lib/data-source-path.mjs'))
@@ -390,7 +391,7 @@ for (const { properties, geometry } of read('citypg/roads.geojson').features) {
   for (const line of geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates)
     roads[level === 2 ? 1 : 0].push(path(line))
 }
-const source: AtlasData = {
+export const source: AtlasData = {
   schema: 'linked-areas-v1',
   title: 'Prince George',
   areaLabel: 'DA',
@@ -433,17 +434,19 @@ for (const [place, x, y] of model.places) {
 }
 for (const [i, m] of model.metrics.entries())
   if (!model.tracts.some((a) => a.values[i] != null)) throw Error('Empty dataset ' + m.id)
-const encoded = JSON.stringify(source)
-writeFileSync(mobileFile, encoded)
-const dir = resolve(root, 'public/data/linked-maps')
-mkdirSync(dir, { recursive: true })
-writeFileSync(resolve(dir, 'prince-george.json.gz'), gzipSync(encoded))
-console.log(
-  'Prepared',
-  metrics.length,
-  'datasets and',
-  features.length,
-  'areas.',
-  encoded.length,
-  'bytes uncompressed.',
-)
+if (cli) {
+  const encoded = JSON.stringify(source)
+  writeFileSync(mobileFile, encoded)
+  const dir = resolve(root, 'public/data/linked-maps')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(resolve(dir, 'prince-george.json.gz'), gzipSync(encoded))
+  console.log(
+    'Prepared',
+    metrics.length,
+    'datasets and',
+    features.length,
+    'areas.',
+    encoded.length,
+    'bytes uncompressed.',
+  )
+}

@@ -23,8 +23,9 @@ export function miniMapEffort(row: RatedRow) {
   if (row.trail && !row.trail.route) return hikingRating(row.trail.distance || row.lengthM, row.trail.climb)
 }
 
-export function miniMapDifficulty(row: RatedRow) {
+export function miniMapDifficulty(row: RatedRow, sourceRatings = false) {
   if (row.trail?.route) return row.trail.route
+  if (sourceRatings) return row.difficulty
   const effort = miniMapEffort(row)
   return effort ? effort.label + ' (est. hike)' : row.difficulty
 }
@@ -141,11 +142,9 @@ function terms(row: MiniMapRow, label = row.layer) {
     trail && (trail.profile || trail.tags || trail.area || trail.surface)
       ? [miniMapProfile(row), trail.tags, trail.area, trail.surface].join(' ')
       : ''
-  return fold(
-    [row.name, row.region, label, miniMapDifficulty(row), row.activities, row.source, row.quality, extra].join(' '),
-  )
+  return fold([row.name, row.region, label, row.activities, row.source, row.quality, extra].join(' '))
 }
-export function searchMiniMap(rows: readonly MiniMapRow[], query: string): MiniMapRow[] {
+export function searchMiniMap(rows: readonly MiniMapRow[], query: string, sourceRatings = false): MiniMapRow[] {
   const words = fold(query).trim().split(/\s+/)
   if (!words[0]) return rows.slice()
   // Prefer a complete name even when followed by filters ("Trout easiest").
@@ -157,7 +156,13 @@ export function searchMiniMap(rows: readonly MiniMapRow[], query: string): MiniM
   const other: MiniMapRow[] = []
   for (const row of rows) {
     const text = searchTerms.get(row) ?? terms(row)
-    if (!words.every((word) => text.includes(word))) continue
+    let rating: string | undefined
+    if (
+      !words.every(
+        (word) => text.includes(word) || (rating ??= fold(miniMapDifficulty(row, sourceRatings))).includes(word),
+      )
+    )
+      continue
     const name = fold(row.name).trim().replace(/\s+/g, ' ')
     if (phrase === name) exact.push(row)
     else if (name && phrase.startsWith(name + ' ')) filtered.push(row)
@@ -177,12 +182,13 @@ export function miniMapDistance(row: Pick<MiniMapRow, 'trail' | 'lengthM'>) {
 
 export function miniMapRowDetails(
   row: Pick<MiniMapRow, 'region' | 'difficulty' | 'activities' | 'lengthM' | 'source' | 'quality' | 'trail'>,
+  sourceRatings = false,
 ) {
   const length = miniMapDistance(row)
   return [
     row.trail?.profile && 'Profile',
     row.region,
-    miniMapDifficulty(row),
+    miniMapDifficulty(row, sourceRatings),
     length,
     row.activities,
     row.source,
@@ -195,6 +201,15 @@ export function miniMapRowDetails(
 // Keep all terms for filtering and the table. A trail result just needs its
 // swatch, name and length, except when selecting it will reveal a layer.
 export function miniMapSearchRow(row: MiniMapRow, layer: string | undefined, hidden: boolean) {
+  if (row.layer === 'parking') {
+    const [lon, lat] = row.bounds
+    return {
+      detail: [hidden && 'Hidden layer', row.region, lat.toFixed(5) + ', ' + lon.toFixed(5)]
+        .filter(Boolean)
+        .join(' · '),
+      distance: '',
+    }
+  }
   return {
     detail: [hidden && 'Hidden layer', !row.trail && layer, !row.trail && miniMapRowDetails(row)]
       .filter(Boolean)

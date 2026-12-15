@@ -3,6 +3,13 @@
 # apps/mobile/shared-paths.json lists those inputs; `npm --prefix apps/mobile run paths:check`
 # fails when one of them is left out here.
 /*
+!/standalone
+/standalone/*
+!/standalone/atlas
+/standalone/atlas/*
+!/standalone/atlas/src
+/standalone/atlas/src/*
+!/standalone/atlas/src/model.ts
 !/apps
 /apps/*
 !/apps/mobile
@@ -69,6 +76,10 @@
 !/src/components/map
 /src/components/map/*
 !/src/components/map/TrailProfile.tsx
+!/src/components/map/useTrailCursor.ts
+!/src/components/map/mini-apps
+/src/components/map/mini-apps/*
+!/src/components/map/mini-apps/useImportReview.ts
 /src/**/*.test.*
 /src/**/__fixtures__/
 /src/**/fixtures/

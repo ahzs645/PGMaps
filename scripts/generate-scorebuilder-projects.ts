@@ -1,3 +1,4 @@
+import type { ProjectLabRecipe } from '../src/lib/projectTypes.ts'
 import { recipeSlug as slugify } from '../src/maps/scorebuilder/lib/recipeSlug.ts'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -51,26 +52,7 @@ interface GeneratedProjectPackage {
     visibleLayerIds: string[]
   }>
   files: Array<{ label: string; detail: string }>
-  lab: {
-    presetKey?: string
-    boundarySource: BoundarySource
-    boundaryLevel: string
-    weights: Record<string, number>
-    normalization?: ScoreMethodSettings['normalization']
-    aggregation?: ScoreMethodSettings['aggregation']
-    missingData?: ScoreMethodSettings['missingData']
-    sensitivity?: boolean
-    visualOutput?: ScoreMethodSettings['visualOutput']
-    mapColorScale?: ScoreMethodSettings['mapColorScale']
-    paletteOverride?: string | null
-    mapSurface?: 'source' | 'boundary'
-    walkabilitySurface?: 'report'
-    selectedNetworks?: string[] | 'all'
-    accessThreshold?: Partial<ScoreMethodSettings['accessThreshold']>
-    healthyPlanPriority?: Partial<ScoreMethodSettings['healthyPlanPriority']>
-    bcEnviroScreenComponentWeights?: Partial<ScoreMethodSettings['bcEnviroScreenComponentWeights']>
-    bcEnviroScreenFormula?: ScoreMethodSettings['bcEnviroScreenFormula']
-  }
+  lab: ProjectLabRecipe
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -202,7 +184,7 @@ function labRecipe({
     sensitivity: methodSettings?.sensitivity,
     visualOutput: methodSettings?.visualOutput,
     mapColorScale: methodSettings?.mapColorScale,
-    paletteOverride: methodSettings?.paletteOverride,
+    paletteOverride: methodSettings?.paletteOverride ?? undefined,
     mapSurface: sources.includes('walkability') ? 'source' : 'boundary',
     walkabilitySurface,
     selectedNetworks,
@@ -210,6 +192,7 @@ function labRecipe({
     healthyPlanPriority: methodSettings?.healthyPlanPriority,
     bcEnviroScreenComponentWeights: methodSettings?.bcEnviroScreenComponentWeights,
     bcEnviroScreenFormula: methodSettings?.bcEnviroScreenFormula,
+    climateHealth: methodSettings?.aggregation === 'climateHealthCategories' ? methodSettings.climateHealth : undefined,
   }
 }
 

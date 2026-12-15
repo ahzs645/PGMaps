@@ -6,7 +6,8 @@ import {
   archivePrefix,
   MAX_BYTES,
   MAX_TILES,
-  MIN_ZOOM,
+  firstZoom,
+  validDetail,
   PREFIX,
   validBounds,
   type Entry,
@@ -70,7 +71,7 @@ export function streetIndex(street: StreetMap) {
       mapSize(street) <= MAX_BYTES,
   )
   const { bounds, maxZoom } = readPmtilesHeader(tiles)
-  assert(validBounds(bounds) && (maxZoom === 12 || maxZoom === 14))
+  assert(validBounds(bounds) && validDetail(maxZoom))
   const view = new DataView(tiles.buffer, tiles.byteOffset, tiles.byteLength)
   const meta = view.getUint32(32, true)
   assert(meta > 0 && meta <= 2_000_000 && meta + PREFIX < tiles.length)
@@ -96,7 +97,7 @@ export function streetIndex(street: StreetMap) {
   let id = 0
   for (let i = 0; i < count; i++) {
     const delta = read()
-    assert(delta > 0 && id + delta >= (4 ** MIN_ZOOM - 1) / 3 && id + delta < (4 ** (maxZoom + 1) - 1) / 3)
+    assert(delta > 0 && id + delta >= (4 ** firstZoom(maxZoom) - 1) / 3 && id + delta < (4 ** (maxZoom + 1) - 1) / 3)
     entries.push({ id: (id += delta), length: 0 })
   }
   for (let i = 0; i < count; i++) assert(read() === 1)

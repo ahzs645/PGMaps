@@ -2,9 +2,13 @@ import { releaseDocument } from '../native/documents'
 import { record } from '../features/diagnostics/log'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Linking } from 'react-native'
-import { enqueue, fromLibrary, incomingLink, type Incoming } from './inbox'
+import { enqueue, nextIncoming, incomingLink, type Incoming } from './inbox'
 
-export function useInbox(ready: boolean, libraryOpen: boolean, handle: (request: Incoming) => Promise<void>) {
+export function useInbox(
+  ready: boolean | 'mini-map',
+  libraryOpen: boolean,
+  handle: (request: Incoming) => Promise<void>,
+) {
   const [queue, setQueue] = useState<Incoming[]>([])
   const [launch, setLaunch] = useState<'pending' | 'linked' | 'home'>('pending')
   const running = useRef(false)
@@ -31,9 +35,9 @@ export function useInbox(ready: boolean, libraryOpen: boolean, handle: (request:
     }
   }, [add])
 
-  const first = libraryOpen ? queue.find(fromLibrary) : queue[0]
+  const first = nextIncoming(queue, ready, libraryOpen)
   useEffect(() => {
-    if (!ready || !first || running.current) return
+    if (!first || running.current) return
     running.current = true
     void handle(first)
       .catch((e) => {
@@ -49,6 +53,6 @@ export function useInbox(ready: boolean, libraryOpen: boolean, handle: (request:
         running.current = false
         setQueue((q) => q.filter((item) => item !== first))
       })
-  }, [ready, first, handle])
+  }, [first, handle])
   return { add, pending: queue.length, launch }
 }

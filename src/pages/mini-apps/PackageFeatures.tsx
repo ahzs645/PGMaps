@@ -12,14 +12,13 @@ import { formatNumber } from '@/lib/format'
 import { MAP_SEARCH_REQUEST } from '@/lib/mapSearch'
 import {
   miniMapDifficulty,
-  miniMapEffort,
   miniMapProfile,
   miniMapSearchRow,
   miniMapRowTitle,
   searchMiniMap,
   type MiniMapRow,
 } from '@/lib/mapApps/miniMapIndex'
-import { miniMapRatingColour } from '@/lib/mapApps/miniMapStyle'
+import { miniMapRowColour } from '@/lib/mapApps/miniMapStyle'
 import { terrainRows, type TerrainCache } from '@/lib/mapApps/trailTerrain'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
@@ -30,6 +29,7 @@ const empty: MiniMapRow[] = []
 const pageSize = 60
 
 interface Options {
+  sourceRatings: boolean
   app: OpenedMap
   terrain: TerrainCache
   hidden: string[]
@@ -38,7 +38,7 @@ interface Options {
   host: RefObject<HTMLDivElement | null>
 }
 
-export function usePackageFeatures({ app, hidden, selected, select, host, terrain }: Options) {
+export function usePackageFeatures({ app, hidden, selected, select, host, terrain, sourceRatings }: Options) {
   const { manifest } = app
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -77,7 +77,7 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
   const swatch = useMemo(() => {
     const layers = new Map(manifest.layers.map((layer) => [layer.id, layer]))
     return (row: MiniMapRow) => {
-      const color = miniMapEffort(row)?.color ?? miniMapRatingColour(layers.get(row.layer), row.difficulty)
+      const color = miniMapRowColour(layers.get(row.layer), row, sourceRatings)
       return color ? (
         <span
           aria-hidden
@@ -86,18 +86,19 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
         />
       ) : null
     }
-  }, [manifest])
+  }, [manifest, sourceRatings])
+  const difficulty = useMemo(() => (row: MiniMapRow) => miniMapDifficulty(row, sourceRatings), [sourceRatings])
   const columns = useMemo(
     () => [
       textColumn<MiniMapRow>('name', 'Name', (row) => miniMapRowTitle(row, manifest), { width: 220 }),
       textColumn<MiniMapRow>('layer', 'Layer', (row) => layerNames.get(row.layer)),
-      textColumn<MiniMapRow>('difficulty', 'Difficulty', miniMapDifficulty, {
+      textColumn<MiniMapRow>('difficulty', 'Difficulty', difficulty, {
         width: 222,
-        getSearchValue: miniMapDifficulty,
+        getSearchValue: difficulty,
         getValue: (row) => (
           <span className="inline-flex items-center gap-1.5">
             {swatch(row)}
-            {miniMapDifficulty(row)}
+            {difficulty(row)}
           </span>
         ),
       }),
@@ -112,7 +113,7 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
       textColumn<MiniMapRow>('source', 'Source', (row) => row.source),
       textColumn<MiniMapRow>('quality', 'Quality', (row) => row.quality),
     ],
-    [manifest, layerNames, rows, swatch],
+    [manifest, layerNames, rows, swatch, difficulty],
   )
   const sources = useMemo(
     () => [
@@ -144,8 +145,8 @@ export function usePackageFeatures({ app, hidden, selected, select, host, terrai
     onSelectRow: choose,
   })
   const matches = useMemo(
-    () => (!searching || !rows ? empty : deferred.trim() ? searchMiniMap(rows, deferred) : visible),
-    [rows, visible, deferred, searching],
+    () => (!searching || !rows ? empty : deferred.trim() ? searchMiniMap(rows, deferred, sourceRatings) : visible),
+    [rows, visible, deferred, searching, sourceRatings],
   )
   const results = usePagination(matches, pageSize, deferred)
   return {

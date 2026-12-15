@@ -2,6 +2,7 @@ import type { StoryChapter } from '@/lib/mapApps/insights'
 import { validCamera } from '@/lib/mapApps/links'
 import type { Place } from '@/lib/mapApps/places'
 import { projectFile } from '../maps/projects'
+import { site, withBase } from '../maps/source'
 import type { Reader } from '../maps/source'
 
 import { linkedBook } from '../projects/documents'
@@ -21,23 +22,41 @@ export async function readProject(r: Reader, p: Place) {
     (p.facts?.story && data.workspace?.type !== 'story-map' && !isGlobeProject(data))
   )
     throw Error('The guide does not match this project. Open the project on the web.')
+  const book = await linkedBook(r, data, projectBook(data))
+  const { details, links, owner, status, files } = data
   return {
-    book: await linkedBook(r, data, projectBook(data)),
-    scenes: guideChapters(data),
+    book,
+    resources: {
+      details,
+      links: links?.flatMap(({ label, href }) => {
+        const safe = projectLink(href)
+        return safe ? [{ label, href: safe }] : []
+      }),
+      owner: owner ?? '',
+      status: status ?? '',
+      files: files ?? [],
+    },
+    scenes: guideChapters(data, book?.scenes),
     weights: factorWeights(data.lab),
   }
 }
 export async function chapters(r: Reader, p: Place) {
   return (await readProject(r, p)).scenes
 }
-function guideChapters(data: Package): StoryChapter[] {
-  if (!data.scenes.length) {
-    if (!data.summary || !data.title) throw Error('This project has no guide available.')
-    return [
-      { title: data.title, label: 'Overview', text: data.summary, callout: '', focus: undefined, camera: undefined },
-    ]
+export function projectLink(href: string) {
+  if (typeof href !== 'string') return
+  try {
+    const url = new URL(href, site)
+    if (url.username || url.password || !['http:', 'https:'].includes(url.protocol)) return
+    if (href.startsWith('/data/') && url.origin === new URL(site).origin) return withBase(href)
+    if (url.protocol === 'https:' || url.origin === new URL(site).origin) return url.href
+  } catch {
+    return
   }
-  return data.scenes.map((s) => {
+}
+function guideChapters(data: Package, scenes = data.scenes): StoryChapter[] {
+  if (!scenes.length) throw Error('This project has no guide available.')
+  return scenes.map((s) => {
     if (!s || typeof s.text !== 'string' || typeof s.label !== 'string' || !s.label)
       throw Error('Missing project chapter.')
     const camera =

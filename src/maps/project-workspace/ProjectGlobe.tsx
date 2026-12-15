@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { globeAnchorStyle, GlobeMap, type GlobeArc } from '@pgmaps/geo-toolkit/globe'
-import { haversineKm } from '@pgmaps/geo-toolkit/calculations'
+import { flightDestinations } from '@/lib/mapApps/projectMaps'
 import { createPortal } from 'react-dom'
 import { Globe2, Map as FlatMap, RotateCcw, Rotate3d, Pause, Play } from 'lucide-react'
 import type { ProjectGlobeMap } from '@/lib/projectPackages'
@@ -82,10 +82,7 @@ function Flights({
   const [dots, setDots] = useState<string | null>(null)
   const [style, setStyle] = useState(defaults)
   const { size, speed, trail, ...appearance } = style
-  const destinations = airports
-    .filter((a) => a !== hub)
-    .map((a) => ({ ...a, distance: haversineKm(...hub.location, ...a.location) }))
-    .sort((a, b) => a.distance - b.distance)
+  const destinations = flightDestinations(airports, hub)
   const routes = destinations.filter((a) => !selected || a.code === selected)
   const active = [hub, ...routes]
   // Place the northern label above a pair of nearby markers on the flat map.
@@ -307,7 +304,7 @@ function Flights({
                         className="block w-2 rounded-t-sm"
                         style={{
                           backgroundColor: routeColor,
-                          height: Math.round(haversineKm(...hub.location, ...a.location) / 250),
+                          height: Math.round(('distance' in a ? Number(a.distance) : 0) / 250),
                         }}
                       />
                     ) : labels === 'Pulse' ? (

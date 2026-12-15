@@ -14,7 +14,6 @@ export type LayerDefinition = ProjectStoryLayerDef & {
   measure?: Measure
   cimd?: boolean
   parts?: number
-  locations?: boolean
   webMap?: { id: string; visible: boolean }[]
   numeric?: boolean
   restrict?: { key: string; values: (string | number)[] }

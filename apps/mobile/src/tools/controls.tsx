@@ -102,6 +102,7 @@ export function Choose({
   prompt,
   optional = false,
   browse = false,
+  externalSearch = false,
   isSaved,
 }: {
   label: string
@@ -112,6 +113,7 @@ export function Choose({
   prompt?: string
   optional?: boolean
   browse?: boolean
+  externalSearch?: boolean
   isSaved?: (place: Place) => boolean
 }) {
   const [show, setShow] = useState(false)
@@ -155,16 +157,18 @@ export function Choose({
       ) : null}
       {show || browse ? (
         <>
-          <TextInput
-            value={search}
-            placeholder={browse ? prompt : optional ? 'Search by name or details' : 'Find ' + label.toLowerCase()}
-            accessibilityLabel={browse ? prompt : 'Find ' + label.toLowerCase()}
-            returnKeyType="done"
-            onChangeText={(s) => {
-              setQuery(s)
-              setLimit(10)
-            }}
-          />
+          {!externalSearch ? (
+            <TextInput
+              value={search}
+              placeholder={browse ? prompt : optional ? 'Search by name or details' : 'Find ' + label.toLowerCase()}
+              accessibilityLabel={browse ? prompt : 'Find ' + label.toLowerCase()}
+              returnKeyType="done"
+              onChangeText={(s) => {
+                setQuery(s)
+                setLimit(10)
+              }}
+            />
+          ) : null}
           {!list.length ? <Text>No matches</Text> : null}
           {list.slice(0, limit).map((p, i) => (
             <ListItem

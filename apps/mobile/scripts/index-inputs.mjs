@@ -1,5 +1,7 @@
 // Run at the repository root. Let the real web preview load and join public datasets.
 // Save region aggregates only. Reference scores are for parity checks, never for drawing.
+import { createDataSourceResolver } from '../../../scripts/lib/data-source-path.mjs'
+import { bcDaManifest, daCode, overviewPaths } from '../../../src/lib/studyArea/bcDa.ts'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
@@ -12,6 +14,21 @@ const read = (p) => JSON.parse(readFileSync('public/data/projects/' + p, 'utf8')
 const projects = read('index.json')
   .projects.map(({ file }) => read(file))
   .filter((p) => p.lab)
+// Keep just the names of the overview chunks intersecting each region. No polygons in the app bundle.
+let chunkIndex
+function censusChunks(rows) {
+  if (rows[0]?.region.level !== 'bcDaSimplified') return
+  if (!chunkIndex) {
+    const resolve = createDataSourceResolver(process.cwd())
+    const source = (path) => JSON.parse(readFileSync(resolve(path.slice('/data/'.length)), 'utf8'))
+    chunkIndex = new Map()
+    for (const path of overviewPaths(source(bcDaManifest)))
+      for (const feature of source(path).features) chunkIndex.set(daCode(feature.properties), path)
+  }
+  const needed = new Set(rows.map((row) => chunkIndex.get(row.region.id.split(':').at(-1))))
+  if (needed.has(undefined)) throw Error('Census geometry does not match the web regions.')
+  return [...needed].sort()
+}
 const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 5241, hmr: false },
@@ -100,6 +117,17 @@ try {
       }
     }
     const { rows, ...model } = JSON.parse(readFileSync(file, 'utf8'))
+    // The optional dataset can be absent without a web load error. Never publish
+    // a fixture of synthetic zero scores, even when resuming a cached run.
+    if (
+      model.settings.aggregation === 'climateHealthCategories' &&
+      !rows.some((row) =>
+        Object.keys(model.weights).some(
+          (key) => key.startsWith('climateHealth.') && model.weights[key] && Number.isFinite(row.metrics[key]),
+        ),
+      )
+    )
+      throw Error('Missing climate-health inputs for ' + p.slug + '. Sync data and recapture this project.')
     const columns = (part) =>
       Object.fromEntries(
         [...new Set(rows.flatMap((r) => Object.keys(r[part])))].map((k) => [k, column(rows.map((r) => r[part][k]))]),
@@ -107,6 +135,7 @@ try {
     records[p.slug] = encode({
       ...model,
       recipe: p.lab,
+      chunks: censusChunks(rows),
       regions: column(rows.map(({ counts, metrics, ...other }) => other)),
       counts: columns('counts'),
       metrics: columns('metrics'),

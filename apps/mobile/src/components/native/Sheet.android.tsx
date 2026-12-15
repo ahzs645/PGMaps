@@ -167,6 +167,7 @@ export function Sheet(props: SheetProps) {
       isPresented={props.visible}
       onDismiss={props.onClose}
       snapPoints={props.full ? ['full'] : ['half', 'full']}
+      containerColor={props.containerColor}
       contentPadding={0}
     >
       {content}
