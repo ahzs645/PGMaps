@@ -86,7 +86,7 @@ export type AreaLevel = keyof typeof regions
 // Only offer a local action when Field knows the actual file and its schema.
 export const boundaryDirectory = BOUNDARY_EXPLORER_SOURCE_OPTIONS.flatMap((source) =>
   getLevelOptionsForSource(source.value).map(({ value, label }) => {
-    const level = Object.hasOwn(regions, value) ? (value as AreaLevel) : undefined
+    const level = Object.prototype.hasOwnProperty.call(regions, value) ? (value as AreaLevel) : undefined
     const coverage = level ? (regions[level].province ? 'British Columbia' : 'Prince George area') : undefined
     return { source, value, level, coverage, label: level ? regions[level].label : label }
   }),

@@ -240,9 +240,8 @@ describe('Indexed mini maps', () => {
     const label = miniMapLineLabel(layer)
     expect(label.layout['symbol-placement']).toBe('line')
     expect(label.layout['text-field']).toEqual(['get', 'name'])
-    expect(label.paint['text-color']).toEqual(miniAppPaint(layer)['line-color'])
+    expect(miniAppPaint(layer)).toMatchObject({ 'line-color': label.paint['text-color'], 'line-dasharray': [3, 2] })
     expect(label.paint['text-color']).toContain('#148CF0')
-    expect(miniAppPaint(layer)['line-dasharray']).toEqual([3, 2])
     expect(miniMapPalette({ ...config, layers: [layer, layer] })).toEqual(layer.palette)
     expect(() =>
       parseMiniAppManifest({ ...config, layers: [{ ...layer, palette: [{ label: 'Easy', color: 'url(abc)' }] }] }),
