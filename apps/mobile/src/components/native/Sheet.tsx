@@ -75,7 +75,7 @@ export function Sheet(next: SheetProps) {
     table.current = next.ownsScroll && !next.sideWidth ? next : null
     // Leave the presenter mounted through the closing animation. A closed
     // form should never build its list of native rows on map and tab changes.
-    retain(!next.page && !next.sideWidth)
+    retain(!next.page && !next.sideWidth && !next.fullScreen)
   }, [next])
   const props = !next.visible && retained && table.current ? table.current : next
   const theme = useTheme()
@@ -265,6 +265,7 @@ export function Sheet(next: SheetProps) {
   // Tab pages share their parent's native stack. Sheets and side panels own theirs.
   if (props.visible && props.page) return toolbar
   const content = <NavigationStack>{toolbar}</NavigationStack>
+  if (props.visible && props.fullScreen) return <Host style={{ flex: 1 }}>{content}</Host>
   if (props.visible && props.sideWidth)
     return (
       <SidePanel width={props.sideWidth}>

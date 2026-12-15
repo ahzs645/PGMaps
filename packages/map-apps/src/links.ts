@@ -1,7 +1,7 @@
 import { MAP_APPS, mapApp, type MapAppId } from './catalogue'
 
 export type MapCamera = { lng: number; lat: number; z: number }
-export type Destination = { id: MapAppId; camera?: MapCamera }
+export type Destination = { id: MapAppId; camera?: MapCamera; project?: string }
 export const SITE = 'https://pgmaps.ahmadjalil.com'
 
 export function validCamera(c: MapCamera) {
@@ -39,20 +39,29 @@ function withCamera(path: string, c?: MapCamera) {
   )
 }
 
-export function webPath({ id, camera }: Destination) {
-  return withCamera(mapApp(id).path, camera)
+function projectSlug(id: MapAppId, slug?: string) {
+  return id === 'projects' && slug && /^[a-z0-9][a-z0-9_-]{0,159}$/.test(slug) ? slug : undefined
 }
 
-export function phoneLink({ id, camera }: Destination) {
-  return withCamera('pgmaps-field://map/' + id, camera)
+export function webPath({ id, camera, project }: Destination) {
+  const slug = projectSlug(id, project)
+  return withCamera(mapApp(id).path + (slug ? '/' + slug : ''), camera)
 }
 
-/** A handoff can only navigate to a known mode and camera. Never forward arbitrary URLs or files. */
+export function phoneLink({ id, camera, project }: Destination) {
+  const slug = projectSlug(id, project)
+  return withCamera('pgmaps-field://map/' + id + (slug ? '?project=' + slug : ''), camera)
+}
+
+/** Project slugs are looked up in the public catalogue. Never forward arbitrary URLs or files. */
 export function readPhoneLink(link: string): Destination | undefined {
   const match = /^pgmaps-field(?:-dev|-preview)?:\/\/map\/([a-zA-Z]+)(?:\?([^#]*))?$/.exec(link)
   if (!match) return
   const app = MAP_APPS.find((a) => a.id === match[1])
   if (!app) return
   const camera = readCamera(match[2] ?? '')
-  return { id: app.id, ...(camera ? { camera } : {}) }
+  const slugs = new URLSearchParams(match[2] ?? '').getAll('project')
+  const project = projectSlug(app.id, slugs[0])
+  if (slugs.length && (!project || slugs.length !== 1)) return
+  return { id: app.id, ...(camera ? { camera } : {}), ...(project ? { project } : {}) }
 }

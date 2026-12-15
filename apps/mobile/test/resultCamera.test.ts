@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { pressCluster } from '../src/maps/pressCluster'
 import type { Place } from '@/lib/mapApps/places'
 import { clusterZoom, resultTarget } from '@/lib/mapApps/resultCamera'
 
@@ -71,4 +72,25 @@ describe('result camera', () => {
     expect(clusterZoom(11, NaN)).toBe(12)
     expect(clusterZoom(14, 30)).toBe(22)
   })
+})
+
+it('consumes cluster taps before the map cancels the zoom and only inspects small place groups', () => {
+  const properties = { cluster: true, cluster_id: 14, point_count: 3 }
+  const feature: GeoJSON.Feature = { type: 'Feature', geometry: { type: 'Point', coordinates: [-123, 54] }, properties }
+  const event = { nativeEvent: { features: [feature] }, stopPropagation: vi.fn() }
+  const source = { getClusterExpansionZoom: vi.fn(async () => 9), getClusterLeaves: vi.fn(async () => [feature]) }
+  const expand = vi.fn(async () => {})
+  expect(pressCluster(event, source, expand, false)).toBe(true)
+  expect(event.stopPropagation).toHaveBeenCalledBefore(expand)
+  expect(source.getClusterExpansionZoom).toHaveBeenCalledWith(14)
+  expect(expand).toHaveBeenCalledWith(-123, 54, expect.any(Promise), undefined)
+  expect(source.getClusterLeaves).not.toHaveBeenCalled()
+  pressCluster(event, source, expand, true)
+  expect(source.getClusterLeaves).toHaveBeenCalledWith(14, 3, 0)
+  properties.point_count = 200
+  pressCluster(event, source, expand, true)
+  expect(source.getClusterLeaves).toHaveBeenCalledTimes(1)
+  properties.cluster = false
+  expect(pressCluster(event, source, expand, true)).toBe(false)
+  expect(event.stopPropagation).toHaveBeenCalledTimes(3)
 })

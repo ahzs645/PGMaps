@@ -1,3 +1,5 @@
+import { filterResearchRecords, summarizeResearchDecades } from './filterResearchRecords'
+import type { ResearchRecordsTimelineBucket } from './researchRecordsTypes'
 import type { ExplorerLocationFeatureProperties, ResearchRecord, ResearchRecordsLocation } from './researchRecordsTypes'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectTypes'
 export function researchMap(
@@ -58,4 +60,99 @@ export function researchMap(
   }
 
   return { filteredLocations, locationGeoJSON, regionalOnlySubmissions, resourceTypeColors }
+}
+
+type ResearchSelection = {
+  submissions: ResearchRecord[]
+  locations: ResearchRecordsLocation[]
+  regionalLocationIds: ReadonlySet<string>
+  categories: ProjectMapExplorerWorkspaceDef['data']['categories']
+  decades: ResearchRecordsTimelineBucket[]
+  searchFields: Parameters<typeof filterResearchRecords>[3]
+  searchQuery: string
+  selectedTypes: Set<string>
+  effectiveDecade: number | null
+  locationFilterId: string | null
+  excludedLocationIds: ReadonlySet<string>
+}
+
+function typeCounts(rows: ResearchRecord[]) {
+  const counts = new Map<string, number>()
+  for (const row of rows) counts.set(row.resourceTypeMain, (counts.get(row.resourceTypeMain) ?? 0) + 1)
+  return [...counts].sort((a, b) => b[1] - a[1])
+}
+
+// Keep each facet's own choices available while applying the other filters.
+export function selectResearch({
+  submissions,
+  locations,
+  regionalLocationIds,
+  categories,
+  decades,
+  searchFields,
+  searchQuery,
+  selectedTypes,
+  effectiveDecade,
+  locationFilterId,
+  excludedLocationIds,
+}: ResearchSelection) {
+  const matching = filterResearchRecords(
+    submissions,
+    searchQuery,
+    selectedTypes,
+    searchFields,
+    null,
+    locationFilterId,
+    excludedLocationIds,
+  )
+  const filteredDecades = summarizeResearchDecades(matching, decades)
+  const filteredSubmissions = effectiveDecade === null ? matching : matching.filter((r) => r.decade === effectiveDecade)
+  const map = researchMap(filteredSubmissions, locations, regionalLocationIds, categories)
+  const filteredStats = {
+    totalPublications: filteredSubmissions.length,
+    activeLocations: map.filteredLocations.length,
+    typeBreakdown: typeCounts(filteredSubmissions),
+  }
+  const allResourceTypes = selectedTypes.size
+    ? typeCounts(
+        filterResearchRecords(
+          submissions,
+          searchQuery,
+          new Set(),
+          searchFields,
+          effectiveDecade,
+          locationFilterId,
+          excludedLocationIds,
+        ),
+      )
+    : filteredStats.typeBreakdown
+  const counts = new Map<string, number>()
+  for (const record of filterResearchRecords(submissions, searchQuery, selectedTypes, searchFields, effectiveDecade)) {
+    for (const id of record.locationIds) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  const availableLocations = locations
+    .filter(
+      (l) =>
+        !regionalLocationIds.has(l.id) &&
+        (counts.has(l.id) || excludedLocationIds.has(l.id) || l.id === locationFilterId),
+    )
+    .map((l) => ({ ...l, filteredCount: counts.get(l.id) ?? 0 }))
+    .sort((a, b) => b.filteredCount - a.filteredCount)
+  return { ...map, filteredDecades, filteredSubmissions, filteredStats, allResourceTypes, availableLocations }
+}
+
+export function activeResearchDecade(
+  decades: ResearchRecordsTimelineBucket[],
+  timeline: boolean,
+  selectedDecade: number | null,
+  timelineDecade: number | null,
+) {
+  return timeline ? (timelineDecade ?? decades.at(-1)?.decade ?? null) : selectedDecade
+}
+
+export function toggleResearchId(current: ReadonlySet<string>, id: string) {
+  const next = new Set(current)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  return next
 }

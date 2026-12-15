@@ -5,6 +5,13 @@ import {
 import { formatMetricValue } from '@/maps/scorebuilder/lib/metrics'
 import type { PaintedLayer } from './sources'
 import { scoreScale } from '@/maps/scorebuilder/lib/scoreScale'
+import {
+  BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS,
+  BC_ENVIRO_SCREEN_DEFAULT_MAP_VARIABLE,
+  buildBcEnviroScreenMapView,
+  getBcEnviroScreenMapValue,
+  type BcEnviroScreenMapVariable,
+} from '@/maps/scorebuilder/lib/bcEnviroScreenMapView'
 import { summarizeScores } from '@/maps/scorebuilder/lib/scoreSummaries'
 import { indexPaint } from '@/lib/mapApps/projectScene'
 import { toByteArray } from 'base64-js'
@@ -13,6 +20,10 @@ import { SCORE_METRICS, type ScorePaletteProfile } from '@/maps/scorebuilder/con
 import type { ScoreMethodSettings, ScoreMetricKey, ScoreMetricWeightMap } from '@/maps/scorebuilder/types'
 import { buildMetricRanges, buildMetricValueLists, type RegionMetricRow } from '@/maps/scorebuilder/lib/scoring'
 import { scoreProjectRegions } from '@/maps/scorebuilder/lib/scoreProjectRegions'
+import {
+  encodeWalkabilitySurfaceTuning,
+  parseWalkabilitySurfaceTuning,
+} from '@/maps/scorebuilder/lib/walkabilitySurface'
 import type inputs from './inputs.generated'
 import type { Package } from './book'
 
@@ -34,10 +45,15 @@ export type Edits = {
   categories?: Record<ClimateHealthCategory, number>
   normal?: keyof typeof methods
   additive?: boolean
+  surface?: string
 }
 export function validEdits(e: Edits) {
   return (
     !!e &&
+    (e.surface === undefined ||
+      (typeof e.surface === 'string' &&
+        (e.surface === '' ||
+          encodeWalkabilitySurfaceTuning(parseWalkabilitySurfaceTuning(e.surface)) === e.surface))) &&
     (!e.normal || Object.hasOwn(methods, e.normal)) &&
     (e.additive === undefined || typeof e.additive === 'boolean') &&
     (!e.categories ||
@@ -85,6 +101,7 @@ export function modelFor(slug: string, recipe?: Package['lab']) {
   const metrics = keys.map((key) => ({ key, label: SCORE_METRICS.find((m) => m.key === key)?.label ?? key }))
   return {
     ...input,
+    slug,
     rows,
     factors: metrics,
     metricValueLists: buildMetricValueLists(rows),
@@ -107,15 +124,27 @@ export function computeScores(model: Model, edits = baseEdits) {
   return scoreProjectRegions(args)
 }
 export type Results = ReturnType<typeof computeScores>
-export function scoreMap(scores: Results, fc: GeoJSON.FeatureCollection, id: string, model: Model) {
+export function scoreMap(
+  scores: Results,
+  fc: GeoJSON.FeatureCollection,
+  id: string,
+  model: Model,
+  variable: BcEnviroScreenMapVariable = BC_ENVIRO_SCREEN_DEFAULT_MAP_VARIABLE,
+  bins = BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS,
+) {
   const { paletteProfile, settings } = model
   const scale = scoreScale(paletteProfile, settings, summarizeScores(scores))
-  const legend = paletteProfile.colors.map((color, i) => ({
-    color,
-    label: scale.binned
-      ? i * 20 + '–' + (i + 1) * 20
-      : String(Math.round(scale.min + ((scale.max - scale.min) * i) / (paletteProfile.colors.length - 1))),
-  }))
+  const enviro = scores.some((row) => row.bcEnviroScreen)
+    ? buildBcEnviroScreenMapView(scores, variable, bins)
+    : undefined
+  const legend =
+    enviro?.bands.map(({ color, label }) => ({ color, label })) ??
+    paletteProfile.colors.map((color, i) => ({
+      color,
+      label: scale.binned
+        ? i * 20 + '–' + (i + 1) * 20
+        : String(Math.round(scale.min + ((scale.max - scale.min) * i) / (paletteProfile.colors.length - 1))),
+    }))
 
   const byId = new Map(scores.map((s) => [s.region.id.split(':').at(-1), s]))
   let matched = 0
@@ -127,11 +156,20 @@ export function scoreMap(scores: Results, fc: GeoJSON.FeatureCollection, id: str
     matched++
     const detail =
       'Rank ' + match.rank + ' of ' + scores.length + ' · ' + Math.round(100 * match.dataCoverageScore) + '% coverage'
-    readings[key] = { score: match.score, detail, color: scale.color(match.score) }
+    const value = enviro && getBcEnviroScreenMapValue(match, variable)
+    readings[key] = {
+      score: match.score,
+      detail:
+        enviro && variable !== 'overallScore'
+          ? enviro.label + ' · ' + (value == null ? 'No value' : value.toLocaleString('en-CA')) + '\n' + detail
+          : detail,
+      color: enviro?.regionFillColors[match.region.id] ?? scale.color(match.score),
+    }
   }
   if (scores.length && !matched)
     throw Error('These boundaries no longer match the index. Open the updated project on the web.')
-  if (matched < fc.features.length) legend.push({ label: 'Unranked', color: '#94a3b8' })
+  if (matched < fc.features.length || enviro?.missingCount)
+    legend.push({ label: enviro ? 'No value' : 'Unranked', color: '#94a3b8' })
   return { readings, fillColor: indexPaint(id, readings), legend: matched ? legend : legend.slice(-1) }
 }
 

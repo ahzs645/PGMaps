@@ -1,5 +1,6 @@
 import {
   GeoJSONSource,
+  type GeoJSONSourceRef,
   VectorSource,
   RasterSource,
   Layer,
@@ -8,18 +9,62 @@ import {
   type LineLayerSpecification,
   type FilterSpecification,
 } from '@maplibre/maplibre-react-native'
+import { pressCluster } from '../maps/pressCluster'
 import { above } from '../maps/layerOrder'
 import type { countStyle } from '../basemap/styles'
 import { Alert, Linking } from 'react-native'
-import { memo } from 'react'
+import { ringName } from '../maps/ClusterImages'
+import type { Workspace } from '../maps/useMapWorkspace'
+import { memo, useRef } from 'react'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
 
+type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number }
+// Aggregated locations count publications, not marker coordinates. Use the
+// same band ordering for the source properties and the native ring sprite.
+function sums(colors: string[]) {
+  return Object.fromEntries(
+    ['count', ...colors.map((_, i) => 'record' + i)].map((key) => [
+      key,
+      [
+        ['+', ['accumulated'], ['get', key]],
+        ['get', key],
+      ],
+    ]),
+  )
+}
 // Use the shared MapLibre expressions directly. Native sources clone their immediate children to bind the source ID.
-function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
+function FeatureLayer({
+  entry,
+  icons,
+  expandCluster,
+  focusRecord,
+  selectCategory,
+  id,
+  labels,
+}: ClusterProps & {
+  selectCategory?: Frame['selectCategory']
+  focusRecord?: Frame['focusRecord']
+  entry: PaintedLayer
+  id: string
+  labels?: ReturnType<typeof countStyle>
+}) {
   const { source, style } = entry
   const { layer: l } = style
+  const clusters = l.id === 'air-monitors' && !!labels
+  const rings = labels && entry.recordColors?.length ? entry.recordColors : undefined
+  const sized = !!rings || entry.proportional
+  const ref = useRef<GeoJSONSourceRef>(null)
   function select(feature?: GeoJSON.Feature) {
     if (!feature?.properties) return
+    if (selectCategory?.(l.id, feature.properties)) return
+    if (clusters && feature.properties.cluster) {
+      Alert.alert('Air monitors', feature.properties.point_count + ' monitors · Zoom in for individual stations.')
+      return
+    }
+    if (focusRecord && l.id === 'records' && typeof feature.properties.id === 'string') {
+      focusRecord(feature.properties.id)
+      return
+    }
     const { title, detail } = featureDetails(entry, feature.properties)
     const url = feature.properties.url
     if (l.id === 'records' && typeof url === 'string' && url.startsWith('https://')) {
@@ -45,14 +90,83 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
             {...props}
             paint={
               {
-                'circle-radius': l.circleRadius ?? 5,
-                'circle-color': style.fillColor,
+                'circle-radius': clusters
+                  ? ['step', ['coalesce', ['get', 'point_count'], 1], 4, 2, 10, 40, 14, 180, 18]
+                  : sized
+                    ? ['step', ['get', 'count'], 12, 10, 15, 100, 18, 1000, 21]
+                    : (l.circleRadius ?? 5),
+                'circle-color': clusters
+                  ? [
+                      'step',
+                      ['coalesce', ['get', 'point_count'], 1],
+                      '#0ea5e9',
+                      2,
+                      '#38bdf8',
+                      40,
+                      '#22c55e',
+                      180,
+                      '#f59e0b',
+                    ]
+                  : sized
+                    ? (labels?.ring.center ?? '#ffffff')
+                    : style.fillColor,
                 'circle-opacity': style.fillOpacity,
-                'circle-stroke-color': style.lineColor,
-                'circle-stroke-width': style.lineWidth,
+                'circle-stroke-color': sized ? style.fillColor : style.lineColor,
+                'circle-stroke-width': sized ? 1.5 : style.lineWidth,
               } as CircleLayerSpecification['paint']
             }
           />,
+          ...(rings
+            ? [
+                <Layer
+                  key={'rings-' + icons}
+                  id={id + '-rings'}
+                  beforeId={above.points}
+                  type="symbol"
+                  layout={{
+                    'icon-image': ringName('record', rings),
+                    'icon-size': ['step', ['get', 'count'], 0.325, 10, 0.4, 100, 0.475, 1000, 0.55],
+                    'icon-allow-overlap': true,
+                    'icon-ignore-placement': true,
+                  }}
+                />,
+              ]
+            : []),
+          ...(sized && labels
+            ? [
+                <Layer
+                  key="records"
+                  id={id + '-records'}
+                  beforeId={above.points}
+                  type="symbol"
+                  layout={{
+                    'text-allow-overlap': true,
+                    'text-field': ['to-string', ['get', 'count']],
+                    'text-font': labels.font,
+                    'text-size': 10,
+                  }}
+                  paint={{ 'text-color': labels.ring.text }}
+                />,
+              ]
+            : []),
+          ...(clusters
+            ? [
+                <Layer
+                  key="counts"
+                  id={id + '-counts'}
+                  beforeId={above.points}
+                  type="symbol"
+                  filter={['has', 'point_count']}
+                  layout={{
+                    'text-field': ['to-string', ['get', 'point_count_abbreviated']],
+                    'text-font': labels.font,
+                    'text-size': 12,
+                    'text-allow-overlap': true,
+                  }}
+                  paint={{ 'text-color': '#fff' }}
+                />,
+              ]
+            : []),
         ]
       : [
           ...(geometry !== 'line'
@@ -65,6 +179,7 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
                   paint={
                     {
                       'fill-color': style.fillColor,
+                      'fill-antialias': l.id !== 'mobility-grid',
                       'fill-opacity': style.fillOpacity,
                     } as FillLayerSpecification['paint']
                   }
@@ -99,7 +214,20 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
   }
   if (source)
     return (
-      <GeoJSONSource id={id} data={source} onPress={(e) => select(e.nativeEvent.features[0])}>
+      <GeoJSONSource
+        id={id}
+        data={source}
+        tolerance={l.id === 'mobility-grid' ? 0 : undefined}
+        ref={ref}
+        cluster={clusters || !!rings}
+        clusterProperties={rings ? sums(rings) : undefined}
+        clusterMaxZoom={rings ? 14 : undefined}
+        clusterRadius={rings ? 52 : 40}
+        onPress={(event) => {
+          if (rings && expandCluster && pressCluster(event, ref.current, expandCluster, false)) return
+          select(event.nativeEvent.features[0])
+        }}
+      >
         {children}
       </GeoJSONSource>
     )
@@ -111,8 +239,10 @@ function FeatureLayer({ entry, id }: { entry: PaintedLayer; id: string }) {
 }
 export const ProjectLayers = memo(function ProjectLayers({
   frame,
+  icons,
+  expandCluster,
   labels,
-}: {
+}: ClusterProps & {
   frame: Frame
   labels?: ReturnType<typeof countStyle>
 }) {
@@ -124,7 +254,19 @@ export const ProjectLayers = memo(function ProjectLayers({
           i +
           (entry.raster ? '-imagery-' : entry.source ? '' : '-vector-') +
           (entry.source ? '' : entry.style.layer.id)
-        return <FeatureLayer key={id} id={id} entry={entry} />
+        const key = entry.recordColors || entry.style.layer.id === 'air-monitors' ? id + '-monitors-' + !!labels : id
+        return (
+          <FeatureLayer
+            selectCategory={frame.selectCategory}
+            icons={icons}
+            expandCluster={expandCluster}
+            focusRecord={frame.focusRecord}
+            key={key}
+            id={id}
+            entry={entry}
+            labels={labels}
+          />
+        )
       })}
       {frame.pins.features.length ? (
         <GeoJSONSource

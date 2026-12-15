@@ -1,6 +1,13 @@
 import { geographicPoint } from '@/maps/project-story/editorial/adapters/arcgisWebMap'
 import { publicPath } from '../offline/versions'
-import type { NativeEditorialDocument, Media, Diagram, Category } from '@pgmaps/geo-toolkit/stories/model/types'
+import type {
+  NativeEditorialDocument,
+  Media,
+  Diagram,
+  Category,
+  Inline,
+  CopyBlock,
+} from '@pgmaps/geo-toolkit/stories/model/types'
 import type { ProjectStoryPlaceDef } from '@pgmaps/geo-toolkit/projects/storyTypes'
 import type { Chapter } from '@/lib/mapApps/projectScene'
 import type { Reader } from '../maps/source'
@@ -17,15 +24,56 @@ function mediaPath(path?: string): path is string {
 type Option = { label: string; scene: Chapter }
 const name = (id: string) => id.replace(/-/g, ' ').replace(/^./, (s) => s.toUpperCase())
 
+function inline(parts: Inline[]) {
+  return parts
+    .map((p) => (typeof p === 'string' ? p : p.text))
+    .join('')
+    .trim()
+}
+function paragraphs(block: CopyBlock): string[] {
+  if (block.type === 'separator') return []
+  if (block.type === 'list') return block.items.map((parts) => '• ' + inline(parts))
+  return [inline(block.text)]
+}
+function documentText(d: NativeEditorialDocument) {
+  return d.chapters.map((chapter, i) => {
+    const lines = i === 0 ? [d.cover?.title, d.cover?.summary, d.cover?.byline] : []
+    lines.push(chapter.title)
+    for (const block of chapter.blocks) {
+      if (block.type === 'tour')
+        for (const stop of block.stops) lines.push(stop.label, ...stop.content.flatMap(paragraphs))
+      else if (block.type === 'sidecar') for (const step of block.steps) lines.push(...step.content.flatMap(paragraphs))
+      else if (block.type === 'credits') lines.push(inline(block.text))
+      else if (
+        block.type === 'paragraph' ||
+        block.type === 'heading' ||
+        block.type === 'quote' ||
+        block.type === 'list'
+      )
+        lines.push(...paragraphs(block))
+    }
+    return lines.filter((line): line is string => !!line)
+  })
+}
+
 // Keep the catalogue's chapter order and original guide. The linked document supplies the optional map views.
 function editorial(book: Book, d: NativeEditorialDocument): Book {
   if (d.schema !== 'pgmaps-editorial-v1' || d.chapters.length !== book.scenes.length)
     throw Error('Unknown document revision.')
   const places: ProjectStoryPlaceDef[] = []
+  const properties: Record<string, string> = {}
+  for (const m of Object.values(d.maps))
+    if (m.categoryProperty) for (const l of m.layers) properties[l.id] = m.categoryProperty
+  const colors = Object.fromEntries(d.categories.map((c) => [c.id, c.color]))
   const layers = Object.values(d.maps).flatMap((m) =>
-    m.layers.map((l) => ({ ...l, attribution: l.attribution ?? m.attribution })),
+    m.layers.map((l) => ({
+      ...l,
+      attribution: l.attribution ?? m.attribution,
+      category: m.categoryProperty ? { property: m.categoryProperty, colors, fallback: l.fillColor } : l.category,
+    })),
   )
   const items = d.chapters.map((): StoryItem[] => [])
+  const comparison: NonNullable<Book['comparison']> = []
   const options = d.chapters.map((c, i) => {
     const choices: Option[] = []
     const add = (id: string, label = name(id), pin?: string) => {
@@ -42,6 +90,7 @@ function editorial(book: Book, d: NativeEditorialDocument): Book {
       }
       if (m.type === 'map') add(m.viewId)
       if (m.type === 'comparison') {
+        ;(comparison[i] ??= []).push([choices.length, choices.length + 1])
         add(m.leftViewId, m.leftLabel)
         add(m.rightViewId, m.rightLabel)
       }
@@ -64,13 +113,28 @@ function editorial(book: Book, d: NativeEditorialDocument): Book {
     ...book,
     options,
     media: items,
+    comparison,
+    document: documentText(d),
+    editorial: d.categories.length ? { categories: d.categories, properties } : undefined,
     workspace: { ...book.workspace, places, layers },
     layers: layers.map((l) => ({ id: l.id, label: name(l.id) })),
-    notice:
-      'Map steps and tour stops from the published document. Open the web story for the complete text and original layout.',
+    notice: 'Choose a map step or tour stop. Read project text includes the full chapter notes.',
   }
 }
 
+// Extract plain text from the supplied tour. Never inject document markup.
+function plain(value?: string) {
+  const entities: Record<string, string> = { amp: '&', apos: "'", quot: '"', nbsp: ' ', lt: '<', gt: '>' }
+  return value
+    ?.replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(#x[\da-f]+|#\d+|amp|apos|quot|nbsp|lt|gt);/gi, (match, entity: string) => {
+      if (!entity.startsWith('#')) return entities[entity.toLowerCase()] ?? match
+      const n = Number(entity.slice(1).replace(/^x/i, '0x'))
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match
+    })
+    .trim()
+}
 type TourDocument = {
   root: string
   resources: Record<
@@ -99,7 +163,7 @@ type TourDocument = {
         video?: string
         attribution?: string
         contents?: Record<string, string>
-        places?: { featureId: string; title?: string; media?: string }[]
+        places?: { featureId: string; title?: string; media?: string; contents?: string[] }[]
         geometries?: Record<string, { nodes: { long: number; lat: number }[] }>
       }
     }
@@ -112,7 +176,9 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
   const places: ProjectStoryPlaceDef[] = []
   const options = book.scenes.map((): Option[] => [])
   const items = book.scenes.map((): StoryItem[] => [])
+  const document = book.scenes.map((): string[] => [])
   const overlays = book.scenes.map((): Option[] => [])
+  const pairs = book.scenes.map((): [number, number][] => [])
   const layers: Book['workspace']['layers'] = []
   const seen = new Set<string>()
   function visit(id: string, i: number, comparison = false) {
@@ -121,6 +187,8 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
     const node = d.nodes[id],
       data = node?.data
     if (!node) return
+    const copy = plain(data?.text)
+    if (copy) document[i].push(copy)
     const media = data?.image || data?.video
     if (media) {
       const src = delivery.get(media) ?? d.resources[media]?.data.url
@@ -163,8 +231,22 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
       }
     }
     for (const child of node.children ?? []) visit(child, i)
+    const start = overlays[i].length
     for (const child of Object.values(data?.contents ?? {})) visit(child, i, node.type === 'swipe')
-    for (const stop of data?.places ?? []) if (stop.media) visit(stop.media, i)
+    if (node.type === 'swipe' && overlays[i].length === start + 2) {
+      pairs[i].push([start, start + 1])
+      // Prefer the survey year over long ArcGIS resource identifiers in the native controls.
+      const year = overlays[i][start].label.match(/(?:^|[^0-9])((?:18|19|20)\d{2})(?!\d)/)?.[1]
+      if (year) {
+        overlays[i][start].label = year + ' map'
+        overlays[i][start + 1].label = 'Urban patterns · ' + year
+      }
+    }
+    for (const stop of data?.places ?? []) {
+      if (stop.title) visit(stop.title, i)
+      for (const child of stop.contents ?? []) visit(child, i)
+      if (stop.media) visit(stop.media, i)
+    }
   }
   let index = -1,
     trip = 0
@@ -180,7 +262,7 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
     for (const [i, stop] of (data.places ?? []).entries()) {
       const point = geometries?.[stop.featureId]?.nodes[0]
       if (!point || !Number.isFinite(point.long) || !Number.isFinite(point.lat)) continue
-      const title = stop.title && d.nodes[stop.title]?.data?.text?.trim()
+      const title = stop.title && plain(d.nodes[stop.title]?.data?.text)
       const label = title || 'Tour ' + trip + ' · Stop ' + (i + 1)
       const coordinates: [number, number] = [point.long, point.lat]
       places.push({ id: stop.featureId, label, coordinates })
@@ -197,12 +279,18 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
         scene: { ...book.scenes[i], placeIds: list.flatMap((v) => v.scene.placeIds ?? []) },
       })
   }
-  for (const [i, list] of options.entries()) list.push(...overlays[i])
+  const comparison = options.map((list, i) => {
+    const offset = list.length
+    list.push(...overlays[i])
+    return pairs[i].map(([a, b]): [number, number] => [offset + a, offset + b])
+  })
   if (!places.length) throw Error('Missing tour locations.')
   return {
     ...book,
     options,
+    comparison,
     media: items,
+    document,
     layers: overlays.flat().map((o) => ({ id: o.scene.visibleLayerIds[0], label: o.label })),
     workspace: { ...book.workspace, places, layers },
     notice: 'Tours and ArcGIS maps · IPR Prague. Load features again after moving outside the selected area.',

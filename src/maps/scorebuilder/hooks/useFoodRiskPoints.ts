@@ -1,10 +1,7 @@
 import { useMemo } from 'react'
-import { SCORE_METRICS } from '../constants'
 import { foodRiskPoints, type FoodRiskPoints } from '../lib/foodRiskPoints'
-import { equationTermEffect } from '../lib/termEffect'
+import { showsFoodRisk } from '../lib/foodRiskTerm'
 import type { ScoreAggregationMethod, ScoreMetricWeightMap } from '../types'
-
-const FOOD_RISK_METRIC = SCORE_METRICS.find((metric) => metric.key === 'foodRiskScore')
 
 type Facility = Parameters<typeof foodRiskPoints>[0][number]
 
@@ -24,9 +21,7 @@ export function useFoodRiskPoints({
   aggregation: ScoreAggregationMethod
   scoreMapShown: boolean
 }): FoodRiskPoints | null {
-  const weight = weights.foodRiskScore ?? 0
-  const counted =
-    FOOD_RISK_METRIC != null && weight !== 0 && equationTermEffect(aggregation, FOOD_RISK_METRIC, weight).counted
+  const counted = showsFoodRisk(weights.foodRiskScore ?? 0, aggregation)
   const active = scoreMapShown && counted && restaurants.length > 0
   return useMemo(() => (active ? foodRiskPoints(restaurants) : null), [active, restaurants])
 }

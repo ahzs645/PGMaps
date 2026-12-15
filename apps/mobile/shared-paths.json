@@ -37,9 +37,32 @@
       "file": "packages/geo-toolkit/src/projects/storyTypes.ts",
       "only": "types",
       "why": "Imported with import type; nothing of it is bundled or run."
+    },
+    {
+      "id": "react-native",
+      "file": "apps/mobile/node_modules/react-native/types_generated/index.d.ts",
+      "only": "types",
+      "why": "Match Metro's app-local types for shared React components."
+    },
+    {
+      "id": "react",
+      "file": "apps/mobile/node_modules/@types/react/index.d.ts",
+      "only": "types",
+      "why": "Match Metro's app-local types for shared React components."
+    },
+    {
+      "id": "react-native-svg",
+      "file": "apps/mobile/node_modules/react-native-svg/lib/typescript/index.d.ts",
+      "only": "types",
+      "why": "Match Metro's app-local types for shared React components."
     }
   ],
-  "prefixes": [{ "id": "@/", "dir": "src" }],
+  "prefixes": [
+    {
+      "id": "@/",
+      "dir": "src"
+    }
+  ],
   "watch": [
     "standalone/atlas/src",
     "src",
@@ -56,5 +79,10 @@
     "packages/geo-toolkit/src/stories",
     "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate"
   ],
-  "packagesFromApp": ["src", "vendor/spinnerwheel/packages/spinner-wheel/src", "packages/geo-toolkit/src/stories"]
+  "packagesFromApp": [
+    "src",
+    "vendor/spinnerwheel/packages/spinner-wheel/src",
+    "packages/geo-toolkit/src/stories",
+    "standalone/atlas/src"
+  ]
 }

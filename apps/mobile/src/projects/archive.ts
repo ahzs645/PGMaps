@@ -37,7 +37,7 @@ export function validMap(map: StoredMap) {
 export function archiveMap(chapter: number, title: string, frame: Frame): StoredMap | undefined {
   const layers = frame.layers
     .filter(archivable)
-    .map(({ controls: _controls, search: _search, records: _records, ...layer }) => layer)
+    .map(({ facets: _facets, controls: _controls, search: _search, records: _records, ...layer }) => layer)
   const map = {
     chapter,
     title,
@@ -45,6 +45,7 @@ export function archiveMap(chapter: number, title: string, frame: Frame): Stored
       layers,
       pins: frame.pins,
       explorer: frame.explorer,
+      display: frame.display,
       sceneLegend: layers.length === frame.layers.length ? frame.sceneLegend : undefined,
     },
     omitted: frame.layers.length - layers.length,

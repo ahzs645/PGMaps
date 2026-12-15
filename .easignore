@@ -10,6 +10,12 @@
 !/standalone/atlas/src
 /standalone/atlas/src/*
 !/standalone/atlas/src/model.ts
+!/standalone/atlas/src/drawing.ts
+!/standalone/atlas/src/gestures.ts
+!/standalone/atlas/src/layout.ts
+!/standalone/atlas/src/useAtlas.ts
+!/standalone/atlas/src/Art.native.tsx
+!/standalone/atlas/src/Input.native.tsx
 !/apps
 /apps/*
 !/apps/mobile

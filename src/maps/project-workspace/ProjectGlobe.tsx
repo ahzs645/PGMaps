@@ -1,3 +1,4 @@
+import { modes, controls, defaults, labelModes, flightColors } from '@/lib/mapApps/flightStyle'
 import { useEffect, useRef, useState } from 'react'
 import { globeAnchorStyle, GlobeMap, type GlobeArc } from '@pgmaps/geo-toolkit/globe'
 import { flightDestinations } from '@/lib/mapApps/projectMaps'
@@ -20,31 +21,6 @@ type Props = {
 }
 const labelClass =
   'pointer-events-none absolute -translate-x-1/2 translate-y-2 whitespace-nowrap rounded border bg-popover px-1.5 py-0.5 text-[10px] font-semibold text-popover-foreground shadow-sm [@supports_not_(left:anchor(center))]:hidden'
-const modes = ['Flow', 'Draw', 'Static'] as const
-const controls = [
-  ['arcHeight', 'Arc height', 0, 0.65, 0.01],
-  ['arcWidth', 'Line width', 0.2, 4, 0.1],
-  ['trail', 'Trail length', 0.02, 0.8, 0.01],
-  ['speed', 'Speed', 0.25, 3, 0.25],
-  ['size', 'Marker size', 0.005, 0.04, 0.001],
-  ['markerElevation', 'Elevation', 0, 0.12, 0.005],
-  ['markerSurface', 'Surface blend', 0, 1, 0.05],
-  ['mapSamples', 'Land dots', 4000, 25000, 1000],
-  ['mapBrightness', 'Brightness', 1, 12, 0.5],
-  ['scale', 'Zoom', 0.6, 1.6, 0.05],
-] as const
-const defaults = {
-  arcHeight: 0.24,
-  arcWidth: 0.72,
-  speed: 1,
-  trail: 0.17,
-  size: 0.023,
-  markerElevation: 0.015,
-  markerSurface: 0,
-  mapSamples: 24000,
-  mapBrightness: 6,
-  scale: 1.04,
-}
 function rgb(hex: string): [number, number, number] {
   const v = parseInt(hex.slice(1), 16)
   return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255]
@@ -99,8 +75,8 @@ function Flights({
   const delta = ((target.location[1] - hub.location[1] + 540) % 360) - 180
   const longitude = hub.location[1] + (selected ? delta / 2 : 0)
   const latitude = selected ? (target.location[0] + hub.location[0]) / 2 : hub.location[0]
-  const routeColor = color ?? (dark ? '#ffb85c' : '#bc4700')
-  const landColor = dots ?? (dark ? '#88ddff' : '#d5e7f6')
+  const routeColor = color ?? flightColors(dark).routeColor
+  const landColor = dots ?? flightColors(dark).landColor
   const accent = rgb(routeColor)
   const arcs: GlobeArc[] = routes.map((a) => ({ from: hub.location, to: a.location, id: a.code }))
   const clock = useRef({ last: 0, phase: 0 })
@@ -193,7 +169,7 @@ function Flights({
               ))}
             </SelectField>
             <SelectField label="Labels" value={labels} onChange={(e) => setLabels(e.target.value)}>
-              {['Codes', 'Cities', 'Distances', 'Pulse', 'Bars', 'None'].map((m) => (
+              {labelModes.map((m) => (
                 <option key={m}>{m}</option>
               ))}
             </SelectField>

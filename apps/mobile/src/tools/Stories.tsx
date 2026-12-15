@@ -1,21 +1,51 @@
-import { FieldGroup, ListItem, Row, Spacer, Text } from '@expo/ui'
+import { FieldGroup, ListItem, Row, Text } from '@expo/ui'
 import { ProjectResources, OnlineProject } from '../projects/ProjectResources'
 import { useEffect, useState } from 'react'
 import { exampleCatalogue } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { ChapterReader } from '../projects/ChapterReader'
+import { FlexibleRow } from '../components/native/FlexibleRow'
 import { ChapterStep } from '../components/native/ChapterStep'
 import { chapterPosition } from '../projects/reading'
 import { BareRow } from '../components/native/BareRow'
 import { Alert, Linking } from 'react-native'
+import type { StoryChapter } from '@/lib/mapApps/insights'
 import type { Place } from '@/lib/mapApps/places'
 import { Menu, NoData, useRead } from './controls'
 import { storedMap } from '../projects/archive'
 import { DownloadedScene } from '../projects/DownloadedScene'
 import { SaveProject, SceneControls } from '../projects/SceneControls'
 import { SeriesChart } from '../widgets/SeriesChart'
-import { readProject } from './story'
+import { readProject, readingLines } from './story'
 import type { ToolProps } from './registry'
 
+function ProjectText({ scenes, index }: { scenes: StoryChapter[]; index: number }) {
+  const [reading, setReading] = useState<number>()
+  const current = reading ?? index
+  return (
+    <FieldGroup.Section>
+      <ListItem testID="project-text" onPress={() => setReading(reading === undefined ? index : undefined)}>
+        {reading === undefined ? 'Read project text' : 'Hide project text'}
+      </ListItem>
+      {reading !== undefined && scenes.length > 1 ? (
+        <Menu
+          title="Read section"
+          options={scenes.map((s, i) => i + 1 + ' · ' + s.label)}
+          value={current}
+          onChange={setReading}
+        />
+      ) : null}
+      {reading !== undefined && scenes[current]
+        ? readingLines(scenes[current]).map((line, i) => (
+            <BareRow key={current + '-' + i}>
+              <Text textStyle={line === scenes[current].title ? { fontWeight: '600', fontSize: 20 } : undefined}>
+                {line}
+              </Text>
+            </BareRow>
+          ))
+        : null}
+    </FieldGroup.Section>
+  )
+}
 const story = (p: Place) => !!(p.facts?.story || p.facts?.guide)
 export function Stories(props: ToolProps) {
   // A catalogue refresh replaces Place objects. Keep the selected project by slug.
@@ -57,28 +87,45 @@ export function Stories(props: ToolProps) {
   const textOnly = reader.minimized || (!!reader.peek && reader.mode !== 'full' && (narrative || !!value?.book?.model))
   const navAbove = !compact || reader.headline.controlsFirst
   const last = index === (scenes?.length ?? 0) - 1
+  const openFull =
+    !online && !props.downloaded && !textOnly && p.project ? (
+      <FieldGroup.Section>
+        <ListItem
+          testID="full-project"
+          onPress={() => {
+            reader.choose('full')
+            setWeb(p.project)
+          }}
+        >
+          Open full project in Field · Online
+        </ListItem>
+      </FieldGroup.Section>
+    ) : null
   const navigation =
     narrative && scenes && scenes.length > 1 ? (
       <BareRow>
-        <Row alignment="center" spacing={8}>
+        <FlexibleRow
+          trailing={
+            <Row alignment="center">
+              <ChapterStep direction="previous" disabled={index === 0} onPress={() => setIndex(index - 1)} />
+              <ChapterStep direction={last ? 'restart' : 'next'} onPress={() => setIndex(last ? 0 : index + 1)} />
+            </Row>
+          }
+        >
           <Menu
             title="Chapter"
             options={scenes.map((s, i) => (i === index ? i + 1 + ' of ' + scenes.length : i + 1 + ' · ' + s.label))}
             value={index}
             onChange={setIndex}
           />
-          <Spacer />
-          <Row alignment="center" spacing={6} style={{ backgroundColor: 'rgba(128,128,128,0.15)', borderRadius: 22 }}>
-            <ChapterStep direction="previous" disabled={index === 0} onPress={() => setIndex(index - 1)} />
-            <ChapterStep direction={last ? 'restart' : 'next'} onPress={() => setIndex(last ? 0 : index + 1)} />
-          </Row>
-        </Row>
+        </FlexibleRow>
       </BareRow>
     ) : null
   return (
     <>
-      {online ? <OnlineProject key={p.project} slug={p.project!} close={() => setWeb(undefined)} /> : null}
+      {online ? <OnlineProject key={'online-' + p.project} slug={p.project!} close={() => setWeb(undefined)} /> : null}
       {!online && !reader.minimized ? status : null}
+
       {props.downloaded && !scenes ? (
         <FieldGroup.Section>
           <Text>No guide in this download.</Text>
@@ -109,6 +156,7 @@ export function Stories(props: ToolProps) {
             </BareRow>
           ) : overview || scene.title !== p.title ? (
             <BareRow>
+              {scene.kicker && scene.kicker !== scene.title ? <Text>{scene.kicker}</Text> : null}
               <Text textStyle={{ fontSize: 20, fontWeight: '600' }}>{overview?.example.question ?? scene.title}</Text>
             </BareRow>
           ) : null}
@@ -172,6 +220,7 @@ export function Stories(props: ToolProps) {
         <>
           {weights?.length && !value?.book?.model ? (
             <SeriesChart
+              categorical
               key={'weights-' + p.project}
               title="Index weights"
               dates={weights.map((x) => x.label)}
@@ -186,17 +235,6 @@ export function Stories(props: ToolProps) {
             <ListItem onPress={props.returnToResults}>
               {props.downloaded ? 'Back to download' : 'Back to projects'}
             </ListItem>
-            {!props.downloaded && p.project ? (
-              <ListItem
-                testID="full-project"
-                onPress={() => {
-                  reader.choose('full')
-                  setWeb(p.project)
-                }}
-              >
-                Open full project in Field · Online
-              </ListItem>
-            ) : null}
             <ListItem
               onPress={() => void Linking.openURL(props.href(p)).catch(() => Alert.alert('Cannot open project'))}
             >
@@ -204,7 +242,9 @@ export function Stories(props: ToolProps) {
             </ListItem>
             {!props.isSaved(p) ? <ListItem onPress={() => props.save(p)}>Save to favourites</ListItem> : null}
           </FieldGroup.Section>
-          {guide ? <ProjectResources key={p.project} guide={guide} /> : null}
+          {scenes?.length ? <ProjectText key={'text-' + p.project} scenes={scenes} index={index} /> : null}
+          {openFull}
+          {guide ? <ProjectResources key={'resources-' + p.project} guide={guide} /> : null}
           {guide ? (
             <FieldGroup.Section title="About this project">
               {explorer

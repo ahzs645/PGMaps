@@ -12,14 +12,15 @@ import { chapterSteps, type ChapterStepProps } from './ChapterStep.types'
 
 export function ChapterStep(props: ChapterStepProps) {
   const step = chapterSteps[props.direction]
+  const subject = props.subject ?? 'chapter'
   return (
     <Button
-      testID={props.subject === 'trail' ? props.direction + '-trail' : step.id}
+      testID={subject === 'chapter' ? step.id : props.direction + '-' + subject}
       onPress={props.onPress}
       modifiers={[
         buttonStyle('borderless'),
         disabled(!!props.disabled),
-        accessibilityLabel(props.subject === 'trail' ? step.name + ' trail' : step.name),
+        accessibilityLabel(subject === 'chapter' ? step.name : step.name + ' ' + subject),
       ]}
     >
       <Image

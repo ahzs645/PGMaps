@@ -52,6 +52,11 @@ function ramp(l: LayerDefinition) {
   }
 }
 const accent = '#1467bd'
+// Editorial maps follow the active diagram category across story steps.
+export function categoryHighlights(ids: readonly string[], property?: string, selected?: string | null) {
+  return property && selected ? ids.map((layerId) => ({ layerId, property, values: [selected], dimOpacity: 0.1 })) : []
+}
+
 export function sceneLayers(book: SceneBook, scene: Chapter, ids: readonly string[]): SceneLayer[] {
   const labels = new Map(book.layers.map((l) => [l.id, l.label]))
   return book.workspace.layers

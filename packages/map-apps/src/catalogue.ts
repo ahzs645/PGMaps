@@ -296,6 +296,7 @@ export function mapApp(id: MapAppId): MapApp {
 export function appAtPath(pathname: string, search: string): MapApp | undefined {
   const path = pathname.replace(/\/+$/, '')
   if (path === '/parks') return mapApp('parks')
+  if (/^\/projects\/[a-z0-9][a-z0-9_-]*$/.test(path)) return mapApp('projects')
   if (path === '/census' || path === '/socioeconomic') return mapApp('census')
   if (path === '/misc' || path === '/pgdata') {
     const tab = new URLSearchParams(search).get('tab')

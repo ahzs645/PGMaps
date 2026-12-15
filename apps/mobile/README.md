@@ -8,11 +8,7 @@ pack on the phone, records what they find against its checks, and shares the obs
 as KML, which the designer's **Import observations** reads. The loop and its rules are in
 [`docs/forestry-road-design/field-review.md`](../../docs/forestry-road-design/field-review.md).
 
-**It has run on an iOS simulator, and nowhere else.** On 11 December 2026 it was built for an
-iPhone 17 simulator and the whole loop was worked through there, in light and dark appearance
-([Simulator run](#simulator-run-11-december-2026): what held, what was fixed, what was not tried).
-The Android JavaScript bundle and Expo prebuild succeeded. Gradle stopped at the missing
-Android NDK (preferred version 28.2.13676358). There is no verified Android binary yet.
+The [iPhone 17 simulator walkthrough](#simulator-run-11-december-2026) covers light and dark appearance.
 Physical camera, GPS, sharing and airplane mode checks for both platforms are listed under
 [First device run](#first-device-run).
 
@@ -295,6 +291,8 @@ The mobile web menu links to the production scheme, for example
 `pgmaps-field://map/food?lng=-122.75&lat=53.914&z=14`. Substitute `pgmaps-field-dev` or
 `pgmaps-field-preview` for the corresponding builds. The link carries the mode and, where the
 web page supports camera parameters, the view. Local files and filters stay on the device.
+Project pages pass the catalogue slug, for example `pgmaps-field://map/projects?project=flight-paths`.
+Field looks it up in the current catalogue before opening the guide.
 `EXPO_PUBLIC_PGMAPS_SITE` can point the phone at a different site. The clients share data host
 resolution and the restaurant, park and transit readers. To check live readers separately, run
 `PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test -- liveMaps` from the repository root.
@@ -659,8 +657,20 @@ Live BCTS boundaries and streamed tiles stay online.
 
 Flight Paths draws great-circle routes from the selected airport. Choose a destination to
 isolate a route. Prince George Census uses the linked atlas’s colours and values. Choose
-two indicators and tap **Swap indicators** to switch the one drawn on the map. The animated
-globe and simultaneous linked maps are available in the full project.
+two indicators and tap **Swap indicators** to switch the one drawn on the map. Use **Explore 3D globe** for a
+draggable globe or flat projection and **Compare four maps** to inspect a shared location
+across indicators. Tap a map heading to enlarge a dataset. The native atlas uses the same
+projection, selection, colour scale, gesture and camera code as the standalone atlas.
+
+The Nechako and EcoLens renderers share the web explorer's search, category facets, decade
+counts and location selections. Tap a cluster to zoom. Ring slices show the resource mix,
+and the number counts publications at the grouped locations. The same publication can
+occur at several locations. Tap a research location to filter or clear it. Use **Exclude
+locations** to omit publications associated with selected locations.
+In a comparison chapter, choose **Compare maps** or a historical map pair. Drag the centre
+pill or anywhere along the divider. Pan or zoom on either map to move both together.
+VoiceOver users can adjust the divider in ten percent steps. **Reset** restores the original
+camera and equal split. In Prague, pan to a new location and choose **Load this area** to refresh both maps.
 
 In map stories, use the arrows or tap the chapter count to navigate. Swipe across the text to move one chapter.
 On a portrait iPhone, pull the project down to a short strip with Share, the project title
@@ -682,9 +692,19 @@ Index Lab opens presets with scores, a legend and the highest-ranked areas. Sele
 
 Scoring runs on the phone with the web engine and a dated snapshot of public regional aggregates. The input generator runs the web preview's dataset hooks, stores compressed columns, and captures reference results for the parity test. To refresh all inputs, run `INDEX_CACHE="$(mktemp -d)" node apps/mobile/scripts/index-inputs.mjs` at the repository root with Playwright Chromium installed. Set `CHROME_PATH` to use another local Chromium executable. Use a new scratch directory for each fresh capture. Run `npm --prefix apps/mobile test -- test/projectScores.test.ts` and inspect the changes before publishing a new bundle. A changed recipe falls back to source measures until matching inputs are available.
 
-Published editorial guides include map steps, comparisons, tour stops and on-demand media. Prague uses the shared ArcGIS web-map adapter for raster services and bounded polygon queries, with a closer initial view for dense building comparisons. Pan and use **Load ArcGIS features in this view** to change the query area. The map and controls are native. The radial hierarchy, category dots, video and images use a local Expo DOM component. The full story layout, specialist explorer tools and unsupported services remain available on the web.
+**Read project text** includes the authored text and linked editorial and tour notes in the
+native form. Editorial diagrams use the toolkit layout with native SVG and share a category
+selection with map steps. Choose **Compare maps** to slide between linked views, or open either view separately.
+Published editorial guides include map steps, tour stops and on-demand media. Prague uses the shared ArcGIS web-map adapter for raster services and bounded polygon queries, with a closer initial view for dense building comparisons. Pan and use **Load ArcGIS features in this view** to change the query area. The map and controls are native. Video and image assets use a local Expo DOM component. The full story layout, specialist explorer tools and unsupported services remain available on the web.
 
 For a local comparison, initialize the data submodules and run `npm run data:sync-from-bcdatamapper` before capturing inputs. Run `PGMAPS_PROJECT_REPORT=/tmp/field-projects.json npm --prefix apps/mobile test -- test/projectParity.test.ts test/projectScores.test.ts` from the repository root. This reads the project index, follows linked documents, checks Field's map choices against the package definitions and compares regional scores with the web capture. The JSON lists the package checks and counts for each project. It does not test screen rendering.
+
+The published walkability grids come from the web worker. Regenerate them after updating the
+walkability masks or project recipes with `VITE_DATA_HOSTS_LOCAL=1 node apps/mobile/scripts/index-surfaces.mjs`
+from the repository root. The same mask calculation runs in Field with local compressed
+inputs. **Edit model** lets the grid follow area weights or separate study factors.
+**Restore study factors** resets the grid controls. The published starting grids are
+checked against recalculation for each preset.
 
 Run `PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test` for the published guide and example
 map checks. For a larger network run use `PGMAPS_LIVE_PROJECT_SOURCES=1 npm --prefix apps/mobile test`.

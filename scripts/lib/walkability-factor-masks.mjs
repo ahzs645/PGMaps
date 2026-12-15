@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import * as maskModel from '../../src/maps/pgdata/walkabilityMaskModel.js'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
 
@@ -67,19 +68,22 @@ export function recordingPublicFetch() {
 }
 
 /**
- * The worker's functions, loaded as a script. Its one import is `withBase`,
+ * The worker shares the pure mask model with Field. The URL helper is `withBase`,
  * which only matters in a browser: here every URL is read from public/.
  */
 export async function loadWorkerApi({ fetch = recordingPublicFetch().fetch, log = () => {} } = {}) {
   const source = await readFile(WORKER_PATH, 'utf8')
   const withBaseImport = /^import \{ withBase \} from '\.\.\/\.\.\/lib\/dataUrl'\s*$/m
   if (!withBaseImport.test(source)) throw new Error(`${WORKER_PATH} no longer imports withBase as expected`)
-  const script = source.replace(withBaseImport, 'const withBase = (url) => url')
+  const script = source
+    .replace(withBaseImport, 'const withBase = (url) => url')
+    .replace("import * as maskModel from './walkabilityMaskModel.js'", '')
   if (/^\s*(import|export)\s/m.test(script)) {
     throw new Error(`${WORKER_PATH} has an import or export this loader does not handle`)
   }
   let lastProgress = ''
   const context = {
+    maskModel,
     console,
     fetch,
     postMessage(message) {
@@ -100,10 +104,10 @@ globalThis.__walkabilityMaskApi = {
   LAYERS,
   CELL_M,
   NODATA,
-  applyVariant,
+  applyVariant: maskModel.applyVariant,
   activeSourceFeatures,
   assignPopDensityQuintiles,
-  componentMaskKey,
+  componentMaskKey: maskModel.componentMaskKey,
   fetchJson,
   factorMask,
   readArcgisProjectedBounds,

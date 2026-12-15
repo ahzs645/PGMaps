@@ -31,7 +31,7 @@ export function withStoryKey(scene: Chapter, accent: string | undefined, layers:
           color: !scene.legend && base.symbol === 'outline' && label === base.label ? base.color : color,
           symbol: base.symbol,
         }))
-      : layer.raster
+      : layer.raster || layer.legend?.length === 0
         ? []
         : [base]
     if (!scene.legend)

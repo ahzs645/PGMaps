@@ -136,17 +136,16 @@ const writeEntry = (target, route) => {
 
 for (const route of spaRoutes) writeEntry(join(root, 'dist', route, 'index.html'), route)
 // Give static hosts real entry points for the registered project deep routes.
-const projectsRoot = join(root, 'public', 'data', 'projects')
-if (existsSync(projectsRoot)) {
-  for (const filename of readdirSync(projectsRoot)) {
-    if (!filename.endsWith('.json') || filename === 'index.json') continue
-    const slug = filename.slice(0, -5)
-    if (!/^[a-z0-9-]+$/.test(slug)) continue
-    // /projects/<slug> is the canonical story URL; /dev/projects/<slug> is kept for old links.
-    for (const base of [['projects'], ['dev', 'projects']]) {
-      const entry = join(root, 'dist', ...base, slug, 'index.html')
-      mkdirSync(dirname(entry), { recursive: true })
-      copyFileSync(indexPath, entry)
+const manifest = join(root, 'public', 'data', 'projects', 'index.json')
+if (existsSync(manifest)) {
+  // Nested packages (including Index Lab) have slugs that differ from their filenames.
+  for (const { catalog } of JSON.parse(readFileSync(manifest, 'utf8')).projects) {
+    const slug = catalog?.slug
+    if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(slug))
+      throw Error('Invalid project route in ' + manifest)
+    for (const prefix of ['projects', 'dev/projects']) {
+      const route = prefix + '/' + slug
+      writeEntry(join(root, 'dist', route, 'index.html'), route)
     }
   }
 }

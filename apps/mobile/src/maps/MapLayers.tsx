@@ -8,6 +8,7 @@ import { explorerPaint, explorerPoints } from '@/lib/mapApps/explorer'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
 import { ClusterImages, clusterBands, ringNames } from './ClusterImages'
+import { pressCluster } from './pressCluster'
 import { foodView } from '@/lib/mapApps/foodView'
 import { GeoJSONSource, Layer, VectorSource, type GeoJSONSourceRef } from '@maplibre/maplibre-react-native'
 import type { countStyle } from '../basemap/styles'
@@ -75,11 +76,19 @@ const NativeLayers = memo(function NativeLayers({
   overlay: Workspace['boundary']['reference']['overlay']
 }) {
   const [icons, setIcons] = useState(0)
+  const records = props.projectFrame?.layers.find((l) => l.recordColors)?.recordColors
   // A Field sheet can temporarily replace the street style. Keep the generated
   // images while the Food source is hidden, even if the PDF has no labels.
   return (
     <>
-      {props.foodRings ? <ClusterImages revision={styleRevision} refresh={setIcons} /> : null}
+      {props.foodRings || records ? (
+        <ClusterImages
+          key={records?.join(',') ?? 'food'}
+          records={records}
+          revision={styleRevision}
+          refresh={setIcons}
+        />
+      ) : null}
       <GeoJSONSource id="map-order" data={empty}>
         {Object.values(above).map((id) => (
           <Layer key={id} type="circle" id={id} />
@@ -128,7 +137,15 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
   // Tile-backed ParcelMap must not fetch anything while Field is active.
   if (w.inField && (!w.shown || w.shown === 'parcelmap' || w.shown === 'projects')) return null
   const visibility = w.inField ? 'none' : 'visible'
-  if (w.projectFrame) return <ProjectLayers frame={w.projectFrame} labels={labels ? counts : undefined} />
+  if (w.projectFrame)
+    return (
+      <ProjectLayers
+        expandCluster={w.expandCluster}
+        icons={icons}
+        frame={w.projectFrame}
+        labels={labels ? counts : undefined}
+      />
+    )
   if (w.shown === 'parcelmap')
     return (
       <VectorSource
@@ -233,22 +250,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             disabled
               ? undefined
               : (event) => {
-                  const feature = event.nativeEvent.features[0]
-                  if (feature?.properties?.cluster && feature.geometry.type === 'Point') {
-                    const [lng, lat] = feature.geometry.coordinates
-                    const id = feature.properties.cluster_id
-                    const expansion = Number.isInteger(id)
-                      ? sources.current.get(group.id)?.getClusterExpansionZoom(id)
-                      : undefined
-                    // Inspect small clusters only. Never send a city's entire inventory over the bridge.
-                    const count = Number(feature.properties.point_count)
-                    const leaves =
-                      Number.isInteger(id) && count > 1 && count <= 100
-                        ? sources.current.get(group.id)?.getClusterLeaves(id, count, 0)
-                        : undefined
-                    void w.expandCluster(lng, lat, expansion, leaves)
-                    return
-                  }
+                  if (pressCluster(event, sources.current.get(group.id), w.expandCluster, true)) return
                   w.chooseHits(event.nativeEvent.features)
                 }
           }

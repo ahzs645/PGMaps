@@ -9,14 +9,8 @@ import { notAsked } from '@/lib/state/reads'
 import { causeMessage } from '@/lib/state/results'
 import { withBase } from '@/lib/dataUrl'
 import { fetchGzipText, fetchJson } from '@/lib/fetchJson'
-import {
-  dedupeRows,
-  parseCsv,
-  rowsFromJsonPayload,
-  type BcAirStationRow,
-  type RawMonitor,
-  type SpartanMonitorRow,
-} from '../monitorRows'
+import { dedupeRows, parseCsv, rowsFromJsonPayload, type RawMonitor } from '../monitorRows'
+import { staticMonitorRows, supplementalMonitorRows } from '../staticMonitors'
 import type { AirMonitor } from '../types'
 import {
   keptMonitorsAtom,
@@ -30,87 +24,8 @@ async function fetchJsonRows(url: string, signal: AbortSignal, fallbackNetwork?:
   return rowsFromJsonPayload(await fetchJson(url, signal), fallbackNetwork)
 }
 
-async function fetchOptionalJsonRows(
-  url: string,
-  signal: AbortSignal,
-  fallbackNetwork?: string,
-): Promise<RawMonitor[]> {
-  try {
-    return await fetchJsonRows(url, signal, fallbackNetwork)
-  } catch {
-    return []
-  }
-}
-
-async function fetchOptionalCsvText(url: string, signal: AbortSignal): Promise<string | null> {
-  try {
-    return await fetchGzipText(url, signal)
-  } catch {
-    return null
-  }
-}
-
-async function fetchSpartanRows(signal: AbortSignal): Promise<RawMonitor[]> {
-  const text = await fetchOptionalCsvText('/data/spartan.csv', signal)
-  if (!text) return []
-
-  return (parseCsv(text) as unknown as SpartanMonitorRow[]).map((row) => ({
-    id: row.Site_Code,
-    name: row.City && row.Country ? `${row.City}, ${row.Country}` : row.City || row.Site_Code,
-    network: 'SPARTAN',
-    latitude: row.Latitude,
-    longitude: row.Longitude,
-    status: row.End_date ? 'inactive' : 'active',
-    parameters: ['PM2.5', 'Aerosol'],
-    source: 'spartan',
-    date: row.End_date || row.Start_date,
-  }))
-}
-
-async function fetchBcEnvRows(signal: AbortSignal): Promise<RawMonitor[]> {
-  const text = await fetchOptionalCsvText('/data/bc/bc_air_monitoring_stations.csv', signal)
-  if (!text) return []
-
-  return (parseCsv(text) as unknown as BcAirStationRow[]).map((row) => ({
-    id: row.SERIAL_CODE || row.EMS_ID,
-    name: row.STATION_NAME,
-    network: 'BC ENV',
-    latitude: row.LATITUDE,
-    longitude: row.LONGITUDE,
-    city: row.CITY,
-    province: 'BC',
-    status: row.STATUS,
-    parameters: ['PM2.5', 'O3', 'NO2', 'PM10', 'SO2'],
-    source: row.CATEGORY || 'bc-env',
-    date: row.DATE_PST,
-    pm25Recent: row.PM25,
-    pm25TwentyFourHour: row.PM25_24,
-  }))
-}
-
-async function fetchSupplementalMonitorRows(signal: AbortSignal): Promise<RawMonitor[]> {
-  const [spartanRows, ascentRows, bcEnvRows, improveRows, nattsRows, ncoreRows, nearRoadRows, pm25SpeciationRows] =
-    await Promise.all([
-      fetchSpartanRows(signal),
-      fetchOptionalJsonRows('/data/ascent-sites.json', signal, 'ASCENT'),
-      fetchBcEnvRows(signal),
-      fetchOptionalJsonRows('/data/epa/improve.json', signal, 'EPA IMPROVE'),
-      fetchOptionalJsonRows('/data/epa/natts.json', signal, 'EPA NATTS'),
-      fetchOptionalJsonRows('/data/epa/ncore.json', signal, 'EPA NCORE'),
-      fetchOptionalJsonRows('/data/epa/near_road.json', signal, 'EPA NEAR ROAD'),
-      fetchOptionalJsonRows('/data/epa/pm25_speciation.json', signal, 'EPA CSN STN'),
-    ])
-
-  return [
-    ...spartanRows,
-    ...ascentRows,
-    ...bcEnvRows,
-    ...improveRows,
-    ...nattsRows,
-    ...ncoreRows,
-    ...nearRoadRows,
-    ...pm25SpeciationRows,
-  ]
+function monitorSources(signal: AbortSignal) {
+  return { csv: (path: string) => fetchGzipText(path, signal), json: (path: string) => fetchJson(path, signal) }
 }
 
 async function fetchAqmapCompatibleRows(signal: AbortSignal): Promise<RawMonitor[]> {
@@ -121,7 +36,7 @@ async function fetchAqmapCompatibleRows(signal: AbortSignal): Promise<RawMonitor
   for (const endpoint of directEndpoints) {
     try {
       const rows = await fetchJsonRows(endpoint, signal)
-      if (rows.length > 0) return dedupeRows([...rows, ...(await fetchSupplementalMonitorRows(signal))])
+      if (rows.length > 0) return dedupeRows([...rows, ...(await supplementalMonitorRows(monitorSources(signal)))])
     } catch {
       // Try the next aqmap-compatible shape before falling back to static CSV.
     }
@@ -136,33 +51,16 @@ async function fetchAqmapCompatibleRows(signal: AbortSignal): Promise<RawMonitor
     networkEndpoints.map(([endpoint, network]) => fetchJsonRows(endpoint, signal, network)),
   )
   const combined = networkRows.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
-  if (combined.length > 0) return dedupeRows([...combined, ...(await fetchSupplementalMonitorRows(signal))])
+  if (combined.length > 0) return dedupeRows([...combined, ...(await supplementalMonitorRows(monitorSources(signal)))])
 
   const csvResponse = await fetch(withBase('/data/monitors.csv'), { signal })
   if (!csvResponse.ok) throw new Error(`Failed to load monitors: ${csvResponse.status}`)
-  return dedupeRows([...parseCsv(await csvResponse.text()), ...(await fetchSupplementalMonitorRows(signal))])
-}
-
-async function fetchStaticMonitorRows(signal: AbortSignal): Promise<RawMonitor[]> {
-  try {
-    const response = await fetch(withBase('/data/monitors.csv'), { signal })
-    if (!response.ok) {
-      throw new Error(`Failed to load monitors: ${response.status}`)
-    }
-    return dedupeRows([...parseCsv(await response.text()), ...(await fetchSupplementalMonitorRows(signal))])
-  } catch (err) {
-    if ((err as Error).name === 'AbortError') throw err
-    const response = await fetch(withBase('/data/monitors/all.json'), { signal })
-    if (!response.ok) throw err
-    const json = await response.json()
-    if (!Array.isArray(json)) throw err
-    return dedupeRows([...(json as RawMonitor[]), ...(await fetchSupplementalMonitorRows(signal))])
-  }
+  return dedupeRows([...parseCsv(await csvResponse.text()), ...(await supplementalMonitorRows(monitorSources(signal)))])
 }
 
 const browserReader: MonitorReader = {
   rows: (aqmapCompatible, signal) =>
-    aqmapCompatible ? fetchAqmapCompatibleRows(signal) : fetchStaticMonitorRows(signal),
+    aqmapCompatible ? fetchAqmapCompatibleRows(signal) : staticMonitorRows(monitorSources(signal)),
 }
 
 /** The browser's monitor reader, as `ToolState`'s initial values. */

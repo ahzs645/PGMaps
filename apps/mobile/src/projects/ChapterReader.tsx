@@ -97,6 +97,9 @@ export function ChapterReader({
           minHeight: follow && i === chapters.length - 1 ? viewport : undefined,
         }}
       >
+        {!peek && scene.kicker && scene.kicker !== scene.title ? (
+          <Text style={{ color: theme.secondaryLabel, fontWeight: '600' }}>{scene.kicker}</Text>
+        ) : null}
         <Text
           accessibilityRole="header"
           style={{

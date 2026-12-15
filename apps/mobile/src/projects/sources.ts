@@ -1,8 +1,10 @@
+import type { AtlasData } from '@pgmaps/atlas/model'
+import type { ProjectGlobeMap } from '@/lib/mapApps/projectMaps'
 import { flightLayers, linkedAreas, type Choice, type Filters } from './linkedViews'
 import { areaLayer, loadRecords, portalTiles } from './explorerData'
 import type { Book } from './book'
 import { bcDaManifest, daCode, overviewPaths } from '@/lib/studyArea/bcDa'
-import type { Model } from './model'
+import { baseEdits, type Edits, type Model } from './model'
 import type { LegendSymbol } from '@/lib/mapApps/legend'
 import { webMapLayers } from './arcgis'
 import type { SceneLayer, LayerDefinition } from '@/lib/mapApps/projectScene'
@@ -11,11 +13,23 @@ import type { Reader } from '../maps/source'
 import { publicPath } from '../offline/versions'
 import type { View } from '../offline/area'
 import { joinCimd } from './presets'
+import { indexPointData } from './indexPoints'
+import { mobilityGrid, mobilityLayer, gridInputs, liveGrid, gridFeatures, gridRecipe } from './walkability'
 import { ClimateBlocks, portalGrid } from './climate'
 
 export type StoryKeyEntry = { label: string; color: string; symbol?: LegendSymbol }
 export type PaintedLayer = {
   style: SceneLayer
+  facets?: {
+    title?: string
+    types: { id: string; label: string; color: string; count: number; selected: boolean }[]
+    locations: { id: string; name: string; count: number; selected: boolean; excluded: boolean }[]
+    timeline: boolean
+    decades: { decade: number; total: number; selected: boolean }[]
+  }
+  recordColors?: string[]
+  proportional?: boolean
+  warning?: string
   controls?: Choice[]
   records?: { label: string; rows: import('@/lib/mapApps/places').Place[] }
   search?: string
@@ -27,7 +41,13 @@ export type PaintedLayer = {
   legend?: StoryKeyEntry[]
   credit?: string
 }
+export type ProjectDisplay =
+  | { kind: 'globe'; config: ProjectGlobeMap; hub?: string; destination?: string; routes: boolean; airports: boolean }
+  | { kind: 'atlas'; data: AtlasData }
 export type Frame = {
+  selectCategory?: (layer: string, properties: GeoJSON.GeoJsonProperties) => boolean
+  focusRecord?: (id: string) => void
+  display?: ProjectDisplay
   chapter?: number
   explorer?: import('./book').Book['explorer']
   layers: PaintedLayer[]
@@ -43,6 +63,8 @@ function allowed(path: string) {
   )
 }
 async function collection(r: Reader, l: LayerDefinition, model?: Model): Promise<GeoJSON.FeatureCollection> {
+  if (model && l.geometry === 'point') return indexPointData(r, l, model)
+  if (model && l.id === mobilityLayer.id) return mobilityGrid(model.slug)
   if (l.data === bcDaManifest) {
     if (!model?.chunks?.length) throw Error('The regional census inputs need an update.')
     const paths = new Set(overviewPaths(await r.json(bcDaManifest)))
@@ -91,11 +113,36 @@ export const sourceKey = (l: LayerDefinition) => JSON.stringify([l.data, l.attri
 // Keep only sources in the current frame. An aborted frame never replaces the last visible one.
 export class SceneSources {
   constructor(private readonly book?: Book) {}
+  private masks?: ReturnType<typeof gridInputs>
+  private atlasData?: AtlasData
+  display(filters: Filters = {}, hidden: string[] = []): ProjectDisplay | undefined {
+    const globe = this.book?.project?.globeMap
+    if (globe)
+      return {
+        kind: 'globe',
+        config: globe,
+        hub: filters.hub,
+        destination: filters.destination,
+        routes: !hidden.includes('routes'),
+        airports: !hidden.includes('airports'),
+      }
+    if (this.atlasData) {
+      const data = this.atlasData
+      const selected = [filters.indicator, filters.compare].filter((id) => data.metrics.some((m) => m.id === id))
+      return {
+        kind: 'atlas',
+        data: {
+          ...data,
+          initial: [...new Set([...selected, ...data.initial])].slice(0, Math.max(4, data.initial.length)),
+        },
+      }
+    }
+  }
   private atlas?: ReturnType<typeof linkedAreas>
   private records?: Awaited<ReturnType<typeof loadRecords>>
   private climate = new ClimateBlocks()
   private shown = new Map<string, GeoJSON.FeatureCollection>()
-  async load(r: Reader, styles: SceneLayer[], view?: View, filters: Filters = {}) {
+  async load(r: Reader, styles: SceneLayer[], view?: View, filters: Filters = {}, edits: Edits = baseEdits) {
     const p = this.book?.project
     const w = p?.workspace
     if (r.signal.aborted) throw Error('Cancelled')
@@ -113,8 +160,10 @@ export class SceneSources {
       if (w?.type === 'linked-maps') {
         if (!publicPath(w.data)) throw Error('Unknown linked map.')
         if (!this.atlas) {
-          const atlas = linkedAreas(await r.json(w.data), w)
+          const data = await r.json<AtlasData>(w.data)
+          const atlas = linkedAreas(data, w)
           if (r.signal.aborted) throw Error('Cancelled')
+          this.atlasData = { ...data, initial: w.initial }
           this.atlas = atlas
         }
         layers.push(this.atlas(style, filters))
@@ -139,8 +188,30 @@ export class SceneSources {
         const { paint, ...rest } = await portalGrid(r, style)
         layers.push({ style: { ...style, fillColor: paint }, ...rest })
       } else {
-        const key = sourceKey(l)
-        const source = this.shown.get(key) ?? next.get(key) ?? (await collection(r, l, this.book?.model))
+        const model = this.book?.model
+        const recipe = l.id === mobilityLayer.id && model ? gridRecipe(model, edits) : undefined
+        const key = sourceKey(l) + (recipe ? JSON.stringify(recipe) : '')
+        let source = this.shown.get(key) ?? next.get(key)
+        if (!source) {
+          try {
+            if (recipe && model && JSON.stringify(recipe) !== JSON.stringify(gridRecipe(model, baseEdits))) {
+              // Coalesce slider changes. Keep the displayed grid until its replacement is complete.
+              await new Promise((resolve) => setTimeout(resolve, 125))
+              if (r.signal.aborted) throw Error('Cancelled')
+              source = gridFeatures(await liveGrid((this.masks ??= gridInputs()), recipe, r.signal))
+            } else source = await collection(r, l, model)
+          } catch (error) {
+            if (!this.book?.model || l.geometry !== 'point' || r.signal.aborted) throw error
+            // A failed optional source must not take the regional scores down with it.
+            layers.push({
+              style,
+              source: { type: 'FeatureCollection', features: [] },
+              warning: style.label + ' could not be loaded.',
+              legend: [],
+            })
+            continue
+          }
+        }
         next.set(key, source)
         const level = w?.type === 'area-explorer' ? w.levels.find((level) => level.data === l.data) : undefined
         layers.push(level ? areaLayer(level, source, style, filters) : { style, source })

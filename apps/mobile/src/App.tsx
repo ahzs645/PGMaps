@@ -212,7 +212,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       if (!state) return
       if (item.kind === 'mini-app') return setMiniApps({ url: item.url, packageId: item.packageId })
       workspace.closeMiniMap()
-      if (item.kind === 'map') return workspace.openLink(item.destination.id, item.destination.camera)
+      if (item.kind === 'map') return workspace.openLink(item.destination)
       if (item.kind !== 'notes') return reviewField(item, update, showShared)
       const notes = await openNotes(item, state, update)
       if (!notes) return

@@ -11,10 +11,13 @@ import { Menu } from '../tools/controls'
 import type { ToolProps } from '../tools/registry'
 import { SeriesChart } from '../widgets/SeriesChart'
 import { baseEdits, inputsDate, methods, type Model, type Edits, type Results } from './model'
+import { MobilityEditor } from './MobilityEditor'
+import { hasMobilityGrid } from './walkability'
 import type { PaintedLayer } from './sources'
 
 export function ModelEditor({
   compact,
+  updatingGrid,
   model,
   edits,
   change,
@@ -25,6 +28,7 @@ export function ModelEditor({
   slug,
   layer,
 }: {
+  updatingGrid?: boolean
   compact: boolean
   model: Model
   edits: Edits
@@ -77,6 +81,7 @@ export function ModelEditor({
             model.rows.length +
             ' areas'}
         </Text>
+        {updatingGrid ? <Text>Recalculating the grid… Showing the last available map.</Text> : null}
         <ListItem
           testID="edit-model"
           onPress={() => {
@@ -96,6 +101,7 @@ export function ModelEditor({
         ) : null}
         {editing ? (
           <>
+            {hasMobilityGrid(slug) ? <MobilityEditor model={model} edits={edits} change={change} /> : null}
             {settings.aggregation !== 'additive' ? (
               <ListItem testID="switch-formula" onPress={() => change({ ...edits, additive: !edits.additive })}>
                 {edits.additive ? 'Use original formula' : 'Switch to weighted sum'}

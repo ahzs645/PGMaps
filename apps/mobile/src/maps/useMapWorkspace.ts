@@ -16,7 +16,7 @@ import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
 import { resultTarget, clusterZoom, type CameraTarget } from '@/lib/mapApps/resultCamera'
 import { useMapPresentation } from './useMapPresentation'
 import { fieldSite, hitPlaces, samePosition } from '@/lib/mapApps/interaction'
-import type { MapCamera } from '@/lib/mapApps/links'
+import type { Destination, MapCamera } from '@/lib/mapApps/links'
 import { cameraFor, featuresFor, filteredPlaces, type Place, type SavedPlace } from '@/lib/mapApps/places'
 import { haptic } from '../components/haptics'
 import type { CameraPose, FieldMapHandle, TabCamera } from '../components/FieldMap'
@@ -47,6 +47,7 @@ import type { MiniMapView } from '@/lib/mapApps/miniApp'
 import type { PanelNavigation } from '../navigation/useNavigation'
 import { pageHistory, pageContext, returnLabel, selectedTab } from '../navigation/routes'
 
+type Bookmark = SavedPlace | { mode: 'projects'; project: string }
 const city: MapCamera = cityView
 const empty: Place[] = []
 const featureColor: ['get', 'color'] = ['get', 'color']
@@ -118,7 +119,7 @@ export function useMapWorkspace({
   const [choice, setChoice] = useState(0)
   const [mapChoice, setMapChoice] = useState<ColourChoice>()
   const [selected, setSelected] = useState<Place>()
-  const [bookmark, setBookmark] = useState<SavedPlace>()
+  const [bookmark, setBookmark] = useState<Bookmark>()
   const initialProjectLayer = useRef<string | undefined>(undefined)
   const [requestedGuide, setRequestedGuide] = useState<string>()
   const [selectionId, bumpSelection] = useState(0)
@@ -345,7 +346,7 @@ export function useMapWorkspace({
       }
     >(),
   )
-  async function open(id: MapAppId, view?: MapCamera, item?: SavedPlace, external = false, projectLayer?: string) {
+  async function open(id: MapAppId, view?: MapCamera, item?: Bookmark, external = false, projectLayer?: string) {
     initialProjectLayer.current = projectLayer
     if (offline) {
       try {
@@ -490,7 +491,7 @@ export function useMapWorkspace({
       } else if (!project) Alert.alert('Project unavailable', 'This project is no longer listed in the catalogue.')
       return
     }
-    if (panel) return
+    if (panel || !('camera' in bookmark)) return
     const place = places.find((p) => {
       if (!p.geometry || p.title.slice(0, 300) !== bookmark.title) return false
       const c = cameraFor(p.geometry)
@@ -625,7 +626,7 @@ export function useMapWorkspace({
     expansion?: Promise<number>,
     leaves?: Promise<GeoJSON.Feature[]>,
   ) {
-    cancelAutoFocus()
+    onMapInteraction()
     const request = gesture.current
     const [zoom, collection] = await Promise.all([expansion?.catch(() => undefined), leaves?.catch(() => undefined)])
     if (request !== gesture.current) return
@@ -858,7 +859,8 @@ export function useMapWorkspace({
       active === 'index' && !offline
         ? () => void open('projects', undefined, undefined, false, exampleLayer)
         : undefined,
-    openLink: (id: MapAppId, view?: MapCamera) => open(id, view, undefined, true),
+    openLink: ({ id, camera, project }: Destination) =>
+      open(id, camera, id === 'projects' && project ? { mode: id, project } : undefined, true),
     panel,
     setPanel,
     selected,

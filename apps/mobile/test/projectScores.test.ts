@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { exampleCatalogue } from '@/maps/scorebuilder/lib/recipeCatalogue'
+import { scoreProjectRegions } from '@/maps/scorebuilder/lib/scoreProjectRegions'
 import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
 import { MINIMUM_DATA_COVERAGE } from '@/maps/scorebuilder/types'
 import { filteredPlaces } from '@/lib/mapApps/places'
@@ -29,6 +30,27 @@ it('recalculates each project against the region scores captured from the web pr
     expect(visible.map((r) => r.rank)).toEqual(visible.map((_, i) => i + 1))
     expect(visible.every((r) => r.dataCoverageScore >= MINIMUM_DATA_COVERAGE)).toBe(true)
     expect(visibleRankings(result, false).length).toBe(m.rows.length)
+    const { rows, settings, paletteProfile, metricRanges, metricValueLists } = m
+    const edits = { weights: { [m.factors[0].key]: 0 } }
+    if (m.factors.length === 1) {
+      expect(() => computeScores(m, edits), p.slug).toThrow(/weight/)
+    } else {
+      const web = scoreProjectRegions({
+        rows,
+        settings,
+        paletteProfile,
+        metricRanges,
+        metricValueLists,
+        weights: { ...m.weights, ...edits.weights },
+      })
+      const ranking = (scores: typeof result) =>
+        visibleRankings(scores).map(({ region, rank, score }) => [region.id, rank, score])
+      expect(ranking(computeScores(m, edits)), p.slug).toEqual(ranking(web))
+    }
+    expect(
+      computeScores(m).map((s) => [s.region.id, s.score]),
+      p.slug,
+    ).toEqual(m.reference)
     n += result.length
     models++
   }

@@ -221,7 +221,9 @@ function ProjectScoreMapPreviewContent({
         walkabilitySurfaceTuning={surfaceTuning}
         loading={datasets.loading}
         studyAreaBounds={
-          bcEnviroScreenMapActive ? regionsBounds(results.scoredRegions.map((entry) => entry.region)) : null
+          bcEnviroScreenMapActive || control.boundarySource === 'bcHealth' || selectedRegionLevel === 'bcDaSimplified'
+            ? regionsBounds(results.scoredRegions.map((entry) => entry.region))
+            : null
         }
         foodRiskPoints={foodRisk?.collection ?? null}
       />

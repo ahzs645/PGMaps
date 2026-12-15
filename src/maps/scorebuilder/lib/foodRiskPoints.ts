@@ -1,4 +1,18 @@
-import { facilityHazard, type FacilityHazard } from './spatial'
+export type FacilityHazard = 'Low' | 'Moderate' | 'High'
+
+/**
+ * The first of a facility's ratings that is Low, Moderate or High: an "Unknown"
+ * current rating falls back to the listed one, and neither gives `null`.
+ */
+export function facilityHazard(...ratings: Array<string | null | undefined>): FacilityHazard | null {
+  for (const rating of ratings) {
+    const normalized = (rating || '').trim().toLowerCase()
+    if (normalized === 'low') return 'Low'
+    if (normalized === 'moderate') return 'Moderate'
+    if (normalized === 'high') return 'High'
+  }
+  return null
+}
 
 /** What a restaurant point says about the food risk term: its rating, or that it has none. */
 export type FoodRiskRating = FacilityHazard | 'Unknown'

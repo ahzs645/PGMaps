@@ -8,7 +8,7 @@ import { editFavourites, samePlace } from '../../state/favourites'
 import { site } from '../../maps/source'
 
 export function savedHref(item: SavedPlace) {
-  return site + (item.project ? '/projects/' + item.project : webPath({ id: item.mode, camera: item.camera }))
+  return site + webPath({ id: item.mode, project: item.project, camera: item.project ? undefined : item.camera })
 }
 
 export function favourites(

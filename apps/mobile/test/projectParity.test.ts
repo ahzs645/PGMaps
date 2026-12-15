@@ -1,15 +1,26 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
 import { PROJECT_COLLECTIONS, getCollectionForProject } from '@/lib/projectCollections'
 import { sceneLayers, sceneCamera } from '@/lib/mapApps/projectScene'
+import { phoneLink, readPhoneLink, webPath } from '@/lib/mapApps/links'
 import { normalizeProjectPackage } from '@/lib/projectPackages'
 import { projects, orderProjects } from '../src/maps/projects'
 import { reader } from '../src/maps/source'
 import { archiveMap, validMap } from '../src/projects/archive'
-import { chapterViews, projectBook, type Book } from '../src/projects/book'
-import { readProject, projectLink } from '../src/tools/story'
-import { computeScores, factorMap, validEdits } from '../src/projects/model'
+import { selectedScene, comparisonViews, chapterViews, projectBook, type Book } from '../src/projects/book'
+import { readingLines, readProject, projectLink } from '../src/tools/story'
+import { computeScores, factorMap, validEdits, scoreMap } from '../src/projects/model'
+import grids from '../src/projects/surfaces.generated'
+import { gridInputs, gridRecipe, liveGrid, mobilityGrid } from '../src/projects/walkability'
+import { foodTermVisible } from '../src/projects/indexPoints'
+import { buildBcEnviroScreenMapView } from '@/maps/scorebuilder/lib/bcEnviroScreenMapView'
+import { recordAction, loadRecords } from '../src/projects/explorerData'
+import { fitsBuildingQuery } from '../src/projects/arcgis'
+import { dividerPosition } from '../src/projects/divider'
+import { projectArea, projectFrame } from '../src/projects/projectFrame'
+import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
+import { storyKey } from '../src/projects/legend'
 import { SceneSources, featureDetails, explorerRows } from '../src/projects/sources'
 
 function local(path: string) {
@@ -30,27 +41,69 @@ const pins: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [
 it('cross-checks every indexed web package and nested document against the Field reader', async () => {
   const { places } = await projects(r)
   const report = []
+  const comparisons: string[] = []
   for (const place of places) {
     const raw = local('/data/projects/' + place.facts!.guide!.file)
     const web = normalizeProjectPackage(raw)
     expect(web, raw.slug).toBeTruthy()
+    const destination = { id: 'projects' as const, project: raw.slug }
+    expect(webPath(destination)).toBe('/projects/' + raw.slug)
+    expect(readPhoneLink(phoneLink(destination))).toEqual(destination)
     const value = await readProject(r, place)
     const book = value.book!
     expect(book, raw.slug).toBeDefined()
     expect(book.workspace.layers.length, raw.slug).toBeGreaterThan(0)
     expect(value.scenes.length, raw.slug).toBe(Math.max(1, web!.scenes.length))
+    for (const [idx, scene] of web!.scenes.entries()) {
+      const lines = readingLines(value.scenes[idx])
+      for (const part of [scene.kicker, scene.title, scene.label, scene.text, scene.focus, ...(scene.paragraphs ?? [])])
+        if (part?.trim()) expect(lines, raw.slug).toContain(part)
+      for (const part of [scene.callout?.label, scene.callout?.value, scene.callout?.detail])
+        if (part !== undefined && part !== null) expect(value.scenes[idx].callout, raw.slug).toContain(String(part))
+    }
     const w = web!.workspace
+    if (w?.type === 'area-explorer') expect(book.project?.workspace).toEqual(w)
     if (w?.type === 'story-map' && w.document) expect(book.options, raw.slug).toBeDefined()
+    if (w?.type === 'story-map' && w.document) {
+      expect(
+        value.scenes.some((s) => s.document?.length),
+        raw.slug,
+      ).toBe(true)
+      for (const scene of value.scenes)
+        expect(scene.document?.join(' ')).not.toMatch(/<\/?(?:a|p|span|div|em|strong)\b/i)
+    }
     if (web!.lab) {
       expect(book.model?.recipe, raw.slug).toEqual(web!.lab)
       const available = new Set(book.views!.map((v) => v.ids[0].toLowerCase().replace(/^(factor-)|_/g, '')))
       for (const { key } of book.model!.factors)
         expect(available.has(key.toLowerCase().replace(/_/g, '')), raw.slug + ' ' + key).toBe(true)
     }
+    for (const [i, scene] of book.scenes.entries()) {
+      for (const pair of comparisonViews(book, i, '5950')) {
+        comparisons.push(raw.slug)
+        expect(pair[0].label).not.toEqual(pair[1].label)
+        for (const view of pair) {
+          expect(sceneLayers(book, view.scene, view.ids).length).toBeGreaterThan(0)
+          expect(sceneCamera(book, view.scene, view, 390, 650)).toBeDefined()
+          if (book.editorial) expect(view.scene.highlights?.[0].values).toEqual(['5950'])
+        }
+      }
+      if (scene.interaction)
+        for (const item of scene.interaction.items)
+          expect(
+            book.scenes.some((s) => s.label === item.sceneLabel),
+            raw.slug,
+          ).toBe(true)
+    }
     const choices = book.scenes.flatMap((scene, i) =>
       chapterViews(book, i).map((choice) => {
         const chapter = choice.scene ?? scene
         const layers = sceneLayers(book, chapter, choice.ids)
+        for (const layer of layers) {
+          // The native style bridge rejects undefined entries in expressions.
+          for (const paint of [layer.fillColor, layer.lineColor, layer.lineWidth, layer.fillOpacity])
+            expect([paint].flat(Infinity), raw.slug + ' · ' + layer.layer.id).not.toContain(undefined)
+        }
         if (layers.length) expect(sceneCamera(book, chapter, choice, 390, 365), raw.slug).toBeDefined()
         if (w?.type === 'story-map') expect(layers.length, raw.slug).toBe(choice.ids.length)
         return layers.length
@@ -78,10 +131,24 @@ it('cross-checks every indexed web package and nested document against the Field
       points: raw.layers.some((l: { role?: string }) => l.role === 'points'),
       factors: book.model?.factors.length ?? 0,
       matched: book.model?.reference.length ?? 0,
+      overlays: book.workspace.layers
+        .filter((l) => ['mobility-grid', 'food-facilities', 'air-monitors'].includes(l.id))
+        .map((l) => l.id),
       links: value.resources.links?.length ?? 0,
       files: value.resources.files.length,
     })
   }
+  expect(comparisons.filter((slug) => slug === 'example-prague')).toHaveLength(4)
+  expect(comparisons).toEqual(
+    expect.arrayContaining([
+      'example-native-editorial',
+      'bc-rule-of-road',
+      'example-sidecar-docked',
+      'example-sidecar-floating',
+      'example-sidecar-slideshow',
+      'example-sidecar-mixed',
+    ]),
+  )
   expect(report).toHaveLength(read('index').projects.length)
   if (process.env.PGMAPS_PROJECT_REPORT)
     writeFileSync(process.env.PGMAPS_PROJECT_REPORT, JSON.stringify(report, null, 2))
@@ -173,8 +240,69 @@ it('filters EcoLens records by title and category, with no silent reset when not
   expect(match.source!.features.every((f) => f.properties?.dominant === p.dominant)).toBe(true)
   const [empty] = await cache.load(r, styles(b), undefined, { query: 'no-such-ecolens-item' })
   expect(empty.source!.features).toHaveLength(0)
-  expect(empty.controls!.length).toBeGreaterThan(0)
+  expect(empty.search).toBeTruthy()
+  expect(empty.facets!.types.length).toBeGreaterThan(0)
+  expect(empty.facets!.types.every((t) => t.count === 0)).toBe(true)
 })
+it('starts the climate portal with its checked heat surface and offers every other grid', () => {
+  const pkg = read('echoscreen-climate-health')
+  const choices = chapterViews(projectBook(pkg)!, 0)
+  expect(choices[0].ids).toEqual(
+    pkg.layers.filter((l: { checked: boolean }) => l.checked).map((l: { id: string }) => l.id),
+  )
+  for (const { id } of pkg.portalMap.rasterLayers) expect(choices.some((v) => v.ids.includes(id))).toBe(true)
+})
+
+it('opens the four published grid recipes with their own web worker surfaces', () => {
+  const grids = read('index').projects.flatMap(({ file }: { file: string }) => {
+    const pkg = local('/data/projects/' + file)
+    if (pkg.lab?.mapSurface !== 'source') return []
+    const book = projectBook(pkg)!
+    expect(
+      styles(book).some((s) => s.layer.id === 'mobility-grid'),
+      pkg.slug,
+    ).toBe(true)
+    const grid = mobilityGrid(pkg.slug)
+    expect(grid.features.length).toBeGreaterThan(1000)
+    expect(grid.features.every((f) => f.geometry.type === 'Polygon' && f.properties?.band)).toBe(true)
+    return [grid.features.length]
+  })
+  expect(grids.length).toBeGreaterThan(0)
+  expect(new Set(grids).size).toBeGreaterThan(1)
+})
+
+it('keeps scores available when a facility layer fails and disables the layer for zero weight', async () => {
+  const book = get('scorebuilder/preset-food-safety-access')
+  expect(foodTermVisible(book.model!, { weights: {} })).toBe(true)
+  expect(foodTermVisible(book.model!, { weights: { foodRiskScore: 0 } })).toBe(false)
+  const layers = await new SceneSources(book).load(
+    {
+      ...r,
+      raw: async () => {
+        throw Error('Unavailable')
+      },
+    },
+    styles(book),
+  )
+  expect(layers[0].source?.features.length).toBeGreaterThan(0)
+  expect(layers.find((l) => l.style.layer.id === 'food-facilities')?.warning).toBeTruthy()
+})
+
+it('shares the BC EnviroScreen variable, colour bins and area details with the web', async () => {
+  const book = get('scorebuilder/preset-bc-enviro-screen-reconstruction')
+  const model = book.model!
+  const scores = computeScores(model)
+  const expected = buildBcEnviroScreenMapView(scores, 'landscapeBurdenScore', 6)
+  const [layer] = await new SceneSources(book).load(r, styles(book))
+  const painted = scoreMap(scores, layer.source!, layer.style.layer.idProperty, model, 'landscapeBurdenScore', 6)
+  expect(painted.legend.slice(0, 6)).toEqual(expected.bands.map(({ color, label }) => ({ color, label })))
+  for (const [id, color] of Object.entries(expected.regionFillColors)) {
+    const reading = painted.readings[id.split(':').at(-1)!]
+    expect(reading.color).toBe(color)
+    expect(reading.detail).toContain(expected.label)
+  }
+})
+
 it('excludes live operating polygons and portal imagery from offline copies', async () => {
   const b = get('bcts-operating-areas-lidar'),
     style = styles(b)[0]
@@ -197,3 +325,208 @@ it('restores the original climate settings only for unchanged legacy recipes', (
   expect(projectBook(pkg)?.model).toBeUndefined()
   expect(normalizeProjectPackage(pkg)?.lab?.climateHealth).toBeUndefined()
 })
+
+it('matches the published grid for every walkability preset and recomputes edited weights', async () => {
+  const inputs = gridInputs()
+  const signal = new AbortController().signal
+  expect(Object.keys(grids.bySlug)).toHaveLength(4)
+  for (const slug of Object.keys(grids.bySlug)) {
+    const model = get('scorebuilder/' + slug.replace(/^score-/, '')).model!
+    const grid = await liveGrid(inputs, gridRecipe(model, { weights: {} }), signal)
+    const published = JSON.parse(gunzipSync(Buffer.from(grids.grids[grids.bySlug[slug]], 'base64')).toString())
+    expect(JSON.stringify(grid.rle) === JSON.stringify(published.rle), slug).toBe(true)
+  }
+  const model = get('scorebuilder/preset-pedestrian-network-study-mi').model!
+  const recipe = gridRecipe(model, { weights: {} })
+  const orig = await liveGrid(inputs, recipe, signal)
+  const changed = await liveGrid(inputs, { ...recipe, factorWeights: { ...recipe.factorWeights, A2: 0 } }, signal)
+  expect(changed.bandCounts).not.toEqual(orig.bandCounts)
+  const abort = new AbortController()
+  abort.abort()
+  await expect(liveGrid(inputs, recipe, abort.signal)).rejects.toThrow('Cancelled')
+}, 30000)
+
+it('uses the same location, category and decade facets for map taps, rings and publication results', async () => {
+  const pkg = read('nechako-watershed-research-portal')
+  const book = projectBook(pkg)!
+  const style = styles(book).find((s) => s.layer.id === 'records')!
+  const submissions = [
+    {
+      title: 'Fish',
+      resourceTypeMain: 'report',
+      decade: 2020,
+      publicationYear: 2021,
+      locationIds: ['mackenzie', 'prince_george'],
+    },
+    {
+      title: 'Lake',
+      resourceTypeMain: 'journalArticle',
+      decade: 2020,
+      publicationYear: 2022,
+      locationIds: ['mackenzie'],
+    },
+    {
+      title: 'River',
+      resourceTypeMain: 'report',
+      decade: 1990,
+      publicationYear: 1995,
+      locationIds: ['nechako_watershed'],
+    },
+    {
+      title: 'Basin',
+      resourceTypeMain: 'document',
+      decade: 1990,
+      publicationYear: 1991,
+      locationIds: ['prince_george'],
+    },
+  ]
+  const sites = ['mackenzie', 'prince_george'].map((id, i) => ({
+    id,
+    name: id,
+    coordinates: { lat: 54 + i, lon: -122 },
+  }))
+  const paint = await loadRecords(
+    { ...r, json: async <T>(path: string) => (path.includes('locations.') ? sites : submissions) as T },
+    pkg.workspace,
+  )
+  const report = recordAction({}, 'category', 'report')
+  expect(paint(style, report).summary).toContain('2 publications')
+  const both = recordAction(report, 'category', 'journalArticle')
+  const matched = paint(style, { ...both, list: 'all' })
+  expect(matched.records?.rows).toHaveLength(3)
+  expect(matched.summary).toContain('1 regional only')
+  expect(matched.source?.features.find((f) => f.properties?.id === 'mackenzie')?.properties).toMatchObject({
+    record0: 1,
+    record1: 1,
+    count: 2,
+  })
+  const focus = { ...both, ...recordAction(both, 'focus', 'mackenzie') }
+  const row = paint(style, focus)
+  expect(row.records?.rows).toHaveLength(2)
+  expect(row.summary).toContain('2 locations')
+  expect(row.summary).toContain('1991–2022')
+  expect(
+    paint(style, { ...focus, ...recordAction(focus, 'exclude', 'prince_george') }).records?.rows.map((v) => v.title),
+  ).toEqual(['Lake'])
+  const old = paint(style, { ...both, decade: '1990', list: 'regional' })
+  expect(old.records?.rows.map((v) => v.title)).toEqual(['River'])
+  expect(old.facets?.decades.map((v) => v.total)).toEqual([1, 2])
+  expect(old.source?.features).toHaveLength(0)
+  expect(recordAction(focus, 'focus', 'mackenzie').location).toBe('')
+  const timeline = paint(style, { ...both, timeline: 'on', decade: '1990', list: 'all' })
+  expect(timeline.records?.rows.map((r) => r.title)).toEqual(['Fish', 'Lake'])
+  expect(timeline.facets?.decades.find((d) => d.selected)?.decade).toEqual(2020)
+  expect(paint(style, { timeline: 'on', timelineDecade: '1990' }).summary).toContain('2 publications')
+  expect(book.initiallyHidden).toEqual(['watershed'])
+})
+
+// Opt-in integration run. Exercise the same source joins, colour, legend and tap
+// resolution as Field, including non-default view choices. No network in CI.
+it('only reloads building details for local, nonempty comparison areas', () => {
+  expect(fitsBuildingQuery([14.411, 50.081, 14.423, 50.09])).toBe(true)
+  expect(fitsBuildingQuery([14.411, 50.081, 14.511, 50.09])).toBe(false)
+  expect(fitsBuildingQuery([14.411, 50.081, 14.411, 50.09])).toBe(false)
+})
+
+it('keeps the swipe target within the map on narrow screens and after a resize', () => {
+  expect(dividerPosition(402, 201)).toBe(201)
+  expect(dividerPosition(402, -12)).toBe(22)
+  expect(dividerPosition(402, 874)).toBe(380)
+  expect(dividerPosition(36, 4)).toBe(18)
+  expect(dividerPosition(0, 120)).toBe(0)
+})
+
+it.skipIf(process.env.PGMAPS_LIVE_PROJECT_VIEWS !== '1')(
+  'loads each configured project view and checks features after a layer toggle',
+  async () => {
+    const path = process.env.PGMAPS_VIEW_REPORT
+    if (path) writeFileSync(path, '')
+    const failures: string[] = []
+    const { places } = await projects(r)
+    const cache = new Map<string, string>()
+    for (const place of places) {
+      const slug = place.project!
+      if (process.env.PGMAPS_VIEW_ONLY && !process.env.PGMAPS_VIEW_ONLY.split(',').includes(slug)) continue
+      const { book } = await readProject(r, place)
+      if (!book) throw Error(slug)
+      const results = book.model ? visibleRankings(computeScores(book.model)) : undefined
+      const sources = new SceneSources(book)
+      for (const [index] of book.scenes.entries()) {
+        for (const [choice, view] of chapterViews(book, index).entries()) {
+          const id = [slug, index + 1, choice + 1].join('/')
+          const scene = selectedScene(book, index, view, null)
+          const target = sceneCamera(book, scene, view, 402, 380)
+          const styles = sceneLayers(book, scene, view.ids)
+          const row = {
+            id,
+            section: scene.label,
+            view: view.label,
+            layers: styles.length,
+            features: 0,
+            taps: 0,
+            legend: 0,
+            tiles: 0,
+            zoomed: false,
+            error: '',
+          }
+          try {
+            const source = reader(AbortSignal.timeout(45000))
+            const live = {
+              ...source,
+              json: async <T>(url: string) => {
+                const hit = cache.get(url)
+                if (hit) return JSON.parse(hit) as T
+                const data = await source.json<T>(url)
+                const text = JSON.stringify(data)
+                if (text.length <= 10000000) {
+                  if (cache.size > 48) cache.delete(cache.keys().next().value!)
+                  cache.set(url, text)
+                }
+                return data
+              },
+            }
+            const area = projectArea(styles, target)
+            if (styles.length && !area) throw Error('No camera')
+            const min = Math.max(0, ...styles.map((s) => s.layer.climate?.minZoom ?? 0))
+            if (area && area.camera.z < min) {
+              area.camera = { ...area.camera, z: min }
+              row.zoomed = true
+            }
+            const layers = await sources.load(live, styles, area)
+            if (styles.length && !layers.length) throw Error('Missing map layers')
+            const frame = projectFrame(book, scene, layers, results)
+            const key = storyKey(frame)
+            row.legend = key.length
+            if (key.some((e) => !e.label?.trim() || !e.color)) throw Error('Missing legend text or colour')
+            const hidden = frame.layers[0]?.style.layer.id
+            const reduced = frame.layers.filter((l) => l.style.layer.id !== hidden)
+            if (hidden && reduced.length >= frame.layers.length) throw Error('Layer was not hidden')
+            if (!reduced.length && storyKey({ ...frame, layers: reduced }).length) throw Error('Stale legend')
+            for (const layer of frame.layers) {
+              if (layer.warning) throw Error(layer.warning)
+              if (layer.raster || layer.style.layer.format === 'pmtiles') {
+                row.tiles++
+                continue
+              }
+              if (!layer.source) throw Error('Missing source ' + layer.style.label)
+              const features = layer.source.features
+              row.features += features.length
+              const f = features.find((f) => f.geometry && f.properties)
+              if (!f) continue
+              const { title, detail } = featureDetails(layer, f.properties!)
+              if (!title.trim() || !detail.trim() || /\b(?:undefined|NaN)\b/.test(title + detail))
+                throw Error('Invalid feature text in ' + layer.style.label)
+              row.taps++
+            }
+          } catch (e) {
+            row.error = String(e).slice(0, 200)
+            failures.push(id + ' ' + row.error)
+          }
+          if (path) appendFileSync(path, JSON.stringify(row) + '\n')
+        }
+      }
+    }
+    expect(failures).toEqual([])
+  },
+  1800000,
+)

@@ -36,6 +36,8 @@ export interface SheetProps {
   children: ReactNode
   /** Content such as a virtualized table owns the scroll surface instead of the form. */
   ownsScroll?: boolean
+  /** The caller presents a full-screen modal. Reuse the system navigation bar without a second sheet. */
+  fullScreen?: boolean
   /** The sheet's one confirming action, placed where the platform puts it. */
   action?: SheetAction
   menu?: { label: string; items: SheetAction[] }

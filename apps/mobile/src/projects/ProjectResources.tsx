@@ -3,6 +3,7 @@ import { DomWebView } from '@expo/dom-webview'
 import { useState } from 'react'
 import { Alert, Linking, useWindowDimensions, View } from 'react-native'
 import { site } from '../maps/source'
+import { webPath } from '@/lib/mapApps/links'
 import { projectLink } from '../tools/story'
 import type { Place } from '@/lib/mapApps/places'
 import { Supporting } from '../components/native/Supporting'
@@ -56,7 +57,7 @@ export function OnlineProject({ slug, close }: { slug: string; close: () => void
   const height = Math.max(220, Math.min(850, window.height - 244))
   const [retry, again] = useState(0)
   const [failed, fail] = useState(false)
-  const url = site + '/projects/' + encodeURIComponent(slug)
+  const url = site + webPath({ id: 'projects', project: slug })
   return (
     <FieldGroup.Section>
       <ListItem onPress={close} testID="return-project-guide">

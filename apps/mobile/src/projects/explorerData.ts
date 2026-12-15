@@ -11,8 +11,8 @@ import {
   sortAreaRows,
 } from '@/maps/project-areas/areaModel'
 import { normalizeGeoJsonPoints } from '@/maps/project-explorer/adapters/normalizeGeoJsonPoints'
-import { filterResearchRecords, summarizeResearchDecades } from '@/maps/project-explorer/adapters/filterResearchRecords'
-import { researchMap } from '@/maps/project-explorer/adapters/researchMap'
+import { summarizeResearchDecades } from '@/maps/project-explorer/adapters/filterResearchRecords'
+import { selectResearch, activeResearchDecade, toggleResearchId } from '@/maps/project-explorer/adapters/researchMap'
 import { researchLocationDisplayName } from '@/maps/project-explorer/adapters/researchLocationNames'
 import type { ResearchRecord, ResearchRecordsLocation } from '@/maps/project-explorer/adapters/researchRecordsTypes'
 import type { Reader } from '../maps/source'
@@ -78,6 +78,35 @@ export function areaLayer(
   }
 }
 
+// Persist selections as strings like the rest of the project controls. Accept
+// single values from older sessions, including category IDs containing commas.
+function selectedIds(value?: string) {
+  if (!value) return new Set<string>()
+  if (value.startsWith('[')) {
+    try {
+      const ids = JSON.parse(value)
+      if (Array.isArray(ids) && ids.every((x) => typeof x === 'string')) return new Set<string>(ids)
+    } catch {
+      /* plain ID */
+    }
+  }
+  return new Set([value])
+}
+function encode(ids: Set<string>) {
+  return ids.size ? JSON.stringify([...ids]) : ''
+}
+export function recordAction(filters: Filters, action: 'category' | 'exclude' | 'focus', id: string): Filters {
+  const ids = selectedIds(action === 'category' ? filters.category : filters.exclude)
+  if (action === 'focus') {
+    ids.delete(id)
+    const location = filters.location === id ? '' : id
+    return { location, exclude: encode(ids), list: location ? 'all' : '' }
+  }
+  const next = encode(toggleResearchId(ids, id))
+  if (action === 'category') return { category: next }
+  return { exclude: next, ...(filters.location === id ? { location: '', list: '' } : {}) }
+}
+
 export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) {
   const d = w.data
   let records: ResearchRecord[], locations: ResearchRecordsLocation[]
@@ -102,45 +131,74 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
   const category = features.find((f) => f.type === 'category-filter')
   const aggregate = features.find((f) => f.type === 'aggregate-records')
   const regions = new Set(d.aggregateLocationIds)
-  const periods = summarizeResearchDecades(records, []).map((b) => String(b.decade))
+  const decades = summarizeResearchDecades(records, [])
+  const years = records.flatMap((row) => (row.publicationYear === null ? [] : [row.publicationYear]))
   const sources = new Map(locations.map((l) => [l.id, l.source]))
   return (style: SceneLayer, filters: Filters): PaintedLayer => {
     const controls: Choice[] = []
-    if (category)
-      controls.push(
-        select(
-          filters,
-          'category',
-          category.title,
-          'All ' + category.title.toLowerCase(),
-          d.categories.map((c) => c.id),
-          d.categories.map((c) => c.label),
-        ),
-      )
-    if (timeline)
+    const playing = !!timeline && filters.timeline === 'on'
+    const activeDecade = activeResearchDecade(
+      decades,
+      playing,
+      filters.decade ? Number(filters.decade) : null,
+      filters.timelineDecade ? Number(filters.timelineDecade) : null,
+    )
+    const selectedTypes = selectedIds(filters.category)
+    const excludedLocationIds = selectedIds(filters.exclude)
+    const {
+      filteredSubmissions: matched,
+      filteredLocations,
+      regionalOnlySubmissions,
+      locationGeoJSON,
+      filteredDecades,
+      filteredStats,
+      allResourceTypes,
+      availableLocations,
+    } = selectResearch({
+      submissions: records,
+      locations,
+      regionalLocationIds: regions,
+      categories: d.categories,
+      decades,
+      searchFields: search?.fields ?? [],
+      searchQuery: filters.query ?? '',
+      selectedTypes,
+      effectiveDecade: activeDecade,
+      locationFilterId: filters.location || null,
+      excludedLocationIds,
+    })
+    const types = new Map(allResourceTypes)
+    const facets = {
+      title: category?.title,
+      types: category
+        ? d.categories.map((c) => ({ ...c, count: types.get(c.id) ?? 0, selected: selectedTypes.has(c.id) }))
+        : [],
+      locations:
+        d.adapter === 'research-records-v1'
+          ? availableLocations.map((l) => ({
+              id: l.id,
+              name: l.name,
+              count: l.filteredCount,
+              selected: l.id === filters.location,
+              excluded: excludedLocationIds.has(l.id),
+            }))
+          : [],
+      timeline: playing,
+      decades: timeline
+        ? filteredDecades.map(({ decade, total }) => ({ decade, total, selected: decade === activeDecade }))
+        : [],
+    }
+    if (timeline && !playing)
       controls.push(
         select(
           filters,
           'decade',
           timeline.title,
           'All decades',
-          periods,
-          periods.map((v) => v + 's'),
+          filteredDecades.map((b) => String(b.decade)),
+          filteredDecades.map((b) => b.decade + 's · ' + b.total),
         ),
       )
-    const matched = filterResearchRecords(
-      records,
-      filters.query ?? '',
-      new Set(filters.category ? [filters.category] : []),
-      search?.fields ?? [],
-      filters.decade ? Number(filters.decade) : null,
-    )
-    const { locationGeoJSON, regionalOnlySubmissions, filteredLocations } = researchMap(
-      matched,
-      locations,
-      regions,
-      d.categories,
-    )
     // The map omits records assigned to a region without a point. Keep them
     // reachable in the filtered list, without inventing a location for them.
     let list: PaintedLayer['records']
@@ -178,8 +236,7 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
         }
       }
     }
-    const years = matched.flatMap((row) => (row.publicationYear === null ? [] : [row.publicationYear]))
-    const count = locationGeoJSON.features.length
+    const count = filteredStats.activeLocations
     const summary =
       features
         .find((f) => f.type === 'summary-stats')
@@ -199,9 +256,12 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
       controls,
       search: search?.placeholder,
       records: list,
+      facets,
+      recordColors: d.categories.map((c) => c.color),
+      proportional: d.adapter === 'research-records-v1',
       summary: summary.join(' · '),
       legend: d.categories
-        .filter((c) => !filters.category || c.id === filters.category)
+        .filter((c) => !selectedTypes.size || selectedTypes.has(c.id))
         .map(({ label, color }) => ({ label, color })),
       source: {
         type: 'FeatureCollection',
@@ -213,13 +273,21 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
             properties: {
               id,
               name,
+              ...Object.fromEntries(f.properties.bandCounts.map((n, i) => ['record' + i, n])),
+              radius: f.properties.radius,
+              count,
               dominant: dominantType,
               categoryLabel: d.categories.find((c) => c.id === dominantType)?.label ?? dominantType,
               url: src?.url,
               detail:
                 d.adapter === 'geojson-points-v1'
                   ? [src?.month, ...(src?.tags ?? [])].filter(Boolean).join(' · ')
-                  : count + ' ' + (count === 1 ? w.labels.recordSingular : w.labels.recordPlural).toLowerCase(),
+                  : [
+                      count + ' ' + (count === 1 ? w.labels.recordSingular : w.labels.recordPlural).toLowerCase(),
+                      ...d.categories.flatMap((c, i) =>
+                        f.properties.bandCounts[i] ? [c.label + ' · ' + f.properties.bandCounts[i]] : [],
+                      ),
+                    ].join('\n'),
             },
           }
         }),

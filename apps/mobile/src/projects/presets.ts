@@ -2,6 +2,8 @@ import { bcDaManifest } from '@/lib/studyArea/bcDa'
 import type { LayerDefinition, Measure, ViewChoice } from '@/lib/mapApps/projectScene'
 import { indexMeasure } from '@/lib/mapApps/projectScene'
 import { modelFor } from './model'
+import { indexPointLayers } from './indexPoints'
+import { hasMobilityGrid, mobilityLayer } from './walkability'
 import type { Book, Package } from './book'
 
 import { regions, type AreaLevel } from '@/lib/mapApps/boundaries'
@@ -12,7 +14,12 @@ const dimensions: Record<string, string> = {
   situationalVulnerability: 'Situational vulnerability',
 }
 
-export function presetBook(lab: NonNullable<Package['lab']>, scenes: Book['scenes'], slug: string): Book | undefined {
+export function presetBook(
+  lab: NonNullable<Package['lab']>,
+  scenes: Book['scenes'],
+  slug: string,
+  published: Package['layers'],
+): Book | undefined {
   const level = lab.boundaryLevel
   const regional = level === 'bcDaSimplified'
   if (!level || (!regional && !Object.hasOwn(regions, level))) return
@@ -80,19 +87,33 @@ export function presetBook(lab: NonNullable<Package['lab']>, scenes: Book['scene
     views.push({ label: 'Factor · ' + label, ids: ['factor-' + key] })
   }
   add(region.label)
+  const points = published.find((l) => l.role === 'points')
+  const overlays = model && points ? indexPointLayers(model) : []
+  const pointIds = overlays.map(({ layer }) => layer.id)
+  if (model && lab.mapSurface === 'source' && hasMobilityGrid(slug)) {
+    overlays.unshift({ label: 'Mobility Index grid', layer: mobilityLayer })
+  }
+  if (overlays.length) {
+    layers.push(...overlays.map(({ layer }) => layer))
+    views[0].ids = [...views[0].ids, ...overlays.map(({ layer }) => layer.id)]
+  }
   return {
     scenes,
     model,
     views,
-    layers: views.map((v) => ({ id: v.ids[0], label: v.label })),
+    initiallyHidden: points?.checked ? [] : pointIds,
+    layers: [
+      ...views.map((v) => ({ id: v.ids[0], label: v.label })),
+      ...overlays.map(({ label, layer }) => ({ id: layer.id, label })),
+    ],
     workspace: {
       layers,
       map:
         regional && lab.climateHealth?.region === 'vchFh'
-          ? { center: [-123.1, 49.35], zoom: 8 }
+          ? { center: [-124.4, 50.8], zoom: 5.8 }
           : region.province
             ? { center: [-125, 54.5], zoom: 4.4 }
-            : { center: [-122.75, 53.914], zoom: 11.3 },
+            : { center: [-122.75, 53.914], zoom: lab.mapSurface === 'source' ? 12.65 : 11.3 },
     },
     notice: model
       ? region.label + ' · PGMaps index and source measures.'

@@ -1,3 +1,4 @@
+import { categoryHighlights } from '@/lib/mapApps/projectScene'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type * as MapLibre from 'maplibre-gl'
@@ -101,14 +102,11 @@ export function NativeStoryMap({
     text: '',
     focus: '',
     highlights: [
-      ...(selectedCategory && definition.categoryProperty
-        ? layers.map((l) => ({
-            layerId: l.id,
-            property: definition.categoryProperty!,
-            values: [selectedCategory],
-            dimOpacity: 0.1,
-          }))
-        : []),
+      ...categoryHighlights(
+        layers.map((l) => l.id),
+        definition.categoryProperty,
+        selectedCategory,
+      ),
       ...(view.highlights ?? []),
     ],
   } as ProjectSceneDef

@@ -1,6 +1,7 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useState, useEffect, useMemo } from 'react'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
+import { ProjectViewer } from './ProjectViewer'
 import { ProjectFeatures } from './ProjectFeatures'
 import { StoryLegend } from './StoryLegend'
 import type { ToolProps } from '../tools/registry'
@@ -42,6 +43,7 @@ export function DownloadedScene({
   )
   return (
     <>
+      {frame.display ? <ProjectViewer display={frame.display} /> : null}
       {visible.explorer ? <ProjectFeatures frame={visible} host={host} /> : null}
       <FieldGroup.Section title="Downloaded map">
         <Text>{title}</Text>

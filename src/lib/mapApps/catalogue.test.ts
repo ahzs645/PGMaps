@@ -29,6 +29,16 @@ describe('public map destinations', () => {
     expect(readCamera(url.search)).toEqual(camera)
     expect(readPhoneLink(phoneLink({ id, camera }))).toEqual({ id, camera })
   })
+  it('keeps the project when moving from a published page to Field', () => {
+    const destination = { id: 'projects' as const, project: 'score-example-air-quality-gaps-ct' }
+    const path = webPath(destination)
+    expect(path).toBe('/projects/score-example-air-quality-gaps-ct')
+    expect(appAtPath(path + '/', '')?.id).toBe('projects')
+    expect(readPhoneLink(phoneLink(destination))).toEqual(destination)
+    expect(readPhoneLink('pgmaps-field://map/projects?project=..%2Fprivate')).toBeUndefined()
+    expect(readPhoneLink('pgmaps-field://map/projects?project=a&project=b')).toBeUndefined()
+    expect(readPhoneLink('pgmaps-field://map/food?project=a')).toBeUndefined()
+  })
   it('finds all destinations by name, web tab and tool', () => {
     for (const app of MAP_APPS) {
       expect(findMaps(app.title)).toContain(app)

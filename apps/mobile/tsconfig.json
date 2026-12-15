@@ -20,7 +20,10 @@
       "@pgmaps/geo-toolkit/projects/storyTypes": ["../../packages/geo-toolkit/src/projects/storyTypes.ts"],
       "@/*": ["../../src/*"],
       "@pgmaps/geo-toolkit/terrain/terrain": ["../../packages/geo-toolkit/src/terrain/terrain.ts"],
-      "@pgmaps/geo-toolkit/calculations/geo": ["../../packages/geo-toolkit/src/calculations/geo.ts"]
+      "@pgmaps/geo-toolkit/calculations/geo": ["../../packages/geo-toolkit/src/calculations/geo.ts"],
+      "react-native": ["../../apps/mobile/node_modules/react-native/types_generated/index.d.ts"],
+      "react": ["../../apps/mobile/node_modules/@types/react/index.d.ts"],
+      "react-native-svg": ["../../apps/mobile/node_modules/react-native-svg/lib/typescript/index.d.ts"]
     },
     "typeRoots": ["./node_modules/@types", "../../node_modules/@types", "./node_modules"],
     "types": ["geojson", "vite/client"]

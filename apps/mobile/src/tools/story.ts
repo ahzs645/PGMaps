@@ -36,7 +36,7 @@ export async function readProject(r: Reader, p: Place) {
       status: status ?? '',
       files: files ?? [],
     },
-    scenes: guideChapters(data, book?.scenes),
+    scenes: guideChapters(data, book?.scenes, book?.document),
     weights: factorWeights(data.lab),
   }
 }
@@ -54,9 +54,9 @@ export function projectLink(href: string) {
     return
   }
 }
-function guideChapters(data: Package, scenes = data.scenes): StoryChapter[] {
+function guideChapters(data: Package, scenes = data.scenes, document?: string[][]): StoryChapter[] {
   if (!scenes.length) throw Error('This project has no guide available.')
-  return scenes.map((s) => {
+  return scenes.map((s, i) => {
     if (!s || typeof s.text !== 'string' || typeof s.label !== 'string' || !s.label)
       throw Error('Missing project chapter.')
     const camera =
@@ -67,6 +67,8 @@ function guideChapters(data: Package, scenes = data.scenes): StoryChapter[] {
       .filter((v) => typeof v === 'string' || typeof v === 'number')
       .join(' · ')
     return {
+      kicker: s.kicker,
+      document: document?.[i],
       title: s.title || s.label,
       label: s.label,
       text: s.text,
@@ -76,4 +78,18 @@ function guideChapters(data: Package, scenes = data.scenes): StoryChapter[] {
       camera: camera && validCamera(camera) ? camera : undefined,
     }
   })
+}
+
+export function readingLines(scene: StoryChapter) {
+  const lines = [
+    scene.kicker,
+    scene.label,
+    scene.title,
+    scene.text,
+    ...(scene.paragraphs ?? []),
+    scene.callout,
+    scene.focus,
+    ...(scene.document ?? []),
+  ]
+  return [...new Set(lines.filter((v): v is string => typeof v === 'string' && !!v.trim()))]
 }

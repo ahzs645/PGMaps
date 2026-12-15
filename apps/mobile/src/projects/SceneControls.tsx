@@ -1,22 +1,33 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useEffectEvent, useEffect, useMemo, useState, useRef } from 'react'
 import { useWindowDimensions } from 'react-native'
-import { withStoryKey, layerKey } from './legend'
+import { layerKey } from './legend'
 import { StoryLegend } from './StoryLegend'
-import { sceneLayers, sceneCamera, scenePlaces } from '@/lib/mapApps/projectScene'
+import { sceneLayers, sceneCamera } from '@/lib/mapApps/projectScene'
 import { Swatch } from '../maps/Legend'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import type { View } from '../offline/area'
 import type { ToolProps } from '../tools/registry'
+import { ProjectViewer } from './ProjectViewer'
+import { useLiveAction } from '../components/useLiveAction'
+import { recordAction } from './explorerData'
 import { ProjectFeatures } from './ProjectFeatures'
 import { MediaPanel } from './MediaPanel'
 import { ModelEditor } from './ModelEditor'
 import { visibleRankings } from '@/maps/scorebuilder/lib/visibleRankings'
-import { baseEdits, computeScores, scoreMap, factorMap } from './model'
+import { baseEdits, computeScores } from './model'
+import { foodTermVisible } from './indexPoints'
+import { projectArea, projectFrame } from './projectFrame'
+import {
+  BC_ENVIRO_SCREEN_MAP_OPTION_GROUPS,
+  BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS,
+  BC_ENVIRO_SCREEN_MAX_COLOR_BINS,
+  BC_ENVIRO_SCREEN_MIN_COLOR_BINS,
+} from '@/maps/scorebuilder/lib/bcEnviroScreenMapView'
 import { archivable, archiveMap, type StoredMap } from './archive'
 import { Keep, Menu } from '../tools/controls'
 import { SeriesChart } from '../widgets/SeriesChart'
-import { chapterViews, type Book } from './book'
+import { selectedScene, comparisonViews, chapterViews, type Book } from './book'
 import { SceneSources, type Frame } from './sources'
 import { reader } from '../maps/source'
 
@@ -30,6 +41,11 @@ type Props = {
   guide: Extract<import('../offline/toolSnapshots').ToolSnapshot, { kind: 'projects' }>
 }
 type Settings = { chapter: number; choice: number; hidden: string[]; filters?: Record<string, string>; view?: View }
+const variables = BC_ENVIRO_SCREEN_MAP_OPTION_GROUPS.flatMap((g) => g.options)
+const binOptions = Array.from(
+  { length: BC_ENVIRO_SCREEN_MAX_COLOR_BINS - BC_ENVIRO_SCREEN_MIN_COLOR_BINS + 1 },
+  (_, i) => String(i + BC_ENVIRO_SCREEN_MIN_COLOR_BINS),
+)
 export function SaveProject({ host, guide, copy }: Pick<Props, 'host' | 'guide'> & { copy?: StoredMap }) {
   return (
     <Keep
@@ -55,6 +71,8 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   const slug = guide.story.project!
   const [edits, change] = useState(host.models?.[slug] ?? baseEdits)
   const [includeSparse, setIncludeSparse] = useState(false)
+  const [variable, selectVariable] = useState(0)
+  const [bins, selectBins] = useState(BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS)
   const scores = useMemo(() => (book.model ? computeScores(book.model, edits) : undefined), [book, edits])
   const results = useMemo(() => scores && visibleRankings(scores, !includeSparse), [scores, includeSparse])
   const window = useWindowDimensions()
@@ -64,19 +82,39 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   const choices = useMemo(() => chapterViews(book, index), [book, index])
   const [settings, set] = useState<Settings>()
   const active = useMemo<Settings>(
-    () => (settings?.chapter === index ? settings : { chapter: index, choice: 0, hidden: [] }),
-    [settings, index],
+    () => (settings?.chapter === index ? settings : { chapter: index, choice: 0, hidden: book.initiallyHidden ?? [] }),
+    [settings, index, book],
   )
   const view = choices[active.choice] ?? choices[0]
-  const scene = view.scene ?? book.scenes[index]
+  const [category, selectCategory] = useState<string | null>(null)
+  const scene = useMemo(() => selectedScene(book, index, view, category), [book, index, view, category])
+  const comparison = useMemo(() => comparisonViews(book, index, category), [book, index, category])
   const sources = useMemo(() => new SceneSources(book), [book])
+  function updateFilters(
+    changes: Record<string, string> | ((filters: Record<string, string>) => Record<string, string>),
+  ) {
+    set((s) => {
+      const current = s?.chapter === index ? s : active
+      const filters = current.filters ?? {}
+      return { ...current, filters: { ...filters, ...(typeof changes === 'function' ? changes(filters) : changes) } }
+    })
+  }
+  const focusRecord = useLiveAction((id: string) => {
+    updateFilters((filters) => recordAction(filters, 'focus', id))
+    host.reader?.choose('half')
+  })
+  const [updatingGrid, updating] = useState(false)
   const [retry, again] = useState(0)
   const [last, finish] = useState<{ title: string; frame: Frame; settings: Settings }>()
   const [error, fail] = useState<string>()
   const { showProject, preview } = host
   const authored = useMemo(() => sceneCamera(book, scene, view, width, height), [book, scene, view, width, height])
   const target = host.reader?.area ?? authored
-  const visible = useMemo(() => sceneLayers(book, scene, view.ids), [book, scene, view])
+  const foodVisible = !book.model || foodTermVisible(book.model, edits)
+  const visible = useMemo(
+    () => sceneLayers(book, scene, view.ids).filter((l) => foodVisible || l.layer.id !== 'food-facilities'),
+    [book, scene, view, foodVisible],
+  )
   const styles = useMemo(() => visible.filter((s) => !active.hidden.includes(s.layer.id)), [visible, active])
   const fine = styles.some((s) => s.layer.climate?.minZoom || s.layer.webMap)
   useEffect(() => () => showProject(), [showProject])
@@ -105,53 +143,71 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   }, [target, active, last, preview, width, height, exploring])
   useEffect(() => {
     fail(undefined)
+    updating(styles.some((s) => s.layer.id === 'mobility-grid') && !!shown.current)
     const controller = new AbortController()
     const { signal } = controller
     const timer = setTimeout(() => {
       controller.abort()
       fail('The map took too long to load.')
+      updating(false)
     }, 45000)
     // Fine-grid reads are deliberately bounded to a view chosen by the reader.
     const target = readTarget()
-    const arc = styles.some((s) => s.layer.webMap)
-    const dx = arc ? 0.006 : 0.55,
-      dy = arc ? 0.004 : 0.35
-    const area =
-      active.view ??
-      (target
-        ? {
-            camera: target,
-            bounds: [target.lng - dx, target.lat - dy, target.lng + dx, target.lat + dy] as View['bounds'],
-          }
-        : undefined)
+    const area = active.view ?? projectArea(styles, target)
     void sources
-      .load(reader(signal), styles, area, active.filters)
+      .load(reader(signal), styles, area, active.filters, edits)
       .then((layers) => {
         if (signal.aborted) return
-        const display = layers.map((l) => {
-          if (!book.model || !results || !l.source) return l
-          if (l.style.layer.measure?.property !== 'indexScore') return factorMap(book.model, l)
-          const { fillColor, readings, legend } = scoreMap(results, l.source, l.style.layer.idProperty, book.model)
-          return { ...l, style: { ...l.style, fillColor }, readings, legend }
-        })
         const frame = {
           chapter: story ? active.chapter : undefined,
           explorer: book.explorer,
-          ...withStoryKey(scene, book.workspace.accent, display),
-          pins: scenePlaces(book, scene),
+          selectCategory: book.editorial
+            ? (layer: string, properties: GeoJSON.GeoJsonProperties) => {
+                const key = book.editorial?.properties[layer]
+                const value = key && String(properties?.[key])
+                if (value && book.editorial?.categories.some((c) => c.id === value)) {
+                  selectCategory(value)
+                  return true
+                }
+                return false
+              }
+            : undefined,
+          focusRecord: book.explorer === 'locations' ? focusRecord : undefined,
+          display: sources.display(active.filters, active.hidden),
+          ...projectFrame(book, scene, layers, results, variables[variable].value, bins),
         }
         finish({ frame, title: scene.label + ' · ' + view.label, settings: active })
+        const warnings = layers.flatMap((l) => (l.warning ? [l.warning] : []))
+        if (warnings.length) fail(warnings.join(' '))
         showProject(frame)
       })
       .catch((e) => {
         if (!signal.aborted) fail(e instanceof Error ? e.message : 'Map unavailable.')
       })
-      .finally(() => clearTimeout(timer))
+      .finally(() => {
+        clearTimeout(timer)
+        if (!signal.aborted) updating(false)
+      })
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [active, book, scene, sources, showProject, styles, retry, view, results, story])
+  }, [
+    active,
+    book,
+    scene,
+    focusRecord,
+    sources,
+    showProject,
+    styles,
+    retry,
+    view,
+    results,
+    story,
+    variable,
+    bins,
+    edits,
+  ])
   const current = last?.settings === active ? last.frame : undefined
   const interaction = scene.interaction
   const bars = interaction?.type === 'bars' && interaction.items.every((i) => typeof i.share === 'number')
@@ -186,6 +242,7 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   const editor =
     book.model && results ? (
       <ModelEditor
+        updatingGrid={updatingGrid}
         compact={compact}
         model={book.model}
         results={results}
@@ -198,32 +255,70 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
         layer={current?.layers.find((l) => l.style.layer.measure?.property === 'indexScore')}
       />
     ) : null
-  if (compact) return host.reader?.minimized ? null : editor
+  const enviroControls =
+    results?.[0]?.bcEnviroScreen && styles.some((s) => s.layer.id === 'indexScore') ? (
+      <FieldGroup.Section>
+        <Menu title="Map variable" options={variables.map((v) => v.label)} value={variable} onChange={selectVariable} />
+        <Menu
+          title="Colour bins"
+          options={binOptions}
+          value={bins - BC_ENVIRO_SCREEN_MIN_COLOR_BINS}
+          onChange={(i) => selectBins(i + BC_ENVIRO_SCREEN_MIN_COLOR_BINS)}
+        />
+      </FieldGroup.Section>
+    ) : null
+  const menu =
+    choices.length > 1 ? (
+      <Menu
+        title="Map view"
+        options={choices.map((v) => (!story && v.label === 'Chapter view' ? 'Default view' : v.label))}
+        value={active.choice}
+        onChange={(choice) => set({ chapter: index, choice, hidden: book.initiallyHidden ?? [] })}
+      />
+    ) : null
+  if (compact)
+    return host.reader?.minimized ? null : (
+      <>
+        {error ? <FieldGroup.Section>{status}</FieldGroup.Section> : null}
+        {enviroControls}
+        {editor}
+      </>
+    )
   return (
     <>
+      {comparison.map((views, pair) => (
+        <ProjectViewer
+          key={pair}
+          display={{
+            kind: 'comparison',
+            book,
+            views,
+            label: comparison.length > 1 ? 'Compare · ' + views[0].label : undefined,
+          }}
+        />
+      ))}
+      {current?.display ? <ProjectViewer display={current.display} /> : null}
+      {enviroControls}
       {editor}
       {story && !book.model ? save : null}
+      {book.explorer && menu ? <FieldGroup.Section>{menu}</FieldGroup.Section> : null}
       {last && book.explorer && last.settings.chapter === index && last.settings.choice === active.choice ? (
         <ProjectFeatures
           key={last.settings.choice}
           query={last.settings.filters?.query}
           frame={last.frame}
           host={host}
-          onFilter={(filters) =>
-            set((s) => {
-              const current = s?.chapter === index ? s : active
-              return { ...current, filters: { ...current.filters, ...filters } }
-            })
-          }
+          onFilter={updateFilters}
         />
       ) : null}
       <FieldGroup.Section title={story ? 'Chapter map' : 'Project map'}>
-        {choices.length > 1 ? (
+        {!book.explorer ? menu : null}
+        {book.editorial ? (
           <Menu
-            title="Map view"
-            options={choices.map((v) => (!story && v.label === 'Chapter view' ? 'Default view' : v.label))}
-            value={active.choice}
-            onChange={(choice) => set({ chapter: index, choice, hidden: [] })}
+            title="Map category"
+            options={['All categories', ...book.editorial.categories.map((c) => c.label)]}
+            value={book.editorial.categories.findIndex((c) => c.id === category) + 1}
+            onChange={(i) => selectCategory(book.editorial?.categories[i - 1]?.id ?? null)}
           />
         ) : null}
         {status}
@@ -304,11 +399,12 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
-      {media?.length ? <MediaPanel key={index} items={media} /> : null}
+      {media?.length ? <MediaPanel selected={category} choose={selectCategory} key={index} items={media} /> : null}
       {book.model || !story ? save : null}
       {current ? <StoryLegend frame={current} /> : null}
       {interaction && bars ? (
         <SeriesChart
+          categorical
           title={interaction.title}
           dates={interaction.items.map((i) => i.label)}
           first={interaction.items.map((i) => i.share! * 100)}

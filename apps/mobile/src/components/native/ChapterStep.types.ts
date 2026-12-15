@@ -1,6 +1,6 @@
 export type ChapterStepProps = {
   direction: 'previous' | 'next' | 'restart'
-  subject?: 'chapter' | 'trail'
+  subject?: 'chapter' | 'trail' | 'page'
   disabled?: boolean
   onPress(): void
 }

@@ -12,11 +12,14 @@ import type { PaintedLayer } from './sources'
 const approved =
   /^https:\/\/(?:services5\.arcgis\.com\/SBTXIEUGWbqzUecw\/arcgis|tiles\.arcgis\.com\/tiles\/SBTXIEUGWbqzUecw\/arcgis|gs-pub\.praha\.eu\/arcgis|gp\.iprpraha\.cz\/imgs)\/rest\/services\/[\w%./-]+\/(?:MapServer|FeatureServer|ImageServer)(?:\/\d+)?$/
 
+export function fitsBuildingQuery([w, s, e, n]: View['bounds']) {
+  return e > w && n > s && e - w <= 0.035 && n - s <= 0.03
+}
+
 // Bound feature reads to an explicit area. Never publish a partial page as a complete download.
 async function features(r: Reader, plan: FeatureLayerPlan, view: View) {
   const features: GeoJSON.Feature[] = []
-  const [w, s, e, n] = view.bounds
-  if (e - w > 0.035 || n - s > 0.03) throw Error('Zoom in before loading building footprints.')
+  if (!fitsBuildingQuery(view.bounds)) throw Error('Zoom in before loading building footprints.')
   const ids = new Set<string>()
   for (let page = 0; page < 6; page++) {
     if (r.signal.aborted) throw Error('Cancelled')

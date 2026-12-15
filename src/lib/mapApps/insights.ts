@@ -5,6 +5,8 @@ export type Reading = number | null
 export type Series = { label: string; unit: string; values: Reading[] }
 export type Departure = { minutes: number; route: string; name: string; to: string; exact: boolean; pickup: string }
 export type StoryChapter = {
+  kicker?: string
+  document?: string[]
   title: string
   label: string
   text: string

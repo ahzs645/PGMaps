@@ -2,29 +2,40 @@ import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
 import { useState, memo } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { withBase } from '../maps/source'
+import { StoryDiagram } from './StoryDiagram'
 import StoryDOM from '../widgets/StoryDOM'
 import type { StoryItem } from './documents'
 
-export const MediaPanel = memo(function MediaPanel({ items }: { items: StoryItem[] }) {
+export const MediaPanel = memo(function MediaPanel({
+  items,
+  selected,
+  choose,
+}: {
+  items: StoryItem[]
+  selected: string | null
+  choose: (id: string | null) => void
+}) {
   // Wait until the native form row has a window before the DOM bridge publishes props.
   const [attached, attach] = useState(false)
   const [open, show] = useState(false)
   const [i, pick] = useState(0)
   const item = items[i]
   const width = Math.min(useWindowDimensions().width - 88, 300)
-  const height = item.type === 'diagram' ? 425 : item.type === 'video' ? Math.round(width * 0.62) : 260
+  const height = item.type === 'video' ? Math.round(width * 0.62) : 260
   return (
     <FieldGroup.Section title={'Media · ' + (i + 1) + ' of ' + items.length}>
       <Text>{item.label}</Text>
-      {open ? (
+      {open && item.type === 'diagram' ? (
+        <StoryDiagram item={item} selected={selected} choose={choose} width={width} />
+      ) : open && item.type !== 'diagram' ? (
         <RNHostView matchContents>
           <View collapsable={false} style={{ width, height }} onLayout={() => attach(true)}>
             {attached ? (
               <StoryDOM
-                item={item.type === 'diagram' ? item : { ...item, src: withBase(item.src) }}
+                item={{ ...item, src: withBase(item.src) }}
                 dom={{
                   style: { width, height },
-                  scrollEnabled: item.type === 'diagram',
+                  scrollEnabled: false,
                   unstable_useExpoModulesBridge: false,
                 }}
               />
