@@ -196,6 +196,8 @@ describe('what the queue may do', () => {
 
   it('names the method from the row used, else from where the heading came', () => {
     expect(methodForOption('runner-up')).toBe('skyline')
+    expect(methodForOption('water')).toBe('matched')
+    expect(sourcesForOption('water')).toEqual({ heading: 'matched', pitch: 'matched', roll: 'matched' })
     expect(methodForOption('neighbour')).toBe('neighbour')
     expect(methodForSource('controls')).toBe('points')
     expect(methodForSource('exif')).toBe('phone')

@@ -105,12 +105,22 @@ import { photoPoseKey, type HitBuffer } from './photoHitBuffer'
 import { photoTerrainSpec, terrainSpecKey, type ImageryLayer, type PhotoTerrainSpec } from './photoWork'
 import {
   castPhotoHits,
+  comparePhotoWater,
   drapePhotoOffThread,
   photoHorizon,
   renderPhotoModelView,
   transferPhotoCamera,
 } from './photoWorkClient'
-import { photoSeenBounds, readPhotoFeatures, type Box, type PhotoFeatureReads } from './photoFeatures'
+import {
+  photoSeenBounds,
+  photoWaterBounds,
+  readPhotoFeatures,
+  readPhotoWater,
+  type Box,
+  type PhotoFeatureReads,
+  type PhotoWater,
+} from './photoFeatures'
+import type { WaterMatch } from './photoWater'
 import {
   acceptanceLapsed,
   legacyHeadingNeedsReview,
@@ -400,6 +410,10 @@ export type OwnPhotoWork = {
   /** Every camera check images (model views, a full drape) were drawn for, the newest last. */
   checked: AcceptancePose[]
   features: OwnPhotoFeatures | null
+  water?:
+    | Exclude<WaterMatch, { status: 'match' }>
+    | { status: 'failed'; message: string }
+    | { status: 'match'; pose: AcceptancePose; kind: PhotoWater['kind'] }
   /** What the queue learned on the way: the lens, terrain and skyline, and why it stopped. */
   found: PhotoFound | null
   priors: CameraPriors
@@ -571,15 +585,18 @@ const placesWanted = (photo: OwnPhoto, work: OwnPhotoWork) => {
 /** The search's camera is in doubt everywhere it was searched: from where it stands and from every other place. */
 const unsettledAnywhere = (work: OwnPhotoWork) => unsettled(work) && !placeSettled(work.places)
 
-/**
- * Whether everything that follows a photo's search is done: the search from other places when it wants one, its
- * features, and the comparison when it wants one.
- */
+/** A photo without a usable skyline can still be checked once the reviewer chooses the shoreline match. */
+const wantsFeatures = (photo: OwnPhoto, work: OwnPhotoWork) =>
+  work.search.status === 'done' ||
+  (work.water?.status === 'match' && !!photo.chosen && sameCamera(work.water.pose, photo.chosen.pose))
+
+export const photoReadyForChecks = (work: OwnPhotoWork) => work.search.status === 'done' || unsettled(work)
+
 const followedUp = (photo: OwnPhoto, work: OwnPhotoWork) =>
-  work.search.status === 'done'
-    ? !placesWanted(photo, work) && work.features !== null && (!unsettledAnywhere(work) || work.combined !== undefined)
-    : // No camera was found, so there is no seen ground to read features for: only the comparison follows.
-      work.combined !== undefined
+  work.water !== undefined &&
+  (!wantsFeatures(photo, work) || work.features !== null) &&
+  !placesWanted(photo, work) &&
+  (!unsettledAnywhere(work) || work.combined !== undefined)
 
 /** Drops every reader's skyline kept for a picture. */
 const forgetSkylines = (skylines: { delete(key: string): unknown }, src: string) => {
@@ -824,6 +841,7 @@ export function useFieldPhoto({
     depth: new PhotoCache<DepthGrid>({ maxEntries: 32, sizeOf: (grid) => grid.inverse.byteLength }),
     /** Features read for a box (`featuresKey`). */
     features: new PhotoCache<PhotoFeatureReads>({ maxEntries: 12, sizeOf: () => 0 }),
+    water: new PhotoCache<PhotoWater[]>({ maxEntries: 4, sizeOf: () => 0 }),
   }))
   /** Bumped when terrain loads, so what is drawn from it follows. */
   const [terrainVersion, setTerrainVersion] = useState(0)
@@ -1658,7 +1676,11 @@ export function useFieldPhoto({
         lens: first.lens,
         stopped: 'No position yet',
       })
-    patchWork(id, (current) => ({ ...current, search: { status: 'working', stage: 'terrain', done: 0 } }))
+    patchWork(id, (current) => ({
+      ...current,
+      water: undefined,
+      search: { status: 'working', stage: 'terrain', done: 0 },
+    }))
     const terrain = await loadOwnTerrain(first.pose.lng, first.pose.lat, signal, (loaded, total) =>
       patchWork(id, (current) => ({
         ...current,
@@ -2257,6 +2279,51 @@ export function useFieldPhoto({
   }
   const exploreRef = useRef(explorePlaces)
   exploreRef.current = explorePlaces
+  // Read beyond the current view. The skyline may have picked a camera facing away from the water.
+  const checkWater = async (photo: OwnPhoto, search: CameraSearch, signal: AbortSignal) => {
+    if (!positioned(photo)) return
+    const keep = (water: OwnPhotoWork['water']) => {
+      if (!signal.aborted && photoById(photo.id))
+        patchWork(photo.id, (current) => (current.search === search ? { ...current, water } : current))
+    }
+    try {
+      const { lng, lat, altitudeMeters } = photo.pose
+      const bounds = photoWaterBounds(lng, lat)
+      const water = await caches.water.getOrCreate(
+        featuresKey(bounds),
+        (shared) => readPhotoWater(bounds, inventoryFetch, shared),
+        signal,
+      )
+      if (!water.length) return keep({ status: 'empty' })
+      const [terrain, pixels] = await Promise.all([loadOwnTerrain(lng, lat, signal), readPixels(photo)])
+      const fit = search.status === 'done' ? search.result : null
+      const hfov = fit?.hfov ?? photo.pose.hfov
+      const base = cameraOf(photo, terrain, fit ?? photo.pose)
+      const cameras = [base]
+      if (fit?.runnerUp) cameras.push(cameraOf(photo, terrain, { ...fit.runnerUp, hfov }))
+      const result = await comparePhotoWater(
+        {
+          cameras,
+          terrain: specOf(photo),
+          water,
+          photo: { key: photo.src, value: pixels },
+        },
+        signal,
+      )
+      keep(
+        result.status === 'match'
+          ? {
+              status: 'match',
+              kind: result.kind,
+              pose: { lng, lat, altitudeMeters: altitudeMeters ?? null, hfov, ...result.angles },
+            }
+          : result,
+      )
+    } catch (error) {
+      if (signal.aborted) throw error
+      keep({ status: 'failed', message: reason(error) })
+    }
+  }
   const compareRef = useRef(compareUnsettled)
   compareRef.current = compareUnsettled
   useEffect(() => {
@@ -2267,8 +2334,7 @@ export function useFieldPhoto({
         takenAtUtc: photo.takenAtUtc,
         name: photo.name,
         positioned: positioned(photo),
-        searched: (work[photo.id] ?? EMPTY_WORK).search.status === 'done' || unsettled(work[photo.id] ?? EMPTY_WORK),
-        // Done once its features are read and, where the skyline did not settle it, its cameras are compared.
+        searched: photoReadyForChecks(work[photo.id] ?? EMPTY_WORK),
         read: followedUp(photo, work[photo.id] ?? EMPTY_WORK),
       })),
       activeId,
@@ -2284,12 +2350,13 @@ export function useFieldPhoto({
     const follow = async () => {
       // Other places first: a search that settles from the high ground makes the comparison below unnecessary.
       const places = placesWanted(photo, before) ? await exploreRef.current(id, controller.signal) : before.places
-      if (before.features === null && before.search.status === 'done')
+      if (before.features === null && wantsFeatures(photo, before))
         await checkFeaturesRef.current(
           id,
           { bearing: photo.pose.bearing, pitch: photo.pose.pitch, roll: photo.pose.roll },
           controller.signal,
         )
+      if (before.water === undefined) await checkWater(photo, before.search, controller.signal)
       if (before.combined === undefined && unsettled(before) && !placeSettled(places))
         await compareRef.current(id, controller.signal)
     }
@@ -2306,6 +2373,7 @@ export function useFieldPhoto({
               : { status: 'failed', poseKey: '', message: `The features were not read: ${reason(error)}` },
           // Tried, and it could not be made: never tried again by itself.
           combined: current.combined === undefined ? null : current.combined,
+          water: current.water ?? { status: 'failed', message: reason(error) },
         }))
       })
       .finally(() => {
@@ -2538,12 +2606,8 @@ export function useFieldPhoto({
             }
           : null,
         places: w.places?.searches ?? [],
-        ground: (() => {
-          const favoured = w.combined?.result.candidates[0]
-          return favoured && !w.combined?.result.undecided
-            ? { bearing: favoured.pose.bearing, pitch: favoured.pose.pitch, depth: !!favoured.cues.depth }
-            : null
-        })(),
+        ground: w.combined?.result.ground ?? null,
+        water: w.water?.status === 'match' ? w.water : null,
         modelScores: photoModelViews(w).flatMap((view) =>
           Number.isFinite(view.score) ? [{ pose: view.pose, score: view.score }] : [],
         ),
@@ -2703,9 +2767,11 @@ export function useFieldPhoto({
           chosen: { rowId: row.id, kind: row.kind, pose: row.pose, evidence: row.evidence },
         }
       })
+      // The earlier view's read may omit this shore entirely. Let the follow-up queue read the new view.
+      if (row.shoreline) patchWork(id, (current) => ({ ...current, features: null }))
       return true
     },
-    [optionsFor, patchPhoto],
+    [optionsFor, patchPhoto, patchWork],
   )
 
   // Views drawn ahead for the options card, one photo at a time: the open photo's at once, the others' once nothing is
@@ -3588,6 +3654,7 @@ export function useFieldPhoto({
     patchWork(id, (current) => ({
       ...current,
       search: { status: 'idle' },
+      water: undefined,
       features: EMPTY_WORK.features,
       controlSolve: null,
     }))
@@ -3950,6 +4017,7 @@ export function useFieldPhoto({
   /** Reads the features again for the active photo's camera as it stands. */
   const readFeatures = useCallback(async () => {
     if (!own || !positioned(own)) return
+    patchWork(own.id, (current) => (current.water?.status === 'failed' ? { ...current, water: undefined } : current))
     try {
       await checkFeatures(
         own.id,
@@ -4272,6 +4340,7 @@ export function useFieldPhoto({
         hasCameraOption: options.some(
           (option) =>
             option.kind === 'matched' ||
+            !!option.shoreline ||
             option.kind === 'landmark' ||
             option.kind === 'high-ground' ||
             option.kind === 'place',

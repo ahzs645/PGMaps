@@ -2668,6 +2668,22 @@ street-level photo from Mapillary, or with a photo of your own.
       kilometres past the scene's data. Lakes should sit on water, roads on
       roads and recent cutblocks on clearings. Each source says what it read
       or *Not read*, and *Read again for this camera* follows a moved camera.
+    - **Automatic river and lake matching** runs after the camera search.
+      The first skyline fit may face away from the water, so the browser reads
+      FWA lake and river polygons within 5 km in every direction. Wetlands and
+      stream centre lines are excluded. An incomplete read is reported as
+      unavailable. *Read again for this camera* retries a failed check.
+      The photo worker (`photoWater.ts`) casts the visible terrain at the
+      skyline candidates and every 10° around the camera, then refines up to
+      three distinct headings in half-degree steps. It checks for consistent
+      differences in brightness or colour across opposing banks. It keeps the
+      position, altitude and lens fixed. Small slivers of water, weak contrast
+      and close ties between different directions give no suggestion.
+      A *River match* or *Lake match* appears in *Camera options*, or the
+      existing option gets a note if the two agree. *Use* shows the camera
+      and reads the features for it. The thumbnail's *Model fit* compares
+      imagery with the photo separately. Check another landmark before
+      accepting, especially when ice or low water obscures the mapped banks.
   - **A sky the colour reader cannot read.** The search tries the colour
     reader first and, when its fit does not settle the camera, three
     brightness readers side by side (`SKYLINE_READERS`, `skylineFit.ts`):

@@ -220,6 +220,35 @@ export async function readPhotoFeatureSource(
 
 export type PhotoFeatureReads = Record<PhotoFeatureSourceId, PhotoFeatureRead>
 
+/** A shoreline search looks in every direction, including behind the current camera. Round the centre
+ * to share a read between neighbouring frames, padding by half a cell so every ray stays in the box. */
+export const WATER_RANGE_METERS = 5000
+export function photoWaterBounds(lng: number, lat: number): Box {
+  const x = Math.round(lng * 50) / 50
+  const y = Math.round(lat * 50) / 50
+  const dy = WATER_RANGE_METERS / METRES_PER_DEGREE_LAT + 0.01
+  const dx = WATER_RANGE_METERS / metresPerDegreeLng(Math.abs(y) + dy) + 0.01
+  return [x - dx, y - dy, x + dx, y + dy]
+}
+
+export type PhotoWater = { kind: 'lake' | 'river'; geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon }
+
+/** Wetlands and stream centre lines aren't open water. A partial read cannot establish which bank is land. */
+export async function readPhotoWater(bounds: Box, fetcher: typeof fetch, signal?: AbortSignal): Promise<PhotoWater[]> {
+  const layers = await Promise.all(
+    PHOTO_FEATURE_SOURCES.filter(({ id }) => id === 'lakes' || id === 'rivers').map(async (source) => {
+      const { collection, truncated } = await readPhotoFeatureSource(source, bounds, fetcher, { signal, sinceYear: 0 })
+      if (truncated) throw Error(`${source.label} returned only part of the area.`)
+      return collection.features.flatMap(({ geometry }): PhotoWater[] =>
+        geometry.type === 'Polygon' || geometry.type === 'MultiPolygon'
+          ? [{ kind: source.id === 'lakes' ? 'lake' : 'river', geometry }]
+          : [],
+      )
+    }),
+  )
+  return layers.flat()
+}
+
 /**
  * Reads every source for the box at once. One failing source fails only itself, as an error; an aborted read throws,
  * so a superseded camera's answers never land.
