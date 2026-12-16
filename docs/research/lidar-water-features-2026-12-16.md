@@ -282,14 +282,14 @@ dates and UTM fields), never names or comments.
 Pilot, 12 tiles, 66 yes and 75 no sites, the largest D8 drainage area within 30 m of each site
 (AUC: 0.5 is chance):
 
-| Measure | AUC | Median yes | Median no |
-|---|---|---|---|
-| Drainage area within 30 m | 0.60 | 10 ha | 4.8 ha |
-| Same, sites surveyed 2000 or later (55) | 0.65 | | |
-| Distance to the FWA line | 0.62 | 3.6 m | 10 m |
-| Distance to the 1 ha network | 0.58 | 7.6 m | 11 m |
-| Incision (21 m window) | 0.51 | 0.2 m | 0.2 m |
-| Slope, A·S² | 0.48, 0.55 | | |
+| Measure                                 | AUC        | Median yes | Median no |
+| --------------------------------------- | ---------- | ---------- | --------- |
+| Drainage area within 30 m               | 0.60       | 10 ha      | 4.8 ha    |
+| Same, sites surveyed 2000 or later (55) | 0.65       |            |           |
+| Distance to the FWA line                | 0.62       | 3.6 m      | 10 m      |
+| Distance to the 1 ha network            | 0.58       | 7.6 m      | 11 m      |
+| Incision (21 m window)                  | 0.51       | 0.2 m      | 0.2 m     |
+| Slope, A·S²                             | 0.48, 0.55 |            |           |
 
 A 1 ha channel lies within 20 m of 51 of 66 "yes" sites and of 53 of 75 "no" sites. At the site
 scale this data cannot rank the methods: positions are map positions, and the field gradient
