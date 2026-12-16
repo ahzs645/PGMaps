@@ -51,7 +51,11 @@ async function run() {
     columns: atlas.columns,
     cellWidth: atlas.cellWidth,
     cellHeight: atlas.cellHeight,
+    // Species wrap into side-by-side blocks once a column would pass the texture limit, so a cell
+    // is found by both its row and its block (`atlasCell`); the row alone points at block 0.
+    blocks: atlas.blocks ?? 1,
     speciesRow: atlas.speciesRow,
+    speciesBlock: atlas.speciesBlock ?? Object.fromEntries(Object.keys(atlas.speciesRow).map((id) => [id, 0])),
   })
   const manifest = {
     schema: 'pgmaps-procedural-tree-atlas-v1',

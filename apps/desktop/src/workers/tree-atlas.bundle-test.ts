@@ -21,8 +21,20 @@ test(
     const manifest = JSON.parse(await readFile(path.join(folder, 'manifest.json'), 'utf8'))
     assert.equal(manifest.schema, 'pgmaps-procedural-tree-atlas-v1')
     assert.equal(manifest.files.length, 5)
-    assert.equal(manifest.trees.columns, manifest.trees.azimuths * manifest.trees.variants)
-    assert.equal(Object.keys(manifest.trees.speciesRow).length, manifest.trees.rows)
+    for (const sheet of [manifest.trees, manifest.clumps]) {
+      const species = Object.keys(sheet.speciesRow)
+      assert.deepEqual(Object.keys(sheet.speciesBlock).sort(), [...species].sort())
+      assert.ok(sheet.blocks >= 1 && sheet.columns % sheet.blocks === 0)
+      // Every species has its own cell inside the sheet, and the cells fill it: no block is left empty.
+      const cells = new Set(species.map((id) => sheet.speciesBlock[id] * sheet.rows + sheet.speciesRow[id]))
+      assert.equal(cells.size, species.length)
+      for (const id of species) {
+        assert.ok(sheet.speciesRow[id] >= 0 && sheet.speciesRow[id] < sheet.rows)
+        assert.ok(sheet.speciesBlock[id] >= 0 && sheet.speciesBlock[id] < sheet.blocks)
+      }
+      assert.ok(species.length > (sheet.blocks - 1) * sheet.rows && species.length <= sheet.blocks * sheet.rows)
+    }
+    assert.equal(manifest.trees.columns, manifest.trees.azimuths * manifest.trees.variants * manifest.trees.blocks)
     for (const file of manifest.files) {
       const bytes = await readFile(path.join(folder, file.name))
       assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')

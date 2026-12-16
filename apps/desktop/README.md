@@ -51,7 +51,10 @@ caching and map/engine behaviour must be verified in a real Electron runtime.
 
 Use **Local compute → Generate procedural tree atlas…** and choose a parent folder.
 A new unique output folder receives five PNG sheets and a final manifest (layout,
-source revision, dimensions and SHA-256). The surface maps retain the depth alpha
+source revision, dimensions and SHA-256). Species fill rows, then wrap into side-by-side
+blocks once a column would pass the texture limit, so the manifest gives each species
+both a `speciesRow` and a `speciesBlock` (a cell's column starts at
+block × variants × azimuths). The surface maps retain the depth alpha
 channel that the older preview exporter makes opaque. This is the existing deterministic
 CPU bake, running in an isolated Electron utility process, not a second tree renderer.
 Use Cancel to stop the child. A missing manifest means the result is incomplete.
