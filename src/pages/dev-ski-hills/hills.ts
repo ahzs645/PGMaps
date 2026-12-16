@@ -1,28 +1,42 @@
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'
 import revelstokeReportUrl from './data/revelstoke-report.json?url'
+import hartCoverUrl from './data/hart-cover.webp?url'
+import hartTreesUrl from './data/hart-trees.bin?url'
+import revelstokeCoverUrl from './data/revelstoke-cover.webp?url'
+import revelstokeTreesUrl from './data/revelstoke-trees.bin?url'
 
-/** The hills on the page. `build_hills.py` builds their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
+/** The hills on the page. `build_hills.py` and `build_forest.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
 export const HILLS = [
   {
     id: 'revelstoke',
     name: 'Revelstoke Mountain Resort',
     place: 'Revelstoke, BC',
     url: revelstokeUrl,
+    coverUrl: revelstokeCoverUrl,
+    treesUrl: revelstokeTreesUrl,
     reportUrl: revelstokeReportUrl,
+    // Times the heights are drawn. A small hill needs more for its slopes to read as slopes.
+    exaggeration: 1.5,
+    // How hard its slopes are shaded, 0 to 1: less where they are steep, or a mountain goes slate grey.
+    shading: 0.24,
     // Its trail map tells skiers to stay in bounds; past it is backcountry.
     boundarySign: 'not-patrolled',
-    drawn: false,
+    rideable: false,
   },
   {
     id: 'hart',
     name: 'Hart Ski Hill',
     place: 'Prince George, BC',
     url: hartUrl,
+    coverUrl: hartCoverUrl,
+    treesUrl: hartTreesUrl,
     reportUrl: null,
+    exaggeration: 2.5,
+    shading: 0.5,
     boundarySign: 'plain',
-    // It has a trail map and a ride, from the LiDAR package in `vendor/hart-ski-hill`.
-    drawn: true,
+    // It has a route planner and a ride, from the LiDAR package in `vendor/hart-ski-hill`.
+    rideable: true,
   },
 ] as const
 

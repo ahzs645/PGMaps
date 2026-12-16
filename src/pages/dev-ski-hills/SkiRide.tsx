@@ -82,7 +82,7 @@ export function SkiRide({
           <InlineAlert tone="error" title="The ride cannot start here">
             <p className="mb-2">{error}</p>
             <Button size="sm" variant="outline" onClick={onClose}>
-              Back to the trail map
+              Back to the map
             </Button>
           </InlineAlert>
         </div>

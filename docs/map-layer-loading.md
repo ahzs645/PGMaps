@@ -254,6 +254,14 @@ establish layer continuity only.
 contours and runs were present on every frame of a drag, zoom in and zoom out (201 / 78 / 93
 frames), with 31 / 41 / 27 requests to `tiles.mapterhorn.com`.
 
+Again the same day with the woods, trees and groomed snow added (`ski-cover`, `ski-trees`, `ski-groomed`),
+1400 × 900 in Chrome on an Apple GPU. No frame missed a layer.
+
+| Hill | Frames (drag / zoom in / zoom out) | Worst frame (ms) | Mapterhorn requests |
+| --- | --- | --- | --- |
+| Hart | 202 / 72 / 111 | 67 / 100 / 67 | 8 / 2 / 5 |
+| Revelstoke | 206 / 61 / 88 | 115 / none long / 83 | 32 / 44 / 25 |
+
 ### Field online streets, 15 December 2026
 
 Run the frozen Explorer with `scripts/map-loading/setups/field-streets.mjs` at

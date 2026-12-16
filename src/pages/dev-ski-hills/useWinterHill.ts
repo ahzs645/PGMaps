@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SkiItem } from './skiHill'
 import type { WinterHill } from './winterHill'
 
-/** Reads the hill behind the trail map and the ride, with the code that draws them, once one is asked for. */
+/** Reads the hill behind the route planner and the ride, with the code that draws them, once one is asked for. */
 export function useWinterHill(items: readonly SkiItem[], wanted: boolean) {
   const [winter, setWinter] = useState<WinterHill | null>(null)
   const [error, setError] = useState<string | null>(null)

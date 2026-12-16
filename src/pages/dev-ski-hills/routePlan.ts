@@ -29,8 +29,7 @@ export function evenHeights(profile: readonly { distanceM: number; elevation: nu
 }
 
 /** A way across the hill by run and lift. It starts as the summit to the base, and is only worked out once opened. */
-export function useRoutePlan(winter: WinterHill | null) {
-  const [open, setOpen] = useState(false)
+export function useRoutePlan(winter: WinterHill | null, open: boolean, setOpen: (open: boolean) => void) {
   const [ends, setEnds] = useState<Partial<Record<RouteEnd, RoutePoint>>>({})
   const [picking, setPicking] = useState<RouteEnd | null>(null)
 
@@ -56,7 +55,7 @@ export function useRoutePlan(winter: WinterHill | null) {
   return {
     open,
     toggle: () => {
-      setOpen((now) => !now)
+      setOpen(!open)
       setPicking(null)
     },
     start,
@@ -70,9 +69,10 @@ export function useRoutePlan(winter: WinterHill | null) {
       if (chosen) setEnd(end, chosen)
       setPicking(null)
     },
-    pick: (point: Vec2) => {
+    pick: (longitude: number, latitude: number) => {
       if (!picking || !winter) return
-      setEnd(picking, { place: null, label: 'Point on the map', point: winter.hill.terrain.clampToExtent(point, 2) })
+      const point = winter.hill.terrain.clampToExtent(winter.pointAt(longitude, latitude), 2)
+      setEnd(picking, { place: null, label: 'Point on the map', point })
       setPicking(null)
     },
     swap: () => {

@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { LIFT_COLOR, ROUTE_COLOR } from '@hart-ski-hill'
 import { ArrowUpDown, ChevronDown, Footprints, MapPin, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Button } from '@/components/ui/button'
@@ -11,7 +10,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
 import { RatingBadge } from './RatingBadge'
 import { evenHeights, type RouteEnd, type RoutePlan } from './routePlan'
-import { metres, RATINGS, rise } from './skiHill'
+import { LIFT_COLOR, metres, RATINGS, rise, ROUTE_COLOR } from './skiHill'
 import type { WinterHill } from './winterHill'
 
 const ENDS: ReadonlyArray<{ id: RouteEnd; label: string }> = [
@@ -27,12 +26,17 @@ const slopeText = (up: number) => (Math.abs(up) < 0.5 ? 'level' : `${rise(Math.a
 /** The way from one place on the hill to another by run and lift, and a ride along it. */
 export function RoutePlanner({
   winter,
+  error,
+  onRetry,
   plan,
   onSelect,
   onCursor,
   onRide,
 }: {
-  winter: WinterHill
+  /** Null until its files are read, which begins when the planner is first opened. */
+  winter: WinterHill | null
+  error: string | null
+  onRetry: () => void
   plan: RoutePlan
   onSelect: (itemId: string) => void
   /** Share of the way along the route a finger is at in the profile. */
@@ -46,7 +50,7 @@ export function RoutePlanner({
     () =>
       (['Hill', 'Runs', 'Lifts'] as const).map((group) => ({
         group,
-        places: winter.places.filter((place) => place.group === group),
+        places: winter?.places.filter((place) => place.group === group) ?? [],
       })),
     [winter],
   )
@@ -68,7 +72,23 @@ export function RoutePlanner({
       }
       className={plan.open ? undefined : 'py-2 [&>div]:mb-0'}
     >
-      {plan.open && (
+      {plan.open && !winter && (
+        <div className="pt-3">
+          {error ? (
+            <InlineAlert tone="error" title="Could not load the route planner">
+              <p className="mb-2">{error}</p>
+              <Button size="sm" variant="outline" onClick={onRetry}>
+                Try again
+              </Button>
+            </InlineAlert>
+          ) : (
+            <p role="status" className="text-xs text-muted-foreground">
+              Reading the hill’s runs and lifts…
+            </p>
+          )}
+        </div>
+      )}
+      {plan.open && winter && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1 space-y-2">
