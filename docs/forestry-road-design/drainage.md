@@ -44,6 +44,16 @@ evidence report, beside the buffer's.
   and a flow line's area is not its channel's size. Width measured at the crossing is the input
   that tracks installed pipes (r 0.60); see [Streams and constraints](streams-and-constraints.md).
 - The read adds a download of up to 64 regional tiles and a second or so of routing.
+- Checked on real terrain: this code, with the page's own regional DEM loader, at the same 507
+  culverts (82 runs of 1–51 crossings, every one at the full 6 km margin, 0.4–1.1 s each).
+  Against the 30 m MRDEM catchments, catchments over 40 ha came out a median 0.88 times as large,
+  two-thirds within a factor of two. Under 10 ha the two DEMs disagree: the 45 m snap lands the
+  crossing on a larger flow a median 4.9 times the MRDEM's area. Without a snap a crossing misses
+  its flow line (a median 0.3 times); at 90 m, 25 times. The labels' bands agree for 64% of
+  crossings. Against the crew's measurements, the regional areas track the pipe installed
+  (r 0.33) and the channel width (r 0.23) at least as well as the MRDEM's (0.32 and 0.15). So a
+  small crossing's whole-catchment area is a pointer, not a measure: its label is a reason to
+  look, and width measured in the field sizes the pipe.
 
 ## Before you rely on it
 

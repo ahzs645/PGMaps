@@ -35,7 +35,8 @@ dataset**, with the measurement's date, on the reviewer's click only. It sets no
 status; a reviewed class then reads **Needs review**, as for any width change. A record is kept at
 its published point and is not assigned to a reach: the nearest line need not be the stream the
 crew measured, and a channel changes over the years. The **Source record** link opens the record
-with the same measured fields.
+with the same measured fields. On the map the records are teal dots
+(`ProvincialStreamLayers.tsx`); a dot's popup gives the width, source, date and the class pair.
 
 Why a measured width: round Prince George the pipe installed at 507 PSCIS culverts followed the
 crew's channel width (r 0.60) more closely than the drainage area (0.39), and the width read from

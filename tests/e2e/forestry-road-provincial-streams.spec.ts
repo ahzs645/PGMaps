@@ -136,6 +136,7 @@ async function mapEvidenceCounts(page: Page) {
         return {
           fish: count('circle-shared-road-provincial-fish'),
           watersheds: count('fill-shared-road-provincial-watersheds'),
+          widths: count('circle-shared-road-provincial-widths'),
         }
       }
     }
@@ -150,7 +151,7 @@ test('provincial sources render, retain separate assessment evidence, and travel
   await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
   const row = page.locator('[data-stream-row="bc-fwa-42-0"]')
   await expect(row).toContainText('No class · unassessed')
-  await expect.poll(() => mapEvidenceCounts(page)).toEqual({ fish: 1, watersheds: 1 })
+  await expect.poll(() => mapEvidenceCounts(page)).toEqual({ fish: 1, watersheds: 1, widths: 2 })
   await row.click()
   await expect(page.getByTestId('stream-source-evidence')).toContainText('FWA source record 42')
   await expect(page.getByRole('combobox', { name: 'Fish stream', exact: true })).toHaveAttribute(
