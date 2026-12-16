@@ -12,7 +12,20 @@ interface Line {
   length: number
 }
 
+export interface ShieldPlacement {
+  anchors: { id: string; point: Pixel; side: Pixel }[]
+  search: 'track' | 'fill' | 'settled'
+}
+
+interface Shield {
+  id: string
+  point: Pixel
+  box: Box
+}
+
 interface Segment {
+  lineIndex: number
+  index: number
   id: string
   a: Pixel
   b: Pixel
@@ -25,7 +38,7 @@ function nearestOffset(p: Pixel, { a, dx, dy, length }: Segment) {
   const x = p.x - a.x,
     y = p.y - a.y
   const t = Math.max(0, Math.min(1, (x * dx + y * dy) / (length * length)))
-  return { u: dx * t - x, v: dy * t - y }
+  return { u: dx * t - x, v: dy * t - y, t }
 }
 
 export const intersects = (a: Box, b: Box, gap: number) =>
@@ -41,7 +54,7 @@ export function routeIndex(lines: Pick<Line, 'id' | 'points'>[], width: number, 
   const strips = new Map<number, Segment[]>()
   const lastStrip = Math.floor(height / 48)
   const strip = (y: number) => Math.min(lastStrip, Math.max(0, Math.floor(y / 48)))
-  for (const { id, points } of lines) {
+  for (const [lineIndex, { id, points }] of lines.entries()) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
         b = points[i]
@@ -56,7 +69,7 @@ export function routeIndex(lines: Pick<Line, 'id' | 'points'>[], width: number, 
         dy = b.y - a.y
       const length = Math.hypot(dx, dy)
       if (!length) continue
-      const segment = { id, a, b, dx, dy, length }
+      const segment = { id, a, b, dx, dy, length, lineIndex, index: i - 1 }
       const last = strip(Math.max(a.y, b.y) + margin)
       for (let k = strip(Math.min(a.y, b.y) - margin); k <= last; k++) {
         const bucket = strips.get(k)
@@ -131,18 +144,111 @@ export function labelSpace(lines: Line[], width: number, height: number, stroke:
     ]
   }
 
-  function shields(focus: string | null, measure: (id: string) => number, fits: (box: Box, gap: number) => boolean) {
-    interface Choice {
-      box: Box
+  function shields(
+    focus: string | null,
+    measure: (id: string) => number,
+    fits: (box: Box, gap: number) => boolean,
+    placement?: ShieldPlacement,
+  ) {
+    const result: Shield[] = []
+    const repeat = width < 560 ? Infinity : Math.max(450, Math.min(width, height) * 0.75)
+    const room = (id: string, box: Box, gap: number) =>
+      !result.some((item) =>
+        item.id === id ? Math.hypot(item.box.x - box.x, item.box.y - box.y) < repeat : intersects(item.box, box, gap),
+      )
+
+    interface Choice extends Shield {
       cost: number
     }
     const choices = new Map<string, Choice[]>()
-    for (const { id, points, lengths, length } of lines) {
-      if (length < 40 || (focus && id !== focus)) continue
-      const w = measure(id),
-        h = 18
-      const options = choices.get(id) ?? []
-      choices.set(id, options)
+    // Use the same tangent and clearance checks for old and new numbers.
+    // The side is a second projected point, so reversing a path's vertex
+    // order (or rotating the map) cannot flip the badge across the street.
+    function tryAt({ id, points, lengths, length }: Line, at: number, point: Pixel, w: number, side?: Pixel) {
+      const a = alongPath(points, lengths, at - 20),
+        b = alongPath(points, lengths, at + 20)
+      const chord = Math.hypot(a.x - b.x, a.y - b.y)
+      if (chord < 39.5) return
+      const nx = (a.y - b.y) / chord,
+        ny = (b.x - a.x) / chord
+      const h = 18
+      const gap = stroke / 2 + 4.75
+      const radius = Math.abs(nx) * (w / 2 + gap) + Math.abs(ny) * (h / 2 + gap)
+      for (const { sign, offset } of sides(point, nx, ny)) {
+        if (side && sign * (nx * (side.x - point.x) + ny * (side.y - point.y)) <= 0) continue
+        const d = (radius + offset) * sign
+        const box = { x: point.x + nx * d, y: point.y + ny * d, w, h }
+        if (!clear(box) || !fits(box, side ? 3 : 5)) continue
+        if (side) {
+          if (room(id, box, 8)) result.push({ id, point, box })
+          return
+        }
+        // Prefer the middle of a longer straight run over a spot that
+        // barely fits between two bends.
+        const reach = Math.min(44, at, length - at)
+        const before = alongPath(points, lengths, at - reach)
+        const after = alongPath(points, lengths, at + reach)
+        const bend = Math.min(5, 2 * reach - Math.hypot(after.x - before.x, after.y - before.y))
+        // A badge at the very edge would immediately leave the viewport
+        // on the next zoom tick. Prefer an equally clear spot farther in.
+        const inset = Math.min(box.x, box.y, width - box.x, height - box.y)
+        const edge = Math.max(0, 1 - inset / (Math.min(width, height) * 0.22))
+        const cost = offset * 3 + bend + (40 - chord) * 5 + 80 / Math.min(at, length - at) + 8 * edge ** 2
+        const options = choices.get(id) ?? []
+        options.push({ id, box, point, cost: Math.round(cost * 1000) })
+        choices.set(id, options)
+      }
+    }
+
+    // Lane offsets are in pixels, and the diagram morphs into streets.
+    // Snap a projected anchor back onto its own lane within a small radius.
+    const blocked = new Set<string>()
+    for (const { id, point, side } of placement?.anchors ?? []) {
+      if (focus && id !== focus) continue
+      let best: Line | undefined
+      let distance = 12 ** 2
+      let at = 0
+      for (const segment of nearby(point.y)) {
+        if (segment.id !== id) continue
+        const { u, v, t } = nearestOffset(point, segment)
+        const d = u * u + v * v
+        if (d >= distance) continue
+        distance = d
+        best = lines[segment.lineIndex]
+        at = best.lengths[segment.index] + t * segment.length
+      }
+      const count = result.length
+      if (best) {
+        const w = measure(id)
+        // A small nudge along the same road can clear a newly visible stop.
+        // Don't chase an anchor that has already reached the screen edge.
+        const inset = Math.min(point.x, point.y, width - point.x, height - point.y)
+        for (const shift of [0, -6, 6]) {
+          if (shift && inset < 30) break
+          const sample = at + shift
+          if (sample < 20 || best.length - sample < 20) continue
+          tryAt(best, sample, alongPath(best.points, best.lengths, sample), w, side)
+          if (result.length > count) break
+        }
+      }
+      // While moving, never swap a visible number for one across town
+      // in the same frame. Reconsider the route at the next search.
+      if (
+        placement?.search === 'fill' &&
+        result.length === count &&
+        side.x >= 0 &&
+        side.x <= width &&
+        side.y >= 0 &&
+        side.y <= height
+      )
+        blocked.add(id)
+    }
+    if (placement?.search === 'track') return result
+
+    for (const line of lines) {
+      const { id, points, lengths, length } = line
+      if (length < 40 || blocked.has(id) || (focus && id !== focus)) continue
+      const w = measure(id)
       // Sample by arc length, including on streets drawn with many short
       // segments. In a straight section the chord and arc have equal length.
       const steps = Math.floor((length / 2 - 20) / 21)
@@ -156,51 +262,23 @@ export function labelSpace(lines: Line[], width: number, height: number, stroke:
           i += Math.ceil(outside / 21) - 1
           continue
         }
-        const a = alongPath(points, lengths, at - 20),
-          b = alongPath(points, lengths, at + 20)
-        const chord = Math.hypot(a.x - b.x, a.y - b.y)
-        if (chord < 39.5) continue
-        const nx = (a.y - b.y) / chord,
-          ny = (b.x - a.x) / chord
-        const gap = stroke / 2 + 4.75
-        const radius = Math.abs(nx) * (w / 2 + gap) + Math.abs(ny) * (h / 2 + gap)
-        // Prefer the middle of a longer straight run over a spot that
-        // barely fits between two bends.
-        const reach = Math.min(44, at, length - at)
-        const before = alongPath(points, lengths, at - reach)
-        const after = alongPath(points, lengths, at + reach)
-        const bend = Math.min(5, 2 * reach - Math.hypot(after.x - before.x, after.y - before.y))
-        for (const { sign, offset } of sides(p, nx, ny)) {
-          const d = (radius + offset) * sign
-          const box = { x: p.x + nx * d, y: p.y + ny * d, w, h }
-          if (!clear(box) || !fits(box, 5)) continue
-          const cost = offset * 3 + bend + (40 - chord) * 5 + 80 / Math.min(at, length - at)
-          // Equal scores on two sides of a straight road should stay
-          // equal through floating-point projection noise while panning.
-          options.push({ box, cost: Math.round(cost * 1000) })
-        }
+        tryAt(line, at, p, w)
       }
     }
 
     // Serve the routes with the fewest open spaces first. One number per
     // service in a neighbourhood, with sparse repeats on long corridors.
     const ordered = [...choices].sort((a, b) => a[1].length - b[1].length)
-    const result: { id: string; box: Box }[] = []
-    const repeat = Math.max(450, Math.min(width, height) * 0.75)
     for (const pass of [0, 1]) {
       if (pass && width < 560) break
       for (const [id, options] of ordered) {
-        if (!pass) options.sort((a, b) => a.cost - b.cost)
-        for (const { box } of options) {
-          if (
-            result.some((item) =>
-              item.id === id
-                ? Math.hypot(item.box.x - box.x, item.box.y - box.y) < repeat
-                : intersects(item.box, box, pass ? 24 : 10),
-            )
-          )
-            continue
-          result.push({ id, box })
+        if (!pass) {
+          options.sort((a, b) => a.cost - b.cost)
+          if (result.some((item) => item.id === id)) continue
+        }
+        for (const { box, point } of options) {
+          if (!room(id, box, pass ? 24 : 10)) continue
+          result.push({ id, box, point })
           if (!pass) break
         }
       }

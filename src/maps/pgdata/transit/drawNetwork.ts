@@ -10,7 +10,7 @@ import {
   type MapMode,
 } from '../lib/transitiveBundling'
 import { byId, exchangeLetters, stopKind, type Exchange, type Place, type Stop } from './network'
-import { intersects, labelSpace, type Box } from './shields'
+import { intersects, labelSpace, type Box, type ShieldPlacement } from './shields'
 import { routeLayer } from './layout'
 
 export interface NetworkView {
@@ -26,6 +26,7 @@ export type Hit = { route: string } | { place: Place }
 interface Line {
   id: string
   path: Path2D
+  bounds: Box
   points: Pixel[]
   lengths: number[]
   length: number
@@ -35,19 +36,28 @@ const inside = (p: Pixel, box: Box, padding = 0) =>
 
 function roundedPath(points: Pixel[], radius: number) {
   const path = new Path2D()
-  path.moveTo(points[0].x, points[0].y)
+  const first = points[0],
+    last = points[points.length - 1]
+  let left = Math.min(first.x, last.x),
+    right = Math.max(first.x, last.x),
+    top = Math.min(first.y, last.y),
+    bottom = Math.max(first.y, last.y)
+  path.moveTo(first.x, first.y)
   for (let i = 1; i < points.length - 1; i++) {
     const p = points[i],
       a = points[i - 1],
       b = points[i + 1]
+    left = Math.min(left, p.x)
+    right = Math.max(right, p.x)
+    top = Math.min(top, p.y)
+    bottom = Math.max(bottom, p.y)
     const from = mix(p, a, Math.min(0.5, radius / (Math.hypot(a.x - p.x, a.y - p.y) || 1)))
     const to = mix(p, b, Math.min(0.5, radius / (Math.hypot(b.x - p.x, b.y - p.y) || 1)))
     path.lineTo(from.x, from.y)
     path.quadraticCurveTo(p.x, p.y, to.x, to.y)
   }
-  const last = points[points.length - 1]
   path.lineTo(last.x, last.y)
-  return path
+  return { path, bounds: { x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top } }
 }
 
 // Rendering and picking share the same projected paths, even halfway through
@@ -58,6 +68,7 @@ export function drawNetwork(
   viewport: { width: number; height: number; zoom: number; dark: boolean; ratio: number },
   corridors: Corridor[],
   view: NetworkView,
+  placement?: ShieldPlacement,
 ) {
   const { width, height, zoom, dark, ratio } = viewport
   const { focus, hidden, mode, selected } = view
@@ -69,10 +80,11 @@ export function drawNetwork(
   const mobile = width < 640
   const reserved: Box[] = [
     { x: width / 2, y: mobile ? 84 : 28, w: 250, h: focus ? 150 : 56 },
-    { x: width - 25, y: mobile ? 106 : 62, w: 50, h: mobile ? 212 : 124 },
+    { x: width - 25, y: 106, w: 50, h: 212 },
     { x: mobile ? width / 2 : 45, y: 24, w: mobile ? width : 90, h: 48 },
     { x: width / 2, y: height - (mobile ? 67 : 22), w: width, h: mobile ? 134 : 44 },
-    { x: 10, y: height / 2, w: 20, h: 72 },
+    { x: 16, y: height / 2, w: 32, h: 72 },
+    { x: 58, y: height - 36, w: 116, h: 72 },
   ]
   const fits = (box: Box, gap: number) =>
     box.x > box.w / 2 + 4 &&
@@ -132,7 +144,7 @@ export function drawNetwork(
       points,
       lengths,
       length: lengths[lengths.length - 1],
-      path: roundedPath(points, 8 - 5 * scale.street),
+      ...roundedPath(points, 8 - 5 * scale.street),
     })
   }
   // All casings below all colours. Drawing a casing for each line in turn
@@ -297,7 +309,8 @@ export function drawNetwork(
 
   ctx.font = 'bold 12px system-ui'
   const measure = (id: string) => Math.max(21, ctx.measureText(id).width + 9)
-  for (const { id, box } of labels.shields(focus, measure, fits)) {
+  const shields = labels.shields(focus, measure, fits, placement)
+  for (const { id, box } of shields) {
     const route = byId.get(id)!
     const { x, y, w, h } = box
     ctx.beginPath()
@@ -325,7 +338,7 @@ export function drawNetwork(
     target({ ...p, w: 20, h: 20 }, { place: selected })
   }
 
-  return (p: Pixel, touch = false): Hit | null => {
+  function pick(p: Pixel, touch = false): Hit | null {
     // A browser can round a click down to the corner of a device pixel.
     // Test its centre using the same width and stacking order as the paint.
     const x = Math.floor(p.x * ratio) + 0.5
@@ -335,10 +348,15 @@ export function drawNetwork(
     for (const padding of [0, touch ? 6 : 2]) {
       for (let i = targets.length - 1; i >= 0; i--) if (inside(p, targets[i].box, padding)) return targets[i].hit
       for (let i = lines.length - 1; i >= 0; i--) {
-        ctx.lineWidth = padding ? (touch ? 20 : 10) : strokeWidth(lines[i].id)
+        // The rounded path stays inside its control points' bounds.
+        // Avoid asking the canvas to stroke-test every route on hover.
+        const lineWidth = padding ? (touch ? 20 : 10) : strokeWidth(lines[i].id)
+        if (!inside(p, lines[i].bounds, lineWidth / 2 + 1 / ratio)) continue
+        ctx.lineWidth = lineWidth
         if (ctx.isPointInStroke(lines[i].path, x, y)) return { route: lines[i].id }
       }
     }
     return null
   }
+  return { pick, shields }
 }

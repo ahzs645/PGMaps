@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import type { ExpressionSpecification, MapMouseEvent } from 'maplibre-gl'
+import type { ExpressionSpecification, LngLat, MapMouseEvent } from 'maplibre-gl'
 import { usePersistentMap } from '@/components/ui/persistent-map'
 import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import { attachPointerDismiss } from '@/components/ui/map-pointer'
@@ -64,7 +64,10 @@ export function TransitLayer({ shapes, allExchanges, onPick, ...view }: Props) {
     tooltip.className =
       'pointer-events-none absolute hidden max-w-56 rounded-lg border bg-popover px-2.5 py-1.5 text-xs font-semibold text-popover-foreground shadow-md'
     container.appendChild(tooltip)
-    let pick: ReturnType<typeof drawNetwork>
+    let pick: ReturnType<typeof drawNetwork>['pick'] | undefined
+    let anchors: { id: string; point: LngLat; side: LngLat }[] = []
+    let lastSearch: { center: LngLat; zoom: number; count: number } | undefined
+    let moving = false
     const dismiss = () => {
       tooltip.classList.add('hidden')
       canvas.style.cursor = ''
@@ -73,19 +76,48 @@ export function TransitLayer({ shapes, allExchanges, onPick, ...view }: Props) {
       dismiss()
       const width = canvas.clientWidth,
         height = canvas.clientHeight
-      if (!width || !height) return
+      if (!width || !height || ctx.isContextLost?.()) {
+        pick = undefined
+        return
+      }
       const ratio = Math.min(window.devicePixelRatio || 1, 2)
       if (surface.width !== Math.round(width * ratio)) surface.width = Math.round(width * ratio)
       if (surface.height !== Math.round(height * ratio)) surface.height = Math.round(height * ratio)
       const zoom = map.getZoom()
       const { view, diagrams } = current.current
-      pick = drawNetwork(
+      // Follow existing labels throughout a gesture. Search for additional
+      // numbers only after a substantial camera change or when it settles.
+      const origin = lastSearch && map.project(lastSearch.center)
+      moving = map.isMoving()
+      const refresh =
+        !lastSearch ||
+        !origin ||
+        anchors.length < lastSearch.count * 0.7 ||
+        Math.abs(zoom - lastSearch.zoom) >= 0.35 ||
+        Math.abs(origin.x - width / 2) > width / 3 ||
+        Math.abs(origin.y - height / 2) > height / 3
+      const frame = drawNetwork(
         ctx,
         (p) => map.project(p),
         { width, height, ratio, zoom, dark: theme === 'dark' },
         diagrams(zoom, view.mode, view.stopMode === 'show'),
         view,
+        {
+          search: !moving ? 'settled' : refresh ? 'fill' : 'track',
+          anchors: anchors.map(({ id, point, side }) => ({ id, point: map.project(point), side: map.project(side) })),
+        },
       )
+      pick = frame.pick
+      anchors = frame.shields.map(({ id, point, box }) => ({
+        id,
+        point: map.unproject([point.x, point.y]),
+        side: map.unproject([box.x, box.y]),
+      }))
+      if (!moving || refresh)
+        lastSearch = { center: map.unproject([width / 2, height / 2]), zoom, count: anchors.length }
+    }
+    const settle = () => {
+      if (moving && !map.isMoving()) draw()
     }
     const hover = (event: MapMouseEvent) => {
       if (map.isMoving() || event.originalEvent.buttons) return dismiss()
@@ -107,15 +139,20 @@ export function TransitLayer({ shapes, allExchanges, onPick, ...view }: Props) {
       current.current.onPick(hit)
     }
     const detach = attachPointerDismiss(map, dismiss)
+    // A restored 2D context is blank even if the camera never moved.
+    surface.addEventListener('contextrestored', draw)
     redraw.current = draw
     draw()
     map.on('move', draw)
+    map.on('moveend', settle)
     map.on('resize', draw)
     map.on('mousemove', hover)
     map.on('click', click)
     return () => {
       redraw.current = undefined
+      surface.removeEventListener('contextrestored', draw)
       map.off('move', draw)
+      map.off('moveend', settle)
       map.off('resize', draw)
       map.off('mousemove', hover)
       map.off('click', click)

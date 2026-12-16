@@ -132,3 +132,34 @@ test('a transit table link opens a stop and picks up its bay assignments on retr
   await expect(page.getByRole('button', { name: 'Highlight route 15' })).toBeVisible()
   await expect(retry).toHaveCount(0)
 })
+
+test('route numbers redraw after a canvas reset and remain selectable after zooming', async ({ page }) => {
+  await page.goto('/pgdata?tab=transit')
+  const canvas = page.locator('canvas[data-transit-network]')
+  await expect(page.getByText('17 of 17 routes shown')).toBeVisible()
+  await expect(canvas).toBeVisible()
+  await canvas.evaluate((surface: HTMLCanvasElement) => {
+    const context = surface.getContext('2d')!
+    const fillText = context.fillText.bind(context)
+    context.fillText = (text, x, y, ...args) => {
+      if (text === '15') {
+        const rect = surface.getBoundingClientRect()
+        surface.dataset.fifteen = JSON.stringify([x + rect.x, y + rect.y])
+      }
+      fillText(text, x, y, ...args)
+    }
+    // Emulate the blank backing store Chrome returns on context restoration.
+    surface.width = surface.width
+    surface.dispatchEvent(new Event('contextrestored'))
+  })
+  await expect(canvas).toHaveAttribute('data-fifteen', /./)
+  await canvas.evaluate((surface: HTMLCanvasElement) => delete surface.dataset.fifteen)
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+  await expect(canvas).toHaveAttribute('data-fifteen', /./)
+  const [x, y] = JSON.parse((await canvas.getAttribute('data-fifteen'))!) as [number, number]
+  await page.mouse.click(x, y)
+  await expect(page.getByRole('button', { name: 'Focus route 15 Downtown / UNBC' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
