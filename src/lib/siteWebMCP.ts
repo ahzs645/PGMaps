@@ -22,6 +22,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['government', 'air monitoring', 'aqhi', 'pollutants', 'data streams', 'catalog'],
   },
   {
+    id: 'isochrone',
+    title: 'Walking distance',
+    description:
+      'Drag to explore streets and search for places within a walking time in San Francisco or Prince George.',
+    path: '/dev/isochrone',
+    stage: 'lab',
+    tags: ['walking', 'isochrone', 'travel time', 'places', 'prince george', 'san francisco'],
+  },
+  {
     id: 'flatten',
     title: 'Flatten',
     description:
