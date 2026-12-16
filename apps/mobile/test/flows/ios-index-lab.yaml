@@ -42,10 +42,10 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: editor
 - scrollUntilVisible:
     element:
-      id: increase-weight
+      id: include-factor
     direction: DOWN
 - tapOn:
-    id: increase-weight
+    id: include-factor
 - scrollUntilVisible:
     element: 'Edited.*'
     direction: UP

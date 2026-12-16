@@ -6,7 +6,15 @@ import { MapLineLayer } from '@/components/ui/map-layers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
-import { InlineAlert, KeyValueRows, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
+import {
+  InlineAlert,
+  KeyValueRows,
+  LegendItem,
+  MapLegendPanel,
+  MapSidebarShell,
+  SearchInput,
+  SidebarSection,
+} from '@/components/ui/map-panels'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
@@ -47,6 +55,7 @@ type FalloutCollection = GeoJSON.FeatureCollection<GeoJSON.Point | GeoJSON.LineS
 const DATA_PATH = '/data/fallout/fallout-reporting-posts-canada.geojson'
 const CANADA_CENTER: [number, number] = [-96.8, 56.1]
 const POINT_COLOR = '#dc2626'
+const LINE_COLOR = '#f59e0b'
 
 const FALLOUT_COLUMNS = [
   textColumn<FalloutFeature>('name', 'Name', (feature) => feature.properties.name, { width: 240 }),
@@ -158,6 +167,10 @@ function DevFallout() {
     [filteredFeatures],
   )
 
+  const lineColors = useMemo(
+    () => [...new Set(lineData.features.map(({ properties }) => properties.sourceColor ?? LINE_COLOR))],
+    [lineData],
+  )
   const visibleFitData = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -336,11 +349,31 @@ function DevFallout() {
         >
           <MapTableBridge table={table} />
           <FitBounds data={visibleFitData} />
+          {visibleFitData.features.length > 0 && (
+            <MapLegendPanel title="Legend" width="sm" collapsible defaultCollapsed="mobile">
+              {showPoints && pointData.features.length > 0 && (
+                <LegendItem color={POINT_COLOR} label="Point placemarks" />
+              )}
+              {showLines && lineColors.length > 0 && (
+                <LegendItem
+                  color={LINE_COLOR}
+                  label="Communication lines"
+                  swatch={
+                    <span className="grid w-6 grid-cols-4 overflow-hidden rounded-sm">
+                      {lineColors.map((color) => (
+                        <span key={color} className="h-1" style={{ backgroundColor: color }} />
+                      ))}
+                    </span>
+                  }
+                />
+              )}
+            </MapLegendPanel>
+          )}
 
           {showLines && (
             <MapLineLayer
               data={lineData}
-              color={['coalesce', ['get', 'sourceColor'], '#f59e0b']}
+              color={['coalesce', ['get', 'sourceColor'], LINE_COLOR]}
               width={['interpolate', ['linear'], ['zoom'], 3, 1.2, 7, 3.2]}
               opacity={0.82}
               idProperty="id"

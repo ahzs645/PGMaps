@@ -8,7 +8,15 @@ import { Map, MapControls, MapMarker, MapPopup, MarkerContent, useMap } from '@/
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
-import { FilterChipGroup, InlineAlert, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
+import {
+  FilterChipGroup,
+  InlineAlert,
+  LegendItem,
+  MapLegendPanel,
+  MapSidebarShell,
+  SearchInput,
+  SidebarSection,
+} from '@/components/ui/map-panels'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
 import { ListHeader, ListState } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
@@ -57,6 +65,7 @@ const BAND_COLORS: Record<WaitBand, string> = {
   unknown: '#475569',
 }
 
+const ROLLUP_COLOR = '#9a5b13'
 const BAND_OPTIONS: Array<{ value: BandFilter; label: string; color: string }> = [
   { value: 'all', label: 'All', color: '#94a3b8' },
   { value: 'short', label: '< 12w', color: BAND_COLORS.short },
@@ -358,12 +367,12 @@ function DevWaitSpecialist() {
                 )}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-sm font-medium">{facility.facility_name}</span>
+                  <span className="min-w-0 text-sm font-medium">{facility.facility_name}</span>
                   <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">
                     {facility.specialist_count}
                   </span>
                 </div>
-                <div className="mt-1 truncate text-xs text-muted-foreground">
+                <div className="mt-1 text-xs text-muted-foreground">
                   {[facility.locality, facility.health_authority].filter(Boolean).join(' • ')}
                 </div>
                 <FacilityListMetrics facility={facility} filter={filter} />
@@ -400,6 +409,22 @@ function DevWaitSpecialist() {
             onSelect={setSelected}
           />
 
+          {filteredFacilities.length > 0 && (
+            <MapLegendPanel
+              title="Median P90 wait"
+              description="Weeks by facility"
+              width="sm"
+              collapsible
+              defaultCollapsed="mobile"
+            >
+              {BAND_OPTIONS.filter(({ value }) => value !== 'all').map(({ value, label, color }) => (
+                <LegendItem key={value} color={color} label={label} />
+              ))}
+              {filteredFacilities.some((facility) => facility.is_rollup_child) && (
+                <LegendItem color={ROLLUP_COLOR} label="Reported with parent facility (R)" />
+              )}
+            </MapLegendPanel>
+          )}
           {selected && (
             <MapPopup
               longitude={selected.longitude}
@@ -578,12 +603,12 @@ function SpecialistFacilityMarker({
             aria-label={`${facility.facility_name}: median P90 ${formatWeeks(metrics.p90MedianWeeks)}, ${facility.specialist_count} specialists`}
             className={cn(
               'relative rounded-full border-2 px-3 py-1.5 text-[13px] font-semibold leading-none text-white shadow-md transition-transform hover:scale-105',
-              facility.is_rollup_child ? 'border-amber-100 bg-[#9a5b13]' : 'border-white',
+              facility.is_rollup_child ? 'border-amber-100' : 'border-white',
               selected && 'ring-2 ring-sky-400 ring-offset-2 ring-offset-background',
             )}
-            style={
-              facility.is_rollup_child ? undefined : { backgroundColor: BAND_COLORS[waitBand(metrics.p90MedianWeeks)] }
-            }
+            style={{
+              backgroundColor: facility.is_rollup_child ? ROLLUP_COLOR : BAND_COLORS[waitBand(metrics.p90MedianWeeks)],
+            }}
           >
             {markerText}
             {facility.is_rollup_child && (

@@ -252,6 +252,9 @@ app and an Android phone a Material one from one set of screens.
     Android uses a Material 3 modal bottom sheet and keeps its dedicated full-screen table.
   - `MapNavigation` keeps one MapLibre view mounted for Explore and Field. Switching between
     them retains loaded Explore data and remembers a panned Field view for the active source.
+    With a Mini map open, Field uses the same camera, layers and planned loop as Explore.
+    In Field, taps work with notes and measurements. A selected Field project, pack,
+    PDF, offline area or local basemap keeps its own view.
     Maps and Saved share the page transition and warm at idle on iOS. The local `map-tabs`
     module mounts one UIKit `UITabBar` over the map. UIKit draws its glass and handles selection
     and dragging. Only the icon bar scales down during map use and scrolling. VoiceOver gets
@@ -465,7 +468,8 @@ applies across maps and is saved separately on each device and browser.
 
 For a map with result rows, tap the grid below Layers or tap the map title and
 choose **Table**. On iOS, drag the sheet up for a larger grid or down to use the map above it.
-Tap the title to pick a layer or category. The count below it reflects the current filters.
+Tap the title to pick a layer or category. **Done** applies the choices. The close button
+and swipe dismissal discard them. The count below the title reflects the current filters.
 The **All** and **Visible** switch beside search starts on **All** matching results.
 Choose **Visible** for records whose geographic bounds overlap the open map
 above the resting iOS sheet or beside a split panel. This includes places inside clusters. Panning or zooming the
@@ -574,7 +578,10 @@ returns to that extent. **Explore** keeps the active map while you browse Maps a
 
 Inside a Mini map, use **Search this map** to find a feature anywhere in the ZIP. Search
 matches names, layers, regions, activities, difficulty and source when supplied. The
-**Map table** starts with visible layers. Choosing a result zooms to its bounds and reveals
+**Map table** starts with visible layers. On hiking maps it puts distance and difficulty
+beside the name when the screen has room. Tap a heading to sort, swipe across the records
+or tap **…** to jump to a field by name. A layer you choose stays selected as you search.
+Choosing a result zooms to its bounds and reveals
 its layer. Tap **Measurements** to draw a line or polygon with the same controls and saved
 measurements as Explorer. In the legend, **Line labels** shows names along rated trails from
 zoom 12.5 and other lines from zoom 12, where space permits. Trail strokes narrow as you zoom out.
@@ -582,6 +589,37 @@ Maps with both ratings and terrain open with source colours. In the legend, turn
 **Use hiking estimates** to switch the lines, names, search, table and profile together.
 Maps with only estimates, including the OSM terrain packages, keep the hiking colours.
 Street tiles and uncached label fonts need a connection. See the [package guide](../../scripts/mini-maps/README.md).
+
+Use the route icon above the table to **Plan a loop** on a compatible hiking map.
+Choose **My location** or position the map over a trail and choose **Map centre**.
+Select **Distance** (0.5–12 km) or **Time** (10–180 minutes), then **Find loop**.
+The planner offers up to three different loops from one search. Tap **Loop 1**, **Loop 2**
+or **Loop 3** to compare them. Each loop can start at a different nearby trail point.
+The purple dot marks the start and finish. The gap from the selected location to this
+dot is separate from the loop distance. A shared approach counts in both directions.
+Tap the trail count to see the names in order and how time is estimated.
+Tap **Done** to keep the preview and tap the
+distance on the map to reopen it. **Clear** removes it.
+
+Before or after **Find loop**, tap a nearby hiking trail on the map. Check the
+orange stretch and its length, then tap **Include trail**. Every suggested loop
+must walk that stretch, shown in teal while editing. The highlight usually ends
+at a junction or name change. You can require several stretches of a long trail.
+Tap a purple section and choose **Exclude section** to avoid it in both directions.
+Dashed red lines mark exclusions. Tap a marked stretch and choose **Remove choice**
+to release just that requirement, or **Undo** to reverse the last trail edit.
+
+Once you have a plan, drag the slider or switch between **Distance** and **Time**.
+The planner remembers the last setting for each mode and automatically recalculates
+from the original location. All required and excluded stretches stay in place,
+even if no loop fits. Adjust the target again to retry. **Clear**, a different
+start mode or a change to the visible hiking layers resets the plan. Trail choices
+never modify the map package.
+
+The planner reads visible hiking layers from the installed archive and can run offline.
+Time assumes 4 km/h and excludes elevation, trail conditions and stops. A route may differ
+from the target by up to 30%. Mapped junctions and restrictions can be incomplete.
+Check access and conditions independently. These suggestions provide no turn-by-turn guidance.
 
 For ZIPs with trail details, tap a line or select the same record from search or the table.
 Trail results show the name, colour and distance. Use `profile` to find a chart.

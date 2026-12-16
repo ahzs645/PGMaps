@@ -17,6 +17,7 @@ import { ringName } from '../maps/ClusterImages'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { memo, useRef } from 'react'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
+import { mapData, selectedProperties } from './pointData'
 
 type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number }
 // Aggregated locations count publications, not marker coordinates. Use the
@@ -55,18 +56,15 @@ function FeatureLayer({
   const sized = !!rings || entry.proportional
   const ref = useRef<GeoJSONSourceRef>(null)
   function select(feature?: GeoJSON.Feature) {
-    if (!feature?.properties) return
-    if (selectCategory?.(l.id, feature.properties)) return
-    if (clusters && feature.properties.cluster) {
-      Alert.alert('Air monitors', feature.properties.point_count + ' monitors · Zoom in for individual stations.')
+    const properties = selectedProperties(source, feature?.properties ?? null)
+    if (!properties) return
+    if (selectCategory?.(l.id, properties)) return
+    if (focusRecord && l.id === 'records' && typeof properties.id === 'string') {
+      focusRecord(properties.id)
       return
     }
-    if (focusRecord && l.id === 'records' && typeof feature.properties.id === 'string') {
-      focusRecord(feature.properties.id)
-      return
-    }
-    const { title, detail } = featureDetails(entry, feature.properties)
-    const url = feature.properties.url
+    const { title, detail } = featureDetails(entry, properties)
+    const url = properties.url
     if (l.id === 'records' && typeof url === 'string' && url.startsWith('https://')) {
       Alert.alert(title, detail, [
         { text: 'Close', style: 'cancel' },
@@ -76,7 +74,7 @@ function FeatureLayer({
   }
   const props = {
     beforeId: l.geometry === 'point' ? above.points : above.shapes,
-    'source-layer': l.sourceLayer,
+    'source-layer': entry.tiles?.sourceLayer ?? l.sourceLayer,
     filter: style.filter as FilterSpecification | undefined,
   }
   const geometry = l.geometry
@@ -216,7 +214,7 @@ function FeatureLayer({
     return (
       <GeoJSONSource
         id={id}
-        data={source}
+        data={mapData(source)}
         tolerance={l.id === 'mobility-grid' ? 0 : undefined}
         ref={ref}
         cluster={clusters || !!rings}
@@ -224,7 +222,7 @@ function FeatureLayer({
         clusterMaxZoom={rings ? 14 : undefined}
         clusterRadius={rings ? 52 : 40}
         onPress={(event) => {
-          if (rings && expandCluster && pressCluster(event, ref.current, expandCluster, false)) return
+          if ((clusters || rings) && expandCluster && pressCluster(event, ref.current, expandCluster, false)) return
           select(event.nativeEvent.features[0])
         }}
       >
@@ -232,7 +230,11 @@ function FeatureLayer({
       </GeoJSONSource>
     )
   return (
-    <VectorSource id={id} url={'pmtiles://' + l.data} onPress={(e) => select(e.nativeEvent.features[0])}>
+    <VectorSource
+      id={id}
+      url={'pmtiles://' + (entry.tiles?.pmtilesUrl ?? l.data)}
+      onPress={(e) => select(e.nativeEvent.features[0])}
+    >
       {children}
     </VectorSource>
   )
@@ -253,7 +255,7 @@ export const ProjectLayers = memo(function ProjectLayers({
           'story-' +
           i +
           (entry.raster ? '-imagery-' : entry.source ? '' : '-vector-') +
-          (entry.source ? '' : entry.style.layer.id)
+          (entry.source ? '' : entry.tiles ? 'observations' : entry.style.layer.id)
         const key = entry.recordColors || entry.style.layer.id === 'air-monitors' ? id + '-monitors-' + !!labels : id
         return (
           <FeatureLayer

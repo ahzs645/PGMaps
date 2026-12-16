@@ -1,6 +1,7 @@
 import { strToU8 } from 'fflate'
 import type { Place } from '@/lib/mapApps/places'
 import { PREFIX } from './archive'
+import { observationFiles } from '../projects/archive'
 import { MIN_ZOOM, sizeLabel, type Tile } from './area'
 
 // Download records are immutable. Count the UTF-8 JSON once per object as
@@ -13,6 +14,7 @@ export function recordsSize(places: readonly Place[]) {
     let size = sizes.get(place)
     if (size === undefined) {
       size = strToU8(JSON.stringify(place)).length
+      if (place.project) for (const { tiles } of observationFiles(place)) size += tiles.bytes
       sizes.set(place, size)
     }
     bytes += size

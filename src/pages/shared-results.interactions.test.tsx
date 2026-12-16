@@ -213,7 +213,8 @@ describe('shared searchable result integrations', () => {
     })
     // The original cut convention is [lower, upper), with equality assigned
     // to the next band by the unchanged MapLibre step expression.
-    const legend = renderer!.root.findAllByType(MapSteppedLegend).find((node) => node.props.variant === 'rows')!
+    const legend = renderer!.root.findByType(MapSteppedLegend)
+    expect(legend.props.variant).toBe('rows')
     expect(legend.props.bands.map((band: { label: string }) => band.label)).toEqual([
       '< 0.6',
       '0.6 – < 1',
@@ -234,9 +235,7 @@ describe('shared searchable result integrations', () => {
       1,
     )
     // Filtering the list does not alter the calculation population or legend.
-    expect(
-      renderer!.root.findAllByType(MapSteppedLegend).find((node) => node.props.variant === 'rows')!.props.bands,
-    ).toEqual(legend.props.bands)
+    expect(renderer!.root.findByType(MapSteppedLegend).props.bands).toEqual(legend.props.bands)
     await act(async () => renderer!.unmount())
   })
 

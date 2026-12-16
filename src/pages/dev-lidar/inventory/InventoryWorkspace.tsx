@@ -419,11 +419,11 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
           reviews={reviews}
           totals={totals}
         >
+          {table.button}
           <Button size="sm" variant="outline" aria-pressed={showPoints} onClick={() => setShowPoints(!showPoints)}>
             <Boxes aria-hidden="true" />
             Points & profile
           </Button>
-          {table.button}
         </InventoryActions>
         {storageBlocked && (
           <InlineAlert tone="warning">

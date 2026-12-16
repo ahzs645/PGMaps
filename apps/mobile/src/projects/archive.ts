@@ -1,13 +1,14 @@
 import type { Place } from '@/lib/mapApps/places'
 import type { Frame } from './sources'
+import { observationArchive } from '@/lib/mapApps/observationTiles'
 
 export type StoredMap = { chapter: number; title: string; frame: Frame; omitted: number }
 
 function collection(value?: GeoJSON.FeatureCollection) {
   return value?.type === 'FeatureCollection' && Array.isArray(value.features)
 }
-// A map copy is self-contained. A missing source normally means a remote PMTiles
-// archive, so check again when restoring from disk before creating a native layer.
+// Only app-owned snapshots include a local vector file. Other remote sources
+// stay out of saved maps. Never use a network URL from saved records.
 export function archivable(l: Frame['layers'][number]) {
   const layer = l?.style?.layer
   return (
@@ -15,7 +16,13 @@ export function archivable(l: Frame['layers'][number]) {
     !l.raster &&
     layer.format !== 'pmtiles' &&
     !layer.data?.startsWith('https://maps.gov.bc.ca/') &&
-    collection(l.source)
+    (l.tiles
+      ? !l.source &&
+        !!observationArchive(layer) &&
+        l.tiles.sourceLayer === 'observations' &&
+        Number.isSafeInteger(l.tiles.bytes) &&
+        l.tiles.bytes > 0
+      : collection(l.source))
   )
 }
 export function validMap(map: StoredMap) {
@@ -37,7 +44,9 @@ export function validMap(map: StoredMap) {
 export function archiveMap(chapter: number, title: string, frame: Frame): StoredMap | undefined {
   const layers = frame.layers
     .filter(archivable)
-    .map(({ facets: _facets, controls: _controls, search: _search, records: _records, ...layer }) => layer)
+    .map(({ facets: _facets, controls: _controls, search: _search, records: _records, ...layer }) =>
+      layer.tiles ? { ...layer, tiles: { ...layer.tiles, pmtilesUrl: '' } } : layer,
+    )
   const map = {
     chapter,
     title,
@@ -55,4 +64,14 @@ export function archiveMap(chapter: number, title: string, frame: Frame): Stored
 export function storedMap(place?: Place) {
   const map = (place as (Place & { savedMap?: StoredMap }) | undefined)?.savedMap
   return map && validMap(map) && map.chapter < (place?.facts?.chapters?.length ?? 0) ? map : undefined
+}
+
+// One companion file per vector layer, named by its slot within the saved
+// frame. Rebind its URI on open since iOS can move the app sandbox.
+export function observationFiles(place?: Place) {
+  return (
+    storedMap(place)?.frame.layers.flatMap(({ style, tiles }, index) =>
+      tiles ? [{ name: 'observations-' + index + '.pmtiles', layer: style.layer, tiles }] : [],
+    ) ?? []
+  )
 }

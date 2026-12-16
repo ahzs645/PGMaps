@@ -111,6 +111,11 @@ export function useMapWorkspace({
   const [field, setField] = useState<boolean>()
   const inField =
     field ?? (!offline && !!(state?.packs.length || state?.observations.length || state?.basemap.kind === 'pdf'))
+  // An explicit Field source takes precedence. Otherwise the same Mini map
+  // stays mounted under both sets of controls, including its native camera.
+  const fieldMiniMap = fieldSource || offline || state?.basemap.kind === 'pmtiles' ? undefined : miniMap
+  const visibleMiniMap = inField ? fieldMiniMap : miniMap
+  const miniView = useRef<{ uri: string; camera: MapCamera } | undefined>(undefined)
   const [projectFrame, showProject] = useState<Frame>()
   const [matchesAtPoint, setMatchesAtPoint] = useState<Place[]>([])
   const [query, setQuery] = useState('')
@@ -217,6 +222,18 @@ export function useMapWorkspace({
     }
     if (panel !== 'tool' && !projectPreview) setTool(undefined)
   }, [panel, projectPreview])
+  function resetFilters() {
+    setMatchesAtPoint([])
+    setOrdering('original')
+    setQuery('')
+    setProjectFolder('')
+    setHighlight(undefined)
+    setChoice(0)
+    setMapChoice(undefined)
+    setFilter(undefined)
+    setHidden([])
+    setSelected(undefined)
+  }
   const acceptDataset = useEffectEvent((data: Dataset) => {
     if (level && last?.id === active && last.level && last.level !== level) {
       resetFilters()
@@ -258,18 +275,6 @@ export function useMapWorkspace({
     return () => c.abort()
   }, [readExplore, active, attempt, offline, level])
 
-  function resetFilters() {
-    setMatchesAtPoint([])
-    setOrdering('original')
-    setQuery('')
-    setProjectFolder('')
-    setHighlight(undefined)
-    setChoice(0)
-    setMapChoice(undefined)
-    setFilter(undefined)
-    setHidden([])
-    setSelected(undefined)
-  }
   async function returnOnline() {
     if (!inField) return open(active)
     try {
@@ -420,11 +425,11 @@ export function useMapWorkspace({
       if (!inField) {
         exploreCamera.current = { ...camera.current, ...pose.current }
         setField(true)
-        setJump(fieldCamera.current ?? (fieldBounds ? { bounds: fieldBounds } : undefined))
+        if (!fieldMiniMap) setJump(fieldCamera.current ?? (fieldBounds ? { bounds: fieldBounds } : undefined))
       }
     } else if (inField) {
       setField(false)
-      setJump(exploreCamera.current)
+      if (!visibleMiniMap) setJump(exploreCamera.current)
     }
   }
   const catalogue = 'openResults' in app
@@ -502,7 +507,7 @@ export function useMapWorkspace({
       setSelected(place)
       setPanel('detail')
     }
-  }, [bookmark, current, pending, active, places, offline, inField, error, panel])
+  }, [bookmark, current, pending, active, places, offline, inField, error, panel, setPanel])
   const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
   const searched = useMemo(() => {
     if (!current) return places
@@ -698,6 +703,9 @@ export function useMapWorkspace({
   const site = selected && panel === 'detail' ? fieldSite(active, selected) : undefined
   const siteNotes = site ? (state?.observations.filter((note) => note.siteKey === site.key) ?? []) : []
   const saved = state?.saved ?? []
+  function resultCenter() {
+    return visibleMiniMap && miniView.current?.uri === visibleMiniMap.uri ? miniView.current.camera : camera.current
+  }
   const { href, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
   const currentView = useCallback(() => map.current?.view(), [map])
   function visit(item: SavedPlace) {
@@ -753,6 +761,10 @@ export function useMapWorkspace({
     app,
     recentMaps,
     miniMap,
+    visibleMiniMap,
+    onMiniCamera: (uri: string, view: MapCamera) => {
+      miniView.current = { uri, camera: view }
+    },
     openMiniMap,
     switchMiniMap: (item: SavedMiniApp, view: MiniMapView, streetsHidden: boolean) =>
       setMiniMap({ ...item, switchedFrom: view, streetsHidden }),
@@ -767,10 +779,11 @@ export function useMapWorkspace({
     ordering,
     setOrdering,
     openShared: (view: MapCamera) => {
+      setMiniMap(undefined)
       navigate('field')
       setJump(view)
     },
-    resultCenter: () => camera.current,
+    resultCenter,
     selectionId,
     highlight:
       colourChoice?.kind === 'trail'

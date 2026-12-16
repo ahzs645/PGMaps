@@ -1,3 +1,5 @@
+import { cityView } from '@/lib/mapApps/controls'
+import { flightPinch, defaults } from '@/lib/mapApps/flightStyle'
 import { chapterPosition } from '../src/projects/reading'
 import { layerKey, withStoryKey, storyKey } from '../src/projects/legend'
 import { archiveMap } from '../src/projects/archive'
@@ -14,6 +16,70 @@ const dir = new URL('../../../public/data/projects/', import.meta.url)
 const entries: { file: string }[] = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8')).projects
 const all: Package[] = entries.map((e) => JSON.parse(readFileSync(new URL(e.file, dir), 'utf8')))
 const find = (slug: string) => projectBook(all.find((p) => p.slug === slug)!)!
+it('uses the published zoom for explorers and the shared street view for city scores', () => {
+  const open = (slug: string, width: number) => {
+    const book = find(slug)
+    return sceneCamera(book, book.scenes[0], chapterViews(book, 0)[0], width, 325)
+  }
+  for (const width of [375, 1024]) {
+    for (const slug of ['park-access-equity', 'active-living-walkability']) {
+      expect(open(slug, width), slug).toEqual(cityView)
+    }
+    for (const slug of [
+      'nechako-watershed-research-portal',
+      'ecolens',
+      'bcts-operating-areas-lidar',
+      'echoscreen-climate-health',
+    ]) {
+      const {
+        center: [lng, lat],
+        zoom: z,
+      } = find(slug).workspace.map!
+      expect(open(slug, width), slug).toEqual({ lng, lat, z })
+    }
+  }
+  // Province-wide studies and stories still fit their authored extent.
+  for (const slug of ['score-example-chsa-sensor-coverage', 'where-is-north-bc']) {
+    const book = find(slug)
+    const map = book.scenes[0].camera ?? book.workspace.map!
+    expect(open(slug, 375)!.z).toBeLessThan(map.zoom)
+  }
+})
+
+it('opens score chapters with the published point visibility and keeps manual toggles available', () => {
+  const sensors = find('score-example-chsa-sensor-coverage')
+  expect(sensors.hiddenByChapter).toEqual([[], ['air-monitors'], ['air-monitors']])
+  for (const p of all.filter((p) => p.lab)) {
+    const book = find(p.slug)
+    const points = p.layers.find((l) => l.role === 'points')
+    if (!points) continue
+    const ids = book.workspace.layers.filter((l) => l.geometry === 'point').map((l) => l.id)
+    for (const [i, scene] of p.scenes.entries()) {
+      const visible = i === 0 ? points.checked : scene.visibleLayerIds.includes(points.id)
+      expect(book.hiddenByChapter?.[i] ?? [], p.slug).toEqual(visible ? [] : ids)
+      expect(chapterViews(book, i)[0].ids).toEqual(expect.arrayContaining(ids))
+    }
+  }
+})
+
+it('measures globe pinch from the original span and starts a new gesture after fingers lift', () => {
+  const zoom = flightPinch()
+  const points = (distance: number) => [
+    { pageX: 32, pageY: 50 },
+    { pageX: 32, pageY: 50 + distance },
+  ]
+  expect(zoom(points(0), 1)).toBeUndefined()
+  expect(zoom(points(100), defaults.scale)).toBe(defaults.scale)
+  expect(zoom(points(150), defaults.scale)).toBe(1.56)
+  expect(zoom(points(200), 1.56)).toBe(1.6)
+  expect(zoom(points(100), 1.6)).toBe(defaults.scale)
+  expect(zoom(points(10), 1)).toBe(0.6)
+  expect(zoom(points(50).slice(1), 0.6)).toBeUndefined()
+  expect(zoom(points(50), 0.6)).toBe(0.6)
+  expect(zoom(points(100), 0.6)).toBe(1.2)
+  expect(zoom([], 1.2)).toBeUndefined()
+})
+
 it.each(['flight-paths', 'prince-george-census'])('opens %s with a native map and a guide', (slug) => {
   const book = find(slug)
   expect(book.workspace.layers.length).toBeGreaterThan(0)
@@ -163,7 +229,13 @@ it('opens the linked story documents and preserves the guide if a document canno
     for (const [i, scene] of b.scenes.entries()) {
       for (const choice of chapterViews(b, i)) {
         const s = choice.scene ?? scene
-        expect(sceneCamera(b, s, choice, 390, 365)).toBeDefined()
+        const camera = sceneCamera(b, s, choice, 390, 365)
+        expect(camera).toBeDefined()
+        if (p.slug === 'example-prague' && s.camera) {
+          if (s.placeIds?.length === 1) expect(camera!.z).toBe(15)
+          else if (s.placeIds?.length) expect(camera!.z).toBeLessThan(s.camera.zoom)
+          else if (choice.ids.length) expect(camera!.z).toBe(s.camera.zoom)
+        }
         expect(sceneLayers(b, s, choice.ids)).toHaveLength(choice.ids.length)
       }
     }

@@ -3,7 +3,7 @@ import { LegendDisplay } from '../../maps/Legend'
 import { BareRow } from '../../components/native/BareRow'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Image, View } from 'react-native'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { basemapThumbnailUrl, PLAIN_MAP_RASTER_TILES, THUMBNAIL_ZOOM } from '@/lib/geo/basemapThumbnail'
 import {
   accents,
@@ -136,12 +136,10 @@ export function LayersSheet({
   const theme = useTheme()
   const [settings, setSettings] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  useEffect(() => {
-    if (!visible) {
-      setSettings(false)
-      setExpanded(false)
-    }
-  }, [visible])
+  if (!visible && (settings || expanded)) {
+    setSettings(false)
+    setExpanded(false)
+  }
   return (
     <Sheet
       visible={visible}
@@ -184,12 +182,16 @@ export function LayersSheet({
         </>
       ) : (
         <>
-          <FieldGroup.Section title="Basemap">
+          <FieldGroup.Section title={w.visibleMiniMap ? 'Mini map' : 'Basemap'}>
             {localName ? (
               <ListItem
                 leading={<RowIcon name={ROW_ICONS.offline} />}
                 trailing={check(true)}
-                supportingText={<Supporting>Local map · Online styles are paused</Supporting>}
+                supportingText={
+                  <Supporting>
+                    {w.visibleMiniMap ? 'Layers follow Explore' : 'Local map · Online styles are paused'}
+                  </Supporting>
+                }
               >
                 {localName}
               </ListItem>
@@ -223,13 +225,15 @@ export function LayersSheet({
             </ListItem>
             <FieldGroup.SectionFooter>
               <Text>
-                {localName
-                  ? 'Return to an online map to switch styles.'
-                  : 'Imagery and terrain need a connection. Offline downloads use streets.'}
+                {w.visibleMiniMap
+                  ? 'Use the legend in Explore to change visible layers.'
+                  : localName
+                    ? 'Return to an online map to switch styles.'
+                    : 'Imagery and terrain need a connection. Offline downloads use streets.'}
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
-          <BoundaryControls w={w} onBrowse={() => setExpanded(true)} />
+          {!w.visibleMiniMap && <BoundaryControls w={w} onBrowse={() => setExpanded(true)} />}
           <FieldGroup.Section title="Show on map">
             <ListItem onPress={toggleNotes} trailing={check(showNotes)}>
               Field notes and photos

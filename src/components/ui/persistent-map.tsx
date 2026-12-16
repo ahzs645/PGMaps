@@ -24,11 +24,12 @@ export function SharedMap({ essentials, ...props }: SharedMapProps & { essential
   return (
     <ToolkitSharedMap
       {...props}
+      controls={parts && extras ? null : props.controls}
       styles={props.styles ?? (parts ? extras?.streetStyles : undefined)}
       deferResize={props.deferResize ?? resizing}
     >
       {props.children}
-      {parts && <MapEssentials {...parts} />}
+      {parts && <MapEssentials {...parts} controls={props.controls} />}
     </ToolkitSharedMap>
   )
 }

@@ -5,5 +5,6 @@ import { createContext, type ReactNode } from 'react'
 export const MapExtras = createContext<{
   mapTheme: 'light' | 'dark'
   streetStyles: { light: string; dark: string }
-  tools: ReactNode
+  /** Render the page controls and notebook tools together so the map has one control stack. */
+  tools: (controls: ReactNode, hidden: boolean) => ReactNode
 } | null>(null)

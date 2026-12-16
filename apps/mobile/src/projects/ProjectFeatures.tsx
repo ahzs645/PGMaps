@@ -1,21 +1,23 @@
-import { FieldGroup, ListItem, Text, TextInput, useNativeState } from '@expo/ui'
+import { Button, FieldGroup, ListItem, RNHostView, Row, Text } from '@expo/ui'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
-import { SeriesChart } from '../widgets/SeriesChart'
+import { FlexibleRow } from '../components/native/FlexibleRow'
+import { InfoPopover } from '../components/native/InfoPopover'
+import { buttonLabel } from '../components/native/buttonLabel'
+import { Supporting } from '../components/native/Supporting'
+import { RecordTimeline } from './RecordTimeline'
 import { recordAction } from './explorerData'
 import { Menu, Choose } from '../tools/controls'
-import type { Filters } from './linkedViews'
+import { RecordResults, type FilterChange } from './RecordResults'
+import { Swatch } from '../maps/Legend'
 import { useLiveAction } from '../components/useLiveAction'
-import { useState, useMemo, useRef, useEffect } from 'react'
-import { Alert, Keyboard } from 'react-native'
+import { useState, useMemo, useEffect } from 'react'
+import { Keyboard, Linking, Alert } from 'react-native'
 import { cameraFor } from '@/lib/mapApps/places'
 import type { ToolProps } from '../tools/registry'
 import { explorerRows, type Frame, type PaintedLayer } from './sources'
 
-type FilterChange = (changes: Filters | ((filters: Filters) => Filters)) => void
 function RecordFilters({ facets, onFilter }: { facets: NonNullable<PaintedLayer['facets']>; onFilter: FilterChange }) {
   const [types, openTypes] = useState(false)
-  const { locations } = facets
-  const selected = locations.find((l) => l.selected)
   const active = facets.types.filter((t) => t.selected)
   return (
     <>
@@ -33,6 +35,7 @@ function RecordFilters({ facets, onFilter }: { facets: NonNullable<PaintedLayer[
                 <ListItem
                   key={t.id}
                   testID={'category-' + t.id}
+                  leading={<Swatch color={t.color} symbol="point" />}
                   trailing={t.selected ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
                   onPress={() => onFilter((f) => recordAction(f, 'category', t.id))}
                 >
@@ -43,34 +46,6 @@ function RecordFilters({ facets, onFilter }: { facets: NonNullable<PaintedLayer[
           {active.length ? <ListItem onPress={() => onFilter({ category: '' })}>Clear categories</ListItem> : null}
         </FieldGroup.Section>
       ) : null}
-      {locations.length ? (
-        <FieldGroup.Section title="Locations">
-          <Menu
-            title="Focus location"
-            options={['All locations', ...locations.map((l) => l.name + ' · ' + l.count)]}
-            value={locations.findIndex((l) => l.selected) + 1}
-            onChange={(i) => {
-              const id = i ? locations[i - 1].id : selected?.id
-              if (id) onFilter((f) => recordAction(f, 'focus', id))
-            }}
-          />
-          <Menu
-            title="Exclude locations"
-            options={['Exclude locations', ...locations.map((l) => (l.excluded ? 'Restore ' : 'Exclude ') + l.name)]}
-            value={0}
-            onChange={(i) => {
-              if (i) onFilter((f) => recordAction(f, 'exclude', locations[i - 1].id))
-            }}
-          />
-          {locations
-            .filter((l) => l.excluded)
-            .map((l) => (
-              <ListItem key={l.id} onPress={() => onFilter((f) => recordAction(f, 'exclude', l.id))}>
-                {'Restore ' + l.name}
-              </ListItem>
-            ))}
-        </FieldGroup.Section>
-      ) : null}
     </>
   )
 }
@@ -79,28 +54,25 @@ export function ProjectFeatures({
   frame,
   host,
   onFilter,
-  query,
+  onReset,
 }: {
-  query?: string
   frame: Frame
   host: ToolProps
   onFilter?: FilterChange
+  onReset?: () => void
 }) {
-  const search = useNativeState(query ?? '')
-  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(pending.current), [])
   const panel = frame.layers.find((l) => l.controls)
   const controls = panel?.controls ?? []
   const focus = panel?.facets?.locations.find((l) => l.selected)
   const decades = panel?.facets?.decades ?? []
   const timeline = panel?.facets?.timeline
   const focusId = focus?.id
-  const selectedPoint = focusId
-    ? panel?.source?.features.find((f) => f.properties?.id === focusId)?.geometry
-    : undefined
+  const selected = focusId ? panel?.source?.features.find((f) => f.properties?.id === focusId) : undefined
+  const selectedPoint = selected?.geometry
+  const storyUrl = selected?.properties?.url
   const [lng, lat] = selectedPoint?.type === 'Point' ? selectedPoint.coordinates : []
   const center = useLiveAction((lng: number, lat: number, z: number) => {
-    const target = { lng, lat, z: Math.max(z, 8) }
+    const target = { lng, lat, z: Math.max(z, frame.explorer === 'pins' ? 11 : 8) }
     host.reader?.focusArea(target, 'half')
     host.preview(target)
   })
@@ -119,7 +91,8 @@ export function ProjectFeatures({
   }, [focusId, lng, lat, currentView, center])
   const primary = controls.find((c) => c.key === 'indicator')
   const secondary = controls.find((c) => c.key === 'compare')
-  const rows = useMemo(() => panel?.records?.rows ?? explorerRows(frame), [frame, panel])
+  const ranked = onFilter && panel?.facets?.ranking
+  const rows = useMemo(() => (ranked ? [] : explorerRows(frame)), [frame, ranked])
   if (!frame.explorer || (!panel && !rows.length)) return null
   const subject =
     frame.explorer === 'locations'
@@ -131,46 +104,55 @@ export function ProjectFeatures({
           : 'areas'
   return (
     <>
-      {timeline && onFilter && decades.length ? (
-        <SeriesChart
-          title="Timeline"
-          dates={decades.map((d) => d.decade + 's')}
-          first={decades.map((d) => d.total)}
-          names={['Publications']}
-          unit=""
-          minimum={0}
-          index={Math.max(
-            0,
-            decades.findIndex((d) => d.selected),
-          )}
-          onSelect={(i) => onFilter({ timelineDecade: String(decades[i].decade) })}
-          control={<ListItem onPress={() => onFilter({ timeline: '' })}>Hide timeline</ListItem>}
-        />
-      ) : null}
+      {timeline && onFilter && decades.length ? <RecordTimeline decades={decades} onFilter={onFilter} /> : null}
       {onFilter && panel ? (
         <FieldGroup.Section title="Explore">
-          {panel.summary ? <Text>{panel.summary}</Text> : null}
-          {focus ? (
-            <ListItem onPress={() => onFilter((f) => recordAction(f, 'focus', focus.id))}>
-              {'Clear ' + focus.name}
-            </ListItem>
+          {panel.facets?.filtered && onReset ? (
+            <FlexibleRow trailing={<Button variant="outlined" label="Clear filters" onPress={() => onReset()} />}>
+              <Text>{panel.summary}</Text>
+            </FlexibleRow>
+          ) : panel.summary ? (
+            <Text>{panel.summary}</Text>
           ) : null}
           {focus ? (
-            <Text>
-              {panel.source?.features.find((f) => f.properties?.id === focus.id)?.properties?.detail ?? 'No matches'}
-            </Text>
-          ) : null}
-          {panel.search ? (
-            <TextInput
-              value={search}
-              placeholder={panel.search}
-              accessibilityLabel={panel.search}
-              returnKeyType="done"
-              onChangeText={(query) => {
-                clearTimeout(pending.current)
-                pending.current = setTimeout(() => onFilter({ query }), 220)
-              }}
-            />
+            <>
+              <FlexibleRow
+                trailing={
+                  <Row alignment="center" spacing={6}>
+                    {frame.explorer === 'locations' && selected?.properties?.detail ? (
+                      <RNHostView matchContents>
+                        <InfoPopover
+                          label={'Publication types in ' + focus.name}
+                          description={selected.properties.detail}
+                          links={[]}
+                        />
+                      </RNHostView>
+                    ) : null}
+                    <Button
+                      label="Clear"
+                      modifiers={[buttonLabel('Clear ' + focus.name)]}
+                      variant="text"
+                      onPress={() => onFilter((f) => recordAction(f, 'focus', focus.id))}
+                    />
+                  </Row>
+                }
+              >
+                <Text>{focus.name}</Text>
+              </FlexibleRow>
+              {!selected ? (
+                <Text>No matches</Text>
+              ) : frame.explorer === 'pins' && selected.properties?.detail ? (
+                <Supporting>{selected.properties.detail}</Supporting>
+              ) : null}
+              {typeof storyUrl === 'string' && storyUrl.startsWith('https://') ? (
+                <ListItem
+                  leading={<RowIcon name={ROW_ICONS.online} />}
+                  onPress={() => void Linking.openURL(storyUrl).catch(() => Alert.alert('Cannot open story'))}
+                >
+                  Read story
+                </ListItem>
+              ) : null}
+            </>
           ) : null}
           {controls.map((c) => (
             <Menu
@@ -182,7 +164,11 @@ export function ProjectFeatures({
                   : l,
               )}
               value={Math.max(0, c.values.indexOf(c.selected))}
-              onChange={(i) => onFilter({ [c.key]: c.values[i], ...(c.key === 'hub' ? { destination: '' } : {}) })}
+              onChange={(i) => {
+                const value = c.values[i]
+                if (c.key === 'list' && panel.facets) onFilter((f) => recordAction(f, 'list', value))
+                else onFilter({ [c.key]: value, ...(c.key === 'hub' ? { destination: '' } : {}) })
+              }}
             />
           ))}
           {primary && secondary ? (
@@ -196,56 +182,28 @@ export function ProjectFeatures({
           {decades.length && !timeline ? (
             <ListItem onPress={() => onFilter({ timeline: 'on' })}>Show timeline</ListItem>
           ) : null}
-          {panel.facets ? (
-            <ListItem
-              onPress={() => {
-                clearTimeout(pending.current)
-                search.set('')
-                onFilter({
-                  category: '',
-                  exclude: '',
-                  location: '',
-                  list: '',
-                  decade: '',
-                  timeline: '',
-                  timelineDecade: '',
-                  query: '',
-                })
-              }}
-            >
-              Clear filters
-            </ListItem>
-          ) : null}
         </FieldGroup.Section>
       ) : null}
       {panel?.facets && onFilter ? <RecordFilters facets={panel.facets} onFilter={onFilter} /> : null}
-      <Choose
-        browse
-        externalSearch={!!onFilter && !!panel?.search}
-        options={rows}
-        label={rows.length.toLocaleString() + ' ' + (panel?.records?.label ?? subject)}
-        prompt={'Search ' + subject}
-        onPick={(place) => {
-          if (panel?.records) {
+      {ranked && panel?.facets && onFilter ? (
+        <RecordResults panel={panel} facets={panel.facets} onFilter={onFilter} pins={frame.explorer === 'pins'} />
+      ) : (
+        <Choose
+          browse
+          externalSearch={!!onFilter && !!panel?.search}
+          options={rows}
+          label={rows.length.toLocaleString() + ' ' + subject}
+          prompt={'Search ' + subject}
+          onPick={(place) => {
+            const camera = place.geometry && cameraFor(place.geometry)
+            if (!camera) return
             Keyboard.dismiss()
-            Alert.alert(place.title, place.detail.join('\n'))
-            return
-          }
-          const camera = place.geometry && cameraFor(place.geometry)
-          if (!camera) return
-          Keyboard.dismiss()
-          const target = place.geometry?.type === 'Point' ? { ...camera, z: 11 } : camera
-          if (panel?.proportional && onFilter) {
-            const id = panel.source?.features.find((f) => f.geometry === place.geometry)?.properties?.id
-            if (typeof id === 'string' && id !== focus?.id) {
-              onFilter((f) => recordAction(f, 'focus', id))
-              return
-            }
-          }
-          host.reader?.focusArea(target, 'half')
-          host.preview(target)
-        }}
-      />
+            const target = place.geometry?.type === 'Point' ? { ...camera, z: 11 } : camera
+            host.reader?.focusArea(target, 'half')
+            host.preview(target)
+          }}
+        />
+      )}
     </>
   )
 }

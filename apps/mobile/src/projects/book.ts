@@ -21,9 +21,11 @@ export type Package = Pick<
   | 'links'
 > &
   Partial<Pick<ProjectPackage, 'owner' | 'status' | 'files'>>
+export type ChapterOption = Pick<ViewChoice, 'label' | 'cameraFit'> & { scene: Chapter }
 export type Book = SceneBook & {
   comparison?: [number, number][][]
   initiallyHidden?: string[]
+  hiddenByChapter?: string[][]
   document?: string[][]
   editorial?: {
     categories: import('@pgmaps/geo-toolkit/stories/model/types').Category[]
@@ -33,7 +35,7 @@ export type Book = SceneBook & {
   media?: import('./documents').StoryItem[][]
   model?: import('./model').Model
   views?: ViewChoice[]
-  options?: { label: string; scene: Chapter }[][]
+  options?: ChapterOption[][]
   notice?: string
   explorer?: 'locations' | 'pins' | 'areas' | 'airports' | 'census'
   project?: Package
@@ -60,7 +62,7 @@ export function chapterViews(book: Book, index: number): (ViewChoice & { scene?:
     ]
   }
   const options = book.options?.[index]
-  if (options?.length) return options.map(({ label, scene }) => ({ label, scene, ids: scene.visibleLayerIds }))
+  if (options?.length) return options.map((option) => ({ ...option, ids: option.scene.visibleLayerIds }))
   return book.views ?? sceneChoices(book.scenes[index])
 }
 
@@ -139,6 +141,9 @@ function portalLayers(p: ProjectPortalMapDef) {
   }
   return layers
 }
+// The web explorers use the supplied centre and zoom directly. Story
+// cameras are authored for a reference pane and have their own fit policy.
+const explorerOptions = { cameraFit: 'off' } as const
 export function projectBook(p: Package): Book | undefined {
   const w = p.workspace
   const scenes = p.scenes.length
@@ -226,7 +231,7 @@ export function projectBook(p: Package): Book | undefined {
       explorer: 'areas',
       layers: views.map((v) => ({ id: v.ids[0], label: v.label })),
       views,
-      workspace: { map: workspace.map, layers },
+      workspace: { map: workspace.map, options: explorerOptions, layers },
       notice: 'Live boundaries with published coverage figures. Detailed flight layers and exports open on the web.',
     }
   }
@@ -272,7 +277,7 @@ export function projectBook(p: Package): Book | undefined {
         ...overlays.map((l) => ({ id: l.id, label: boundary!.title })),
         { id: layer.id, label: locations ? 'Publications by location' : 'Story pins' },
       ],
-      workspace: { map: w.map, layers: [...overlays, layer] },
+      workspace: { map: w.map, options: explorerOptions, layers: [...overlays, layer] },
       notice: locations
         ? 'Rings show the mix of publication types. Tap a group to zoom or a location to filter. A publication can have several locations.'
         : 'Tap a pin to read its story.',
@@ -284,7 +289,7 @@ export function projectBook(p: Package): Book | undefined {
       scenes,
       project: p,
       layers: p.layers,
-      workspace: { map: p.portalMap, layers: portalLayers(p.portalMap) },
+      workspace: { map: p.portalMap, options: explorerOptions, layers: portalLayers(p.portalMap) },
       notice: 'Climate surfaces, hospitals and boundaries. Water features and labels stream while online.',
     }
 }

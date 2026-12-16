@@ -192,7 +192,7 @@ export function CorrelateTab({
                 onClick={() => onApplyTopPair(pair.metricX, pair.metricY)}
                 className="flex w-full items-center justify-between gap-2 rounded border border-border bg-background px-2 py-1.5 text-left text-xs transition-colors hover:bg-accent"
               >
-                <span className="line-clamp-2 min-w-0 text-foreground">
+                <span className="min-w-0 text-foreground">
                   {getMetricLabel(pair.metricX)} <span className="text-muted-foreground">x</span>{' '}
                   {getMetricLabel(pair.metricY)}
                 </span>

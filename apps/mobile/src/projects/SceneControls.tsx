@@ -11,6 +11,7 @@ import type { ToolProps } from '../tools/registry'
 import { ProjectViewer } from './ProjectViewer'
 import { useLiveAction } from '../components/useLiveAction'
 import { recordAction } from './explorerData'
+import { useSheetSearch } from '../components/native/Sheet'
 import { ProjectFeatures } from './ProjectFeatures'
 import { MediaPanel } from './MediaPanel'
 import { ModelEditor } from './ModelEditor'
@@ -29,7 +30,8 @@ import { Keep, Menu } from '../tools/controls'
 import { SeriesChart } from '../widgets/SeriesChart'
 import { selectedScene, comparisonViews, chapterViews, type Book } from './book'
 import { SceneSources, type Frame } from './sources'
-import { reader } from '../maps/source'
+import { reader, withBase } from '../maps/source'
+import { observationZoomHint } from '@/lib/mapApps/observationTiles'
 
 type Props = {
   suspended?: boolean
@@ -81,15 +83,16 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   const height = pane ? Math.max(1, pane.bottom - 100) : window.height * 0.44
   const choices = useMemo(() => chapterViews(book, index), [book, index])
   const [settings, set] = useState<Settings>()
+  const hidden = book.hiddenByChapter?.[index] ?? book.initiallyHidden
   const active = useMemo<Settings>(
-    () => (settings?.chapter === index ? settings : { chapter: index, choice: 0, hidden: book.initiallyHidden ?? [] }),
-    [settings, index, book],
+    () => (settings?.chapter === index ? settings : { chapter: index, choice: 0, hidden: hidden ?? [] }),
+    [settings, index, hidden],
   )
   const view = choices[active.choice] ?? choices[0]
   const [category, selectCategory] = useState<string | null>(null)
   const scene = useMemo(() => selectedScene(book, index, view, category), [book, index, view, category])
   const comparison = useMemo(() => comparisonViews(book, index, category), [book, index, category])
-  const sources = useMemo(() => new SceneSources(book), [book])
+  const sources = useMemo(() => new SceneSources(book, withBase), [book])
   function updateFilters(
     changes: Record<string, string> | ((filters: Record<string, string>) => Record<string, string>),
   ) {
@@ -99,6 +102,25 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
       return { ...current, filters: { ...filters, ...(typeof changes === 'function' ? changes(filters) : changes) } }
     })
   }
+  // The search drawer belongs to the project sheet. Keep the native field
+  // alive while the filtered map is repainted and cancel stale reads on a switch.
+  const search = useSheetSearch('')
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const restoreSearch = useEffectEvent(() => search.set(active.filters?.query ?? ''))
+  useEffect(() => {
+    restoreSearch()
+    return () => clearTimeout(pending.current)
+  }, [search, index, active.choice])
+  const searchChanged = useLiveAction((query: string) => {
+    clearTimeout(pending.current)
+    if (!query) updateFilters({ query })
+    else pending.current = setTimeout(() => updateFilters({ query }), 200)
+  })
+  const resetFilters = useLiveAction(() => {
+    clearTimeout(pending.current)
+    set({ ...active, filters: {} })
+    search.set('')
+  })
   const focusRecord = useLiveAction((id: string) => {
     updateFilters((filters) => recordAction(filters, 'focus', id))
     host.reader?.choose('half')
@@ -120,17 +142,24 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   useEffect(() => () => showProject(), [showProject])
   // Moving the sheet changes camera padding even when the authored zoom is unchanged.
   // Wait for chapter data, but never re-read a source just because the reader changed height.
-  const shown = useRef<{ target: NonNullable<typeof target>; width: number; height: number; choice: number }>(undefined)
+  const shown = useRef<{
+    target: NonNullable<typeof target>
+    width: number
+    height: number
+    chapter: number
+    choice: number
+  }>(undefined)
   const readTarget = useEffectEvent(() => authored)
   const exploring = host.reader?.exploring
   useEffect(() => {
     const old = shown.current
     // Resizing the sheet must not undo a pan. A new chapter or explicit
     // area selection returns camera control to the reader.
-    if (exploring?.current && old && old.choice === active.choice) return
+    if (exploring?.current && old?.chapter === active.chapter && old.choice === active.choice) return
     if (!target || active.view || (old && last?.settings !== active)) return
     if (
       old &&
+      old.chapter === active.chapter &&
       old.width === width &&
       old.height === height &&
       old.target.lat === target.lat &&
@@ -138,7 +167,7 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
       old.target.z === target.z
     )
       return
-    shown.current = { target, width, height, choice: active.choice }
+    shown.current = { target, width, height, chapter: active.chapter, choice: active.choice }
     preview(target)
   }, [target, active, last, preview, width, height, exploring])
   useEffect(() => {
@@ -158,7 +187,9 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
       .load(reader(signal), styles, area, active.filters, edits)
       .then((layers) => {
         if (signal.aborted) return
+        const prompt = layers.find((layer) => layer.search)?.search
         const frame = {
+          search: prompt ? { value: search, prompt, onChange: searchChanged } : undefined,
           chapter: story ? active.chapter : undefined,
           explorer: book.explorer,
           selectCategory: book.editorial
@@ -172,7 +203,7 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
                 return false
               }
             : undefined,
-          focusRecord: book.explorer === 'locations' ? focusRecord : undefined,
+          focusRecord: book.explorer === 'locations' || book.explorer === 'pins' ? focusRecord : undefined,
           display: sources.display(active.filters, active.hidden),
           ...projectFrame(book, scene, layers, results, variables[variable].value, bins),
         }
@@ -196,6 +227,8 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
     active,
     book,
     scene,
+    search,
+    searchChanged,
     focusRecord,
     sources,
     showProject,
@@ -215,7 +248,7 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
     const n = book.scenes.findIndex((s) => s.label === label)
     if (n >= 0) go(n)
   }
-  const count = current?.layers.reduce((sum, l) => sum + (l.source?.features.length ?? 0), 0) ?? 0
+  const count = current?.layers.reduce((sum, l) => sum + (l.tiles?.count ?? l.source?.features.length ?? 0), 0) ?? 0
   const credit = [...new Set(current?.layers.map((l) => l.credit ?? l.style.layer.attribution).filter(Boolean))].join(
     ' · ',
   )
@@ -242,6 +275,7 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
   const editor =
     book.model && results ? (
       <ModelEditor
+        key="model-editor"
         updatingGrid={updatingGrid}
         compact={compact}
         model={book.model}
@@ -273,15 +307,15 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
         title="Map view"
         options={choices.map((v) => (!story && v.label === 'Chapter view' ? 'Default view' : v.label))}
         value={active.choice}
-        onChange={(choice) => set({ chapter: index, choice, hidden: book.initiallyHidden ?? [] })}
+        onChange={(choice) => set({ chapter: index, choice, hidden: hidden ?? [] })}
       />
     ) : null
   if (compact)
     return host.reader?.minimized ? null : (
       <>
         {error ? <FieldGroup.Section>{status}</FieldGroup.Section> : null}
-        {enviroControls}
         {editor}
+        {enviroControls}
       </>
     )
   return (
@@ -305,10 +339,10 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
       {last && book.explorer && last.settings.chapter === index && last.settings.choice === active.choice ? (
         <ProjectFeatures
           key={last.settings.choice}
-          query={last.settings.filters?.query}
           frame={last.frame}
           host={host}
           onFilter={updateFilters}
+          onReset={resetFilters}
         />
       ) : null}
       <FieldGroup.Section title={story ? 'Chapter map' : 'Project map'}>
@@ -389,7 +423,8 @@ export function SceneControls({ suspended, compact, book, host, index, go, guide
         {current?.layers.some((l) => l.source && !archivable(l)) ? (
           <Text>Live boundaries are excluded from downloads.</Text>
         ) : null}
-        {current && current.layers.some((l) => !l.source) ? (
+        {current?.layers.some((l) => l.tiles) ? <Text>{observationZoomHint}</Text> : null}
+        {current && current.layers.some((l) => !l.source && !l.tiles) ? (
           <Text>Streaming tiles require a connection and are excluded from downloads.</Text>
         ) : null}
         {book.notice ? <Text>{book.notice}</Text> : null}

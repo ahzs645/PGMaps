@@ -16,7 +16,6 @@ import {
   Satellite,
   Search,
   Settings2,
-  Table2,
   Undo2,
   X,
 } from 'lucide-react'
@@ -33,6 +32,7 @@ import { featureCollectionBounds } from '@pgmaps/geo-toolkit/calculations'
 import { readGeoFiles, parseGeoJsonText } from '@/lib/geoFileImport'
 import { AddDataDialog } from './dev-data/AddDataDialog'
 import type { CatalogEntry } from './dev-data/catalog'
+import { DataMapLegend } from './dev-data/LayerLegend'
 import { dataLayerTableSource } from './dev-data/layerTableSource'
 import {
   effectiveStyle,
@@ -494,8 +494,9 @@ export default function DevMmgis() {
     // `select` eases the camera to the feature itself.
     flyOnSelect: false,
     url: false,
-    // The workbench toolbar has its own table button, and the corner holds the active tool.
     inlineButton: true,
+    buttonLabel: 'Open attribute table',
+    defaultSourceId: selectedLayer?.id ?? mission.layers.find((layer) => layer.visible)?.id,
     onSelectRow: (feature: DataFeature, source) => select(source.id, feature.properties[FEATURE_ID_KEY]),
   })
   const inspect = useCallback(
@@ -936,6 +937,7 @@ export default function DevMmgis() {
       />
       <ViewportTracker onChange={setBounds} />
       <MapTableBridge table={mapTable} />
+      <DataMapLegend layers={mission.layers} getLayer={getLayer} />
       {overlays}
     </Map>
   )
@@ -1015,6 +1017,7 @@ export default function DevMmgis() {
           <div className="mm-map-space">
             <div className="mm-map-toolbar">
               <div className="mm-toolbar-group">
+                {mapTable.button}
                 <button
                   aria-label="Inspect features"
                   aria-pressed={tool === 'inspect'}
@@ -1066,21 +1069,6 @@ export default function DevMmgis() {
                   onClick={() => change((m) => ({ ...m, time: { ...m.time, enabled: !m.time.enabled } }))}
                 >
                   <Clock3 size={16} />
-                </button>
-                <button
-                  aria-label="Open attribute table"
-                  disabled={!mission.layers.length}
-                  onClick={() =>
-                    setTable(
-                      table ??
-                        selectedLayer?.id ??
-                        mission.layers.find((l) => l.visible)?.id ??
-                        mission.layers[0]?.id ??
-                        null,
-                    )
-                  }
-                >
-                  <Table2 size={16} />
                 </button>
                 <button aria-label="Export map PNG" disabled={!map} onClick={() => void snapshot()}>
                   <Download size={16} />

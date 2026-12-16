@@ -234,6 +234,7 @@ export function ReferencePane({
         </StyledSelect>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b p-2">
+        {table.button}
         <SegmentedControl
           label="Map comparison"
           value={mode}
@@ -252,7 +253,6 @@ export function ReferencePane({
         >
           Fit map
         </Button>
-        {table.button}
       </div>
       <div className="relative h-[26rem] sm:h-[30.5rem]" data-testid="georeference-reference">
         <AppMap

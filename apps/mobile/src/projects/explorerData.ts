@@ -95,12 +95,15 @@ function selectedIds(value?: string) {
 function encode(ids: Set<string>) {
   return ids.size ? JSON.stringify([...ids]) : ''
 }
-export function recordAction(filters: Filters, action: 'category' | 'exclude' | 'focus', id: string): Filters {
+export function recordAction(filters: Filters, action: 'category' | 'exclude' | 'focus' | 'list', id: string): Filters {
   const ids = selectedIds(action === 'category' ? filters.category : filters.exclude)
-  if (action === 'focus') {
-    ids.delete(id)
-    const location = filters.location === id ? '' : id
-    return { location, exclude: encode(ids), list: location ? 'all' : '' }
+  if (action === 'focus' || action === 'list') {
+    // Selecting a site from Browse results should also filter the summary,
+    // timeline and map, just like tapping a pin. Only a pin toggles focus.
+    const list = action === 'list' ? id : filters.location === id ? '' : 'at:' + id
+    const location = list.startsWith('at:') ? list.slice(3) : ''
+    if (location) ids.delete(location)
+    return { location, exclude: encode(ids), list }
   }
   const next = encode(toggleResearchId(ids, id))
   if (action === 'category') return { category: next }
@@ -129,6 +132,7 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
   const search = features.find((f) => f.type === 'search')
   const timeline = features.find((f) => f.type === 'timeline')
   const category = features.find((f) => f.type === 'category-filter')
+  const ranking = features.find((f) => f.type === 'ranked-list')
   const aggregate = features.find((f) => f.type === 'aggregate-records')
   const regions = new Set(d.aggregateLocationIds)
   const decades = summarizeResearchDecades(records, [])
@@ -168,21 +172,40 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
       excludedLocationIds,
     })
     const types = new Map(allResourceTypes)
+    // Use the web ranking. Keep a selected category reachable if another
+    // filter takes its count down to zero.
+    for (const id of selectedTypes) if (!types.has(id)) types.set(id, 0)
+    const byCategory = new Map(d.categories.map((c) => [c.id, c]))
     const facets = {
       title: category?.title,
+      ranking,
+      filtered: !!(
+        filters.query ||
+        selectedTypes.size ||
+        filters.location ||
+        excludedLocationIds.size ||
+        playing ||
+        filters.decade ||
+        filters.list
+      ),
       types: category
-        ? d.categories.map((c) => ({ ...c, count: types.get(c.id) ?? 0, selected: selectedTypes.has(c.id) }))
+        ? Array.from(types, ([id, count]) => ({
+            id,
+            count,
+            label: byCategory.get(id)?.label ?? id,
+            color: byCategory.get(id)?.color ?? byCategory.get('other')?.color ?? '#94a3b8',
+            selected: selectedTypes.has(id),
+          }))
         : [],
-      locations:
-        d.adapter === 'research-records-v1'
-          ? availableLocations.map((l) => ({
-              id: l.id,
-              name: l.name,
-              count: l.filteredCount,
-              selected: l.id === filters.location,
-              excluded: excludedLocationIds.has(l.id),
-            }))
-          : [],
+      locations: ranking
+        ? availableLocations.map((l) => ({
+            id: l.id,
+            name: l.name,
+            count: l.filteredCount,
+            selected: l.id === filters.location,
+            excluded: excludedLocationIds.has(l.id),
+          }))
+        : [],
       timeline: playing,
       decades: timeline
         ? filteredDecades.map(({ decade, total }) => ({ decade, total, selected: decade === activeDecade }))
@@ -226,8 +249,9 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
         list = {
           label: selected.length === 1 ? w.labels.recordSingular : w.labels.recordPlural,
           rows: selected.map((record) => {
-            const layer = d.categories.find((c) => c.id === record.resourceTypeMain)?.label ?? record.resourceType
+            const layer = byCategory.get(record.resourceTypeMain)?.label ?? record.resourceType
             return {
+              recordId: record.id,
               title: record.title || 'Untitled ' + w.labels.recordSingular,
               layer,
               detail: [record.author, record.publicationYear, layer].filter(Boolean).map(String),
@@ -248,7 +272,9 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
               : metric === 'locations'
                 ? count
                 : Math.min(...years) + '–' + Math.max(...years)
-          return [value.toLocaleString('en-CA') + ' ' + label.toLowerCase()]
+          if (metric === 'year-range') return [String(value)]
+          const singular = metric === 'records' ? w.labels.recordSingular : w.labels.locationSingular
+          return [value.toLocaleString('en-CA') + ' ' + (value === 1 ? singular : label).toLowerCase()]
         }) ?? []
     if (regionalOnlySubmissions.length) summary.push(regionalOnlySubmissions.length + ' regional only')
     return {
@@ -268,6 +294,7 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
         features: locationGeoJSON.features.map((f) => {
           const { id, name, dominantType, count } = f.properties
           const src = sources.get(id)
+          const categoryLabel = byCategory.get(dominantType)?.label
           return {
             ...f,
             properties: {
@@ -277,11 +304,16 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
               radius: f.properties.radius,
               count,
               dominant: dominantType,
-              categoryLabel: d.categories.find((c) => c.id === dominantType)?.label ?? dominantType,
+              categoryLabel,
               url: src?.url,
               detail:
                 d.adapter === 'geojson-points-v1'
-                  ? [src?.month, ...(src?.tags ?? [])].filter(Boolean).join(' · ')
+                  ? [
+                      [categoryLabel, src?.month].filter(Boolean).join(' · '),
+                      src?.tags.map((tag) => tag.replace(/-/g, ' ')).join(', '),
+                    ]
+                      .filter(Boolean)
+                      .join('\n')
                   : [
                       count + ' ' + (count === 1 ? w.labels.recordSingular : w.labels.recordPlural).toLowerCase(),
                       ...d.categories.flatMap((c, i) =>

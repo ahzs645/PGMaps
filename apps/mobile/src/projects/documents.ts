@@ -9,9 +9,8 @@ import type {
   CopyBlock,
 } from '@pgmaps/geo-toolkit/stories/model/types'
 import type { ProjectStoryPlaceDef } from '@pgmaps/geo-toolkit/projects/storyTypes'
-import type { Chapter } from '@/lib/mapApps/projectScene'
 import type { Reader } from '../maps/source'
-import type { Book, Package } from './book'
+import type { Book, ChapterOption as Option, Package } from './book'
 
 export type StoryItem =
   | { type: 'image' | 'video'; src: string; label: string; credit?: string }
@@ -21,7 +20,6 @@ function mediaPath(path?: string): path is string {
     !!path && publicPath(path) && /^\/data\/story-documents\/[a-z0-9-]+\/.+\.(?:svg|png|webp|jpe?g|mp4)$/i.test(path)
   )
 }
-type Option = { label: string; scene: Chapter }
 const name = (id: string) => id.replace(/-/g, ' ').replace(/^./, (s) => s.toUpperCase())
 
 function inline(parts: Inline[]) {
@@ -221,6 +219,7 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
         })
         overlays[i].push({
           label,
+          cameraFit: 'off',
           scene: {
             ...book.scenes[i],
             visibleLayerIds: [layerId],
@@ -268,6 +267,7 @@ function tours(book: Book, d: TourDocument, delivery: Map<string, string>): Book
       places.push({ id: stop.featureId, label, coordinates })
       options[index].push({
         label,
+        cameraFit: 'off',
         scene: { ...book.scenes[index], placeIds: [stop.featureId], camera: { center: coordinates, zoom: 15 } },
       })
     }

@@ -1,30 +1,68 @@
-import { hikingScale } from '@/lib/mapApps/trailDetails'
-import { useState } from 'react'
+import { Host, RNHostView } from '@expo/ui'
+import { useEffect, useState, type RefObject } from 'react'
+import type { MapRef } from '@maplibre/maplibre-react-native'
+import { MapEntry } from '../components/native/MapEntry'
 import { Pressable, Text, View } from 'react-native'
 import { SymbolView } from 'expo-symbols'
 import type { MiniAppManifest } from '@/lib/mapApps/miniApp'
-import { miniMapPalette } from '@/lib/mapApps/miniMapStyle'
+import { ratingOptions, type trailLegend, type TrailKeySection } from '@/lib/mapApps/miniMapStyle'
 import { useTheme } from '../components/theme'
 import { Swatch } from '../maps/Legend'
 
 export function MiniMapKey({
   manifest,
-  hiking,
+  ratings,
+  map,
+  refresh,
+  styleRevision,
+  hidden,
+  toggleLayer,
   sourceRatings,
-  toggleRatings,
+  setEstimates,
   labels,
   toggle,
 }: {
   manifest: MiniAppManifest
-  hiking: boolean
+  ratings: ReturnType<typeof trailLegend>
+  map: RefObject<MapRef | null>
+  refresh: RefObject<(() => void) | null>
+  styleRevision: number
+  hidden: string[]
+  toggleLayer(id: string): void
   sourceRatings: boolean
-  toggleRatings?: () => void
+  setEstimates(value: boolean): void
   labels: boolean
   toggle(): void
 }) {
-  const [show, setShow] = useState<string>()
+  const { single, choose } = ratings
+  const [result, setResult] = useState<{ ratings: typeof ratings; sections: TrailKeySection[] }>()
+  const sections = result?.ratings === ratings ? result.sections : []
+
+  // Only the open legend subscribes. Coalesce the camera and tile callbacks
+  // and ignore results from a previous view, style, layer choice or mode.
+  useEffect(() => {
+    if (!styleRevision || !ratings.layerIds.length) return
+    const layers = ratings.layerIds.map((id) => 'mini-' + id)
+    let timer: ReturnType<typeof setTimeout>
+    let revision = 0
+    function schedule() {
+      clearTimeout(timer)
+      const current = ++revision
+      timer = setTimeout(async () => {
+        const features = await map.current?.queryRenderedFeatures({ layers }).catch(() => undefined)
+        if (features && current === revision) setResult({ ratings, sections: ratings.inView(features) })
+      }, 140)
+    }
+    refresh.current = schedule
+    schedule()
+    return () => {
+      ++revision
+      clearTimeout(timer)
+      refresh.current = null
+    }
+  }, [map, refresh, ratings, styleRevision])
+  const visible = !single || !hidden.includes(single)
   const theme = useTheme()
-  const palette = miniMapPalette(manifest)
   if (!manifest.layers.some((l) => l.geometry === 'line')) return null
   const style = { flexDirection: 'row' as const, alignItems: 'center' as const, minHeight: 34, gap: 7 }
   const text = { color: theme.label, fontSize: 13 }
@@ -47,65 +85,70 @@ export function MiniMapKey({
           />
         </View>
       </Pressable>
-      {toggleRatings ? (
-        <Pressable
-          testID="mini-map-estimates"
-          accessibilityRole="switch"
-          accessibilityState={{ checked: !sourceRatings }}
-          accessibilityLabel="Use hiking estimates"
-          style={style}
-          onPress={toggleRatings}
-        >
-          <SymbolView name={{ ios: 'figure.hiking', android: 'hiking' }} size={14} tintColor={theme.label} />
-          <Text style={text}>Use hiking estimates</Text>
-          <View style={{ marginLeft: 'auto' }}>
-            <SymbolView
-              name={
-                sourceRatings
-                  ? { ios: 'circle', android: 'radio_button_unchecked' }
-                  : { ios: 'checkmark.circle.fill', android: 'check_circle' }
-              }
-              size={14}
-              tintColor={sourceRatings ? theme.secondaryLabel : theme.tint}
-            />
-          </View>
-        </Pressable>
-      ) : null}
-      {[
-        ...(hiking && !sourceRatings ? [{ title: 'Est. hiking effort', items: hikingScale }] : []),
-        ...(palette.length && (!toggleRatings || sourceRatings)
-          ? [{ title: hiking ? 'Source ratings' : 'Difficulty', items: palette }]
-          : []),
-      ].map(({ title, items }) => (
-        <View key={title}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: show === title }}
-            accessibilityLabel={title}
-            style={style}
-            onPress={() => setShow(show === title ? undefined : title)}
-          >
-            <SymbolView name={{ ios: 'mountain.2', android: 'landscape' }} size={14} tintColor={theme.label} />
-            <Text style={text}>{title}</Text>
-            <View style={{ marginLeft: 'auto' }}>
+
+      {choose ? (
+        <View style={{ ...style, gap: 3 }}>
+          {single ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel="Show trails"
+              accessibilityState={{ checked: visible }}
+              onPress={() => toggleLayer(single)}
+              style={{ ...style, minHeight: 40, flexGrow: 1, flexShrink: 1 }}
+            >
               <SymbolView
-                name={
-                  show === title
-                    ? { ios: 'chevron.up', android: 'expand_less' }
-                    : { ios: 'chevron.down', android: 'expand_more' }
-                }
-                size={12}
-                tintColor={theme.secondaryLabel}
+                name={visible ? { ios: 'eye', android: 'visibility' } : { ios: 'eye.slash', android: 'visibility_off' }}
+                size={15}
+                tintColor={visible ? theme.tint : theme.secondaryLabel}
               />
+              <Text
+                style={{
+                  ...text,
+                  fontWeight: '600',
+                  flexShrink: 1,
+                  color: visible ? theme.label : theme.secondaryLabel,
+                }}
+              >
+                {ratings.title}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text style={{ ...text, fontWeight: '600', flexGrow: 1, flexShrink: 1 }}>{ratings.title}</Text>
+          )}
+          <Host matchContents>
+            <MapEntry
+              title="Trail colours"
+              id="mini-map-ratings"
+              actions={ratingOptions.map(({ value, label }) => ({
+                id: 'mini-map-' + value,
+                label,
+                selected: sourceRatings === (value === 'source'),
+                onPress: () => setEstimates(value === 'hiking'),
+              }))}
+            >
+              <RNHostView matchContents>
+                <View
+                  pointerEvents="none"
+                  style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <SymbolView name={{ ios: 'ellipsis', android: 'more_horiz' }} size={18} tintColor={theme.tint} />
+                </View>
+              </RNHostView>
+            </MapEntry>
+          </Host>
+        </View>
+      ) : null}
+      {sections.map(({ title, items }) => (
+        <View key={title}>
+          {!choose || title !== ratings.title ? (
+            <Text style={{ ...text, fontWeight: '600', marginVertical: 6 }}>{title}</Text>
+          ) : null}
+          {items.map((entry) => (
+            <View key={entry.label} style={{ ...style, minHeight: 23 }}>
+              <Swatch color={entry.color} symbol="line" small />
+              <Text style={{ ...text, flexShrink: 1 }}>{entry.label}</Text>
             </View>
-          </Pressable>
-          {show === title &&
-            items.map((entry) => (
-              <View key={entry.label} style={{ ...style, minHeight: 24 }}>
-                <Swatch color={entry.color} symbol="line" small />
-                <Text style={text}>{entry.label}</Text>
-              </View>
-            ))}
+          ))}
         </View>
       ))}
     </>

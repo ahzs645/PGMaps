@@ -566,16 +566,16 @@ export default function DevView() {
             <RasterMapLayer item={selected} opacity={opacity} onError={setTileError} />
             <MapOverlay
               position="top-left"
-              className="top-[calc(env(safe-area-inset-top)+4rem)] max-w-[calc(100%-6rem)] p-2 text-xs md:top-3"
+              className="left-2 top-16 max-w-[calc(100%-4.5rem)] p-1 text-xs md:top-2"
               data-testid="shared-map-title"
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  {table.button}
                   <Button size="sm" variant="ghost" onClick={openLibrary}>
                     <Library />
                     Library
                   </Button>
-                  {table.button}
                 </div>
                 {showMapTitle ? (
                   <Button

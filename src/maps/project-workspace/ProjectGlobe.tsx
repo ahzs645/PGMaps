@@ -1,5 +1,5 @@
-import { modes, controls, defaults, labelModes, flightColors } from '@/lib/mapApps/flightStyle'
-import { useEffect, useRef, useState } from 'react'
+import { flightPinch, modes, controls, defaults, labelModes, flightColors } from '@/lib/mapApps/flightStyle'
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
 import { globeAnchorStyle, GlobeMap, type GlobeArc } from '@pgmaps/geo-toolkit/globe'
 import { flightDestinations } from '@/lib/mapApps/projectMaps'
 import { createPortal } from 'react-dom'
@@ -57,6 +57,15 @@ function Flights({
   const [color, setColor] = useState<string | null>(null)
   const [dots, setDots] = useState<string | null>(null)
   const [style, setStyle] = useState(defaults)
+  const pinch = useMemo(() => flightPinch(), [])
+  const pinching = useRef(false)
+  function zoom(event: TouchEvent) {
+    const touches = event.touches
+    if (!touches.length) pinching.current = false
+    if (touches.length > 1) pinching.current = true
+    const scale = pinch(touches, style.scale)
+    if (scale !== undefined && scale !== style.scale) setStyle((s) => ({ ...s, scale }))
+  }
   const { size, speed, trail, ...appearance } = style
   const destinations = flightDestinations(airports, hub)
   const routes = destinations.filter((a) => !selected || a.code === selected)
@@ -223,7 +232,18 @@ function Flights({
             Reset
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 items-center [container-type:inline-size]">
+        <div
+          className="flex min-h-0 flex-1 items-center [container-type:inline-size]"
+          onTouchStart={zoom}
+          onTouchMove={zoom}
+          onTouchEnd={zoom}
+          onTouchCancel={zoom}
+          onPointerMoveCapture={(event) => {
+            // The canvas owns one-finger rotation. Keep its first pointer
+            // still until both fingers of a pinch have left the screen.
+            if (event.pointerType === 'touch' && pinching.current) event.stopPropagation()
+          }}
+        >
           <GlobeMap
             label={hub.city + ' to ' + routes.map((a) => a.city).join(', ')}
             style={{ width: '100%', height: 'min(100%, 100cqw)', aspectRatio: 'auto' }}
@@ -295,7 +315,8 @@ function Flights({
           </GlobeMap>
         </div>
         <p className="mb-3 text-center text-xs text-muted-foreground">
-          {hub.city} · {selected ? target.city : routes.length + ' destinations'} · Drag to rotate
+          {hub.city} · {selected ? target.city : routes.length + ' destinations'} ·{' '}
+          {flat === 1 ? 'Drag to pan' : 'Drag to rotate'} · Pinch to zoom
         </p>
         <div className="mx-auto flex w-full max-w-md items-center gap-2 rounded-lg border bg-card p-2 shadow-sm">
           <Button

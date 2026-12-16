@@ -7,6 +7,9 @@ import type { Place } from '@/lib/mapApps/places'
 import { MAX_BYTES, validId, type Area } from './area'
 import { transfer, type Download, type Progress } from './transfer'
 import { localStyle } from './localStyle'
+import { withBase } from '../maps/source'
+import { observationFiles } from '../projects/archive'
+import { observationArchive } from '@/lib/mapApps/observationTiles'
 
 const root = () => new Directory(Paths.document, 'map-areas')
 function folder(id: string) {
@@ -35,7 +38,11 @@ export function availableSpace() {
 export function downloadFiles(area: Area) {
   try {
     const dir = folder(area.id)
-    const records = area.records ? new File(dir, 'records.json').size : 0
+    let records = area.records ? new File(dir, 'records.json').size : 0
+    if (records && area.mode === 'projects') {
+      for (const file of dir.list())
+        if (file instanceof File && /^observations-\d+\.pmtiles$/.test(file.name)) records += file.size
+    }
     const tiles = area.tiles ? archive(dir).size : 0
     if ((area.records && !records) || (area.tiles && !tiles)) return
     return { records, basemap: area.bytes - records }
@@ -102,6 +109,23 @@ export async function writeArea(
     )
     handle?.close()
     handle = undefined
+    if (request.includeData && selection.mode === 'projects') {
+      for (const { name, layer, tiles } of observationFiles(selection.places[0])) {
+        const archive = observationArchive(layer)
+        if (!archive || archive.bytes !== tiles.bytes) throw Error('Reopen the project to download the current map.')
+        if (stats.bytes + tiles.bytes > MAX_BYTES) throw Error('Download exceeds 40 MB. Choose data only.')
+        const response = await fetch(withBase(archive.path), { signal })
+        if (response.status !== 200) throw Error('Cannot download the observations. Try again later.')
+        const data = new Uint8Array(await response.arrayBuffer())
+        if (data.length !== tiles.bytes || String.fromCharCode(...data.subarray(0, 8)) !== 'PMTiles\x03')
+          throw Error('Incomplete observation archive. Try downloading again.')
+        if (signal.aborted) throw Error('Cancelled')
+        await new File(dir, name).write(data)
+        stats.bytes += data.length
+        progress({ done: stats.tiles, total: stats.tiles, bytes: stats.bytes })
+      }
+    }
+    if (signal.aborted) throw Error('Cancelled')
     await dir.move(folder(id))
     return {
       id,
@@ -132,6 +156,13 @@ export async function readArea(area: Area) {
   const places: Place[] = area.records ? JSON.parse(await new File(dir, 'records.json').text()) : []
   if (!Array.isArray(places) || places.length !== area.records)
     throw Error('Incomplete offline records. Download this area again.')
+  if (area.mode === 'projects') {
+    for (const { name, tiles } of observationFiles(places[0])) {
+      const file = new File(dir, name)
+      if (!file.exists || file.size !== tiles.bytes) throw Error('Missing observations. Download this map again.')
+      tiles.pmtilesUrl = file.uri
+    }
+  }
   const note = [
     'Downloaded ' + new Date(area.savedAt).toLocaleString() + '.',
     area.records ? 'Saved readings may be out of date.' : 'Basemap only.',

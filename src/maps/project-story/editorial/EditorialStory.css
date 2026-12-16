@@ -75,3 +75,23 @@
 .editorial-feature-popup .maplibregl-popup-tip {
   border-top-color: hsl(var(--background));
 }
+
+/* The map's zoom and compass stay on the right. */
+.editorial-expandable.is-expanded:has(.maplibregl-map) > .editorial-expand {
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  right: auto;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: var(--radius);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+
+@media (max-width: 767px) {
+  .editorial-expandable.is-expanded .maplibregl-ctrl-bottom-right {
+    bottom: calc(env(safe-area-inset-bottom) + 60px);
+  }
+}

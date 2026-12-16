@@ -22,6 +22,7 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: filtered
 - tapOn:
     id: source-layer-Parks
+- tapOn: Done
 - waitForAnimationToEnd
 - takeScreenshot: chosen
 - assertVisible: "Sort by Name"
@@ -63,6 +64,7 @@ appId: com.pgmaps.mobile.dev
 - takeScreenshot: single
 - tapOn:
     id: 'source-band-6[+] violations'
+- tapOn: Done
 - waitForAnimationToEnd
 - takeScreenshot: filteredfood
 - assertVisible: "Sort by Violations"

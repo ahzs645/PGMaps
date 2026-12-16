@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config'
+import pkg from './package.json'
 import { launchBackground } from './src/components/launch.ts'
 import { easProjectId, updatesSettings } from './src/updates/updatesConfig.ts'
 
@@ -56,7 +57,7 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     name: variant.name,
     owner: 'firstform',
     slug: 'pgmaps',
-    version: '0.5.0',
+    version: pkg.version,
     scheme: variant.scheme,
     orientation: 'default',
     // The chrome and the sheets follow the phone's light or dark appearance (`src/components/theme.ts`).

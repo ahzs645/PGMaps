@@ -1,6 +1,6 @@
 {
   "name": "pgmaps-mobile",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "PGMaps Field: the road designer's field review on iOS and Android (Expo, experimental).",
   "license": "MIT",

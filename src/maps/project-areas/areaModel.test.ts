@@ -137,6 +137,16 @@ describe('area explorer rows', () => {
     expect(sortAreaRows(rows, { property: 'pct', direction: 'asc' }).map((r) => r.id)).toEqual(['2', '1', '3'])
   })
 
+  it('rounds half-hectare totals consistently after sorting decimal areas', () => {
+    const areas = Array.from({ length: 15 }, () => ({ ...rows[0], properties: { area_ha: 0.1 } }))
+    areas.push({ ...rows[0], properties: { area_ha: 10013429 } })
+    for (const order of [areas, areas.slice().reverse()]) {
+      expect(summaryFigure(order, { metric: 'sum', label: '', property: 'area_ha', format: 'hectares' })).toBe(
+        '10,013,431 ha',
+      )
+    }
+  })
+
   it('sums and takes a ratio of sums over the rows shown', () => {
     expect(summaryFigure(rows, { metric: 'count', label: '' })).toBe('3')
     expect(summaryFigure(rows, { metric: 'sum', label: '', property: 'area_ha', format: 'hectares' })).toBe('500 ha')

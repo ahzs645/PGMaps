@@ -1,4 +1,5 @@
 import { Gunzip, strFromU8 } from 'fflate'
+import { nativeMapData } from '../../modules/map-data'
 import { contentRevision, revisionSources } from '@/lib/mapApps/sourceRevisions'
 import { publicPath, sourceVersion, type Version } from '../offline/versions'
 import config from '@/config/data-hosts.json'
@@ -20,13 +21,12 @@ export async function yieldToNavigation(signal: AbortSignal) {
   if (signal.aborted) throw Error('Cancelled')
 }
 
-async function inflate(bytes: Uint8Array, signal: AbortSignal) {
-  const chunks: Uint8Array[] = []
-  let size = 0
-  const stream = new Gunzip((chunk) => {
-    chunks.push(chunk)
-    size += chunk.length
-  })
+// Hosts may return .gz objects with the content encoding already removed.
+// Stream binary consumers through the same cancellable reader as JSON.
+export async function decodeChunks(bytes: Uint8Array, signal: AbortSignal, consume: (chunk: Uint8Array) => void) {
+  if (signal.aborted) throw Error('Cancelled')
+  if (bytes[0] !== 31 || bytes[1] !== 139) return consume(bytes)
+  const stream = new Gunzip(consume)
   const step = 16 * 1024
   let start = performance.now()
   for (let i = 0; i < bytes.length; i += step) {
@@ -36,6 +36,22 @@ async function inflate(bytes: Uint8Array, signal: AbortSignal) {
       start = performance.now()
     }
   }
+}
+
+export async function inflate(bytes: Uint8Array, signal: AbortSignal) {
+  if (signal.aborted) throw Error('Cancelled')
+  if (bytes[0] !== 31 || bytes[1] !== 139) return bytes
+  if (nativeMapData) {
+    const result = await nativeMapData.gunzip(bytes, 0, 0, [])
+    if (signal.aborted) throw Error('Cancelled')
+    return result
+  }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  await decodeChunks(bytes, signal, (chunk) => {
+    chunks.push(chunk)
+    size += chunk.length
+  })
   // Decode once so UTF-8 characters split across chunks stay intact.
   const result = new Uint8Array(size)
   let offset = 0
@@ -82,7 +98,7 @@ export function reader(signal: AbortSignal, versions?: Version[]) {
     // A host may have already removed a gzip content encoding.
     const bytes = new Uint8Array(await response.arrayBuffer())
     if (signal.aborted) throw Error('Cancelled')
-    const data = bytes[0] === 31 && bytes[1] === 139 ? await inflate(bytes, signal) : bytes
+    const data = await inflate(bytes, signal)
     const text = strFromU8(data)
     if (data.length >= 1024 * 1024) await yieldToNavigation(signal)
     return JSON.parse(text)

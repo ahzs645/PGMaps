@@ -30,19 +30,16 @@ function OptionSelect<K extends 'kind' | 'period' | 'species' | 'edatope' | 'sta
   options,
   selection,
   onChange,
-  className,
 }: {
   label: string
   field: K
   options: readonly { id: CcissLayerSelection[K]; label: string }[]
   selection: CcissLayerSelection
   onChange: (patch: Partial<CcissLayerSelection>) => void
-  className?: string
 }) {
   return (
     <SelectField
       label={label}
-      fieldClassName={className}
       value={selection[field]}
       onChange={(event) => onChange({ [field]: event.target.value } as Partial<CcissLayerSelection>)}
     >
@@ -67,27 +64,21 @@ function LayerFields({
 }) {
   const shared = { selection, onChange }
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <OptionSelect {...shared} label="Display" field="kind" options={options.kinds} className="col-span-2" />
-      <OptionSelect {...shared} label="Time period" field="period" options={options.periods} className="col-span-2" />
+    <div className="grid min-w-0 grid-cols-1 gap-2">
+      <OptionSelect {...shared} label="Display" field="kind" options={options.kinds} />
+      <OptionSelect {...shared} label="Time period" field="period" options={options.periods} />
       {selection.kind === 'suitability' ? (
         <>
           <OptionSelect {...shared} label="Species" field="species" options={options.species} />
           <OptionSelect {...shared} label="Edatope" field="edatope" options={options.edatopes} />
           {options.statistics.length > 1 && (
-            <OptionSelect
-              {...shared}
-              label="Map type"
-              field="statistic"
-              options={options.statistics}
-              className="col-span-2"
-            />
+            <OptionSelect {...shared} label="Map type" field="statistic" options={options.statistics} />
           )}
         </>
       ) : (
         <>
           {options.showZoneGrouping && (
-            <label className="col-span-2 flex items-center gap-2 text-xs">
+            <label className="flex items-center gap-2 text-xs">
               <input
                 type="checkbox"
                 checked={selection.byZone}
@@ -97,7 +88,7 @@ function LayerFields({
             </label>
           )}
           {options.gcms.length > 0 && (
-            <OptionSelect {...shared} label="Climate model" field="gcm" options={options.gcms} className="col-span-2" />
+            <OptionSelect {...shared} label="Climate model" field="gcm" options={options.gcms} />
           )}
         </>
       )}

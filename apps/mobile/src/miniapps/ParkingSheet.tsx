@@ -13,15 +13,8 @@ export function ParkingSheet({ row, close }: { row: LocatedTrail; close(): void 
   const [visible, setVisible] = useState(true)
   const { coordinates, name, url } = destination
   return (
-    <Sheet
-      visible={visible}
-      title={name}
-      compactHeader
-      compactHeight={288}
-      onClose={() => setVisible(false)}
-      onDismiss={close}
-    >
-      <FieldGroup.Section title={[row.region, coordinates].filter(Boolean).join(' · ')}>
+    <Sheet visible={visible} title={name} compactHeight={288} onClose={() => setVisible(false)} onDismiss={close}>
+      <FieldGroup.Section title={[row.region, coordinates].filter(Boolean).join('\n')}>
         <ListItem
           leading={<RowIcon name={ROW_ICONS.directions} />}
           onPress={() => directions({ ...destination, driving: true })}

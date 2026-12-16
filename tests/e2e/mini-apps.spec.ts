@@ -545,7 +545,9 @@ test('a Mini map searches hidden layers, fits the chosen feature and keeps the t
   await labels.check()
   await page.getByText('Difficulty', { exact: true }).click()
   await expect(page.getByText('Intermediate', { exact: true })).toBeVisible()
+  await expect(page.getByText('Easy', { exact: true })).toHaveCount(0)
   await bikes.click()
+  await expect(page.getByText('Intermediate', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Open table' }).click()
   await expect(page.getByText('1 row', { exact: true })).toBeVisible()
   await expect(page.getByText('Loop Trail', { exact: true })).toHaveCount(0)
@@ -612,4 +614,48 @@ test('older Mini maps open without the optional index and explain how to enable 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Open table' }).click()
   await expect(page.getByText(/Open a newer ZIP/)).toBeVisible()
+})
+
+test('a hiking Mini map supports a manual loop start and never invents a connection', async ({ page, context }) => {
+  const files = unzipSync(await readFile('tests/fixtures/trail.pgmaps.zip'))
+  const manifest = JSON.parse(strFromU8(files['manifest.json']))
+  manifest.layers[0].hiking = true
+  files['manifest.json'] = strToU8(JSON.stringify(manifest))
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 50, longitude: -120, accuracy: 12 })
+  await page.goto('/mini-maps')
+  await page.getByLabel('Mini map ZIP files').setInputFiles({
+    name: 'single-trail.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.concat(storedZipParts(files, 1000000, 'Too large')),
+  })
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await press('Plan a loop')
+  // Changing the readout must never resize the slider underneath a drag.
+  const goal = page.getByRole('slider', { name: 'Kilometres' })
+  const readout = page.getByText(/^\d+(\.\d+)? (km|min)$/)
+  await expect(readout).toHaveText('3.0 km')
+  const width = () => readout.evaluate((node) => node.offsetWidth)
+  const initialWidth = await width()
+  for (const key of ['ArrowRight', 'End', 'ArrowLeft', 'Home']) {
+    await goal.press(key)
+    expect(await width()).toBe(initialWidth)
+  }
+  await expect(readout).toHaveText('0.5 km')
+  await press('Find loop')
+  await expect(page.getByText(/Start outside this map/)).toBeVisible()
+  await press('Map centre')
+  await press('Time')
+  const time = page.getByRole('slider', { name: 'Minutes' })
+  await time.press('ArrowRight')
+  await expect(time).toHaveAttribute('aria-valuenow', '50')
+  await time.press('End')
+  await expect(readout).toHaveText('180 min')
+  expect(await width()).toBe(initialWidth)
+  await time.press('Home')
+  await expect(readout).toHaveText('10 min')
+  expect(await width()).toBe(initialWidth)
+  await press('Find loop')
+  await expect(page.getByText(/No connected loop|No mapped hiking trail/)).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Loop start and finish' })).toHaveCount(0)
 })

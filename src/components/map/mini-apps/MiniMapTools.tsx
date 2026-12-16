@@ -1,5 +1,19 @@
-import { lazy, Suspense, useContext, useRef, useState } from 'react'
-import { Camera, Check, Layers, MapPin, NotebookPen, Pentagon, Plus, Route } from 'lucide-react'
+import {
+  isValidElement,
+  lazy,
+  Suspense,
+  useContext,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
+import { Camera, Check, Layers, MapPin, MapPinPlus, NotebookPen, Pentagon, Route } from 'lucide-react'
+import { useMap } from '@/components/ui/map-context'
+import { MapControls } from '@/components/ui/map-controls'
+import { MapControlOverflow, type MapControlOverflowItem } from '@/components/ui/map-control-overflow'
+import { MapToolToggle } from '@/components/ui/map-tool-toggle'
+import { cn } from '@/lib/utils'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { BasemapThumbnailLabel } from '@/components/ui/basemap-thumbnail'
@@ -11,7 +25,6 @@ import { MiniBasemap } from './MiniBasemap'
 
 const MiniFieldOverlay = lazy(() => import('@/maps/explorer/components/MiniFieldOverlay'))
 const icons = { point: MapPin, photo: Camera, line: Route, polygon: Pentagon }
-const floating = 'size-11 rounded-full shadow-md [&_svg]:size-5'
 
 function Appearance({
   label,
@@ -144,7 +157,29 @@ function LayerPicker({ local, notes, toggle }: { local: boolean; notes: boolean;
   )
 }
 
-export default function MiniMapTools() {
+// The notebook and basemap stay mounted when the control stack hides during a style change.
+function ToolStack({ controls, items }: { controls: ReactNode; items: MapControlOverflowItem[] }) {
+  if (isValidElement<ComponentProps<typeof MapControls>>(controls) && controls.type === MapControls) {
+    const { children, showZoom = true, className, ...props } = controls.props
+    return (
+      <MapControls {...props} className={cn(className, 'items-end')} showZoom={false}>
+        {children}
+        <MapControlOverflow items={items} zoom={showZoom ? { priority: 1 } : undefined} />
+      </MapControls>
+    )
+  }
+  return (
+    <>
+      {controls}
+      <MapControls position="top-right" className="items-end" showZoom={false}>
+        <MapControlOverflow items={items} />
+      </MapControls>
+    </>
+  )
+}
+
+export default function MiniMapTools({ controls, hidden }: { controls: ReactNode; hidden: boolean }) {
+  const { isLoaded } = useMap()
   const explorer = useContext(ExplorerCommands)
   const { settings } = useMiniDisplay()
   const [menu, setMenu] = useState<'add' | 'layers' | null>(null)
@@ -162,41 +197,46 @@ export default function MiniMapTools() {
       launch({ action })
     }
   }
+  const items: MapControlOverflowItem[] = [
+    {
+      id: 'add',
+      priority: 2,
+      node: (
+        <MapToolToggle
+          ref={add}
+          popup="dialog"
+          icon={MapPinPlus}
+          label="Add to map"
+          active={menu === 'add'}
+          onToggle={() => (busy ? open('notes') : setMenu(menu === 'add' ? null : 'add'))}
+        />
+      ),
+    },
+    {
+      id: 'layers',
+      priority: 3,
+      node: (
+        <MapToolToggle
+          ref={layers}
+          popup="dialog"
+          icon={Layers}
+          label="Map layers and appearance"
+          active={menu === 'layers'}
+          onToggle={() => setMenu(menu === 'layers' ? null : 'layers')}
+        />
+      ),
+    },
+  ]
   return (
     <>
-      {!explorer?.local && <MiniBasemap base={settings.baseLayer ?? 'streets'} />}
-      {!explorer && request && (
-        <Suspense fallback={null}>
-          <MiniFieldOverlay request={request} show={show} onEditing={setEditing} />
-        </Suspense>
-      )}
-      <div
-        data-map-chrome=""
-        className="absolute bottom-[calc(var(--map-timeline-height,0px)_+_max(var(--map-bottom-left-controls-height,0px),var(--map-bottom-right-controls-height,0px))_+_0.75rem)] workspace-mobile:bottom-[calc(var(--map-mobile-sheet-visible-height,0px)_+_var(--map-safe-bottom-offset,0px)_+_var(--map-timeline-height,0px)_+_max(0.75rem,var(--map-legend-stack-height,0px)_+_0.5rem,var(--map-bottom-left-controls-height,0px)_+_0.5rem))] left-1/2 z-10 flex -translate-x-1/2 gap-2"
-      >
-        <Button
-          ref={add}
-          size="icon"
-          className={floating}
-          aria-label="Add to map"
-          title="Add to map"
-          aria-expanded={menu === 'add'}
-          onClick={() => (busy ? open('notes') : setMenu(menu === 'add' ? null : 'add'))}
-        >
-          <Plus />
-        </Button>
-        <Button
-          ref={layers}
-          size="icon"
-          variant="outline"
-          className={floating + ' bg-background'}
-          aria-label="Map layers and appearance"
-          title="Map layers and appearance"
-          aria-expanded={menu === 'layers'}
-          onClick={() => setMenu(menu === 'layers' ? null : 'layers')}
-        >
-          <Layers />
-        </Button>
+      {hidden ? controls : <ToolStack controls={controls} items={items} />}
+      <div hidden={hidden}>
+        {!explorer?.local && <MiniBasemap base={settings.baseLayer ?? 'streets'} />}
+        {!explorer && request && (
+          <Suspense fallback={null}>
+            <MiniFieldOverlay request={request} show={show} onEditing={setEditing} />
+          </Suspense>
+        )}
       </div>
       <AnchoredPopover
         anchorRef={add}
@@ -204,6 +244,7 @@ export default function MiniMapTools() {
         onClose={() => setMenu(null)}
         initialFocus
         width={294}
+        align="end"
         role="dialog"
         ariaLabel="Add to map"
         className="max-w-[calc(100vw-1rem)] p-2"
@@ -235,6 +276,7 @@ export default function MiniMapTools() {
       </AnchoredPopover>
       <AnchoredPopover
         anchorRef={layers}
+        suspendPlacement={!isLoaded && !hidden}
         open={menu === 'layers'}
         onClose={() => setMenu(null)}
         initialFocus

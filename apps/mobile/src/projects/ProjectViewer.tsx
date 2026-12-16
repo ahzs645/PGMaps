@@ -66,6 +66,7 @@ function GlobeView({ display }: { display: Globe }) {
     mode: modes[mode],
     labels: labelModes[labels],
     style,
+    onZoom: (scale: number) => adjust((s) => (s.scale === scale ? s : { ...s, scale })),
     showRoutes: routesOn,
     showAirports: airportsOn,
     routeColor: palette[line] || color.routeColor,
@@ -114,7 +115,8 @@ function GlobeView({ display }: { display: Globe }) {
             {!flat ? <Switch label="Auto-rotate" value={spin} onValueChange={rotate} /> : null}
             <FieldGroup.SectionFooter>
               <Text>
-                {(flat ? '' : 'Drag the globe to rotate. ') +
+                {(flat ? 'Drag to pan. ' : 'Drag to rotate. ') +
+                  'Pinch to zoom. ' +
                   'Distances follow great circles. Land · Natural Earth via World Atlas.'}
               </Text>
             </FieldGroup.SectionFooter>

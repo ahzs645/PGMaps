@@ -9,6 +9,7 @@
       "@pgmaps/geo-toolkit/projects": ["../../packages/geo-toolkit/src/projects/index.ts"],
       "@/components/map/TrailProfile": ["../../src/components/map/TrailProfile.tsx"],
       "@/components/map/useTrailCursor": ["../../src/components/map/useTrailCursor.ts"],
+      "@/components/map/useLoopPlanner": ["../../src/components/map/useLoopPlanner.ts"],
       "@/components/map/mini-apps/useImportReview": ["../../src/components/map/mini-apps/useImportReview.ts"],
       "@pgmaps/geo-toolkit/map-scale": ["../../packages/geo-toolkit/src/map/map-scale.ts"],
       "@pgmaps/geo-toolkit/export": ["../../packages/geo-toolkit/src/export/csv.ts"],

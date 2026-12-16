@@ -8,7 +8,7 @@ import { filteredPlaces } from '@/lib/mapApps/places'
 import { exampleLayer, orderProjects, projects } from '../src/maps/projects'
 import { reader } from '../src/maps/source'
 import { projectBook } from '../src/projects/book'
-import { computeScores, modelFor, scoreMap } from '../src/projects/model'
+import { baseEdits, computeScores, modelFor, modelTerms, scoreMap } from '../src/projects/model'
 
 const dir = new URL('../../../public/data/projects/', import.meta.url)
 const json = (file: string) => JSON.parse(readFileSync(new URL(file, dir), 'utf8'))
@@ -20,6 +20,13 @@ it('recalculates each project against the region scores captured from the web pr
     if (!p.lab) continue
     const m = projectBook(p)?.model!
     expect(m, p.slug).toBeDefined()
+    const terms = modelTerms(m, baseEdits)
+    expect(terms.map((t) => t.key)).toEqual(m.factors.map((f) => f.key))
+    for (const t of terms) {
+      expect(t.share).toBeGreaterThanOrEqual(0)
+      expect(t.share).toBeLessThanOrEqual(100)
+      if (!t.effect.usesWeight) expect(t.share).toBe(0)
+    }
     const result = computeScores(m)
     expect(
       result.map((s) => [s.region.id, s.score]),
@@ -113,4 +120,15 @@ it('renders the web palette and leaves low-coverage polygons unranked', () => {
   expect(painted.readings[id(visible[0])].color).toEqual(model.paletteProfile.colors[4])
   expect(painted.legend.at(-1)?.label).toBe('Unranked')
   expect(scoreMap([], fc, 'id', model).legend.map((item) => item.label)).toEqual(['Unranked'])
+})
+
+it('separates the direction and magnitude of weights in the equation editor', () => {
+  const model = modelFor('score-example-low-cost-sensor-deployment-da')!
+  const [published] = modelTerms(model, baseEdits)
+  expect(published).toMatchObject({ weight: 15, share: 15, effect: { raises: 1, usesSign: true } })
+  const edit = (weight: number) => modelTerms(model, { weights: { [published.key]: weight } })
+  expect(edit(-15)[0]).toMatchObject({ share: 15, effect: { raises: -1 } })
+  expect(edit(-48)[0]).toMatchObject({ share: 36, effect: { raises: -1 } })
+  expect(edit(0)[0].share).toBe(0)
+  expect(modelTerms(model, baseEdits)[0]).toEqual(published)
 })

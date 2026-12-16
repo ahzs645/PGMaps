@@ -1,7 +1,7 @@
 import { Button, FieldGroup, Host, RNHostView, ListItem, Row, Spacer, Text } from '@expo/ui'
 import { useState } from 'react'
 import { ScrollView, Text as Caption, View, useWindowDimensions } from 'react-native'
-import { type AtlasModel, format, screen, anchored } from '@pgmaps/atlas/model'
+import { type AtlasModel, format, screen } from '@pgmaps/atlas/model'
 import { useAtlas } from '../../../../standalone/atlas/src/useAtlas'
 import { layoutFor } from '../../../../standalone/atlas/src/layout'
 import { MapArt, Shade } from '../../../../standalone/atlas/src/Art.native'
@@ -80,10 +80,9 @@ export function LinkedAtlas({ model }: { model: AtlasModel }) {
     w: Math.floor((w - gap * (cols - 1)) / cols),
     h: Math.max(1, Math.floor((h - gap * (rows - 1)) / rows) - captionHeight),
   }
-  const { cam, scene, point, control, spot } = useAtlas(frame, model)
+  const { cam, scene, point, control, spot, zoom } = useAtlas(frame, model)
   const tract = model.findTract(point)
   const { x, y } = screen(scene.cam, cam, frame)
-  const zoom = (factor: number) => control.move(anchored(point, spot, cam.zoom * factor, frame))
   const go = (offset: number) => {
     const next = start + offset * capacity
     setFirst(next)
@@ -116,18 +115,20 @@ export function LinkedAtlas({ model }: { model: AtlasModel }) {
             label={fontScale > 1.35 ? '−' : 'Zoom out'}
             modifiers={[buttonLabel('Zoom out')]}
             variant="outlined"
-            onPress={() => zoom(1 / 1.45)}
+            disabled={!zoom.canZoomOut}
+            onPress={zoom.out}
           />
           <Button
             label={fontScale > 1.35 ? '+' : 'Zoom in'}
             modifiers={[buttonLabel('Zoom in')]}
             variant="outlined"
-            onPress={() => zoom(1.45)}
+            disabled={!zoom.canZoomIn}
+            onPress={zoom.in}
           />
         </Row>
       </Host>
       <Caption {...caption} style={{ color: theme.secondaryLabel, textAlign: 'center', marginBottom: 6 }}>
-        {tract ? model.areaLabel + ' ' + tract.name : 'Slide on a map to compare areas'}
+        {(tract ? model.areaLabel + ' ' + tract.name : 'Slide on a map to compare areas') + ' · ' + zoom.label}
       </Caption>
       <View
         onLayout={({ nativeEvent: { layout: l } }) => measure({ w: l.width, h: l.height })}

@@ -27,6 +27,9 @@ import type { Workspace } from '../../maps/useMapWorkspace'
 import { writeExport } from '../../storage/expoStorage'
 
 const emptyTable = resultTable([], [])
+// Once the title identifies the layer, lead with useful per-feature details.
+// Keep the layer available for exports and respect saved column choices.
+const detailsFirst: TableLayout = { hidden: [], first: 'details' }
 const scopes = [
   { value: 'all', label: 'All' },
   { value: 'visible', label: 'Visible' },
@@ -66,7 +69,8 @@ export function useResultTable(w: Workspace, query: string) {
   const sources = useMemo(() => tableSources(table, w.colours), [table, w.colours])
   const selected = sources.find((s) => s.kind === source?.kind && s.label === source.label)
   const currentLayer = selected?.kind === 'layer' ? selected.label : ''
-  const layout = w.tableLayout(currentLayer) ?? allColumns
+  const layout =
+    w.tableLayout(currentLayer) ?? (currentLayer && table.columns[1]?.id === 'layer' ? detailsFirst : allColumns)
   const columns = useMemo(() => displayedColumns(table, layout), [table, layout])
   const searching = !!query.trim()
   const index = useMemo(() => (searching ? resultSearchIndex(table, columns) : undefined), [searching, table, columns])

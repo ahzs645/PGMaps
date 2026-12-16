@@ -56,6 +56,7 @@ export function InventoryActions({
 }: Props) {
   return (
     <div data-map-chrome="" className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-background p-2 text-xs">
+      {children}
       <Button
         size="sm"
         variant={drawing ? 'default' : 'outline'}
@@ -169,7 +170,6 @@ export function InventoryActions({
         <Upload aria-hidden="true" />
         Import reviews
       </FileButton>
-      {children}
     </div>
   )
 }

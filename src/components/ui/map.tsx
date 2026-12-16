@@ -29,13 +29,14 @@ export const Map = forwardRef<MapRef, MapProps>(function Map({ essentials, ...pr
   const content = (
     <ToolkitMap
       {...props}
+      controls={parts && extras ? null : props.controls}
       styles={props.styles ?? (parts ? extras?.streetStyles : undefined)}
       deferResize={props.deferResize ?? resizing}
       theme={props.theme ?? (parts && extras ? extras.mapTheme : theme)}
       ref={ref}
     >
       {props.children}
-      {parts && <MapEssentials {...parts} />}
+      {parts && <MapEssentials {...parts} controls={props.controls} />}
     </ToolkitMap>
   )
   return workspace ? (

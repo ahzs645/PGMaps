@@ -20,10 +20,17 @@ import { useTheme } from './theme'
 type SymbolName = SymbolViewProps['name']
 
 export const mapControlInset = 12
+export const mapControlSize = 48
+export const mapHeader = {
+  top: 4,
+  gap: 8,
+  row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+} as const
 
 const SYMBOLS = {
   search: { ios: 'magnifyingglass', android: 'search' },
   info: { ios: 'info.circle', android: 'info' },
+  loop: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },
   table: { ios: 'tablecells', android: 'table_chart' },
   layers: { ios: 'square.3.layers.3d', android: 'layers' },
   retry: { ios: 'arrow.clockwise', android: 'refresh' },
@@ -47,32 +54,53 @@ function Symbol(props: { name: SymbolName; size?: number; color: SymbolViewProps
   return <SymbolView name={props.name} size={props.size ?? 20} tintColor={props.color} weight="medium" />
 }
 
+/** Explorer and imported maps share the same glass, text and disclosure alignment. */
+export function MapBar({
+  title,
+  subtitle,
+  preview,
+  disclosure,
+  testID,
+}: {
+  title: string
+  subtitle?: string
+  preview?: boolean
+  disclosure: boolean
+  testID?: string
+}) {
+  const theme = useTheme()
+  return (
+    <Glass style={styles.bar} interactive={disclosure}>
+      {preview ? <ActivityIndicator color={theme.tint} /> : <Symbol name={SYMBOLS.pack} size={22} color={theme.tint} />}
+      <View style={styles.barText}>
+        <Text
+          testID={testID}
+          style={[styles.barTitle, { color: theme.label }]}
+          numberOfLines={subtitle || preview ? 1 : 2}
+        >
+          {title}
+        </Text>
+        {subtitle || preview ? (
+          <Text style={[styles.barSub, { color: theme.secondaryLabel }]} numberOfLines={1}>
+            {preview ? 'Updating preview…' : subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {disclosure ? <Symbol name={SYMBOLS.more} size={16} color={theme.secondaryLabel} /> : null}
+    </Glass>
+  )
+}
+
 /** The bar at the top: the selected pack, and the way to packs and basemaps. */
 export function PackBar(props: { title: string; subtitle: string; onPress(): void }) {
   const preview = usePreview()
-  const theme = useTheme()
   return (
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
       accessibilityLabel={`${props.title}. ${props.subtitle}`}
     >
-      <Glass style={styles.bar} interactive>
-        {preview ? (
-          <ActivityIndicator color={theme.tint} />
-        ) : (
-          <Symbol name={SYMBOLS.pack} size={22} color={theme.tint} />
-        )}
-        <View style={styles.barText}>
-          <Text style={[styles.barTitle, { color: theme.label }]} numberOfLines={1}>
-            {props.title}
-          </Text>
-          <Text style={[styles.barSub, { color: theme.secondaryLabel }]} numberOfLines={1}>
-            {preview ? 'Updating preview…' : props.subtitle}
-          </Text>
-        </View>
-        <Symbol name={SYMBOLS.more} size={16} color={theme.secondaryLabel} />
-      </Glass>
+      <MapBar title={props.title} subtitle={props.subtitle} preview={preview} disclosure />
     </Pressable>
   )
 }
@@ -194,10 +222,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    minHeight: 56,
+    minHeight: mapControlSize,
     paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 28,
+    paddingVertical: 3,
+    borderRadius: mapControlSize / 2,
   },
   barText: { flex: 1 },
   barTitle: { fontSize: 16, fontWeight: '600' },
@@ -213,7 +241,13 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontSize: 15, lineHeight: 20 },
   position: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, maxWidth: '100%' },
   positionText: { fontSize: 13, fontVariant: ['tabular-nums'] },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  round: {
+    width: mapControlSize,
+    height: mapControlSize,
+    borderRadius: mapControlSize / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   action: {
     flexDirection: 'row',
     alignItems: 'center',

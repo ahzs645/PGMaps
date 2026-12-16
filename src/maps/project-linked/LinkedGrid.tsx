@@ -21,7 +21,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { LinkedCard } from '../../../standalone/atlas/comparison.js'
 import type { LegendProps } from '../../../standalone/atlas/src/drawing'
 import { layoutFor } from '../../../standalone/atlas/src/layout'
-import { anchored, screen, type AtlasModel, type Point, type Tract } from '../../../standalone/atlas/src/model'
+import { type AtlasModel, type Point, type Tract } from '../../../standalone/atlas/src/model'
 import { useAtlas } from '../../../standalone/atlas/src/useAtlas'
 import { areaPoint } from './linkedAreas'
 
@@ -90,7 +90,7 @@ function Board({
     w: (width - left - pad - gap * (cols - 1)) / cols,
     h: Math.max(50, (height - top - bottom - extra - gap * (rows - 1)) / rows),
   }
-  const { cam, control, scene, spot, point, pinned } = useAtlas(frame, model)
+  const { cam, control, scene, spot, point, pinned, zoom } = useAtlas(frame, model)
   const area = model.findTract(point)
   useEffect(() => {
     onArea(area)
@@ -106,11 +106,6 @@ function Board({
     },
     [control, model.startZoom],
   )
-  function zoom(scale: number) {
-    const a = control.point()
-    const c = control.camera()
-    control.move(anchored(a, screen(a, c, frame), c.zoom * scale, frame))
-  }
   function turn(step: number) {
     const next = (page + step + pages) % pages
     setFirst(next * capacity)
@@ -220,21 +215,19 @@ function Board({
             className="px-2"
             variant="ghost"
             aria-label="Zoom out"
-            disabled={cam.zoom <= 0.65}
-            onClick={() => zoom(0.8)}
+            disabled={!zoom.canZoomOut}
+            onClick={zoom.out}
           >
             <Minus />
           </Button>
-          <span className={width < 410 ? 'sr-only' : 'min-w-10 text-center text-xs tabular-nums'}>
-            {Math.round((cam.zoom * 100) / (model.startZoom ?? 1))}%
-          </span>
+          <span className={width < 410 ? 'sr-only' : 'min-w-10 text-center text-xs tabular-nums'}>{zoom.label}</span>
           <Button
             size="sm"
             className="px-2"
             variant="ghost"
             aria-label="Zoom in"
-            disabled={cam.zoom >= 8}
-            onClick={() => zoom(1.25)}
+            disabled={!zoom.canZoomIn}
+            onClick={zoom.in}
           >
             <Plus />
           </Button>

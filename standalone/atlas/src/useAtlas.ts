@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { bounds, clamp, home, screen, type AtlasModel, world, type Frame, type Camera } from './model'
+import {
+  anchored,
+  atlasZoom,
+  bounds,
+  clamp,
+  home,
+  screen,
+  type AtlasModel,
+  world,
+  type Frame,
+  type Camera,
+} from './model'
 import type { Control } from './gestures'
 
 export function useAtlas(frame: Frame, { startPoint, startZoom = 1, makeScene }: AtlasModel) {
@@ -90,5 +101,19 @@ export function useAtlas(frame: Frame, { startPoint, startZoom = 1, makeScene }:
     }
   }, [base, rendered, cam])
   const scene = useMemo(() => makeScene(rendered, { w, h }), [rendered, w, h, makeScene])
-  return { ...state, control, scene, spot: screen(point, cam, frame) }
+  // Read the live camera on every press. Two taps can arrive before
+  // the next rendered frame, and both must keep the selected point fixed.
+  function step(factor: number) {
+    const a = control.point()
+    const c = control.camera()
+    control.move(anchored(a, screen(a, c, frame), c.zoom * factor, frame))
+  }
+  const zoom = {
+    label: Math.round((cam.zoom * 100) / startZoom) + '%',
+    canZoomOut: cam.zoom > atlasZoom.min,
+    canZoomIn: cam.zoom < atlasZoom.max,
+    out: () => step(1 / atlasZoom.step),
+    in: () => step(atlasZoom.step),
+  }
+  return { ...state, control, scene, zoom, spot: screen(point, cam, frame) }
 }

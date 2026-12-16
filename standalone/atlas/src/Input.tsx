@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, type KeyboardEvent } from 'react'
 import { gestures, type InputProps } from './gestures'
-import { anchored, clamp, world, screen, type Point } from './model'
+import { anchored, atlasZoom, clamp, world, screen, type Point } from './model'
 
 export default memo(function Input({ control, label }: InputProps) {
   const el = useRef<HTMLDivElement>(null)
@@ -80,10 +80,10 @@ export default memo(function Input({ control, label }: InputProps) {
         break
       case '+':
       case '=':
-        move(anchored(a, p, cam.zoom * 1.25, frame))
+        move(anchored(a, p, cam.zoom * atlasZoom.step, frame))
         break
       case '-':
-        move(anchored(a, p, cam.zoom / 1.25, frame))
+        move(anchored(a, p, cam.zoom / atlasZoom.step, frame))
         break
       case 'Enter':
       case ' ':

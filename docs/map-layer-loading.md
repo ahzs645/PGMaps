@@ -195,6 +195,78 @@ Rules for a run:
 
 ## What was measured
 
+### Mini map hiking loops, 15 December 2026
+
+The BC Trailforks archive at Cranbrook Hill was measured in Chromium with
+SwiftShader. A drag, zoom in and zoom out at zoom 14 before the preview
+captured 240 / 64 / 82 frames. After planning a 3 km loop from the same
+centre and fitting it, the three gestures captured 181 / 35 / 45 frames.
+Both runs had zero missing-layer frames, zero entirely blank gesture frames
+and zero CARTO requests during the gestures. These counts measure presence.
+The cameras differ after fitting the loop, and software timings do not
+represent device performance.
+
+Run `measure.mjs` on `/mini-maps` with a local `PGMAPS_MINI_APP_ZIP`,
+`--center -122.82108,53.88722 --zoom 14 --layer-prefix mini-app- --host cartocdn`.
+Use `scripts/map-loading/setups/mini-apps.mjs` for the baseline and
+`scripts/map-loading/setups/mini-loop.mjs` for the overlay.
+
+Repeating the same 3 km preview before and after adding loop choices and
+section exclusions recorded 236 / 44 / 64 and 164 / 24 / 36 frames for
+drag, zoom in and zoom out. Both runs had zero missing-layer frames,
+zero entirely empty gesture frames and zero CARTO requests during gestures.
+The comparison bar changes the available map height. These SwiftShader
+runs check rendering continuity only.
+
+With the same 3 km target, the baseline recorded 200 / 49 / 76 frames
+for drag, zoom in and zoom out. Requiring a stretch outside the first
+suggestion with `PGMAPS_LOOP_VIA=-122.82962009310722,53.88391007948067`
+recorded 235 / 50 / 71 frames, including the extra required-trail layer.
+Both runs had zero missing-layer frames, zero entirely empty gesture
+frames and zero CARTO requests during gestures.
+
+Repeating the required-trail run with `PGMAPS_LOOP_ADJUST=1` changed the
+target from 3 to 4 km. The setup checked that the route geometry changed
+and the required stretch remained selected before measuring. Drag, zoom
+in and zoom out recorded 206 / 46 / 64 frames, again with no missing
+layers, entirely empty gesture frames or CARTO requests during gestures.
+
+With the trail list folded into a single row, the same adjusted route
+recorded 215 / 37 / 94 frames. Neither run lost a layer, showed an empty
+gesture frame or requested CARTO during a gesture. On the iPhone 17
+simulator a pan and pinch in Field carried back to Explore with the same
+Trailforks loop. Switching to the OSM package also kept its zoom in Field.
+
+One search returns at most three choices. The plan retains its local graph
+so switching routes, editing sections and undoing edits need no new tile
+or location reads. Taps select the nearest eligible section within
+18 screen points, capped at 70 m. An orange line previews the stretch
+between junctions or name changes. **Include trail** requires every edge
+in that stretch before ranking routes and shows it in teal. **Exclude
+section** blocks a stretch on the suggested route in both directions and
+marks it with a dashed red line. A new start mode or set of hiking layers
+resets the plan. Changing distance or time keeps the graph, initial
+location and edit history. The prior preview remains visible until the
+target settles for 220 ms. If nothing matches, the choices remain visible
+and the next target change retries automatically. Undo changes trail
+choices at the current target.
+
+The button reads local vector tiles at zoom 13 clamped to the archive,
+up to 5 × 5 tiles, 2 MiB per decoded tile and 8 MiB total, 12,000 features
+and 60,000 vertices. The initial target's tiles load first, followed by
+the rest of the window for the maximum target. If the outer tiles exceed
+the budget the original window is used for this plan. The graph
+considers up to 12 nearby starts within
+250 m. Unclipped trail ends can join a line within 4 m. It limits endpoint
+search work to 600,000 grid and candidate checks and route exploration to
+48,000 visits and 100 edges per path. The first three suggestions come
+from distinct circuits within 30% of the requested distance. A shared
+approach can account for up to 30% of the total walk. Each preview uses
+the same local path across pans, zooms and changes of rating palette.
+The calculation uses the package snapshot. It cannot verify trail access,
+determine whether a junction is grade-separated or guarantee that a
+suitable circuit will be found.
+
 ### Mini map ZIPs, 14 December 2026
 
 `/mini-maps` reads the vector tiles in a validated PGMaps ZIP from the local
@@ -330,7 +402,7 @@ between trails, so the zoom-in sample alone cannot establish coverage.
 Rated and terrain strokes interpolate through 0.65, 0.9, 1.35, 1.9 and 2.3 px
 at zooms 5, 9, 12, 15 and 18. Opacity rises from 65% at zoom 5 through 90%
 at zoom 10 to full opacity at zoom 12. A black source line has a light edge.
-The selection is 3 px wider than a trail. Changing **Use hiking estimates**
+The selection is 3 px wider than a trail. Choosing **Hiking estimates** from **Trail colours**
 updates the paint and legend in place, keeping the same local vector source.
 
 ### Mini map selection and parking, 14 December 2026

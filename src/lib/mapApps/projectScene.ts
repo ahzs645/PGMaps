@@ -19,7 +19,7 @@ export type LayerDefinition = ProjectStoryLayerDef & {
   restrict?: { key: string; values: (string | number)[] }
 }
 export type SceneLayer = ResolvedLayer & { layer: LayerDefinition }
-export type ViewChoice = { label: string; ids: string[]; camera?: Chapter['camera'] }
+export type ViewChoice = { label: string; ids: string[]; camera?: Chapter['camera']; cameraFit?: 'off' }
 export type SceneBook = {
   layers: { id: string; label: string }[]
   workspace: {
@@ -87,7 +87,9 @@ export function sceneChoices(scene: Chapter): ViewChoice[] {
 export function sceneCamera(book: SceneBook, scene: Chapter, view: ViewChoice, width: number, height: number) {
   const c = view.camera ?? scene.camera ?? book.workspace.map
   if (!c || !Array.isArray(c.center)) return
-  const offset = book.workspace.options?.cameraFit === 'off' ? 0 : paneZoomOffset({ width, height })
+  // A detail view can specify a local scale even when its chapter overview fits the pane.
+  const fixed = book.workspace.options?.cameraFit === 'off' || view.cameraFit === 'off'
+  const offset = fixed ? 0 : paneZoomOffset({ width, height })
   const target = { lng: c.center[0], lat: c.center[1], z: Math.max(0, c.zoom + offset) }
   return validCamera(target) ? target : undefined
 }

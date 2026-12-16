@@ -3,6 +3,7 @@ import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'rea
 import type { MiniAppLayer, MiniAppManifest } from '@/lib/mapApps/miniApp'
 import { miniMapRowColour } from '@/lib/mapApps/miniMapStyle'
 import {
+  miniMapDistance,
   miniMapDifficulty,
   miniMapProfile,
   miniMapSearchRow,
@@ -35,9 +36,9 @@ type Index = MiniMapRow[] | 'missing' | 'failed'
 const empty: MiniMapRow[] = []
 const columns: DisplayedColumns = [
   { index: 0, id: 'name', label: 'Name', width: 152 },
+  { index: 2, id: 'length', label: 'Distance', width: 82, numeric: true },
+  { index: 3, id: 'difficulty', label: 'Difficulty', width: 100 },
   { index: 1, id: 'layer', label: 'Layer', width: 134 },
-  { index: 2, id: 'length', label: 'Length (m)', width: 100, numeric: true },
-  { index: 3, id: 'difficulty', label: 'Difficulty', width: 230 },
   { index: 4, id: 'region', label: 'Region', width: 160 },
   { index: 5, id: 'activities', label: 'Activities', width: 200 },
   { index: 6, id: 'source', label: 'Source', width: 175 },
@@ -62,19 +63,35 @@ class GridRow implements ResultRow {
   get place() {
     return { title: miniMapRowTitle(this.record, this.manifest), layer: this.layer.label, detail: [] }
   }
-  get cells() {
+  // Sorting visits every record. Compute only the requested key for those
+  // rows, leaving profile and rating formatting to the visible cells.
+  value(index: number) {
     const r = this.record
-    return [
-      this.place.title,
-      this.layer.label,
-      r.trail?.distance || r.lengthM || null,
-      miniMapDifficulty(r, this.sourceRatings) || null,
-      r.region || null,
-      r.activities || null,
-      r.source || null,
-      r.quality || null,
-      miniMapProfile(r) || null,
-    ]
+    switch (index) {
+      case 0:
+        return miniMapRowTitle(r, this.manifest)
+      case 1:
+        return this.layer.label
+      case 2:
+        return r.trail?.distance || r.lengthM || null
+      case 3:
+        return miniMapDifficulty(r, this.sourceRatings) || null
+      case 4:
+        return r.region || null
+      case 5:
+        return r.activities || null
+      case 6:
+        return r.source || null
+      case 7:
+        return r.quality || null
+      case 8:
+        return miniMapProfile(r) || null
+      default:
+        return null
+    }
+  }
+  get cells() {
+    return Array.from({ length: profileColumns.length }, (_, index) => this.value(index))
   }
 }
 
@@ -140,6 +157,7 @@ function IndexSheet({
   const [visible, show] = useState(true)
   const pending = useRef<MiniMapRow | undefined>(undefined)
   const [sort, setSort] = useState<ResultSort>()
+  const jump = useRef<(index: number) => void>(null)
   const [layerId, chooseLayer] = useState<string>()
   const anchor = useRef({ row: 0, field: 1 })
   const input = useSheetSearch('')
@@ -147,7 +165,24 @@ function IndexSheet({
   const query = useDeferredValue(text.trim())
   const table = mode === 'table'
   const indexed = Array.isArray(index)
-  const hasProfiles = useMemo(() => Array.isArray(index) && index.some((row) => row.trail?.profile), [index])
+  const fields = useMemo(() => {
+    if (!table || !Array.isArray(index)) return columns
+    // Build the field menu once per scope, independent of the current query.
+    // In particular, parking has no trail difficulty or length.
+    const records = layerId ? index.filter((row) => row.layer === layerId) : index
+    const present = [
+      true,
+      !layerId && manifest.layers.length > 1,
+      records.some((r) => r.trail?.distance || r.lengthM),
+      records.some((r) => r.difficulty || r.trail?.route || r.trail?.profile),
+      records.some((r) => r.region),
+      records.some((r) => r.activities),
+      records.some((r) => r.source),
+      records.some((r) => r.quality),
+      records.some((r) => r.trail?.profile),
+    ]
+    return profileColumns.filter((column) => present[column.index])
+  }, [table, index, layerId, manifest])
   const matches = useMemo(() => {
     if (!Array.isArray(index)) return empty
     if (query) return searchMiniMap(index, query, sourceRatings)
@@ -157,6 +192,8 @@ function IndexSheet({
   const sources = useMemo<Array<TableSource & { id: string }>>(() => {
     if (!table) return []
     const counts = new Map<string, number>()
+    // Even zero-result layers stay selectable while filtering.
+    for (const { id } of manifest.layers) if (query || !hidden.includes(id) || id === layerId) counts.set(id, 0)
     for (const row of matches) counts.set(row.layer, (counts.get(row.layer) ?? 0) + 1)
     return manifest.layers.flatMap((layer) =>
       counts.has(layer.id)
@@ -172,15 +209,15 @@ function IndexSheet({
           ]
         : [],
     )
-  }, [table, matches, manifest])
+  }, [table, matches, manifest, hidden, layerId, query])
   const selected = sources.find((s) => s.id === layerId)
   const rows = useMemo(() => {
     if (!table) return []
-    const records = selected ? matches.filter((row) => row.layer === selected.id) : matches
+    const records = layerId ? matches.filter((row) => row.layer === layerId) : matches
     return records.map((record) => new GridRow(record, layers.get(record.layer)!, manifest, sourceRatings))
-  }, [table, selected, matches, layers, manifest, sourceRatings])
+  }, [table, layerId, matches, layers, manifest, sourceRatings])
   const ordered = useMemo(
-    () => (sort ? orderRows(rows, (r) => r.cells[sort.index] ?? null, sort.direction) : rows),
+    () => (sort ? orderRows(rows, (r) => r.value(sort.index), sort.direction) : rows),
     [rows, sort],
   )
 
@@ -189,6 +226,8 @@ function IndexSheet({
     show(false)
   }
   function select(source?: TableSource) {
+    anchor.current = { row: 0, field: 1 }
+    jump.current?.(fields[1]?.index ?? 0)
     chooseLayer(sources.find((s) => s === source)?.id)
     setSort(undefined)
   }
@@ -209,6 +248,14 @@ function IndexSheet({
       title={table ? 'Map table' : 'Search this map'}
       full={!table}
       ownsScroll={table}
+      menu={
+        table && indexed && fields.length > 1
+          ? {
+              label: 'Table fields',
+              items: fields.slice(1).map(({ index, label }) => ({ label, onPress: () => jump.current?.(index) })),
+            }
+          : undefined
+      }
       onClose={() => show(false)}
       onDismiss={() => done(pending.current)}
       search={
@@ -217,19 +264,22 @@ function IndexSheet({
               value: input,
               prompt: table ? 'Search table' : 'Search all layers',
               hasText: !!text,
-              onChange: (value) => {
-                chooseLayer(undefined)
-                filter(value)
-              },
+              onChange: filter,
             }
           : undefined
       }
       titleContent={
         table && indexed ? (
           <TableSources
-            options={sources}
+            options={manifest.layers.length === 1 ? [] : sources}
             selected={selected}
-            title={query || !hidden.length ? 'All layers' : 'Shown layers'}
+            title={
+              manifest.layers.length === 1
+                ? manifest.layers[0].label
+                : query || !hidden.length
+                  ? 'All layers'
+                  : 'Shown layers'
+            }
             status={rows.length.toLocaleString() + (rows.length === 1 ? ' record' : ' records')}
             total={matches.length}
             onScope={() => {}}
@@ -241,7 +291,9 @@ function IndexSheet({
       {table ? (
         <ResultGrid
           rows={ordered}
-          columns={hasProfiles ? profileColumns : columns}
+          columns={fields}
+          jumpToField={jump}
+          formatValue={(id, value) => (id === 'length' ? miniMapDistance({ lengthM: value }) : value)}
           sort={sort}
           onSort={setSort}
           anchor={anchor}

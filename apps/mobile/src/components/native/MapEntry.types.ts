@@ -10,7 +10,7 @@ export interface MapEntryProps {
     label: string
     selected?: boolean
     destructive?: boolean
-    icon?: 'open' | 'download' | 'offline' | 'manage' | 'line' | 'polygon' | 'settings' | 'remove'
+    icon?: 'open' | 'download' | 'offline' | 'manage' | 'line' | 'polygon' | 'settings' | 'remove' | 'star' | 'starred'
     onPress(): void
   }[]
 }

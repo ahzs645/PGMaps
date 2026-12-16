@@ -12,6 +12,7 @@ export function useInbox(
   const [queue, setQueue] = useState<Incoming[]>([])
   const [launch, setLaunch] = useState<'pending' | 'linked' | 'home'>('pending')
   const running = useRef(false)
+  const handledLaunch = useRef(false)
   const add = useCallback((request: Incoming) => setQueue((q) => enqueue(q, request)), [])
   useEffect(() => {
     let active = true
@@ -24,7 +25,13 @@ export function useInbox(
     }
     const sub = Linking.addEventListener('url', (e) => receive(e.url))
     void Linking.getInitialURL()
-      .then(receive)
+      .then((url) => {
+        // Fast Refresh can reinstall the listener while a project is still
+        // open. Replaying its launch link would queue a second sheet.
+        if (!active || handledLaunch.current) return
+        handledLaunch.current = true
+        receive(url)
+      })
       .catch(() => {})
       .finally(() => {
         if (active) setLaunch((previous) => (previous === 'pending' ? 'home' : previous))

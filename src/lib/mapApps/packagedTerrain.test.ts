@@ -2,7 +2,14 @@ import { createExpression } from '@maplibre/maplibre-gl-style-spec'
 import { describe, expect, it } from 'vitest'
 import { miniAppFeature, miniAppLegend, miniAppPaint, parseMiniAppManifest } from './miniApp'
 import { indexReader, miniMapDifficulty, parseMiniMapIndex, searchMiniMap } from './miniMapIndex'
-import { canChooseRatings, darkTrailEdge, miniMapLineLabel, miniMapRowColour, trailWidth } from './miniMapStyle'
+import {
+  canChooseRatings,
+  darkTrailEdge,
+  miniMapLineLabel,
+  miniMapRowColour,
+  trailLegend,
+  trailWidth,
+} from './miniMapStyle'
 import { hikingLimits, hikingRating, hikingScale, parseTrailDetails, trailHit, trailSummary } from './trailDetails'
 import { terrainInfoFor, terrainTarget } from './trailTerrain'
 
@@ -33,6 +40,41 @@ const line =
   ]) + '\n'
 
 describe('Packaged terrain', () => {
+  it('matches visible line colours for legacy IDs, missing elevation, fallback ratings and hidden layers', () => {
+    const easy = { label: 'Easy', color: '#46B414' }
+    const unknown = { label: 'Unknown', color: '#FF0000' }
+    const parsed = parseMiniAppManifest({
+      ...manifest,
+      layers: [
+        {
+          id: 'legacy',
+          geometry: 'line',
+          label: 'Older',
+          color: '#123456',
+          count: 3,
+          visible: true,
+          palette: [easy, unknown],
+        },
+        { ...paths, palette: [easy] },
+      ],
+    })
+    const groups = new Map([['legacy', new Map([[hikingScale[3].color, [1]]])]])
+    const key = trailLegend(parsed, groups, false, ['paths'])
+    expect(key.layerIds).toEqual(['legacy'])
+    expect(
+      key.inView([
+        { id: '1', properties: { layer_id: 'legacy', difficulty: 'Easy' } },
+        { id: 2, properties: { layer_id: 'legacy', difficulty: 'Easy' } },
+        { id: 3, properties: { layer_id: 'legacy', difficulty: 'Unlisted' } },
+        { id: 4, sourceLayer: 'paths', properties: { hike_m2: 100 } },
+      ]),
+    ).toEqual([
+      { title: 'Hiking estimates', items: [hikingScale[3]] },
+      { title: 'Source ratings', items: [easy, unknown] },
+    ])
+    expect(key.inView([])).toEqual([])
+  })
+
   it('restores the old BC source colours and keeps estimates selectable across all presentations', async () => {
     const legacy = {
       ...manifest,
@@ -42,6 +84,29 @@ describe('Packaged terrain', () => {
     const parsed = parseMiniAppManifest(legacy)
     const layer = parsed.layers[0]
     expect(canChooseRatings(parsed)).toBe(true)
+    const ratings = trailLegend(parsed, undefined, true)
+    expect(ratings.single).toBe('offline')
+    expect(ratings.inView([])).toEqual([])
+    const lines = [
+      { properties: { layer_id: 'offline', difficulty: 'Intermediate', hike_m2: hikingLimits[0] } },
+      { sourceLayer: 'offline', properties: { difficulty: 'Easy', hike_m2: 0 } },
+    ]
+    expect(ratings.inView([...lines, lines[0]])).toEqual([
+      {
+        title: 'Source ratings',
+        items: [
+          { label: 'Easy', color: '#46B414' },
+          { label: 'Intermediate', color: '#148CF0' },
+        ],
+      },
+    ])
+    expect(trailLegend(parsed, undefined, false).inView(lines)).toEqual([
+      { title: 'Hiking estimates', items: hikingScale.slice(0, 2) },
+    ])
+    expect(trailLegend(parsed, undefined, false, ['offline']).inView(lines)).toEqual([])
+    expect(
+      trailLegend({ ...parsed, layers: [layer, { ...layer, id: 'routes' }] }, undefined, true).single,
+    ).toBeUndefined()
     expect(miniAppLegend(parsed, [], true)[0].swatches).toHaveLength(14)
     expect(miniAppLegend(parsed, [], false)[0].swatches).toEqual(hikingScale)
     expect(parseMiniAppManifest({ ...legacy, id: 'unrelated' }).layers[0].palette).toEqual(legacy.layers[0].palette)

@@ -166,7 +166,7 @@ export function NetworkAvailabilitySources({
             <article key={dataset.id} className="rounded border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">{dataset.title}</div>
+                  <div className="text-sm font-medium text-foreground">{dataset.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {dataset.source} | {dataset.geometry} | {dataset.formats.join(', ')}
                   </div>

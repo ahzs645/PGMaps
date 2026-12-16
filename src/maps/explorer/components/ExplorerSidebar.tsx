@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Download, NotebookPen } from 'lucide-react'
+import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
 import { AppSelect } from '@/components/ui/select'
 import {
   FilterChipGroup,
@@ -107,9 +108,6 @@ export function ExplorerSidebar({
   // A dataset that failed beside others that loaded must not hide their rows.
   const listError = !loading && items.length === 0 && errors.length > 0 ? errors.join(' ') : null
 
-  const exportButtonClass =
-    'inline-flex items-center justify-center rounded border border-input text-muted-foreground transition-colors hover:text-foreground touch:min-h-10 touch:min-w-10'
-
   return (
     <MapSidebarShell
       className={cn('w-full', className)}
@@ -155,14 +153,21 @@ export function ExplorerSidebar({
       {/* Datasets */}
       <SidebarSection
         title="Datasets"
+        subtitle={`${datasetSet.size} of ${datasetStats.length} active`}
         actions={<SelectAllActions onAll={onSelectAllDatasets} onNone={onClearDatasets} />}
       >
-        <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+        {/* Fit five complete rows (3rem plus borders) and four gaps. */}
+        <div
+          role="group"
+          aria-label="Dataset filters"
+          className="max-h-[calc(16rem+10px)] snap-y space-y-1 overflow-y-auto pr-1"
+        >
           {datasetStats.map((stat) => {
             const active = datasetSet.has(stat.dataset.id)
             return (
               <ToggleRow
                 key={stat.dataset.id}
+                className="snap-start"
                 active={active}
                 tone="cyan"
                 onClick={() => onToggleDataset(stat.dataset.id)}
@@ -184,32 +189,24 @@ export function ExplorerSidebar({
         </div>
       </SidebarSection>
 
-      {/* Temporal, spatial, export */}
       <SidebarSection className="space-y-2">
-        {/* Temporal filter */}
-        <div className="flex items-center gap-2 text-xs">
-          <label className="text-muted-foreground whitespace-nowrap">Date range:</label>
-          <input
-            type="date"
-            value={dateRange.from}
-            onChange={(e) => onDateRangeChange({ ...dateRange, from: e.target.value })}
-            aria-label="From date"
-            className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-cyan-500 touch:h-10"
-          />
-          <span className="text-muted-foreground">to</span>
-          <input
-            type="date"
-            value={dateRange.to}
-            onChange={(e) => onDateRangeChange({ ...dateRange, to: e.target.value })}
-            aria-label="To date"
-            className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-cyan-500 touch:h-10"
-          />
-          {(dateRange.from || dateRange.to) && (
-            <TextButton tone="muted" onClick={() => onDateRangeChange({ from: '', to: '' })}>
-              Clear
-            </TextButton>
-          )}
+        <div className="flex flex-wrap gap-2">
+          {(['from', 'to'] as const).map((key) => (
+            <FormField key={key} label={key === 'from' ? 'From date' : 'To date'} className="grow basis-40 md:basis-32">
+              <input
+                type="date"
+                value={dateRange[key]}
+                onChange={(e) => onDateRangeChange({ ...dateRange, [key]: e.target.value })}
+                className={cn(FORM_INPUT_CLASS, 'md:text-xs touch:min-h-10')}
+              />
+            </FormField>
+          ))}
         </div>
+        {(dateRange.from || dateRange.to) && (
+          <TextButton tone="muted" onClick={() => onDateRangeChange({ from: '', to: '' })}>
+            Clear dates
+          </TextButton>
+        )}
 
         {/* Spatial filter indicator */}
         {spatialFilter && (
@@ -221,32 +218,7 @@ export function ExplorerSidebar({
           </div>
         )}
 
-        {/* Export + relevance info */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="line-clamp-2 min-w-0 text-xs text-muted-foreground" title={RELEVANCE_DESCRIPTION}>
-            {RELEVANCE_DESCRIPTION}
-          </div>
-          <div className="flex shrink-0 gap-1">
-            <button
-              type="button"
-              onClick={() => onExport('csv')}
-              title="Export CSV"
-              aria-label="Export CSV"
-              className={cn(exportButtonClass, 'p-1.5')}
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onExport('geojson')}
-              title="Export GeoJSON"
-              aria-label="Export GeoJSON"
-              className={cn(exportButtonClass, 'px-1.5 py-1 text-xs font-medium')}
-            >
-              .geo
-            </button>
-          </div>
-        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">{RELEVANCE_DESCRIPTION}</p>
       </SidebarSection>
 
       {/* Search and sort stay reachable while the list scrolls. */}
@@ -263,6 +235,28 @@ export function ExplorerSidebar({
             className="focus:ring-cyan-500"
           />
         }
+        controls={
+          <div className="flex flex-wrap gap-1">
+            {(['csv', 'geojson'] as const).map((format) => {
+              const label = format === 'csv' ? 'CSV' : 'GeoJSON'
+              return (
+                <Button
+                  key={format}
+                  type="button"
+                  size="field"
+                  variant="outline"
+                  className="gap-1 px-1.5 touch:min-h-10 [&_svg]:size-3.5"
+                  onClick={() => onExport(format)}
+                  aria-label={`Export ${label}`}
+                  title={`Export ${label}`}
+                >
+                  <Download />
+                  {label}
+                </Button>
+              )
+            })}
+          </div>
+        }
         sort={
           <AppSelect
             value={sortMode}
@@ -271,7 +265,7 @@ export function ExplorerSidebar({
               { value: 'relevance', label: 'Relevance' },
               { value: 'name', label: 'Name' },
             ]}
-            className="w-32"
+            className="w-28"
             triggerAriaLabel="Sort explorer items"
             triggerClassName="h-8 rounded text-xs focus:ring-2 focus:ring-cyan-500 touch:h-10"
           />

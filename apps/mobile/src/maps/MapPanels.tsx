@@ -336,7 +336,10 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
       sideWidth={w.presentation.sideWidth}
       peek={reader?.peek}
       reader={reader ? (w.selected?.facts?.story ? 'story' : 'project') : undefined}
-      compactHeader={w.panel === 'tool' && w.tool?.id === 'food-spinner'}
+      compactHeader={
+        w.panel === 'tool' &&
+        (w.tool?.id === 'food-spinner' || !!(reader && !w.selected?.facts?.story && !w.projectFrame?.explorer))
+      }
       expanded={
         reader ? reader.mode === 'full' : w.panel === 'legend' ? legendExpanded : !!table && w.presentation.expanded
       }
@@ -355,14 +358,16 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
         w.panel === 'search'
           ? placesPage.search
           : w.panel === 'table'
-            ? { value: tableSearch, prompt: 'Search table', onChange: filterTable }
+            ? { value: tableSearch, prompt: 'Search table', hasText: !!tableQuery, onChange: filterTable }
             : w.panel === 'results' && (!w.offline || w.offline.records > 0) && searchable(w.app)
               ? {
                   value: resultsSearch,
                   prompt: 'Search names and details',
                   onChange: w.setQuery,
                 }
-              : undefined
+              : reader && w.panel === 'tool' && !reader.minimized
+                ? w.projectFrame?.search
+                : undefined
       }
       menu={table?.menu}
       titleContent={table?.titleContent}

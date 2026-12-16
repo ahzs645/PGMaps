@@ -1,11 +1,12 @@
-import { FieldGroup, ListItem, Row, Text } from '@expo/ui'
+import { Column, FieldGroup, ListItem, Row, Text } from '@expo/ui'
 import { ProjectResources, OnlineProject } from '../projects/ProjectResources'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { exampleCatalogue } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { ChapterReader } from '../projects/ChapterReader'
 import { FlexibleRow } from '../components/native/FlexibleRow'
 import { ChapterStep } from '../components/native/ChapterStep'
 import { chapterPosition } from '../projects/reading'
+import { Supporting } from '../components/native/Supporting'
 import { BareRow } from '../components/native/BareRow'
 import { Alert, Linking } from 'react-native'
 import type { StoryChapter } from '@/lib/mapApps/insights'
@@ -15,35 +16,42 @@ import { storedMap } from '../projects/archive'
 import { DownloadedScene } from '../projects/DownloadedScene'
 import { SaveProject, SceneControls } from '../projects/SceneControls'
 import { SeriesChart } from '../widgets/SeriesChart'
-import { readProject, readingLines } from './story'
+import { readPublishedProject, readingLines } from './story'
 import type { ToolProps } from './registry'
 
 function ProjectText({ scenes, index }: { scenes: StoryChapter[]; index: number }) {
   const [reading, setReading] = useState<number>()
   const current = reading ?? index
   return (
-    <FieldGroup.Section>
-      <ListItem testID="project-text" onPress={() => setReading(reading === undefined ? index : undefined)}>
-        {reading === undefined ? 'Read project text' : 'Hide project text'}
-      </ListItem>
-      {reading !== undefined && scenes.length > 1 ? (
-        <Menu
-          title="Read section"
-          options={scenes.map((s, i) => i + 1 + ' · ' + s.label)}
-          value={current}
-          onChange={setReading}
-        />
-      ) : null}
-      {reading !== undefined && scenes[current]
-        ? readingLines(scenes[current]).map((line, i) => (
-            <BareRow key={current + '-' + i}>
-              <Text textStyle={line === scenes[current].title ? { fontWeight: '600', fontSize: 20 } : undefined}>
+    <>
+      <FieldGroup.Section>
+        <ListItem testID="project-text" onPress={() => setReading(reading === undefined ? index : undefined)}>
+          {reading === undefined ? 'Read project text' : 'Hide project text'}
+        </ListItem>
+        {reading !== undefined && scenes.length > 1 ? (
+          <Menu
+            title="Read section"
+            options={scenes.map((s, i) => i + 1 + ' · ' + s.label)}
+            value={current}
+            onChange={setReading}
+          />
+        ) : null}
+      </FieldGroup.Section>
+      {reading !== undefined && scenes[current] ? (
+        <FieldGroup.Section>
+          <Column spacing={10}>
+            {readingLines(scenes[current]).map((line, i) => (
+              <Text
+                key={current + '-' + i}
+                textStyle={line === scenes[current].title ? { fontWeight: '600', fontSize: 20 } : undefined}
+              >
                 {line}
               </Text>
-            </BareRow>
-          ))
-        : null}
-    </FieldGroup.Section>
+            ))}
+          </Column>
+        </FieldGroup.Section>
+      ) : null}
+    </>
   )
 }
 const story = (p: Place) => !!(p.facts?.story || p.facts?.guide)
@@ -58,7 +66,18 @@ export function Stories(props: ToolProps) {
   const [web, setWeb] = useState<string>()
   const online = !!p?.project && web === p.project && !props.downloaded
   const index = reader?.chapter ?? saved?.chapter ?? 0
-  const { value, status } = useRead(props.downloaded ? undefined : p, readProject)
+  // A refreshed catalogue creates new Place objects, even for the same revision.
+  const project = p?.project
+  const storyFile = p?.facts?.story
+  const { file, kind, revision } = p?.facts?.guide ?? {}
+  const request = useMemo(
+    () =>
+      project
+        ? { project, facts: { story: storyFile, guide: file && kind ? { file, kind, revision } : undefined } }
+        : undefined,
+    [project, storyFile, file, kind, revision],
+  )
+  const { value, status } = useRead(props.downloaded ? undefined : request, readPublishedProject)
   const scenes = props.downloaded ? p?.facts?.chapters : value?.scenes
   const preferred = value?.book
     ? chapterPosition(value.book, index)
@@ -80,6 +99,7 @@ export function Stories(props: ToolProps) {
   const layout = value?.book?.workspace.options?.layout
   const overview =
     index === 0 && value?.book?.model ? exampleCatalogue.find((item) => item.slug === p.project) : undefined
+  const preset = index === 0 ? value?.presetOverview : undefined
   const narrative = !!p.facts?.story
   const explorer = value?.book?.explorer ?? saved?.frame.explorer
   const compact = narrative && !!reader.peek?.selected
@@ -103,7 +123,7 @@ export function Stories(props: ToolProps) {
     ) : null
   const navigation =
     narrative && scenes && scenes.length > 1 ? (
-      <BareRow>
+      <BareRow inCard>
         <FlexibleRow
           trailing={
             <Row alignment="center">
@@ -132,72 +152,85 @@ export function Stories(props: ToolProps) {
         </FieldGroup.Section>
       ) : null}
       {!online && !reader.minimized && !explorer && scenes && scene ? (
-        <FieldGroup.Section>
-          {navAbove ? navigation : null}
-          {!narrative && scenes.length > 1 ? (
-            <Menu title="Project section" options={scenes.map((s) => s.label)} value={index} onChange={setIndex} />
-          ) : null}
-          {narrative ? (
-            <BareRow>
-              <ChapterReader
-                key={p.project}
-                chapters={scenes}
-                index={index}
-                go={setIndex}
-                headline={reader.headline}
-                sheetHeight={reader.sheetHeight}
-                measureHeadline={reader.measureHeadline}
-                mode={compact ? 'peek' : reader.mode === 'full' ? 'full' : 'half'}
-                continuous={
-                  layout === 'scrolly' ||
-                  (layout === 'sidecar' && value?.book?.workspace.options?.sidecarVariant !== 'slideshow')
-                }
-              />
-            </BareRow>
-          ) : overview || scene.title !== p.title ? (
-            <BareRow>
-              {scene.kicker && scene.kicker !== scene.title ? <Text>{scene.kicker}</Text> : null}
-              <Text textStyle={{ fontSize: 20, fontWeight: '600' }}>{overview?.example.question ?? scene.title}</Text>
-            </BareRow>
-          ) : null}
-          {!navAbove ? navigation : null}
-          {!textOnly && value?.book?.views && !value.book.model && weights?.length ? (
-            <Text textStyle={{ fontWeight: '600' }}>
-              Study area · Choose a source measure below. The calculated score is available in Index Lab.
-            </Text>
-          ) : null}
-          {!narrative ? (
-            <>
-              <BareRow>
-                <Text>
-                  {overview
-                    ? textOnly
-                      ? overview.boundary + ' · ' + overview.sources.join(' · ')
-                      : overview.example.description
-                    : scene.text}
-                </Text>
-              </BareRow>
-              {scene.paragraphs?.map((text, i) => (
-                <BareRow key={i}>
-                  <Text>{text}</Text>
+        <>
+          <FieldGroup.Section>
+            {narrative ? (
+              <>
+                {navAbove ? navigation : null}
+                <BareRow inCard>
+                  <ChapterReader
+                    key={p.project}
+                    chapters={scenes}
+                    index={index}
+                    go={setIndex}
+                    headline={reader.headline}
+                    sheetHeight={reader.sheetHeight}
+                    measureHeadline={reader.measureHeadline}
+                    mode={compact ? 'peek' : reader.mode === 'full' ? 'full' : 'half'}
+                    continuous={
+                      layout === 'scrolly' ||
+                      (layout === 'sidecar' && value?.book?.workspace.options?.sidecarVariant !== 'slideshow')
+                    }
+                  />
                 </BareRow>
-              ))}
-              {scene.callout ? (
-                <BareRow>
-                  <Text textStyle={{ fontWeight: '600' }}>{scene.callout}</Text>
-                </BareRow>
-              ) : null}
-            </>
-          ) : null}
-          {!overview && !compact && scene.focus && (!scene.camera || !props.hasBasemap) ? (
-            <Text>{scene.focus}</Text>
-          ) : null}
+                {!navAbove ? navigation : null}
+                {!compact && scene.focus && (!scene.camera || !props.hasBasemap) ? (
+                  <Supporting>{scene.focus}</Supporting>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {scenes.length > 1 ? (
+                  <Menu
+                    title="Project section"
+                    options={scenes.map((s) => s.label)}
+                    value={index}
+                    onChange={setIndex}
+                  />
+                ) : null}
+                <Column spacing={8}>
+                  {!preset && (overview || scene.title !== p.title) ? (
+                    <>
+                      {scene.kicker && scene.kicker !== scene.title ? <Supporting>{scene.kicker}</Supporting> : null}
+                      <Text textStyle={{ fontSize: 20, fontWeight: '600' }}>
+                        {overview?.example.question ?? scene.title}
+                      </Text>
+                    </>
+                  ) : null}
+                  {!textOnly && value?.book?.views && !value.book.model && weights?.length ? (
+                    <Text textStyle={{ fontWeight: '600' }}>
+                      Study area · Choose a source measure below. The calculated score is available in Index Lab.
+                    </Text>
+                  ) : null}
+                  {preset ? (
+                    <>
+                      <Text>{preset.description}</Text>
+                      <Supporting>{preset.boundary}</Supporting>
+                    </>
+                  ) : overview && textOnly ? (
+                    <Supporting>{[overview.boundary, ...overview.sources].join(' · ')}</Supporting>
+                  ) : (
+                    <Text>{overview?.example.description ?? scene.text}</Text>
+                  )}
+                  {scene.paragraphs?.map((text, i) => (
+                    <Text key={i}>{text}</Text>
+                  ))}
+                  {scene.callout ? <Text textStyle={{ fontWeight: '600' }}>{scene.callout}</Text> : null}
+                  {!preset && !overview && scene.focus && (!scene.camera || !props.hasBasemap) ? (
+                    <Supporting>{scene.focus}</Supporting>
+                  ) : null}
+                </Column>
+              </>
+            )}
+          </FieldGroup.Section>
           {!textOnly && scene.camera && props.hasBasemap && !value?.book ? (
-            <ListItem onPress={() => props.preview(scene.camera!)}>
-              {'Show area on basemap' + (scene.focus ? ' · ' + scene.focus : '')}
-            </ListItem>
+            <FieldGroup.Section>
+              <ListItem onPress={() => props.preview(scene.camera!)}>
+                {'Show area on basemap' + (scene.focus ? ' · ' + scene.focus : '')}
+              </ListItem>
+            </FieldGroup.Section>
           ) : null}
-        </FieldGroup.Section>
+        </>
       ) : null}
       {saved ? (
         <DownloadedScene compact={textOnly} key={p.project} saved={saved} host={props} index={index} go={setIndex} />
@@ -249,16 +282,16 @@ export function Stories(props: ToolProps) {
             <FieldGroup.Section title="About this project">
               {explorer
                 ? scenes?.map((item, i) => (
-                    <BareRow key={'section-' + i}>
+                    <Column spacing={6} key={'section-' + i}>
                       {item.title !== p.title ? <Text textStyle={{ fontWeight: '600' }}>{item.title}</Text> : null}
                       <Text>{[item.text, ...(item.paragraphs ?? []), item.callout].filter(Boolean).join('\n\n')}</Text>
-                    </BareRow>
+                    </Column>
                   ))
                 : null}
               {guide.metrics.map((line, i) => (
                 <Text key={'metric-' + i}>{line}</Text>
               ))}
-              {guide.source ? <Text>{guide.source}</Text> : null}
+              {guide.source ? <Supporting>{guide.source}</Supporting> : null}
             </FieldGroup.Section>
           ) : null}
         </>

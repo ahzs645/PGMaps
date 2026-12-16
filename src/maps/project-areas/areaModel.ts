@@ -190,7 +190,8 @@ export function formatValue(value: unknown, format: AreaExplorerFormat): string 
     case 'percent':
       return Number.isFinite(number) ? `${numberText(number, 1)}%` : String(value)
     case 'hectares':
-      return Number.isFinite(number) ? `${numberText(number, 0)} ha` : String(value)
+      // Native Intl and browsers can disagree on exact half-hectare ties.
+      return Number.isFinite(number) ? `${numberText(Math.round(number), 0)} ha` : String(value)
     case 'number':
       return Number.isFinite(number) ? numberText(number, Number.isInteger(number) ? 0 : 1) : String(value)
     case 'year':
@@ -203,11 +204,21 @@ export function formatValue(value: unknown, format: AreaExplorerFormat): string 
 
 /** A figure over the rows shown. */
 export function summaryFigure(rows: readonly AreaRow[], def: AreaExplorerSummaryDef): string {
-  const sum = (property: string) =>
-    rows.reduce((total, row) => {
+  const sum = (property: string) => {
+    // Compensate for floating-point loss when adding hundreds of decimal
+    // areas. Sorting the same rows should not change the last displayed digit.
+    let total = 0
+    let correction = 0
+    for (const row of rows) {
       const value = row.properties[property]
-      return typeof value === 'number' && Number.isFinite(value) ? total + value : total
-    }, 0)
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue
+      const addend = value - correction
+      const next = total + addend
+      correction = next - total - addend
+      total = next
+    }
+    return total
+  }
   if (def.metric === 'count') return numberText(rows.length, 0)
   if (def.metric === 'sum') return formatValue(sum(def.property), def.format)
   const denominator = sum(def.denominator)

@@ -29,6 +29,7 @@ import { type ProjectPackage, type ProjectSceneDef, type ProjectStoryWorkspaceDe
 import { useStoryMapWebMCP } from '@/lib/projectWebMCP'
 import { cn } from '@/lib/utils'
 import { buildLegend, paneZoomOffset, resolveLayer, sameLayerSet, sameStoryCamera } from './storyScene'
+import { observationZoomHint } from '@/lib/mapApps/observationTiles'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 /** Crossfade duration when scene changes swap map layers. */
@@ -646,7 +647,7 @@ function StoryMapRuntime({
     () => visibleLayers.filter((layer) => !layer.format || layer.format === 'geojson'),
     [visibleLayers],
   )
-  const { sources, retry: retrySources } = useStorySources(geoJsonLayers)
+  const { sources, retry: retrySources } = useStorySources(geoJsonLayers, true)
   const pendingLayers = geoJsonLayers.filter(
     (layer) => !sources.has(storySourceKey(layer)) || sources.get(storySourceKey(layer))?.status === 'loading',
   )
@@ -1054,7 +1055,8 @@ function StoryMapRuntime({
               visibleLayers.filter((layer) => storySourceKey(layer) === storySourceKey(resolved.layer)).length === 1
             const renderKey = uniqueSource ? sourceKey : resolved.layer.id
             const source = sources.get(storySourceKey(resolved.layer))
-            if (resolved.layer.format !== 'pmtiles' && source?.status !== 'ready') return null
+            if (resolved.layer.format !== 'pmtiles' && source?.status !== 'ready' && source?.status !== 'tiles')
+              return null
             const layerData = source?.status === 'ready' ? source.data : resolved.layer.data
             const selectFeature = (id: string, _event: unknown, properties: Record<string, unknown>) =>
               setSelectedFeature({
@@ -1078,7 +1080,7 @@ function StoryMapRuntime({
                   layerOrder={config.layers.findIndex((layer) => layer.id === resolved.layer.id)}
                   key={renderKey}
                   sourceKey={JSON.stringify([storySourceKey(resolved.layer), resolved.layer.idProperty])}
-                  data={layerData}
+                  data={source?.status === 'tiles' ? source.tiles : layerData}
                   idProperty={resolved.layer.idProperty}
                   color={resolved.fillColor}
                   opacity={resolved.fillOpacity}
@@ -1226,7 +1228,13 @@ function StoryMapRuntime({
 
       <MapLegendPanel
         title="Map layers"
-        description={retainingClimate ? 'Updating map · previous climate layer shown' : undefined}
+        description={
+          retainingClimate
+            ? 'Updating map · previous climate layer shown'
+            : geoJsonLayers.some((layer) => sources.get(storySourceKey(layer))?.status === 'tiles')
+              ? observationZoomHint
+              : undefined
+        }
         icon={<Layers className="h-3.5 w-3.5" />}
         // The scrolly/slides layouts hang the chrome in a pointer-events-none
         // overlay, so the panel re-enables its own pointer events. In slides

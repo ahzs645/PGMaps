@@ -23,6 +23,7 @@ export type AtlasModel = ReturnType<typeof prepareAtlas>
 export type Point = { x: number; y: number }
 export type Camera = Point & { zoom: number }
 export type Frame = { w: number; h: number }
+export const atlasZoom = { min: 0.65, max: 8, step: 1.25 } as const
 export const home: Camera = { x: 0, y: 0, zoom: 1 }
 export const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 // All data sources use a normalized local plane. Keep the geographic aspect ratio even on tall cards.
@@ -30,7 +31,7 @@ export function scale({ w, h }: Frame, zoom: number) {
   return Math.max(w / 3240, h / 3000) * zoom
 }
 export function bounds(cam: Camera, frame: Frame) {
-  const zoom = clamp(cam.zoom, 0.65, 8)
+  const zoom = clamp(cam.zoom, atlasZoom.min, atlasZoom.max)
   const s = scale(frame, zoom)
   const x = 3700 - frame.w / (2 * s),
     y = 3100 - frame.h / (2 * s)
@@ -46,7 +47,7 @@ export function world(p: Point, cam: Camera, f: Frame) {
 }
 // Drag and pinch share the same constraint. Keep anchor at the new finger or mouse position.
 export function anchored(anchor: Point, p: Point, zoom: number, f: Frame) {
-  const s = scale(f, clamp(zoom, 0.65, 8))
+  const s = scale(f, clamp(zoom, atlasZoom.min, atlasZoom.max))
   return bounds({ x: anchor.x - (p.x - f.w / 2) / s, y: anchor.y - (p.y - f.h / 2) / s, zoom }, f)
 }
 

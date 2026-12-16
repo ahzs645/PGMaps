@@ -29,7 +29,7 @@ import { MapFillLayer, MapPmtilesFillLayer } from '@/components/ui/map-layers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
-import { MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
+import { LegendItem, MapLegendPanel, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { StudyAreaSourcePickerDialog, StudyAreaSourcePickerPanel } from '@/components/StudyAreaSourcePicker'
 import {
@@ -2619,7 +2619,7 @@ function DevBoundaries() {
             <option value="exact">Exact field value</option>
           </StyledSelect>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:min-w-0 [&>*]:grow [&>*]:basis-32">
           <StyledSelect
             aria-label="Filter boundary search by category"
             value={boundarySearchGroup}
@@ -2740,14 +2740,14 @@ function DevBoundaries() {
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2">
-                        <span className="line-clamp-1 text-xs font-semibold text-foreground">{record.name}</span>
+                        <span className="text-xs font-semibold text-foreground">{record.name}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{record.code}</span>
                       </span>
-                      <span className="mt-0.5 block line-clamp-1 text-xs text-muted-foreground">
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {record.sourceLabel} · {record.levelLabel}
                       </span>
                       {identityField && (
-                        <span className="mt-0.5 block line-clamp-1 text-xs text-muted-foreground">
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
                           Matched {identityField[0]}: {identityField[1]}
                         </span>
                       )}
@@ -2796,8 +2796,8 @@ function DevBoundaries() {
               <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2">
                 <SquareStack className="size-3.5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium text-foreground">Search selection</div>
-                  <div className="truncate text-xs leading-4 text-muted-foreground">
+                  <div className="text-xs font-medium text-foreground">Search selection</div>
+                  <div className="text-xs leading-4 text-muted-foreground">
                     {formatNumber(selectedPolygonFocuses.length)} boundaries ·{' '}
                     {formatNumber(boundarySearchLayers.length)} layers
                   </div>
@@ -2824,8 +2824,8 @@ function DevBoundaries() {
                     style={{ backgroundColor: SOURCE_COLORS[source].fill }}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-foreground">{option?.label ?? source}</div>
-                    <div className="truncate text-xs leading-4 text-muted-foreground">
+                    <div className="text-xs font-medium text-foreground">{option?.label ?? source}</div>
+                    <div className="text-xs leading-4 text-muted-foreground">
                       {getStudyAreaLevelLabel(selectedLevel)}
                       {levelOptions.length > 1 && ` · ${levelOptions.length} levels`}
                     </div>
@@ -2870,7 +2870,7 @@ function DevBoundaries() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-foreground">Layer diff</div>
-                  <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                  <div className="mt-0.5 text-xs text-muted-foreground">
                     {layerDiffLayers.map((layer) => layer.label).join(' vs ')}
                   </div>
                 </div>
@@ -2917,7 +2917,7 @@ function DevBoundaries() {
                 onDragEnd={() => setDraggedSource(null)}
                 className={cn('rounded-md border bg-muted/20 p-2', draggedSource === source && 'opacity-50')}
               >
-                <div className="mb-2 flex items-center gap-2 px-1">
+                <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
                   <span
                     draggable
                     onDragStart={(event) => {
@@ -2935,10 +2935,10 @@ function DevBoundaries() {
                     <GripVertical className="size-4" aria-hidden="true" />
                   </span>
                   <span className="size-2.5 rounded-full" style={{ backgroundColor: SOURCE_COLORS[source].fill }} />
-                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">
+                  <span className="min-w-0 flex-1 basis-20 text-xs font-semibold text-foreground">
                     {sourceLabel(source)}
                   </span>
-                  <span className="min-w-0 truncate rounded border bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
+                  <span className="min-w-0 rounded border bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
                     {index === activeSources.length - 1 ? 'Top' : `Layer ${index + 1}`}
                   </span>
                   <button
@@ -3124,7 +3124,7 @@ function DevBoundaries() {
           {activeLayerViews.length === 0 && <div>No boundary layers selected.</div>}
           {activeLayerViews.map((layer) => (
             <div key={layer.key} className="flex items-center justify-between gap-3">
-              <span className="min-w-0 truncate">{layer.label}</span>
+              <span className="min-w-0">{layer.label}</span>
               <span className="shrink-0 font-medium text-foreground">
                 {layerSummaryText(layer, renderedLayerRegionsByKey, censusLoadingChunkIds.length)}
               </span>
@@ -3269,7 +3269,7 @@ function DevBoundaries() {
                             className="w-full text-left"
                           >
                             <div className="mb-1 flex items-start justify-between gap-2">
-                              <span className="line-clamp-1 text-sm font-medium text-foreground">{region.name}</span>
+                              <span className="text-sm font-medium text-foreground">{region.name}</span>
                               <span
                                 className="mt-1 size-2.5 shrink-0 rounded-full"
                                 style={{
@@ -3285,13 +3285,13 @@ function DevBoundaries() {
                             </div>
                             {region.source === 'census' &&
                               censusParentSummary(region.feature.properties ?? {}, region.level) && (
-                                <div className="mt-1 line-clamp-2 text-xs leading-4 text-muted-foreground">
+                                <div className="mt-1 text-xs leading-4 text-muted-foreground">
                                   {censusParentSummary(region.feature.properties ?? {}, region.level)}
                                 </div>
                               )}
                           </button>
                           <div className="mt-2 flex items-center justify-between gap-2">
-                            <span className="min-w-0 truncate rounded border bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
+                            <span className="min-w-0 rounded border bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
                               {sourceLabel(region.source)} · {getStudyAreaLevelLabel(region.level)}
                             </span>
                             <button
@@ -3385,6 +3385,18 @@ function DevBoundaries() {
         controls={<MapControls position="top-right" />}
       >
         <MapTableBridge table={table} />
+        {activeLayerViews.length > 0 && (
+          <MapLegendPanel title="Boundary layers" collapsible defaultCollapsed="mobile">
+            {activeLayerViews.map((layer) => (
+              <LegendItem
+                key={layer.key}
+                color={layer.colors.line}
+                swatchShape="line"
+                label={`${layer.label} · ${layer.optionLabel}`}
+              />
+            ))}
+          </MapLegendPanel>
+        )}
         <MapScaleBar position="bottom-left" />
         <TrackMapBounds onBoundsChange={setMapBounds} onZoomChange={setMapZoom} />
         <FitToBoundarySearchTarget target={boundarySearchTarget} />

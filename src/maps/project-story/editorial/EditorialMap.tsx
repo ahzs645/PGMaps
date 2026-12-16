@@ -1,3 +1,4 @@
+import { useExpandedMapGestures } from './useExpandedMapGestures'
 import type * as MapLibreGL from 'maplibre-gl'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTheme } from '@/lib/theme/ThemeProvider'
@@ -113,6 +114,7 @@ export function EditorialMap(props: EditorialMapProps) {
   const [documentUrl, setDocumentUrl] = useState('')
   const [documentRevision, setDocumentRevision] = useState(0)
   const [map, setMap] = useState<MapLibreGL.Map | null>(null)
+  useExpandedMapGestures(map, passive)
   useEditorialBasemapTheme(map, document, basemap)
   const [renderedMap, setRenderedMap] = useState<MapLibreGL.Map | null>(null)
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')

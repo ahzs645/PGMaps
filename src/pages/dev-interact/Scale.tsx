@@ -117,6 +117,8 @@ export function Scale({
       className={cn(
         'pointer-events-none absolute z-10 flex max-w-[calc(100%-1.5rem)] flex-col gap-2',
         positionClasses[position],
+        position.startsWith('bottom') &&
+          'bottom-[calc(0.75rem_+_var(--map-mobile-sheet-visible-height,0px)_+_var(--map-legend-stack-height,0px))]',
         className,
       )}
       aria-label="Map scale and attribution"

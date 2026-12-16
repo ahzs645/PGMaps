@@ -8,6 +8,7 @@ import {
   type Product,
   type Tile,
 } from '../../../../vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate/deckgl.mjs'
+import { bandSelection, scenarioName, storyBands } from './climateBands'
 import type { ResolvedLayer } from '../storyScene'
 import type { ProjectStoryLayerDef } from '@/lib/projectPackages'
 
@@ -113,22 +114,6 @@ export class ClimateStore {
     return bytes
   }
 
-  private selectedIndices(resolved: ResolvedLayer, product: Product, index: number) {
-    const source = absoluteSource(resolved.layer.data)
-    const indices = new Set([index])
-    for (const layer of this.storyLayers) {
-      if (!layer.climate || layer.climate.product !== product.id || absoluteSource(layer.data) !== source) continue
-      // An invalid inactive selection must not break the current valid scene.
-      // It is validated normally if/when the reader activates that layer.
-      try {
-        indices.add(selectBand(product, bandSelection({ layer })).index)
-      } catch {
-        /* not a selectable band */
-      }
-    }
-    return [...indices]
-  }
-
   private async readBand(url: string, product: Product, tile: Tile, indices: number[], options: ReadOptions) {
     const key = (index: number) => `${url}#band=${index}`
     const selected = indices[0]
@@ -193,7 +178,7 @@ export class ClimateStore {
       const product = await this.json<Product>(new URL(item.path, base).href, options)
       if (!manifest.grids[product.grid]) throw new Error(`Unknown grid: ${product.grid}`)
       const grid = await this.json<Grid>(new URL(manifest.grids[product.grid].path, base).href, options)
-      const { band } = selectBand(product, bandSelection(resolved))
+      const { band } = selectBand(product, bandSelection(resolved.layer))
       if (band.units !== c.units) throw new Error(`Display units do not match ${resolved.label}`)
       const tiles = tilesInBounds(grid, extent)
       cells += tiles.reduce((sum, t) => sum + t.count, 0)
@@ -208,7 +193,7 @@ export class ClimateStore {
         tiles,
         base,
         slot,
-        scenario: manifest.scenario === 'ssp585' ? 'SSP5-8.5' : (manifest.scenario ?? 'Scenario not specified'),
+        scenario: scenarioName(manifest.scenario),
       })
     }
     return plans
@@ -229,8 +214,8 @@ export class ClimateStore {
       prefetch === 'prepare' &&
       plans.reduce((sum, plan) => sum + plan.tiles.reduce((n, tile) => n + tile.count, 0), 0) <= MAX_PREPARED_CELLS
     for (const { resolved, product, grid, tiles, base, scenario, slot } of plans) {
-      const { index } = selectBand(product, bandSelection(resolved))
-      const indices = this.selectedIndices(resolved, product, index)
+      const { index } = selectBand(product, bandSelection(resolved.layer))
+      const indices = storyBands(resolved.layer, this.storyLayers, product, index, absoluteSource)
       const selectedProduct = { ...product, bands: [product.bands[index]] }
       for (const tile of tiles) {
         const item = product.tiles.find((t) => t.id === tile.id)
@@ -255,16 +240,6 @@ export class ClimateStore {
 
 function absoluteSource(source: string) {
   return new URL(source, globalThis.location?.href ?? 'http://localhost/').href
-}
-
-function bandSelection({ layer: { climate: c } }: Pick<ResolvedLayer, 'layer'>) {
-  return {
-    horizon: c!.horizon,
-    percentile: c!.percentile,
-    season: c!.season,
-    measure: c!.measure,
-    baseline: c!.baseline,
-  }
 }
 
 /** Stable geometry lets Deck update colours without re-tessellating the grid.

@@ -1,6 +1,6 @@
 import { RNHostView } from '@expo/ui'
 import { SymbolView } from 'expo-symbols'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type Ref, useImperativeHandle, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
   FlatList,
@@ -19,6 +19,8 @@ import { resultGridLayout, rowFields } from './resultGridLayout'
 
 type GridProps = {
   anchor: { current: { row: number; field: number } }
+  formatValue?(id: string, value: number): string | number
+  jumpToField?: Ref<(index: number) => void>
   emptyMessage: string
   columns: DisplayedColumns
   rows: ResultRow[]
@@ -29,23 +31,34 @@ type GridProps = {
 
 /** One horizontal surface for the header and the list. The native scroll offset
  * holds Name in place without synchronizing JS scroll handlers across rows. */
-export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, emptyMessage }: GridProps) {
+export function ResultGrid({
+  anchor,
+  columns,
+  rows,
+  sort,
+  onSort,
+  onSelect,
+  emptyMessage,
+  jumpToField,
+  formatValue,
+}: GridProps) {
   const theme = useTheme()
   // The native sheet offers the remaining space below search and the tabs.
   // A flex-only child here takes the intrinsic height of the entire inventory.
-  const [{ height, width: viewport }, resize] = useState({ height: 0, width: 0 })
+  const [viewport, resize] = useState(0)
   const frame = useRef(0)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
   function measure(width: number, height: number) {
     // During presentation SwiftUI proposes intermediate sizes (including
     // zero height). Mounting paragraphs then can deadlock Fabric's text
-    // measurement on the main and JS threads. Wait for a quiet layout frame
-    // and constrain the child to the last complete size during resizing.
+    // measurement on the main and JS threads. Wait only for the first stable
+    // width. Native layout tracks height throughout the sheet animation.
     cancelAnimationFrame(frame.current)
+    if (viewport === width) return
     if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) return
     frame.current = requestAnimationFrame(() => {
       frame.current = requestAnimationFrame(() => {
-        resize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }))
+        resize(width)
       })
     })
   }
@@ -54,9 +67,9 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
   const reduced = useReduceMotion()
   const [x] = useState(() => new Animated.Value(0))
   const [group, setGroup] = useState(0)
-  const { fontScale } = useWindowDimensions()
+  const { fontScale, height } = useWindowDimensions()
   const compact = viewport >= 560 && height < 450
-  const rowHeight = Math.ceil(40 * Math.max(1, fontScale) + (compact || height < 250 ? 6 : 16))
+  const rowHeight = Math.ceil(40 * Math.max(1, fontScale) + (compact ? 6 : 12))
   const firstRow = useRef(anchor.current.row)
   const previousRows = useRef(rows)
   const layout = useMemo(() => resultGridLayout(columns, viewport, fontScale), [columns, viewport, fontScale])
@@ -68,6 +81,11 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
     setGroup(next)
     horizontal.current?.scrollTo({ x: step * next, animated: !reduced })
   }
+  useImperativeHandle(jumpToField, () => (index) => {
+    const field = columns.findIndex((column) => column.index === index)
+    const group = ranges.findIndex(({ start, end }) => field >= start && field <= end)
+    if (group >= 0) jump(group)
+  })
   useEffect(() => {
     if (previousRows.current === rows) return
     previousRows.current = rows
@@ -108,7 +126,7 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
     transform: [{ translateX: x }],
   }
   const arrows =
-    scrollable && range ? (
+    !jumpToField && scrollable && range ? (
       <View
         style={[
           compact ? styles.inline : styles.footer,
@@ -129,7 +147,7 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
           />
         </Pressable>
         {!compact ? (
-          <Text style={[styles.range, { color: theme.secondaryLabel }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.range, { color: theme.secondaryLabel }]}>
             {range.start === range.end ? 'Field ' + range.start : 'Fields ' + range.start + '–' + range.end} of{' '}
             {columns.length - 1}
           </Text>
@@ -150,6 +168,7 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
       </View>
     ) : null
   function line(row?: ResultRow, position?: number) {
+    const cells = row?.cells
     const backgroundColor = row ? theme.tableSurface : theme.tableHeader
     return (
       <View
@@ -161,7 +180,7 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
         {rowFields(layout, row?.missing).map(({ label, id, index, numeric, width }) => {
           const name = index === 0
           const active = sort?.index === index ? sort.direction : null
-          const value = row?.cells[index]
+          const value = cells?.[index]
           const reason = row?.missing?.[id]
           const cell = row ? (
             <Pressable
@@ -187,8 +206,8 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
                   },
                 ]}
               >
-                {typeof value === 'number' && !Number.isInteger(value)
-                  ? Number(value.toFixed(5))
+                {typeof value === 'number'
+                  ? (formatValue?.(id, value) ?? Number(value.toFixed(5)))
                   : (value ?? reason ?? '—')}
               </Text>
             </Pressable>
@@ -243,9 +262,9 @@ export function ResultGrid({ anchor, columns, rows, sort, onSort, onSelect, empt
       <View
         key={compact ? 'wide' : 'tall'}
         collapsable={false}
-        style={{ width: viewport, height, backgroundColor: theme.tableSurface }}
+        style={{ width: viewport, height: '100%', overflow: 'hidden', backgroundColor: theme.tableSurface }}
       >
-        {!viewport || !height ? null : rows.length ? (
+        {!viewport ? null : rows.length ? (
           <>
             <Animated.ScrollView
               ref={horizontal}
@@ -324,11 +343,19 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row' },
   compactArrow: { width: 44, alignItems: 'center', justifyContent: 'center' },
   footer: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  arrow: { minHeight: 44, width: 56, alignItems: 'center', justifyContent: 'center' },
-  range: { minWidth: 126, textAlign: 'center', fontSize: 14, fontVariant: ['tabular-nums'] },
+  arrow: { height: 44, width: 56, alignItems: 'center', justifyContent: 'center' },
+  range: {
+    height: 44,
+    lineHeight: 44,
+    minWidth: 126,
+    textAlign: 'center',
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
 })

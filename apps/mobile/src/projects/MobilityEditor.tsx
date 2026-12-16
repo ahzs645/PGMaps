@@ -1,4 +1,4 @@
-import { ListItem, Slider, Text } from '@expo/ui'
+import { ListItem, Slider, Switch, Text } from '@expo/ui'
 import { useState } from 'react'
 import {
   WALKABILITY_FACTOR_GROUPS,
@@ -12,7 +12,6 @@ import {
   type WalkabilitySurfaceTuning,
 } from '@/maps/scorebuilder/lib/walkabilitySurface'
 import { Menu } from '../tools/controls'
-import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { tuningFor } from './walkability'
 import type { Model, Edits } from './model'
 
@@ -27,11 +26,15 @@ export function MobilityEditor({
 }) {
   const [factor, select] = useState(0)
   const [options, show] = useState(false)
+  const [previous, remember] = useState<Record<string, number>>({})
   const tuning = tuningFor(model, edits)
   const update = (v: WalkabilitySurfaceTuning) => change({ ...edits, surface: encodeWalkabilitySurfaceTuning(v) ?? '' })
   const { ref, label, method } = WALKABILITY_FACTOR_GROUPS[factor]
   const weight = tuning.factorWeights[ref] ?? 1
-  const setWeight = (weight: number) => update({ ...tuning, factorWeights: { ...tuning.factorWeights, [ref]: weight } })
+  const setWeight = (next: number) => {
+    if (!next && weight) remember((old) => ({ ...old, [ref]: weight }))
+    update({ ...tuning, factorWeights: { ...tuning.factorWeights, [ref]: next } })
+  }
   return (
     <>
       <Text textStyle={{ fontWeight: '600' }}>Mobility Index · 30 m grid</Text>
@@ -64,26 +67,28 @@ export function MobilityEditor({
                 value={weight}
                 onValueChange={(n) => setWeight(Math.round(n * 4) / 4)}
               />
-              <ListItem testID="toggle-study-factor" onPress={() => setWeight(weight ? 0 : 1)}>
-                {(weight ? 'Exclude ' : 'Include ') + label}
-              </ListItem>
+              <Switch
+                label="Include study factor"
+                testID="toggle-study-factor"
+                value={weight !== 0}
+                onValueChange={(on) => setWeight(on ? (previous[ref] ?? 1) : 0)}
+              />
             </>
           )}
           <ListItem onPress={() => show(!options)}>{options ? 'Hide grid options' : 'Grid options'}</ListItem>
           {options
             ? HEATMAP_OPTIONS.map((o) => (
-                <ListItem
+                <Switch
                   key={o.key}
-                  trailing={tuning.options[o.key] ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
-                  onPress={() =>
+                  label={o.label}
+                  value={tuning.options[o.key]}
+                  onValueChange={(enabled) =>
                     update({
                       ...tuning,
-                      options: normalizeHeatmapOptions({ ...tuning.options, [o.key]: !tuning.options[o.key] }),
+                      options: normalizeHeatmapOptions({ ...tuning.options, [o.key]: enabled }),
                     })
                   }
-                >
-                  {o.label}
-                </ListItem>
+                />
               ))
             : null}
           <ListItem onPress={() => update(createReportFidelityWalkabilitySurfaceTuning())}>

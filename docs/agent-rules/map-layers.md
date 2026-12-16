@@ -4,6 +4,11 @@
 
 ## Map layer loading
 
+- Build hiking suggestions from the local archive on request. Keep their geometry independent of the viewport. Reuse the chosen start for alternatives, clear a preview when its trail layers change and abort a superseded read. A clipped tile boundary or an ordinary line crossing cannot by itself establish a junction.
+- Pick required stretches from the local hiking graph, including trails outside all current suggestions. Offer exclusions on the planned path. Require every highlighted edge and reject every blocked edge before ranking alternatives. Rebuilding the graph can reassign IDs, and matching by name can select unrelated trails.
+- Keep the loop graph, original location and trail edits when adjusting distance or time. A search with no matching loop is still an active plan. Never treat it as a fresh map picker or clear its edits.
+- Unless Field has a dedicated map or pack, keep the active Mini map mounted across Explore and Field. Switch the controls and point handling in place. Remounting the viewer discards its camera, layer choices and loop.
+
 - In Field, omit missing layers from arrays inside MapLibre sources. MapLibre 11 removes empty direct children but still calls React’s `cloneElement` on nested entries. A `null` outline for parking or an unrated trail crashes the whole map.
 
 - Mini map chart drags update only the marker. Resolve the selected trail by ID and layer from the local archive once, measure along its vertices and keep clipped fragments off the chart. Parking symbols use packaged coordinates for actions so the tap offset cannot move a destination.

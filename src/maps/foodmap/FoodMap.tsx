@@ -15,7 +15,7 @@ import { MapScaleBar } from '@/components/ui/map'
 import { useRestaurantData } from './hooks/useRestaurantData'
 import { FACILITY_TYPE_OPTIONS, HAZARD_RATING_OPTIONS, useFoodMapFilters } from './hooks/useFoodMapFilters'
 import { stringCodec, useUrlState } from '@/hooks/useUrlState'
-import { isMobileViewport } from '@/hooks/useIsMobile'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { toggleArrayItem, useToggleArray } from '@/hooks/useToggleArray'
 import { createEmptyViolationRiskSummary, summarizeViolationRisk } from './risk'
 import { getHazardRating } from './hazard'
@@ -96,7 +96,9 @@ function FoodMapPage() {
   const [showRoulette, setShowRoulette] = useState(false)
   // Phones start with the legend folded: expanded, it covers a quarter of the
   // map right above the sheet. Same rule as MapLegendPanel's defaultCollapsed="mobile".
-  const [legendCollapsed, setLegendCollapsed] = useState(isMobileViewport)
+  const isMobile = useIsMobile()
+  const [legendOverride, setLegendCollapsed] = useState<boolean>()
+  const legendCollapsed = legendOverride ?? isMobile
 
   // The month is in the URL so a shared link lands on it, and such a link
   // opens with the timeline up to show where it landed.

@@ -1,5 +1,6 @@
 import type { ProjectStoryLayerDef } from '@/lib/projectPackages'
 import { fetchJson } from '@/lib/fetchJson'
+import type { ObservationTiles } from '@/lib/mapApps/observationTiles'
 
 export function storySourceKey(layer: ProjectStoryLayerDef): string {
   return JSON.stringify([layer.data, layer.attributes ?? null])
@@ -39,6 +40,7 @@ export async function loadStorySource(
 
 export type StorySourceState =
   | { status: 'loading' }
+  | { status: 'tiles'; tiles: ObservationTiles }
   | { status: 'ready'; data: GeoJSON.FeatureCollection }
   | { status: 'error'; message: string }
 
@@ -55,7 +57,7 @@ export class StorySourceStore {
     private load: (
       layer: ProjectStoryLayerDef,
       signal: AbortSignal,
-    ) => Promise<GeoJSON.FeatureCollection> = loadStorySource,
+    ) => Promise<GeoJSON.FeatureCollection | ObservationTiles> = loadStorySource,
   ) {}
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -75,7 +77,7 @@ export class StorySourceStore {
     this.load(layer, entry.controller.signal).then(
       (data) => {
         if (this.entries.get(key) !== entry || entry.controller.signal.aborted) return
-        entry.state = { status: 'ready', data }
+        entry.state = 'pmtilesUrl' in data ? { status: 'tiles', tiles: data } : { status: 'ready', data }
         this.publish()
       },
       (error) => {

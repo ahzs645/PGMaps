@@ -15,13 +15,19 @@ import type { View } from '../offline/area'
 import { joinCimd } from './presets'
 import { indexPointData } from './indexPoints'
 import { mobilityGrid, mobilityLayer, gridInputs, liveGrid, gridFeatures, gridRecipe } from './walkability'
+import { climateReading, scenarioName } from '@/maps/project-story/adapters/climateBands'
 import { ClimateBlocks, portalGrid } from './climate'
+import { preparePoints } from './pointData'
+import { observationArchive, probeObservationTiles, type ObservationTiles } from '@/lib/mapApps/observationTiles'
 
 export type StoryKeyEntry = { label: string; color: string; symbol?: LegendSymbol }
 export type PaintedLayer = {
   style: SceneLayer
+  tiles?: ObservationTiles
   facets?: {
     title?: string
+    ranking?: { title: string; limit: number }
+    filtered: boolean
     types: { id: string; label: string; color: string; count: number; selected: boolean }[]
     locations: { id: string; name: string; count: number; selected: boolean; excluded: boolean }[]
     timeline: boolean
@@ -31,12 +37,13 @@ export type PaintedLayer = {
   proportional?: boolean
   warning?: string
   controls?: Choice[]
-  records?: { label: string; rows: import('@/lib/mapApps/places').Place[] }
+  records?: { label: string; rows: (import('@/lib/mapApps/places').Place & { recordId: string | number })[] }
   search?: string
   summary?: string
   source?: GeoJSON.FeatureCollection
   readings?: Record<string, { score: number; detail: string }>
   raster?: { tiles: string[]; tileSize?: number; minzoom?: number; maxzoom?: number; opacity: number }
+  scenario?: string
   units?: string
   legend?: StoryKeyEntry[]
   credit?: string
@@ -45,6 +52,7 @@ export type ProjectDisplay =
   | { kind: 'globe'; config: ProjectGlobeMap; hub?: string; destination?: string; routes: boolean; airports: boolean }
   | { kind: 'atlas'; data: AtlasData }
 export type Frame = {
+  search?: import('../components/native/Sheet.types').SheetProps['search']
   selectCategory?: (layer: string, properties: GeoJSON.GeoJsonProperties) => boolean
   focusRecord?: (id: string) => void
   display?: ProjectDisplay
@@ -112,7 +120,11 @@ async function collection(r: Reader, l: LayerDefinition, model?: Model): Promise
 export const sourceKey = (l: LayerDefinition) => JSON.stringify([l.data, l.attributes, l.restrict, l.parts, l.cimd])
 // Keep only sources in the current frame. An aborted frame never replaces the last visible one.
 export class SceneSources {
-  constructor(private readonly book?: Book) {}
+  constructor(
+    private readonly book?: Book,
+    private readonly archiveUrl?: (path: string) => string,
+  ) {}
+  private readonly archives = new Map<string, ObservationTiles>()
   private masks?: ReturnType<typeof gridInputs>
   private atlasData?: AtlasData
   display(filters: Filters = {}, hidden: string[] = []): ProjectDisplay | undefined {
@@ -183,11 +195,28 @@ export class SceneSources {
         if (!l.sourceLayer || !l.data.startsWith('https://data.map.ahmad.sh/')) throw Error('Invalid vector archive.')
         layers.push({ style })
       } else if (l.format === 'climate-grid') {
-        layers.push({ style, source: await this.climate.surface(r, style, view), units: l.climate?.units })
+        layers.push({
+          style,
+          ...(await this.climate.surface(r, style, view, this.book?.workspace.layers)),
+          units: l.climate?.units,
+        })
       } else if (l.numeric) {
         const { paint, ...rest } = await portalGrid(r, style)
         layers.push({ style: { ...style, fillColor: paint }, ...rest })
       } else {
+        if (this.archiveUrl && !l.restrict && !l.parts && !l.cimd && !l.measure) {
+          const archive = observationArchive(l)
+          if (archive) {
+            const tiles =
+              this.archives.get(archive.path) ??
+              (await probeObservationTiles(archive, this.archiveUrl(archive.path), r.signal))
+            if (tiles) {
+              this.archives.set(archive.path, tiles)
+              layers.push({ style, tiles })
+              continue
+            }
+          }
+        }
         const model = this.book?.model
         const recipe = l.id === mobilityLayer.id && model ? gridRecipe(model, edits) : undefined
         const key = sourceKey(l) + (recipe ? JSON.stringify(recipe) : '')
@@ -199,7 +228,10 @@ export class SceneSources {
               await new Promise((resolve) => setTimeout(resolve, 125))
               if (r.signal.aborted) throw Error('Cancelled')
               source = gridFeatures(await liveGrid((this.masks ??= gridInputs()), recipe, r.signal))
-            } else source = await collection(r, l, model)
+            } else {
+              source = await collection(r, l, model)
+              if (l.geometry === 'point' && this.book) await preparePoints(this.book, source, l.data, r.signal)
+            }
           } catch (error) {
             if (!this.book?.model || l.geometry !== 'point' || r.signal.aborted) throw error
             // A failed optional source must not take the regional scores down with it.
@@ -222,8 +254,15 @@ export class SceneSources {
     return layers
   }
 }
-export function featureDetails({ style, units, readings }: PaintedLayer, p: Record<string, unknown>) {
+export function featureDetails({ style, units, readings, scenario }: PaintedLayer, p: Record<string, unknown>) {
   const { layer: l } = style
+  if (l.climate && typeof p.value === 'number' && typeof p.cellId === 'string') {
+    const { title, period, method, cell, stored } = climateReading(
+      { ...l.climate, value: p.value, cellId: p.cellId },
+      scenario ?? scenarioName(),
+    )
+    return { title, detail: [period, method, cell, stored].join('\n') }
+  }
   const title =
     units && typeof p.value === 'number'
       ? p.value.toLocaleString('en-CA', { maximumFractionDigits: 3 }) + ' ' + units
@@ -241,9 +280,6 @@ export function featureDetails({ style, units, readings }: PaintedLayer, p: Reco
     reading,
     row?.detail ?? (l.selectionDetailProperty ? p[l.selectionDetailProperty] : null),
     style.category ? (p.categoryLabel ?? p[style.category.property]) : null,
-    l.climate
-      ? [l.climate.horizon, l.climate.percentile, l.climate.season, l.climate.measure].filter(Boolean).join(' · ')
-      : null,
     p.cellId,
   ]
   return {

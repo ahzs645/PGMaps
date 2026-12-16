@@ -4,13 +4,13 @@ import { MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable, type MapTableController } from '@/components/map/useMapTable'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { Button } from '@/components/ui/button'
 import {
   KeyValueRows,
   LegendItem,
   MapLegendPanel,
   MapLegendSection,
-  MapOverlay,
   MapSidebarShell,
   SearchInput,
 } from '@/components/ui/map-panels'
@@ -183,8 +183,7 @@ function LocationMap({
           if (next) onSelect(next)
         }}
       />
-      <MapOverlay position="top-left" className="top-16 flex gap-2 p-2 md:top-3">
-        {table.button}
+      <MapTableToolbar button={table.button}>
         <Button
           size="sm"
           variant="outline"
@@ -211,7 +210,7 @@ function LocationMap({
         >
           Prince George
         </Button>
-      </MapOverlay>
+      </MapTableToolbar>
       <MapScaleBar position="bottom-left" />
       {selected && (
         <ResponsiveFeatureDetail

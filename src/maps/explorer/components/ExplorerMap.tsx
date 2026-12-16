@@ -7,6 +7,7 @@ import { MapTableBridge, type MapTableController } from '@/components/map/useMap
 import { Map as PgMap, MapClusterLayer, MapMarker, MapScaleBar, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { cn } from '@/lib/utils'
 import type {
   ExplorerItem,
@@ -281,8 +282,7 @@ export function ExplorerMap({
 
       {/* Spatial filter controls */}
       {!field && (
-        <div className="absolute left-2 top-[calc(env(safe-area-inset-top)+3.75rem)] z-10 flex max-w-[calc(100%-4.5rem)] flex-wrap gap-1.5 sm:left-4 sm:max-w-[calc(100%-5rem)] sm:gap-2 md:top-4 md:max-w-none">
-          {table.button}
+        <MapTableToolbar button={table.button}>
           <button
             type="button"
             aria-pressed={drawMode}
@@ -333,7 +333,7 @@ export function ExplorerMap({
               Clear Filter
             </button>
           )}
-        </div>
+        </MapTableToolbar>
       )}
     </div>
   )

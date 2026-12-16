@@ -90,7 +90,7 @@ export function useMapLibrary(
     if (inbox.launch === 'home') launch()
   }, [state, inbox.launch, defaultKey, rows])
 
-  const current = workspace.inField ? undefined : workspace.miniMap
+  const current = workspace.visibleMiniMap
   const open = useLiveAction(workspace.openMiniMap)
   const catalogue: MapLibrary = useMemo(
     () => ({ maps, home, makeDefault, show, open, current, confirmRemove }),

@@ -278,7 +278,7 @@ function DevWait() {
             </MapPopup>
           )}
 
-          <MapLegendPanel title="Legend" collapsible defaultCollapsed="mobile" width="sm">
+          <MapLegendPanel title="ER wait times" collapsible defaultCollapsed="mobile" width="sm">
             <div className="space-y-1 text-xs">
               {LEGEND_STATUSES.map((status) => (
                 <LegendItem

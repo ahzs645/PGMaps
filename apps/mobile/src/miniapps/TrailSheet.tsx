@@ -2,6 +2,7 @@ import type { Scrub } from '@/components/map/useTrailCursor'
 import { useState } from 'react'
 import { Column, FieldGroup, RNHostView, Row, Spacer, Text as FormText } from '@expo/ui'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
+import { requireNativeView, requireOptionalNativeModule } from 'expo'
 import { SymbolView } from 'expo-symbols'
 import { trailSummary, type TrailRecord } from '@/lib/mapApps/trailDetails'
 import { terrainInfoFor } from '@/lib/mapApps/trailTerrain'
@@ -14,6 +15,10 @@ import type { TrailChooser } from '@/lib/mapApps/miniMapSelection'
 import { useTheme } from '../components/theme'
 import { Swatch } from '../maps/Legend'
 import TrailProfileDOM from '../widgets/TrailProfileDOM'
+
+// A phone running an older dev client can still open and scrub the chart.
+const nativeTouch = !!requireOptionalNativeModule('PGMapsProfileTouch')
+const ProfileTouch = nativeTouch ? requireNativeView<React.ComponentProps<typeof View>>('PGMapsProfileTouch') : View
 
 type TrailProps = {
   onScrub: Scrub
@@ -46,9 +51,19 @@ function TrailTitle({ name, chooser }: { name: string; chooser: TrailChooser }) 
           <FormText numberOfLines={1} textStyle={{ color: theme.label, fontSize: 16, fontWeight: '600' }}>
             {name}
           </FormText>
-          <FormText numberOfLines={1} textStyle={{ color: theme.secondaryLabel, fontSize: 12 }}>
-            {position + '  ⌄'}
-          </FormText>
+          <Row alignment="center" spacing={5}>
+            <FormText numberOfLines={1} textStyle={{ color: theme.secondaryLabel, fontSize: 12 }}>
+              {position}
+            </FormText>
+            <RNHostView matchContents>
+              <SymbolView
+                name={{ ios: 'chevron.down', android: 'expand_more' }}
+                size={11}
+                weight="semibold"
+                tintColor={theme.secondaryLabel}
+              />
+            </RNHostView>
+          </Row>
         </Column>
       </MapEntry>
       <ChapterStep direction="next" subject="trail" onPress={() => select(index + 1)} />
@@ -82,7 +97,7 @@ export function TrailSheet({
       containerColor={theme.dark ? theme.card + 'f0' : undefined}
       expanded={expanded}
       onExpand={setExpanded}
-      holdPosition={!!profile && scrubbing}
+      holdPosition={nativeTouch ? undefined : !!profile && scrubbing}
       title={row.name}
       visible={visible}
       onClose={() => setVisible(false)}
@@ -160,15 +175,15 @@ export function TrailSheet({
                     ))}
                   </View>
                 ) : null}
-                {/* The reading stays on the map after release. Hold the sheet during
-                    the touch without waiting for a round trip through the chart. */}
+                {/* Keep UIKit's sheet pan out of chart touches. Only older clients
+                    need the JS detent fallback, which can lag a fast drag. */}
                 {profile && length > 0 ? (
-                  <View
+                  <ProfileTouch
                     style={{ height: profileHeight }}
                     collapsable={false}
-                    onTouchStart={() => setScrubbing(true)}
-                    onTouchEnd={() => setScrubbing(false)}
-                    onTouchCancel={() => setScrubbing(false)}
+                    onTouchStart={nativeTouch ? undefined : () => setScrubbing(true)}
+                    onTouchEnd={nativeTouch ? undefined : () => setScrubbing(false)}
+                    onTouchCancel={nativeTouch ? undefined : () => setScrubbing(false)}
                   >
                     <TrailProfileDOM
                       routeKey={routeKey}
@@ -187,7 +202,7 @@ export function TrailSheet({
                         unstable_useExpoModulesBridge: false,
                       }}
                     />
-                  </View>
+                  </ProfileTouch>
                 ) : null}
               </View>
             </RNHostView>

@@ -340,6 +340,37 @@ canvas,
   --background: var(--popover);
   --foreground: var(--popover-foreground);
 }
+/* Map sidebars can be much narrower than the window. Let their headings, row labels
+   and summaries use their full height, keeping the action or count alongside them. */
+[data-map-sidebar-wrapper] :is(h1, h2, h3, dt, p, label, [role='group'], section),
+[data-map-legend-panel] {
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] :is(h1, h2, h3, dt, span.block, span.flex-1).truncate,
+[data-map-legend-panel] .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] [role='tablist'].overflow-visible {
+  flex-wrap: wrap;
+}
+[data-map-sidebar-wrapper] [role='tablist'].overflow-visible > [role='tab'] {
+  padding-inline: 0.375rem;
+  min-width: min-content;
+}
+[data-map-sidebar-wrapper] [data-score-builder-metric] .line-clamp-2,
+[data-map-sidebar-wrapper] [data-index-lab-result] .line-clamp-1 {
+  display: block;
+}
+[data-map-sidebar-wrapper] button[data-select-trigger] > span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] [data-select-trigger] {
+  min-height: max-content;
+}
+
 /* A map's side panel (and the tab that folds it) is a card under a theme too. Its shell and
    sections paint `bg-background`, which is right for the built-in theme, where page and card
    are both white; under a theme with a page colour of its own the whole panel took that tint

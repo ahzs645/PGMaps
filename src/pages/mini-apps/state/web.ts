@@ -10,6 +10,12 @@ import { Fetch, type FetchFn } from '@/lib/state/services'
 import { lookupTerrain, type TerrainRequest, type TerrainEstimate } from '@/lib/mapApps/trailTerrain'
 import { openTiles } from '../tiles'
 
+import { readLoop, type LoopRequest } from '@/lib/mapApps/loopSuggestion'
+
+export const loopAtom = toolRuntime
+  .fn((request: LoopRequest) => Effect.promise((signal) => readLoop(request, signal)))
+  .pipe(Atom.keepAlive, Atom.withLabel('mini-maps:loop'))
+
 export const terrainAtom = toolRuntime
   .fn((request: TerrainRequest & { onEstimate(value: TerrainEstimate): void }) =>
     Effect.gen(function* () {

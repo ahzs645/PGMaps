@@ -562,13 +562,16 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
     case 'setSelectedNetworks':
       return { ...state, selectedNetworks: action.networks, pendingNetworkSelectAll: false }
     case 'networksLoaded': {
+      // The first render has no monitor catalogue yet. Keep explicit networks
+      // from the project URL until there are names to validate them against.
+      if (!action.allNetworks.length) return state
       let selectedNetworks = state.selectedNetworks
       if (selectedNetworks.length) {
         const valid = selectedNetworks.filter((network) => action.allNetworks.includes(network))
         if (valid.length !== selectedNetworks.length) selectedNetworks = valid
       }
       let pendingNetworkSelectAll = state.pendingNetworkSelectAll
-      if (pendingNetworkSelectAll && action.allNetworks.length > 0) {
+      if (pendingNetworkSelectAll) {
         selectedNetworks = action.allNetworks
         pendingNetworkSelectAll = false
       }

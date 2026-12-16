@@ -255,11 +255,14 @@ export function PlaceActions({ p, host }: { p: Place; host: ToolProps }) {
 // Tie each response to its exact input. Switching rows or closing a panel cancels its reads.
 export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => Promise<T>) {
   const [attempt, setAttempt] = useState(0)
-  const [last, setLast] = useState<{ key: K; attempt: number; value?: T; error?: string }>()
+  const [last, setLast] = useState<{ key: K; attempt: number; value?: T; error?: string; slow?: boolean }>()
   useEffect(() => {
     if (key === undefined) return
     const controller = new AbortController()
     const { signal } = controller
+    const slow = setTimeout(() => {
+      if (!signal.aborted) setLast({ key, attempt, slow: true })
+    }, 4000)
     const timer = setTimeout(() => {
       controller.abort()
       setLast({ key, attempt, error: 'The source took too long. Retry or choose another record.' })
@@ -272,8 +275,12 @@ export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => P
         if (!signal.aborted)
           setLast({ key, attempt, error: e instanceof Error ? e.message : 'Could not load records.' })
       })
-      .finally(() => clearTimeout(timer))
+      .finally(() => {
+        clearTimeout(slow)
+        clearTimeout(timer)
+      })
     return () => {
+      clearTimeout(slow)
       clearTimeout(timer)
       controller.abort()
     }
@@ -284,9 +291,9 @@ export function useRead<T, K>(key: K | undefined, load: (r: Reader, key: K) => P
     status:
       key === undefined || result?.value !== undefined ? null : (
         <FieldGroup.Section>
-          {result?.error ? (
+          {result?.error || result?.slow ? (
             <>
-              <Text>{result.error}</Text>
+              <Text>{result.error ?? 'Still loading…'}</Text>
               <ListItem onPress={() => setAttempt((n) => n + 1)}>Retry</ListItem>
             </>
           ) : (

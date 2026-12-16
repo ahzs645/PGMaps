@@ -50,6 +50,7 @@ export function LidarMapToolbar({
       aria-label="LiDAR map toolbar"
       className="pointer-events-auto absolute left-[3.75rem] top-[calc(var(--map-mobile-toolbar-height,0px)_+_0.625rem)] z-20 flex max-w-[calc(100%-6.5rem)] flex-wrap items-center gap-1 rounded-md border border-border bg-background/95 p-1 shadow-sm backdrop-blur md:left-12"
     >
+      {children}
       <SegmentedControl
         value={analysisOptions.mode === 'trees' && !transectControl.active ? treeView : cloud ? 'cloud' : 'processed'}
         options={
@@ -125,7 +126,6 @@ export function LidarMapToolbar({
           />
         </ToolbarPopover>
       )}
-      {children}
     </div>
   )
 }

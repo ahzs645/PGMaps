@@ -1,8 +1,42 @@
-import { LegendItem } from '@/components/ui/map-panels'
+import { LegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
 import type { AttributeSchema } from '@/lib/featureAttributes'
-import { legendEntries, type LayerStyle } from '@/lib/layerStyle'
-import { distinctValues, numberFormatter, type DataFeatureCollection } from './layerData'
+import { legendEntries, primaryColor, type LayerStyle } from '@/lib/layerStyle'
+import {
+  distinctValues,
+  effectiveStyle,
+  numberFormatter,
+  type DataFeatureCollection,
+  type LoadedLayer,
+} from './layerData'
 import type { CategoryFilter, DataLayer } from './model'
+
+/** Read the same style and category filters as the layer editor. */
+export function DataMapLegend({ layers, getLayer }: { layers: DataLayer[]; getLayer(id: string): LoadedLayer }) {
+  const shown = layers.filter((layer) => layer.visible && layer.showInLegend && getLayer(layer.id).status === 'ready')
+  if (!shown.length) return null
+  return (
+    <MapLegendPanel title="Active layers" width="md" collapsible defaultCollapsed="mobile" contentClassName="space-y-2">
+      {shown.map((layer) => {
+        const loaded = getLayer(layer.id)
+        const style = effectiveStyle(layer, loaded)
+        if (style.type === 'simple')
+          return (
+            <LegendItem
+              key={layer.id}
+              color={primaryColor(style)}
+              label={layer.label}
+              swatchShape={layer.geometry === 'line' ? 'line' : layer.geometry === 'point' ? 'circle' : 'square'}
+            />
+          )
+        return (
+          <MapLegendSection key={layer.id} title={layer.label}>
+            <LayerLegend layer={layer} style={style} attributes={loaded.attributes} collection={loaded.collection} />
+          </MapLegendSection>
+        )
+      })}
+    </MapLegendPanel>
+  )
+}
 
 /**
  * A layer's legend rows. For a categories style each row is a toggle that
@@ -25,7 +59,7 @@ export function LayerLegend({
   const column = style.type === 'simple' ? undefined : attributes.find((attribute) => attribute.key === style.column)
   const entries = legendEntries(style, numberFormatter(column))
   if (entries.length === 0) return null
-  const categoryValues = style.type === 'categories' ? distinctValues(collection, style.column) : []
+  const categoryValues = onToggleCategory && style.type === 'categories' ? distinctValues(collection, style.column) : []
   const filter: CategoryFilter | null = layer.filter
 
   return (
@@ -52,7 +86,12 @@ export function LayerLegend({
           ) : undefined
         const swatchShape = layer.geometry === 'line' ? 'line' : layer.geometry === 'point' ? 'circle' : 'square'
         const filterable = entry.value !== undefined && style.type === 'categories' && onToggleCategory
-        const active = !filterable || !filter || filter.column !== style.column || filter.values.includes(entry.value!)
+        const active =
+          style.type !== 'categories' ||
+          entry.value === undefined ||
+          !filter ||
+          filter.column !== style.column ||
+          filter.values.includes(entry.value)
         return (
           <LegendItem
             key={entry.key}

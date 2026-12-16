@@ -111,8 +111,21 @@ try {
   // Clone only the standalone mobile install. The repository's web dependencies must be absent.
   run('cp', '-cR', join(mobile, 'node_modules'), join(cwd, 'node_modules'))
   assert(!existsSync(join(work, 'node_modules')))
-  for (const module of ['cable-layout', 'field-pdf', 'map-tabs']) {
-    assert(existsSync(join(cwd, 'modules', module, 'expo-module.config.json')), 'Missing ' + module)
+  // Resolve the filtered archive itself. A module directory alone does not register its views.
+  const { modules } = JSON.parse(
+    execFileSync('node_modules/.bin/expo-modules-autolinking', ['resolve', '--platform', 'apple', '--json'], {
+      cwd,
+      env,
+      encoding: 'utf8',
+    }),
+  )
+  const linked = new Set(
+    modules
+      .filter((m) => !m.debugOnly && m.packageName.startsWith('pgmaps-'))
+      .flatMap((m) => m.modules.map((item) => item.class)),
+  )
+  for (const name of ['CableLayoutModule', 'FieldPdfModule', 'MapDataModule', 'MapTabsModule', 'ProfileTouchModule']) {
+    assert(linked.has(name), 'Missing iOS release module: ' + name)
   }
   run('npx', '--yes', 'expo-doctor@1.21.9')
   const expo = 'node_modules/.bin/expo'

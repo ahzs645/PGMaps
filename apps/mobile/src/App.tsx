@@ -37,14 +37,22 @@ import { cableLayoutNative } from '../modules/cable-layout'
 import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
 import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
 import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
-import { FieldMap, type FieldMapHandle } from './components/FieldMap'
+import { FieldMap, ObservationLayers, type FieldMapHandle } from './components/FieldMap'
 import { launchBackground } from './components/launch'
 import { MapSurface } from './components/Glass'
 import { ObservationsSheet } from './components/ObservationsSheet'
 import { PacksSheet } from './components/PacksSheet'
 import { RecordSheet } from './components/RecordSheet'
 import { haptic } from './components/haptics'
-import { ActionButton, mapControlInset, Notice, PackBar, PositionLine, RoundButton } from './components/MapChrome'
+import {
+  ActionButton,
+  mapControlInset,
+  mapHeader,
+  Notice,
+  PackBar,
+  PositionLine,
+  RoundButton,
+} from './components/MapChrome'
 import { AddSheet, LayersSheet } from './features/map/MapCommands'
 import type { MapAction, MapPreferences } from '@/lib/mapApps/controls'
 import { AccentContext, useTheme } from './components/theme'
@@ -63,7 +71,7 @@ import { StoryMapKey } from './projects/StoryLegend'
 import { MapKey } from './maps/Legend'
 import { MapPanels, useMapPages } from './maps/MapPanels'
 import { MiniApps } from './miniapps/MiniApps'
-import { MiniAppViewer } from './miniapps/MiniAppViewer'
+import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
@@ -121,7 +129,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const { draft } = tools
   const [areaSketch, setAreaSketch] = useState<{ done: (survey: Survey) => void }>()
   const map = useRef<FieldMapHandle>(null)
-  const miniCamera = useRef<Pick<FieldMapHandle, 'fit'>>(null)
+  const miniCamera = useRef<MiniMapHandle>(null)
   const [placing, setPlacing] = useState<'point' | 'photo' | false>(false)
   const [fieldNotes, setFieldNotes] = useState(true)
   const [exploreNotes, setExploreNotes] = useState(false)
@@ -175,7 +183,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   })
   const { inField } = workspace
   const reduced = useReduceMotion()
-  const fieldProgress = useMapMotion(inField ? 1 : 0, reduced)
+  // Mini maps swap in their own controls. A native opacity animation with no
+  // mounted target can leave Explorer invisible when its controls return.
+  const fieldProgress = useMapMotion(inField ? 1 : 0, reduced || !!workspace.miniMap)
   // Explore and Field share the live map. Only the controls that change with the mode fade in.
   const controlsOpacity = useMemo(
     () => (inField ? fieldProgress : Animated.subtract(1, fieldProgress)),
@@ -184,10 +194,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const showNotes = inField ? fieldNotes : exploreNotes
   const setShowNotes = inField ? setFieldNotes : setExploreNotes
   const projectMap = inField ? fieldMap : undefined
+  const selectedMap = workspace.visibleMiniMap
+  const fieldMini = inField ? selectedMap : undefined
+  const activeCamera = selectedMap ? miniCamera : map
   const mapCentre = workspace.resultCenter()
   function locateGround([lng, lat]: Coordinate) {
     markPhotoPoint([lng, lat])
-    map.current?.centre(lng, lat)
+    activeCamera.current?.centre(lng, lat)
     setNotice('Ring marks the estimated ground point. Tap the map to clear it.')
   }
   function showShared(camera: MapCamera) {
@@ -218,7 +231,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       if (!notes) return
       setSheet(null)
       const bounds = noteBounds(notes)
-      if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) map.current?.centre(bounds[0], bounds[1])
+      if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) activeCamera.current?.centre(bounds[0], bounds[1])
       else map.current?.fit(bounds)
       setNotice(`Opened ${notes.length} field ${notes.length === 1 ? 'note' : 'notes'}. Tap Notes to see all.`)
     },
@@ -426,13 +439,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       <RoundButton
         symbol="info"
         label="Map information"
-        onPress={() =>
+        onPress={() => {
+          if (fieldMini) return miniCamera.current?.showInfo()
           void map.current?.showAttribution().catch((error) => Alert.alert('Map information', String(error)))
-        }
+        }}
       />
     </View>
   )
-  const selectedMap = !inField && workspace.miniMap
   const measurements = {
     surveys: tracking.session ? [...(visibleSurveys ?? []), ...tracking.session.tracks] : visibleSurveys,
     draft,
@@ -506,16 +519,262 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       </View>
     </>
   ) : null
+  const notes = {
+    observations: showNotes ? state.observations : [],
+    pending: target?.survey ? null : (target?.coordinate ?? (!draft && !placing ? photoPoint : null)),
+  }
+  const mapControls = (
+    <>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={[ui.top, workspace.framing && { display: 'none' }, sideWidth > 0 && { left: sideWidth }]}
+        pointerEvents="box-none"
+      >
+        {workspace.presentation.reader ? (
+          workspace.projectFrame ? (
+            <StoryMapKey frame={workspace.projectFrame} height={workspace.presentation.frame.bottom} />
+          ) : null
+        ) : (
+          <>
+            <View style={mapHeader.row} pointerEvents="box-none">
+              <View
+                style={[
+                  mapHeader.row,
+                  { flex: 1 },
+                  landscape && { maxWidth: Math.min(360, usable - 264) },
+                  sideWidth > 0 && { display: 'none' },
+                ]}
+                pointerEvents="box-none"
+              >
+                {!placing && !draft ? (
+                  <RoundButton symbol="record" label="Add" onPress={() => setSheet('add')} />
+                ) : null}
+                <Animated.View style={{ flex: 1, opacity: controlsOpacity }}>
+                  {inField ? (
+                    <PackBar
+                      title={
+                        projectMap
+                          ? projectMap.name
+                          : active
+                            ? `${active.label} · ${active.roadName || 'Unnamed road'}`
+                            : pdf
+                              ? pdf.name
+                              : (fieldMini?.manifest.title ?? 'Field maps and packs')
+                      }
+                      subtitle={
+                        projectMap
+                          ? 'Project · ' +
+                            (projectMap.kind === 'streets'
+                              ? 'Offline streets'
+                              : 'PDF page ' + projectMap.registration.page) +
+                            ' · Tap for maps'
+                          : workspace.offline
+                            ? 'Offline · ' + workspace.offline.name
+                            : pdf
+                              ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
+                                ' · ' +
+                                (active ? pdf.name + ' · ' : '') +
+                                'Page ' +
+                                pdf.page +
+                                ' · Tap for maps'
+                              : active
+                                ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
+                                : fieldMini
+                                  ? 'Field · Tap for maps and packs'
+                                  : 'Open a PDF map, field pack or offline basemap'
+                      }
+                      onPress={() => {
+                        if (!draft && !placing) setSheet(projectMap ? 'observations' : 'packs')
+                      }}
+                    />
+                  ) : (
+                    <PackBar
+                      title={workspace.offline?.name ?? workspace.app.title}
+                      subtitle={workspace.status}
+                      onPress={() => {
+                        if (!placing && !draft) workspace.setPanel('results')
+                      }}
+                    />
+                  )}
+                </Animated.View>
+              </View>
+              {!inField && !draft && !placing && !sideWidth ? (
+                <RoundButton symbol="search" label="Search this map" onPress={() => workspace.setPanel('search')} />
+              ) : null}
+              {infoInHeader ? (
+                <>
+                  <View style={{ flexGrow: 1 }} pointerEvents="none" />
+                  {mapInfo}
+                </>
+              ) : null}
+            </View>
+            <View style={[mapHeader.row, { alignItems: 'flex-start' }]} pointerEvents="box-none">
+              <View style={{ flex: 1 }} pointerEvents="box-none">
+                {!sideWidth && !draft && !placing ? <MapKey w={workspace} /> : null}
+              </View>
+              {!infoInHeader ? mapInfo : null}
+            </View>
+          </>
+        )}
+        {workspace.presentation.reader &&
+        workspace.projectFrame?.chapter !== undefined &&
+        workspace.projectFrame.chapter !== (workspace.presentation.reader.chapter ?? 0) ? (
+          <Notice text={'Still showing the map for chapter ' + (workspace.projectFrame.chapter + 1) + '.'} />
+        ) : null}
+        {workspace.outside ? <Notice text="Outside the downloaded area. Tap the viewfinder to return." /> : null}
+        {!inField && workspace.previous ? (
+          <Notice
+            text={
+              'Still showing ' + workspace.previous + '. ' + (workspace.error || 'Loading ' + workspace.app.title + '…')
+            }
+          />
+        ) : null}
+        {!inField && workspace.error && !workspace.previous ? <Notice text={workspace.error} /> : null}
+        {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
+        {placing ? (
+          <Notice text={placing === 'photo' ? 'Tap the map to place your photo.' : 'Tap the map to place a point.'} />
+        ) : null}
+      </SafeAreaView>
+
+      {/* A sheet covers the foot of the map; its glass would show the actions through it. */}
+      <SafeAreaView
+        edges={['left', 'right']}
+        style={[ui.bottom, controlsHidden && ui.hidden]}
+        pointerEvents={controlsHidden ? 'none' : 'box-none'}
+      >
+        <Animated.View
+          style={[
+            ui.cameraButtons,
+            { opacity: controlsOpacity },
+            landscape && {
+              flexWrap: 'wrap-reverse',
+              maxHeight: Math.max(48, height - safe.top - safe.bottom - (inField || draft ? 235 : 167)),
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          {!placing && !draft ? (
+            <RoundButton symbol="layers" label="Map layers" onPress={() => setSheet('layers')} />
+          ) : null}
+          {!inField && !placing && !draft && workspace.browseExamples ? (
+            <RoundButton symbol="examples" label="Browse examples" onPress={workspace.browseExamples} />
+          ) : null}
+          {!inField && !placing && !draft && workspace.canOpenTable ? (
+            <RoundButton symbol="table" label="Map table" onPress={() => workspace.setPanel('table')} />
+          ) : null}
+          {!inField && !placing && !draft
+            ? workspace.tools?.map((tool) =>
+                tool.shortcut ? (
+                  <RoundButton
+                    key={tool.id}
+                    symbol={tool.shortcut}
+                    label={tool.title}
+                    onPress={() => workspace.openTool(tool)}
+                  />
+                ) : null,
+              )
+            : null}
+          {workspace.offline ? (
+            <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} />
+          ) : null}
+          {!placing && !draft ? measureMenu : null}
+          {inField && !projectMap && pdf ? (
+            <RoundButton symbol="area" label="Fit PDF map" onPress={() => map.current?.fit(boundsOf(pdf.corners))} />
+          ) : null}
+          {inField && active ? (
+            <RoundButton
+              symbol="fit"
+              label="Fit road"
+              onPress={() => {
+                const b = issueBounds(active)
+                if (b) map.current?.fit(b)
+              }}
+            />
+          ) : null}
+          {fix ? (
+            <RoundButton
+              symbol="centre"
+              label="Centre on me"
+              onPress={() => activeCamera.current?.centre(fix.lon, fix.lat)}
+            />
+          ) : null}
+        </Animated.View>
+        <SafeAreaView
+          edges={placing || draft ? ['bottom'] : []}
+          style={[ui.footer, landscape && (draft || placing) && { paddingBottom: 10 }]}
+          pointerEvents="box-none"
+          onLayout={({ nativeEvent }) => setFooterHeight(Math.ceil(nativeEvent.layout.height))}
+        >
+          {draft ? (
+            sketchActions
+          ) : placing ? (
+            <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
+          ) : inField ? (
+            <Animated.View style={[ui.footer, { opacity: controlsOpacity }]} pointerEvents="box-none">
+              <PositionLine
+                text={
+                  tracking.session
+                    ? (tracking.session.stopped
+                        ? 'Review paused track'
+                        : 'Recording GPS · ' + tracking.session.count + ' fixes') + ' · Measurements'
+                    : fix
+                      ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
+                      : (location.message ??
+                        (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
+                }
+              />
+              <View style={ui.actions}>
+                <ActionButton
+                  primary
+                  symbol="record"
+                  label="Record here"
+                  disabled={!fix}
+                  onPress={() =>
+                    fix &&
+                    setTarget({
+                      coordinate: [fix.lon, fix.lat],
+                      source: 'gps',
+                      ...(fix.accuracyM ? { accuracyM: fix.accuracyM } : {}),
+                    })
+                  }
+                  testID="record-here"
+                />
+                <ActionButton symbol="place" label="Place" onPress={() => create('point')} testID="place-on-map" />
+                <ActionButton
+                  symbol="list"
+                  label="Notes"
+                  count={state.observations.length + (state.surveys?.length ?? 0)}
+                  onPress={() => setSheet('observations')}
+                  testID="list"
+                />
+              </View>
+            </Animated.View>
+          ) : null}
+          {!placing && !draft ? <View style={{ height: tabHeight }} /> : null}
+        </SafeAreaView>
+      </SafeAreaView>
+    </>
+  )
   const miniViewer = selectedMap ? (
     <MiniAppViewer
       key={selectedMap.uri}
       fitRef={miniCamera}
+      onCamera={workspace.onMiniCamera}
+      field={
+        fieldMini
+          ? {
+              controls: mapControls,
+              notes: <ObservationLayers {...notes} surveys={measurements.surveys} onNote={measurements.onNote} />,
+              footerHeight,
+            }
+          : undefined
+      }
       measurements={measurements}
-      measureMenu={measureMenu}
+      measureMenu={inField ? null : measureMenu}
       onMapPress={onMapPress}
       onCancel={tools.cancel}
       sketchActions={
-        draft ? (
+        draft && !inField ? (
           <SafeAreaView
             edges={['left', 'right', 'bottom']}
             style={[ui.bottom, controlsHidden && ui.hidden]}
@@ -530,7 +789,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       onSwitch={workspace.switchMiniMap}
       defaultKey={miniMaps.defaultKey}
       chooseDefault={miniMaps.chooseDefault}
-      fix={phone.fix}
+      fix={inField ? fix : phone.fix}
       dark={dark}
       scale={workspace.scale}
       setScale={workspace.setScale}
@@ -565,241 +824,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           labels={mapStyle.labels}
           issues={inField && showPacks ? issues : []}
           activeIssueId={state.activeIssueId}
-          observations={showNotes ? state.observations : []}
+          {...notes}
           fix={fix}
           {...measurements}
-          pending={target?.survey ? null : (target?.coordinate ?? (!draft && !placing ? photoPoint : null))}
           initialBounds={fieldBounds}
           onPress={onMapPress}
         />
-        <SafeAreaView
-          edges={['top', 'left', 'right']}
-          style={[ui.top, workspace.framing && { display: 'none' }, sideWidth > 0 && { left: sideWidth }]}
-          pointerEvents="box-none"
-        >
-          {workspace.presentation.reader ? (
-            workspace.projectFrame ? (
-              <StoryMapKey frame={workspace.projectFrame} height={workspace.presentation.frame.bottom} />
-            ) : null
-          ) : (
-            <>
-              <View style={ui.mapHeader} pointerEvents="box-none">
-                <View
-                  style={[
-                    ui.mapHeader,
-                    { flex: 1 },
-                    landscape && { maxWidth: Math.min(360, usable - 264) },
-                    sideWidth > 0 && { display: 'none' },
-                  ]}
-                  pointerEvents="box-none"
-                >
-                  {!placing && !draft ? (
-                    <RoundButton symbol="record" label="Add" onPress={() => setSheet('add')} />
-                  ) : null}
-                  <Animated.View style={{ flex: 1, opacity: controlsOpacity }}>
-                    {inField ? (
-                      <PackBar
-                        title={
-                          projectMap
-                            ? projectMap.name
-                            : active
-                              ? `${active.label} · ${active.roadName || 'Unnamed road'}`
-                              : pdf
-                                ? pdf.name
-                                : 'Field maps and packs'
-                        }
-                        subtitle={
-                          projectMap
-                            ? 'Project · ' +
-                              (projectMap.kind === 'streets'
-                                ? 'Offline streets'
-                                : 'PDF page ' + projectMap.registration.page) +
-                              ' · Tap for maps'
-                            : workspace.offline
-                              ? 'Offline · ' + workspace.offline.name
-                              : pdf
-                                ? (fix && !onSheet(pdf, [fix.lon, fix.lat]) ? 'GPS outside sheet' : 'Offline PDF') +
-                                  ' · ' +
-                                  (active ? pdf.name + ' · ' : '') +
-                                  'Page ' +
-                                  pdf.page +
-                                  ' · Tap for maps'
-                                : active
-                                  ? `Rev ${active.revision || '—'} · ${active.checks.length} checks · tap for packs and basemaps`
-                                  : 'Open a PDF map, field pack or offline basemap'
-                        }
-                        onPress={() => {
-                          if (!draft && !placing) setSheet(projectMap ? 'observations' : 'packs')
-                        }}
-                      />
-                    ) : (
-                      <PackBar
-                        title={workspace.offline?.name ?? workspace.app.title}
-                        subtitle={workspace.status}
-                        onPress={() => {
-                          if (!placing && !draft) workspace.setPanel('results')
-                        }}
-                      />
-                    )}
-                  </Animated.View>
-                </View>
-                {!inField && !draft && !placing && !sideWidth ? (
-                  <RoundButton symbol="search" label="Search this map" onPress={() => workspace.setPanel('search')} />
-                ) : null}
-                {infoInHeader ? (
-                  <>
-                    <View style={{ flexGrow: 1 }} pointerEvents="none" />
-                    {mapInfo}
-                  </>
-                ) : null}
-              </View>
-              <View style={[ui.mapHeader, { alignItems: 'flex-start' }]} pointerEvents="box-none">
-                <View style={{ flex: 1 }} pointerEvents="box-none">
-                  {!sideWidth && !draft && !placing ? <MapKey w={workspace} /> : null}
-                </View>
-                {!infoInHeader ? mapInfo : null}
-              </View>
-            </>
-          )}
-          {workspace.presentation.reader &&
-          workspace.projectFrame?.chapter !== undefined &&
-          workspace.projectFrame.chapter !== (workspace.presentation.reader.chapter ?? 0) ? (
-            <Notice text={'Still showing the map for chapter ' + (workspace.projectFrame.chapter + 1) + '.'} />
-          ) : null}
-          {workspace.outside ? <Notice text="Outside the downloaded area. Tap the viewfinder to return." /> : null}
-          {!inField && workspace.previous ? (
-            <Notice
-              text={
-                'Still showing ' +
-                workspace.previous +
-                '. ' +
-                (workspace.error || 'Loading ' + workspace.app.title + '…')
-              }
-            />
-          ) : null}
-          {!inField && workspace.error && !workspace.previous ? <Notice text={workspace.error} /> : null}
-          {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
-          {placing ? (
-            <Notice text={placing === 'photo' ? 'Tap the map to place your photo.' : 'Tap the map to place a point.'} />
-          ) : null}
-        </SafeAreaView>
-
-        {/* A sheet covers the foot of the map; its glass would show the actions through it. */}
-        <SafeAreaView
-          edges={['left', 'right']}
-          style={[ui.bottom, controlsHidden && ui.hidden]}
-          pointerEvents={controlsHidden ? 'none' : 'box-none'}
-        >
-          <Animated.View
-            style={[
-              ui.cameraButtons,
-              { opacity: controlsOpacity },
-              landscape && {
-                flexWrap: 'wrap-reverse',
-                maxHeight: Math.max(48, height - safe.top - safe.bottom - (inField || draft ? 235 : 167)),
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            {!placing && !draft ? (
-              <RoundButton symbol="layers" label="Map layers" onPress={() => setSheet('layers')} />
-            ) : null}
-            {!inField && !placing && !draft && workspace.browseExamples ? (
-              <RoundButton symbol="examples" label="Browse examples" onPress={workspace.browseExamples} />
-            ) : null}
-            {!inField && !placing && !draft && workspace.canOpenTable ? (
-              <RoundButton symbol="table" label="Map table" onPress={() => workspace.setPanel('table')} />
-            ) : null}
-            {!inField && !placing && !draft
-              ? workspace.tools?.map((tool) =>
-                  tool.shortcut ? (
-                    <RoundButton
-                      key={tool.id}
-                      symbol={tool.shortcut}
-                      label={tool.title}
-                      onPress={() => workspace.openTool(tool)}
-                    />
-                  ) : null,
-                )
-              : null}
-            {workspace.offline ? (
-              <RoundButton symbol="area" label="Return to downloaded area" onPress={workspace.recenter} />
-            ) : null}
-            {!placing && !draft ? (selectedMap ? null : measureMenu) : null}
-            {inField && !projectMap && pdf ? (
-              <RoundButton symbol="area" label="Fit PDF map" onPress={() => map.current?.fit(boundsOf(pdf.corners))} />
-            ) : null}
-            {inField && active ? (
-              <RoundButton
-                symbol="fit"
-                label="Fit road"
-                onPress={() => {
-                  const b = issueBounds(active)
-                  if (b) map.current?.fit(b)
-                }}
-              />
-            ) : null}
-            {fix ? (
-              <RoundButton symbol="centre" label="Centre on me" onPress={() => map.current?.centre(fix.lon, fix.lat)} />
-            ) : null}
-          </Animated.View>
-          <SafeAreaView
-            edges={placing || draft ? ['bottom'] : []}
-            style={[ui.footer, landscape && (draft || placing) && { paddingBottom: 10 }]}
-            pointerEvents="box-none"
-            onLayout={({ nativeEvent }) => setFooterHeight(Math.ceil(nativeEvent.layout.height))}
-          >
-            {draft ? (
-              selectedMap ? null : (
-                sketchActions
-              )
-            ) : placing ? (
-              <ActionButton symbol="cancel" label="Cancel" onPress={() => setPlacing(false)} />
-            ) : inField ? (
-              <Animated.View style={[ui.footer, { opacity: controlsOpacity }]} pointerEvents="box-none">
-                <PositionLine
-                  text={
-                    tracking.session
-                      ? (tracking.session.stopped
-                          ? 'Review paused track'
-                          : 'Recording GPS · ' + tracking.session.count + ' fixes') + ' · Measurements'
-                      : fix
-                        ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
-                        : (location.message ??
-                          (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
-                  }
-                />
-                <View style={ui.actions}>
-                  <ActionButton
-                    primary
-                    symbol="record"
-                    label="Record here"
-                    disabled={!fix}
-                    onPress={() =>
-                      fix &&
-                      setTarget({
-                        coordinate: [fix.lon, fix.lat],
-                        source: 'gps',
-                        ...(fix.accuracyM ? { accuracyM: fix.accuracyM } : {}),
-                      })
-                    }
-                    testID="record-here"
-                  />
-                  <ActionButton symbol="place" label="Place" onPress={() => create('point')} testID="place-on-map" />
-                  <ActionButton
-                    symbol="list"
-                    label="Notes"
-                    count={state.observations.length + (state.surveys?.length ?? 0)}
-                    onPress={() => setSheet('observations')}
-                    testID="list"
-                  />
-                </View>
-              </Animated.View>
-            ) : null}
-            {!placing && !draft ? <View style={{ height: tabHeight }} /> : null}
-          </SafeAreaView>
-        </SafeAreaView>
-
+        {!selectedMap && mapControls}
         <AddSheet
           visible={sheet === 'add'}
           close={() => navigation.closeSheet('add')}
@@ -827,6 +858,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           appearance={mapAppearance}
           localName={
             projectMap?.name ??
+            fieldMini?.manifest.title ??
             workspace.offline?.name ??
             (fixedMap ? (inField && pdf ? pdf.name : 'Imported archive') : undefined)
           }
@@ -849,7 +881,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           close={() => navigation.closeSheet('measure')}
           items={state.surveys ?? []}
           canTrack={location.status === 'watching'}
-          fit={(bounds) => (selectedMap ? miniCamera.current : map.current)?.fit(bounds)}
+          fit={(bounds) => activeCamera.current?.fit(bounds)}
         />
         <RecordSheet
           fix={fix}
@@ -924,13 +956,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           onGeometry={(s) => {
             setSheet(null)
             setShowNotes(true)
-            map.current?.fit(boundsOf(s.points))
+            activeCamera.current?.fit(boundsOf(s.points))
             tools.edit(s)
           }}
           onShowShape={(s) => {
             setShowNotes(true)
             setSheet(null)
-            map.current?.fit(boundsOf(s.points))
+            activeCamera.current?.fit(boundsOf(s.points))
           }}
           onRemoveShape={tools.remove}
           onOpen={() => pick('notes')}
@@ -959,7 +991,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           onShow={(o) => {
             setShowNotes(true)
             setSheet(null)
-            map.current?.centre(o.coordinate[0], o.coordinate[1])
+            activeCamera.current?.centre(o.coordinate[0], o.coordinate[1])
           }}
           onClose={() => navigation.closeSheet('observations')}
         />
@@ -1031,8 +1063,15 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
 }
 
 const ui = StyleSheet.create({
-  mapHeader: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: mapControlInset, paddingTop: 4, gap: 8 },
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: mapControlInset,
+    paddingTop: mapHeader.top,
+    gap: mapHeader.gap,
+  },
   bottom: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: mapControlInset, gap: 8 },
   footer: { gap: 8 },
   // The camera controls stand at the right edge, above the actions.

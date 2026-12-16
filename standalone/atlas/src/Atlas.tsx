@@ -4,7 +4,7 @@ import { Button, colors, Label, Pager, row, buttonBox } from './Controls'
 import Download from './Download'
 import Card from './Card'
 import { Icon, Logo, type IconName } from './icons'
-import { anchored, bounds, screen, type Frame, type AtlasModel } from './model'
+import { bounds, type Frame, type AtlasModel } from './model'
 import { Picker } from './Picker'
 import { layoutFor } from './layout'
 import { useAtlas } from './useAtlas'
@@ -84,7 +84,7 @@ function Workspace({ w, h, model, onChange, onBack }: Frame & Props) {
     w: (w - pad * 2 - gap * (cols - 1)) / cols,
     h: Math.max(70, (h - headH - footH - extra - gap * (rows - 1)) / rows),
   }
-  const { control, scene, spot, cam, point, pinned } = useAtlas(frame, model)
+  const { control, scene, spot, cam, point, pinned, zoom } = useAtlas(frame, model)
   const tract = findTract(point)
   const expand = useCallback(
     (index: number) => {
@@ -112,11 +112,6 @@ function Workspace({ w, h, model, onChange, onBack }: Frame & Props) {
   const pointOutside = spot.x < 0 || spot.x > frame.w || spot.y < 0 || spot.y > frame.h
   const current = metrics[selected[start]]
   const pager = <Pager pages={pages} page={page} onPage={setPage} mobile={compact} />
-  const zoom = (factor: number) => {
-    const c = control.camera(),
-      p = control.point()
-    control.move(anchored(p, screen(p, c, frame), c.zoom * factor, frame))
-  }
   const jump = (lon: number, lat: number) => {
     const p = project(lon, lat)
     control.move(bounds({ ...p, zoom: Math.max(cam.zoom, 1.4) }, frame))
@@ -142,23 +137,11 @@ function Workspace({ w, h, model, onChange, onBack }: Frame & Props) {
   const zoomControl = (
     <View style={{ ...row, gap: compact ? 5 : 9 }}>
       <View style={buttonBox}>
-        <Button
-          icon="minus"
-          size={compact ? 36 : 37}
-          disabled={cam.zoom <= 0.65}
-          label="Zoom out"
-          action={() => zoom(0.8)}
-        />
+        <Button icon="minus" size={compact ? 36 : 37} disabled={!zoom.canZoomOut} label="Zoom out" action={zoom.out} />
         <Label style={{ fontSize: 13, fontVariant: ['tabular-nums'], textAlign: 'center', minWidth: 44 }}>
-          {Math.round((cam.zoom * 100) / (model.startZoom ?? 1))}%
+          {zoom.label}
         </Label>
-        <Button
-          icon="plus"
-          size={compact ? 36 : 37}
-          disabled={cam.zoom >= 8}
-          label="Zoom in"
-          action={() => zoom(1.25)}
-        />
+        <Button icon="plus" size={compact ? 36 : 37} disabled={!zoom.canZoomIn} label="Zoom in" action={zoom.in} />
       </View>
       <Button icon="reset" size={39} style={buttonBox} label="Reset view" action={control.reset} />
     </View>

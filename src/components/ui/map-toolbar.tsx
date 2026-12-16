@@ -47,6 +47,17 @@ export function MapToolbar({ label, children, className }: { label: string; chil
   )
 }
 
+/** Keep the table first in the same corner, including on maps with additional actions. */
+export function MapTableToolbar({ button, children }: { button: ReactNode; children?: ReactNode }) {
+  if (!button && !children) return null
+  return (
+    <MapToolbar label="Map actions" className="top-16 z-20 md:top-2 [&>*]:pointer-events-auto">
+      {button}
+      {children}
+    </MapToolbar>
+  )
+}
+
 /** One group of a `MapToolbar`'s tools: a gap sets it apart from the next. */
 export function MapToolbarGroup({ label, children }: { label: string; children: ReactNode }) {
   return (

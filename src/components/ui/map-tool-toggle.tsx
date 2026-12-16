@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { HoverTip } from '@/components/ui/info-tip'
 import { cn } from '@/lib/utils'
@@ -9,6 +10,8 @@ import { cn } from '@/lib/utils'
  * title. The tool's card is the page's (`MapToolPanel` in a `MapOverlay`).
  */
 export function MapToolToggle({
+  ref,
+  popup,
   icon: Icon,
   label,
   active,
@@ -17,6 +20,9 @@ export function MapToolToggle({
   disabled,
   title = label,
 }: {
+  ref?: Ref<HTMLButtonElement>
+  /** Anchor an expandable dialog instead of switching a tool on and off. */
+  popup?: 'dialog'
   icon: LucideIcon
   /** Accessible name, e.g. "Measure". */
   label: string
@@ -33,7 +39,10 @@ export function MapToolToggle({
         <button
           type="button"
           aria-label={label}
-          aria-pressed={active}
+          ref={ref}
+          aria-haspopup={popup}
+          aria-expanded={popup ? active : undefined}
+          aria-pressed={popup ? undefined : active}
           disabled={disabled}
           onClick={onToggle}
           className={cn(

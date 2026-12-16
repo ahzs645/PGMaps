@@ -1,5 +1,6 @@
 import { bcDaManifest } from '@/lib/studyArea/bcDa'
 import type { LayerDefinition, Measure, ViewChoice } from '@/lib/mapApps/projectScene'
+import { cityView } from '@/lib/mapApps/controls'
 import { indexMeasure } from '@/lib/mapApps/projectScene'
 import { modelFor } from './model'
 import { indexPointLayers } from './indexPoints'
@@ -101,19 +102,29 @@ export function presetBook(
     scenes,
     model,
     views,
-    initiallyHidden: points?.checked ? [] : pointIds,
+    // The published "points" switch can represent multiple native overlays.
+    // Keep them available in the layer menu even on a surface-only chapter.
+    hiddenByChapter:
+      points && pointIds.length
+        ? scenes.map((scene, i) =>
+            (i === 0 ? points.checked : scene.visibleLayerIds.includes(points.id)) ? [] : pointIds,
+          )
+        : undefined,
     layers: [
       ...views.map((v) => ({ id: v.ids[0], label: v.label })),
       ...overlays.map(({ label, layer }) => ({ id: layer.id, label })),
     ],
     workspace: {
       layers,
+      // City previews open at the shared street scale. Only the wider
+      // study areas need to fit the available map pane.
+      options: region.province ? undefined : { cameraFit: 'off' },
       map:
         regional && lab.climateHealth?.region === 'vchFh'
-          ? { center: [-124.4, 50.8], zoom: 5.8 }
+          ? { center: [-124.68, 51.2], zoom: 6.2 }
           : region.province
             ? { center: [-125, 54.5], zoom: 4.4 }
-            : { center: [-122.75, 53.914], zoom: lab.mapSurface === 'source' ? 12.65 : 11.3 },
+            : { center: [cityView.lng, cityView.lat], zoom: cityView.z },
     },
     notice: model
       ? region.label + ' · PGMaps index and source measures.'

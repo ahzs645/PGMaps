@@ -2,15 +2,18 @@ import {
   CLIMATE_HEALTH_CATEGORIES,
   CLIMATE_HEALTH_CATEGORY_LABELS,
 } from '@/maps/scorebuilder/constants/climateHealthMetrics'
-import { FieldGroup, ListItem, Slider, Text } from '@expo/ui'
+import { Button, Column, FieldGroup, ListItem, Slider, Switch, Text } from '@expo/ui'
 import { MINIMUM_DATA_COVERAGE } from '@/maps/scorebuilder/types'
 import { Fragment, useState } from 'react'
 import { Alert } from 'react-native'
 import { cameraFor } from '@/lib/mapApps/places'
+import { SegmentedPicker } from '../components/native/SegmentedPicker'
+import { FlexibleRow } from '../components/native/FlexibleRow'
+import { Supporting } from '../components/native/Supporting'
 import { Menu } from '../tools/controls'
 import type { ToolProps } from '../tools/registry'
 import { SeriesChart } from '../widgets/SeriesChart'
-import { baseEdits, inputsDate, methods, type Model, type Edits, type Results } from './model'
+import { baseEdits, inputsDate, methods, modelTerms, type Model, type Edits, type Results } from './model'
 import { MobilityEditor } from './MobilityEditor'
 import { hasMobilityGrid } from './walkability'
 import type { PaintedLayer } from './sources'
@@ -45,67 +48,90 @@ export function ModelEditor({
   const editing = !compact && open
   const [rank, choose] = useState(0)
   const { settings, weights, factors } = model
-  const { key, label } = factors[selected]
-  const value = edits.weights[key] ?? weights[key]
+  const terms = modelTerms(model, edits)
+  const { key, weight: value, effect, share } = terms[selected]
+  const canExclude = terms.some((t) => t.key !== key && t.weight !== 0 && t.effect.counted)
+  const [previous, remember] = useState<Record<string, number>>({})
   const norm = edits.normal ?? settings.normalization
   const options = Object.keys(methods) as (keyof typeof methods)[]
   const method = edits.additive ? 'additive' : settings.aggregation
   const climate = method === 'climateHealthCategories'
   const categoryWeights = edits.categories ?? settings.climateHealth?.categoryWeights
-  const standard = method === 'additive' || method === 'cumulativeBurden'
+  const standard = method === 'additive' || method === 'cumulativeBurden' || method === 'geometric'
   const top = results.slice(0, 10)
   const saved = host.models?.[slug]
   const save = async (e?: Edits) => {
     try {
       await host.saveModel(slug, e)
-      if (!e) change(baseEdits)
+      if (!e) {
+        remember({})
+        change(baseEdits)
+      }
       Alert.alert(e ? 'Model saved on this device' : 'Published model restored')
     } catch {
       Alert.alert('Could not save model')
     }
   }
   function update(w: number) {
-    if (!w && !factors.some((f) => f.key !== key && (edits.weights[f.key] ?? weights[f.key]) !== 0)) return
+    if (!w && !canExclude) return
+    if (!w) remember((old) => ({ ...old, [key]: value }))
     change({ ...edits, weights: { ...edits.weights, [key]: w } })
+  }
+  const state = edits === baseEdits ? 'Published' : edits === saved ? 'Saved' : 'Edited'
+  const coverage = results.length.toLocaleString() + ' of ' + model.rows.length.toLocaleString() + ' areas'
+  const pending = updatingGrid ? ' · Recalculating grid…' : ''
+  function editModel() {
+    if (compact) host.reader?.choose('full')
+    toggle(!editing)
+  }
+  if (compact) {
+    return (
+      <FieldGroup.Section>
+        <FlexibleRow
+          trailing={<Button variant="outlined" testID="edit-model" label="Edit model" onPress={editModel} />}
+        >
+          <Column spacing={3}>
+            <Text textStyle={{ fontWeight: '600' }}>{edits === baseEdits ? 'Index Lab' : 'Index Lab · ' + state}</Text>
+            <Supporting>{coverage + ' ranked' + pending}</Supporting>
+          </Column>
+        </FlexibleRow>
+      </FieldGroup.Section>
+    )
   }
   return (
     <>
       <FieldGroup.Section title="Index Lab">
-        <Text>
-          {(edits === baseEdits ? 'Published' : edits === saved ? 'Saved' : 'Edited') +
-            ' · ' +
-            method.replace(/([A-Z])/g, ' $1').toLowerCase() +
-            ' · ' +
-            results.length +
-            ' of ' +
-            model.rows.length +
-            ' areas'}
-        </Text>
-        {updatingGrid ? <Text>Recalculating the grid… Showing the last available map.</Text> : null}
         <ListItem
           testID="edit-model"
-          onPress={() => {
-            if (compact) host.reader?.choose('full')
-            toggle(!editing)
-          }}
+          onPress={editModel}
+          supportingText={
+            <Supporting>
+              {[state, method.replace(/([A-Z])/g, ' $1').toLowerCase(), coverage].join(' · ') + pending}
+            </Supporting>
+          }
         >
           {editing ? 'Close editor' : 'Edit model'}
         </ListItem>
-        {!compact && (includeSparse || results.length !== model.rows.length) ? (
-          <ListItem testID="coverage-filter" onPress={() => onIncludeSparse(!includeSparse)}>
-            {(includeSparse ? 'Hide' : 'Include') +
-              ' areas below ' +
-              Math.round(100 * MINIMUM_DATA_COVERAGE) +
-              '% coverage'}
-          </ListItem>
+        {includeSparse || results.length !== model.rows.length ? (
+          <Switch
+            testID="coverage-filter"
+            label={'Include areas below ' + Math.round(100 * MINIMUM_DATA_COVERAGE) + '% coverage'}
+            value={includeSparse}
+            onValueChange={onIncludeSparse}
+          />
         ) : null}
         {editing ? (
           <>
-            {hasMobilityGrid(slug) ? <MobilityEditor model={model} edits={edits} change={change} /> : null}
+            {hasMobilityGrid(slug) ? (
+              <MobilityEditor key="mobility-grid" model={model} edits={edits} change={change} />
+            ) : null}
             {settings.aggregation !== 'additive' ? (
-              <ListItem testID="switch-formula" onPress={() => change({ ...edits, additive: !edits.additive })}>
-                {edits.additive ? 'Use original formula' : 'Switch to weighted sum'}
-              </ListItem>
+              <Switch
+                testID="switch-formula"
+                label="Use weighted sum"
+                value={!!edits.additive}
+                onValueChange={(additive) => change({ ...edits, additive })}
+              />
             ) : null}
             {climate
               ? CLIMATE_HEALTH_CATEGORIES.map((category) => (
@@ -128,30 +154,60 @@ export function ModelEditor({
             {standard || climate ? (
               <>
                 {standard ? (
-                  <>
-                    <Text>Normalization</Text>
+                  <Column spacing={4}>
+                    <Supporting>Normalization</Supporting>
                     <Menu
                       title="Normalization"
                       options={Object.values(methods)}
                       value={options.indexOf(norm)}
                       onChange={(i) => change({ ...edits, normal: options[i] })}
                     />
-                  </>
+                  </Column>
                 ) : null}
-                <Text>Factor</Text>
-                <Menu title="Factor" options={factors.map((f) => f.label)} value={selected} onChange={pick} />
-                <Text>{label + ' · ' + value + ' (published ' + weights[key] + ')'}</Text>
-                <Slider
-                  testID="factor-weight"
-                  value={value}
-                  min={method === 'additive' ? -100 : 0}
-                  max={100}
-                  step={1}
-                  onValueChange={(v) => update(Math.round(v))}
-                />
-                <ListItem testID="increase-weight" onPress={() => update(Math.min(100, value + 5))}>
-                  Increase weight by 5
-                </ListItem>
+                <Column spacing={4}>
+                  <Supporting>Factor</Supporting>
+                  <Menu title="Factor" options={factors.map((f) => f.label)} value={selected} onChange={pick} />
+                </Column>
+                {effect.usesWeight ? (
+                  <>
+                    <Switch
+                      testID="include-factor"
+                      label="Include factor"
+                      value={value !== 0}
+                      disabled={value !== 0 && !canExclude}
+                      onValueChange={(on) => update(on ? (previous[key] ?? weights[key]) : 0)}
+                    />
+                    {value !== 0 ? (
+                      <>
+                        {effect.usesSign ? (
+                          <SegmentedPicker
+                            label="Effect of higher values"
+                            options={[
+                              { value: 'up', label: 'Raises score' },
+                              { value: 'down', label: 'Lowers score' },
+                            ]}
+                            value={value > 0 ? 'up' : 'down'}
+                            onChange={(sign) => update(Math.abs(value) * (sign === 'up' ? 1 : -1))}
+                          />
+                        ) : (
+                          <Supporting>{effect.summary}</Supporting>
+                        )}
+                        <Text>{'Weight · ' + Math.abs(value) + ' (' + share + '% of total weight)'}</Text>
+                        <Slider
+                          testID="factor-weight"
+                          value={Math.abs(value)}
+                          min={1}
+                          max={100}
+                          step={1}
+                          onValueChange={(v) => update(Math.sign(value) * Math.round(v))}
+                        />
+                        <Supporting>{'Published weight · ' + weights[key]}</Supporting>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <Supporting>{effect.summary}</Supporting>
+                )}
               </>
             ) : (
               <Text>This formula uses its own rules. Switch to a weighted sum to adjust individual factors.</Text>
@@ -159,7 +215,14 @@ export function ModelEditor({
             <ListItem testID="save-model" onPress={() => void save(edits)}>
               Save model on device
             </ListItem>
-            <ListItem onPress={() => change(saved ?? baseEdits)}>Discard edits</ListItem>
+            <ListItem
+              onPress={() => {
+                remember({})
+                change(saved ?? baseEdits)
+              }}
+            >
+              Discard edits
+            </ListItem>
             <ListItem
               testID="reset-model"
               onPress={() =>
@@ -175,19 +238,17 @@ export function ModelEditor({
             </ListItem>
           </>
         ) : null}
-        {!compact ? (
-          <FieldGroup.SectionFooter>
-            <Text>
-              {'PGMaps-derived scores · Input snapshot ' +
-                inputsDate() +
-                '. Relative to the full study area. ' +
-                (factors.some((f) => f.key.startsWith('cimd')) ? 'CIMD composites are derived by PGMaps. ' : '') +
-                'Tap an area for rank and coverage.'}
-            </Text>
-          </FieldGroup.SectionFooter>
-        ) : null}
+        <FieldGroup.SectionFooter>
+          <Text>
+            {'PGMaps-derived scores · Input snapshot ' +
+              inputsDate() +
+              '. Relative to the full study area. ' +
+              (factors.some((f) => f.key.startsWith('cimd')) ? 'CIMD composites are derived by PGMaps. ' : '') +
+              'Tap an area for rank and coverage.'}
+          </Text>
+        </FieldGroup.SectionFooter>
       </FieldGroup.Section>
-      {!compact && top.length > 0 && layer ? (
+      {top.length > 0 && layer ? (
         <SeriesChart
           title="Highest scores"
           dates={top.map((r) => r.region.name)}

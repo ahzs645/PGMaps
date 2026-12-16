@@ -11,6 +11,8 @@ export type SheetAction = { label: string; onPress(): void; disabled?: boolean }
  */
 export interface SheetProps {
   visible: boolean
+  /** Already under a native host, as in a toolbar picker. */
+  nested?: boolean
   /** Toggle a search field on the current tab without pushing a new destination. */
   onSearch?(): void
   onPageScroll?(): void
@@ -28,7 +30,7 @@ export interface SheetProps {
   searchAccessory?: ReactNode
   /** Story reader with its own chapter heading directly beneath the toolbar. */
   reader?: 'story' | 'project'
-  /** A segmented control immediately follows the navigation title. */
+  /** The form opens with controls directly below the navigation title. */
   compactHeader?: boolean
   /** The close button, and a drag down unless `locked`. */
   onClose(): void

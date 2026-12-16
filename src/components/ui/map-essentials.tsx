@@ -1,10 +1,11 @@
-import { useContext, useCallback, useState } from 'react'
+import { useContext, useCallback, useState, type ReactNode } from 'react'
 
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MapCameraKeys, MapShortcutsDialog } from '@/components/ui/map-camera-keys'
 import { MapContextMenu, type MapMenuPoint } from '@/components/ui/map-context-menu'
 import { MapStatusBar } from '@/components/ui/map-status-bar'
 import { MapWhatsHere } from '@/components/ui/map-whats-here'
+import { DEFAULT_MAP_CONTROLS } from './map-controls'
 import { MapExtras } from './map-extras'
 
 /**
@@ -33,7 +34,8 @@ export function MapEssentials({
   statusBar = true,
   cameraKeys = true,
   toolsHidden = false,
-}: MapEssentialsOptions) {
+  controls = DEFAULT_MAP_CONTROLS,
+}: MapEssentialsOptions & { controls?: ReactNode }) {
   const extras = useContext(MapExtras)
   const isMobile = useIsMobile()
   const [whatsHere, setWhatsHere] = useState<MapMenuPoint | null>(null)
@@ -42,7 +44,7 @@ export function MapEssentials({
 
   return (
     <>
-      {extras && <div hidden={toolsHidden}>{extras.tools}</div>}
+      {extras?.tools(controls, toolsHidden)}
       {statusBar && !isMobile && <MapStatusBar />}
       {cameraKeys && <MapCameraKeys onHelp={showShortcuts} />}
       {contextMenu && <MapContextMenu onWhatsHere={setWhatsHere} onShowShortcuts={showShortcuts} />}

@@ -1,4 +1,5 @@
 import type { StoryChapter } from '@/lib/mapApps/insights'
+import { recipeBoundaryLabel } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import { validCamera } from '@/lib/mapApps/links'
 import type { Place } from '@/lib/mapApps/places'
 import { projectFile } from '../maps/projects'
@@ -8,12 +9,28 @@ import type { Reader } from '../maps/source'
 import { linkedBook } from '../projects/documents'
 import { projectBook, factorWeights, isGlobeProject, type Package } from '../projects/book'
 
-export async function readProject(r: Reader, p: Place) {
+type ProjectRequest = {
+  project?: string
+  facts?: { story?: string; guide?: { file: string; kind: string; revision?: string } }
+}
+
+// Only cache validated, versioned definitions in the interactive reader. Do
+// not retain feature collections, computed models or offline version reads.
+export function projectReader() {
+  const recent = new Map<string, Package>()
+  return (r: Reader, p: ProjectRequest) => readProject(r, p, recent)
+}
+
+export const readPublishedProject = projectReader()
+
+export async function readProject(r: Reader, p: ProjectRequest, recent?: Map<string, Package>) {
   const guide = p.facts?.guide
   const file = guide?.file ?? p.facts?.story
   if (!file || !projectFile(file)) throw Error('Unknown story.')
   const path = '/data/projects/' + file + (guide?.revision ? '?v=' + guide.revision : '')
-  const data = await r.json<Package>(path)
+  const cached = guide?.revision && recent?.get(path)
+  const data = cached || (await r.json<Package>(path))
+  if (r.signal.aborted) throw Error('Cancelled')
   if (
     !p.project ||
     data.slug !== p.project ||
@@ -24,8 +41,21 @@ export async function readProject(r: Reader, p: Place) {
     throw Error('The guide does not match this project. Open the project on the web.')
   const book = await linkedBook(r, data, projectBook(data))
   const { details, links, owner, status, files } = data
+  const scenes = guideChapters(data, book?.scenes, book?.document)
+  if (r.signal.aborted) throw Error('Cancelled')
+  if (guide?.revision && recent) {
+    recent.delete(path)
+    recent.set(path, data)
+    if (recent.size > 12) recent.delete(recent.keys().next().value!)
+  }
   return {
     book,
+    // Generated preset chapters repeat the title. Keep those chapters intact
+    // for the full reader and use the project's description on its first card.
+    presetOverview:
+      data.lab?.presetKey && data.slug.startsWith('score-preset-') && data.summary?.trim()
+        ? { description: data.summary, boundary: recipeBoundaryLabel(data.lab.boundaryLevel) }
+        : undefined,
     resources: {
       details,
       links: links?.flatMap(({ label, href }) => {
@@ -36,7 +66,7 @@ export async function readProject(r: Reader, p: Place) {
       status: status ?? '',
       files: files ?? [],
     },
-    scenes: guideChapters(data, book?.scenes, book?.document),
+    scenes,
     weights: factorWeights(data.lab),
   }
 }

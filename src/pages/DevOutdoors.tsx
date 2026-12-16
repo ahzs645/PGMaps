@@ -38,7 +38,15 @@ import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, useMap, type MapRef } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer, MapPmtilesFillLayer } from '@/components/ui/map-layers'
-import { InlineAlert, MapSidebarShell, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
+import {
+  InlineAlert,
+  LegendItem,
+  MapLegendPanel,
+  MapLegendSection,
+  MapSidebarShell,
+  MapSwatch,
+  SidebarSection,
+} from '@/components/ui/map-panels'
 import { BC_CENTER } from '@/components/ui/map-styles'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ToggleRow } from '@/components/ui/toggle-row'
@@ -164,7 +172,12 @@ function layerStatusText(layer: DataLayerKey, status: LayerStatus | undefined, i
   }
 }
 
-const OPENNESS_LEGEND = Object.keys(OPENNESS_LABELS) as Openness[]
+const OPENNESS_LEGEND = (Object.keys(OPENNESS_LABELS) as Openness[]).map((openness) => ({
+  label: OPENNESS_LABELS[openness],
+  color: OPENNESS_COLORS[openness],
+}))
+const UNIT_COLOR = '#3b82f6'
+const SELECTED_UNIT_COLOR = '#16a34a'
 
 /** A row of legend swatches under a layer's switch. */
 function LayerLegend({ items }: { items: ReadonlyArray<{ label: string; color: string }> }) {
@@ -1093,6 +1106,11 @@ function DevOutdoors() {
     </div>
   )
 
+  const legendGroups = [
+    { title: 'Harvest age', items: baseLayers.cutblocks ? CUTBLOCK_CLASSES : [] },
+    { title: 'Forest openness', items: baseLayers.openness ? OPENNESS_LEGEND : [] },
+    { title: 'Lake depth', items: baseLayers.lakeDepth ? DEPTH_BANDS : [] },
+  ].filter((group) => group.items.length)
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -1501,12 +1519,7 @@ function DevOutdoors() {
           />
           {baseLayers.openness && (
             <div className="space-y-1 px-1">
-              <LayerLegend
-                items={OPENNESS_LEGEND.map((openness) => ({
-                  label: OPENNESS_LABELS[openness],
-                  color: OPENNESS_COLORS[openness],
-                }))}
-              />
+              <LayerLegend items={OPENNESS_LEGEND} />
               <p className="text-2xs leading-4 text-muted-foreground">
                 A guess at how far you can see, from recorded crown closure and tree height. Yellow and pale green are
                 the likeliest ground for long sightlines; orange is regrowth at eye height. Turn on Cutblocks to see how
@@ -1647,6 +1660,46 @@ function DevOutdoors() {
         controls={<MapControls position="top-right" />}
       >
         <MapTableBridge table={table} />
+        {(wmuLayer || tableSources.length > 0 || legendGroups.length > 0) && (
+          <MapLegendPanel
+            title="Active layers"
+            width="md"
+            collapsible
+            defaultCollapsed="mobile"
+            contentClassName="space-y-2"
+          >
+            {wmuLayer && <LegendItem swatchShape="line" label="Management unit" color={UNIT_COLOR} />}
+            {wmuLayer && wmuIds.length > 0 && (
+              <LegendItem swatchShape="line" label="Selected unit" color={SELECTED_UNIT_COLOR} />
+            )}
+            {[...new Set(visibleWaypoints.map((row) => row.kind))].map((kind) => (
+              <LegendItem key={`point-${kind}`} color={WAYPOINT_COLORS[kind]} label={WAYPOINT_KIND_LABELS[kind]} />
+            ))}
+            {[...new Set(visibleRoutes.map((row) => row.kind))].map((kind) => (
+              <LegendItem
+                key={`route-${kind}`}
+                swatchShape="line"
+                color={ROUTE_COLORS[kind]}
+                label={ROUTE_KIND_LABELS[kind]}
+              />
+            ))}
+            {[...new Set(visibleAreas.map((row) => row.kind))].map((kind) => (
+              <LegendItem
+                key={`area-${kind}`}
+                swatchShape="square"
+                color={AREA_COLORS[kind]}
+                label={AREA_KIND_LABELS[kind]}
+              />
+            ))}
+            {legendGroups.map((group) => (
+              <MapLegendSection key={group.title} title={group.title}>
+                {group.items.map((item) => (
+                  <LegendItem key={item.label} color={item.color} swatchShape="square" label={item.label} />
+                ))}
+              </MapLegendSection>
+            ))}
+          </MapLegendPanel>
+        )}
         <MapClickCapture active={drawMode != null} onMapClick={handleDrawClick} />
         <OutdoorsBaseLayers
           choices={baseLayers}
@@ -1662,11 +1715,11 @@ function DevOutdoors() {
             idProperty={WMU_ID_PROPERTY}
             fillColor={wmuFillColor}
             fillOpacity={wmuFillOpacity}
-            lineColor="#3b82f6"
+            lineColor={UNIT_COLOR}
             lineWidth={0.8}
             lineOpacity={0.5}
             selectedIds={wmuIds}
-            selectionColor="#16a34a"
+            selectionColor={SELECTED_UNIT_COLOR}
             selectionWidth={2.5}
             onFeatureClick={handleWmuClick}
             hoverHtml={wmuHoverHtml}

@@ -39,6 +39,7 @@ import type {
 } from '../lib/aqMapTypes'
 import { REVEAL_CLUSTER_BOUNDS, REVEAL_CLUSTER_DEFAULTS } from '../lib/aqMapConstants'
 import { CANADA_CENTER, DEFAULT_ZOOM } from '../lib/urlState'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import type { FireDangerLegendVariant } from './AqMapLegends'
 
 /** Raster / vector (/ deck.gl) switch for one WMS overlay. */
@@ -760,10 +761,7 @@ export function MapUtilityControls({
   }
 
   return (
-    <MapFloatingPanel
-      position="top-left"
-      className="top-[calc(env(safe-area-inset-top)+3.75rem)] flex items-start gap-2 md:top-3"
-    >
+    <MapTableToolbar button={tableButton}>
       <div className="flex flex-col overflow-hidden rounded border border-border bg-background shadow-md">
         <button type="button" aria-label="Zoom in" onClick={zoomIn} className="p-2 hover:bg-secondary">
           <Plus className="size-4" />
@@ -804,8 +802,7 @@ export function MapUtilityControls({
           <Maximize className="size-4" />
         </button>
       </div>
-      {tableButton}
-    </MapFloatingPanel>
+    </MapTableToolbar>
   )
 }
 

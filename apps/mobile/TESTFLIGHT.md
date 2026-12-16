@@ -17,8 +17,10 @@ npm --prefix apps/mobile run testflight:check
 This checks mobile types and tests. The script copies the files included by the root
 [`.easignore`](../../.easignore) and the standalone mobile dependencies to a temporary directory.
 It runs Expo Doctor, generates a fresh iOS project and checks the icon, splash screen,
-permissions, app version and update policy. It then exports Hermes bytecode and checks the
-embedded photo, terrain, story and spinner views. It uses the registered PGMaps Field identifiers. Signing is a separate step.
+permissions, app version and update policy. It resolves the release modules in the filtered copy,
+including map tabs, profile touch handling and map decompression. It then exports Hermes bytecode
+and checks the embedded photo, terrain, story, spinner and trail profile views.
+Signing is a separate step.
 
 With CocoaPods and space for a fresh build, run `npm --prefix apps/mobile run testflight:native`.
 Alternatively, select **Actions → Field iOS release → Run workflow → check** on the candidate
@@ -47,8 +49,9 @@ project. The temporary app is removed at the end.
 3. If this app already has builds on Apple, check the last build number and initialize the
    [remote version](https://docs.expo.dev/build-reference/app-versions/) with
    `npx eas-cli@28.3.1 build:version:set --platform ios --profile testflight` before the first build.
-   EAS increments the iOS build number. The marketing version in `app.config.ts` and `package.json`
-   stays the same until deliberately bumped.
+   EAS increments the iOS build number. Expo reads the marketing version from the mobile
+   `package.json`. Run `npm version minor --no-git-tag-version` in `apps/mobile` for the next
+   minor release and commit both package files.
 4. Review the privacy and encryption answers for this build. Online map and data providers can
    infer the area being viewed. Location can place notes and order results. Background location
    continues a GPS track the user starts. Camera and photo access attach pictures. Exports may
@@ -98,6 +101,25 @@ invites testers or sends an app for App Store review.
 
 ## Suggested tester notes
 
+### New in 0.6.0
+
+Plan a loop by time or distance, compare routes and pick trail sections to include or avoid.
+Open Field to keep the same map and route in view. Try the updated results table and explore
+larger project maps as you zoom.
+
+### Upgrade checks
+
+1. Export important work before installing over the previous build. Check saved maps,
+   downloaded areas, notes, photos and the default map after the upgrade.
+2. On a compatible Mini map, plan a loop, include one trail and exclude another. Change the
+   target and confirm the choices survive recalculation. Switch between Explore and Field.
+3. Scrub a trail elevation graph and check the marker follows your finger while the sheet
+   stays still. Expand and collapse the results table, then search and select a row.
+4. Open a species-at-risk project, zoom to individual observations, tap a point and compare
+   its details with the same record on the web.
+
+### First install checks
+
 PGMaps Field lets you explore local maps, save an area offline, and collect observations with
 photos, drawings and GPS tracks. Use sample locations and pictures you can share.
 
@@ -112,3 +134,21 @@ photos, drawings and GPS tracks. Use sample locations and pictures you can share
 5. Report the version and build number under **Field → Packs and basemaps → About**,
    device model, iOS version, connection status, steps, expected result and actual result.
    Avoid screenshots with private locations. See the [full device checklist](README.md#first-device-run).
+
+## Preparing for the App Store
+
+- Record the Git commit, EAS build ID, marketing version and Apple build number together.
+  Verify both a fresh install and an upgrade on iPhone and iPad. Include background recording,
+  denied permissions and relaunching offline. Use public sample data for
+  [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
+- Confirm a monitored [support contact](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
+  Publish the approved [privacy policy](https://developer.apple.com/app-store/review/guidelines/#privacy)
+  and link it from Settings and App Store Connect. Review data sent for maps, weather, elevation,
+  package links and exports against the selected build's privacy disclosures.
+- The TestFlight profile embeds the bundle, disables Expo updates and labels itself TestFlight
+  in About. Choose the update policy for the public build before signing it. Verify the
+  production label and repeat the checks above on that exact candidate.
+- Confirm distribution rights for any bundled or promoted maps. Give reviewers an accessible
+  sample and steps to start and stop a track. Check the selected build and metadata in
+  [App Store Connect](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/)
+  before requesting review.

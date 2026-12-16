@@ -71,6 +71,9 @@
 !/src/config
 !/src/types
 !/src/lib
+!/src/hooks
+/src/hooks/*
+!/src/hooks/usePagination.ts
 !/src/maps
 !/src/pages
 /src/pages/*
@@ -83,6 +86,7 @@
 /src/components/map/*
 !/src/components/map/TrailProfile.tsx
 !/src/components/map/useTrailCursor.ts
+!/src/components/map/useLoopPlanner.ts
 !/src/components/map/mini-apps
 /src/components/map/mini-apps/*
 !/src/components/map/mini-apps/useImportReview.ts

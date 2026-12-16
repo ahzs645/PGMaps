@@ -21,6 +21,7 @@ import { LensLabSidebar } from './components/LensLabSidebar'
 import { ScoreBuilderLeftPanel } from './components/ScoreBuilderLeftPanel'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
 import { ScoreBuilderCoverageNotice } from './components/ScoreBuilderCoverageNotice'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { ScoreBuilderMapLegend } from './components/ScoreBuilderMapLegend'
 import { ScoreBuilderMobileRegionCard } from './components/ScoreBuilderMobileRegionCard'
 import { ScoreBuilderRegionInsightDialog } from './components/ScoreBuilderRegionInsightDialog'
@@ -1067,7 +1068,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                     />
                   )}
 
-                  {isDesktop && table.button && <div className="absolute left-3 top-3 z-20">{table.button}</div>}
+                  {isDesktop && <MapTableToolbar button={table.button} />}
 
                   {bcEnviroScreenMapActive && !spatial.clusterShown && (
                     <BcEnviroScreenMapControls
@@ -1111,36 +1112,33 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
 
                   {/* Phone strip: back to Labs, plus undo/redo in the Index Lab. Build, Recipes, and Settings live in the sheet. */}
                   {!isDesktop && (
-                    <div
-                      className="absolute left-2 right-2 top-[calc(env(safe-area-inset-top)+3.75rem)] z-20 flex items-center gap-1.5"
-                      data-score-builder-mobile-actions="true"
-                    >
-                      <LabsBackLink size="lg" />
-                      {/* Beside the back link: the right edge belongs to the map's zoom controls. */}
-                      {table.button}
-                      {isIndexLab && (
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={sb.undo}
-                            disabled={!sb.canUndo}
-                            aria-label="Undo"
-                            className={mobileIconButtonClass}
-                          >
-                            <Undo2 className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={sb.redo}
-                            disabled={!sb.canRedo}
-                            aria-label="Redo"
-                            className={mobileIconButtonClass}
-                          >
-                            <Redo2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <MapTableToolbar button={table.button}>
+                      <div data-score-builder-mobile-actions="true" className="flex items-center gap-1.5">
+                        <LabsBackLink size="lg" />
+                        {isIndexLab && (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={sb.undo}
+                              disabled={!sb.canUndo}
+                              aria-label="Undo"
+                              className={mobileIconButtonClass}
+                            >
+                              <Undo2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={sb.redo}
+                              disabled={!sb.canRedo}
+                              aria-label="Redo"
+                              className={mobileIconButtonClass}
+                            >
+                              <Redo2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </MapTableToolbar>
                   )}
 
                   {!isDesktop && isIndexLab && results.selectedRegion && (

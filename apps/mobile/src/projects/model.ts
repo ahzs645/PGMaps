@@ -4,6 +4,8 @@ import {
 } from '@/maps/scorebuilder/constants/climateHealthMetrics'
 import { formatMetricValue } from '@/maps/scorebuilder/lib/metrics'
 import type { PaintedLayer } from './sources'
+import { SCORE_METRIC_REGISTRY } from '@/maps/scorebuilder/constants/metrics'
+import { equationTermEffect } from '@/maps/scorebuilder/lib/termEffect'
 import { scoreScale } from '@/maps/scorebuilder/lib/scoreScale'
 import {
   BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS,
@@ -16,7 +18,7 @@ import { summarizeScores } from '@/maps/scorebuilder/lib/scoreSummaries'
 import { indexPaint } from '@/lib/mapApps/projectScene'
 import { toByteArray } from 'base64-js'
 import { gunzipSync, strFromU8 } from 'fflate'
-import { SCORE_METRICS, type ScorePaletteProfile } from '@/maps/scorebuilder/constants'
+import type { ScorePaletteProfile } from '@/maps/scorebuilder/constants'
 import type { ScoreMethodSettings, ScoreMetricKey, ScoreMetricWeightMap } from '@/maps/scorebuilder/types'
 import { buildMetricRanges, buildMetricValueLists, type RegionMetricRow } from '@/maps/scorebuilder/lib/scoring'
 import { scoreProjectRegions } from '@/maps/scorebuilder/lib/scoreProjectRegions'
@@ -98,7 +100,7 @@ export function modelFor(slug: string, recipe?: Package['lab']) {
     rows.forEach((r, i) => Object.assign(r, { [kind]: values[i] }))
   }
   const keys = (Object.keys(input.weights) as ScoreMetricKey[]).filter((k) => input.weights[k] !== 0)
-  const metrics = keys.map((key) => ({ key, label: SCORE_METRICS.find((m) => m.key === key)?.label ?? key }))
+  const metrics = keys.map((key) => ({ key, label: SCORE_METRIC_REGISTRY.get(key)?.label ?? key }))
   return {
     ...input,
     slug,
@@ -110,6 +112,23 @@ export function modelFor(slug: string, recipe?: Package['lab']) {
 }
 export type Model = NonNullable<ReturnType<typeof modelFor>>
 export const baseEdits: Edits = { weights: {} }
+
+// Share the equation bar's definition of which terms affect the score.
+// Some methods ignore direction, others ignore the weight altogether.
+export function modelTerms(model: Model, edits: Edits) {
+  const method = edits.additive ? 'additive' : model.settings.aggregation
+  const terms = model.factors.map(({ key, label }) => {
+    const metric = SCORE_METRIC_REGISTRY.get(key)!
+    const weight = edits.weights[key] ?? model.weights[key]
+    const effect = equationTermEffect(method, metric, weight || model.weights[key])
+    return { key, label, weight, effect }
+  })
+  const total = terms.reduce((n, t) => n + (t.effect.counted && t.effect.usesWeight ? Math.abs(t.weight) : 0), 0)
+  return terms.map((t) => ({
+    ...t,
+    share: total && t.effect.counted && t.effect.usesWeight ? Math.round((100 * Math.abs(t.weight)) / total) : 0,
+  }))
+}
 export function computeScores(model: Model, edits = baseEdits) {
   const { rows, metricRanges, metricValueLists, paletteProfile } = model
   const weights = { ...model.weights }

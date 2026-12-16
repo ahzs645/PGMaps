@@ -82,6 +82,10 @@ export function Sheet(next: SheetProps) {
   const preview = usePreview()
   const reduced = useReduceMotion()
   if (!next.visible && !retained) return null
+  // Keep project text readable over saturated choropleths in both appearances.
+  const surface =
+    props.containerColor ??
+    (props.ownsScroll ? theme.surface : props.reader ? ({ type: 'material', material: 'thick' } as const) : undefined)
   const resting = props.compactHeight ? { height: props.compactHeight } : 'medium'
   const selected: PresentationDetent =
     props.full || props.expanded
@@ -94,7 +98,7 @@ export function Sheet(next: SheetProps) {
   const search =
     props.ownsScroll && props.search ? (
       <HStack spacing={8} modifiers={[padding({ horizontal: 16, top: 4, bottom: 8 })]}>
-        <FilterSearch {...props.search} />
+        <FilterSearch {...props.search} regular />
         {props.searchAccessory}
       </HStack>
     ) : null
@@ -150,7 +154,7 @@ export function Sheet(next: SheetProps) {
         scrollEdgeEffectStyle('soft', 'top'),
         ...(props.page && props.search && !props.onSearch ? [padding({ top: -36 })] : []),
         ...(props.compactHeader ? [padding({ top: -26 })] : []),
-        ...(props.reader === 'story' ? [padding({ top: props.peek && !props.peek.selected ? -32 : -16 })] : []),
+        ...(props.reader === 'story' ? [padding({ top: props.peek ? -32 : -16 })] : []),
       ]}
     >
       {/* SwiftUI can hide the search drawer after a pop. Keep search in
@@ -272,61 +276,66 @@ export function Sheet(next: SheetProps) {
         <Host style={{ flex: 1 }}>{content}</Host>
       </SidePanel>
     )
-  return (
-    <Host style={{ position: 'absolute' }} pointerEvents="none">
-      <BottomSheet
-        isPresented={next.visible}
-        onDismiss={() => {
-          table.current = null
-          retain(false)
-          next.onDismiss?.()
-        }}
-        onIsPresentedChange={(presented) => {
-          if (!presented && next.visible) next.onClose()
-        }}
+  const sheet = (
+    <BottomSheet
+      isPresented={next.visible}
+      onDismiss={() => {
+        table.current = null
+        retain(false)
+        next.onDismiss?.()
+      }}
+      onIsPresentedChange={(presented) => {
+        if (!presented && next.visible) next.onClose()
+      }}
+    >
+      <Group
+        modifiers={[
+          // Selecting a row in an expanded table should reveal the feature above its detail sheet.
+          presentationDetents(
+            props.full || props.holdPosition
+              ? [selected]
+              : props.peek
+                ? [
+                    { height: props.peek.stripHeight },
+                    ...(props.peek.selected ? [{ height: props.peek.height }] : []),
+                    'medium',
+                    'large',
+                  ]
+                : [resting, 'large'],
+            {
+              selection: selected,
+              onSelectionChange:
+                props.peek || props.onExpand
+                  ? (detent) => {
+                      if (props.peek && typeof detent === 'object') {
+                        if ('height' in detent && detent.height === props.peek.stripHeight) props.peek.onChange()
+                      } else props.onExpand?.(detent === 'large')
+                    }
+                  : undefined,
+            },
+          ),
+          ...(next.visible && next.onRest ? [onGeometryChange(({ y }) => next.onRest?.(y))] : []),
+          presentationDragIndicator('visible'),
+          ...(surface ? [presentationBackground(surface)] : []),
+          presentationBackgroundInteraction(
+            props.full || (props.holdPosition && props.expanded)
+              ? 'automatic'
+              : { type: 'enabledUpThrough', detent: resting },
+          ),
+          interactiveDismissDisabled(!!props.locked || !!props.holdPosition),
+          // Pickers, links and the confirming action take the app's accent, as its map controls do.
+          tint(theme.tint),
+        ]}
       >
-        <Group
-          modifiers={[
-            // Selecting a row in an expanded table should reveal the feature above its detail sheet.
-            presentationDetents(
-              props.full || props.holdPosition
-                ? [selected]
-                : props.peek
-                  ? [
-                      { height: props.peek.stripHeight },
-                      ...(props.peek.selected ? [{ height: props.peek.height }] : []),
-                      'medium',
-                      'large',
-                    ]
-                  : [resting, 'large'],
-              {
-                selection: selected,
-                onSelectionChange:
-                  props.peek || props.onExpand
-                    ? (detent) => {
-                        if (props.peek && typeof detent === 'object') {
-                          if ('height' in detent && detent.height === props.peek.stripHeight) props.peek.onChange()
-                        } else props.onExpand?.(detent === 'large')
-                      }
-                    : undefined,
-              },
-            ),
-            ...(next.visible && next.onRest ? [onGeometryChange(({ y }) => next.onRest?.(y))] : []),
-            presentationDragIndicator('visible'),
-            ...(props.containerColor ? [presentationBackground(props.containerColor)] : []),
-            presentationBackgroundInteraction(
-              props.full || (props.holdPosition && props.expanded)
-                ? 'automatic'
-                : { type: 'enabledUpThrough', detent: resting },
-            ),
-            interactiveDismissDisabled(!!props.locked || !!props.holdPosition),
-            // Pickers, links and the confirming action take the app's accent, as its map controls do.
-            tint(theme.tint),
-          ]}
-        >
-          {content}
-        </Group>
-      </BottomSheet>
+        {content}
+      </Group>
+    </BottomSheet>
+  )
+  return next.nested ? (
+    sheet
+  ) : (
+    <Host style={{ position: 'absolute' }} pointerEvents="none">
+      {sheet}
     </Host>
   )
 }

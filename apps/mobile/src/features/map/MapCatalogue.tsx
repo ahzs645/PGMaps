@@ -152,12 +152,14 @@ const MapCard = memo(function MapCard({
 }: DestinationProps & { w: Entries['actions']; selected: boolean }) {
   if ('manifest' in app) {
     const home = typeof w.library.home === 'object' && app.key === w.library.home.mini
+    const count = app.manifest.layers.length
     const open = () => w.library.open(app)
     const actions: MapEntryProps['actions'] = [
       { id: 'open', label: 'Open map', icon: 'open', onPress: open },
       {
         id: 'default-mini-' + app.manifest.id,
         label: home ? 'Use Explorer as default' : 'Make default',
+        icon: home ? 'starred' : 'star',
         onPress: () => w.library.makeDefault(home ? 'explorer' : { mini: app.key }),
       },
       { id: 'manage', label: 'Manage mini maps', icon: 'manage', onPress: () => w.library.show({}) },
@@ -179,7 +181,7 @@ const MapCard = memo(function MapCard({
         title={app.manifest.title}
         onPress={open}
         actions={actions}
-        summary={(home ? 'Default · ' : '') + app.manifest.layers.length + ' layers · ' + sizeLabel(app.bytes)}
+        summary={(home ? 'Default · ' : '') + count + (count === 1 ? ' layer · ' : ' layers · ') + sizeLabel(app.bytes)}
       />
     )
   }
@@ -220,6 +222,7 @@ const MapCard = memo(function MapCard({
     actions.push({
       id: 'default-map-' + mode,
       label: home ? (mode === 'explorer' ? 'Default map' : 'Use Explorer as default') : 'Make default',
+      icon: home ? 'starred' : 'star',
       selected: home,
       onPress: () => w.library.makeDefault(home ? 'explorer' : mode),
     })

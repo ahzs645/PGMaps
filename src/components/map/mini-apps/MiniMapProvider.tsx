@@ -6,9 +6,9 @@ import { appAtPath } from '@/lib/mapApps/catalogue'
 import { useMiniDisplay } from './display'
 
 const MiniMapTools = lazy(() => import('./MiniMapTools'))
-const tools = (
-  <Suspense fallback={null}>
-    <MiniMapTools />
+const tools = (controls: ReactNode, hidden: boolean) => (
+  <Suspense fallback={controls}>
+    <MiniMapTools controls={controls} hidden={hidden} />
   </Suspense>
 )
 

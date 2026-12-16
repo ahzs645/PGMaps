@@ -102,14 +102,18 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   // Keep the camera target above the half-height chart and below the key.
   const { frame } = props.workspace.presentation
   const covered = frame.left || frame.bottom < height
-  const focusPadding = covered
-    ? {
-        top: insets.top + 36,
-        left: frame.left + 30,
-        right: insets.right + 30,
-        bottom: height - frame.bottom + 36,
-      }
-    : undefined
+  const focusPadding = useMemo(
+    () =>
+      covered
+        ? {
+            top: insets.top + 36,
+            left: frame.left + 30,
+            right: insets.right + 30,
+            bottom: height - frame.bottom + 36,
+          }
+        : undefined,
+    [covered, insets.top, insets.right, frame.left, frame.bottom, height],
+  )
   const safe = ornamentsRespectSafeArea ? { top: 0, right: 0 } : insets
   // The app's own labels are set light on the dark basemap and dark on the light one.
   const dark = props.darkMap
@@ -197,47 +201,6 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel],
   )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
-  const previews = useMemo(() => {
-    const pins: {
-      id: string
-      name: string
-      shape?: boolean
-      position: [number, number]
-      label: string
-      date: string
-    }[] = []
-    for (const o of props.observations)
-      if (o.photo)
-        pins.push({
-          id: o.id,
-          name: o.photo,
-          position: [o.coordinate[0], o.coordinate[1]],
-          label: o.title || o.caption || 'Point',
-          date: o.recordedAt,
-        })
-    for (const s of props.surveys ?? [])
-      if (s.photo)
-        pins.push({
-          id: surveyId(s),
-          name: s.photo,
-          position: s.points[0],
-          shape: true,
-          label: s.title || s.caption || 'Measurement',
-          date: s.at,
-        })
-    return pins.sort((a, b) => b.date.localeCompare(a.date)).slice(0, previewLimit)
-  }, [props.observations, props.surveys])
-  const observed = useMemo(() => observationFeatures(props.observations), [props.observations])
-  const pending = useMemo<GeoJSON.FeatureCollection>(
-    () => ({
-      type: 'FeatureCollection',
-      features: props.pending
-        ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: props.pending } }]
-        : [],
-    }),
-    [props.pending],
-  )
-
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
   const map = (
     <Map
@@ -401,6 +364,80 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         ) : null}
       </GeoJSONSource>
 
+      <ObservationLayers
+        observations={props.observations}
+        surveys={props.surveys}
+        pending={props.pending}
+        onNote={props.onNote}
+      />
+      <PositionLayer fix={props.fix} />
+    </Map>
+  )
+  return (
+    <>
+      {map}
+      {!props.workspace.framing ? (
+        <MapScale
+          ref={scale}
+          settings={props.workspace.scale}
+          onChange={props.workspace.setScale}
+          reduced={reduced}
+          map={native}
+          styleRevision={styleRevision}
+          left={Math.max(insets.left, frame.left) + mapControlInset}
+          footer={Math.max(insets.bottom, props.footerHeight)}
+          sheetTop={frame.bottom}
+        />
+      ) : null}
+    </>
+  )
+})
+
+/** The same notes, photos and pending point on the Field map and an active Mini map. */
+export function ObservationLayers(props: Pick<Props, 'observations' | 'surveys' | 'pending' | 'onNote'>) {
+  const previews = useMemo(() => {
+    const pins: {
+      id: string
+      name: string
+      shape?: boolean
+      position: [number, number]
+      label: string
+      date: string
+    }[] = []
+    for (const o of props.observations)
+      if (o.photo)
+        pins.push({
+          id: o.id,
+          name: o.photo,
+          position: [o.coordinate[0], o.coordinate[1]],
+          label: o.title || o.caption || 'Point',
+          date: o.recordedAt,
+        })
+    for (const s of props.surveys ?? [])
+      if (s.photo)
+        pins.push({
+          id: surveyId(s),
+          name: s.photo,
+          position: s.points[0],
+          shape: true,
+          label: s.title || s.caption || 'Measurement',
+          date: s.at,
+        })
+    return pins.sort((a, b) => b.date.localeCompare(a.date)).slice(0, previewLimit)
+  }, [props.observations, props.surveys])
+  const observed = useMemo(() => observationFeatures(props.observations), [props.observations])
+  const pending = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: props.pending
+        ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: props.pending } }]
+        : [],
+    }),
+    [props.pending],
+  )
+
+  return (
+    <>
       <GeoJSONSource
         id="observations"
         data={observed}
@@ -460,26 +497,6 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           }}
         />
       </GeoJSONSource>
-
-      <PositionLayer fix={props.fix} />
-    </Map>
-  )
-  return (
-    <>
-      {map}
-      {!props.workspace.framing ? (
-        <MapScale
-          ref={scale}
-          settings={props.workspace.scale}
-          onChange={props.workspace.setScale}
-          reduced={reduced}
-          map={native}
-          styleRevision={styleRevision}
-          left={Math.max(insets.left, frame.left) + mapControlInset}
-          footer={Math.max(insets.bottom, props.footerHeight)}
-          sheetTop={frame.bottom}
-        />
-      ) : null}
     </>
   )
-})
+}

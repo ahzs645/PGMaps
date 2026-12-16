@@ -1,3 +1,4 @@
+import { useExpandedMapGestures } from './useExpandedMapGestures'
 import { categoryHighlights } from '@/lib/mapApps/projectScene'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -42,6 +43,7 @@ export function NativeStoryMap({
   memoryKey?: string
 }) {
   const [map, setMap] = useState<MapLibre.Map | null>(null)
+  useExpandedMapGestures(map, passive)
   const attach = useCallback(
     (m: MapLibre.Map | null) => {
       setMap(m)

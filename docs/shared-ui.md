@@ -730,9 +730,11 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   frozen. A column whose cells carry a unit on screen ("9,897 ha") names it for the files with
   `exportHeader` ("Area (ha)").
 - **Button:** `MapSectionLayout table={…}` puts it in the map's top-left corner. If
-  the page already has a map toolbar there, pass `inlineButton: true` and render
-  `table.button` in that toolbar, with `buttonClassName` to match the toolbar's control
-  height (`h-8 min-w-8` beside 32 px controls). Never position it per page.
+  the page has other actions in that corner, pass `inlineButton: true` and put them
+  inside `<MapTableToolbar button={table.button}>` from `@/components/ui/map-toolbar`.
+  This keeps Table first and leaves room for the zoom controls and phone toolbar.
+  In a dedicated workbench toolbar, render `table.button` first and use
+  `buttonClassName` to match the control height (`h-8 min-w-8` beside 32 px controls).
 - **Table as a view:** where the map is a small panel beside other content (the
   water temperature station browsers), pass `fill: true` and swap map and table
   with `MapTableSwitch` (`src/components/map/MapTableSwitch.tsx`): the

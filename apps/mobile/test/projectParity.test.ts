@@ -54,6 +54,10 @@ it('cross-checks every indexed web package and nested document against the Field
     expect(book, raw.slug).toBeDefined()
     expect(book.workspace.layers.length, raw.slug).toBeGreaterThan(0)
     expect(value.scenes.length, raw.slug).toBe(Math.max(1, web!.scenes.length))
+    if (raw.slug.startsWith('score-preset-')) {
+      expect(value.presetOverview?.description, raw.slug).toEqual(web!.summary)
+      expect(value.presetOverview?.boundary, raw.slug).toBeTruthy()
+    } else expect(value.presetOverview, raw.slug).toBeUndefined()
     for (const [idx, scene] of web!.scenes.entries()) {
       const lines = readingLines(value.scenes[idx])
       for (const part of [scene.kicker, scene.title, scene.label, scene.text, scene.focus, ...(scene.paragraphs ?? [])])
@@ -84,7 +88,9 @@ it('cross-checks every indexed web package and nested document against the Field
         expect(pair[0].label).not.toEqual(pair[1].label)
         for (const view of pair) {
           expect(sceneLayers(book, view.scene, view.ids).length).toBeGreaterThan(0)
-          expect(sceneCamera(book, view.scene, view, 390, 650)).toBeDefined()
+          const camera = sceneCamera(book, view.scene, view, 390, 650)
+          expect(camera).toBeDefined()
+          if (raw.slug === 'example-prague') expect(camera?.z).toBe(view.scene.camera!.zoom)
           if (book.editorial) expect(view.scene.highlights?.[0].values).toEqual(['5950'])
         }
       }
@@ -238,11 +244,28 @@ it('filters EcoLens records by title and category, with no silent reset when not
   const [match] = await cache.load(r, styles(b), undefined, { query: p.name, category: p.dominant })
   expect(match.source!.features.length).toBeGreaterThanOrEqual(1)
   expect(match.source!.features.every((f) => f.properties?.dominant === p.dominant)).toBe(true)
-  const [empty] = await cache.load(r, styles(b), undefined, { query: 'no-such-ecolens-item' })
+  expect(all.facets?.ranking).toMatchObject({ title: 'Story pins', limit: 15 })
+  expect(all.facets?.filtered).toBe(false)
+  expect(all.facets?.locations).toHaveLength(all.source!.features.length)
+  expect(all.facets?.types.every((t, i, types) => t.count > 0 && (!i || types[i - 1].count >= t.count))).toBe(true)
+  const excluded = recordAction({}, 'exclude', p.id)
+  const [reduced] = await cache.load(r, styles(b), undefined, excluded)
+  expect(reduced.facets?.filtered).toBe(true)
+  expect(reduced.facets?.locations.find((l) => l.id === p.id)?.excluded).toBe(true)
+  expect(reduced.source?.features).toHaveLength(all.source!.features.length - 1)
+  const focus = { ...excluded, ...recordAction(excluded, 'focus', p.id) }
+  const [selected] = await cache.load(r, styles(b), undefined, focus)
+  expect(selected.source?.features).toHaveLength(1)
+  expect(selected.summary).toContain('1 story ·')
+  expect(selected.facets?.locations.find((l) => l.id === p.id)).toMatchObject({ selected: true, excluded: false })
+  const [restored] = await cache.load(r, styles(b), undefined, { ...focus, ...recordAction(focus, 'focus', p.id) })
+  expect(restored.facets?.filtered).toBe(false)
+  expect(restored.source?.features).toHaveLength(all.source!.features.length)
+  const [empty] = await cache.load(r, styles(b), undefined, { query: 'no-such-ecolens-item', category: p.dominant })
   expect(empty.source!.features).toHaveLength(0)
   expect(empty.search).toBeTruthy()
-  expect(empty.facets!.types.length).toBeGreaterThan(0)
-  expect(empty.facets!.types.every((t) => t.count === 0)).toBe(true)
+  expect(empty.facets!.types).toMatchObject([{ id: p.dominant, count: 0, selected: true }])
+  expect(empty.facets!.locations).toHaveLength(0)
 })
 it('starts the climate portal with its checked heat surface and offers every other grid', () => {
   const pkg = read('echoscreen-climate-health')
@@ -389,6 +412,14 @@ it('uses the same location, category and decade facets for map taps, rings and p
     { ...r, json: async <T>(path: string) => (path.includes('locations.') ? sites : submissions) as T },
     pkg.workspace,
   )
+  const original = paint(style, {})
+  expect(original.facets?.ranking).toMatchObject({ title: 'Locations', limit: 30 })
+  expect(original.facets?.locations.map((l) => l.count)).toEqual([2, 2])
+  const without = recordAction({}, 'exclude', 'prince_george')
+  const reduced = paint(style, without)
+  expect(reduced.summary).toContain('2 publications · 1 location ·')
+  expect(reduced.facets?.locations.find((l) => l.id === 'prince_george')?.excluded).toBe(true)
+  expect(paint(style, recordAction(without, 'exclude', 'prince_george')).summary).toBe(original.summary)
   const report = recordAction({}, 'category', 'report')
   expect(paint(style, report).summary).toContain('2 publications')
   const both = recordAction(report, 'category', 'journalArticle')
@@ -402,6 +433,13 @@ it('uses the same location, category and decade facets for map taps, rings and p
   })
   const focus = { ...both, ...recordAction(both, 'focus', 'mackenzie') }
   const row = paint(style, focus)
+  const fromMenu = { ...both, ...recordAction(both, 'list', 'at:mackenzie') }
+  expect(fromMenu).toEqual(focus)
+  expect(paint(style, fromMenu).summary).toContain('2 publications')
+  expect(recordAction(fromMenu, 'list', 'at:mackenzie')).toMatchObject({ location: 'mackenzie' })
+  const resetList = { ...fromMenu, ...recordAction(fromMenu, 'list', 'all') }
+  expect(paint(style, resetList).records?.rows).toHaveLength(3)
+  expect(paint(style, resetList).summary).toEqual(matched.summary)
   expect(row.records?.rows).toHaveLength(2)
   expect(row.summary).toContain('2 locations')
   expect(row.summary).toContain('1991–2022')
@@ -410,6 +448,7 @@ it('uses the same location, category and decade facets for map taps, rings and p
   ).toEqual(['Lake'])
   const old = paint(style, { ...both, decade: '1990', list: 'regional' })
   expect(old.records?.rows.map((v) => v.title)).toEqual(['River'])
+  expect(old.summary).toContain('1 publication · 0 locations')
   expect(old.facets?.decades.map((v) => v.total)).toEqual([1, 2])
   expect(old.source?.features).toHaveLength(0)
   expect(recordAction(focus, 'focus', 'mackenzie').location).toBe('')

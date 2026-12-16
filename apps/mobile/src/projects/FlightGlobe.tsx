@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
-import { View, PanResponder } from 'react-native'
+import { View, type GestureResponderEvent } from 'react-native'
+import { clampFlightZoom, flightPinch } from '@/lib/mapApps/flightStyle'
 import Svg, { Circle, Path, Text, G, Rect, Defs, RadialGradient, Stop } from 'react-native-svg'
 import type { flightDestinations, ProjectGlobeMap } from '@/lib/mapApps/projectMaps'
 import type { defaults, modes } from '@/lib/mapApps/flightStyle'
@@ -15,6 +16,7 @@ type Props = {
   mode: (typeof modes)[number]
   flat: boolean
   style: typeof defaults
+  onZoom: (scale: number) => void
   labels: string
   landColor: string
   routeColor: string
@@ -30,6 +32,7 @@ export function FlightGlobe({
   mode,
   flat,
   style,
+  onZoom,
   labels,
   landColor,
   routeColor,
@@ -42,9 +45,31 @@ export function FlightGlobe({
   const startLon = lon + (selected ? (((dest.location[1] - lon + 540) % 360) - 180) / 2 : 0)
   const startLat = selected ? (dest.location[0] + lat) / 2 : lat
   const [drag, setDrag] = useState({ x: 0, y: 0 })
-  const origin = useRef(drag)
-  const pos = useRef(drag)
-  pos.current = drag
+  const pinch = useMemo(() => flightPinch(), [])
+  const touching = useRef(false)
+  const lastTouch = useRef<{ pageX: number; pageY: number } | undefined>(undefined)
+  function touch({ nativeEvent: { touches } }: GestureResponderEvent) {
+    touching.current = touches.length > 0
+    const zoom = pinch(touches, style.scale)
+    const previous = lastTouch.current
+    // Rebase when going between one and two fingers. The pinch must
+    // never rotate the globe, even if the fingers leave separately.
+    const next = touches.length === 1 ? touches[0] : undefined
+    lastTouch.current = next
+    if (zoom !== undefined) onZoom(zoom)
+    if (!previous || !next) return
+    const dx = ((next.pageX - previous.pageX) * 0.45) / style.scale
+    const dy = ((next.pageY - previous.pageY) * 0.45) / style.scale
+    setDrag((p) => ({
+      x: p.x - dx,
+      y: flat ? p.y : Math.max(-88 - startLat, Math.min(88 - startLat, p.y + dy)),
+    }))
+  }
+  function endTouch() {
+    touching.current = false
+    lastTouch.current = undefined
+    pinch([], style.scale)
+  }
   const [time, tick] = useState(0)
   const rotation = useRef(0)
   const active = playing && mode !== 'Static' && showRoutes
@@ -56,29 +81,13 @@ export function FlightGlobe({
         delta = Math.min(0.12, (now - last) / 1000)
       last = now
       if (active) tick((t) => t + delta * style.speed)
-      if (spin && !flat) {
+      if (spin && !flat && !touching.current) {
         rotation.current += delta * 6
         setDrag((p) => ({ ...p }))
       }
     }, 1000 / 24)
     return () => clearInterval(timer)
   }, [active, spin, flat, style.speed])
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => {
-          origin.current = pos.current
-        },
-        onPanResponderMove: (_, g) =>
-          setDrag({
-            x: origin.current.x - g.dx * 0.45,
-            y: Math.max(-88 - startLat, Math.min(88 - startLat, origin.current.y + g.dy * 0.45)),
-          }),
-      }),
-    [startLat],
-  )
   const centerLon = startLon + drag.x + rotation.current
   const centerLat = startLat + drag.y
   const geo = useMemo(
@@ -113,11 +122,23 @@ export function FlightGlobe({
   }
   return (
     <View
-      {...pan.panHandlers}
+      onStartShouldSetResponder={() => true}
+      onResponderStart={touch}
+      onResponderMove={touch}
+      onResponderEnd={touch}
+      onResponderRelease={endTouch}
+      onResponderTerminate={endTouch}
       style={{ flex: 1 }}
       accessible
       accessibilityLabel={hub.city + ' to ' + routes.map((a) => a.city).join(', ')}
-      accessibilityHint="Drag to rotate the globe"
+      accessibilityHint={flat ? 'Drag to pan. Pinch to zoom.' : 'Drag to rotate. Pinch to zoom.'}
+      accessibilityRole="adjustable"
+      accessibilityValue={{ text: 'Zoom ' + Math.round(style.scale * 100) + '%' }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+        if (actionName === 'increment' || actionName === 'decrement')
+          onZoom(clampFlightZoom(style.scale + (actionName === 'increment' ? 0.1 : -0.1)))
+      }}
     >
       <Svg width="100%" height="100%" viewBox="0 0 800 800">
         <Defs>

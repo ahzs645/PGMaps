@@ -11,7 +11,14 @@ import { Map as AppMap, useMap } from '@/components/ui/map'
 import { useDeckOverlay } from '@/components/ui/map-deck'
 import { Button } from '@/components/ui/button'
 import { MapFillLayer, MapLineLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
-import { MapOverlay, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import {
+  MapLegendPanel,
+  LegendItem,
+  MapLegendSection,
+  MapSidebarShell,
+  SidebarSection,
+} from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -179,6 +186,10 @@ const ROGERS_LAYERS: NetworkLayerDefinition[] = [
 
 // CRTC's current wireless coverage, coloured by technology.
 const CRTC_COVERAGE_COLORS = { '5G': '#0f766e', LTE: '#2563eb', other: '#64748b' }
+
+const CRTC_ROAD_COLOR = '#235791'
+const CRTC_VECTOR_FILL: RgbColor = [73, 120, 180, 90]
+const CRTC_VECTOR_LINE: RgbColor = [35, 87, 145, 180]
 
 const DEFAULT_TELUS_VISIBLE = new Set(['telus-lte', 'telus-5g'])
 const DEFAULT_BELL_VISIBLE = new Set(['lte'])
@@ -569,8 +580,8 @@ function DevNetworkDeckOverlay({
           pickable: true,
           filled: true,
           stroked: true,
-          getFillColor: [73, 120, 180, 90],
-          getLineColor: [35, 87, 145, 180],
+          getFillColor: CRTC_VECTOR_FILL,
+          getLineColor: CRTC_VECTOR_LINE,
           getLineWidth: 1,
           lineWidthUnits: 'pixels',
           getPointRadius: 4,
@@ -710,15 +721,14 @@ function CellSitePieLayer({
 function NetworkGridNavigation({ sourceLevel, tableButton }: { sourceLevel: string; tableButton: ReactNode }) {
   const { map } = useMap()
   return (
-    <MapOverlay position="top-left" className="p-2 text-xs">
-      {tableButton && <div className="mb-2">{tableButton}</div>}
-      <p className="mb-2">
-        {sourceLevel === 'auto' ? 'Grid follows each saved source level.' : `Comparing saved level z${sourceLevel}.`}
-      </p>
+    <MapTableToolbar button={tableButton}>
       <Button variant="outline" size="sm" onClick={() => map?.flyTo({ center: [-122.75, 53.915], zoom: 13 })}>
         Inspect Prince George
       </Button>
-    </MapOverlay>
+      <p className="max-w-xs rounded-md border border-border bg-background p-2 text-xs">
+        {sourceLevel === 'auto' ? 'Grid follows each saved source level.' : `Comparing saved level z${sourceLevel}.`}
+      </p>
+    </MapTableToolbar>
   )
 }
 
@@ -785,6 +795,12 @@ export function NetworkCoverageSection() {
         : [],
     [cellSites],
   )
+  const coverage = [
+    ...TELUS_LAYERS.filter((layer) => visibleTelusLayerIds.includes(layer.id)),
+    ...BELL_LAYERS.filter((layer) => visibleBellLayerIds.includes(layer.id)),
+    ...ROGERS_LAYERS.filter((layer) => visibleRogersLayerIds.includes(layer.id)),
+  ]
+  const availability = showCrtcCoverage ? crtcCoverage.data : null
   const visibleBellKey = visibleBellLayerIds.join('|')
   const visibleCrtcKey = visibleCrtcIds.join('|')
   const crtcLayers = useMemo(
@@ -1415,9 +1431,9 @@ export function NetworkCoverageSection() {
         deferResize={table.deferResize}
       >
         <MapTableBridge table={table} />
-        {showCrtcCoverage && crtcCoverage.data && (
+        {availability && (
           <MapFillLayer
-            data={crtcCoverage.data}
+            data={availability}
             fillColor={[
               'match',
               ['get', 'technology'],
@@ -1463,12 +1479,71 @@ export function NetworkCoverageSection() {
               sourceKey={resource.id}
               data={data}
               sourceTolerance={0}
-              color="#235791"
+              color={CRTC_ROAD_COLOR}
               width={1}
               opacity={0.72}
               hoverHtml={() => mapTooltipHtml({ title: resource.title, subtitle: 'Original saved CRTC road geometry' })}
             />
           ))}
+        {(availability || coverage.length > 0 || cellSites.length > 0 || crtcLayers.length > 0) && (
+          <MapLegendPanel
+            title="Network coverage"
+            collapsible
+            defaultCollapsed="mobile"
+            width="md"
+            contentClassName="space-y-2"
+          >
+            {availability && (
+              <MapLegendSection title="CRTC coverage" columns={2}>
+                {(['5G', 'LTE'] as const).map((technology) => (
+                  <LegendItem
+                    key={technology}
+                    color={CRTC_COVERAGE_COLORS[technology]}
+                    swatchShape="square"
+                    label={technology}
+                  />
+                ))}
+              </MapLegendSection>
+            )}
+            {crtcLayers.length > 0 && (
+              <MapLegendSection title="CRTC layers">
+                {crtcLayers.map(({ resource, data }) => {
+                  const type = data.features[0]?.geometry?.type
+                  const line = type?.includes('Line')
+                  return (
+                    <LegendItem
+                      key={resource.id}
+                      color={
+                        resource.id.includes('major-roads')
+                          ? CRTC_ROAD_COLOR
+                          : rgbaCss(line ? CRTC_VECTOR_LINE : CRTC_VECTOR_FILL)
+                      }
+                      swatchShape={line ? 'line' : type?.includes('Point') ? 'circle' : 'square'}
+                      label={resource.title}
+                    />
+                  )
+                })}
+              </MapLegendSection>
+            )}
+            {coverage.length > 0 && (
+              <MapLegendSection title="Carrier layers">
+                {coverage.map((layer) => (
+                  <LegendItem key={layer.label} color={rgbaCss(layer.color)} swatchShape="square" label={layer.label} />
+                ))}
+              </MapLegendSection>
+            )}
+            {cellSites.length > 0 && (
+              <MapLegendSection title="Cell sites" columns={2}>
+                {CELL_SITE_OPERATOR_GROUPS.map(
+                  (group, i) =>
+                    visibleSiteGroups.has(group.id) && (
+                      <LegendItem key={group.id} label={group.label} color={CELL_SITE_BAND_COLORS[i]} />
+                    ),
+                )}
+              </MapLegendSection>
+            )}
+          </MapLegendPanel>
+        )}
         {rasterView === 'grid' && <NetworkGridNavigation sourceLevel={sourceLevel} tableButton={table.button} />}
       </AppMap>
     </MapSectionLayout>

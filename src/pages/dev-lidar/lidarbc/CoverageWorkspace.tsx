@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
 import { Download, FileText } from 'lucide-react'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { Button } from '@/components/ui/button'
@@ -967,9 +968,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           />
           <MapTableBridge table={table} />
         </Map>
-        <div className="absolute left-2 top-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)] z-20 md:top-2">
-          {table.button}
-        </div>
+        <MapTableToolbar button={table.button} />
         {coverage.error && (
           <div className="absolute inset-x-2 top-14 z-20 md:left-2 md:right-auto md:max-w-sm">
             <InlineAlert tone="error" title="Could not load BC's LiDAR coverage">

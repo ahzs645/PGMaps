@@ -73,6 +73,7 @@ export function AnchoredPopover({
   panelRef: externalPanelRef,
   container,
   initialFocus = false,
+  suspendPlacement = false,
 }: {
   anchorRef: ReadonlyRef<HTMLElement>
   open: boolean
@@ -94,6 +95,8 @@ export function AnchoredPopover({
    * panel (it renders in a portal at the end of the page). The caller hands focus back on close.
    */
   initialFocus?: boolean
+  /** Stay in place while a style change temporarily unmounts the anchor. */
+  suspendPlacement?: boolean
 }) {
   const ownPanelRef = useRef<HTMLDivElement>(null)
   const panelContainer = usePanelPortalContainer()
@@ -102,7 +105,7 @@ export function AnchoredPopover({
 
   useLayoutEffect(() => {
     const document = anchorRef.current?.ownerDocument ?? globalThis.document
-    if (open && !placePanel(panelRef.current, anchorRef.current, align)) onClose()
+    if (open && !suspendPlacement && !placePanel(panelRef.current, anchorRef.current, align)) onClose()
     if (!open && panelRef.current?.contains(document.activeElement)) anchorRef.current?.focus()
   })
 
@@ -137,7 +140,7 @@ export function AnchoredPopover({
   useDismissLayer({ open, layer: panelRef, inside: [anchorRef], onDismiss: dismiss })
 
   useEffect(() => {
-    if (!open) return
+    if (!open || suspendPlacement) return
     const window = anchorRef.current?.ownerDocument.defaultView ?? globalThis.window
     const place = () => {
       if (!placePanel(panelRef.current, anchorRef.current, align)) onClose()
@@ -148,7 +151,7 @@ export function AnchoredPopover({
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [align, anchorRef, onClose, open, panelRef])
+  }, [align, anchorRef, onClose, open, panelRef, suspendPlacement])
 
   if (!present) return null
   return createPortal(

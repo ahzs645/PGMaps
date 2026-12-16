@@ -20,10 +20,16 @@ export function getDataSourceLabel(source: ScoreDataSource): string {
   return source
 }
 
+export function recipeBoundaryLabel(level: string): string {
+  return Object.prototype.hasOwnProperty.call(regions, level)
+    ? regions[level as AreaLevel].label
+    : getStudyAreaLevelLabel(level)
+}
+
 // Keep source names, study areas and project identifiers with the same recipe on all clients.
 export const exampleCatalogue = SCORE_BUILDER_EXAMPLES.map((example) => {
   const level = example.boundaryLevel
-  const boundary = level in regions ? regions[level as AreaLevel].label : getStudyAreaLevelLabel(level)
+  const boundary = recipeBoundaryLabel(level)
   const sources = example.dataSources.map(getDataSourceLabel)
   const keywords = [level, boundary, ...sources, ...example.dataSources, example.question, example.description]
   return {

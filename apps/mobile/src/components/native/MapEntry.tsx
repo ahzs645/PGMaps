@@ -11,6 +11,8 @@ const icons = {
   line: 'point.topleft.down.to.point.bottomright.curvepath',
   polygon: 'pentagon',
   settings: 'slider.horizontal.3',
+  star: 'star',
+  starred: 'star.fill',
 } as const
 
 export function MapEntry({ id, title, children, onPress, actions }: MapEntryProps) {

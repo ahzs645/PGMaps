@@ -4,15 +4,9 @@ import { Map, MapClusterLayer, MapPopup, MapScaleBar, useMap } from '@/component
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable, type MapTableController } from '@/components/map/useMapTable'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { Button } from '@/components/ui/button'
-import {
-  KeyValueRows,
-  LegendItem,
-  MapLegendPanel,
-  MapOverlay,
-  MapSidebarShell,
-  SearchInput,
-} from '@/components/ui/map-panels'
+import { KeyValueRows, LegendItem, MapLegendPanel, MapSidebarShell, SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -92,8 +86,7 @@ function SiteMap({
         clusterThresholds={[50, 500]}
         onPointClick={onSelect}
       />
-      <MapOverlay position="top-left" className="top-16 flex gap-2 p-2 md:top-3">
-        {table.button}
+      <MapTableToolbar button={table.button}>
         <Button
           size="sm"
           variant="outline"
@@ -120,7 +113,7 @@ function SiteMap({
         >
           Prince George
         </Button>
-      </MapOverlay>
+      </MapTableToolbar>
       <MapScaleBar position="bottom-left" />
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">

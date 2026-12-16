@@ -342,7 +342,9 @@ export function useDownloadForm(w: Workspace) {
               <FieldGroup.SectionFooter>
                 <Text>
                   {project
-                    ? 'Saved copies stay as downloaded. Media and streaming tiles need a connection.'
+                    ? project.frame.layers.some((l) => l.tiles)
+                      ? 'Includes all observations for the selected chapter. A basemap is optional.'
+                      : 'Saved copies stay as downloaded. Media and streaming tiles need a connection.'
                     : s.toolName
                       ? 'Includes the selected tool data even outside this view. Snapshots do not update automatically.'
                       : s.reason ||

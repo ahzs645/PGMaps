@@ -241,7 +241,7 @@ export function EvChargingSidebar({
             <article key={resource.id} className="rounded border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">{resource.title}</div>
+                  <div className="text-sm font-medium text-foreground">{resource.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {resource.geometry} | {resource.format}
                   </div>

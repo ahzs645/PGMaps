@@ -161,7 +161,12 @@ export const hikingLimits = [50, 100, 150, 200].map((score) => (score ** 2 * 0.3
 export function hikingRating(metres: number, climb: number | undefined) {
   // Measured zero gain is different from missing gain.
   if (metres <= 0 || !Number.isFinite(metres) || climb == null || climb < 0 || !Number.isFinite(climb)) return
-  const product = metres * climb
+  return hikingProductRating(metres * climb)
+}
+
+// Packaged vector tiles already store the product, including zero on level trails.
+export function hikingProductRating(product: unknown) {
+  if (typeof product !== 'number' || !Number.isFinite(product) || product < 0) return
   if (product < hikingLimits[0]) return hikingScale[0]
   if (product < hikingLimits[1]) return hikingScale[1]
   if (product < hikingLimits[2]) return hikingScale[2]
