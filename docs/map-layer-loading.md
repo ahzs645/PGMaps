@@ -195,6 +195,31 @@ Rules for a run:
 
 ## What was measured
 
+### Trace collection map
+
+The previous view showed two WebP sheets and 12 fixed markers. It made zero CARTO requests and had no MapLibre map to sample. The new view uses the shared PGMaps map. The collection points and connections are GeoJSON from the project already in memory.
+
+Run `node scripts/map-loading/measure.mjs --url http://127.0.0.1:5174/dev/trace --setup scripts/map-loading/setups/trace.mjs --label trace-after --no-isolate --host cartocdn.com` against the dev server. Chromium with software rendering tracked the circle and line layers at 1400 × 900.
+
+| Phase | Frames | Frames without layer | CARTO requests starting in the phase |
+| --- | ---: | ---: | ---: |
+| Drag | 105 | 0 | 0 |
+| Zoom in | 65 | 0 | 1 |
+| Zoom out | 75 | 0 | 0 |
+
+The browser resource log recorded one request to `basemaps.cartocdn.com` and five to `tiles.basemaps.cartocdn.com` across the full run, including startup. The zoom request fetched glyphs after the gesture. The overlay data made no requests during camera movement. The mid-drag screenshot showed the stops and links moving with the street map. Browser tests also cover selection, filtering and switching to a plain background and back.
+
+### Trace route replay
+
+The collection overview provided the baseline for the shared point and line layers. The new Porto Alegre example has no earlier map at that location. Repeat the collection command with `--url http://127.0.0.1:5174/dev/trace?load=glass` to measure the circle layer and the solid and dashed line layers. The setup selects the GeoToolkit IDs by source.
+
+| View | Drag frames | Zoom in frames | Zoom out frames | Missing layer frames | CARTO requests during gestures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Collection baseline | 96 | 62 | 72 | 0 | 1 |
+| Porto Alegre glass route | 131 | 51 | 69 | 0 | 0 |
+
+Each full run recorded one request to `basemaps.cartocdn.com`. The baseline recorded five to `tiles.basemaps.cartocdn.com` and the glass route recorded four. Both used Chromium software rendering. The mid-drag capture showed the numbered stops aligned with the dashed line. The routes ship with the page. Playback moves a marker without fetching intermediate locations.
+
 ### PG Data transit
 
 `scripts/map-loading/setups/pgdata-transit.mjs` zooms from 11.75 to 15.3 at Downtown, pans
@@ -557,6 +582,10 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Trace route replay uses saved demonstration paths. The gesture check tracks layer presence, while the browser test exercises playback, selecting a stop and switching routes. Neither test establishes the accuracy of a real trip.
+
+- Trace measures the presence of sparse overlays. Most pixels between stops are intentionally empty, so the run skips the isolated pixel coverage metric. Browser resource timing can omit MapLibre worker requests. The counts above cover only the observed CARTO entries. Software rendering gives no device frame-rate guarantee.
 
 - Mini map ZIP measurements start after opening the file. Download time,
   browser storage quotas and offline page startup are outside this check.

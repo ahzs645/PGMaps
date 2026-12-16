@@ -1,5 +1,6 @@
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Recycle,
   Beaker,
   CircleDollarSign,
   CircleDot,
@@ -26,6 +27,16 @@ import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './f
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Trace',
+    description:
+      'Plan recycling pickups in São Paulo, reconcile manifests and weigh-ins, compare offers and prepare a municipal summary. Includes a guided demo in English and Portuguese.',
+    href: '/dev/trace',
+    icon: Recycle,
+    color: 'bg-teal-700',
+    label: '/dev/trace',
+    subpages: [{ label: 'Demonstração em português', href: '/dev/trace?lang=pt&tour=1' }],
+  },
   {
     title: 'Atlanta Atlas',
     description: 'Compare 16 demographic maps of Atlanta using the linked maps project view.',

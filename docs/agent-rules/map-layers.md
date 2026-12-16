@@ -4,6 +4,10 @@
 
 ## Map layer loading
 
+- For route replay, keep the GeoJSON sources stable and move the marker in `MapRoutePlayback`. A number over a circle must let the map receive the click. Apply `pointer-events-none` to the outer `MapMarker` because its MapLibre wrapper can intercept clicks even when its child ignores them. The Trace browser test clicks a numbered stop to check this.
+
+- Trace uses `WorkspacePointMap` for collection stops, vehicle routes and the GeoSampa atlas. Keep the GeoToolkit map mounted when changing a filter or searching the atlas. A query-dependent React key resets the presenter's camera on every keystroke. The fixed map sheets used by the earlier standalone demo could not follow the shared basemap, scale or layer controls. Check with `scripts/map-loading/setups/trace.mjs`.
+
 - Walking distance (`/dev/isochrone`) clips a local network at the selected travel time. Keep the graph independent of the camera and filter places by network times. The smoothed outline can extend over water and is only a visual guide.
 
 - Field's online street styles use OpenFreeMap. Keep the URL, attribution and cluster glyphs together when changing providers. Check light and dark with `scripts/map-loading/setups/field-streets.mjs` and verify the native map. The web Explorer starts with a separate style.
