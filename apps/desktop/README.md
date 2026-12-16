@@ -95,10 +95,24 @@ npm --prefix apps/desktop run typecheck   # needs `npm --prefix apps/desktop ins
 npm --prefix apps/desktop run build
 npm --prefix apps/desktop run test:atlas
 npm --prefix apps/desktop run smoke -- --smoke-atlas
-npm --prefix apps/desktop run smoke -- --smoke-network   # one real LidarBC tile and one catchment
+npm --prefix apps/desktop run smoke:network   # one real LidarBC tile and one catchment
+npm --prefix apps/desktop run test:e2e        # the designer's LidarBC Download and load, end to end
 npm --prefix apps/desktop run dist
 npm --prefix apps/desktop run smoke:packaged
 ```
+
+The smoke fails unless the page's renderer runs inside the operating system's sandbox, read from
+the process (`src/app/rendererSandbox.ts`: a seccomp-bpf filter on Linux, the process metrics on
+macOS and Windows), so a run started with `--no-sandbox` cannot pass. Chromium refuses to run as
+root without that switch: run the smoke and the end-to-end test as a normal user. On Linux the
+SUID helper needs `chown root:root` and `chmod 4755` on `node_modules/electron/dist/chrome-sandbox`
+(CI does this), unless unprivileged user namespaces are allowed.
+
+`test:e2e` (`e2e/`) drives the real app with Playwright: it imports a block near Prince George,
+opens Load 1 m DEM → LidarBC, checks the desktop plan, downloads and loads the tiles into a
+throwaway profile (`--user-data-dir`), then loads again and checks every tile came from the cache.
+It needs the network and the built site in `dist/`, or `PGMAPS_DESKTOP_E2E_DEV=1` with the Vite
+dev server on 127.0.0.1:5173; on Linux run it under `xvfb-run -a`.
 
 The tests run on Node's own TypeScript stripping (`--experimental-strip-types`): only erasable
 syntax, `.ts` in relative imports. The bridge's wire format, `src/lib/desktop/contract.ts`, is

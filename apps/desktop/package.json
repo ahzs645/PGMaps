@@ -11,14 +11,17 @@
     "dev": "npm run build && electron . --dev",
     "start": "electron .",
     "smoke": "electron . --smoke-test",
+    "smoke:network": "electron . --smoke-test --smoke-network",
     "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
     "test:atlas": "node --experimental-strip-types --test src/workers/tree-atlas.bundle-test.ts",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "typecheck": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json",
     "dist": "electron-builder --publish never",
     "package:dir": "electron-builder --dir --publish never",
     "smoke:packaged": "node scripts/smoke-packaged.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "electron": "44.10.1",
     "electron-builder": "26.16.1"
   },

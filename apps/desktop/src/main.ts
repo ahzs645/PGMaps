@@ -10,6 +10,7 @@ import { DESKTOP_CHANNELS, DESKTOP_SCHEME, LIDAR_BC_CACHE_HOST } from '../../../
 import { readDesktopConfig } from './app/DesktopConfig.ts'
 import { desktopDiagnostics } from './app/DesktopDiagnostics.ts'
 import { runSmoke } from './app/DesktopSmoke.ts'
+import { rendererSandbox } from './app/rendererSandbox.ts'
 import { APP_HOST, createAssetHandler } from './electron/assetHandler.ts'
 import { createDesktopIpc, noPayload } from './ipc/DesktopIpc.ts'
 import { installLidarBc } from './ipc/methods/lidarBc.ts'
@@ -116,6 +117,12 @@ async function createWindow() {
       atlas: config.smokeAtlas,
       network: config.smokeNetwork,
       verifyAtlas: atlas.verify,
+      sandbox: () =>
+        rendererSandbox({
+          pid: current.webContents.getOSProcessId(),
+          noSandboxSwitch: app.commandLine.hasSwitch('no-sandbox'),
+          metrics: () => app.getAppMetrics(),
+        }),
     })
     app.quit()
   }

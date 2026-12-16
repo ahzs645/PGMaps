@@ -1,6 +1,6 @@
 /**
  * How this run was started and where its files are. Development and the smoke test get their
- * own profiles, so neither touches the installed app's data.
+ * own profiles, and `--user-data-dir` names one, so none touches the installed app's data.
  */
 import { app } from 'electron'
 import { mkdirSync, mkdtempSync } from 'node:fs'
@@ -27,7 +27,12 @@ export function readDesktopConfig(): DesktopConfig {
   const smoke = process.argv.includes('--smoke-test')
   const bundle = __dirname
   const root = path.resolve(bundle, '../../..')
-  if (smoke || dev) {
+  // Chromium's own switch: a throwaway profile for a test run (the desktop end-to-end test).
+  const userDataDir = app.commandLine.getSwitchValue('user-data-dir')
+  if (userDataDir) {
+    mkdirSync(userDataDir, { recursive: true })
+    app.setPath('userData', path.resolve(userDataDir))
+  } else if (smoke || dev) {
     const profile = smoke
       ? mkdtempSync(path.join(os.tmpdir(), 'pgmaps-smoke-'))
       : path.join(app.getPath('appData'), 'PGMaps Desktop Development')

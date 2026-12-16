@@ -2,9 +2,11 @@
  * `--smoke-test`: drives the real window and checks the page mounted, the bridge answers, the
  * app's scheme serves the site and the tile cache with the right CORS, and a direct route loads.
  * `--smoke-atlas` adds the tree atlas in a utility process; `--smoke-network` fetches one real
- * LidarBC tile through the bridge, reads it back by range, and measures one whole catchment.
+ * LidarBC tile through the bridge, reads it back by range, and measures one whole catchment. It
+ * fails unless the page's renderer runs in the operating system's sandbox.
  */
 import type { BrowserWindow } from 'electron'
+import type { RendererSandbox } from './rendererSandbox.ts'
 
 /** A 1:2,500 bare-earth tile at Prince George, about 7 MB. */
 const SMOKE_TILE =
@@ -21,7 +23,15 @@ export async function runSmoke(
     atlas,
     network,
     verifyAtlas,
-  }: { origin: string; atlas: boolean; network: boolean; verifyAtlas: () => Promise<void> },
+    sandbox,
+  }: {
+    origin: string
+    atlas: boolean
+    network: boolean
+    verifyAtlas: () => Promise<void>
+    /** The page renderer's OS sandbox, read from the process (`rendererSandbox.ts`). */
+    sandbox: () => Promise<RendererSandbox>
+  },
 ) {
   const mounted = await run<{ mounted: boolean; webgpu: boolean; secure: boolean; bridge: number }>(
     win,
@@ -32,6 +42,10 @@ export async function runSmoke(
   )
   if (!mounted.mounted || !mounted.secure || mounted.bridge !== 2)
     throw Error(`Desktop smoke failed: ${JSON.stringify(mounted)}`)
+  // The page holds the bridge to downloads and local files: the smoke fails without the OS sandbox,
+  // so a run that needed --no-sandbox (Chromium as root) cannot pass as a check of the shipped app.
+  const renderer = await sandbox()
+  if (!renderer.sandboxed) throw Error(`The page renderer is not in the OS sandbox: ${renderer.evidence}`)
   const info = await run<{ electron?: string; gpuFeatureStatus?: unknown }>(
     win,
     'window.pgmapsDesktop.getDiagnostics()',
@@ -81,6 +95,14 @@ export async function runSmoke(
   if (atlas) await verifyAtlas()
   console.log(
     'PGMaps desktop smoke:',
-    JSON.stringify({ ...mounted, deepRoute, atlas, gpuFeatureStatus: info.gpuFeatureStatus, tile, whole }),
+    JSON.stringify({
+      ...mounted,
+      sandbox: renderer.evidence,
+      deepRoute,
+      atlas,
+      gpuFeatureStatus: info.gpuFeatureStatus,
+      tile,
+      whole,
+    }),
   )
 }

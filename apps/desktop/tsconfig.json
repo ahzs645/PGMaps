@@ -21,7 +21,7 @@
       "@pgmaps/geo-toolkit/*": ["./packages/geo-toolkit/src/*"]
     }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "e2e/**/*.ts"],
   // The workers are thin entries round the web app's own modules, which the root `tsc -b` checks.
   "exclude": ["src/workers/**"]
 }
