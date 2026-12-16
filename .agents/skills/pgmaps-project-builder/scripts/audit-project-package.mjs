@@ -842,6 +842,18 @@ if (project.workspace?.type === 'linked-maps') {
               errors.push(
                 `${colourScope} class ${JSON.stringify(item?.value)} needs a string value and a #rrggbb colour`,
               )
+        if (colour?.hatch !== undefined) {
+          requireString(colour.hatch, 'label', `${colourScope}.hatch`)
+          if (!/^#[0-9a-f]{6}$/i.test(colour.hatch?.color ?? ''))
+            errors.push(`${colourScope}.hatch.color must be a #rrggbb colour`)
+          const where = colour.hatch?.where
+          if (
+            !Array.isArray(where) ||
+            !where.length ||
+            !where.every((item) => typeof item?.property === 'string' && item.property && Number.isFinite(item.min))
+          )
+            errors.push(`${colourScope}.hatch.where needs a property and a finite min in every condition`)
+        }
       })
     if (!Array.isArray(level?.fields) || level.fields.length === 0)
       errors.push(`${scope}.fields must contain at least one field`)

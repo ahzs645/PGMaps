@@ -9646,7 +9646,7 @@
     },
     {
       "file": "bcts-operating-areas-lidar.json",
-      "revision": "33bdd17b6c57",
+      "revision": "c5749af9373c",
       "catalog": {
         "slug": "bcts-operating-areas-lidar",
         "title": "LiDAR Coverage of BCTS Operating Areas",
@@ -9655,11 +9655,13 @@
         "owner": "PGMaps analysis · BC Timber Sales and LidarBC data",
         "updated": "December 2026",
         "region": "British Columbia",
-        "status": "Measured 11 December 2026",
-        "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
-        "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index on 11 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
+        "status": "Measured 16 December 2026",
+        "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the share flown with no point cloud listed yet, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
+        "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index and its annual LiDAR acquisition footprints on 16 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Flown, no point cloud listed is the part of an area inside a LidarBC acquisition footprint (LiDARProject_Data_Extent, the annual project extents in the same index) that no listed tile covers: ground flown but not yet available to download, an upper bound for the same reason. An area with no listed point cloud and any part inside an acquisition footprint is classed so. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
         "details": [
           "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
+          "Flown, no point cloud listed marks ground inside a LidarBC acquisition footprint with no point-cloud tile listed yet: flown, but not available to download. Click that class in the legend to show or hide those areas, or choose Flown, no point cloud listed under Colour by to colour every area by its share.",
+          "Diagonal hatching marks an operating area that is both: some of it has a listed point cloud, and at least 1% of it was flown with none listed. It marks the whole area, not where the missing ground is. Click Partly flown, not listed in the legend to show or hide the hatch.",
           "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
           "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
           "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
@@ -9690,6 +9692,10 @@
           {
             "label": "Under a point cloud",
             "value": "53.3%"
+          },
+          {
+            "label": "Flown, no point cloud listed",
+            "value": "8.9%"
           },
           {
             "label": "Years flown",

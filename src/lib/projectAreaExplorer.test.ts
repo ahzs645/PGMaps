@@ -84,6 +84,24 @@ describe('normalizeAreaExplorerWorkspace', () => {
     expect(read.levels[0].drill).toBeUndefined()
   })
 
+  it('drops a hatch whole when a condition cannot be read', () => {
+    const hatch = (value: unknown) => {
+      const [colouring] = level().colourBy
+      return normalizeAreaExplorerWorkspace(workspace([level({ colourBy: [{ ...colouring, hatch: value }] })]))!
+        .levels[0].colourBy[0].hatch
+    }
+    const good = { label: 'Both', color: '#f59e0b', where: [{ property: 'pct', min: 1 }] }
+    expect(hatch(good)).toEqual(good)
+    expect(hatch({ ...good, value: { property: 'pct', format: 'percent' } })).toEqual({
+      ...good,
+      value: { property: 'pct', format: 'percent' },
+    })
+    expect(hatch({ ...good, where: [...good.where, { property: 'gap' }] })).toBeUndefined()
+    expect(hatch({ ...good, where: [] })).toBeUndefined()
+    expect(hatch({ ...good, color: 'amber' })).toBeUndefined()
+    expect(hatch(undefined)).toBeUndefined()
+  })
+
   it('reads the BCTS LiDAR package', () => {
     const pkg = JSON.parse(readFileSync('public/data/projects/bcts-operating-areas-lidar.json', 'utf8'))
     const read = normalizeAreaExplorerWorkspace(pkg.workspace)!

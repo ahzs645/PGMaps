@@ -15,6 +15,19 @@ export interface AreaExplorerClassDef {
   color: string
 }
 
+/**
+ * A hatch over the areas a colouring's one colour cannot tell apart, such as ones partly available and
+ * partly flown with nothing listed. It marks the whole area, not the ground inside it.
+ */
+export interface AreaExplorerHatchDef {
+  label: string
+  color: string
+  /** An area is hatched when every one of these number fields is at least its `min`. */
+  where: Array<{ property: string; min: number }>
+  /** A field shown beside `label` on a hatched area's hover card. */
+  value?: { property: string; format: AreaExplorerFormat }
+}
+
 /** One way to colour a level: a field whose values are classes. */
 export interface AreaExplorerColourDef {
   id: string
@@ -23,6 +36,7 @@ export interface AreaExplorerColourDef {
   classes: AreaExplorerClassDef[]
   /** For a value no class names. */
   otherColor: string
+  hatch?: AreaExplorerHatchDef
 }
 
 export type AreaExplorerFormat = 'text' | 'number' | 'percent' | 'hectares' | 'year' | 'years'
@@ -173,6 +187,23 @@ function format(value: unknown): AreaExplorerFormat {
   return FORMATS.includes(value as AreaExplorerFormat) ? (value as AreaExplorerFormat) : 'text'
 }
 
+/** A hatch with any condition it cannot read is dropped whole: fewer conditions would hatch more areas. */
+function hatch(value: unknown): AreaExplorerHatchDef | null {
+  if (!isObject(value) || !text(value.label) || !isColor(value.color) || !Array.isArray(value.where)) return null
+  const where = list(value.where, (item) =>
+    isObject(item) && text(item.property) && finite(item.min) ? { property: item.property, min: item.min } : null,
+  )
+  if (!where.length || where.length !== value.where.length) return null
+  const shown = value.value
+  return {
+    label: value.label,
+    color: value.color,
+    where,
+    ...(isObject(shown) &&
+      text(shown.property) && { value: { property: shown.property, format: format(shown.format) } }),
+  }
+}
+
 function colour(value: unknown): AreaExplorerColourDef | null {
   if (!isObject(value) || !text(value.id) || !text(value.label) || !text(value.property)) return null
   const classes = list(value.classes, (item) =>
@@ -181,12 +212,14 @@ function colour(value: unknown): AreaExplorerColourDef | null {
       : null,
   )
   if (!classes.length) return null
+  const hatched = hatch(value.hatch)
   return {
     id: value.id,
     label: value.label,
     property: value.property,
     classes,
     otherColor: isColor(value.otherColor) ? value.otherColor : '#94a3b8',
+    ...(hatched && { hatch: hatched }),
   }
 }
 

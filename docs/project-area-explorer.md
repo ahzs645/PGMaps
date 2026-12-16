@@ -34,7 +34,7 @@ Each **level** is one set of areas, shown as a tab (operating areas, business ar
 | `parts` | Optional, 2–12, for an ArcGIS `/query` URL only: read as that many smaller queries at once (`readQueryInParts`, `src/lib/arcgisQueryParts.ts`). The service generalizes and projects every shape before its first byte, so one query of BC's 700 operating areas waits about 2.2 s and six about 0.9 s (11 December 2026). The ids are read first, and a part cut short or a count that differs refuses the level, never draws part of it. |
 | `attributes` | Optional join: `data` (a `/data/` JSON of records), `boundaryProperty` on the polygons, `attributeProperty` on the records, `recordsProperty` when the records are not the file's `records` array. Read through `loadStorySource`, as story layers are. |
 | `idProperty`, `nameProperty` | Each row's id (kept as a string) and name. A repeated id keeps its first polygon. |
-| `colourBy` | Colourings to choose from: `property`, `classes` (`value`, `label`, `#rrggbb`), `otherColor`. The legend lists the classes with counts; a click hides a class from the map, list, figures and table alike. |
+| `colourBy` | Colourings to choose from: `property`, `classes` (`value`, `label`, `#rrggbb`), `otherColor`. The legend lists the classes with counts; a click hides a class from the map, list, figures and table alike. An optional `hatch` is below. |
 | `fields` | What the card and table show: `property`, `label`, `format` (`text`, `number`, `percent`, `hectares`, `year`, `years`), `table`, `card` (both default true). A percent or hectare column writes its unit into the download's header (`exportHeader`). |
 | `summary` | The figures over the rows shown: `count`, `sum` of a property, or `ratio` of two sums (a percentage of a total, never a mean of percentages). |
 | `search` | `placeholder` and the `properties` searched beside the name. Arrays and objects are searched by their values, so a list of flights finds a year or a project. Words are folded (case, accents, dashes). |
@@ -49,6 +49,30 @@ Each **level** is one set of areas, shown as a tab (operating areas, business ar
 A **template** fills `{key}` from the item, then the row; in a link each value is URL-encoded. A link
 fills to a site path or an HTTPS URL, or the parser drops it. A `/data/` link opens the file through
 `withBase`; another site path opens in the app in a new tab.
+
+## Hatching areas that are two things at once
+
+A colouring gives an area one colour. `hatch` on it draws diagonal lines over the areas that colour
+cannot tell apart, such as a BCTS area with some ground listed and some flown with nothing listed:
+
+```json
+"hatch": {
+  "label": "Partly flown, not listed",
+  "color": "#f59e0b",
+  "where": [
+    { "property": "pointcloud_pct", "min": 0.1 },
+    { "property": "flown_unavailable_pct", "min": 1 }
+  ],
+  "value": { "property": "flown_unavailable_pct", "format": "percent" }
+}
+```
+
+An area is hatched when every `where` field is a number of at least its `min`; a hatch with a condition
+that cannot be read is dropped whole. `value` adds a line to the hatched area's hover card. The legend
+gives the hatch its own row and count, and a click shows or hides the lines only: the areas, list,
+figures and table stay. The hatch marks the whole area, not the ground inside it, so say so in the
+package's `details`. The focused area is not hatched, because its tiles and gap are drawn there.
+`AreaHatchLayer.tsx` draws the map and the swatch from one sheet symbol.
 
 ## Focusing an area
 

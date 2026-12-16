@@ -7,11 +7,13 @@
   "owner": "PGMaps analysis · BC Timber Sales and LidarBC data",
   "updated": "December 2026",
   "region": "British Columbia",
-  "status": "Measured 11 December 2026",
-  "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
-  "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index on 11 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
+  "status": "Measured 16 December 2026",
+  "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the share flown with no point cloud listed yet, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
+  "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index and its annual LiDAR acquisition footprints on 16 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Flown, no point cloud listed is the part of an area inside a LidarBC acquisition footprint (LiDARProject_Data_Extent, the annual project extents in the same index) that no listed tile covers: ground flown but not yet available to download, an upper bound for the same reason. An area with no listed point cloud and any part inside an acquisition footprint is classed so. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
   "details": [
     "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
+    "Flown, no point cloud listed marks ground inside a LidarBC acquisition footprint with no point-cloud tile listed yet: flown, but not available to download. Click that class in the legend to show or hide those areas, or choose Flown, no point cloud listed under Colour by to colour every area by its share.",
+    "Diagonal hatching marks an operating area that is both: some of it has a listed point cloud, and at least 1% of it was flown with none listed. It marks the whole area, not where the missing ground is. Click Partly flown, not listed in the legend to show or hide the hatch.",
     "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
     "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
     "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
@@ -44,6 +46,10 @@
       "value": "53.3%"
     },
     {
+      "label": "Flown, no point cloud listed",
+      "value": "8.9%"
+    },
+    {
       "label": "Years flown",
       "value": "2015–2025"
     }
@@ -52,6 +58,10 @@
     {
       "label": "No point cloud",
       "color": "#e2e8f0"
+    },
+    {
+      "label": "Flown, no point cloud listed",
+      "color": "#f59e0b"
     },
     {
       "label": "Under 25%",
@@ -135,6 +145,11 @@
                 "color": "#e2e8f0"
               },
               {
+                "value": "Flown, no point cloud listed",
+                "label": "Flown, no point cloud listed",
+                "color": "#f59e0b"
+              },
+              {
                 "value": "Under 25%",
                 "label": "Under 25%",
                 "color": "#c7e9f1"
@@ -159,7 +174,16 @@
                 "label": "95% or more",
                 "color": "#164e63"
               }
-            ]
+            ],
+            "hatch": {
+              "label": "Partly flown, not listed",
+              "color": "#f59e0b",
+              "where": [
+                { "property": "pointcloud_pct", "min": 0.1 },
+                { "property": "flown_unavailable_pct", "min": 1 }
+              ],
+              "value": { "property": "flown_unavailable_pct", "format": "percent" }
+            }
           },
           {
             "id": "newest",
@@ -197,6 +221,43 @@
                 "color": "#4338ca"
               }
             ]
+          },
+          {
+            "id": "flown",
+            "label": "Flown, no point cloud listed",
+            "property": "flown_unavailable_band",
+            "classes": [
+              {
+                "value": "None",
+                "label": "None",
+                "color": "#f1f5f9"
+              },
+              {
+                "value": "Under 25%",
+                "label": "Under 25%",
+                "color": "#fde68a"
+              },
+              {
+                "value": "25–50%",
+                "label": "25–50%",
+                "color": "#fcd34d"
+              },
+              {
+                "value": "50–75%",
+                "label": "50–75%",
+                "color": "#fbbf24"
+              },
+              {
+                "value": "75–95%",
+                "label": "75–95%",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "95% or more",
+                "label": "95% or more",
+                "color": "#b45309"
+              }
+            ]
           }
         ],
         "fields": [
@@ -224,6 +285,27 @@
             "property": "pointcloud_ha",
             "label": "Hectares under a point cloud",
             "format": "hectares"
+          },
+          {
+            "property": "flown_pct",
+            "label": "In a LiDAR acquisition footprint",
+            "format": "percent"
+          },
+          {
+            "property": "flown_unavailable_pct",
+            "label": "Flown, no point cloud listed",
+            "format": "percent"
+          },
+          {
+            "property": "flown_unavailable_ha",
+            "label": "Hectares flown, no point cloud listed",
+            "format": "hectares"
+          },
+          {
+            "property": "flown_years",
+            "label": "Acquisition footprint years",
+            "format": "years",
+            "table": false
           },
           {
             "property": "years",
@@ -273,11 +355,31 @@
             "label": "Under a point cloud",
             "numerator": "pointcloud_ha",
             "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "In a LiDAR acquisition footprint",
+            "numerator": "flown_ha",
+            "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "Flown, no point cloud listed",
+            "numerator": "flown_unavailable_ha",
+            "denominator": "area_ha"
           }
         ],
         "search": {
           "placeholder": "Search areas, field teams, years, projects…",
-          "properties": ["business_area", "field_team", "years", "surveys"]
+          "properties": [
+            "business_area",
+            "field_team",
+            "years",
+            "surveys",
+            "coverage_band",
+            "flown_years",
+            "flown_unavailable_band"
+          ]
         },
         "filters": [
           {
@@ -345,6 +447,11 @@
                 "color": "#e2e8f0"
               },
               {
+                "value": "Flown, no point cloud listed",
+                "label": "Flown, no point cloud listed",
+                "color": "#f59e0b"
+              },
+              {
                 "value": "Under 25%",
                 "label": "Under 25%",
                 "color": "#c7e9f1"
@@ -407,6 +514,43 @@
                 "color": "#4338ca"
               }
             ]
+          },
+          {
+            "id": "flown",
+            "label": "Flown, no point cloud listed",
+            "property": "flown_unavailable_band",
+            "classes": [
+              {
+                "value": "None",
+                "label": "None",
+                "color": "#f1f5f9"
+              },
+              {
+                "value": "Under 25%",
+                "label": "Under 25%",
+                "color": "#fde68a"
+              },
+              {
+                "value": "25–50%",
+                "label": "25–50%",
+                "color": "#fcd34d"
+              },
+              {
+                "value": "50–75%",
+                "label": "50–75%",
+                "color": "#fbbf24"
+              },
+              {
+                "value": "75–95%",
+                "label": "75–95%",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "95% or more",
+                "label": "95% or more",
+                "color": "#b45309"
+              }
+            ]
           }
         ],
         "fields": [
@@ -431,6 +575,26 @@
             "format": "hectares"
           },
           {
+            "property": "flown_pct",
+            "label": "In a LiDAR acquisition footprint",
+            "format": "percent"
+          },
+          {
+            "property": "flown_unavailable_pct",
+            "label": "Flown, no point cloud listed",
+            "format": "percent"
+          },
+          {
+            "property": "flown_unavailable_ha",
+            "label": "Hectares flown, no point cloud listed",
+            "format": "hectares"
+          },
+          {
+            "property": "areas_flown_no_tile",
+            "label": "Areas flown, no point cloud listed",
+            "format": "number"
+          },
+          {
             "property": "areas_at_least_95_pct",
             "label": "Areas at least 95% covered",
             "format": "number"
@@ -439,6 +603,12 @@
             "property": "areas_without_pointcloud",
             "label": "Areas with none",
             "format": "number"
+          },
+          {
+            "property": "flown_years",
+            "label": "Acquisition footprint years",
+            "format": "years",
+            "table": false
           },
           {
             "property": "years",
@@ -483,6 +653,18 @@
             "metric": "ratio",
             "label": "Under a point cloud",
             "numerator": "pointcloud_ha",
+            "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "In a LiDAR acquisition footprint",
+            "numerator": "flown_ha",
+            "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "Flown, no point cloud listed",
+            "numerator": "flown_unavailable_ha",
             "denominator": "area_ha"
           }
         ],

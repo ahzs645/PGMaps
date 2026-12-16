@@ -35,12 +35,14 @@ import {
   fillTemplate,
   filterAreaRows,
   formatValue,
+  isHatched,
   OTHER_CLASS,
   sortAreaRows,
   type AreaRow,
   type Bounds,
 } from './areaModel'
 import { AreaExplorerSidebar, type LevelView } from './AreaExplorerSidebar'
+import { AreaHatchLayer, AreaHatchSwatch } from './AreaHatchLayer'
 import { FOCUS_GAP_COLOUR, LidarBcFocusLayer, useFocusTiles, yearColour } from './LidarBcFocusLayer'
 import { useAreaLevels } from './useAreaLevels'
 
@@ -109,6 +111,7 @@ export function ProjectAreaExplorer({
       setViews((all) => ({ ...all, [level.id]: { ...(all[level.id] ?? defaultView(level)), ...change } })),
     [level],
   )
+  const [hatchShown, setHatchShown] = useState(true)
   const [selected, setSelected] = useState<{ level: string; id: string } | null>(null)
   const [drill, setDrill] = useState<Drill | null>(null)
   const [fit, setFit] = useState<{ bounds: Bounds; nonce: number } | null>(null)
@@ -156,6 +159,13 @@ export function ProjectAreaExplorer({
   const filter = useMemo(() => ['in', ['get', AREA_ID], ['literal', shownIds]] as unknown[], [shownIds])
 
   const selectedRow = selected?.level === level.id && rows ? (rows.find((r) => r.id === selected.id) ?? null) : null
+  const hatch = colour.hatch
+  const hatchCount = useMemo(() => (hatch ? counted.filter((r) => isHatched(r, hatch)).length : 0), [counted, hatch])
+  // The chosen area is left out: its tiles and its gap are drawn there instead.
+  const hatchIds = useMemo(
+    () => (hatch ? shown.filter((r) => r.id !== selectedRow?.id && isHatched(r, hatch)).map((r) => r.id) : []),
+    [shown, hatch, selectedRow?.id],
+  )
   const focusShape = useMemo<AreaShape | null>(() => {
     if (!selectedRow || current?.status !== 'ready') return null
     const feature = current.display.features.find((f) => f.properties[AREA_ID] === selectedRow.id)
@@ -284,10 +294,15 @@ export function ProjectAreaExplorer({
       const shownClass = classOf(row, colour)
       return mapTooltipHtml({
         title: row.name,
-        rows: [[colour.label, shownClass?.label ?? formatValue(row.properties[colour.property], 'text')]],
+        rows: [
+          [colour.label, shownClass?.label ?? formatValue(row.properties[colour.property], 'text')],
+          ...(hatch?.value && isHatched(row, hatch)
+            ? [[hatch.label, formatValue(row.properties[hatch.value.property], hatch.value.format)] as [string, string]]
+            : []),
+        ],
       })
     },
-    [rows, colour],
+    [rows, colour, hatch],
   )
 
   if (!current || current.status === 'loading') {
@@ -378,6 +393,9 @@ export function ProjectAreaExplorer({
           onFeatureClick={(id) => select(current.rows.find((r) => r.id === id) ?? null)}
           hoverHtml={hoverHtml}
         />
+        {hatch && hatchShown && (
+          <AreaHatchLayer key={`${level.id}:${colour.id}`} hatch={hatch} data={current.display} ids={hatchIds} />
+        )}
         {focused && focus.shape && <LidarBcFocusLayer shape={focus.shape} tiles={focus.tiles} />}
         <MapLegendPanel
           title={focused ? 'Acquisition year' : colour.label}
@@ -445,6 +463,19 @@ export function ProjectAreaExplorer({
                     setView({ hidden })
                   }}
                 />
+              )}
+              {hatch && (
+                <div className="mt-1.5 border-t pt-1.5">
+                  <LegendItem
+                    color={hatch.color}
+                    swatch={<AreaHatchSwatch hatch={hatch} />}
+                    label={hatch.label}
+                    value={hatchCount.toLocaleString()}
+                    active={hatchShown}
+                    title="Show or hide the hatch; the areas stay on the map"
+                    onClick={() => setHatchShown((on) => !on)}
+                  />
+                </div>
               )}
             </>
           )}

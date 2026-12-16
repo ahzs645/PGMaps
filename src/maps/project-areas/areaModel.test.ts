@@ -11,6 +11,7 @@ import {
   fillTemplate,
   filterAreaRows,
   formatValue,
+  isHatched,
   OTHER_CLASS,
   sortAreaRows,
   summaryFigure,
@@ -130,6 +131,21 @@ describe('area explorer rows', () => {
       ['None', 1],
       [OTHER_CLASS, 1],
     ])
+  })
+
+  it('hatches a row only when every field reaches its minimum', () => {
+    const hatched = (where: Array<{ property: string; min: number }>) =>
+      rows.filter((r) => isHatched(r, { label: 'Both', color: '#f59e0b', where })).map((r) => r.id)
+    expect(hatched([{ property: 'area_ha', min: 100 }])).toEqual(['1', '2', '3'])
+    expect(
+      hatched([
+        { property: 'area_ha', min: 100 },
+        { property: 'pct', min: 0.1 },
+      ]),
+    ).toEqual(['1'])
+    // A missing or text value is never a match, even for a minimum of zero.
+    expect(hatched([{ property: 'pct', min: 0 }])).toEqual(['1', '2'])
+    expect(hatched([{ property: 'name', min: 0 }])).toEqual([])
   })
 
   it('sorts by the field, missing values last', () => {

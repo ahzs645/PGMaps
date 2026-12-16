@@ -10,6 +10,7 @@ import { DEFAULT_LOCALE } from '@/lib/format'
 import type {
   AreaExplorerColourDef,
   AreaExplorerFormat,
+  AreaExplorerHatchDef,
   AreaExplorerLevelDef,
   AreaExplorerSummaryDef,
 } from '@/lib/projectAreaExplorer'
@@ -90,6 +91,14 @@ export function areaRows(collection: FeatureCollection, level: AreaExplorerLevel
 export function classOf(row: AreaRow, colour: AreaExplorerColourDef) {
   const value = row.properties[colour.property]
   return colour.classes.find((c) => c.value === String(value ?? '')) ?? null
+}
+
+/** Whether a colouring's hatch marks the row: every field it names is a number of at least its `min`. */
+export function isHatched(row: AreaRow, hatch: AreaExplorerHatchDef) {
+  return hatch.where.every(({ property, min }) => {
+    const value = row.properties[property]
+    return typeof value === 'number' && value >= min
+  })
 }
 
 /** Lower case with accents and the forms of dash folded, so "peace liard" finds "Peace - Liard". */
