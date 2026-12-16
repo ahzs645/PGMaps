@@ -51,7 +51,7 @@ import { TrailSheet } from './TrailSheet'
 import { MiniMapKey } from './MiniMapKey'
 import { miniMapSummary } from '@/lib/mapApps/miniMapPresentation'
 import { PositionLayer } from '../components/PositionLayer'
-import { onlineStyleUrl } from '../basemap/styles'
+import { onlineStyleUrl, streetCreditLinks } from '../basemap/styles'
 import { Glass, MapSurface } from '../components/Glass'
 import { useLoopPlanner } from '@/components/map/useLoopPlanner'
 import { hikingLocation, locationUnavailable, loopBounds, loopSummary } from '@/lib/mapApps/loopSuggestion'
@@ -593,7 +593,6 @@ export function MiniAppViewer({
         </Map>
         <MapScale
           ref={ruler}
-          streetCredits={!local}
           map={native}
           reduced={reduced}
           left={left}
@@ -816,11 +815,11 @@ export function MiniAppViewer({
           )}
           {credits && !local && (
             <FieldGroup.Section title="Street map">
-              <ListItem onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
-                © OpenStreetMap contributors
-              </ListItem>
-              <ListItem onPress={() => void Linking.openURL('https://openmaptiles.org/')}>© OpenMapTiles</ListItem>
-              <ListItem onPress={() => void Linking.openURL('https://openfreemap.org/')}>OpenFreeMap</ListItem>
+              {streetCreditLinks.map(({ title, url }) => (
+                <ListItem key={url} onPress={() => void Linking.openURL(url)}>
+                  {title}
+                </ListItem>
+              ))}
             </FieldGroup.Section>
           )}
         </Sheet>

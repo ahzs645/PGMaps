@@ -47,6 +47,7 @@ import { haptic } from './components/haptics'
 import {
   ActionButton,
   mapControlInset,
+  mapControlSize,
   mapHeader,
   Notice,
   PackBar,
@@ -65,6 +66,7 @@ import { basemapUri, deleteBasemap, deletePhoto, photoBytes, photoUri, writeExpo
 import { withObservation, withoutObservation, withoutPack } from './storage/state'
 import { useMapMotion, useReduceMotion } from './components/useMapMotion'
 import { MapNavigation } from './components/native/MapNavigation'
+import { MapCreditSession } from './components/MapCredits'
 import { useMapWorkspace } from './maps/useMapWorkspace'
 import { areaStyle } from './offline/files'
 import { StoryMapKey } from './projects/StoryLegend'
@@ -432,7 +434,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         // MapLibre anchors its native dialog to its hidden 24-point information button.
         infoAnchor.current?.measureInWindow((x, y, w, h) => {
           if (!w || !h) return
-          setAttributionPosition({ top: y + h / 2 - 12, right: width - x - w / 2 - 12 })
+          setAttributionPosition({ top: y + h / 2 - 12, right: width - (x + w) + mapControlSize / 2 - 12 })
         })
       }}
     >
@@ -531,9 +533,14 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         pointerEvents="box-none"
       >
         {workspace.presentation.reader ? (
-          workspace.projectFrame ? (
-            <StoryMapKey frame={workspace.projectFrame} height={workspace.presentation.frame.bottom} />
-          ) : null
+          <View style={[mapHeader.row, { alignItems: 'flex-start' }]} pointerEvents="box-none">
+            <View style={{ flex: 1 }} pointerEvents="box-none">
+              {workspace.projectFrame ? (
+                <StoryMapKey frame={workspace.projectFrame} height={workspace.presentation.frame.bottom} />
+              ) : null}
+            </View>
+            {mapInfo}
+          </View>
         ) : (
           <>
             <View style={mapHeader.row} pointerEvents="box-none">
@@ -1042,7 +1049,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   )
   return (
     <>
-      {main}
+      <MapCreditSession ready={phone.status !== 'asking'} reduced={reduced}>
+        {main}
+      </MapCreditSession>
       {miniApps ? (
         <MiniApps
           url={miniApps.url}

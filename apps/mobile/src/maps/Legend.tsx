@@ -164,7 +164,7 @@ export function CompactLegend({
   const [expanded, setOpen] = useState(initiallyExpanded)
   const open = useLegendExpansion(expanded)
   return (
-    <Glass style={{ alignSelf: 'flex-start', maxWidth: '80%', borderRadius: 20 }}>
+    <Glass style={{ alignSelf: 'flex-start', flexShrink: 1, maxWidth: '80%', borderRadius: 20 }}>
       <Pressable
         testID={testID}
         accessibilityRole="button"

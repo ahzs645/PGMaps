@@ -1,6 +1,8 @@
 import { Host, Button } from '@expo/ui'
 import { SymbolView } from 'expo-symbols'
 import { Glass } from '../components/Glass'
+import { MapCredits } from '../components/MapCredits'
+import { InfoPopover } from '../components/native/InfoPopover'
 import { fitsBuildingQuery } from './arcgis'
 import type { View as MapArea } from '../offline/area'
 import { dividerPosition } from './divider'
@@ -8,7 +10,7 @@ import { Map, Camera, GeoJSONSource, Layer, type CameraRef, type ViewState } fro
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, View, Text } from 'react-native'
 import { sceneCamera, sceneLayers } from '@/lib/mapApps/projectScene'
-import { ONLINE_STYLE_CREDIT, onlineStyleUrl } from '../basemap/styles'
+import { onlineStyleUrl, streetCreditLinks } from '../basemap/styles'
 import { above } from '../maps/layerOrder'
 import { reader } from '../maps/source'
 import { useTheme } from '../components/theme'
@@ -161,17 +163,15 @@ export function ProjectComparison({ display: { views, book } }: { display: Compa
               )}
             </View>
           ) : null}
-          <View pointerEvents="none" style={styles.credit}>
-            <Text
-              style={{
-                color: theme.secondaryLabel,
-                backgroundColor: theme.surface,
-                fontSize: 11,
-                paddingHorizontal: 5,
-              }}
-            >
-              {(needsArea ? 'IPR Prague · ' : '') + ONLINE_STYLE_CREDIT}
-            </Text>
+          <View style={styles.info}>
+            <Glass style={{ borderRadius: 22, flexDirection: 'row', alignItems: 'center' }}>
+              <MapCredits />
+              <InfoPopover
+                label="Map information"
+                description={needsArea ? 'Buildings by IPR Prague · Street map credits' : 'Street map credits'}
+                links={streetCreditLinks}
+              />
+            </Glass>
           </View>
         </>
       )}
@@ -268,5 +268,5 @@ const styles = StyleSheet.create({
   },
   caption: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 16 },
   reload: { position: 'absolute', bottom: 36, left: 0, right: 0, alignItems: 'center' },
-  credit: { position: 'absolute', bottom: 5, left: 6, right: 6, alignItems: 'flex-start' },
+  info: { position: 'absolute', top: 62, right: 10 },
 })

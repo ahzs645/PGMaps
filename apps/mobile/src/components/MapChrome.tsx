@@ -14,6 +14,7 @@ import { ActivityIndicator } from 'react-native'
 import { SymbolView, type SymbolViewProps } from 'expo-symbols'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Glass } from './Glass'
+import { MapCredits } from './MapCredits'
 import { haptic } from './haptics'
 import { useTheme } from './theme'
 
@@ -159,6 +160,8 @@ export function RoundMenu({
 /** A round camera control at the map's right edge. */
 export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string; onPress(): void }) {
   const theme = useTheme()
+  const info = props.symbol === 'info'
+  const icon = <Symbol name={SYMBOLS[props.symbol]} color={theme.label} />
   return (
     <Pressable
       onPress={() => {
@@ -169,8 +172,9 @@ export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string
       accessibilityLabel={props.label}
       hitSlop={6}
     >
-      <Glass style={styles.round} interactive>
-        <Symbol name={SYMBOLS[props.symbol]} color={theme.label} />
+      <Glass style={info ? styles.info : styles.round} interactive>
+        {info && <MapCredits />}
+        {info ? <View style={styles.round}>{icon}</View> : icon}
       </Glass>
     </Pressable>
   )
@@ -241,6 +245,7 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontSize: 15, lineHeight: 20 },
   position: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, maxWidth: '100%' },
   positionText: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  info: { borderRadius: mapControlSize / 2, flexDirection: 'row', alignItems: 'center' },
   round: {
     width: mapControlSize,
     height: mapControlSize,

@@ -24,6 +24,11 @@ export const ONLINE_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
 export const isStreetStyle = (style: string | object) => style === ONLINE_STYLE_URL || style === ONLINE_DARK_STYLE_URL
 export const onlineStyleUrl = (dark: boolean) => (dark ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
 export { ONLINE_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
+export const streetCreditLinks = [
+  { title: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
+  { title: '© OpenMapTiles', url: 'https://openmaptiles.org/' },
+  { title: 'OpenFreeMap', url: 'https://openfreemap.org/' },
+]
 
 // Only the regular Noto glyphs are bundled with local archives.
 const onlineCounts = { font: ['Noto Sans Bold'], weightHalo: 0 }

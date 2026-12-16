@@ -836,7 +836,9 @@ inspection counts, branch disambiguation, the spinner audio manager and the clip
 
 ## Basemaps and offline areas
 
-- **Online** uses OpenFreeMap Positron and Dark for streets. Credits appear under the scale.
+- **Online** uses OpenFreeMap Positron and Dark for streets. At launch, credits appear in the top-right
+  information button for five seconds. It stays collapsed until restart, including across maps and tabs.
+  Tap the button to see credits at any time. On Mini maps choose **Sources and credits**.
   Satellite, Hybrid and Terrain use Esri services. A tile already seen may be cached.
   Choose an offline area for disconnected use. Downloads continue to use OpenFreeMap
   streets with local fonts, independently of the online selection.

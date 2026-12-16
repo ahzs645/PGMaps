@@ -27,12 +27,11 @@ type Props = {
   settings: ScaleSettings
   onChange(value: ScaleSettings): void
   styleRevision: number
-  streetCredits?: boolean
 }
 
 // Only the scale renders during a gesture. Keep one moving sample in flight
 // and always take a final reading, even when movement ends between samples.
-export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevision, settings, onChange, streetCredits }: Props) {
+export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevision, settings, onChange }: Props) {
   const theme = useTheme()
   const { width, height } = useWindowDimensions()
   const [measured, setBar] = useState<Awaited<ReturnType<typeof measureMapScale>>>(null)
@@ -96,7 +95,7 @@ export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevis
   }, [update, width, styleRevision])
   if (!bar) return null
   return (
-    <Animated.View pointerEvents="box-none" style={{ position: 'absolute', alignItems: 'flex-start', bottom: 0, left: 0, transform: [{ translateX }, { translateY }] }}>
+    <Animated.View style={{ position: 'absolute', bottom: 0, left: 0, transform: [{ translateX }, { translateY }] }}>
       <Host matchContents>
         <ScaleMenu title={'Map scale, ' + bar.label} settings={settings} onChange={onChange}>
           <RNHostView matchContents>
@@ -111,17 +110,11 @@ export function MapScale({ ref, map, footer, sheetTop, left, reduced, styleRevis
           </RNHostView>
         </ScaleMenu>
       </Host>
-      {streetCredits && (
-        <Text pointerEvents="none" maxFontSizeMultiplier={1.2} style={[styles.credit, { color: theme.label, backgroundColor: theme.surface }]}>
-          © OpenMapTiles · © OpenStreetMap contributors
-        </Text>
-      )}
     </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
-  credit: { marginTop: 4, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4, fontSize: 10 },
   scale: { alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14 },
   label: { fontSize: 11, lineHeight: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
 })
