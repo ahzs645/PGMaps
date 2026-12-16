@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Walking distance (`/dev/isochrone`) clips a local network at the selected travel time. Keep the graph independent of the camera and filter places by network times. The smoothed outline can extend over water and is only a visual guide.
+
 - Field's online street styles use OpenFreeMap. Keep the URL, attribution and cluster glyphs together when changing providers. Check light and dark with `scripts/map-loading/setups/field-streets.mjs` and verify the native map. The web Explorer starts with a separate style.
 
 - Build hiking suggestions from the local archive on request. Keep their geometry independent of the viewport. Reuse the chosen start for alternatives, clear a preview when its trail layers change and abort a superseded read. A clipped tile boundary or an ordinary line crossing cannot by itself establish a junction.
