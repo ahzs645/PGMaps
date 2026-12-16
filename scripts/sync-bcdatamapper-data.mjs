@@ -51,6 +51,8 @@ const appOwnedDataPaths = [
   // User-supplied Flatten SF graph and hillshade, owned by this dev page.
   'flatten-sf',
   'flatten-pg',
+  // App-owned USGS repeat surveys for /dev/lidar/change.
+  'lidar/plumas',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
 ]

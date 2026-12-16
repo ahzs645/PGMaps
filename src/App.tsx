@@ -26,6 +26,7 @@ const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) =>
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
+const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
 const DevNechakoPortal = lazy(() => import('@/pages/DevNechakoPortal'))
@@ -169,6 +170,7 @@ function Application() {
             <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
+            <Route path="/dev/lidar/change" element={<DevLidarChange />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />

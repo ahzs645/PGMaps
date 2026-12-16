@@ -68,6 +68,8 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/density-lab': 'Density Lab',
   '/correlation-lab': 'Correlation Lab',
   '/dev': 'Dev Library',
+  '/dev/lidar/change': 'LiDAR change',
+  '/dev/lidar/change/': 'LiDAR change',
   '/dev/nechako': 'Nechako Portal',
   '/dev/nechako/portal': 'Nechako Portal',
   '/dev/boundaries': 'Boundaries',

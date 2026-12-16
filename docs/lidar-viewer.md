@@ -6,6 +6,9 @@ Start with the [LiDAR processing and inventory guide](research/lidar-workflows.m
 `npm run lidar:preview:build` for the private Sites preview. There is no iframe,
 embedded upstream application, or second copy of the workspace implementation.
 
+For the two-date Plumas example, see [Compare repeat LiDAR surveys](lidar-change.md)
+at `/dev/lidar/change/`.
+
 See the [CPU measurements, GPU options and FAIB comparison](research/lidar-processing-and-faib.md)
 for a full-tile benchmark, a one-hectare height experiment and the steps toward provincial products.
 The [Hugging Face T4 and multicore tests](research/lidar-compute-benchmarks.md)
