@@ -58,6 +58,20 @@ evidence report, beside the buffer's.
   (r 0.33) and the channel width (r 0.23) at least as well as the MRDEM's (0.32 and 0.15). So a
   small crossing's whole-catchment area is a pointer, not a measure: its label is a reason to
   look, and width measured in the field sizes the pipe.
+- Not on the 1 m LiDAR, even where it holds the whole catchment. At the same 507 culverts each
+  LidarBC tile was routed with the road fill cut at the culvert, the culvert put on the nearest
+  1 m stream of 1 ha or more (as a modelled flow line sits), and its catchment kept only where it
+  never reached the tile's edge or missing ground (`closed-catchments.ts`). 177 closed. Those
+  areas say nothing about the stream: r 0.02 with the crew's channel width and 0.01 with the pipe,
+  where the regional DEM's areas for the same culverts give 0.39 and 0.49. On streams the crews
+  measured 1–2 m wide the closed 1 m catchments were a median 3.8 ha, the regional DEM's 99 ha;
+  over 2 m wide, 4.4 ha against 785. On ground with roads, ditches and fills the 1 m flow path
+  turns along the road before the crossing, so a catchment that closes is usually a ditch's, not
+  the stream's. Lowering every mapped road where a mapped stream crosses it first (Whitebox's
+  `burn_streams_at_roads`) changed nothing that matters (r 0.06 and −0.03). So the register
+  labels a crossing by the regional DEM's whole catchment, never the 1 m one, and the drainage
+  check's own 1 m area stays "at least", the upslope buffer's
+  ([research note](../research/lidar-water-features-2026-12-16.md#catchments-on-the-1-m-lidar-where-the-tile-holds-them)).
 
 ## Before you rely on it
 

@@ -5,8 +5,11 @@
  * a 250 m buffer, and 167 to 1 km. Here a box `margin` past the crossings is routed at the coarse
  * DEM's own cell, each crossing is snapped to the largest flow within `snapM`, and its catchment is
  * walked upstream. A catchment that reaches the box's edge or missing ground is "at least" its area.
- * The 1 m terrain still places the crossing; this only measures what drains to it
- * (`docs/research/lidar-water-features-2026-12-16.md`). Pure: the DEM and projection are passed in.
+ * The 1 m terrain still places the crossing; this only measures what drains to it. Not the 1 m
+ * terrain even where it holds the whole catchment: at 507 PSCIS culverts its closed catchments were
+ * a few hectares whatever the stream (a road's ditch or fill turns the 1 m flow path), r 0.02 with
+ * the crew's width against the regional DEM's 0.39 (`scripts/forestry/drainage-bench/closed-catchments.ts`,
+ * `docs/research/lidar-water-features-2026-12-16.md`). Pure: the DEM and projection are passed in.
  */
 import { downstreamCells, fillDepressions, flowAccumulation, flowDirections, MISSING } from './hydrology'
 import { D8_COL, D8_ROW, type SurfaceGrid } from './surfaceGrid'

@@ -376,6 +376,44 @@ The stream width ratio screen then follows the reading: 205 of 207 culverts scor
 the terrain width, against the crews' own ratio, which does sort barriers (high 182 of 200
 barriers, low 88 of 192).
 
+### Catchments on the 1 m LiDAR where the tile holds them
+
+Could the 1 m LiDAR measure a crossing's catchment where it covers all of it, in place of the
+regional DEM? `closed-catchments.ts` routed each of the 550 tiles with the road fill cut at the
+culvert (road cells within 10 m lowered to the lowest ground off the road within 20 m), put each
+culvert on the 1 m grid in three ways, walked its catchment upstream and kept it as **closed**
+when it never met the tile's edge or a cell without ground: then the tile holds the whole
+catchment, as the designer's drainage grid would. Each pair is log r over the closed culverts,
+the regional DEM's areas for the same culverts beside it.
+
+| Culvert put on                                    | Closed | Median area 1 m / regional / MRDEM | r with crew width 1 m (regional) | r with pipe 1 m (regional) |
+| ------------------------------------------------- | ------ | ---------------------------------- | -------------------------------- | -------------------------- |
+| Largest flow within 25 m (the pour-point default) | 167    | 3.2 / 8.9 / 5.1 ha                 | −0.23 (0.46)                     | −0.26 (0.54)               |
+| Nearest 1 m stream of 1 ha or more within 45 m    | 177    | 3.6 / 12.1 / 10.6 ha               | 0.02 (0.39)                      | 0.01 (0.49)                |
+| The same, every mapped road crossing burned first | 166    | 3.5 / 10.1 / 10.0 ha               | 0.06 (0.38)                      | −0.03 (0.45)               |
+
+By the crew's channel width (the nearest 1 ha stream, no burn):
+
+| Crew width | Culverts | Median area 1 m / regional / MRDEM |
+| ---------- | -------- | ---------------------------------- |
+| Under 1 m  | 108      | 3.4 / 6.8 / 6.3 ha                 |
+| 1–2 m      | 36       | 3.8 / 99 / 122 ha                  |
+| Over 2 m   | 18       | 4.4 / 785 / 233 ha                 |
+
+A 1 m catchment that closes is a few hectares whatever the stream, so on real streams it is
+usually a ditch's or a hillslope's: the 1 m flow path turns along the road or round a fill
+before it reaches the crossing. One culvert shows it plainly: the FWA stream passes 3 m from it,
+the regional DEM gives it 425 ha, and on the tile the largest flow within 10 m drains 4.6 ha,
+closed, while the stream (47 ha where it enters the tile) runs past 45 m away. Lowering every
+mapped road where a mapped stream crosses it (Whitebox's `burn_streams_at_roads`, 25 m) changed
+nothing that matters. The tiles hold a culvert's whole catchment only when it is small (the
+closed share falls from 49% with any 0.25 ha flow to 23% with a 4 ha stream), so this tests the
+case the regional DEM is weakest in, and the 1 m grid does worse.
+
+So the designer measures whole catchments on the regional DEM only, and its own 1 m area stays a
+lower bound labelled as the buffer's. The 1 m LiDAR's part is placing the crossing and the flow
+paths, which the 84% found by FWA or the 1 ha model above measures.
+
 ## Limits
 
 - Eleven tiles, all in the Prince George region and the Cariboo Mountains near Wells; no coast.

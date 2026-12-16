@@ -97,7 +97,11 @@ roads: keep them with the inputs, outside the repository.
 sample sites (a crew recorded whether a mapped stream had a channel) per reach, and PSCIS
 closed-bottom culverts through the designer's own rules (modelled crossing, Rational size,
 `readCrossingChannel`). `full-catchments.ts` gives points their whole catchment from MRDEM 30 m,
-since a 1:2,500 tile cuts catchments at about 2 km². Findings: the same research note.
+since a 1:2,500 tile cuts catchments at about 2 km². `closed-catchments.ts` asks whether a culvert's
+catchment on the 1 m LiDAR is right where the tile holds all of it: the road fill cut at the culvert
+(and, with `--burn`, every mapped road lowered where a mapped stream crosses it), the culvert
+snapped to the largest flow or the nearest 1 m stream, its catchment walked upstream and marked
+closed when it never meets the tile's edge or missing ground. Findings: the same research note.
 
 ```sh
 WFS='https://openmaps.gov.bc.ca/geo/pub/wfs?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&count=50000'
@@ -107,6 +111,8 @@ curl -s -o $OUT/fdis.json "$WFS&typeName=WHSE_FISH.FISS_STREAM_SAMPLE_SITES_SP&$
 curl -s -o $OUT/pscis.json "$WFS&typeName=WHSE_FISH.PSCIS_ASSESSMENT_SVW&$BOX&propertyName=GEOMETRY,STREAM_CROSSING_ID,ASSESSMENT_DATE,LOCATION_CONFIDENCE_IND,CROSSING_TYPE_CODE,DIAMETER_OR_SPAN,LENGTH_OR_WIDTH,DOWNSTREAM_CHANNEL_WIDTH,STREAM_SLOPE,CULVERT_SLOPE,STREAM_WIDTH_RATIO,BARRIER_RESULT_CODE,RECOMMENDED_DIAMETER_OR_SPAN,FISH_OBSERVED_IND"
 # Per tile (after fetch-inputs.ts), then delete the tile: 550 tiles took about 15 minutes at 6 at once.
 node --import tsx scripts/forestry/drainage-bench/field-truth.ts $OUT/093j050_1_1_2 $OUT/fdis.json $OUT/pscis.json
+# 1 m catchments and whether the tile closes them (add --burn to breach mapped road crossings first).
+node --import tsx scripts/forestry/drainage-bench/closed-catchments.ts $OUT/093j050_1_1_2 $OUT/pscis.json
 # Whole catchments for [{ id, lon, lat }]: 507 points in about 3 minutes.
 node --import tsx scripts/forestry/drainage-bench/full-catchments.ts points.json catchments.json
 ```
