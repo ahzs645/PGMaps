@@ -4798,6 +4798,14 @@ be shown, and most start hidden so the stack stays short.
 
 ## The road view's layout
 
+For the **Roadside demo drive**, choose the PGMaps renderer and open
+**View options → Trees → Preview TreeGen forest**. The
+[TreeGen and mortality preview](lidar-change.md#roadside-preview) changes
+the foreground drawing. Saved viewpoints keep the scenario settings.
+Annual mortality starts at zero. An optional adjustment uses changes in
+paired Sentinel-2 plots. Both need field calibration before use in a forecast.
+The visibility assessment and inventory remain unchanged.
+
 The bar over the map plays: play and pause, the route position with 10 m
 steps, speed, the harvest phase, **Save**, **Image**, **View options** and **Drawn timber**, reset
 look, the keys behind an (i), and the way back to the map, in one row where the

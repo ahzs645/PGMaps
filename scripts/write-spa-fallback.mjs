@@ -44,6 +44,7 @@ const spaRoutes = [
     'volume',
     'inventory',
     'data',
+    'change',
     'restoration',
   ].map((tool) => `dev/lidar/${tool}`),
   'dev/legal-rules',

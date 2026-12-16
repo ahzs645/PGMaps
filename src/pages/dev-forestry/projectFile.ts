@@ -1,3 +1,4 @@
+import { readScenario } from '@/lib/forestry/forestSimulation'
 /**
  * The visual-quality project file: everything in progress in one file, to open again and carry on. The scene (blocks,
  * landforms, road or viewpoint, views of interest, settings, the review and its hand edits), every saved view here
@@ -210,6 +211,9 @@ function readView(entry: unknown): SavedDriveView | null {
     treeHeightMeters: v.treeHeightMeters!,
     roadClearWidthMeters: v.roadClearWidthMeters!,
     harvestPhase: v.harvestPhase === 'before' ? 'before' : 'after',
+    ...(v.forestScenario && typeof v.forestScenario === 'object'
+      ? { forestScenario: readScenario(v.forestScenario) }
+      : {}),
     ...(typeof v.existingForest === 'boolean' ? { existingForest: v.existingForest } : {}),
     ...(typeof v.projectRecordedHeights === 'boolean' ? { projectRecordedHeights: v.projectRecordedHeights } : {}),
     ...(finite(v.growthMetersPerYear) ? { growthMetersPerYear: v.growthMetersPerYear } : {}),

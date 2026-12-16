@@ -1,3 +1,4 @@
+import { routeNumber } from './transitDiagram'
 import { above } from './layerOrder'
 import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native'
 import { useEffect, useRef, useState } from 'react'
@@ -44,6 +45,9 @@ function Pulse({ color, center }: { color: string; center: { lat: number; lng: n
 export function SelectionOverlay({ w, reduced, drawing }: { w: Workspace; reduced: boolean; drawing: boolean }) {
   const p = w.highlight
   if (w.inField || !p?.geometry) return null
+  // Highlight the same offset lanes in TransitLayers. Overlaying the raw
+  // trip here would draw a second path through the middle of the diagram.
+  if (w.features?.transit?.rows.has(routeNumber(p) ?? '')) return null
   const g = p.geometry
   const color =
     w.app.id === 'parcelmap' ? parcels.selected.color : w.colourChoice?.kind === 'trail' ? '#e16b16' : '#1467bd'

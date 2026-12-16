@@ -1,3 +1,4 @@
+import { ROADSIDE_DEMO_ID } from './driveScenario'
 import { useMemo, useState, type ComponentProps } from 'react'
 import { MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
@@ -451,6 +452,9 @@ export function VisualQualityLayers({ mode, data }: { mode: 'plan' | 'eye'; data
         <>
           <MovingResolution active={drive.movingResolution === 'reduced'} />
           <ForestOverlay
+            scenario={
+              scene.viewpoint.id === ROADSIDE_DEMO_ID && drive.renderer === 'pgmaps' ? drive.forestScenario : undefined
+            }
             active={drive.forest && !data.forestReleased}
             configuration={forestConfiguration}
             patches={forestPatches}

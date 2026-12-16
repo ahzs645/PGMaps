@@ -1,3 +1,7 @@
+import { createTreeLayer as createPreviewLayer } from '@/lib/forestry/treeLayer'
+import { buildImpostorAtlas as previewAtlas } from '@/lib/forestry/impostor'
+import { simulateStand, silhouetteFor, type ForestScenario } from '@/lib/forestry/forestSimulation'
+import { roadsideObservations } from './roadsideObservations'
 /** Stable geographic forest tiles, grown progressively against a fixed DEM. */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useMap } from '@/components/ui/map'
@@ -86,6 +90,7 @@ export type ForestStatus = {
 }
 export type { ForestConfiguration } from './forestConfiguration'
 export type ForestOverlayProps = {
+  scenario?: ForestScenario
   active: boolean
   configuration: ForestConfiguration
   centre: { lng: number; lat: number } | null
@@ -168,7 +173,10 @@ export function ForestOverlay(props: ForestOverlayProps) {
   const backgroundPendingRef = useRef(props.backgroundPending ?? false)
   backgroundPendingRef.current = props.backgroundPending ?? false
   statusRef.current = props.onStatus
-  const { active, configuration, terrainMessage } = props
+  const { active, configuration, terrainMessage, scenario } = props
+  const previewActive = !!scenario
+  const scenarioRef = useRef(scenario)
+  scenarioRef.current = scenario
   // The stand is grown round the eye, so it starts once there is one. Without this in the effect's dependencies, a
   // road view that opened before its camera was placed (a view of interest's capture standing at a new place) never
   // grew a stand: its status stayed "not ready" and the capture timed out after two minutes waiting for timber.
@@ -255,6 +263,17 @@ export function ForestOverlay(props: ForestOverlayProps) {
     let coverageMeters = coverageOf()
     // Coarse bands draw clumps of trees per card, not one stretched tree.
     const clumpBand = (i: number) => isFarBand(bands[i])
+    // Substitute only the individual foreground stems. Keep the current road
+    // renderer's clumps, harvest debris, terrain and distance fades in place.
+    const preview = previewActive
+      ? createPreviewLayer(LAYER_ID + '-treegen', {
+          style: 'generated',
+          detailSource: 'inventory',
+          atlas: previewAtlas(),
+          crossedCards: 3,
+          range: canopyRange(bands, 0),
+        })
+      : null
     const distantLayers = bands.map((_, i) =>
       createTreeLayer(`${LAYER_ID}-${i}`, {
         style: style === 'solid' ? 'solid' : 'billboard',
@@ -301,7 +320,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
     // One mesh for each drawing and variant: the tree a baked card is taken from, so the stem
     // that stops is the stem that was moving. Foliage as cut-out boughs, coloured as its card is.
     const detailKinds =
-      detailRadiusMeters > 0 && style !== 'solid'
+      !preview && detailRadiusMeters > 0 && style !== 'solid'
         ? TREE_DRAWING_IDS.flatMap((drawing) =>
             Array.from({ length: BAKED_VARIANTS }, (_, variant) => ({ drawing, variant })),
           )
@@ -370,10 +389,12 @@ export function ForestOverlay(props: ForestOverlayProps) {
       renderingMode: '3d' as const,
       onAdd: (host: unknown, gl: WebGLRenderingContext | WebGL2RenderingContext) => {
         layers.forEach((layer) => layer.onAdd(host, gl))
+        preview?.onAdd(host, gl)
         shadowLayer.onAdd(host, gl)
       },
       onRemove: () => {
         layers.forEach((layer) => layer.onRemove())
+        preview?.onRemove()
         shadowLayer.onRemove()
       },
       render: (
@@ -411,7 +432,13 @@ export function ForestOverlay(props: ForestOverlayProps) {
           // The eye's own height, for the canopy tiles: seen from a hill above, a stand opens up.
           const eyeGround = elevation.elevationAt(eye.lng, eye.lat)
           const placedEye = Number.isFinite(eyeGround) ? { ...eye, altitudeMeters: eyeGround + 1.6 } : eye
+          if (preview) {
+            preview.setEye(placedEye)
+            preview.setGap(gap)
+            preview.render(gl, args)
+          }
           for (const layer of distantLayers) {
+            if (preview && layer === distantLayers[0]) continue
             layer.setEye(placedEye)
             layer.setGap(gap)
             layer.setNearCut(still ? detailRadiusMeters - DETAIL_BLEND_METERS : 0)
@@ -469,8 +496,11 @@ export function ForestOverlay(props: ForestOverlayProps) {
       get coverageMeters() {
         return coverageMeters
       },
+      get treeGenPreview() {
+        return preview && { state: preview.detailState, trees: preview.treeCount, snags: preview.snagCount }
+      },
       get error() {
-        return layers.find((layer) => layer.error)?.error ?? null
+        return preview?.error ?? layers.find((layer) => layer.error)?.error ?? null
       },
     }
     map.addLayer(wrapper as never)
@@ -534,6 +564,19 @@ export function ForestOverlay(props: ForestOverlayProps) {
       shadowKey = key
       shadowLayer.setTrees(within, sun, elevation)
     }
+    // A change of species or risk only updates the near instances. Keep the
+    // original patches, atlas and GPU programs alive across those edits.
+    let appliedScenario = scenarioRef.current
+    const updatePreview = (trees: TreeInstance[]) => {
+      if (!preview) return
+      appliedScenario = scenarioRef.current
+      const stems = trees.map((tree) => {
+        // Cottonwood has no regional mesh. Use the broadleaf proxy only in the preview.
+        const drawing = tree.inventoryModel ?? (tree.species === 'cottonwood' ? 'aspen' : tree.species)
+        return { ...tree, drawing, species: silhouetteFor(drawing) }
+      })
+      preview.setTrees(simulateStand(stems, appliedScenario, roadsideObservations))
+    }
     const upload = () => {
       const groups = bands.map(() => new Map<string, TreeInstance[]>())
       const debrisGroups = new Map<string, TreeInstance[]>()
@@ -552,7 +595,8 @@ export function ForestOverlay(props: ForestOverlayProps) {
       groups.forEach((parts, i) => {
         const batch = forestPatchBatch(uploaded[i], parts)
         if (batch !== uploaded[i]) {
-          distantLayers[i].setTrees(batch.items)
+          if (i === 0 && preview) updatePreview(batch.items)
+          else distantLayers[i].setTrees(batch.items)
           uploaded[i] = batch
         }
         count += batch.items.length
@@ -612,6 +656,10 @@ export function ForestOverlay(props: ForestOverlayProps) {
     }
     const tick = (time: number) => {
       if (disposed) return
+      if (preview && scenarioRef.current !== appliedScenario) {
+        updatePreview(nearestTrees)
+        map.triggerRepaint()
+      }
       const nextHarvest = harvestRef.current
       if (nextHarvest !== harvest) {
         if (
@@ -761,6 +809,7 @@ export function ForestOverlay(props: ForestOverlayProps) {
     }
   }, [
     active,
+    previewActive,
     hasEye,
     atlas,
     clumpAtlas,

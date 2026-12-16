@@ -1,3 +1,4 @@
+import { surveyLinks } from './dev-lidar/change/demos'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { Droplets, Eye, FileText, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
 
@@ -137,6 +138,7 @@ const forestryTools: DevEntry[] = [
     icon: Trees,
     color: 'bg-cyan-700',
     label: '/dev/lidar/forestry',
+    subpages: surveyLinks,
   },
   {
     title: 'LiDAR canopy',

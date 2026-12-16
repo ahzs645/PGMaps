@@ -1,5 +1,6 @@
 import { loadRestaurants, RESTAURANT_SOURCE_PATHS } from '@/maps/foodmap/restaurantData'
 import { diningFacts } from '@/maps/foodmap/roulette'
+import { joinStops, TRANSIT_ASSIGNMENTS_PATH, type StopFeed } from '@/maps/pgdata/transit/network'
 import { routeColor, routeSortValue, stopCategory, transitStops } from '@/lib/mapApps/transitLegend'
 import { LAYER_IDS, getClassificationColor, getTrailColor } from '@/maps/parks/constants'
 import { parseParks, parseTrails, parseAmenities, queryUrl } from '@/maps/parks/parkData'
@@ -114,37 +115,44 @@ export async function parks({ json }: Reader): Promise<Place[]> {
 }
 
 export async function transit(r: Reader, routes = true): Promise<Place[]> {
-  const [stops, summary, lines] = await Promise.all([
+  const [stops, summary, lines, assignments] = await Promise.all([
     r.json<GeoJSON.FeatureCollection>(TRANSIT_STOPS_PATH),
     r.json(GTFS_SUMMARY_PATH).catch(() => null),
     routes ? r.geo('/data/transit/prince_george_gtfs_routes.geojson') : [],
+    routes ? r.json<StopFeed>(TRANSIT_ASSIGNMENTS_PATH).catch(() => null) : null,
   ])
+  const city = parseTransitStops(stops, parseGtfsSummary(summary))
+  const network = joinStops(city, assignments)
   return [
     ...lines.map(({ geometry, properties: p }) => ({
       title: [p!.routeShortName, p!.routeLongName].join(' · '),
       layer: 'Routes',
-      facts: { route: String(p!.routeId) },
+      facts: { route: String(p!.routeId), routeShortName: String(p!.routeShortName) },
       color: routeColor(String(p!.routeShortName), p!.routeColor || '#703ac4'),
       legendLabel: [p!.routeShortName, p!.routeLongName].filter(Boolean).join(' '),
       legendOrder: routeSortValue(String(p!.routeShortName)),
       geometry,
       detail: [...(p!.headsigns ?? [])],
     })),
-    ...parseTransitStops(stops, parseGtfsSummary(summary)).map((s) => ({
-      title: s.name,
-      layer: 'Stops',
-      facts: { stop: s.id },
-      color: transitStops[stopCategory(s)].color,
-      legendLabel: transitStops[stopCategory(s)].label,
-      geometry: point(s.longitude, s.latitude),
-      detail: [
-        'Stop ' + s.id,
-        s.status === 'ACT' ? 'Active stop' : s.status,
-        s.hasShelter ? 'Shelter or exchange' : '',
-        s.accessible ? 'Accessibility indicator present · verify conditions' : '',
-        s.weekdayTrips ? s.weekdayTrips + ' scheduled weekday trips' : '',
-      ].filter(Boolean),
-    })),
+    ...network.stops.map((s) => {
+      const category = transitStops[s.exchange && routes ? 'shelter' : s.city ? stopCategory(s.city) : 'other']
+      const trips = s.trips ?? s.city?.weekdayTrips
+      return {
+        title: s.name,
+        layer: 'Stops',
+        facts: routes ? { stop: s.id, stopRoutes: s.routes, exchange: s.exchange } : { stop: s.id },
+        color: category.color,
+        legendLabel: category.label,
+        geometry: point(s.longitude, s.latitude),
+        detail: [
+          'Stop ' + s.id,
+          s.city?.status === 'ACT' ? 'Active stop' : (s.city?.status ?? ''),
+          s.city?.hasShelter || s.exchange ? 'Shelter or exchange' : '',
+          s.city?.accessible ? 'Accessibility indicator present · verify conditions' : '',
+          trips ? trips + ' scheduled weekday trips' : '',
+        ].filter(Boolean),
+      }
+    }),
   ]
 }
 

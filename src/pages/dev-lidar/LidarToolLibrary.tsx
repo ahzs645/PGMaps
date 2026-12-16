@@ -1,3 +1,4 @@
+import { surveyLinks } from './change/demos'
 import { Layers3, Sprout } from 'lucide-react'
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -28,6 +29,7 @@ const RESTORATION_PATH = '/dev/lidar/restoration'
 /** The LiDAR hub: every LiDAR page as a card, on the same frame as /dev and /dev/forestry. */
 const LIDAR_ENTRIES: DevEntry[] = [
   ...LIDAR_TOOLS.map((tool) => ({
+    subpages: tool.id === 'compare' ? surveyLinks : undefined,
     title: tool.title,
     description: tool.description,
     detail: tool.outputs,

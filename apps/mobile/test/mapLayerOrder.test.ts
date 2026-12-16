@@ -2,6 +2,8 @@ import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { MapLayers } from '../src/maps/MapLayers'
+import { transitCamera } from '../src/maps/TransitLayers'
+import type { FieldTransit } from '../src/maps/transitDiagram'
 import { SelectionOverlay } from '../src/maps/SelectionOverlay'
 import { countStyle } from '../src/basemap/styles'
 import type { Workspace } from '../src/maps/useMapWorkspace'
@@ -28,7 +30,14 @@ vi.mock('@maplibre/maplibre-react-native', () => {
   }
 })
 
-function mount(project: boolean, labels = true, inField = false, shown = 'transit', drawing = false) {
+function mount(
+  project: boolean,
+  labels = true,
+  inField = false,
+  shown = 'transit',
+  drawing = false,
+  transit?: FieldTransit,
+) {
   visibility.clear()
   interactive.clear()
   layers.clear()
@@ -36,7 +45,7 @@ function mount(project: boolean, labels = true, inField = false, shown = 'transi
   const workspace = {
     shown,
     inField,
-    features: { shapes: data, groups: [{ id: 'stops', data }] },
+    features: { transit, shapes: data, groups: [{ id: 'stops', data }] },
     boundary: { reference: { overlay: { data, max: 5 } } },
     projectFrame: project
       ? {
@@ -56,6 +65,7 @@ function mount(project: boolean, labels = true, inField = false, shown = 'transi
       labels,
       drawing,
       styleRevision: 1,
+      transitView: transitCamera(12.6),
     }),
   )
   // Native MapLibre appends newly mounted layers. Recreate the order with
@@ -74,7 +84,19 @@ function mount(project: boolean, labels = true, inField = false, shown = 'transi
 it('leaves taps to the drawing tool even over a selected park, project feature or story pin', () => {
   const w = {
     app: { id: 'parks' },
-    highlight: { geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } },
+    highlight: {
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      },
+    },
   } as unknown as Workspace
   for (const drawing of [false, true, false]) {
     for (const project of [true, false]) {
@@ -156,4 +178,36 @@ it('leaves more room for larger text without shrinking the chapter controls', ()
   const largest = chapterPeekLayout(3.571, 440, 760)
   expect(largest.viewport).toBe(Math.ceil(2 * largest.line + 8))
   expect(largest.height - largest.viewport).toBeGreaterThan(wrapped.height - wrapped.viewport)
+})
+
+it('keeps the native transit strokes and exchanges mounted when switching to Field', () => {
+  const draw = vi.fn(() => ({ type: 'FeatureCollection' as const, features: [] }))
+  const transit = { draw, rows: new Map(), hits: () => [] }
+  const ids = mount(false, true, false, 'transit', false, transit)
+  expect(draw).toHaveBeenCalledWith(12.5)
+  expect(ids.indexOf('transit-outline')).toBeLessThan(ids.indexOf('transit-lanes'))
+  expect(ids.indexOf('transit-transfer')).toBeGreaterThan(ids.indexOf('transit-lanes'))
+  expect(interactive.has('transit-network')).toBe(true)
+  mount(false, false, false, 'transit', true, transit)
+  expect(visibility.get('transit-numbers')).toBe('none')
+  expect(visibility.get('transit-lanes')).toBe('visible')
+  expect(interactive.has('transit-network')).toBe(false)
+  mount(false, true, true, 'transit', false, transit)
+  expect(visibility.get('transit-lanes')).toBe('none')
+  expect(visibility.get('transit-transfer')).toBe('none')
+  expect(interactive.has('transit-network')).toBe(false)
+})
+
+it('only updates the transit source when the camera changes zoom bands', () => {
+  const camera = transitCamera(13.78)
+  const redraw = vi.fn()
+  const stop = camera.subscribe(redraw)
+  camera.update(13.99)
+  expect(redraw).not.toHaveBeenCalled()
+  camera.update(14)
+  expect(camera.snapshot()).toBe(14)
+  expect(redraw).toHaveBeenCalledOnce()
+  stop()
+  camera.update(15)
+  expect(redraw).toHaveBeenCalledOnce()
 })

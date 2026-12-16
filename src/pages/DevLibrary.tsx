@@ -1,3 +1,4 @@
+import { surveyLinks } from './dev-lidar/change/demos'
 import {
   Beaker,
   CircleDollarSign,
@@ -67,6 +68,7 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-cyan-700',
     label: '/dev/lidar',
+    subpages: surveyLinks,
   },
   {
     title: 'Viewshed',

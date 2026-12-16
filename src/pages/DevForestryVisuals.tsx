@@ -1944,7 +1944,7 @@ function DevForestryVisuals({
       }
       setPreviewMessage(null)
       if (result) {
-        updateDrive({ active: true, playing: false, ...(view ?? {}) })
+        updateDrive({ active: true, playing: false, forestScenario: undefined, ...(view ?? {}) })
         if (view) setRestoreLook({ yaw: view.yaw, tilt: view.tilt })
       } else {
         setPendingPreview({ key, view })
@@ -1966,7 +1966,7 @@ function DevForestryVisuals({
       return
     }
     if (!result) return
-    updateDrive({ active: true, playing: false, ...(pendingPreview.view ?? {}) })
+    updateDrive({ active: true, playing: false, forestScenario: undefined, ...(pendingPreview.view ?? {}) })
     if (pendingPreview.view) setRestoreLook({ yaw: pendingPreview.view.yaw, tilt: pendingPreview.view.tilt })
     setPendingPreview(null)
   }, [pendingPreview, key, result, analysis.state.status, updateDrive, cancelPreview])
@@ -5685,6 +5685,9 @@ function DevForestryVisuals({
       roadClearWidthMeters: drive.roadClearWidthMeters,
       harvestPhase: drive.harvestPhase,
       existingForest: drive.existingForest,
+      ...(scene.viewpoint.id === ROADSIDE_DEMO_ID && drive.renderer === 'pgmaps' && drive.forestScenario
+        ? { forestScenario: drive.forestScenario }
+        : {}),
       projectRecordedHeights: drive.projectRecordedHeights,
       growthMetersPerYear: drive.growthMetersPerYear,
       regenerationLagYears: drive.regenerationLagYears,
@@ -10519,6 +10522,7 @@ function DevForestryVisuals({
                                             <span className="max-sm:hidden">Image</span>
                                           </Button>
                                           <RoadViewOptionsButton
+                                            roadsideDemo={scene.viewpoint.id === ROADSIDE_DEMO_ID}
                                             drive={drive}
                                             onDriveChange={updateDrive}
                                             blocks={scene.targets.filter((target) => target.role === 'block')}

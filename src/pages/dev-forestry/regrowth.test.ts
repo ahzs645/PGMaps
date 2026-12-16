@@ -56,6 +56,8 @@ describe('dynamic existing forest', () => {
     }
     const recent = buildRegrowthStands([harvest, height], options)
     expect(recent.stands[0].basis).toBe('recorded')
+    const spruce = buildRegrowthStands([{ ...height, speciesCode: 'SE' }], options)
+    expect(trees(spruce.stands)[0]).toMatchObject({ species: 'spruce', inventoryModel: 'engelmannSpruce' })
     expect(trees(recent.stands).every((t) => t.heightMeters <= 4.8 * 1.3)).toBe(true)
     const felled = buildRegrowthStands([harvest, { ...height, year: 2010, heightMeters: 25 }], options)
     expect(felled.stands[0].basis).toBe('harvest estimate')
