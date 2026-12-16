@@ -7,5 +7,5 @@ export PYTHONNOUSERSITE=1
 umask 077
 export PYTHONPATH="$PWD"
 entry="${1:-parallel.py}"
-if [ "$entry" = parallel.py ]; then entry="releases/links-pgsyryan/app/parallel.py"; fi
+if [ "$entry" = parallel.py ]; then entry="releases/ahead-3wj3bm8l/app/parallel.py"; fi
 exec /opt/conda/envs/birdy/bin/python -Bu "$entry"

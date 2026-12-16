@@ -37,7 +37,10 @@ def validate():
         assert Path(priority.__file__).parent == release / "app"
         assert build["priority.py"] == digest(release / "tests/priority.py")
     slots = q.cpus()
-    assert len(slots) == 10 and len({n for s in slots for n in s.split(",")}) == 40
+    workers, threads = getattr(q, "WORKERS", 10), getattr(q, "THREADS", 4)
+    assert (workers, threads) in ((10, 4), (12, 3))
+    assert len(slots) == workers and all(len(s.split(",")) == threads for s in slots)
+    assert len({n for s in slots for n in s.split(",")}) == workers * threads
     cap = sw.Capacity(slots)
     finished = threading.Event()
     with patch.object(sw, "event"):
@@ -57,12 +60,12 @@ def validate():
             assert cap.submit(2, lambda cpu: cpu).result() in slots
             for _ in range(5):
                 cap.adjust(92, 256, 30, 1e12)
-            assert cap.limit == 9
+            assert cap.limit == workers - 1
             cap.adjust(97, 256, 30, 1e12)
             assert cap.hold and cap.submit(2, lambda cpu: cpu) is None
             for _ in range(5):
                 cap.adjust(40, 256, 30, 1e12)
-            assert not cap.hold and cap.limit == 10
+            assert not cap.hold and cap.limit == workers
             with tempfile.TemporaryDirectory(dir=release) as tmp:
                 p = Path(tmp)
                 t = q.plan(312)["tiles"][0]

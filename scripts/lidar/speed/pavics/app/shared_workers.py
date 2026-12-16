@@ -5,6 +5,11 @@ from collections import Counter
 SMALL = 64
 MAX_AREAS = 2
 TRANSFERS = 6
+WINDOW = 24
+LEAD_SECONDS = 240
+MOSAIC_DECODES = 2
+# Stop speculative work at this many bytes. Transfers already started can finish.
+BUFFER_BYTES = 30_000_000_000
 
 class Capacity:
     def __init__(self, groups):
@@ -22,6 +27,9 @@ class Capacity:
         self.per_area = Counter()
         self.transfers = Counter()
         self.views = {}
+        self.started = {}
+        self.buffered = Counter()
+        self.peak_window = 0
         self.demand = {False:{},True:{}}
         self.peak = self.peak_io = self.peak_areas = 0
         self.pool = cf.ThreadPoolExecutor(len(groups), thread_name_prefix='chm')
@@ -61,6 +69,7 @@ class Capacity:
 
     def put(self,i,**info):
         with self.lock:
+            self.started.setdefault(i, time.monotonic())
             self.views[i]=dict(id=i,utc=now(),**info)
 
     def forget(self,i):
@@ -68,29 +77,74 @@ class Capacity:
             assert not self.per_area[i] and not self.transfers[i]
             for demand in self.demand.values(): demand.pop(i,None)
             self.views.pop(i,None)
+            self.started.pop(i,None)
+            self.buffered.pop(i,None)
             self.scratch.pop(i,None)
 
     def view(self):
         with self.lock:
             items=[dict(v,workers=self.per_area[i],downloading=self.transfers[i]) for i,v in self.views.items()]
             return dict(areas=items,active=sum(self.per_area.values()),limit=self.limit,capacity=len(self.groups),
+                        buffered_GB=round(sum(self.buffered.values())/1e9,2),
+                        downloading_window=WINDOW,peak_window=self.peak_window,threads_per_worker=len(self.groups[0].split(',')) if self.groups and isinstance(self.groups[0],str) else 4,
                         fetching=sum(self.transfers.values()),peak_workers=self.peak,peak_transfers=self.peak_io,transfer_limit=TRANSFERS,
                         peak_compute_areas=self.peak_areas,held=self.hold,fault=self.fault,
                         ram_reserved_GiB=round(self.returns.reserved/2**30,2),
                         scratch_GB=round(sum(self.scratch.values())/1e9,2),**self.stats)
 
     def allow_next(self,running,large):
-        # Admit a second coordinator for downloads only while a large pair is in final assembly.
         with self.lock:
             if not running or not large:return True
-            return all(self.views.get(k,{}).get('phase')=='mosaic and readback' for k in running)
+            if len(running)!=1:return False
+            lead=next(iter(running))
+            v=self.views.get(lead,{})
+            if v.get('phase')=='mosaic and readback':return True
+            if not LEAD_SECONDS or v.get('phase')!='tiles':return False
+            elapsed=time.monotonic()-self.started[lead]
+            total, made, downloads=v['total'],v.get('made',0),v.get('downloads',0)
+            # Products wait for neighbours and often finish in bursts. Estimate the
+            # transfer tail separately, allowing half a wave for in-flight work.
+            # A full backlog means processing, not the network, determines the tail.
+            if downloads and downloads-made<WINDOW:
+                transfer_tail=elapsed*(total-downloads+TRANSFERS/2)/downloads
+                if transfer_tail<=LEAD_SECONDS:return True
+            if not made:return False
+            done=(made+max(made,v.get('decoded',0)))/2
+            return elapsed*(total-done)/done <= LEAD_SECONDS
+
+    def leader(self,i):
+        # Coordinators register in admission order. Updating progress preserves that order.
+        first=next(iter(self.views),i)
+        if first!=i and max(self.views[first]['total'],self.views.get(i,{}).get('total',0))>SMALL:
+            return self.views[first]
+        return None
+
     def prefetch_only(self,i):
-        return any(k!=i and v['phase']=='mosaic and readback' and
-                   max(v['total'],self.views.get(i,{}).get('total',0))>SMALL for k,v in self.views.items())
-    def submit(self,i,fn,*args,network=False):
+        return self.leader(i) is not None
+
+    def window(self,i,ready_bytes):
+        with self.lock:
+            self.buffered[i]=ready_bytes
+            lead=self.leader(i)
+            if sum(self.buffered.values())>=BUFFER_BYTES:
+                return 0 if lead else 12
+            if lead and not LEAD_SECONDS:return TRANSFERS
+            return WINDOW
+
+    def submit(self,i,fn,*args,network=False,decoding=False):
         with self.lock:
             if self.fault: raise RuntimeError(self.fault)
-            if self.hold or (not network and self.prefetch_only(i)): return None
+            if self.hold:return None
+            lead=self.leader(i)
+            if lead:
+                assembling=lead['phase']=='mosaic and readback'
+                if network:
+                    # Give an unfinished leader first use of the shared six connections.
+                    if not assembling and lead.get('downloads',0)<lead['total'] and self.transfers[i]>=2:
+                        return None
+                elif (not assembling or not decoding or self.per_area[i]>=MOSAIC_DECODES
+                      or self.stats.get('rss_GiB',0)>=64 or sum(self.scratch.values())>=160e9):
+                    return None
             # Make room for a waiting peer. Idle capacity can be borrowed immediately.
             now_s=time.monotonic()
             demand=self.demand[network]
@@ -151,30 +205,34 @@ def run_tiles(i,by,d,work,cap,progress):
                         except FileNotFoundError: pass
                 with cap.lock: cap.scratch[i]=used
                 progress(done,downloads=len(detail),decoded=len(decoded))
-            with cap.lock: prefetch=cap.prefetch_only(i)
-            while pos<len(needed) and len(net)+len(ready)<(TRANSFERS if prefetch else 12):
+            window=cap.window(i,sum(detail[k]['download_bytes'] for k in ready))
+            while pos<len(needed) and len(net)+len(ready)<window:
                 k=needed[pos]
                 f=cap.submit(i,fetch,by[k],work/k,network=True)
                 if f is None: break
                 net[f]=k
+                with cap.lock:cap.peak_window=max(cap.peak_window,len(net)+len(ready))
                 pos+=1
             while True:
                 s=next((s for s in todo if s in pending and s in decoded and all(k in decoded for k in by[s]['neighbours'])),None)
-                if s is not None:
+                # A prefetched tile may already be computable. Continue decoding
+                # until the previous mosaic exits and allows product writes.
+                with cap.lock:prefetch=cap.prefetch_only(i)
+                if s is not None and not prefetch:
                     f=cap.submit(i,produce,by[s],work,d,detail[s],cap.returns)
                     if f is None: break
                     pending.remove(s)
                     active[f]=('tile',s)
                 elif ready:
                     s=ready[0]
-                    f=cap.submit(i,decode,by[s],by,work,s in left,cap.returns)
+                    f=cap.submit(i,decode,by[s],by,work,s in left,cap.returns,decoding=True)
                     if f is None: break
                     ready.pop(0)
                     active[f]=('read',s)
                 else: break
             if not active and not net:
                 with cap.lock:
-                    if not cap.hold and not ready and not sum(cap.per_area.values()) and not sum(cap.transfers.values()):
+                    if not cap.hold and not cap.prefetch_only(i) and not ready and not sum(cap.per_area.values()) and not sum(cap.transfers.values()):
                         ready_product=any(k in decoded and all(v in decoded for v in by[k]['neighbours']) for k in pending)
                         if not ready_product and pos==len(needed): raise RuntimeError('blocked dependencies')
                         if not ready_product and sum(cap.scratch.values())>=210e9 and cap.scratch.get(i,0)>=105e9: raise RuntimeError('scratch limit')

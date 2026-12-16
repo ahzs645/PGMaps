@@ -37,16 +37,58 @@ def check_selection(manifest):
     selected = json.loads(decision.read_bytes())
     if selected["binary"] != manifest["sha256"]["rs_tile"]:
         raise ValueError("Unexpected reader executable")
-    if manifest["release"].startswith("links-"):
+    if manifest["release"].startswith(("links-", "ahead-")):
         trial = selected["download_trial"]
         if trial["count"] != 85 or trial["transfers"] != selected["transfers"]:
             raise ValueError("Unexpected download trial or transfer limit")
         corrected = selected["corrected_urls"]
         if (corrected["files"], corrected["entries"], corrected["areas"]) != (36, 41, 5):
             raise ValueError("Unexpected corrected URL count")
-        for script in ("transfer_trial.py", "transfer_decision.py", "activate_links.py"):
-            folder = "release" if script == "activate_links.py" else "benchmark/links"
+        if manifest["release"].startswith("links-"):
+            for script in ("transfer_trial.py", "transfer_decision.py", "activate_links.py"):
+                folder = "release" if script == "activate_links.py" else "benchmark/links"
+                check(BASE / folder / script, manifest["validation"][script])
+    if manifest["release"].startswith("ahead-"):
+        for script in (
+            "trial.py",
+            "choose_ahead.py",
+            "confirm.py",
+            "steady.py",
+            "activate_ahead.py",
+            "validate_release.py",
+        ):
+            folder = (
+                "release" if script in ("activate_ahead.py", "validate_release.py") else "benchmark/ahead"
+            )
             check(BASE / folder / script, manifest["validation"][script])
+        trial = selected["ahead_trial"]
+        timings = trial["timings"]
+        if trial["selected"] not in ("ahead", "confirm") or not all(
+            timings[trial["selected"]][k] < timings["normal"][k] for k in ("seconds", "tiles_s")
+        ):
+            raise ValueError("The selected settings did not improve the full replay")
+        if timings[trial["selected"]]["retries"] > timings["normal"]["retries"]:
+            raise ValueError("Unexpected extra download retries")
+        switches = trial["settings"]
+        expected = {
+            "parallel.py": dict(WORKERS=12, THREADS=3) if switches["layout"] else dict(WORKERS=10, THREADS=4),
+            "production_tiles.py": dict(FUSE_LAZ=switches["reader"], SKIP_UNUSED_EDGES=switches["terrain"]),
+            "shared_workers.py": (
+                dict(WINDOW=24, LEAD_SECONDS=switches["lead_seconds"], MOSAIC_DECODES=2)
+                if switches["pipeline"]
+                else dict(WINDOW=12, LEAD_SECONDS=0, MOSAIC_DECODES=0)
+            ),
+        }
+        for filename, flags in expected.items():
+            constants = {
+                node.targets[0].id: ast.literal_eval(node.value)
+                for node in ast.parse((BASE / "app" / filename).read_bytes()).body
+                if isinstance(node, ast.Assign)
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id in flags
+            }
+            if constants != flags:
+                raise ValueError(f"Unexpected {filename} settings")
     dense = selected["schedule"] == "dense"
     if dense != ("priority.py" in manifest["sha256"]):
         raise ValueError("Unexpected tile order")
@@ -79,7 +121,7 @@ def check_selection(manifest):
 def check_sources(target=None):
     manifest = json.loads((BASE / "engine.json").read_text())
     hashes = manifest["sha256"]
-    if not manifest["release"].startswith(("links-", "axes-", "pipeline-", "dense-")):
+    if not manifest["release"].startswith(("ahead-", "links-", "axes-", "pipeline-", "dense-")):
         raise ValueError("Unrecognized release")
     if "rust_sources" in manifest:
         crate = SPEED / "rs_tile"

@@ -180,6 +180,152 @@ class Schedule(unittest.TestCase):
             gate.set()
             cap.close()
 
+    def test_lookahead_and_mosaic_limits(self):
+        fake = types.ModuleType("checked_mosaic")
+        fake.cf, fake.time, fake.threading = concurrent.futures, time, threading
+        fake.now = lambda: "now"
+        fake.RAM_BUDGET = 0
+        modules = {"checked_mosaic": fake, "return_store": types.SimpleNamespace(**store)}
+        with patch.dict(sys.modules, modules):
+            worker = runpy.run_path(str(HERE / "app/shared_workers.py"))
+            cap = worker["Capacity"](["0,1,2,3"] * 10)
+        gate = threading.Event()
+
+        def task(cores):
+            return gate.wait(10)
+
+        try:
+            # Exercise the candidate limits even if the timing gate kept a smaller window.
+            with patch.dict(cap.submit.__globals__, WINDOW=24, LEAD_SECONDS=240, MOSAIC_DECODES=2):
+                cap.put(1, phase="tiles", total=33, made=0, decoded=10, downloads=20)
+                cap.started[1] = time.monotonic() - 310
+                self.assertFalse(cap.allow_next({1}, True))
+                cap.put(1, phase="tiles", total=33, made=0, decoded=10, downloads=21)
+                self.assertTrue(cap.allow_next({1}, True))
+                cap.put(1, phase="tiles", total=100, made=40, decoded=60, downloads=96)
+                cap.started[1] = time.monotonic() - 500
+                self.assertFalse(cap.allow_next({1}, True))
+                cap.put(1, phase="tiles", total=100, made=75, decoded=85, downloads=95)
+                self.assertTrue(cap.allow_next({1}, True))
+                cap.put(2, phase="tiles", total=90, made=0)
+                self.assertFalse(cap.prefetch_only(1))
+                self.assertTrue(cap.prefetch_only(2))
+                self.assertEqual(cap.window(2, 0), 24)
+                self.assertEqual(cap.window(2, 30_000_000_000), 0)
+                self.assertEqual(cap.window(1, 1), 12)
+                self.assertIsNone(cap.submit(2, task, decoding=True))
+                handles = [cap.submit(2, gate.wait, 10, network=True) for _ in range(2)]
+                self.assertTrue(all(handles))
+                self.assertIsNone(cap.submit(2, gate.wait, 10, network=True))
+                cap.put(1, phase="mosaic and readback", total=100)
+                cap.adjust(30, 256, 65, 1e12)
+                self.assertIsNone(cap.submit(2, task, decoding=True))
+                cap.adjust(30, 256, 15, 1e12)
+                handles.extend(cap.submit(2, task, decoding=True) for _ in range(2))
+                self.assertTrue(all(handles))
+                self.assertIsNone(cap.submit(2, task, decoding=True))
+                self.assertIsNone(cap.submit(2, task))
+                self.assertEqual(cap.view()["active"], 2)
+                gate.set()
+                self.assertTrue(all(h.result() for h in handles))
+                cap.forget(1)
+                self.assertFalse(cap.prefetch_only(2))
+                self.assertTrue(cap.submit(2, task).result())
+                cap.forget(2)
+                self.assertFalse(cap.buffered or cap.started)
+        finally:
+            gate.set()
+            cap.close()
+
+    def test_prefetch_large_area(self):
+        """Exercise a full 24-slot queue, two parked decoders and the release to normal work."""
+        fake = types.ModuleType("checked_mosaic")
+        fake.cf, fake.time, fake.threading = concurrent.futures, time, threading
+        fake.RAM_BUDGET = 0
+        fake.now = lambda: "now"
+        fake.valid = lambda *args: False
+        fake.log = lambda *args: None
+        modules = {"checked_mosaic": fake, "return_store": types.SimpleNamespace(**store)}
+        with patch.dict(sys.modules, modules):
+            worker = runpy.run_path(str(HERE / "app/shared_workers.py"))
+            cap = worker["Capacity"](["0,1,2,3"] * 10)
+        size = 1161
+        table = {
+            str(k): dict(
+                grid=(k, 0), sheet=str(k), neighbours=[str(j) for j in (k-1, k+1) if 0 <= j < size]
+            )
+            for k in range(size)
+        }
+        ready, parked, resume = threading.Event(), threading.Event(), threading.Event()
+        fetched, decoded, written = set(), set(), set()
+
+        def fetch(tile, local):
+            with cap.lock:
+                fetched.add(tile["sheet"])
+                if len(fetched) == 24:
+                    ready.set()
+            return dict(download_bytes=900_000_000)
+
+        def decode(tile, *args):
+            with cap.lock:
+                decoded.add(tile["sheet"])
+                if len(decoded) == 2:
+                    parked.set()
+            if not resume.wait(10):
+                raise TimeoutError("mosaic did not finish")
+            return {}
+
+        def produce(tile, *args):
+            with cap.lock:
+                self.assertTrue(resume.is_set())
+                self.assertTrue(decoded.issuperset(tile["neighbours"]))
+                written.add(tile["sheet"])
+
+        def progress(made, **kw):
+            cap.put(2, phase="tiles", total=size, made=made, **kw)
+
+        params = dict(WINDOW=24, LEAD_SECONDS=240, MOSAIC_DECODES=2, fetch=fetch, decode=decode, produce=produce)
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(cap.submit.__globals__, **params):
+            cap.put(1, phase="tiles", total=734, made=730, decoded=734, downloads=734)
+            progress(0)
+            with concurrent.futures.ThreadPoolExecutor(1) as executor:
+                work = Path(tmp) / "scratch"
+                job = executor.submit(worker["run_tiles"], 2, table, Path(tmp), work, cap, progress)
+                try:
+                    self.assertTrue(ready.wait(10))
+                    self.assertEqual((len(fetched), len(decoded), len(written)), (24, 0, 0))
+                    cap.put(1, phase="mosaic and readback", total=734)
+                    self.assertTrue(parked.wait(10))
+                    self.assertEqual((len(decoded), len(written)), (2, 0))
+                    cap.forget(1)
+                    resume.set()
+                    job.result(timeout=30)
+                    self.assertEqual(cap.peak_window, 24)
+                    self.assertEqual(fetched, decoded)
+                    self.assertEqual(decoded, written)
+                    self.assertEqual(written, set(table))
+                finally:
+                    cap.fault = "test stopping"
+                    resume.set()
+                    cap.close()
+
+    def test_thread_count_tracks_affinity(self):
+        p = HERE / "app/production_tiles.py"
+        tree = ast.parse(p.read_bytes())
+        tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "engine"]
+        import json
+
+        ns = dict(json=json, subprocess=subprocess, os=os, B="rs_tile")
+        exec(compile(tree, str(p), "exec"), ns)
+        for cores, threads in [("1,2,3", "3"), ("3,4,5,6", "4")]:
+            with patch.object(
+                subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "{}", "")
+            ) as run:
+                ns["engine"](["tile", "out"], cores)
+                self.assertEqual(run.call_args.args[0][2], cores)
+                self.assertEqual(run.call_args.args[0][-2:], ["--threads", threads])
+                self.assertEqual(run.call_args.kwargs["env"]["RAYON_NUM_THREADS"], threads)
+
 
 class ScratchFiles(unittest.TestCase):
     def test_reservation_from_las_header(self):
@@ -300,7 +446,7 @@ def tile_functions():
         for n in tree.body
         if isinstance(n, ast.FunctionDef) and n.name in ("download_url", "fetch", "decode")
     ]
-    ns = dict(urllib=urllib, subprocess=subprocess, time=time, Path=Path, CACHE_UTM=True)
+    ns = dict(urllib=urllib, subprocess=subprocess, time=time, Path=Path, CACHE_UTM=True, FUSE_LAZ=True)
     exec(compile(tree, str(p), "exec"), ns)
     return ns
 
@@ -422,6 +568,115 @@ class TransferDecisions(unittest.TestCase):
                         r["inputs"]["295-0"]["returns"] = 99
                 with self.assertRaises(AssertionError):
                     transfers["choose"](rows)
+
+
+def ahead_rows():
+    rows = []
+    for label, seconds in zip(("normal", "ahead", "control", "optimized", "twelve"), (100, 84, 50, 40, 35)):
+        cold = label in ("normal", "ahead")
+        fast = label in ("optimized", "twelve")
+        n = 46 if cold else 33
+        products = {"295": dict(tiles={k: "a" * 64 for k in range(33)}, chm="b" * 64)}
+        if cold:
+            products["320"] = dict(tiles={k: "e" * 64 for k in range(13)}, chm="f" * 64)
+        rows.append(
+            dict(
+                label=label,
+                seconds=seconds,
+                tiles_s=seconds - 2,
+                retries=0,
+                inputs={i: "c" * 64 for i in range(n)} if cold else {},
+                timings={k: [2, 3] if fast else [3, 4] for k in range(n)},
+                products=products,
+                io=6,
+                advance_s=215,
+                lead_seconds=240 if label == "ahead" else 0,
+                overlap=2,
+                window=24,
+                peak=12 if label == "twelve" else 10,
+                rss=21,
+                build={"x": 1},
+                binary="new" if fast else "old",
+                pipeline=label == "ahead",
+                reader=fast,
+                terrain=fast,
+                groups=12 if label == "twelve" else 10,
+                threads=3 if label == "twelve" else 4,
+            )
+        )
+    return rows
+
+
+class AheadDecision(unittest.TestCase):
+    def test_measured_selection(self):
+        fn = runpy.run_path(str(HERE / "benchmark/ahead/choose_ahead.py"))["choose"]
+        rows = ahead_rows()
+        choice = fn(rows)
+        self.assertTrue(choice["pipeline"] and choice["combined"] and choice["layout_12x3"])
+        self.assertTrue(choice["reader"]["faster"] and choice["terrain"]["faster"])
+        rows[1]["overlap"] = 0
+        rows[4]["seconds"] = 40
+        rows[3]["timings"][0][0] = 999
+        choice = fn(rows)
+        self.assertFalse(choice["pipeline"] or choice["layout_12x3"] or choice["reader"]["faster"])
+        self.assertTrue(choice["terrain"]["faster"])
+
+    def test_confirmation(self):
+        with patch.object(sys, "path", [str(HERE / "benchmark/ahead"), *sys.path]):
+            fn = runpy.run_path(str(HERE / "benchmark/ahead/confirm.py"))["accepted"]
+        rows = ahead_rows()
+        final = dict(rows[1], label="confirm", threads=3, groups=12, reader=True, terrain=True, binary="new")
+        self.assertTrue(fn(rows, final))
+        rows[1]["advance_s"] = 135
+        self.assertTrue(fn(rows, dict(final, lead_seconds=300)))
+        with self.assertRaises(AssertionError):
+            fn(rows, final)
+        rows[1]["advance_s"] = 215
+        self.assertFalse(fn(rows, dict(final, seconds=101)))
+        self.assertFalse(fn(rows, dict(final, retries=1)))
+        for change in [dict(threads=4), dict(inputs={}), dict(terrain=False), dict(advance_s=0)]:
+            with self.assertRaises(AssertionError):
+                fn(rows, dict(final, **change))
+
+    def test_steady_schedule(self):
+        with patch.object(sys, "path", [str(HERE / "benchmark/ahead"), *sys.path]):
+            mod = runpy.run_path(str(HERE / "benchmark/ahead/steady.py"))
+        rows = ahead_rows()
+        for r in rows:
+            r["build"]["shared_workers.py"] = mod["original"]
+        for r in rows[3:]:
+            r["timings"] = {k: [4, 5] for k in range(33)}
+        rows[1]["advance_s"] = 135
+        layout = dict(rows[1], label="confirm", threads=3, groups=12, lead_seconds=300, retries=2)
+        new = dict(
+            rows[1],
+            label="confirm",
+            advance_s=230,
+            build={**rows[1]["build"], "shared_workers.py": mod["steady"]},
+        )
+        self.assertIs(mod["select"](rows, layout, new), new)
+        for change in (dict(seconds=105), dict(advance_s=125), dict(retries=1), dict(overlap=0)):
+            self.assertIs(mod["select"](rows, layout, dict(new, **change)), rows[1])
+        for change in (dict(inputs={}), dict(build={}), dict(products={}), dict(binary="new")):
+            with self.assertRaises(AssertionError):
+                mod["select"](rows, layout, dict(new, **change))
+
+    def test_reject_bad_evidence(self):
+        fn = runpy.run_path(str(HERE / "benchmark/ahead/choose_ahead.py"))["choose"]
+        for change in ("hash", "raw", "layout", "memory", "missing"):
+            rows = ahead_rows()
+            if change == "hash":
+                rows[2]["products"]["295"]["tiles"][0] = "d" * 64
+            if change == "raw":
+                rows[1]["inputs"][1] = "d" * 64
+            if change == "layout":
+                rows[4]["threads"] = 4
+            if change == "memory":
+                rows[3]["rss"] = 97
+            if change == "missing":
+                rows.pop()
+            with self.assertRaises(AssertionError):
+                fn(rows)
 
 
 if __name__ == "__main__":

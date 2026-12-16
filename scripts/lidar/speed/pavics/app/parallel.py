@@ -80,6 +80,9 @@ def area(i,shapes,cap,build):
     if work.exists(): shutil.rmtree(work,ignore_errors=True)
     return j,d,by
 
+WORKERS = 10
+THREADS = 4
+
 def cpus():
     usage=psutil.cpu_percent(interval=1,percpu=True); groups={}
     for c in sorted(os.sched_getaffinity(0)):
@@ -87,7 +90,9 @@ def cpus():
         key=tuple((p/n).read_text().strip() for n in ('physical_package_id','core_id'))
         groups.setdefault(key,[]).append(c)
     ids=[min(g,key=lambda c:usage[c]) for g in sorted(groups.values(),key=lambda g:sum(usage[c] for c in g)/len(g))]
-    return [','.join(map(str,ids[i:i+4])) for i in range(0,min(40,len(ids)-3),4)]
+    assert WORKERS * THREADS <= 40
+    return [','.join(map(str,ids[i:i+THREADS]))
+            for i in range(0,min(WORKERS,len(ids)//THREADS)*THREADS,THREADS)]
 
 def batch(shapes,slots,build):
     cap=Capacity(slots)

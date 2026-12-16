@@ -34,7 +34,7 @@ def write_points(path, fmt, centimetres=False):
     las.write(path)
 
 
-def run(binary, source, folder, albers, settings, threads, axes=False, reload=False):
+def run(binary, source, folder, albers, settings, threads, axes=False, reload=False, ahead=False):
     env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR") if k in os.environ}
     env.update(settings)
     args = [
@@ -48,6 +48,8 @@ def run(binary, source, folder, albers, settings, threads, axes=False, reload=Fa
         "--threads",
         str(threads),
     ]
+    if ahead:
+        args.extend(["--fuse-laz", "--skip-unused-edges"])
     if axes and albers and not reload:
         args.append("--cache-utm")
     if reload:
@@ -67,6 +69,8 @@ def run(binary, source, folder, albers, settings, threads, axes=False, reload=Fa
         )
     subprocess.run(args, env=env, check=True, stdout=subprocess.DEVNULL)
     files = ("r.ret", "edge.border", "bem.f32", "chm.f32")
+    if settings.get("EDGE_OUT"):
+        files += ("bem_edge.f32", "chm_edge.f32")
     result = {}
     for name in files:
         data = (folder / name).read_bytes()
@@ -80,6 +84,7 @@ def run(binary, source, folder, albers, settings, threads, axes=False, reload=Fa
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--axes", action="store_true", help="verify exact UTM caching and direct reload")
+    parser.add_argument("--ahead", action="store_true", help="check fused chunks and optional edge work")
     parser.add_argument("control", type=Path)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
@@ -90,16 +95,33 @@ def main():
         for fmt in (3, 6):
             source = base / f"synthetic-{fmt}.laz"
             write_points(source, fmt, args.axes)
-            for albers, extra in [
+            cases = [
                 (False, {}),
                 (True, {}),
                 (True, {"ROUND_AFTER": "1", "DROP_OVERLAP": "chm", "QUANTIZE_Z": "0.01"}),
                 (False, {"QUANTIZE": "0", "DROP_OVERLAP": "keep", "CHM_DROP_CLASSES": "2,9"}),
-            ]:
-                settings = {"READ_BATCH_POINTS": "60000", **extra}
+            ]
+            if args.ahead:
+                cases.extend(
+                    [
+                        (False, {"EDGE_OUT": "1"}),
+                        (False, {"KILL_M": "2", "BEM_KILL_M": "1"}),
+                        (True, {"BEM_KILL_M": "3"}),
+                        (True, {"KILL_M": "4", "READ_BATCH_POINTS": "120000"}),
+                    ]
+                )
+            for albers, extra in cases:
+                settings = {"READ_BATCH_POINTS": "160000" if args.ahead else "60000", **extra}
                 control = run(args.control.resolve(), source, base / "old", albers, settings, 1)
                 candidate = run(
-                    args.candidate.resolve(), source, base / "new", albers, settings, 4, axes=args.axes
+                    args.candidate.resolve(),
+                    source,
+                    base / "new",
+                    albers,
+                    settings,
+                    3 if args.ahead else 4,
+                    axes=args.axes,
+                    ahead=args.ahead,
                 )
                 assert control == candidate, (fmt, albers, extra, control, candidate)
                 if args.axes:
@@ -114,6 +136,7 @@ def main():
                         settings,
                         4,
                         reload=True,
+                        ahead=args.ahead,
                     )
                     assert loaded == control, (fmt, albers, extra, loaded, control)
                 print("identical", fmt, albers, json.dumps(extra))

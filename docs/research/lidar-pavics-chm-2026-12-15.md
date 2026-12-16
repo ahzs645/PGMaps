@@ -6,7 +6,8 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
-The active `links-pgsyryan` release fixes 36 download URLs. It keeps six
+The active `ahead-3wj3bm8l` release uses a [24-tile window and early downloads](#prefetch-worker-layouts-and-rust-16-december-utc).
+It retains the 36 corrected download URLs from `links-pgsyryan`, six
 simultaneous downloads, grid order and ten four-thread workers with
 automatic throttling. The [85-tile comparison](#six-versus-ten-downloads-on-85-dense-tiles)
 measured both transfer limits. The [59-tile comparison](#results-on-59-dense-tiles)
@@ -396,3 +397,130 @@ without cells inside, 192 pending or active and zero failures. Across
 all 193 finished records there were no leftover area scratch folders.
 The products and test releases held no raw LiDAR. The only raw files
 in the queue were temporary downloads for active work.
+
+## Prefetch, worker layouts and Rust, 16 December UTC
+
+### Method
+
+The production queue drained at 02:10:29 UTC with 202 verified areas,
+14 with no points inside, 4,506 checked tile entries, 169 pending areas
+and zero failures. The earlier 48 IDs remain separate. CPU affinity allowed
+logical IDs 0–79 on two Xeon Gold 5218R processors, with 40 physical cores
+and two hardware threads per core. No CPU quota was visible in the job's
+cgroup. Each worker group uses distinct physical cores. Both runs kept
+the shared host pressure controls, which reduced the pool under load.
+
+The comparison used 33 tiles from Gloucester Amendment and 13 from Mud
+Lake. Each tile had over 100 million retained returns. Together they
+covered 6,307,291,173 retained returns from 41,560,789,746 downloaded
+bytes. To exercise a handoff between large areas on complete, previously
+verified products, the replay lowered the small-area cutoff from 64 to
+32 tiles. Production still treats an area as large at 65 tiles. This
+tests the transition on real LiDAR, without representing the entire
+duration of a 1,161-tile area.
+
+The timing includes both tile production and final mosaic readback, and
+excludes the subsequent comparison with the original product hashes. Both
+download runs used the deployed Rust executable, ten four-thread workers
+and six shared transfers. Each started with empty scratch. Every raw
+input SHA-256, two-band tile SHA-256, final canopy SHA-256 and readback
+matched. Both finished without a download retry.
+
+| Schedule | Last tile (s) | Readback (s) | Max queued per area | First download relative to mosaic start | Decodes during mosaic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12 tiles, downloads at assembly | 832.656 | 837.961 | 10 | 1.04 s after | 0 |
+| 24 tiles, four-minute estimate | 735.856 | 742.009 | 13 | 134.63 s before | 2 |
+
+The three changes together saved 95.95 seconds (11.5% less elapsed
+time). The result cannot assign a separate speedup to the wider window.
+The following area contained only 13 tiles. The offline scheduler test
+drives a simulated 1,161-tile area through all 24 slots and verifies
+the two-decoder limit and the handoff to full production.
+
+### Rust and worker comparison
+
+The control Linux build reproduced the deployed executable byte for byte.
+The candidate fused decompression with point packing per ordered LAZ chunk
+and skipped triangle edge lengths where neither an edge output nor a
+finite rejection threshold needed them. Synthetic LAS formats 3 and 6
+covered withheld returns, overlap, partial chunks, edge output and finite
+thresholds. All 32 local cases matched.
+
+All three cached rounds processed the same 33 inputs with no network
+transfers, using 29,741,302,794 bytes of temporary hard links.
+The per-stage totals below sum overlapping worker times. The product
+stage includes terrain, canopy and tile writing.
+
+| Stage | Deployed (s) | Candidate (s) | Faster tiles |
+| --- | ---: | ---: | ---: |
+| Decode and pack | 1,822.35 | 1,824.33 | 13 of 33 |
+| Products | 1,714.80 | 1,716.86 | 16 of 33 |
+
+| Cached configuration | Last tile (s) | Readback (s) | Peak job RSS (GiB) |
+| --- | ---: | ---: | ---: |
+| Deployed Rust, 10 × 4 | 402.661 | 423.350 | 32.2 |
+| Candidate Rust, 10 × 4 | 410.667 | 429.750 | 29.9 |
+| Candidate Rust, 12 × 3 | 399.170 | 419.326 | 46.6 |
+
+Keep the existing Rust binary. Both candidate stages lost their paired
+comparisons. On the same candidate build, 12 × 3 used 2.4% less elapsed
+time and more peak memory than 10 × 4. The 36 compute threads use up to
+36 distinct physical cores. The other 44 logical IDs include 40 sibling
+hardware threads and four more physical cores. Host load varies, and
+a single paired run cannot establish a long-term gain of this size.
+
+### Confirmation and calibration
+
+With the deployed Rust executable, 12 × 3, a five-minute trigger and
+fresh inputs, all 46 tiles and both mosaics matched in 757.368 seconds.
+Two simultaneous connection resets recovered on retry. This combination
+failed the no-extra-retries check and took longer than the 10 × 4
+prefetch replay. The controller resumed the previous release and
+finished Urquhart Creek and Brittain East. The next checkpoint verified
+218 results and 4,597 tile entries with no failures.
+
+A diagnostic run on 10 × 4 excluded decoder startup from the average.
+It matched in 737.803 seconds with no retries, but only gave 129.2
+seconds of lead. Across the four fresh runs the 20th download preceded
+the first area's last tile by 225–256 seconds. Products were finishing
+in bursts as neighbouring tiles became available, making the last
+product a poor guide to the remaining work.
+
+The deployed scheduler checks two estimates. It still uses combined
+decoded and completed tile counts. When fewer than 24 downloaded
+tiles are waiting for products, it also estimates the transfer time
+left using elapsed time per download, including half a batch of
+six transfers for work still in flight. Either estimate can open the
+next area at four minutes remaining. This targets a three-to-five-minute
+lead. Network speed, density and shared CPU use can move the actual
+handoff outside that interval.
+
+The final fresh run matched all 46 downloads, 46 two-band tiles and
+both verified canopy rasters. The first transfer began 232.402 seconds
+before mosaic assembly. Two decodes started during the mosaic. Last
+tile time was 740.929 seconds and readback finished at 747.157 seconds
+with no retries and 33.9 GiB peak job RSS. Against the 837.961-second
+baseline, that is **10.8% less time or 12.2% higher throughput** on
+this replay. This measures the complete scheduling change on one
+transition. Scaling to the whole province will depend on density,
+available bandwidth and the fraction of time spent near area boundaries.
+
+### Active release
+
+At 03:50:28 UTC, PAVICS activated `ahead-3wj3bm8l` and resumed from
+the 218 saved area records. The scheduler allows 24 in-flight or ready
+tiles per area, with six downloads shared across both areas. At 30 GB
+of ready inputs it stops speculative downloads and reduces the main
+window to 12. Already-running downloads can finish. Until the first
+area's transfers finish, the next area can take at most two connections.
+During assembly, up to two next-area decodes can borrow existing worker
+slots if job RSS is below 64 GiB and tracked scratch is below 160 GB.
+The next area's product writes wait. These limits keep the original
+automatic throttling and the 40-compute-thread ceiling.
+
+The controller still deletes raw inputs after successful decoding.
+The temporary comparison links were removed, and both test release
+folders and the finished product tree were checked for remaining LAZ
+files. The [test guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-prefetch-and-rust-comparison)
+covers reproduction. The unchanged Rust source is active, and the
+experimental patch stays under `benchmark/ahead/`.

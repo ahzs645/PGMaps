@@ -21,7 +21,7 @@ def display():
     print(f"Tiles   {s['checked_tile_entries']:,} of {s['planned_tile_entries']:,} in checked area mosaics")
     if running and 'areas' in v:
         print()
-        print(f"Pool    {v['active']} computing  |  limit {v['limit']}/{v['capacity']} x 4 threads  |  {v['fetching']}/{v.get('transfer_limit',6)} downloads  |  peak {v['peak_workers']} workers")
+        print(f"Pool    {v['active']} computing  |  limit {v['limit']}/{v['capacity']} x {v.get('threads_per_worker',4)} threads  |  {v['fetching']}/{v.get('transfer_limit',6)} downloads  |  peak {v['peak_workers']} workers")
         print(f"        Host CPU {v['cpu']}%  |  job memory {v['rss_GiB']} GiB  |  {v['utc'][11:19]} UTC")
         if v['held']: print('        Admissions held for resource pressure', v.get('fault') or '')
         for a in v['areas']:

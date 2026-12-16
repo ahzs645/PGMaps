@@ -4,7 +4,8 @@ This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.
 The [earlier scaling trial](../../../../docs/research/lidar-pavics-scaling-2026-12-11.md)
-used a different workload. See the [85-tile trial](#reproduce-the-85-tile-comparison)
+used a different workload. See the [prefetch and worker comparison](#reproduce-the-prefetch-and-rust-comparison)
+for queue settings, the [85-tile trial](#reproduce-the-85-tile-comparison)
 for the download limit, the [59-tile trial](#reproduce-the-59-tile-comparison)
 for the Rust and mosaic settings and the [46-tile trial](#reproduce-the-46-tile-comparison)
 for the earlier reader and scheduling tests.
@@ -76,6 +77,83 @@ that a direct reload reproduces the original columns and both rasters.
 The mosaic check reverses two overlapping rasters and verifies the higher
 canopy at a seam, zero height, missing cells, CRS and identical file bytes.
 
+## Reproduce the prefetch and Rust comparison
+
+Use a private copy of the workspace at commit `d254bf4c` with its
+`links-pgsyryan` engine, original products for areas 295 and 320 and
+at least 500 GB free. A full comparison including confirmation downloads
+about 125 GB. Never use a running controller's output directories as test
+scratch.
+
+1. Make a fresh `releases/ahead-<id>` directory, export its absolute path as
+   `T`, and copy the previous `app/` and `rust/` into it. Save a separate
+   copy of the previous Linux executable as `$T/pinned`. Use Birdy Python,
+   the thread limits in [the launcher](workspace/start.sh) and
+   `PYTHONPATH="$T:$PWD"` from the workspace root. Leave assertions enabled.
+2. Stage the [trial scripts](benchmark/ahead/) at the top of `$T`, along with
+   `checkpoint.py`, `decisions.py`, `activate_release.py`, `validate_release.py`
+   and `activate_ahead.py` from [release/](release/). Copy the new
+   [reporter](workspace/report.py) as `$T/candidate_report.py`. Use the
+   current [app](app/) with ten four-thread workers, a 24-tile window,
+   a 240-second lead and two mosaic decode slots. Set both `FUSE_LAZ`
+   and `SKIP_UNUSED_EDGES` to `True` in the isolated trial copy only.
+   The harness changes the settings per round. For the initial timing
+   estimate, reverse [clock.patch](benchmark/ahead/clock.patch) with
+   `patch -R -p1` from the copy of `app/`. Save this version of
+   `shared_workers.py` at `$T/original_workers.py`.
+3. Build the candidate with the
+   [Rust trial patch](benchmark/ahead/rust.patch) applied to a fresh copy
+   of the previous crate with `patch -p1`. Keep the original lockfile, Linux
+   toolchain and target flags. Run `cargo test --release --locked --offline`
+   and `cargo build --release --locked --offline`, then place the resulting
+   executable at `$T/rust/rs_tile` alongside its sources. Rebuild the
+   control in a separate directory and check that it matches `pinned` first.
+4. Create `PAUSE` only if absent, containing the new directory basename
+   without a newline. Let the active areas drain. The benchmark obtains
+   the queue lock and verifies the previous release. Run from the queue root.
+
+```sh
+python -Bu "$T/trial.py" --preflight &&
+  python -Bu "$T/trial.py" &&
+  python -Bu "$T/confirm.py"
+```
+
+The two fresh runs replay the previous and proposed download schedules on
+the same 46 tiles. A temporary hard link to each of the first 33 inputs
+keeps them available for three runs without network variability. The
+harness checks SHA-256 before and after the cached rounds and removes
+the links. A failed round preserves evidence for inspection. Confirm the
+test has stopped before cleaning any remaining test inputs.
+
+The follow-up specifically reproduces the observed case where the
+12 × 3 confirmation had more retries than the baseline. On that branch,
+rename the first `confirm.json` to `layout.json` in the test release,
+apply `clock.patch` forward to `app/shared_workers.py` and run the
+following commands from the same paused workspace. These steps require
+one more fresh transfer of the same 41.56 GB. Preserve the first release
+if using a second release directory for the follow-up. Copy only the
+trial scripts, binaries, build sources and round files into the new
+release, then obtain a new checkpoint under its own pause marker.
+
+```sh
+python -Bu "$T/activate_ahead.py" --checkpoint &&
+  python -Bu "$T/steady.py" &&
+  python -Bu "$T/activate_ahead.py" --check
+```
+
+The follow-up verifies the previous results and only changes the time
+estimate for the last run. It uses the winning 10 × 4 schedule with
+the pinned Rust build. Review the round records and selected settings.
+`python -Bu "$T/activate_ahead.py" --apply` repeats the checks, installs
+the selected release and retires this trial's pause marker. Resume once
+with `sh start.sh`. A failed integrity check stops the switch.
+
+For a local check of the experimental Rust code, use
+`benchmark/compare_readers.py --ahead` and repeat with `--axes --ahead`
+against the unmodified and patched executables. The command compares
+temporary return and border files, ground and canopy rasters, and edge
+rasters when requested. The active Rust source excludes this experiment.
+
 ## Reproduce the 85-tile comparison
 
 Use an isolated copy of the private workspace with the `axes-6EuHalzc`
@@ -90,7 +168,7 @@ before each round.
    `PYTHONPATH="$T:$PWD"` for the checks. Keep assertions enabled.
 2. Copy the baseline `app/` and `rust/` (including the pinned Linux executable)
    into the new release. Replace only `$T/app/production_tiles.py` with the
-   current [download code](app/production_tiles.py). Start with the baseline
+   download code from commit `d254bf4c`. Start with the baseline
    six-transfer worker module. Copy both [trial scripts](benchmark/links/)
    and the files `checkpoint.py`, `activate_release.py`, `validate_release.py`,
    `decisions.py` and `activate_links.py` from [release/](release/) into `$T/`.

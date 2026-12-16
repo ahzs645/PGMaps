@@ -44,9 +44,12 @@ def record(d,t,source,**kwargs):
 CACHE_UTM = True
 DIRECT_RETURNS = True
 RAM_BUDGET = 0
+FUSE_LAZ = False
+SKIP_UNUSED_EDGES = False
 
 def engine(args,cores,fds=()):
-    p=subprocess.run(['taskset','-c',cores,B,*args,'--threads','4'],pass_fds=fds,capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS='4'))
+    threads=str(len(cores.split(',')))
+    p=subprocess.run(['taskset','-c',cores,B,*args,'--threads',threads],pass_fds=fds,capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS=threads))
     if p.returncode:raise RuntimeError(str(p.returncode)+' '+p.stderr[-950:])
     return json.loads(p.stdout.strip().splitlines()[-1])
 def download_url(url):
@@ -127,6 +130,7 @@ def decode(t,by,work,need_ret,store,cores):
     args=[local/'source.laz',local/'read','--albers','--grid',grid,'--border-out',local/'edge.border','--border-boxes',ar.border_boxes(t,by).strip('"')]
     if '_bcalb_' in t['filename'].lower():args.remove('--albers')
     elif CACHE_UTM:args.append('--cache-utm')
+    if FUSE_LAZ:args.append('--fuse-laz')
     ram=False
     fds=()
     if need_ret:
@@ -147,6 +151,7 @@ def produce(t,work,d,details,store,cores):
     start=time.time();s=t['sheet'];local=work/s;grid=','.join(map(str,t['grid']))
     target,fds=store.handle(local/'r.ret')
     args=['x',local/'out','--returns',target,'--grid',grid]
+    if SKIP_UNUSED_EDGES:args.append('--skip-unused-edges')
     if DIRECT_RETURNS:args.append('--direct-returns')
     edge=[work/k/'edge.border' for k in t['neighbours']]
     assert all(p.is_file() for p in edge)
