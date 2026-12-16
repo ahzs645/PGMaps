@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   TreePine,
   Wind,
+  Footprints,
   Globe2,
 } from 'lucide-react'
 
@@ -121,6 +122,15 @@ const devEntries: DevEntry[] = [
       { label: 'Areas', href: '/dev/bcer?view=areas' },
       { label: 'Formations', href: '/dev/bcer?view=formations' },
     ],
+  },
+  {
+    title: 'Walking distance',
+    description:
+      'Drag from the blue dot to light up walkable streets, then search for places within that time in San Francisco or Prince George.',
+    href: '/dev/isochrone',
+    icon: Footprints,
+    color: 'bg-amber-600',
+    label: '/dev/isochrone',
   },
   {
     title: 'Flatten',

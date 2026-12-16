@@ -210,6 +210,19 @@ along Patricia and zooms out. Chromium with SwiftShader checked MapLibre route l
 The updated canvas stayed painted through all three gestures. Initial transit reads went from
 three to four for the extra stop assignments. These measurements exclude native app rendering.
 
+### Walking distance, 16 December 2026
+
+Run the frozen `/dev/isochrone/` demo at 1400 × 900 with
+`scripts/map-loading/setups/isochrone.mjs --no-isolate --host cartocdn`.
+The 15-minute walk from the Presidio covers a finite area, so panning can move the
+reachable streets out of view. The check tracks whether their layers stay on the map.
+
+Before the rebase, the street layers stayed present for all 72 drag, 31 zoom-in and
+42 zoom-out frames. After the rebase, they stayed present for all 71, 28 and 39 frames
+respectively. Each run made one CARTO basemap request during the drag and none during
+zoom. Both drags hit the 40-second idle timeout under SwiftShader. These measurements
+establish layer continuity only.
+
 ### Field online streets, 15 December 2026
 
 Run the frozen Explorer with `scripts/map-loading/setups/field-streets.mjs` at

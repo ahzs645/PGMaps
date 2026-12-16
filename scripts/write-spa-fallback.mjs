@@ -72,6 +72,7 @@ const spaRoutes = [
   'dev/mmgis',
   'dev/viewshed',
   'dev/viewshed/terrain',
+  'dev/isochrone',
   'dev/flatten',
   'dev/flatten/pg',
   'dev/boundaries',

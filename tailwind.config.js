@@ -13,6 +13,7 @@ export default {
     "./src/**/*.{js,ts,jsx,tsx}",
     // Shared controls and charts also render outside scoped map workspaces.
     "./node_modules/@pgmaps/geo-toolkit/dist/ui/**/*.js",
+    "./node_modules/@pgmaps/geo-toolkit/dist/index-lab/slider.js",
     "./node_modules/@pgmaps/geo-toolkit/dist/visualizations/charts/**/*.js",
   ],
   theme: {
