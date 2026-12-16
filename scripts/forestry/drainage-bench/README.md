@@ -57,3 +57,36 @@ changing it and comparing outputs, not by the exit code.
 
 Whitebox D8 pointers are 1 NE, 2 E, 4 SE, 8 S, 16 SW, 32 W, 64 NW, 128 N (0 no flow); PGMaps'
 directions are 0 E … 7 NE, so PGMaps = (log2(pointer) + 7) mod 8.
+
+## Water features: thresholds, probability, wet ground, crossings
+
+`water-features.ts` asks what 1 m LiDAR says beyond the designer's single 1 ha network. Findings:
+[`docs/research/lidar-water-features-2026-12-16.md`](../../../docs/research/lidar-water-features-2026-12-16.md).
+It measures:
+
+- networks at 0.25–8 ha against FWA streams;
+- incision and filled ponds along the 1 ha network;
+- a DEM-error probability (the 1 ha network over perturbed DEMs, agreement within 2 m);
+- depth to water, height above the nearest drainage and TWI against FWA wetland polygons;
+- along mapped roads: crossings against FWA crossings and PSCIS field assessments (filled and
+  burned surfaces), wet road length, and the gradient above each crossing.
+
+The grid algorithms (DTW, HAND, incision, distance transforms, rasterising, rank statistics) are in
+`water-lib.ts`, free of file and DOM access.
+
+```sh
+# After fetch-inputs.ts: FWA wetland, lake and river polygons and PSCIS points (no names) per tile.
+node --import tsx scripts/forestry/drainage-bench/fetch-water.ts $OUT/*
+node --max-old-space-size=8000 --import tsx scripts/forestry/drainage-bench/water-features.ts \
+  $OUT out/water --mc 16 --png
+```
+
+It writes `water-features.json` and, with `--png`, three maps per tile:
+
+- `-streams`: 0.25, 1 and 4 ha networks light to dark blue, FWA red, lakes and rivers navy;
+- `-wet`: DTW under 0.5 m blue and under 1 m cyan, FWA wetland edges magenta, roads yellow;
+- `-probability`: the 1 ha network dark blue where at least 90 % of runs agree, light blue from
+  50 %, orange under 50 %.
+
+Eleven tiles take about 7 minutes, most of it the 16 perturbed runs a tile. The PNGs show mapped
+roads: keep them with the inputs, outside the repository.

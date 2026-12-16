@@ -1,0 +1,290 @@
+# LiDAR streams, wet ground and road crossings: a bench against mapped water (16 December 2026)
+
+**Question.** The road designer routes LiDAR terrain with D8 and draws one stream network at 1 ha
+(Existing-ground drainage and the road's drainage check, [drainage.md](../forestry-road-design/drainage.md)).
+The literature offers more: several initiation thresholds, a DEM-error probability, valley
+confirmation, cartographic depth to water (DTW), height above the nearest drainage (HAND), TWI.
+Which of these hold up on BC interior LiDAR, and what would they change in the road designer?
+
+**Answer, briefly.**
+
+- A 1 ha network finds a median 80 % of the Freshwater Atlas (FWA) stream length within 20 m and
+  draws 3.9 times as much channel. Most of the extra length on ground with relief lies in valleys
+  (65–88 %), so much of it is likely real unmapped channel. On flat wetland ground only 9–30 % does,
+  and the extra is mostly D8 lines across flats.
+- A DEM-error probability, with the 1 ha network rerouted over 16 perturbed DEMs, separates the
+  two kinds of line. 72–87 % of in-valley network is stable on ground with relief, against
+  24–35 % off-valley. On the flat wetland tiles only 12–36 % of the network is stable at all. It is
+  the best single "how much to trust this line" signal tried, and it costs about 1.4 s per run on
+  2.4 million cells.
+- For wet ground, HAND ranked FWA wetlands best on all five tiles that have them (AUC 0.69–0.99).
+  TWI on 1 m cells did no better than chance (0.42–0.56, but for one tile whose wetland is a filled
+  pond). DTW sat between, and with a 1 m cut-off it marked 34–68 % of the flat wetland tiles as wet.
+- Along 66 km of mapped road, the 1 ha network crosses roads 1.70 times per km, against 0.53 for
+  FWA. Burning mapped streams through roads before routing raised the mapped crossings found from
+  19 to 24 of 35. It also raised the PSCIS field-assessed culverts found from 4 to 7 of 11. 74 %
+  of the predicted crossings have under 20 % gradient above them, the Fish-Stream Identification
+  Handbook's default for a fish stream unless sampled.
+
+Scripts: [`scripts/forestry/drainage-bench/`](../../scripts/forestry/drainage-bench/README.md)
+(`fetch-water.ts`, `water-features.ts`, `water-lib.ts`). Nothing in `src` was changed.
+
+## Tiles
+
+Eleven 1 m LidarBC bare-earth DEM tiles (1:2,500 sheets, about 1.65 × 1.43 km, 2.3–2.5 million
+cells), with FTEN and Digital Road Atlas roads, FWA streams, FWA wetland, lake and river polygons,
+and PSCIS assessment points from DataBC's WFS. Evaluation stays 100 m inside each tile, because
+catchments crossing the edge are truncated, and outside FWA lakes and rivers.
+
+| Tile          | Kind                                 | Relief | Mean slope | FWA streams km/km² | FWA wetland | PSCIS points |
+| ------------- | ------------------------------------ | -----: | ---------: | -----------------: | ----------: | -----------: |
+| 093g089_3_4_3 | plateau (the drainage bench's)       |  109 m |       13 % |               2.83 |           — |            — |
+| 093g099_1_3_3 | plateau (the drainage bench's)       |   30 m |        9 % |               2.46 |           — |            — |
+| 093j004_2_3_2 | plateau (the drainage bench's)       |   40 m |       11 % |               0.99 |      6.9 ha |            — |
+| 093j015_2_3_4 | plateau (the drainage bench's)       |   25 m |        7 % |               2.94 |      7.9 ha |            — |
+| 093h002_1_4_2 | steep, Cariboo Mountains near Wells  |  283 m |       30 % |               1.42 |           — |            — |
+| 093h012_2_1_1 | steep, Cariboo Mountains near Wells  |  373 m |       31 % |               0.08 |           — |            — |
+| 093j040_3_3_4 | steep fluted terrain, field-assessed |  253 m |       28 % |               3.25 |           — |            6 |
+| 093i021_3_1_2 | rolling, field-assessed              |   93 m |       13 % |               2.07 |           — |            5 |
+| 093j006_3_2_3 | wetland plateau                      |   39 m |        8 % |                  0 |      4.6 ha |            — |
+| 093g078_3_3_3 | wetland plateau                      |   15 m |        4 % |               1.13 |     26.9 ha |            — |
+| 093g076_4_2_3 | wetland plateau                      |   23 m |        5 % |               3.40 |     73.4 ha |            — |
+
+**The truth is mapped, not surveyed.** FWA is 1:20,000 TRIM-derived; its streams are a floor on
+what exists and its wetlands are coarse outlines; PSCIS points are where crews assessed a
+crossing structure, which makes them the only field evidence here. A field survey of channel heads
+is what would settle the thresholds (see **Next**).
+
+## Method
+
+`water-features.ts` routes each tile with the road designer's own `conditionDrainageSurface`
+(fill-all, ε), D8 and `flowAccumulation`, and then measures each of the following.
+
+1. **Networks at 0.25, 0.5, 1, 2, 4 and 8 ha.** For each it reports the density, the share of
+   FWA stream length (sampled every 2 m) with a predicted channel within 10, 20 and 30 m, the share
+   of predicted length within 20 m of FWA, and how far FWA lies from the nearest predicted channel.
+2. **Incision.** A cell is in a valley when it lies 0.25 m below the mean of its 21 × 21 m window
+   or 0.5 m below that of its 101 × 101 m window. The 1 ha network is split by whether it is near
+   FWA (within 20 m) or away from it (beyond 40 m), and by whether it runs through a filled
+   depression (fill depth over 5 cm).
+3. **DEM-error probability** (after Lessard, Perreault and Jutras 2024, HESS 28:1027). The 1 ha
+   network is rerouted over 16 copies of the DEM plus Gaussian error of σ 0.10 m, correlated over
+   about 5 m (two passes of a 5 × 5 box). A cell's probability is the share of runs with a 1 ha
+   stream within 2 m of it. Without that tolerance a channel that moves by one cell reads as
+   unstable, and on flat tiles 95 % of the network did, which was a property of the measure, not
+   of the ground. σ is an assumption, roughly the non-vegetated accuracy LiDAR acquisitions are
+   specified to.
+4. **Wet ground.** Each index is scored against FWA wetland polygons by ROC AUC over every cell, and
+   at fixed cut-offs (recall, precision, MCC):
+   - DTW, as the least sum of slope × step length to a 1 ha or 4 ha stream, lake or river
+     (Murphy, Ogilvie and Arp 2007);
+   - HAND, as elevation above the stream cell a cell's D8 path reaches first;
+   - TWI, with D8 and with Whitebox's FD8 at 1 m, and with D8 on 16 m block means;
+   - fill depth.
+5. **Roads.** A predicted crossing is a run along a mapped road within one cell of a stream cell,
+   kept only where the flow line is at least 10 m from every road 25 steps up and down. That
+   leaves out lines that run in a ditch and touch the road. Crossings within 25 m are one crossing.
+   - The crossings are compared with FWA × road crossings and PSCIS points within 30 m.
+   - They are computed on the filled surface and on Whitebox's `burn_streams_at_roads` (25 m)
+     followed by fill.
+   - For each 1 ha crossing, the gradient is measured from 20 m to 120 m up the largest upstream
+     branch, on the surveyed ground.
+   - Wet road length is the share of road centreline cells under each DTW cut-off.
+
+## Results
+
+### 1. Thresholds against FWA
+
+Nine tiles with more than 1 km of FWA stream inside the evaluation area:
+
+| Threshold | FWA length found within 20 m (median, range) | Predicted length ÷ FWA length (median, range) |
+| --------: | -------------------------------------------: | --------------------------------------------: |
+|   0.25 ha |                             0.90 (0.70–0.98) |                               7.9× (6.1–17.6) |
+|    0.5 ha |                             0.87 (0.63–0.97) |                               5.7× (4.3–11.6) |
+|      1 ha |                             0.80 (0.58–0.95) |                                3.9× (3.1–8.0) |
+|      2 ha |                             0.74 (0.50–0.93) |                                2.7× (2.1–5.1) |
+|      4 ha |                             0.67 (0.30–0.85) |                                2.1× (1.5–3.4) |
+|      8 ha |                             0.51 (0.27–0.68) |                                1.2× (0.8–2.3) |
+
+No threshold matches FWA's density and its positions at once: at 8 ha the network is about FWA's
+length but finds only half of it. FWA's small streams start from smaller areas than its density
+suggests, and LiDAR finds many it lacks. On 093h012 (steep, 373 m of relief) FWA maps 0.14 km
+in 1.8 km² where the 1 ha network draws 14 km, and the hillshade shows incised gullies FWA does not
+have.
+
+**How far FWA lies from the LiDAR channel** (1 ha network, FWA points within 60 m):
+
+| Terrain                          | Median offset | 90th percentile |
+| -------------------------------- | ------------: | --------------: |
+| Steep and rolling (three tiles¹) |     3.4–4.0 m |     11.5–14.8 m |
+| Plateau (four tiles)             |     5.2–8.0 m |     16.0–34.3 m |
+| Wetland plateau (two tiles)      |    6.8–12.4 m |     36.2–50.9 m |
+
+¹ 093h012 is left out: its 0.14 km of FWA stream lies 24 m from any predicted channel.
+
+A cut or snap keyed to FWA (the road-crossing burn the drainage bench recommended, or matching a
+modelled crossing to a mapped one) needs a search distance of about 15 m in incised terrain and
+35–50 m on flat ground.
+
+### 2. Valleys and ponds along the 1 ha network
+
+| Tile kind       | Near FWA: in a valley | Away from FWA: in a valley | Away from FWA: in a filled pond |
+| --------------- | --------------------: | -------------------------: | ------------------------------: |
+| Steep / rolling |              98–100 % |                    65–88 % |                          3–10 % |
+| Plateau         |              47–100 % |                    29–84 % |                         17–39 % |
+| Wetland plateau |               15–47 % |                     9–30 % |                         24–29 % |
+
+On ground with relief most of the extra network is channelled: it lies in valleys that a field
+crew could walk to. On the wetland tiles even FWA's own streams are mostly not incised (they run
+through fens), so incision cannot sort lines there.
+
+### 3. DEM-error probability
+
+The share of the single-run 1 ha network that at least half the perturbed runs agree with, within
+2 m:
+
+| Tile kind       | Whole network | In a valley | Off valley | Near FWA | Away from FWA |
+| --------------- | ------------: | ----------: | ---------: | -------: | ------------: |
+| Steep / rolling |       60–82 % |     72–87 % |    24–35 % | 89–100 % |       54–74 % |
+| Plateau         |       32–74 % |     59–87 % |     7–55 % |  43–96 % |       27–74 % |
+| Wetland plateau |       12–36 % |     46–74 % |     7–19 % |  29–43 % |        8–36 % |
+
+The maps (`<tile>-probability.png`) show the pattern clearly. Unstable lines are the parallel D8
+strips on smooth planar slopes and the lines across flats. Stable lines are gullies, ditches and
+creeks. Keeping only stable lines costs little of FWA where there is relief (1 ha recall
+0.80 → 0.76, 0.93 → 0.93, 0.95 → 0.94). On the flat tiles it costs much (0.77 → 0.41), because
+the mapped streams themselves wander there. It should be shown, not used as a filter.
+
+### 4. Wet ground against FWA wetlands
+
+AUC, five tiles with at least 2 ha of mapped wetland inside the evaluation area:
+
+| Index                 | 093g076 | 093g078 | 093j004 | 093j006 | 093j015 |
+| --------------------- | ------: | ------: | ------: | ------: | ------: |
+| HAND, 1 ha streams    |    0.69 |    0.77 |    0.99 |    0.92 |    0.82 |
+| TWI, D8 on 16 m cells |    0.68 |    0.65 |    0.94 |    0.84 |    0.74 |
+| DTW, 4 ha streams     |    0.62 |    0.61 |    0.70 |    0.85 |    0.78 |
+| DTW, 1 ha streams     |    0.59 |    0.55 |    0.87 |    0.72 |    0.71 |
+| Fill depth            |    0.54 |    0.60 |    1.00 |    0.65 |    0.58 |
+| TWI, D8 on 1 m cells  |    0.50 |    0.48 |    0.95 |    0.56 |    0.46 |
+| TWI, FD8 on 1 m cells |    0.43 |    0.46 |    0.95 |    0.46 |    0.42 |
+
+- 093j004's wetland is the 26 ha pond behind a road, which every index finds.
+- TWI on 1 m cells is no better than chance elsewhere, as Ågren et al. (2014) and Larson et al.
+  (2022) found; aggregated to 16 m it becomes useful.
+
+At fixed cut-offs the indices mark too much ground as wet on flat land:
+
+| Cut-off              | Share of land marked wet                                                        | Wetland recall | MCC       |
+| -------------------- | ------------------------------------------------------------------------------- | -------------- | --------- |
+| DTW (1 ha) under 1 m | 7–15 % on steep and rolling tiles, 21–37 % on plateau, 34–68 % on wetland tiles | 0.60–0.85      | 0.05–0.28 |
+| HAND under 0.5 m     | 21–70 % on the scored tiles                                                     | 0.84–1.00      | 0.24–0.41 |
+
+A literature cut-off cannot be shipped as a "wet" class here. The indices rank wetness well
+enough to be shown as a graded layer; where to draw the line needs field plots.
+
+### 5. Roads
+
+66 km of mapped road centreline inside the evaluation areas, 35 FWA × road crossings and 11 PSCIS
+assessments:
+
+| Network                             | Crossings | Per km | FWA crossings found (30 m) | PSCIS assessments found |
+| ----------------------------------- | --------: | -----: | -------------------------: | ----------------------: |
+| FWA itself                          |        35 |   0.53 |                          — |                       — |
+| 0.5 ha, fill                        |       147 |   2.23 |                   20 of 35 |                 4 of 11 |
+| 1 ha, fill                          |       112 |   1.70 |                   19 of 35 |                 4 of 11 |
+| 2 ha, fill                          |        74 |   1.12 |                   16 of 35 |                 4 of 11 |
+| 4 ha, fill                          |        50 |   0.76 |                   14 of 35 |                 4 of 11 |
+| 1 ha, burn at FWA × road, then fill |       118 |   1.79 |                   24 of 35 |                 7 of 11 |
+
+- **The road check would report about three times the mapped crossings at its 1 ha default.**
+  On 093j040 it reports 6.3 per km against FWA's 1.85.
+- **Burning at mapped crossings is the one change that found more of what is known** (+5 FWA,
+  +3 field-assessed). This agrees with the drainage bench (12 → 15 of 17). It lost both FWA
+  crossings on 093j004, where the burned line now crosses outside the 30 m match. The snap
+  distances in section 1 are the fix to try.
+- **Fish-stream gradient.** 83 of the 112 crossings at 1 ha have under 20 % gradient over the
+  100 m above them. Every crossing on the plateau, rolling and wetland tiles does. Only the two
+  Wells tiles have most crossings at 20 % or more (19 of 27 and 10 of 15; medians 22 and 23 %).
+  The trace follows the largest upstream branch past the channel head onto the hillslope when the
+  channel is shorter than 120 m, so short channels read their slope, not their bed's.
+- **Wet road length.** 21–49 % of mapped road lies under DTW (1 ha) 1 m, and 4–34 % under 0.5 m,
+  against 0–8 % inside FWA wetlands.
+
+### 6. The live tool
+
+On the deployed road designer (Terrain → Existing-ground drainage, the example project's
+093G086 LiDAR), a drawn 28.6 ha area routed 288,144 cells at 1 m in about 7 s, including
+sampling, and drew 12 stream lines. It gives one network and no measure of trust. It has no
+wet-ground layer and no export, and the card covers about half of the plan at 1500 × 950.
+
+### 7. Cost
+
+Node 22, one thread, on 2.3–2.5 million cells:
+
+| Step                      | Time      |
+| ------------------------- | --------- |
+| Fill, D8 and accumulation | 0.9–1.3 s |
+| One DEM-error run         | 1.3–1.7 s |
+| DTW (Dijkstra)            | 1.6–2.5 s |
+| HAND                      | < 0.1 s   |
+| Incision (two box means)  | 0.1 s     |
+| Whitebox FD8 (WASI)       | 3–4 s     |
+| Whitebox burn, then route | 2.2–3.4 s |
+
+The tool's cell budget (4.2 million) at 16 runs is about 40 s in a worker. A typical drawn block
+(about 300,000 cells) takes about 4 s.
+
+## What this means for the road designer
+
+In order of value for effort:
+
+1. **Show the threshold ladder, not one network.** The routing is done once, so 0.5, 1, 2 and 4 ha
+   are free. Label them as candidates, not as classes. The existing zoom thinning
+   (`STREAM_ZOOM_STOPS`) already shows that one network over-draws.
+2. **Add a probability to every stream line** (8–16 perturbed runs in the worker, with the 2 m
+   tolerance) and style lines by it. The crossing register should carry it too, so a modelled-only
+   crossing on a stable, incised line reads "probable channel: field-check". One on an unstable
+   line across a flat reads "sheet flow or ditch line". That is the distinction a crew's time
+   should follow.
+3. **Build the targeted burn at mapped crossings** (existing ground only). The drainage bench
+   specified it (`whitebox-follow-ups-2026-11-18.md`, section 2). It now has a second, independent
+   result, and the field-assessed PSCIS culverts are the better test set. Use a snap of 15 m in
+   incised terrain and 35–50 m on flats.
+4. **Flag the fish-gradient default at each crossing.** Measure the gradient over 100 m upstream
+   and mark under 20 % as "fish stream unless sampled (FSIH 2025)". Feed it to the crossing
+   register and to `suggestRiparianClass` as evidence, never as the class. On the plateau it
+   applies to nearly every crossing, which is the point: those need fish-passage structures by
+   default.
+5. **A wet-ground layer from HAND**, graded rather than cut, with DTW as an option. Never TWI on
+   1 m cells. It helps place a route off wet ground (21–49 % of existing road length sits under
+   DTW 1 m), and the route finder could take it as a cost. Leave the class breaks to field data.
+6. **Existing-ground drainage outside the road designer**, with an export. Its engine already works
+   on any area; the block planner and the LiDAR pages have none.
+
+## Limits
+
+- Eleven tiles, all in the Prince George region and the Cariboo Mountains near Wells; no coast.
+- The reference is FWA and 11 PSCIS points, not surveyed channel heads or wetland edges. "Extra"
+  network is unverified in either direction.
+- σ = 0.10 m and its 5 m correlation are assumed, not taken from these acquisitions' reports.
+- Road lines are FTEN and DRA records, not registered to the LiDAR; FTEN includes sections that may
+  not be built.
+- Crossing gradient follows the D8 path above the crossing, past the channel head when the channel
+  is short.
+
+## Next
+
+- A field sample to set thresholds per surficial material (till, glaciolacustrine, glaciofluvial),
+  as Ågren et al. (2014) and Lessard et al. (2024) found it governs initiation area. For each
+  predicted line, stratified by probability and incision, record:
+  - whether a channel is present, by the FPPR stream definition (scour or alluvium, a continuous
+    bed);
+  - the channel head's position;
+  - bankfull width;
+  - for a sample of lines, absence, so precision can be measured.
+
+  PGMaps Field already records observations against checks, and a "predicted stream" check kind
+  would carry these.
+
+- Rerun `water-features.ts` on the coast and in the southern interior before generalising.
