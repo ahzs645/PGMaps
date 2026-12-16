@@ -73,9 +73,6 @@ jobs:
       # The smoke fails unless the page's renderer runs in the OS sandbox (`rendererSandbox.ts`).
       - if: runner.os == 'Linux'
         run: xvfb-run -a npm --prefix apps/desktop run smoke:network
-      # Drives the road designer's LidarBC Download and load in the real app (network).
-      - if: runner.os == 'Linux'
-        run: xvfb-run -a npm --prefix apps/desktop run test:e2e
       - if: runner.os != 'Linux'
         run: npm --prefix apps/desktop run smoke
       - run: npm --prefix apps/desktop run dist

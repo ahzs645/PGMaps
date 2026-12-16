@@ -112,7 +112,8 @@ SUID helper needs `chown root:root` and `chmod 4755` on `node_modules/electron/d
 opens Load 1 m DEM → LidarBC, checks the desktop plan, downloads and loads the tiles into a
 throwaway profile (`--user-data-dir`), then loads again and checks every tile came from the cache.
 It needs the network and the built site in `dist/`, or `PGMAPS_DESKTOP_E2E_DEV=1` with the Vite
-dev server on 127.0.0.1:5173; on Linux run it under `xvfb-run -a`.
+dev server on 127.0.0.1:5173; on Linux run it under `xvfb-run -a`. It runs by hand only: no
+workflow runs it yet.
 
 The tests run on Node's own TypeScript stripping (`--experimental-strip-types`): only erasable
 syntax, `.ts` in relative imports. The bridge's wire format, `src/lib/desktop/contract.ts`, is
