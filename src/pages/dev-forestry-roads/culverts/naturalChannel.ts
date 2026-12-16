@@ -63,6 +63,15 @@ export const NATURAL_CHANNEL = {
   coarseCellsAcross: 4,
   /** Cells coarser than this are named as too coarse for small streams when no bench is found. */
   coarseCellM: 2,
+  /**
+   * A width is offered only from terrain this fine or finer. On LidarBC's 1 m DEM the first bench is
+   * the valley floor, not the channel: against 404 crew-measured widths (PSCIS culvert assessments and
+   * FDIS stream sample sites round Prince George) the reading was a median 6–16 times the channel under
+   * 1.5 m, within a factor of 2 for 5–9 %, and gave the crew's FPPR width class for 8 %; nothing in the
+   * reading tells those apart from the wide channels it reads well. Finer terrain was not tested
+   * (`docs/research/lidar-water-features-2026-12-16.md`).
+   */
+  resolvedCellM: 0.5,
   /** Section samples are capped; the spacing widens rather than exceed it. */
   maxSamples: 401,
 } as const
@@ -238,7 +247,14 @@ export function locateChannelSection(input: {
   return { centre, downstreamBearingDeg: bearing, upstreamM: usedM, upstreamFrom, note }
 }
 
-export type ChannelFlagId = 'coarse' | 'level-bed' | 'gap' | 'thalweg-at-edge' | 'no-bench' | 'indicators-differ'
+export type ChannelFlagId =
+  | 'coarse'
+  | 'unresolved'
+  | 'level-bed'
+  | 'gap'
+  | 'thalweg-at-edge'
+  | 'no-bench'
+  | 'indicators-differ'
 
 export interface ChannelFlag {
   id: ChannelFlagId
@@ -268,7 +284,7 @@ export interface BankfullReading {
    * check passing on them is not a pass.
    */
   lowerBound: boolean
-  /** False when the reading must not be offered as a width (not read, or the terrain too coarse). */
+  /** False when the reading must not be offered as a width (not read, the terrain too coarse, or coarser than `resolvedCellM`). */
   usable: boolean
   flags: ChannelFlag[]
   method: string
@@ -511,6 +527,12 @@ export function readBankfull(section: ChannelSection): BankfullReading {
       id: 'coarse',
       text: `Cells of ${trim(section.cellSizeM)} m against a ${trim(width, 1)} m channel: fewer than ${NATURAL_CHANNEL.coarseCellsAcross} cells across, too coarse to read this channel.`,
     })
+  const unresolved = section.cellSizeM > NATURAL_CHANNEL.resolvedCellM + 1e-9
+  if (unresolved)
+    flags.push({
+      id: 'unresolved',
+      text: `Cells of ${trim(section.cellSizeM)} m: on 1 m LiDAR this bench is usually the valley floor, several times the channel's width, so it is not offered as the channel width. Measure the channel in the field or use a recorded width.`,
+    })
   return {
     state: 'read',
     widthM: width,
@@ -524,7 +546,7 @@ export function readBankfull(section: ChannelSection): BankfullReading {
     benchIndex: index[bench],
     thalweg,
     lowerBound,
-    usable: !coarse,
+    usable: !coarse && !unresolved,
     flags,
     method: BANKFULL_METHOD,
     section,
@@ -620,7 +642,9 @@ export function bankfullAreaCheck(input: BankfullAreaCheckInput): NaturalChannel
     return {
       ...base,
       state: 'not-assessed',
-      result: reading.flags.find((f) => f.id === 'coarse')?.text ?? 'The channel reading is not usable.',
+      result:
+        reading.flags.find((f) => f.id === 'unresolved' || f.id === 'coarse')?.text ??
+        'The channel reading is not usable.',
     }
   const embedded = (culvert.embedmentM ?? 0) > 0 || !!input.embeddedStructure
   if (embedded)

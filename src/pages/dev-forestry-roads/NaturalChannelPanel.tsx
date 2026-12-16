@@ -152,7 +152,13 @@ function CrossingReading({
           >
             {inUse ? 'In use as channel width' : `Use ${width} m as channel width`}
           </Button>
-          {!reading.usable && <span className="text-muted-foreground">Too coarse to offer as a width.</span>}
+          {!reading.usable && (
+            <span className="text-muted-foreground">
+              {reading.flags.some((f) => f.id === 'unresolved')
+                ? 'Not offered as a width: measure the channel.'
+                : 'Too coarse to offer as a width.'}
+            </span>
+          )}
         </div>
       )}
       {screens.length > 0 && (

@@ -75,14 +75,24 @@ width-to-depth ratio:
 - **Not read** when the water would reach a gap or the section's end before a bench, or no bench
   is found within 4 m. Every figure is then blank, never zero.
 
+Read on LidarBC's 1 m DEM, the first bench is usually the valley floor, not the channel. Against
+404 crew-measured widths round Prince George (PSCIS culvert assessments and FDIS stream sample
+sites) the reading was a median 6 to 16 times the channel under 1.5 m wide and gave the crew's
+FPPR width class for 8 % of them, with nothing in the reading to tell those apart from the wide
+channels it reads well
+([research note](../research/lidar-water-features-2026-12-16.md#field-truth-at-scale-550-tiles-fdis-reaches-and-pscis-culverts)).
+So from terrain coarser than 0.5 m the reading and its sketch are shown, but the width is not
+offered: measure the channel in the field, or use a recorded width.
+
 Flags:
 
-| Flag                 | When                                                                  | Effect                                                    |
-| -------------------- | --------------------------------------------------------------------- | --------------------------------------------------------- |
-| Too coarse           | Cells wider than a quarter of the width found; or, unread, over 2 m   | **Use** is off; the 3 × area check is not assessed        |
-| Level bed            | The bed is level within 1 cm for 2 m and 3 samples or more            | Depth and area are lower bounds ("at least")              |
-| Gap                  | Samples with no ground                                                | Stated; a reading the water reaches it through is not read |
-| Indicators disagree  | Width-to-depth minimum more than 0.1 m of stage from the bench        | Stated; read the section sketch before using the width   |
+| Flag                | When                                                                | Effect                                                     |
+| ------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Too coarse          | Cells wider than a quarter of the width found; or, unread, over 2 m | **Use** is off; the 3 × area check is not assessed         |
+| Unresolved          | Cells over 0.5 m (LidarBC's 1 m DEM included)                       | **Use** is off; the 3 × area check is not assessed         |
+| Level bed           | The bed is level within 1 cm for 2 m and 3 samples or more          | Depth and area are lower bounds ("at least")               |
+| Gap                 | Samples with no ground                                              | Stated; a reading the water reaches it through is not read |
+| Indicators disagree | Width-to-depth minimum more than 0.1 m of stage from the bench      | Stated; read the section sketch before using the width     |
 
 **Use** writes the width, rounded to 0.1 m, to the stream's **Channel width** with **Measured
 from: Estimate** and today's date, on the reviewer's click only. Nothing else changes, and no
