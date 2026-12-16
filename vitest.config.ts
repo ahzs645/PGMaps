@@ -9,6 +9,8 @@ export default defineConfig({
       'brandkit/fonts': path.resolve(__dirname, 'vendor/brandkit/src/fonts/provider.js'),
       'brandkit/pack/host': path.resolve(__dirname, 'vendor/brandkit/src/pack/host.js'),
       '@firstform/spinnerwheel': path.resolve(__dirname, 'vendor/spinnerwheel/packages/spinner-wheel/src/index.ts'),
+      '@hart-ski-hill/ride': path.resolve(__dirname, 'vendor/hart-ski-hill/src/game/rideView.ts'),
+      '@hart-ski-hill': path.resolve(__dirname, 'vendor/hart-ski-hill/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
       '@pgmaps/geo-toolkit': path.resolve(__dirname, 'packages/geo-toolkit/src'),
     },

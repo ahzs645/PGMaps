@@ -1,0 +1,206 @@
+import { useMemo, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { TrailProfile } from '@/components/map/TrailProfile'
+import { Button } from '@/components/ui/button'
+import { KeyValueRows } from '@/components/ui/map-panels'
+import { StatGroup, type StatItem } from '@/components/ui/stat-group'
+import { formatNumber } from '@/lib/format'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import type { GroundPoint } from '@/lib/geo/terrainFraming'
+import { RatingBadge } from './RatingBadge'
+import { reportDate, reportedState, runClosed, type RunReport } from './runReport'
+import {
+  areaHectares,
+  AREA_LABELS,
+  evenProfile,
+  hardestRating,
+  LIFT_COLOR,
+  liftLabel,
+  mostlyInside,
+  pointAlong,
+  ratingColor,
+  ratingLabel,
+  ringHectares,
+  rise,
+  type SkiHill,
+  metres,
+  type SkiItem,
+} from './skiHill'
+
+const heights = (low: number, high: number) => `${formatNumber(Math.round(low))} to ${formatNumber(Math.round(high))} m`
+const extent = (points: readonly GroundPoint[]) => {
+  const all = points.map((p) => p[2])
+  return { low: Math.min(...all), high: Math.max(...all) }
+}
+
+function Links({
+  label,
+  items,
+  report = null,
+  onSelect,
+}: {
+  label: string
+  items: SkiItem[]
+  report?: RunReport | null
+  onSelect: (id: string) => void
+}) {
+  if (!items.length) return null
+  return (
+    <div>
+      <p className="mb-1.5 text-xs text-muted-foreground">{label}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((item) => (
+          <Button key={item.id} size="sm" variant="outline" onClick={() => onSelect(item.id)}>
+            {item.type === 'run' && (
+              <RatingBadge
+                rating={hardestRating(item.run)}
+                closed={runClosed(item.run, report)}
+                className="size-3.5"
+                spoken
+              />
+            )}
+            {item.title}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** What is known about the chosen run, lift, area or hill. The phone's card and the sidebar show the same. */
+export function SkiItemDetail({
+  item,
+  hill,
+  report,
+  byId,
+  onSelect,
+  onCursor,
+  onRide,
+}: {
+  item: SkiItem
+  hill: SkiHill
+  report: RunReport | null
+  byId: ReadonlyMap<string, SkiItem>
+  onSelect: (id: string) => void
+  onCursor: (at: [number, number] | null) => void
+  /** Given where the hill can be ridden. */
+  onRide?: () => void
+}) {
+  const { resolvedTheme, forcedTheme } = useTheme()
+  const line =
+    item.type === 'run' ? (item.run.profile ?? item.run.parts[0].line) : item.type === 'lift' ? item.points : null
+  const profile = useMemo(() => (line ? evenProfile(line) : null), [line])
+
+  let stats: StatItem[]
+  let rows: Array<{ label: string; value: ReactNode }> = []
+  let links: ReactNode = null
+  if (item.type === 'run') {
+    const { run } = item
+    stats = [
+      { label: 'Length', value: metres(run.lengthM) },
+      { label: 'Drop', value: rise(run.dropM) },
+      { label: 'Average grade', shortLabel: 'Average', value: `${run.averageGrade}%` },
+      {
+        label: 'Steepest 100 m',
+        shortLabel: 'Steepest',
+        value: run.steepestGrade == null ? '–' : `${run.steepestGrade}%`,
+      },
+    ]
+    rows = [
+      ...(report ? [{ label: `Resort report, ${reportDate(report)}`, value: reportedState(run, report) }] : []),
+      { label: 'Elevation', value: heights(run.bottomM, run.topM) },
+      ...(mostlyInside(item.points, hill.boundary) ? [] : [{ label: 'Boundary', value: 'Outside the ski area' }]),
+      ...(run.slow ? [{ label: 'Slow zone', value: 'On the resort’s trail map' }] : []),
+      ...(run.gladed ? [{ label: 'Trees', value: 'Gladed' }] : []),
+      ...(run.groomed === false ? [{ label: 'Grooming', value: 'Not groomed' }] : []),
+      ...(run.groomed ? [{ label: 'Grooming', value: 'Groomed' }] : []),
+    ]
+    links = (
+      <Links
+        label="Lifts that reach it"
+        items={hill.lifts.filter((l) => l.runs.includes(run.id)).flatMap((l) => byId.get(l.id) ?? [])}
+        onSelect={onSelect}
+      />
+    )
+  } else if (item.type === 'lift') {
+    const { lift } = item
+    stats = [
+      { label: 'Length', value: metres(lift.lengthM) },
+      { label: 'Climb', value: rise(lift.topM - lift.bottomM) },
+    ]
+    rows = [
+      { label: 'Type', value: liftLabel(lift) },
+      { label: 'Elevation', value: heights(lift.bottomM, lift.topM) },
+    ]
+    links = (
+      <Links
+        label="Runs from the top"
+        items={lift.runs.flatMap((id) => byId.get(id) ?? [])}
+        report={report}
+        onSelect={onSelect}
+      />
+    )
+  } else {
+    const { low, high } = extent(item.points)
+    stats = [
+      {
+        label: 'Area',
+        value: `${formatNumber(item.type === 'area' ? areaHectares(item.area) : ringHectares(item.points), { maximumFractionDigits: 0 })} ha`,
+      },
+      { label: 'Height range', value: rise(high - low) },
+    ]
+    rows =
+      item.type === 'area'
+        ? [
+            { label: 'Type', value: AREA_LABELS[item.area.kind] },
+            ...(item.area.rating ? [{ label: 'Rating', value: ratingLabel(item.area.rating) }] : []),
+            { label: 'Edge elevation', value: heights(low, high) },
+          ]
+        : [
+            { label: 'Edge elevation', value: heights(low, high) },
+            { label: 'Runs', value: formatNumber(hill.runs.length) },
+            { label: 'Lifts', value: formatNumber(hill.lifts.length) },
+          ]
+  }
+
+  return (
+    <div className="space-y-3">
+      <StatGroup items={stats} variant="tiles" size="sm" columns={stats.length === 4 ? 4 : 2} aria-label="Figures" />
+      {profile && line && (
+        <TrailProfile
+          key={item.id}
+          samples={profile.samples}
+          distance={profile.distance}
+          dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+          color={
+            item.type === 'lift' ? LIFT_COLOR : item.type === 'run' ? ratingColor(hardestRating(item.run)) : undefined
+          }
+          onScrub={async (reading) => onCursor(reading ? pointAlong(line, reading.fraction) : null)}
+        />
+      )}
+      <KeyValueRows rows={rows} />
+      {links}
+      {item.type === 'run' && onRide && (
+        <Button size="sm" onClick={onRide}>
+          <Snowflake className="size-4" aria-hidden="true" />
+          Ride this run
+        </Button>
+      )}
+    </div>
+  )
+}
+
+export function StepButtons({ onStep }: { onStep: (by: 1 | -1) => void }) {
+  return (
+    <div className="flex gap-1.5">
+      <Button size="sm" variant="outline" onClick={() => onStep(-1)}>
+        <ChevronLeft className="size-4" aria-hidden="true" />
+        Previous
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => onStep(1)}>
+        Next
+        <ChevronRight className="size-4" aria-hidden="true" />
+      </Button>
+    </div>
+  )
+}

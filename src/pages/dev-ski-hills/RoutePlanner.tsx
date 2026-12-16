@@ -1,0 +1,184 @@
+import { useMemo } from 'react'
+import { LIFT_COLOR, ROUTE_COLOR } from '@hart-ski-hill'
+import { ArrowUpDown, ChevronDown, Footprints, MapPin, Snowflake } from 'lucide-react'
+import { TrailProfile } from '@/components/map/TrailProfile'
+import { Button } from '@/components/ui/button'
+import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { ResultRow } from '@/components/ui/result-list'
+import { StatGroup } from '@/components/ui/stat-group'
+import { StyledSelect } from '@/components/ui/styled-select'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { cn } from '@/lib/utils'
+import { RatingBadge } from './RatingBadge'
+import { evenHeights, type RouteEnd, type RoutePlan } from './routePlan'
+import { metres, RATINGS, rise } from './skiHill'
+import type { WinterHill } from './winterHill'
+
+const ENDS: ReadonlyArray<{ id: RouteEnd; label: string }> = [
+  { id: 'start', label: 'Start' },
+  { id: 'finish', label: 'Finish' },
+]
+const PICKED = 'picked'
+const minutes = (seconds: number) =>
+  seconds < 90 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`
+
+const slopeText = (up: number) => (Math.abs(up) < 0.5 ? 'level' : `${rise(Math.abs(up))} ${up > 0 ? 'up' : 'down'}`)
+
+/** The way from one place on the hill to another by run and lift, and a ride along it. */
+export function RoutePlanner({
+  winter,
+  plan,
+  onSelect,
+  onCursor,
+  onRide,
+}: {
+  winter: WinterHill
+  plan: RoutePlan
+  onSelect: (itemId: string) => void
+  /** Share of the way along the route a finger is at in the profile. */
+  onCursor: (share: number | null) => void
+  onRide: () => void
+}) {
+  const { resolvedTheme, forcedTheme } = useTheme()
+  const { route } = plan
+  const heights = useMemo(() => (route ? evenHeights(route.profile) : null), [route])
+  const groups = useMemo(
+    () =>
+      (['Hill', 'Runs', 'Lifts'] as const).map((group) => ({
+        group,
+        places: winter.places.filter((place) => place.group === group),
+      })),
+    [winter],
+  )
+
+  return (
+    <SidebarSection
+      title="Route planner"
+      actions={
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-expanded={plan.open}
+          aria-label={plan.open ? 'Close the route planner' : 'Open the route planner'}
+          onClick={plan.toggle}
+        >
+          {plan.open ? 'Close' : 'Plan a route'}
+          <ChevronDown className={cn('size-4 transition-transform', plan.open && 'rotate-180')} aria-hidden="true" />
+        </Button>
+      }
+      className={plan.open ? undefined : 'py-2 [&>div]:mb-0'}
+    >
+      {plan.open && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 space-y-2">
+              {ENDS.map(({ id, label }) => (
+                <div key={id} className="flex items-center gap-2">
+                  <span className="w-11 shrink-0 text-xs text-muted-foreground">{label}</span>
+                  <div className="min-w-0 flex-1">
+                    <StyledSelect
+                      aria-label={label}
+                      value={plan[id]?.place ?? PICKED}
+                      onChange={(event) => plan.choose(id, event.target.value)}
+                    >
+                      {plan[id]?.place == null && (
+                        <option value={PICKED} disabled>
+                          Point on the map
+                        </option>
+                      )}
+                      {groups.map(({ group, places }) => (
+                        <optgroup key={group} label={group}>
+                          {places.map((place) => (
+                            <option key={place.id} value={place.id}>
+                              {place.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </StyledSelect>
+                  </div>
+                  <Button
+                    size="icon"
+                    variant={plan.picking === id ? 'default' : 'outline'}
+                    aria-label={`Pick the ${label.toLowerCase()} on the map`}
+                    title={`Pick the ${label.toLowerCase()} on the map`}
+                    aria-pressed={plan.picking === id}
+                    onClick={() => plan.setPicking(plan.picking === id ? null : id)}
+                  >
+                    <MapPin className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Swap the start and finish"
+              title="Swap the start and finish"
+              onClick={plan.swap}
+            >
+              <ArrowUpDown className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+          {plan.problem && <InlineAlert tone="warning">{plan.problem}</InlineAlert>}
+          {route && heights && (
+            <>
+              <StatGroup
+                variant="tiles"
+                size="sm"
+                columns={4}
+                aria-label="The route"
+                items={[
+                  { label: 'Time', value: minutes(route.timeS), compact: true },
+                  { label: 'Length', value: metres(route.lengthM) },
+                  { label: 'Down', value: rise(route.descentM) },
+                  { label: 'Up', value: rise(route.ascentM) },
+                ]}
+              />
+              <TrailProfile
+                samples={heights}
+                distance={route.lengthM}
+                dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+                color={ROUTE_COLOR}
+                onScrub={async (reading) => onCursor(reading?.fraction ?? null)}
+              />
+              <ol className="-mx-4 divide-y divide-border border-y border-border">
+                {route.steps.map((step, i) => {
+                  const item = step.featureId ? winter.itemOf(step.featureId) : null
+                  return (
+                    <li key={i}>
+                      <ResultRow
+                        title={step.name}
+                        subtitle={[metres(step.lengthM), slopeText(step.elevationDeltaM)].filter(Boolean).join(' · ')}
+                        leading={
+                          step.kind === 'run' ? (
+                            <RatingBadge
+                              rating={RATINGS.find((r) => r.id === step.difficulty)?.id ?? null}
+                              className="mt-0.5 size-4"
+                              spoken
+                            />
+                          ) : step.kind === 'lift' ? (
+                            <span className="mt-2 block h-1 w-4 rounded-full" style={{ backgroundColor: LIFT_COLOR }} />
+                          ) : (
+                            <Footprints className="mt-0.5 size-4 text-muted-foreground" aria-hidden="true" />
+                          )
+                        }
+                        trailing={minutes(step.timeS)}
+                        disabled={!item}
+                        onClick={() => item && onSelect(item)}
+                      />
+                    </li>
+                  )
+                })}
+              </ol>
+              <Button size="sm" className="w-full" onClick={onRide}>
+                <Snowflake className="size-4" aria-hidden="true" />
+                Ride this route
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </SidebarSection>
+  )
+}

@@ -16,6 +16,7 @@ import {
   Wind,
   Footprints,
   Globe2,
+  MountainSnow,
 } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
@@ -228,6 +229,15 @@ const devEntries: DevEntry[] = [
     icon: Compass,
     color: 'bg-green-700',
     label: '/dev/outdoors',
+  },
+  {
+    title: 'Ski Hills',
+    description:
+      'Runs, lifts and the boundary of a ski hill on a winter map in 3D or flat: choosing a run turns the map to face up it and fits it clear of the panels. Hart Ski Hill also has a drawn trail map, a route planner and a ride on skis or a snowboard.',
+    href: '/dev/ski-hills',
+    icon: MountainSnow,
+    color: 'bg-sky-700',
+    label: '/dev/ski-hills',
   },
   {
     title: 'Interface',

@@ -223,6 +223,12 @@ respectively. Each run made one CARTO basemap request during the drag and none d
 zoom. Both drags hit the 40-second idle timeout under SwiftShader. These measurements
 establish layer continuity only.
 
+### Ski hills, 16 December 2026
+
+`/dev/ski-hills` (Revelstoke, 3D) with `scripts/map-loading/setups/ski-hills.mjs`: hillshade,
+contours and runs were present on every frame of a drag, zoom in and zoom out (201 / 78 / 93
+frames), with 31 / 41 / 27 requests to `tiles.mapterhorn.com`.
+
 ### Field online streets, 15 December 2026
 
 Run the frozen Explorer with `scripts/map-loading/setups/field-streets.mjs` at

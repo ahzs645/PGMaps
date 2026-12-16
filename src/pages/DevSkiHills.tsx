@@ -1,0 +1,604 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import type { StyleSpecification } from 'maplibre-gl'
+import { ArrowLeft, Map as MapIcon, Mountain, Snowflake } from 'lucide-react'
+import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
+import { useTerrainFraming, type FramingSubject } from '@/components/map/useTerrainFraming'
+import { Map as MapView } from '@/components/ui/map'
+import { MapControlButton } from '@/components/ui/map-control-button'
+import { MapControls } from '@/components/ui/map-controls'
+import {
+  FilterChipGroup,
+  InlineAlert,
+  LegendItem,
+  MapLegendPanel,
+  MapSidebarShell,
+  SearchInput,
+  SidebarSection,
+} from '@/components/ui/map-panels'
+import {
+  IMAGERY_BASEMAPS,
+  MapBasemapControl,
+  SatelliteImagery,
+  useStoredImageryBasemap,
+} from '@/components/ui/map-satellite-imagery'
+import { MAP_STYLES } from '@/components/ui/map-styles'
+import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
+import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { StyledSelect } from '@/components/ui/styled-select'
+import { Button } from '@/components/ui/button'
+import { useFetchData } from '@/hooks/useFetchData'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useSetUrlParams } from '@/hooks/useUrlState'
+import { inertProps } from '@/lib/inertProps'
+import { uphillView } from '@/lib/geo/terrainFraming'
+import { hillById, HILLS, type BoundarySign } from './dev-ski-hills/hills'
+import { RatingBadge } from './dev-ski-hills/RatingBadge'
+import { useRoutePlan } from './dev-ski-hills/routePlan'
+import { reportDate, runClosed, type RunReport } from './dev-ski-hills/runReport'
+import { SkiItemDetail, StepButtons } from './dev-ski-hills/SkiItemDetail'
+import {
+  AREA_COLORS,
+  BOUNDARY_COLOR,
+  hardestRating,
+  hillItems,
+  hillView,
+  LIFT_COLOR,
+  liftLabel,
+  metres,
+  panLimits,
+  RATINGS,
+  ratingLabel,
+  rise,
+  runMatches,
+  SLOW_COLOR,
+  type Rating,
+  type SkiHill,
+  type SkiItem,
+  type SkiLift,
+  type SkiRun,
+} from './dev-ski-hills/skiHill'
+import { SKI_LAYER_ANCHOR, SkiMapLayers } from './dev-ski-hills/SkiMapLayers'
+import { EXAGGERATION, SkiRelief } from './dev-ski-hills/SkiRelief'
+import { useWinterHill } from './dev-ski-hills/useWinterHill'
+import { winterStyle } from './dev-ski-hills/winterStyle'
+
+const TrailMap = lazy(() => import('./dev-ski-hills/TrailMap').then((m) => ({ default: m.TrailMap })))
+const RoutePlanner = lazy(() => import('./dev-ski-hills/RoutePlanner').then((m) => ({ default: m.RoutePlanner })))
+const SkiRide = lazy(() => import('./dev-ski-hills/SkiRide').then((m) => ({ default: m.SkiRide })))
+
+/** The ways to see a hill: on real terrain, as a drawn trail map, or riding it. The address holds which, in `show`. */
+type Show = 'terrain' | 'trails' | 'ride'
+const SHOWS = [
+  { value: 'terrain', label: 'Terrain', icon: Mountain },
+  { value: 'trails', label: 'Trail map', icon: MapIcon },
+  { value: 'ride', label: 'Ride', icon: Snowflake },
+] as const satisfies ReadonlyArray<{ value: Show; label: string; icon: unknown }>
+
+const NO_RATINGS: ReadonlySet<Rating> = new Set()
+/** Clear of the map's buttons on the right and, on a phone, the page's name above and the credits below. */
+const DESKTOP_MARGIN = { top: 48, right: 64, bottom: 48, left: 48 }
+const PHONE_MARGIN = { top: 72, right: 64, bottom: 52, left: 24 }
+/** Whatever is open over the page and closes on Escape itself. */
+const OPEN_LAYERS =
+  '[data-floating-layer], [data-map-layers-control][data-state="open"], [role="dialog"], [role="menu"], [role="listbox"]'
+const asWinter = (json: unknown) => winterStyle(json as StyleSpecification)
+
+const RUN_COLUMNS = [
+  textColumn<SkiRun>('name', 'Run', (run) => run.name ?? 'Unnamed run', { width: 220 }),
+  textColumn<SkiRun>('rating', 'Rating', (run) => ratingLabel(hardestRating(run)), {
+    getSortValue: (run) => RATINGS.findIndex((r) => r.id === hardestRating(run)),
+  }),
+  numberColumn<SkiRun>('length', 'Length (m)', (run) => run.lengthM),
+  numberColumn<SkiRun>('drop', 'Drop (m)', (run) => run.dropM),
+  numberColumn<SkiRun>('average', 'Average grade (%)', (run) => run.averageGrade),
+  numberColumn<SkiRun>('steepest', 'Steepest 100 m (%)', (run) => run.steepestGrade),
+  numberColumn<SkiRun>('top', 'Top (m)', (run) => run.topM),
+  numberColumn<SkiRun>('bottom', 'Bottom (m)', (run) => run.bottomM),
+]
+const LIFT_COLUMNS = [
+  textColumn<SkiLift>('name', 'Lift', (lift) => lift.name ?? 'Unnamed lift', { width: 260 }),
+  textColumn<SkiLift>('kind', 'Type', liftLabel),
+  numberColumn<SkiLift>('length', 'Length (m)', (lift) => lift.lengthM),
+  numberColumn<SkiLift>('climb', 'Climb (m)', (lift) => lift.topM - lift.bottomM),
+  numberColumn<SkiLift>('top', 'Top (m)', (lift) => lift.topM),
+  numberColumn<SkiLift>('bottom', 'Bottom (m)', (lift) => lift.bottomM),
+]
+
+/** The terrain and the camera go together: the camera says when the ground may rise or lie flat. */
+function SkiScene({
+  home,
+  subject,
+  flat,
+  satellite,
+  isMobile,
+}: {
+  home: FramingSubject
+  subject: FramingSubject | null
+  flat: boolean
+  satellite: boolean
+  isMobile: boolean
+}) {
+  const terrain = useTerrainFraming({
+    home,
+    subject,
+    flat,
+    exaggeration: EXAGGERATION,
+    margin: isMobile ? PHONE_MARGIN : DESKTOP_MARGIN,
+  })
+  return <SkiRelief terrain={terrain} contours={!satellite} />
+}
+
+function itemLeading(item: SkiItem, report: RunReport | null) {
+  if (item.type === 'run')
+    return (
+      <RatingBadge
+        rating={hardestRating(item.run)}
+        closed={runClosed(item.run, report)}
+        className="mt-0.5 size-4"
+        spoken
+      />
+    )
+  const color = item.type === 'lift' ? LIFT_COLOR : item.type === 'area' ? AREA_COLORS[item.area.kind] : BOUNDARY_COLOR
+  return <span className="mt-2 block h-1 w-4 rounded-full" style={{ backgroundColor: color }} />
+}
+
+export default function DevSkiHills() {
+  const [params] = useSearchParams()
+  const hillEntry = hillById(params.get('hill'))
+  const { data: hill, error, retry } = useFetchData<SkiHill>(hillEntry.url)
+  // Without the report the map is whole, only unmarked.
+  const report = useFetchData<RunReport>(hillEntry.reportUrl)
+  const style = useFetchData<StyleSpecification>(MAP_STYLES.light, { transform: asWinter })
+
+  if (error)
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <InlineAlert tone="error" title="Could not load the ski hill">
+          <p className="mb-2">{error}</p>
+          <Button size="sm" variant="outline" onClick={retry}>
+            Try again
+          </Button>
+        </InlineAlert>
+      </div>
+    )
+  // The winter colours go into the first style the map gets: changing them later would blank it.
+  if (!hill || style.loading || report.loading)
+    return <div className="h-full bg-background" role="status" aria-label="Loading ski hill" />
+  return (
+    <SkiHillMap
+      key={hill.id}
+      hill={hill}
+      report={report.data}
+      boundarySign={hillEntry.boundarySign}
+      drawn={hillEntry.drawn}
+      name={hillEntry.name}
+      style={style.data}
+    />
+  )
+}
+
+function SkiHillMap({
+  hill,
+  report,
+  boundarySign,
+  drawn,
+  name,
+  style,
+}: {
+  hill: SkiHill
+  report: RunReport | null
+  boundarySign: BoundarySign
+  /** The hill also has a drawn trail map and can be ridden. */
+  drawn: boolean
+  name: string
+  style: StyleSpecification | null
+}) {
+  const isMobile = useIsMobile()
+  const [params] = useSearchParams()
+  const setParams = useSetUrlParams()
+  const [ratings, setRatings] = useState<ReadonlySet<Rating>>(NO_RATINGS)
+  const [search, setSearch] = useState('')
+  const [cursor, setCursor] = useState<[number, number] | null>(null)
+  const [basemap, setBasemap] = useStoredImageryBasemap('pgmaps-ski-hills-basemap')
+  const flat = params.get('view') === '2d'
+  const show: Show = (drawn && SHOWS.find((s) => s.value === params.get('show'))?.value) || 'terrain'
+  const [routeCursor, setRouteCursor] = useState<number | null>(null)
+  const [ridesRoute, setRidesRoute] = useState(false)
+
+  const items = useMemo(() => hillItems(hill, name), [hill, name])
+  const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  const selected = byId.get(params.get('item') ?? '') ?? null
+  const { winter, error: winterError, retry: retryWinter } = useWinterHill(items, show !== 'terrain')
+  const plan = useRoutePlan(winter)
+  const go = (next: Show, alongRoute = false) => {
+    setRidesRoute(alongRoute)
+    setCursor(null)
+    setRouteCursor(null)
+    setParams({ show: next === 'terrain' ? null : next })
+  }
+
+  const select = useCallback(
+    (id: string | null) => {
+      setCursor(null)
+      setParams({ item: id })
+    },
+    [setParams],
+  )
+  const selectedId = selected?.id ?? null
+  useEffect(() => {
+    if (!selectedId || show === 'ride') return
+    // Read on the way down, before an open menu or dialog has closed itself with the same key.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if ((event.target as Element | null)?.closest?.('input, textarea') || document.querySelector(OPEN_LAYERS)) return
+      select(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [selectedId, select, show])
+
+  const shown = useMemo(() => {
+    const words = search.trim().toLowerCase()
+    return items.filter(
+      (item) =>
+        item.type !== 'boundary' &&
+        (!words || item.title.toLowerCase().includes(words)) &&
+        (item.type === 'run'
+          ? runMatches(item.run, ratings)
+          : item.type === 'area'
+            ? ratings.size === 0 || (item.area.rating != null && ratings.has(item.area.rating))
+            : ratings.size === 0),
+    )
+  }, [items, search, ratings])
+
+  const step = (by: 1 | -1) => {
+    const list = shown.length ? shown : items
+    const at = list.findIndex((item) => item.id === selectedId)
+    select(list[at < 0 ? 0 : (at + by + list.length) % list.length].id)
+  }
+
+  const home = useMemo<FramingSubject>(() => ({ key: hill.id, points: hill.boundary, ...hillView(hill) }), [hill])
+  const subject = useMemo<FramingSubject | null>(() => {
+    if (!selected) return null
+    if (selected.type === 'boundary') return { ...home, key: 'boundary' }
+    return { key: selected.id, points: selected.points, ...uphillView(selected.points), maxZoom: 17 }
+  }, [selected, home])
+
+  const limits = useMemo(() => panLimits(hill), [hill])
+  const styles = useMemo(() => (style ? { light: style, dark: style } : undefined), [style])
+
+  const tableSources = useMemo(
+    () => [
+      defineTableSource<SkiRun>({
+        id: 'runs',
+        label: 'Runs',
+        color: RATINGS[1].color,
+        shape: 'line',
+        rows: shown.flatMap((item) => (item.type === 'run' ? [item.run] : [])),
+        columns: RUN_COLUMNS,
+        getRowId: (run) => run.id,
+        exportFileName: `${hill.id}-runs`,
+      }),
+      defineTableSource<SkiLift>({
+        id: 'lifts',
+        label: 'Lifts',
+        color: LIFT_COLOR,
+        shape: 'line',
+        rows: shown.flatMap((item) => (item.type === 'lift' ? [item.lift] : [])),
+        columns: LIFT_COLUMNS,
+        getRowId: (lift) => lift.id,
+        exportFileName: `${hill.id}-lifts`,
+      }),
+    ],
+    [shown, hill.id],
+  )
+  const table = useMapTable({
+    sources: tableSources,
+    selectedRowId: selectedId,
+    onSelectRow: (row: { id: string }) => select(row.id),
+    flyOnSelect: false,
+  })
+
+  const detail = selected && (
+    <SkiItemDetail
+      item={selected}
+      hill={hill}
+      report={report}
+      byId={byId}
+      onSelect={select}
+      onCursor={setCursor}
+      onRide={drawn ? () => go('ride') : undefined}
+    />
+  )
+  const counts = (rating: Rating) => hill.runs.filter((run) => run.parts.some((part) => part.rating === rating)).length
+
+  const sidebar = (
+    <div className="relative h-full">
+      {selected && !isMobile && (
+        // Over the list rather than in it, so going back finds the list where it was left.
+        <div className="absolute inset-0 z-20 bg-background">
+          <MapSidebarShell
+            key={selected.id}
+            title={selected.title}
+            subtitle={selected.subtitle}
+            back={
+              <Button size="icon" variant="ghost" aria-label="Back to the list" onClick={() => select(null)}>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              </Button>
+            }
+          >
+            <div className="space-y-4 p-4">
+              {detail}
+              <StepButtons onStep={step} />
+            </div>
+          </MapSidebarShell>
+        </div>
+      )}
+      <MapSidebarShell title="Ski hills" hideTitleOnMobile {...inertProps(selected != null && !isMobile)}>
+        <SidebarSection>
+          <div className="space-y-3">
+            <StyledSelect
+              aria-label="Ski hill"
+              value={hill.id}
+              onChange={(event) =>
+                setParams({ hill: event.target.value, item: null, show: null, table: null, row: null })
+              }
+            >
+              {HILLS.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                </option>
+              ))}
+            </StyledSelect>
+            {drawn && <SegmentedControl label="View" options={SHOWS} value={show} onChange={(next) => go(next)} />}
+            <SearchInput
+              icon
+              placeholder="Find a run or lift"
+              aria-label="Find a run or lift"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onClear={() => setSearch('')}
+            />
+            <FilterChipGroup
+              items={RATINGS.filter((r) => counts(r.id) > 0).map((r) => ({
+                value: r.id,
+                label: (
+                  <span className="flex items-center gap-1.5">
+                    <RatingBadge rating={r.id} className="size-3.5" />
+                    {r.label}
+                  </span>
+                ),
+                count: counts(r.id),
+              }))}
+              showDot={false}
+              selectedValues={[...ratings]}
+              selectedClassName="border-primary text-foreground"
+              onToggle={(rating) =>
+                setRatings((now) => {
+                  const next = new Set(now)
+                  if (!next.delete(rating)) next.add(rating)
+                  return next
+                })
+              }
+            />
+          </div>
+        </SidebarSection>
+        {show === 'trails' && winter && (
+          <Suspense fallback={null}>
+            <RoutePlanner
+              winter={winter}
+              plan={plan}
+              onSelect={select}
+              onCursor={setRouteCursor}
+              onRide={() => go('ride', true)}
+            />
+          </Suspense>
+        )}
+        <ListHeader count={shown.length} noun={['run, lift or area', 'runs, lifts and areas']} aside="Drop or climb" />
+        <ListState
+          empty={!shown.length}
+          onReset={() => {
+            setRatings(NO_RATINGS)
+            setSearch('')
+          }}
+        >
+          <ul className="divide-y divide-border">
+            {shown.map((item) => (
+              <li key={item.id}>
+                <ResultRow
+                  title={item.title}
+                  subtitle={
+                    item.type === 'run'
+                      ? `${item.subtitle} · ${metres(item.run.lengthM)}`
+                      : item.type === 'lift'
+                        ? `${item.subtitle} · ${metres(item.lift.lengthM)}`
+                        : item.subtitle
+                  }
+                  leading={itemLeading(item, report)}
+                  trailing={
+                    item.type === 'run'
+                      ? rise(item.run.dropM)
+                      : item.type === 'lift'
+                        ? rise(item.lift.topM - item.lift.bottomM)
+                        : undefined
+                  }
+                  selected={item.id === selectedId}
+                  onClick={() => select(item.id === selectedId ? null : item.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </ListState>
+        <p className="p-4 text-xs text-muted-foreground">
+          Runs, lifts and the boundary are from OpenStreetMap ({hill.osmDate}), not the resort. Figures are measured on
+          the terrain map.{show === 'trails' && ' The trail map’s ground and trees are from LiDAR (LiDARBC, NRCan).'}{' '}
+          Not for finding your way on the mountain.
+          {report && (
+            <>
+              {' '}
+              Closed runs are from the{' '}
+              <a href={report.source} target="_blank" rel="noreferrer" className="underline">
+                resort’s report
+              </a>{' '}
+              of {reportDate(report)}, not live. Runs it does not list are not marked.
+            </>
+          )}
+        </p>
+      </MapSidebarShell>
+    </div>
+  )
+
+  const card = (
+    <ResponsiveFeatureDetail
+      card={
+        selected && (
+          <MobileFeatureCard
+            cardKey={selected.id}
+            title={selected.title}
+            subtitle={selected.subtitle}
+            onClose={() => select(null)}
+          >
+            <div className="space-y-3">
+              {detail}
+              <StepButtons onStep={step} />
+            </div>
+          </MobileFeatureCard>
+        )
+      }
+    />
+  )
+  const waiting = winterError ? (
+    <div className="flex h-full items-center justify-center p-6">
+      <InlineAlert tone="error" title="Could not load the trail map">
+        <p className="mb-2">{winterError}</p>
+        <Button size="sm" variant="outline" onClick={retryWinter}>
+          Try again
+        </Button>
+      </InlineAlert>
+    </div>
+  ) : (
+    <div className="h-full bg-background" role="status" aria-label="Loading the hill" />
+  )
+
+  // Over the page's own header on a phone, where there is no room for both.
+  if (show === 'ride')
+    return (
+      <div className="relative h-full max-md:fixed max-md:inset-0 max-md:z-[1200] [@media(max-height:500px)]:fixed [@media(max-height:500px)]:inset-0 [@media(max-height:500px)]:z-[1200]">
+        {winter ? (
+          <Suspense fallback={waiting}>
+            <SkiRide winter={winter} itemId={selectedId} plan={ridesRoute ? plan : null} onClose={() => go('trails')} />
+          </Suspense>
+        ) : (
+          waiting
+        )}
+      </div>
+    )
+
+  return (
+    <MapSectionLayout
+      sidebar={sidebar}
+      desktopSidebarWidth={360}
+      // Picking a point needs the map the sheet is over.
+      mobileSnapTo={plan.picking ? 'collapsed' : undefined}
+      mobileSnapKey={plan.picking ?? undefined}
+      mobilePeekTitle={name}
+      mobilePeekSubtitle={`${hill.runs.length} runs, ${hill.lifts.length} lifts`}
+      table={table}
+    >
+      {show === 'trails' ? (
+        <>
+          {winter ? (
+            <Suspense fallback={waiting}>
+              <TrailMap
+                winter={winter}
+                selectedId={selectedId}
+                shown={shown}
+                plan={plan}
+                cursor={cursor}
+                routeCursor={routeCursor}
+                hideLegend={isMobile && selected != null}
+                onSelect={select}
+              />
+            </Suspense>
+          ) : (
+            waiting
+          )}
+          {card}
+        </>
+      ) : (
+        <MapView
+          styles={styles}
+          center={[hill.boundary[0][0], hill.boundary[0][1]]}
+          zoom={12}
+          minZoom={10}
+          maxZoom={18}
+          maxPitch={70}
+          maxBounds={limits}
+          deferResize={table.deferResize}
+          controls={
+            <MapControls position="top-right" showZoom={!isMobile} showCompass draggableCompass>
+              <MapControlButton
+                label={flat ? 'Show the hill in 3D' : 'Show the hill flat, from above'}
+                onClick={() => setParams({ view: flat ? null : '2d' })}
+                testId="ski-view-toggle"
+              >
+                <span className="text-xs font-semibold">{flat ? '3D' : '2D'}</span>
+              </MapControlButton>
+              <MapBasemapControl choices={IMAGERY_BASEMAPS} value={basemap} onChange={setBasemap} />
+            </MapControls>
+          }
+        >
+          <MapTableBridge table={table} />
+          <SkiScene home={home} subject={subject} flat={flat} satellite={basemap === 'satellite'} isMobile={isMobile} />
+          <SkiMapLayers
+            report={report}
+            boundarySign={boundarySign}
+            hill={hill}
+            items={items}
+            selected={selected}
+            ratings={ratings}
+            cursor={cursor}
+            onSelect={select}
+          />
+          <SatelliteImagery visible={basemap === 'satellite'} beforeId={SKI_LAYER_ANCHOR} />
+          {!(isMobile && selected) && (
+            <MapLegendPanel
+              title="Legend"
+              description={flat ? undefined : `Heights drawn ${EXAGGERATION} times`}
+              width="fit"
+              collapsible
+              defaultCollapsed="mobile"
+            >
+              {RATINGS.filter((r) => counts(r.id) > 0).map((r) => (
+                <LegendItem key={r.id} color={r.color} swatch={<RatingBadge rating={r.id} />} label={r.label} />
+              ))}
+              {report && (
+                <LegendItem
+                  color={RATINGS[1].color}
+                  swatch={<RatingBadge rating="intermediate" closed />}
+                  label={`Closed on ${reportDate(report)}`}
+                />
+              )}
+              <LegendItem swatchShape="line" color={LIFT_COLOR} label="Lift" />
+              {hill.areas.some((area) => area.kind === 'glade') && (
+                <LegendItem swatchShape="square" color={AREA_COLORS.glade} label="Gladed area" />
+              )}
+              {hill.areas.some((area) => area.kind === 'park') && (
+                <LegendItem swatchShape="square" color={AREA_COLORS.park} label="Terrain park" />
+              )}
+              {hill.runs.some((run) => run.slow) && (
+                <LegendItem swatchShape="square" color={SLOW_COLOR} label="Slow zone" />
+              )}
+              <LegendItem swatchShape="dashed-line" color={BOUNDARY_COLOR} label="Ski area boundary" />
+            </MapLegendPanel>
+          )}
+          {card}
+        </MapView>
+      )}
+    </MapSectionLayout>
+  )
+}
