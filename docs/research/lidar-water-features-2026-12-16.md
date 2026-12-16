@@ -262,6 +262,42 @@ In order of value for effort:
 6. **Existing-ground drainage outside the road designer**, with an export. Its engine already works
    on any area; the block planner and the LiDAR pages have none.
 
+## Field truth: FDIS stream sample sites (pilot)
+
+The provincial reconnaissance fish and fish-habitat inventory (FDIS, mostly 1996–2002) left field
+sites on mapped streams, each with `VISIBLE_CHANNEL_IND`: whether the crew found a channel there.
+They are on DataBC as `WHSE_FISH.FISS_STREAM_SAMPLE_SITES_SP`; the bench reads only the point and
+the measured fields (`VISIBLE_CHANNEL_IND`, `INTERMITTENT_IND`, `GRADIENT`, `CHANNEL_WIDTH`, the
+dates and UTM fields), never names or comments.
+
+- Between 124.5°W and 120°W, 53.3°N and 54.6°N, 8,979 sites: 4,320 with a channel, 3,246 with none.
+  The "no" sites have almost no widths (21 of 3,246), so the flag is the crew's, not a blank form.
+- 6,098 lie inside the current LidarBC 1:2,500 tiles: 2,564 yes, 2,686 no, in 2,115 tiles; 636
+  tiles have both.
+- Where a site has both a field and a GIS position, they differ by 0 m at the median, 25 m at the
+  75th percentile and 157 m at the 90th. Sites sit on the FWA line (median 4.4 m from it), not on
+  the LiDAR channel: drawn over the hillshade, a "yes" site is often on an FWA line 20–60 m from the
+  incised channel.
+
+Pilot, 12 tiles, 66 yes and 75 no sites, the largest D8 drainage area within 30 m of each site
+(AUC: 0.5 is chance):
+
+| Measure | AUC | Median yes | Median no |
+|---|---|---|---|
+| Drainage area within 30 m | 0.60 | 10 ha | 4.8 ha |
+| Same, sites surveyed 2000 or later (55) | 0.65 | | |
+| Distance to the FWA line | 0.62 | 3.6 m | 10 m |
+| Distance to the 1 ha network | 0.58 | 7.6 m | 11 m |
+| Incision (21 m window) | 0.51 | 0.2 m | 0.2 m |
+| Slope, A·S² | 0.48, 0.55 | | |
+
+A 1 ha channel lies within 20 m of 51 of 66 "yes" sites and of 53 of 75 "no" sites. At the site
+scale this data cannot rank the methods: positions are map positions, and the field gradient
+correlates with the LiDAR ground slope (r = 0.71) but channel width does not with drainage area
+(r = −0.18), so the point is often not on the stream the crew measured. Scored per reach (does the
+mapped reach have a LiDAR channel anywhere along it) rather than per point, the "no" sites are
+the best existing sample of mapped streams with no channel, and they are in the region.
+
 ## Limits
 
 - Eleven tiles, all in the Prince George region and the Cariboo Mountains near Wells; no coast.
@@ -287,4 +323,8 @@ In order of value for effort:
   PGMaps Field already records observations against checks, and a "predicted stream" check kind
   would carry these.
 
+- Score the FDIS sites per reach rather than per point, on a few hundred of the 636 tiles that
+  have both answers.
+- Aleza Lake and John Prince research forests are inside LidarBC coverage (36 and 83 tiles) and
+  may hold their own stream and wetland mapping: ask before relying on it.
 - Rerun `water-features.ts` on the coast and in the southern interior before generalising.
