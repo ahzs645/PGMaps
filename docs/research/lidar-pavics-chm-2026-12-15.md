@@ -6,12 +6,12 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
-The active `points-ItPbah3t` release uses
+The active `budget-gavfs334` release uses
 [the lower CPU limit and tested Rust settings](#dense-rust-parsing-and-canopy-trial) alongside
 [resumable downloads and smaller Rust batches](#interrupted-downloads-and-rust-batch-size)
 with a [24-tile window and early downloads](#prefetch-worker-layouts-and-rust-16-december-utc).
 It retains the 36 corrected download URLs from `links-pgsyryan`, six
-simultaneous downloads, grid order and two four-thread workers with
+simultaneous downloads, grid order and ten single-thread workers with
 automatic throttling. The [85-tile comparison](#six-versus-ten-downloads-on-85-dense-tiles)
 measured both transfer limits. The [59-tile comparison](#results-on-59-dense-tiles)
 covers exact coordinate tables, direct return loading and uncompressed
@@ -24,13 +24,13 @@ tests exceed the current budget and should stay off shared PAVICS.
 ## Current production settings
 
 The release uses the following settings together. The measurements come
-from different file sets and worker limits. Only the final paired trial
-below measures the new Rust changes under the current CPU budget.
+from different file sets and worker limits. The [32-tile replay](#worker-replay-and-queue-order)
+measures the latest change to the worker layout.
 The percentages in this table cannot be added together.
 
 | Stage | Enabled in production | Evidence |
 | --- | --- | --- |
-| CPU and scheduling | Two shared four-thread workers, ten logical CPUs total, rolling account check and host throttling. Keep grid order and one mosaic at a time. | [CPU budget](#shared-cpu-limit) and [tile order](#scheduling-results-and-deployment) |
+| CPU and scheduling | Ten shared single-thread workers, ten logical CPUs total, rolling account check and host throttling. Keep grid order and one mosaic at a time. | [CPU budget](#shared-cpu-limit) and [tile order](#scheduling-results-and-deployment) |
 | Downloads | Six HTTPS requests across both areas, URL space encoding, retry on resets, validated byte-range recovery with a strong ETag | [36 repaired URLs](#download-urls-and-raw-lidar-cleanup), [transfer limit](#six-versus-ten-downloads-on-85-dense-tiles) and [interrupted transfers](#comparison-on-100-dense-tiles) |
 | Prefetch | Up to 24 tiles per area, 30 GB buffer guard, four-minute handoff target. Two decodes can share the existing workers during assembly. | [10.8% less time through readback](#confirmation-and-calibration) |
 | LAZ reader | Batched decoding, packed returns, efficient border writes and two million points per read batch | [46-file comparison](#transfer-and-reader-results) and [8.1% less time with smaller batches](#rust-profile) |
@@ -44,9 +44,88 @@ LAZ handling and skipping terrain edges did not consistently improve the
 tested workload. Earlier 12 × 3 and 40–56 thread layouts exceed the new
 shared-host budget. The production launcher uses the CPU build.
 
+## Worker replay and queue order
+
+The 16 December replay compared the archived final block from
+`points-ItPbah3t` with `budget-gavfs334`. Both runs used the same
+binary, Rust flags, eight original CPUs and 32 cached inputs for
+Fisher Creek and Mud Lake, totalling 27.59 GB and 4.18 billion retained returns.
+The new layout used two more CPUs inside the same ten-CPU ceiling.
+It kept six shared download slots, one mosaic at a time and the same
+tile order. [Aggregate measurements](../../scripts/lidar/speed/pavics/benchmark/budget/budget-results.json)
+and the [replay procedure](../../scripts/lidar/speed/pavics/README.md#reproduce-the-constrained-worker-comparison)
+record the comparison.
+
+| Shared Rust layout | Through last tile | Including mosaic readback | Tiles/hour | Mean / peak estimated cores | Peak sampled job memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 workers × 4 threads | 968.838 s | 980.358 s | 117.5 | 5.62 / 6.70 | 8.1 GiB |
+| 10 workers × 1 thread | 562.627 s | 574.636 s | 200.5 | 9.05 / 9.98 | 22.6 GiB |
+
+This run took **41.4% less time** through verification, equivalent to
+**70.6% more tiles per hour**. SHA-256 matched for packed returns,
+border files, bare-earth and canopy arrays, all tile products and
+both final mosaics. The replay excludes downloads and comparison
+hashing. These were separate runs on a shared host with average host
+utilization of 64.74% and 64.45%. The new sampler includes reaped
+children, so the two rolling CPU estimates differ in accounting too.
+The production affinity ceiling remains ten logical CPUs.
+
+The controller stopped after Kaslo and verified 285 area records
+covering 8,814 tile entries. That brought usable coverage to **319
+of 433 IDs** (48 earlier and 271 new). Another 14 had no cells inside,
+one is deferred for FAIB and MULDOE still needs a footprint review.
+The 98 pending areas account for 21,242 entries, including the
+Stuart - Nechako group. The checkpoint also retained ten valid
+receipts from MULDOE. The 32 verified raw trial files were removed
+after comparison.
+
+**Stuart - Nechako runs first.** The TSN business area covers DJA and DVA.
+At this switch 12 IDs already had verified CHMs. The remaining 16 eligible
+IDs need 3,328 planned tile entries, starting with Barlow/Pitka, Ta-Da-Chun
+and Crystal. Sawtooth has no listed point cloud. The first pass and one
+retry pass run before other areas, preserving order within each group.
+Applying the [header sampling method](#remaining-work-at-the-16-december-checkpoint)
+to these 16 plans alone gave 91 samples and weighted estimates of
+247 billion points and 1.44 TB. These describe the input volume and
+exclude any benefit from reuse. A persistent failure remains visible.
+Check `priority_pending_ids` and `issues` together in `summary.json`.
+
+For planning, scaling the 574.636 seconds by the estimated point
+count gives 9.4 hours of computation for TSN. Scaling only by tile count
+gives 16.6 hours. The previous 90% point and 10% tile assumption gives
+10.1 hours with cached inputs. At the earlier transfer rate of about
+76 MB/s, downloading 1.44 TB takes another 5.3 hours, some of which
+can overlap processing. Allow roughly **12–18 hours for TSN** including
+larger mosaics and varying shared-host load. Applying the same calculation
+to the earlier provincial backlog sample gives about 71 compute hours
+and 39 transfer hours, or **roughly 4–6 days in total** with partial
+overlap and overhead. These projections assume continuous operation,
+use a single cached replay and exclude time to resolve bad source data.
+Recheck after several large areas.
+
+**Published FAIB products.** The 16 December
+[FAIB index](https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution/FAIB_LIDAR_FOREST_INFORMATION_PRODUCT_INDEX.zip)
+had 20,344 completed rows with source files and archive URLs. During
+Kaslo processing the audit matched all planned files in one of 101
+unfinished areas. Landslide had matching acquisitions for all 95 interior
+and three buffer sheets. ZIP directory range requests confirmed a nonempty
+canopy GeoTIFF entry for each. These checks establish catalogue availability.
+They do not test raster pixels or establish equivalence to PGMaps CHMs.
+The queue marks this ID `deferred_faib` without changing any product,
+queue or plan file. Create `INCLUDE_FAIB` at the workspace root before a
+controlled restart to process deferred areas. The 18 partially matching
+areas had 1,962 of 3,907 planned entries listed. They retain their full
+plans, including Baptiste in TSN.
+
+**No cells inside.** All 14 records passed the plan and output hash
+checks and accounted for all 37 planned tile receipts. Thirteen had
+no valid canopy cells even with the 100 m output buffer. West Cracroft
+had 501 cells in the buffer alone. These records stay out of the queue
+after verification and do not count as usable CHMs.
+
 ## Remaining work at the 16 December checkpoint
 
-**318 of 433 areas had a CHM.** This includes 270 new results and 48
+**Before the worker replay, 318 of 433 areas had a CHM.** This includes 270 new results and 48
 areas covered by earlier mosaics. Another 14 had no valid cells inside
 the boundary. The remaining 101 comprised 100 queued areas and MULDOE,
 which [needs source review](#interrupted-downloads-and-rust-batch-size).
@@ -73,12 +152,12 @@ is well below the 905 MB in the 96-tile comparison under the new limit.
 These are cached-input scenarios. Raw header counts include points the
 reader may discard. For planning, assign 10% of processing time to fixed
 work per tile and scale 90% by point count, giving about 127 hours.
-This is an planning assumption based on earlier receipts. The
+This is a planning assumption based on earlier receipts. The
 [100-tile transfer control](#comparison-on-100-dense-tiles) suggests about
 39 hours of downloads, much of which can overlap computation.
 Allowing for incomplete overlap, retries, large mosaics and variation
-in shared-host load gives **roughly 6–8 days** of continuous operation
-from restart. Long pauses and new source errors would extend the estimate.
+in shared-host load gave **roughly 6–8 days** of continuous operation
+from the previous restart. Long pauses and new source errors would extend the estimate.
 MULDOE may still need a corrected source. Recheck after several large
 areas using new receipts and elapsed wall time from this release only.
 
@@ -826,14 +905,15 @@ No raw LiDAR or per-tile results go into Git.
 PAVICS requested about ten cores for sustained work, allowing occasional
 short peaks. The controller restricts every existing thread to a common
 mask of at most ten logical CPUs before loading the queue. Children
-inherit that limit. Rust workers receive two disjoint groups of four
-CPUs within it. Both areas, downloads, GDAL and mosaic work share the
-same mask. Neither prefetch nor mosaic overlap opens another Rust pool.
+inherit that limit. The Rust trial used two groups of four CPUs.
+The current schedule assigns one CPU to each of ten Rust workers.
+Both areas, downloads, GDAL and mosaic work share the same mask. Neither prefetch nor mosaic overlap opens another Rust pool.
 
 Every two seconds the controller samples process CPU times for its own
 user ID, starting with a ten-second warm-up and keeping the last minute.
-At nine cores it admits only one worker. At ten it pauses new work and
-lets running tiles finish. Existing host load, memory and disk checks
+The current controller includes CPU time charged to reaped children.
+At 9.8 cores it reduces admission to at most nine workers. At ten
+it holds new starts and lets running tiles finish. Existing host load, memory and disk checks
 can reduce concurrency further. Short-lived processes between samples
 can be missed, and the affinity limit only covers this job. The
 controller cannot enforce a quota on unrelated notebooks.

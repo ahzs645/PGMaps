@@ -290,8 +290,8 @@
   }
  },
  "compute_budget": {
-  "workers": 2,
-  "threads": 4,
+  "workers": 10,
+  "threads": 1,
   "cpu_ceiling": 10
  },
  "points_trial": {
@@ -301,5 +301,9 @@
    "PGMAPS_CANOPY_BOUNDS": 1
   },
   "results": "a190a2cd06b2807bd9427800192586d01a979711ede0cb5ca2ee4394cec5aa27"
+ },
+ "budget_trial": "950c6390e0c196a86a616a617d52e15650f6b1047c8c4c8f4e150421ea44840e",
+ "deferred_faib": {
+  "47": 98
  }
 }

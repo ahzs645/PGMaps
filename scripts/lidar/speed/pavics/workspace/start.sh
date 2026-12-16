@@ -10,5 +10,5 @@ export PGMAPS_CANOPY_BOUNDS=1
 export PYTHONPATH="$PWD"
 test "${1:-parallel.py}" = parallel.py || exit 2
 entry=parallel.py
-if [ "$entry" = parallel.py ]; then entry="releases/points-ItPbah3t/app/parallel.py"; fi
+if [ "$entry" = parallel.py ]; then entry="releases/budget-gavfs334/app/parallel.py"; fi
 exec /opt/conda/envs/birdy/bin/python -Bu "$entry"

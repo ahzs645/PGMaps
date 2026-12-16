@@ -37,7 +37,7 @@ def check_selection(manifest):
     selected = json.loads(decision.read_bytes())
     if selected["binary"] != manifest["sha256"]["rs_tile"]:
         raise ValueError("Unexpected reader executable")
-    if manifest["release"].startswith(("links-", "ahead-", "range-", "points-")):
+    if manifest["release"].startswith(("links-", "ahead-", "range-", "points-", "budget-")):
         trial = selected["download_trial"]
         if trial["count"] != 85 or trial["transfers"] != selected["transfers"]:
             raise ValueError("Unexpected download trial or transfer limit")
@@ -61,7 +61,7 @@ def check_selection(manifest):
                 "release" if script in ("activate_ahead.py", "validate_release.py") else "benchmark/ahead"
             )
             check(BASE / folder / script, manifest["validation"][script])
-    if manifest["release"].startswith(("ahead-", "range-", "points-")):
+    if manifest["release"].startswith(("ahead-", "range-", "points-", "budget-")):
         trial = selected["ahead_trial"]
         timings = trial["timings"]
         if trial["selected"] not in ("ahead", "confirm") or not all(
@@ -80,7 +80,7 @@ def check_selection(manifest):
                 else dict(WINDOW=12, LEAD_SECONDS=0, MOSAIC_DECODES=0)
             ),
         }
-        if manifest["release"].startswith(("range-", "points-")):
+        if manifest["release"].startswith(("range-", "points-", "budget-")):
             check_range(manifest, selected, expected)
         for filename, flags in expected.items():
             constants = {
@@ -167,11 +167,57 @@ def check_points(manifest, selected):
     return report["builds"]["binaries"][0]
 
 
+def check_budget(manifest, selected):
+    folder = BASE / "benchmark/budget"
+    evidence = manifest["validation"]
+    check(folder / "previous-engine.json", manifest["previous_sha256"])
+    previous = json.loads((folder / "previous-engine.json").read_bytes())
+    for name in ("check_faib.py", "budget_trial.py", "stage_pool.py", "budget-results.json"):
+        check(folder / name, evidence[name])
+    for name in ("checkpoint.py", "activate_release.py", "activate_budget.py"):
+        check(BASE / "release" / name, evidence[name])
+    for name in ("report.py", "make_notebook.py", "start.sh"):
+        check(BASE / "workspace" / name, evidence[name])
+    report = json.loads((folder / "budget-results.json").read_bytes())
+    old, new = report["baseline"], report["candidate"]
+    if (
+        report["previous"] != manifest["previous_sha256"]
+        or report["controller"] != manifest["sha256"]["parallel.py"]
+        or report["binary"] != selected["binary"]
+        or report["replay"] != evidence["replay.json"]
+        or report["reference"] != previous["validation"]["3-both.json"]
+        or report["inputs"] != previous["validation"]["inputs.json"]
+        or (report["identical_tiles"], report["identical_areas"]) != (32, 2)
+        or not all(0 < new[k] < old[k] for k in ("seconds", "tiles_s"))
+        or not 0 < new["account_mean"] <= 10
+        or not 0 < new["peak"] <= 10
+        or not 0 < new["rss"] < 80
+        or selected["compute_budget"] != dict(workers=10, threads=1, cpu_ceiling=10)
+        or selected["budget_trial"] != evidence["budget-results.json"]
+        or selected["deferred_faib"] != {"47": 98}
+        or not evidence["faib.json"]
+        or manifest["rust_sources"] != previous["rust_sources"]
+        or manifest["sha256"] != {**previous["sha256"], "parallel.py": report["controller"]}
+    ):
+        raise ValueError("Unexpected CPU replay, release or FAIB decision")
+    # Recover the exact earlier selection to verify all unchanged Rust and I/O settings.
+    earlier = {k: v for k, v in selected.items() if k not in ("budget_trial", "deferred_faib")}
+    earlier["compute_budget"] = dict(workers=2, threads=4, cpu_ceiling=10)
+    raw = (json.dumps(earlier, indent=1) + "\n").encode()
+    if hashlib.sha256(raw).hexdigest() != previous["validation"]["selection.json"]:
+        raise ValueError("Changed a previously validated setting")
+    return check_points(previous, earlier)
+
+
 def check_range(manifest, selected, expected):
     trial = BASE / "benchmark/range"
-    if manifest["release"].startswith("points-"):
-        binary = check_points(manifest, selected)
-        expected["parallel.py"] = dict(WORKERS=2, THREADS=4, CPU_CEILING=10)
+    if manifest["release"].startswith(("points-", "budget-")):
+        if manifest["release"].startswith("budget-"):
+            binary = check_budget(manifest, selected)
+            expected["parallel.py"] = dict(WORKERS=10, THREADS=1, CPU_CEILING=10)
+        else:
+            binary = check_points(manifest, selected)
+            expected["parallel.py"] = dict(WORKERS=2, THREADS=4, CPU_CEILING=10)
         # The preceding release chose the batch size and HTTP recovery policy.
         check(
             trial / "range-results.json", "98e96862b8317f7c3766c3d2cdbbcdc49e594077ff5f1694a4817fb7ce9e2f0d"
@@ -204,7 +250,7 @@ def check_sources(target=None):
     manifest = json.loads((BASE / "engine.json").read_text())
     hashes = manifest["sha256"]
     if not manifest["release"].startswith(
-        ("points-", "range-", "ahead-", "links-", "axes-", "pipeline-", "dense-")
+        ("budget-", "points-", "range-", "ahead-", "links-", "axes-", "pipeline-", "dense-")
     ):
         raise ValueError("Unrecognized release")
     if "rust_sources" in manifest:

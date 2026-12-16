@@ -189,7 +189,7 @@ class Points(unittest.TestCase):
             self.assertEqual(hashlib.sha256((HERE / name).read_bytes()).hexdigest(), sha)
         self.assertEqual(
             summary["builds"]["controller"],
-            hashlib.sha256((BASE / "app/parallel.py").read_bytes()).hexdigest(),
+            json.loads((BASE / "benchmark/budget/previous-engine.json").read_bytes())["sha256"]["parallel.py"],
         )
         for item in summary["comparisons"]:
             for row in item["samples"]:

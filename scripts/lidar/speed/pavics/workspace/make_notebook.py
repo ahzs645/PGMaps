@@ -9,7 +9,7 @@ book=nb.v4.new_notebook(metadata={'kernelspec':{'display_name':'Python 3 (ipyker
 book.cells=[
 md("""# BCTS canopy height | British Columbia
 
-Use **Run → Run All Cells** to refresh this view. The batch runs separately. Up to two areas share two four-thread Rust workers. The queue can use at most ten logical CPUs, including downloads and mosaic assembly. The rolling estimate covers processes visible under your account. Host CPU is the total for the shared machine. This notebook only reads results. Open [the full register](areas.csv) to look up an operating area ID and its CHM, or [the run guide](README.md) for restart instructions.
+Use **Run → Run All Cells** to refresh this view. The batch runs separately. Two areas can share a pool of ten single-thread Rust workers. The queue can use at most ten logical CPUs, including downloads and mosaic assembly. The rolling estimate covers processes visible under your account. Host CPU is the total for the shared machine. This notebook only reads results. Open [the full register](areas.csv) to look up an operating area ID and its CHM, or [the run guide](README.md) for restart instructions.
 
 The [PGMaps LiDAR inventory](https://pgmaps.ahmadjalil.com/projects/bcts-operating-areas-lidar/) lists point-cloud footprints for 433 of 700 IDs, including two very small overlaps. A footprint can extend beyond the actual returns. Only a verified height inside the boundary counts as a new result. Earlier mosaics can cover multiple IDs."""),
 code("""from pathlib import Path
@@ -39,8 +39,13 @@ print(f"{summary['verified']+summary['previous_ids']} of {summary['candidates']}
 print(f"{summary['verified']} new CHMs verified  |  {summary['no_points_inside']} without cells inside  |  {summary['failures']} failed")
 print(f"{summary['checked_tile_entries']:,} of {summary['planned_tile_entries']:,} tile entries in checked mosaics")
 print(f"{summary['previous_ids']} IDs covered by earlier mosaics  |  {summary['pending']} pending, including active work")
+if summary.get('priority_pending_ids'):
+    print(f"Stuart - Nechako first  |  {len(summary['priority_pending_ids'])} pending including active work")
+for i in summary.get('deferred_faib_ids', []):
+    name = areas.loc[areas.oa_id == i, 'name'].item()
+    print(f"OA-{i:04d} {name} deferred for full FAIB coverage")
 if active and 'areas' in live:
-    print(f"{live['active']} workers busy  |  limit {live['limit']} of {live['capacity']}  |  4 threads per worker  |  {live['fetching']} downloads")
+    print(f"{live['active']} workers busy  |  limit {live['limit']} of {live['capacity']}  |  {live['threads_per_worker']} thread(s) per worker  |  {live['fetching']} downloads")
     if 'account_cores' in live:
         print(f"Estimated account use {live['account_cores']:.2f} cores  |  queue ceiling {live['cpu_ceiling']} logical CPUs")
     print(f"Host CPU {live['cpu']}%  |  job memory {live['rss_GiB']} GiB  |  peak {live['peak_workers']} workers")
@@ -54,12 +59,12 @@ if summary['issues']:
     print(summary['issues'])"""),
 md("""## Progress by business area
 
-The counts refer to map IDs. **No cells** means the surveyed tile entries were processed and no valid canopy height fell inside the operating area. **Unlisted** means the map had no published overlap."""),
+The counts refer to map IDs. **No cells** means the surveyed tile entries were processed and no valid canopy height fell inside the operating area. **FAIB** means all planned sheets have a published canopy product and the area is deferred. **Unlisted** means the map had no published overlap."""),
 code("""labels = {'previous_Drive':'Earlier', 'previous_PAVICS':'Earlier', 'complete':'New CHM',
           'queued':'Waiting', 'ready_to_mosaic':'Waiting', 'active':'Active', 'failed':'Failed',
-          'no_data':'No cells', 'no_listed_point_cloud':'Unlisted'}
+          'deferred_faib':'FAIB', 'no_data':'No cells', 'no_listed_point_cloud':'Unlisted'}
 counts = pd.crosstab(areas.business_area, areas.status.map(labels))
-counts = counts.reindex(columns=['Earlier','New CHM','Active','Waiting','No cells','Failed','Unlisted'], fill_value=0)
+counts = counts.reindex(columns=['Earlier','New CHM','Active','Waiting','FAIB','No cells','Failed','Unlisted'], fill_value=0)
 counts['Total'] = counts.sum(axis=1)
 counts.loc['All areas'] = counts.sum()
 assert counts.at['All areas','Total'] == 700
@@ -73,7 +78,7 @@ if search.strip():
         lambda column: column.str.contains(search.strip(), case=False, regex=False, na=False))
     chosen = areas[matches.any(axis=1) | (areas.oa_id.astype(str) == search.strip())]
 else:
-    chosen = areas[areas.status.isin(['complete','no_data','active','failed','ready_to_mosaic'])]
+    chosen = areas[areas.status.isin(['complete','no_data','deferred_faib','active','failed','ready_to_mosaic'])]
 display(chosen[['oa_id','name','field_team','status','listed_ha','valid_CHM_ha','valid_pct','location']].head(40).set_index('oa_id'))"""),
 md("""## Preview a verified CHM
 

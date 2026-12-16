@@ -18,6 +18,10 @@ def display():
     phase=s['phase'] if running or s['phase'] in ('finished','paused','review failures','repeated errors') else 'stopped since last update'
     print(f"Queue   {phase.upper()}    |    {s['verified']} of {s['planned']} new IDs verified    |    {s['failures']} failed")
     print(f"Map     {s['verified']+s['previous_ids']} of {s['candidates']} IDs with a CHM    |    {s['no_points_inside']} with no cells inside")
+    if s.get('priority_pending_ids'):
+        print(f"First   Stuart - Nechako  |  {len(s['priority_pending_ids'])} pending including active work")
+    for i in s.get('deferred_faib_ids', []):
+        print(f"FAIB    OA-{i:04d} deferred with full published coverage")
     print(f"Tiles   {s['checked_tile_entries']:,} of {s['planned_tile_entries']:,} in checked area mosaics")
     if running and phase not in ('paused', 'finished', 'review failures') and 'areas' in v:
         print()

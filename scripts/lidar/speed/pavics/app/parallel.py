@@ -13,12 +13,17 @@ specs={a['id']:a for a in queue}
 assert not prior.keys() & specs.keys() and len(prior)==48 and len(specs)==385
 assert prior.keys() | specs.keys()=={i for i,r in records.items() if r['surveys']}
 assert sum(a['tiles'] for a in queue)==30209 and __debug__
+# TSN covers the DJA and DVA field teams of Stuart - Nechako.
+PRIORITY_BUSINESS = 'TSN'
+deferred=set()
 finished={};problems={};match={};workroot=R/'scratch'
 def snapshot(phase,active=()):
     counts=Counter(j['state'] for j in finished.values())
     summary=dict(phase=phase,updated_utc=now(),pid=os.getpid(),previous_ids=len(prior),previous_mosaics=29,
         no_published_overlap=267,candidates=433,planned=len(queue),verified=counts['complete'],no_points_inside=counts['no_data'],
-        failures=len(problems),pending=len(queue)-len(finished)-len(problems),planned_tile_entries=30209,
+        failures=len(problems),pending=len(queue)-len(finished)-len(problems)-len(deferred),
+        deferred_faib_ids=sorted(deferred),planned_tile_entries=30209,
+        priority_business=PRIORITY_BUSINESS,priority_pending_ids=[i for i in remaining(True) if i not in problems],
         checked_tile_entries=sum(j['spec']['tiles'] for j in finished.values()),active=active[0] if active else None,active_ids=list(active),
         issues=problems,most_recent=[(i,j['spec']['name'],j['state'],j['verification']['inside_valid_ha']) for i,j in list(finished.items())[-8:]])
     save(R/'summary.json',summary)
@@ -32,6 +37,7 @@ def snapshot(phase,active=()):
             elif i in finished:
                 j=finished[i];status=j['state'];v=j['verification'];ha=v['inside_valid_ha'];pct=v['percent'];loc=str((dest(i)/'chm.tif').relative_to(R))
             elif i in problems:status='failed';err=problems[i]
+            elif i in deferred:status='deferred_faib'
             elif i in active:status='active'
             elif i in (427,469) and (dest(i)/'restored.json').exists():status='ready_to_mosaic'
             w.writerow([i,r['business_area'],r['field_team'],r['name'],r['area_ha'],r['pointcloud_ha'],status,n,ha,pct,loc,err])
@@ -80,10 +86,35 @@ def area(i,shapes,cap,build):
     if work.exists(): shutil.rmtree(work,ignore_errors=True)
     return j,d,by
 
-# One budget shared by both areas. Rust uses eight CPUs. The two remaining
-# CPUs cover brief bursts of downloads, GDAL and controller work.
-WORKERS = 2
-THREADS = 4
+def faib_deferrals(manifest):
+    """Only defer whole untouched plans with verified FAIB canopy listings."""
+    evidence = APP.parent / 'faib.json'
+    if (R / 'INCLUDE_FAIB').exists() or not evidence.is_file():
+        return set()
+    if sha(evidence) != manifest['validation'].get('faib.json'):
+        log('Ignoring unverified FAIB evidence')
+        return set()
+    result = set()
+    for key, record in read(evidence)['areas'].items():
+        i = int(key)
+        if i not in specs or i in finished or dest(i).exists():
+            continue
+        if (record['name'] != specs[i]['name']
+                or sha(R / 'plans' / f'{i}.json') != record['plan_sha256']):
+            continue
+        sheets = [t['sheet'] for t in plan(i)['tiles']]
+        products = record['products']
+        if (sheets and len(sheets) == len(products) == specs[i]['tiles']
+                and set(sheets) == set(products)
+                and all(p['bytes'] > 0 and '_bem_chm_' in p['member']
+                        and p['member'].lower().endswith('.tif') for p in products.values())):
+            result.add(i)
+    return result
+
+
+# Both areas share one set of CPUs, including downloads and GDAL.
+WORKERS = 10
+THREADS = 1
 CPU_CEILING = 10
 
 
@@ -152,8 +183,8 @@ class BudgetedCapacity(Capacity):
         if clock - start >= 10:
             self.account_cores = (self.seconds - initial) / (clock - start)
         with self.lock:
-            if self.account_cores >= 9:
-                self.limit = 1
+            if self.account_cores >= 9.8:
+                self.limit = min(self.limit, WORKERS - 1)
                 self.low = 0
             if self.account_cores >= CPU_CEILING:
                 self.hold = True
@@ -161,13 +192,49 @@ class BudgetedCapacity(Capacity):
 
     def sample(self):
         super().sample()
-        times = {}
+        # Include CPU charged to exited Rust children. Retry a sample if a
+        # child was reaped while enumerating processes to avoid counting it twice.
+        parent = psutil.Process()
+        for _ in range(3):
+            before = parent.cpu_times()
+            children = {}
+            for child in parent.children():
+                try:
+                    used = child.cpu_times()
+                    children[child.pid] = used.user + used.system
+                except psutil.NoSuchProcess:
+                    pass
+            after = parent.cpu_times()
+            if before[2:4] == after[2:4]:
+                break
+        else:
+            return
+        times = {'queue': sum(after[:4]) + sum(children.values())}
         for p in psutil.process_iter(['pid', 'create_time', 'uids', 'cpu_times']):
+            if p.pid == parent.pid or p.pid in children:
+                continue
             info = p.info
             if info['uids'] and info['uids'].real == os.getuid() and info['cpu_times']:
                 used = info['cpu_times']
                 times[(info['pid'], info['create_time'])] = used.user + used.system
         self.observe_account(time.monotonic(), times)
+
+
+def remaining(priority):
+    return [i for i, spec in specs.items()
+            if (spec['business'] == PRIORITY_BUSINESS) == priority
+            and i not in finished and i not in deferred]
+
+
+def area_passes():
+    # Finish both attempts in the priority group before opening other areas.
+    # Rebuild the list after each pass so verified complete and no_data both drop out.
+    for priority in (True, False):
+        for attempt in range(2):
+            pending = remaining(priority)
+            if not pending:
+                break
+            yield attempt, pending
 
 
 def batch(shapes,slots,build):
@@ -194,8 +261,7 @@ def batch(shapes,slots,build):
                   areas={a['id']:[a['made'],a['total'],a['workers'],a['phase']] for a in data['areas']})
     try:
         with cf.ThreadPoolExecutor(MAX_AREAS,thread_name_prefix='area') as coordinators:
-            for attempt in range(2):
-                pending=[i for i in specs if i not in finished]
+            for attempt, pending in area_passes():
                 while pending or running:
                     clock=time.monotonic()
                     if clock-sampled>=2:
@@ -246,7 +312,7 @@ def batch(shapes,slots,build):
                             event(j['state'],id=i,seconds=j['seconds'],ha=j['verification']['inside_valid_ha'])
                             log(j['state'],i,j['verification'])
                     if complete: publish('draining' if stop else 'processing')
-                if stop or not problems: break
+                if stop: break
     finally:
         cap.close()
     tick()
@@ -282,6 +348,13 @@ def main():
             j=read(f)
             if j['spec']==specs[i] and j['plan_sha256']==sha(R/'plans'/f'{i}.json') and z.stat().st_size==j['bytes'] and sha(z)==j['sha256']:
                 finished[i]=j;register(d,metadata(plan(i)['tiles']))
+    deferred.update(faib_deferrals(manifest))
+    # A saved failure stays visible until that area's next attempt starts.
+    if (R / 'summary.json').is_file():
+        for key, issue in read(R / 'summary.json').get('issues', {}).items():
+            i = int(key)
+            if i in specs and i not in finished and i not in deferred:
+                problems[i] = issue
     snapshot('checking boundaries')
     log('resumed',len(finished),'verified area records, worker groups',slots)
     batch(polygons(),slots,build)

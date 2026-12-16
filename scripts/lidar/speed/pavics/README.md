@@ -18,23 +18,40 @@ for the earlier reader and scheduling tests.
 ## Current CPU budget
 
 Start the queue only with the current `sh start.sh` from the workspace root.
-Both operating areas share **two Rust workers with four threads each**.
-The Linux controller limits its threads and descendants to ten logical
-CPUs in total, including downloads and mosaics. Eight are available for
-Rust work. The other two leave room for brief bursts. The limit applies
-even on an otherwise idle host.
+Two operating areas can share up to **ten single-thread Rust workers**.
+All Rust jobs, downloads, Python threads and GDAL work share one affinity
+mask of ten logical CPUs. The queue can use fewer when the network,
+tile dependencies, host load, memory or disk space limit throughput.
+Earlier 40–56 thread schedules are historical. Do not launch those
+controllers or replay those schedules on shared PAVICS.
 
-The scheduler also estimates CPU use across processes visible under the
-same user ID. It reduces admissions to one worker at nine cores and holds
-new starts at ten. The estimate uses up to 60 seconds of CPU time samples
-and can miss short-lived processes. It cannot limit unrelated notebooks.
-Watch `account_cores` and `cpu_ceiling` in `live.json`. The separate `cpu`
-field measures host utilization in percent. The existing host, memory
-and storage checks still apply.
+Watch `account_cores` and `cpu_ceiling` in `live.json`. The separate
+`cpu` field measures the shared host in percent. The rolling account
+estimate uses CPU seconds over up to 60 seconds. It includes time charged
+to finished children and samples other visible processes of the same UID.
+At 9.8 cores the controller limits new admissions to nine workers or the
+lower host limit. At ten it holds new starts and lets running jobs finish.
+The affinity mask applies to the queue. Unrelated jobs can still consume CPU.
 
-Use the [129-tile comparison](#reproduce-the-rust-parsing-and-canopy-comparison)
-for the current release. Previous 40–56 thread schedules are historical.
-Do not launch older controllers or replay those schedules on shared PAVICS.
+## Scheduling and temporary exclusions
+
+- The controller reads the original queue in two groups. `TSN` (Stuart -
+  Nechako, DJA and DVA) runs first, including one retry pass. Prefetch
+  stays within each group. Both groups keep their existing order. See
+  `summary.json` for `priority_pending_ids`, `deferred_faib_ids` and
+  `issues`. Saved failures stay visible until their turn to retry.
+- A matching `run.json` and verified CHM hash restore both `complete`
+  and `no_data`. A no-data area has no valid cell inside the boundary.
+  Its tile entries count toward processing and its ID stays out of
+  the usable CHM total.
+- Only untouched plans with full matching FAIB product listings can be
+  deferred. The controller checks the evidence hash, area name, plan
+  hash, all sheet IDs and all product records, including buffer sheets.
+  Missing evidence or a changed plan leaves the area eligible. To
+  process deferred areas, create an empty `INCLUDE_FAIB` file at the
+  queue root before the next controlled restart. Remove the marker
+  before a later restart to enable deferrals again. No plan changes
+  or mixing of different canopy products are needed.
 
 ## Check the mirror
 
@@ -48,6 +65,7 @@ python3 -B test_release.py
 python3 -B benchmark/smt/test_smt.py
 python3 -B benchmark/range/test_range.py
 python3 -B benchmark/points/test_points.py
+python3 -B benchmark/budget/test_budget.py
 ```
 
 The first command checks the Linux release manifest against the Python sources,
@@ -57,7 +75,8 @@ SHA-256. The second checks the worker limits and release decisions without
 contacting PAVICS. The third checks the CPU comparison, including the
 recorded measurements and script hashes. The fourth checks the recovery
 and decoder trials, including a local interrupted transfer. The fifth
-checks the new timing and byte comparison gates. For a source-only
+checks the Rust timing and byte comparison gates. The sixth checks
+priority, retries, FAIB decisions and replay acceptance. For a source-only
 copy in a new folder, pass
 `--stage /path/to/new-folder` to `check_sources.py`. Keep that copy outside
 a running workspace.
@@ -82,6 +101,46 @@ plans, prior product references and receipts. A code export alone cannot
 restart this queue. Keep those inputs, results and temporary LAZ files out
 of Git. Rebuilding a Linux executable can change its hash, even when source
 files match. A new executable needs its own validation and manifest.
+
+## Reproduce the constrained worker comparison
+
+[Aggregate measurements](benchmark/budget/budget-results.json) compare
+the last cached block of the [Rust trial](#reproduce-the-rust-parsing-and-canopy-comparison)
+with a new replay on the same 32 files. The earlier manifest is
+[archived here](benchmark/budget/previous-engine.json). Keep all tile-level
+data and the FAIB evidence on PAVICS.
+
+1. From the workspace root, use a new private directory under `releases/`
+   and put its basename without a newline in `PAUSE`. Use the Birdy Python
+   environment, the same thread and Rust exports as `workspace/start.sh`
+   and `PYTHONPATH` covering the new directory and workspace root. Staging
+   requires the verified `points-ItPbah3t` baseline, the previous trial
+   files and at least 700 GB free. The archived comparison targets that
+   baseline and will refuse a different production manifest.
+2. Copy `benchmark/budget/{check_faib,stage_pool,budget_trial}.py`,
+   `release/{checkpoint,activate_budget}.py`, `workspace/{report,make_notebook}.py`
+   and the new `app/parallel.py` as `candidate.py` to the new directory.
+   Run `check_faib.py --index PATH` with pyshp on the pinned
+   [FAIB distribution index](https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution/FAIB_LIDAR_FOREST_INFORMATION_PRODUCT_INDEX.zip)
+   and save stdout without its trailing newline as `completed.json` there.
+   Run `check_faib.py --audit` from the workspace root. The hash in the
+   activation script pins the reviewed evidence. Review new inventory
+   versions or different candidate sets before changing the pin.
+3. Run `budget_trial.py --prepare` once. It copies the verified release,
+   changes the controller and adjusts the replay's thread-count assertion.
+   Run `stage_pool.py` to wait for idle transfers and validate the 32 LAZ
+   files by SHA-256. Run `budget_trial.py --after` to wait for a paused
+   queue and verified inputs. It acquires the queue lock and writes to
+   temporary directories. Both timings must improve, hashes must match,
+   and observed resource use must pass the checks in `budget_trial.py`.
+4. Review the results. Run `activate_budget.py --checkpoint` and
+   `activate_budget.py --apply` in separate processes. Activation checks the
+   staged files, receipts, expected issues and priority set, removes the
+   verified raw replay cache, then switches the launcher under the lock.
+   The previous files remain under `previous/`. Follow the
+   [restart instructions](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#check-progress-or-resume).
+   Back up the status notebook and its generator before refreshing an
+   unchanged template. Keep any manual notebook edits.
 
 ## Check synthetic tiles locally
 
