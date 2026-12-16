@@ -4,7 +4,7 @@ import type { FloodBasinCollection } from '../floodData'
 import { bcerReadAtom, bcerWellsAtom } from './bcer'
 import { floodModeAtom, floodReadAtom, floodShownAtom } from './flood'
 import { miscTabAtom, pgDataReadsAtom, type PgDataReads } from './reads'
-import { transitRoutesAtom } from './transit'
+import { transitAssignmentsAtom, transitRoutesAtom } from './transit'
 
 const basins: FloodBasinCollection = { type: 'FeatureCollection', features: [] }
 
@@ -198,4 +198,20 @@ describe('the transit routes read', () => {
     })
     await expect(settledValue(registry, transitRoutesAtom)).rejects.toThrow('Failed to fetch transit routes: 404')
   })
+})
+
+it('loads stop assignments independently through the data files service', async () => {
+  const feed = { type: 'FeatureCollection', features: [] }
+  const asked: string[] = []
+  const registry = testRegistry({
+    dataFiles: {
+      json: async <T>(path: string, signal?: AbortSignal) => {
+        asked.push(path)
+        expect(signal?.aborted).toBe(false)
+        return feed as T
+      },
+    },
+  })
+  expect(await settledValue(registry, transitAssignmentsAtom)).toBe(feed)
+  expect(asked).toEqual(['/data/walkability/source/data/supplemental/bc_transit_pg_stops.geojson'])
 })

@@ -1,3 +1,4 @@
+import { transitCamera } from '../maps/TransitLayers'
 import { cityView } from '@/lib/mapApps/controls'
 import { ornamentsRespectSafeArea } from './theme'
 import { mapControlInset } from './MapChrome'
@@ -96,6 +97,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const lastCamera = useRef<Pick<ViewState, 'center' | 'zoom' | 'bearing' | 'pitch'> | undefined>(undefined)
   const fitted = useRef(!props.workspace.offline && props.workspace.inField)
   const scale = useRef<MapScaleHandle>(null)
+  const [transitView] = useState(() => transitCamera(props.workspace.offline?.camera.z ?? cityView.z))
   const [styleRevision, setStyleRevision] = useState(0)
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
@@ -228,11 +230,15 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         if (props.workspace.framing) props.workspace.setFrameMoving(true)
         if (nativeEvent.userInteraction) props.workspace.onMapInteraction()
       }}
-      onRegionIsChanging={({ nativeEvent }) => scale.current?.update(nativeEvent.pitch, true)}
+      onRegionIsChanging={({ nativeEvent }) => {
+        scale.current?.update(nativeEvent.pitch, true)
+        transitView.update(nativeEvent.zoom)
+      }}
       onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
       onRegionDidChange={({ nativeEvent: v }) => {
         lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
         scale.current?.update(v.pitch)
+        transitView.update(v.zoom)
         props.workspace.onCamera(
           { lng: v.center[0], lat: v.center[1], z: v.zoom },
           v.userInteraction ? v.bounds : undefined,
@@ -259,6 +265,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         }
       />
       <MapLayers
+        transitView={transitView}
         counts={counts}
         styleRevision={styleRevision}
         workspace={props.workspace}

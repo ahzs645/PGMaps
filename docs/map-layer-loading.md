@@ -195,6 +195,21 @@ Rules for a run:
 
 ## What was measured
 
+### PG Data transit
+
+`scripts/map-loading/setups/pgdata-transit.mjs` zooms from 11.75 to 15.3 at Downtown, pans
+along Patricia and zooms out. Chromium with SwiftShader checked MapLibre route layers on
+`87d2271` and sampled the transparent route canvas on each render in the updated browser app.
+
+| Browser view | Frames sampled | Missing layers | New transit reads during movement |
+| --- | ---: | ---: | ---: |
+| Previous, 1400 × 900 | 43 | 0 | 0 |
+| Updated, 1400 × 900 | 58 | 0 | 0 |
+| Updated, 390 × 844 | 192 | 0 | 0 |
+
+The updated canvas stayed painted through all three gestures. Initial transit reads went from
+three to four for the extra stop assignments. These measurements exclude native app rendering.
+
 ### Field online streets, 15 December 2026
 
 Run the frozen Explorer with `scripts/map-loading/setups/field-streets.mjs` at

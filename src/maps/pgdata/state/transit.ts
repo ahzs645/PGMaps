@@ -7,7 +7,8 @@
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import { toolRuntime } from '@/lib/state/runtime'
-import { Fetch } from '@/lib/state/services'
+import { DataFiles, Fetch } from '@/lib/state/services'
+import { TRANSIT_ASSIGNMENTS_PATH, type StopFeed } from '../transit/network'
 import { failureMessage, pgDataReadsAtom } from './reads'
 
 export interface RouteFeatureProperties {
@@ -43,3 +44,16 @@ export const transitRoutesAtom = toolRuntime
     })
   })
   .pipe(Atom.withLabel('pgdata:transit-routes'))
+
+// A missing schedule still leaves the city stop inventory and route lines usable.
+export const transitAssignmentsAtom = toolRuntime
+  .atom(() =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: (signal) => files.json<StopFeed>(TRANSIT_ASSIGNMENTS_PATH, signal),
+        catch: failureMessage('Unable to load transit stop assignments'),
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('pgdata:transit-assignments'))

@@ -71,14 +71,15 @@ export const DATASETS = {
     fields: ['category', 'date', 'community', 'latitude', 'longitude'],
   },
   transit: {
-    title: 'Transit routes and service geometry',
-    description: 'Prince George transit route segments and related GTFS-derived service geometry.',
+    title: 'Prince George transit routes and stops',
+    description:
+      'The map combines scheduled BC Transit routes and stop assignments with City of Prince George stop amenities. The download contains route shapes, including regional services.',
     source: 'BC Transit GTFS / City of Prince George',
     coverage: 'Prince George transit service area',
     license: 'Open transit data',
     formats: ['GeoJSON', 'GTFS-derived'],
-    downloadUrl: '/data/transit/prince_george_gtfs_route_segments.geojson',
-    fields: ['route_id', 'route_short_name', 'route_long_name', 'geometry'],
+    downloadUrl: '/data/transit/prince_george_gtfs_routes.geojson',
+    fields: ['routeId', 'routeShortName', 'routeLongName', 'shapeId', 'geometry'],
   },
   icbc: {
     title: 'ICBC reported crash locations',

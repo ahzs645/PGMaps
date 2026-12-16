@@ -1,3 +1,5 @@
+import { GUIDE, byId } from '../../maps/pgdata/transit/network'
+
 export type StopCategory = 'shelter' | 'accessible' | 'other'
 
 export function stopCategory(stop: { hasShelter: boolean; accessible: boolean }): StopCategory {
@@ -6,45 +8,7 @@ export function stopCategory(stop: { hasShelter: boolean; accessible: boolean })
   return 'other'
 }
 
-const ROUTE_PALETTE: Record<string, string> = {
-  '1': '#005A9C',
-  '5': '#F7931D',
-  '10': '#7AC143',
-  '11': '#F48BB8',
-  '12': '#4B1A78',
-  '15': '#EC008C',
-  '16': '#22B8B0',
-  '19': '#B77BB4',
-  '46': '#8A1238',
-  '47': '#00A64F',
-  '55': '#13A8D8',
-  '88': '#FFC20E',
-  '89': '#0073AE',
-  '91': '#A13A9D',
-  '96': '#A7C539',
-  '97': '#4F7F2A',
-  '161': '#00843D',
-}
-
-const ROUTE_ORDER = [
-  '1',
-  '11',
-  '10',
-  '5',
-  '55',
-  '12',
-  '15',
-  '16',
-  '19',
-  '46',
-  '47',
-  '88',
-  '89',
-  '91',
-  '96',
-  '97',
-  '161',
-]
+const ROUTE_ORDER = GUIDE.map(({ id }) => id)
 export const DISPLAYED_ROUTES = new Set(ROUTE_ORDER)
 
 export function routeSortValue(routeShortName: string): number {
@@ -55,7 +19,7 @@ export function routeSortValue(routeShortName: string): number {
 }
 
 export function routeColor(routeShortName: string, fallback: string): string {
-  return ROUTE_PALETTE[routeShortName] ?? fallback
+  return byId.get(routeShortName)?.color ?? fallback
 }
 
 export const transitStops = {

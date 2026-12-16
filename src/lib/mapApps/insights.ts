@@ -37,6 +37,11 @@ export type ToolData = {
   community?: { label: string; cuts: number[]; value: number }
   stop?: string
   route?: string
+  // Scheduled IDs are used by Departures. Keep display numbers and bay
+  // assignments separately so an offline map can rebuild the diagram.
+  routeShortName?: string
+  stopRoutes?: string[]
+  exchange?: string
   story?: string
   guide?: {
     file: string
