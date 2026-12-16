@@ -1,0 +1,854 @@
+diff --git a/overlay/pgmaps/README.md b/overlay/pgmaps/README.md
+index aa38f4b..3e90a4a 100644
+--- a/overlay/pgmaps/README.md
++++ b/overlay/pgmaps/README.md
+@@ -168,3 +168,15 @@ Chromium available to exercise a BC worker. The test uses a local example
+ scene, checks motion and restoration at an odd viewport size and verifies
+ tile addition, retry, eviction and growth past the original buffer sizes.
+ Set `CHROMIUM` to override the default `/usr/bin/chromium` executable.
++
++### Survey overlays
++
++Workers advertising `ground-cover-v1` accept a boolean `scene.generatedGroundCover`. False omits generated ground plants, fine understory and grass, preserving inventory stems, reported debris and treatments. It defaults to true for simulations and false for a scene with a survey ID. Survey scenes preserve supplied stem elevations.
++
++With `lidar-returns-v1`, provide `scene.survey` with a unique `id` for the site, origin and acquisition, plus source and date metadata. After the scene, send a `pgmaps-lidar` message with the matching `surveyId` and `positions`, a Float32Array of up to one million east, north, absolute elevation triples in metres. An empty array clears the overlay. Each scene replacement drops the prior overlay. Camera updates reuse the GPU buffer. The cyan points read the current reverse-Z depth at the active resolution after temporal filtering. The overlay never contributes to forest counts or lighting.
++
++### Regional TreeGen models
++
++A scene with `treegenRevision` requires the same revision in `manifest.treegen.revision`. For these scenes the supplied species keys select exact regional slots, including Engelmann spruce. A standing death uses the existing `snag` slot. Species selection, mortality and survey matching take place in PGMaps before packing. Worker statistics report the loaded TreeGen revision and the number of standing snags in the detailed scene.
++
++With `crown-profiles-v1`, an optional `scene.trees.profiles` Float32Array holds 32 ratios per stem. Eight radii run from east through NE and north, followed by three sets of eight branch factors for the lower, middle and upper crown. A zero row requests standard geometry. Near meshes apply these factors in world coordinates after yaw. Distant impostors and shadows use the supplied equivalent width. The seven standard scene fields remain unchanged.
+diff --git a/overlay/pgmaps/pgmaps-engine.js b/overlay/pgmaps/pgmaps-engine.js
+index 8d3e8f9..25955c2 100644
+--- a/overlay/pgmaps/pgmaps-engine.js
++++ b/overlay/pgmaps/pgmaps-engine.js
+@@ -1,9 +1,9 @@
+ import init, { Harness, take_errors, unbrotli } from './pkg/si_web_harness.js'
+-import { applyTileUpdates, encodeInstanceUpdate, encodeForest, lightFor, prepareScene } from './scene.mjs'
++import { applyTileUpdates, encodeInstanceUpdate, encodeForest, lightFor, prepareScene, surveyPositions } from './scene.mjs'
+
+ const ENGINE = 'smartimposter'
+ const CAPABILITIES = ['forest-light-v1', 'packed-arrays', 'packed-arrays-v2', 'stand-components-v1', 'stand-fields-v1',
+-  'live-tree-tiles-v1', 'tree-tile-route-v1', 'viewing-gap-v1', 'render-options-v1', 'bc-species-v1']
++  'live-tree-tiles-v1', 'tree-tile-route-v1', 'viewing-gap-v1', 'render-options-v1', 'bc-species-v1', 'lidar-returns-v1', 'crown-profiles-v1', 'ground-cover-v1']
+ const TECHNIQUE = 'forest'
+ const MAX_PIXELS = 1_300_000
+ const options = new URL(import.meta.url).searchParams
+@@ -91,6 +91,7 @@ async function loadAssets(harness) {
+ }
+
+ let canvas, viewport, harness, assetPromise
++let positions, appliedPositions
+ let requestedScene, scene, camera, environment, appliedEnvironment
+ let asset, bufferedForest, frameShape, pendingTiles, tiles = new Map()
+ let revision = 0, renderedRevision = -1, samples = 0, lastFrameAt = -Infinity, lastStatsAt = 0
+@@ -150,6 +151,7 @@ async function draw(now) {
+     if (resize || newScene) harness.set_motion(false)
+     if (newScene) {
+       clearance = null
++      if (requestedScene.treegenRevision && requestedScene.treegenRevision !== asset.treegen?.revision) throw new Error('TreeGen asset revision mismatch')
+       trace('prepare scene', { generation: requestedScene.liveTreeTiles?.generation })
+       scene = prepareScene(requestedScene, asset.variants)
+       tiles = new Map()
+@@ -183,6 +185,10 @@ async function draw(now) {
+         }
+       }
+     }
++    if (newScene || positions !== appliedPositions) {
++      harness.set_lidar(positions ?? new Float32Array())
++      appliedPositions = positions
++    }
+     if (resize) {
+       canvas.width = shape.width
+       canvas.height = shape.height
+@@ -226,6 +232,7 @@ async function draw(now) {
+     harness.set_viewing_gap(gap?.bearingDegrees ?? 0, gap?.halfAngleDegrees ?? 0, gap?.lengthMeters ?? 0)
+     const [east, north, height] = lens.position
+     const started = performance.now()
++    harness.set_lidar_size((lens.lidarDiameter ?? 2.4) * shape.width / shape.cssWidth)
+     harness.frame(east, height, -north, lens.bearingDegrees, clamp(lens.pitchDegrees, -89.99, 89.99))
+     await harness.work_done()
+     // Drain timestamp results even when the consumer does not need a stats message this frame.
+@@ -246,12 +253,14 @@ async function draw(now) {
+       })
+     }
+     frameShape = shape
+-    if (newScene) send('pgmaps-engine-ready', { generation: scene.scene.liveTreeTiles?.generation, version: asset.version })
++    if (newScene) send('pgmaps-engine-ready', { requestId: scene.scene.requestId, generation: scene.scene.liveTreeTiles?.generation, version: asset.version })
+     for (const batch of batches) send('pgmaps-tree-tiles-applied', { generation: batch.generation, error: batchError })
+     if (newScene || batches.length || samples === SETTLE_SAMPLES || now - lastStatsAt >= 850) {
+       const stats = JSON.parse(harness.stats())
+       send('pgmaps-engine-stats', {
+-        drawn: stats['instances marched'], total: bufferedForest.count, detailed: bufferedForest.detailed,
++        requestId: scene.scene.requestId, lidarCount: (appliedPositions?.length ?? 0) / 3, grass: bufferedForest.grass,
++        surveyId: scene.scene.survey?.id,
++        drawn: stats['instances marched'], treegenRevision: asset.treegen?.revision, profiles: bufferedForest.profiles, snags: bufferedForest.snags, total: bufferedForest.count, detailed: bufferedForest.detailed,
+         marchCandidates: stats['march candidates'],
+         residentUpdates: stats['resident forest updates'],
+         treeTiles: { count: tiles.size }, meshes: stats['mesh plants'], march: stats['instances marched'],
+@@ -287,13 +296,20 @@ async function receive(data) {
+       break
+     case 'pgmaps-scene':
+       resetMotion()
++      positions = undefined
+       requestedScene = data.scene
+       camera = requestedScene?.camera
+       pendingTiles = null
+       break
++    case 'pgmaps-lidar': {
++      const next = surveyPositions(requestedScene, data)
++      if (!next) return
++      positions = next
++      break
++    }
+     case 'pgmaps-camera':
+       if (samePose(camera, data)) {
+-        if (camera.verticalFovDegrees === data.verticalFovDegrees &&
++        if (camera.lidarDiameter === data.lidarDiameter && camera.verticalFovDegrees === data.verticalFovDegrees &&
+           camera.projection?.aspectRatio === data.projection?.aspectRatio &&
+           camera.viewingGap?.bearingDegrees === data.viewingGap?.bearingDegrees &&
+           camera.viewingGap?.halfAngleDegrees === data.viewingGap?.halfAngleDegrees &&
+diff --git a/overlay/pgmaps/scene.mjs b/overlay/pgmaps/scene.mjs
+index 8f760f9..22bdc9f 100644
+--- a/overlay/pgmaps/scene.mjs
++++ b/overlay/pgmaps/scene.mjs
+@@ -352,23 +352,30 @@ function applyBurnState(stem, mask, byName) {
+   }
+ }
+
+-function treesOf(table, byName, origin, terrain, mask) {
++function treesOf(table, byName, origin, terrain, mask, preserveZ = false, regional = false) {
+   const { fields, species } = table
+   const data = numbers(table.data)
+   if (!Array.isArray(fields) || FIELDS.some((name, i) => fields[i] !== name) || data.length % fields.length !== 0) {
+     throw new Error('SmartImposter could not read the scene’s tree records.')
+   }
++  const profiles = table.profiles
++  if (profiles && (!(profiles instanceof Float32Array) || profiles.length !== data.length / fields.length * 32
++      || profiles.some(x => !finite(x) || x < 0 || x > 6))) throw new Error('Invalid tree crown profiles.')
+   const formIndex = fields.indexOf('form')
+   const stems = []
+   for (let o = 0; o < data.length; o += fields.length) {
+     const [x, y, z, speciesId, height, width, tone] = [data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], data[o + 5], data[o + 6]]
+     const selector = hash(Math.round(x), Math.round(y), 0x71a3)
+-    const variant = speciesDrawing(byName, species[speciesId], formIndex < 0 ? 0 : data[o + formIndex], selector)
++    const variant = speciesDrawing(byName, species[speciesId], formIndex < 0 ? 0 : data[o + formIndex], regional ? 0 : selector)
+     if (!variant || ![x, y, z, height, width].every(finite) || height <= 0 || width <= 0) continue
+     const ground = terrain.coverage(x, y)
+     // Keep the supplied elevation where the receiving DEM has no post.
+-    const stem = { x, y, z: finite(ground) ? ground : z, height, width, tone, variant, yaw: treeYaw(x, y, origin) }
++    const stem = { x, y, z: !preserveZ && finite(ground) ? ground : z, height, width, tone, variant, yaw: treeYaw(x, y, origin) }
+     const resolved = mask ? applyBurnState(stem, mask, byName) : stem
++    if (resolved && profiles && resolved.variant.id !== 'snag') {
++      const base = o / fields.length * 32
++      if (profiles[base]) resolved.profile = profiles.subarray(base, base + 32)
++    }
+     if (resolved) stems.push(resolved)
+   }
+   return stems
+@@ -635,7 +642,7 @@ function grassCarpet(scene, terrain, mask, byName, region) {
+   if (!model) return []
+   const { half } = terrain
+   const route = scene.liveTreeTiles?.route ?? []
+-  const [cx, cy] = scene.camera?.position ?? [0, 0]
++  const [cx, cy] = scene.survey?.id ? [0, 0] : scene.camera?.position ?? [0, 0]
+   const toRoute = routeDistance(route, GRASS_FAR_METRES)
+   const distance = route.length >= 2 ? toRoute : (x, y) => Math.hypot(x - cx, y - cy)
+   const segments = route.length >= 2 ? route.slice(1).map((end, i) => [route[i], end]) : [[[cx, cy], [cx, cy]]]
+@@ -789,7 +796,7 @@ function groundLayer(scene, terrain, mask, byName, region, infill, budget) {
+   if ((!hasGroundModels && !wood) || budget <= 0) return []
+
+   const { half } = terrain
+-  const [cx, cy] = scene.camera?.position ?? [0, 0]
++  const [cx, cy] = scene.survey?.id ? [0, 0] : scene.camera?.position ?? [0, 0]
+   const reach = infill ? UNDERSTORY_RADIUS_METRES : GROUND_RADIUS_METRES
+   const xOrigin = scene.origin.lng * METRES_PER_DEGREE * Math.cos(scene.origin.lat * Math.PI / 180)
+   const yOrigin = scene.origin.lat * METRES_PER_DEGREE
+@@ -975,6 +982,17 @@ function groundLayer(scene, terrain, mask, byName, region, infill, budget) {
+   return plants
+ }
+
++// A scene change invalidates every previous overlay. A delayed transfer from
++// another date must never be displayed with the new inventory.
++export function surveyPositions(scene, message) {
++  if (!scene?.survey?.id || message.surveyId !== scene.survey.id) return null
++  const { positions } = message
++  if (!(positions instanceof Float32Array) || positions.length % 3 || positions.length > 3_000_000) {
++    throw new Error('Expected up to one million measured XYZ triples.')
++  }
++  return positions
++}
++
+ export function prepareScene(scene, variants) {
+   if (scene?.format !== 'pgmaps-forest-scene' || scene.version !== 1 || !scene.origin || !scene.terrain || !scene.trees) {
+     throw new Error('Select a PGMaps forest scene (version 1).')
+@@ -984,21 +1002,23 @@ export function prepareScene(scene, variants) {
+   const region = regionOf(scene, grids)
+   const mask = maskOf(scene, grids, terrain.half, region)
+   const byName = new Map(variants.map((variant, index) => [variant.id, { ...variant, index }]))
+-  const detailed = treesOf(scene.trees, byName, scene.origin, terrain, mask)
++  const preserveZ = Boolean(scene.survey?.id)
++  const cover = scene.generatedGroundCover ?? !preserveZ
++  const detailed = treesOf(scene.trees, byName, scene.origin, terrain, mask, preserveZ, scene.treegenRevision)
+   const coarse = coarseForest(scene, grids, terrain, mask, byName)
+-  const ground = groundLayer(scene, terrain, mask, byName, region, false, MAX_GROUND_PLANTS)
++  const ground = cover ? groundLayer(scene, terrain, mask, byName, region, false, MAX_GROUND_PLANTS) : []
+   const props = [
+     ...debrisOf(scene.debris, byName, scene.origin, terrain),
+     ...treatedOf(scene.treated, byName, scene.origin, terrain),
+     ...ground,
+   ]
+   // Keep fine understory optional. A late streamed tile always takes priority.
+-  const understory = groundLayer(scene, terrain, mask, byName, region, true, MAX_GROUND_PLANTS - ground.length)
+-  const grass = grassCarpet(scene, terrain, mask, byName, region)
++  const understory = cover ? groundLayer(scene, terrain, mask, byName, region, true, MAX_GROUND_PLANTS - ground.length) : []
++  const grass = cover ? grassCarpet(scene, terrain, mask, byName, region) : []
+   return {
+     scene, terrain, detailed, coarse, props, understory, grass, mask, region,
+     tileTrees(data, fields, species) {
+-      return treesOf({ data, fields, species }, byName, scene.origin, terrain, mask)
++      return treesOf({ data, fields, species }, byName, scene.origin, terrain, mask, preserveZ, scene.treegenRevision)
+     },
+   }
+ }
+@@ -1033,7 +1053,11 @@ export function encodeForest(prepared, tiles = new Map()) {
+   const totalCount = uprightCount + tiltedCount
+   const maskOffset = 48 + uprightCount * 24 + tiltedCount * 32
+   const widthOffset = maskOffset + mask.data.length
+-  const { bytes, view } = block('SISC', widthOffset + totalCount * 4, 2)
++  // Optional survey extension indexed in packed tree order. Do not allocate a row per ground plant.
++  const profileOffset = widthOffset + totalCount * 4
++  const profiles = uprightTrees.filter(stem => stem.profile).length
++  const { bytes, view } = block('SISC', profileOffset + (profiles ? treeCount * 144 : 0), 2)
++  if (profiles) view.setUint32(36, 144, true)
+   view.setUint32(8, treeCount, true)
+   view.setUint32(12, uprightCount, true)
+   view.setUint32(16, tiltedCount, true)
+@@ -1044,6 +1068,13 @@ export function encodeForest(prepared, tiles = new Map()) {
+
+   for (let i = 0; i < uprightCount; i++) {
+     const stem = upright[i]
++    if (i < treeCount && stem.profile) {
++      const start = profileOffset + i * 144
++      view.setFloat32(start, stem.width, true)
++      view.setFloat32(start + 4, stem.height, true)
++      view.setFloat32(start + 8, Math.max(...stem.profile.subarray(0, 8)) * stem.width * 0.6, true)
++      stem.profile.forEach((value, n) => view.setFloat32(start + 16 + n * 4, value, true))
++    }
+     const off = 48 + i * 24
+     const turn = Math.floor(stem.yaw / (Math.PI * 2) * 65536) * (Math.PI * 2 / 65536)
+     view.setFloat32(off, stem.x, true)
+@@ -1080,6 +1111,8 @@ export function encodeForest(prepared, tiles = new Map()) {
+     upright: uprightCount,
+     tilted: tiltedCount,
+     grass: grassCount,
++    profiles,
++    snags: detailed.reduce((n, stem) => n + Number(stem.variant.id === 'snag'), 0),
+     detailed: detailed.length + [...tiles.values()].reduce((sum, stems) => sum + stems.length, 0),
+   }
+ }
+diff --git a/overlay/pgmaps/scene.test.mjs b/overlay/pgmaps/scene.test.mjs
+index bbabd44..598bd58 100644
+--- a/overlay/pgmaps/scene.test.mjs
++++ b/overlay/pgmaps/scene.test.mjs
+@@ -1,7 +1,7 @@
+ import assert from 'node:assert/strict'
+ import { test } from 'node:test'
+ import { exampleScene } from './example.mjs'
+-import { applyTileUpdates, encodeInstanceUpdate, encodeForest, lightFor, prepareScene, regionOf } from './scene.mjs'
++import { applyTileUpdates, encodeInstanceUpdate, encodeForest, lightFor, prepareScene, surveyPositions, regionOf } from './scene.mjs'
+
+ const variant = { id: 'spruce', width: 6, height: 16 }
+ const fields = ['x', 'y', 'z', 'species', 'height', 'crownWidth', 'tone']
+@@ -483,3 +483,66 @@ test('forest gains and ground colours are bounded, independent of the sun and re
+   assert.deepEqual(lightFor({ forestLight: { canopyEV: NaN, floor: { ...floor, moss: -1 } } }).forestLight,
+     { canopyEV: 0, groundEV: 0, floor: null })
+ })
++
++test('survey scenes keep measured bases and explicit debris and opt into generated cover', () => {
++  const src = smallScene()
++  src.terrain = { west: -100, south: -100, spacing: 10, columns: 21, rows: 21, heights: Array(441).fill(309.9) }
++  src.debris = { fields: ['x', 'y', 'z', 'footprint'], count: 1, data: [1, 2, 310, 1] }
++  const drawings = [variant, { id: 'debris', kind: 4, width: 1, height: 1 },
++    { id: 'huckleberry', kind: 1, width: 1, height: 1 }, { id: 'dryGrass', kind: 1, width: 1, height: 1 }]
++  const defaults = prepareScene(src, drawings)
++  assert(defaults.grass.length + defaults.understory.length > 0)
++  assert.notEqual(defaults.detailed[0].z, 310)
++  const plain = prepareScene({ ...src, generatedGroundCover: false }, drawings)
++  assert.equal(encodeForest(plain).count, 2)
++  const survey = { ...src, survey: { id: 'plot-2018' } }
++  const recorded = prepareScene(survey, drawings)
++  assert.equal(recorded.detailed[0].z, 310)
++  assert.equal(recorded.props[0].variant.id, 'debris')
++  assert.equal(encodeForest(recorded).count, 2)
++  const extra = prepareScene({ ...survey, generatedGroundCover: true }, drawings)
++  assert.deepEqual(extra.detailed, recorded.detailed)
++  assert.equal(encodeForest(extra).count, encodeForest(defaults).count)
++})
++
++test('point transfers must belong to the active survey and contain whole triples', () => {
++  const scene = { survey: { id: 'tile-2018' } }
++  const overlay = { surveyId: 'tile-2018', positions: Float32Array.of(4, 7, 215.3) }
++  assert.equal(surveyPositions(scene, overlay), overlay.positions)
++  assert.equal(surveyPositions({}, overlay), null)
++  assert.equal(surveyPositions(scene, { ...overlay, surveyId: 'tile-2021' }), null)
++  assert.throws(() => surveyPositions(scene, { ...overlay, positions: Float32Array.of(1) }))
++  assert.equal(surveyPositions(scene, { ...overlay, positions: new Float32Array() }).length, 0)
++})
++
++test('regional TreeGen slots and standing snags survive scene packing', () => {
++  const scene = smallScene()
++  scene.treegenRevision = 'regional'
++  scene.generatedGroundCover = false
++  scene.trees.species.push('snag')
++  for (let x = 0; x < 10; ++x) scene.trees.data.push(x, 0, 210, x % 2, 20, 3, 0.5)
++  scene.trees.count = 11
++  const prepared = prepareScene(scene, ['spruce', 'spruce_v1', 'spruce_v2', 'snag'].map(id => ({...variant, id})))
++  assert.deepEqual(prepared.detailed.map(s => s.variant.index), [0, 0, 3, 0, 3, 0, 3, 0, 3, 0, 3])
++  assert.equal(encodeForest(prepared).snags, 5)
++})
++
++test('optional crown profiles follow the packed stem order and omit snags', () => {
++  const scene = smallScene()
++  scene.generatedGroundCover = false
++  scene.trees.profiles = new Float32Array(32).fill(1)
++  scene.trees.profiles[0] = 1.25
++  scene.trees.profiles[31] = 0.75
++  const { bytes, profiles } = encodeForest(prepareScene(scene, [variant]))
++  const view = new DataView(bytes.buffer)
++  assert.equal(profiles, 1)
++  assert.equal(view.getUint32(36, true), 144)
++  assert.equal(view.getFloat32(bytes.length - 144, true), 12)
++  assert.equal(view.getFloat32(bytes.length - 140, true), 25)
++  assert.equal(view.getFloat32(bytes.length - 128, true), 1.25)
++  assert.equal(view.getFloat32(bytes.length - 4, true), 0.75)
++  scene.trees.species = ['snag']
++  assert.equal(encodeForest(prepareScene(scene, [{...variant,id:'snag'}])).profiles, 0)
++  scene.trees.profiles[0] = NaN
++  assert.throws(() => prepareScene(scene, [variant]), /profiles/)
++})
+diff --git a/patches/README.md b/patches/README.md
+index c447252..ee5f146 100644
+--- a/patches/README.md
++++ b/patches/README.md
+@@ -13,6 +13,9 @@
+ | 7 | `0007-pgmaps-driving-detail.patch` | Update affected shadow cells and avoid unused canopy maps on drives. Reuse atlas coverage and add age-sensitive cutblock materials. | Equivalent upstream tile updates and shading. |
+ | 8 | `0008-pgmaps-middle-distance.patch` | Batch neighbouring draws and coordinate the moving handover between the middle and far passes. | Equivalent upstream motion and batching support. |
+ | 9 | `0009-pgmaps-far-replay.patch` | Reuse potential distant depth winners during motion, including all ties. Repeat the original second pass if the list overflows. | Equivalent upstream support for exact candidate reuse. |
++| 10 | `0010-forest-materials.patch` | Apply PGMaps forest albedos and independent plant and terrain gains before haze in the forest renderer. | Upstream supports independent surface gains and ground palette uniforms. |
++| 11 | `0011-pgmaps-lidar.patch` | Draw measured survey points with the current forest depth texture. | An equivalent upstream point layer. |
++| 12 | `0012-crown-profiles.patch` | Fit near tree meshes to directional survey profiles. | Equivalent support in upstream mesh rendering. |
+
+ The initial patch contents were derived from upstream `a7097fd7947a1d15a3873a9575be92decb92c033` to the user's fork `19e2a3a70dec8f2d46e327bfc4c68c15e039cb28`. That historical fork is provenance, not the required result of every future build.
+
+diff --git a/source-provenance.json b/source-provenance.json
+index aa4d6ac..7291632 100644
+--- a/source-provenance.json
++++ b/source-provenance.json
+@@ -26,8 +26,8 @@
+     }
+   ],
+   "composition": {
+-    "expectedTree": "d996d650439cb5c0ee20311752880059c40da9b6",
+-    "inputsSha256": "93eca529140927e3657dd7fdf3ca3338575ff9bb1d379397cfac4a25bce33852",
++    "expectedTree": "7d52949d0b371b7290a3c9f66833554c3179c451",
++    "inputsSha256": "af55c59b34423360f094aead3065a185940d5458b5bc565d023bdee38d5d44a3",
+     "commitIdentity": {
+       "name": "Integration Builder",
+       "email": "noreply@local.invalid",
+@@ -197,6 +197,28 @@
+         "harness/src/techniques/forest/light.wgsl",
+         "harness/src/techniques/tf_far_core.wgsl"
+       ]
++    },
++    {
++      "file": "patches/0011-pgmaps-lidar.patch",
++      "sha256": "e57107703cb298bd8d75ba8a2bcde870aad4817a08505fee908598bdfa50a60d",
++      "paths": [
++        "harness/src/env.rs",
++        "harness/src/lib.rs",
++        "harness/src/shaders/present.wgsl"
++      ],
++      "purpose": "Draw measured survey returns against the forest depth buffer after temporal filtering.",
++      "removeWhen": "Upstream provides a depth-tested survey point layer."
++    },
++    {
++      "file": "patches/0012-crown-profiles.patch",
++      "sha256": "4b7d41cf436e324535c7b9171f7fb7503f2226b47a8a5e0c7db04d1f39d29ae5",
++      "paths": [
++        "harness/src/pack.rs",
++        "harness/src/techniques/forest/mesh.wgsl",
++        "harness/src/techniques/forest/near.rs"
++      ],
++      "purpose": "Apply measured crown direction and height profiles to near meshes.",
++      "removeWhen": "Upstream provides crown profiles."
+     }
+   ],
+   "overlay": [
+@@ -220,8 +242,8 @@
+       "file": "overlay/pgmaps/README.md",
+       "target": "pgmaps/README.md",
+       "mode": "100644",
+-      "sha256": "5dc655932fb41888a9c58040f39bc8691f67cb7e0caa809a8782d489b764dacb",
+-      "blob": "aa38f4be647b8a7b72a0a204d8ea316cc0a4b205",
++      "sha256": "43a3dc2caa6f0ac018266dd55aded8f8c46e5ed46cd8922f7a17bd134c590142",
++      "blob": "3e90a4aafc563b2eb9fa890d44f803bff57456a0",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/README.md"
+     },
+     {
+@@ -275,24 +297,24 @@
+       "file": "overlay/pgmaps/pgmaps-engine.js",
+       "target": "pgmaps/pgmaps-engine.js",
+       "mode": "100644",
+-      "sha256": "c209bd2b3679012ece7152781afda00973efa93d066f0d231faf601d6e888df0",
+-      "blob": "8d3e8f9e369eed34d5f557f570424a0cd0b2c442",
++      "sha256": "008283e87134e8ba3326fcf08ad5025188d4e11d293efb803cdda6cd2d3715ef",
++      "blob": "25955c2d5f8ef939ca3b154ea0cfe96b1d0d8510",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/pgmaps-engine.js"
+     },
+     {
+       "file": "overlay/pgmaps/scene.mjs",
+       "target": "pgmaps/scene.mjs",
+       "mode": "100644",
+-      "sha256": "1d69e9d27b28a51e34ed87983059b3c908362afdeddadec7b364bbf712141ff9",
+-      "blob": "8f760f9dd355cf2518a81b9010f951ab6790f4ab",
++      "sha256": "7f0e8f274ec0227477a6e57b476c5cf62b8efa561011314ee6148487a649099c",
++      "blob": "22bdc9f5543f77808aca6c3e3396042bb2dfd854",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/scene.mjs"
+     },
+     {
+       "file": "overlay/pgmaps/scene.test.mjs",
+       "target": "pgmaps/scene.test.mjs",
+       "mode": "100644",
+-      "sha256": "9f73d59d8902bfeb039d6df44090a3031426f28e6212814da76338db42ca105e",
+-      "blob": "bbabd44d77b13f2423859cfb9f62192896628d5c",
++      "sha256": "e3e6c6571b2594cc2f5e7061d15dca9804edf431737774feff4b42fe0d05bc37",
++      "blob": "598bd586ab2b153bb39aef7095eb483af19842a5",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/scene.test.mjs"
+     },
+     {
+diff --git a/upstream.lock.json b/upstream.lock.json
+index ffbd55f..f276962 100644
+--- a/upstream.lock.json
++++ b/upstream.lock.json
+@@ -187,6 +187,28 @@
+         "harness/src/techniques/forest/light.wgsl",
+         "harness/src/techniques/tf_far_core.wgsl"
+       ]
++    },
++    {
++      "file": "patches/0011-pgmaps-lidar.patch",
++      "sha256": "e57107703cb298bd8d75ba8a2bcde870aad4817a08505fee908598bdfa50a60d",
++      "paths": [
++        "harness/src/env.rs",
++        "harness/src/lib.rs",
++        "harness/src/shaders/present.wgsl"
++      ],
++      "purpose": "Draw measured survey returns against the forest depth buffer after temporal filtering.",
++      "removeWhen": "Upstream provides a depth-tested survey point layer."
++    },
++    {
++      "file": "patches/0012-crown-profiles.patch",
++      "sha256": "4b7d41cf436e324535c7b9171f7fb7503f2226b47a8a5e0c7db04d1f39d29ae5",
++      "paths": [
++        "harness/src/pack.rs",
++        "harness/src/techniques/forest/mesh.wgsl",
++        "harness/src/techniques/forest/near.rs"
++      ],
++      "purpose": "Apply measured crown direction and height profiles to near meshes.",
++      "removeWhen": "Upstream provides crown profiles."
+     }
+   ],
+   "overlay": [
+@@ -210,8 +232,8 @@
+       "file": "overlay/pgmaps/README.md",
+       "target": "pgmaps/README.md",
+       "mode": "100644",
+-      "sha256": "5dc655932fb41888a9c58040f39bc8691f67cb7e0caa809a8782d489b764dacb",
+-      "blob": "aa38f4be647b8a7b72a0a204d8ea316cc0a4b205",
++      "sha256": "43a3dc2caa6f0ac018266dd55aded8f8c46e5ed46cd8922f7a17bd134c590142",
++      "blob": "3e90a4aafc563b2eb9fa890d44f803bff57456a0",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/README.md"
+     },
+     {
+@@ -265,24 +287,24 @@
+       "file": "overlay/pgmaps/pgmaps-engine.js",
+       "target": "pgmaps/pgmaps-engine.js",
+       "mode": "100644",
+-      "sha256": "c209bd2b3679012ece7152781afda00973efa93d066f0d231faf601d6e888df0",
+-      "blob": "8d3e8f9e369eed34d5f557f570424a0cd0b2c442",
++      "sha256": "008283e87134e8ba3326fcf08ad5025188d4e11d293efb803cdda6cd2d3715ef",
++      "blob": "25955c2d5f8ef939ca3b154ea0cfe96b1d0d8510",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/pgmaps-engine.js"
+     },
+     {
+       "file": "overlay/pgmaps/scene.mjs",
+       "target": "pgmaps/scene.mjs",
+       "mode": "100644",
+-      "sha256": "1d69e9d27b28a51e34ed87983059b3c908362afdeddadec7b364bbf712141ff9",
+-      "blob": "8f760f9dd355cf2518a81b9010f951ab6790f4ab",
++      "sha256": "7f0e8f274ec0227477a6e57b476c5cf62b8efa561011314ee6148487a649099c",
++      "blob": "22bdc9f5543f77808aca6c3e3396042bb2dfd854",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/scene.mjs"
+     },
+     {
+       "file": "overlay/pgmaps/scene.test.mjs",
+       "target": "pgmaps/scene.test.mjs",
+       "mode": "100644",
+-      "sha256": "9f73d59d8902bfeb039d6df44090a3031426f28e6212814da76338db42ca105e",
+-      "blob": "bbabd44d77b13f2423859cfb9f62192896628d5c",
++      "sha256": "e3e6c6571b2594cc2f5e7061d15dca9804edf431737774feff4b42fe0d05bc37",
++      "blob": "598bd586ab2b153bb39aef7095eb483af19842a5",
+       "bootstrapSourceUrl": "https://github.com/ahzs645/SmartImposter-WebGPU/blob/19e2a3a70dec8f2d46e327bfc4c68c15e039cb28/pgmaps/scene.test.mjs"
+     },
+     {
+@@ -314,8 +336,8 @@
+     "unchangedOmittedSubtrees": "Validated by pinned Git tree identity; unrelated benchmark/media bytes are not downloaded."
+   },
+   "composition": {
+-    "expectedTree": "d996d650439cb5c0ee20311752880059c40da9b6",
+-    "inputsSha256": "93eca529140927e3657dd7fdf3ca3338575ff9bb1d379397cfac4a25bce33852",
++    "expectedTree": "7d52949d0b371b7290a3c9f66833554c3179c451",
++    "inputsSha256": "af55c59b34423360f094aead3065a185940d5458b5bc565d023bdee38d5d44a3",
+     "commitIdentity": {
+       "name": "Integration Builder",
+       "email": "noreply@local.invalid",
+diff --git a/patches/0011-pgmaps-lidar.patch b/patches/0011-pgmaps-lidar.patch
+new file mode 100644
+index 0000000..46b4234
+--- /dev/null
++++ b/patches/0011-pgmaps-lidar.patch
+@@ -0,0 +1,190 @@
++diff --git a/harness/src/env.rs b/harness/src/env.rs
++index 66ede66..3637918 100644
++--- a/harness/src/env.rs
+++++ b/harness/src/env.rs
++@@ -237,6 +237,7 @@ impl Environment {
++ /// HDR -> the screen and the LDR target (what a capture reads back), in one pass.
++ pub struct Present {
++     pipeline: wgpu::RenderPipeline,
+++    dots: wgpu::RenderPipeline,
++     bind: wgpu::BindGroup,
++ }
++
++@@ -248,7 +249,7 @@ impl Present {
++             entries: &[
++                 wgpu::BindGroupLayoutEntry {
++                     binding: 0,
++-                    visibility: wgpu::ShaderStages::FRAGMENT,
+++                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
++                     ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None },
++                     count: None,
++                 },
++@@ -258,6 +259,12 @@ impl Present {
++                     ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
++                     count: None,
++                 },
+++                wgpu::BindGroupLayoutEntry {
+++                    binding: 2,
+++                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+++                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Depth, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+++                    count: None,
+++                },
++             ],
++         });
++         let bind = d.create_bind_group(&wgpu::BindGroupDescriptor {
++@@ -266,20 +273,26 @@ impl Present {
++             entries: &[
++                 wgpu::BindGroupEntry { binding: 0, resource: ctx.frame_buffer.as_entire_binding() },
++                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&ctx.targets.hdr_view) },
+++                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&ctx.targets.depth_view) },
++             ],
++         });
++         let pl = d.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("present"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
++         let module = ctx.shader("present", include_str!("shaders/present.wgsl"));
++-        let pipeline = d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+++        let positions = [Some(wgpu::VertexBufferLayout {
+++            array_stride: 12,
+++            step_mode: wgpu::VertexStepMode::Instance,
+++            attributes: &wgpu::vertex_attr_array![0 => Float32x3],
+++        })];
+++        let pipeline = |dots: bool| d.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
++             label: Some("present"),
++             layout: Some(&pl),
++-            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs_present"), compilation_options: Default::default(), buffers: &[] },
++-            primitive: Default::default(),
+++            vertex: wgpu::VertexState { module: &module, entry_point: Some(if dots { "vs_lidar" } else { "vs_present" }), compilation_options: Default::default(), buffers: if dots { &positions } else { &[] } },
+++            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleStrip, ..Default::default() },
++             depth_stencil: None,
++             multisample: Default::default(),
++             fragment: Some(wgpu::FragmentState {
++                 module: &module,
++-                entry_point: Some("fs_present"),
+++                entry_point: Some(if dots { "fs_lidar" } else { "fs_present" }),
++                 compilation_options: Default::default(),
++                 targets: &[
++                     Some(wgpu::ColorTargetState { format: surface_format, blend: None, write_mask: wgpu::ColorWrites::ALL }),
++@@ -289,10 +302,10 @@ impl Present {
++             multiview_mask: None,
++             cache: None,
++         });
++-        Present { pipeline, bind }
+++        Present { pipeline: pipeline(false), dots: pipeline(true), bind }
++     }
++
++-    pub fn draw(&self, ctx: &Ctx, enc: &mut wgpu::CommandEncoder, screen: &wgpu::TextureView) {
+++    pub fn draw(&self, ctx: &Ctx, enc: &mut wgpu::CommandEncoder, screen: &wgpu::TextureView, lidar: Option<&(wgpu::Buffer, u32)>) {
++         let attach = |view| Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store } });
++         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
++             label: Some("present"),
++@@ -305,5 +318,10 @@ impl Present {
++         pass.set_bind_group(0, &self.bind, &[]);
++         pass.set_pipeline(&self.pipeline);
++         pass.draw(0..3, 0..1);
+++        if let Some((positions, count)) = lidar {
+++            pass.set_pipeline(&self.dots);
+++            pass.set_vertex_buffer(0, positions.slice(..));
+++            pass.draw(0..4, 0..*count);
+++        }
++     }
++ }
++diff --git a/harness/src/lib.rs b/harness/src/lib.rs
++index 5ca1306..5bd6606 100644
++--- a/harness/src/lib.rs
+++++ b/harness/src/lib.rs
++@@ -56,6 +56,8 @@ pub struct Harness {
++     surface_config: wgpu::SurfaceConfiguration,
++     adapter_info: String,
++     present: env::Present,
+++    lidar: Option<(wgpu::Buffer, u32)>,
+++    lidar_size: f32,
++     variants: Vec<pack::Variant>,
++     atlases: Option<atlas::AtlasSet>,
++     atlas_files: Vec<Vec<u8>>,
++@@ -184,6 +186,8 @@ impl Harness {
++             surface_config: config,
++             adapter_info,
++             present,
+++            lidar: None,
+++            lidar_size: 1.25,
++             variants: Vec::new(),
++             atlases: None,
++             atlas_files: Vec::new(),
++@@ -296,10 +300,26 @@ impl Harness {
++         Ok(())
++     }
++
+++    pub fn set_lidar_size(&mut self, pixels: f32) {
+++        self.lidar_size = pixels.clamp(1.0, 16.0);
+++    }
+++
+++    /// Resident XYZ triples. A camera change or viewport rebuild never copies the survey.
+++    pub fn set_lidar(&mut self, xyz: &[f32]) -> Result<(), JsValue> {
+++        if xyz.len() % 3 != 0 || xyz.len() > 3_000_000 || xyz.iter().any(|v| !v.is_finite()) {
+++            return Err(js_err("invalid LiDAR positions"));
+++        }
+++        self.lidar = (!xyz.is_empty()).then(|| {
+++            (self.ctx.buffer_with("survey", wgpu::BufferUsages::VERTEX, bytemuck::cast_slice(xyz)), (xyz.len() / 3) as u32)
+++        });
+++        Ok(())
+++    }
+++
++     /// A scene file; returns its plant count.
++     pub fn load_scene(&mut self, bytes: Vec<u8>) -> Result<u32, JsValue> {
++         let scene = pack::Scene::parse(bytes).map_err(js_err)?;
++         let n = scene.plant_count() as u32;
+++        self.lidar = None;
++         self.scene = Some(scene);
++         Ok(n)
++     }
++@@ -434,6 +454,7 @@ impl Harness {
++         uniform.forest = self.forest;
++         uniform.style[1] = u32::from(self.via_look);
++         uniform.style[2] = u32::from(self.wet_ground);
+++        uniform.style[3] = self.lidar_size.to_bits();
++         uniform.style[0] = u32::from(scene.has_widths());
++         self.ctx.queue.write_buffer(&self.ctx.frame_buffer, 0, bytemuck::bytes_of(&uniform));
++
++@@ -447,7 +468,7 @@ impl Harness {
++         environment.draw(&self.ctx, &info, &mut enc);
++         let world = techniques::World { variants: &self.variants, terrain, scene, atlases, atlas_files: &self.atlas_files };
++         technique.render(&self.ctx, &world, &info, &mut enc);
++-        self.present.draw(&self.ctx, &mut enc, &screen_view);
+++        self.present.draw(&self.ctx, &mut enc, &screen_view, self.lidar.as_ref());
++         let pending = self.ctx.timer.resolve(&self.ctx.device, &mut enc);
++         self.ctx.queue.submit([enc.finish()]);
++         self.ctx.timer.read_back(pending, self.frame_index);
++diff --git a/harness/src/shaders/present.wgsl b/harness/src/shaders/present.wgsl
++index 523d301..8c323d0 100644
++--- a/harness/src/shaders/present.wgsl
+++++ b/harness/src/shaders/present.wgsl
++@@ -25,3 +25,30 @@ fn fs_present(@builtin(position) pos: vec4f) -> PresentOut {
++     }
++     return PresentOut(c, c);
++ }
+++
+++// Survey returns are in metres east/north with absolute elevation. Project them
+++// with this frame's eye and lens. Draw after TAA so they never enter history.
+++@group(0) @binding(2) var forest_depth: texture_depth_2d;
+++
+++struct Dot {
+++    @builtin(position) position: vec4f,
+++    @location(0) offset: vec2f,
+++}
+++
+++@vertex
+++fn vs_lidar(@location(0) xyz: vec3f, @builtin(vertex_index) vertex: u32) -> Dot {
+++    let centre = frame.view_proj * vec4f(vec3f(xyz.x, xyz.z, -xyz.y) - frame.cam_pos.xyz, 1.0);
+++    let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
+++    let delta = corner * bitcast<f32>(frame.style.w) / vec2f(textureDimensions(forest_depth)) * centre.w;
+++    return Dot(centre + vec4f(delta, 0.0, 0.0), corner);
+++}
+++
+++@fragment
+++fn fs_lidar(dot_in: Dot) -> PresentOut {
+++    if (dot(dot_in.offset, dot_in.offset) > 1.0) { discard; }
+++    // During motion only the top-left subrectangle of the depth texture is active.
+++    let pixel = vec2i(dot_in.position.xy * frame.size.xy / vec2f(textureDimensions(forest_depth)));
+++    if (dot_in.position.z < textureLoad(forest_depth, pixel, 0)) { discard; } // reverse Z
+++    let cyan = vec4f(62.0 / 255.0, 232.0 / 255.0, 1.0, 1.0);
+++    return PresentOut(cyan, cyan);
+++}
+diff --git a/patches/0012-crown-profiles.patch b/patches/0012-crown-profiles.patch
+new file mode 100644
+index 0000000..ef36b05
+--- /dev/null
++++ b/patches/0012-crown-profiles.patch
+@@ -0,0 +1,137 @@
++diff --git a/harness/src/pack.rs b/harness/src/pack.rs
++index 062b129..033a368 100644
++--- a/harness/src/pack.rs
+++++ b/harness/src/pack.rs
++@@ -274,6 +274,7 @@ pub struct Scene {
++     pub forest_radius: f32,
++     pub far_res: usize,
++     widths: Option<Vec<f32>>,
+++    profile_offset: Option<usize>,
++ }
++
++ const SCENE_HEADER: usize = 48;
++@@ -305,7 +306,15 @@ impl Scene {
++         if (b.as_ptr() as usize) % 4 != 0 {
++             return Err("scene bytes are not 4-byte aligned".into());
++         }
++-        Ok(Scene { bytes, fixed_mask: None, trees, upright, tilted, forest_radius, far_res, widths })
+++        // PGMaps optional survey records follow the horizontal scales, in upright tree order.
+++        let profile_offset = if has_widths && u32_at(b, 36) == 144 {
+++            let offset = width_offset + (upright + tilted) * 4;
+++            if b.len().checked_sub(offset) != trees.checked_mul(144) {
+++                return Err("scene: invalid crown profile length".into());
+++            }
+++            Some(offset)
+++        } else { None };
+++        Ok(Scene { bytes, fixed_mask: None, trees, upright, tilted, forest_radius, far_res, widths, profile_offset })
++     }
++
++     /// A tile update has SISC v2 records and widths, and zero mask resolution.
++@@ -325,6 +334,14 @@ impl Scene {
++     /// PGMaps stores an independent horizontal scale after the common pack's mask.
++     pub fn has_widths(&self) -> bool { self.widths.is_some() }
++
+++    pub fn crown_profile(&self, index: usize) -> [[f32; 4]; 9] {
+++        if let Some(offset) = self.profile_offset.filter(|_| index < self.trees) {
+++            let start = offset + index * 144;
+++            return *bytemuck::from_bytes(&self.bytes[start..start + 144]);
+++        }
+++        [[0.0; 4]; 9]
+++    }
+++
++     pub fn width_scale(&self, index: usize, height_scale: f32) -> f32 {
++         self.widths.as_ref().map_or(height_scale, |values| values[index])
++     }
++diff --git a/harness/src/techniques/forest/mesh.wgsl b/harness/src/techniques/forest/mesh.wgsl
++index 4dd646e..82cdc91 100644
++--- a/harness/src/techniques/forest/mesh.wgsl
+++++ b/harness/src/techniques/forest/mesh.wgsl
++@@ -27,6 +27,11 @@ struct TreeRec {
++     plant: u32,
++     first_part: u32,
++     width: f32,
+++    size: vec4f, // width, height, culling margin, reserved
+++    reach_a: vec4f, reach_b: vec4f,
+++    low_a: vec4f, low_b: vec4f,
+++    mid_a: vec4f, mid_b: vec4f,
+++    top_a: vec4f, top_b: vec4f,
++ }
++
++ @group(0) @binding(0) var<uniform> frame: Frame;
++@@ -144,6 +149,15 @@ struct MeshOut {
++     @location(9) @interpolate(flat) index: u32,        // the part instance's number in this frame's list
++ }
++
+++// Interpolate from east through north in survey coordinates, after rotating the model.
+++fn crown_sector(a: vec4f, b: vec4f, i: u32) -> f32 {
+++    return select(a[i & 3u], b[i & 3u], (i & 4u) != 0u);
+++}
+++fn crown_radius(a: vec4f, b: vec4f, angle: f32) -> f32 {
+++    let i = u32(floor(angle));
+++    return mix(crown_sector(a, b, i), crown_sector(a, b, i + 1u), fract(angle));
+++}
+++
++ @vertex
++ fn vs_mesh(v: MeshIn) -> MeshOut {
++     let tree = trees[v.inst.x];
++@@ -156,7 +170,23 @@ fn vs_mesh(v: MeshIn) -> MeshOut {
++     let n_plant = vec3f(dot(part.m0.xyz, n_obj), dot(part.m1.xyz, n_obj), dot(part.m2.xyz, n_obj));
++     let rot = plant_rot(tree.yaw, vec2f(tree.up_x, tree.up_z));
++     let dimensions = vec3f(tree.width, tree.scale, tree.width);
++-    let world = tree.pos + rot * (p_plant * dimensions);
+++    var offset = rot * (p_plant * dimensions);
+++    let distance = length(offset.xz);
+++    if tree.size.x > 0.0 && distance > 0.000001 {
+++        let a = atan2(-offset.z, offset.x) * 1.273239545 + 8.0;
+++        let band = clamp((offset.y / tree.size.y - 0.375) * 4.0, 0.0, 2.0);
+++        let row_a = mix(mix(tree.low_a, tree.mid_a, min(1.0, band)), tree.top_a, max(0.0, band - 1.0));
+++        let row_b = mix(mix(tree.low_b, tree.mid_b, min(1.0, band)), tree.top_b, max(0.0, band - 1.0));
+++        let tip = smoothstep(0.035, 0.16, distance / tree.size.x);
+++        let turn = 0.3 * tip * (crown_radius(row_a, row_b, a + 0.75) - crown_radius(row_a, row_b, a - 0.75));
+++        let angle = a + turn * 1.273239545;
+++        let reach = crown_radius(tree.reach_a, tree.reach_b, angle);
+++        let factor = mix(1.0, reach * crown_radius(row_a, row_b, angle), tip);
+++        let bend = mat2x2f(cos(turn), -sin(turn), sin(turn), cos(turn));
+++        let xy = bend * offset.xz * factor;
+++        offset = vec3f(xy.x, offset.y, xy.y);
+++    }
+++    let world = tree.pos + offset;
++     let centre_w = tree.pos + rot * (info.center_radius.xyz * dimensions);
++     let to_cam = frame.cam_pos.xyz - centre_w;
++     let dist = length(to_cam);
++diff --git a/harness/src/techniques/forest/near.rs b/harness/src/techniques/forest/near.rs
++index 37b6226..252b629 100644
++--- a/harness/src/techniques/forest/near.rs
+++++ b/harness/src/techniques/forest/near.rs
++@@ -29,6 +29,7 @@ struct TreeRec {
++     plant: u32,
++     first_part: u32,
++     width: f32,
+++    crown: [[f32; 4]; 9],
++ }
++
++ #[repr(C)]
++@@ -522,18 +523,20 @@ impl Meshes {
++             if fade <= 0.0 {
++                 return;
++             }
++-            let r_tree = v.radius * extent;
+++            let profile = world.scene.crown_profile(i);
+++            let margin = profile[0][2];
+++            let r_tree = v.radius * extent + margin;
++             let inside = frame.planes.iter().map(|p| p.truncate().dot(centre) + p.w).fold(f32::MAX, f32::min);
++             if inside < -r_tree {
++                 return;
++             }
++             let whole = inside >= r_tree;
++             let slot = trees.len() as u32;
++-            trees.push(TreeRec { pos: pos.to_array(), scale, yaw, up_x, up_z, fade, data, plant: pi, first_part: vm.first_part, width });
+++            trees.push(TreeRec { pos: pos.to_array(), scale, yaw, up_x, up_z, fade, data, plant: pi, first_part: vm.first_part, width, crown: profile });
++             for (kk, part) in vm.parts.iter().enumerate() {
++                 let c = pos + rot * (part.centre * axes);
++                 let r = part.radius * extent;
++-                if !whole && !frame.sphere_visible(c, r) {
+++                if !whole && !frame.sphere_visible(c, r + margin) {
++                     continue;
++                 }
++                 let dd = (c.distance(cam) - r).max(0.05);

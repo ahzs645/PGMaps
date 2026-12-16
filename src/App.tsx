@@ -26,6 +26,7 @@ const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) =>
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
+const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
 const DevNechakoPortal = lazy(() => import('@/pages/DevNechakoPortal'))
@@ -65,11 +66,14 @@ const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
 const DevForestryBlockSheets = lazy(() => import('@/pages/DevForestryBlockSheets'))
+const DevTrace = lazy(() => import('@/pages/DevTrace'))
 const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
+const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
+const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
 const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
@@ -169,6 +173,7 @@ function Application() {
             <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
+            <Route path="/dev/lidar/change" element={<DevLidarChange />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
@@ -204,6 +209,7 @@ function Application() {
             <Route path="/dev/forestry/patches" element={<LegacyRedirect to="/dev/forestry/block-planning" />} />
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />
+            <Route path="/dev/trace" element={<DevTrace />} />
             <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
             <Route path="/help" element={<Help />} />
@@ -220,9 +226,11 @@ function Application() {
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/transit" element={<DevTransit />} />
+            <Route path="/dev/isochrone" element={<DevIsochrone />} />
             <Route path="/dev/flatten" element={<DevFlatten key="sf" />} />
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />
             <Route path="/dev/outdoors" element={<DevOutdoors />} />
+            <Route path="/dev/ski-hills" element={<DevSkiHills />} />
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />
             <Route path="/dev/bcer" element={<DevBcer />} />
             <Route path="/dev/aqmap" element={<AqMapSection />} />

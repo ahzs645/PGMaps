@@ -564,6 +564,7 @@ src/lib/lidar/largeLaz.ts
 src/lib/lidar/largeLazDecode.ts
 src/lib/lidar/lazChunkTable.ts
 src/lib/lidar/lidarBcArea.ts
+src/lib/lidar/lidarBcFootprints.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
 src/lib/lidar/coverageLink.ts
@@ -571,6 +572,7 @@ src/lib/lidar/coverageLink.ts
 # Area explorer projects (`docs/project-area-explorer.md`).
 src/lib/projectAreaExplorer.ts
 src/maps/project-areas/areaModel.ts
+src/maps/project-areas/focusGround.ts
 src/maps/project-areas/focusShapes.ts
 src/lib/rasterSources/*.ts
 src/lib/sentinel2/limits.ts
@@ -641,6 +643,7 @@ src/maps/pgdata/state/reads.ts
 src/maps/pgdata/state/flood.ts
 src/maps/pgdata/state/bcer.ts
 src/maps/pgdata/state/transit.ts
+src/maps/pgdata/transit/layout.ts
 src/maps/pgdata/state/water.ts
 src/maps/pgdata/state/warsWinterRange.ts
 
@@ -697,3 +700,7 @@ src/pages/climate-vulnerability/climate.ts
 src/pages/climate-vulnerability/climateChart.ts
 src/pages/climate-vulnerability/scores.ts
 src/pages/climate-vulnerability/types.ts
+
+# Ski hills, and the camera that fits a line on terrain into the clear part of a map
+src/lib/geo/terrainFraming.ts
+src/pages/dev-ski-hills/skiHill.ts

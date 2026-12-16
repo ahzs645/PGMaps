@@ -283,6 +283,7 @@ async function readMapState(page: Page, which: 'auto' | 'plan' | 'eye' = 'auto')
                   bakedCards: boolean
                   treeCount: number
                   reusedPatches: number
+                  treeGenPreview?: { state: string; trees: number; snags: number } | null
                   nearTreeCount: number
                   coverageMeters: number
                   error: string | null
@@ -296,6 +297,7 @@ async function readMapState(page: Page, which: 'auto' | 'plan' | 'eye' = 'auto')
             treeLayer: Boolean(map.getLayer?.('forestry-trees')),
             treeCount: tree?.implementation?.treeCount ?? 0,
             reusedPatches: tree?.implementation?.reusedPatches ?? 0,
+            preview: tree?.implementation?.treeGenPreview,
             nearTreeCount: tree?.implementation?.nearTreeCount ?? 0,
             forestError: tree?.implementation?.error ?? null,
             forestDistanceRanges: tree?.implementation?.distanceRanges,
@@ -1028,6 +1030,37 @@ test.describe('forestry visual quality', () => {
     await expect.poll(async () => (await readMapState(page))?.treeLayer, { timeout: 30_000 }).toBe(false)
   })
 
+  test.describe('TreeGen preview', () => {
+    // Render fewer pixels on software WebGL. The checks read the actual layer on the eye map.
+    test.use({ deviceScaleFactor: 0.5, viewport: { width: 1080, height: 700 } })
+    test('roadside demo applies TreeGen mortality only to the preview', async ({ page }) => {
+      test.setTimeout(360_000)
+      await stubBasemap(page)
+      await stubTerrain(page)
+      await stubVegetation(page)
+      await openPage(page)
+      await showStep(page, 'identify')
+      await page.getByRole('button', { name: 'Roadside demo drive', exact: true }).click()
+      await expect(page.getByRole('region', { name: 'Road view controls' })).toBeVisible({ timeout: 60000 })
+      await expect.poll(async () => (await readMapState(page))?.nearTreeCount, { timeout: 60000 }).toBeGreaterThan(0)
+      const options = await openViewOptions(page, 'Trees')
+      const toggle = options.getByText('Preview TreeGen forest', { exact: true })
+      await toggle.click()
+      await options.locator('summary').filter({ hasText: 'TreeGen & mortality' }).click()
+      await choose(options.getByLabel('TreeGen species', { exact: true }), 'westernLarch')
+      await options.getByText('Use Sentinel-2 changes', { exact: true }).click()
+      await expect(options.getByText(/paired .* plots/)).toBeVisible()
+      await choose(options.getByLabel('Annual mortality', { exact: true }), '100')
+      const preview = async () => (await readMapState(page))?.preview
+      await expect.poll(async () => (await preview())?.state, { timeout: 60000 }).toBe('ready')
+      await expect.poll(async () => (await preview())?.snags, { timeout: 60000 }).toBeGreaterThan(0)
+      const result = await preview()
+      expect(result?.snags).toBe(result?.trees)
+      await toggle.click()
+      await expect.poll(preview).toBeNull()
+      await expect.poll(async () => (await readMapState(page))?.nearTreeCount, { timeout: 60000 }).toBeGreaterThan(0)
+    })
+  })
   test('compares a roadside opening before and after harvest from the same eye', async ({ page }) => {
     test.setTimeout(180_000)
     // Opt in for an additional screenshot/acceptance run against live terrain.

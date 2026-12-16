@@ -1,3 +1,4 @@
+import { fieldTransit } from './transitDiagram'
 import { getHazardBandIndex } from '@/lib/mapApps/foodBands'
 import { defaultScale, type ScaleSettings } from '@/lib/mapApps/scale'
 import { cityView, type LegendMode } from '@/lib/mapApps/controls'
@@ -550,6 +551,10 @@ export function useMapWorkspace({
   function toggleLayer(layer: string) {
     setHidden((current) => (current.includes(layer) ? current.filter((name) => name !== layer) : [...current, layer]))
   }
+  const transit = useMemo(
+    () => (loaded?.id === 'transit' ? fieldTransit(results, places) : undefined),
+    [loaded?.id, results, places],
+  )
   const features = useMemo(() => {
     const all = featuresFor(results, baseColours?.keys)
     const bands = baseColours?.bands
@@ -563,7 +568,10 @@ export function useMapWorkspace({
         }
     const points: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     const shapes: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-    for (const f of all.features) (f.geometry.type === 'Point' ? points : shapes).features.push(f)
+    for (const f of all.features) {
+      if (f.geometry.type === 'Point') points.features.push(f)
+      else if (!transit) shapes.features.push(f)
+    }
     const explorer = loaded?.id === 'explorer'
     const groups = new Map<string, GeoJSON.FeatureCollection>()
     if (explorer) {
@@ -575,6 +583,7 @@ export function useMapWorkspace({
       }
     } else groups.set('results', points)
     return {
+      transit,
       points,
       shapes,
       areas: shapes.features.some((f) => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'),
@@ -586,7 +595,7 @@ export function useMapWorkspace({
         color: data.features[0]?.properties?.color as string | undefined,
       })),
     }
-  }, [results, baseColours, loaded?.id])
+  }, [results, baseColours, loaded?.id, transit])
   // First visit only. Never fight a gesture, a restored view, a link, an
   // offline camera or an in-progress search while a source is loading.
   useEffect(() => {

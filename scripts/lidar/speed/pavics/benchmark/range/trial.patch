@@ -1,0 +1,42 @@
+--- a/production_tiles.py
++++ b/production_tiles.py
+@@ -50 +50 @@
+-READ_BATCH_POINTS = 2000000
++READ_BATCH_POINTS = 8000000
+--- a/shared_workers.py
++++ b/shared_workers.py
+@@ -7,0 +8 @@
++ADAPTIVE = False
+@@ -36 +37,3 @@
+-        self.io = cf.ThreadPoolExecutor(TRANSFERS, thread_name_prefix='laz')
++        self.transfer_limit = TRANSFERS
++        self.starved = None
++        self.io = cf.ThreadPoolExecutor(TRANSFERS+int(ADAPTIVE), thread_name_prefix='laz')
+@@ -41,0 +45,13 @@
++
++    def update_transfers(self):
++        if not ADAPTIVE:return
++        # A seventh request may start only after ten seconds with spare
++        # compute capacity, all six transfers busy and no ready inputs.
++        tick=time.monotonic()
++        waiting=(sum(self.transfers.values())>=TRANSFERS and sum(self.per_area.values())<self.limit
++                 and not sum(self.buffered.values()) and sum(self.scratch.values())<160e9
++                 and not self.hold and self.stats['cpu']<85 and self.stats['rss_GiB']<64
++                 and self.stats['available_GiB']>128 and self.stats['free_GB']>=500)
++        if not waiting:self.starved=None
++        elif self.starved is None:self.starved=tick
++        self.transfer_limit=TRANSFERS+int(self.starved is not None and tick-self.starved>=10)
+@@ -57,0 +74 @@
++            self.update_transfers()
+@@ -90 +107 @@
+-                        fetching=sum(self.transfers.values()),peak_workers=self.peak,peak_transfers=self.peak_io,transfer_limit=TRANSFERS,
++                        fetching=sum(self.transfers.values()),peak_workers=self.peak,peak_transfers=self.peak_io,transfer_limit=self.transfer_limit,
+@@ -153 +170 @@
+-            maximum=TRANSFERS if network else self.limit
++            maximum=self.transfer_limit if network else self.limit
+@@ -157 +174,4 @@
+-                if sum(self.transfers.values())>=TRANSFERS or sum(self.scratch.values())>=210e9: return None
++                if sum(self.transfers.values())>=self.transfer_limit or sum(self.scratch.values())>=210e9: return None
++                if sum(self.transfers.values())>=TRANSFERS and (
++                    sum(self.buffered.values()) or sum(self.per_area.values())>=self.limit
++                    or sum(self.scratch.values())>=160e9):return None

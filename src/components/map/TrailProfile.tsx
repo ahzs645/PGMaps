@@ -45,7 +45,7 @@ export function TrailProfile({ samples, distance, relative, dark, color, onScrub
     cursor === undefined
       ? relative
         ? 'Relative elevation'
-        : low + ' – ' + high + ' m'
+        : Math.round(low) + ' – ' + Math.round(high) + ' m'
       : metres((distance * cursor) / count) +
         (relative ? ' from start' : ' · ' + +heightAt(cursor).toFixed(1) + ' m elevation')
   const base = relative ? 81 : 93

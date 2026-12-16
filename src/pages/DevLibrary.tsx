@@ -1,4 +1,6 @@
+import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Recycle,
   Beaker,
   CircleDollarSign,
   CircleDot,
@@ -13,7 +15,9 @@ import {
   ShieldAlert,
   TreePine,
   Wind,
+  Footprints,
   Globe2,
+  MountainSnow,
 } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
@@ -23,6 +27,16 @@ import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './f
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Trace',
+    description:
+      'Plan recycling pickups in São Paulo, reconcile manifests and weigh-ins, compare offers and prepare a municipal summary. Includes a guided demo in English and Portuguese.',
+    href: '/dev/trace',
+    icon: Recycle,
+    color: 'bg-teal-700',
+    label: '/dev/trace',
+    subpages: [{ label: 'Demonstração em português', href: '/dev/trace?lang=pt&tour=1' }],
+  },
   {
     title: 'Atlanta Atlas',
     description: 'Compare 16 demographic maps of Atlanta using the linked maps project view.',
@@ -66,6 +80,7 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-cyan-700',
     label: '/dev/lidar',
+    subpages: surveyLinks,
   },
   {
     title: 'Viewshed',
@@ -119,6 +134,15 @@ const devEntries: DevEntry[] = [
       { label: 'Areas', href: '/dev/bcer?view=areas' },
       { label: 'Formations', href: '/dev/bcer?view=formations' },
     ],
+  },
+  {
+    title: 'Walking distance',
+    description:
+      'Drag from the blue dot to light up walkable streets, then search for places within that time in San Francisco or Prince George.',
+    href: '/dev/isochrone',
+    icon: Footprints,
+    color: 'bg-amber-600',
+    label: '/dev/isochrone',
   },
   {
     title: 'Flatten',
@@ -216,6 +240,15 @@ const devEntries: DevEntry[] = [
     icon: Compass,
     color: 'bg-green-700',
     label: '/dev/outdoors',
+  },
+  {
+    title: 'Ski Hills',
+    description:
+      'Runs, lifts and the boundary of a ski hill on a winter map in 3D or flat: choosing a run turns the map to face up it and fits it clear of the panels. Hart Ski Hill also has a drawn trail map, a route planner and a ride on skis or a snowboard.',
+    href: '/dev/ski-hills',
+    icon: MountainSnow,
+    color: 'bg-sky-700',
+    label: '/dev/ski-hills',
   },
   {
     title: 'Interface',

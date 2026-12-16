@@ -134,7 +134,7 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    dedupe: ['react', 'react-dom', 'react-native-web'],
+    dedupe: ['react', 'react-dom', 'react-native-web', 'three'],
     alias: [
       { find: /^brandkit\/consumer$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/consumer.js') },
       { find: /^brandkit\/artwork$/, replacement: path.resolve(__dirname, 'vendor/brandkit/src/engine/artwork.js') },
@@ -145,6 +145,15 @@ export default defineConfig({
       {
         find: /^@firstform\/spinnerwheel$/,
         replacement: path.resolve(__dirname, 'vendor/spinnerwheel/packages/spinner-wheel/src/index.ts'),
+      },
+      { find: /^@hart-ski-hill$/, replacement: path.resolve(__dirname, 'vendor/hart-ski-hill/src/index.ts') },
+      {
+        find: /^@hart-ski-hill\/(map|ride)\.css$/,
+        replacement: path.resolve(__dirname, 'vendor/hart-ski-hill/src/$1.css'),
+      },
+      {
+        find: /^@hart-ski-hill\/ride$/,
+        replacement: path.resolve(__dirname, 'vendor/hart-ski-hill/src/game/rideView.ts'),
       },
       { find: '@', replacement: path.resolve(__dirname, './src') },
       // MapLibre 6 locates its worker at run time in a way Vite cannot follow;
@@ -182,6 +191,7 @@ export default defineConfig({
       '!vendor/threejs-nanites/**',
       '!vendor/threejs-worldgen/**',
       '!vendor/smartimposter-webgpu/**',
+      '!vendor/hart-ski-hill/**',
     ],
     // Finds its WebAssembly with `new URL('./zstd.wasm', import.meta.url)`, which pre-bundling moves away
     // from the file; served as it is, the address holds in dev, and the build copies the file.

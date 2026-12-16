@@ -439,8 +439,7 @@ if (project.workspace?.type === 'linked-maps') {
           }
           for (const resource of Object.values(graph.resources ?? {})) {
             const url = resource.data?.url
-            if (url?.startsWith('/data/') && !existsSync(storyFile(url)))
-              errors.push(`Editorial media missing: ${url}`)
+            if (url?.startsWith('/data/') && !existsSync(storyFile(url))) errors.push(`Editorial media missing: ${url}`)
           }
         }
       } catch (error) {
@@ -842,6 +841,20 @@ if (project.workspace?.type === 'linked-maps') {
               errors.push(
                 `${colourScope} class ${JSON.stringify(item?.value)} needs a string value and a #rrggbb colour`,
               )
+        if (colour?.focusView !== undefined && !['tiles', 'flights', 'density'].includes(colour.focusView))
+          errors.push(`${colourScope}.focusView must be tiles, flights or density`)
+        if (colour?.hatch !== undefined) {
+          requireString(colour.hatch, 'label', `${colourScope}.hatch`)
+          if (!/^#[0-9a-f]{6}$/i.test(colour.hatch?.color ?? ''))
+            errors.push(`${colourScope}.hatch.color must be a #rrggbb colour`)
+          const where = colour.hatch?.where
+          if (
+            !Array.isArray(where) ||
+            !where.length ||
+            !where.every((item) => typeof item?.property === 'string' && item.property && Number.isFinite(item.min))
+          )
+            errors.push(`${colourScope}.hatch.where needs a property and a finite min in every condition`)
+        }
       })
     if (!Array.isArray(level?.fields) || level.fields.length === 0)
       errors.push(`${scope}.fields must contain at least one field`)
@@ -854,6 +867,10 @@ if (project.workspace?.type === 'linked-maps') {
           !['text', 'number', 'percent', 'hectares', 'year', 'years'].includes(field.format)
         )
           errors.push(`${scope}.fields ${field.property} has an unsupported format ${field.format}`)
+        if (field?.amount !== undefined && !(field.format === 'percent' && typeof field.amount === 'string'))
+          errors.push(`${scope}.fields ${field.property} amount needs a property name and the percent format`)
+        if (field?.of !== undefined && !(field.format === 'number' && typeof field.of === 'string'))
+          errors.push(`${scope}.fields ${field.property} of needs a property name and the number format`)
       }
     if (
       level?.parts !== undefined &&
@@ -873,6 +890,8 @@ if (project.workspace?.type === 'linked-maps') {
         errors.push(`${scope}.lists ${JSON.stringify(list?.label)} href must be a site path or HTTPS`)
     if (level?.focus !== undefined) {
       if (level.focus.type !== 'lidarbc-tiles') errors.push(`${scope}.focus.type must be lidarbc-tiles`)
+      if (level.focus.flown !== undefined)
+        for (const key of ['label', 'unflownLabel']) requireString(level.focus.flown, key, `${scope}.focus.flown`)
       if (level.focus.outline !== undefined && !isAreaUrl(level.focus.outline))
         errors.push(`${scope}.focus.outline must be a site path or HTTPS`)
     }

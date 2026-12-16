@@ -1,3 +1,4 @@
+import type { ForestScenario } from '@/lib/forestry/forestSimulation'
 import { MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import {
   CheckboxField,
@@ -156,6 +157,8 @@ export type DriveState = {
   showAnalysis: boolean
   treeStyle: TreeStyle
   /** Tree shading: the drawing's own colours, or lit as crown volumes. Display only. */
+  /** Illustrative foreground on the roadside sample only. */
+  forestScenario?: ForestScenario
   treeLook: TreeLook
   /**
    * Where the trees' light comes from: the page's fixed late-morning light, or the sun at the site's

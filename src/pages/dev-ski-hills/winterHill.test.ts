@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { loadHill, type Hill } from '@hart-ski-hill'
+import { evenHeights } from './routePlan'
+import { hillItems, type SkiHill } from './skiHill'
+import { joinWinterHill } from './winterHill'
+
+const PACKAGE = path.resolve('vendor/hart-ski-hill/public/hills/hart-highlands')
+const hart = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/hart.json', 'utf8')) as SkiHill
+const items = hillItems(hart, 'Hart Ski Hill')
+
+let hill: Hill
+beforeAll(async () => {
+  vi.stubGlobal('fetch', async (file: string) => new Response(new Uint8Array(readFileSync(path.join(PACKAGE, file)))))
+  hill = await loadHill((file) => file)
+  vi.unstubAllGlobals()
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the drawn hill and the page’s list', () => {
+  it('joins every run and lift both ways, under one name', () => {
+    const winter = joinWinterHill(hill, items)
+    const listed = items.filter((item) => item.type === 'run' || item.type === 'lift')
+    expect(listed).toHaveLength(15)
+    for (const item of listed) {
+      const [id, ...more] = winter.drawn(item.id)
+      expect(more).toEqual([])
+      expect(winter.itemOf(id)).toBe(item.id)
+      expect([...hill.runs, ...hill.lifts].find((f) => f.id === id)?.displayName).toBe(item.title)
+    }
+    expect(winter.itemOf('run-1')).toBeNull()
+    expect(winter.drawn('boundary')).toEqual([])
+  })
+
+  it('gives unnamed runs names of their own', () => {
+    const titles = items.map((item) => item.title)
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(titles).toContain('Terrain Park')
+    expect(titles).toContain('Easy run 6')
+  })
+
+  it('plans a way from the summit to the base, with places that can be told apart', () => {
+    const { places, plan } = joinWinterHill(hill, items)
+    expect(new Set(places.map((place) => place.label)).size).toBe(places.length)
+    const route = plan(places[0].point, places[1].point)
+    expect(route?.descentM).toBeGreaterThan(40)
+    expect(route?.steps.some((step) => step.kind === 'run')).toBe(true)
+  })
+})
+
+describe('evenHeights', () => {
+  it('reads heights at equal steps between uneven points', () => {
+    const profile = [
+      { distanceM: 0, elevation: 100 },
+      { distanceM: 10, elevation: 90 },
+      { distanceM: 100, elevation: 0 },
+    ]
+    expect(evenHeights(profile, 4)).toEqual([100, 75, 50, 25, 0])
+  })
+
+  it('copes with a route of one point or no length', () => {
+    const at = (distanceM: number, elevation: number) => ({ distanceM, elevation })
+    expect(evenHeights([at(0, 5)])).toEqual([5])
+    expect(evenHeights([at(0, 5), at(0, 6)], 1).every(Number.isFinite)).toBe(true)
+  })
+})

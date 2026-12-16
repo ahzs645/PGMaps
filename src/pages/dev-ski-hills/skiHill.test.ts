@@ -1,0 +1,188 @@
+import { readFileSync } from 'node:fs'
+import type { StyleSpecification } from 'maplibre-gl'
+import { describe, expect, it } from 'vitest'
+import { frameOnTerrain, heightNear, screenProjector, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
+import {
+  areaHectares,
+  evenProfile,
+  hardestRating,
+  hillItems,
+  hillView,
+  mostlyInside,
+  panLimits,
+  pointAlong,
+  ringHectares,
+  runMatches,
+  screenDistance,
+  type SkiHill,
+} from './skiHill'
+import { reliefPlace, WINTER, winterStyle } from './winterStyle'
+
+const read = (id: string) => JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
+const HILLS = [read('revelstoke'), read('hart')]
+
+describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (_id, hill) => {
+  const items = hillItems(hill, hill.id)
+
+  it('gives every item its own id, and lifts only runs that exist', () => {
+    expect(new Set(items.map((item) => item.id)).size).toBe(items.length)
+    const runs = new Set(hill.runs.map((run) => run.id))
+    for (const lift of hill.lifts) for (const id of lift.runs) expect(runs.has(id)).toBe(true)
+  })
+
+  it('draws runs downhill and lifts uphill', () => {
+    for (const run of hill.runs)
+      for (const part of run.parts) expect(part.line[0][2]).toBeGreaterThanOrEqual(part.line[part.line.length - 1][2])
+    for (const lift of hill.lifts) expect(lift.topM).toBeGreaterThan(lift.bottomM)
+  })
+
+  it.each([
+    ['desktop', 1100, 800, { top: 30, right: 30, bottom: 30, left: 30 }],
+    ['phone under a card', 390, 780, { top: 70, right: 60, bottom: 320, left: 20 }],
+  ])('fits every run, lift, area and the boundary on screen: %s', (_name, width, height, insets) => {
+    for (const exaggeration of [1.5, 0])
+      for (const item of items) {
+        const seen = item.type === 'boundary' ? hillView(hill) : uphillView(item.points)
+        const direction = { bearing: seen.bearing ?? 0, pitch: exaggeration ? seen.pitch : 0 }
+        const view = { width, height, insets, exaggeration, minZoom: 10, maxZoom: 17 }
+        const camera = frameOnTerrain(item.points, direction, view)!
+        const project = screenProjector(camera, view, heightNear(item.points, ...camera.center) * exaggeration)
+        for (const p of item.points.map(project)) {
+          expect(p.x, item.id).toBeGreaterThanOrEqual(insets.left - 2)
+          expect(p.x, item.id).toBeLessThanOrEqual(width - insets.right + 2)
+          expect(p.y, item.id).toBeGreaterThanOrEqual(insets.top - 2)
+          expect(p.y, item.id).toBeLessThanOrEqual(height - insets.bottom + 2)
+        }
+      }
+  })
+
+  it('keeps the pan limits clear of every view the camera frames', () => {
+    const [[west, south], [east, north]] = panLimits(hill)
+    const screen = { width: 390, height: 780, insets: { top: 72, right: 64, bottom: 350, left: 24 } }
+    for (const item of items) {
+      const seen = item.type === 'boundary' ? hillView(hill) : uphillView(item.points)
+      const { center, zoom } = frameOnTerrain(
+        item.points,
+        { bearing: seen.bearing ?? 0, pitch: seen.pitch },
+        { ...screen, exaggeration: 1.5, minZoom: 10, maxZoom: 17 },
+      )!
+      // As MapLibre checks it: the screen laid flat, north up.
+      const perPixel = 360 / (512 * 2 ** zoom)
+      const up = (screen.height / 2) * perPixel * Math.cos((center[1] * Math.PI) / 180)
+      const across = (screen.width / 2) * perPixel
+      expect(center[0] - across, item.id).toBeGreaterThan(west)
+      expect(center[0] + across, item.id).toBeLessThan(east)
+      expect(center[1] - up, item.id).toBeGreaterThan(south)
+      expect(center[1] + up, item.id).toBeLessThan(north)
+    }
+  })
+})
+
+describe('reading a run', () => {
+  const revelstoke = HILLS[0]
+  const run = (id: string) => revelstoke.runs.find((r) => r.id === id)!
+
+  it('is as hard as its hardest part, and matches a filter on any part', () => {
+    expect(run('snow-rodeo').parts.map((p) => p.rating)).toEqual(['intermediate', 'advanced'])
+    expect(hardestRating(run('snow-rodeo'))).toBe('advanced')
+    expect(runMatches(run('snow-rodeo'), new Set(['intermediate']))).toBe(true)
+    expect(runMatches(run('snow-rodeo'), new Set(['easy']))).toBe(false)
+    expect(runMatches(run('snow-rodeo'), new Set())).toBe(true)
+  })
+
+  it('samples a profile at equal steps from end to end', () => {
+    const { samples, distance } = evenProfile(
+      [
+        [0, 0, 100],
+        [0, 0.001, 50],
+        [0, 0.003, 0],
+      ],
+      3,
+    )
+    expect(distance).toBeCloseTo(333.6, 0)
+    expect(samples).toEqual([100, 50, 25, 0])
+  })
+
+  it('finds a place along a line', () => {
+    const line: Parameters<typeof pointAlong>[0] = [
+      [0, 0, 0],
+      [0, 0.001, 0],
+      [0, 0.003, 0],
+    ]
+    expect(pointAlong(line, 0)).toEqual([0, 0])
+    expect(pointAlong(line, 0.5)[1]).toBeCloseTo(0.0015, 8)
+    expect(pointAlong(line, 1)).toEqual([0, 0.003])
+  })
+
+  it('tells a run beyond the boundary from one inside it', () => {
+    expect(mostlyInside(run('snow-rodeo').parts[0].line, revelstoke.boundary)).toBe(true)
+    const beyond = run('snow-rodeo').parts[0].line.map(([x, y, z]): GroundPoint => [x + 0.2, y, z])
+    expect(mostlyInside(beyond, revelstoke.boundary)).toBe(false)
+  })
+
+  it('leaves out unnamed lines past the boundary', () => {
+    const past = revelstoke.runs.filter(
+      (r) => !r.name && r.parts.every((part) => !mostlyInside(part.line, revelstoke.boundary)),
+    )
+    expect(past).toEqual([])
+  })
+
+  it('keeps every glade, and the runs the trail map marks slow', () => {
+    const glades = revelstoke.areas.filter((area) => area.kind === 'glade').map((area) => area.name)
+    for (const name of ['Critical Path Glades', 'Conifers of Gnarnia Glades', 'Tasty Glades', 'Back 40 Glades'])
+      expect(glades).toContain(name)
+    for (const area of revelstoke.areas) {
+      expect(areaHectares(area)).toBeGreaterThan(0)
+      for (const ring of area.polygons.flat()) expect(ring[0]).toEqual(ring[ring.length - 1])
+    }
+    expect(revelstoke.runs.filter((r) => r.slow)).toHaveLength(5)
+  })
+
+  it('measures a boundary in hectares', () => {
+    const square: Parameters<typeof ringHectares>[0] = [
+      [0, 0, 0],
+      [0, 0.01, 0],
+      [0.01, 0.01, 0],
+      [0.01, 0, 0],
+      [0, 0, 0],
+    ]
+    expect(ringHectares(square)).toBeCloseTo(123.6, 0)
+  })
+
+  it('measures a click from the nearest part of a line, not its corners', () => {
+    expect(
+      screenDistance({ x: 50, y: 4 }, [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ]),
+    ).toBe(4)
+  })
+})
+
+describe('winterStyle', () => {
+  const base: StyleSpecification = {
+    version: 8,
+    sources: { tiles: { type: 'vector', url: 'x' } },
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': '#fafaf8' } },
+      { id: 'landcover', type: 'fill', source: 'tiles', 'source-layer': 'landuse' },
+      { id: 'park_national_park', type: 'fill', source: 'tiles', 'source-layer': 'landuse' },
+      { id: 'water', type: 'fill', source: 'tiles', 'source-layer': 'water' },
+      { id: 'road_path', type: 'line', source: 'tiles', 'source-layer': 'roads' },
+      { id: 'road_minor_fill', type: 'line', source: 'tiles', 'source-layer': 'roads' },
+    ],
+  }
+
+  it('whitens the ground, colours the water and leaves out the basemap’s own paths', () => {
+    const { layers } = winterStyle(base)
+    expect(layers.map((layer) => layer.id)).toEqual(['background', 'landcover', 'water', 'road_minor_fill'])
+    expect(layers[0].paint).toMatchObject({ 'background-color': WINTER.snow })
+    expect(layers[2].paint).toMatchObject({ 'fill-color': WINTER.water })
+    expect(base.layers[0].paint).toEqual({ 'background-color': '#fafaf8' })
+  })
+
+  it('puts the relief just above the ground', () => {
+    expect(reliefPlace(winterStyle(base).layers.map((layer) => layer.id))).toBe('water')
+    expect(reliefPlace(['background'])).toBeUndefined()
+  })
+})

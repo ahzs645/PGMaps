@@ -1,0 +1,9 @@
+# Agent rules: Ski hills
+
+> Rules for agents working on `/dev/ski-hills` and the terrain framing it shares. The root `AGENTS.md` holds here too.
+
+## Ski hills
+
+- `docs/ski-hills.md` is the contract for `/dev/ski-hills`. The camera goes only through `useTerrainFraming` (`src/components/map/useTerrainFraming.ts`) over `src/lib/geo/terrainFraming.ts`: never `fitBounds`, a fixed padding for the phone card or a page's own `easeTo`. `fitBounds` frames a flat box, so over raised terrain the top of a run lands off screen. Never tighten `panLimits` without its test: MapLibre's `maxBounds` pushes a framed run off centre on a phone. Closing a selection never moves a map the person has moved since.
+- The hill files under `src/pages/dev-ski-hills/data` are built by `scripts/ski-hills/build_hills.py` from OpenStreetMap (ODbL); never edit them by hand or add a resort's own map, names or shapes without permission. Two facts come from the resort, each with its source: the runs its trail map marks slow (`slow` in `build_hills.py`) and the closures in its report (`read_report.py`). The report is read by hand, never on a schedule without the resort's agreement, and never shown without its date or as the hill's state now; an unlisted run is never called open. SteepDeep and Bonvo are commercial references: behaviour only, never their code, style, icons, data or keys.
+- The trail map and the ride are `vendor/hart-ski-hill`, a public repository of its own whose source PGMaps compiles (`docs/ski-hills.md`, The trail map and the ride). How they look is changed there; lists, buttons, chips and the legend are PGMaps' shared components and stay here. Import `@hart-ski-hill/ride` only from `SkiRide.tsx`, which is loaded on demand: it brings three.js. Nothing without a written licence goes into that repository: its music and ski map image folders are git-ignored on purpose, and `winterHill.ts` takes only the hill's `.json`, `.geojson` and `.bin` files.

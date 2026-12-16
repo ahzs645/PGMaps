@@ -1,0 +1,93 @@
+import type { CustomLayerInterface } from 'maplibre-gl'
+import { coloredVertexLayer } from './coloredVertexLayer'
+import { localFrame, type Position } from './sceneCamera'
+
+export type RGB = [number, number, number]
+export function sceneLayer(id: string, centre: Position, values: Float32Array, pointSize = 0) {
+  const { origin } = localFrame(centre)
+  return coloredVertexLayer({
+    id,
+    origin: [origin.x, origin.y, 0],
+    vertices: values,
+    primitive: pointSize ? 'points' : 'triangles',
+    vertexShader: `#version 300 es
+      in vec3 position; in vec3 color; uniform mat4 matrix; out vec3 tint;
+      void main(){gl_Position=matrix*vec4(position,1.);tint=color;gl_PointSize=${((pointSize || 1) * devicePixelRatio).toFixed(2)};}`,
+    fragmentShader: `#version 300 es
+      precision highp float; in vec3 tint; out vec4 result;
+      void main(){${pointSize ? 'vec2 d=gl_PointCoord-0.5;if(dot(d,d)>.25)discard;' : ''}result=vec4(tint,1.);}`,
+  })
+}
+
+/** Round off projection depth at the far plane. In plan, keep height only for occlusion. */
+export function sceneProjection(layer: CustomLayerInterface, unit: number, plan: boolean, depth = 800) {
+  const draw = layer.render.bind(layer)
+  layer.render = (gl, args) => {
+    const m = new Float64Array(args.defaultProjectionData.mainMatrix) as typeof args.defaultProjectionData.mainMatrix
+    for (let k = 2; k < 16; k += 4) m[k] *= 0.8
+    if (plan) {
+      m[8] = m[9] = m[11] = 0
+      m[2] = m[6] = m[14] = 0
+      m[10] = -m[15] / (unit * depth)
+    }
+    draw(gl, { ...args, defaultProjectionData: { ...args.defaultProjectionData, mainMatrix: m } })
+  }
+  return layer
+}
+
+/** Regular south-to-north elevation grid with independently supplied corner colours. */
+export function terrainVertices(
+  n: number,
+  step: number,
+  unit: number,
+  height: (k: number) => number,
+  color: (k: number) => RGB | null,
+  omit?: (east: number, north: number) => boolean,
+) {
+  const vertices = new Float32Array((n - 1) ** 2 * 36)
+  const grid = new Float32Array(n * n * 6)
+  const valid = new Uint8Array(n * n)
+  const half = ((n - 1) * step) / 2
+  for (let k = 0; k < n * n; k++) {
+    const c = color(k),
+      z = height(k)
+    if (!c || !Number.isFinite(z)) continue
+    valid[k] = 1
+    grid.set(
+      [
+        ((k % n) * step - half) * unit,
+        (half - Math.floor(k / n) * step) * unit,
+        z * unit,
+        c[0] / 255,
+        c[1] / 255,
+        c[2] / 255,
+      ],
+      6 * k,
+    )
+  }
+  let p = 0
+  const write = (k: number) => {
+    for (let i = k * 6; i < k * 6 + 6; i++) vertices[p++] = grid[i]
+  }
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const k = j * n + i
+      if (
+        !valid[k] ||
+        !valid[k + 1] ||
+        !valid[k + n] ||
+        !valid[k + n + 1] ||
+        omit?.((i + 0.5) * step - half, (j + 0.5) * step - half)
+      )
+        continue
+      write(k)
+      write(k + 1)
+      write(k + n + 1)
+      write(k)
+      write(k + n + 1)
+      write(k + n)
+    }
+  return vertices.subarray(0, p)
+}
+
+export { returnVertices } from './returnVertices'

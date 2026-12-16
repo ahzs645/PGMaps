@@ -7,11 +7,17 @@
   "owner": "PGMaps analysis · BC Timber Sales and LidarBC data",
   "updated": "December 2026",
   "region": "British Columbia",
-  "status": "Measured 11 December 2026",
-  "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
-  "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index on 11 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
+  "status": "Measured 16 December 2026",
+  "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the share flown with no point cloud listed yet, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
+  "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index and its annual LiDAR acquisition footprints on 16 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Flown, no point cloud listed is the part of an area inside a LidarBC acquisition footprint (LiDARProject_Data_Extent, the annual project extents in the same index) that no listed tile covers: ground flown but not yet available to download, an upper bound for the same reason. An area with no listed point cloud and any part inside an acquisition footprint is classed so. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
   "details": [
-    "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
+    "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it. Ground with no tile is hatched amber where a LidarBC acquisition footprint says it was flown, and red where none does. Click a spot inside it for the years it was flown, the point clouds listed there and their density.",
+    "The legend of a focused area switches its colours: Listed shows the point clouds you can download by year, Flown the year of the newest flight over each part whether or not it is listed (white hatching where that flight is not), and Density the listed density. Under Colour by, Flight year, listed or not and Listed density colour every area the same way, by the class over the largest part of it.",
+    "Flown, no point cloud listed marks ground inside a LidarBC acquisition footprint with no point-cloud tile listed yet: flown, but not available to download. Click that class in the legend to show or hide those areas, or choose Flown, no point cloud listed under Colour by to colour every area by its share.",
+    "Diagonal hatching marks an operating area that is both: some of it has a listed point cloud, and at least 1% of it was flown with none listed. It marks the whole area; click the area to see where the missing ground is. Click Partly flown, not listed in the legend to show or hide the hatch.",
+    "Flown again, newer flight not listed marks ground that already has a listed point cloud and was flown again later, with no point cloud listed from the newer flight: 280,523 ha, 2.8% of the operating areas, from flights in 2017 to 2022. It is counted apart from Flown, no point cloud listed, which has nothing to download at all.",
+    "Density is the points per square metre LidarBC's index states for each tile, which looks like the survey's specification rather than a count: nine tiles in ten say 8, and one 2024 tile checked held about 33 returns per square metre.",
+    "Click a business area to see the operating areas inside it, each in its own colour: a business area's share is for those areas only, not for all the ground inside its boundary. Click one of them to open it, and Back to return.",
     "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
     "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
     "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
@@ -44,6 +50,10 @@
       "value": "53.3%"
     },
     {
+      "label": "Flown, no point cloud listed",
+      "value": "8.9%"
+    },
+    {
       "label": "Years flown",
       "value": "2015–2025"
     }
@@ -52,6 +62,10 @@
     {
       "label": "No point cloud",
       "color": "#e2e8f0"
+    },
+    {
+      "label": "Flown, no point cloud listed",
+      "color": "#f59e0b"
     },
     {
       "label": "Under 25%",
@@ -135,6 +149,11 @@
                 "color": "#e2e8f0"
               },
               {
+                "value": "Flown, no point cloud listed",
+                "label": "Flown, no point cloud listed",
+                "color": "#f59e0b"
+              },
+              {
                 "value": "Under 25%",
                 "label": "Under 25%",
                 "color": "#c7e9f1"
@@ -159,11 +178,148 @@
                 "label": "95% or more",
                 "color": "#164e63"
               }
+            ],
+            "hatch": {
+              "label": "Partly flown, not listed",
+              "color": "#f59e0b",
+              "where": [
+                {
+                  "property": "pointcloud_pct",
+                  "min": 0.1
+                },
+                {
+                  "property": "flown_unavailable_pct",
+                  "min": 1
+                }
+              ],
+              "value": {
+                "property": "flown_unavailable_pct",
+                "format": "percent"
+              }
+            }
+          },
+          {
+            "id": "flown",
+            "label": "Flown, no point cloud listed",
+            "property": "flown_unavailable_band",
+            "classes": [
+              {
+                "value": "None",
+                "label": "None",
+                "color": "#f1f5f9"
+              },
+              {
+                "value": "Under 25%",
+                "label": "Under 25%",
+                "color": "#fde68a"
+              },
+              {
+                "value": "25–50%",
+                "label": "25–50%",
+                "color": "#fcd34d"
+              },
+              {
+                "value": "50–75%",
+                "label": "50–75%",
+                "color": "#fbbf24"
+              },
+              {
+                "value": "75–95%",
+                "label": "75–95%",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "95% or more",
+                "label": "95% or more",
+                "color": "#b45309"
+              }
             ]
           },
           {
+            "id": "flight",
+            "label": "Flight year, listed or not",
+            "property": "flight_year_class",
+            "classes": [
+              {
+                "value": "No flight listed",
+                "label": "No flight listed",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "2015",
+                "label": "2015",
+                "color": "#f7ac24"
+              },
+              {
+                "value": "2016",
+                "label": "2016",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "2017",
+                "label": "2017",
+                "color": "#a9a732"
+              },
+              {
+                "value": "2018",
+                "label": "2018",
+                "color": "#5cb05a"
+              },
+              {
+                "value": "2019",
+                "label": "2019",
+                "color": "#10b981"
+              },
+              {
+                "value": "2020",
+                "label": "2020",
+                "color": "#10b49b"
+              },
+              {
+                "value": "2021",
+                "label": "2021",
+                "color": "#0fafb5"
+              },
+              {
+                "value": "2022",
+                "label": "2022",
+                "color": "#0faacf"
+              },
+              {
+                "value": "2023",
+                "label": "2023",
+                "color": "#0ea5e9"
+              },
+              {
+                "value": "2024",
+                "label": "2024",
+                "color": "#2081df"
+              },
+              {
+                "value": "2025",
+                "label": "2025",
+                "color": "#315cd4"
+              }
+            ],
+            "hatch": {
+              "label": "Flown again, newer flight not listed",
+              "color": "#ffffff",
+              "where": [
+                {
+                  "property": "flown_again_pct",
+                  "min": 1
+                }
+              ],
+              "value": {
+                "property": "flown_again_pct",
+                "format": "percent"
+              }
+            },
+            "focusView": "flights"
+          },
+          {
             "id": "newest",
-            "label": "Newest flight over most of the area",
+            "label": "Newest listed point cloud",
             "property": "newest_era",
             "classes": [
               {
@@ -197,6 +353,39 @@
                 "color": "#4338ca"
               }
             ]
+          },
+          {
+            "id": "density",
+            "label": "Listed density, points/m²",
+            "property": "density_class",
+            "classes": [
+              {
+                "value": "No point cloud",
+                "label": "No point cloud",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "Under 8",
+                "label": "Under 8",
+                "color": "#f0abfc"
+              },
+              {
+                "value": "8",
+                "label": "8",
+                "color": "#a78bfa"
+              },
+              {
+                "value": "9–16",
+                "label": "9–16",
+                "color": "#7c3aed"
+              },
+              {
+                "value": "17 or more",
+                "label": "17 or more",
+                "color": "#4c1d95"
+              }
+            ],
+            "focusView": "density"
           }
         ],
         "fields": [
@@ -218,31 +407,82 @@
           {
             "property": "pointcloud_pct",
             "label": "Under a point cloud",
-            "format": "percent"
+            "format": "percent",
+            "amount": "pointcloud_ha"
           },
           {
             "property": "pointcloud_ha",
             "label": "Hectares under a point cloud",
-            "format": "hectares"
+            "format": "hectares",
+            "card": false
+          },
+          {
+            "property": "flown_pct",
+            "label": "In a LiDAR acquisition footprint",
+            "format": "percent"
+          },
+          {
+            "property": "flown_unavailable_pct",
+            "label": "Flown, no point cloud listed",
+            "format": "percent",
+            "amount": "flown_unavailable_ha"
+          },
+          {
+            "property": "flown_unavailable_ha",
+            "label": "Hectares flown, no point cloud listed",
+            "format": "hectares",
+            "card": false
+          },
+          {
+            "property": "flown_years",
+            "label": "Years flown, listed or not",
+            "format": "years"
+          },
+          {
+            "property": "flight_year_class",
+            "label": "Newest flight over most of it",
+            "format": "text"
+          },
+          {
+            "property": "flown_again_pct",
+            "label": "Flown again, newer flight not listed",
+            "format": "percent",
+            "amount": "flown_again_ha"
+          },
+          {
+            "property": "flown_again_ha",
+            "label": "Hectares flown again, not listed",
+            "format": "hectares",
+            "card": false
+          },
+          {
+            "property": "flown_again_years",
+            "label": "Years flown again, not listed",
+            "format": "years"
+          },
+          {
+            "property": "density_class",
+            "label": "Listed density over most of it, points/m²",
+            "format": "text"
           },
           {
             "property": "years",
-            "label": "Years flown",
+            "label": "Point cloud years",
             "format": "years"
           },
           {
             "property": "newest_year",
-            "label": "Newest flight",
+            "label": "Newest point cloud",
             "format": "year"
           },
           {
             "property": "main_newest_year",
-            "label": "Newest flight over most of it",
+            "label": "Newest point cloud over most of it",
             "format": "year"
           },
           {
             "property": "flown_twice_pct",
-            "label": "Flown in two or more years",
+            "label": "Point clouds from two or more years",
             "format": "percent"
           },
           {
@@ -273,11 +513,32 @@
             "label": "Under a point cloud",
             "numerator": "pointcloud_ha",
             "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "In a LiDAR acquisition footprint",
+            "numerator": "flown_ha",
+            "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "Flown, no point cloud listed",
+            "numerator": "flown_unavailable_ha",
+            "denominator": "area_ha"
           }
         ],
         "search": {
           "placeholder": "Search areas, field teams, years, projects…",
-          "properties": ["business_area", "field_team", "years", "surveys"]
+          "properties": [
+            "business_area",
+            "field_team",
+            "years",
+            "surveys",
+            "coverage_band",
+            "flown_years",
+            "flown_unavailable_band",
+            "flown_again_years"
+          ]
         },
         "filters": [
           {
@@ -299,7 +560,7 @@
           {
             "property": "surveys",
             "label": "Flights over it",
-            "text": "{year} · {project} · {tiles} tiles",
+            "text": "{year} · {project} · {tiles|number} tiles",
             "href": "/dev/lidar/coverage/?area=https%3A%2F%2Fmaps.gov.bc.ca%2Farcgis%2Frest%2Fservices%2Fwhse%2Fbcgw_pub_whse_forest_tenure%2FMapServer%2F24%2Fquery%3Fwhere%3DBCTS_OA_SYSID%253D{oa_id}%26outFields%3DBCTS_OA_SYSID%2COPERATING_AREA_NAME%26outSR%3D4326%26geometryPrecision%3D6%26f%3Dgeojson&name={name}&survey={year}%7C{project}",
             "hrefLabel": "Download files"
           }
@@ -314,6 +575,10 @@
           "type": "lidarbc-tiles",
           "product": "pointcloud",
           "gapLabel": "No point-cloud tile listed",
+          "flown": {
+            "label": "Flown, not listed",
+            "unflownLabel": "No flight listed"
+          },
           "outline": "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_forest_tenure/MapServer/24/query?where=BCTS_OA_SYSID%3D{oa_id}&outFields=BCTS_OA_SYSID&outSR=4326&geometryPrecision=6&f=geojson"
         },
         "note": "Figures for the areas the search and filters leave."
@@ -345,6 +610,11 @@
                 "color": "#e2e8f0"
               },
               {
+                "value": "Flown, no point cloud listed",
+                "label": "Flown, no point cloud listed",
+                "color": "#f59e0b"
+              },
+              {
                 "value": "Under 25%",
                 "label": "Under 25%",
                 "color": "#c7e9f1"
@@ -372,8 +642,127 @@
             ]
           },
           {
+            "id": "flown",
+            "label": "Flown, no point cloud listed",
+            "property": "flown_unavailable_band",
+            "classes": [
+              {
+                "value": "None",
+                "label": "None",
+                "color": "#f1f5f9"
+              },
+              {
+                "value": "Under 25%",
+                "label": "Under 25%",
+                "color": "#fde68a"
+              },
+              {
+                "value": "25–50%",
+                "label": "25–50%",
+                "color": "#fcd34d"
+              },
+              {
+                "value": "50–75%",
+                "label": "50–75%",
+                "color": "#fbbf24"
+              },
+              {
+                "value": "75–95%",
+                "label": "75–95%",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "95% or more",
+                "label": "95% or more",
+                "color": "#b45309"
+              }
+            ]
+          },
+          {
+            "id": "flight",
+            "label": "Flight year, listed or not",
+            "property": "flight_year_class",
+            "classes": [
+              {
+                "value": "No flight listed",
+                "label": "No flight listed",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "2015",
+                "label": "2015",
+                "color": "#f7ac24"
+              },
+              {
+                "value": "2016",
+                "label": "2016",
+                "color": "#f59e0b"
+              },
+              {
+                "value": "2017",
+                "label": "2017",
+                "color": "#a9a732"
+              },
+              {
+                "value": "2018",
+                "label": "2018",
+                "color": "#5cb05a"
+              },
+              {
+                "value": "2019",
+                "label": "2019",
+                "color": "#10b981"
+              },
+              {
+                "value": "2020",
+                "label": "2020",
+                "color": "#10b49b"
+              },
+              {
+                "value": "2021",
+                "label": "2021",
+                "color": "#0fafb5"
+              },
+              {
+                "value": "2022",
+                "label": "2022",
+                "color": "#0faacf"
+              },
+              {
+                "value": "2023",
+                "label": "2023",
+                "color": "#0ea5e9"
+              },
+              {
+                "value": "2024",
+                "label": "2024",
+                "color": "#2081df"
+              },
+              {
+                "value": "2025",
+                "label": "2025",
+                "color": "#315cd4"
+              }
+            ],
+            "hatch": {
+              "label": "Flown again, newer flight not listed",
+              "color": "#ffffff",
+              "where": [
+                {
+                  "property": "flown_again_pct",
+                  "min": 1
+                }
+              ],
+              "value": {
+                "property": "flown_again_pct",
+                "format": "percent"
+              }
+            },
+            "focusView": "flights"
+          },
+          {
             "id": "newest",
-            "label": "Newest flight over most of the area",
+            "label": "Newest listed point cloud",
             "property": "newest_era",
             "classes": [
               {
@@ -407,6 +796,39 @@
                 "color": "#4338ca"
               }
             ]
+          },
+          {
+            "id": "density",
+            "label": "Listed density, points/m²",
+            "property": "density_class",
+            "classes": [
+              {
+                "value": "No point cloud",
+                "label": "No point cloud",
+                "color": "#e2e8f0"
+              },
+              {
+                "value": "Under 8",
+                "label": "Under 8",
+                "color": "#f0abfc"
+              },
+              {
+                "value": "8",
+                "label": "8",
+                "color": "#a78bfa"
+              },
+              {
+                "value": "9–16",
+                "label": "9–16",
+                "color": "#7c3aed"
+              },
+              {
+                "value": "17 or more",
+                "label": "17 or more",
+                "color": "#4c1d95"
+              }
+            ],
+            "focusView": "density"
           }
         ],
         "fields": [
@@ -423,36 +845,96 @@
           {
             "property": "pointcloud_pct",
             "label": "Under a point cloud",
-            "format": "percent"
+            "format": "percent",
+            "amount": "pointcloud_ha"
           },
           {
             "property": "pointcloud_ha",
             "label": "Hectares under a point cloud",
-            "format": "hectares"
+            "format": "hectares",
+            "card": false
+          },
+          {
+            "property": "flown_pct",
+            "label": "In a LiDAR acquisition footprint",
+            "format": "percent"
+          },
+          {
+            "property": "flown_unavailable_pct",
+            "label": "Flown, no point cloud listed",
+            "format": "percent",
+            "amount": "flown_unavailable_ha"
+          },
+          {
+            "property": "flown_unavailable_ha",
+            "label": "Hectares flown, no point cloud listed",
+            "format": "hectares",
+            "card": false
           },
           {
             "property": "areas_at_least_95_pct",
             "label": "Areas at least 95% covered",
-            "format": "number"
+            "format": "number",
+            "of": "operating_areas"
           },
           {
             "property": "areas_without_pointcloud",
-            "label": "Areas with none",
-            "format": "number"
+            "label": "Areas with no point cloud",
+            "format": "number",
+            "of": "operating_areas"
           },
           {
-            "property": "years",
-            "label": "Years flown",
+            "property": "areas_flown_no_tile",
+            "label": "Areas flown, no point cloud listed",
+            "format": "number",
+            "of": "operating_areas"
+          },
+          {
+            "property": "flown_years",
+            "label": "Years flown, listed or not",
             "format": "years"
           },
           {
-            "property": "main_newest_year",
+            "property": "flight_year_class",
             "label": "Newest flight over most of it",
+            "format": "text"
+          },
+          {
+            "property": "flown_again_pct",
+            "label": "Flown again, newer flight not listed",
+            "format": "percent",
+            "amount": "flown_again_ha"
+          },
+          {
+            "property": "flown_again_ha",
+            "label": "Hectares flown again, not listed",
+            "format": "hectares",
+            "card": false
+          },
+          {
+            "property": "flown_again_years",
+            "label": "Years flown again, not listed",
+            "format": "years"
+          },
+          {
+            "property": "density_class",
+            "label": "Listed density over most of it, points/m²",
+            "format": "text"
+          },
+          {
+            "property": "years",
+            "label": "Point cloud years",
+            "format": "years",
+            "card": false
+          },
+          {
+            "property": "main_newest_year",
+            "label": "Newest point cloud over most of it",
             "format": "year"
           },
           {
             "property": "flown_twice_pct",
-            "label": "Flown in two or more years",
+            "label": "Point clouds from two or more years",
             "format": "percent"
           },
           {
@@ -484,6 +966,18 @@
             "label": "Under a point cloud",
             "numerator": "pointcloud_ha",
             "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "In a LiDAR acquisition footprint",
+            "numerator": "flown_ha",
+            "denominator": "area_ha"
+          },
+          {
+            "metric": "ratio",
+            "label": "Flown, no point cloud listed",
+            "numerator": "flown_unavailable_ha",
+            "denominator": "area_ha"
           }
         ],
         "search": {
@@ -499,7 +993,7 @@
           {
             "property": "surveys",
             "label": "Flights over its operating areas",
-            "text": "{year} · {project} · {tiles} tiles"
+            "text": "{year} · {project} · {tiles|number} tiles"
           }
         ],
         "links": [],
@@ -507,7 +1001,7 @@
           "level": "operating-areas",
           "property": "business_area_code",
           "value": "code",
-          "label": "Show its {count} operating areas"
+          "label": "List its {count} operating areas"
         },
         "note": "Figures for the operating areas inside each business area, not the whole business area."
       }

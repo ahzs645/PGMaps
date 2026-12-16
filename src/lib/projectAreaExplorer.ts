@@ -15,6 +15,24 @@ export interface AreaExplorerClassDef {
   color: string
 }
 
+/**
+ * A hatch over the areas a colouring's one colour cannot tell apart, such as ones partly available and
+ * partly flown with nothing listed. It marks the whole area, not the ground inside it.
+ */
+export interface AreaExplorerHatchDef {
+  label: string
+  color: string
+  /** An area is hatched when every one of these number fields is at least its `min`. */
+  where: Array<{ property: string; min: number }>
+  /** A field shown beside `label` on a hatched area's hover card. */
+  value?: { property: string; format: AreaExplorerFormat }
+}
+
+/** What a focused area is coloured by: its listed tiles' year, its newest flight's year, or the tiles' stated density. */
+export type AreaExplorerFocusView = 'tiles' | 'flights' | 'density'
+
+const FOCUS_VIEWS: readonly AreaExplorerFocusView[] = ['tiles', 'flights', 'density']
+
 /** One way to colour a level: a field whose values are classes. */
 export interface AreaExplorerColourDef {
   id: string
@@ -23,6 +41,9 @@ export interface AreaExplorerColourDef {
   classes: AreaExplorerClassDef[]
   /** For a value no class names. */
   otherColor: string
+  hatch?: AreaExplorerHatchDef
+  /** The view a focused area opens in under this colouring (default `tiles`). */
+  focusView?: AreaExplorerFocusView
 }
 
 export type AreaExplorerFormat = 'text' | 'number' | 'percent' | 'hectares' | 'year' | 'years'
@@ -36,6 +57,10 @@ export interface AreaExplorerFieldDef {
   table: boolean
   /** Shown on the focused area's card (default true). */
   card: boolean
+  /** For a percentage: the property holding its hectares, printed beside it on the card. */
+  amount?: string
+  /** For a count: the property holding what it is counted from, so the card reads "24 of 29". */
+  of?: string
 }
 
 export type AreaExplorerSummaryDef =
@@ -84,6 +109,11 @@ export interface AreaExplorerFocusDef {
   product: 'pointcloud'
   /** What ground no tile lists is called. */
   gapLabel: string
+  /**
+   * Splits that ground by LidarBC's acquisition footprints: `label` for what was flown, `unflownLabel`
+   * for the rest. Without it all of it is drawn as one.
+   */
+  flown?: { label: string; unflownLabel: string }
   /**
    * The focused area's full outline, read when it is focused (`{key}` filled from its row, encoded):
    * a display layer is simplified, and the tiles and the gap are read against the area itself.
@@ -173,6 +203,23 @@ function format(value: unknown): AreaExplorerFormat {
   return FORMATS.includes(value as AreaExplorerFormat) ? (value as AreaExplorerFormat) : 'text'
 }
 
+/** A hatch with any condition it cannot read is dropped whole: fewer conditions would hatch more areas. */
+function hatch(value: unknown): AreaExplorerHatchDef | null {
+  if (!isObject(value) || !text(value.label) || !isColor(value.color) || !Array.isArray(value.where)) return null
+  const where = list(value.where, (item) =>
+    isObject(item) && text(item.property) && finite(item.min) ? { property: item.property, min: item.min } : null,
+  )
+  if (!where.length || where.length !== value.where.length) return null
+  const shown = value.value
+  return {
+    label: value.label,
+    color: value.color,
+    where,
+    ...(isObject(shown) &&
+      text(shown.property) && { value: { property: shown.property, format: format(shown.format) } }),
+  }
+}
+
 function colour(value: unknown): AreaExplorerColourDef | null {
   if (!isObject(value) || !text(value.id) || !text(value.label) || !text(value.property)) return null
   const classes = list(value.classes, (item) =>
@@ -181,12 +228,17 @@ function colour(value: unknown): AreaExplorerColourDef | null {
       : null,
   )
   if (!classes.length) return null
+  const hatched = hatch(value.hatch)
   return {
     id: value.id,
     label: value.label,
     property: value.property,
     classes,
     otherColor: isColor(value.otherColor) ? value.otherColor : '#94a3b8',
+    ...(hatched && { hatch: hatched }),
+    ...(FOCUS_VIEWS.includes(value.focusView as AreaExplorerFocusView) && {
+      focusView: value.focusView as AreaExplorerFocusView,
+    }),
   }
 }
 
@@ -198,6 +250,8 @@ function field(value: unknown): AreaExplorerFieldDef | null {
     format: format(value.format),
     table: value.table !== false,
     card: value.card !== false,
+    ...(value.format === 'percent' && text(value.amount) && { amount: value.amount }),
+    ...(value.format === 'number' && text(value.of) && { of: value.of }),
   }
 }
 
@@ -292,6 +346,11 @@ function level(value: unknown): AreaExplorerLevelDef | null {
           type: 'lidarbc-tiles' as const,
           product: 'pointcloud' as const,
           gapLabel: text(focus.gapLabel) ? focus.gapLabel : 'No tile listed',
+          ...(isObject(focus.flown) &&
+            text(focus.flown.label) &&
+            text(focus.flown.unflownLabel) && {
+              flown: { label: focus.flown.label, unflownLabel: focus.flown.unflownLabel },
+            }),
           ...(isLinkTemplate(focus.outline) && { outline: focus.outline }),
         },
       }),

@@ -312,7 +312,13 @@ class Schedule(unittest.TestCase):
     def test_thread_count_tracks_affinity(self):
         p = HERE / "app/production_tiles.py"
         tree = ast.parse(p.read_bytes())
-        tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "engine"]
+        tree.body = [
+            n
+            for n in tree.body
+            if (isinstance(n, ast.FunctionDef) and n.name == "engine")
+            or (isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+                and n.targets[0].id == "READ_BATCH_POINTS")
+        ]
         import json
 
         ns = dict(json=json, subprocess=subprocess, os=os, B="rs_tile")
@@ -325,6 +331,7 @@ class Schedule(unittest.TestCase):
                 self.assertEqual(run.call_args.args[0][2], cores)
                 self.assertEqual(run.call_args.args[0][-2:], ["--threads", threads])
                 self.assertEqual(run.call_args.kwargs["env"]["RAYON_NUM_THREADS"], threads)
+                self.assertEqual(run.call_args.kwargs["env"]["READ_BATCH_POINTS"], "2000000")
 
 
 class ScratchFiles(unittest.TestCase):
@@ -444,7 +451,7 @@ def tile_functions():
     tree.body = [
         n
         for n in tree.body
-        if isinstance(n, ast.FunctionDef) and n.name in ("download_url", "fetch", "decode")
+        if isinstance(n, ast.FunctionDef) and n.name in ("download_url", "fetch", "decode", "transfer", "response_info")
     ]
     ns = dict(urllib=urllib, subprocess=subprocess, time=time, Path=Path, CACHE_UTM=True, FUSE_LAZ=True)
     exec(compile(tree, str(p), "exec"), ns)

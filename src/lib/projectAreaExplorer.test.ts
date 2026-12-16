@@ -33,6 +33,16 @@ describe('normalizeAreaExplorerWorkspace', () => {
     expect(areas.colourBy[0].otherColor).toBe('#94a3b8')
   })
 
+  it('keeps hectares beside a percentage and a total beside a count, each on its own format only', () => {
+    const read = (field: Record<string, unknown>) =>
+      normalizeAreaExplorerWorkspace(workspace([level({ fields: [{ property: 'a', label: 'A', ...field }] })]))!
+        .levels[0].fields[0]
+    expect(read({ format: 'percent', amount: 'a_ha' }).amount).toBe('a_ha')
+    expect(read({ format: 'number', of: 'all' }).of).toBe('all')
+    expect(read({ format: 'text', amount: 'a_ha', of: 'all' })).not.toHaveProperty('amount')
+    expect(read({ format: 'percent', of: 'all' })).not.toHaveProperty('of')
+  })
+
   it('refuses a workspace without a usable level, or with two levels of one id', () => {
     expect(normalizeAreaExplorerWorkspace(workspace([]))).toBeUndefined()
     expect(normalizeAreaExplorerWorkspace(workspace([level({ fields: [] })]))).toBeUndefined()
@@ -67,6 +77,15 @@ describe('normalizeAreaExplorerWorkspace', () => {
     })
   })
 
+  it('splits a focused gap only when both parts are named', () => {
+    const flown = (value: unknown) =>
+      normalizeAreaExplorerWorkspace(workspace([level({ focus: { type: 'lidarbc-tiles', flown: value } })]))!.levels[0]
+        .focus!.flown
+    expect(flown({ label: 'Flown', unflownLabel: 'Not flown' })).toEqual({ label: 'Flown', unflownLabel: 'Not flown' })
+    expect(flown({ label: 'Flown' })).toBeUndefined()
+    expect(flown(undefined)).toBeUndefined()
+  })
+
   it('reads in parts only an ArcGIS query, 2 to 12 of them', () => {
     const query = 'https://maps.gov.bc.ca/arcgis/rest/services/x/MapServer/24/query?where=1%3D1&f=geojson'
     const parts = (extra: Record<string, unknown>) =>
@@ -82,6 +101,32 @@ describe('normalizeAreaExplorerWorkspace', () => {
     const drill = { level: 'missing', property: 'code', value: 'code', label: 'Open' }
     const read = normalizeAreaExplorerWorkspace(workspace([level({ drill })]))!
     expect(read.levels[0].drill).toBeUndefined()
+  })
+
+  it('drops a hatch whole when a condition cannot be read', () => {
+    const hatch = (value: unknown) => {
+      const [colouring] = level().colourBy
+      return normalizeAreaExplorerWorkspace(workspace([level({ colourBy: [{ ...colouring, hatch: value }] })]))!
+        .levels[0].colourBy[0].hatch
+    }
+    const good = { label: 'Both', color: '#f59e0b', where: [{ property: 'pct', min: 1 }] }
+    expect(hatch(good)).toEqual(good)
+    expect(hatch({ ...good, value: { property: 'pct', format: 'percent' } })).toEqual({
+      ...good,
+      value: { property: 'pct', format: 'percent' },
+    })
+    expect(hatch({ ...good, where: [...good.where, { property: 'gap' }] })).toBeUndefined()
+    expect(hatch({ ...good, where: [] })).toBeUndefined()
+    expect(hatch({ ...good, color: 'amber' })).toBeUndefined()
+    expect(hatch(undefined)).toBeUndefined()
+  })
+
+  it('keeps a focus view it knows', () => {
+    const view = (focusView: unknown) =>
+      normalizeAreaExplorerWorkspace(workspace([level({ colourBy: [{ ...level().colourBy[0], focusView }] })]))!
+        .levels[0].colourBy[0].focusView
+    expect(view('density')).toBe('density')
+    expect(view('rainbow')).toBeUndefined()
   })
 
   it('reads the BCTS LiDAR package', () => {

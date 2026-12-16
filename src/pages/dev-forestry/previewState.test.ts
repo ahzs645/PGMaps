@@ -32,6 +32,16 @@ describe('driving preview workflow', () => {
     expect(restored.views[0]).toEqual({ ...view, id: 'view-0' })
     expect(restored.scene.settings.greenAreaConfirmed).toBe(false)
   })
+  it('restores a visual scenario without changing the analysis or accepting invalid risks', () => {
+    const scene = parseScene(JSON.parse(serializeScene(createRoadsideDriveScene())))!
+    const forestScenario = { preset: 'westernLarch', mortalityPercent: 2, years: 10, sentinel: true }
+    const saved = JSON.parse(serializePreview(scene, [{ ...view, forestScenario }]))
+    const restored = parsePreview(saved)!
+    expect(restored.views[0].forestScenario).toEqual(forestScenario)
+    expect(buildSceneInput(restored.scene)).toEqual(buildSceneInput(scene))
+    saved.views[0].forestScenario.mortalityPercent = 200
+    expect(parsePreview(saved)!.views[0].forestScenario?.mortalityPercent).toBe(0)
+  })
   it('rejects malformed replay poses and identifies missing geometry', () => {
     const scene = createRoadsideDriveScene()
     const raw = JSON.parse(

@@ -83,6 +83,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
       # The road designer imports no other page, so it can build and be exported on its own.
       - run: npm run road-design:check-boundary
+      # Trace likewise (docs/trace.md#standalone-build-and-export).
+      - run: npm run trace:check-boundary
       - name: Desktop protocol, tile cache and trust unit tests (no Electron install)
         run: node --experimental-strip-types --test "apps/desktop/src/**/*.test.ts"
       - name: External worker bundle staging tests (no Rust or GPU)

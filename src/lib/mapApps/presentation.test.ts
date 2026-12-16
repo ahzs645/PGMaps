@@ -110,7 +110,7 @@ describe('map presentation across clients', () => {
       ['1 Main', 'line'],
       [bus.label, 'point'],
     ])
-    expect(transit.keys[1].color).toBe('#005A9C')
+    expect(transit.keys[1].color).toBe('#005498')
     expect(mapColours('transit', [stops]).keys[0].color).toBe(bus.color)
     for (const [i, layer] of ['Trees', 'Forest', 'Facilities'].entries()) {
       expect(mapColours('heatShade', [{ ...park, layer }]).bins[0]).toMatchObject(heatLayers[i])

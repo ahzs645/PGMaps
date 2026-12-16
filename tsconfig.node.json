@@ -12,6 +12,7 @@
   "include": [
     "vite.config.ts",
     "vite.road-design.config.ts",
+    "vite.trace.config.ts",
     "scripts/remediation-dev-data.ts",
     "scripts/water-temp-dev-data.ts",
     "scripts/offline-precache-plugin.ts",

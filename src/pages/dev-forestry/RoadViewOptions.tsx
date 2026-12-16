@@ -1,3 +1,7 @@
+import { ForestScenarioControls } from '@/components/ui/forest-scenario-controls'
+import { ForestObservations } from '@/components/ui/forest-observations'
+import { baseline } from '@/lib/forestry/forestSimulation'
+import { roadsideObservations } from './roadsideObservations'
 import { useState, type ReactNode } from 'react'
 import { SlidersHorizontal, Trees } from 'lucide-react'
 
@@ -139,6 +143,7 @@ export function RoadViewOptions({
   drive,
   onDriveChange,
   blocks,
+  roadsideDemo = false,
   lookArrows = [],
   jump,
   lensMm = null,
@@ -149,6 +154,7 @@ export function RoadViewOptions({
 }: {
   drive: DriveState
   onDriveChange: (patch: Partial<DriveState>) => void
+  roadsideDemo?: boolean
   blocks: ReadonlyArray<Pick<TargetPolygon, 'id' | 'name'>>
   /** Standing at an inventory viewpoint: its arrows, each a direction the view can face. */
   lookArrows?: ReadonlyArray<LookArrow>
@@ -740,6 +746,29 @@ export function RoadViewOptions({
                 </>
               )}
             </Group>
+            {roadsideDemo && drive.renderer === 'pgmaps' && (
+              <Group title="Roadside demo">
+                <CheckboxField
+                  className="text-xs"
+                  label="Preview TreeGen forest"
+                  checked={!!drive.forestScenario}
+                  onCheckedChange={(enabled) => onDriveChange({ forestScenario: enabled ? baseline : undefined })}
+                />
+                {drive.forestScenario && (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      The nearest 300 m use simulated trees on the existing terrain. Mortality is illustrative and needs
+                      field calibration. The assessment stays unchanged.
+                    </p>
+                    <ForestScenarioControls
+                      scenario={drive.forestScenario}
+                      change={(forestScenario) => onDriveChange({ forestScenario })}
+                      observations={<ForestObservations pair={roadsideObservations} />}
+                    />
+                  </>
+                )}
+              </Group>
+            )}
             <Group title="Trees">
               <Row
                 label="Tree shading"

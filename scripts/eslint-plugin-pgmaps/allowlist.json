@@ -13,7 +13,6 @@
       "src/pages/DevFlatten.tsx",
       "src/pages/DevForestryCastor.tsx",
       "src/pages/DevLidar.tsx",
-      "src/pages/dev-flatten/cities.ts",
       "src/pages/dev-forestry-roads/terrain.test.ts",
       "src/pages/dev-forestry-roads/terrain.ts"
     ],

@@ -1,3 +1,6 @@
+import { TransitLayers, type transitCamera } from './TransitLayers'
+import { routeNumber } from './transitDiagram'
+import { STREET_ZOOM } from '@/maps/pgdata/lib/transitiveBundling'
 import { above, referenceLine, referenceHalo } from './layerOrder'
 import { boundaryFill } from '@/maps/airquality/constants'
 import { openingViews } from '@/lib/mapApps/defaults'
@@ -33,12 +36,17 @@ type MapLayerProps = Pick<
   | 'chooseHits'
   | 'expandCluster'
 > & {
+  transitView?: ReturnType<typeof transitCamera>
+  selectedRoute?: string
   counts: ReturnType<typeof countStyle>
   labels: boolean
   drawing: boolean
 }
 
-type Props = Pick<MapLayerProps, 'counts' | 'labels' | 'drawing'> & { workspace: Workspace; styleRevision: number }
+type Props = Pick<MapLayerProps, 'counts' | 'labels' | 'drawing' | 'transitView'> & {
+  workspace: Workspace
+  styleRevision: number
+}
 
 // Forward only the inputs which affect native rendering. A new workspace is built
 // on every screen update, and re-rendering a source can serialize all its GeoJSON.
@@ -51,6 +59,7 @@ export function MapLayers({ workspace: w, ...props }: Props) {
       {...props}
       overlay={w.boundary.reference.overlay}
       features={w.features}
+      selectedRoute={w.features.transit && w.highlight ? routeNumber(w.highlight) : undefined}
       shown={w.shown}
       foodRings={w.foodRings}
       individualPoints={w.individualPoints}
@@ -118,7 +127,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
   const { counts, labels, icons } = w
   const disabled = w.drawing || w.inField
   const sources = useRef(new Map<string, GeoJSONSourceRef>())
-  const { explorer, groups, drought } = w.features
+  const { explorer, groups, drought, transit } = w.features
   // MapLibre serializes object props on every render. Keep the exact wire
   // payload for the current dataset when returning from Field or changing paint.
   const shapes = useMemo(() => JSON.stringify(w.features.shapes), [w.features.shapes])
@@ -128,7 +137,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
   )
   const { sizes, opacity } = explorerPoints(groups.length)
   const color = w.paint
-  const clusters = labels && !w.individualPoints
+  const clusters = labels && !w.individualPoints && !transit
   const rings = clusters && !!w.foodRings
   const countColor = rings ? counts.ring.text : '#ffffff'
   const stroke = rings ? counts.ring.center : '#ffffff'
@@ -189,6 +198,17 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
     )
   return (
     <>
+      {transit && w.transitView ? (
+        <TransitLayers
+          network={transit}
+          camera={w.transitView}
+          counts={counts}
+          labels={labels}
+          selected={w.selectedRoute && transit.rows.has(w.selectedRoute) ? w.selectedRoute : undefined}
+          visibility={visibility}
+          choose={disabled ? undefined : w.chooseHits}
+        />
+      ) : null}
       <GeoJSONSource
         id="map-results"
         data={shapes}
@@ -287,10 +307,15 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             layout={{ visibility }}
             beforeId={above.points}
             type="circle"
+            minzoom={transit ? STREET_ZOOM : undefined}
             filter={['!', ['has', 'point_count']]}
             paint={{
               'circle-opacity': explorer ? opacity : 1,
-              'circle-radius': rings || explorer ? 6 : ['interpolate', ['linear'], ['zoom'], 5, 2, 12, 5, 16, 8],
+              'circle-radius': transit
+                ? 5
+                : rings || explorer
+                  ? 6
+                  : ['interpolate', ['linear'], ['zoom'], 5, 2, 12, 5, 16, 8],
               'circle-color': color,
               'circle-stroke-width': explorer || rings ? 1.5 : 1,
               'circle-stroke-color': stroke,
