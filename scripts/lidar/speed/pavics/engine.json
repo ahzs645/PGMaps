@@ -1,5 +1,5 @@
 {
- "release": "axes-6EuHalzc",
+ "release": "links-pgsyryan",
  "sha256": {
   "rs_tile": "939941ff9973ba6457c36fd39c137457544f58ec99b7c04870d2728aae2d7d8e",
   "area_products_job.py": "5d089d30d62914e246bab1c80dd508b5dfcd21e4394188840f1145a11cc0cc98",
@@ -7,7 +7,7 @@
   "sources.py": "e1cb51c855b62329c9eb2584cbe044af9992d8187205747825480bf113018509",
   "outlines.py": "a86bc6a73e133507a56589a191f1abb84a1036d95c0b3ed79fead590ff7596fc",
   "canopy_only.py": "d6c7729b314797b0a073f378e140f2b727108ed1c22feb406d1b8e2f33a11712",
-  "production_tiles.py": "73e66bd97cb3316bc3f03bb4df3ce69a9ec311f89705ac5e5a93e91b67d08637",
+  "production_tiles.py": "0dff4dc81a807491d5d2a03f622879e0171211d8ee7c3790db17f52fa6531fa5",
   "checked_mosaic.py": "d731b1c6226592eb083d6a21278247df1b0320fa716651e683e466f551f1d4a9",
   "shared_workers.py": "fa888cad5d4c7bdcda5e2ef8ef1063b4111aadbe19bd2efc891803fc1c8993e6",
   "parallel.py": "bfa823aa6c08f9aecfd5e00e406493fe445af9ec831204ce1d17ff838b15f62a",
@@ -22,8 +22,8 @@
   "gdal": "3.10.3",
   "rasterio_gdal": "3.10.3"
  },
- "started": "2026-12-15T21:24:30+00:00",
- "previous_sha256": "ce7d79f232b2bdcfc11bd0a11984bd2cf264b074ec306c0fb29fe7b787da3534",
+ "started": "2026-12-15T23:18:17+00:00",
+ "previous_sha256": "10ddbfd1cccc39056da9dd4361c884f1449cb44c73f6234ebd48bce74a94f205",
  "source_sha256": "1661ec3506f9222d5372125fa41fe5a801220c3ce88735a44ad5d80f8eb41e3b",
  "rust_sources": {
   "Cargo.toml": "f803bae7cb70b442fd469735ea55afa789df7213b1083af68586585c5ffe9d18",
@@ -36,12 +36,13 @@
   "src/utm_cache.rs": "e75f551f727b76f05b97dc973fdeaa1fbb3955b99785f290d7e53a42a21a05c5"
  },
  "validation": {
-  "inputs.json": "6de98171e98a85620a9e737db6eba7e6226f316054d2ce4251c2e16e45b4b62e",
-  "paired.json": "6ddfd715e8eff8dc101ba26c6ee14301d262a40530ec3f4367751419222d0300",
-  "mosaics.json": "b727353b85c1f6b8f6feadcb0177a562e5f4998233d7f73a7f9bad25903d90ca",
-  "selection.json": "b6489b66c4ef7de6ba93b96951421f2cc37b40301be8afd4bcbcf0ab39ce80b8",
-  "checkpoint.json": "eb1624f56710530f9c9ac7550665951d06fb26dfa3db39a29c51e3b18a24d967",
-  "areas_passed.json": "74216dba44c21e5b611fa1ace39a7deb0880189536ee49d6326776c7b6e13e47",
-  "smoke_passed.json": "0af96d3bdf92c508447d98fee90b7cdb786650508ac7d4b19a544728018e202a"
+  "links_passed.json": "818293012f22a6c76e35352fc97404ccc562c55223cf4e94fcc83a9b1eda6896",
+  "transfers_passed.json": "398f8453ea8e633f7694da7976ddf41a8e049c38827b68b32fa36c22be4b6d65",
+  "selection.json": "67f182a608a64d5775de808fa6b71e658d6214d90e7a9b5370ea34eb0c01efe1",
+  "checkpoint.json": "6b176b84d818e6b0fbb11a70fb2acbd1aa53e773b833c701d2a672ec6f8c6916",
+  "smoke_passed.json": "a0cf4ba549786e7e5eb20282282d445f2c2b2fe2a1720ee71565fc1b8eb75c57",
+  "transfer_trial.py": "3ad53e2919c7ba2f315f96cbe559558e37e18e1ee70f4a8d5b38d1ef1dfd4ef4",
+  "transfer_decision.py": "9d94e9b3fc8cb334042e37d899dfe4332389e85003eea930744b14cfd86b5f3a",
+  "activate_links.py": "e725613d7c214f881d8fbf71323aae1cc5d26c69a2159f34005199521edbaf28"
  }
 }

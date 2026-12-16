@@ -6,11 +6,13 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
-The latest restart used `axes-6EuHalzc` with exact coordinate tables,
-direct loading of return files and an uncompressed temporary mosaic. The
-queue keeps the grid order, six simultaneous downloads and ten four-thread
-workers with automatic throttling. See the [59-tile comparison](#results-on-59-dense-tiles)
-and [deployed manifest](../../scripts/lidar/speed/pavics/engine.json).
+The active `links-pgsyryan` release fixes 36 download URLs. It keeps six
+simultaneous downloads, grid order and ten four-thread workers with
+automatic throttling. The [85-tile comparison](#six-versus-ten-downloads-on-85-dense-tiles)
+measured both transfer limits. The [59-tile comparison](#results-on-59-dense-tiles)
+covers exact coordinate tables, direct return loading and uncompressed
+temporary mosaics. See the [deployed manifest](../../scripts/lidar/speed/pavics/engine.json)
+and [raw LiDAR cleanup](#download-urls-and-raw-lidar-cleanup).
 
 ## Check progress or resume
 
@@ -137,7 +139,7 @@ The next trial used 46 complete LAZ inputs from Snowshoe (22) and Tranquille Lak
 They totalled 44,038,993,055 bytes and 7,026,295,284 retained returns. Of the 46 tiles,
 45 exceeded 100 million retained returns, 24 exceeded 150 million and two exceeded
 200 million. All trial writes went into a separate release directory while the queue was
-paused. The [test guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-dense-trial)
+paused. The [test guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-46-tile-comparison)
 describes how to repeat the comparisons.
 
 - **Downloads.** Alternate the size-sorted files between two blocks of 23. Use six
@@ -315,3 +317,82 @@ At 21:26:51 UTC a second check confirmed one controller, the same 173
 records and four fresh Talunkwan Island tiles with matching SHA-256 values.
 Three used the UTM cache. The tile with 3,242 retained returns used the
 uncached calculation. All four read intermediate returns from disk.
+
+## Download URLs and raw LiDAR cleanup
+
+Across 30,209 planned tile entries, 36 distinct LidarBC URLs had a literal
+space before `(2).laz`. They occur 41 times across Hawks Creek (32),
+Meldrum (3), NOGOLD (2), Copper_Telkwa (2) and TFL 41 Offshore (2).
+The downloader encodes spaces as `%20` only when preparing the request.
+This preserves existing escapes, original filenames, plan hashes and
+reuse signatures. PAVICS fetched all 36 files (4,756,003,661 bytes) and
+validated LAS headers, byte counts and footprints for every affected entry.
+These checks covered the inputs. The five areas remain in queue order.
+
+The queue removes each local `source.laz` and `download.ok` after a successful
+Rust decode and any required return-size check. A failed or interrupted
+decode can leave a copy for recovery. During normal operation fresh downloads
+and prefetched files are visible in `scratch/`. The worker removes temporary
+returns after writing the tile and its receipt. It removes borders after
+their last use and clears the area scratch folder after saving `run.json`.
+Keep the two-band GeoTIFFs, CHMs and receipts for reuse and restart.
+This cleanup only affects working copies on PAVICS.
+
+## Six versus ten downloads on 85 dense tiles
+
+Each limit downloaded the same 85 distinct LAZ files from scratch
+(75,906,635,612 bytes and 11,538,109,066 retained returns per pass).
+Every tile had over 100 million retained returns. The first block paired
+Gloucester Amendment (33) with Mud Lake (13). The second paired Fisher
+Creek (19) with Never Touch (20). Each pair ran concurrently, with the
+order of the two limits reversed between blocks. The controller shared up
+to ten four-thread Rust workers, automatic throttling and a single mosaic
+slot across the pair. The same executable, grid order, projection cache,
+direct disk reads, temporary mosaic settings and final writer ran throughout.
+
+Elapsed times below start at dispatch. The last download includes any wait
+for a free slot and source validation. The last tile includes processing and
+writing both bands. The final time includes canopy assembly and readback.
+These stages overlap, so their times do not add. Input hashing ran alongside
+decoding. Independent comparison with archived products ran outside the timer.
+
+| Block | Download limit | Last download (s) | Last tile (s) | Final readback (s) | Retries |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gloucester Amendment and Mud Lake | 6 | 567.207 | 708.217 | 728.647 | 0 |
+| Gloucester Amendment and Mud Lake | 10 | 553.011 | 785.395 | 804.224 | 0 |
+| Fisher Creek and Never Touch | 10 | 469.763 | 690.188 | 700.053 | 0 |
+| Fisher Creek and Never Touch | 6 | 507.173 | 659.673 | 668.878 | 6 |
+| Both blocks | 6 | 1,074.380 | 1,367.890 | 1,397.525 | 6 |
+| Both blocks | 10 | 1,022.774 | 1,475.583 | 1,504.277 | 0 |
+
+All 85 downloaded file hashes agreed between passes. Both runs matched
+the original SHA-256 values for all 85 two-band GeoTIFFs and four final
+CHMs. Checks also covered neighbouring returns, cell counts, coverage and
+height ranges. The six curl receive errors in the last round recovered on
+retry and are included in the timings. Peak sampled memory was 33.2 GiB.
+
+**Keep six concurrent downloads.** Ten reduced the time to the last
+validated download by 51.606 seconds (4.8%). It took 106.752 seconds
+longer overall (7.6%), with slower completion in both blocks. This is
+a comparison of two pairs of dense areas on a shared host. It does not
+establish the cause of the slowdown or predict throughput for a much
+larger mosaic. See the [reproduction steps](../../scripts/lidar/speed/pavics/README.md#reproduce-the-85-tile-comparison).
+In `selection.json`, `download_trial` holds this comparison. The earlier
+reader and mosaic measurements refer to the 59-tile trial.
+
+### Production restart and cleanup check
+
+At 23:18:17 UTC on 15 December, `links-pgsyryan` activated the URL fix
+with six transfers. The Rust executable, worker pool, grid order and
+writer were unchanged. The controller revalidated 184 existing records
+(170 verified CHMs and 14 with no usable cells inside) covering 3,261
+tile entries. Processing resumed with Babine and Cai.
+
+At 00:02 UTC on 16 December, one controller was running and nine more
+areas had finished. All 184 original records remained unchanged. A fresh
+check matched the nine new mosaic hashes and 378 new tile hashes, including
+work in progress. There were 179 verified CHMs in the new queue, 14 areas
+without cells inside, 192 pending or active and zero failures. Across
+all 193 finished records there were no leftover area scratch folders.
+The products and test releases held no raw LiDAR. The only raw files
+in the queue were temporary downloads for active work.

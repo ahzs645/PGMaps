@@ -1,8 +1,11 @@
 """Offline checks for the December PAVICS release. No production files or network."""
 
+import ast
 import concurrent.futures
 import os
 import struct
+import subprocess
+import urllib.parse
 import tempfile
 import runpy
 import sys
@@ -286,6 +289,139 @@ class AxisDecisions(unittest.TestCase):
                     pairs["rows"][0]["old"]["timings"]["total_s"] = float("nan")
                 with self.assertRaises(AssertionError):
                     choose_axes(inputs, pairs, areas)
+
+
+def tile_functions():
+    # Isolate the production download and cleanup paths from GDAL and the private inventory.
+    p = HERE / "app/production_tiles.py"
+    tree = ast.parse(p.read_bytes())
+    tree.body = [
+        n
+        for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name in ("download_url", "fetch", "decode")
+    ]
+    ns = dict(urllib=urllib, subprocess=subprocess, time=time, Path=Path, CACHE_UTM=True)
+    exec(compile(tree, str(p), "exec"), ns)
+    return ns
+
+
+class Downloads(unittest.TestCase):
+    def test_curl_url_and_unchanged_marker(self):
+        ns = tile_functions()
+        ns["validate_source"] = lambda t, p, start: p.stat().st_size
+        prefix = "https://nrs.objectstore.gov.bc.ca/a%20b/"
+        for name in ("tile.laz", "tile (2).laz", "tile%20(2).laz", "a+b (2).laz"):
+            tile = dict(filename=name, laz=prefix + name)
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as f:
+                d = Path(f)
+
+                def receive(cmd, **kw):
+                    self.assertEqual(cmd[-1], prefix + name.replace(" ", "%20"))
+                    Path(cmd[-2]).write_bytes(bytes(375))
+                    return subprocess.CompletedProcess(cmd, 0, "200 375", "")
+
+                with patch.object(subprocess, "run", side_effect=receive) as call:
+                    self.assertEqual(ns["fetch"](tile, d), 375)
+                    self.assertEqual(ns["fetch"](tile, d), 375)
+                    call.assert_called_once()
+                self.assertEqual(tile, dict(filename=name, laz=prefix + name))
+                self.assertEqual((d / "download.ok").read_text(), name)
+                self.assertFalse((d / "source.laz.part").exists())
+        for url in ("https://other.example/a (2).laz", prefix.replace("https:", "http:")):
+            with self.assertRaises(AssertionError):
+                ns["download_url"](url)
+
+    def test_delete_raw_only_after_checked_decode(self):
+        ns = tile_functions()
+        ns["ar"] = types.SimpleNamespace(border_boxes=lambda *a: "")
+        ns["engine"] = lambda *a: dict(returns_kept=2, timings_s=dict(total_s=1))
+        disk = types.SimpleNamespace(budget=0, handle=lambda key: (key, ()))
+        tile = dict(filename="tile (2).laz", sheet="tile", grid=[0, 0, 1, 1])
+        with (
+            tempfile.TemporaryDirectory() as f,
+            patch.dict(sys.modules, {"return_store": types.SimpleNamespace(**store)}),
+        ):
+            work = Path(f)
+            d = work / "tile"
+            d.mkdir()
+            raw, mark = d / "source.laz", d / "download.ok"
+            raw.write_bytes(b"LASF")
+            mark.write_text(tile["filename"])
+            (d / "r.ret").write_bytes(bytes(32))
+            args = (tile, {}, work, True, disk, "0")
+            with self.assertRaises(AssertionError):
+                ns["decode"](*args)
+            self.assertTrue(raw.exists() and mark.exists())
+            (d / "r.ret").write_bytes(bytes(32 + 13 * 2))
+            self.assertEqual(ns["decode"](*args)["returns"], 2)
+            self.assertFalse(raw.exists() or mark.exists())
+            self.assertTrue((d / "r.ret").exists())
+
+
+transfers = runpy.run_path(str(HERE / "benchmark/links/transfer_decision.py"))
+
+
+def transfer_example():
+    rows = []
+    for j, ids in enumerate(transfers["BLOCKS"]):
+        for n in transfers["ORDER"][j]:
+            products, inputs = {}, {}
+            for i in ids:
+                tiles = {str(k): "a" * 64 for k in range(transfers["COUNTS"][i])}
+                products[str(i)] = dict(chm="b" * 64, tiles=tiles)
+                for k in tiles:
+                    inputs[f"{i}-{k}"] = dict(sha256="c" * 64, returns=120_000_000, bytes=800_000_000)
+            rows.append(
+                dict(
+                    limit=n,
+                    block=j,
+                    peak_io=n,
+                    peak=10,
+                    rss=40,
+                    retries=0,
+                    seconds=120 - n,
+                    downloads_s=80 - n,
+                    tiles_s=100 - n,
+                    build={"rs_tile": "d" * 64},
+                    products=products,
+                    inputs=inputs,
+                )
+            )
+    return rows
+
+
+class TransferDecisions(unittest.TestCase):
+    def test_only_faster_and_no_more_retries(self):
+        select = transfers["choose"]
+        self.assertEqual(select(transfer_example())["transfers"], 10)
+        for field in ("seconds", "tiles_s", "downloads_s", "retries"):
+            with self.subTest(field=field):
+                rows = transfer_example()
+                rows[1][field] += 8
+                self.assertEqual(select(rows)["transfers"], 6)
+
+    def test_incomplete_or_changed_pairs(self):
+        for case in ("round", "input", "tile", "chm", "peak", "order", "returns"):
+            with self.subTest(case=case):
+                rows = transfer_example()
+                row = rows[1]
+                if case == "round":
+                    rows.pop()
+                elif case == "input":
+                    row["inputs"]["295-0"]["sha256"] = "d" * 64
+                elif case == "tile":
+                    row["products"]["295"]["tiles"]["0"] = "d" * 64
+                elif case == "chm":
+                    row["products"]["295"]["chm"] = "d" * 64
+                elif case == "peak":
+                    row["peak_io"] = 6
+                elif case == "order":
+                    rows.reverse()
+                elif case == "returns":
+                    for r in rows[:2]:
+                        r["inputs"]["295-0"]["returns"] = 99
+                with self.assertRaises(AssertionError):
+                    transfers["choose"](rows)
 
 
 if __name__ == "__main__":

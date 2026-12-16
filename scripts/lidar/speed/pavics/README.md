@@ -4,8 +4,9 @@ This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.
 The [earlier scaling trial](../../../../docs/research/lidar-pavics-scaling-2026-12-11.md)
-used a different workload. See [the 59-tile trial](#reproduce-the-59-tile-comparison)
-for the current build and [the 46-tile trial](#reproduce-the-46-tile-comparison)
+used a different workload. See the [85-tile trial](#reproduce-the-85-tile-comparison)
+for the download limit, the [59-tile trial](#reproduce-the-59-tile-comparison)
+for the Rust and mosaic settings and the [46-tile trial](#reproduce-the-46-tile-comparison)
 for the earlier reader and scheduling tests.
 
 ## Check the mirror
@@ -75,8 +76,52 @@ that a direct reload reproduces the original columns and both rasters.
 The mosaic check reverses two overlapping rasters and verifies the higher
 canopy at a seam, zero height, missing cells, CRS and identical file bytes.
 
+## Reproduce the 85-tile comparison
+
+Use an isolated copy of the private workspace with the `axes-6EuHalzc`
+release from Git commit `8fb6ff79`, its unchanged plans and the original
+products for operating areas 295, 320, 497 and 279. This comparison
+downloads about 157 GB in total. It requires more than 500 GB free
+before each round.
+
+1. From the queue root, create a fresh release folder under `releases/`.
+   Export its absolute path as `T`. Use Birdy Python, PATH and the numerical
+   thread limits from [the launcher](workspace/start.sh) and export
+   `PYTHONPATH="$T:$PWD"` for the checks. Keep assertions enabled.
+2. Copy the baseline `app/` and `rust/` (including the pinned Linux executable)
+   into the new release. Replace only `$T/app/production_tiles.py` with the
+   current [download code](app/production_tiles.py). Start with the baseline
+   six-transfer worker module. Copy both [trial scripts](benchmark/links/)
+   and the files `checkpoint.py`, `activate_release.py`, `validate_release.py`,
+   `decisions.py` and `activate_links.py` from [release/](release/) into `$T/`.
+3. Let the controller drain by creating `PAUSE` with the trial directory
+   name as its entire contents, without a newline. The trial waits for
+   `paused` and takes the queue lock. Each round uses empty temporary
+   folders with no access to the controller's tile reuse index.
+
+```sh
+python -Bu "$T/transfer_trial.py" &&
+  python -Bu "$T/activate_links.py" --checkpoint &&
+  python -Bu "$T/activate_links.py" --check
+```
+
+4. Check `links_passed.json`, `transfers_passed.json`, `REPORT.md` and
+   `checkpoint.json` in the new release. The first block uses six then ten
+   transfers, and the second reverses the order. All input SHA-256 values
+   must agree across the two limits. Every two-band tile and final CHM must
+   also match production, including the readback checks. Ten must reduce
+   summed wall time to the last valid download, the last completed tile
+   and final readback without increasing retries. A tie keeps six.
+5. To deploy, `python -Bu "$T/activate_links.py" --apply`
+   rechecks under lock, installs the selected configuration and retires
+   the owned pause marker. Follow the
+   [restart procedure](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#check-progress-or-resume).
+   Existing manifests, the prior launcher and all product files remain
+   available. Keep the detailed evidence on PAVICS.
+
 ## Reproduce the 59-tile comparison
 
+Use the sources at commit `8fb6ff79` for this historical trial.
 This trial compares against `pipeline-qo7Klnu4` at Git commit `1a3e102a`.
 It needs the private queue, its reference products, and the matching fieldwork
 helpers. Use a separate copy of the workspace. The comparison requires a

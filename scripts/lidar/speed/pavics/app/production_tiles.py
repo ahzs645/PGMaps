@@ -49,10 +49,15 @@ def engine(args,cores,fds=()):
     p=subprocess.run(['taskset','-c',cores,B,*args,'--threads','4'],pass_fds=fds,capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS='4'))
     if p.returncode:raise RuntimeError(str(p.returncode)+' '+p.stderr[-950:])
     return json.loads(p.stdout.strip().splitlines()[-1])
+def download_url(url):
+    # Some LidarBC object names end in a literal " (2).laz". Preserve the
+    # catalogue key, plan signature and any escapes already in the URL.
+    assert urllib.parse.urlsplit(url).hostname=='nrs.objectstore.gov.bc.ca' and url.startswith('https://')
+    return url.replace(' ', '%20')
+
 def fetch(t,local):
     target=local/'source.laz';part=local/'source.laz.part';mark=local/'download.ok'
-    url=t['laz']; start=time.monotonic()
-    assert urllib.parse.urlsplit(url).hostname=='nrs.objectstore.gov.bc.ca' and url.startswith('https://')
+    url=download_url(t['laz']); start=time.monotonic()
     if mark.exists():
         assert mark.read_text()==t['filename']
         try:

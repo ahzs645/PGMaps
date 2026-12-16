@@ -49,5 +49,31 @@
  },
  "retained": 11243460903,
  "input_bytes": 72861769977,
- "binary": "939941ff9973ba6457c36fd39c137457544f58ec99b7c04870d2728aae2d7d8e"
+ "binary": "939941ff9973ba6457c36fd39c137457544f58ec99b7c04870d2728aae2d7d8e",
+ "download_trial": {
+  "transfers": 6,
+  "timings": {
+   "6": {
+    "seconds": 1397.525,
+    "tiles_s": 1367.8899999999999,
+    "downloads_s": 1074.38,
+    "retries": 6
+   },
+   "10": {
+    "seconds": 1504.277,
+    "tiles_s": 1475.583,
+    "downloads_s": 1022.7739999999999,
+    "retries": 0
+   }
+  },
+  "count": 85,
+  "source_bytes": 75906635612,
+  "returns": 11538109066
+ },
+ "corrected_urls": {
+  "files": 36,
+  "entries": 41,
+  "areas": 5,
+  "bytes": 4756003661
+ }
 }

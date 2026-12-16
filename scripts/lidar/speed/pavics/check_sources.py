@@ -37,6 +37,16 @@ def check_selection(manifest):
     selected = json.loads(decision.read_bytes())
     if selected["binary"] != manifest["sha256"]["rs_tile"]:
         raise ValueError("Unexpected reader executable")
+    if manifest["release"].startswith("links-"):
+        trial = selected["download_trial"]
+        if trial["count"] != 85 or trial["transfers"] != selected["transfers"]:
+            raise ValueError("Unexpected download trial or transfer limit")
+        corrected = selected["corrected_urls"]
+        if (corrected["files"], corrected["entries"], corrected["areas"]) != (36, 41, 5):
+            raise ValueError("Unexpected corrected URL count")
+        for script in ("transfer_trial.py", "transfer_decision.py", "activate_links.py"):
+            folder = "release" if script == "activate_links.py" else "benchmark/links"
+            check(BASE / folder / script, manifest["validation"][script])
     dense = selected["schedule"] == "dense"
     if dense != ("priority.py" in manifest["sha256"]):
         raise ValueError("Unexpected tile order")
@@ -69,7 +79,7 @@ def check_selection(manifest):
 def check_sources(target=None):
     manifest = json.loads((BASE / "engine.json").read_text())
     hashes = manifest["sha256"]
-    if not manifest["release"].startswith(("axes-", "pipeline-", "dense-")):
+    if not manifest["release"].startswith(("links-", "axes-", "pipeline-", "dense-")):
         raise ValueError("Unrecognized release")
     if "rust_sources" in manifest:
         crate = SPEED / "rs_tile"
