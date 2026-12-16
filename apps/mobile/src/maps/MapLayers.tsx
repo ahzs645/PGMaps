@@ -140,6 +140,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
   if (w.projectFrame)
     return (
       <ProjectLayers
+        interactive={!disabled}
         expandCluster={w.expandCluster}
         icons={icons}
         frame={w.projectFrame}

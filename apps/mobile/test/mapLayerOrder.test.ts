@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { MapLayers } from '../src/maps/MapLayers'
+import { SelectionOverlay } from '../src/maps/SelectionOverlay'
 import { countStyle } from '../src/basemap/styles'
 import type { Workspace } from '../src/maps/useMapWorkspace'
 import { chapterBodyHeight, chapterPeekLayout } from '../src/projects/reading'
@@ -9,7 +10,7 @@ import { chapterBodyHeight, chapterPeekLayout } from '../src/projects/reading'
 const layers = vi.hoisted(() => new Map<string, string | undefined>())
 const visibility = vi.hoisted(() => new Map<string, string | undefined>())
 const interactive = vi.hoisted(() => new Set<string>())
-vi.mock('react-native', () => ({ Alert: {} }))
+vi.mock('react-native', () => ({ Alert: {}, StyleSheet: { create: (styles: unknown) => styles } }))
 vi.mock('@maplibre/maplibre-react-native', () => {
   const source = ({ children, id, onPress }: { children: ReactNode; id: string; onPress?: unknown }) => {
     if (onPress) interactive.add(id)
@@ -27,7 +28,7 @@ vi.mock('@maplibre/maplibre-react-native', () => {
   }
 })
 
-function mount(project: boolean, labels = true, inField = false, shown = 'transit') {
+function mount(project: boolean, labels = true, inField = false, shown = 'transit', drawing = false) {
   visibility.clear()
   interactive.clear()
   layers.clear()
@@ -53,7 +54,7 @@ function mount(project: boolean, labels = true, inField = false, shown = 'transi
       workspace,
       counts: countStyle({}, false),
       labels,
-      drawing: false,
+      drawing,
       styleRevision: 1,
     }),
   )
@@ -69,6 +70,23 @@ function mount(project: boolean, labels = true, inField = false, shown = 'transi
   }
   return order
 }
+
+it('leaves taps to the drawing tool even over a selected park, project feature or story pin', () => {
+  const w = {
+    app: { id: 'parks' },
+    highlight: { geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } },
+  } as unknown as Workspace
+  for (const drawing of [false, true, false]) {
+    for (const project of [true, false]) {
+      mount(project, true, false, 'parks', drawing)
+      renderToStaticMarkup(createElement(SelectionOverlay, { w, reduced: true, drawing }))
+      expect(layers.has('selection-area')).toBe(true)
+      expect(interactive.has('selected-result')).toBe(!drawing)
+      expect(interactive.has(project ? 'chapter-places' : 'map-results')).toBe(!drawing)
+      if (drawing) expect(interactive.size).toBe(0)
+    }
+  }
+})
 
 it('keeps the loaded map ready in Field without drawing, catching taps or requesting ParcelMap tiles', () => {
   const hidden = mount(false, true, true)

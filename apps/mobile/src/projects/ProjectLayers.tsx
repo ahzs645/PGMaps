@@ -19,7 +19,7 @@ import { memo, useRef } from 'react'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
 import { mapData, selectedProperties } from './pointData'
 
-type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number }
+type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number; interactive?: boolean }
 // Aggregated locations count publications, not marker coordinates. Use the
 // same band ordering for the source properties and the native ring sprite.
 function sums(colors: string[]) {
@@ -36,6 +36,7 @@ function sums(colors: string[]) {
 // Use the shared MapLibre expressions directly. Native sources clone their immediate children to bind the source ID.
 function FeatureLayer({
   entry,
+  interactive,
   icons,
   expandCluster,
   focusRecord,
@@ -221,10 +222,14 @@ function FeatureLayer({
         clusterProperties={rings ? sums(rings) : undefined}
         clusterMaxZoom={rings ? 14 : undefined}
         clusterRadius={rings ? 52 : 40}
-        onPress={(event) => {
-          if ((clusters || rings) && expandCluster && pressCluster(event, ref.current, expandCluster, false)) return
-          select(event.nativeEvent.features[0])
-        }}
+        onPress={
+          interactive
+            ? (event) => {
+                if ((clusters || rings) && expandCluster && pressCluster(event, ref.current, expandCluster, false)) return
+                select(event.nativeEvent.features[0])
+              }
+            : undefined
+        }
       >
         {children}
       </GeoJSONSource>
@@ -233,7 +238,7 @@ function FeatureLayer({
     <VectorSource
       id={id}
       url={'pmtiles://' + (entry.tiles?.pmtilesUrl ?? l.data)}
-      onPress={(e) => select(e.nativeEvent.features[0])}
+      onPress={interactive ? (e) => select(e.nativeEvent.features[0]) : undefined}
     >
       {children}
     </VectorSource>
@@ -241,6 +246,7 @@ function FeatureLayer({
 }
 export const ProjectLayers = memo(function ProjectLayers({
   frame,
+  interactive = true,
   icons,
   expandCluster,
   labels,
@@ -259,6 +265,7 @@ export const ProjectLayers = memo(function ProjectLayers({
         const key = entry.recordColors || entry.style.layer.id === 'air-monitors' ? id + '-monitors-' + !!labels : id
         return (
           <FeatureLayer
+            interactive={interactive}
             selectCategory={frame.selectCategory}
             icons={icons}
             expandCluster={expandCluster}
@@ -274,10 +281,14 @@ export const ProjectLayers = memo(function ProjectLayers({
         <GeoJSONSource
           id="chapter-places"
           data={frame.pins}
-          onPress={(e) => {
-            const p = e.nativeEvent.features[0]?.properties
-            if (p) Alert.alert(String(p.label), String(p.note ?? ''))
-          }}
+          onPress={
+            interactive
+              ? (e) => {
+                  const p = e.nativeEvent.features[0]?.properties
+                  if (p) Alert.alert(String(p.label), String(p.note ?? ''))
+                }
+              : undefined
+          }
         >
           <Layer
             id="chapter-place-dots"

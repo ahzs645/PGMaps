@@ -275,7 +275,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           <Layer type="line" id="download-outline" paint={{ 'line-color': '#007aff', 'line-width': 2.5 }} />
         </GeoJSONSource>
       ) : null}
-      <SelectionOverlay w={props.workspace} reduced={reduced} />
+      <SelectionOverlay w={props.workspace} reduced={reduced} drawing={props.drawing} />
 
       <MeasurementLayers
         surveys={props.surveys}

@@ -41,7 +41,7 @@ function Pulse({ color, center }: { color: string; center: { lat: number; lng: n
   )
 }
 
-export function SelectionOverlay({ w, reduced }: { w: Workspace; reduced: boolean }) {
+export function SelectionOverlay({ w, reduced, drawing }: { w: Workspace; reduced: boolean; drawing: boolean }) {
   const p = w.highlight
   if (w.inField || !p?.geometry) return null
   const g = p.geometry
@@ -54,7 +54,7 @@ export function SelectionOverlay({ w, reduced }: { w: Workspace; reduced: boolea
   const selectedLine: ['!=', ['geometry-type'], 'Point'] = ['!=', ['geometry-type'], 'Point']
   return (
     <>
-      <GeoJSONSource key={ceiling} id="selected-result" data={g} onPress={() => w.inspect(p)}>
+      <GeoJSONSource key={ceiling} id="selected-result" data={g} onPress={drawing ? undefined : () => w.inspect(p)}>
         <Layer
           beforeId={ceiling}
           type="fill"
