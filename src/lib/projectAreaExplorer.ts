@@ -28,6 +28,11 @@ export interface AreaExplorerHatchDef {
   value?: { property: string; format: AreaExplorerFormat }
 }
 
+/** What a focused area is coloured by: its listed tiles' year, its newest flight's year, or the tiles' stated density. */
+export type AreaExplorerFocusView = 'tiles' | 'flights' | 'density'
+
+const FOCUS_VIEWS: readonly AreaExplorerFocusView[] = ['tiles', 'flights', 'density']
+
 /** One way to colour a level: a field whose values are classes. */
 export interface AreaExplorerColourDef {
   id: string
@@ -37,6 +42,8 @@ export interface AreaExplorerColourDef {
   /** For a value no class names. */
   otherColor: string
   hatch?: AreaExplorerHatchDef
+  /** The view a focused area opens in under this colouring (default `tiles`). */
+  focusView?: AreaExplorerFocusView
 }
 
 export type AreaExplorerFormat = 'text' | 'number' | 'percent' | 'hectares' | 'year' | 'years'
@@ -102,6 +109,11 @@ export interface AreaExplorerFocusDef {
   product: 'pointcloud'
   /** What ground no tile lists is called. */
   gapLabel: string
+  /**
+   * Splits that ground by LidarBC's acquisition footprints: `label` for what was flown, `unflownLabel`
+   * for the rest. Without it all of it is drawn as one.
+   */
+  flown?: { label: string; unflownLabel: string }
   /**
    * The focused area's full outline, read when it is focused (`{key}` filled from its row, encoded):
    * a display layer is simplified, and the tiles and the gap are read against the area itself.
@@ -224,6 +236,9 @@ function colour(value: unknown): AreaExplorerColourDef | null {
     classes,
     otherColor: isColor(value.otherColor) ? value.otherColor : '#94a3b8',
     ...(hatched && { hatch: hatched }),
+    ...(FOCUS_VIEWS.includes(value.focusView as AreaExplorerFocusView) && {
+      focusView: value.focusView as AreaExplorerFocusView,
+    }),
   }
 }
 
@@ -331,6 +346,11 @@ function level(value: unknown): AreaExplorerLevelDef | null {
           type: 'lidarbc-tiles' as const,
           product: 'pointcloud' as const,
           gapLabel: text(focus.gapLabel) ? focus.gapLabel : 'No tile listed',
+          ...(isObject(focus.flown) &&
+            text(focus.flown.label) &&
+            text(focus.flown.unflownLabel) && {
+              flown: { label: focus.flown.label, unflownLabel: focus.flown.unflownLabel },
+            }),
           ...(isLinkTemplate(focus.outline) && { outline: focus.outline }),
         },
       }),

@@ -16,19 +16,12 @@ import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
-import {
-  LegendItem,
-  MapGradientLegendItem,
-  MapLegendNote,
-  MapLegendPanel,
-  MapLegendSection,
-  MapSwatch,
-} from '@/components/ui/map-panels'
+import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
-import { YEAR_STOPS } from '@/lib/lidar/bcLidarIndex'
 import type { AreaShape } from '@/lib/lidar/lidarBcArea'
 import type {
   AreaExplorerColourDef,
+  AreaExplorerFocusView,
   AreaExplorerLevelDef,
   ProjectAreaExplorerWorkspaceDef,
 } from '@/lib/projectAreaExplorer'
@@ -50,9 +43,10 @@ import {
   type Bounds,
 } from './areaModel'
 import { AreaExplorerSidebar, type LevelView } from './AreaExplorerSidebar'
-import { AreaHatchLayer, AreaHatchSwatch } from './AreaHatchLayer'
+import { AreaHatchLayer, HatchSwatch } from './AreaHatchLayer'
 import { FocusFrame } from './FocusFrame'
-import { FOCUS_GAP_COLOUR, LidarBcFocusLayer, useFocusTiles, yearColour } from './LidarBcFocusLayer'
+import { FocusLegend, focusViews, FOCUS_VIEW_TITLES } from './FocusLegend'
+import { LidarBcFocusLayer, useFocusTiles } from './LidarBcFocusLayer'
 import { useAreaLevels } from './useAreaLevels'
 
 const defaultView = (level: AreaExplorerLevelDef): LevelView => ({
@@ -175,6 +169,8 @@ export function ProjectAreaExplorer({
   )
   const [hatchShown, setHatchShown] = useState(true)
   const [selected, setSelected] = useState<{ level: string; id: string } | null>(null)
+  // The view picked for focused areas, kept from area to area until another colouring is chosen.
+  const [focusPick, setFocusPick] = useState<{ colouring: string; view: AreaExplorerFocusView } | null>(null)
   const [drill, setDrill] = useState<Drill | null>(null)
   const [fit, setFit] = useState<{ bounds: Bounds; nonce: number } | null>(null)
   const fitTo = useCallback((bounds: Bounds | null) => {
@@ -235,11 +231,6 @@ export function ProjectAreaExplorer({
       hatchIds: hatched ? areas.filter((r) => isHatched(r, hatched)).map((r) => r.id) : [],
     }
   }, [selectedRow, level, drillRows, insideColour])
-  const openedId = inside ? selectedRow?.id : undefined
-  const filter = useMemo(
-    () => ['in', ['get', AREA_ID], ['literal', shown.filter((r) => r.id !== openedId).map((r) => r.id)]] as unknown[],
-    [shown, openedId],
-  )
   const hatch = colour.hatch
   const hatchCount = useMemo(() => (hatch ? counted.filter((r) => isHatched(r, hatch)).length : 0), [counted, hatch])
   // The chosen area is left out: its tiles and its gap are drawn there instead.
@@ -261,6 +252,19 @@ export function ProjectAreaExplorer({
     [selectedRow, level.focus],
   )
   const focus = useFocusTiles(level.focus, selectedRow ? `${level.id}:${selectedRow.id}` : null, focusShape, outlineUrl)
+
+  const wantedView = focusPick?.colouring === `${level.id}:${colour.id}` ? focusPick.view : colour.focusView
+  const focusView = focusViews(focus.state).find((v) => v.value === wantedView)?.value ?? 'tiles'
+
+  // Once its tiles are drawn the focused area gives up its class colour, which would tint the gap over
+  // it, and its simplified outline, which strays up to the drawing's offset from the full one. One with
+  // areas inside it gives up its colour to theirs.
+  const drawnFocusId = focus.tiles && selectedRow ? selectedRow.id : null
+  const openedId = inside ? selectedRow?.id : drawnFocusId
+  const filter = useMemo(
+    () => ['in', ['get', AREA_ID], ['literal', shown.filter((r) => r.id !== openedId).map((r) => r.id)]] as unknown[],
+    [shown, openedId],
+  )
 
   const select = useCallback(
     (row: AreaRow | null) => {
@@ -482,7 +486,7 @@ export function ProjectAreaExplorer({
           lineOpacity={0.5}
           hoverFillOpacity={0.95}
           filter={filter as never}
-          selectedId={selectedRow?.id ?? null}
+          selectedId={drawnFocusId ? null : (selectedRow?.id ?? null)}
           selectionWidth={3}
           onFeatureClick={(id) => select(current.rows.find((r) => r.id === id) ?? null)}
           hoverHtml={hoverHtml}
@@ -519,9 +523,17 @@ export function ProjectAreaExplorer({
             {focusShape && <FocusFrame shape={focusShape} />}
           </>
         )}
-        {focused && focus.shape && <LidarBcFocusLayer shape={focus.shape} tiles={focus.tiles} />}
+        {focused && focus.shape && (
+          <LidarBcFocusLayer
+            name={selectedRow!.name}
+            shape={focus.shape}
+            tiles={focus.tiles}
+            ground={focus.state.ground}
+            view={focusView}
+          />
+        )}
         <MapLegendPanel
-          title={focused ? 'Acquisition year' : inside && insideColour ? insideColour.label : colour.label}
+          title={focused ? FOCUS_VIEW_TITLES[focusView] : inside && insideColour ? insideColour.label : colour.label}
           description={
             focused
               ? selectedRow?.name
@@ -535,31 +547,13 @@ export function ProjectAreaExplorer({
           aria-label={`${project.title} legend`}
         >
           {focused ? (
-            <>
-              {focus.state.years.length > 0 ? (
-                focus.state.years.map((year) => (
-                  <LegendItem key={year} color={yearColour(year)} swatchShape="square" label={String(year)} />
-                ))
-              ) : (
-                <MapGradientLegendItem
-                  colors={YEAR_STOPS.map(([, c]) => c)}
-                  ticks={[String(YEAR_STOPS[0][0]), String(YEAR_STOPS[YEAR_STOPS.length - 1][0])]}
-                />
-              )}
-              <MapLegendSection title="Inside the area" className="mt-2 border-t pt-2">
-                <p className="flex items-center gap-2 text-xs">
-                  <MapSwatch color={FOCUS_GAP_COLOUR} />
-                  {level.focus!.gapLabel}
-                </p>
-              </MapLegendSection>
-              <MapLegendNote className="mt-1.5">
-                {focus.state.status === 'loading'
-                  ? 'Reading the LidarBC tile index…'
-                  : focus.state.status === 'error'
-                    ? focus.state.error
-                    : `${focus.state.tiles.toLocaleString()} point-cloud tiles listed in and round it${focus.state.truncated ? '; more were listed than are drawn' : ''}.`}
-              </MapLegendNote>
-            </>
+            <FocusLegend
+              focus={level.focus!}
+              state={focus.state}
+              tiles={focus.tiles}
+              view={focusView}
+              onView={(picked) => setFocusPick({ colouring: `${level.id}:${colour.id}`, view: picked })}
+            />
           ) : inside && insideColour ? (
             <>
               {insideColour.classes
@@ -585,7 +579,7 @@ export function ProjectAreaExplorer({
                 <div className="mt-1.5 border-t pt-1.5">
                   <LegendItem
                     color={insideColour.hatch.color}
-                    swatch={<AreaHatchSwatch hatch={insideColour.hatch} />}
+                    swatch={<HatchSwatch color={insideColour.hatch.color} />}
                     label={insideColour.hatch.label}
                     value={inside.hatchIds.length.toLocaleString()}
                     active={hatchShown}
@@ -632,7 +626,7 @@ export function ProjectAreaExplorer({
                 <div className="mt-1.5 border-t pt-1.5">
                   <LegendItem
                     color={hatch.color}
-                    swatch={<AreaHatchSwatch hatch={hatch} />}
+                    swatch={<HatchSwatch color={hatch.color} />}
                     label={hatch.label}
                     value={hatchCount.toLocaleString()}
                     active={hatchShown}

@@ -564,6 +564,7 @@ src/lib/lidar/largeLaz.ts
 src/lib/lidar/largeLazDecode.ts
 src/lib/lidar/lazChunkTable.ts
 src/lib/lidar/lidarBcArea.ts
+src/lib/lidar/lidarBcFootprints.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
 src/lib/lidar/coverageLink.ts
@@ -571,6 +572,7 @@ src/lib/lidar/coverageLink.ts
 # Area explorer projects (`docs/project-area-explorer.md`).
 src/lib/projectAreaExplorer.ts
 src/maps/project-areas/areaModel.ts
+src/maps/project-areas/focusGround.ts
 src/maps/project-areas/focusShapes.ts
 src/lib/rasterSources/*.ts
 src/lib/sentinel2/limits.ts

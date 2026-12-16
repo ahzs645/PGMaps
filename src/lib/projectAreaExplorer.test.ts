@@ -77,6 +77,15 @@ describe('normalizeAreaExplorerWorkspace', () => {
     })
   })
 
+  it('splits a focused gap only when both parts are named', () => {
+    const flown = (value: unknown) =>
+      normalizeAreaExplorerWorkspace(workspace([level({ focus: { type: 'lidarbc-tiles', flown: value } })]))!.levels[0]
+        .focus!.flown
+    expect(flown({ label: 'Flown', unflownLabel: 'Not flown' })).toEqual({ label: 'Flown', unflownLabel: 'Not flown' })
+    expect(flown({ label: 'Flown' })).toBeUndefined()
+    expect(flown(undefined)).toBeUndefined()
+  })
+
   it('reads in parts only an ArcGIS query, 2 to 12 of them', () => {
     const query = 'https://maps.gov.bc.ca/arcgis/rest/services/x/MapServer/24/query?where=1%3D1&f=geojson'
     const parts = (extra: Record<string, unknown>) =>
@@ -110,6 +119,14 @@ describe('normalizeAreaExplorerWorkspace', () => {
     expect(hatch({ ...good, where: [] })).toBeUndefined()
     expect(hatch({ ...good, color: 'amber' })).toBeUndefined()
     expect(hatch(undefined)).toBeUndefined()
+  })
+
+  it('keeps a focus view it knows', () => {
+    const view = (focusView: unknown) =>
+      normalizeAreaExplorerWorkspace(workspace([level({ colourBy: [{ ...level().colourBy[0], focusView }] })]))!
+        .levels[0].colourBy[0].focusView
+    expect(view('density')).toBe('density')
+    expect(view('rainbow')).toBeUndefined()
   })
 
   it('reads the BCTS LiDAR package', () => {

@@ -841,6 +841,8 @@ if (project.workspace?.type === 'linked-maps') {
               errors.push(
                 `${colourScope} class ${JSON.stringify(item?.value)} needs a string value and a #rrggbb colour`,
               )
+        if (colour?.focusView !== undefined && !['tiles', 'flights', 'density'].includes(colour.focusView))
+          errors.push(`${colourScope}.focusView must be tiles, flights or density`)
         if (colour?.hatch !== undefined) {
           requireString(colour.hatch, 'label', `${colourScope}.hatch`)
           if (!/^#[0-9a-f]{6}$/i.test(colour.hatch?.color ?? ''))
@@ -888,6 +890,8 @@ if (project.workspace?.type === 'linked-maps') {
         errors.push(`${scope}.lists ${JSON.stringify(list?.label)} href must be a site path or HTTPS`)
     if (level?.focus !== undefined) {
       if (level.focus.type !== 'lidarbc-tiles') errors.push(`${scope}.focus.type must be lidarbc-tiles`)
+      if (level.focus.flown !== undefined)
+        for (const key of ['label', 'unflownLabel']) requireString(level.focus.flown, key, `${scope}.focus.flown`)
       if (level.focus.outline !== undefined && !isAreaUrl(level.focus.outline))
         errors.push(`${scope}.focus.outline must be a site path or HTTPS`)
     }

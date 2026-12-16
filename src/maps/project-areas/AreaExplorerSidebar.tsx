@@ -241,7 +241,7 @@ function AreaCard({
             : focus.status === 'error'
               ? focus.error
               : focus.status === 'ready'
-                ? `On the map: the ${focus.tiles.toLocaleString()} tiles listed in and round it, by year, and ${level.focus.gapLabel.toLowerCase()} in red.`
+                ? `${focus.tiles ? `${focus.tiles.toLocaleString()} point-cloud tiles are` : 'No point-cloud tile is'} listed in and round it.${focus.ground ? ' Click a spot on the map for the years it was flown and what is listed there.' : ''}`
                 : null}
         </p>
       )}
