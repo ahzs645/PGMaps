@@ -88,6 +88,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/fallout': 'Fallout',
   '/dev/acknowledgement': 'Acknowledgement',
   '/dev/transit': 'Travel Times',
+  '/dev/ski-hills': 'Ski Hills',
   '/dev/viewshed': 'Viewshed',
   '/dev/illustrated-map': 'Illustrated map',
   '/dev/forestry/road-design': 'Road design',

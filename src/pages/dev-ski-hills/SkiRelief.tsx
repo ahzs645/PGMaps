@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react'
+import * as maplibregl from 'maplibre-gl'
+import { useMap } from '@/components/ui/map'
+import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import { reliefPlace, WINTER } from './winterStyle'
+
+/** Heights are drawn this many times their size, so a slope still reads as one on a phone. */
+export const EXAGGERATION = 1.5
+
+const TILES = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
+const CREDIT = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>'
+const MAX_ZOOM = 15
+const DEM: MapTerrainProps['dem'] = {
+  tiles: [TILES],
+  encoding: 'terrarium',
+  tileSize: 512,
+  maxZoom: MAX_ZOOM,
+  attribution: CREDIT,
+}
+const SKY: maplibregl.SkySpecification = {
+  'sky-color': '#a8cbe4',
+  'horizon-color': '#f3f8fb',
+  'fog-color': '#f7fafc',
+  'sky-horizon-blend': 0.6,
+  'horizon-fog-blend': 0.6,
+  'fog-ground-blend': 0.75,
+  'atmosphere-blend': 0,
+}
+
+const CONTOURS = 'ski-contours'
+/** Metres between lines, and between the heavier ones, from each zoom up. A 50 m hill needs the 5 m lines. */
+const INTERVALS: Record<number, [number, number]> = {
+  11: [100, 500],
+  13: [50, 250],
+  14: [20, 100],
+  15: [10, 50],
+  16: [5, 25],
+}
+
+let contourTiles: Promise<string> | null = null
+/** One source and protocol for the app: MapLibre's protocols are global. */
+function contourUrl(): Promise<string> {
+  contourTiles ??= import('maplibre-contour').then(({ default: mlcontour }) => {
+    const source = new mlcontour.DemSource({
+      url: TILES,
+      encoding: 'terrarium',
+      maxzoom: MAX_ZOOM - 2,
+      worker: true,
+      id: 'ski-hill-dem',
+    })
+    source.setupMaplibre(maplibregl)
+    return source.contourProtocolUrl({ thresholds: INTERVALS, contourLayer: 'contours' })
+  })
+  return contourTiles
+}
+
+function Contours({ beforeId }: { beforeId: string | undefined }) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    let gone = false
+    const ids = [`${CONTOURS}-minor`, `${CONTOURS}-major`, `${CONTOURS}-height`]
+    void contourUrl().then((url) => {
+      if (gone || !map.getStyle() || map.getSource(CONTOURS)) return
+      map.addSource(CONTOURS, { type: 'vector', tiles: [url], minzoom: 11, maxzoom: 16, attribution: CREDIT })
+      const under = beforeId && map.getLayer(beforeId) ? beforeId : undefined
+      const line = (major: boolean): maplibregl.LineLayerSpecification => ({
+        id: major ? ids[1] : ids[0],
+        type: 'line',
+        source: CONTOURS,
+        'source-layer': 'contours',
+        filter: major ? ['>', ['get', 'level'], 0] : ['==', ['get', 'level'], 0],
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': WINTER.contour,
+          'line-width': major ? 0.9 : 0.5,
+          'line-opacity': major ? 0.5 : 0.28,
+        },
+      })
+      map.addLayer(line(false), under)
+      map.addLayer(line(true), under)
+      map.addLayer(
+        {
+          id: ids[2],
+          type: 'symbol',
+          source: CONTOURS,
+          'source-layer': 'contours',
+          minzoom: 13,
+          filter: ['>', ['get', 'level'], 0],
+          layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': 420,
+            'text-field': ['concat', ['to-string', ['get', 'ele']], ' m'],
+            'text-font': ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular'],
+            'text-size': 10,
+          },
+          paint: { 'text-color': WINTER.contour, 'text-halo-color': WINTER.snow, 'text-halo-width': 1.2 },
+        },
+        under,
+      )
+    })
+    return () => {
+      gone = true
+      if (!map.getStyle()) return
+      for (const id of ids) if (map.getLayer(id)) map.removeLayer(id)
+      if (map.getSource(CONTOURS)) map.removeSource(CONTOURS)
+    }
+  }, [map, isLoaded, beforeId])
+  return null
+}
+
+/** The hill's shape: soft blue shading and contours on the winter map, raised into 3D when `terrain` is on. */
+export function SkiRelief({ terrain, contours }: { terrain: boolean; contours: boolean }) {
+  const { map, isLoaded } = useMap()
+  const [beforeId, setBeforeId] = useState<string>()
+  const [placed, setPlaced] = useState(false)
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- The style's layers are known only once it has loaded.
+    setBeforeId(reliefPlace(map.getStyle().layers.map((layer) => layer.id)))
+    setPlaced(true)
+  }, [map, isLoaded])
+  // MapLibre shades steep ground black unless told otherwise, which turns a mountain to slate.
+  useEffect(() => {
+    if (placed && map?.getLayer('ski-hillshade'))
+      map.setPaintProperty('ski-hillshade', 'hillshade-accent-color', WINTER.steep)
+  }, [map, placed])
+  if (!placed) return null
+  return (
+    <>
+      <MapTerrain
+        id="ski"
+        dem={DEM}
+        terrain={terrain}
+        exaggeration={EXAGGERATION}
+        hillshadeIntensity={0.36}
+        hillshadeShadowColor={WINTER.shadow}
+        hillshadeHighlightColor={WINTER.highlight}
+        beforeId={beforeId}
+        sky={SKY}
+      />
+      {contours && <Contours beforeId={beforeId} />}
+    </>
+  )
+}

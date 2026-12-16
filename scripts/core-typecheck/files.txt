@@ -698,3 +698,7 @@ src/pages/climate-vulnerability/climate.ts
 src/pages/climate-vulnerability/climateChart.ts
 src/pages/climate-vulnerability/scores.ts
 src/pages/climate-vulnerability/types.ts
+
+# Ski hills, and the camera that fits a line on terrain into the clear part of a map
+src/lib/geo/terrainFraming.ts
+src/pages/dev-ski-hills/skiHill.ts
