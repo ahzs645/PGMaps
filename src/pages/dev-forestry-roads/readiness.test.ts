@@ -1456,6 +1456,24 @@ describe('buildCrossingRegister', () => {
     const stale = buildCrossingRegister({ alignment, analysis, context, drainage: { stale: true, record: withWhole } })
     expect(stale.rows.every((row) => row.area === null)).toBe(true)
     expect(crossingAreaText(stale.rows[0])).toMatch(/not read/)
+    // The export carries the area the label is read from, its basis and the label, for the block planner.
+    const exported = registerExportCrossings(alignment, analysis, register, context)
+    expect(exported.map((r) => [r.drainageArea, r.channelLikelihood])).toEqual([
+      [{ areaHa: 63, atLeast: false, basis: 'whole', cellM: 22.4 }, 'likely'],
+      [{ areaHa: 4.2, atLeast: true, basis: 'whole', cellM: 22.4 }, 'flow-path'],
+      [{ areaHa: 2.69, atLeast: true, basis: 'buffer' }, 'flow-path'],
+    ])
+    const back = readDesignerCrossings({
+      type: 'FeatureCollection',
+      features: exported.map((r) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: r.point },
+        properties: { kind: 'crossing-review', ...designerCrossingProperties(r) },
+      })),
+    })
+    expect(back.crossings.map((c) => [c.drainageArea, c.channelLikelihood])).toEqual(
+      exported.map((r) => [r.drainageArea, r.channelLikelihood]),
+    )
   })
 
   it('writes each register row as a point the block planner reads back exactly', () => {

@@ -1362,8 +1362,12 @@ in the project file.
 Each stream crossing point (`kind: "crossing-review"`) also carries its row of the crossing
 register, flat, with `register_format: "pgmaps-designer-crossing/v1"`: the road and its station,
 mapped, modelled or both, the structure and a culvert's diameter and length, what keeps it from
-counting as sized, the stream's riparian class and its status, a modelled flow line's catchment,
-and the skew and straight approaches (`registerExportCrossings`, written and read through the
+counting as sized, the stream's riparian class and its status, a modelled flow line's catchment
+within the drainage check's upslope buffer (`catchment_ha`, a lower bound), the drainage area the
+register labels the crossing by (`drainage_area_ha`, with `drainage_area_basis` `whole` for the
+[whole catchment](drainage.md) to the ridge on the regional DEM or `buffer` for the buffer's,
+`drainage_area_at_least`, the regional DEM's `drainage_area_cell_m`) and that label
+(`channel_likelihood`: `likely`, `possible` or `flow-path`), and the skew and straight approaches (`registerExportCrossings`, written and read through the
 shared `src/lib/forestry/designerCrossings.ts`). A modelled flow line with no mapped stream is a
 point of its own at its station on the road (`context_kind: "modelled-flow"`). Only the open road's
 drainage check is known to match its road, so only it lists modelled rows. The block planner reads

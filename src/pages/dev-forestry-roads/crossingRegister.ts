@@ -409,6 +409,11 @@ export function registerExportCrossings(
       if (row.classStatus) out.classStatus = row.classStatus
       if (row.separationM !== null) out.separationM = row.separationM
       if (row.modelled) out.catchmentHa = row.modelled.areaHa
+      if (row.area) {
+        out.drainageArea = { areaHa: row.area.areaHa, atLeast: row.area.atLeast, basis: row.area.basis }
+        if (row.area.cellM !== undefined) out.drainageArea.cellM = row.area.cellM
+      }
+      if (row.likelihood) out.channelLikelihood = row.likelihood
       if (shape) {
         out.skewDegrees = shape.skewDegrees
         out.onCurve = shape.onCurve

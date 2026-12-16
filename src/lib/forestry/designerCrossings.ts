@@ -5,8 +5,10 @@
  * the other: the designer leaves PGMaps with this file, and the planner reads exactly what it wrote.
  *
  * The point keeps what the register shows: the road and its station, where the crossing came from,
- * the structure and its sizing, the stream's reviewed riparian class and its status, the modelled
- * catchment, and the crossing's skew and straight approaches. It carries no person's name: the
+ * the structure and its sizing, the stream's reviewed riparian class and its status, the drainage
+ * area the register labels it by (the whole catchment to the ridge where one was measured, else the
+ * drainage check's buffer, a lower bound) with that label, and the crossing's skew and straight
+ * approaches. It carries no person's name: the
  * stream assessment's assessor stays in the designer.
  *
  * DOM- and network-free.
@@ -18,6 +20,10 @@ export const DESIGNER_CROSSING_FORMAT = 'pgmaps-designer-crossing/v1'
 export const DESIGNER_CROSSING_KIND = 'crossing-review'
 
 export type DesignerCrossingSource = 'mapped' | 'modelled' | 'both'
+/** `whole`: the catchment to the ridge on the regional DEM; `buffer`: the drainage check's own grid, cut at its upslope buffer. */
+export type DesignerAreaBasis = 'whole' | 'buffer'
+/** The register's label for a drainage area: a prompt for the field visit, never a riparian class. */
+export type DesignerChannelLikelihood = 'likely' | 'possible' | 'flow-path'
 export type DesignerStructureKind = 'none' | 'culvert' | 'record'
 
 export interface DesignerCrossing {
@@ -50,8 +56,15 @@ export interface DesignerCrossing {
   classStatus?: string
   /** Metres along the road between a matched mapped crossing and its flow line. */
   separationM?: number
-  /** A modelled flow line's catchment, hectares. */
+  /** A modelled flow line's catchment within the drainage check's upslope buffer, hectares: a lower bound. */
   catchmentHa?: number
+  /**
+   * The area the register labels the crossing by: its whole catchment where one was measured, else
+   * the buffer's. `atLeast`: the area is a lower bound (always, for `buffer`).
+   */
+  drainageArea?: { areaHa: number; atLeast: boolean; basis: DesignerAreaBasis; cellM?: number }
+  /** The register's label for that area (likely channel from 40 ha, possible from 10 ha). */
+  channelLikelihood?: DesignerChannelLikelihood
   /** The angle off square, degrees (null: the stream could not be read), and the straight road each side. */
   skewDegrees?: number | null
   onCurve?: boolean
@@ -84,6 +97,13 @@ export function designerCrossingProperties(c: DesignerCrossing): Record<string, 
   if (c.classStatus) p.class_status = c.classStatus
   if (c.separationM !== undefined) p.separation_m = round(c.separationM, 1)
   if (c.catchmentHa !== undefined) p.catchment_ha = round(c.catchmentHa, 3)
+  if (c.drainageArea) {
+    p.drainage_area_ha = round(c.drainageArea.areaHa, 3)
+    p.drainage_area_at_least = c.drainageArea.atLeast
+    p.drainage_area_basis = c.drainageArea.basis
+    if (c.drainageArea.cellM !== undefined) p.drainage_area_cell_m = round(c.drainageArea.cellM, 2)
+  }
+  if (c.channelLikelihood) p.channel_likelihood = c.channelLikelihood
   if (c.skewDegrees !== undefined) p.skew_deg = c.skewDegrees === null ? null : round(c.skewDegrees, 1)
   if (c.onCurve !== undefined) p.on_curve = c.onCurve
   if (c.approachBackM !== undefined) p.approach_back_m = round(c.approachBackM, 1)
@@ -94,6 +114,8 @@ export function designerCrossingProperties(c: DesignerCrossing): Record<string, 
 const SOURCES: readonly DesignerCrossingSource[] = ['mapped', 'modelled', 'both']
 const KINDS: readonly DesignerStructureKind[] = ['none', 'culvert', 'record']
 const CAPACITIES = ['adequate', 'undersized', 'unchecked', 'not-applicable'] as const
+const BASES: readonly DesignerAreaBasis[] = ['whole', 'buffer']
+const LIKELIHOODS: readonly DesignerChannelLikelihood[] = ['likely', 'possible', 'flow-path']
 
 const str = (v: unknown, max = 300) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : undefined)
 const num = (v: unknown, min: number, max: number) =>
@@ -149,6 +171,16 @@ function readOne(feature: unknown): DesignerCrossing | string {
   if (separationM !== undefined) crossing.separationM = separationM
   const catchmentHa = num(p.catchment_ha, 0, 1e8)
   if (catchmentHa !== undefined) crossing.catchmentHa = catchmentHa
+  // Written from 2026-12: an older export has only `catchment_ha`, the buffer's.
+  const areaHa = num(p.drainage_area_ha, 0, 1e8)
+  const basis = BASES.find((b) => b === p.drainage_area_basis)
+  if (areaHa !== undefined && basis) {
+    crossing.drainageArea = { areaHa, atLeast: basis === 'buffer' || p.drainage_area_at_least === true, basis }
+    const cellM = num(p.drainage_area_cell_m, 0, 10_000)
+    if (cellM !== undefined) crossing.drainageArea.cellM = cellM
+  }
+  const likelihood = LIKELIHOODS.find((l) => l === p.channel_likelihood)
+  if (likelihood) crossing.channelLikelihood = likelihood
   if (p.skew_deg === null) crossing.skewDegrees = null
   else {
     const skew = num(p.skew_deg, 0, 90)
