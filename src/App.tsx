@@ -77,6 +77,7 @@ const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
 const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
+const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
@@ -200,6 +201,7 @@ function Application() {
             <Route path="/dev/fallout" element={<DevFallout />} />
             <Route path="/dev/forestry" element={<DevForestry />} />
             <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
+            <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
