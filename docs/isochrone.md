@@ -6,9 +6,15 @@ George to start at City Hall. The interaction takes inspiration from
 Matteo (@matteodotsui)'s walking search concept.
 
 [Watch the mobile demo (MP4)](assets/isochrone/mobile-demo.mp4) ·
-[Desktop](assets/isochrone/desktop.png) · [Phone](assets/isochrone/mobile.png) ·
+[Desktop](assets/isochrone/desktop.png) · [Selected place in Forest dark mode](assets/isochrone/forest-selected.png) ·
+[Phone](assets/isochrone/mobile.png) · [Results](assets/isochrone/matches.png) ·
 [One hour](assets/isochrone/one-hour.png) · [Walking route](assets/isochrone/route.png) ·
 [Prince George](assets/isochrone/prince-george.png)
+
+Choose **Appearance** in the site navigation to change the cards, controls and
+result highlights. Light and dark modes share the evening basemap, keeping the
+illuminated streets and place symbols consistent. You can change the theme
+while a route is selected.
 
 Drag out from the blue dot, then back in for a shorter walk. Release to
 keep that time as a search filter. The dot accepts arrow keys, Page Up/Down,
