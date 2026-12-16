@@ -9646,7 +9646,7 @@
     },
     {
       "file": "bcts-operating-areas-lidar.json",
-      "revision": "c5749af9373c",
+      "revision": "83a090df8bb2",
       "catalog": {
         "slug": "bcts-operating-areas-lidar",
         "title": "LiDAR Coverage of BCTS Operating Areas",
@@ -9662,6 +9662,7 @@
           "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
           "Flown, no point cloud listed marks ground inside a LidarBC acquisition footprint with no point-cloud tile listed yet: flown, but not available to download. Click that class in the legend to show or hide those areas, or choose Flown, no point cloud listed under Colour by to colour every area by its share.",
           "Diagonal hatching marks an operating area that is both: some of it has a listed point cloud, and at least 1% of it was flown with none listed. It marks the whole area, not where the missing ground is. Click Partly flown, not listed in the legend to show or hide the hatch.",
+          "Click a business area to see the operating areas inside it, each in its own colour: a business area's share is for those areas only, not for all the ground inside its boundary. Click one of them to open it, and Back to return.",
           "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
           "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
           "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."

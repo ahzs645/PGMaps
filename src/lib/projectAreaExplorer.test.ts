@@ -33,6 +33,16 @@ describe('normalizeAreaExplorerWorkspace', () => {
     expect(areas.colourBy[0].otherColor).toBe('#94a3b8')
   })
 
+  it('keeps hectares beside a percentage and a total beside a count, each on its own format only', () => {
+    const read = (field: Record<string, unknown>) =>
+      normalizeAreaExplorerWorkspace(workspace([level({ fields: [{ property: 'a', label: 'A', ...field }] })]))!
+        .levels[0].fields[0]
+    expect(read({ format: 'percent', amount: 'a_ha' }).amount).toBe('a_ha')
+    expect(read({ format: 'number', of: 'all' }).of).toBe('all')
+    expect(read({ format: 'text', amount: 'a_ha', of: 'all' })).not.toHaveProperty('amount')
+    expect(read({ format: 'percent', of: 'all' })).not.toHaveProperty('of')
+  })
+
   it('refuses a workspace without a usable level, or with two levels of one id', () => {
     expect(normalizeAreaExplorerWorkspace(workspace([]))).toBeUndefined()
     expect(normalizeAreaExplorerWorkspace(workspace([level({ fields: [] })]))).toBeUndefined()

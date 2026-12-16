@@ -6,8 +6,10 @@ import type { AreaExplorerLevelDef } from '@/lib/projectAreaExplorer'
 import {
   AREA_ID,
   areaRows,
+  cardValue,
   classCounts,
   displayCollection,
+  drilledRows,
   fillTemplate,
   filterAreaRows,
   formatValue,
@@ -15,6 +17,7 @@ import {
   OTHER_CLASS,
   sortAreaRows,
   summaryFigure,
+  summaryShare,
 } from './areaModel'
 
 const colour = {
@@ -172,6 +175,22 @@ describe('area explorer rows', () => {
     expect(summaryFigure([], { metric: 'ratio', label: '', numerator: 'pc_ha', denominator: 'area_ha' })).toBe('–')
   })
 
+  it('gives a share as a number for its bar', () => {
+    const share = { metric: 'ratio', label: '', numerator: 'pc_ha', denominator: 'area_ha' } as const
+    expect(summaryShare(rows, share)).toBe(60)
+    expect(summaryShare([], share)).toBeNull()
+  })
+
+  it('never reads a field no row holds as zero', () => {
+    const share = { metric: 'ratio', label: '', numerator: 'flown_ha', denominator: 'area_ha' } as const
+    expect(summaryShare(rows, share)).toBeNull()
+    expect(summaryFigure(rows, share)).toBe('–')
+    expect(summaryFigure(rows, { metric: 'sum', label: '', property: 'flown_ha', format: 'hectares' })).toBe('–')
+    // A field held as zero is a real zero, and no rows add up to nothing.
+    expect(summaryFigure(rows.slice(1), { ...share, numerator: 'pc_ha' })).toBe('0.0%')
+    expect(summaryFigure([], { metric: 'sum', label: '', property: 'area_ha', format: 'hectares' })).toBe('0 ha')
+  })
+
   it('formats values as the card and table print them', () => {
     expect(formatValue(45.234, 'percent')).toBe('45.2%')
     expect(formatValue(16812.4, 'hectares')).toBe('16,812 ha')
@@ -186,6 +205,25 @@ describe('area explorer rows', () => {
       '?id=76&name=Lois%20%26%20Co&survey=2020%7CBCTS%20TPG-TKA',
     )
     expect(fillTemplate('{year} · {missing}', [flight], { encode: false })).toBe('2020 · ')
+  })
+
+  it('groups thousands only where a template asks', () => {
+    const flight = { year: 2024, tiles: 2067 }
+    expect(fillTemplate('{year} · {tiles|number} tiles', [flight], { encode: false })).toBe('2024 · 2,067 tiles')
+    expect(fillTemplate('{missing|number}', [flight], { encode: false })).toBe('')
+  })
+
+  it('prints a count with its total on the card', () => {
+    const field = { property: 'pct', label: '', format: 'number', table: true, card: true } as const
+    expect(cardValue(rows[0], { ...field, of: 'area_ha' })).toBe('100 of 300')
+    expect(cardValue(rows[0], { ...field, of: 'missing' })).toBe('100')
+    expect(cardValue(rows[2], { ...field, of: 'area_ha' })).toBe('')
+  })
+
+  it("finds another level's areas inside one", () => {
+    const area = { ...rows[0], properties: { code: 'Prince George' } }
+    const drill = { level: 'areas', property: 'team', value: 'code', label: '' }
+    expect(drilledRows(rows, drill, area).map((r) => r.id)).toEqual(['2', '3'])
   })
 
   it('draws a copy keyed by a string id with the colouring fields only', () => {

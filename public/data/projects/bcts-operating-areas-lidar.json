@@ -14,6 +14,7 @@
     "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it, and the map draws LidarBC's tiles over the area by year, with ground no tile covers in red.",
     "Flown, no point cloud listed marks ground inside a LidarBC acquisition footprint with no point-cloud tile listed yet: flown, but not available to download. Click that class in the legend to show or hide those areas, or choose Flown, no point cloud listed under Colour by to colour every area by its share.",
     "Diagonal hatching marks an operating area that is both: some of it has a listed point cloud, and at least 1% of it was flown with none listed. It marks the whole area, not where the missing ground is. Click Partly flown, not listed in the legend to show or hide the hatch.",
+    "Click a business area to see the operating areas inside it, each in its own colour: a business area's share is for those areas only, not for all the ground inside its boundary. Click one of them to open it, and Back to return.",
     "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
     "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
     "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
@@ -279,12 +280,14 @@
           {
             "property": "pointcloud_pct",
             "label": "Under a point cloud",
-            "format": "percent"
+            "format": "percent",
+            "amount": "pointcloud_ha"
           },
           {
             "property": "pointcloud_ha",
             "label": "Hectares under a point cloud",
-            "format": "hectares"
+            "format": "hectares",
+            "card": false
           },
           {
             "property": "flown_pct",
@@ -294,12 +297,14 @@
           {
             "property": "flown_unavailable_pct",
             "label": "Flown, no point cloud listed",
-            "format": "percent"
+            "format": "percent",
+            "amount": "flown_unavailable_ha"
           },
           {
             "property": "flown_unavailable_ha",
             "label": "Hectares flown, no point cloud listed",
-            "format": "hectares"
+            "format": "hectares",
+            "card": false
           },
           {
             "property": "flown_years",
@@ -401,7 +406,7 @@
           {
             "property": "surveys",
             "label": "Flights over it",
-            "text": "{year} · {project} · {tiles} tiles",
+            "text": "{year} · {project} · {tiles|number} tiles",
             "href": "/dev/lidar/coverage/?area=https%3A%2F%2Fmaps.gov.bc.ca%2Farcgis%2Frest%2Fservices%2Fwhse%2Fbcgw_pub_whse_forest_tenure%2FMapServer%2F24%2Fquery%3Fwhere%3DBCTS_OA_SYSID%253D{oa_id}%26outFields%3DBCTS_OA_SYSID%2COPERATING_AREA_NAME%26outSR%3D4326%26geometryPrecision%3D6%26f%3Dgeojson&name={name}&survey={year}%7C{project}",
             "hrefLabel": "Download files"
           }
@@ -567,12 +572,14 @@
           {
             "property": "pointcloud_pct",
             "label": "Under a point cloud",
-            "format": "percent"
+            "format": "percent",
+            "amount": "pointcloud_ha"
           },
           {
             "property": "pointcloud_ha",
             "label": "Hectares under a point cloud",
-            "format": "hectares"
+            "format": "hectares",
+            "card": false
           },
           {
             "property": "flown_pct",
@@ -582,27 +589,32 @@
           {
             "property": "flown_unavailable_pct",
             "label": "Flown, no point cloud listed",
-            "format": "percent"
+            "format": "percent",
+            "amount": "flown_unavailable_ha"
           },
           {
             "property": "flown_unavailable_ha",
             "label": "Hectares flown, no point cloud listed",
-            "format": "hectares"
-          },
-          {
-            "property": "areas_flown_no_tile",
-            "label": "Areas flown, no point cloud listed",
-            "format": "number"
+            "format": "hectares",
+            "card": false
           },
           {
             "property": "areas_at_least_95_pct",
             "label": "Areas at least 95% covered",
-            "format": "number"
+            "format": "number",
+            "of": "operating_areas"
           },
           {
             "property": "areas_without_pointcloud",
-            "label": "Areas with none",
-            "format": "number"
+            "label": "Areas with no point cloud",
+            "format": "number",
+            "of": "operating_areas"
+          },
+          {
+            "property": "areas_flown_no_tile",
+            "label": "Areas flown, no point cloud listed",
+            "format": "number",
+            "of": "operating_areas"
           },
           {
             "property": "flown_years",
@@ -613,7 +625,8 @@
           {
             "property": "years",
             "label": "Years flown",
-            "format": "years"
+            "format": "years",
+            "card": false
           },
           {
             "property": "main_newest_year",
@@ -681,7 +694,7 @@
           {
             "property": "surveys",
             "label": "Flights over its operating areas",
-            "text": "{year} · {project} · {tiles} tiles"
+            "text": "{year} · {project} · {tiles|number} tiles"
           }
         ],
         "links": [],
@@ -689,7 +702,7 @@
           "level": "operating-areas",
           "property": "business_area_code",
           "value": "code",
-          "label": "Show its {count} operating areas"
+          "label": "List its {count} operating areas"
         },
         "note": "Figures for the operating areas inside each business area, not the whole business area."
       }

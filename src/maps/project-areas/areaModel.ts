@@ -9,6 +9,8 @@ import type { Feature, FeatureCollection, Geometry, Position } from 'geojson'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import type {
   AreaExplorerColourDef,
+  AreaExplorerDrillDef,
+  AreaExplorerFieldDef,
   AreaExplorerFormat,
   AreaExplorerHatchDef,
   AreaExplorerLevelDef,
@@ -140,6 +142,12 @@ export function filterAreaRows(rows: readonly AreaRow[], level: AreaExplorerLeve
   })
 }
 
+/** The drilled level's rows inside one area of this level. */
+export function drilledRows(rows: readonly AreaRow[], drill: AreaExplorerDrillDef, area: AreaRow) {
+  const value = String(area.properties[drill.value] ?? '')
+  return rows.filter((row) => String(row.properties[drill.property] ?? '') === value)
+}
+
 /** The legend key for rows no class names. */
 export const OTHER_CLASS = '\u0000other'
 
@@ -211,42 +219,67 @@ export function formatValue(value: unknown, format: AreaExplorerFormat): string 
   }
 }
 
-/** A figure over the rows shown. */
-export function summaryFigure(rows: readonly AreaRow[], def: AreaExplorerSummaryDef): string {
-  const sum = (property: string) => {
-    // Compensate for floating-point loss when adding hundreds of decimal
-    // areas. Sorting the same rows should not change the last displayed digit.
-    let total = 0
-    let correction = 0
-    for (const row of rows) {
-      const value = row.properties[property]
-      if (typeof value !== 'number' || !Number.isFinite(value)) continue
-      const addend = value - correction
-      const next = total + addend
-      correction = next - total - addend
-      total = next
-    }
-    return total
+/** A field as the card prints it, a count with what it is counted from; `''` when there is none. */
+export function cardValue(row: AreaRow, field: AreaExplorerFieldDef): string {
+  const value = formatValue(row.properties[field.property], field.format)
+  const total = field.of ? formatValue(row.properties[field.of], field.format) : ''
+  return value && total ? `${value} of ${total}` : value
+}
+
+/**
+ * A field's total, or `null` when there are rows and none holds a number for it. A package can name a
+ * field its data file does not have yet (a kept copy of the file is served for one visit after an
+ * update): that is an unknown figure, never zero.
+ */
+function sumOf(rows: readonly AreaRow[], property: string): number | null {
+  // Compensate for floating-point loss when adding hundreds of decimal
+  // areas. Sorting the same rows should not change the last displayed digit.
+  let total = 0
+  let correction = 0
+  let held = rows.length === 0
+  for (const row of rows) {
+    const value = row.properties[property]
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue
+    held = true
+    const addend = value - correction
+    const next = total + addend
+    correction = next - total - addend
+    total = next
   }
+  return held ? total : null
+}
+
+/** A ratio figure as a percentage, for its bar; `null` when there is nothing to divide. */
+export function summaryShare(
+  rows: readonly AreaRow[],
+  def: Extract<AreaExplorerSummaryDef, { metric: 'ratio' }>,
+): number | null {
+  const numerator = sumOf(rows, def.numerator)
+  const denominator = sumOf(rows, def.denominator)
+  return numerator != null && denominator != null && denominator > 0 ? (100 * numerator) / denominator : null
+}
+
+/** A figure over the rows shown, `–` when it is not known. */
+export function summaryFigure(rows: readonly AreaRow[], def: AreaExplorerSummaryDef): string {
   if (def.metric === 'count') return numberText(rows.length, 0)
-  if (def.metric === 'sum') return formatValue(sum(def.property), def.format)
-  const denominator = sum(def.denominator)
-  return denominator > 0 ? `${numberText((100 * sum(def.numerator)) / denominator, 1)}%` : '–'
+  if (def.metric === 'sum') return formatValue(sumOf(rows, def.property), def.format) || '–'
+  return formatValue(summaryShare(rows, def), 'percent') || '–'
 }
 
 /**
  * `{key}` filled from the first scope that holds it. In a link each value is URL-encoded, so a
  * project name with spaces or `&` stays one parameter. A key no scope holds is left empty.
+ * `{key|number}` groups a count's thousands; a plain `{key}` does not, so a year stays a year.
  */
 export function fillTemplate(
   template: string,
   scopes: ReadonlyArray<Record<string, unknown>>,
   { encode }: { encode: boolean },
 ) {
-  return template.replace(/\{([^{}]+)\}/g, (_, key: string) => {
+  return template.replace(/\{([^{}|]+)(\|number)?\}/g, (_, key: string, grouped?: string) => {
     const scope = scopes.find((s) => s[key] != null)
     const value = scope ? scope[key] : ''
-    const text = Array.isArray(value) ? value.join(', ') : String(value)
+    const text = grouped ? formatValue(value, 'number') : Array.isArray(value) ? value.join(', ') : String(value)
     return encode ? encodeURIComponent(text) : text
   })
 }

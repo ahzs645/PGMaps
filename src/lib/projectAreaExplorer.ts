@@ -50,6 +50,10 @@ export interface AreaExplorerFieldDef {
   table: boolean
   /** Shown on the focused area's card (default true). */
   card: boolean
+  /** For a percentage: the property holding its hectares, printed beside it on the card. */
+  amount?: string
+  /** For a count: the property holding what it is counted from, so the card reads "24 of 29". */
+  of?: string
 }
 
 export type AreaExplorerSummaryDef =
@@ -231,6 +235,8 @@ function field(value: unknown): AreaExplorerFieldDef | null {
     format: format(value.format),
     table: value.table !== false,
     card: value.card !== false,
+    ...(value.format === 'percent' && text(value.amount) && { amount: value.amount }),
+    ...(value.format === 'number' && text(value.of) && { of: value.of }),
   }
 }
 

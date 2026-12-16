@@ -7,8 +7,8 @@ is the working example.
 
 Code: the parser `src/lib/projectAreaExplorer.ts` (DOM-free, hand-written), the renderer
 `src/maps/project-areas/` (`ProjectAreaExplorer.tsx` orchestrates, `AreaExplorerSidebar.tsx` draws the
-sidebar, `areaModel.ts` holds rows, search, filters, figures and templates and is DOM-free,
-`useAreaLevels.ts` loads each level once (the shown level first, then the others behind it, so a tab opens on its polygons), `LidarBcFocusLayer.tsx` and `focusShapes.ts` draw a focused
+sidebar, `FocusFrame.tsx` the dimmed map and outline of any focused area, `areaModel.ts` holds rows, search, filters, figures and templates and is DOM-free,
+`useAreaLevels.ts` loads each level once (the shown level first, then the others behind it, so a tab opens on its polygons; a tab opened before its level is read keeps the page and the phone's sheet in place and says so in the sidebar), `LidarBcFocusLayer.tsx` and `focusShapes.ts` draw a focused
 area). `ProjectWorkspace.tsx` mounts it for `workspace.type: "area-explorer"`.
 
 ## The package
@@ -35,19 +35,20 @@ Each **level** is one set of areas, shown as a tab (operating areas, business ar
 | `attributes` | Optional join: `data` (a `/data/` JSON of records), `boundaryProperty` on the polygons, `attributeProperty` on the records, `recordsProperty` when the records are not the file's `records` array. Read through `loadStorySource`, as story layers are. |
 | `idProperty`, `nameProperty` | Each row's id (kept as a string) and name. A repeated id keeps its first polygon. |
 | `colourBy` | Colourings to choose from: `property`, `classes` (`value`, `label`, `#rrggbb`), `otherColor`. The legend lists the classes with counts; a click hides a class from the map, list, figures and table alike. An optional `hatch` is below. |
-| `fields` | What the card and table show: `property`, `label`, `format` (`text`, `number`, `percent`, `hectares`, `year`, `years`), `table`, `card` (both default true). A percent or hectare column writes its unit into the download's header (`exportHeader`). |
-| `summary` | The figures over the rows shown: `count`, `sum` of a property, or `ratio` of two sums (a percentage of a total, never a mean of percentages). |
+| `fields` | What the card and table show: `property`, `label`, `format` (`text`, `number`, `percent`, `hectares`, `year`, `years`), `table`, `card` (both default true). The card draws a `percent` as a labelled bar on a 0–100% scale and the rest as rows. `amount` on a percent names the property holding its hectares, printed beside it (give that field `card: false`); `of` on a `number` names its total, so the card reads "24 of 29". A percent or hectare column writes its unit into the download's header (`exportHeader`). |
+| `summary` | The figures over the rows shown: `count`, `sum` of a property, or `ratio` of two sums (a percentage of a total, never a mean of percentages). Counts and sums are drawn as tiles, ratios under them as labelled bars on one 0–100% scale, each in the order given. A figure whose field no shown row holds reads `–`, never zero. |
 | `search` | `placeholder` and the `properties` searched beside the name. Arrays and objects are searched by their values, so a list of flights finds a year or a project. Words are folded (case, accents, dashes). |
 | `filters` | One dropdown per `property`, its choices the field's distinct values. |
 | `sort` | The list's order: `property`, `direction`. Missing values sort last. |
 | `lists` | Lists on the card: `property` (an array of objects), `label`, `text` and an optional `href` per item, as templates. |
 | `links` | Links on the card, as templates. |
-| `drill` | Opens another level's areas inside this one: `level`, `property` (on that level), `value` (on this one), `label` (`{name}`, `{count}`). The drilled level starts with no search, filter or hidden class. A drill to a level the package does not hold is dropped. |
+| `drill` | Opens another level's areas inside this one: `level`, `property` (on that level), `value` (on this one), `label` (`{name}`, `{count}`). The drilled level starts with no search, filter or hidden class. A drill to a level the package does not hold is dropped. A focused area draws the areas it drills to (below). |
 | `focus` | What a focused area draws (below). |
 | `note` | The figures section's subtitle. |
 
 A **template** fills `{key}` from the item, then the row; in a link each value is URL-encoded. A link
-fills to a site path or an HTTPS URL, or the parser drops it. A `/data/` link opens the file through
+fills to a site path or an HTTPS URL, or the parser drops it. `{key|number}` groups a count's thousands; a
+plain `{key}` does not, so a year stays a year. A `/data/` link opens the file through
 `withBase`; another site path opens in the app in a new tab.
 
 ## Hatching areas that are two things at once
@@ -76,7 +77,8 @@ package's `details`. The focused area is not hatched, because its tiles and gap 
 
 ## Focusing an area
 
-A click on an area, a list row or a table row selects it, fits the map to it and shows its card. With
+A click on an area, a list row or a table row selects it, fits the part of the map no phone sheet covers
+to it (`fitPadding`) and shows its card. With
 `focus: { "type": "lidarbc-tiles", "product": "pointcloud", "gapLabel": "…", "outline": "…" }` the map
 also reads LidarBC's tile index under the area with the coverage page's reader (`readProductTiles`)
 and draws:
@@ -93,6 +95,17 @@ are read, so a slow read never shows the whole area as a gap.
 
 The count on the card is every tile the index lists in and round the area, which can be more than the
 tiles a scraper counted as overlapping it: tiles that only touch the edge are listed too.
+
+### A focused area with areas inside it
+
+A level with a `drill` and no `focus` of its own, such as the BCTS business areas, draws the drilled
+level's areas inside the focused one: in that level's colouring of the same `id` (else its first), with
+its hatch, the rest of the map dimmed (`FocusFrame.tsx`). The focused area's own fill is taken away,
+because its figure is for the areas inside it: Stuart - Nechako's 93.7% is for 661,634 ha of operating
+areas in a 4.6 million ha boundary, and one of its 29 has nothing listed. The legend counts the areas
+inside by class. A click on one opens it on its own level with the drill set, in the same colouring;
+Back returns to the area it was opened from. Until the drilled level is read, the focused area keeps
+its own colour.
 
 ## Downloads
 

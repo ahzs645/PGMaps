@@ -439,8 +439,7 @@ if (project.workspace?.type === 'linked-maps') {
           }
           for (const resource of Object.values(graph.resources ?? {})) {
             const url = resource.data?.url
-            if (url?.startsWith('/data/') && !existsSync(storyFile(url)))
-              errors.push(`Editorial media missing: ${url}`)
+            if (url?.startsWith('/data/') && !existsSync(storyFile(url))) errors.push(`Editorial media missing: ${url}`)
           }
         }
       } catch (error) {
@@ -866,6 +865,10 @@ if (project.workspace?.type === 'linked-maps') {
           !['text', 'number', 'percent', 'hectares', 'year', 'years'].includes(field.format)
         )
           errors.push(`${scope}.fields ${field.property} has an unsupported format ${field.format}`)
+        if (field?.amount !== undefined && !(field.format === 'percent' && typeof field.amount === 'string'))
+          errors.push(`${scope}.fields ${field.property} amount needs a property name and the percent format`)
+        if (field?.of !== undefined && !(field.format === 'number' && typeof field.of === 'string'))
+          errors.push(`${scope}.fields ${field.property} of needs a property name and the number format`)
       }
     if (
       level?.parts !== undefined &&

@@ -12,7 +12,8 @@ import { productById, yearColorExpression } from '@/lib/lidar/bcLidarIndex'
 import { readProductTiles, type AreaShape } from '@/lib/lidar/lidarBcArea'
 import type { AreaExplorerFocusDef } from '@/lib/projectAreaExplorer'
 
-import { outlineShape, outsideMask } from './focusShapes'
+import { FocusFrame } from './FocusFrame'
+import { outlineShape } from './focusShapes'
 
 export { yearColour } from './focusShapes'
 
@@ -98,10 +99,6 @@ export function LidarBcFocusLayer({ shape, tiles }: { shape: AreaShape; tiles: F
     () => ({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: shape }] }),
     [shape],
   )
-  const mask = useMemo<FeatureCollection>(
-    () => ({ type: 'FeatureCollection', features: [outsideMask(shape)] }),
-    [shape],
-  )
   return (
     <>
       {/* The gap is painted only once the tiles are read: before then the whole area would read as one. */}
@@ -127,24 +124,7 @@ export function LidarBcFocusLayer({ shape, tiles }: { shape: AreaShape; tiles: F
           interactive={false}
         />
       )}
-      <MapFillLayer
-        layerOrder={22}
-        data={mask}
-        fillColor="#0f172a"
-        fillOpacity={0.45}
-        lineOpacity={0}
-        interactive={false}
-      />
-      <MapFillLayer
-        layerOrder={23}
-        data={area}
-        fillColor="#000000"
-        fillOpacity={0}
-        lineColor="#0f172a"
-        lineWidth={2}
-        lineOpacity={0.9}
-        interactive={false}
-      />
+      <FocusFrame shape={shape} />
     </>
   )
 }

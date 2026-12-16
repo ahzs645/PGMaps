@@ -32,10 +32,13 @@ export function AreaHatchLayer({
   hatch,
   data,
   ids,
+  layerOrder = 11,
 }: {
   hatch: AreaExplorerHatchDef
   data: FeatureCollection
   ids: readonly string[]
+  /** Above the areas it marks. */
+  layerOrder?: number
 }) {
   const pattern = useMemo(() => {
     const [drawn] = mapSymbolImages(hatchSymbol(hatch), window.devicePixelRatio)
@@ -44,7 +47,7 @@ export function AreaHatchLayer({
   const filter = useMemo(() => ['in', ['get', AREA_ID], ['literal', ids]] as unknown[], [ids])
   return (
     <MapFillLayer
-      layerOrder={11}
+      layerOrder={layerOrder}
       data={data}
       idProperty={AREA_ID}
       fillColor={hatch.color}

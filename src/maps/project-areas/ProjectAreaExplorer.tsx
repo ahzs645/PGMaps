@@ -4,6 +4,9 @@
  * area or a row focuses it. Contract: `docs/project-area-explorer.md`.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { visibleMapInsets } from '@pgmaps/geo-toolkit/map/camera-framing'
+import { workspaceMapPanels } from '@pgmaps/geo-toolkit/workspace/visible-map-panels'
+import { useWorkspaceInteractions } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { RotateCcw } from 'lucide-react'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -24,7 +27,11 @@ import {
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { YEAR_STOPS } from '@/lib/lidar/bcLidarIndex'
 import type { AreaShape } from '@/lib/lidar/lidarBcArea'
-import type { AreaExplorerLevelDef, ProjectAreaExplorerWorkspaceDef } from '@/lib/projectAreaExplorer'
+import type {
+  AreaExplorerColourDef,
+  AreaExplorerLevelDef,
+  ProjectAreaExplorerWorkspaceDef,
+} from '@/lib/projectAreaExplorer'
 import type { ProjectPackage } from '@/lib/projectPackages'
 
 import {
@@ -32,6 +39,7 @@ import {
   classCounts,
   classOf,
   colourExpression,
+  drilledRows,
   fillTemplate,
   filterAreaRows,
   formatValue,
@@ -43,6 +51,7 @@ import {
 } from './areaModel'
 import { AreaExplorerSidebar, type LevelView } from './AreaExplorerSidebar'
 import { AreaHatchLayer, AreaHatchSwatch } from './AreaHatchLayer'
+import { FocusFrame } from './FocusFrame'
 import { FOCUS_GAP_COLOUR, LidarBcFocusLayer, useFocusTiles, yearColour } from './LidarBcFocusLayer'
 import { useAreaLevels } from './useAreaLevels'
 
@@ -76,9 +85,54 @@ function unionBounds(rows: readonly AreaRow[]): Bounds | null {
   )
 }
 
+/** An area's hover card: its class, and the hatch's figure where it is hatched. */
+function areaTooltip(row: AreaRow | undefined, colour: AreaExplorerColourDef) {
+  if (!row) return null
+  const { hatch } = colour
+  return mapTooltipHtml({
+    title: row.name,
+    rows: [
+      [colour.label, classOf(row, colour)?.label ?? formatValue(row.properties[colour.property], 'text')],
+      ...(hatch?.value && isHatched(row, hatch)
+        ? [[hatch.label, formatValue(row.properties[hatch.value.property], hatch.value.format)] as [string, string]]
+        : []),
+    ],
+  })
+}
+
+/** Space kept round a fitted area; on a phone its top clears the toolbar over the map. */
+const FIT_PADDING = { top: 60, right: 60, bottom: 60, left: 60 }
+const PHONE_FIT_PADDING = { top: 64, right: 20, bottom: 20, left: 20 }
+/** Less open map than this (a sheet drawn right up) and an area is fitted to the whole map instead. */
+const MIN_OPEN_HEIGHT = 200
+
+/** The fit's padding, with the part of the map a phone's sheet covers, or is moving to cover. */
+function fitPadding(container: HTMLElement, panels: readonly HTMLElement[]) {
+  const bounds = container.getBoundingClientRect()
+  const base = bounds.width < 640 ? PHONE_FIT_PADDING : FIT_PADDING
+  const covered = visibleMapInsets(
+    bounds,
+    panels
+      .filter((panel) => panel.getClientRects().length)
+      .map((panel) => {
+        const { left, right, top, bottom } = panel.getBoundingClientRect()
+        const going = Number(panel.dataset.mapTargetVisibleHeight ?? Number.NaN)
+        return { left, right, top: Number.isFinite(going) ? bounds.bottom - going : top, bottom }
+      }),
+  )
+  if (bounds.height - covered.top - covered.bottom < MIN_OPEN_HEIGHT) return base
+  return {
+    top: base.top + covered.top,
+    right: base.right + covered.right,
+    bottom: base.bottom + covered.bottom,
+    left: base.left + covered.left,
+  }
+}
+
 /** Moves the camera to a target each time a new one is set. */
 function FitTo({ target }: { target: { bounds: Bounds; nonce: number } | null }) {
   const { map, isLoaded } = useMap()
+  const interactions = useWorkspaceInteractions()
   useEffect(() => {
     if (!map || !isLoaded || !target) return
     const [west, south, east, north] = target.bounds
@@ -87,9 +141,9 @@ function FitTo({ target }: { target: { bounds: Bounds; nonce: number } | null })
         [west, south],
         [east, north],
       ],
-      { padding: 60, maxZoom: 12, duration: 700 },
+      { padding: fitPadding(map.getContainer(), workspaceMapPanels(interactions)), maxZoom: 12, duration: 700 },
     )
-  }, [map, isLoaded, target])
+  }, [map, isLoaded, target, interactions])
   return null
 }
 
@@ -103,7 +157,15 @@ export function ProjectAreaExplorer({
   onBack: () => void
 }) {
   const [levelId, setLevelId] = useState(config.levels[0].id)
-  const level = config.levels.find((l) => l.id === levelId) ?? config.levels[0]
+  const asked = config.levels.find((l) => l.id === levelId) ?? config.levels[0]
+  // The level asked for, and the level a click on it opens, so its count is known before the click.
+  const wanted = useMemo(() => [asked.id, ...(asked.drill ? [asked.drill.level] : [])], [asked])
+  const { data, retry } = useAreaLevels(config.levels, wanted)
+  // The level on the page stays there until the one asked for is read. Swapping the page for the
+  // loading screen between them rebuilt the map and folded a phone's sheet under the person's finger.
+  const [heldId, setHeldId] = useState(asked.id)
+  if (heldId !== asked.id && data[asked.id].status !== 'loading') setHeldId(asked.id)
+  const level = config.levels.find((l) => l.id === heldId) ?? asked
   const [views, setViews] = useState<Record<string, LevelView>>({})
   const view = views[level.id] ?? defaultView(level)
   const setView = useCallback(
@@ -119,9 +181,6 @@ export function ProjectAreaExplorer({
     if (bounds) setFit((last) => ({ bounds, nonce: (last?.nonce ?? 0) + 1 }))
   }, [])
 
-  // The shown level, and the level a click opens, so its count is known before the click.
-  const wanted = useMemo(() => [level.id, ...(level.drill ? [level.drill.level] : [])], [level])
-  const { data, retry } = useAreaLevels(config.levels, wanted)
   const current = data[level.id]
   const rows = current?.status === 'ready' ? current.rows : null
   const colour = level.colourBy.find((c) => c.id === view.colourId) ?? level.colourBy[0]
@@ -155,10 +214,32 @@ export function ProjectAreaExplorer({
     [rows, level, view, colour, levelDrill],
   )
   const counts = useMemo(() => classCounts(counted, colour), [counted, colour])
-  const shownIds = useMemo(() => shown.map((r) => r.id), [shown])
-  const filter = useMemo(() => ['in', ['get', AREA_ID], ['literal', shownIds]] as unknown[], [shownIds])
 
   const selectedRow = selected?.level === level.id && rows ? (rows.find((r) => r.id === selected.id) ?? null) : null
+
+  const drillTarget = level.drill ? config.levels.find((l) => l.id === level.drill!.level) : undefined
+  const drillRows = drillTarget ? data[drillTarget.id] : undefined
+  // The same question asked of the areas inside: their colouring of the same id, else their first.
+  const insideColour = drillTarget && (drillTarget.colourBy.find((c) => c.id === colour.id) ?? drillTarget.colourBy[0])
+  // A focused area with areas inside it shows them: its own colour is one figure for ground that is
+  // mostly not theirs. Until they are read it keeps that colour.
+  const inside = useMemo(() => {
+    if (!selectedRow || !level.drill || level.focus || drillRows?.status !== 'ready' || !insideColour) return null
+    const areas = drilledRows(drillRows.rows, level.drill, selectedRow)
+    if (!areas.length) return null
+    const hatched = insideColour.hatch
+    return {
+      rows: areas,
+      filter: ['in', ['get', AREA_ID], ['literal', areas.map((r) => r.id)]] as unknown[],
+      counts: classCounts(areas, insideColour),
+      hatchIds: hatched ? areas.filter((r) => isHatched(r, hatched)).map((r) => r.id) : [],
+    }
+  }, [selectedRow, level, drillRows, insideColour])
+  const openedId = inside ? selectedRow?.id : undefined
+  const filter = useMemo(
+    () => ['in', ['get', AREA_ID], ['literal', shown.filter((r) => r.id !== openedId).map((r) => r.id)]] as unknown[],
+    [shown, openedId],
+  )
   const hatch = colour.hatch
   const hatchCount = useMemo(() => (hatch ? counted.filter((r) => isHatched(r, hatch)).length : 0), [counted, hatch])
   // The chosen area is left out: its tiles and its gap are drawn there instead.
@@ -189,14 +270,10 @@ export function ProjectAreaExplorer({
     [level.id, fitTo],
   )
 
-  const drillTarget = level.drill ? config.levels.find((l) => l.id === level.drill!.level) : undefined
-  const drillRows = drillTarget ? data[drillTarget.id] : undefined
-  const drillCount = (row: AreaRow) => {
-    if (!level.drill || drillRows?.status !== 'ready') return null
-    const value = String(row.properties[level.drill.value] ?? '')
-    return drillRows.rows.filter((r) => String(r.properties[level.drill!.property] ?? '') === value).length
-  }
-  const openDrill = (row: AreaRow) => {
+  const drillCount = (row: AreaRow) =>
+    level.drill && drillRows?.status === 'ready' ? drilledRows(drillRows.rows, level.drill, row).length : null
+  /** Opens the level inside `row`, on one of its areas when `areaId` names it. */
+  const openDrill = (row: AreaRow, areaId?: string) => {
     if (!level.drill || !drillTarget) return
     const value = String(row.properties[level.drill.value] ?? '')
     setDrill({
@@ -207,21 +284,33 @@ export function ProjectAreaExplorer({
       fromLevel: level.id,
       fromId: row.id,
     })
-    setSelected(null)
-    // The drill shows every area inside: a search or filter left on that level would hide some.
+    const areas = drillRows?.status === 'ready' ? drilledRows(drillRows.rows, level.drill, row) : []
+    const area = areas.find((r) => r.id === areaId)
+    setSelected(area ? { level: drillTarget.id, id: area.id } : null)
+    // The drill shows every area inside: a search or filter left on that level would hide some. Its
+    // colouring is the one they were just seen in.
     setViews((all) => {
       const before = all[drillTarget.id] ?? defaultView(drillTarget)
-      return { ...all, [drillTarget.id]: { ...before, query: '', filters: {}, hidden: new Set() } }
+      return {
+        ...all,
+        [drillTarget.id]: {
+          query: '',
+          filters: {},
+          hidden: new Set(),
+          colourId: insideColour?.id ?? before.colourId,
+        },
+      }
     })
     setLevelId(drillTarget.id)
-    if (drillRows?.status === 'ready')
-      fitTo(unionBounds(drillRows.rows.filter((r) => String(r.properties[level.drill!.property] ?? '') === value)))
+    fitTo(area ? area.bounds : unionBounds(areas))
   }
   const closeDrill = () => {
     if (!drill) return
     setDrill(null)
     setLevelId(drill.fromLevel)
     setSelected({ level: drill.fromLevel, id: drill.fromId })
+    const from = data[drill.fromLevel]
+    if (from?.status === 'ready') fitTo(from.rows.find((r) => r.id === drill.fromId)?.bounds ?? null)
   }
   const changeLevel = (id: string) => {
     setLevelId(id)
@@ -288,21 +377,22 @@ export function ProjectAreaExplorer({
   })
 
   const hoverHtml = useCallback(
-    (properties: Record<string, unknown>) => {
-      const row = rows?.find((r) => r.id === String(properties[AREA_ID]))
-      if (!row) return null
-      const shownClass = classOf(row, colour)
-      return mapTooltipHtml({
-        title: row.name,
-        rows: [
-          [colour.label, shownClass?.label ?? formatValue(row.properties[colour.property], 'text')],
-          ...(hatch?.value && isHatched(row, hatch)
-            ? [[hatch.label, formatValue(row.properties[hatch.value.property], hatch.value.format)] as [string, string]]
-            : []),
-        ],
-      })
-    },
-    [rows, colour, hatch],
+    (properties: Record<string, unknown>) =>
+      areaTooltip(
+        rows?.find((r) => r.id === String(properties[AREA_ID])),
+        colour,
+      ),
+    [rows, colour],
+  )
+  const insideHoverHtml = useCallback(
+    (properties: Record<string, unknown>) =>
+      insideColour
+        ? areaTooltip(
+            inside?.rows.find((r) => r.id === String(properties[AREA_ID])),
+            insideColour,
+          )
+        : null,
+    [inside, insideColour],
   )
 
   if (!current || current.status === 'loading') {
@@ -339,6 +429,7 @@ export function ProjectAreaExplorer({
           project={project}
           config={config}
           level={level}
+          opening={asked.id === level.id ? null : asked}
           onBack={onBack}
           onLevel={changeLevel}
           view={view}
@@ -352,6 +443,7 @@ export function ProjectAreaExplorer({
           drillCount={drillCount}
           onDrill={level.drill ? openDrill : undefined}
           focus={focus.state}
+          insideShown={inside && insideColour ? insideColour.label : null}
         />
       }
       desktopSidebarWidth={380}
@@ -361,8 +453,10 @@ export function ProjectAreaExplorer({
       mobilePeekTitle={selectedRow ? selectedRow.name : project.title}
       mobilePeekSubtitle={
         selectedRow
-          ? `${level.label} · ${classOf(selectedRow, colour)?.label ?? ''}`
-          : `${shown.length.toLocaleString()} of ${current.rows.length.toLocaleString()} ${level.plural}`
+          ? `${colour.label}: ${classOf(selectedRow, colour)?.label ?? '–'}`
+          : asked.id !== level.id
+            ? `Loading ${asked.plural}…`
+            : `${shown.length.toLocaleString()} of ${current.rows.length.toLocaleString()} ${level.plural}`
       }
     >
       <Map
@@ -396,10 +490,45 @@ export function ProjectAreaExplorer({
         {hatch && hatchShown && (
           <AreaHatchLayer key={`${level.id}:${colour.id}`} hatch={hatch} data={current.display} ids={hatchIds} />
         )}
+        {inside && insideColour && drillTarget && drillRows?.status === 'ready' && selectedRow && (
+          <>
+            <MapFillLayer
+              key={drillTarget.id}
+              layerOrder={12}
+              data={drillRows.display}
+              idProperty={AREA_ID}
+              fillColor={colourExpression(insideColour) as never}
+              fillOpacity={0.85}
+              lineColor="#0f172a"
+              lineWidth={0.8}
+              lineOpacity={0.7}
+              hoverFillOpacity={1}
+              filter={inside.filter as never}
+              onFeatureClick={(id) => openDrill(selectedRow, id)}
+              hoverHtml={insideHoverHtml}
+            />
+            {insideColour.hatch && hatchShown && (
+              <AreaHatchLayer
+                key={`${drillTarget.id}:${insideColour.id}`}
+                hatch={insideColour.hatch}
+                data={drillRows.display}
+                ids={inside.hatchIds}
+                layerOrder={13}
+              />
+            )}
+            {focusShape && <FocusFrame shape={focusShape} />}
+          </>
+        )}
         {focused && focus.shape && <LidarBcFocusLayer shape={focus.shape} tiles={focus.tiles} />}
         <MapLegendPanel
-          title={focused ? 'Acquisition year' : colour.label}
-          description={focused ? selectedRow?.name : `${level.label} · click a class to hide it`}
+          title={focused ? 'Acquisition year' : inside && insideColour ? insideColour.label : colour.label}
+          description={
+            focused
+              ? selectedRow?.name
+              : inside
+                ? `${inside.rows.length.toLocaleString()} ${drillTarget?.plural} in ${selectedRow?.name}`
+                : `${level.label} · click a class to hide it`
+          }
           collapsible
           defaultCollapsed="mobile"
           width="sm"
@@ -430,6 +559,41 @@ export function ProjectAreaExplorer({
                     ? focus.state.error
                     : `${focus.state.tiles.toLocaleString()} point-cloud tiles listed in and round it${focus.state.truncated ? '; more were listed than are drawn' : ''}.`}
               </MapLegendNote>
+            </>
+          ) : inside && insideColour ? (
+            <>
+              {insideColour.classes
+                .filter((c) => inside.counts.has(c.value))
+                .map((c) => (
+                  <LegendItem
+                    key={c.value}
+                    color={c.color}
+                    swatchShape="square"
+                    label={c.label}
+                    value={inside.counts.get(c.value)!.toLocaleString()}
+                  />
+                ))}
+              {inside.counts.has(OTHER_CLASS) && (
+                <LegendItem
+                  color={insideColour.otherColor}
+                  swatchShape="square"
+                  label="Other"
+                  value={inside.counts.get(OTHER_CLASS)!.toLocaleString()}
+                />
+              )}
+              {insideColour.hatch && inside.hatchIds.length > 0 && (
+                <div className="mt-1.5 border-t pt-1.5">
+                  <LegendItem
+                    color={insideColour.hatch.color}
+                    swatch={<AreaHatchSwatch hatch={insideColour.hatch} />}
+                    label={insideColour.hatch.label}
+                    value={inside.hatchIds.length.toLocaleString()}
+                    active={hatchShown}
+                    title="Show or hide the hatch; the areas stay on the map"
+                    onClick={() => setHatchShown((on) => !on)}
+                  />
+                </div>
+              )}
             </>
           ) : (
             <>
