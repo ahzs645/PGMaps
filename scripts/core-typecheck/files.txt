@@ -488,6 +488,7 @@ src/pages/dev-avast/report.ts
 src/pages/dev-avast/run.ts
 src/pages/dev-avast/slope.ts
 src/pages/dev-avast/workbookRows.ts
+src/pages/dev-bcts-sales/state/schedule.ts
 src/pages/dev-avast/state/run.ts
 src/pages/dev-avast/state/vriFill.ts
 

@@ -45,7 +45,7 @@ export function Schedules({ container }: { container: HTMLElement | null }) {
       subtitle="Ministry of Forests · Provincial sales schedule"
       size="md"
       trigger={
-        <Button variant="outline" size="sm" className="h-8 gap-1.5">
+        <Button variant="outline" size="field" className="gap-1.5">
           <FileText className="size-4" />
           Schedules & info
         </Button>

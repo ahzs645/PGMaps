@@ -279,7 +279,6 @@ const devEntries: DevEntry[] = [
     subpages: [
       { label: 'Block planning', href: '/dev/forestry/block-planning' },
       { label: 'Legal rules workbench', href: '/dev/legal-rules' },
-      { label: 'BCTS sales schedule', href: '/dev/forestry/bcts-sales' },
       { label: 'Castor scenarios', href: '/dev/forestry/castor' },
       { label: 'Drought risk', href: '/dev/forestry/drought-risk' },
       { label: 'Road restoration', href: '/dev/forestry/road-restoration' },
@@ -288,6 +287,7 @@ const devEntries: DevEntry[] = [
       { label: 'THLB impact', href: '/dev/forestry/thlb-impact' },
       { label: 'CCISS suitability', href: '/dev/forestry/cciss-suitability' },
       { label: 'BC Timber Sales', href: TIMBER_SALES_MAP },
+      { label: 'BCTS sales schedule', href: '/dev/forestry/bcts-sales' },
       { label: 'Forest district map', href: FOREST_DISTRICT_MAP },
       { label: 'LiDAR forestry', href: '/dev/lidar/forestry/' },
     ],

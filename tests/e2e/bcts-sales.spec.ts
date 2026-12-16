@@ -116,6 +116,11 @@ test('business areas scope operating areas, zoom filters by extent and a polygon
   await expect(list.getByText('TA001 / Two')).toHaveCount(0)
   await list.getByText('TA001 / One').click()
   const card = page.getByRole('region', { name: 'Block details' })
+  await expect(page.locator('.maplibregl-marker').getByText('TA001 / One', { exact: true })).toBeVisible()
+  await expect(card.getByRole('link', { name: 'Licence and auction results' })).toHaveAttribute(
+    'href',
+    '/dev/forestry/timber-sales?licence=TA001&block=One',
+  )
   await card.getByRole('button', { name: 'All details' }).click()
   await expect(card).toContainText('S75, PL25')
   await expect(card).toContainText('2027-01-03')
@@ -127,6 +132,20 @@ test('business areas scope operating areas, zoom filters by extent and a polygon
   }).toPass({ timeout: 8000 })
   await page.getByRole('checkbox', { name: 'Map extent' }).uncheck()
   await expect(list.getByText('TA001 / Two')).toBeVisible()
+})
+
+test('changing quarters clears an incompatible licence and updates the table', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Licence, All licences' }).click()
+  await page.getByRole('textbox', { name: 'Search Licence' }).fill('TA001')
+  await page.getByRole('button', { name: /TA001.*North/ }).click()
+  await page.getByRole('button', { name: 'Q1', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Licence, All licences' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Filtered sale blocks' })).toContainText('TA002 / Three')
+  await page.getByRole('button', { name: 'Open table' }).click()
+  const table = page.getByLabel('Data table pane')
+  await expect(table).toContainText('TA002')
+  await expect(table).not.toContainText('TA001')
 })
 
 test('mobile filters, dashboard fullscreen and schedule links work with a failed context layer', async ({ page }) => {

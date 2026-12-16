@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { settled, testRegistry } from '@/lib/state/testing'
+import { lastRead } from '@/lib/state/results'
+import { salesAtom } from './state/schedule'
+import { describe, expect, it, vi } from 'vitest'
 import {
   blockCsv,
   byPeriod,
@@ -65,7 +68,6 @@ const rows = [
 ]
 
 describe('BCTS sales dashboard', () => {
-  afterEach(() => vi.unstubAllGlobals())
   it('separates fiscal years, deduplicates licences per period and preserves zero and missing volumes', () => {
     expect(byPeriod(rows)).toMatchObject([
       { key: '2027 Q4', licences: 1, blocks: 2, volume: 2.25, unreported: 0 },
@@ -112,8 +114,7 @@ describe('BCTS sales dashboard', () => {
         Response.json({ type: 'FeatureCollection', features: [rows[0]], properties: { exceededTransferLimit: true } }),
       )
       .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [rows[1]] }))
-    vi.stubGlobal('fetch', fetcher)
-    expect(await loadLayer('blocks', new AbortController().signal)).toEqual(rows.slice(0, 2))
+    expect(await loadLayer('blocks', new AbortController().signal, fetcher)).toEqual(rows.slice(0, 2))
     expect(fetcher.mock.calls[1][0]).toContain('resultOffset=1')
     expect(fetcher.mock.calls[0][0]).not.toContain('maxAllowableOffset')
   })
@@ -128,25 +129,42 @@ describe('BCTS sales dashboard', () => {
       ],
     ]
     const geometry = { type: 'MultiPolygon', coordinates: [parts, [parts[0].map(([x, y]) => [x + 5, y])]] }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ type: 'FeatureCollection', features: [{ ...rows[0], geometry }] })),
-    )
-    const [result] = await loadLayer('blocks', new AbortController().signal)
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(Response.json({ type: 'FeatureCollection', features: [{ ...rows[0], geometry }] }))
+    const [result] = await loadLayer('blocks', new AbortController().signal, fetcher)
     expect(result.bbox).toEqual([0, 0, 6, 1])
     expect(result.anchor).toEqual([0.5, 0.5])
     expect(inView([result], [2, 0, 4, 1])).toEqual([])
   })
   it('rejects incomplete pages and HTTP 200 ArcGIS errors instead of showing empty totals', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [rows[0], rows[0]] }))
-        .mockResolvedValueOnce(Response.json({ error: { message: 'Layer not available' } })),
-    )
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [rows[0], rows[0]] }))
+      .mockResolvedValueOnce(Response.json({ error: { message: 'Layer not available' } }))
     const signal = new AbortController().signal
-    await expect(loadLayer('blocks', signal)).rejects.toThrow('overlapping')
-    await expect(loadLayer('blocks', signal)).rejects.toThrow('Layer not available')
+    await expect(loadLayer('blocks', signal, fetcher)).rejects.toThrow('overlapping')
+    await expect(loadLayer('blocks', signal, fetcher)).rejects.toThrow('Layer not available')
   })
+})
+
+it('preserves the last dated schedule if a refresh fails', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ type: 'FeatureCollection', features: [rows[0]] }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+  const registry = testRegistry({ fetch: fetcher, now: 1000 })
+  const unmount = registry.mount(salesAtom)
+  try {
+    const first = lastRead(await settled(registry, salesAtom))
+    expect(first.data?.loaded.getTime()).toBe(1000)
+    expect(first.data?.rows).toHaveLength(1)
+    registry.refresh(salesAtom)
+    const failed = lastRead(await settled(registry, salesAtom))
+    expect(failed.error).toContain('503')
+    expect(failed.data).toBe(first.data)
+  } finally {
+    unmount()
+    registry.dispose()
+  }
 })

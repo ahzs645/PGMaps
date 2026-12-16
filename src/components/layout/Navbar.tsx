@@ -94,6 +94,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/trace': 'Trace',
   '/dev/forestry/road-design': 'Road design',
   '/dev/forestry/timber-sales': 'BC Timber Sales',
+  '/dev/forestry/bcts-sales': 'BCTS sales schedule',
   '/dev/forestry/roads': 'Road design',
   '/dev/atlas': 'Atlanta Atlas',
   '/dev/aqmap': 'AQ Map',

@@ -1,15 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  Download,
-  Library,
-  PanelLeftClose,
-  PanelLeftOpen,
-  RefreshCw,
-  RotateCcw,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react'
+import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { MapTableBridge, useMapTable, defineTableSource } from '@/components/map/useMapTable'
+import { numberColumn, textColumn, dateColumn } from '@/components/map/tableColumns'
+import { Download, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { DashboardToolbar } from '@pgmaps/geo-toolkit/ui'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
 import { Button } from '@/components/ui/button'
@@ -25,7 +20,7 @@ import { SalesFilters } from './dev-bcts-sales/Filters'
 import { SalesMap, type CameraTarget } from './dev-bcts-sales/SalesMap'
 import { QuarterChart } from './dev-bcts-sales/Charts'
 import { Schedules } from './dev-bcts-sales/Schedules'
-import { useLayer } from './dev-bcts-sales/useSchedule'
+import { useSchedule } from './dev-bcts-sales/useSchedule'
 import {
   blockCsv,
   blockName,
@@ -45,15 +40,34 @@ import {
 
 const desktopQuery = '(min-width: 1024px)'
 
+const blockColumns = [
+  textColumn<Block>('licence', 'Licence', (b) => b.properties.LICENCE_ID),
+  textColumn<Block>('block', 'Block', (b) => b.properties.BLOCK_ID),
+  textColumn<Block>('office', 'Business area', (b) => b.properties.DIVI_SHORT_CODE),
+  textColumn<Block>('period', 'Fiscal quarter', (b) => periodKey(b.properties)),
+  dateColumn<Block>('auction', 'Scheduled auction', (b) => b.properties.AUCTION_DATE),
+  textColumn<Block>('team', 'Field team', (b) => b.properties.FIELD_TEAM),
+  textColumn<Block>('location', 'Location', (b) => b.properties.GEOGRAPHIC_LOCATION),
+  numberColumn<Block>('volume', 'Volume (m³)', (b) => b.properties.BLOCK_VOLUME),
+  numberColumn<Block>('area', 'Merchantable area (ha)', (b) => b.properties.BLAL_MERCH_HA_AREA),
+]
+const rowId = ({ properties: p }: Block) => [p.DIVI_SHORT_CODE, p.LICENCE_ID, p.BLOCK_ID].join('/')
+
 export default function DevBctsSales() {
+  return (
+    <ToolState>
+      <SalesDashboard />
+    </ToolState>
+  )
+}
+
+function SalesDashboard() {
+  useDocumentTitle('BCTS provincial sales schedule · PGMaps')
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
   const desktop = useMediaQuery(desktopQuery)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [container, setContainer] = useState<HTMLElement | null>(null)
-  const [revision, refresh] = useState(0)
-  const sales = useLayer('blocks', revision)
-  const offices = useLayer('offices', revision)
-  const areas = useLayer('areas', revision)
+  const { sales, offices, areas, refresh } = useSchedule()
   const [filters, setFilters] = useState(initialFilters)
   const [period, setPeriod] = useState('')
   const [selection, setSelection] = useState<Block | Area | null>(null)
@@ -107,10 +121,16 @@ export default function DevBctsSales() {
   }
   function update(change: Partial<Filters>) {
     const next = { ...filters, ...change }
+    // A changed parent filter can remove the selected licence from the dropdown.
+    const clearLicence =
+      !!next.licence &&
+      (change.fiscal !== undefined || !!change.categories || !!change.quarters) &&
+      !filterBlocks(blocks, { ...next, search: '' }).length
+    if (clearLicence) next.licence = ''
     setFilters(next)
     setSelection(null)
     if (change.search === undefined) setPeriod('')
-    if (change.area !== undefined || change.office !== undefined || change.licence !== undefined) {
+    if (change.area !== undefined || change.office !== undefined || change.licence !== undefined || clearLicence) {
       const office = offices.rows.find((o) => o.properties.BUSINESS_AREA_DIVISION_CODE === next.office)
       const area = areas.rows.find((a) => String(a.properties.OBJECTID) === next.area)
       if (change.area) setFollow(true)
@@ -140,8 +160,39 @@ export default function DevBctsSales() {
       ]}
     />
   )
+  const chooseBlock = (block: Block) => {
+    setSelection(block)
+    setTarget({ items: [block] })
+    if (!desktop) document.getElementById('pane-sales-map')?.scrollIntoView({ block: 'center' })
+  }
+  const sources = useMemo(
+    () => [
+      defineTableSource<Block>({
+        id: 'blocks',
+        label: 'Scheduled blocks',
+        rows,
+        columns: blockColumns,
+        getRowId: rowId,
+        getRowBounds: (b) => b.bbox,
+        getRowCenter: (b) => b.anchor,
+      }),
+    ],
+    [rows],
+  )
+  const table = useMapTable({
+    sources,
+    inlineButton: true,
+    url: false,
+    selectedRowId: selection && 'BLOCK_ID' in selection.properties ? rowId(selection as Block) : null,
+    onSelectRow: chooseBlock,
+    flyOnSelect: false,
+    buttonClassName: 'h-8 min-w-8 text-xs',
+  })
   const salesMap = (
     <SalesMap
+      tableButton={table.button}
+      tableBridge={<MapTableBridge table={table} />}
+      deferResize={table.deferResize}
       blocks={blocks}
       filtered={filtered}
       offices={offices.rows}
@@ -216,11 +267,7 @@ export default function DevBctsSales() {
                       dotColor={quarterColor(p.AUCTION_QUARTER ?? missing)}
                       subtitle={[p.DIVI_SHORT_CODE, p.FIELD_TEAM, p.GEOGRAPHIC_LOCATION].filter(Boolean).join(' · ')}
                       meta={`FY ${periodKey(p)} · ${number(p.BLOCK_VOLUME)} m³`}
-                      onClick={() => {
-                        setSelection(block)
-                        setTarget({ items: [block] })
-                        if (!desktop) document.getElementById('pane-sales-map')?.scrollIntoView({ block: 'center' })
-                      }}
+                      onClick={() => chooseBlock(block)}
                     />
                   )
                 }}
@@ -255,9 +302,9 @@ export default function DevBctsSales() {
         >
           {period && (
             <Button
-              size="sm"
+              size="field"
               variant="secondary"
-              className="h-8 gap-1"
+              className="gap-1"
               aria-label="Clear chart filter"
               title="Clear chart filter"
               onClick={() => changePeriod('')}
@@ -267,15 +314,15 @@ export default function DevBctsSales() {
             </Button>
           )}
           <Button
-            size="sm"
+            size="field"
             variant="ghost"
-            className="h-8 gap-1.5 text-xs text-muted-foreground"
+            className="gap-1.5 text-xs text-muted-foreground"
             disabled={loading}
             title="Refresh from BC Geographic Warehouse"
             aria-label="Refresh sales data"
             onClick={() => {
               setSelection(null)
-              refresh(revision + 1)
+              refresh()
             }}
           >
             <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
@@ -285,15 +332,15 @@ export default function DevBctsSales() {
                 ? `BCGW · ${sales.loaded.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}`
                 : 'Retry'}
           </Button>
-          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={reset}>
+          <Button variant="outline" size="field" className="gap-1.5" onClick={reset}>
             <RotateCcw className="size-3.5" />
             Reset
           </Button>
           <Schedules container={container} />
           <Button
             variant="outline"
-            size="sm"
-            className="h-8 gap-1.5"
+            size="field"
+            className="gap-1.5"
             disabled={!rows.length}
             title="Download filtered blocks"
             onClick={() => downloadText(blockCsv(rows), 'bcts-sales.csv', 'text/csv;charset=utf-8')}
@@ -320,11 +367,7 @@ export default function DevBctsSales() {
               toggle()
             }}
           />
-          <Button asChild size="sm" variant="outline" className="size-8 p-0">
-            <Link to="/dev/forestry" title="Forestry tools" aria-label="Forestry tools">
-              <Library className="size-4" />
-            </Link>
-          </Button>
+          <ForestryBackLink />
         </DashboardToolbar>
         <Button
           variant="secondary"
@@ -366,7 +409,7 @@ export default function DevBctsSales() {
       {errors.length > 0 && (
         <InlineAlert tone="error" title="Some BCGW layers could not load">
           {errors.join(' ')}
-          <Button className="ml-2" size="sm" variant="outline" onClick={() => refresh(revision + 1)}>
+          <Button className="ml-2" size="sm" variant="outline" onClick={() => refresh()}>
             Retry
           </Button>
         </InlineAlert>
@@ -381,6 +424,11 @@ export default function DevBctsSales() {
           { id: 'charts', label: 'quarterly charts', size: 28, min: 306, stackedHeight: 'auto', content: charts },
         ]}
       />
+      {table.layout.bottomPane && (
+        <div className="max-h-[55%] shrink-0 overflow-hidden" style={{ height: table.layout.bottomPaneHeight }}>
+          {table.layout.bottomPane}
+        </div>
+      )}
     </div>
   )
 }

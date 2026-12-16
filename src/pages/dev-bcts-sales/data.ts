@@ -1,4 +1,5 @@
-import { geometryBounds, type BBox } from '@pgmaps/geo-toolkit/calculations'
+import type { FetchFn } from '@/lib/state/services'
+import { geometryBounds, type BBox } from '@/lib/geo'
 import { formatNumber } from '@pgmaps/geo-toolkit/format'
 import { toCsv } from '@pgmaps/geo-toolkit/export'
 import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
@@ -85,7 +86,7 @@ export const blockName = (p: Fields) => `${p.LICENCE_ID ?? missing} / ${p.BLOCK_
 
 // Use the three public web-map layers. Only the context boundaries are generalized.
 // Keep block geometry and reported volumes independent of the display zoom.
-export async function loadLayer<K extends Layer>(layer: K, signal: AbortSignal): Promise<Shape<K>[]> {
+export async function loadLayer<K extends Layer>(layer: K, signal: AbortSignal, fetch: FetchFn): Promise<Shape<K>[]> {
   const reader = new GeoJSONReader(new GeometryFactory())
   const rows: Shape<K>[] = []
   const seen = new Set<number>()
@@ -102,7 +103,7 @@ export async function loadLayer<K extends Layer>(layer: K, signal: AbortSignal):
     })
     if (layer !== 'blocks') query.set('maxAllowableOffset', layer === 'offices' ? '0.003' : '0.0005')
     const response = await fetch(`${layers[layer]}/query?${query}`, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
+      signal,
     })
     if (!response.ok) throw Error(`BCGW returned HTTP ${response.status}.`)
     const page = await response.json()

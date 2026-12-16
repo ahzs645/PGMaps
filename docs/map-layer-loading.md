@@ -195,6 +195,10 @@ Rules for a run:
 
 ## What was measured
 
+### BCTS provincial sales schedule
+
+On `/dev/forestry/bcts-sales`, `scripts/map-loading/setups/bcts-sales.mjs` followed the schedule's circle and polygon layers during a drag, zoom in and zoom out. The original page recorded 375 frames and the version using GeoToolkit zoom ranges recorded 276. Both runs had zero missing-layer frames, zero unexpected fully empty frames during gestures and zero further requests to `maps.gov.bc.ca` after the initial read. Chromium used software rendering, so these runs check layer presence and requests only. The dashboard browser test separately checks the block label and polygon click after zooming to a sale.
+
 ### Trace collection map
 
 The previous view showed two WebP sheets and 12 fixed markers. It made zero CARTO requests and had no MapLibre map to sample. The new view uses the shared PGMaps map. The collection points and connections are GeoJSON from the project already in memory.

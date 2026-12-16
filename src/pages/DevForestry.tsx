@@ -27,15 +27,6 @@ const forestryTools: DevEntry[] = [
     color: 'bg-slate-700',
   },
   {
-    title: 'BCTS provincial sales schedule',
-    description:
-      'Find planned BC Timber Sales auctions, inspect blocks and compare quarterly licence counts and timber volumes.',
-    href: '/dev/forestry/bcts-sales',
-    icon: Trees,
-    color: 'bg-teal-700',
-    label: '/dev/forestry/bcts-sales',
-  },
-  {
     title: 'Castor forest scenarios',
     description:
       'Explore harvest flows, forest growth and management constraints. Run local landscape scenarios, compare outcomes, and export harvest maps, reports and candidate landings.',
@@ -129,6 +120,15 @@ const forestryTools: DevEntry[] = [
       label: 'Sales schedule map',
       href: 'https://governmentofbc.maps.arcgis.com/apps/dashboards/dcb7f87d8f45434bb1801e00b6256e1e',
     },
+  },
+  {
+    title: 'BCTS provincial sales schedule',
+    description:
+      'Find planned BC Timber Sales auctions, inspect blocks and compare quarterly licence counts and timber volumes.',
+    href: '/dev/forestry/bcts-sales',
+    icon: Trees,
+    color: 'bg-teal-700',
+    label: '/dev/forestry/bcts-sales',
   },
   {
     title: 'Forest district map',

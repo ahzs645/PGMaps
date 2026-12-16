@@ -1,17 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { type StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
-import {
-  Map,
-  MapControls,
-  MapScaleBar,
-  MapMarker,
-  MarkerContent,
-  type MapRef,
-  type MapViewState,
-} from '@/components/ui/map'
-import { MapCircleLayer, MapFillLayer } from '@/components/ui/map-layers'
+import { Map, MapControls, MapScaleBar, type MapRef } from '@/components/ui/map'
+import { MapCircleLayer, MapFillLayer, MapPolygonLabels, MapRasterLayer } from '@/components/ui/map-layers'
+import { SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { FullscreenButton, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { defaults, MapTools, type Basemap } from './MapTools'
@@ -33,27 +26,10 @@ function fit(map: MapRef | null, items: Framed[]) {
   fitMapToPoints(map, points, { minSpan: 0, pad: 0, maxZoom: 15, padding: 48, duration: 0 })
 }
 
-function raster(service: string, attribution: string) {
-  const style: StyleSpecification = {
-    version: 8,
-    sources: {
-      tiles: {
-        type: 'raster',
-        tileSize: 256,
-        maxzoom: 19,
-        attribution,
-        tiles: [`https://services.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`],
-      },
-    },
-    layers: [{ id: 'basemap', type: 'raster', source: 'tiles' }],
-  }
-  return { light: style, dark: style }
-}
-const styles = {
-  streets: undefined,
-  topo: raster('World_Topo_Map', 'Tiles © Esri and the GIS User Community'),
-  imagery: raster('World_Imagery', 'Tiles © Esri, Vantor, Earthstar Geographics and the GIS User Community'),
-}
+const topo = ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}']
+const blockZoom = 10
+const areaLabelZoom = 8
+const blockLabelZoom = 12
 const offline: StyleSpecification = {
   version: 8,
   sources: {},
@@ -73,36 +49,18 @@ const hover = (properties: Record<string, unknown>) => {
   })
 }
 
-// Use sparse labels even on raster basemaps without a glyph service.
-function Labels({ items, view, map }: { items: (Office | Area | Block)[]; view: MapViewState; map: MapRef }) {
-  const {
-    bounds: { west, south, east, north },
-  } = view
-  const placed: { x: number; y: number; width: number }[] = []
-  return items.map((item) => {
-    const [lng, lat] = item.anchor
-    if (lng < west || lng > east || lat < south || lat > north) return null
-    const p = item.properties
-    const label =
-      'BLOCK_ID' in p ? blockName(p) : 'BCTS_NAME' in p ? p.BUSINESS_AREA_DIVISION_CODE : p.OPERATING_AREA_NAME
-    const { x, y } = map.project([lng, lat])
-    const width = label.length * 7 + 16
-    if (placed.some((pt) => Math.abs(pt.y - y) < 30 && Math.abs(pt.x - x) < (width + pt.width) / 2)) return null
-    placed.push({ x, y, width })
-    return (
-      <MapMarker key={p.OBJECTID} longitude={lng} latitude={lat}>
-        <MarkerContent className="pointer-events-none whitespace-nowrap rounded bg-background/80 px-1 text-[10px] font-semibold tracking-wide text-foreground">
-          {label}
-        </MarkerContent>
-      </MapMarker>
-    )
-  })
+const labelAccessors = {
+  getAnchor: (feature: Office | Area | Block) => feature.anchor,
+  getId: (feature: Office | Area | Block) => feature.properties.OBJECTID,
 }
 
 export interface CameraTarget {
   items: Framed[]
 }
 interface Props {
+  tableButton: ReactNode
+  tableBridge: ReactNode
+  deferResize: boolean
   blocks: Block[]
   filtered: Block[]
   offices: Office[]
@@ -116,6 +74,9 @@ interface Props {
 }
 
 export function SalesMap({
+  tableButton,
+  tableBridge,
+  deferResize,
   blocks,
   filtered,
   offices,
@@ -128,8 +89,7 @@ export function SalesMap({
   onBounds,
 }: Props) {
   const [map, setMap] = useState<MapRef | null>(null)
-  const [view, setView] = useState<MapViewState>()
-  const [basemap, setBasemap] = useState<Basemap>('streets')
+  const [basemap, setBasemap] = useState<Basemap>('map')
   const [visibility, setVisibility] = useState(defaults)
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
   const sales = useMemo(() => collection(blocks), [blocks])
@@ -150,8 +110,6 @@ export function SalesMap({
     () => ['in', ['get', 'OBJECTID'], ['literal', filtered.map((b) => b.properties.OBJECTID)]],
     [filtered],
   )
-  const zoom = view?.zoom ?? 4
-  const detailed = zoom >= 10
   const selectedId = selected?.properties.OBJECTID
   const blockId = selected && 'BLOCK_ID' in selected.properties ? selectedId : null
   const [pulse, setPulse] = useState(false)
@@ -166,8 +124,6 @@ export function SalesMap({
   }, [map, target])
   const selection = { selectionColor: '#e11d48', selectionWidth: 3 }
   const chooseBlock = (id: string) => select(filtered.find((b) => b.properties.OBJECTID === Number(id)) ?? null)
-  const showAreas = visibility.areas && (zoom >= 7 || !!area || !!office)
-  const showOffices = visibility.offices && zoom < 10
   return (
     <div
       ref={ref}
@@ -178,26 +134,35 @@ export function SalesMap({
     >
       <Map
         ref={setMap}
-        className="[&_.maplibregl-marker]:pointer-events-none"
+        deferResize={deferResize}
         bounds={province}
         fitBoundsOptions={{ padding: 25 }}
         renderWorldCopies={false}
         dragRotate={false}
         touchPitch={false}
-        styles={styles[basemap]}
+        attributionControl={{ customAttribution: '© Province of British Columbia', compact: true }}
         fallbackStyles={fallback}
         controls={<MapControls position="top-right" showZoom showLocate showCompass={false} />}
         onMoveEnd={(v) => {
-          setView(v)
           const { west, south, east, north } = v.bounds
           onBounds([west, south, east, north])
         }}
       >
-        <MapScaleBar position="bottom-left" className="-translate-y-1.5" />
+        {tableBridge}
+        <SatelliteImagery visible={basemap === 'satellite'} />
+        <MapRasterLayer
+          tiles={topo}
+          visible={basemap === 'topo'}
+          layerOrder={0}
+          maxZoom={19}
+          attribution="Tiles © Esri and the GIS User Community"
+        />
+        <MapScaleBar position="bottom-left" />
         <MapFillLayer
           data={boundaries}
           layerOrder={1}
-          visible={showOffices}
+          visible={visibility.offices}
+          maxZoom={blockZoom}
           idProperty="BUSINESS_AREA_DIVISION_CODE"
           fillColor={officePaint}
           lineColor="#475569"
@@ -209,7 +174,9 @@ export function SalesMap({
         <MapFillLayer
           data={operating}
           layerOrder={2}
-          visible={showAreas}
+          visible={visibility.areas}
+          minZoom={office || area ? undefined : 7}
+          pickPriority={-1}
           idProperty="OBJECTID"
           fillColor="#64748b"
           fillOpacity={0.07}
@@ -218,21 +185,13 @@ export function SalesMap({
           lineOpacity={0.85}
           {...selection}
           selectedId={pulse ? null : selected && !blockId ? selectedId : area ? Number(area) : null}
-          onFeatureClick={(id, event) => {
-            if (
-              event.lngLat &&
-              map
-                ?.queryRenderedFeatures(map.project(event.lngLat))
-                .some((f) => f.properties && 'BLOCK_ID' in f.properties)
-            )
-              return
-            select(areas.find((a) => a.properties.OBJECTID === Number(id)) ?? null)
-          }}
+          onFeatureClick={(id) => select(areas.find((a) => a.properties.OBJECTID === Number(id)) ?? null)}
         />
         <MapFillLayer
           data={sales}
           layerOrder={3}
-          visible={visibility.blocks && detailed}
+          visible={visibility.blocks}
+          minZoom={blockZoom}
           filter={filter}
           idProperty="OBJECTID"
           fillColor={colors}
@@ -249,7 +208,8 @@ export function SalesMap({
         <MapCircleLayer
           data={overview}
           layerOrder={4}
-          visible={visibility.blocks && !detailed}
+          visible={visibility.blocks}
+          maxZoom={blockZoom}
           filter={filter}
           idProperty="OBJECTID"
           radius={dotRadius}
@@ -261,17 +221,31 @@ export function SalesMap({
           onFeatureClick={chooseBlock}
           hoverHtml={hover}
         />
-        {map && view && visibility.labels && (
-          <Labels
-            map={map}
-            view={view}
-            items={
-              zoom >= 12 && visibility.blocks ? filtered : zoom >= 8 && showAreas ? areas : showOffices ? offices : []
-            }
-          />
-        )}
+        <MapPolygonLabels<Office>
+          {...labelAccessors}
+          visible={visibility.labels && visibility.offices}
+          items={offices}
+          maxZoom={visibility.areas ? areaLabelZoom : blockZoom}
+          getLabel={(o) => o.properties.BUSINESS_AREA_DIVISION_CODE}
+        />
+        <MapPolygonLabels<Area>
+          {...labelAccessors}
+          visible={visibility.labels && visibility.areas}
+          items={areas}
+          minZoom={areaLabelZoom}
+          maxZoom={visibility.blocks ? blockLabelZoom : undefined}
+          getLabel={(a) => a.properties.OPERATING_AREA_NAME}
+        />
+        <MapPolygonLabels<Block>
+          {...labelAccessors}
+          visible={visibility.labels && visibility.blocks}
+          items={filtered}
+          minZoom={blockLabelZoom}
+          getLabel={(b) => blockName(b.properties)}
+        />
       </Map>
       <MapTools
+        tableButton={fullscreen ? null : tableButton}
         offices={offices}
         areaCount={areas.length}
         map={map}
@@ -287,9 +261,6 @@ export function SalesMap({
       {selected && (
         <Details key={selectedId} item={selected} onClose={() => select(null)} onZoom={() => fit(map, [selected])} />
       )}
-      <div className="absolute bottom-0 left-0 bg-background/80 px-1 text-[10px] leading-3 text-muted-foreground">
-        © Province of British Columbia
-      </div>
     </div>
   )
 }

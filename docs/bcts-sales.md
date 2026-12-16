@@ -24,21 +24,17 @@ The schedule covers four rolling fiscal quarters. The catalogue says BCTS update
 | Pan, zoom or resize | With **Map extent** enabled, the settled viewport filters the list and charts. An intersecting block contributes its full reported volume. Uncheck the box for totals across the whole filtered schedule. |
 | Quarter charts | Both use the source fiscal year and quarter. **Licences** follows the reference caption and counts distinct non-empty licence IDs within each period. The ArcGIS statistic is a count on a block layer, so **Blocks** exposes the row count for comparison. Volume sums reported `BLOCK_VOLUME` values in m³. Missing values stay distinct from zero. |
 | Select a bar | Both plots retain the comparison periods. The map, block list, summary and CSV narrow to the selected period. Select again or clear the period to remove the restriction. |
-| Select a block | The list frames and highlights the block. The map uses approximate centre dots for the overview and polygons at close zoom. **All details** includes species, auction date, source status code and harvesting attributes. The service supplies an auction date, not a planned harvest date. |
+| Select a block | The list frames and highlights the block. **All details** includes species, auction date, source status code and harvesting attributes. **Licence and auction results** opens the matching licence and block in `/dev/forestry/timber-sales`. |
 | Map tools | Layer and label visibility, quarter legend, streets, topography, imagery, geolocation, zoom, scale, fit and in-page bookmarks. The reference web map supplies no named bookmarks. |
 | Layout and resources | Resizable and expandable panels, mobile stacking, reset, filtered CSV and a **Schedules & info** dialog with the 12 business-area PDFs, contacts, bid results, engagement guidance and source links. This replaces the reference's opening notice and link panel. |
 
 ## GeoToolkit options
 
-No new package export is required for the dev page. The current toolkit provides `DashboardToolbar`, `FullscreenPanel`, `DialogShell`, `FilterChipGroup`, `VirtualResultList`, `StatGroup`, map controls, fill and circle layers, settled bounds, camera fitting, tooltips and CSV. PGMaps supplies its existing `ResizableSplit` and theme adapters.
+The dashboard uses three [shared GeoToolkit controls](https://github.com/ahzs645/geo-toolkit/blob/main/API.md#linked-dashboard-controls). PGMaps owns the warehouse queries, fiscal rules, filter dependencies and map thresholds.
 
-For a second dashboard, the most useful additions would be the following, in order.
-
-1. **Selectable categorical bars** in `/visualizations/react`. Accept ordered items with stable IDs, labels, optional secondary labels, nullable values and colours. Expose controlled selection, a clear callback, value and tooltip formatting, and keyboard-operable bars. Both charts in `Charts.tsx` exercise this contract. Keep aggregation and the choice of affected panels in the host.
-2. **Searchable single-select field** in `/ui`. Compose the dialog, search input and virtual list with a controlled value, an all-items option, secondary text, disabled state and optional portal container. The three selectors in `Filters.tsx` need the same behaviour. The host supplies already scoped choices.
-3. **Optional zoom limits and label accessors** for map layers. A shared min/max zoom convention for hit testing, visibility and labels would simplify the overview-to-polygon switch in `SalesMap.tsx`. Keep the geometry, thresholds and colours configurable.
-
-Keep BCGW URLs, field joins, fiscal rules, PDF links and engagement text in PGMaps. Any package extraction belongs in the separate GeoToolkit repository before a submodule update.
+1. **Selectable bars**. `Charts.tsx` uses `SelectableBarChart` from `/visualizations/react`. Both charts share one selected fiscal period. Clicking a bar again clears it. The map, summary, list, table and CSV use that selection.
+2. **Searchable dropdowns**. `Filters.tsx` supplies `SearchableSelectField` from `/ui` with office, operating area and licence choices. Changing offices clears the area and licence. Changing year, quarter or category clears a licence that no longer fits. Area names can repeat, so each option shows its office, field team and feature ID.
+3. **Zoom ranges and polygon labels**. `SalesMap.tsx` uses inclusive `minZoom` and exclusive `maxZoom` for rendering and picking. At zoom 10, block polygons replace the overview dots and business boundaries disappear. Operating boundaries appear at zoom 7 or on office or area selection. With all layers enabled, `MapPolygonLabels` switches from office codes to area names at zoom 8 and to licence and block IDs at zoom 12. Labels use interior points and allow clicks to reach the map.
 
 ## Checks
 

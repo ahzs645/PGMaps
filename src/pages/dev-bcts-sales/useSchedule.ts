@@ -1,28 +1,20 @@
-import { useEffect, useState } from 'react'
-import { loadLayer, type Layer, type Shape } from './data'
+import { useRead } from '@/lib/state/web/hooks'
+import { areasAtom, officesAtom, salesAtom } from './state/schedule'
 
-// A failed reference layer must not take the list or the sales charts down.
-export function useLayer<K extends Layer>(layer: K, revision: number) {
-  const [state, setState] = useState<{ rows: Shape<K>[]; loaded?: Date; error?: string; revision: number }>({
-    rows: [],
-    revision: -1,
-  })
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    loadLayer(layer, signal)
-      .then((rows) => {
-        if (!signal.aborted) setState({ rows, loaded: new Date(), revision })
-      })
-      .catch((error) => {
-        if (!signal.aborted)
-          setState((previous) => ({
-            ...previous,
-            error: error instanceof Error ? error.message : 'Unavailable',
-            revision,
-          }))
-      })
-    return () => controller.abort()
-  }, [layer, revision])
-  return { ...state, loading: state.revision !== revision }
+const empty: never[] = []
+
+export function useSchedule() {
+  const sales = useRead(salesAtom)
+  const offices = useRead(officesAtom)
+  const areas = useRead(areasAtom)
+  return {
+    sales: { ...sales, loaded: sales.data?.loaded, rows: sales.data?.rows ?? empty },
+    offices: { ...offices, loaded: offices.data?.loaded, rows: offices.data?.rows ?? empty },
+    areas: { ...areas, loaded: areas.data?.loaded, rows: areas.data?.rows ?? empty },
+    refresh: () => {
+      sales.retry()
+      offices.retry()
+      areas.retry()
+    },
+  }
 }
