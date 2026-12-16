@@ -63,7 +63,8 @@ describe('map appearance', () => {
   it('selects centred bold counts for each street style while preserving local glyphs', () => {
     for (const dark of [false, true]) {
       const online = countStyle(onlineStyle('streets', dark), dark)
-      expect(online.font).toEqual(['Open Sans Bold'])
+      expect(online.font).toEqual(['Noto Sans Bold'])
+      expect(onlineStyleUrl(dark)).toBe('https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'))
       expect(online.ring).toEqual(
         dark ? { center: '#20252e', text: '#f8fafc' } : { center: '#ffffff', text: '#0f172a' },
       )

@@ -27,7 +27,7 @@ import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'reac
 import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
-import { countStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
+import { countStyle, isStreetStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
 import type { Fix } from '../location/useLocation'
 import { PositionLayer } from './PositionLayer'
 import { observationFeatures, packFeatures } from '../pack/mapFeatures'
@@ -379,6 +379,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       {!props.workspace.framing ? (
         <MapScale
           ref={scale}
+          streetCredits={isStreetStyle(props.mapStyle)}
           settings={props.workspace.scale}
           onChange={props.workspace.setScale}
           reduced={reduced}

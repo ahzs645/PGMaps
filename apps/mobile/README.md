@@ -836,7 +836,7 @@ inspection counts, branch disambiguation, the spinner audio manager and the clip
 
 ## Basemaps and offline areas
 
-- **Online** defaults to the same CARTO Positron and Dark Matter street styles as the web.
+- **Online** uses OpenFreeMap Positron and Dark for streets. Credits appear under the scale.
   Satellite, Hybrid and Terrain use Esri services. A tile already seen may be cached.
   Choose an offline area for disconnected use. Downloads continue to use OpenFreeMap
   streets with local fonts, independently of the online selection.
@@ -1257,6 +1257,11 @@ which finds the map's buttons by `record-here`, `place-on-map` and `list`, a she
 **Save**). The pack bar is one button whose label is its two lines together.
 
 ## Before a store release
+
+Check **Maps → Map options → Help and support** and **Privacy policy**, also linked in About.
+Their static pages in `public/field/` work without JavaScript. Update them when request destinations,
+permissions, contact details or retention practices change. The store profile embeds its own bundle
+and disables Expo updates. Revisit the privacy disclosures before enabling updates.
 
 - Confirm the registered identifiers and check the launch screen and icon on a device.
   [TestFlight](TESTFLIGHT.md) lists the first iOS setup and checks.

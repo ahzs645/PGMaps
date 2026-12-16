@@ -22,9 +22,8 @@ export function useAppUpdates(flushWrites: () => Promise<void>): {
       version: Constants.expoConfig?.version ?? 'unknown',
       // EAS increments CFBundleVersion on the builder, independently of the JS manifest.
       buildNumber: Constants.platform?.ios?.buildNumber,
-      variant: Constants.expoConfig?.extra?.testflight
-        ? 'TestFlight'
-        : String(Constants.expoConfig?.extra?.appVariant ?? 'production'),
+      // A tested store build can ship unchanged after App Review.
+      variant: String(Constants.expoConfig?.extra?.appVariant ?? 'production'),
       enabled: Updates.isEnabled,
       development: __DEV__,
       embedded: now.isEmbeddedLaunch,

@@ -3,6 +3,7 @@ import { useLiveAction } from '../../components/useLiveAction'
 import { Column, FieldGroup, RNHostView, Row, Spacer, Text } from '@expo/ui'
 import { SymbolView, type SymbolViewProps } from 'expo-symbols'
 import { useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { findMaps, mapApp, MAP_TOPICS, type MapApp, type MapAppId, type MapTone } from '@/lib/mapApps/catalogue'
 import { ROW_ICONS } from '../../components/native/RowIcon'
 import { BareRow } from '../../components/native/BareRow'
@@ -310,10 +311,14 @@ interface Props {
 
 export function useMapCards(list: boolean) {
   const { width, fontScale } = useWindowDimensions()
-  const columns = width >= 620 ? 4 : 3
+  const { left, right } = useSafeAreaInsets()
+  const available = width - left - right
   const gap = 9
-  const cellWidth = Math.floor((Math.min(width, 520) - 44 - (columns - 1) * gap) / columns)
-  return { columns, gap, cellWidth: list || fontScale > 1.2 || width < 350 ? undefined : cellWidth }
+  // The Maps tab occupies the whole window, including iPad split views.
+  const contentWidth = available - (available >= 620 ? 64 : 44)
+  const columns = Math.max(3, Math.floor((contentWidth + gap) / 145))
+  const cellWidth = Math.floor((contentWidth - (columns - 1) * gap) / columns)
+  return { columns, gap, cellWidth: list || fontScale > 1.2 || available < 350 ? undefined : cellWidth }
 }
 
 export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, list, miniMaps }: Props) {

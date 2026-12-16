@@ -141,13 +141,14 @@ photos, drawings and GPS tracks. Use sample locations and pictures you can share
   Verify both a fresh install and an upgrade on iPhone and iPad. Include background recording,
   denied permissions and relaunching offline. Use public sample data for
   [screenshots](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
-- Confirm a monitored [support contact](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
-  Publish the approved [privacy policy](https://developer.apple.com/app-store/review/guidelines/#privacy)
-  and link it from Settings and App Store Connect. Review data sent for maps, weather, elevation,
-  package links and exports against the selected build's privacy disclosures.
-- The TestFlight profile embeds the bundle, disables Expo updates and labels itself TestFlight
-  in About. Choose the update policy for the public build before signing it. Verify the
-  production label and repeat the checks above on that exact candidate.
+- Open [support](https://pgmaps.ahmadjalil.com/field/support/) and
+  [privacy](https://pgmaps.ahmadjalil.com/field/privacy/) from Maps → Map options and from About.
+  Both pages must also work without the app. Use those URLs in App Store Connect.
+  Confirm the mailbox is monitored. Review maps, weather, elevation, package links, exports
+  and support practices against the selected build's [privacy disclosures](https://developer.apple.com/app-store/app-privacy-details/).
+- The TestFlight profile embeds the bundle and disables Expo updates. About shows the installed
+  version and build number so the same tested binary can go through App Review. Verify both
+  numbers and repeat the checks above on that exact candidate.
 - Confirm distribution rights for any bundled or promoted maps. Give reviewers an accessible
   sample and steps to start and stop a track. Check the selected build and metadata in
   [App Store Connect](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/)

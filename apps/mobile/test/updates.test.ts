@@ -115,9 +115,9 @@ const base: Running = {
 }
 
 describe('the About section', () => {
-  it('gives testers the installed iOS build number even when updates are disabled', () => {
-    const about = aboutView({ ...base, variant: 'TestFlight', enabled: false, buildNumber: '42' }, { kind: 'idle' })
-    expect(about.rows[0].detail).toBe('Version 0.1.0 (42) · TestFlight build')
+  it('shows the installed store build number without hardcoding the distribution channel', () => {
+    const about = aboutView({ ...base, variant: 'production', enabled: false, buildNumber: '42' }, { kind: 'idle' })
+    expect(about.rows).toEqual([{ title: 'PGMaps Field', detail: 'Version 0.1.0 (42)' }])
     expect(about.action).toBeNull()
   })
 

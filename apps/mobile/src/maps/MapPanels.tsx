@@ -16,6 +16,7 @@ import { Alert, Linking, Share } from 'react-native'
 import { ProjectCatalogue } from '../projects/ProjectCatalogue'
 import { useLiveAction } from '../components/useLiveAction'
 import { useMapEntries } from '../features/map/MapCatalogue'
+import { fieldLinks } from '../features/settings/fieldLinks'
 import { MapBrowser } from '../features/map/MapBrowser'
 import type { MapLibrary } from '../miniapps/useMapLibrary'
 import { FavouriteDetails, SavedPage } from '../features/map/SavedPage'
@@ -633,6 +634,7 @@ export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: Reac
             label: showAppearance ? 'Hide appearance' : 'Map appearance',
             onPress: () => setShowAppearance(!showAppearance),
           },
+          ...fieldLinks,
         ],
       }}
     >

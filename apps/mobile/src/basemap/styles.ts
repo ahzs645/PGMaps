@@ -1,7 +1,7 @@
 /**
  * Basemaps the map can draw under the issued road.
  *
- * - Online: CARTO Positron or Dark Matter, as on the web. It needs a
+ * - Online: OpenFreeMap Positron or Dark. It needs a
  *   connection; MapLibre Native's ambient cache may still show tiles already seen, but nothing is
  *   promised offline.
  * - A PMTiles archive kept on the phone, read by MapLibre Native through `pmtiles://file://…`. A
@@ -13,25 +13,25 @@
  *
  * Pure: no DOM, React Native or network access.
  */
-import { streetStyles, rasterFor, reference, type Basemap } from '@/lib/mapApps/controls'
+import { rasterFor, reference, type Basemap } from '@/lib/mapApps/controls'
 import { ONLINE_LABEL_FONT } from '@/lib/fieldNotes/streetStyle'
 import type { PmtilesTileType } from './pmtilesHeader'
 
 export { mapAppearances, usesDarkMap, type MapAppearance } from '@/lib/mapApps/controls'
 
-export const ONLINE_STYLE_URL = streetStyles.light
-export const ONLINE_DARK_STYLE_URL = streetStyles.dark
+export const ONLINE_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+export const ONLINE_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
+export const isStreetStyle = (style: string | object) => style === ONLINE_STYLE_URL || style === ONLINE_DARK_STYLE_URL
 export const onlineStyleUrl = (dark: boolean) => (dark ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
 export { ONLINE_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
 
-// CARTO's Noto Sans has a different baseline from the local Noto glyphs.
-// Pick by glyph source so numbers stay centred on streets and offline.
-const cartoCounts = { font: ['Open Sans Bold'], weightHalo: 0 }
+// Only the regular Noto glyphs are bundled with local archives.
+const onlineCounts = { font: ['Noto Sans Bold'], weightHalo: 0 }
 const localCounts = { font: ONLINE_LABEL_FONT, weightHalo: 0.4 }
 const lightRing = { center: '#ffffff', text: '#0f172a' }
 const darkRing = { center: '#20252e', text: '#f8fafc' }
 export function countStyle(style: string | object, darkMap: boolean) {
-  const glyphs = style === streetStyles.light || style === streetStyles.dark ? cartoCounts : localCounts
+  const glyphs = isStreetStyle(style) ? onlineCounts : localCounts
   return { ...glyphs, ring: darkMap ? darkRing : lightRing }
 }
 

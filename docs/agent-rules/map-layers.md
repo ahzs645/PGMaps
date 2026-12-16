@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Field's online street styles use OpenFreeMap. Keep the URL, attribution and cluster glyphs together when changing providers. Check light and dark with `scripts/map-loading/setups/field-streets.mjs` and verify the native map. The web Explorer starts with a separate style.
+
 - Build hiking suggestions from the local archive on request. Keep their geometry independent of the viewport. Reuse the chosen start for alternatives, clear a preview when its trail layers change and abort a superseded read. A clipped tile boundary or an ordinary line crossing cannot by itself establish a junction.
 - Pick required stretches from the local hiking graph, including trails outside all current suggestions. Offer exclusions on the planned path. Require every highlighted edge and reject every blocked edge before ranking alternatives. Rebuilding the graph can reassign IDs, and matching by name can select unrelated trails.
 - Keep the loop graph, original location and trail edits when adjusting distance or time. A search with no matching loop is still an active plan. Never treat it as a fresh map picker or clear its edits.

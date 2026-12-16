@@ -97,8 +97,15 @@ export function shortDate(date: Date): string {
 /** The packs sheet's About section. */
 export function aboutView(running: Running, activity: UpdateActivity): AboutView {
   const build = running.buildNumber ? ` (${running.buildNumber})` : ''
+  const version = `Version ${running.version}${build}`
+  if (running.variant === 'production' && !running.development && !running.enabled)
+    return {
+      rows: [{ title: 'PGMaps Field', detail: version }],
+      action: null,
+      footer: 'Include the version and build number when contacting support.',
+    }
   const rows: AboutRow[] = [
-    { title: 'PGMaps Field', detail: `Version ${running.version}${build} · ${running.variant} build` },
+    { title: 'PGMaps Field', detail: `${version} · ${running.variant} build` },
   ]
   if (running.development)
     return {

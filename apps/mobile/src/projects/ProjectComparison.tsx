@@ -8,7 +8,7 @@ import { Map, Camera, GeoJSONSource, Layer, type CameraRef, type ViewState } fro
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, View, Text } from 'react-native'
 import { sceneCamera, sceneLayers } from '@/lib/mapApps/projectScene'
-import { onlineStyleUrl } from '../basemap/styles'
+import { ONLINE_STYLE_CREDIT, onlineStyleUrl } from '../basemap/styles'
 import { above } from '../maps/layerOrder'
 import { reader } from '../maps/source'
 import { useTheme } from '../components/theme'
@@ -170,7 +170,7 @@ export function ProjectComparison({ display: { views, book } }: { display: Compa
                 paddingHorizontal: 5,
               }}
             >
-              {(needsArea ? 'IPR Prague · ' : '') + '© OpenStreetMap contributors · © CARTO'}
+              {(needsArea ? 'IPR Prague · ' : '') + ONLINE_STYLE_CREDIT}
             </Text>
           </View>
         </>

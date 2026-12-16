@@ -593,6 +593,7 @@ export function MiniAppViewer({
         </Map>
         <MapScale
           ref={ruler}
+          streetCredits={!local}
           map={native}
           reduced={reduced}
           left={left}
@@ -818,7 +819,8 @@ export function MiniAppViewer({
               <ListItem onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
                 © OpenStreetMap contributors
               </ListItem>
-              <ListItem onPress={() => void Linking.openURL('https://carto.com/attributions')}>© CARTO</ListItem>
+              <ListItem onPress={() => void Linking.openURL('https://openmaptiles.org/')}>© OpenMapTiles</ListItem>
+              <ListItem onPress={() => void Linking.openURL('https://openfreemap.org/')}>OpenFreeMap</ListItem>
             </FieldGroup.Section>
           )}
         </Sheet>

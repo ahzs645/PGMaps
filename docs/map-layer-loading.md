@@ -195,6 +195,26 @@ Rules for a run:
 
 ## What was measured
 
+### Field online streets, 15 December 2026
+
+Run the frozen Explorer with `scripts/map-loading/setups/field-streets.mjs` at
+`-122.764593,53.909784`, zoom 12, 430 × 932, with `--host cartocdn --host openfreemap`.
+The setup replaces the browser style with Field's online style and isolates road lines.
+Set `FIELD_PREVIOUS=1` for the original web style or `FIELD_DARK=1` for dark streets.
+Chromium with SwiftShader gave the following results for a drag, zoom in and zoom out.
+
+| Style | Frames sampled | Frames missing the layer | Fully empty frames | Final empty share by gesture |
+| --- | ---: | ---: | ---: | --- |
+| CARTO light | 337 | 0 | 0 | 97.7%, 98.4%, 96.6% |
+| OpenFreeMap Positron | 321 | 0 | 0 | 91.0%, 98.0%, 93.7% |
+| OpenFreeMap Dark | 333 | 0 | 0 | 91.3%, 98.0%, 93.6% |
+
+The high empty share reflects isolating thin lines. Resource timing showed 13 CARTO entries
+on the original page. The replacements each started with seven CARTO entries from Explorer,
+then added six OpenFreeMap entries in light and five in dark. No matching requests appeared
+during the gestures. Browser resource timing can omit worker traffic. These checks cover
+street visibility only. Verify labels, credits and controls on iOS independently.
+
 ### Mini map hiking loops, 15 December 2026
 
 The BC Trailforks archive at Cranbrook Hill was measured in Chromium with
