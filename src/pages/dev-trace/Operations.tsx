@@ -5,7 +5,10 @@ import { Truck, Download, ChevronsRight, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ResizableSplit } from '@/components/ui/resizable-split'
-import { FormField } from '@/components/ui/form-field'
+import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
+import { StatGroup } from '@/components/ui/stat-group'
+import { cn } from '@/lib/utils'
+import { Slider } from '@/components/ui/slider'
 import { downloadText } from '@/lib/download'
 import { clock, csv, plan, offers } from './model'
 import { useLanguage } from './language'
@@ -139,7 +142,7 @@ export function Routes({ p, open, update, optimize, opt }: Actions) {
           {price(cost)}
           <small>{t('Estimated cost', 'Custo estimado')}</small>
         </div>
-        <Button variant="outline" onClick={() => saveRoute(p, optimize)}>
+        <Button variant="outline" size="sm" onClick={() => saveRoute(p, optimize)}>
           <Download /> CSV
         </Button>
       </section>
@@ -161,12 +164,6 @@ export function Routes({ p, open, update, optimize, opt }: Actions) {
           { id: 'trace-fleet', label: t('vehicles', 'veículos'), content: list, min: 300, stackedHeight: 'auto' },
         ]}
       />
-      <p className="tr-muted">
-        {t(
-          'Planning estimates only. Vehicles leave at 08:00 and return to the cooperative. Times show estimated arrivals. The model uses straight-line distance × 1.25, 24 km/h, service time and R$ 3.80/km. It compares list order with nearest neighbour for each fixed load. No street navigation or traffic.',
-          'Estimativas para planejamento. Saída às 08:00 e retorno à cooperativa. Horários de chegada estimados. O modelo usa distância em linha reta × 1,25, 24 km/h, tempo de atendimento e R$ 3,80/km. Compara a ordem da lista com o vizinho mais próximo por carga. Sem navegação viária ou trânsito.',
-        )}
-      </p>
     </>
   )
 }
@@ -178,130 +175,225 @@ export function Market({ p, choice, choose }: Actions) {
   const stock = buyers[0].stock
   const [quote, setQuote] = useState('')
   const [freight, setFreight] = useState('')
+  const [from, setFrom] = useState<string | null>(null)
   const value = quote.replace(',', '.')
   const cost = freight.replace(',', '.')
   const valid = [value, cost].every((s) => /^\d+(\.\d{1,2})?$/.test(s) && Number(s) <= 1e6)
-  const net = stock && valid ? Math.round((stock * Number(value) - Number(cost)) * 100) / 100 : null
-  return (
-    <>
-      <section className="tr-card">
-        <div className="tr-heading">
-          <h2>{t('Compare buyer offers', 'Comparar propostas')}</h2>
-          <MaterialSelect
-            value={choice}
-            onChange={(m) => {
-              choose(m)
-              setQuote('')
-              setFreight('')
-            }}
+  const gross = stock && valid ? Math.round(stock * Number(value) * 100) / 100 : null
+  const net = gross !== null ? Math.round((gross - Number(cost)) * 100) / 100 : null
+  // The price per kg the counteroffer needs, after its delivery cost, to beat the best eligible net.
+  const toBeat =
+    stock && best && /^\d+(\.\d{1,2})?$/.test(cost) ? Math.ceil(((best.net! + Number(cost)) / stock) * 100) / 100 : null
+  const topPrice = Math.max(...buyers.map((b) => b.pricePerKg)) * 2
+  function startFrom(id: string) {
+    const buyer = buyers.find((b) => b.id === id)
+    if (!buyer) return
+    setFrom(id)
+    setQuote(buyer.pricePerKg.toFixed(2))
+    setFreight(buyer.deliveryCost.toFixed(2))
+  }
+  const offersCard = (
+    <section className="tr-card flex min-h-0 flex-col">
+      <div className="tr-heading">
+        <h2>{t('Compare buyer offers', 'Comparar propostas')}</h2>
+        <MaterialSelect
+          value={choice}
+          onChange={(m) => {
+            choose(m)
+            setQuote('')
+            setFreight('')
+            setFrom(null)
+          }}
+        />
+      </div>
+      <div className="tr-highlight">
+        <div>
+          <small>{t('Weighed stock', 'Estoque pesado')}</small>
+          <b>{weight(stock)}</b>
+        </div>
+        <div>
+          <small>{t('Highest eligible net', 'Maior valor líquido elegível')}</small>
+          <b>{best ? price(best.net!) : '—'}</b>
+        </div>
+        <div>
+          <small>{t('Buyer', 'Comprador')}</small>
+          <b>{best?.name ?? t('No eligible offer', 'Nenhuma proposta elegível')}</b>
+        </div>
+      </div>
+      <TableFrame bordered={false} className="tr-scroll min-h-0 flex-1">
+        <EngineeringTable variant="text" selectedTone="primary">
+          <thead>
+            <tr>
+              <ColumnHeader label={t('Buyer', 'Comprador')} />
+              <ColumnHeader label="R$ / kg" />
+              <ColumnHeader label={t('Minimum', 'Mínimo')} />
+              <ColumnHeader label={t('Gross', 'Bruto')} />
+              <ColumnHeader label={t('Delivery', 'Frete')} />
+              <ColumnHeader label={t('Net', 'Líquido')} />
+              <ColumnHeader label={t('Payment', 'Pagamento')} />
+            </tr>
+          </thead>
+          <tbody>
+            {buyers.map((b) => (
+              <tr key={b.id} onClick={() => startFrom(b.id)} aria-selected={from === b.id}>
+                <td>
+                  <button title={t('Use these terms in the counteroffer', 'Usar estes termos na contraproposta')}>
+                    <b>{b.name}</b>
+                  </button>
+                  {b === best && (
+                    <small className="tr-green">
+                      <CheckCircle2 size={14} />
+                      {t('Best net', 'Melhor valor')}
+                    </small>
+                  )}
+                  {!b.eligible && (
+                    <small>
+                      {stock === null
+                        ? t('No weight yet', 'Sem pesagem')
+                        : t('Below minimum', 'Abaixo do mínimo') +
+                          ' · ' +
+                          weight(b.minimumKg - stock) +
+                          t(' short', ' a menos')}
+                    </small>
+                  )}
+                </td>
+                <td>{price(b.pricePerKg)}</td>
+                <td>
+                  <span className="flex items-center gap-2">
+                    {weight(b.minimumKg)}
+                    {stock !== null && (
+                      <span
+                        className="h-1.5 w-12 overflow-hidden rounded-full bg-muted"
+                        title={Math.min(100, Math.round((stock / b.minimumKg) * 100)) + '%'}
+                      >
+                        <span
+                          className={'block h-full ' + (b.eligible ? 'bg-emerald-600' : 'bg-amber-500')}
+                          style={{ width: Math.min(100, (stock / b.minimumKg) * 100) + '%' }}
+                        />
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td>{b.eligible ? price(b.gross!) : '—'}</td>
+                <td>{price(b.deliveryCost)}</td>
+                <td>
+                  <b>{b.eligible ? price(b.net!) : '—'}</b>
+                </td>
+                <td>
+                  {b.paymentDays} {t('days', 'dias')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
+      <p className="tr-pad tr-muted">
+        {t(
+          'Illustrative prices for one unsold lot. Only measured weights count. Select a buyer to start a counteroffer from its terms. A negative net means delivery costs exceed the offer.',
+          'Preços fictícios para um lote ainda não vendido. Só pesagens entram no estoque. Escolha um comprador para simular a partir das condições dele. Um valor negativo indica que o frete supera a oferta.',
+        )}
+      </p>
+    </section>
+  )
+  const counter = (
+    <section className="tr-card tr-pad tr-stack">
+      <h2>{t('Test a counteroffer', 'Simular contraproposta')}</h2>
+      <div className="flex flex-wrap gap-1.5">
+        {buyers.map((b) => (
+          <Button
+            key={b.id}
+            size="sm"
+            variant={from === b.id ? 'secondary' : 'outline'}
+            onClick={() => startFrom(b.id)}
+          >
+            {b.name}
+          </Button>
+        ))}
+      </div>
+      <FormField label={t('Price (R$/kg)', 'Preço (R$/kg)')} labelClassName="font-medium text-foreground">
+        <div className="flex items-center gap-3">
+          <Slider
+            min={0}
+            max={topPrice}
+            step={0.05}
+            value={[/^\d+(\.\d{1,2})?$/.test(value) ? Number(value) : 0]}
+            aria-label={t('Price (R$/kg)', 'Preço (R$/kg)')}
+            onValueChange={([next]) => setQuote(next.toFixed(2))}
+          />
+          <input
+            className={cn(FORM_INPUT_CLASS, 'w-24 shrink-0 tabular-nums')}
+            inputMode="decimal"
+            value={quote}
+            placeholder="0.00"
+            onChange={(e) => setQuote(e.target.value)}
           />
         </div>
-        <div className="tr-highlight">
-          <div>
-            <small>{t('Weighed stock', 'Estoque pesado')}</small>
-            <b>{weight(stock)}</b>
-          </div>
-          <div>
-            <small>{t('Highest eligible net', 'Maior valor líquido elegível')}</small>
-            <b>{best ? price(best.net!) : '—'}</b>
-          </div>
-          <div>
-            <small>{t('Buyer', 'Comprador')}</small>
-            <b>{best?.name ?? t('No eligible offer', 'Nenhuma proposta elegível')}</b>
-          </div>
+      </FormField>
+      <FormField label={t('Delivery (R$)', 'Frete (R$)')} labelClassName="font-medium text-foreground">
+        <div className="flex items-center gap-3">
+          <Slider
+            min={0}
+            max={500}
+            step={5}
+            value={[/^\d+(\.\d{1,2})?$/.test(cost) ? Number(cost) : 0]}
+            aria-label={t('Delivery (R$)', 'Frete (R$)')}
+            onValueChange={([next]) => setFreight(next.toFixed(2))}
+          />
+          <input
+            className={cn(FORM_INPUT_CLASS, 'w-24 shrink-0 tabular-nums')}
+            inputMode="decimal"
+            value={freight}
+            placeholder="0.00"
+            onChange={(e) => setFreight(e.target.value)}
+          />
         </div>
-        <TableFrame bordered={false} className="tr-scroll">
-          <EngineeringTable variant="text">
-            <thead>
-              <tr>
-                <ColumnHeader label={t('Buyer', 'Comprador')} />
-                <ColumnHeader label="R$ / kg" />
-                <ColumnHeader label={t('Minimum', 'Mínimo')} />
-                <ColumnHeader label={t('Gross', 'Bruto')} />
-                <ColumnHeader label={t('Delivery', 'Frete')} />
-                <ColumnHeader label={t('Net', 'Líquido')} />
-                <ColumnHeader label={t('Payment', 'Pagamento')} />
-              </tr>
-            </thead>
-            <tbody>
-              {buyers.map((b) => (
-                <tr key={b.id}>
-                  <td>
-                    <b>{b.name}</b>
-                    {b === best && (
-                      <small className="tr-green">
-                        <CheckCircle2 size={14} />
-                        {t('Best net', 'Melhor valor')}
-                      </small>
-                    )}
-                    {!b.eligible && (
-                      <small>
-                        {stock === null ? t('No weight yet', 'Sem pesagem') : t('Below minimum', 'Abaixo do mínimo')}
-                      </small>
-                    )}
-                  </td>
-                  <td>{price(b.pricePerKg)}</td>
-                  <td>{weight(b.minimumKg)}</td>
-                  <td>{b.eligible ? price(b.gross!) : '—'}</td>
-                  <td>{price(b.deliveryCost)}</td>
-                  <td>
-                    <b>{b.eligible ? price(b.net!) : '—'}</b>
-                  </td>
-                  <td>
-                    {b.paymentDays} {t('days', 'dias')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </EngineeringTable>
-        </TableFrame>
-        <p className="tr-pad tr-muted">
+      </FormField>
+      <div aria-live="polite">
+        <StatGroup
+          variant="tiles"
+          size="sm"
+          columns={2}
+          items={[
+            { label: t('Gross', 'Bruto'), value: gross === null ? '—' : price(gross) },
+            {
+              label: t('Net return', 'Valor líquido'),
+              value: net === null ? '—' : price(net),
+              tone: net === null ? 'muted' : net < 0 ? 'danger' : 'default',
+            },
+            {
+              label: t('vs. best offer', 'vs. melhor oferta'),
+              value: best && net !== null ? (net - best.net! > 0 ? '+' : '') + price(net - best.net!) : '—',
+              tone: !best || net === null ? 'muted' : net - best.net! >= 0 ? 'success' : 'warning',
+            },
+            {
+              label: t('Price to beat best', 'Preço para superar'),
+              value: toBeat === null ? '—' : price(toBeat) + '/kg',
+            },
+          ]}
+        />
+      </div>
+      {stock === null && (
+        <p className="tr-muted">
           {t(
-            'Illustrative prices for one unsold lot. Only measured weights count. Confirm grade, evidence and buyer terms before selling. A negative net means delivery costs exceed the offer.',
-            'Preços fictícios para um lote ainda não vendido. Só pesagens entram no estoque. Confirme a qualidade, os documentos e as condições antes da venda. Um valor negativo indica que o frete supera a oferta.',
+            'Record a weigh-in for this material to price a sale.',
+            'Registre uma pesagem deste material para cotar a venda.',
           )}
         </p>
-      </section>
-      <section className="tr-card tr-pad tr-stack">
-        <h2>{t('Test a counteroffer', 'Simular contraproposta')}</h2>
-        <div className="tr-inline">
-          <FormField label={t('Price (R$/kg)', 'Preço (R$/kg)')}>
-            <input
-              className="tr-input"
-              inputMode="decimal"
-              value={quote}
-              placeholder="0.00"
-              onChange={(e) => setQuote(e.target.value)}
-            />
-          </FormField>
-          <FormField label={t('Delivery (R$)', 'Frete (R$)')}>
-            <input
-              className="tr-input"
-              inputMode="decimal"
-              value={freight}
-              placeholder="0.00"
-              onChange={(e) => setFreight(e.target.value)}
-            />
-          </FormField>
-          <div aria-live="polite">
-            <small>{t('Net return', 'Valor líquido')}</small>
-            <strong>{net === null ? '—' : price(net)}</strong>
-            {best && net !== null && (
-              <small>
-                {price(net - best.net!)} {t('vs. best offer', 'vs. melhor oferta')}
-              </small>
-            )}
-          </div>
-        </div>
-        {quote && freight && !valid && (
-          <p role="alert">
-            {t(
-              'Enter non-negative amounts with up to two decimal places.',
-              'Use valores não negativos com até duas casas decimais.',
-            )}
-          </p>
-        )}
-      </section>
-    </>
+      )}
+      {quote && freight && !valid && (
+        <p role="alert" className="tr-error">
+          {t(
+            'Enter non-negative amounts with up to two decimal places.',
+            'Use valores não negativos com até duas casas decimais.',
+          )}
+        </p>
+      )}
+    </section>
+  )
+  return (
+    <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      {offersCard}
+      <div className="flex min-h-0 flex-col gap-3">{counter}</div>
+    </div>
   )
 }

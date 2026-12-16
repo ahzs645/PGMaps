@@ -18,7 +18,7 @@ import { RecordTimeline } from '@/components/ui/record-timeline'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TilePane } from '@/components/ui/tiled-workspace'
-import { journeyDetails, loadIds, kgCo2PerLitre, litresPer100km, type LoadId } from './journeys'
+import { journeyDetails, loadIds, type LoadId } from './journeys'
 import { translations, useLanguage } from './language'
 
 function describe(id: LoadId, lang: ReturnType<typeof useLanguage>['lang']) {
@@ -292,24 +292,6 @@ export function LoadTrail({ id, change, back }: { id: LoadId; change: (v: LoadId
             <small>{t('Estimated transport CO₂', 'CO₂ estimado no trajeto')}</small>
             <strong className="text-base">{weight(Math.round(trail.co2 * 100) / 100)}</strong>
           </div>
-          <details className="basis-full text-xs text-muted-foreground">
-            <summary className="cursor-pointer">
-              {t('Assumptions and route source', 'Premissas e fonte das rotas')}
-            </summary>
-            <p className="mt-2">
-              {t(
-                'Saved OSRM driving routes, including a proxy for the handcart. Replay illustrates the planned path, with no GPS tracking. Assumed diesel per 100 km for small and large trucks',
-                'Rotas viárias do OSRM, inclusive uma aproximação para o carrinho. A reprodução ilustra o trajeto previsto, sem rastreamento por GPS. Consumo por 100 km para caminhões pequenos e grandes',
-              )}{' '}
-              · {litresPer100km.smallTruck} / {litresPer100km.largeTruck} L · {num(kgCo2PerLitre, 2)} kg CO₂/L ·{' '}
-              {t('Handcart', 'Carrinho')} 0 L.{' '}
-              {t('Illustrative factors for transport only.', 'Fatores ilustrativos apenas para transporte.')} ©{' '}
-              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                OpenStreetMap
-              </a>
-              .
-            </p>
-          </details>
         </div>
       </section>
     </>

@@ -15,6 +15,10 @@
 .tr-page > * {
   flex-shrink: 0;
 }
+/* A page whose content is shorter than the screen fills it, rather than leaving the frame's grey below. */
+.tr-page > .tr-fill {
+  flex: 1 0 auto;
+}
 .tr-card,
 .tr-tour,
 .tr-foot {

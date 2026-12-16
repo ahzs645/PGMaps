@@ -14,6 +14,7 @@ import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
 import { WorkspaceKitProvider, type CommandState } from '@/components/interfaces/workspaceKit'
 import { downloadText } from '@/lib/download'
 import { traceKit, type TraceCommand } from './dev-trace/traceKit'
+import { TRACE_DEPLOYMENT } from './dev-trace/deployment'
 import projectUrl from './dev-trace/project.json?url'
 import geoUrl from './dev-trace/geosampa.json?url'
 import type { Facility, MapMode } from './dev-trace/TraceMap'
@@ -32,7 +33,7 @@ import { loadId, type LoadId } from './dev-trace/journeys'
 import { LoadTrail } from './dev-trace/LoadTrail'
 import { TraceDialog, Evidence } from './dev-trace/Evidence'
 import { Routes, Market, saveRoute } from './dev-trace/Operations'
-import { Atlas, Reports, Sources } from './dev-trace/Public'
+import { Atlas, Reports, SourcesDialog } from './dev-trace/Public'
 import './dev-trace/trace.css'
 
 const pages = {
@@ -42,7 +43,6 @@ const pages = {
   market: Market,
   report: Reports,
   atlas: Atlas,
-  sources: Sources,
 }
 const preferences = interfacePreferences('trace', 'ribbon')
 const key = 'pgmaps:trace:v1'
@@ -163,6 +163,7 @@ function Workspace({
   const [site, setSite] = useState<SiteFilter>('all')
   const [minimized, minimize] = useState(false)
   const [chooser, showChooser] = useState(false)
+  const [about, showAbout] = useState(false)
   const [settings, showSettings] = useState<string | null>(null)
   const { kit, layouts, tabs, sections } = config
   const [layout, setLayout] = useState(() =>
@@ -248,7 +249,7 @@ function Workspace({
       ),
     },
     {
-      page: 'sources',
+      page: 'trail',
       title: t('Design a first pilot', 'Defina o primeiro piloto'),
       text: t(
         'Which material, cooperative and authorized export should we test together first?',
@@ -297,6 +298,8 @@ function Workspace({
     if (steps[index].page === 'market') choose('metal')
     if (steps[index].page === 'trail') setLoad('glass')
     if (steps[index].page === 'atlas') setSite('all')
+    // The last step asks about a pilot: the data sources and the proposal sit in their own dialog.
+    showAbout(index === steps.length - 1)
     if (index === 0) setMode('flows')
   }
   function update(value: Project) {
@@ -404,8 +407,9 @@ function Workspace({
       case 'routes':
       case 'report':
       case 'atlas':
-      case 'sources':
         return go(id)
+      case 'sources':
+        return showAbout(true)
       case 'flows':
       case 'points':
       case 'vehicles':
@@ -455,14 +459,17 @@ function Workspace({
       </span>
     </div>
   )
-  const back = (
-    <Link
-      to="/dev"
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-accent"
-      aria-label={t('PGMaps Dev Library', 'Biblioteca PGMaps')}
-    >
+  const backTo = TRACE_DEPLOYMENT.back
+  const backClass = 'inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-accent'
+  const backLabel = backTo === '/dev' ? t('PGMaps Dev Library', 'Biblioteca PGMaps') : t('Back', 'Voltar')
+  const back = !backTo ? null : backTo.startsWith('/') ? (
+    <Link to={backTo} className={backClass} aria-label={backLabel}>
       <ArrowLeft size={16} />
     </Link>
+  ) : (
+    <a href={backTo} className={backClass} aria-label={backLabel}>
+      <ArrowLeft size={16} />
+    </a>
   )
   const notice = message && !dialog ? { text: message, tone: 'info' as const, dismiss: () => notify('') } : null
   const tools = toolbar && (
@@ -489,7 +496,7 @@ function Workspace({
       notice={notice}
       widgets={{ projectInfo }}
       leading={ribbon && back}
-      narrowMenu={ribbon ? ['chooseInterface', 'guide', 'reset', 'language'] : undefined}
+      narrowMenu={ribbon ? ['chooseInterface', 'guide', 'sources', 'reset', 'language'] : undefined}
       narrowMenuExtras={ribbon ? themeItems : undefined}
       switcher={
         ribbon && (
@@ -503,6 +510,12 @@ function Workspace({
                 ariaLabel: kit.commands.language.label,
                 shortLabel: lang === 'pt' ? 'EN' : 'PT',
               }}
+              onRun={run}
+            />
+            <CommandButton
+              id="sources"
+              surface="toolbar"
+              presentation={{ className: 'hidden md:flex', ariaLabel: kit.commands.sources.label }}
               onRun={run}
             />
             <CommandButton
@@ -539,7 +552,7 @@ function Workspace({
           status={projectStatus}
           notice={notice}
           projectInfo={projectInfo}
-          tools={['undo', 'reset', 'summarySettings', 'guide', 'language', 'chooseInterface']}
+          tools={['undo', 'reset', 'summarySettings', 'guide', 'sources', 'language', 'chooseInterface']}
           widgets={{ projectInfo }}
           states={states}
           presentations={{
@@ -670,6 +683,7 @@ function Workspace({
           }}
         />
       )}
+      {about && <SourcesDialog go={go} open={open} close={() => showAbout(false)} />}
       {dialog && <TraceDialog {...actions} dialog={dialog} close={() => open(null)} notify={notify} />}
     </div>
   )

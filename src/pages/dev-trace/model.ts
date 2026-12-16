@@ -143,7 +143,8 @@ export function offers(p: Project, material: Material) {
     .sort((a, b) => Number(b.eligible) - Number(a.eligible) || (b.net ?? 0) - (a.net ?? 0))
 }
 
-function distance(a: Point, b: Point) {
+/** Great-circle distance in kilometres. */
+export function distance(a: Point, b: Point) {
   const rad = Math.PI / 180
   const h =
     Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +

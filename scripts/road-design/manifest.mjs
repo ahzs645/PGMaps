@@ -74,6 +74,8 @@ export const EXTRAS = [
   'scripts/forestry/cost-evidence/',
   'scripts/forestry/cable-equipment/',
   'scripts/road-design/',
+  // The import graph and export machinery every standalone tool shares.
+  'scripts/standalone/',
   // The unit tests' setup (`vitest.config.ts`): no test imports it, so the graph never reaches it.
   'src/lib/testing/reactAct.setup.ts',
   'docs/forestry-road-design.md',

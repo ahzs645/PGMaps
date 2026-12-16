@@ -3,16 +3,7 @@ import { useLanguage } from './language'
 import { colors, materials, type Material, type Batch, type Project, type Stop } from './model'
 
 import type { Facility, MapMode } from './TraceMap'
-export type Section =
-  | 'overview'
-  | 'pickups'
-  | 'routes'
-  | 'evidence'
-  | 'trail'
-  | 'market'
-  | 'report'
-  | 'atlas'
-  | 'sources'
+export type Section = 'overview' | 'pickups' | 'routes' | 'evidence' | 'trail' | 'market' | 'report' | 'atlas'
 export type Scope = 'all' | 'open' | 'done'
 export type SiteFilter = 'all' | 'ecoponto' | 'cooperative'
 export type Dialog =

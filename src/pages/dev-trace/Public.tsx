@@ -1,14 +1,29 @@
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { useState, useRef } from 'react'
-import { Download, FileSpreadsheet, Printer, Upload, ExternalLink } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  FileSpreadsheet,
+  Printer,
+  Recycle,
+  Upload,
+  ExternalLink,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { CopyButton } from '@/components/ui/copy-button'
+import { DialogShell } from '@/components/ui/dialog-shell'
+import { InsetBox, insetBox } from '@/components/ui/inset-box'
+import { StatGroup } from '@/components/ui/stat-group'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { downloadText } from '@/lib/download'
-import { TraceMap } from './TraceMap'
+import { TraceMap, type Facility } from './TraceMap'
 import { WeightComparison } from './WeightComparison'
-import { totals, publicCsv, ledgerCsv, sum, planned } from './model'
+import { totals, publicCsv, ledgerCsv, sum, planned, distance, type Project } from './model'
 import { MaterialLabel, type Actions } from './shared'
 import { useLanguage } from './language'
 
@@ -27,6 +42,134 @@ function Credit() {
         'Campos selecionados da base de 2 dez. 2026, WGS84. Apenas contagens de locais. Operação, tonelagem e participação desconhecidas.',
       )}
     </p>
+  )
+}
+
+const SITE_COLORS = { cooperative: '#7252ca', ecoponto: '#008973' } as const
+
+/** One GeoSampa site: what the catalogue says, where it is, and the sites nearest to it. */
+function AtlasDetail({
+  site,
+  geo,
+  origin,
+  select,
+}: {
+  site: Facility
+  geo: Facility[]
+  origin: Project['cooperative']
+  select: (id: string) => void
+}) {
+  const { t, num } = useLanguage()
+  const km = (value: number) => num(Math.round(value * 10) / 10) + ' km'
+  const nearest = geo
+    .filter((f) => f.id !== site.id)
+    .map((f) => ({ f, d: distance(site, f) }))
+    .sort((a, b) => a.d - b.d)
+  const nearbyCoops = nearest.filter(({ f }) => f.type === 'cooperative')
+  const within = (radius: number) => nearest.filter(({ d }) => d <= radius).length
+  const accepts = site.waste?.split(/,\s*|\s+e\s+/).filter(Boolean) ?? []
+  const coords = `${site.lat.toFixed(5)}, ${site.lng.toFixed(5)}`
+  const osm = `https://www.openstreetmap.org/?mlat=${site.lat}&mlon=${site.lng}#map=17/${site.lat}/${site.lng}`
+  return (
+    <div className="space-y-4 p-4" aria-live="polite">
+      <Button variant="ghost" size="sm" className="-ml-2" onClick={() => select('')}>
+        <ArrowLeft />
+        {t('All results', 'Todos os resultados')}
+      </Button>
+      <div className="space-y-1">
+        <Badge tone={site.type === 'cooperative' ? 'violet' : 'success'} pill size="sm">
+          <i className="size-2 rounded-full" style={{ background: SITE_COLORS[site.type] }} />
+          {site.type === 'cooperative' ? t('Cooperative sorting centre', 'Central de triagem') : 'Ecoponto'}
+        </Badge>
+        <h2 className="text-lg font-semibold leading-tight text-foreground">{site.name}</h2>
+        <p className="text-sm text-muted-foreground">
+          {site.address}
+          {site.district && ' · ' + site.district}
+        </p>
+      </div>
+      <StatGroup
+        variant="tiles"
+        size="sm"
+        columns={3}
+        items={[
+          { label: t('From Horizonte', 'Da Horizonte'), value: km(distance(origin, site)) },
+          { label: t('Sites within 2 km', 'Locais até 2 km'), value: num(within(2)) },
+          {
+            label: t('Nearest cooperative', 'Cooperativa mais próxima'),
+            value: nearbyCoops.length ? km(nearbyCoops[0].d) : '—',
+          },
+        ]}
+      />
+      <InsetBox padding="lg" className="space-y-3 text-sm">
+        {site.hours && (
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Clock className="size-3.5" />
+              {t('Opening hours', 'Horário')}
+            </p>
+            <p className="text-foreground">{site.hours}</p>
+          </div>
+        )}
+        {accepts.length > 0 && (
+          <div>
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Recycle className="size-3.5" />
+              {t('Accepts', 'Recebe')}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {accepts.map((item) => (
+                <Badge key={item} tone="neutral" size="sm">
+                  {item}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+        {site.type === 'cooperative' && (
+          <p className="text-muted-foreground">
+            {t(
+              'The public catalogue lists the site only. Its materials, tonnage and hours are unknown.',
+              'O cadastro público lista apenas o local. Materiais, tonelagem e horário são desconhecidos.',
+            )}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs text-muted-foreground">{coords}</span>
+          <CopyButton
+            text={coords}
+            className="tr-link"
+            aria-label={t('Copy coordinates', 'Copiar coordenadas')}
+            copiedLabel={t('Copied', 'Copiado')}
+            failedLabel={t('Copy failed', 'Falha ao copiar')}
+          >
+            {t('Copy', 'Copiar')}
+          </CopyButton>
+          <a className="tr-link ml-auto" href={osm} target="_blank" rel="noreferrer">
+            OpenStreetMap <ExternalLink size={14} />
+          </a>
+        </div>
+      </InsetBox>
+      <div>
+        <h3 className="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {t('Nearest sites', 'Locais mais próximos')}
+        </h3>
+        <div className={insetBox({ padding: 'none', hoverRows: true }) + ' divide-y'}>
+          {nearest.slice(0, 5).map(({ f, d }) => (
+            <button
+              key={f.id}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
+              onClick={() => select(f.id)}
+            >
+              <i className="size-2 shrink-0 rounded-full" style={{ background: SITE_COLORS[f.type] }} />
+              <span className="min-w-0 flex-1 truncate text-foreground">{f.name}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">{km(d)}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="text-2xs text-muted-foreground">GeoSampa · {site.id}</p>
+    </div>
   )
 }
 
@@ -50,22 +193,11 @@ export function Atlas({ p, geo, site: filter, setSite: setFilter }: Actions) {
   )
   const list = (
     <section ref={listRef} className="tr-card tr-pane tr-catalogue">
-      {active && (
-        <div className="tr-stack tr-pad" aria-live="polite">
-          <h2>{active.name}</h2>
-          <span>{active.address}</span>
-          <p>{active.hours}</p>
-          <p>{active.waste}</p>
-          <small>GeoSampa · {active.id}</small>
-          <button className="tr-link" onClick={() => select('')}>
-            {t('All results', 'Todos os resultados')}
-          </button>
-        </div>
-      )}
+      {active && <AtlasDetail site={active} geo={geo} origin={p.cooperative} select={select} />}
       {!active &&
         matches.map((f) => (
           <button className="tr-item" key={f.id} onClick={() => select(f.id)}>
-            <i style={{ background: f.type === 'cooperative' ? '#7252ca' : '#008973' }} />
+            <i style={{ background: SITE_COLORS[f.type] }} />
             <span>
               <b>{f.name}</b>
               <small>{f.address}</small>
@@ -140,12 +272,13 @@ export function Reports({ p }: Actions) {
             </small>
           </div>
           <div className="tr-inline tr-noprint">
-            <Button variant="outline" onClick={() => window.print()}>
+            <Button variant="outline" size="sm" onClick={() => window.print()}>
               <Printer />
               {t('Print / PDF', 'Imprimir / PDF')}
             </Button>
             <Button
               className="tr-action"
+              size="sm"
               onClick={() => downloadText(publicCsv(p), 'trace-summary-demo.csv', 'text/csv')}
             >
               <Download /> CSV
@@ -221,12 +354,17 @@ export function Reports({ p }: Actions) {
           )}
         </p>
         <div className="tr-inline">
-          <Button variant="outline" onClick={() => downloadText(ledgerCsv(p), 'trace-ledger-demo.csv', 'text/csv')}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => downloadText(ledgerCsv(p), 'trace-ledger-demo.csv', 'text/csv')}
+          >
             <FileSpreadsheet />
             {t('Batch ledger', 'Livro de lotes')} · CSV
           </Button>
           <Button
             variant="outline"
+            size="sm"
             onClick={() => downloadText(JSON.stringify(p, null, 2), 'trace-project-demo.json', 'application/json')}
           >
             <Download />
@@ -238,73 +376,104 @@ export function Reports({ p }: Actions) {
   )
 }
 
-export function Sources({ go, open }: Actions) {
+/** Where Trace's data comes from and what a pilot would test: the header's info button opens it. */
+export function SourcesDialog({ go, open, close }: Pick<Actions, 'go' | 'open'> & { close: () => void }) {
   const { t } = useLanguage()
   return (
-    <div className="tr-stack">
-      <section className="tr-card tr-pad tr-stack">
-        <h2>{t('São Paulo public facilities', 'Equipamentos públicos de São Paulo')}</h2>
-        <p>
-          {t(
-            'The public atlas contains 24 cooperative sites and 128 Ecopontos. No trips are inferred between them.',
-            'O atlas público contém 24 locais de cooperativas e 128 Ecopontos. Não se inferem viagens entre eles.',
-          )}
-        </p>
-        <Credit />
-        <div className="tr-inline">
-          <Button variant="outline" onClick={() => go('atlas')}>
-            {t('Open atlas', 'Abrir atlas')}
-          </Button>
-          <a href="https://geosampa.prefeitura.sp.gov.br/" target="_blank" rel="noreferrer">
-            GeoSampa <ExternalLink size={14} />
-          </a>
-          <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">
-            CARTO
-          </a>
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-            © OpenStreetMap · ODbL
-          </a>
-        </div>
-      </section>
-      <section className="tr-card tr-pad tr-stack">
-        <h2>{t('Cooperative and manifest data', 'Dados da cooperativa e manifestos')}</h2>
-        <p>
-          {t(
-            'Horizonte, collector roles, stops, offers, receipts and manifests are fictional. Import a Trace-format CSV to see how one movement can appear in a state system (SIGOR) and the federal system (SINIR). No government connection or filing takes place.',
-            'Horizonte, perfis de coleta, locais de retirada, ofertas, comprovantes e manifestos são fictícios. Importe um CSV no formato Trace para ver um transporte registrado no sistema estadual (SIGOR) e no federal (SINIR). Não há conexão nem envio ao governo.',
-          )}
-        </p>
-        <div className="tr-inline">
-          <Button
-            variant="outline"
-            onClick={() => {
-              go('evidence')
-              open({ kind: 'import' })
-            }}
-          >
-            <Upload />
-            {t('Try an import', 'Testar importação')}
-          </Button>
-          <a href="https://sinir.gov.br/sistemas/mtr/" target="_blank" rel="noreferrer">
-            SINIR · MTR <ExternalLink size={14} />
-          </a>
-        </div>
-      </section>
-      <section className="tr-card tr-pad tr-stack">
-        <h2>{t('A proposed pilot with DDC North', 'Uma proposta de piloto com a DDC North')}</h2>
-        <p>
-          {t(
-            'The cooperative chooses what to record and share. Local partners validate terminology, workflows and document rules. DDC North can map an authorized export, test duplicate handling and build a reporting view for the municipality.',
-            'A cooperativa escolhe o que registrar e compartilhar. Parceiros locais validam a linguagem, os processos e as regras documentais. A DDC North pode mapear dados autorizados, testar duplicidades e criar relatórios para o município.',
-          )}
-        </p>
-        <p>
-          {t(
-            'Start with one cooperative and one material. Compare time spent entering data, missing receipts and net offers per kilogram before expanding.',
-            'Começar com uma cooperativa e um material. Comparar o tempo de registro, os comprovantes ausentes e as ofertas líquidas por quilo antes de ampliar.',
-          )}
-        </p>
-      </section>
-    </div>
+    <DialogShell
+      size="md"
+      className="tr-theme tr-modal"
+      title={t('About the data', 'Sobre os dados')}
+      eyebrow={t('Trace · Data sources', 'Trace · Fontes')}
+      closeLabel={t('Close', 'Fechar')}
+      onClose={close}
+    >
+      <div className="tr-stack">
+        <section className="tr-card tr-pad tr-stack">
+          <h2>{t('São Paulo public facilities', 'Equipamentos públicos de São Paulo')}</h2>
+          <p>
+            {t(
+              'The public atlas contains 24 cooperative sites and 128 Ecopontos. No trips are inferred between them.',
+              'O atlas público contém 24 locais de cooperativas e 128 Ecopontos. Não se inferem viagens entre eles.',
+            )}
+          </p>
+          <Credit />
+          <div className="tr-inline">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                close()
+                go('atlas')
+              }}
+            >
+              {t('Open atlas', 'Abrir atlas')}
+            </Button>
+            <a href="https://geosampa.prefeitura.sp.gov.br/" target="_blank" rel="noreferrer">
+              GeoSampa <ExternalLink size={14} />
+            </a>
+            <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">
+              CARTO
+            </a>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              © OpenStreetMap · ODbL
+            </a>
+          </div>
+        </section>
+        <section className="tr-card tr-pad tr-stack">
+          <h2>{t('Cooperative and manifest data', 'Dados da cooperativa e manifestos')}</h2>
+          <p>
+            {t(
+              'Horizonte, collector roles, stops, offers, receipts and manifests are fictional. Import a Trace-format CSV to see how one movement can appear in a state system (SIGOR) and the federal system (SINIR). No government connection or filing takes place.',
+              'Horizonte, perfis de coleta, locais de retirada, ofertas, comprovantes e manifestos são fictícios. Importe um CSV no formato Trace para ver um transporte registrado no sistema estadual (SIGOR) e no federal (SINIR). Não há conexão nem envio ao governo.',
+            )}
+          </p>
+          <div className="tr-inline">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                close()
+                go('evidence')
+                open({ kind: 'import' })
+              }}
+            >
+              <Upload />
+              {t('Try an import', 'Testar importação')}
+            </Button>
+            <a href="https://sinir.gov.br/sistemas/mtr/" target="_blank" rel="noreferrer">
+              SINIR · MTR <ExternalLink size={14} />
+            </a>
+          </div>
+        </section>
+        <section className="tr-card tr-pad tr-stack">
+          <h2>{t('Porto Alegre loads', 'Lotes de Porto Alegre')}</h2>
+          <p>
+            {t(
+              'Saved OSRM driving routes, including a proxy for the handcart. Replay illustrates the planned path, with no GPS tracking. Diesel per 100 km is assumed at 14 L for small and 32 L for large trucks and 0 L for the handcart, at 2.68 kg CO₂/L: illustrative factors for transport only.',
+              'Rotas viárias do OSRM, inclusive uma aproximação para o carrinho. A reprodução ilustra o trajeto previsto, sem rastreamento por GPS. Consumo de 14 L/100 km para caminhões pequenos, 32 L para grandes e 0 L para o carrinho, a 2,68 kg CO₂/L: fatores ilustrativos apenas para transporte.',
+            )}{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              © OpenStreetMap · ODbL
+            </a>
+          </p>
+        </section>
+        <section className="tr-card tr-pad tr-stack">
+          <h2>{t('A proposed pilot with DDC North', 'Uma proposta de piloto com a DDC North')}</h2>
+          <p>
+            {t(
+              'The cooperative chooses what to record and share. Local partners validate terminology, workflows and document rules. DDC North can map an authorized export, test duplicate handling and build a reporting view for the municipality.',
+              'A cooperativa escolhe o que registrar e compartilhar. Parceiros locais validam a linguagem, os processos e as regras documentais. A DDC North pode mapear dados autorizados, testar duplicidades e criar relatórios para o município.',
+            )}
+          </p>
+          <p>
+            {t(
+              'Start with one cooperative and one material. Compare time spent entering data, missing receipts and net offers per kilogram before expanding.',
+              'Começar com uma cooperativa e um material. Comparar o tempo de registro, os comprovantes ausentes e as ofertas líquidas por quilo antes de ampliar.',
+            )}
+          </p>
+        </section>
+      </div>
+    </DialogShell>
   )
 }

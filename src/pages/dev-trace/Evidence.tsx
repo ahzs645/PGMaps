@@ -5,7 +5,11 @@ import { useState, type FormEvent } from 'react'
 import { ChevronRight, Upload, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
-import { FormField } from '@/components/ui/form-field'
+import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
+import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { InsetBox } from '@/components/ui/inset-box'
+import { StatGroup } from '@/components/ui/stat-group'
+import { cn } from '@/lib/utils'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { downloadText } from '@/lib/download'
 import { useLanguage } from './language'
@@ -27,7 +31,7 @@ export function Evidence({ p, open, scope, setScope }: Actions) {
   const { t, weight, num, date } = useLanguage()
   const rows = p.batches.filter((b) => scope === 'all' || review(b) === (scope === 'open'))
   return (
-    <section className="tr-card">
+    <section className="tr-card tr-fill">
       <div className="tr-heading">
         <h2>
           {t('Manifest register', 'Registro de manifestos')} · {rows.length}
@@ -43,7 +47,7 @@ export function Evidence({ p, open, scope, setScope }: Actions) {
               { value: 'done', label: t('Reviewed', 'Conferidos') },
             ]}
           />
-          <Button variant="outline" onClick={() => open({ kind: 'import' })}>
+          <Button variant="outline" size="sm" onClick={() => open({ kind: 'import' })}>
             <Upload />
             {t('Import CSV', 'Importar CSV')}
           </Button>
@@ -94,15 +98,7 @@ export function Evidence({ p, open, scope, setScope }: Actions) {
                     {weight(delta)}
                   </td>
                   <td>
-                    <span className={'tr-badge ' + (review(b) ? 'warn' : '')}>
-                      {!documented(b)
-                        ? t('Incomplete', 'Incompleto')
-                        : review(b)
-                          ? t('Check weight', 'Ver peso')
-                          : delta
-                            ? t('Reviewed', 'Conferido')
-                            : t('Matched', 'Confere')}
-                    </span>
+                    <StatusBadge batch={b} />
                   </td>
                   <td>
                     <ChevronRight size={16} />
@@ -115,6 +111,27 @@ export function Evidence({ p, open, scope, setScope }: Actions) {
       </TableFrame>
       {!rows.length && <p className="tr-pad">{t('No records in this view.', 'Nenhum registro nesta lista.')}</p>}
     </section>
+  )
+}
+
+const LABEL_CLASS = 'font-medium text-foreground'
+const SECTION_CLASS = 'mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground'
+
+/** Where a record stands: incomplete, a weight to check, reviewed or matched. */
+export function StatusBadge({ batch }: { batch: Batch }) {
+  const { t } = useLanguage()
+  const delta = difference(batch)
+  const [tone, label]: [BadgeTone, string] = !documented(batch)
+    ? ['neutral', t('Incomplete', 'Incompleto')]
+    : review(batch)
+      ? ['warning', t('Check weight', 'Ver peso')]
+      : delta
+        ? ['info', t('Reviewed', 'Conferido')]
+        : ['success', t('Matched', 'Confere')]
+  return (
+    <Badge tone={tone} size="sm" pill>
+      {label}
+    </Badge>
   )
 }
 
@@ -135,10 +152,31 @@ export function TraceDialog({ dialog, initial, p, update, close, choose, go, not
   const locations = [...initial.stops].sort((a, b) => a.neighborhood.localeCompare(b.neighborhood, 'pt-BR'))
   const [place, setPlace] = useState(locations[0].id)
   const [text, setText] = useState(manifestExample)
+  const [receipt, setReceipt] = useState(batch?.receiptRef ?? '')
+  const [notes, setNotes] = useState(batch?.notes ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const reading = parseWeight(received)
   const amount = batch ? kg(batch.declared) : parseWeight(declared)
+  const delta = reading !== null && amount !== null ? reading - amount : null
+  // The record as it would be saved, so the status badge follows the form.
+  const draft: Batch | null =
+    stop || batch
+      ? {
+          id: batch?.id ?? 'draft',
+          material,
+          stopId: stop?.id ?? batch?.stopId ?? null,
+          source: stop?.name ?? batch!.source,
+          date: batch?.date ?? p.date,
+          declared: batch?.declared ?? { unit: 'kg', value: amount ?? 0 },
+          manifest: batch?.manifest ?? '',
+          systems: batch?.systems ?? ['TRACE'],
+          received: reading === null ? null : { unit: 'kg', value: reading },
+          receiptRef: receipt.trim() || null,
+          cdf: batch?.cdf ?? null,
+          notes,
+        }
+      : null
   const title = {
     new: t('New pickup', 'Nova coleta'),
     pickup: t('Record a weigh-in', 'Registrar pesagem'),
@@ -313,78 +351,142 @@ export function TraceDialog({ dialog, initial, p, update, close, choose, go, not
         )}
         {(stop || batch) && (
           <>
-            <div className="tr-summary">
-              <b>{stop?.name ?? batch?.source}</b>
-              <MaterialLabel value={material} />
-              <span>
-                {stop ? stop.neighborhood : batch?.manifest} · {date(batch?.date ?? p.date)}
-              </span>
-            </div>
-            {stop ? (
-              <FormField
-                label={t('Declared weight (kg)', 'Peso declarado (kg)')}
-                description={t(
-                  'Confirm the estimate for this local record. No MTR will be issued.',
-                  'Confirme a estimativa para o registro local. Nenhum MTR será emitido.',
+            <InsetBox padding="lg" className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground">{stop?.name ?? batch?.source}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                    <MaterialLabel value={material} />
+                    <span aria-hidden="true">·</span>
+                    <span>{stop ? stop.neighborhood : batch?.manifest}</span>
+                    {batch && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{batch.systems.map((name) => (name === 'TRACE' ? 'Trace' : name)).join(' + ')}</span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span>{date(batch?.date ?? p.date)}</span>
+                  </p>
+                </div>
+                {draft && <StatusBadge batch={draft} />}
+              </div>
+              <StatGroup
+                variant="tiles"
+                size="sm"
+                columns={3}
+                aria-label={t('Weights', 'Pesos')}
+                items={[
+                  { label: t('Declared', 'Declarado'), value: weight(amount) },
+                  { label: t('Received', 'Recebido'), value: weight(reading) },
+                  {
+                    label: t('Difference', 'Diferença'),
+                    value: delta === null ? '—' : (delta > 0 ? '+' : '') + weight(delta),
+                    tone: delta === null ? 'muted' : delta === 0 ? 'success' : 'warning',
+                  },
+                ]}
+              />
+            </InsetBox>
+            <fieldset className="space-y-3">
+              <legend className={SECTION_CLASS}>{t('Scale reading', 'Pesagem')}</legend>
+              <div className={cn('grid gap-3', stop && 'workspace-sm:grid-cols-2')}>
+                {stop && (
+                  <FormField
+                    label={t('Declared weight (kg)', 'Peso declarado (kg)')}
+                    labelClassName={LABEL_CLASS}
+                    description={t(
+                      'Confirm the estimate. No MTR will be issued.',
+                      'Confirme a estimativa. Nenhum MTR será emitido.',
+                    )}
+                  >
+                    <input
+                      className={FORM_INPUT_CLASS}
+                      required
+                      value={declared}
+                      inputMode="decimal"
+                      onChange={(e) => setDeclared(e.target.value)}
+                    />
+                  </FormField>
                 )}
+                <FormField
+                  label={t('Received weight (kg)', 'Peso recebido (kg)')}
+                  labelClassName={LABEL_CLASS}
+                  description={t(
+                    'Zero is a measurement. Blank stays unknown.',
+                    'Zero é uma medida. Em branco fica desconhecido.',
+                  )}
+                >
+                  <div className="flex max-w-md gap-2">
+                    <input
+                      required={!!stop}
+                      inputMode="decimal"
+                      className={FORM_INPUT_CLASS}
+                      placeholder="kg"
+                      value={received}
+                      autoFocus
+                      onChange={(e) => setReceived(e.target.value)}
+                    />
+                    {amount !== null && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-auto shrink-0 self-stretch"
+                        onClick={() => setReceived(String(amount))}
+                      >
+                        {t('Same as declared', 'Igual ao declarado')}
+                      </Button>
+                    )}
+                  </div>
+                </FormField>
+              </div>
+            </fieldset>
+            <fieldset className="space-y-3">
+              <legend className={SECTION_CLASS}>{t('Documents', 'Documentos')}</legend>
+              <div className="grid gap-3 workspace-sm:grid-cols-2">
+                <FormField label={t('Receipt reference', 'Nº do comprovante')} labelClassName={LABEL_CLASS}>
+                  <input
+                    name="receipt"
+                    maxLength={80}
+                    className={FORM_INPUT_CLASS}
+                    placeholder="DEMO-R-012"
+                    value={receipt}
+                    onChange={(e) => setReceipt(e.target.value)}
+                  />
+                </FormField>
+                <FormField
+                  label={t('Destination certificate (CDF)', 'Certificado de destinação (CDF)')}
+                  labelClassName={LABEL_CLASS}
+                  hint={t('If applicable', 'Se aplicável')}
+                >
+                  <input name="cdf" maxLength={80} className={FORM_INPUT_CLASS} defaultValue={batch?.cdf ?? ''} />
+                </FormField>
+              </div>
+            </fieldset>
+            <fieldset className="space-y-3">
+              <legend className={SECTION_CLASS}>{t('Review', 'Conferência')}</legend>
+              <FormField
+                label={t('Review note', 'Nota de conferência')}
+                labelClassName={LABEL_CLASS}
+                description={
+                  delta
+                    ? t(
+                        'The weights differ. Explain the review to close the alert. Both weights stay visible.',
+                        'Os pesos divergem. Registre a análise para encerrar o alerta. Os dois pesos ficam visíveis.',
+                      )
+                    : t('Optional when the weights match.', 'Opcional quando os pesos conferem.')
+                }
               >
-                <input
-                  className="tr-input"
-                  required
-                  value={declared}
-                  inputMode="decimal"
-                  onChange={(e) => setDeclared(e.target.value)}
+                <textarea
+                  name="notes"
+                  rows={2}
+                  className={cn(FORM_INPUT_CLASS, 'resize-y')}
+                  maxLength={300}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
                 />
               </FormField>
-            ) : (
-              <p>
-                {t('Declared', 'Declarado')} · <strong>{weight(amount)}</strong> ·{' '}
-                {batch?.systems.map((name) => (name === 'TRACE' ? 'Trace' : name)).join(' + ')}
-              </p>
-            )}
-            <FormField
-              label={t('Received weight (kg)', 'Peso recebido (kg)')}
-              description={
-                reading !== null && amount !== null
-                  ? t('Difference', 'Diferença') + ' · ' + weight(reading - amount)
-                  : t('Enter the scale reading. Zero is a measurement.', 'Informe a pesagem. Zero é uma medida.')
-              }
-            >
-              <input
-                required={!!stop}
-                inputMode="decimal"
-                className="tr-input"
-                placeholder="kg"
-                value={received}
-                onChange={(e) => setReceived(e.target.value)}
-              />
-            </FormField>
-            <FormField label={t('Receipt reference', 'Nº do comprovante')}>
-              <input
-                name="receipt"
-                maxLength={80}
-                className="tr-input"
-                placeholder="DEMO-R-012"
-                defaultValue={batch?.receiptRef ?? ''}
-              />
-            </FormField>
-            <FormField
-              label={t(
-                'Final destination certificate (CDF), if applicable',
-                'Certificado de Destinação Final (CDF), se aplicável',
-              )}
-            >
-              <input name="cdf" maxLength={80} className="tr-input" defaultValue={batch?.cdf ?? ''} />
-            </FormField>
-            <FormField
-              label={t('Review note', 'Nota de conferência')}
-              description={t(
-                'For a weight difference, explain the review to close the alert. Both weights stay visible.',
-                'Em caso de divergência, registre a análise para encerrar o alerta. Os dois pesos ficam visíveis.',
-              )}
-            >
-              <input name="notes" className="tr-input" maxLength={300} defaultValue={batch?.notes} />
-            </FormField>
+            </fieldset>
           </>
         )}
         {dialog.kind === 'import' && (

@@ -1,0 +1,79 @@
+name: Trace standalone
+
+# Builds Trace as a site of its own (`npm run trace:build`) and, when a repository is named, exports
+# it there (`npm run trace:export`). By hand only: Actions → Trace standalone → Run workflow. Where the
+# site is deployed comes from the inputs and standalone/trace/.env, never this file.
+# Guide: docs/trace.md#standalone-build-and-export.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Path the site is served from: "/" at a domain root, "/trace/" under a subpath'
+        default: '/'
+      export_repository:
+        description: 'Repository to export to (owner/name), such as ddcnorth/trace; empty builds only. Needs the TRACE_EXPORT_TOKEN secret.'
+        default: ''
+      export_branch:
+        description: 'Branch of that repository to commit to'
+        default: 'main'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-standalone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pgmaps
+      # Only what Trace builds against; no scraper data.
+      - run: git submodule update --init packages/geo-toolkit vendor/brandkit
+        working-directory: pgmaps
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: 'pgmaps/.nvmrc'
+          cache: npm
+          cache-dependency-path: pgmaps/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: pgmaps
+      - run: npm run toolkit:build
+        working-directory: pgmaps
+      - run: npm run trace:check-boundary
+        working-directory: pgmaps
+      - name: Build
+        run: npm run trace:build
+        working-directory: pgmaps
+        env:
+          TRACE_BASE: ${{ inputs.base }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trace-standalone
+          path: pgmaps/standalone/trace/dist
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Clone the export repository
+        if: inputs.export_repository != ''
+        env:
+          TOKEN: ${{ secrets.TRACE_EXPORT_TOKEN }}
+          REPOSITORY: ${{ inputs.export_repository }}
+          BRANCH: ${{ inputs.export_branch }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "Add a TRACE_EXPORT_TOKEN secret that can push to $REPOSITORY."; exit 1; fi
+          git clone "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" target
+          cd target
+          # A new branch starts empty, not from the repository's default branch.
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then git checkout "$BRANCH"
+          else git checkout --orphan "$BRANCH" && git rm -rf --quiet --ignore-unmatch .; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Export
+        if: inputs.export_repository != ''
+        run: node scripts/trace/export.mjs --out ../target --commit --push origin --branch "${{ inputs.export_branch }}"
+        working-directory: pgmaps

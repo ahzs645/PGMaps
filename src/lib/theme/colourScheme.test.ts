@@ -1,15 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { INTERFACE_PAINT_STORAGE_KEY, interfaceThemeVariables, themePresets } from '@/lib/interfaceTheme'
 import { COLOUR_SCHEME_STORAGE_KEY, applyColourScheme, parseColourScheme, resolveColourScheme } from './colourScheme'
 
 // Each entry page sets the scheme before the first paint with a script of its own. It must read the
 // same key and settle every stored value as the provider does, or a reload paints one scheme and
-// then switches to the other.
+// then switches to the other. A repository exported from PGMaps holds only its own page.
 const ENTRIES = [
   { page: 'index.html', key: COLOUR_SCHEME_STORAGE_KEY },
   { page: 'standalone/forestry-road-design/index.html', key: 'forestry-road-design-theme' },
-]
+  { page: 'standalone/trace/index.html', key: 'trace-theme' },
+].filter(({ page }) => existsSync(page))
 
 function bootScript(page: string) {
   const html = readFileSync(page, 'utf8')
@@ -78,14 +79,15 @@ describe('the boot script and the provider', () => {
     })
 
     it(`${page}: a key from another entry is not read`, () => {
-      const other = ENTRIES.find((entry) => entry.key !== key)!.key
+      // Another entry's key, or PGMaps' own where this repository holds one page.
+      const other = ENTRIES.find((entry) => entry.key !== key)?.key ?? COLOUR_SCHEME_STORAGE_KEY
       const booted = runBoot(script, { [other]: 'dark' }, false)
       expect([...booted.classes]).toEqual(['light'])
     })
   }
 
   it('a refused storage leaves the page as it is', () => {
-    const run = new Function('localStorage', 'matchMedia', 'document', bootScript('index.html')) as (
+    const run = new Function('localStorage', 'matchMedia', 'document', bootScript(ENTRIES[0].page)) as (
       ...args: unknown[]
     ) => void
     const root = fakeRoot([])

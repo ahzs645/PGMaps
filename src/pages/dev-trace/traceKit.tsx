@@ -5,7 +5,7 @@ import {
   ChartColumn,
   CirclePlay,
   ClipboardList,
-  Database,
+  Info,
   Download,
   FileDown,
   FilePlus2,
@@ -60,7 +60,6 @@ export function traceKit({ t, material }: ReturnType<typeof useLanguage>) {
     market: t('Market', 'Mercado'),
     report: t('Reports', 'Relatórios'),
     atlas: t('Public atlas', 'Atlas público'),
-    sources: t('Data sources', 'Fontes'),
   }
   const commands = {
     newPickup: { icon: FilePlus2, label: t('New pickup', 'Nova coleta') },
@@ -79,7 +78,11 @@ export function traceKit({ t, material }: ReturnType<typeof useLanguage>) {
     market: { icon: Store, label: t('Compare offers', 'Comparar ofertas') },
     report: { icon: ChartColumn, label: t('View summary', 'Ver resumo') },
     atlas: { icon: MapPinned, label: t('Open atlas', 'Abrir atlas') },
-    sources: { icon: Database, label: t('Data sources', 'Fontes de dados') },
+    sources: {
+      icon: Info,
+      label: t('About the data', 'Sobre os dados'),
+      description: t('Data sources, licences and a proposed pilot.', 'Fontes, licenças e uma proposta de piloto.'),
+    },
     flows: { icon: ArrowLeftRight, label: t('Material flows', 'Fluxos') },
     points: { icon: MapPin, label: t('Pickup points', 'Pontos de coleta') },
     vehicles: { icon: Truck, label: t('Vehicle routes', 'Rotas dos veículos') },
@@ -113,7 +116,13 @@ export function traceKit({ t, material }: ReturnType<typeof useLanguage>) {
     commands,
     widgetLabels: { projectInfo: t('Cooperative', 'Cooperativa') },
     brand: { compact: <TraceLockup compact />, full: <TraceLockup /> },
-    headerGroups: { chooseInterface: 'workspace', guide: 'start', language: 'workspace', reset: 'edit' },
+    headerGroups: {
+      chooseInterface: 'workspace',
+      guide: 'start',
+      sources: 'start',
+      language: 'workspace',
+      reset: 'edit',
+    },
     phoneHeaderTools: ['guide', 'language', 'chooseInterface'],
   } satisfies WorkspaceKit
   type Command = keyof typeof commands
@@ -186,7 +195,6 @@ export function traceKit({ t, material }: ReturnType<typeof useLanguage>) {
       group(t('GeoSampa', 'GeoSampa'), ['sources', 'report']),
       demo,
     ],
-    sources: [group(t('Pilot', 'Piloto'), ['atlas', 'import', 'report'], 'atlas'), project, demo],
   } satisfies Record<Section, ReturnType<typeof group>[]>
   const sections = Object.keys(tabs) as Section[]
   const frame = {

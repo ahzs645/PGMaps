@@ -4,7 +4,7 @@ The PGMaps Dev Library links to `/dev/trace` and the Portuguese walkthrough at `
 
 ## Workspace
 
-Trace uses the shared PGMaps workspace components from the road designer in build `87221cc8`. In Ribbon, the nine tabs run across the top. Use **Alt+Q** to find a command, drag a tab to reorder it, or use the chevron to collapse the tools. The summary on the left is resizable. Summary settings can move the measurements above the map or hide them. Select a material to filter the map and schedule. The schedule also lists records for review.
+Trace uses the shared PGMaps workspace components from the road designer in build `87221cc8`. In Ribbon, the eight tabs run across the top. The **About the data** button (ⓘ) beside the language switch opens the data sources, licences, the Porto Alegre route assumptions and the pilot proposal; the guided demo's last step opens it too. Use **Alt+Q** to find a command, drag a tab to reorder it, or use the chevron to collapse the tools. The summary on the left is resizable. Summary settings can move the measurements above the map or hide them. Select a material to filter the map and schedule. The schedule also lists records for review.
 
 Choose **Ribbon → Side guide** or **Faixa de opções → Painel lateral** to put the steps down the left with their main actions. The browser remembers the chosen layout. A link with `?interface=ribbon` or `?interface=guide` overrides that preference. Phones show one overview panel at a time. Use **Map**, **Materials** and **Records** to switch panels.
 
@@ -24,9 +24,9 @@ The material chart uses GeoToolkit’s `renderDonutSvg` through `src/components/
 2. Click a material on the overview. The map connects the matching pickups to the cooperative. Switch to Routes to show the order of stops. Compare list order and shorter tours, then reduce capacity to surface unassigned pickups.
 3. Choose **Claim · Bridge Repair Studio**, then **Weigh in**. Enter 120 kg as received and DEMO-R-012 as the receipt. This example represents an independent collector. Claiming reserves a ticket in this browser. Release opens it again. The Plan checkbox independently controls route inclusion. Saving the weight closes the ticket, removes the stop from the plan and creates one local batch.
 4. Inspect the earlier Mosaic Market batch. Its 0.5 t declaration and 480 kg receipt remain distinct. A note can document a review without changing the measurements. Try the sample manifest CSV. From a fresh project it adds one batch and identifies two duplicate rows.
-5. Show the metal offer. R$ 4.20/kg times 120 kg gives R$ 504. Delivery costs R$ 90, leaving R$ 414 before other costs. The higher price requires 350 kg. Compare a counteroffer of R$ 4.50/kg with R$ 100 delivery for R$ 440 net.
+5. Show the metal offer. Select a buyer row or chip to load its terms into **Test a counteroffer**, then drag the price and delivery sliders. R$ 4.20/kg times 120 kg gives R$ 504. Delivery costs R$ 90, leaving R$ 414 before other costs. The higher price requires 350 kg. Compare a counteroffer of R$ 4.50/kg with R$ 100 delivery for R$ 440 net.
 6. In **Reports**, select plastic. A declaration of 60 kg still needs a reading. The 260 kg declaration with a reading of 245 kg shows a difference of −15 kg. Print the municipal summary or export its CSV. The 1,165 kg measured total includes the new metal reading. Only the cooperative exports contain individual site and document references. Keep them local.
-7. Filter the public atlas to show 24 cooperative locations.
+7. Filter the public atlas to show 24 cooperative locations. Select one to see its distance from Horizonte, the sites within 2 km and its nearest neighbours; select a neighbour to move to it.
 8. In **Follow a load**, play the glass route and select the buyer on the map. Compare the receipt and invoice. Then try cardboard to see the handcart example.
 9. Discuss one material, one participating cooperative, one authorized export and who should see each field.
 
@@ -66,3 +66,18 @@ Illustrative diesel consumption is 14 L/100 km for small trucks and 32 L/100 km 
 Use the PGMaps checkout with its pinned submodules initialized recursively. Run `npm ci`, then `npm run dev` and open `/dev/trace` on the development server. The route ships with the main PGMaps build.
 
 Run `npm run build` for PGMaps, `npm test -- src/pages/dev-trace` for calculations, and `npm run e2e -- tests/e2e/trace.spec.ts` for the English desktop walkthrough, Portuguese phone entry and workspace interactions. The route is in the static host fallback list for direct navigation.
+
+## Standalone build and export
+
+Trace also builds as a site of its own and exports to a repository of its own (DDC North's `trace`), the same way the road designer goes to Access ([standalone build and export](forestry-road-design/standalone-build.md)). The machinery is shared: `scripts/standalone/graph.mjs` walks the imports and `scripts/standalone/export.mjs` writes the snapshot. Trace's part is its manifest.
+
+- **Boundary.** `scripts/trace/manifest.mjs` lists Trace's own code (`src/pages/DevTrace.tsx`, `src/pages/dev-trace/`, `standalone/trace/`), the shared folders it may reach, the `public/` files it loads (`brand`, `interface-previews`, `favicon.svg`) and its submodules (`packages/geo-toolkit`, `vendor/brandkit`). `npm run trace:check-boundary` fails when Trace imports another page or the app shell. `checks.yml` runs it on every pull request.
+- **Build.** `npm run trace:build` builds `standalone/trace/dist/` from `standalone/trace/main.tsx` and `vite.trace.config.ts`, then checks it with `standalone/trace/verify-build.mjs`. `npm run trace:dev` serves it on port 42181. Trace opens at the site's root, and its links keep working: `/?lang=pt&tour=1`, `/?load=glass`.
+- **Export.** `npm run trace:export -- --out ../trace --commit` writes the snapshot into another git working tree, with its own `package.json`, pruned lockfile, configs, `README.md`, `AGENTS.md`, `wrangler.jsonc` and `.github/workflows/build.yml`. `EXPORTED-FROM.json` records the PGMaps commit and every file written. Add `--push origin --branch main` to push. **Trace standalone** (`.github/workflows/trace-standalone.yml`, by hand) does the same from GitHub Actions with a `TRACE_EXPORT_TOKEN` secret. Develop in PGMaps: a change made only in the exported repository is replaced by the next export.
+
+| Variable | Default | What it sets |
+| --- | --- | --- |
+| `TRACE_BASE` | `/` | The path the standalone site is served from |
+| `VITE_TRACE_BACK_URL` | `/dev` in PGMaps, empty standalone | Where the header's back arrow goes: a route, an https URL, or empty for none (`src/pages/dev-trace/deployment.ts`) |
+
+Set them in `standalone/trace/.env`, a git-ignored `.env.production.local` beside it, or the build's environment. Browser storage is per origin, so a standalone site starts from the sample and never sees the project saved on PGMaps.
