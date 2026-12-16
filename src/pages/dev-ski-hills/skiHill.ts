@@ -73,6 +73,7 @@ export const UNRATED_COLOR = '#6b7280'
 export const LIFT_COLOR = '#d81e28'
 export const BOUNDARY_COLOR = '#e8850c'
 export const SLOW_COLOR = '#f2dc3c'
+export const ROUTE_COLOR = '#7c3aed'
 export const AREA_COLORS: Record<AreaKind, string> = { glade: '#8b6fd1', park: '#e0559a', slope: '#64748b' }
 
 export const ratingColor = (rating: Rating | null) => RATINGS.find((r) => r.id === rating)?.color ?? UNRATED_COLOR
@@ -248,9 +249,16 @@ export function pointAlong(line: readonly GroundPoint[], fraction: number): [num
 
 const lngLat = (line: readonly GroundPoint[]) => line.map((p) => [p[0], p[1]])
 
+/** How wide a run is drawn on the snow, in metres: the widths the ride grooms. Glades and ungroomed runs have none. */
+const GROOMED_WIDTH: Record<Rating, number> = { easy: 16, intermediate: 14, advanced: 11, expert: 9 }
+const groomedWidth = (run: SkiRun, rating: Rating | null) =>
+  run.groomed === false || run.gladed ? 0 : GROOMED_WIDTH[rating ?? 'intermediate']
+
+/** `titles` names the runs and lifts that have no name of their own; the map shows those only close up. */
 export function runFeatures(
   hill: SkiHill,
   report: RunReport | null = null,
+  titles: ReadonlyMap<string, string> = new Map(),
 ): GeoJSON.FeatureCollection<GeoJSON.LineString> {
   return {
     type: 'FeatureCollection',
@@ -259,8 +267,10 @@ export function runFeatures(
         type: 'Feature' as const,
         properties: {
           id: run.id,
-          label,
+          label: label || (titles.get(run.id) ?? ''),
+          named: label !== '',
           rating: rating ?? 'none',
+          width: groomedWidth(run, rating),
           closed: state === 'closed',
           slow: run.slow,
         },
@@ -270,14 +280,34 @@ export function runFeatures(
   }
 }
 
-export function liftFeatures(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+export function liftFeatures(
+  hill: SkiHill,
+  titles: ReadonlyMap<string, string> = new Map(),
+): GeoJSON.FeatureCollection<GeoJSON.LineString> {
   return {
     type: 'FeatureCollection',
     features: hill.lifts.map((lift) => ({
       type: 'Feature',
-      properties: { id: lift.id, name: lift.name ?? '' },
+      properties: { id: lift.id, name: lift.name ?? titles.get(lift.id) ?? '', named: lift.name != null },
       geometry: { type: 'LineString', coordinates: lngLat(lift.line) },
     })),
+  }
+}
+
+/** Where each lift is boarded and left. */
+export function stationFeatures(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: 'FeatureCollection',
+    features: hill.lifts.flatMap((lift) =>
+      [true, false].map((boards) => {
+        const [lng, lat] = boards ? lift.line[0] : lift.line[lift.line.length - 1]
+        return {
+          type: 'Feature' as const,
+          properties: { id: lift.id, boards },
+          geometry: { type: 'Point' as const, coordinates: [lng, lat] },
+        }
+      }),
+    ),
   }
 }
 

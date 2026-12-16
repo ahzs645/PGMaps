@@ -1,4 +1,5 @@
 import { hillPlaces, loadHill, SkiRouter, type Hill, type Place, type SkiRoute, type Vec2 } from '@hart-ski-hill'
+import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import type { SkiItem } from './skiHill'
 
 /** The hill's own files: LiDAR ground and trees, and OpenStreetMap lines, roads and houses. */
@@ -14,11 +15,14 @@ function fileUrl(name: string): string {
   return entry[1]
 }
 
-/** The hill the trail map and the ride are made from, joined to the page's list by OpenStreetMap way. */
+/** The hill the route planner and the ride are made from, joined to the page's list by OpenStreetMap way. */
 export interface WinterHill {
   hill: Hill
   places: Place[]
   plan: (from: Vec2, to: Vec2) => SkiRoute | null
+  /** A place on the hill's own plane, in metres, and back. */
+  pointAt: (longitude: number, latitude: number) => Vec2
+  placeOf: (point: Vec2) => GroundPoint
   /** The lines drawn for one entry of the list. */
   drawn: (itemId: string) => string[]
   /** The entry of the list a drawn line belongs to. */
@@ -42,6 +46,11 @@ export function joinWinterHill(hill: Hill, items: readonly SkiItem[]): WinterHil
     hill,
     places: hillPlaces(hill),
     plan: (from, to) => router.findRoute(from, to),
+    pointAt: (longitude, latitude) => hill.projection.toLocal(longitude, latitude),
+    placeOf: ({ x, z }) => {
+      const { lon, lat } = hill.projection.toLngLat(x, z)
+      return [lon, lat, hill.terrain.elevationAt(x, z)]
+    },
     drawn: (itemId) => features.filter((f) => byWay.get(f.osmWayId)?.id === itemId).map((f) => f.id),
     itemOf: (drawnId) => byWay.get(features.find((f) => f.id === drawnId)?.osmWayId ?? 0)?.id ?? null,
   }

@@ -5,6 +5,7 @@ import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { BADGE_PATHS, NO_GO } from './RatingBadge'
+import { WINTER } from './winterStyle'
 import {
   AREA_COLORS,
   areaFeatures,
@@ -22,7 +23,9 @@ import {
   signsAt,
   UNRATED_COLOR,
   ratingColor,
+  ROUTE_COLOR,
   SLOW_COLOR,
+  stationFeatures,
   type Rating,
   type SkiHill,
   type SkiItem,
@@ -32,6 +35,8 @@ import type { RunReport } from './runReport'
 
 /** The lowest of the hill's layers, so imagery can go under all of them. */
 export const SKI_LAYER_ANCHOR = 'ski-areas'
+/** The trees stand on the snow, the glades and the slow zones, and under the coloured lines, which no tree may hide. */
+export const SKI_TREES_BELOW = 'ski-boundary-halo'
 
 const FONT = ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular']
 const BOLD = ['Montserrat SemiBold', 'Open Sans Bold', 'Noto Sans Regular', 'Noto Sans CJK JP Regular']
@@ -44,11 +49,13 @@ const HIT_LAYERS = ['ski-run', 'ski-run-closed', 'ski-lift', 'ski-boundary', 'sk
  */
 const LABEL_ZOOM = 12.7
 const LABEL_TILES = 11
+/** Runs and lifts without a name of their own show their number from this zoom. */
+const NUMBER_ZOOM = 15
 /** How near a line a press has to be: a fingertip, or a mouse. */
 const TOUCH_REACH = 18
 const MOUSE_REACH = 8
 const IMAGE_RATIO = 3
-const AREA_OPACITY = 0.32
+const AREA_OPACITY = 0.2
 const SLOW_OPACITY = 0.7
 /** Dark enough to read on the areas' own fill. */
 const AREA_NAME_COLOR = '#4b3596'
@@ -69,8 +76,10 @@ const ratingPaint: Expression = [
 ]
 const width = (far: number, near: number): Expression => ['interpolate', ['linear'], ['zoom'], 12, far, 16, near]
 const CLOSED: maplibregl.ExpressionFilterSpecification = ['==', ['get', 'closed'], true]
-/** Nearly the same at every zoom: a dash is so many line widths long, so a line that grew would stretch it. */
-const RUN_WIDTH = [1.9, 2.6] as const
+/** A closed run's is nearly the same at every zoom: a dash is so many line widths long, so a line that grew would stretch it. */
+const CLOSED_WIDTH = [1.9, 2.6] as const
+const OPEN_WIDTH: Expression = ['interpolate', ['linear'], ['zoom'], 12, 1.9, 14, 2.6, 16, 4.4, 18, 7]
+const named = (from: number): Filter => ['any', ['get', 'named'], ['>=', ['zoom'], from]] as Filter
 const isOne = (ids: readonly string[]): Filter => ['in', ['get', 'id'], ['literal', [...ids]]]
 
 /** A sign waits for its zoom unseen rather than by a layer's `minzoom`, as the run names do. */
@@ -164,7 +173,63 @@ const boundaryPlate = (sign: BoundarySign) =>
     }
   })
 
-function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null, sign: BoundarySign) {
+/** Down the run, white on its line. Drawn pointing along the line, which runs downhill. */
+const arrow = () =>
+  drawing(12, 12, (ctx) => {
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 2
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(4.2, 2.8)
+    ctx.lineTo(7.8, 6)
+    ctx.lineTo(4.2, 9.2)
+    ctx.stroke()
+  })
+
+/** A tower's crossbar over the cable: nothing else on the map is drawn that way. */
+const liftBar = () =>
+  drawing(6, 16, (ctx) => {
+    ctx.lineCap = 'round'
+    for (const [color, width] of [
+      ['#fff', 4.6],
+      [LIFT_COLOR, 2.2],
+    ] as const) {
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(3, 3)
+      ctx.lineTo(3, 13)
+      ctx.stroke()
+    }
+  })
+
+/** Filled where you get on, open where you get off. */
+const station = (boards: boolean) =>
+  drawing(14, 14, (ctx) => {
+    ctx.fillStyle = boards ? LIFT_COLOR : '#fff'
+    ctx.strokeStyle = boards ? '#fff' : LIFT_COLOR
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(2, 2, 10, 10, 2)
+    ctx.fill()
+    ctx.stroke()
+  })
+
+/** A width in metres on the ground, read from each feature, as pixels at any zoom. */
+function groundWidth(latitude: number, more: number): Expression {
+  const perMetre = 512 / (40_075_016.7 * Math.cos((latitude * Math.PI) / 180))
+  const at = (zoom: number): Expression => ['+', more, ['*', ['get', 'width'], perMetre * 2 ** zoom]]
+  return ['interpolate', ['exponential', 2], ['zoom'], 10, at(10), 20, at(20)]
+}
+
+function addLayers(
+  map: maplibregl.Map,
+  hill: SkiHill,
+  titles: ReadonlyMap<string, string>,
+  report: RunReport | null,
+  sign: BoundarySign,
+) {
   const keep = (id: string, draw: () => ImageData | null) => {
     const image = map.hasImage(id) ? null : draw()
     if (image) addSymbolImage(map, { id, image, pixelRatio: IMAGE_RATIO })
@@ -174,6 +239,10 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
     keep(`ski-closed-${rating}`, () => noGoBadge(rating))
   }
   keep(`ski-boundary-${sign}`, () => boundaryPlate(sign))
+  keep('ski-arrow', arrow)
+  keep('ski-lift-bar', liftBar)
+  keep('ski-station-on', () => station(true))
+  keep('ski-station-off', () => station(false))
   // Written exactly as the basemap writes it, so MapLibre prints it once.
   const credit = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   const source = (id: string, data: GeoJSON.GeoJSON, attribution?: string) =>
@@ -181,8 +250,11 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
   source('ski-areas', areaFeatures(hill))
   source('ski-boundary', boundaryFeature(hill))
   source('ski-boundary-signs', boundarySigns(hill))
-  source('ski-runs', runFeatures(hill, report), credit)
-  source('ski-lifts', liftFeatures(hill))
+  source('ski-runs', runFeatures(hill, report, titles), credit)
+  source('ski-lifts', liftFeatures(hill, titles))
+  source('ski-stations', stationFeatures(hill))
+  source('ski-route', NOTHING)
+  source('ski-route-ends', NOTHING)
   source('ski-ends', NOTHING)
   source('ski-cursor', NOTHING)
 
@@ -196,6 +268,7 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
     AREA_COLORS.park,
     AREA_COLORS.slope,
   ]
+  const latitude = hill.boundary[0][1]
   const layers: maplibregl.LayerSpecification[] = [
     {
       id: 'ski-areas',
@@ -210,19 +283,22 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       layout: round,
       paint: { 'line-color': areaPaint, 'line-width': 1.2, 'line-opacity': 0.7 },
     },
+    // The groomed snow under the runs, as wide as it is on the ground. One shape, so crossings stay even.
     {
-      id: 'ski-boundary-halo',
+      id: 'ski-groomed-edge',
       type: 'line',
-      source: 'ski-boundary',
+      source: 'ski-runs',
+      filter: ['>', ['get', 'width'], 0],
       layout: round,
-      paint: { 'line-color': BOUNDARY_COLOR, 'line-width': 12, 'line-opacity': 0 },
+      paint: { 'line-color': WINTER.groomedEdge, 'line-width': groundWidth(latitude, 1.6), 'line-opacity': 0.8 },
     },
     {
-      id: 'ski-boundary',
+      id: 'ski-groomed',
       type: 'line',
-      source: 'ski-boundary',
-      layout: { 'line-join': 'round' },
-      paint: { 'line-color': BOUNDARY_COLOR, 'line-width': width(2.8, 3.6), 'line-dasharray': [2.6, 1.5] },
+      source: 'ski-runs',
+      filter: ['>', ['get', 'width'], 0],
+      layout: round,
+      paint: { 'line-color': WINTER.groomed, 'line-width': groundWidth(latitude, 0) },
     },
     {
       // About as wide as the groomed run, so it widens with the ground and not with the line.
@@ -236,6 +312,20 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
         'line-width': ['interpolate', ['exponential', 1.7], ['zoom'], 12, 7, 17, 60],
         'line-opacity': SLOW_OPACITY,
       },
+    },
+    {
+      id: 'ski-boundary-halo',
+      type: 'line',
+      source: 'ski-boundary',
+      layout: round,
+      paint: { 'line-color': BOUNDARY_COLOR, 'line-width': 12, 'line-opacity': 0 },
+    },
+    {
+      id: 'ski-boundary',
+      type: 'line',
+      source: 'ski-boundary',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': BOUNDARY_COLOR, 'line-width': width(2.8, 3.6), 'line-dasharray': [2.6, 1.5] },
     },
     {
       id: 'ski-served',
@@ -258,7 +348,11 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       type: 'line',
       source: 'ski-runs',
       layout: round,
-      paint: { 'line-color': '#fff', 'line-width': width(3.6, 5.4), 'line-opacity': 0.9 },
+      paint: {
+        'line-color': '#fff',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3.6, 16, 7, 18, 10],
+        'line-opacity': 0.9,
+      },
     },
     {
       id: 'ski-run',
@@ -266,7 +360,7 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       source: 'ski-runs',
       filter: ['!', CLOSED],
       layout: round,
-      paint: { 'line-color': ratingPaint, 'line-width': width(...RUN_WIDTH) },
+      paint: { 'line-color': ratingPaint, 'line-width': OPEN_WIDTH },
     },
     {
       id: 'ski-run-closed',
@@ -274,7 +368,7 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       source: 'ski-runs',
       filter: CLOSED,
       layout: { 'line-join': 'round' },
-      paint: { 'line-color': ratingPaint, 'line-width': width(...RUN_WIDTH), 'line-dasharray': [4, 2] },
+      paint: { 'line-color': ratingPaint, 'line-width': width(...CLOSED_WIDTH), 'line-dasharray': [4, 2] },
     },
     {
       id: 'ski-lift-halo',
@@ -289,14 +383,28 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       type: 'line',
       source: 'ski-lifts',
       layout: round,
-      paint: { 'line-color': '#fff', 'line-width': width(4.4, 8) },
+      paint: { 'line-color': '#fff', 'line-width': width(4, 5) },
     },
     {
       id: 'ski-lift',
       type: 'line',
       source: 'ski-lifts',
       layout: round,
-      paint: { 'line-color': LIFT_COLOR, 'line-width': width(2.6, 4.4) },
+      paint: { 'line-color': LIFT_COLOR, 'line-width': width(2.2, 2.6) },
+    },
+    {
+      id: 'ski-route-case',
+      type: 'line',
+      source: 'ski-route',
+      layout: round,
+      paint: { 'line-color': '#fff', 'line-width': width(7, 11), 'line-opacity': 0.95 },
+    },
+    {
+      id: 'ski-route',
+      type: 'line',
+      source: 'ski-route',
+      layout: round,
+      paint: { 'line-color': ROUTE_COLOR, 'line-width': width(4, 7) },
     },
     {
       id: 'ski-ends',
@@ -307,6 +415,17 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
         'circle-color': '#fff',
         'circle-stroke-color': ['get', 'color'],
         'circle-stroke-width': 3,
+      },
+    },
+    {
+      id: 'ski-route-ends',
+      type: 'circle',
+      source: 'ski-route-ends',
+      paint: {
+        'circle-radius': 10,
+        'circle-color': ['get', 'color'],
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 2.5,
       },
     },
     {
@@ -321,7 +440,52 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       },
     },
     {
-      // The lowest of the symbols, so a sign gives way to any name or badge.
+      id: 'ski-run-arrow',
+      type: 'symbol',
+      source: 'ski-runs',
+      minzoom: 14,
+      filter: ['!', CLOSED],
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 60,
+        'icon-image': 'ski-arrow',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 14.5, 0.45, 16, 0.7, 18, 1.1],
+        'icon-rotation-alignment': 'map',
+        'icon-pitch-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+      paint: { 'icon-opacity': ['interpolate', ['linear'], ['zoom'], 14.3, 0, 14.8, 1] },
+    },
+    {
+      id: 'ski-lift-bar',
+      type: 'symbol',
+      source: 'ski-lifts',
+      minzoom: 11,
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 26,
+        'icon-image': 'ski-lift-bar',
+        'icon-size': width(0.55, 0.85),
+        'icon-rotation-alignment': 'map',
+        'icon-pitch-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    },
+    {
+      id: 'ski-station',
+      type: 'symbol',
+      source: 'ski-stations',
+      layout: {
+        'icon-image': ['case', ['get', 'boards'], 'ski-station-on', 'ski-station-off'],
+        'icon-size': width(0.7, 1),
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    },
+    {
+      // The lowest of the names and signs, so a sign gives way to any name or badge.
       id: 'ski-boundary-sign',
       type: 'symbol',
       source: 'ski-boundary-signs',
@@ -385,7 +549,7 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       type: 'symbol',
       source: 'ski-runs',
       minzoom: LABEL_TILES,
-      filter: ['!=', ['get', 'label'], ''],
+      filter: named(NUMBER_ZOOM),
       layout: {
         'symbol-placement': 'line-center',
         'text-field': [
@@ -407,6 +571,7 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
       id: 'ski-lift-name',
       type: 'symbol',
       source: 'ski-lifts',
+      filter: named(NUMBER_ZOOM),
       layout: {
         'symbol-placement': 'line-center',
         'text-field': ['get', 'name'],
@@ -416,6 +581,18 @@ function addLayers(map: maplibregl.Map, hill: SkiHill, report: RunReport | null,
         'text-pitch-alignment': 'viewport',
       },
       paint: { 'text-color': '#fff', 'text-halo-color': LIFT_COLOR, 'text-halo-width': 2.4 },
+    },
+    {
+      id: 'ski-route-end-name',
+      type: 'symbol',
+      source: 'ski-route-ends',
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': BOLD,
+        'text-size': 12,
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': '#fff' },
     },
     {
       id: 'ski-end-name',
@@ -479,6 +656,10 @@ function paintState(
   map.setPaintProperty('ski-run-case', 'line-opacity', strength(0.9))
   map.setPaintProperty('ski-run-name', 'text-opacity', strength(1))
   map.setPaintProperty('ski-run-badge', 'icon-opacity', strength(1))
+  map.setFilter(
+    'ski-run-arrow',
+    kept.length ? ['all', ['!', CLOSED], ['in', ['get', 'rating'], ['literal', kept]]] : ['!', CLOSED],
+  )
   // A closed run is marked on the whole hill too, as many as there is room for.
   map.setPaintProperty('ski-closed-badge', 'icon-opacity', strength(1))
 }
@@ -499,6 +680,32 @@ function endFeatures(item: SkiItem | null): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features: [end(line[0]), end(line[line.length - 1])] }
 }
 
+/** A planned way over the hill, and its ends whether or not a way joins them. */
+export interface DrawnRoute {
+  line: readonly GroundPoint[]
+  start: readonly [number, number] | null
+  finish: readonly [number, number] | null
+}
+
+function routeFeatures(route: DrawnRoute | null): [GeoJSON.GeoJSON, GeoJSON.GeoJSON] {
+  if (!route) return [NOTHING, NOTHING]
+  const end = (at: readonly [number, number] | null, label: string, color: string): GeoJSON.Feature[] =>
+    at ? [{ type: 'Feature', properties: { label, color }, geometry: { type: 'Point', coordinates: [...at] } }] : []
+  return [
+    route.line.length > 1
+      ? {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: route.line.map(([lng, lat]) => [lng, lat]) },
+        }
+      : NOTHING,
+    {
+      type: 'FeatureCollection',
+      features: [...end(route.finish, 'F', '#be123c'), ...end(route.start, 'S', '#15803d')],
+    },
+  ]
+}
+
 export function SkiMapLayers({
   hill,
   report,
@@ -506,8 +713,11 @@ export function SkiMapLayers({
   items,
   selected,
   ratings,
+  winter,
   cursor,
+  route,
   onSelect,
+  onPick,
 }: {
   hill: SkiHill
   /** What the resort last reported, if it has a report on file. */
@@ -516,22 +726,28 @@ export function SkiMapLayers({
   items: readonly SkiItem[]
   selected: SkiItem | null
   ratings: ReadonlySet<Rating>
+  /** The winter map, not imagery, which has the cut runs in it already. */
+  winter: boolean
   /** A place on the chosen line the profile is pointing at. */
   cursor: [number, number] | null
+  route: DrawnRoute | null
   /** Null for a press on nothing. */
   onSelect: (id: string | null) => void
+  /** Given while a place is being picked: a press then chooses the place and no run. */
+  onPick: ((at: [number, number]) => void) | null
 }) {
   const { map, isLoaded } = useMap()
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
   const hovered = useRef<string | null>(null)
-  const latest = useRef({ byId, ratings, onSelect, selected })
+  const latest = useRef({ byId, ratings, onSelect, onPick, selected })
   useEffect(() => {
-    latest.current = { byId, ratings, onSelect, selected }
+    latest.current = { byId, ratings, onSelect, onPick, selected }
   })
 
   useEffect(() => {
     if (!map || !isLoaded) return
-    const layerIds = addLayers(map, hill, report, boundarySign)
+    const titles = new Map([...latest.current.byId].map(([id, item]) => [id, item.title]))
+    const layerIds = addLayers(map, hill, titles, report, boundarySign)
     const hillZoom = hillScale(hill).zoom
 
     const pick = (at: { x: number; y: number }, reach: number): string | null => {
@@ -577,6 +793,10 @@ export function SkiMapLayers({
 
     const onClick = (event: maplibregl.MapMouseEvent) => {
       if (event.defaultPrevented) return
+      if (latest.current.onPick) {
+        latest.current.onPick([event.lngLat.lng, event.lngLat.lat])
+        return
+      }
       const id = pick(event.point, lastPointer === 'mouse' ? MOUSE_REACH : TOUCH_REACH)
       if (id) dispatchMobileMapFeatureClick(map)
       latest.current.onSelect(id)
@@ -586,7 +806,7 @@ export function SkiMapLayers({
     const hover = (id: string | null) => {
       if (id === hovered.current) return
       hovered.current = id
-      canvas.style.cursor = id ? 'pointer' : ''
+      canvas.style.cursor = latest.current.onPick ? 'crosshair' : id ? 'pointer' : ''
       paintState(map, latest.current.selected, id, latest.current.ratings)
     }
     const onMove = (event: maplibregl.MapMouseEvent) => {
@@ -620,6 +840,9 @@ export function SkiMapLayers({
         'ski-boundary-signs',
         'ski-runs',
         'ski-lifts',
+        'ski-stations',
+        'ski-route',
+        'ski-route-ends',
         'ski-ends',
         'ski-cursor',
       ])
@@ -643,6 +866,29 @@ export function SkiMapLayers({
       cursor ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: cursor } } : NOTHING,
     )
   }, [map, isLoaded, hill, cursor])
+
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const [line, ends] = routeFeatures(route)
+    setData(map, 'ski-route', line)
+    setData(map, 'ski-route-ends', ends)
+  }, [map, isLoaded, hill, report, route])
+
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    for (const id of ['ski-groomed-edge', 'ski-groomed'])
+      map.setLayoutProperty(id, 'visibility', winter ? 'visible' : 'none')
+  }, [map, isLoaded, hill, report, winter])
+
+  const picking = onPick != null
+  useEffect(() => {
+    if (!map || !picking) return
+    const canvas = map.getCanvasContainer()
+    canvas.style.cursor = 'crosshair'
+    return () => {
+      canvas.style.cursor = ''
+    }
+  }, [map, picking])
 
   return null
 }
