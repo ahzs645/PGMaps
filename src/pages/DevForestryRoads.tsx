@@ -279,8 +279,10 @@ import {
 import { ReferencePanel, type BaseMapLayer } from './dev-forestry-roads/ReferencePanel'
 import { LayerImportDialog, type LayerImportOptions } from './dev-forestry-roads/LayerImportDialog'
 import { DetailAreaDialog, type DetailSource, type DetailWindow } from './dev-forestry-roads/DetailAreaDialog'
-import { LIDAR_BC_VERTICAL_REFERENCE } from './dev-forestry-roads/lidarBcDem'
-import { readLocalDemWindow } from './dev-forestry-roads/localDemWindow'
+import { LIDAR_BC_VERTICAL_REFERENCE, type LidarBcDemTile } from './dev-forestry-roads/lidarBcDem'
+import { bridgeRequestId, desktopBridge } from '@/lib/desktop/bridge'
+import { formatBytes } from '@/lib/lidar/bcLidarIndex'
+import { readLocalDemWindow, type DemTiff } from './dev-forestry-roads/localDemWindow'
 import {
   HRDEM_RELIEF_DESCRIPTION,
   HRDEM_RELIEF_NAME,
@@ -2465,20 +2467,33 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       ]
       if (wholePoints.length && (project.terrain.kind === 'regional' || !regionalGroundUnavailable(project.terrain))) {
         w.setBusy('Measuring whole catchments on the regional DEM…')
+        // PGMaps Desktop routes them in its utility process, with more of the regional DEM than a page reads.
+        const bridge = desktopBridge()
+        const requestId = bridgeRequestId()
+        const cancel = () => void bridge?.wholeCatchments.cancel(requestId)
+        signal.addEventListener('abort', cancel, { once: true })
         try {
-          const wholeRun = await readWholeCatchments({
-            points: wholePoints,
-            load: loadRegionalTerrain,
-            toGrid: grid.toGrid,
-            toLonLat: grid.toLonLat,
-            signal,
-          })
+          const wholeRun = bridge
+            ? await bridge.wholeCatchments.measure({
+                requestId,
+                anchor: alignment.points[0].coordinate,
+                points: wholePoints,
+              })
+            : await readWholeCatchments({
+                points: wholePoints,
+                load: loadRegionalTerrain,
+                toGrid: grid.toGrid,
+                toLonLat: grid.toLonLat,
+                signal,
+              })
           whole = { points: wholePoints, run: wholeRun }
         } catch (cause) {
           if (signal.aborted) return
           result.warnings.push(
             `Whole catchments were not measured (${cause instanceof Error ? cause.message : 'the regional DEM could not be read'}): crossing areas are the upslope buffer's, lower bounds.`,
           )
+        } finally {
+          signal.removeEventListener('abort', cancel)
         }
       }
       // Keep runs only for roads that still exist, and at most three: each holds tens of
@@ -2686,6 +2701,16 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       )
     })
   }
+  const applyLidarBcWindow = (loaded: Awaited<ReturnType<typeof readLocalDemWindow>>) => {
+    w.setSource(loaded.source)
+    w.update((current) => ({ ...current, terrain: loaded.metadata, scenario: undefined }), 'Load LidarBC DEM')
+    w.enablePersistence()
+    planDisplay.fit('terrain')
+    const empty = loaded.read.filter((r) => !r.hadData).map((r) => r.name)
+    w.setNotice(
+      `LidarBC DEM loaded · ${loaded.coveragePercent.toFixed(1)}% of the area has elevations.${empty.length ? ` No elevations here in ${empty.join(', ')}.` : ''}${loaded.outside.length ? ` Outside this area: ${loaded.outside.join(', ')}.` : ''}`,
+    )
+  }
   const loadLidarBcFiles = (
     area: { coordinates: Coordinate[]; bufferM: number },
     files: File[],
@@ -2694,21 +2719,80 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     setDetailOpen(false)
     setDetailBox(null)
     void run('Reading LidarBC DEM files…', async () => {
-      const loaded = await readLocalDemWindow(files, area, {
-        name: 'LidarBC · bare-earth terrain',
-        verticalReference: LIDAR_BC_VERTICAL_REFERENCE,
-        sourceLabel: 'LidarBC DEM tiles downloaded from lidar.gov.bc.ca',
-        cellFactor,
-      })
-      w.setSource(loaded.source)
-      w.update((current) => ({ ...current, terrain: loaded.metadata, scenario: undefined }), 'Load LidarBC DEM')
-      w.enablePersistence()
-      planDisplay.fit('terrain')
-      const empty = loaded.read.filter((r) => !r.hadData).map((r) => r.name)
-      w.setNotice(
-        `LidarBC DEM loaded · ${loaded.coveragePercent.toFixed(1)}% of the area has elevations.${empty.length ? ` No elevations here in ${empty.join(', ')}.` : ''}${loaded.outside.length ? ` Outside this area: ${loaded.outside.join(', ')}.` : ''}`,
+      applyLidarBcWindow(
+        await readLocalDemWindow(files, area, {
+          name: 'LidarBC · bare-earth terrain',
+          verticalReference: LIDAR_BC_VERTICAL_REFERENCE,
+          sourceLabel: 'LidarBC DEM tiles downloaded from lidar.gov.bc.ca',
+          cellFactor,
+        }),
       )
     })
+  }
+  // PGMaps Desktop: the app downloads the tiles into its cache (the object store sends no CORS
+  // headers, so a page cannot), then the page reads the area's window from the cache by byte range.
+  const fetchLidarBcTiles = (
+    area: { coordinates: Coordinate[]; bufferM: number },
+    tiles: LidarBcDemTile[],
+    cellFactor: number,
+  ) => {
+    const bridge = desktopBridge()
+    if (!bridge) return
+    setDetailOpen(false)
+    setDetailBox(null)
+    void run(
+      'Downloading LidarBC tiles…',
+      async (signal) => {
+        const requestId = bridgeRequestId()
+        const stop = bridge.lidarBc.onProgress((p) => {
+          if (p.requestId !== requestId || p.state === 'done') return
+          const name = tiles[p.index]?.filename ?? 'tile'
+          w.setBusy(
+            p.state === 'cached'
+              ? `LidarBC tile ${p.index + 1} of ${p.count} already on this computer…`
+              : `Downloading LidarBC tile ${p.index + 1} of ${p.count} (${name}): ${formatBytes(p.receivedBytes)}${p.totalBytes ? ` of ${formatBytes(p.totalBytes)}` : ''}…`,
+          )
+          w.setBusyProgress({ step: p.index + 1, total: p.count })
+        })
+        const cancel = () => void bridge.lidarBc.cancel(requestId)
+        signal.addEventListener('abort', cancel, { once: true })
+        let fetched: Awaited<ReturnType<typeof bridge.lidarBc.fetch>>
+        try {
+          fetched = await bridge.lidarBc.fetch({ requestId, urls: tiles.map((t) => t.url) })
+        } finally {
+          stop()
+          signal.removeEventListener('abort', cancel)
+        }
+        if (signal.aborted) return
+        w.setBusy('Reading LidarBC DEM tiles…')
+        const { rasterDeps } = await import('@/components/raster-data/rasterDeps')
+        const { openUrl } = rasterDeps(signal)
+        const inputs: DemTiff[] = await Promise.all(
+          fetched.map(async (tile, i) => {
+            const tiff = await openUrl(tile.cacheUrl)
+            if (!tiff) throw Error(`${tiles[i].filename} could not be read from the tile cache.`)
+            // The cache names a tile by the SHA-256 of its URL.
+            const sha256 = tile.cacheUrl
+              .split('/')
+              .at(-1)!
+              .replace(/\.tiff?$/, '')
+            return { name: tiles[i].filename, tiff: tiff as unknown as import('geotiff').GeoTIFF, sha256 }
+          }),
+        )
+        const loaded = await readLocalDemWindow(inputs, area, {
+          name: 'LidarBC · bare-earth terrain',
+          verticalReference: LIDAR_BC_VERTICAL_REFERENCE,
+          sourceLabel: 'LidarBC DEM tiles from the LidarBC object store, downloaded by PGMaps Desktop',
+          readFrom: 'tiles cached by PGMaps Desktop, by byte range',
+          sourceIdentity: 'SHA-256 of each tile URL',
+          cellFactor,
+          signal,
+        })
+        if (signal.aborted) return
+        applyLidarBcWindow(loaded)
+      },
+      { label: 'Cancel LidarBC download', notice: 'LidarBC download cancelled. Tiles already downloaded are kept.' },
+    )
   }
   const loadCdedFiles = (area: { coordinates: Coordinate[]; bufferM: number }, files: File[]) => {
     setDetailOpen(false)
@@ -7341,6 +7425,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           }
           onLoad={loadDetailArea}
           onLoadFiles={loadLidarBcFiles}
+          onFetchLidarBc={desktopBridge() ? fetchLidarBcTiles : undefined}
           onLoadCded={loadCdedFiles}
           onLoadGem15={loadGem15Area}
           initialSource={detailStart?.source}

@@ -181,12 +181,15 @@ export async function readWholeCatchments({
   toGrid,
   toLonLat,
   signal,
+  maxCells,
 }: {
   points: readonly WholeCatchmentPoint[]
   load: CoarseDemLoader
   toGrid: ToGrid
   toLonLat: ToLonLat
   signal?: AbortSignal
+  /** Cells routed at most (`WHOLE_CATCHMENT.maxCells` by default); PGMaps Desktop routes more off the page. */
+  maxCells?: number
 }): Promise<WholeCatchmentRun> {
   if (!points.length) return { cellM: 0, marginM: WHOLE_CATCHMENT.marginM, catchments: [] }
   const margins = [WHOLE_CATCHMENT.marginM, ...WHOLE_CATCHMENT.fallbackMarginsM]
@@ -209,11 +212,12 @@ export async function readWholeCatchments({
         toLonLat,
         cellM: loaded.metadata.resolutionM,
         marginM,
+        maxCells,
       })
     } catch (cause) {
       if (signal?.aborted) throw cause
       failure = cause
-      if (!(cause instanceof Error && /maximum 64 tiles|smaller area/i.test(cause.message))) break
+      if (!(cause instanceof Error && /maximum \d+ tiles|smaller area/i.test(cause.message))) break
     }
   }
   throw failure instanceof Error ? failure : Error('The regional DEM could not be read round the crossings.')

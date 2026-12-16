@@ -5,14 +5,15 @@
   "description": "PGMaps desktop GIS and local rendering workspace",
   "author": "PGMaps contributors",
   "license": "MIT",
-  "main": "src/main.cjs",
+  "main": "dist-electron/main.cjs",
   "scripts": {
-    "build:worker": "node scripts/build-worker.mjs",
-    "dev": "npm run build:worker && electron . --dev",
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && electron . --dev",
     "start": "electron .",
     "smoke": "electron . --smoke-test",
-    "test": "node --test test/protocol.test.cjs",
-    "test:atlas": "node --test test/atlas.test.cjs",
+    "test": "node --experimental-strip-types --test \"src/**/*.test.ts\"",
+    "test:atlas": "node --experimental-strip-types --test src/workers/tree-atlas.bundle-test.ts",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json",
     "dist": "electron-builder --publish never",
     "package:dir": "electron-builder --dir --publish never",
     "smoke:packaged": "node scripts/smoke-packaged.mjs"
@@ -28,7 +29,7 @@
       "output": "release"
     },
     "files": [
-      "src/**/*.cjs",
+      "dist-electron/**/*",
       "package.json"
     ],
     "extraResources": [
@@ -38,14 +39,6 @@
         "filter": [
           "**/*",
           "!illustrated-map/fonts/great-forest/**"
-        ]
-      },
-      {
-        "from": "generated",
-        "to": "native",
-        "filter": [
-          "tree-atlas.cjs",
-          "build-info.json"
         ]
       },
       {
@@ -75,6 +68,9 @@
       ],
       "category": "Science",
       "executableName": "pgmaps-desktop"
-    }
+    },
+    "asarUnpack": [
+      "dist-electron/workers/**"
+    ]
   }
 }

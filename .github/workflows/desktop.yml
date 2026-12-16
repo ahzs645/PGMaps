@@ -19,20 +19,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm --prefix apps/desktop test
+      # Electron's types only: the binary is not needed to type-check.
+      - run: npm --prefix apps/desktop install
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm --prefix apps/desktop run typecheck
       - run: npm run build:deploy
         env:
           VITE_BASE_PATH: /
           NODE_OPTIONS: --max-old-space-size=8192
       # The repository marks these test fonts as not ready for distribution.
       - run: rm -rf dist/illustrated-map/fonts/great-forest
-      - run: npm --prefix apps/desktop run build:worker
+      - run: npm --prefix apps/desktop run build
       - run: npm --prefix apps/desktop run test:atlas
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-stage
           path: |
             dist/
-            apps/desktop/generated/
+            apps/desktop/dist-electron/
           if-no-files-found: error
           retention-days: 3
 

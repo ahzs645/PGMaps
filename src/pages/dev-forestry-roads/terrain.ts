@@ -1440,10 +1440,14 @@ export async function preparedTerrain(
   return { metadata, source: embeddedGround(metadata, raster) }
 }
 
+/** Regional tiles one load reads at most in the browser; PGMaps Desktop reads more off the page. */
+export const REGIONAL_MAX_TILES = 64
+
 export async function loadRegionalTerrain(
   bounds: Bounds,
   signal?: AbortSignal,
   decode?: TileDecoder,
+  maxTiles = REGIONAL_MAX_TILES,
 ): Promise<{ metadata: TerrainMetadata; source: TerrainSource }> {
   if (
     bounds.length !== 4 ||
@@ -1458,7 +1462,8 @@ export async function loadRegionalTerrain(
     throw Error('Choose a finite geographic terrain extent.')
   const zoom = 12,
     range = demTileRange(bounds, zoom, 100)
-  if (range.tileCount > 64) throw Error('Zoom in to a smaller area before loading regional terrain (maximum 64 tiles).')
+  if (range.tileCount > maxTiles)
+    throw Error(`Zoom in to a smaller area before loading regional terrain (maximum ${maxTiles} tiles).`)
   const { grid, missingTileCount } = await loadElevationGrid({ range, signal, concurrency: 4, decode })
   checkAbort(signal)
   if (missingTileCount === range.tileCount)

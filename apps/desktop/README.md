@@ -22,6 +22,9 @@ In a second terminal, run:
 npm --prefix apps/desktop run dev
 ```
 
+`dev` bundles the main process, preload and workers (`npm run build`, esbuild into
+`dist-electron/`) and starts Electron on the Vite origin.
+
 Vite owns development and hot reload; the desktop package owns its runtime. Development
 uses a separate local profile and trusts only the explicit loopback development origin.
 Never point the native bridge at a production website. The pinned Electron and builder
@@ -34,7 +37,7 @@ From the root, use the same web build and generated data as Pages, not a second 
 
 ```sh
 npm run build:deploy
-npm --prefix apps/desktop run build:worker
+npm --prefix apps/desktop run build
 npm --prefix apps/desktop start
 ```
 
@@ -62,40 +65,87 @@ using PGMaps procedural geometry; add the format's view mapping, normals, depth,
 LOD data, validation and controlled renderer integration. Do not package Quixel
 Megascans demo files or textures without separate distribution rights.
 
+## LidarBC tiles and whole catchments
+
+The road designer's **Load 1 m DEM → LidarBC** gets **Download and load** here. The LidarBC object
+store sends no CORS headers, so a web page can only link its tiles. The main process is not a page:
+it downloads them into `userData/lidarbc-tiles/` (`src/lidar/LidarBcTileCache.ts`), one at a time,
+with progress and cancel, and serves them back to the page by byte range from
+`pgmaps://lidarbc-cache/<sha-256 of the URL>.tif` (`src/lidar/lidarBcCacheHandler.ts`, CORS for
+the app's own page only). A tile already cached is not downloaded again; past 20 GB the least
+recently used go. **Local compute → Show / Clear LidarBC tile cache** opens or empties it. Only
+https URLs on `nrs.objectstore.gov.bc.ca` under `/gdwuts/` ending `.tif` are fetched
+(`lidarBcTileUrl`), and a file is kept only if it starts as a TIFF does and is as long as the
+response said. Downloads use Electron's `net.fetch`: the system's proxy and certificates.
+
+The designer's drainage check measures whole catchments at the crossings through the bridge too:
+`src/workers/whole-catchments.ts` runs the designer's own code
+(`src/pages/dev-forestry-roads/wholeCatchmentsOffPage.ts`) in a utility process, with up to 400
+regional tiles and 8 million cells instead of the page's 64 and 2 million, and cancels with the
+check. In a browser both keep their web paths: download then load, and routing on the page.
+
 ## Test and package
 
 ```sh
-npm --prefix apps/desktop test
+npm --prefix apps/desktop test            # Node only: protocol, tile cache, cache scheme, trust
+npm --prefix apps/desktop run typecheck   # needs `npm --prefix apps/desktop install` for Electron's types
+npm --prefix apps/desktop run build
 npm --prefix apps/desktop run test:atlas
 npm --prefix apps/desktop run smoke -- --smoke-atlas
+npm --prefix apps/desktop run smoke -- --smoke-network   # one real LidarBC tile and one catchment
 npm --prefix apps/desktop run dist
 npm --prefix apps/desktop run smoke:packaged
 ```
 
-Run the atlas test only after building the worker. Run the Electron smoke after the
+The tests run on Node's own TypeScript stripping (`--experimental-strip-types`): only erasable
+syntax, `.ts` in relative imports. The bridge's wire format, `src/lib/desktop/contract.ts`, is
+shared with the web app and tested there by Vitest. Run the atlas test only after building. Run the Electron smoke after the
 web build, on a display-capable machine. The optional --smoke-atlas flag also exercises
 Electron's utility process with the real bundled generator. Linux CI needs Xvfb and Chromium libraries.
 The manual Desktop build workflow stages the Linux-built web app and worker once, then
 smoke-tests and packages on Linux x64, Windows x64, and both macOS architectures. It checks the packaged app itself, including the utility worker. It uploads temporary unsigned
 artifacts, not releases. The dist command uses Electron Builder to make the host platform's unsigned
 DMG, NSIS or AppImage in apps/desktop/release; it never publishes automatically.
-The web build and generated worker are extra resources outside ASAR. The flagged
+The web build is an extra resource outside ASAR; the workers are unpacked from it (`asarUnpack`) for the utility process. The flagged
 Great Forest test fonts are excluded from installers. A wider third-party asset,
 data and dependency licence review, signing/notarization, icons, installed/OS-trust checks,
 GPU hardware benchmarks and a committed desktop lockfile are release gates.
 
+## Layout
+
+As in T3 Code's desktop app, `src/main.ts` only composes; each part lives by its area, in
+TypeScript bundled to `dist-electron/`:
+
+| Folder                      | What                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/app/`                  | configuration and profiles, diagnostics, the smoke test                                               |
+| `src/electron/`             | the `pgmaps://app` asset handler and byte-range file responses                                        |
+| `src/window/`               | the window, which pages are trusted, external links, the menu                                         |
+| `src/ipc/`                  | `DesktopIpc.ts` (sender check and payload parse for every handler), one file per method in `methods/` |
+| `src/lidar/`                | the LidarBC tile cache and its scheme                                                                 |
+| `src/jobs/`, `src/workers/` | utility-process jobs and their entries (tree atlas, whole catchments)                                 |
+| `src/preload.ts`            | `window.pgmapsDesktop`, the bridge in `src/lib/desktop/contract.ts` (version 2)                       |
+
+The contract, like T3 Code's `packages/contracts`, is the one place for channels, request and
+answer shapes and their parsers; the main process parses every payload with it before acting, and
+the preload checks the answers it hands the page. Pages read the bridge with `desktopBridge()`
+(`src/lib/desktop/bridge.ts`), `null` on the web. T3 Code's Effect services are not used: plain
+functions are enough for this app's few handlers.
+
 ## Architecture / upstream references
 
 Inspired by T3 Code's MIT-licensed desktop structure:
+
 - https://github.com/pingdotgg/t3code/tree/main/apps/desktop
 - https://github.com/pingdotgg/t3code/blob/main/apps/desktop/src/electron/ElectronProtocol.ts
 - https://github.com/pingdotgg/t3code/blob/main/apps/desktop/src/backend/DesktopBackendManager.ts
+- https://github.com/pingdotgg/t3code/tree/main/apps/desktop/src/ipc
 - https://github.com/pingdotgg/t3code/blob/main/scripts/build-desktop-artifact.ts
 
 These files are an independent PGMaps implementation, not copied T3 Code source.
-The local protocol serves only the built asset directory. Main owns native menus,
-window lifecycle and the utility process; preload exposes only versioned diagnostics
-IPC, validating sender and main frame. No arbitrary process, path or shell API is
+The `app` host serves only the built asset directory, and `lidarbc-cache` only tiles the cache
+holds. Main owns native menus, window lifecycle, downloads and the utility processes; preload
+exposes only the versioned bridge, and main validates the sender, its main frame and the payload. No arbitrary process, path or shell API is
 exposed to browser code. No sandbox or CORS bypass and no forced GPU flags.
 
 The next job adapters should use narrow validated job schemas, streamed progress,

@@ -154,6 +154,36 @@ by year. It is the only public sign of LiDAR flown but not yet published; the re
 line is a lead to confirm with lidar@gov.bc.ca, never a promise, and a failed read says "not read"
 without hiding the tiles.
 
+### In PGMaps Desktop: download and load in one step
+
+In the desktop app (`apps/desktop`) the dialog adds **Download and load**. The app's main process is
+not a page, so the object store's missing CORS headers do not stop it: it downloads the tiles itself
+into a cache in the app's data folder (`apps/desktop/src/lidar/LidarBcTileCache.ts`), one at a time,
+with progress in the busy bar and a cancel that keeps tiles already finished. The page then reads
+each tile by byte range from `pgmaps://lidarbc-cache/<key>.tif` and loads the area as above, so a
+618 MB sheet still costs only the strips the area crosses. A tile already in the cache is not
+downloaded again; past 20 GB the least recently used tiles are removed. **Local compute → Show /
+Clear LidarBC tile cache** opens or empties it. The app fetches only URLs on the object store under
+`/gdwuts/` ending `.tif` (`lidarBcTileUrl` in `src/lib/desktop/contract.ts`), and keeps a file only
+if it starts as a TIFF does and is as long as the response said.
+
+Which tiles: one acquisition, as one read joins (`lidarBcFetchPlan.ts`). The newest 1:2,500 survey
+with tiles that can hold elevations here, else the newest 1:20,000 sheets; tiles the area check
+finds likely empty are left out, and the dialog says how many. The record names each tile by the
+SHA-256 of its URL. The tile list and its links stay below the button, and **Load downloaded files…**
+still loads any file the reader chose.
+
+What the 1 m DEM is for, as the dialog says: it places the road's stream crossings and the flow
+paths under the trees. Drainage measures each crossing's whole catchment on the regional DEM
+([Drainage](drainage.md#whole-catchments-at-the-crossings)), and a stream's width comes from crews'
+measurements ([Provincial stream data](provincial-stream-data.md#measured-widths-and-the-class-they-give)):
+round Prince George, the LiDAR network with FWA found 84% of known crossings, but a width read from
+1 m LiDAR gave the crew's class for 8% of channels
+([research note](../research/lidar-water-features-2026-12-16.md)).
+
+Checked in the real app (December 2026): at Prince George two 1:2,500 tiles (13 MB) downloaded and
+loaded a block with 100% coverage in about 6 s.
+
 ## BC CDED: download, then load back
 
 **Source → BC CDED** is for where no LiDAR is published. CDED is BC's terrain from TRIM air photos:
@@ -296,6 +326,9 @@ order. Each row shows its cell size and, with both read, its place in the readin
 | LidarBC files read at once      | 12                        | `localDemWindow.ts` `LOCAL_DEM_MAX_FILES`               | Refused; load fewer files                                                         |
 | LidarBC cells read back         | 4,194,304                 | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`          | Refused, naming the cell size that fits; pick one road or a smaller buffer        |
 | LidarBC cell size               | 1–4 × the file's cell     | `LOCAL_DEM_MAX_CELL_FACTOR`                             | Refused                                                                           |
+| LidarBC tiles per desktop load  | 12                        | `contract.ts` `LIDAR_BC_FETCH_MAX_TILES`                | The plan takes the first 12 of the acquisition                                    |
+| LidarBC tile size (desktop)     | 2 GiB                     | `LIDAR_BC_MAX_TILE_BYTES`                               | Download refused and its partial file removed                                     |
+| LidarBC tile cache (desktop)    | 20 GB                     | `LidarBcTileCache.ts` `LIDAR_BC_CACHE_BUDGET_BYTES`     | Least recently used tiles removed, never the current request's                    |
 | GEM-15 cells per area           | 4                         | `gem15Dem.ts` `GEM15_MAX_CELLS`                         | Refused before any read; pick one road or a smaller buffer                        |
 | GEM-15 cells read back          | 4,194,304                 | `MAX_ROAD_RASTER_CELLS` / `readLocalDemWindow`          | Refused; pick one road or a smaller buffer                                        |
 | Coverage check sample           | 32 × 32 points            | `demAvailability.ts` `DEM_CHECK_SAMPLES`                | Shares are counted to about 0.1%; loading reports the share read                  |
@@ -314,7 +347,7 @@ order. Each row shows its cell size and, with both read, its place in the readin
 | Kept file grace before pruning  | 24 h                      | `ownDemStore.ts` `OWN_DEM_PRUNE_GRACE_MS`               | Kept until a project delete finds no project naming it                            |
 | Regional ground past the roads  | 300 m                     | `groundLayers.ts` `REGIONAL_GROUND_MARGIN_M`            | Loaded again, wider, when a road goes past it                                     |
 | Regional ground load margin     | 1,500 m                   | `useRegionalGround.ts` `REGIONAL_LOAD_MARGIN_M`         | Past 64 tiles, the roads' own box with 300 m is loaded instead                    |
-| Regional DEM tiles per load     | 64                        | `loadRegionalTerrain`                                   | The pane says the roads span more than one load                                   |
+| Regional DEM tiles per load     | 64                        | `terrain.ts` `REGIONAL_MAX_TILES`                       | The pane says the roads span more than one load                                   |
 
 Provider requests do not poll or automatically retry failures. Large native loads and downloads
 require the explicit action in the review dialog. The geometry and budgets are covered by unit

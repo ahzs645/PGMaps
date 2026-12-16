@@ -2,10 +2,15 @@
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile, rename } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { encodePng } from '../../../src/lib/mapSheet/png'
-import type { AtlasImage, ImpostorAtlas } from '../../../src/pages/dev-forestry/impostor'
-import { BAKED_AZIMUTHS, BAKED_VARIANTS, bakeImpostorAtlas, bakeClumpAtlas } from '../../../src/pages/dev-forestry/impostorBake'
-import { buildSpraySheet } from '../../../src/pages/dev-forestry/treeSprays'
+import { encodePng } from '../../../../src/lib/mapSheet/png'
+import type { AtlasImage, ImpostorAtlas } from '../../../../src/pages/dev-forestry/impostor'
+import {
+  BAKED_AZIMUTHS,
+  BAKED_VARIANTS,
+  bakeImpostorAtlas,
+  bakeClumpAtlas,
+} from '../../../../src/pages/dev-forestry/impostorBake'
+import { buildSpraySheet } from '../../../../src/pages/dev-forestry/treeSprays'
 
 declare const __PGMAPS_SOURCE_REVISION__: string
 
@@ -31,13 +36,22 @@ async function run() {
     // Preserve the original alpha channel: the preview exporter intentionally makes depth opaque.
     const bytes = await encodePng(image.data, image.width, image.height)
     await writeFile(join(folder, name), bytes, { flag: 'wx' })
-    files.push({ name, width: image.width, height: image.height, channels, bytes: bytes.length,
-      sha256: createHash('sha256').update(bytes).digest('hex') })
+    files.push({
+      name,
+      width: image.width,
+      height: image.height,
+      channels,
+      bytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    })
     console.log(name + ' ' + image.width + 'x' + image.height)
   }
   const layout = (atlas: ImpostorAtlas) => ({
-    rows: atlas.rows, columns: atlas.columns, cellWidth: atlas.cellWidth,
-    cellHeight: atlas.cellHeight, speciesRow: atlas.speciesRow,
+    rows: atlas.rows,
+    columns: atlas.columns,
+    cellWidth: atlas.cellWidth,
+    cellHeight: atlas.cellHeight,
+    speciesRow: atlas.speciesRow,
   })
   const manifest = {
     schema: 'pgmaps-procedural-tree-atlas-v1',
@@ -53,4 +67,7 @@ async function run() {
   await rename(join(folder, 'manifest.json.tmp'), join(folder, 'manifest.json'))
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1 })
+run().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})
