@@ -5,6 +5,11 @@ with a 15-minute walk from the Presidio in San Francisco. Switch to Prince
 George to start at City Hall. The interaction takes inspiration from
 Matteo (@matteodotsui)'s walking search concept.
 
+[Watch the mobile demo (MP4)](assets/isochrone/mobile-demo.mp4) ·
+[Desktop](assets/isochrone/desktop.png) · [Phone](assets/isochrone/mobile.png) ·
+[One hour](assets/isochrone/one-hour.png) · [Walking route](assets/isochrone/route.png) ·
+[Prince George](assets/isochrone/prince-george.png)
+
 Drag out from the blue dot, then back in for a shorter walk. Release to
 keep that time as a search filter. The dot accepts arrow keys, Page Up/Down,
 Home and End. The slider provides the same 1–60 minute range. Clear the time
@@ -42,4 +47,5 @@ GeoToolkit clips the path geometries at the current budget, including partial
 edges from both ends. Its contour is a smoothed visual guide. The time filter
 uses the travel times directly, so smoothing over a barrier cannot admit a
 place. The map shows a subset of labels to avoid overlap. Search and the
-virtualized list include all matches.
+virtualized list include all matches. The table button in the expanded
+panel opens the same results for sorting or CSV export.

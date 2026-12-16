@@ -521,6 +521,6 @@
     bottom: 24px;
   }
 }
-.walk-cities button[aria-pressed='false'] {
-  color: hsl(var(--muted-foreground));
+.walk-filters {
+  --muted-foreground-on-track: var(--muted-foreground);
 }
