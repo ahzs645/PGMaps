@@ -6,7 +6,9 @@ import {
   parseProvincialStreamData,
   parseProvincialStreamSource,
   parseStreamQueryBounds,
+  type FieldWidthDataset,
   type ProvincialDataset,
+  type ProvincialFieldWidth,
   type ProvincialStreamData,
   type StreamQueryBounds,
 } from './provincialStreamData'
@@ -15,7 +17,7 @@ import type { ContextFeature, Coordinate } from './types'
 export const STREAM_QUERY_PAGE_SIZE = 150
 export const MAX_STREAM_RESPONSE_BYTES = 8 * 1024 * 1024
 export const STREAM_QUERY_TIMEOUT_MS = 30_000
-const datasets: ProvincialDataset[] = ['streams', 'fish', 'watersheds']
+const datasets: ProvincialDataset[] = ['streams', 'fish', 'watersheds', 'pscis', 'fdis']
 type SourceFeature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>
 
 export function buildProvincialQuery(dataset: ProvincialDataset, bounds: StreamQueryBounds, ids?: string[]): string {
@@ -126,6 +128,39 @@ const sourceText = (value: unknown, max = 300): string | null =>
 const sourceNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 const optionalId = (value: unknown) => (value == null ? null : recordId(value))
+/** ArcGIS dates come as epoch milliseconds (or text): the day, or null. */
+function sourceDay(value: unknown): string | null {
+  const date = typeof value === 'number' || typeof value === 'string' ? new Date(value) : null
+  return date && Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null
+}
+/** "Y"/"Yes" and "N"/"No"; anything else is not recorded. */
+function sourceFlag(value: unknown): boolean | null {
+  const v = typeof value === 'string' ? value.trim().toUpperCase() : ''
+  return v === 'Y' || v === 'YES' ? true : v === 'N' || v === 'NO' ? false : null
+}
+const sourceWidth = (value: unknown): number | null => {
+  const n = sourceNumber(value)
+  return n !== null && n > 0 && n <= 1000 ? n : null
+}
+
+function fieldWidthOf(dataset: FieldWidthDataset, f: SourceFeature): ProvincialFieldWidth {
+  const p = f.properties
+  if (f.geometry.type !== 'Point') throw Error('Measured channel widths must be point geometry.')
+  const pscis = dataset === 'pscis'
+  return {
+    dataset,
+    id: recordId(p.OBJECTID),
+    recordId: optionalId(pscis ? p.STREAM_CROSSING_ID : p.STREAM_SAMPLE_SITE_ID),
+    coordinate: f.geometry.coordinates as Coordinate,
+    widthM: sourceWidth(pscis ? p.DOWNSTREAM_CHANNEL_WIDTH : p.CHANNEL_WIDTH),
+    measuredOn: sourceDay(pscis ? p.ASSESSMENT_DATE : p.SURVEY_DATE),
+    visibleChannel: pscis ? null : sourceFlag(p.VISIBLE_CHANNEL_IND),
+    intermittent: pscis ? null : sourceFlag(p.INTERMITTENT_IND),
+    gradientPercent: pscis ? null : sourceNumber(p.GRADIENT),
+    fishObserved: pscis ? sourceFlag(p.FISH_OBSERVED_IND) : null,
+    locationConfident: pscis ? sourceFlag(p.LOCATION_CONFIDENCE_IND) : null,
+  }
+}
 
 export function normalizeProvincialContext(
   raw: Record<ProvincialDataset, SourceFeature[]>,
@@ -211,11 +246,12 @@ export function normalizeProvincialContext(
     streamFeatureIds: streams.map((f) => f.id),
     fish,
     watersheds,
+    fieldWidths: [...raw.pscis.map((f) => fieldWidthOf('pscis', f)), ...raw.fdis.map((f) => fieldWidthOf('fdis', f))],
   })
   return { streams, data }
 }
 
-/** Atomic bounded load: no project mutation until all three sources pass their completeness checks. */
+/** Atomic bounded load: no project mutation until all five sources pass their completeness checks. */
 export async function loadBcStreamContext(
   bounds: StreamQueryBounds,
   signal?: AbortSignal,

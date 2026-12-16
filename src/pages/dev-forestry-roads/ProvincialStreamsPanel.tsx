@@ -43,7 +43,7 @@ export function ProvincialStreamsPanel({ workspace: w }: { workspace: RoadWorksp
         }),
       )
       latest.current.setNotice(
-        `Loaded ${loaded.streams.length} FWA flow arcs, ${loaded.data.fish.length} fish observations and ${loaded.data.watersheds.length} community watersheds for review.`,
+        `Loaded ${loaded.streams.length} FWA flow arcs, ${loaded.data.fish.length} fish observations, ${loaded.data.watersheds.length} community watersheds and ${loaded.data.fieldWidths?.length ?? 0} measured channel widths for review.`,
       )
     } catch (cause) {
       if (!controller.signal.aborted)
@@ -72,10 +72,12 @@ export function ProvincialStreamsPanel({ workspace: w }: { workspace: RoadWorksp
         </Button>
         <InfoTip label="About provincial stream evidence">
           Loads the active road plus a 500 m margin. FWA includes observed, inferred and constructed flow arcs; these
-          are not surveyed banks. Fish observations and community watershed boundaries stay separate from your
-          assessment. Missing records do not establish fish absence or an outside-watershed determination. Every query
-          must complete before any records are added. Refresh retains your notes and makes changed reach geometry
-          require review. Earlier project streams remain when the query area changes.
+          are not surveyed banks. Channel widths crews measured at PSCIS culvert assessments and FDIS stream sample
+          sites are listed under the streams they lie near; none is written to a stream. Fish observations and community
+          watershed boundaries stay separate from your assessment. Missing records do not establish fish absence or an
+          outside-watershed determination. Every query must complete before any records are added. Refresh retains your
+          notes and makes changed reach geometry require review. Earlier project streams remain when the query area
+          changes.
         </InfoTip>
         {loading && (
           <Button
@@ -99,7 +101,7 @@ export function ProvincialStreamsPanel({ workspace: w }: { workspace: RoadWorksp
       {data && (
         <DisclosureRow
           title="BC evidence"
-          summary={`${data.streamFeatureIds.length} flow arcs · ${data.fish.length} fish observations · ${data.watersheds.length} watersheds`}
+          summary={`${data.streamFeatureIds.length} flow arcs · ${data.fish.length} fish observations · ${data.watersheds.length} watersheds${data.fieldWidths ? ` · ${data.fieldWidths.length} measured widths` : ''}`}
           contentClassName="space-y-1 text-2xs"
         >
           <p className="text-muted-foreground">
@@ -109,7 +111,8 @@ export function ProvincialStreamsPanel({ workspace: w }: { workspace: RoadWorksp
             Query W/S/E/N: {data.bounds.map((v) => v.toFixed(5)).join(', ')}
           </p>
           <p className="text-muted-foreground">
-            Fish observations are violet points; community watersheds have an amber outline.
+            Fish observations are violet points; community watersheds have an amber outline. Measured channel widths are
+            listed under each stream{data.fieldWidths ? '' : ' (not in this query: load again to add them)'}.
           </p>
           <div className="flex flex-wrap gap-x-2 gap-y-1">
             {Object.entries(BC_STREAM_SOURCES).map(([id, source]) => (

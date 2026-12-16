@@ -56,7 +56,29 @@ const watershed: GeoJSON.Feature<GeoJSON.Polygon, Record<string, unknown>> = {
   },
   properties: { OBJECTID: 9, WLS_CW_SYSID: 90, CW_NAME: 'Test watershed', CW_LEGISLATION: 'FRPA' },
 }
-const fixture = () => ({ streams: [line(1)], fish: [fish], watersheds: [watershed] })
+const point = (properties: Record<string, unknown>): GeoJSON.Feature<GeoJSON.Point, Record<string, unknown>> => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [-122.82, 53.885] },
+  properties,
+})
+const culvert = point({
+  OBJECTID: 11,
+  STREAM_CROSSING_ID: 4927,
+  ASSESSMENT_DATE: Date.parse('2010-09-24'),
+  LOCATION_CONFIDENCE_IND: 'Y',
+  DOWNSTREAM_CHANNEL_WIDTH: 0.45,
+  FISH_OBSERVED_IND: 'N',
+})
+const site = point({
+  OBJECTID: 12,
+  STREAM_SAMPLE_SITE_ID: 38753,
+  SURVEY_DATE: Date.parse('2002-09-23'),
+  CHANNEL_WIDTH: 4.45,
+  GRADIENT: 3.5,
+  VISIBLE_CHANNEL_IND: 'Yes',
+  INTERMITTENT_IND: 'No',
+})
+const fixture = () => ({ streams: [line(1)], fish: [fish], watersheds: [watershed], pscis: [culvert], fdis: [site] })
 const normalized = () => normalizeProvincialContext(fixture(), bounds, date)
 
 function fetchFixture(data = fixture(), alter?: (url: URL, raw: unknown, call: number) => unknown) {
@@ -79,11 +101,11 @@ function fetchFixture(data = fixture(), alter?: (url: URL, raw: unknown, call: n
 
 describe('provincial stream loading', () => {
   it('accepts ArcGIS null only when it identifies a successful empty OBJECTID inventory', async () => {
-    const empty = { streams: [], fish: [], watersheds: [] }
+    const empty = { streams: [], fish: [], watersheds: [], pscis: [], fdis: [] }
     const fetcher = fetchFixture(empty, () => ({ objectIdFieldName: 'OBJECTID', objectIds: null }))
     await expect(loadBcStreamContext(bounds, undefined, fetcher)).resolves.toMatchObject({
       streams: [],
-      data: { sourceCounts: { streams: 0, fish: 0, watersheds: 0 } },
+      data: { sourceCounts: { streams: 0, fish: 0, watersheds: 0, pscis: 0, fdis: 0 }, fieldWidths: [] },
     })
     await expect(
       loadBcStreamContext(
@@ -107,17 +129,25 @@ describe('provincial stream loading', () => {
     expect(() => buildProvincialQuery('fish', bounds, ['1) OR 1=1'])).toThrow(/record IDs/)
   })
 
-  it('loads every ID page and rechecks all three inventories, including empty sources', async () => {
+  it('loads every ID page and rechecks all five inventories, including empty sources', async () => {
     const data = {
       streams: Array.from({ length: STREAM_QUERY_PAGE_SIZE + 1 }, (_, i) => line(i)),
       fish: [],
       watersheds: [],
+      pscis: [],
+      fdis: [],
     }
     const fetcher = fetchFixture(data)
     const result = await loadBcStreamContext(bounds, undefined, fetcher)
     expect(result.streams).toHaveLength(STREAM_QUERY_PAGE_SIZE + 1)
-    expect(result.data.sourceCounts).toEqual({ streams: STREAM_QUERY_PAGE_SIZE + 1, fish: 0, watersheds: 0 })
-    expect(fetcher).toHaveBeenCalledTimes(8)
+    expect(result.data.sourceCounts).toEqual({
+      streams: STREAM_QUERY_PAGE_SIZE + 1,
+      fish: 0,
+      watersheds: 0,
+      pscis: 0,
+      fdis: 0,
+    })
+    expect(fetcher).toHaveBeenCalledTimes(12)
     expect(result.streams.every((f) => !f.streamAssessment)).toBe(true)
   })
 
@@ -177,6 +207,54 @@ describe('provincial stream evidence and persistence', () => {
     expect(streams[0].streamAssessment).toBeUndefined()
     expect(data.fish[0].observedOn).toBe('2011-05-10T00:00:00.000Z')
     expect(data.watersheds[0].name).toBe('Test watershed')
+  })
+
+  it('keeps the measured channel widths at their points, with their dates and flags', () => {
+    const { data, streams } = normalized()
+    expect(data.fieldWidths).toEqual([
+      {
+        dataset: 'pscis',
+        id: '11',
+        recordId: '4927',
+        coordinate: [-122.82, 53.885],
+        widthM: 0.45,
+        measuredOn: '2010-09-24',
+        visibleChannel: null,
+        intermittent: null,
+        gradientPercent: null,
+        fishObserved: false,
+        locationConfident: true,
+      },
+      {
+        dataset: 'fdis',
+        id: '12',
+        recordId: '38753',
+        coordinate: [-122.82, 53.885],
+        widthM: 4.45,
+        measuredOn: '2002-09-23',
+        visibleChannel: true,
+        intermittent: false,
+        gradientPercent: 3.5,
+        fishObserved: null,
+        locationConfident: null,
+      },
+    ])
+    // A width is evidence: no stream's width or class is set from it.
+    expect(streams[0].streamAssessment).toBeUndefined()
+    // Only measured fields are asked for: no names of streams, roads, crews or companies.
+    for (const dataset of ['pscis', 'fdis'] as const)
+      expect(BC_STREAM_SOURCES[dataset].fields).not.toMatch(/NAME|CREW|CONSULTANT|FUNDING|RESPONSIBLE|COMMENT|TENURE/)
+  })
+
+  it('reads a query saved before the measured widths were loaded', () => {
+    const { data } = normalized()
+    const older: Record<string, unknown> = { ...data }
+    delete older.fieldWidths
+    const counts = { streams: data.sourceCounts.streams, fish: data.sourceCounts.fish, watersheds: 1 }
+    const read = parseProvincialStreamData({ ...older, sourceCounts: counts })
+    expect(read.fieldWidths).toBeUndefined()
+    expect(read.sourceCounts).toEqual(counts)
+    expect(() => parseProvincialStreamData({ ...data, fieldWidths: [] })).toThrow(/counts/)
   })
 
   it('round trips source metadata, observations and polygons through actual project formats', () => {

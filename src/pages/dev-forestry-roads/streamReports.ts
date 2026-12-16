@@ -162,7 +162,7 @@ export function streamPlanningReportSection(project: RoadProject, analysis: Road
       )
         .map(
           ([key, source]) =>
-            `<tr><td>${html(source.name)}</td><td>${data.sourceCounts[key as keyof typeof data.sourceCounts]}</td><td>${html(source.catalogueUrl)}</td></tr>`,
+            `<tr><td>${html(source.name)}</td><td>${data.sourceCounts[key as keyof typeof data.sourceCounts] ?? 'not queried'}</td><td>${html(source.catalogueUrl)}</td></tr>`,
         )
         .join(
           '',

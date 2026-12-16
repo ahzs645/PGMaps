@@ -7,7 +7,37 @@ import { chooseExport } from './road-files'
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(120_000)
 const streamGeometry = createDemoProject().context.find((f) => f.kind === 'stream')!.geometry
+const onStream = streamGeometry.coordinates[1] as number[]
 const fixtures = {
+  '15': [
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: onStream },
+      properties: {
+        OBJECTID: 9,
+        STREAM_CROSSING_ID: 19,
+        ASSESSMENT_DATE: 1285286400000,
+        LOCATION_CONFIDENCE_IND: 'Y',
+        DOWNSTREAM_CHANNEL_WIDTH: 0.8,
+        FISH_OBSERVED_IND: 'N',
+      },
+    },
+  ],
+  '0': [
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: onStream },
+      properties: {
+        OBJECTID: 10,
+        STREAM_SAMPLE_SITE_ID: 20,
+        SURVEY_DATE: 1032739200000,
+        CHANNEL_WIDTH: 2.2,
+        GRADIENT: 3.5,
+        VISIBLE_CHANNEL_IND: 'Yes',
+        INTERMITTENT_IND: 'No',
+      },
+    },
+  ],
   '56': [
     {
       type: 'Feature',
@@ -127,12 +157,21 @@ test('provincial sources render, retain separate assessment evidence, and travel
     'data-value',
     'unresolved',
   )
+  // Crew-measured widths are listed with the class each gives; none is written until Use.
+  const widths = page.getByTestId('road-stream-field-widths')
+  await expect(widths).toContainText('PSCIS culvert assessment 2010-09-24 · 0.8 m downstream of the culvert')
+  await expect(widths).toContainText('S4 if fish-bearing or in a community watershed, otherwise S6')
+  await expect(widths).toContainText('S3 if fish-bearing or in a community watershed, otherwise S6')
+  await expect(page.getByRole('spinbutton', { name: 'Channel width (m)' })).toHaveValue('')
+  await widths.getByRole('button', { name: 'Use 2.2 m as channel width', exact: true }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Channel width (m)' })).toHaveValue('2.2')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const pending = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save project JSON', exact: true }).click()
   const file = await (await pending).path()
   const project = JSON.parse(fs.readFileSync(file!, 'utf8'))
-  expect(project.provincialStreamData.sourceCounts).toEqual({ streams: 1, fish: 1, watersheds: 1 })
+  expect(project.provincialStreamData.sourceCounts).toEqual({ streams: 1, fish: 1, watersheds: 1, pscis: 1, fdis: 1 })
+  expect(project.provincialStreamData.fieldWidths).toHaveLength(2)
   expect(project.context.find((f: { id: string }) => f.id === 'bc-fwa-42-0').streamSource.sourceId).toBe('42')
   const reportDownload = page.waitForEvent('download')
   await (await chooseExport(page, 'Report HTML')).click()

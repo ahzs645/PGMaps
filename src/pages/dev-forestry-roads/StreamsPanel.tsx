@@ -12,6 +12,7 @@ import { Field, OptionalNumberField, roadFieldClass, RoadSelect } from './Contro
 import { RoadSection } from './SidebarParts'
 import { ConstraintPolicyEditor } from './ConstraintPolicyEditor'
 import { NaturalChannelPanel } from './NaturalChannelPanel'
+import { FieldWidthsPanel } from './FieldWidthsPanel'
 import { crossingForCulvert } from './culverts/naturalChannel'
 import type { ConstraintPolicy } from './constraints'
 import { riparianArea } from './riparian'
@@ -131,6 +132,21 @@ export function StreamsPanel({
           key={open.id}
           stream={open}
           crossings={crossings.get(open.id) ?? 0}
+          fieldWidths={
+            <FieldWidthsPanel
+              stream={open}
+              widths={project.provincialStreamData?.fieldWidths}
+              recordedWidthM={open.streamAssessment?.channelWidthM ?? null}
+              onUse={(width) =>
+                width.widthM !== null &&
+                save(open.id, {
+                  channelWidthM: width.widthM,
+                  widthBasis: 'source',
+                  ...(width.measuredOn ? { widthDate: width.measuredOn } : {}),
+                })
+              }
+            />
+          }
           channelReading={
             <NaturalChannelPanel
               stream={open}
@@ -212,6 +228,7 @@ export function StreamsPanel({
 function StreamDetails({
   stream,
   crossings,
+  fieldWidths,
   channelReading,
   onBack,
   onProfile,
@@ -221,6 +238,8 @@ function StreamDetails({
 }: {
   stream: ContextFeature
   crossings: number
+  /** Widths crews measured near this stream (`FieldWidthsPanel`). */
+  fieldWidths?: ReactNode
   /** The candidate channel read from the terrain at this stream's crossings (`NaturalChannelPanel`). */
   channelReading?: ReactNode
   onBack: () => void
@@ -364,6 +383,7 @@ function StreamDetails({
           onChange={(oneKmAverageWidthM) => onChange({ oneKmAverageWidthM })}
         />
       </div>
+      {fieldWidths}
       {channelReading}
       {assessment.reviewedClass && assessment.assessedOn && (
         <p className="text-2xs text-muted-foreground">
