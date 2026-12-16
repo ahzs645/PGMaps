@@ -122,6 +122,15 @@ const forestryTools: DevEntry[] = [
     },
   },
   {
+    title: 'BCTS provincial sales schedule',
+    description:
+      'Find planned BC Timber Sales auctions, inspect blocks and compare quarterly licence counts and timber volumes.',
+    href: '/dev/forestry/bcts-sales',
+    icon: Trees,
+    color: 'bg-teal-700',
+    label: '/dev/forestry/bcts-sales',
+  },
+  {
     title: 'Forest district map',
     description:
       'Explore B.C.’s Natural Resource District boundaries. Filter by district name or code, zoom to a district and compare it with other boundaries.',

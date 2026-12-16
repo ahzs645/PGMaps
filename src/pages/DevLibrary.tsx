@@ -287,6 +287,7 @@ const devEntries: DevEntry[] = [
       { label: 'THLB impact', href: '/dev/forestry/thlb-impact' },
       { label: 'CCISS suitability', href: '/dev/forestry/cciss-suitability' },
       { label: 'BC Timber Sales', href: TIMBER_SALES_MAP },
+      { label: 'BCTS sales schedule', href: '/dev/forestry/bcts-sales' },
       { label: 'Forest district map', href: FOREST_DISTRICT_MAP },
       { label: 'LiDAR forestry', href: '/dev/lidar/forestry/' },
     ],

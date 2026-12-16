@@ -21,6 +21,10 @@ declare module '@turf/bbox-polygon' {
   export default bboxPolygon
 }
 
+declare module '@turf/boolean-intersects' {
+  export default function booleanIntersects(a: GeoJSON.Feature, b: GeoJSON.Feature): boolean
+}
+
 declare module '@turf/boolean-point-in-polygon' {
   function booleanPointInPolygon(
     point: GeoJSON.Feature<GeoJSON.Point> | GeoJSON.Point,
