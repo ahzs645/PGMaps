@@ -87,6 +87,39 @@ source records report NAVD88 and LAS global encoding 17.
   sampling density still need independent checks before interpreting small
   differences or attributing changes to a fire.
 
+## Compare over time
+
+Select a study tile and a preset, or open `/dev/lidar/change/?demo=wildfire`.
+The same tile and camera serve both sides. Each badge gives the imagery date
+and the survey that supplies the 3D structure. The sample changes only when
+the selected LiDAR survey or study tile changes.
+
+| Preset | Images | LiDAR | What changes |
+| --- | --- | --- | --- |
+| Seasonal | 24 Jul and 27 Sep 2018 | July 2018 on both sides | Sentinel-2 colour |
+| Harvest | 21 Jul 2018 | July 2018 on both sides | A simulated 100 × 100 m cut removes stems inside the central square. The tint marks the footprint. The photograph and measured returns stay intact. |
+| Wildfire | 18 Jun and 21 Sep 2021 | July 2018 and November 2021 | Sentinel-2 colour and survey structure. The surveys span more than three years, so the fire cannot explain every difference. |
+| Recovery | 21 Sep 2021 and 13 Jul 2022 | November 2021 on both sides | Sentinel-2 colour, including possible seasonal effects. There is no 2022 height survey. |
+
+Enable **Show LiDAR dots on trees** and select a display in the native renderer.
+**All dots** keeps regional context. Both inspection modes hide regional trees
+and leave measured coordinates and depth testing intact.
+
+- **Crown gaps** colours returns above 5 m by horizontal overlap with the
+  projected crowns, before simulated mortality. Cyan indicates a match,
+  amber falls outside all crowns and grey marks returns from 0.5 to 5 m.
+  Overlapping crowns can share support. On Forest, 8,837 of 71,896 tall
+  samples in 2018 and 6,818 of 62,797 in 2021 fall outside the asymmetric
+  footprints. Every fitted candidate has at least one tall return inside.
+  These checks use the same surveys as the fit and cannot verify individual stems.
+- **Height change** highlights a sample at least 5 m above the other
+  survey's maximum height in the same 1 m cell. The comparison uses
+  height above each survey's local ground. Coral indicates a higher 2018
+  return and teal a higher 2021 return, even after Swap. Grey includes
+  unpaired cells and samples above their own cell maximum after coordinate
+  rounding. This display requires two different surveys. On Forest, 5,643
+  earlier and 133 later samples qualify. Sampling density affects these counts.
+
 ## Landscape, imagery and event dates
 
 The 1.92 km square overview has an 8 m terrain grid for each survey, built
@@ -101,7 +134,7 @@ establish whether a particular tree died.
 | Input                     | Dates used                                                    | Role                                                                   |
 | ------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | USDA NAIP                 | 21 Jul 2018, 10 Jul 2020, 19 Jul 2022                         | Aerial colour, near infrared, point colours                            |
-| Copernicus Sentinel-2 L2A | 24 Jul 2018, 23 Jun 2020, 18 Jun and 21 Sep 2021, 13 Jul 2022 | Individual satellite images, including three dates for colour matching |
+| Copernicus Sentinel-2 L2A | 24 Jul and 27 Sep 2018, 23 Jun 2020, 18 Jun and 21 Sep 2021, 13 Jul 2022 | Individual satellite images, including three dates for colour matching |
 | Sentinel-2 checks         | 19 Jul 2018, 13 Jul 2020, 28 Jun 2022                         | Excluded from the colour fit and the timeline                          |
 | NASA MODIS MCD64A1 v061   | Jul–Sep 2021                                                  | Regional 500 m burn dates and day uncertainty                          |
 | LANDFIRE EVC              | 2016                                                          | Existing vegetation cover on the original 30 m Albers grid             |
@@ -178,8 +211,10 @@ The model choice travels with each side through Swap and **Copy view link**.
 
 **Fitted crowns** is the default for the detailed survey trees. To
 reproduce earlier results, choose **Original peaks** on each side or
-add `&leftCrowns=original&rightCrowns=original`. The wider landscape
-has a different resolution and keeps its regional peaks. The BC road
+add `&leftCrowns=original&rightCrowns=original`. At the study tile, Landscape
+replaces regional peaks with the selected survey's asymmetric fit by default.
+It blends the 1 m ground into the overview over the outer 4 m. The wider
+overview keeps the regional peaks unless dots or a cut are visible. The BC road
 simulation keeps its inventory-based crown widths.
 
 ### How the fit works
@@ -244,6 +279,58 @@ results in that order. The two fitted models share the candidate count.
 | Hillside   | 2021   |                     159 → 203 |       18.5% |  9.2% → 14.1% → 15.3% | 46.7% → 66.6% → 79.3% |
 | Open slope | 2018   |                       23 → 33 |        4.3% |    1.4% → 2.8% → 2.8% | 31.3% → 57.3% → 62.3% |
 | Open slope | 2021   |                       20 → 30 |        3.3% |    1.3% → 2.7% → 2.7% | 39.5% → 73.1% → 81.2% |
+
+### Review missing trees
+
+Expand **Review missing trees** beneath the study tile and choose a survey.
+**Extra tops** and **Low columns** show alternative locations on the same
+ground. The first entries have support on both dates. The section through
+the nearest existing stem uses a 3 m slice from the display sample. A
+branch, shrub or suppressed tree can produce a second cluster.
+
+1. **View in 3D** places the asymmetric model on the left and your local
+   reviewed stand on the right. **Compare dates** centres both surveys on
+   that location. The map uses the last accepted outline. The section
+   previews edits before acceptance.
+2. Check east and north offsets from the tile centre, height above ground
+   and the eight radii in **Correct crown boundary**. Initial radii use a
+   size prior and nearby sampled returns. A low column has no measured
+   top. Enter an independently supported height to accept one.
+3. **Accept tree** adds a local tree on that survey alone. **Save correction**
+   updates the same decision. **Reject** removes any accepted addition and
+   **Undo decision** returns it to the queue. Local storage keeps decisions
+   per tile, project and return count. **Export review** saves JSON. A
+   copied view link selects the model but carries no local decisions.
+4. **Tree IDs** colours the recorded sample by proposed owner. Colours repeat.
+   Grey includes returns at or below 5 m, unsupported points and near ties.
+   The original survey, gap statistics for the baseline models and the
+   mortality assumptions remain unchanged. Reviewer approval does not
+   establish a field-verified tree count.
+
+The offline detector runs on the full retained cloud, before thinning.
+It uses the app's original and fitted peaks, then looks for finer local
+maxima on two half-metre grids split by GPS timestamp. Both maxima must be
+at least 8 m tall, agree within 1 m horizontally and 2 m vertically and
+have an average position at least 2 m from an existing peak. Ten draws per
+survey match the smaller flight's timestamp count. A repeat needs a peak
+within 1.5 m with support in three of four lower bands in both groups.
+Priority tops pair across dates within 1.5 m and pass at least seven draws
+on each date. The separate column pass looks for four occupied 1 m bands
+per group from 1 to 7 m within 45 cm and at least 40% of the local 90 cm
+return count. Priority columns pair across dates within 75 cm. Neither
+proximity check establishes a shared identity.
+
+The Forest pair has 141 and 131 extra tops and 171 and 251 columns.
+Forty top pairs and twenty column pairs qualify for priority review. The
+two kinds of evidence can refer to the same physical tree. The 3D score
+uses squared horizontal distance plus 0.015 times squared height difference
+from the tip and a further squared penalty above the tip, divided by squared
+tree height. Only crowns containing the point at 25–110% of their height
+compete. Leave competing scores within 0.5% of the best unresolved. This
+is an experimental assignment rule. Approved additions trigger a fresh
+branch fit with this rule on a separate copy of the stand. The baseline
+keeps its original nearest-peak branch fit. TreeGen and the SmartImposter
+scene receive the same local profiles.
 
 ### Withheld returns
 
@@ -410,10 +497,13 @@ The cache directory stores source cutouts and request URLs.
 PGMaps ships the three pairs and the overview under `public/data/lidar/plumas/`.
 The standard app build copies them. The following optional offline step uses
 Python 3.12 and caches downloaded EPT nodes under `.lidar-work/plumas/`.
+Run from the PGMaps root with the Node dependencies installed. The offline
+proposal builder calls the app's detector through `node_modules/.bin/tsx`.
 
 ```sh
 python -m venv .lidar-work/plumas-env
 .lidar-work/plumas-env/bin/python -m pip install numpy==2.3.5 scipy==1.17.0 pyproj==3.8.0 laspy==2.7.0 lazrs==0.9.0 rasterio==1.5.2
+.lidar-work/plumas-env/bin/python scripts/lidar/test_crown_proposals.py
 .lidar-work/plumas-env/bin/python scripts/lidar/plumas.py
 .lidar-work/plumas-env/bin/python scripts/lidar/plumas_views.py
 ```

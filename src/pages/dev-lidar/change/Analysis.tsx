@@ -139,8 +139,8 @@ export function Evidence({ tile, region }: { tile: Tile; region: Landscape }) {
       <CollapsibleSection contentClassName="px-3 pb-4" label="Landscape sources">
         <div className="space-y-2 text-xs leading-relaxed [&_a]:underline">
           <p>
-            On aerial landscapes, weak near-infrared response is illustrated with bare stems. This cannot establish tree
-            death or its cause.
+            Outside the detailed tile, weak aerial near-infrared response is illustrated with bare stems. This cannot
+            establish tree death or its cause.
           </p>
           <p>
             <a href="https://planetarycomputer.microsoft.com/dataset/naip">USDA NAIP</a> · 2018, 2020 and 2022 aerial
@@ -149,12 +149,12 @@ export function Evidence({ tile, region }: { tile: Tile; region: Landscape }) {
           </p>
           <p>
             <a href="https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a">Copernicus Sentinel-2 L2A</a> ·
-            individual 10 m acquisitions. Colour is enhanced for display. The timeline shows available captures. There
-            is no drone survey here.
+            individual 10 m acquisitions. Colour is enhanced for display. Grey terrain indicates masked imagery. The
+            timeline shows available captures.
           </p>
           <p>
-            USGS 3DEP · 8 m overview terrain from a subset of both surveys. Peaks are generic tree models. Height and
-            spacing differ from the detailed survey patches.
+            USGS 3DEP · The overview uses an 8 m terrain grid and regional peaks. Inside the active tile, Landscape uses
+            1 m terrain and asymmetric crowns from the selected survey. Dots only cover the detailed tile.
           </p>
           <p>
             <a href="https://planetarycomputer.microsoft.com/dataset/modis-64A1-061">NASA MODIS MCD64A1</a> · regional

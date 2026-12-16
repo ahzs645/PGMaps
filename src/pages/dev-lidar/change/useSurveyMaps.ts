@@ -1,4 +1,5 @@
-import { surveyCrowns } from '@/lib/forestry/crowns'
+import { reviewBearing } from '@/lib/forestry/crownReview'
+import { tileStand, returnStyle, type Inspection } from './tileStand'
 import { modelEvidence } from './observations'
 import { attachSmartForest, type SmartStatus } from '@/lib/forestry/smartForest'
 import { type ForestView, surveyScene } from '@/lib/forestry/forestScene'
@@ -26,7 +27,7 @@ function home(tile: Tile, box: HTMLElement, plan = false) {
   }
 }
 
-export type TreeDisplay = ForestView & { generated: boolean; dots: boolean; compare: boolean }
+export type TreeDisplay = ForestView & { generated: boolean; dots: boolean; compare: boolean; inspect: Inspection }
 function useSmartSurvey(
   map: MapGL | undefined,
   enabled: boolean,
@@ -44,7 +45,11 @@ function useSmartSurvey(
         ? surveyScene(
             tile.site,
             tile.z,
-            { ...tile.scans[view.flight], trees: surveyCrowns(tile.scans[view.flight])[view.crowns ?? 'fitted'].trees },
+            {
+              ...tile.scans[view.flight],
+              trees: tileStand(tile.scans[view.flight], { flight: view.flight, surface: 'trees', crowns: view.crowns })
+                .trees,
+            },
             1,
             display.scenario,
             display.scenario?.sentinel ? modelEvidence(tile.id, { flight: view.flight, surface: 'trees' }) : undefined,
@@ -75,16 +80,20 @@ function useLayers(
   region: Landscape | undefined,
   cloud: boolean,
   fireDay: number | null,
-  { generated, dots, scenario }: TreeDisplay,
+  { generated, dots, scenario, inspect }: TreeDisplay,
+  overview: boolean,
   fail: (message: string) => void,
 ) {
-  const { surface, flight, image, spectral, crowns } = view
+  const { surface, flight, image, spectral, crowns, harvest } = view
+  const extent = dots && inspect !== 'returns' ? 'isolated' : overview ? 'overview' : 'tile'
   useLayoutEffect(() => {
     if (!map) return
     const report = () => {
       const stands = layersDrawn.filter((layer) => 'treeCount' in layer) as TreeLayer[]
       const data = map.getCanvas().dataset
       data.snagCount = String(stands.reduce((n, l) => n + l.snagCount, 0))
+      const local = stands.find((s) => s.id === 'survey-stand' || s.id === 'stand')
+      data.localTrees = String(local?.treeCount ?? 0)
       data.treeCount = String(stands.reduce((n, l) => n + l.treeCount, 0))
       data.treeLevels = [0, 1, 2].map((i) => stands.reduce((n, l) => n + l.detailCounts[i], 0)).join(',')
       data.treeState = stands.map((l) => l.detailState).join(',') || 'off'
@@ -93,7 +102,7 @@ function useLayers(
     try {
       const layers = surveyLayers(
         tile,
-        { surface, flight, image, spectral, crowns },
+        { surface, flight, image, spectral, crowns, harvest },
         plan,
         detail,
         region,
@@ -101,6 +110,7 @@ function useLayers(
         fireDay,
         generated,
         scenario,
+        extent,
       )
       for (const layer of layers) {
         map.addLayer(layer, map.getLayer('measured-returns') ? 'measured-returns' : undefined)
@@ -114,6 +124,7 @@ function useLayers(
     return () => {
       map.off('idle', report)
       delete map.getCanvas().dataset.snagCount
+      delete map.getCanvas().dataset.localTrees
       delete map.getCanvas().dataset.treeCount
       delete map.getCanvas().dataset.treeLevels
       delete map.getCanvas().dataset.treeState
@@ -127,6 +138,8 @@ function useLayers(
     image,
     spectral,
     crowns,
+    harvest,
+    extent,
     plan,
     detail,
     region,
@@ -141,7 +154,8 @@ function useLayers(
   useLayoutEffect(() => {
     if (!map || !dots || (surface !== 'trees' && surface !== 'landscape')) return
     const { unit } = frameFor(tile)
-    const vertices = treeReturns(tile.scans[flight].points, unit)
+    const scan = tile.scans[flight]
+    const vertices = treeReturns(scan.points, unit, returnStyle(tile, { surface, flight, crowns, harvest }, inspect))
     const overlay = sceneProjection(
       sceneLayer('measured-returns', tile.site, vertices, detail ? 2.4 : 1.25),
       unit,
@@ -159,11 +173,16 @@ function useLayers(
       if (map.getLayer(overlay.id)) map.removeLayer(overlay.id)
       delete map.getCanvas().dataset.returnCount
     }
-  }, [map, tile, flight, surface, plan, detail, dots, fail])
+  }, [map, tile, flight, surface, plan, detail, dots, inspect, crowns, harvest, fail])
 }
 
-export type Destination = 'site' | 'overview' | 'ground' | 'top' | 'restore' | 'continue'
-export type Visit = { destination: Destination; camera?: string; site?: Tile['id'] }
+export type Destination = 'site' | 'overview' | 'ground' | 'top' | 'restore' | 'continue' | 'candidate'
+export type Visit = {
+  location?: [number, number, number]
+  destination: Destination
+  camera?: string
+  site?: Tile['id']
+}
 export function useSurveyMaps(
   tile: Tile,
   left: View,
@@ -307,7 +326,23 @@ export function useSurveyMaps(
     }
     const target = home(tile, a.current, destination === 'top')
     const restored = decodeCamera(visit.camera ?? null)
-    if (destination === 'restore' && restored) {
+    if (destination === 'candidate' && visit.location) {
+      const [x, y, height] = visit.location
+      const base = surfaceHeight(tile.scans[left.flight].ground, 201, x + 100, y + 100) / 100
+      const ground = base > -327 ? base : 0
+      const pitch = 38
+      const neighbours = tileStand(tile.scans[left.flight], left).trees
+      const trees =
+        right.flight === left.flight ? neighbours : neighbours.concat(tileStand(tile.scans[right.flight], right).trees)
+      primary.jumpTo({
+        ...target,
+        bearing: reviewBearing(trees, x, y, ground, height, pitch),
+        center: frameFor(tile).point(x, y),
+        zoom: Math.min(20.5, target.zoom + 2.7),
+        pitch,
+        elevation: ground + height * 0.55,
+      })
+    } else if (destination === 'restore' && restored) {
       primary.jumpTo(restored)
     } else if (destination === 'overview' && region) {
       primary.jumpTo({
@@ -323,7 +358,7 @@ export function useSurveyMaps(
       const point = frameFor(tile).point(east, north)
       const scan = tile.scans[left.flight]
       let z = surfaceHeight(scan.ground, 201, east + 100, north + 100) / 100
-      if (region && (left.surface === 'landscape' || left.surface === 'photo')) {
+      if (region && (left.surface === 'photo' || z <= -327)) {
         const [x, y] = localFrame(region.center).offset(point.toArray())
         z = surfaceHeight(region.epochs[left.flight].ground, 241, (x + 960) / 8, (y + 960) / 8) / 10 - tile.z
       }
@@ -343,7 +378,7 @@ export function useSurveyMaps(
       if (z > -327) primary.jumpTo(standAt(primary, point.toArray(), z, bearing))
     } else if (destination === 'top') primary.jumpTo(target)
     else primary.easeTo({ ...target, duration: 450 })
-  }, [primary, visit, region, tile, cell, left.flight, left.surface])
+  }, [primary, visit, region, tile, cell, left, right])
   const resolved = (view: View): View => {
     if (!region && ['photo', 'landscape', 'rgb', 'infrared', 'shrubs'].includes(view.surface))
       return { ...view, surface: 'points' }
@@ -365,6 +400,8 @@ export function useSurveyMaps(
     r = resolved(right)
   const cloud = (v: View) =>
     auto &&
+    !left.harvest &&
+    !right.harvest &&
     !display.dots &&
     near &&
     !standing &&
@@ -373,8 +410,9 @@ export function useSurveyMaps(
     imageOf(v).length === 4
   // The regional inset advances every day. Rebuild the local terrain only when its colours change.
   const frameDay = region && fireDay !== null ? eventFrame(region.localFire, fireDay) : null
-  useLayers(primary, tile, l, plan, detail, region, cloud(l), frameDay, display, fail)
-  useLayers(maps?.[1], tile, r, plan, detail, region, cloud(r), frameDay, display, fail)
+  const overview = wide && !display.dots && !left.harvest && !right.harvest
+  useLayers(primary, tile, l, plan, detail, region, cloud(l), frameDay, display, overview, fail)
+  useLayers(maps?.[1], tile, r, plan, detail, region, cloud(r), frameDay, display, overview, fail)
   const smart = !plan && display.renderer === 'smartimposter'
   const first = useSmartSurvey(primary, smart && (!display.compare || single), tile, l, display, detail)
   const second = useSmartSurvey(maps?.[1], smart && !single, tile, r, display, detail)

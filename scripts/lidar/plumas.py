@@ -9,6 +9,7 @@ import datetime
 import gzip
 import json
 import math
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
@@ -17,6 +18,8 @@ import laspy
 import numpy as np
 import pyproj
 from scipy import interpolate, ndimage, spatial
+
+from crown_proposals import proposals
 
 PROJECTS = ("CA_NoCAL_Wildfires_PlumasNF_B2_2018", "CA_SierraNevada_4_2022")
 SITES = {
@@ -148,7 +151,10 @@ def survey(project, points, dtm, origin):
         "canopy": packed(grid),
     }
     print(project, days, len(p), "retained returns", flush=True)
-    return result, grid, ground
+    _, pulses = np.unique(p[:, 4], return_inverse=True)
+    cloud = np.round(np.column_stack([p[:, :2], h]), 2)
+    return result, grid, ground, cloud, pulses
+
 
 
 def build(name, cache, output):
@@ -159,6 +165,15 @@ def build(name, cache, output):
     a, b = [
         survey(project, p, surface, origin) for project, p, surface in zip(PROJECTS, points, surfaces)
     ]
+    draw = min(int(row[4].max()) + 1 for row in (a, b))
+    for scan, grid, _, cloud, pulses in (a, b):
+        inputs = {key: scan[key] for key in ("canopy", "ground", "trees")}
+        centres = subprocess.run(
+            ["node_modules/.bin/tsx", Path(__file__).with_name("crown_proposals.ts")],
+            input=json.dumps(inputs), text=True, capture_output=True, check=True
+        )
+        scan["proposals"] = proposals(cloud, pulses, json.loads(centres.stdout), len(grid), draw)
+        print(len(scan["proposals"]), "review locations", flush=True)
     common = (a[1] >= 0) & (b[1] >= 0)
     for row in (a, b):
         # Match the centimetre values available to the histogram and CSV at threshold boundaries.

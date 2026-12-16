@@ -1,21 +1,8 @@
+import { assignCrownReturns } from './crownAssignment'
 import type { Crown } from './forestScene'
 
-/** World bearings start east, then NE, N, ... SE. Relative to the area-equivalent radius. */
-export type CrownProfile = {
-  reach: Float32Array
-  /** Three rows of eight directional branch length factors, lower to upper crown. */
-  branches: Float32Array
-  samples: number
-}
-
-export function bearing(east: number, north: number) {
-  return (Math.atan2(north, east) * 4) / Math.PI + 8
-}
-
-export function reachAt(reach: Float32Array, angle: number) {
-  const i = Math.floor(angle)
-  return reach[i & 7] * (1 - (angle - i)) + reach[(i + 1) & 7] * (angle - i)
-}
+import { bearing, reachAt } from './crownGeometry'
+export { bearing, reachAt, type CrownProfile } from './crownGeometry'
 
 /** Fit each bearing to nearby canopy, shrinking sparse sectors towards the fitted disk. */
 export function fitProfile(tree: Crown, canopy: Int16Array, nearest: Uint8Array, size: number): Crown {
@@ -50,53 +37,41 @@ export function fitProfile(tree: Crown, canopy: Int16Array, nearest: Uint8Array,
       }
     }
   }
+  return crownFromRadii(east, north, base, h, reach)
+}
+
+export function crownFromRadii(east: number, north: number, base: number, h: number, radii: ArrayLike<number>): Crown {
   // Integral of squared radius for linear interpolation across equal angular intervals.
   let meanSquare = 0
-  for (let i = 0; i < 8; i++) meanSquare += (2 * reach[i] ** 2 + reach[i] * reach[(i + 1) & 7]) / 24
+  for (let i = 0; i < 8; i++) meanSquare += (2 * radii[i] ** 2 + radii[i] * radii[(i + 1) & 7]) / 24
   const radius = Math.sqrt(meanSquare)
-  for (let i = 0; i < 8; i++) reach[i] /= radius
+  const reach = Float32Array.from(radii, (r) => r / radius)
   return [east, north, base, h, radius * 2, { reach, branches: new Float32Array(24).fill(1), samples: 0 }]
 }
 
 /** Each echo can inform at most one crown. Do not infer a missing limb from an empty sector. */
-export function fitBranches(trees: Crown[], points: Int16Array, size: number) {
-  // Only visit stems that could reach the echo's cell. Use exact return coordinates for ownership.
-  const candidates: number[][] = Array.from({ length: size * size }, () => [])
-  trees.forEach(([x, y, , , , profile], t) => {
-    if (!profile) return
-    const col = Math.floor(x + size / 2),
-      row = Math.floor(y + size / 2)
-    for (let j = Math.max(0, row - 6); j <= Math.min(size - 1, row + 6); j++)
-      for (let i = Math.max(0, col - 6); i <= Math.min(size - 1, col + 6); i++) candidates[j * size + i].push(t)
-  })
+export function fitBranches(
+  trees: Crown[],
+  points: Int16Array,
+  size: number,
+  method: 'spatial' | 'nearest' = 'nearest',
+) {
+  const assignment = assignCrownReturns(trees, points, size, method)
   const counts = new Uint32Array(trees.length * 24)
   const spread = new Float32Array(counts.length)
   for (let p = 0; p < points.length; p += 4) {
-    const x = points[p] / 100,
-      y = points[p + 1] / 100,
-      z = points[p + 3] / 100
-    const i = Math.floor(x + size / 2),
-      j = Math.floor(y + size / 2)
-    if (z <= 5 || i < 0 || j < 0 || i >= size || j >= size) continue
-    let closest = Infinity,
-      owner = -1,
-      sector = 0,
-      distance = 0
-    for (const t of candidates[j * size + i]) {
-      const [east, north, , h, width, profile] = trees[t]
-      const height = z / h
-      if (height < 0.25 || height > 1.1 || !profile) continue
-      const d = Math.hypot(x - east, y - north)
-      if (d >= closest || d < 0.15) continue
-      const direction = bearing(x - east, y - north)
-      const radius = (reachAt(profile.reach, direction) * width) / 2
-      if (d > radius + 1e-6) continue
-      owner = t
-      closest = d
-      sector = (Math.round(direction) & 7) + 8 * Math.min(2, Math.floor((height - 0.25) * 4))
-      distance = d / radius
-    }
+    const owner = assignment.owner[p / 4]
     if (owner < 0) continue
+    const [east, north, , h, width, profile] = trees[owner]
+    if (!profile) continue
+    const dx = points[p] / 100 - east,
+      dy = points[p + 1] / 100 - north
+    const d = Math.hypot(dx, dy)
+    if (d < 0.15) continue
+    const direction = bearing(dx, dy)
+    const height = points[p + 3] / (100 * h)
+    const sector = (Math.round(direction) & 7) + 8 * Math.max(0, Math.min(2, Math.floor((height - 0.25) * 4)))
+    const distance = d / ((reachAt(profile.reach, direction) * width) / 2)
     const k = owner * 24 + sector
     counts[k]++
     spread[k] += distance
@@ -104,6 +79,8 @@ export function fitBranches(trees: Crown[], points: Int16Array, size: number) {
   trees.forEach((tree, t) => {
     const profile = tree[5]
     if (!profile) return
+    profile.samples = 0
+    profile.branches.fill(1)
     for (let row = 0; row < 24; row += 8) {
       const first = t * 24 + row
       let total = 0,
@@ -126,6 +103,7 @@ export function fitBranches(trees: Crown[], points: Int16Array, size: number) {
       }
     }
   })
+  return assignment
 }
 
 /** In an overlap inspect the closest contributing peak, using the same contour as the gap map. */

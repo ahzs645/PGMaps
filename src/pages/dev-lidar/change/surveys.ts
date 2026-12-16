@@ -1,4 +1,5 @@
-import { crownDemos } from './demos'
+import { validProposal, type CrownProposal, type applyCrownReviews } from '@/lib/forestry/crownReview'
+import { crownDemos, timeDemos } from './demos'
 import type { CrownModel } from '@/lib/forestry/crowns'
 import { metrics, dates } from './observations'
 import type { ComparisonMode } from '@/components/ui/map-comparison'
@@ -27,7 +28,14 @@ export const surfaces = {
 }
 export type Surface = keyof typeof surfaces
 export type Flight = 0 | 1
-export type View = { crowns?: CrownModel; flight: Flight; surface: Surface; image?: string; spectral?: string }
+export type View = {
+  harvest?: true
+  crowns?: CrownModel | 'reviewed'
+  flight: Flight
+  surface: Surface
+  image?: string
+  spectral?: string
+}
 export type Pair = [View, View]
 export type Mode = ComparisonMode
 export const flights = [
@@ -36,6 +44,8 @@ export const flights = [
 ] as const
 export const sampleSize = 150_000
 export type Scan = {
+  proposals: CrownProposal[]
+  review?: ReturnType<typeof applyCrownReviews>
   project: string
   days: string[]
   points: Int16Array
@@ -47,7 +57,12 @@ export type Scan = {
   low: number
   p95: number
 }
-type Packed = Omit<Scan, 'points' | 'ground' | 'canopy'> & { points: string; ground: string; canopy: string }
+type Packed = Omit<Scan, 'points' | 'ground' | 'canopy' | 'review' | 'proposals'> & {
+  proposals?: CrownProposal[]
+  points: string
+  ground: string
+  canopy: string
+}
 export type Tile = {
   id: Site
   site: [number, number]
@@ -76,12 +91,16 @@ export function decodeTile(id: Site, data: FileTile): Tile {
       source.project !== flights[i].project ||
       source.days.join() !== flights[i].days.join() ||
       source.total < sampleSize ||
+      (source.proposals !== undefined &&
+        (!Array.isArray(source.proposals) || !source.proposals.every((p) => validProposal(p, 200)))) ||
       ![source.total, source.high, source.low, source.p95].every(Number.isFinite) ||
       !source.trees.every((t) => t.length === 5 && t.every(Number.isFinite) && t[3] > 0 && t[4] > 0)
     )
       throw Error('Unexpected survey in LiDAR tile')
     return {
       ...source,
+      review: undefined,
+      proposals: source.proposals ?? [],
       points: unpack(source.points, sampleSize * 4),
       ground: unpack(source.ground, 201 * 201),
       canopy: unpack(source.canopy, 200 * 200),
@@ -131,7 +150,8 @@ export function parseScene(params: URLSearchParams): { site: Site; mode: Mode; p
     const spectral = params.get(side + 'Sentinel')
     return {
       flight,
-      ...(crowns === 'original' || crowns === 'asymmetric' ? { crowns } : {}),
+      ...(layer === 'landscape' && params.get(side + 'Harvest') === '1' ? { harvest: true as const } : {}),
+      ...(crowns === 'original' || crowns === 'asymmetric' || crowns === 'reviewed' ? { crowns } : {}),
       ...(spectral && dates.includes(spectral) ? { spectral } : {}),
       ...(image && observations.some((o) => o.id === image) ? { image } : {}),
       surface: Object.prototype.hasOwnProperty.call(surfaces, layer) ? (layer as Surface) : 'points',
@@ -139,7 +159,8 @@ export function parseScene(params: URLSearchParams): { site: Site; mode: Mode; p
   }
   const site = params.get('site') ?? ''
   const mode = params.get('mode')
-  const pair: Pair = [view('left', 0), view('right', 1)]
+  const timeDemo = timeDemos.find((d) => d.id === params.get('demo'))
+  const pair: Pair = timeDemo?.pair ?? [view('left', 0), view('right', 1)]
   return {
     site: Object.prototype.hasOwnProperty.call(sites, site) ? (site as Site) : 'forest',
     pair,
@@ -153,6 +174,8 @@ export function sceneParams(site: Site, pair: Pair, mode: Mode) {
     left: code(pair[0]),
     right: code(pair[1]),
     mode,
+    ...(pair[0].harvest && pair[0].surface === 'landscape' ? { leftHarvest: '1' } : {}),
+    ...(pair[1].harvest && pair[1].surface === 'landscape' ? { rightHarvest: '1' } : {}),
     ...(pair[0].crowns ? { leftCrowns: pair[0].crowns } : {}),
     ...(pair[1].crowns ? { rightCrowns: pair[1].crowns } : {}),
     ...(pair[0].spectral ? { leftSentinel: pair[0].spectral } : {}),

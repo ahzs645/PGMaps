@@ -172,7 +172,7 @@ export function reconstructCrowns(scan: CrownGrid) {
   return detect(scan).result
 }
 
-function measure(canopy: Int16Array, trees: Crown[]) {
+export function measureCrowns(canopy: Int16Array, trees: Crown[]) {
   const footprint = crownFootprint(trees, Math.sqrt(canopy.length))
   return { trees, footprint, stats: scoreCrowns(canopy, footprint) }
 }
@@ -181,9 +181,9 @@ function compare(scan: CrownGrid) {
   const shaped = result.map((tree) => fitProfile(tree, scan.canopy, nearest, size))
   if (scan.points) fitBranches(shaped, scan.points, size)
   return {
-    original: measure(scan.canopy, scan.trees),
-    fitted: measure(scan.canopy, result),
-    asymmetric: measure(scan.canopy, shaped),
+    original: measureCrowns(scan.canopy, scan.trees),
+    fitted: measureCrowns(scan.canopy, result),
+    asymmetric: measureCrowns(scan.canopy, shaped),
   }
 }
 

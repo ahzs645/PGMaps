@@ -1,5 +1,9 @@
+import { ForestCrownReview } from '@/components/ui/forest-crown-review'
+import { surveyCrowns } from '@/lib/forestry/crowns'
+import { useTileReview } from './dev-lidar/change/useTileReview'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { crownDemos } from './dev-lidar/change/demos'
+import { SurveyEvidence } from './dev-lidar/change/SurveyEvidence'
+import { crownDemos, timeDemoFor, timeDemos } from './dev-lidar/change/demos'
 import { CrownComparison } from './dev-lidar/change/CrownComparison'
 import { dates, isMetric, spectralDay } from './dev-lidar/change/observations'
 import { SentinelComparison, ModelDates } from './dev-lidar/change/SentinelComparison'
@@ -13,7 +17,7 @@ import { ArrowLeft, ArrowLeftRight, ScanLine, Trees } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
-import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
+import { CollapsibleSection, InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { Evidence } from './dev-lidar/change/Analysis'
@@ -78,6 +82,7 @@ function ViewPicker({ label, view, change }: { label: string; view: View; change
               { label: 'Original peaks', value: 'original' },
               { label: 'Fitted crowns', value: 'fitted' },
               { label: 'Asymmetric', value: 'asymmetric' },
+              { label: 'Reviewed', value: 'reviewed' },
             ] as const
           }
           onChange={(crowns) => change({ ...view, crowns })}
@@ -127,11 +132,15 @@ function useStudy(id: Site, enabled: boolean) {
 export default function DevLidarChange() {
   const [params, setParams] = useSearchParams()
   const { site, pair, mode } = parseScene(params)
+  const temporal = timeDemoFor(pair)
+  const harvest = pair.some((v) => v.harvest)
   const preload = pair.some((v) => v.surface === 'landscape' || v.surface === 'photo')
   const forest = useStudy('forest', site === 'forest' || preload)
   const hillside = useStudy('hillside', site === 'hillside' || preload)
   const open = useStudy('open', site === 'open' || preload)
-  const { data: tile, error, retry } = { forest, hillside, open }[site]
+  const { data: source, error, retry } = { forest, hillside, open }[site]
+  const { tile, reviews } = useTileReview(source)
+  const [reviewFlight, selectReviewFlight] = useState<Flight>(pair[0].flight)
   const [display, setDisplay] = useState<TreeDisplay>(() => ({
     renderer: ['smartimposter', 'compare'].includes(params.get('renderer') ?? '') ? 'smartimposter' : 'native',
     compare: params.get('renderer') === 'compare' && mode !== 'single',
@@ -144,15 +153,30 @@ export default function DevLidarChange() {
     }),
     generated: params.get('branches') !== '0',
     dots: params.get('dots') === '1',
+    inspect:
+      params.get('inspect') === 'owners'
+        ? 'owners'
+        : params.get('inspect') === 'change'
+          ? 'change'
+          : params.get('inspect') === 'crowns'
+            ? 'crowns'
+            : 'returns',
   }))
+  const visible = mode === 'single' ? [pair[0]] : pair
+  const canInspect = display.renderer === 'native' || !visible.some((v) => v.surface === 'trees')
+  const canCompare =
+    visible.length === 2 &&
+    visible.every((v) => v.surface === 'landscape' || v.surface === 'trees') &&
+    pair[0].flight !== pair[1].flight
+  const inspect = !canInspect || (display.inspect === 'change' && !canCompare) ? 'returns' : display.inspect
   const [interval, setIntervalMode] = useState(() =>
-    pair.some((v) => v.surface === 'recovery')
+    temporal?.id === 'recovery' || pair.some((v) => v.surface === 'recovery')
       ? 'recovery'
-      : pair.some((v) => v.surface === 'ndvi' || v.surface === 'trees')
+      : (temporal && temporal.id !== 'wildfire') || pair.some((v) => v.surface === 'ndvi' || v.surface === 'trees')
         ? 'survey'
         : 'burn',
   )
-  const [auto, setAuto] = useState(params.get('detail') !== '0')
+  const [auto, setAuto] = useState(params.has('detail') ? params.get('detail') !== '0' : !temporal)
   const atlas = useFetchData('/data/lidar/plumas/landscape.json.gz', {
     transform: (x) => decodeLandscape(x as Parameters<typeof decodeLandscape>[0]),
   })
@@ -162,7 +186,12 @@ export default function DevLidarChange() {
   const [visit, move] = useState<Visit>(() =>
     params.has('camera')
       ? { destination: 'restore', camera: params.get('camera')! }
-      : { destination: pair[0].surface === 'landscape' || pair[0].surface === 'photo' ? 'overview' : 'site' },
+      : {
+          destination:
+            !temporal && !harvest && !display.dots && (pair[0].surface === 'landscape' || pair[0].surface === 'photo')
+              ? 'overview'
+              : 'site',
+        },
   )
   const [tour, setTour] = useState(-1)
   const [fireDay, fire] = useState<number | null>(() => {
@@ -209,7 +238,7 @@ export default function DevLidarChange() {
     go('overview')
   }
   const steps = [
-    ['Two seasons', 'Compare 2020 and 2022 aerial imagery. Each side identifies the LiDAR used for its trees.'],
+    ['Two summers', 'Compare 2020 and 2022 aerial imagery. Each side identifies the LiDAR used for its trees.'],
     ['Look closer', 'Photo colours come from the selected image. The 3D structure comes from the laser returns.'],
     ['Height change', 'Select a 1 m cell to see both maxima. Red indicates lower returns in 2021.'],
     ['Understorey', 'Compare infrared and estimated low vegetation. Branches, grasses and regrowth can qualify.'],
@@ -278,6 +307,27 @@ export default function DevLidarChange() {
     setParams(sceneParams(site, next, 'split'), { replace: true })
     go(next[0].surface === 'fit' ? 'top' : 'site')
   }
+  const inspectTree = ({ x, y, height }: { x: number; y: number; height: number | null }, acrossDates: boolean) => {
+    fire(null)
+    setTour(-1)
+    setAuto(false)
+    setDisplay({
+      ...display,
+      renderer: 'native',
+      generated: true,
+      compare: false,
+      dots: true,
+      inspect: 'owners',
+      scenario: readScenario(),
+    })
+    const pair: Pair = [
+      { surface: 'trees', flight: acrossDates ? 0 : reviewFlight, crowns: acrossDates ? 'reviewed' : 'asymmetric' },
+      { surface: 'trees', flight: acrossDates ? 1 : reviewFlight, crowns: 'reviewed' },
+    ]
+    setParams(sceneParams(site, pair, 'split'), { replace: true })
+    move({ destination: 'candidate', site, location: [x, y, height ?? 10] })
+    collapse((n) => n + 1)
+  }
   const show = (surface: Surface) =>
     setPair([
       { ...pair[0], surface },
@@ -299,10 +349,30 @@ export default function DevLidarChange() {
       }
     >
       <SidebarSection>
+        <div className="mb-3 space-y-2">
+          <p className="text-sm font-medium">Compare over time</p>
+          <SegmentedControl
+            size="sm"
+            label="Time comparison"
+            value={temporal?.id ?? ''}
+            options={timeDemos.map(({ id, label, note }) => ({ value: id, label, title: note }))}
+            onChange={(id) => {
+              setTour(-1)
+              fire(null)
+              setAuto(false)
+              setIntervalMode(id === 'wildfire' ? 'burn' : id === 'recovery' ? 'recovery' : 'survey')
+              setDisplay({ ...display, renderer: 'native', compare: false, scenario: readScenario() })
+              setParams({ site, demo: id, mode: mode === 'single' ? 'split' : mode }, { replace: true })
+              if (visit.destination === 'overview') go('site')
+              else collapse((n) => n + 1)
+            }}
+          />
+          {temporal && <p className="text-xs leading-relaxed text-muted-foreground">{temporal.note}</p>}
+        </div>
         <div className="mb-3">
           <SelectField
             label="Saved demos"
-            value={params.get('demo') ?? ''}
+            value={crownDemos.find((d) => d.id === params.get('demo'))?.id ?? ''}
             onChange={(e) => {
               setTour(-1)
               fire(null)
@@ -313,6 +383,7 @@ export default function DevLidarChange() {
                 generated: true,
                 groundCover: false,
                 dots: false,
+                inspect: 'returns',
                 compare: false,
                 scenario: readScenario(),
               })
@@ -357,6 +428,27 @@ export default function DevLidarChange() {
           </InlineAlert>
         )}
       </SidebarSection>
+      {source && source.scans.some((scan) => scan.proposals.length > 0) && (
+        <CollapsibleSection label="Review missing trees" contentClassName="px-3 pb-4">
+          <div className="space-y-2">
+            <SegmentedControl
+              size="sm"
+              label="Review survey"
+              value={String(reviewFlight)}
+              onChange={(v) => selectReviewFlight(v === '0' ? 0 : 1)}
+              options={flights.map(({ label }, i) => ({ label, value: String(i) }))}
+            />
+            <ForestCrownReview
+              key={reviews[reviewFlight].id}
+              scan={source.scans[reviewFlight]}
+              other={source.scans[reviewFlight === 0 ? 1 : 0].proposals}
+              baseline={surveyCrowns(source.scans[reviewFlight]).asymmetric.trees}
+              state={reviews[reviewFlight]}
+              focus={inspectTree}
+            />
+          </div>
+        </CollapsibleSection>
+      )}
       <SidebarSection
         title="Compare"
         icon={ScanLine}
@@ -401,7 +493,7 @@ export default function DevLidarChange() {
               }
             }}
           />
-          {pair.some((v) => v.surface === 'trees' || v.surface === 'landscape') && (
+          {visible.some((v) => v.surface === 'trees' || v.surface === 'landscape') && (
             <div className="space-y-2">
               {pair.some((v) => v.surface === 'trees') && (
                 <ForestRendererControls
@@ -441,24 +533,32 @@ export default function DevLidarChange() {
               <ToggleRow
                 label="Show LiDAR dots on trees"
                 active={display.dots}
-                onClick={() => setDisplay({ ...display, dots: !display.dots })}
+                onClick={() => {
+                  if (!display.dots && visit.destination === 'overview') go('site')
+                  setDisplay({ ...display, dots: !display.dots })
+                }}
                 tone="teal"
               />
-              {display.dots ? (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Cyan dots show sampled returns from each selected survey, 0.5 m or more above ground within the 200 m
-                  tile. They can fall outside modelled crowns.
-                </p>
-              ) : (
-                (display.renderer === 'native' || preload) && (
-                  <ToggleRow
-                    label="Show points when zoomed in"
-                    active={auto}
-                    onClick={() => setAuto(!auto)}
-                    tone="teal"
-                  />
-                )
-              )}
+              {display.dots
+                ? tile && (
+                    <SurveyEvidence
+                      tile={tile}
+                      views={visible}
+                      labels={labels}
+                      inspect={inspect}
+                      canCompare={canCompare}
+                      change={canInspect ? (value) => setDisplay({ ...display, inspect: value }) : undefined}
+                    />
+                  )
+                : !harvest &&
+                  (display.renderer === 'native' || preload) && (
+                    <ToggleRow
+                      label="Show points when zoomed in"
+                      active={auto}
+                      onClick={() => setAuto(!auto)}
+                      tone="teal"
+                    />
+                  )}
             </div>
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -536,8 +636,8 @@ export default function DevLidarChange() {
                 tile={renderTile}
                 mode={mode}
                 pair={pair}
-                auto={!!tile && auto}
-                display={tile ? display : { ...display, dots: false }}
+                auto={!!tile && !harvest && auto}
+                display={{ ...display, dots: !!tile && display.dots, inspect }}
                 region={region}
                 visit={visit}
                 go={go}

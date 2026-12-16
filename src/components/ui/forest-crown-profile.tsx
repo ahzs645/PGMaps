@@ -2,7 +2,15 @@ import { reachAt } from '@/lib/forestry/crownProfile'
 import type { Crown } from '@/lib/forestry/forestScene'
 
 /** Compare a north-up survey profile against the disk fitted at the same peak. */
-export function ForestCrownProfile({ tree, circularWidth }: { tree: Crown; circularWidth: number }) {
+export function ForestCrownProfile({
+  tree,
+  circularWidth,
+  draft = false,
+}: {
+  tree: Crown
+  circularWidth: number
+  draft?: boolean
+}) {
   const [, , , height, width, profile] = tree
   if (!profile) return null
   const radius = width / 2
@@ -38,7 +46,7 @@ export function ForestCrownProfile({ tree, circularWidth }: { tree: Crown; circu
         <p>
           Reach {min.toFixed(1)}–{max.toFixed(1)} m
         </p>
-        <p className="text-muted-foreground">{profile.samples} assigned returns</p>
+        <p className="text-muted-foreground">{draft ? 'Outline preview' : profile.samples + ' assigned returns'}</p>
       </div>
     </div>
   )

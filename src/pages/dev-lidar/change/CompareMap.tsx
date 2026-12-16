@@ -1,3 +1,4 @@
+import { tileStand, modelFor, addedColor, changeColors, missedColor, neutralColor, type Inspection } from './tileStand'
 import { ForestCrownProfile } from '@/components/ui/forest-crown-profile'
 import { crownAt } from '@/lib/forestry/crownProfile'
 import { crownCell, surveyCrowns } from '@/lib/forestry/crowns'
@@ -33,10 +34,13 @@ import {
 import { useSurveyMaps, type TreeDisplay } from './useSurveyMaps'
 
 function modelLabel(v: View) {
+  if (v.crowns === 'reviewed') return 'Reviewed crowns · local'
   if (v.crowns === 'asymmetric') return 'Asymmetric crowns'
   return v.crowns === 'original' ? 'Original peaks' : 'Fitted crowns'
 }
 function Label({
+  tile,
+  dots,
   view,
   side,
   mode,
@@ -44,6 +48,8 @@ function Label({
   renderer,
   scenario,
 }: {
+  tile: Tile
+  dots: boolean
   scenario?: ForestScenario
   renderer?: 'native' | 'loading' | 'ready' | 'unavailable'
   cloud: boolean
@@ -51,6 +57,11 @@ function Label({
   mode: Mode
   side: 'left' | 'right'
 }) {
+  const stand =
+    (dots || view.harvest) && (view.surface === 'landscape' || view.surface === 'trees')
+      ? tileStand(tile.scans[view.flight], view)
+      : null
+  const counts = dots && stand?.evidence()
   const aerial = view.surface === 'rgb' || view.surface === 'infrared' || view.surface === 'shrubs'
   return (
     <MapOverlay
@@ -111,19 +122,67 @@ function Label({
       {(view.surface === 'trees' || view.surface === 'fit') && (
         <div className="mt-0.5 font-medium">{modelLabel(view)}</div>
       )}
+      {stand && view.harvest && <div className="font-medium">Simulated cut · {stand.removed} removed</div>}
+      {counts && stand && (
+        <div className="tabular-nums">
+          {(counts.tall + counts.low).toLocaleString('en-US')} dots · {stand.trees.length} crowns
+        </div>
+      )}
       {(view.surface === 'trees' || view.surface === 'landscape') && scenarioLabel(scenario) && (
         <div className="mt-0.5 text-muted-foreground">Scenario · {scenarioLabel(scenario)}</div>
       )}
     </MapOverlay>
   )
 }
-function Legend({ views, dots }: { views: View[]; dots: boolean }) {
+function Legend({ views, dots, inspect }: { views: View[]; dots: boolean; inspect: Inspection }) {
   const has = (layer: View['surface']) => views.some((v) => v.surface === layer)
   const showDots = dots && (has('trees') || has('landscape'))
   if (!showDots && views.every((v) => isScene(v) || v.surface === 'rgb')) return null
   return (
     <MapOverlay position="bottom-left" className="pointer-events-none w-48 max-sm:w-40 space-y-2 p-2 text-xs">
-      {showDots && (
+      {showDots && inspect === 'change' && (
+        <div className="space-y-1">
+          <p className="font-medium">Above the other survey</p>
+          {changeColors.map((color, i) => (
+            <p key={i} className="flex items-center gap-1">
+              <MapSwatch color={'rgb(' + color.join(',') + ')'} /> {i ? '2021' : '2018'} higher by ≥5 m
+            </p>
+          ))}
+          <p className="flex items-center gap-1">
+            <MapSwatch color={'rgb(' + neutralColor.join(',') + ')'} /> Other returns
+          </p>
+        </div>
+      )}
+      {showDots && inspect === 'owners' && (
+        <div>
+          <p className="font-medium">3D point assignment</p>
+          <p>Colour by tree · colours repeat</p>
+          {views.some((v) => v.crowns === 'reviewed') && (
+            <p className="flex items-center gap-1">
+              <MapSwatch color={'rgb(' + addedColor.join(',') + ')'} />
+              Accepted additions
+            </p>
+          )}
+          <p className="flex items-center gap-1">
+            <MapSwatch color={'rgb(' + neutralColor.join(',') + ')'} /> Unassigned
+          </p>
+        </div>
+      )}
+      {showDots && inspect === 'crowns' && (
+        <div className="space-y-1">
+          <p className="font-medium">LiDAR · study tile</p>
+          <p className="flex items-center gap-1">
+            <MapSwatch color={'rgb(' + dotColor.join(',') + ')'} /> &gt;5 m inside crown
+          </p>
+          <p className="flex items-center gap-1">
+            <MapSwatch color={'rgb(' + missedColor.join(',') + ')'} /> &gt;5 m outside crowns
+          </p>
+          <p className="flex items-center gap-1">
+            <MapSwatch color={'rgb(' + neutralColor.join(',') + ')'} /> 0.5–5 m
+          </p>
+        </div>
+      )}
+      {showDots && inspect === 'returns' && (
         <p className="flex items-center gap-1">
           <MapSwatch color={'rgb(' + dotColor.join(',') + ')'} /> LiDAR ≥ {returnMinimum} m above ground
         </p>
@@ -240,10 +299,11 @@ export function CompareMap({
   const values = cell === null ? null : cellHeights(tile, cell)
   const visible = mode === 'single' ? [left] : views
   const landscape = visible.some(isScene)
-  const labelSpace =
-    visible.some((v) => v.surface === 'trees' || v.surface === 'landscape') && scenarioLabel(display.scenario)
-      ? 'top-28 max-sm:top-36'
-      : 'top-24'
+  const extras =
+    Number(!!scenarioLabel(display.scenario)) + Number(display.dots) + Number(visible.some((v) => v.harvest))
+  const labelSpace = visible.some((v) => v.surface === 'trees' || v.surface === 'landscape')
+    ? ['top-24', 'top-28 max-sm:top-36', 'top-32 max-sm:top-40', 'top-36 max-sm:top-44'][extras]
+    : 'top-24'
   const labels = mode === 'lens' ? ['Outside', 'Inside'] : mode === 'replay' ? ['A', 'B'] : ['Left', 'Right']
   const markers = useMemo(() => {
     if (!region) return []
@@ -288,6 +348,8 @@ export function CompareMap({
       url.searchParams.set('years', String(scenario.years))
     }
     url.searchParams.set('dots', display.dots ? '1' : '0')
+    if (display.inspect === 'returns') url.searchParams.delete('inspect')
+    else url.searchParams.set('inspect', display.inspect)
     url.searchParams.set('branches', display.generated ? '1' : '0')
     url.searchParams.set('detail', auto ? '1' : '0')
     if (mode === 'lens')
@@ -300,6 +362,7 @@ export function CompareMap({
     (isMetric(v.surface) ? metricLabel(v) : viewLabel(v)) +
     ' ' +
     surfaces[v.surface] +
+    (v.harvest ? ' · Simulated harvest' : '') +
     (v.surface === 'trees' || v.surface === 'fit' ? ' · ' + modelLabel(v) : '')
   const gridId = region && cell !== null ? region.tiles[tile.id].masks[0].grid[cell] : null
   const active = mode === 'single' ? 0 : side
@@ -317,6 +380,8 @@ export function CompareMap({
           labels={[label(left), label(right)]}
           badges={[
             <Label
+              tile={tile}
+              dots={display.dots}
               scenario={display.scenario}
               renderer={first ?? (display.renderer === 'smartimposter' ? 'native' : undefined)}
               view={left}
@@ -325,6 +390,8 @@ export function CompareMap({
               cloud={cloud(left)}
             />,
             <Label
+              tile={tile}
+              dots={display.dots}
               scenario={display.scenario}
               renderer={second ?? (display.renderer === 'smartimposter' ? 'native' : undefined)}
               view={right}
@@ -378,7 +445,7 @@ export function CompareMap({
                   <Link2 size={16} />
                 </MapToolbarButton>
               </MapOverlay>
-              <Legend dots={display.dots} views={shown.map((i) => views[i])} />
+              <Legend dots={display.dots} inspect={display.inspect} views={shown.map((i) => views[i])} />
               {(values || copied || standing) && (
                 <MapOverlay
                   position="top-center"
@@ -396,9 +463,13 @@ export function CompareMap({
                             <p>Change {values.change === null ? 'unavailable' : values.change + ' m'}</p>
                             {cell !== null &&
                               visible.map((v, i) => {
-                                if (v.crowns === 'asymmetric' && (v.surface === 'fit' || v.surface === 'trees')) {
+                                if (
+                                  (v.crowns === 'asymmetric' || v.crowns === 'reviewed') &&
+                                  (v.surface === 'fit' || v.surface === 'trees')
+                                ) {
                                   const scan = tile.scans[v.flight]
-                                  const { asymmetric, fitted } = surveyCrowns(scan)
+                                  const { fitted } = surveyCrowns(scan)
+                                  const asymmetric = modelFor(scan, v.crowns)
                                   const { east, north } = cellCenter(cell)
                                   const stem = crownAt(asymmetric.trees, east, north)
                                   return (
@@ -410,7 +481,7 @@ export function CompareMap({
                                       {stem >= 0 && (
                                         <ForestCrownProfile
                                           tree={asymmetric.trees[stem]}
-                                          circularWidth={fitted.trees[stem][4]}
+                                          circularWidth={fitted.trees[stem]?.[4] ?? asymmetric.trees[stem][4]}
                                         />
                                       )}
                                     </div>
@@ -418,7 +489,7 @@ export function CompareMap({
                                 }
                                 if (v.surface === 'fit') {
                                   const scan = tile.scans[v.flight]
-                                  const { footprint } = surveyCrowns(scan)[v.crowns ?? 'fitted']
+                                  const { footprint } = modelFor(scan, v.crowns ?? 'fitted')
                                   return (
                                     <p key={i}>
                                       {modelLabel(v)} · {fitLegend[crownCell(scan.canopy[cell], footprint[cell])].label}

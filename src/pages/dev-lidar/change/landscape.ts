@@ -5,6 +5,7 @@ import type { Site, View } from './surveys'
 export const observations = [
   ['2018', '2018-07-21', 'NAIP'],
   ['2018-07-24', '2018-07-24', 'Sentinel-2'],
+  ['2018-09-27', '2018-09-27', 'Sentinel-2'],
   ['2020-06-23', '2020-06-23', 'Sentinel-2'],
   ['2020', '2020-07-10', 'NAIP'],
   ['2021-06-18', '2021-06-18', 'Sentinel-2'],

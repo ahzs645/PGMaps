@@ -1,5 +1,6 @@
+import { inHarvest, insideTile, modelFor, tileStand } from './tileStand'
 import { metricGrid, modelEvidence, plotOf } from './observations'
-import { crownCell, surveyCrowns } from '@/lib/forestry/crowns'
+import { crownCell } from '@/lib/forestry/crowns'
 import type { CustomLayerInterface } from 'maplibre-gl'
 import { returnVertices, sceneLayer, sceneProjection, terrainVertices, type RGB } from '@/lib/geo/sceneLayers'
 import { localFrame, surfaceHeight } from '@/lib/geo/sceneCamera'
@@ -74,7 +75,7 @@ export const fitLegend = {
 function meshVertices(tile: Tile, view: View, unit: number, plan: boolean, context?: Landscape) {
   const { flight, surface } = view
   const plots = metricGrid(tile.id, view)
-  const footprint = surface === 'fit' ? surveyCrowns(tile.scans[flight])[view.crowns ?? 'fitted'].footprint : undefined
+  const footprint = surface === 'fit' ? modelFor(tile.scans[flight], view.crowns ?? 'fitted').footprint : undefined
   const { ground: z, canopy } = tile.scans[surface === 'change' ? 0 : flight]
   const study = context?.tiles[tile.id]
   const evidence = study?.masks[flight]
@@ -160,6 +161,7 @@ function shrubs(tile: Tile, view: View, region: Landscape) {
   return bushes
 }
 
+type Extent = 'isolated' | 'overview' | 'tile'
 function landscapeLayers(
   tile: Tile,
   view: View,
@@ -169,6 +171,7 @@ function landscapeLayers(
   fireDay: number | null,
   generated: boolean,
   scenario?: ForestScenario,
+  extent: Extent = 'tile',
 ) {
   const frame = localFrame(region.center)
   const [cx, cy] = frame.offset(tile.site),
@@ -181,43 +184,104 @@ function landscapeLayers(
     stems: Crown[] = []
   const sparse = region.sparse[id]
   const shadow = new Float32Array(241 * 241)
-  if (view.surface !== 'photo') {
+  const local = view.surface === 'landscape' && !cloud && extent !== 'overview'
+  const stand = local ? tileStand(tile.scans[view.flight], view) : null
+  const shade = (x: number, y: number, h: number, bare = false) => {
+    const k = Math.round((y + 960 + h * 0.28) / 8) * 241 + Math.round((x + 960 - h * 0.28) / 8)
+    if (k >= 0 && k < shadow.length) shadow[k] = Math.min(0.3, shadow[k] + (bare ? 0.025 : 0.17))
+  }
+  for (const [x, y, , h] of stand?.trees ?? []) shade(cx + x, cy + y, h)
+  if (view.surface !== 'photo' && extent !== 'isolated') {
     for (let i = 0; i < epoch.trees.length; i += 3) {
       const x = epoch.trees[i],
         y = epoch.trees[i + 1],
         h = epoch.trees[i + 2] / 10
-      if (cloud && Math.abs(x - cx) < 100 && Math.abs(y - cy) < 100) continue
+      // Either the detailed stand or the detailed points own this footprint.
+      if ((cloud || local) && insideTile(x - cx, y - cy)) continue
       const u = (x + 960) / 8,
         v = (y + 960) / 8
       const z = surfaceHeight(epoch.ground, 241, u, v) / 10 - tile.z
       const bare = sparse?.[Math.round(v) * 241 + Math.round(u)]
       const group = bare ? stems : crowns
       group.push([x, y, z, h, Math.min(9, h * 0.21)])
-      const k = Math.round((y + 960 + h * 0.28) / 8) * 241 + Math.round((x + 960 - h * 0.28) / 8)
-      if (k >= 0 && k < shadow.length) shadow[k] = Math.min(0.3, shadow[k] + (bare ? 0.025 : 0.17))
+      shade(x, y, h, !!bare)
     }
   }
+  const colorAt = (k: number): RGB => {
+    if (channels === 4 && !rgb[4 * k + 3]) return maskedColor
+    const [r, g, b] = pixel(rgb, k, channels)
+    if (fireDay !== null) {
+      const day = region.localFire[k]
+      if (day && day <= fireDay)
+        return day >= fireDay - 1
+          ? [r * 0.42 + 148, g * 0.42 + 94, b * 0.42 + 10]
+          : [r * 0.58 + 88, g * 0.58 + 19, b * 0.58 + 9]
+    }
+    const light = 1 - shadow[k]
+    return [r * light, g * light, b * light]
+  }
+  // Align the replacement patch to the 8 m overview mesh. Use the survey's own
+  // 1 m ground at the measured stems and blend back to the overview at its edges.
+  const px = Math.round(cx / 8) * 8,
+    py = Math.round(cy / 8) * 8
   const data = terrainVertices(
     241,
     8,
     frame.unit,
     height,
-    (k) => {
-      if (channels === 4 && !rgb[4 * k + 3]) return null
-      const [r, g, b] = pixel(rgb, k, channels)
-      if (fireDay !== null) {
-        const day = region.localFire[k]
-        if (day && day <= fireDay)
-          return day >= fireDay - 1
-            ? [r * 0.42 + 148, g * 0.42 + 94, b * 0.42 + 10]
-            : [r * 0.58 + 88, g * 0.58 + 19, b * 0.58 + 9]
-      }
-      const light = 1 - shadow[k]
-      return [r * light, g * light, b * light]
-    },
-    cloud ? (x, y) => Math.abs(x - cx) < 98 && Math.abs(y - cy) < 98 : undefined,
+    colorAt,
+    cloud
+      ? (x, y) => Math.abs(x - cx) < 98 && Math.abs(y - cy) < 98
+      : local
+        ? (x, y) => Math.abs(x - px) < 112 && Math.abs(y - py) < 112
+        : undefined,
   )
   const layers: CustomLayerInterface[] = [sceneLayer('land', region.center, data)]
+  if (stand) {
+    const scan = tile.scans[view.flight]
+    // Interpolate the same two triangles as the overview to avoid a blocky seam.
+    const corner = ((py + 960 - 112) / 8) * 241 + (px + 960 - 112) / 8
+    const patchRGB = [0, 1, 2].map((c) =>
+      Float32Array.from({ length: 29 * 29 }, (_, k) => colorAt(corner + Math.floor(k / 29) * 241 + (k % 29))[c]),
+    )
+    const patch = terrainVertices(
+      225,
+      1,
+      frame.unit,
+      (k) => {
+        const x = px + (k % 225) - 112,
+          y = py + Math.floor(k / 225) - 112
+        const east = x - cx,
+          north = y - cy
+        const base = surfaceHeight(epoch.ground, 241, (x + 960) / 8, (y + 960) / 8) / 10 - tile.z
+        const edge = 100 - Math.max(Math.abs(east), Math.abs(north))
+        if (edge <= 0) return base
+        const z = surfaceHeight(scan.ground, 201, east + 100, north + 100) / 100
+        return z < -300 ? base : base + (z - base) * Math.min(1, edge / 4)
+      },
+      (k) => {
+        const x = px + (k % 225) - 112,
+          y = py + Math.floor(k / 225) - 112
+        const color = patchRGB.map((c) => surfaceHeight(c, 29, (k % 225) / 8, Math.floor(k / 225) / 8)) as RGB
+        if (!view.harvest || !inHarvest(x - cx, y - cy)) return color
+        // Tint the scenario footprint without claiming an aerial image of the cut.
+        return [color[0] * 0.55 + 74, color[1] * 0.55 + 54, color[2] * 0.55 + 31]
+      },
+    )
+    layers.push(sceneLayer('survey-ground', frame.point(px, py).toArray(), patch))
+    layers.push(
+      sceneStand(
+        'survey-stand',
+        tile.site,
+        stand.trees,
+        plan,
+        'foliage',
+        generated,
+        scenario,
+        scenario?.sentinel ? modelEvidence(tile.id, view) : undefined,
+      ),
+    )
+  }
   if (stems.length) layers.push(sceneStand('regional-stems', region.center, stems, plan, 'bare', generated))
   if (crowns.length)
     layers.push(
@@ -244,6 +308,7 @@ export function surveyLayers(
   fireDay: number | null,
   generated: boolean,
   scenario?: ForestScenario,
+  extent: Extent = 'tile',
 ) {
   const { unit } = frameFor(tile)
   const scan = tile.scans[view.flight]
@@ -252,7 +317,7 @@ export function surveyLayers(
     layers.push(sceneLayer(id, tile.site, vertices, points ? (detail ? 3.8 : 2.6) : 0))
   if (view.surface === 'landscape' || view.surface === 'photo') {
     if (!region) return []
-    layers.push(...landscapeLayers(tile, view, region, plan, cloud, fireDay, generated, scenario))
+    layers.push(...landscapeLayers(tile, view, region, plan, cloud, fireDay, generated, scenario, extent))
     if (cloud) add('detail', pointVertices(scan.points, unit, false, region.tiles[tile.id].photo[imageOf(view)]), true)
   } else {
     if (view.surface !== 'points' && view.surface !== 'rgb') add('ground', meshVertices(tile, view, unit, plan, region))
@@ -266,7 +331,7 @@ export function surveyLayers(
         sceneStand(
           'stand',
           tile.site,
-          surveyCrowns(scan)[view.crowns ?? 'fitted'].trees,
+          tileStand(scan, view).trees,
           plan,
           'foliage',
           generated,

@@ -26,7 +26,7 @@ describe('prepared Plumas landscape', () => {
       mode: 'single',
     })
     expect(observations.map((o) => o.date)).toEqual(observations.map((o) => o.date).sort())
-    expect(Object.keys(region.images)).toHaveLength(8)
+    expect(Object.keys(region.images)).toHaveLength(9)
   })
   it('matches the 3DEP overview and regional MODIS observations', () => {
     expect(region.epochs.map((e) => e.trees.length / 3)).toEqual([6069, 5374])

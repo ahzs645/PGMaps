@@ -16,5 +16,6 @@
   "cover.tif": "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2016/LF2016_EVC_CONUS/ImageServer/exportImage?bbox=-2112255,2164515,-2109255,2167515&size=100,100&format=tiff&pixelType=S16&interpolation=RSP_NearestNeighbor&renderingRule=%7B%22rasterFunction%22%3A%22None%22%7D&f=image",
   "2022-naip.tif": "https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/-121.242,39.965,-121.218,39.985/2048x2048.tif?collection=naip&item=ca_m_3912107_nw_10_060_20220719&assets=image",
   "2020-naip.tif": "https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/-121.242,39.965,-121.218,39.985/2048x2048.tif?collection=naip&item=ca_m_3912107_nw_10_060_20200710&assets=image",
-  "2018-naip.tif": "https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/-121.242,39.965,-121.218,39.985/2048x2048.tif?collection=naip&item=ca_m_3912107_nw_10_060_20180721_20190209&assets=image"
+  "2018-naip.tif": "https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/-121.242,39.965,-121.218,39.985/2048x2048.tif?collection=naip&item=ca_m_3912107_nw_10_060_20180721_20190209&assets=image",
+  "2018-09-27.tif": "https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/-121.242,39.965,-121.218,39.985/240x240.tif?collection=sentinel-2-l2a&item=S2B_MSIL2A_20180927T185129_R113_T10TFK_20201009T054004&assets=B04&assets=B03&assets=B02&assets=SCL"
 }

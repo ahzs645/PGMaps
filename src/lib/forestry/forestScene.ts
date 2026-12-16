@@ -1,3 +1,4 @@
+import { returnVertices } from '@/lib/geo/returnVertices'
 import type { CrownProfile } from './crownProfile'
 import { type SentinelPair } from './sentinel'
 import { localFrame, type Position } from '@/lib/geo/sceneCamera'
@@ -41,16 +42,14 @@ export function measuredPositions(points: Int16Array, datum: number) {
   return values.slice(0, n)
 }
 
-export function treeReturns(points: Int16Array, unit: number) {
-  const xyz = measuredPositions(points, 0)
-  const vertices = new Float32Array(xyz.length * 2)
-  for (let i = 0; i < xyz.length; i += 3) {
-    vertices[2 * i] = xyz[i] * unit
-    vertices[2 * i + 1] = -xyz[i + 1] * unit
-    vertices[2 * i + 2] = xyz[i + 2] * unit
-    for (let j = 0; j < 3; j++) vertices[2 * i + 3 + j] = dotColor[j] / 255
-  }
-  return vertices
+export function treeReturns(
+  points: Int16Array,
+  unit: number,
+  color?: (index: number, height: number) => typeof dotColor,
+) {
+  return returnVertices(points, unit, (height, _x, _y, index) =>
+    height < returnMinimum ? null : (color?.(index, height) ?? dotColor),
+  )
 }
 
 // Preserve the original five inventory slots for existing scene consumers.

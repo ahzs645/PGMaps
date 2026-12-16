@@ -98,7 +98,7 @@ def build(cache, out):
             print(day, holdout, before, after)
             scores.append({"day": day, "holdout": holdout, "before": before, "after": after})
             images[year] = encode(adjusted)
-    for day in [*[pair[0] for pair in COMPOSITES.values()], "2021-06-18", "2021-09-21"]:
+    for day in [*[pair[0] for pair in COMPOSITES.values()], "2018-09-27", "2021-06-18", "2021-09-21"]:
         scene = satellite(day, grid)
         # Alpha zero is an explicit gap in the source.
         images[day] = encode(scene)
