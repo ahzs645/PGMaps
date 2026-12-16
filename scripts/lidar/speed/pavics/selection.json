@@ -49,7 +49,7 @@
  },
  "retained": 11243460903,
  "input_bytes": 72861769977,
- "binary": "939941ff9973ba6457c36fd39c137457544f58ec99b7c04870d2728aae2d7d8e",
+ "binary": "07dd2038473e0537cf47717844cde465cbe22792954a92303eebb0b1e21e70f8",
  "download_trial": {
   "transfers": 6,
   "timings": {
@@ -288,5 +288,18 @@
     "rss": 35.8
    }
   }
+ },
+ "compute_budget": {
+  "workers": 2,
+  "threads": 4,
+  "cpu_ceiling": 10
+ },
+ "points_trial": {
+  "mode": "both",
+  "switches": {
+   "PGMAPS_GUARDED_CM": 1,
+   "PGMAPS_CANOPY_BOUNDS": 1
+  },
+  "results": "a190a2cd06b2807bd9427800192586d01a979711ede0cb5ca2ee4394cec5aa27"
  }
 }

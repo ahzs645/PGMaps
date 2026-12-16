@@ -136,6 +136,86 @@ class Schedule(unittest.TestCase):
         self.assertEqual(choose_product(keys, set(keys), decoded, meta, sizes, 3), "small")
         self.assertIsNone(choose_product(keys, set(), decoded, meta, sizes, 0))
 
+    def test_account_cpu_limit(self):
+        # Load only the scheduler. The rest of parallel.py needs private queue files.
+        stub = types.ModuleType("checked_mosaic")
+        stub.cf, stub.threading, stub.time = concurrent.futures, threading, time
+        stub.now = lambda: "test"
+        stub.RAM_BUDGET = 0
+        modules = {"checked_mosaic": stub, "return_store": types.SimpleNamespace(**store)}
+        with patch.dict(sys.modules, modules):
+            env = runpy.run_path(str(HERE / "app/shared_workers.py"))
+        path = HERE / "app/parallel.py"
+        tree = ast.parse(path.read_bytes())
+        tree.body = [
+            node for node in tree.body
+            if getattr(node, "name", None) in ("bind_cpus", "cpus", "BudgetedCapacity")
+            or (isinstance(node, ast.Assign)
+                and getattr(node.targets[0], "id", None) in ("WORKERS", "THREADS", "CPU_CEILING"))
+        ]
+
+        class Topology:
+            def __init__(self, name):
+                self.cpu = int(name.split("/")[-2][3:])
+
+            def __truediv__(self, name):
+                return types.SimpleNamespace(read_text=lambda: "0" if name == "physical_package_id" else str(self.cpu % 16))
+
+        masks = {k: set(range(32)) for k in (0, 1)}
+        threads = [types.SimpleNamespace(id=k) for k in masks]
+        env.update(
+            os=types.SimpleNamespace(sched_getaffinity=masks.get, sched_setaffinity=masks.__setitem__),
+            Path=Topology,
+            psutil=types.SimpleNamespace(
+                Process=lambda: types.SimpleNamespace(threads=lambda: threads),
+                cpu_percent=lambda **kw: list(range(32)),
+            ),
+        )
+        exec(compile(tree, str(path), "exec"), env)
+        pool = env["BudgetedCapacity"]
+        with self.assertRaises(ValueError):
+            pool(["0,1,2,3", "4,5,6,7"])
+        with self.assertRaises(ValueError):
+            env["bind_cpus"]([33])
+        groups = env["cpus"]()
+        self.assertEqual(groups, ["0,1,2,3", "4,5,6,7"])
+        self.assertEqual(masks[0], masks[1])
+        self.assertEqual(len(masks[0]), 10)
+        with patch.dict(sys.modules, modules):
+            for bad in (groups * 5, groups[:1], groups[:1] * 2, [groups[0], "4,5,6,12"]):
+                with self.assertRaises(ValueError):
+                    pool(bad)
+            cap = pool(groups)
+        gate = threading.Event()
+        try:
+            cap.put(1, phase="tiles", total=12)
+            cap.put(2, phase="tiles", total=12)
+            jobs = [cap.submit(i, lambda core: gate.wait(5)) for i in (1, 2)]
+            self.assertTrue(all(jobs))
+            self.assertIsNone(cap.submit(1, lambda core: core))
+            cap.observe_account(0, {(1, 0): 12})
+            cap.observe_account(30, {(1, 0): 252, (2, 1): 16})
+            cap.observe_account(35, {(1, 0): 292, (2, 1): 36})
+            self.assertEqual(cap.limit, 2)  # A short burst within the rolling budget.
+            cap.observe_account(60, {(1, 0): 492, (2, 1): 76})
+            self.assertEqual(cap.limit, 1)
+            self.assertFalse(cap.hold)
+            cap.observe_account(120, {(1, 0): 1092, (2, 2): 2})
+            self.assertTrue(cap.hold)
+            self.assertEqual(cap.view()["account_cores"], 10)
+            self.assertIsNone(cap.submit(1, lambda: None, network=True))
+            gate.set()
+            self.assertTrue(all(job.result() for job in jobs))
+            for t in range(180, 187):
+                cap.adjust(40, 256, 30, 1e12)
+                cap.observe_account(t, {(2, 2): 2})
+            self.assertFalse(cap.hold)
+            self.assertEqual(cap.limit, 2)
+            self.assertIn(cap.submit(1, lambda core: core).result(), groups)
+        finally:
+            gate.set()
+            cap.close()
+
     def test_capacity_guard_and_prefetch(self):
         # Load the production pool without importing the private source catalog or GDAL.
         stub = types.ModuleType("checked_mosaic")

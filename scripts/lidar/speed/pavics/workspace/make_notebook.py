@@ -9,7 +9,7 @@ book=nb.v4.new_notebook(metadata={'kernelspec':{'display_name':'Python 3 (ipyker
 book.cells=[
 md("""# BCTS canopy height | British Columbia
 
-Use **Run → Run All Cells** to refresh this view. The batch runs separately. Up to two areas share ten four-thread workers. Terminal 5 shows live updates during this session. This notebook only reads results. Open [the full register](areas.csv) to look up an operating area ID and its CHM, or [the run guide](README.md) for restart instructions.
+Use **Run → Run All Cells** to refresh this view. The batch runs separately. Up to two areas share two four-thread Rust workers. The queue can use at most ten logical CPUs, including downloads and mosaic assembly. The rolling estimate covers processes visible under your account. Host CPU is the total for the shared machine. This notebook only reads results. Open [the full register](areas.csv) to look up an operating area ID and its CHM, or [the run guide](README.md) for restart instructions.
 
 The [PGMaps LiDAR inventory](https://pgmaps.ahmadjalil.com/projects/bcts-operating-areas-lidar/) lists point-cloud footprints for 433 of 700 IDs, including two very small overlaps. A footprint can extend beyond the actual returns. Only a verified height inside the boundary counts as a new result. Earlier mosaics can cover multiple IDs."""),
 code("""from pathlib import Path
@@ -32,14 +32,17 @@ def running():
 summary, live = load('summary.json'), load('live.json')
 areas = pd.read_csv(root / 'areas.csv', keep_default_na=False)
 assert areas.oa_id.nunique() == len(areas) == 700
-active = running()
+active = running() and summary['phase'] not in ('paused', 'finished', 'review failures')
 stamp = datetime.now(timezone.utc).strftime('%d %B %Y · %H:%M UTC')
 display(Markdown(f"### {'Running' if active else 'Stopped'} · {stamp}"))
+print(f"{summary['verified']+summary['previous_ids']} of {summary['candidates']} operating areas have a CHM")
 print(f"{summary['verified']} new CHMs verified  |  {summary['no_points_inside']} without cells inside  |  {summary['failures']} failed")
 print(f"{summary['checked_tile_entries']:,} of {summary['planned_tile_entries']:,} tile entries in checked mosaics")
 print(f"{summary['previous_ids']} IDs covered by earlier mosaics  |  {summary['pending']} pending, including active work")
 if active and 'areas' in live:
     print(f"{live['active']} workers busy  |  limit {live['limit']} of {live['capacity']}  |  4 threads per worker  |  {live['fetching']} downloads")
+    if 'account_cores' in live:
+        print(f"Estimated account use {live['account_cores']:.2f} cores  |  queue ceiling {live['cpu_ceiling']} logical CPUs")
     print(f"Host CPU {live['cpu']}%  |  job memory {live['rss_GiB']} GiB  |  peak {live['peak_workers']} workers")
     if live['held']:
         print('Waiting for resources', live.get('fault') or '')

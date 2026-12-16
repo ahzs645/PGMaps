@@ -80,22 +80,98 @@ def area(i,shapes,cap,build):
     if work.exists(): shutil.rmtree(work,ignore_errors=True)
     return j,d,by
 
-WORKERS = 10
+# One budget shared by both areas. Rust uses eight CPUs. The two remaining
+# CPUs cover brief bursts of downloads, GDAL and controller work.
+WORKERS = 2
 THREADS = 4
+CPU_CEILING = 10
+
+
+def bind_cpus(preferred=()):
+    """Restrict this process and its descendants before starting any pools."""
+    allowed = os.sched_getaffinity(0)
+    if len(allowed) > CPU_CEILING:
+        usage = psutil.cpu_percent(interval=1, percpu=True)
+        physical = {}
+        for c in sorted(allowed):
+            p = Path(f'/sys/devices/system/cpu/cpu{c}/topology')
+            key = tuple((p / n).read_text().strip() for n in ('physical_package_id', 'core_id'))
+            physical.setdefault(key, []).append(c)
+        ranked = sorted(physical.values(), key=lambda g: sum(usage[c] for c in g) / len(g))
+        first = [min(g, key=lambda c: usage[c]) for g in ranked]
+        preferred = list(preferred)
+        if not set(preferred).issubset(allowed) or len(preferred) > WORKERS * THREADS:
+            raise ValueError('Invalid paired CPU placement')
+        allowed = set(list(dict.fromkeys(preferred + first))[:CPU_CEILING])
+    if len(allowed) < WORKERS * THREADS or not set(preferred).issubset(allowed):
+        raise RuntimeError('Insufficient CPUs for the paired worker groups')
+    # Imported libraries may already have helper threads. Linux affinity is
+    # per thread, so setting only the main thread would miss those helpers.
+    for thread in psutil.Process().threads():
+        try:
+            os.sched_setaffinity(thread.id, allowed)
+        except ProcessLookupError:
+            continue
+    if os.sched_getaffinity(0) != allowed or len(allowed) > CPU_CEILING:
+        raise RuntimeError('Failed to apply PAVICS CPU budget')
+    return sorted(allowed)
+
 
 def cpus():
-    usage=psutil.cpu_percent(interval=1,percpu=True); groups={}
-    for c in sorted(os.sched_getaffinity(0)):
-        p=Path(f'/sys/devices/system/cpu/cpu{c}/topology')
-        key=tuple((p/n).read_text().strip() for n in ('physical_package_id','core_id'))
-        groups.setdefault(key,[]).append(c)
-    ids=[min(g,key=lambda c:usage[c]) for g in sorted(groups.values(),key=lambda g:sum(usage[c] for c in g)/len(g))]
-    assert WORKERS * THREADS <= 40
-    return [','.join(map(str,ids[i:i+THREADS]))
-            for i in range(0,min(WORKERS,len(ids)//THREADS)*THREADS,THREADS)]
+    ids = bind_cpus()
+    return [','.join(map(str, ids[i:i+THREADS])) for i in range(0, WORKERS * THREADS, THREADS)]
+
+
+class BudgetedCapacity(Capacity):
+    """Retain host throttling and back off when other notebook work is busy."""
+
+    def __init__(self, groups):
+        from collections import deque
+
+        ids = [int(c) for group in groups for c in group.split(',')]
+        allowed = os.sched_getaffinity(0)
+        if (len(groups) != WORKERS or any(len(g.split(',')) != THREADS for g in groups)
+                or len(set(ids)) != WORKERS * THREADS or not set(ids).issubset(allowed)
+                or len(allowed) > CPU_CEILING):
+            raise ValueError('Worker groups exceed the PAVICS CPU budget')
+        super().__init__(groups)
+        self.history = deque()
+        self.last_times = {}
+        self.seconds = 0.0
+        self.account_cores = 0.0
+
+    def observe_account(self, clock, times):
+        # Sample CPU-seconds of processes visible under this notebook UID.
+        # A PID reuse or an exiting helper cannot make the counter go backwards.
+        self.seconds += sum(max(0.0, v - self.last_times.get(k, v)) for k, v in times.items())
+        self.last_times = times
+        self.history.append((clock, self.seconds))
+        while len(self.history) > 1 and self.history[1][0] <= clock - 60:
+            self.history.popleft()
+        start, initial = self.history[0]
+        if clock - start >= 10:
+            self.account_cores = (self.seconds - initial) / (clock - start)
+        with self.lock:
+            if self.account_cores >= 9:
+                self.limit = 1
+                self.low = 0
+            if self.account_cores >= CPU_CEILING:
+                self.hold = True
+            self.stats.update(cpu_ceiling=CPU_CEILING, account_cores=round(self.account_cores, 2))
+
+    def sample(self):
+        super().sample()
+        times = {}
+        for p in psutil.process_iter(['pid', 'create_time', 'uids', 'cpu_times']):
+            info = p.info
+            if info['uids'] and info['uids'].real == os.getuid() and info['cpu_times']:
+                used = info['cpu_times']
+                times[(info['pid'], info['create_time'])] = used.user + used.system
+        self.observe_account(time.monotonic(), times)
+
 
 def batch(shapes,slots,build):
-    cap=Capacity(slots)
+    cap=BudgetedCapacity(slots)
     cap.sample()
     running={}
     consecutive=0
