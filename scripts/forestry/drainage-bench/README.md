@@ -90,3 +90,27 @@ It writes `water-features.json` and, with `--png`, three maps per tile:
 
 Eleven tiles take about 7 minutes, most of it the 16 perturbed runs a tile. The PNGs show mapped
 roads: keep them with the inputs, outside the repository.
+
+## Field truth: FDIS reaches and PSCIS culverts
+
+`field-truth.ts` scores one tile against field records and prints one JSON line: FDIS stream
+sample sites (a crew recorded whether a mapped stream had a channel) per reach, and PSCIS
+closed-bottom culverts through the designer's own rules (modelled crossing, Rational size,
+`readCrossingChannel`). `full-catchments.ts` gives points their whole catchment from MRDEM 30 m,
+since a 1:2,500 tile cuts catchments at about 2 km². Findings: the same research note.
+
+```sh
+WFS='https://openmaps.gov.bc.ca/geo/pub/wfs?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&count=50000'
+BOX="CQL_FILTER=BBOX(GEOMETRY,-124.5,53.3,-120.0,54.6,'EPSG:4326')"
+# Only measured fields: both layers also carry stream, road, crew and company names.
+curl -s -o $OUT/fdis.json "$WFS&typeName=WHSE_FISH.FISS_STREAM_SAMPLE_SITES_SP&$BOX&propertyName=GEOMETRY,VISIBLE_CHANNEL_IND,INTERMITTENT_IND,GRADIENT,CHANNEL_WIDTH,SURVEY_DATE"
+curl -s -o $OUT/pscis.json "$WFS&typeName=WHSE_FISH.PSCIS_ASSESSMENT_SVW&$BOX&propertyName=GEOMETRY,STREAM_CROSSING_ID,ASSESSMENT_DATE,LOCATION_CONFIDENCE_IND,CROSSING_TYPE_CODE,DIAMETER_OR_SPAN,LENGTH_OR_WIDTH,DOWNSTREAM_CHANNEL_WIDTH,STREAM_SLOPE,CULVERT_SLOPE,STREAM_WIDTH_RATIO,BARRIER_RESULT_CODE,RECOMMENDED_DIAMETER_OR_SPAN,FISH_OBSERVED_IND"
+# Per tile (after fetch-inputs.ts), then delete the tile: 550 tiles took about 15 minutes at 6 at once.
+node --import tsx scripts/forestry/drainage-bench/field-truth.ts $OUT/093j050_1_1_2 $OUT/fdis.json $OUT/pscis.json
+# Whole catchments for [{ id, lon, lat }]: 507 points in about 3 minutes.
+node --import tsx scripts/forestry/drainage-bench/full-catchments.ts points.json catchments.json
+```
+
+Tiles are picked from the LidarBC index (`LiDAR_BC_S3_Public/FeatureServer/5`, 1,000 features a
+page) by the sites they hold. The tile folders and results hold licensee road lines: keep them
+outside the repository.

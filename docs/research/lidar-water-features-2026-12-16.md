@@ -298,6 +298,84 @@ correlates with the LiDAR ground slope (r = 0.71) but channel width does not wit
 mapped reach have a LiDAR channel anywhere along it) rather than per point, the "no" sites are
 the best existing sample of mapped streams with no channel, and they are in the region.
 
+## Field truth at scale: 550 tiles, FDIS reaches and PSCIS culverts
+
+`field-truth.ts` scored 550 LidarBC tiles round Prince George (300 drawn at random from the 636
+with both FDIS answers, 250 with the most PSCIS culverts). `full-catchments.ts` added each
+culvert's whole catchment from NRCan's MRDEM 30 m DTM. The designer's own code ran where it has a
+rule: routing (`conditionDrainageSurface`), the Rational peak at the drainage run's defaults (C 0.35,
+50 mm/h, n 0.024), `minimumDiameter`, and `readCrossingChannel` for the bankfull width.
+
+**Every tile is about 1.2 × 1.9 km, so drainage areas read on one tile stop at its edge** (the
+largest any culvert read was 211 ha). The FDIS reach areas below are lower bounds for the larger
+streams.
+
+### FDIS: 1,181 reaches (522 with a channel, 659 without)
+
+Each site's reach is its FWA line 100 m either side; the measures look 30 m either side of it.
+
+| Measure along the reach                                  | AUC (90% bootstrap) | Median, channel | Median, none |
+| -------------------------------------------------------- | ------------------- | --------------- | ------------ |
+| Share of the reach with a 1 ha LiDAR channel within 30 m | 0.56 (0.54–0.59)    | 1.0             | 1.0          |
+| Same, 4 ha                                               | 0.62 (0.60–0.65)    | 1.0             | 0.8          |
+| Largest drainage area                                    | 0.71 (0.69–0.73)    | 31 ha           | 9.9 ha       |
+| Deepest channel incision (21 m window)                   | 0.67 (0.65–0.70)    | 1.16 m          | 0.71 m       |
+| The terrain bankfull reading finds a channel             | 0.56                |                 |              |
+
+- A 1 ha LiDAR channel runs along at least half the reach for 93% of reaches with a channel and 85%
+  of those without: on this ground the network cannot say whether a mapped stream has a channel.
+- The crews found no channel on 74–79% of reaches draining under 10 ha, 54% at 10–40 ha and 30%
+  over 40 ha. On the plateau a visible channel usually starts at tens of hectares, not at the 1 ha
+  the designer draws streams from.
+- Sites within 10 m of FWA, surveys from 2000 on, and leaving out intermittent streams change the
+  AUCs by under 0.03.
+
+### PSCIS: 507 closed-bottom culverts located with confidence
+
+**Finding the crossing.** 474 lie within 30 m of a mapped road line.
+
+| Flagged within 30 m by                      | Culverts  |
+| ------------------------------------------- | --------- |
+| A modelled 0.25 ha stream crossing the road | 280 (59%) |
+| A modelled 1 ha stream                      | 265 (56%) |
+| A modelled 4 ha stream                      | 233 (49%) |
+| An FWA stream crossing the road             | 323 (68%) |
+| FWA or the 1 ha model                       | 396 (84%) |
+
+**Catchments.** On MRDEM the culverts drain a median 22 ha (10th–90th percentile 0.5–1,044 ha).
+355 of 507 have catchments reaching past 250 m, the designer's default upslope buffer; 297 would
+lose over half their area at 250 m, 167 at 1,000 m, 81 at 2,000 m (the buffer's maximum).
+Two catchments reached the 34 km window's edge.
+
+**Size.** No sizing input from the terrain predicts the pipe in the ground or the crew's channel
+width well:
+
+| Pair                                               | log r                                   |
+| -------------------------------------------------- | --------------------------------------- |
+| Crew channel width ~ whole catchment area          | 0.22 (width ≈ 0.75 · A^0.07)            |
+| Installed diameter ~ whole catchment area          | 0.39                                    |
+| Installed diameter ~ crew channel width            | 0.60                                    |
+| LiDAR tile area ~ whole catchment area             | 0.17                                    |
+| Rational size on the whole catchment ~ installed   | 0.15; 83 of 506 need over 3 m           |
+| Rational size on the area within 250 m ~ installed | 0.25; 396 of 506 smaller than installed |
+
+Installed pipes are not a design truth (1,677 of the region's 2,673 PSCIS assessments are barriers to
+fish), but the crews' widths and the pipes agree with each other far better than either agrees with
+the terrain. A fixed 50 mm/h on a whole catchment of hundreds of hectares is outside the Rational
+method's range, which the designer already says.
+
+**Channel width read from the terrain.** `readCrossingChannel` read a width at 240 of 486 culverts
+(208 usable) and at 246 of 522 FDIS reaches with a channel. The widths are those of the valley
+floor, not the channel: median 9 m against the crews' 0.86 m, a ratio of 11 (interquartile 5–20)
+at culverts and 5.9 at FDIS reaches; within a factor of 2 of the crew for 5% and 9%. The crews'
+channels are 0.3–2.6 m (10th–90th percentile), one to three 1 m cells, under the first bench the
+reader looks for. Its "coarse" flag compares the cell with the width it found, so a valley floor
+read as the channel is never flagged.
+
+The stream width ratio screen then follows the reading: 205 of 207 culverts score "high" from
+the terrain width, against the crews' own ratio, which does sort barriers (high 182 of 200
+barriers, low 88 of 192).
+
 ## Limits
 
 - Eleven tiles, all in the Prince George region and the Cariboo Mountains near Wells; no coast.
@@ -323,8 +401,6 @@ the best existing sample of mapped streams with no channel, and they are in the 
   PGMaps Field already records observations against checks, and a "predicted stream" check kind
   would carry these.
 
-- Score the FDIS sites per reach rather than per point, on a few hundred of the 636 tiles that
-  have both answers.
 - Aleza Lake and John Prince research forests are inside LidarBC coverage (36 and 83 tiles) and
   may hold their own stream and wetland mapping: ask before relying on it.
 - Rerun `water-features.ts` on the coast and in the southern interior before generalising.
