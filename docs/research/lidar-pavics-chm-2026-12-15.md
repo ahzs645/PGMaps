@@ -14,6 +14,8 @@ measured both transfer limits. The [59-tile comparison](#results-on-59-dense-til
 covers exact coordinate tables, direct return loading and uncompressed
 temporary mosaics. See the [deployed manifest](../../scripts/lidar/speed/pavics/engine.json)
 and [raw LiDAR cleanup](#download-urls-and-raw-lidar-cleanup).
+The [40, 48 and 56 thread comparison](#testing-48-and-56-threads) measured
+the effect of sharing physical cores between workers.
 
 ## Check progress or resume
 
@@ -524,3 +526,77 @@ folders and the finished product tree were checked for remaining LAZ
 files. The [test guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-prefetch-and-rust-comparison)
 covers reproduction. The unchanged Rust source is active, and the
 experimental patch stays under `benchmark/ahead/`.
+
+## Testing 48 and 56 threads
+
+On 16 December UTC we stopped accepting new areas, let both active areas
+finish and verified 227 saved records covering 5,015 planned tile entries.
+There were 213 canopy results, 14 areas with no usable cells and no failures.
+
+PAVICS exposed 40 physical cores with 80 logical CPUs. There was no lower
+CPU quota visible to this job. Other processes use the same host. We used
+one logical CPU per core first, then the second hardware thread on the
+eight or sixteen least busy cores. Each Rust process kept four CPUs.
+The existing CPU, memory and disk guards stayed on.
+
+Each run required a 30-second window with average host CPU at most 55%
+and no five-second sample above 60%. Block 1 combined Gloucester Amendment
+and Mud Lake (46 tiles). Block 2 combined Fisher Creek and Never Touch
+(39 tiles) and reversed the order. The 85 verified inputs occupied 75.91 GB
+and contained 11.54 billion retained returns. Each exceeded 100 million
+returns. The timer included source checks, decoding, terrain, canopy,
+mosaics and readback. It excluded downloads and the initial quiet window.
+All six runs used the same Rust binary and cached inputs.
+
+| Block | Thread limit | Starting CPU | Last tile (s) | Through readback (s) | Peak RSS (GiB) | Full samples | Throttled samples |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 40 | 47.17% | 499.139 | 517.710 | 31.5 | 130/255 | 62/255 |
+| 1 | 48 | 47.08% | 507.397 | 525.990 | 37.6 | 18/258 | 214/258 |
+| 1 | 56 | 48.08% | 483.178 | 501.877 | 38.9 | 20/247 | 228/247 |
+| 2 | 56 | 45.68% | 404.488 | 414.363 | 37.1 | 19/203 | 175/203 |
+| 2 | 48 | 47.47% | 405.998 | 415.627 | 34.8 | 31/204 | 118/204 |
+| 2 | 40 | 46.28% | 387.622 | 397.165 | 30.3 | 135/193 | 0/193 |
+
+A full sample means all requested four-CPU groups were observed running
+Rust simultaneously. A throttled sample means the controller reduced
+the admission limit. Active work can finish after a reduction, so those
+counts may overlap. Samples were about two seconds apart.
+
+All limits reproduced the production SHA-256 checksums of all 85 two-band
+bare-earth and canopy tiles and all four final canopy rasters. The readback
+checks, tile signatures, cell counts, return counts and neighbour counts
+also matched. We verified the cached inputs again and removed them.
+
+| Workers × threads | Time to last tile (s) | Total through readback (s) | Elapsed time vs 40 |
+| ---: | ---: | ---: | ---: |
+| 10 × 4 | 886.761 | 914.875 | baseline |
+| 12 × 4 | 913.395 | 941.617 | +2.92% |
+| 14 × 4 | 887.666 | 916.240 | +0.15% |
+
+The decision required a full Rust sample and improvements in both last
+tile time and readback time in each block, with identical outputs. The
+48-thread run was slower in block 1. At 56 threads block 1 took
+15.833 seconds less than at 40, but block 2 took 17.198 seconds longer.
+The net difference was 1.365 seconds (0.15%). We saw no consistent
+gain and the 56-thread run used 7.4 GiB more peak job memory.
+At 06:05:46 UTC the `ahead-3wj3bm8l` controller restarted with the same
+ten four-thread workers. It reverified the 227 records and began Kettle
+and Loon Lake at 06:06:31 UTC.
+
+The [aggregate results](../../scripts/lidar/speed/pavics/benchmark/smt/smt-results.json)
+and [test guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-40-48-and-56-thread-comparison)
+include the timing evidence and reproduction steps. The small differences
+on cached sources do not predict a province-wide speedup with live transfers.
+
+### Next transfer experiments
+
+- Four connection resets recovered while staging the 85 files. On those
+  four objects a byte-range request with the current strong ETag in
+  `If-Match` returned the exact final 4,096 bytes. A stale tag returned
+  HTTP 412. A stale `If-Range` still returned 206. Test resuming an
+  interrupted transfer only with a matching strong ETag and exact range,
+  length and final file verification. Fall back to a fresh file on mismatch.
+- During the production hour before this trial, 42 of 118 samples had all
+  six transfers busy, spare compute slots and no resource hold. Test one
+  extra download only during sustained gaps with no ready work. Compare
+  total time and reset counts with the six-transfer control.

@@ -4,7 +4,8 @@ This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.
 The [earlier scaling trial](../../../../docs/research/lidar-pavics-scaling-2026-12-11.md)
-used a different workload. See the [prefetch and worker comparison](#reproduce-the-prefetch-and-rust-comparison)
+used a different workload. See the [40, 48 and 56 thread comparison](#reproduce-the-40-48-and-56-thread-comparison)
+for the CPU limits, the [prefetch and worker comparison](#reproduce-the-prefetch-and-rust-comparison)
 for queue settings, the [85-tile trial](#reproduce-the-85-tile-comparison)
 for the download limit, the [59-tile trial](#reproduce-the-59-tile-comparison)
 for the Rust and mosaic settings and the [46-tile trial](#reproduce-the-46-tile-comparison)
@@ -18,13 +19,15 @@ Run from the PGMaps root with Python 3.11 or newer and `patch` on the path.
 cd scripts/lidar/speed/pavics
 python3 -B check_sources.py
 python3 -B test_release.py
+python3 -B benchmark/smt/test_smt.py
 ```
 
 The first command checks the Linux release manifest against the Python sources,
 the Rust source, the launcher's release path and the selected settings. It stages the
 PAVICS variant of the raster writer in a temporary directory and verifies its
 SHA-256. The second checks the worker limits and release decisions without
-contacting PAVICS. For a source-only copy in a new folder, pass
+contacting PAVICS. The third checks the CPU comparison, including the
+recorded measurements and script hashes. For a source-only copy in a new folder, pass
 `--stage /path/to/new-folder` to `check_sources.py`. Keep that copy outside
 a running workspace.
 
@@ -76,6 +79,49 @@ With `--axes` it also checks that dense UTM data uses the exact cache and
 that a direct reload reproduces the original columns and both rasters.
 The mosaic check reverses two overlapping rasters and verifies the higher
 canopy at a seam, zero height, missing cells, CRS and identical file bytes.
+
+## Reproduce the 40, 48 and 56 thread comparison
+
+The [simultaneous multithreading trial](benchmark/smt/) tests whether
+using both hardware threads on some cores improves throughput.
+It requires a private copy of the
+`ahead-3wj3bm8l` workspace at commit `cc250682`, including the original
+four area products, the saved transfer proofs in `links-pgsyryan` and
+the pinned Linux executable. Allow 500 GB free in addition to the cache. The benchmark
+downloads about 76 GB once. All timed rounds read the same files.
+
+1. Make a fresh `releases/smt-<id>` folder. Export its absolute path as
+   `T`. Copy `release/checkpoint.py` and the Python files under
+   `benchmark/smt/` into it. Use the Birdy environment and numerical
+   thread settings in [start.sh](workspace/start.sh). Set
+   `PYTHONPATH="$T:$PWD"` with the queue root as the working directory.
+2. Run `python -Bu "$T/cache_smt.py" --check` first. With no other
+   pause request in progress, create `PAUSE` containing the basename of
+   `T` without a newline. Let the controller finish the active areas.
+3. Run the following from the workspace root with assertions enabled.
+
+```sh
+python -Bu "$T/cache_smt.py" &&
+  python -Bu "$T/smt_trial.py" &&
+  python -Bu "$T/summary_smt.py"
+```
+
+Each script that processes tiles takes the queue lock. The trial waits
+for six consecutive five-second CPU measurements with mean at most 55%
+and maximum at most 60%, over 128 GiB available memory and more than 500 GB free.
+The threshold reflects the observed background load on this shared host.
+The normal pressure controls apply during each round. If a quiet window
+does not arrive within 30 minutes the trial stops with completed rounds
+saved. Run the trial again under the same checkpoint. Leave the raw
+cache in place until all rounds pass the final integrity check.
+
+Review `decision.json` against the individual block files. For this run
+the [40-thread limit had the shortest total time](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#testing-48-and-56-threads).
+When the 40-thread pool wins, `python -Bu "$T/resume_smt.py"` verifies the
+checkpoint, retires this trial's pause and starts the original controller
+once. A higher limit requires a separately checked release. Only the
+aggregate [timings](benchmark/smt/smt-results.json) belong in the repo.
+Use `python3 -B benchmark/smt/test_smt.py` for the offline tests.
 
 ## Reproduce the prefetch and Rust comparison
 
