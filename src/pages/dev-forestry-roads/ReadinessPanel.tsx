@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { formatRoadStation } from './Charts'
 import {
   CROSSING_SOURCE_LABELS,
+  crossingAreaText,
   crossingMatchText,
   type CrossingRegister,
   type CrossingRegisterRow,
@@ -200,6 +201,10 @@ export function CrossingRegisterList({
             meta={
               <span className="text-2xs">
                 {classText(row)} · {crossingMatchText(row, register)}
+                <br />
+                <span data-testid="road-crossing-area" data-likelihood={row.likelihood ?? 'none'}>
+                  {crossingAreaText(row)}
+                </span>
               </span>
             }
             trailing={

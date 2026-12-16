@@ -4,6 +4,7 @@ import { assessCostReadiness, unpricedQuantities } from './costReadiness'
 import {
   buildCrossingRegister,
   CROSSING_MATCH_DISTANCE_M,
+  crossingAreaText,
   crossingRegisterSummary,
   registerExportCrossings,
 } from './crossingRegister'
@@ -1412,6 +1413,49 @@ describe('buildCrossingRegister', () => {
     expect(register.rows[0].structure.outstanding).toEqual(['no inverts', 'capacity not checked'])
     expect(register.rows[2].classStatus).toBeNull()
     expect(crossingRegisterSummary(register)).toBe('2 mapped · 2 modelled · 1 matched')
+  })
+
+  it('labels each crossing by its whole catchment where one was read, else by the buffer area as a lower bound', () => {
+    const alignment = road()
+    const context = [stream('1', 100), stream('2', 150)]
+    const analysis = analyzeRoad(alignment, hillside, DEFAULT_ROAD_SETTINGS, context)
+    const mappedIds = analysis.crossings.map((c) => `mapped:${c.id}`)
+    const record = drainageRecord([
+      { id: 'crossing-1', chainage: 100 + CROSSING_MATCH_DISTANCE_M - 1, areaHa: 7.6 },
+      { id: 'crossing-2', chainage: 335.6, areaHa: 2.69 },
+    ])
+    const whole = (crossingId: string, areaHa: number, atLeast: boolean) => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: origin },
+      properties: { role: 'whole-catchment', crossingId, areaHa, atLeast, snappedM: 0, cellM: 22.4, marginM: 6000 },
+    })
+    const withWhole = {
+      ...record,
+      features: {
+        ...record.features,
+        features: [...record.features.features, whole(mappedIds[0], 63, false), whole(mappedIds[1], 4.2, true)],
+      },
+    }
+    const register = buildCrossingRegister({
+      alignment,
+      analysis,
+      context,
+      drainage: { stale: false, record: withWhole },
+    })
+    expect(register.rows.map((row) => [row.likelihood, row.area?.basis, row.area?.atLeast])).toEqual([
+      ['likely', 'whole', false],
+      ['flow-path', 'whole', true],
+      ['flow-path', 'buffer', true],
+    ])
+    expect(crossingAreaText(register.rows[0])).toBe('Likely channel · 63 ha to the ridge')
+    expect(crossingAreaText(register.rows[1])).toMatch(/at least 4\.2 ha.*may be larger and the label higher/)
+    expect(crossingAreaText(register.rows[2])).toMatch(
+      /^Flow path, check in the field · at least 2\.7 ha \(upslope buffer only\)/,
+    )
+    // Out of date: no area is read from it.
+    const stale = buildCrossingRegister({ alignment, analysis, context, drainage: { stale: true, record: withWhole } })
+    expect(stale.rows.every((row) => row.area === null)).toBe(true)
+    expect(crossingAreaText(stale.rows[0])).toMatch(/not read/)
   })
 
   it('writes each register row as a point the block planner reads back exactly', () => {

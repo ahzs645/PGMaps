@@ -425,9 +425,11 @@ import {
   TERRAIN_ONLY,
   groundJoins,
   groundStretches,
+  regionalGroundUnavailable,
   storedGround,
   type GroundLayerId,
 } from './dev-forestry-roads/groundLayers'
+import { readWholeCatchments } from './dev-forestry-roads/wholeCatchments'
 import { IMAGERY_BASEMAPS } from '@/components/ui/map-satellite-imagery'
 import { ProjectsDialog, type NewProject } from './dev-forestry-roads/ProjectsDialog'
 import { loadRoadScenario, type RoadScenarioId } from './dev-forestry-roads/scenarios'
@@ -2436,7 +2438,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     }
   }
   const checkDrainage = () =>
-    void run('Routing flow on the existing and design surfaces…', async () => {
+    void run('Routing flow on the existing and design surfaces…', async (signal) => {
       // Let the busy state paint before a second or two of synchronous routing.
       await new Promise((resolve) => setTimeout(resolve, 30))
       const grid = localMetricGrid(alignment.points[0].coordinate)
@@ -2452,6 +2454,33 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
         pourPoint: project.drainage?.pourPoint,
         watershedMinAreaHa: project.drainage?.watershedMinAreaHa,
       })
+      // Whole catchments at the crossings, on the regional DEM to the ridge: the run's own areas stop
+      // at its upslope buffer (`wholeCatchments.ts`). A failure leaves the buffer's areas, with a warning.
+      let whole: Parameters<typeof createDrainageEvidence>[3]
+      const wholePoints = [
+        ...analysis.crossings
+          .filter((c) => c.kind === 'stream')
+          .map((c) => ({ id: `mapped:${c.id}`, coordinate: c.coordinate })),
+        ...result.crossings.map((c) => ({ id: `modelled:${c.id}`, coordinate: c.coordinate })),
+      ]
+      if (wholePoints.length && (project.terrain.kind === 'regional' || !regionalGroundUnavailable(project.terrain))) {
+        w.setBusy('Measuring whole catchments on the regional DEM…')
+        try {
+          const wholeRun = await readWholeCatchments({
+            points: wholePoints,
+            load: loadRegionalTerrain,
+            toGrid: grid.toGrid,
+            toLonLat: grid.toLonLat,
+            signal,
+          })
+          whole = { points: wholePoints, run: wholeRun }
+        } catch (cause) {
+          if (signal.aborted) return
+          result.warnings.push(
+            `Whole catchments were not measured (${cause instanceof Error ? cause.message : 'the regional DEM could not be read'}): crossing areas are the upslope buffer's, lower bounds.`,
+          )
+        }
+      }
       // Keep runs only for roads that still exist, and at most three: each holds tens of
       // megabytes of grids, and an older run is a few seconds to recompute.
       setDrainage((runs) =>
@@ -2465,7 +2494,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           },
         }),
       )
-      const evidence = createDrainageEvidence(result, drainageInput)
+      const evidence = createDrainageEvidence(result, drainageInput, undefined, whole)
       update((p) => ({
         ...p,
         drainage: {

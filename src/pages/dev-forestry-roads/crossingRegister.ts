@@ -22,6 +22,42 @@ import type { Alignment, ContextFeature, Culvert, RoadAnalysis } from './types'
 export const CROSSING_MATCH_DISTANCE_M = 25
 
 export type CrossingSource = 'mapped' | 'modelled' | 'both'
+
+/**
+ * How likely a crossing's water runs in a channel, by its drainage area. Against 1,181 FDIS stream
+ * sample reaches round Prince George, a crew found a visible channel on 70 % of reaches draining
+ * over 40 ha, 46 % from 10 to 40 ha and 21 to 26 % under 10 ha
+ * (`docs/research/lidar-water-features-2026-12-16.md`). A label is a prompt for the field visit,
+ * never a class.
+ */
+export const CHANNEL_LIKELIHOOD_HA = { likely: 40, possible: 10 } as const
+export type ChannelLikelihood = 'likely' | 'possible' | 'flow-path'
+export const CHANNEL_LIKELIHOOD_LABELS: Record<ChannelLikelihood, string> = {
+  likely: 'Likely channel',
+  possible: 'Possible channel',
+  'flow-path': 'Flow path, check in the field',
+}
+
+/** The drainage area a crossing's label is read from. */
+export interface CrossingArea {
+  areaHa: number
+  /**
+   * The area is a lower bound: the whole catchment reached the edge of the coarse DEM's box or
+   * missing ground, or, with `basis` `buffer`, the drainage check routed only its upslope buffer.
+   */
+  atLeast: boolean
+  /** `whole`: the coarse DEM's catchment to the ridge (`wholeCatchments.ts`); `buffer`: the drainage check's. */
+  basis: 'whole' | 'buffer'
+  /** The coarse DEM's cell, m, for a whole catchment. */
+  cellM?: number
+}
+
+/** The label for an area: an "at least" area under a threshold may belong higher, and says so in its text. */
+export function channelLikelihood(area: CrossingArea): ChannelLikelihood {
+  if (area.areaHa >= CHANNEL_LIKELIHOOD_HA.likely) return 'likely'
+  if (area.areaHa >= CHANNEL_LIKELIHOOD_HA.possible) return 'possible'
+  return 'flow-path'
+}
 export type CrossingCapacity = 'adequate' | 'undersized' | 'unchecked'
 
 export interface CrossingStructureStatus {
@@ -53,6 +89,9 @@ export interface CrossingRegisterRow {
   /** Null for a modelled-only crossing: there is no mapped reach to classify. */
   classStatus: StreamStatus | null
   riparianClass: RiparianClass | null
+  /** Null where neither a whole catchment nor the drainage check gives an area. */
+  area: CrossingArea | null
+  likelihood: ChannelLikelihood | null
 }
 
 export interface CrossingRegister {
@@ -129,9 +168,17 @@ export function buildCrossingRegister({
   const culverts = alignment.engineering?.culverts ?? []
   const checks = new Map<string, CulvertCheck>()
   const modelled: NonNullable<CrossingRegisterRow['modelled']>[] = []
+  const whole = new Map<string, CrossingArea>()
   if (record && state === 'current')
     for (const feature of record.features.features) {
       const p = feature.properties ?? {}
+      if (p.role === 'whole-catchment' && typeof p.crossingId === 'string' && typeof p.areaHa === 'number')
+        whole.set(p.crossingId, {
+          areaHa: p.areaHa,
+          atLeast: p.atLeast === true,
+          basis: 'whole',
+          ...(typeof p.cellM === 'number' ? { cellM: p.cellM } : {}),
+        })
       if (p.role === 'culvert-check' && typeof p.id === 'string')
         checks.set(p.id, { adequate: p.adequate === true, minimumDiameterM: p.minimumDiameterM ?? null })
       if (p.role === 'crossing' && typeof p.id === 'string' && typeof p.chainage === 'number')
@@ -207,6 +254,7 @@ export function buildCrossingRegister({
       structure,
       classStatus: streamStatus(feature?.streamAssessment, feature?.geometry.coordinates),
       riparianClass: effectiveClass(feature?.streamAssessment),
+      ...areaOf(whole.get(`mapped:${crossing.id}`) ?? (flow ? whole.get(`modelled:${flow.id}`) : undefined), flow),
     }
   })
   modelled.forEach((flow, d) => {
@@ -223,6 +271,7 @@ export function buildCrossingRegister({
       structure: culvert ? culvertStatus(culvert, analysis, checks.get(culvert.id), state) : NO_STRUCTURE,
       classStatus: null,
       riparianClass: null,
+      ...areaOf(whole.get(`modelled:${flow.id}`), flow),
     })
   })
   rows.sort((a, b) => a.chainage - b.chainage)
@@ -234,6 +283,33 @@ export function buildCrossingRegister({
     drainage: state,
     matchDistanceM: CROSSING_MATCH_DISTANCE_M,
   }
+}
+
+/** The whole catchment where one was read, else the drainage check's area within its buffer (a lower bound). */
+function areaOf(
+  whole: CrossingArea | undefined,
+  flow: CrossingRegisterRow['modelled'],
+): Pick<CrossingRegisterRow, 'area' | 'likelihood'> {
+  const area: CrossingArea | null = whole ?? (flow ? { areaHa: flow.areaHa, atLeast: true, basis: 'buffer' } : null)
+  return { area, likelihood: area ? channelLikelihood(area) : null }
+}
+
+const hectares = (areaHa: number) => areaHa.toFixed(areaHa < 10 ? 1 : 0)
+
+/** "Likely channel · 63 ha to the ridge", "Flow path, check in the field · at least 4.2 ha (upslope buffer only)". */
+export function crossingAreaText(row: CrossingRegisterRow): string {
+  if (!row.area || !row.likelihood) return 'Drainage area not read: run the drainage check'
+  const { area } = row
+  const amount = `${area.atLeast ? 'at least ' : ''}${hectares(area.areaHa)} ha`
+  const basis =
+    area.basis === 'whole'
+      ? area.atLeast
+        ? ' (catchment runs past the coarse DEM read)'
+        : ' to the ridge'
+      : ' (upslope buffer only)'
+  const higher =
+    area.atLeast && row.likelihood !== 'likely' ? '; the whole catchment may be larger and the label higher' : ''
+  return `${CHANNEL_LIKELIHOOD_LABELS[row.likelihood]} · ${amount}${basis}${higher}`
 }
 
 /** "2 mapped · 2 modelled · 0 the same crossing", with the basis of each count named. */
@@ -355,10 +431,10 @@ export function crossingRegisterReportHtml(register: CrossingRegister): string {
         : ' The drainage check has not been run, so modelled crossings are not listed.'
   if (!register.rows.length)
     return `<h2>Crossing register</h2><p>${escapeHtml(crossingRegisterSummary(register))}. ${escapeHtml(basis + state)} No crossing in the supplied data does not establish that the road crosses no water.</p>`
-  return `<h2>Crossing register</h2><p>${escapeHtml(crossingRegisterSummary(register))}. ${escapeHtml(basis + state)}</p><table><thead><tr><th>Station</th><th style="text-align:left">Crossing</th><th style="text-align:left">Source</th><th style="text-align:left">Structure</th><th style="text-align:left">Riparian class</th><th>Mapped and modelled</th></tr></thead><tbody>${register.rows
+  return `<h2>Crossing register</h2><p>${escapeHtml(crossingRegisterSummary(register))}. ${escapeHtml(basis + state)}</p><table><thead><tr><th>Station</th><th style="text-align:left">Crossing</th><th style="text-align:left">Source</th><th style="text-align:left">Structure</th><th style="text-align:left">Riparian class</th><th style="text-align:left">Drainage area</th><th>Mapped and modelled</th></tr></thead><tbody>${register.rows
     .map(
       (row) =>
-        `<tr><td>${stationText(row.chainage)}</td><td style="text-align:left">${escapeHtml(row.name)}</td><td style="text-align:left">${escapeHtml(CROSSING_SOURCE_LABELS[row.source])}</td><td style="text-align:left">${escapeHtml(row.structure.label)}${row.structure.outstanding.length && row.structure.kind !== 'none' ? `<br><span class="muted">${escapeHtml(row.structure.outstanding.join(', '))}</span>` : ''}</td><td style="text-align:left">${escapeHtml(row.classStatus === null ? 'Not a mapped stream' : row.riparianClass ? `${row.riparianClass} (${row.classStatus === 'reviewed' ? 'reviewed' : 'not reviewed'})` : 'No class')}</td><td>${escapeHtml(crossingMatchText(row, register))}</td></tr>`,
+        `<tr><td>${stationText(row.chainage)}</td><td style="text-align:left">${escapeHtml(row.name)}</td><td style="text-align:left">${escapeHtml(CROSSING_SOURCE_LABELS[row.source])}</td><td style="text-align:left">${escapeHtml(row.structure.label)}${row.structure.outstanding.length && row.structure.kind !== 'none' ? `<br><span class="muted">${escapeHtml(row.structure.outstanding.join(', '))}</span>` : ''}</td><td style="text-align:left">${escapeHtml(row.classStatus === null ? 'Not a mapped stream' : row.riparianClass ? `${row.riparianClass} (${row.classStatus === 'reviewed' ? 'reviewed' : 'not reviewed'})` : 'No class')}</td><td style="text-align:left">${escapeHtml(crossingAreaText(row))}</td><td>${escapeHtml(crossingMatchText(row, register))}</td></tr>`,
     )
     .join('')}</tbody></table>`
 }
