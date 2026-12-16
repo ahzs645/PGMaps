@@ -5,10 +5,13 @@ import { MapTimeDrag } from '@pgmaps/geo-toolkit/map'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from '@/components/map/useMapTable'
 import { useWalkCamera } from './dev-isochrone/useWalkCamera'
+import { Button } from '@/components/ui/button'
 import { Map, MapControls, type MapRef } from '@/components/ui/map'
 import { InlineAlert, MapSidebarShell, SearchInput } from '@/components/ui/map-panels'
+import { ListState, ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
+import { TextButton } from '@/components/ui/text-button'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { CITIES, type CityId } from './dev-flatten/cities'
 import { loadModel, snapPoint, type Model } from './dev-flatten/routing'
@@ -65,7 +68,7 @@ export default function DevIsochrone() {
   }, [city, attempt])
 
   return (
-    <div className="walk-demo">
+    <div className="walk-demo bg-background text-sm text-foreground">
       {model?.city.id === city ? (
         <Explorer model={model} setCity={setCity} />
       ) : (
@@ -106,7 +109,11 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
   const [hint, setHint] = useState(true)
   const [focus, setFocus] = useState(0)
   const center = useMemo<Position>(() => [origin.lon, origin.lat], [origin])
-  const styles = useMemo(() => ({ dark: eveningStyle(city) }), [city])
+  // Keep the evening map in both modes. The toolkit's controls inherit Appearance.
+  const styles = useMemo(() => {
+    const evening = eveningStyle(city)
+    return { light: evening, dark: evening }
+  }, [city])
   const places = useMemo(() => walkingPlaces(model), [model])
   const network = useMemo(() => walkingNetwork(model, origin, places), [model, origin, places])
   const minutes = preview ?? limit
@@ -139,7 +146,7 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
     url: false,
     inlineButton: true,
     buttonLabel: 'Open walking results table',
-    buttonClassName: 'walk-table-button',
+    buttonClassName: 'md:px-0 [&>span]:hidden',
     flyOnSelect: false,
     selectedRowId: selected?.id ?? null,
     onSelectRow: (place: WalkPlace) => {
@@ -218,16 +225,20 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
     <div className="walk-filters">
       <SegmentedControl label="City" value={city.id} onChange={setCity} options={cities} className="walk-cities" />
       <div className="walk-budget">
-        {minutes === null ? (
-          <button type="button" className="walk-chip" onClick={() => commit(15)}>
-            <Footprints size={16} /> Add time limit
-          </button>
-        ) : (
-          <button type="button" className="walk-chip" aria-label="Clear walking time" onClick={() => commit(null)}>
-            <Footprints size={16} /> Within {minutes === 60 ? '1 hr' : minutes + ' min'} <X size={14} />
-          </button>
-        )}
+        <Button
+          type="button"
+          size="sm"
+          variant={minutes === null ? 'outline' : 'default'}
+          className="gap-1.5 px-2.5 tabular-nums"
+          aria-label={minutes === null ? undefined : 'Clear walking time'}
+          onClick={() => commit(minutes === null ? 15 : null)}
+        >
+          <Footprints />
+          {minutes === null ? 'Add time limit' : `Within ${minutes === 60 ? '1 hr' : minutes + ' min'}`}
+          {minutes !== null && <X />}
+        </Button>
         <Slider
+          className="h-8"
           aria-label="Walking time in minutes"
           min={1}
           max={MAX_MINUTES}
@@ -239,6 +250,7 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
         />
       </div>
       <SearchInput
+        className="min-h-10"
         icon
         value={query}
         placeholder="Search places"
@@ -257,13 +269,18 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
           }
         }}
       />
-      <button type="button" className="walk-count" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <TextButton
+        tone="muted"
+        className="walk-count w-full justify-between"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
         <span aria-live="polite">
           {results.length.toLocaleString()} {results.length === 1 ? 'place' : 'places'}
           <span className="walk-scope"> {minutes === null ? 'in the network' : 'within reach'}</span>
         </span>
         {expanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-      </button>
+      </TextButton>
     </div>
   )
 
@@ -273,7 +290,6 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
         ref={setMap}
         essentials={false}
         styles={styles}
-        theme="dark"
         center={center}
         zoom={14}
         minZoom={10}
@@ -282,7 +298,28 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
         bearing={-16}
         loader="spinner"
         attributionControl={false}
-        controls={<MapControls position="top-right" className="walk-zoom" showCompass />}
+        controls={
+          <MapControls position="top-right" className="walk-zoom text-foreground" showCompass>
+            <div className="walk-tools divide-y divide-border overflow-hidden rounded-md border border-border bg-background shadow-sm">
+              <button onClick={() => setTilted(!tilted)} aria-label={tilted ? 'Switch to 2D' : 'Switch to 3D'}>
+                {tilted ? '2D' : '3D'}
+              </button>
+              <button
+                onClick={() => {
+                  choose()
+                  refocus()
+                }}
+                title="Recenter on start"
+                aria-label="Recenter on start"
+              >
+                <Crosshair size={19} />
+              </button>
+              <button onClick={locate} title="Use my location" aria-label="Use my location">
+                <LocateFixed size={19} />
+              </button>
+            </div>
+          </MapControls>
+        }
       >
         <MapTableBridge table={table} />
         <WalkLayers edges={network.edges} minutes={minutes} route={preview === null ? route : []} />
@@ -297,8 +334,8 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
           onPreview={setPreview}
           onCommit={commit}
           renderLabel={(n) => (
-            <span className="walk-tip">
-              <Footprints size={18} />
+            <span className="walk-tip inline-flex items-center gap-2 rounded-lg border border-border bg-popover px-3 py-2 text-base font-semibold tabular-nums text-popover-foreground shadow-lg">
+              <Footprints size={18} className="text-primary" />
               {n} min
             </span>
           )}
@@ -306,33 +343,17 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
           <span className="walk-dot" />
         </MapTimeDrag>
       </Map>
-      <div className="walk-tools">
-        <button onClick={() => setTilted(!tilted)} aria-label={tilted ? 'Switch to 2D' : 'Switch to 3D'}>
-          {tilted ? '2D' : '3D'}
-        </button>
-        <button
-          onClick={() => {
-            choose()
-            refocus()
-          }}
-          title="Recenter on start"
-          aria-label="Recenter on start"
-        >
-          <Crosshair size={19} />
-        </button>
-        <button onClick={locate} title="Use my location" aria-label="Use my location">
-          <LocateFixed size={19} />
-        </button>
-      </div>
       <MapSidebarShell
-        className={`walk-panel ${expanded ? 'is-open' : ''}`}
+        data-map-chrome=""
+        className={`walk-panel rounded-lg border border-border bg-card text-card-foreground ${expanded ? 'is-open' : ''}`}
         icon={Footprints}
         iconClassName="walk-emblem"
         title="Walking distance"
+        titleClassName="text-lg leading-tight tracking-tight"
         subtitle={
-          <button
-            type="button"
-            className="walk-start"
+          <TextButton
+            tone={picking ? 'primary' : 'muted'}
+            className="walk-start max-w-full text-sm"
             title="Pick a starting point on the map"
             aria-pressed={picking}
             onClick={() => {
@@ -342,15 +363,17 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
               collapsePhone()
             }}
           >
-            <MapPin size={14} /> <span>{picking ? 'Cancel move' : origin.label}</span>
+            <MapPin size={14} /> <span className="truncate">{picking ? 'Cancel move' : origin.label}</span>
             <ChevronDown size={14} />
-          </button>
+          </TextButton>
         }
         actions={
           <div className="flex items-center gap-1">
             {expanded && table.button}
-            <button
-              className="walk-reset"
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-9 border-border px-0"
               type="button"
               title="Reset walk"
               aria-label="Reset walk"
@@ -362,10 +385,10 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
               }}
             >
               <RotateCcw size={17} />
-            </button>
+            </Button>
           </div>
         }
-        headerClassName="walk-header"
+        headerClassName="walk-header border-0 bg-transparent"
         metadata={controls}
         scrollClassName="walk-results"
       >
@@ -375,28 +398,37 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
               key={query}
               items={results}
               getKey={(p) => p.id}
+              revealKey={selected?.id}
               estimateSize={54}
               label="Walking results"
             >
               {(place) => (
-                <button className="walk-result" aria-pressed={place === selected} onClick={() => choose(place)}>
-                  <PlaceIcon place={place} />
-                  <span>{place.name}</span>
-                  <strong>{place.minutes} min</strong>
-                </button>
+                <ResultRow
+                  className="walk-result items-center gap-3 px-4 py-3"
+                  selected={place === selected}
+                  onClick={() => choose(place)}
+                  leading={<PlaceIcon place={place} />}
+                  title={
+                    <span className="block whitespace-normal text-pretty break-words leading-snug">{place.name}</span>
+                  }
+                  trailing={<span className="text-xs text-primary">{place.minutes} min</span>}
+                />
               )}
             </VirtualResultList>
           ) : (
-            <p className="walk-empty">No matching places. Try another search or clear the time limit.</p>
+            <ListState empty emptyLabel="No matching places. Try another search or clear the time limit." />
           ))}
       </MapSidebarShell>
       {table.layout.bottomPane}
       {preview === null && (notice || picking || selected || hint) && (
-        <div className="walk-notice" role="status">
+        <div
+          className="walk-notice flex items-center gap-2 rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+          role="status"
+        >
           {notice ||
             (picking ? (
               <>
-                <MapPin size={18} />
+                <MapPin size={18} className="text-primary" />
                 Tap a street to set your start
               </>
             ) : selected ? (
@@ -405,15 +437,20 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
                 <span>
                   {selected.name} · {selected.minutes} min
                 </span>
-                <button onClick={() => moveTo(selected.lon, selected.lat, selected.name)}>Start here</button>
+                <Button size="xs" onClick={() => moveTo(selected.lon, selected.lat, selected.name)}>
+                  Start here
+                </Button>
               </>
             ) : (
               <>
-                <Hand size={18} />
+                <Hand size={18} className="text-primary" />
                 <span>Drag from the blue dot to set your walking time</span>
               </>
             ))}
-          <button
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0"
             type="button"
             aria-label="Dismiss"
             onClick={() => {
@@ -424,10 +461,10 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
             }}
           >
             <X size={16} />
-          </button>
+          </Button>
         </div>
       )}
-      <div className="walk-credit">
+      <div className="walk-credit rounded-tl-sm bg-card text-2xs text-card-foreground">
         <span>Est. {SPEED} km/h · </span>
         <span dangerouslySetInnerHTML={{ __html: city.attribution }} /> ·{' '}
         <a href="https://carto.com/attributions">CARTO</a>
