@@ -47,9 +47,11 @@ RAM_BUDGET = 0
 FUSE_LAZ = False
 SKIP_UNUSED_EDGES = False
 
+READ_BATCH_POINTS = 2000000
+
 def engine(args,cores,fds=()):
     threads=str(len(cores.split(',')))
-    p=subprocess.run(['taskset','-c',cores,B,*args,'--threads',threads],pass_fds=fds,capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS=threads))
+    p=subprocess.run(['taskset','-c',cores,B,*args,'--threads',threads],pass_fds=fds,capture_output=True,text=True,timeout=1800,env=dict(os.environ,RAYON_NUM_THREADS=threads,READ_BATCH_POINTS=str(READ_BATCH_POINTS)))
     if p.returncode:raise RuntimeError(str(p.returncode)+' '+p.stderr[-950:])
     return json.loads(p.stdout.strip().splitlines()[-1])
 def download_url(url):
@@ -58,8 +60,91 @@ def download_url(url):
     assert urllib.parse.urlsplit(url).hostname=='nrs.objectstore.gov.bc.ca' and url.startswith('https://')
     return url.replace(' ', '%20')
 
+def response_info(path):
+    """Only a single, strong validator and an unencoded byte stream are resumable."""
+    from email.parser import BytesHeaderParser
+    if not path.is_file():
+        return None
+    raw = path.read_bytes().replace(b'\r\n', b'\n').strip().split(b'\n\n')[-1]
+    status, _, data = raw.partition(b'\n')
+    if not status.startswith(b'HTTP/'):
+        return None
+    fields = BytesHeaderParser().parsebytes(data)
+    if fields.defects or fields.get('Content-Encoding', 'identity').lower() != 'identity':
+        return None
+    if 'Transfer-Encoding' in fields or any(len(fields.get_all(k, ())) != 1 for k in ('ETag', 'Content-Length')):
+        return None
+    tag, size = fields['ETag'], fields['Content-Length']
+    if not re.fullmatch(r'"[!#-~]+"', tag) or not re.fullmatch(r'[0-9]{1,16}', size):
+        return None
+    return tag, int(size), fields.get_all('Content-Range', [])
+
+def transfer(t, local, url):
+    # Retain a prefix only within this invocation. Stale scratch cannot be
+    # associated unambiguously with the current request after a restart.
+    part = local/'source.laz.part'
+    tail = local/'range.tmp'
+    headers = local/'response.tmp'
+    resume = None
+    part.unlink(missing_ok=True)
+    try:
+        for attempt in range(4):
+            headers.unlink(missing_ok=True)
+            tail.unlink(missing_ok=True)
+            cmd = ['curl','-fsS','--connect-timeout','30','--max-time','1200',
+                   '--dump-header',headers,'--write-out','%{http_code} %{size_download}']
+            if resume:
+                offset, total, tag = resume
+                cmd += ['--range',f'{offset}-','--header','If-Match: '+tag]
+            else:
+                part.unlink(missing_ok=True)
+            dest = tail if resume else part
+            try:
+                result = subprocess.run([*cmd,'-o',dest,url],capture_output=True,text=True,timeout=1220)
+            except subprocess.TimeoutExpired:
+                result = subprocess.CompletedProcess(cmd,28,'','transfer timeout')
+            code = result.returncode
+            tokens = result.stdout.split()
+            http = int(tokens[0]) if tokens and tokens[0].isdigit() else 0
+            size = dest.stat().st_size if dest.exists() else 0
+            counted = len(tokens)==2 and tokens[1].isdigit() and int(tokens[1])==size
+            transient = code in (5,6,7,16,18,28,35,52,55,56,92) or http in (408,429,500,502,503,504)
+            reason = f'curl {code}, HTTP {http} '+result.stderr[-240:]
+            if resume:
+                # A changed object, ignored Range, short body or different
+                # validator must never be appended, even on a successful curl.
+                expected = (tag,total-offset,[f'bytes {offset}-{total-1}/{total}'])
+                if (code==0 and http==206 and counted and size==total-offset
+                        and response_info(headers)==expected and part.stat().st_size==offset):
+                    with part.open('ab') as out, tail.open('rb') as src:
+                        shutil.copyfileobj(src,out,1024**2)
+                    if part.stat().st_size==total:
+                        event('download_resumed',sheet=t['sheet'],saved=offset,total=total)
+                        return part
+                resume = None
+                transient = True
+            elif http==200:
+                if code==0 and counted and size>=227:
+                    return part
+                info = response_info(headers)
+                if (transient and attempt<2 and counted and info and not info[2]
+                        and 227<=size<info[1]):
+                    resume = (size,info[1],info[0])
+                transient = True
+            if not transient or attempt==3:
+                raise OSError(t['sheet']+' '+reason)
+            delay = (2,6,18)[attempt]
+            event('download_retry',sheet=t['sheet'],attempt=attempt+2,delay_s=delay,reason=reason)
+            time.sleep(delay)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    finally:
+        headers.unlink(missing_ok=True)
+        tail.unlink(missing_ok=True)
+
 def fetch(t,local):
-    target=local/'source.laz';part=local/'source.laz.part';mark=local/'download.ok'
+    target=local/'source.laz';mark=local/'download.ok'
     url=download_url(t['laz']); start=time.monotonic()
     if mark.exists():
         assert mark.read_text()==t['filename']
@@ -67,29 +152,13 @@ def fetch(t,local):
             return validate_source(t,target,time.time())
         except (OSError,AssertionError,ValueError,struct.error):
             mark.unlink(missing_ok=True)
-    for attempt in range(4):
+    part=transfer(t,local,url)
+    try:
+        details=validate_source(t,part,time.time()-(time.monotonic()-start))
+        part.replace(target); temp=local/'download.ok.tmp';temp.write_text(t['filename']);temp.replace(mark)
+        return details
+    finally:
         part.unlink(missing_ok=True)
-        try:
-            cmd=['curl','-fsS','--connect-timeout','30','--max-time','1200','--write-out','%{http_code} %{size_download}','-o',part,url]
-            result=subprocess.run(cmd,capture_output=True,text=True,timeout=1220)
-            code=result.returncode; fields=result.stdout.split(); http=int(fields[0]) if fields else 0
-            transient=code in (5,6,7,16,18,28,35,52,55,56,92) or http in (408,429,500,502,503,504)
-            if code==0 and http==200:
-                if len(fields)==2 and int(fields[1])==part.stat().st_size and part.stat().st_size>=227:
-                    details=validate_source(t,part,time.time()-(time.monotonic()-start))
-                    part.replace(target); temp=local/'download.ok.tmp';temp.write_text(t['filename']);temp.replace(mark)
-                    return details
-                transient=True
-            reason=f'curl {code}, HTTP {http} '+result.stderr[-240:]
-            if not transient:raise OSError(reason)
-        except subprocess.TimeoutExpired:
-            reason='transfer timeout'
-        finally:
-            part.unlink(missing_ok=True)
-        if attempt==3:raise OSError(t['sheet']+' '+reason)
-        delay=(2,6,18)[attempt]
-        event('download_retry',sheet=t['sheet'],attempt=attempt+2,delay_s=delay,reason=reason)
-        time.sleep(delay)
 
 def validate_source(t,target,start):
     tagged=False

@@ -37,7 +37,7 @@ def check_selection(manifest):
     selected = json.loads(decision.read_bytes())
     if selected["binary"] != manifest["sha256"]["rs_tile"]:
         raise ValueError("Unexpected reader executable")
-    if manifest["release"].startswith(("links-", "ahead-")):
+    if manifest["release"].startswith(("links-", "ahead-", "range-")):
         trial = selected["download_trial"]
         if trial["count"] != 85 or trial["transfers"] != selected["transfers"]:
             raise ValueError("Unexpected download trial or transfer limit")
@@ -61,6 +61,7 @@ def check_selection(manifest):
                 "release" if script in ("activate_ahead.py", "validate_release.py") else "benchmark/ahead"
             )
             check(BASE / folder / script, manifest["validation"][script])
+    if manifest["release"].startswith(("ahead-", "range-")):
         trial = selected["ahead_trial"]
         timings = trial["timings"]
         if trial["selected"] not in ("ahead", "confirm") or not all(
@@ -79,6 +80,8 @@ def check_selection(manifest):
                 else dict(WINDOW=12, LEAD_SECONDS=0, MOSAIC_DECODES=0)
             ),
         }
+        if manifest["release"].startswith("range-"):
+            check_range(manifest, selected, expected)
         for filename, flags in expected.items():
             constants = {
                 node.targets[0].id: ast.literal_eval(node.value)
@@ -118,10 +121,37 @@ def check_selection(manifest):
         raise ValueError("Unexpected transfer limit")
 
 
+def check_range(manifest, selected, expected):
+    trial = BASE / "benchmark/range"
+    for name in ("range_checkpoint.py", "range_trial.py", "range_decision.py", "range-results.json"):
+        check(trial / name, manifest["validation"][name])
+    for name in ("checkpoint.py", "activate_range.py", "validate_release.py"):
+        check(BASE / "release" / name, manifest["validation"][name])
+    report = json.loads((trial / "range-results.json").read_bytes())
+    policy = selected["range_trial"]
+    if (
+        report["selected"] != policy
+        or report["previous"] != manifest["previous_sha256"]
+        or report["binary"] != selected["binary"]
+        or report["files"] != 100
+    ):
+        raise ValueError("Unexpected range and Rust comparison")
+    if policy["batch"] == 2_000_000:
+        expected["production_tiles.py"]["READ_BATCH_POINTS"] = policy["batch"]
+    elif policy["batch"] != 8_000_000:
+        raise ValueError("Unexpected Rust batch size")
+    if policy["adaptive"]:
+        expected["shared_workers.py"]["ADAPTIVE"] = True
+    code = (BASE / "app/production_tiles.py").read_bytes()
+    functions = {n.name for n in ast.parse(code).body if isinstance(n, ast.FunctionDef)}
+    if ("response_info" in functions) != policy["resume"]:
+        raise ValueError("Unexpected retry policy")
+
+
 def check_sources(target=None):
     manifest = json.loads((BASE / "engine.json").read_text())
     hashes = manifest["sha256"]
-    if not manifest["release"].startswith(("ahead-", "links-", "axes-", "pipeline-", "dense-")):
+    if not manifest["release"].startswith(("range-", "ahead-", "links-", "axes-", "pipeline-", "dense-")):
         raise ValueError("Unrecognized release")
     if "rust_sources" in manifest:
         crate = SPEED / "rs_tile"

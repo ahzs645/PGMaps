@@ -4,7 +4,9 @@ This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.
 The [earlier scaling trial](../../../../docs/research/lidar-pavics-scaling-2026-12-11.md)
-used a different workload. See the [40, 48 and 56 thread comparison](#reproduce-the-40-48-and-56-thread-comparison)
+used a different workload. See the [100-tile comparison](#reproduce-the-100-tile-transfer-and-rust-comparison)
+for transfer recovery, concurrency and decoder batch size, the
+[40, 48 and 56 thread comparison](#reproduce-the-40-48-and-56-thread-comparison)
 for the CPU limits, the [prefetch and worker comparison](#reproduce-the-prefetch-and-rust-comparison)
 for queue settings, the [85-tile trial](#reproduce-the-85-tile-comparison)
 for the download limit, the [59-tile trial](#reproduce-the-59-tile-comparison)
@@ -14,12 +16,14 @@ for the earlier reader and scheduling tests.
 ## Check the mirror
 
 Run from the PGMaps root with Python 3.11 or newer and `patch` on the path.
+Install `curl` to include the loopback transfer test.
 
 ```sh
 cd scripts/lidar/speed/pavics
 python3 -B check_sources.py
 python3 -B test_release.py
 python3 -B benchmark/smt/test_smt.py
+python3 -B benchmark/range/test_range.py
 ```
 
 The first command checks the Linux release manifest against the Python sources,
@@ -27,7 +31,9 @@ the Rust source, the launcher's release path and the selected settings. It stage
 PAVICS variant of the raster writer in a temporary directory and verifies its
 SHA-256. The second checks the worker limits and release decisions without
 contacting PAVICS. The third checks the CPU comparison, including the
-recorded measurements and script hashes. For a source-only copy in a new folder, pass
+recorded measurements and script hashes. The fourth checks the recovery
+and decoder trials, including a local interrupted transfer. For a source-only
+copy in a new folder, pass
 `--stage /path/to/new-folder` to `check_sources.py`. Keep that copy outside
 a running workspace.
 
@@ -79,6 +85,73 @@ With `--axes` it also checks that dense UTM data uses the exact cache and
 that a direct reload reproduces the original columns and both rasters.
 The mosaic check reverses two overlapping rasters and verifies the higher
 canopy at a seam, zero height, missing cells, CRS and identical file bytes.
+
+## Reproduce the 100-tile transfer and Rust comparison
+
+The [trial](benchmark/range/) uses three pairs of complete areas. The
+[measurements](benchmark/range/range-results.json) contain aggregate
+timings. Source URLs, per-tile hashes, raw point clouds, output rasters
+and boundaries stay in the private workspace.
+
+Run `python3 -B benchmark/range/test_range.py` from this folder for offline
+checks. The tests reconstruct the measured modules with
+[replay.py](benchmark/range/replay.py) in temporary storage. They cover
+an interrupted connection on loopback, stale validators, ignored ranges,
+truncated responses, the seventh transfer and rejection of inconsistent
+or slower results.
+
+To repeat the full trial, use an isolated copy of the PAVICS queue with
+the `ahead-3wj3bm8l` release at commit `87d2271d`, the pinned executable,
+the six original area outputs and the 16 December checkpoint. Allow space
+for one pair of raw input sets, partial files and intermediate products
+in addition to the 500 GB free-space guard. The trial makes two fresh
+downloads per file and one real suffix request, about 222 GB plus retries.
+
+1. From the queue root, create a fresh `releases/range-<id>` folder. Export
+   its absolute path as `T` and use the Birdy environment and numerical
+   limits in [start.sh](workspace/start.sh). Set `PYTHONPATH="$T:$PWD"`.
+2. Copy the baseline `app/` and `rust/` to `$T`. Replace the two trial
+   modules in the copy of `app/` with the bytes from `replay.staged()`.
+   Put `range_checkpoint.py`, `range_trial.py` and `range_decision.py`
+   from the trial folder at the top of `$T`, together with
+   `checkpoint.py`, `activate_range.py`, `activate_release.py`,
+   `decisions.py` and `validate_release.py` from [release/](release/).
+3. Run `python -Bu "$T/range_trial.py" --check` to validate the source
+   hashes and reference outputs. Confirm that the recorded queue issue
+   is exactly the one in `range_checkpoint.py`. With no other pause in
+   effect, put the basename of `T` in a new `PAUSE` file without a newline.
+   Allow existing work to drain before continuing.
+
+```sh
+python -Bu "$T/range_checkpoint.py" &&
+  python -Bu "$T/range_trial.py" --run &&
+  python -Bu "$T/activate_range.py" --summary
+```
+
+The scripts acquire the queue lock and require assertions. The checkpoint
+retains the unresolved footprint failure and checks every partial receipt.
+Completed rounds can be reused under the same checkpoint and build. An
+interrupted round must run again. The trial verifies the cached files
+before deleting each block.
+
+Review the result before applying changes. The release script reconstructs
+the selected modules from the baseline and the measured code. It checks
+the saved controller, executable, receipts and policy under the lock.
+If one or more candidates passed, run `python -Bu "$T/activate_range.py" --check`
+then repeat with `--apply`. Follow the
+[restart procedure](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#check-progress-or-resume).
+A run without a winning candidate keeps the baseline launcher.
+
+### Optional anonymous S3 test
+
+On the paused copy, after all five settings have passed and before the
+release switch, run `python -Bu "$T/s3_trial.py"` from the queue root.
+Place [s3_trial.py](benchmark/range/s3_trial.py) beside the other trial
+scripts. It uses the installed Boto3 client in unsigned mode and the
+same HTTPS endpoint and bucket as the production URLs. No credentials
+are required. Budget for three downloads of each of the 24 objects.
+The [S3 measurements](benchmark/range/s3-results.json) are separate
+from the controller decision.
 
 ## Reproduce the 40, 48 and 56 thread comparison
 
@@ -140,7 +213,7 @@ scratch.
    `checkpoint.py`, `decisions.py`, `activate_release.py`, `validate_release.py`
    and `activate_ahead.py` from [release/](release/). Copy the new
    [reporter](workspace/report.py) as `$T/candidate_report.py`. Use the
-   current [app](app/) with ten four-thread workers, a 24-tile window,
+   app from `cc250682` with ten four-thread workers, a 24-tile window,
    a 240-second lead and two mosaic decode slots. Set both `FUSE_LAZ`
    and `SKIP_UNUSED_EDGES` to `True` in the isolated trial copy only.
    The harness changes the settings per round. For the initial timing

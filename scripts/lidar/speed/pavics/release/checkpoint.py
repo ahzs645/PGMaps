@@ -59,7 +59,7 @@ def guard(lock, *, baseline=prior):
     assert not (release / "activated.json").exists()
 
 
-def collect(*, baseline=prior):
+def collect(*, baseline=prior, expected_issues=None):
     sys.path.insert(0, str(baseline / "app"))
     import parallel as queue
 
@@ -89,7 +89,9 @@ def collect(*, baseline=prior):
     status = get(backup / "summary.json")
     assert n == status["checked_tile_entries"] and not status["active_ids"]
     assert len(complete) == status["verified"] + status["no_points_inside"]
-    assert not status["failures"] and not status["issues"]
+    expected_issues = expected_issues or {}
+    assert status["failures"] == len(expected_issues) and status["issues"] == expected_issues
+    assert not complete.keys() & expected_issues.keys()
     snapshot = dict(
         utc=now(),
         complete=complete,

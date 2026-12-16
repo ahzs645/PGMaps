@@ -6,7 +6,9 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
-The active `ahead-3wj3bm8l` release uses a [24-tile window and early downloads](#prefetch-worker-layouts-and-rust-16-december-utc).
+The active `range-vieuiwy_` release uses
+[resumable downloads and smaller Rust batches](#interrupted-downloads-and-rust-batch-size)
+with a [24-tile window and early downloads](#prefetch-worker-layouts-and-rust-16-december-utc).
 It retains the 36 corrected download URLs from `links-pgsyryan`, six
 simultaneous downloads, grid order and ten four-thread workers with
 automatic throttling. The [85-tile comparison](#six-versus-ten-downloads-on-85-dense-tiles)
@@ -507,7 +509,7 @@ this replay. This measures the complete scheduling change on one
 transition. Scaling to the whole province will depend on density,
 available bandwidth and the fraction of time spent near area boundaries.
 
-### Active release
+### Prefetch release
 
 At 03:50:28 UTC, PAVICS activated `ahead-3wj3bm8l` and resumed from
 the 218 saved area records. The scheduler allows 24 in-flight or ready
@@ -588,7 +590,7 @@ and [test guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-40-48-
 include the timing evidence and reproduction steps. The small differences
 on cached sources do not predict a province-wide speedup with live transfers.
 
-### Next transfer experiments
+### Transfer experiments proposed after the thread trial
 
 - Four connection resets recovered while staging the 85 files. On those
   four objects a byte-range request with the current strong ETag in
@@ -600,3 +602,121 @@ on cached sources do not predict a province-wide speedup with live transfers.
   six transfers busy, spare compute slots and no resource hold. Test one
   extra download only during sustained gaps with no ready work. Compare
   total time and reset counts with the six-transfer control.
+
+## Interrupted downloads and Rust batch size
+
+The 16 December UTC checkpoint covered 283 finished area records and
+8,627 planned tile entries. Together with 48 earlier IDs this gave 317
+areas with a CHM and 14 with no usable cells inside. At the checkpoint
+101 areas were queued and one needed investigation.
+
+MULDOE (568) failed the source footprint check. We verified and kept
+its seven completed tile receipts. A separate chunked read of the
+4,568,742-point public file found 37 points outside its planned grid
+and an anomalous maximum elevation above 716,000 m. The release keeps
+the original spatial checks. Do not count this area as finished.
+
+### Comparison on 100 dense tiles
+
+The six areas were Gloucester Amendment and Mud Lake (46 tiles),
+Fisher Creek and Never Touch (39), and Stuart Terrace and Ursie Creek (15).
+The three blocks used 88.91 GB of distinct input and 13.60 billion retained
+returns. Each tile exceeded 100 million returns. The middle block reversed
+the order of both the live connection tests and the cached decoder tests.
+
+Each setting ran with up to ten four-thread workers, the same Linux
+Rust binary and the same 1 m grid, border rules, output format and
+pressure controls. We checked raw SHA-256 values across the network runs,
+verified cached files again before removal and matched the production
+hashes for all 100 two-band tiles and all six final mosaics in every run.
+Readback statistics, cell counts, neighbour counts and signatures also matched.
+
+Elapsed times below sum the three blocks per setting. Each clock starts
+at dispatch. Input time ends at the last validated download, tile time at
+the last two-band product and total time after final mosaic readback.
+Checks of the raw file hashes took place outside the timed intervals.
+
+| Live test | Last input (s) | Last tile (s) | Total (s) | Transferred (GB) |
+| --- | ---: | ---: | ---: | ---: |
+| Six downloads | 1183.239 | 1541.513 | 1575.763 | 88.91 |
+| Adaptive seventh | 1217.162 | 1574.288 | 1609.997 | 88.91 |
+| Resume at halfway | 585.972 | 1259.588 | 1292.369 | 44.45 |
+
+The seventh transfer could start after ten seconds with all six
+connections busy, free compute slots, no queued inputs and adequate
+resources. It ran in all three blocks but took 2.2% longer in total.
+The release keeps six connections.
+
+The recovery test staged the first half of each verified file and the
+original response headers. It simulated a connection reset at that point
+and requested the remainder from the real object store. The six-download
+control represents fetching the entire file again. The elapsed times
+exclude the work already spent on the interrupted prefix. All 100 resumed,
+saving 44.45 GB and 18.0% of elapsed time through readback. These savings
+apply to the tested interruption pattern. The previous eight hours of
+production recorded just 13 retries across thousands of tiles.
+
+The new client retains a partial file only during the current attempt
+sequence. It requires a strong ETag from an identity-encoded response and
+sends `If-Match` with the exact byte offset. It writes the suffix separately,
+then checks HTTP 206, the ETag, range and byte counts before joining.
+A stale version or unusable suffix triggers a fresh attempt. The original
+footprint check still runs before marking the input complete. Raw LAZ
+files are removed after decoding.
+
+### Rust profile
+
+The cached comparison used the same verified sources and changed only
+`READ_BATCH_POINTS`. The durations for individual Rust stages sum time
+across overlapping workers. Only the final column measures wall time
+across the three blocks.
+
+| Points per batch | LAZ decompression (s) | Parsing (s) | Terrain and heights (s) | Total through readback (s) |
+| --- | ---: | ---: | ---: | ---: |
+| 8 million | 2693.38 | 2396.81 | 3367.77 | 1226.539 |
+| 2 million | 2623.54 | 2237.67 | 3383.31 | 1127.024 |
+
+The smaller batch reduced total elapsed time by 8.1%. It lost the first
+block and won the next two. Decompression improved by 2.6% on the summed
+stage timings. Terrain and height calculations took slightly longer.
+The release changes the decoder batch setting, leaving the terrain
+algorithm intact. Shared host load varied between runs, so the measured
+difference has uncertainty. Download recovery and cached processing
+measure different workloads and their percentages cannot be added.
+
+See the [aggregate timings](../../scripts/lidar/speed/pavics/benchmark/range/range-results.json)
+and [reproduction guide](../../scripts/lidar/speed/pavics/README.md#reproduce-the-100-tile-transfer-and-rust-comparison).
+
+### Anonymous S3 comparison
+
+The existing URLs already use `nrs.objectstore.gov.bc.ca` and the
+`gdwuts` bucket. We tested the client and transfer pattern on the same
+endpoint. Anonymous access worked for all requests. The first two
+blocks contributed their 12 largest inputs each. The order reversed
+for the second set. All methods used at most six simultaneous requests.
+The split test used three files with two ranges per file, including a
+metadata request per file to check the version. The timer included
+retries and local writes. SHA-256 checks followed each timed run.
+
+| Client | Set 1 (s) | Set 2 (s) | Total (s) | Retries |
+| --- | ---: | ---: | ---: | ---: |
+| Current HTTPS client | 209.712 | 172.433 | 382.145 | 0 |
+| S3 whole files | 209.151 | 174.142 | 383.293 | 0 |
+| S3 two ranges per file | 216.767 | 177.674 | 394.441 | 0 |
+
+Each client transferred 27.36 GB. All 24 SHA-256 checksums matched
+for every method, with zero retries. Whole-file S3 won the first
+set by 0.56 seconds and lost the second by 1.71 seconds. Over both
+sets it took 0.3% longer than curl. Split requests took 3.2% longer.
+The [S3 timings](../../scripts/lidar/speed/pavics/benchmark/range/s3-results.json)
+cover downloads only. We kept the existing HTTPS client with the new
+retry path. The trial did not measure authenticated requests.
+
+### Production restart
+
+PAVICS activated `range-vieuiwy_` at 16:55:55 UTC on 16 December.
+The controller rechecked all 283 saved area records by 16:57:12 UTC,
+confirmed the 700 area boundaries and started MULDOE and Cochrane.
+The release uses the same ten four-thread groups, six shared downloads,
+24-tile window, four-minute lead and up to two decodes during assembly.
+The verified temporary inputs from both comparisons were removed.
