@@ -1,9 +1,9 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native'
-import { transitScale } from '@/maps/pgdata/lib/transitiveBundling'
+import { STOP_ZOOM, STREET_ZOOM, transitScale } from '@/maps/pgdata/lib/transitiveBundling'
 import type { countStyle } from '../basemap/styles'
 import { above } from './layerOrder'
-import { transitZoom, type FieldTransit } from './transitDiagram'
+import { diagramStopRadius, laneOverlap, stopBorder, transitZoom, type FieldTransit } from './transitDiagram'
 
 // Subscribe just the transit source. Camera events on other maps, and all
 // pans within a zoom band, should never re-render the Field map.
@@ -78,9 +78,24 @@ export function TransitLayers({ network, camera, selected, visibility, labels, c
         filter={line}
         layout={round}
         paint={{
-          'line-width': stroke(0.5),
+          'line-width': stroke(laneOverlap),
           'line-color': ['get', 'color'],
           'line-opacity': selected ? ['case', ['==', ['get', 'route'], selected], 1, 0.25] : 1,
+        }}
+      />
+      <Layer
+        id="transit-stops"
+        beforeId={above.points}
+        type="circle"
+        minzoom={STOP_ZOOM}
+        maxzoom={STREET_ZOOM}
+        filter={['has', 'stop']}
+        layout={{ visibility }}
+        paint={{
+          'circle-radius': diagramStopRadius(z),
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': stopBorder,
+          'circle-stroke-color': '#ffffff',
         }}
       />
       <Layer

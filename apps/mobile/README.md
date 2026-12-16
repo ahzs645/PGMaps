@@ -304,8 +304,11 @@ ParcelMap uses a native PMTiles source and needs a visual check.
 The Transit map uses the web app’s shared street and exchange layout in
 `src/maps/pgdata/transit/layout.ts`. Field draws the lines in native MapLibre. It updates their
 geometry every quarter zoom level and scales their width between updates. Panning needs no
-new read. Stops appear at zoom 13, the northern Downtown turns separate at 14 and individual
-bays replace the exchange letters at 15. Search and Departures keep the original GTFS IDs.
+new read. From zoom 13, the diagram shows stops where their real coordinates touch a
+serving route. The northern Downtown turns separate at 14. At 15, the map shows all visible
+stops and the individual bays replace the exchange letters. Search and Departures keep the
+original GTFS IDs. See the [OpenPeach transit check](scripts/openpeach/README.md) for the
+iPhone layer simulation and its limits.
 New saved areas include the available bay assignments. Older downloads without those
 assignments still draw routes and stops, and a fresh download adds the exchange markers.
 

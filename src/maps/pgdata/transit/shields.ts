@@ -31,15 +31,16 @@ function nearestOffset(p: Pixel, { a, dx, dy, length }: Segment) {
 export const intersects = (a: Box, b: Box, gap: number) =>
   Math.abs(a.x - b.x) <= (a.w + b.w) / 2 + gap && Math.abs(a.y - b.y) <= (a.h + b.h) / 2 + gap
 
-// A label can straddle a long stroke without enclosing a single vertex.
-// Test both box axes and the segment normal, allowing for the stroke's halo.
-export function labelSpace(lines: Line[], width: number, height: number, stroke: number) {
+// Web works in screen pixels. Field works in global pixels, so allocate
+// only the strips that a route actually reaches, even on the regional map.
+export function routeIndex(lines: Pick<Line, 'id' | 'points'>[], width: number, height: number, stroke: number) {
   // Horizontal strips let us reuse the same small set of segments for
   // nearby trials, including the ones for long multi-word stop names.
   // The largest label is a two-row exchange name (34 px tall).
   const margin = 17 + stroke / 2 + 3
-  const strips: Segment[][] = Array.from({ length: Math.floor(height / 48) + 1 }, () => [])
-  const strip = (y: number) => Math.min(strips.length - 1, Math.max(0, Math.floor(y / 48)))
+  const strips = new Map<number, Segment[]>()
+  const lastStrip = Math.floor(height / 48)
+  const strip = (y: number) => Math.min(lastStrip, Math.max(0, Math.floor(y / 48)))
   for (const { id, points } of lines) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1],
@@ -57,14 +58,39 @@ export function labelSpace(lines: Line[], width: number, height: number, stroke:
       if (!length) continue
       const segment = { id, a, b, dx, dy, length }
       const last = strip(Math.max(a.y, b.y) + margin)
-      for (let k = strip(Math.min(a.y, b.y) - margin); k <= last; k++) strips[k].push(segment)
+      for (let k = strip(Math.min(a.y, b.y) - margin); k <= last; k++) {
+        const bucket = strips.get(k)
+        if (bucket) bucket.push(segment)
+        else strips.set(k, [segment])
+      }
     }
   }
 
+  const nearby = (y: number) => strips.get(strip(y)) ?? []
+
+  // Stop coordinates are geographic, even while the diagram is simplified.
+  // A crossing with an unrelated service does not put the stop on its line.
+  function onRoute(p: Pixel, routes: string[], radius: number) {
+    const limit = stroke / 2 + radius
+    for (const segment of nearby(p.y)) {
+      if (routes.length && !routes.includes(segment.id)) continue
+      const { u, v } = nearestOffset(p, segment)
+      if (u * u + v * v <= limit * limit) return true
+    }
+    return false
+  }
+
+  return { nearby, onRoute }
+}
+
+// A label can straddle a long stroke without enclosing a single vertex.
+// Test both box axes and the segment normal, allowing for the stroke's halo.
+export function labelSpace(lines: Line[], width: number, height: number, stroke: number) {
+  const { nearby, onRoute } = routeIndex(lines, width, height, stroke)
   function clear(box: Box) {
     const w = box.w / 2 + stroke / 2 + 3,
       h = box.h / 2 + stroke / 2 + 3
-    for (const { a, b, dx, dy } of strips[strip(box.y)]) {
+    for (const { a, b, dx, dy } of nearby(box.y)) {
       if (
         Math.min(a.x, b.x) > box.x + w ||
         Math.max(a.x, b.x) < box.x - w ||
@@ -77,24 +103,12 @@ export function labelSpace(lines: Line[], width: number, height: number, stroke:
     return true
   }
 
-  // Stop coordinates are geographic, even while the diagram is simplified.
-  // A crossing with an unrelated service does not put the stop on its line.
-  function onRoute(p: Pixel, routes: string[], radius: number) {
-    const limit = stroke / 2 + radius
-    for (const segment of strips[strip(p.y)]) {
-      if (routes.length && !routes.includes(segment.id)) continue
-      const { u, v } = nearestOffset(p, segment)
-      if (u * u + v * v <= limit * limit) return true
-    }
-    return false
-  }
-
   // Keep the number beside the outside of a bundle. A perpendicular street,
   // a ramp or a sharp bend inside the anchor's footprint rules it out.
   function sides(p: Pixel, nx: number, ny: number) {
     let left = 0,
       right = 0
-    for (const segment of strips[strip(p.y)]) {
+    for (const segment of nearby(p.y)) {
       const { a, b, dx, dy, length } = segment
       if (
         Math.min(a.x, b.x) > p.x + 20 ||

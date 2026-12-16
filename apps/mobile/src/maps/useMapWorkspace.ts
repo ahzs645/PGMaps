@@ -569,10 +569,8 @@ export function useMapWorkspace({
     const points: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     const shapes: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     for (const f of all.features) {
-      if (f.geometry.type === 'Point') {
-        if (transit && f.properties) f.properties.bay = !!results[f.properties.row].facts?.exchange
-        points.features.push(f)
-      } else if (!transit) shapes.features.push(f)
+      if (f.geometry.type === 'Point') points.features.push(f)
+      else if (!transit) shapes.features.push(f)
     }
     const explorer = loaded?.id === 'explorer'
     const groups = new Map<string, GeoJSON.FeatureCollection>()

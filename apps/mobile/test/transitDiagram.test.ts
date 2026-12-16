@@ -56,3 +56,42 @@ it('retains the schedule IDs after filtering, and handles stop-only and older do
   const old = visible.map((p) => ({ ...p, facts: { route: p.facts!.route } }))
   expect(fieldTransit(old, old)!.draw(13).features[0].properties?.route).toBe('55')
 })
+
+it('only draws stops touching their serving lanes on the simplified map and keeps stop taps separate', async () => {
+  const places = await transit(reader)
+  const network = fieldTransit(places, places)!
+  const stopIds = (z: number) =>
+    network
+      .draw(z)
+      .features.map((f) => f.properties?.stop)
+      .filter(Boolean)
+  expect(stopIds(12.75)).toEqual([])
+  const compact = network.draw(13.75).features
+  const dot = compact.find((f) => f.properties?.stop === '105125')!
+  const lane = compact.find((f) => f.properties?.route === '5')!
+  const stop = places.find((p) => p.facts?.stop === '105125')!
+  expect(dot.geometry).toEqual(stop.geometry)
+  expect(hitPlaces(places, network.hits([lane, dot]))).toEqual([stop])
+  // Route 55 runs along a different street in the compact diagram.
+  expect(compact.some((f) => f.properties?.stop === '105161')).toBe(false)
+  expect(stopIds(14)).toContain('105161')
+  expect(compact.some((f) => f.properties?.stop && places[f.properties.row].facts?.exchange)).toBe(false)
+  // From 15 the regular point layer owns all stops, including the bays.
+  expect(stopIds(15)).toEqual([])
+  expect(network.draw(13.75).features).toEqual(compact)
+})
+
+it('rejects an unrelated route under a stop but still supports old downloads without memberships', async () => {
+  const places = await transit(reader)
+  const stop = places.find((p) => p.facts?.stop === '105125')!
+  const routes = places.filter((p) => p.facts?.route === '5-PRG')
+  const dots = (stopRoutes?: string[]) => {
+    const results = [...routes, { ...stop, facts: { stop: '105125', stopRoutes } }]
+    return fieldTransit(results, places)!
+      .draw(13.75)
+      .features.filter((f) => f.properties?.stop)
+  }
+  expect(dots(['5'])).toHaveLength(1)
+  expect(dots(['55'])).toHaveLength(0)
+  expect(dots()).toHaveLength(1)
+})

@@ -1,6 +1,7 @@
 import type { Place } from '@/lib/mapApps/places'
 import {
   layoutLanes,
+  STOP_ZOOM,
   STREET_ZOOM,
   transitScale,
   type Pixel,
@@ -8,6 +9,7 @@ import {
   type RouteInput,
 } from '@/maps/pgdata/lib/transitiveBundling'
 import { byId, exchangeLetters, groupExchanges, type Stop } from '@/maps/pgdata/transit/network'
+import { routeIndex } from '@/maps/pgdata/transit/shields'
 import { routeLayer, transitLayout } from '@/maps/pgdata/transit/layout'
 
 // Field keeps the scheduled shape and full GTFS route ID for departures,
@@ -21,6 +23,10 @@ export function routeNumber(place: Place) {
 // vertex or requires another read. The native line width scales between
 // quarter-zoom steps. Keep each change of network on its exact threshold.
 export const transitZoom = (zoom: number) => Math.floor(zoom * 4) / 4
+
+export const diagramStopRadius = (zoom: number) => (zoom < 14 ? 2.6 : 3.5)
+export const stopBorder = 1
+export const laneOverlap = 0.5
 
 function projection(zoom: number) {
   const size = 512 * 2 ** zoom
@@ -78,7 +84,7 @@ export function fieldTransit(results: readonly Place[], places: readonly Place[]
   )
   function draw(zoom: number) {
     const { size, project, unproject } = projection(zoom)
-    const { street, spacing } = transitScale(zoom, 'auto')
+    const { street, spacing, width } = transitScale(zoom, 'auto')
     const hubs = new Map<string, Pixel>()
     const lanes = layoutLanes(corridors(zoom), project, street, spacing, hidden, size, size, (name, center) =>
       hubs.set(name, center),
@@ -95,6 +101,19 @@ export function fieldTransit(results: readonly Place[], places: readonly Place[]
         properties: { row, route: id, color: results[row].color ?? byId.get(id)!.color },
       })
     }
+    // The diagram can consolidate several streets. Draw a stop only where
+    // its real location touches a serving lane. The static point source
+    // takes over at street scale, including every bay and unassigned stop.
+    if (zoom >= STOP_ZOOM && zoom < STREET_ZOOM && stops.size) {
+      const { onRoute } = routeIndex(lanes, size, size, width + laneOverlap)
+      const radius = diagramStopRadius(zoom) + stopBorder
+      for (const [stop, row] of stops) {
+        const { geometry, facts, color } = results[row]
+        if (geometry?.type !== 'Point' || facts?.exchange) continue
+        if (!onRoute(project(geometry.coordinates as Point), facts?.stopRoutes ?? [], radius)) continue
+        features.push({ type: 'Feature', geometry, properties: { row, stop, color: color ?? '#1467bd' } })
+      }
+    }
     if (zoom >= 10 && zoom < STREET_ZOOM)
       for (const [name, center] of hubs) {
         const row = hubRows.get(name)?.[0]
@@ -110,10 +129,13 @@ export function fieldTransit(results: readonly Place[], places: readonly Place[]
   function hits(features: readonly { properties?: GeoJSON.GeoJsonProperties }[]) {
     // Prefer a transfer over the strokes that meet underneath it.
     const hub = features.find((f) => f.properties?.hub)?.properties?.hub
+    // A dot is deliberately over a lane. Tapping it should open the
+    // stop's departures without also selecting every trip under it.
+    const dots = features.filter((f) => f.properties?.stop)
     const found = new Set<number>()
     if (hub) for (const row of hubRows.get(hub) ?? []) found.add(row)
     else
-      for (const { properties: p } of features) {
+      for (const { properties: p } of dots.length ? dots : features) {
         if (!p) continue
         for (const row of rows.get(p.route) ?? [p.row]) found.add(row)
       }

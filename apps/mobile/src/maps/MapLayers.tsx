@@ -1,6 +1,6 @@
 import { TransitLayers, type transitCamera } from './TransitLayers'
 import { routeNumber } from './transitDiagram'
-import { STOP_ZOOM, STREET_ZOOM } from '@/maps/pgdata/lib/transitiveBundling'
+import { STREET_ZOOM } from '@/maps/pgdata/lib/transitiveBundling'
 import { above, referenceLine, referenceHalo } from './layerOrder'
 import { boundaryFill } from '@/maps/airquality/constants'
 import { openingViews } from '@/lib/mapApps/defaults'
@@ -307,16 +307,12 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             layout={{ visibility }}
             beforeId={above.points}
             type="circle"
-            minzoom={transit ? STOP_ZOOM : undefined}
-            filter={
-              transit
-                ? ['any', ['>=', ['zoom'], STREET_ZOOM], ['!=', ['get', 'bay'], true]]
-                : ['!', ['has', 'point_count']]
-            }
+            minzoom={transit ? STREET_ZOOM : undefined}
+            filter={['!', ['has', 'point_count']]}
             paint={{
               'circle-opacity': explorer ? opacity : 1,
               'circle-radius': transit
-                ? ['step', ['zoom'], 2.6, 14, 3.5, 15, 5]
+                ? 5
                 : rings || explorer
                   ? 6
                   : ['interpolate', ['linear'], ['zoom'], 5, 2, 12, 5, 16, 8],

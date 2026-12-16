@@ -11,6 +11,7 @@ import { chapterBodyHeight, chapterPeekLayout } from '../src/projects/reading'
 
 const layers = vi.hoisted(() => new Map<string, string | undefined>())
 const visibility = vi.hoisted(() => new Map<string, string | undefined>())
+const zoomRange = vi.hoisted(() => new Map<string, (number | undefined)[]>())
 const interactive = vi.hoisted(() => new Set<string>())
 vi.mock('react-native', () => ({ Alert: {}, StyleSheet: { create: (styles: unknown) => styles } }))
 vi.mock('@maplibre/maplibre-react-native', () => {
@@ -22,7 +23,20 @@ vi.mock('@maplibre/maplibre-react-native', () => {
     GeoJSONSource: source,
     VectorSource: source,
     RasterSource: source,
-    Layer({ id, beforeId, layout }: { id: string; beforeId?: string; layout?: { visibility?: string } }) {
+    Layer({
+      id,
+      beforeId,
+      layout,
+      minzoom,
+      maxzoom,
+    }: {
+      id: string
+      beforeId?: string
+      layout?: { visibility?: string }
+      minzoom?: number
+      maxzoom?: number
+    }) {
+      zoomRange.set(id, [minzoom, maxzoom])
       visibility.set(id, layout?.visibility)
       layers.set(id, beforeId)
       return null
@@ -38,6 +52,7 @@ function mount(
   drawing = false,
   transit?: FieldTransit,
 ) {
+  zoomRange.clear()
   visibility.clear()
   interactive.clear()
   layers.clear()
@@ -185,6 +200,10 @@ it('keeps the native transit strokes and exchanges mounted when switching to Fie
   const transit = { draw, rows: new Map(), hits: () => [] }
   const ids = mount(false, true, false, 'transit', false, transit)
   expect(draw).toHaveBeenCalledWith(12.5)
+  expect(zoomRange.get('transit-stops')).toEqual([13, 15])
+  expect(zoomRange.get('map-points-stops')).toEqual([15, undefined])
+  expect(ids.indexOf('transit-stops')).toBeGreaterThan(ids.indexOf('transit-lanes'))
+  expect(ids.indexOf('transit-stops')).toBeLessThan(ids.indexOf('transit-transfer'))
   expect(ids.indexOf('transit-outline')).toBeLessThan(ids.indexOf('transit-lanes'))
   expect(ids.indexOf('transit-transfer')).toBeGreaterThan(ids.indexOf('transit-lanes'))
   expect(interactive.has('transit-network')).toBe(true)
@@ -195,6 +214,7 @@ it('keeps the native transit strokes and exchanges mounted when switching to Fie
   mount(false, true, true, 'transit', false, transit)
   expect(visibility.get('transit-lanes')).toBe('none')
   expect(visibility.get('transit-transfer')).toBe('none')
+  expect(visibility.get('transit-stops')).toBe('none')
   expect(interactive.has('transit-network')).toBe(false)
 })
 
