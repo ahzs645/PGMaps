@@ -1,4 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { strFromU8, unzipSync } from 'fflate'
+import {
+  chooseContentsPreset,
+  contentsList,
+  moveContentsPart,
+  saveContentsPreset,
+  setContentsState,
+} from './document-contents'
 import { choose } from './styled-select'
 
 const host = 'https://maps.example.test'
@@ -11,6 +20,7 @@ function catalogue() {
     return {
       id: `map-${index}`,
       title: `Sheet ${index}`,
+      thumbnail: `${host}/thumb.png`,
       dateLabel: index % 2 ? 'Date unknown' : `19${10 + index}`,
       confidence: index % 4 === 0 ? 'experimental' : 'provisional',
       bounds: [-126, 53, -124, 55],
@@ -41,7 +51,15 @@ function catalogue() {
 
 async function open(page: Page) {
   await page.route(`${host}/**`, (route) =>
-    route.request().url() === catalogueUrl ? route.fulfill({ json: catalogue() }) : route.fulfill({ status: 404 }),
+    route.request().url() === catalogueUrl
+      ? route.fulfill({ json: catalogue() })
+      : route.fulfill({
+          contentType: 'image/png',
+          body: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            'base64',
+          ),
+        }),
   )
   await page.goto(`/dev/view/#catalog=${encodeURIComponent(catalogueUrl)}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Example Map Room' })).toBeVisible()
@@ -118,4 +136,44 @@ test.describe('the shared map library on a desktop', () => {
     await page.getByRole('button', { name: 'Library' }).click()
     await expect(count(page)).toHaveText(`4 of ${TOTAL} maps`)
   })
+})
+
+test('a filtered library exports a customizable offline review sheet', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Browse 4 layers from this source' }).first().click()
+  const exportButton = page.getByRole('button', { name: 'Export Example Map Room to Word' })
+  await exportButton.click()
+  const dialog = page.getByRole('dialog', { name: 'Export to Word' })
+  await expect(dialog).toContainText('4 rows')
+  await expect(dialog.getByRole('combobox', { name: 'Rows per page' })).toHaveAttribute('data-value', '3')
+  const list = contentsList(dialog, 'Columns of the Word table')
+  const last = dialog.getByRole('textbox', { name: 'Heading for Blank column' })
+  await expect(last).toHaveValue('Select for presentation')
+  await last.fill('Top 50')
+  await dialog.getByLabel('New blank column heading').fill('Comments')
+  await dialog.getByRole('button', { name: 'Add blank column' }).click()
+  await setContentsState(list, 'field:source', true)
+  await moveContentsPart(list, 'field:source', 'top')
+  await saveContentsPreset(list, 'Review')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await exportButton.click()
+  await chooseContentsPreset(list, 'Review')
+  await expect(last.first()).toHaveValue('Top 50')
+  const pending = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download Word' }).click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('Example-Map-Room.docx')
+  const doc = unzipSync(await readFile(await file.path()))
+  const xml = strFromU8(doc['word/document.xml'])
+  expect(xml.match(/<w:tbl>/g)).toHaveLength(2)
+  expect(xml.match(/<w:drawing>/g)).toHaveLength(4)
+  expect(xml).toContain('Source Date (where available)')
+  expect(xml).not.toContain('Date unknown')
+  expect(xml.indexOf('Source document')).toBeLessThan(xml.indexOf('Thumbnail'))
+  expect(xml).toContain('Forestry &amp; land cover')
+  expect(xml).toContain('Page 2')
+  expect(xml).not.toContain('Sheet 4')
+  expect(xml).toContain('Top 50')
+  expect(xml).toContain('Comments')
+  expect(strFromU8(doc['word/_rels/document.xml.rels'])).not.toContain(host)
 })

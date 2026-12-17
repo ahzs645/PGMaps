@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  FileText,
   Hash,
   Maximize2,
   Minimize2,
@@ -20,6 +21,8 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import type { WordTableOptions } from '@/lib/tableWord/layout'
+import { useWordTable } from '@/components/ui/table-word'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { useDismissLayer } from '@/components/ui/dismiss-layer'
@@ -44,6 +47,7 @@ import {
   sortTableRows,
   tableCsvFileName,
   tableCsvText,
+  tableExportFields,
   tableXlsxBytes,
   tableXlsxFileName,
   tableGridLayout,
@@ -85,7 +89,8 @@ export interface MapFeatureTableLabels {
   searchPlaceholder: string
   options: string
   downloadCsv: (count: string) => string
-  /** The Excel download's item; a page whose own words leave it out offers CSV only. */
+  /** Pages with translated labels opt into each additional format. */
+  exportWord?: (count: string) => string
   downloadXlsx?: (count: string) => string
   columns: string
   sortAscending: string
@@ -117,6 +122,7 @@ export const DEFAULT_TABLE_LABELS: MapFeatureTableLabels = {
   searchPlaceholder: 'Type to search…',
   options: 'Table options',
   downloadCsv: (count) => `Download CSV (${count} ${count === '1' ? 'row' : 'rows'})`,
+  exportWord: (count) => `Export to Word (${count} ${count === '1' ? 'row' : 'rows'})…`,
   downloadXlsx: (count) => `Download Excel (${count} ${count === '1' ? 'row' : 'rows'})`,
   columns: 'Columns',
   sortAscending: 'Sort ascending',
@@ -197,6 +203,8 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   exportable?: boolean
   /** File name for the CSV download. Defaults to the layer's label. */
   exportFileName?: string
+  /** Layout for Word, or false to hide the option. */
+  word?: WordTableOptions<TRow> | false
   /** Adds column show/hide to the table's options menu. On by default. */
   columnPicker?: boolean
   /** Replaces the table's own words, for a page in another language. */
@@ -269,6 +277,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   renderColumnStats,
   exportable = true,
   exportFileName,
+  word,
   columnPicker = true,
   labels = DEFAULT_TABLE_LABELS,
 }: MapFeatureTablePanelProps<TRow, TLayerId>) {
@@ -340,6 +349,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     return sort && column ? sortTableRows(filteredRows, column, sort.direction) : filteredRows
   }, [filteredRows, shownColumns, sort])
 
+  const wordTable = useWordTable()
   const exportCsv = useCallback(() => {
     const fileName = tableCsvFileName(exportFileName ?? activeLayer?.label ?? title)
     downloadText(tableCsvText(sortedRows, shownColumns), fileName, 'text/csv')
@@ -372,6 +382,17 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       exportable={exportable}
       labels={labels}
       onToggleColumn={toggleColumn}
+      onExportWord={
+        word === false
+          ? undefined
+          : () =>
+              wordTable.open({
+                title: activeLayer?.label ?? title,
+                rows: sortedRows,
+                fields: tableExportFields(shownColumns),
+                options: word,
+              })
+      }
       onExportCsv={exportCsv}
       onExportXlsx={exportXlsx}
       layers={layers}
@@ -405,12 +426,14 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     return (
       <div role="region" aria-label={title} className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
         {renderBody()}
+        {wordTable.dialog}
       </div>
     )
   }
 
   return (
     <>
+      {wordTable.dialog}
       {mobileCard ? (
         /* Rendered as a MobileFeatureCard so the table joins the same mobile card
            stack as a focused feature, instead of colliding with it. Mounted on
@@ -645,6 +668,7 @@ function TableBody<TRow, TLayerId extends string>({
   exportable,
   labels,
   onToggleColumn,
+  onExportWord,
   onExportCsv,
   onExportXlsx,
   layers,
@@ -681,6 +705,7 @@ function TableBody<TRow, TLayerId extends string>({
   exportable: boolean
   labels: MapFeatureTableLabels
   onToggleColumn: (columnId: string) => void
+  onExportWord?: () => void
   onExportCsv: () => void
   onExportXlsx: () => Promise<void>
   layers: Array<MapFeatureTableLayer<TLayerId>>
@@ -820,6 +845,15 @@ function TableBody<TRow, TLayerId extends string>({
                     icon: <Download className="size-4" />,
                     disabled: rows.length === 0,
                     onSelect: () => void onExportXlsx(),
+                  },
+                exportable &&
+                  onExportWord &&
+                  labels.exportWord && {
+                    id: 'export-word',
+                    label: labels.exportWord(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                    icon: <FileText className="size-4" />,
+                    disabled: rows.length === 0,
+                    onSelect: onExportWord,
                   },
                 exportable && columnPicker && { type: 'separator', id: 'columns-separator' },
                 columnPicker && { type: 'label', id: 'columns-label', label: labels.columns },

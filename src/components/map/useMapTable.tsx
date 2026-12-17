@@ -1,3 +1,4 @@
+import type { WordTableOptions } from '@/lib/tableWord/layout'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ColumnStatsSummary } from '@/components/ui/column-stats'
@@ -48,6 +49,7 @@ export interface MapTableSource<TRow = unknown> {
   status?: 'loading' | 'error' | 'ready'
   emptyMessage?: string
   exportFileName?: string
+  word?: WordTableOptions<TRow> | false
 }
 
 /** Keeps a page's differently typed sources in one array. */
@@ -355,6 +357,7 @@ export function useMapTable({
       onClose={state.close}
       onSelect={handleSelect}
       exportFileName={activeSource.exportFileName}
+      word={activeSource.word}
       labels={labels}
       viewModeToggle
       resizable={!fill}

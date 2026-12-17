@@ -729,6 +729,10 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   the same columns as the CSV, numbers kept as numbers, empty values as empty cells, the header
   frozen. A column whose cells carry a unit on screen ("9,897 ha") names it for the files with
   `exportHeader` ("Area (ha)").
+- **Word:** `exportWord` in the labels enables the setup dialog. It uses the
+  displayed rows in sort order, including rows outside the scroll window.
+  `MapTableSource.word` can set defaults or disable the action with `false`.
+  See **Word table exports** below.
 - **Button:** `MapSectionLayout table={…}` puts it in the map's top-left corner. If
   the page has other actions in that corner, pass `inlineButton: true` and put them
   inside `<MapTableToolbar button={table.button}>` from `@/components/ui/map-toolbar`.
@@ -816,6 +820,35 @@ cell for a row that opens something; rows themselves are not clickable.
 
 A plain `<table>` is for text laid out in a grid (a legal provision's own
 table, a key) or a picture's legend, never for data.
+
+### Word table exports
+
+The map table and CSV-enabled `DataTable` offer the same Word dialog.
+Pass `word={false}` to opt out, or supply a `WordTableOptions<Row>` object
+to enable a layout, including on a `DataTable` without CSV. For example,
+
+```ts
+word: {
+  thumbnail: (row) => row.thumbnail,
+  rowsPerPage: 3,
+  fields: [{ id: 'name', heading: 'Name', width: 2 }, { id: 'year' }],
+  blankColumns: ['Include', 'Notes'],
+}
+```
+
+Field ids are map column ids or data column keys. Widths are relative shares.
+A field can override its Word value with a function of the row. Remaining
+exportable fields start unchecked. Hidden map columns and data columns without
+a value or with `csv: false` stay out. Another view of the same data can use
+`TableWordButton` with the filtered rows and fields, as the map library does.
+
+`DocumentContents` controls headings, order, blank columns and presets. Presets
+save settings under `pgmaps.documentContents.table-word`, with no row values,
+image addresses or document title. The Word writer loads on demand. It uses
+Document Kit to write one editable table per group with a fresh header, whole
+rows and a page break before each subsequent group. Long text can require more
+pages. Only an enabled thumbnail column requests images, with credentials and
+referrer omitted. Unavailable images are counted and marked in their rows.
 
 ### Hidden panels are inert
 

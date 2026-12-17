@@ -4,7 +4,9 @@ import { FileImage, Info, Library, Link2, MapPinned, X } from 'lucide-react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { Map as AppMap } from '@/components/ui/map'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
-import { textColumn } from '@/components/map/tableColumns'
+import { tableExportFields } from '@/components/map/mapTableModel'
+import { TableWordButton } from '@/components/ui/table-word'
+import { catalogueColumns, reviewSheet } from './dev-view/catalogueTable'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import {
   InlineAlert,
@@ -26,7 +28,6 @@ import { formatBytes, formatNumber } from '@/lib/format'
 import {
   loadCatalogue,
   shareLink,
-  type CatalogueFacets,
   type RasterCatalogue,
   type RasterRecord,
   type SourceImageRecord,
@@ -71,24 +72,6 @@ function params() {
 
 /** The teal the catalogue list marks its selected row with. */
 const RASTER_COLOR = '#14b8a6'
-
-function rasterColumns(facets: CatalogueFacets) {
-  const labels = new Map(
-    [...facets.subjects, ...facets.regions, ...facets.eras].map((facet) => [facet.id, facet.label]),
-  )
-  const label = (id: string | undefined) => (id ? (labels.get(id) ?? id.replace(/[-_]+/g, ' ')) : null)
-  return [
-    textColumn<RasterRecord>('title', 'Title', (item) => item.title, { width: 300 }),
-    textColumn<RasterRecord>('date', 'Date', (item) => item.dateLabel, { width: 120 }),
-    textColumn<RasterRecord>('subject', 'Subject', (item) => label(item.organization?.primarySubject)),
-    textColumn<RasterRecord>('region', 'Region', (item) => label(item.organization?.region)),
-    textColumn<RasterRecord>('era', 'Era', (item) => label(item.organization?.era)),
-    textColumn<RasterRecord>('placement', 'Placement', (item) => item.alignmentReview?.label ?? item.confidence),
-    textColumn<RasterRecord>('source', 'Source document', (item) => item.organization?.sourceGroupTitle, {
-      width: 240,
-    }),
-  ]
-}
 
 export default function DevView() {
   const navigate = useNavigate()
@@ -265,7 +248,8 @@ export default function DevView() {
               color: RASTER_COLOR,
               shape: 'fill',
               rows: filtered,
-              columns: rasterColumns(catalogue.facets),
+              columns: catalogueColumns(catalogue.facets),
+              word: reviewSheet(catalogue.title),
               getRowId: (item) => item.id,
               getRowCenter: (item) => [(item.bounds[0] + item.bounds[2]) / 2, (item.bounds[1] + item.bounds[3]) / 2],
               getRowBounds: (item) => item.bounds,
@@ -611,6 +595,12 @@ export default function DevView() {
           onSourceGroup={filters.sourceGroup ? undefined : filterBySource}
           actions={
             <>
+              <TableWordButton<LibraryItem>
+                title={catalogue.title}
+                rows={libraryItems}
+                fields={tableExportFields(catalogueColumns(catalogue.facets))}
+                options={reviewSheet(scope === 'sources' ? `${catalogue.title} — Source images` : catalogue.title)}
+              />
               {copyLink}
               <ActionMenu
                 label="More"

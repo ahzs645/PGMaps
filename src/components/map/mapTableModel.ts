@@ -116,13 +116,19 @@ export function tableGridLayout<TRow>(
   }
 }
 
+/** Keep rich screen markup out of a file. All three downloads use the same raw cell values. */
+export function tableExportFields<Row>(columns: readonly MapFeatureTableColumn<Row>[]) {
+  return columns.map((column) => ({
+    id: column.id,
+    label: column.exportHeader ?? column.header,
+    value: column.getExportValue ?? ((row: Row) => columnText(column, row)),
+  }))
+}
+
 /** CSV of the rows and columns as shown. The byte order mark lets Excel read accented names. */
 export function tableCsvText<TRow>(rows: readonly TRow[], columns: ReadonlyArray<MapFeatureTableColumn<TRow>>): string {
   return toCsv(
-    columns.map((column) => ({
-      header: column.exportHeader ?? column.header,
-      value: (row: TRow) => (column.getExportValue ? column.getExportValue(row) : columnText(column, row)),
-    })),
+    tableExportFields(columns).map(({ label, value }) => ({ header: label, value })),
     rows,
     { bom: true },
   )
