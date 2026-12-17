@@ -4,7 +4,7 @@
  * The road view can hand its picture to another engine, fed the scene package
  * (`scenePackage.ts`) and the drive camera by `postMessage`. An engine runs one of two ways (`engineKindOf`):
  * - a **worker** PGMaps starts itself (`workerPath`), drawing into an OffscreenCanvas laid over the road view
- *   (`engineChannel.ts`). Its script is built from the engine's submodule into
+ *   (`src/lib/engines/engineChannel.ts`). Its script is built from the engine's submodule into
  *   `public/engines/<id>/` by `npm run engines:build`, so it is same-origin and on its own thread: a stand it
  *   builds never blocks the page.
  * - its own **page** in a frame, found by URL and never bundled, when the engine's `urlVariable` names one (a
@@ -33,6 +33,12 @@
  * The adapters live outside the app (`docs/forestry-visual-tools-trial/engines/`). DOM-free and network-free.
  */
 
+import {
+  rendererInfo as roadRendererInfo,
+  type RendererId as RoadRendererId,
+  type RendererInfo as RoadRendererInfo,
+} from '@/lib/engines/catalogue'
+import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { sunPosition } from '@/lib/geo/solarPosition'
 import type { ScenePackage } from './scenePackage'
 import type { RenderEngineId } from './renderEstimate'
@@ -40,155 +46,46 @@ import { metersPerDegree } from './visibility'
 import { scenePerspective, type SceneCamera, type SceneViewport } from './sceneCamera'
 
 export type FigureRendererId = 'pgmaps' | RenderEngineId
-export type RoadRendererId = FigureRendererId | 'smartimposter'
 
 export function isFigureRendererId(id: string): id is FigureRendererId {
   return id === 'pgmaps' || id === 'worldgen' || id === 'nanite'
 }
 
-export type RoadRendererInfo = {
-  id: RoadRendererId
-  label: string
-  /** One line for the option's explanation. */
-  summary: string
-  /** Licence of the engine itself, as its LICENSE file states. */
-  licence: string
-  needsWebGpu: boolean
-  /**
-   * Runs as a worker PGMaps starts: its script under the site's base, built from its submodule by
-   * `npm run engines:build` (`scripts/build-engines.mjs`). Absent only for PGMaps' own drawing.
-   */
-  workerPath?: string
-  /** Environment variable that, when set, names a page to run in a frame instead of the worker. */
-  urlVariable?: string
-}
-
-export const ROAD_RENDERERS: readonly RoadRendererInfo[] = [
-  {
-    id: 'pgmaps',
-    label: 'PGMaps',
-    summary: 'The road view’s own drawing (MapLibre): the one the figures, saved views and images are made from.',
-    licence: 'MIT',
-    needsWebGpu: false,
-  },
-  {
-    id: 'worldgen',
-    label: 'threejs-worldgen',
-    summary:
-      'three.js trees grown from worldgen’s presets, placed at PGMaps’ stems with their own heights and crown widths. WebGPU, or WebGL2 where WebGPU is missing.',
-    licence: 'Apache-2.0',
-    needsWebGpu: false,
-    workerPath: 'engines/worldgen/pgmaps-engine.js',
-    urlVariable: 'VITE_FORESTRY_WORLDGEN_URL',
-  },
-  {
-    id: 'nanite',
-    label: 'Nanite Forest',
-    summary:
-      'GPU-driven cluster levels of detail (three.js, WebGPU), with separate component shapes for measured stems. Recorded dimensions are kept; procedural crown shapes remain approximations.',
-    licence: 'MIT',
-    needsWebGpu: true,
-    workerPath: 'engines/nanite/pgmaps-engine.js',
-    urlVariable: 'VITE_FORESTRY_NANITE_URL',
-  },
-  {
-    id: 'smartimposter',
-    label: 'SmartImposter',
-    summary:
-      'WebGPU road preview with PGMaps tree meshes, depth impostors, and traced tree shadows. Needs BC texture compression.',
-    licence: 'MIT',
-    needsWebGpu: true,
-    workerPath: 'engines/smartimposter/pgmaps-engine.js',
-  },
-]
-
-export function roadRendererInfo(id: RoadRendererId): RoadRendererInfo {
-  return ROAD_RENDERERS.find((entry) => entry.id === id) ?? ROAD_RENDERERS[0]
-}
-
-/** How the engine at `url` runs: a script is a worker PGMaps starts, anything else a page in a frame. */
-export function engineKindOf(url: string): 'worker' | 'frame' {
-  return /\.m?js$/i.test(new URL(url, 'http://pgmaps.invalid/').pathname) ? 'worker' : 'frame'
-}
+// The engine catalogue lives with the shared engine host, under names of no page; the road view's names are unchanged.
+export {
+  DEFAULT_ENGINE_BROWSER_OPTIONS,
+  engineKindOf,
+  parseEngineBrowserOptions,
+  RENDERERS as ROAD_RENDERERS,
+  rendererInfo as roadRendererInfo,
+  rendererUrl as roadRendererUrl,
+  type EngineBrowserOptions,
+  type RendererId as RoadRendererId,
+  type RendererInfo as RoadRendererInfo,
+} from '@/lib/engines/catalogue'
 
 /**
- * Where an engine is, from the build's environment: the page its variable names when set, else its worker's script
- * under the site's base (`BASE_URL`). Null for PGMaps' own drawing.
+ * Why an engine cannot be chosen here, or null when it can. The address is the road view's own (`context.url`, with
+ * this browser's choices on it); whether this browser can draw the engine is the shared host's decision
+ * (`chooseEngine`), as is its reason, here without the engine's name, which the option beside it already shows.
  */
-export function roadRendererUrl(
-  id: RoadRendererId,
-  env: { BASE_URL?: unknown; [key: string]: unknown },
-  browser: EngineBrowserOptions = DEFAULT_ENGINE_BROWSER_OPTIONS,
-): string | null {
-  const info = roadRendererInfo(id)
-  if (!info.workerPath) return null
-  const named = info.urlVariable ? env[info.urlVariable] : undefined
-  if (typeof named === 'string' && named.trim()) return withBrowserOptions(id, named.trim(), browser)
-  const base = typeof env.BASE_URL === 'string' && env.BASE_URL ? env.BASE_URL.replace(/\/?$/, '/') : '/'
-  return withBrowserOptions(id, `${base}${info.workerPath}?embed`, browser)
-}
-
-/**
- * What a person chose for the engines in this browser (View options), kept in the browser and never in a scene:
- * it is about this computer, not the assessment.
- */
-export interface EngineBrowserOptions {
-  /**
-   * Nanite Forest keeps the tree types it grows in this browser's storage, so its page starts about a second
-   * sooner the next time. About 120 MB for one scene's types and at most about 300 MB; off, the engine deletes
-   * what it kept the next time its page starts.
-   */
-  keepGrownTrees: boolean
-}
-
-export const DEFAULT_ENGINE_BROWSER_OPTIONS: EngineBrowserOptions = { keepGrownTrees: false }
-
-/** Stored engine choices read back: anything missing or of the wrong type is the default. */
-export function parseEngineBrowserOptions(raw: unknown): EngineBrowserOptions {
-  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
-  return { keepGrownTrees: value.keepGrownTrees === true }
-}
-
-/** The engine's address with this browser's choices on it (Nanite Forest's `treecache=1`). */
-function withBrowserOptions(id: RoadRendererId, url: string, browser: EngineBrowserOptions): string {
-  if (id !== 'nanite' || !browser.keepGrownTrees || /[?&]treecache=/.test(url)) return url
-  const hashAt = url.indexOf('#')
-  const address = hashAt < 0 ? url : url.slice(0, hashAt)
-  const hash = hashAt < 0 ? '' : url.slice(hashAt)
-  return `${address}${address.includes('?') ? '&' : '?'}treecache=1${hash}`
-}
-
-/**
- * The engine's address on a different site from the page, so the browser draws it in its own process. A same-site
- * frame shares the page's main thread: an engine building a stand or a final frame (tens of seconds of script) then
- * freezes PGMaps for as long. Development serves both on the loopback address, which is one site to the browser
- * whatever the port, so the other loopback name is used (`127.0.0.1` and `localhost` are separate sites and reach
- * the same server). Any other same-site engine stays as it is, with `shared` saying so.
- */
-export function separateSiteUrl(url: string, pageHref: string): { url: string; shared: boolean } {
-  const engine = new URL(url, pageHref)
-  const page = new URL(pageHref)
-  const loopback = ['127.0.0.1', 'localhost']
-  if (engine.hostname !== page.hostname) {
-    // Different hosts can still be one site (a.example.org and b.example.org); loopback names never are.
-    const site = (host: string) => (loopback.includes(host) ? host : host.split('.').slice(-2).join('.'))
-    return { url: engine.href, shared: site(engine.hostname) === site(page.hostname) }
-  }
-  if (!loopback.includes(engine.hostname)) return { url: engine.href, shared: true }
-  engine.hostname = engine.hostname === 'localhost' ? '127.0.0.1' : 'localhost'
-  return { url: engine.href, shared: false }
-}
-
-/** Why an engine cannot be chosen here, or null when it can. */
 export function roadRendererUnavailable(
   id: RoadRendererId,
   context: { url: string | null; webGpu: boolean },
 ): string | null {
   if (id === 'pgmaps') return null
-  const info = roadRendererInfo(id)
   if (!context.url) return 'Not set up on this site.'
-  if (info.needsWebGpu && !context.webGpu) return 'Needs WebGPU, which this browser does not offer.'
-  return null
+  // Named by the person, on any pointer: the road view offers every engine it can draw on a phone too.
+  const { reason } = chooseEngine({
+    engines: [id],
+    preference: id,
+    device: { webGpu: context.webGpu, coarsePointer: false },
+    env: {},
+  })
+  if (!reason) return null
+  const { label } = roadRendererInfo(id)
+  const said = reason.startsWith(`${label} `) ? reason.slice(label.length + 1) : reason
+  return said.charAt(0).toUpperCase() + said.slice(1)
 }
 
 export type EngineCamera = SceneCamera & {
@@ -448,6 +345,20 @@ export type EngineEnvironment = {
    * forest, wind-rippled water reflecting the sky). Display only.
    */
   look: EngineLook
+  /**
+   * Snow lying on the trees' crowns, 0 none to 1 heavy. Sent only to an engine listing `canopy-snow-v1`
+   * (`docs/engine-live-scenes.md`, Light and weather); never set by `engineEnvironment`.
+   */
+  canopySnow?: number
+  /** Linear red, green, blue the sun's light is multiplied by, [1, 1, 1] the engine's own. `light-colour-v1`. */
+  sunColour?: [number, number, number]
+  /** The same for the sky's light. `light-colour-v1`. */
+  skyColour?: [number, number, number]
+  /**
+   * `'auto'`: the engine keeps a daylit picture readable down to the horizon, as a camera's exposure would, then lets
+   * dusk and night fall dark. Sent only to an engine listing `auto-exposure-v1`; never set by `engineEnvironment`.
+   */
+  exposure?: 'auto'
 }
 
 const pad = (value: number) => String(Math.trunc(Math.abs(value))).padStart(2, '0')

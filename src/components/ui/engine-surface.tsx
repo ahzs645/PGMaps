@@ -1,13 +1,20 @@
 /**
- * Where another engine draws (`externalRenderers.ts`): a box its worker draws into (`startEngineWorker`), or a frame
- * holding its page on a site of its own (`separateSiteUrl`). Either way the bridge gets an `EngineChannel` through
- * `onConnect` once it is up, and null when it goes.
+ * Where another engine draws (`src/lib/engines/catalogue.ts`): a box its worker draws into (`startEngineWorker`), or a
+ * frame holding its page on a site of its own (`separateSiteUrl`). Either way the page gets an `EngineChannel` through
+ * `onConnect` once it is up, and null when it goes, and talks to the engine over it through an `EngineSession`
+ * (`createEngineSession`, `src/lib/engines/engineSession.ts`).
  */
 
 import { useEffect, useLayoutEffect, useRef, type HTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
-import { connectFrame, startEngineWorker, type EngineChannel, type EngineConnection } from './engineChannel'
-import { engineKindOf, separateSiteUrl } from './externalRenderers'
+import { engineKindOf } from '@/lib/engines/catalogue'
+import {
+  connectFrame,
+  separateSiteUrl,
+  startEngineWorker,
+  type EngineChannel,
+  type EngineConnection,
+} from '@/lib/engines/engineChannel'
 
 type Props = {
   url: string
@@ -18,7 +25,7 @@ type Props = {
 
 export function EngineSurface({ url, title, className, onConnect, ...rest }: Props) {
   const kind = engineKindOf(url)
-  // A page on a site of its own, so its long scripts (building a stand, a final capture) run in another process and
+  // A page on a site of its own, so its long scripts (building a scene, a final capture) run in another process and
   // never freeze PGMaps' page (measured at 51-53 s a time on one shared main thread). A worker has its own thread.
   const address =
     kind === 'frame' ? separateSiteUrl(url, window.location.href).url : new URL(url, window.location.href).href

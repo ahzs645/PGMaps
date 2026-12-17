@@ -27,6 +27,8 @@ import {
 import { MAP_STYLES } from '@/components/ui/map-styles'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
+import { ConditionsFields, useStoredConditions } from '@/components/ui/light-conditions'
+import { RendererChoiceField, useStoredEnginePreference } from '@/components/ui/renderer-choice'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { Button } from '@/components/ui/button'
@@ -34,9 +36,19 @@ import { useFetchData } from '@/hooks/useFetchData'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSetUrlParams } from '@/hooks/useUrlState'
 import { inertProps } from '@/lib/inertProps'
+import { chooseEngine } from '@/lib/engines/chooseEngine'
+import { rendererInfo } from '@/lib/engines/catalogue'
 import { uphillView } from '@/lib/geo/terrainFraming'
 import { hillById, HILLS } from './dev-ski-hills/hills'
 import { RatingBadge } from './dev-ski-hills/RatingBadge'
+import {
+  RIDE_CONDITIONS_KEY,
+  RIDE_DEFAULT_CONDITIONS,
+  RIDE_ENGINES,
+  RIDE_OWN_LIGHT,
+  RIDE_OWN_PICTURE,
+  RIDE_RENDERER_KEY,
+} from './dev-ski-hills/rideEngines'
 import { useRoutePlan } from './dev-ski-hills/routePlan'
 import { reportDate, runClosed, type RunReport } from './dev-ski-hills/runReport'
 import { SkiItemDetail, StepButtons } from './dev-ski-hills/SkiItemDetail'
@@ -196,7 +208,8 @@ function SkiHillMap({
   entry: HillEntry
   style: StyleSpecification | null
 }) {
-  const { name, boundarySign, rideable, exaggeration } = entry
+  const { name, boundarySign, ride, exaggeration } = entry
+  const rideable = ride !== null
   const isMobile = useIsMobile()
   const [params] = useSearchParams()
   const setParams = useSetUrlParams()
@@ -209,11 +222,49 @@ function SkiHillMap({
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
   const [planning, setPlanning] = useState(false)
+  // What draws the ride: an engine first, then the ride's own picture (`docs/engine-live-scenes.md`, Choosing).
+  const [renderer, setRenderer] = useStoredEnginePreference(RIDE_RENDERER_KEY, RIDE_ENGINES)
+  const [rideFellBack, setRideFellBack] = useState<string | null>(null)
+  const [conditions, setConditions] = useStoredConditions(RIDE_CONDITIONS_KEY, RIDE_DEFAULT_CONDITIONS)
+  const enginePlan = useMemo(
+    () =>
+      chooseEngine({
+        engines: RIDE_ENGINES,
+        preference: renderer,
+        device: {
+          webGpu: typeof navigator !== 'undefined' && 'gpu' in navigator,
+          coarsePointer: typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
+        },
+        env: import.meta.env,
+      }),
+    [renderer],
+  )
+  // What draws the ride and its light and weather: in the sidebar, and over the ride itself.
+  const rideSettings = rideable ? (
+    <>
+      <RendererChoiceField
+        label="Ride drawn by"
+        ownLabel={RIDE_OWN_PICTURE}
+        engines={RIDE_ENGINES.map((id) => ({ id, label: rendererInfo(id).label }))}
+        value={renderer}
+        onChange={(next) => {
+          setRideFellBack(null)
+          setRenderer(next)
+        }}
+        note={rideFellBack ?? enginePlan.reason}
+      />
+      <ConditionsFields value={conditions} onChange={setConditions} pageLightLabel={RIDE_OWN_LIGHT} />
+    </>
+  ) : null
 
   const items = useMemo(() => hillItems(hill, name), [hill, name])
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
   const selected = byId.get(params.get('item') ?? '') ?? null
-  const { winter, error: winterError, retry: retryWinter } = useWinterHill(items, show === 'ride' || planning)
+  const {
+    winter,
+    error: winterError,
+    retry: retryWinter,
+  } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning)
   const plan = useRoutePlan(winter, planning, setPlanning)
   const go = (next: Show, alongRoute = false) => {
     setRidesRoute(alongRoute)
@@ -372,6 +423,7 @@ function SkiHillMap({
               ))}
             </StyledSelect>
             {rideable && <SegmentedControl label="View" options={SHOWS} value={show} onChange={(next) => go(next)} />}
+            {rideSettings}
             <SearchInput
               icon
               placeholder="Find a run or lift"
@@ -508,9 +560,19 @@ function SkiHillMap({
   if (show === 'ride')
     return (
       <div className="relative h-full max-md:fixed max-md:inset-0 max-md:z-[1200] [@media(max-height:500px)]:fixed [@media(max-height:500px)]:inset-0 [@media(max-height:500px)]:z-[1200]">
-        {winter ? (
+        {winter && ride ? (
           <Suspense fallback={waiting}>
-            <SkiRide winter={winter} itemId={selectedId} plan={ridesRoute ? plan : null} onClose={() => go('map')} />
+            <SkiRide
+              winter={winter}
+              itemId={selectedId}
+              plan={ridesRoute ? plan : null}
+              engines={enginePlan}
+              forest={ride.forest}
+              conditions={conditions}
+              settings={rideSettings}
+              onRenderer={setRideFellBack}
+              onClose={() => go('map')}
+            />
           </Suspense>
         ) : (
           waiting

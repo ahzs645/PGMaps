@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadHill, type Hill } from '@hart-ski-hill'
 import { evenHeights } from './routePlan'
 import { hillItems, type SkiHill } from './skiHill'
-import { joinWinterHill } from './winterHill'
+import { joinWinterHill, packageFile } from './winterHill'
 
 const PACKAGE = path.resolve('vendor/hart-ski-hill/public/hills/hart-highlands')
 const hart = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/hart.json', 'utf8')) as SkiHill
@@ -63,5 +63,17 @@ describe('evenHeights', () => {
     const at = (distanceM: number, elevation: number) => ({ distanceM, elevation })
     expect(evenHeights([at(0, 5)])).toEqual([5])
     expect(evenHeights([at(0, 5), at(0, 6)], 1).every(Number.isFinite)).toBe(true)
+  })
+})
+
+describe('ride packages', () => {
+  it('finds a file in the package a hill names, and says which package lacks one', () => {
+    const files = {
+      '/vendor/hart-ski-hill/public/hills/hart-highlands/hill.json': '/assets/hart-hill.json',
+      '/vendor/hart-ski-hill/public/hills/other-hill/hill.json': '/assets/other-hill.json',
+    }
+    expect(packageFile(files, 'other-hill', 'hill.json')).toBe('/assets/other-hill.json')
+    expect(packageFile(files, 'hart-highlands', 'hill.json')).toBe('/assets/hart-hill.json')
+    expect(() => packageFile(files, 'other-hill', 'terrain.bin')).toThrow('other-hill has no file called terrain.bin')
   })
 })

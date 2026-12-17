@@ -1,0 +1,273 @@
+# Live scenes on a road-view engine: protocol
+
+The road view's engines (SmartImposter, Nanite Forest, threejs-worldgen) draw a still scene from a
+camera the map moves. A **live scene** is one a page drives every frame: its own camera, its own
+solid things, some of them moving. This page is the contract between a page and an engine for that:
+what a live scene adds to the road view's `pgmaps-engine` protocol
+(`src/pages/dev-forestry/externalRenderers.ts`, its header). Everything not named here is that
+protocol unchanged: the worker start (`pgmaps-worker-init`, `pgmaps-worker-viewport`), the hello,
+`pgmaps-environment`, `pgmaps-scene`, `pgmaps-render-options`, stats, errors and traces.
+
+Nothing in it is about skiing. The ski ride (`/dev/ski-hills`, `show=ride`) is the first page to
+use it and SmartImposter the first engine to offer it; a drive along a designed road, a walk through
+a LiDAR stand or a flight over a project would send the same messages. An engine that lists none of
+these in its hello is sent none of them and draws a road view exactly as before.
+
+## Who does what
+
+- The page owns what happens: where the camera is, what moves and where to, each frame. It hands the
+  engine a scene package (ground, trees, water, snow), solid meshes, and then frames.
+- PGMaps' shared engine host (`src/lib/engines/`) does this for any page and knows nothing of what
+  the page shows: it chooses the engine (`chooseEngine.ts`, from the one catalogue, `catalogue.ts`),
+  starts it or takes a channel already open (`engineSession.ts`), reads its hello, sends the light,
+  the scene, the meshes and the frames in step, and says, in plain words, when the page must draw for
+  itself instead. `liveScene.ts` builds the scene package from plain inputs and converts the page's
+  own frame of reference to the package's.
+- The engine draws: ground, snow, trees, sky, light, and the meshes and puffs it is handed.
+
+For the ride, the game (`vendor/hart-ski-hill`) keeps the physics, the controls, the camera's path,
+scoring, the minimap and its buttons, and draws through its `RideRenderer`
+(`src/game/rideRenderer.ts` there), in plain numbers.
+
+## Frames of reference
+
+A scene package is in local metres, **x east, y north, z up**, heights absolute, about `origin`
+(longitude, latitude). The ride's hill is in local metres **x east, y up, z south** from the hill
+grid's north-west corner; another page has its own. The page converts; an engine only ever sees the package's frame. A 4 × 4
+transform is 16 numbers, column-major, in the package's frame, mapping a mesh's own coordinates to it.
+
+## What an engine lists in its hello
+
+| Capability | It takes |
+| --- | --- |
+| `live-frames-v1` | `pgmaps-frame`, and draws in step with it |
+| `scene-meshes-v1` | `pgmaps-meshes`, and the `transforms` of a frame |
+| `snow-runs-v1` | `snowRuns` in a scene package |
+| `frame-points-v1` | the `points` of a frame |
+| `ground-marks-v1` | the `marks` of a frame |
+| `mesh-shapes-v1` | meshes that change shape: `reshaped` in `pgmaps-meshes`, the `shapes` of a frame |
+| `canopy-snow-v1` | `canopySnow` in `pgmaps-environment` |
+| `light-colour-v1` | `sunColour` and `skyColour` in `pgmaps-environment` |
+| `auto-exposure-v1` | `exposure: 'auto'` in `pgmaps-environment` |
+
+A page says which of these it cannot do without. The ride needs `live-frames-v1` and
+`scene-meshes-v1`; without both it draws itself.
+
+## `pgmaps-frame` (page → engine), `live-frames-v1`
+
+One message for each picture, sent at most once an animation frame:
+
+```ts
+{
+  type: 'pgmaps-frame'
+  /** Counts up from 1 within a scene. */
+  id: number
+  /** As `pgmaps-camera`: the eye in the package's frame, bearing clockwise from north, pitch up from level. Never rolled. */
+  camera: { position: [number, number, number]; bearingDegrees: number; pitchDegrees: number; verticalFovDegrees: number }
+  /** Metres. What moves is often a few metres from the eye, so the near plane is close. */
+  near: number
+  /** 16 numbers for each moving part, in the order `pgmaps-meshes` declared them. Its buffer is handed over. */
+  transforms?: Float32Array
+  /** Soft puffs in the air (snow, dust): x, y, z, size in metres across, opacity 0 to 1, for each. Its buffer is handed over. `frame-points-v1`. */
+  points?: Float32Array
+  /**
+   * Marks pressed into the ground since the last frame (a ski's line, a tyre's rut), six numbers each: where it
+   * starts (east, north), where it ends (east, north), half its width in metres, and its depth 0 to 1. Its buffer
+   * is handed over. `ground-marks-v1`.
+   */
+  marks?: Float32Array
+  /** Forget every mark pressed so far, before pressing this frame's. `ground-marks-v1`. */
+  clearMarks?: true
+  /** New shapes for meshes declared `reshaped`. A shape stays until the next one for that mesh. `mesh-shapes-v1`. */
+  shapes?: Array<{
+    id: string
+    /** As many vertices as the mesh was declared with, in the same coordinates. Its buffer is handed over. */
+    positions: Float32Array
+    /** Absent: the engine works flat ones out from the triangles. */
+    normals?: Float32Array
+  }>
+}
+```
+
+- The camera, the moving parts and the puffs of one message are drawn in the same picture. Never draw
+  a frame's camera with another frame's parts: what moves would slide over the ground.
+- While frames arrive the engine draws each at its full size, not the half-size moving picture of the
+  road view, and does not wait for the view to settle. It may skip to the newest frame when it falls
+  behind. When none has come for 300 ms it may settle as it does for a road view.
+- The engine answers each frame it has drawn with `{ type: 'pgmaps-engine-frame', id, ms }`, `ms` the
+  time the picture took. A frame it skipped gets no answer of its own: the answer to frame N stands for
+  every frame before it, so the page counts every id up to N as answered. The page keeps at most two
+  frames unanswered, so a slow engine is sent fewer.
+- A scene drawn before any frame arrives is drawn from the package's own `camera`.
+- Marks are pressed from every frame message, in order, whether or not the engine draws that frame: a
+  frame it skips still leaves its marks. A mark lies on the ground where it was pressed, follows the
+  ground's shape, and shows as a groove the sun lights from the side: a depth of 1 is a scrape about
+  6 cm deep, and a later mark over an earlier one deepens it. An engine keeps the marks within at
+  least 20 m of the eye and may forget those farther. A new `pgmaps-scene` clears them.
+- `near` is a wish: an engine may draw from a nearer plane than asked, never a farther one
+  (SmartImposter draws from 0.1 m and honours only a nearer `near`).
+
+## `pgmaps-meshes` (page → engine), `scene-meshes-v1`
+
+Sent after a scene and replacing every mesh sent before. A new `pgmaps-scene` discards them, so the
+page sends its meshes again after every scene. Meshes and frames that come before the first
+`pgmaps-scene` are ignored: the page sends the scene, then the meshes, then frames.
+
+```ts
+{
+  type: 'pgmaps-meshes'
+  meshes: Array<{
+    id: string
+    /** x, y, z for each vertex. */
+    positions: Float32Array
+    normals: Float32Array
+    /** Linear red, green, blue, 0 to 1, for each vertex. */
+    colors: Float32Array
+    indices: Uint32Array
+    /**
+     * Where it stands, 16 numbers each, for a mesh that never moves. Absent: once, where its
+     * positions already are.
+     */
+    instances?: Float32Array
+    /**
+     * A moving part: it has no place of its own and takes one transform from each frame's
+     * `transforms`. Moving parts are numbered in the order they appear in `meshes`. A part with no
+     * transform yet, or one whose transform is all zeros, is not drawn.
+     */
+    moving?: true
+    /**
+     * Its vertices move: a frame's `shapes` may give it new positions (cloth, a flag). `mesh-shapes-v1`; an
+     * engine without it draws the mesh as declared.
+     */
+    reshaped?: true
+    /** Drawn in its own colour without light or shadow (the route line). */
+    unlit?: true
+    /** 0 to 1; 0.9 when absent. */
+    roughness?: number
+  }>
+}
+```
+
+- Meshes are solid, lit by the scene's sun and sky, hazed with distance like the ground, and hide and
+  are hidden by the ground and the trees. They cast and take shadows where the engine has shadows near
+  the eye.
+- Lines are sent as thin solids; there is no line primitive.
+- The ride sends a few hundred thousand vertices at most: houses, lifts, marker poles, rails, the
+  shaped snow of jumps, the route, and the rider in about forty moving parts.
+
+## `snowRuns` in a scene package, `snow-runs-v1`
+
+Where the groomer has been. Used only when the environment's `ground` is `'snow'`.
+
+```ts
+snowRuns?: {
+  west: number; south: number; spacing: number; columns: number; rows: number
+  /** 0 off the runs to 1 on groomed snow, row by row from the south, west to east. */
+  groomed: Float32Array
+  /** The bearing across the run at each cell, degrees clockwise from north; NaN off the runs. */
+  across?: Float32Array
+}
+```
+
+On groomed snow the ground is snow whatever its slope or the canopy over it, smooth, with the
+groomer's fine grooves running along the run (at right angles to `across`) where the engine can draw
+them. Off the runs it is the engine's own snow. A scene with `snowRuns` under snow grows none of the
+engine's own grass or understory.
+
+## Light and weather
+
+A live scene is lit by `pgmaps-environment`, the road view's own message, which a page may send again
+at any time without sending the scene again. Everything a live scene adds (meshes, moving parts,
+puffs, marks, groomed snow) is lit, shaded, hazed and weathered by it exactly as the ground and the
+trees are, under every value it can hold:
+
+- `sun` and `sunPosition` at any height, below the horizon included: dusk and night are dark, not
+  day with the sun missing.
+- `weather` `clear`, `overcast`, `rain` and `snow`, with `cloudCover`: under cloud nothing casts a
+  hard shadow; rain wets what it falls on; falling snow and rain are the engine's own and are not
+  sent as `points`. An engine draws them only while frames arrive: a settled picture has none.
+- `visibilityKm`, `ground` `bare` and `snow`, `look` `via` and `photo`, `exposureStops`,
+  `forestLight`.
+
+More fields, each sent only to an engine that lists it:
+
+```ts
+/**
+ * Snow lying on the trees' crowns, 0 none to 1 heavy: 0.3 to 0.5 is a dusting that leaves green between the tiers,
+ * 1 loads every tier of branches. `canopy-snow-v1`. Absent: none, as a road view.
+ */
+canopySnow?: number
+/** Linear red, green, blue the sun's light is multiplied by: [1, 1, 1] is the engine's own. `light-colour-v1`. */
+sunColour?: [number, number, number]
+/** The same for the sky's light. `light-colour-v1`. */
+skyColour?: [number, number, number]
+/**
+ * `'auto'`: hold a daylit picture at a steady, readable exposure from a high sun down to the horizon, as a camera
+ * would for snow (a view in the long shadows of a low sun is still shown in daylight), then let twilight (0° to
+ * about −6°) and night (below about −12°) fall dark. `exposureStops` still adds to it. `auto-exposure-v1`. Absent:
+ * the engine's own brightness for that sun, as a road view.
+ */
+exposure?: 'auto'
+```
+
+An environment without them draws exactly as before they existed.
+
+## Choosing
+
+A page lists the engines it would use, in order, and what it needs of them. The host asks the first
+one this browser can run and falls back to the page's own picture when the browser has no WebGPU, on
+a phone or tablet where the engine cannot run (`desktopOnly` in the catalogue: SmartImposter needs BC
+texture compression), when the engine is not built, when it says no hello within 20 s, when its hello
+lacks what the page needs, when it has not drawn the scene within the page's wait, or when it fails;
+it gives the reason in plain words. The engine is always asked first and the page's own picture is
+the fallback, never the other way round, and never without saying why.
+
+The person can choose: automatically (the page's engines in order, then its own picture), one engine
+(tried even on a phone), or the page's own picture. The shared control is `RendererChoiceField`
+(`src/components/ui/renderer-choice.tsx`), the choice kept in this browser
+(`useStoredEnginePreference`).
+
+The ride asks for SmartImposter first, then draws itself (named PGMaps in the list: the three.js
+picture in `vendor/hart-ski-hill`). Another engine joins the ride's list (`rideEngines.ts`) by
+offering the capabilities above; nothing else on the page changes for it.
+
+## Using it from a page
+
+A page makes three calls, after reading the catalogue once:
+
+1. **Choose**: `chooseEngine({ engines, preference, device, env: import.meta.env })` gives the engine
+   to try and its address, or the reason the page draws itself.
+2. **Start**: `startEngineSession(url, box, { label, needs, drawWaitMs })` over a box laid on the
+   page's picture (or `createEngineSession(channel, …)` over a channel `EngineSurface` opened), then
+   `setEnvironment`, `setScene(buildLiveScene(…))` and `setMeshes(…)`, in any order: the session
+   holds them until the hello and sends them in the order the engine needs.
+3. **Drive**: `frame({ camera, near, transforms, points, marks, clearMarks, shapes })` once an
+   animation frame (or `setCamera` for a still view someone else moves). It returns false when the
+   engine is behind; the page simply draws on. Each field goes only to an engine that lists its
+   capability. Marks given to a frame that does not go are held and go, in order, with the next one,
+   so every mark is pressed; only the newest shape of each reshaped mesh is held. `setMeshes` takes
+   `reshaped` meshes; an engine without `mesh-shapes-v1` is sent them as declared.
+
+`onFailure(reason)` is where the page switches to its own picture and shows the reason. A live page
+gives `answerWaitMs` so that an engine which has drawn and then stops answering (a worker that died
+without a word) ends the session too.
+
+**Light and weather.** A page keeps its choice as one plain value, `Conditions`
+(`src/lib/engines/conditions.ts`): when (the page's own light, a time on the place's clock, or a
+stated sun such as dusk or night), the weather, the cloud in clear weather and the visibility, with
+the road view's own steps and wording. `resolveLight` turns it into the sun's place and the colours of
+the sun's and the sky's light, and `conditionsEnvironment` into `pgmaps-environment` (with
+`canopySnow`, `sunColour` and `skyColour` for an engine that lists them; `setEnvironment` sends each
+only there). The page's own picture is lit from the same numbers, so both pictures show one light.
+`ConditionsFields` (`src/components/ui/light-conditions.tsx`) is the shared control, kept in this
+browser with `useStoredConditions`.
+
+A place bigger than one engine grid is drawn a window at a time: `needsNewWindow` says when what the page follows has
+left the window's safe middle, `windowCentre` where the next one goes, and the page sends a new scene
+and its meshes again.
+
+**A preview build.** For local work one engine id can be pointed at another build of it with
+`VITE_ENGINE_PREVIEW=id=address` (several joined by commas; an address without a scheme or a leading
+slash is read under the site's base), for example
+`VITE_ENGINE_PREVIEW=smartimposter=engines/smartimposter-ride-preview/pgmaps-engine.js npm run dev`.
+Every page that asks for that engine then gets the preview.

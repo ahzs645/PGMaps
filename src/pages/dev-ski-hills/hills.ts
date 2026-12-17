@@ -1,3 +1,4 @@
+import type { RideForestZone } from './rideScene'
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'
 import revelstokeReportUrl from './data/revelstoke-report.json?url'
@@ -5,6 +6,14 @@ import hartCoverUrl from './data/hart-cover.webp?url'
 import hartTreesUrl from './data/hart-trees.bin?url'
 import revelstokeCoverUrl from './data/revelstoke-cover.webp?url'
 import revelstokeTreesUrl from './data/revelstoke-trees.bin?url'
+
+/**
+ * A hill with a route planner and a ride (`docs/ski-hills.md`, **Making a hill rideable**).
+ * - `package`: its ride package, the folder under `vendor/hart-ski-hill/public/hills/` that `loadHill` reads.
+ * - `forest`: its biogeoclimatic zone, which says what species its trees are drawn as by another renderer
+ *   (`RIDE_FORESTS` in `rideScene.ts`).
+ */
+export type RideEntry = { package: string; forest: RideForestZone }
 
 /** The hills on the page. `build_hills.py` and `build_forest.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
 export const HILLS = [
@@ -22,7 +31,7 @@ export const HILLS = [
     shading: 0.24,
     // Its trail map tells skiers to stay in bounds; past it is backcountry.
     boundarySign: 'not-patrolled',
-    rideable: false,
+    ride: null,
   },
   {
     id: 'hart',
@@ -35,10 +44,10 @@ export const HILLS = [
     exaggeration: 2.5,
     shading: 0.5,
     boundarySign: 'plain',
-    // It has a route planner and a ride, from the LiDAR package in `vendor/hart-ski-hill`.
-    rideable: true,
+    // It has a route planner and a ride, from its LiDAR package in `vendor/hart-ski-hill` (`RideEntry`).
+    ride: { package: 'hart-highlands', forest: 'SBS' },
   },
-] as const
+] as const satisfies ReadonlyArray<Record<string, unknown> & { ride: RideEntry | null }>
 
 export type BoundarySign = (typeof HILLS)[number]['boundarySign']
 export type HillId = (typeof HILLS)[number]['id']

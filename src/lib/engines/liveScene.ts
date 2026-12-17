@@ -1,0 +1,397 @@
+/**
+ * A live scene for a road-view engine (`docs/engine-live-scenes.md`): the scene package a page hands an engine before it
+ * drives it frame by frame, and the frame helpers every such page needs.
+ *
+ * - **The package** (`buildLiveScene`) is the road view's `ScenePackage`, made from plain inputs: an origin, a ground
+ *   height over the package's frame, a list of trees, optionally `snowRuns`, a start camera and notes. It carries no
+ *   crown closure, cover or stand grid, so an engine grows no trees of its own: only the trees listed stand.
+ * - **The window** (`WindowShape`): the ground is one square near grid about the origin and an optional coarser far
+ *   grid, both within what the engines take (`ENGINE_GRID_POSTS` posts a side as they count them). A place bigger than
+ *   one window is drawn a window at a time: `needsNewWindow` says when what the page follows has left the middle of
+ *   the one drawn, and `windowCentre` where the next is centred, on posts shared by every window.
+ * - **Frames**: a page's own frame of reference to the package's (x east, y north, z up, heights absolute)
+ *   (`LocalFrame`, `toPackage`, `frameMatrix`, `transformToPackage`, `meshToPackage`) and a camera from an eye and a
+ *   point it looks at (`cameraFromEyeTarget`).
+ *
+ * Nothing here knows what the page shows. DOM-free and network-free.
+ */
+
+import { isBroadleaf, SPECIES_CROWN_RATIO, type PackageSpeciesId } from '@/pages/dev-forestry/forest'
+import type { EngineEnvironment } from '@/pages/dev-forestry/externalRenderers'
+import { TREE_SPECIES_DRAWING } from '@/pages/dev-forestry/impostor'
+import type { SceneCamera } from '@/pages/dev-forestry/sceneCamera'
+import { SCENE_TREE_FIELDS } from '@/pages/dev-forestry/sceneComponents'
+import {
+  SCENE_DEBRIS_FIELDS,
+  SCENE_PACKAGE_FORMAT,
+  SCENE_PACKAGE_VERSION,
+  type ScenePackage,
+} from '@/pages/dev-forestry/scenePackage'
+
+/** Posts a side the engines take for the whole ground, near and far together (SmartImposter's limit). */
+export const ENGINE_GRID_POSTS = 2049
+/** Farthest the ground may reach from the origin, metres (SmartImposter's limit). */
+export const ENGINE_GRID_REACH_M = 60_000
+
+/** A square grid of ground posts about the origin: one every `spacing` metres, out to `half` each way. */
+export type GroundGrid = { spacing: number; half: number }
+
+/** The ground a window holds: a near grid, and optionally a coarser far one round it to the horizon. */
+export type WindowShape = { near: GroundGrid; far?: GroundGrid }
+
+/**
+ * Where groomed snow lies (`snow-runs-v1`): `groomed` 0 off the runs to 1 on them, `across` the bearing across the run,
+ * degrees clockwise from north (NaN off the runs), each row by row from the south, west to east, in the package frame.
+ */
+export type SnowRuns = {
+  west: number
+  south: number
+  spacing: number
+  columns: number
+  rows: number
+  groomed: Float32Array
+  across?: Float32Array
+}
+
+export type LiveScenePackage = ScenePackage & { snowRuns?: SnowRuns }
+
+/** One standing tree, in the package's frame. */
+export type LiveTree = {
+  east: number
+  north: number
+  /** Ground height at its foot; the window's ground there when absent. */
+  foot?: number
+  height: number
+  /** Crown across, metres. */
+  crownWidth: number
+  species: PackageSpeciesId
+  /** Height up the stem where the crown starts, 0 to 1, when known. */
+  crownBase?: number
+  form?: 'young' | 'shrub'
+}
+
+export type LiveSceneInput = {
+  /** The window's centre on the globe: the package's origin. */
+  origin: { lng: number; lat: number }
+  shape: WindowShape
+  /** Absolute ground height at a point of the package's frame, metres; NaN where unknown. */
+  groundAt: (east: number, north: number) => number
+  trees: readonly LiveTree[]
+  /**
+   * How the trees were found: `measured` (each surveyed where it stands, as from LiDAR) or `generated` (placed by a
+   * rule). Written into each tree's `source` field.
+   */
+  treeSource: 'measured' | 'generated'
+  snowRuns?: SnowRuns
+  camera: SceneCamera
+  environment?: EngineEnvironment
+  notes?: readonly string[]
+  createdAt?: Date
+}
+
+const round = (value: number, places: number) => {
+  const scale = 10 ** places
+  return Math.round(value * scale) / scale
+}
+
+/** Why a window shape cannot be drawn by the engines, or null when it can. */
+export function windowShapeProblem(shape: WindowShape): string | null {
+  const { near, far } = shape
+  const whole = (value: number, step: number) => Math.abs(value / step - Math.round(value / step)) < 1e-9
+  if (!(near.spacing > 0 && near.half > 0)) return 'The near ground needs a positive spacing and size.'
+  if (!whole(near.half, near.spacing)) return 'The near ground must end on one of its posts.'
+  if (far) {
+    if (!(far.spacing > near.spacing && far.half > near.half)) return 'The far ground must be coarser and wider.'
+    if (!whole(far.half, far.spacing) || !whole(near.half, far.spacing))
+      return 'The far ground must end on its own posts and meet the near ground on one of them.'
+  }
+  if ((far ?? near).half > ENGINE_GRID_REACH_M) return `The ground reaches past ${ENGINE_GRID_REACH_M / 1000} km.`
+  if (groundPosts(shape) > ENGINE_GRID_POSTS) return `The ground needs more than ${ENGINE_GRID_POSTS} posts a side.`
+  return null
+}
+
+/** Posts a side of the engine's one ground grid for a window: the near posts, then the far ones past them. */
+export function groundPosts({ near, far }: WindowShape): number {
+  const nearSide = Math.round(near.half / near.spacing)
+  const farSide = far ? Math.round((far.half - near.half) / far.spacing) : 0
+  return 2 * (nearSide + farSide) + 1
+}
+
+/**
+ * How far what a page follows may stray from a window's centre before a new window is due, metres: a share of the
+ * near ground's half width, so the fine ground and the trees reach well past it on every side.
+ */
+export function windowSafeRadius(shape: WindowShape, share = 0.5): number {
+  return shape.near.half * share
+}
+
+/** Whether a subject at `at` has left the safe middle of the window centred on `centre` (both in one flat frame). */
+export function needsNewWindow(
+  centre: readonly [number, number],
+  at: readonly [number, number],
+  safeRadius: number,
+): boolean {
+  return Math.hypot(at[0] - centre[0], at[1] - centre[1]) > safeRadius
+}
+
+/**
+ * The centre of a window for a subject at `at` (in the page's flat frame): the nearest point of a lattice the size of
+ * the coarsest ground's spacing, so the posts of any two windows fall on the same places and the ground does not
+ * shift under the eye when the window changes.
+ */
+export function windowCentre(shape: WindowShape, at: readonly [number, number]): [number, number] {
+  const step = (shape.far ?? shape.near).spacing
+  return [Math.round(at[0] / step) * step, Math.round(at[1] / step) * step]
+}
+
+function groundGrid(grid: GroundGrid, groundAt: LiveSceneInput['groundAt']): ScenePackage['terrain'] {
+  const count = Math.round(grid.half / grid.spacing) * 2 + 1
+  const heights: Array<number | null> = new Array(count * count)
+  for (let row = 0; row < count; row += 1) {
+    const north = -grid.half + row * grid.spacing
+    for (let column = 0; column < count; column += 1) {
+      const h = groundAt(-grid.half + column * grid.spacing, north)
+      heights[row * count + column] = Number.isFinite(h) ? round(h, 2) : null
+    }
+  }
+  return { west: -grid.half, south: -grid.half, spacing: grid.spacing, columns: count, rows: count, heights }
+}
+
+/** A small stable number from a place, 0 to 1: each tree's shade of green. */
+function toneAt(east: number, north: number): number {
+  let h = Math.imul(Math.round(east * 20) | 0, 0x27d4eb2d) ^ Math.imul(Math.round(north * 20) | 0, 0x165667b1)
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
+  h ^= h >>> 13
+  return round(0.2 + 0.6 * ((h >>> 0) / 4294967296), 3)
+}
+
+/** The scene package for one window. Throws when the window's shape is one the engines cannot draw. */
+export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
+  const problem = windowShapeProblem(input.shape)
+  if (problem) throw new Error(problem)
+  const { near, far } = input.shape
+  const reach = (far ?? near).half
+  const species: PackageSpeciesId[] = []
+  const data: number[] = []
+  let farthest = 0
+  for (const tree of input.trees) {
+    if (Math.abs(tree.east) > reach || Math.abs(tree.north) > reach) continue
+    if (!(tree.height > 0 && tree.crownWidth > 0)) continue
+    const foot = tree.foot ?? input.groundAt(tree.east, tree.north)
+    if (!Number.isFinite(foot)) continue
+    let index = species.indexOf(tree.species)
+    if (index < 0) index = species.push(tree.species) - 1
+    data.push(
+      round(tree.east, 2),
+      round(tree.north, 2),
+      round(foot, 2),
+      index,
+      round(tree.height, 2),
+      round(tree.crownWidth, 2),
+      toneAt(tree.east, tree.north),
+      tree.crownBase != null && Number.isFinite(tree.crownBase) ? Math.max(0, Math.min(1, tree.crownBase)) : -1,
+      0,
+      1,
+      tree.form === 'young' ? 1 : tree.form === 'shrub' ? 2 : 0,
+      input.treeSource === 'measured' ? 2 : 0,
+    )
+    farthest = Math.max(farthest, Math.hypot(tree.east, tree.north))
+  }
+  const originHeight = input.groundAt(0, 0)
+  return {
+    format: SCENE_PACKAGE_FORMAT,
+    version: SCENE_PACKAGE_VERSION,
+    createdAt: (input.createdAt ?? new Date()).toISOString(),
+    origin: {
+      lng: input.origin.lng,
+      lat: input.origin.lat,
+      elevationMeters: Number.isFinite(originHeight) ? round(originHeight, 2) : 0,
+    },
+    frame: 'local metres: x east, y north, z up; heights absolute',
+    terrain: groundGrid(near, input.groundAt),
+    ...(far ? { farTerrain: groundGrid(far, input.groundAt) } : {}),
+    trees: { fields: SCENE_TREE_FIELDS, species, count: data.length / SCENE_TREE_FIELDS.length, data },
+    species: Object.fromEntries(
+      species.map((id) => [
+        id,
+        {
+          label: TREE_SPECIES_DRAWING[id].label,
+          crownRatio: SPECIES_CROWN_RATIO[id],
+          crownBase: TREE_SPECIES_DRAWING[id].crownBase,
+          broadleaf: isBroadleaf(id),
+        },
+      ]),
+    ),
+    openings: [],
+    debris: { fields: SCENE_DEBRIS_FIELDS, count: 0, data: [] },
+    roadScars: [],
+    camera: input.camera,
+    ...(input.environment ? { environment: input.environment } : {}),
+    treeRadiusMeters: Math.max(near.half, Math.ceil(farthest)),
+    ...(input.snowRuns ? { snowRuns: input.snowRuns } : {}),
+    notes: [
+      'A live scene: the page sends frames (docs/engine-live-scenes.md).',
+      'No crown closure, cover or stand: only the trees listed stand.',
+      ...(input.notes ?? []),
+    ],
+  }
+}
+
+// ---- frames of reference ----
+
+export type Axis = 'east' | 'west' | 'north' | 'south' | 'up' | 'down'
+
+/** A page's own frame of reference, as the package's sees it. */
+export type LocalFrame = {
+  /** Which way each of the local frame's three axes points. */
+  axes: readonly [Axis, Axis, Axis]
+  /**
+   * The package's origin in local coordinates. Package heights are absolute, so the local frame's vertical part is the
+   * local value at height 0 (0 when the page's heights are absolute too).
+   */
+  origin: readonly [number, number, number]
+}
+
+const AXES: Record<Axis, readonly [number, number, number]> = {
+  east: [1, 0, 0],
+  west: [-1, 0, 0],
+  north: [0, 1, 0],
+  south: [0, -1, 0],
+  up: [0, 0, 1],
+  down: [0, 0, -1],
+}
+
+/** The 3 × 3 turn from local axes to the package's, row by row. Throws unless the axes are one of each direction. */
+function turnOf(frame: LocalFrame): number[][] {
+  const columns = frame.axes.map((axis) => AXES[axis])
+  const used = columns.map((column) => column.findIndex((v) => v !== 0))
+  if (new Set(used).size !== 3)
+    throw new Error('A local frame needs one axis east or west, one north or south, one up or down.')
+  return [0, 1, 2].map((row) => columns.map((column) => column[row]))
+}
+
+/** The 4 × 4 matrix, column-major, from the local frame to the package's. */
+export function frameMatrix(frame: LocalFrame): Float64Array {
+  const turn = turnOf(frame)
+  const out = new Float64Array(16)
+  for (let row = 0; row < 3; row += 1) {
+    for (let column = 0; column < 3; column += 1) out[column * 4 + row] = turn[row][column]
+    out[12 + row] = -(turn[row][0] * frame.origin[0] + turn[row][1] * frame.origin[1] + turn[row][2] * frame.origin[2])
+  }
+  out[15] = 1
+  return out
+}
+
+/** A local point in the package's frame. */
+export function toPackage(frame: LocalFrame, point: readonly [number, number, number]): [number, number, number] {
+  const m = frameMatrix(frame)
+  const [x, y, z] = point
+  return [0, 1, 2].map((row) => m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]) as [number, number, number]
+}
+
+/** A package point in the local frame. */
+export function fromPackage(frame: LocalFrame, point: readonly [number, number, number]): [number, number, number] {
+  const turn = turnOf(frame)
+  // The turn is a signed permutation: its inverse is its transpose.
+  return [0, 1, 2].map(
+    (column) =>
+      turn[0][column] * point[0] + turn[1][column] * point[1] + turn[2][column] * point[2] + frame.origin[column],
+  ) as [number, number, number]
+}
+
+/**
+ * `frame` (local to package, `frameMatrix`) times a local transform `m` (16 numbers, column-major, from a part's own
+ * coordinates to the local frame), written into `out` at `offset`: the part's transform in the package's frame. An
+ * all-zero `m` (a part not shown) stays all zeros.
+ */
+export function transformToPackage(
+  frame: ArrayLike<number>,
+  m: ArrayLike<number>,
+  out: Float32Array,
+  offset = 0,
+): void {
+  let any = false
+  for (let i = 0; i < 16; i += 1) if (m[i] !== 0) any = true
+  if (!any) {
+    out.fill(0, offset, offset + 16)
+    return
+  }
+  for (let column = 0; column < 4; column += 1) {
+    for (let row = 0; row < 4; row += 1) {
+      let sum = 0
+      for (let k = 0; k < 4; k += 1) sum += frame[k * 4 + row] * m[column * 4 + k]
+      out[offset + column * 4 + row] = sum
+    }
+  }
+}
+
+/** A mesh as a page hands it over: in its local frame, or a moving part in its own coordinates. */
+export type LocalMesh = {
+  id: string
+  positions: Float32Array
+  normals: Float32Array
+  colors: Float32Array
+  indices: Uint32Array
+  instances?: Float32Array
+  moving?: true
+  /** Its vertices move: a frame's `shapes` give it new positions (`mesh-shapes-v1`). */
+  reshaped?: true
+  unlit?: true
+  roughness?: number
+}
+
+/**
+ * A mesh in the package's frame. A standing mesh's positions and normals (or, when instanced, its instances) are moved
+ * into it; a moving part keeps its own coordinates, for its frames' transforms (`transformToPackage`) to place.
+ */
+export function meshToPackage<M extends LocalMesh>(frame: LocalFrame, mesh: M): M {
+  if (mesh.moving) return mesh
+  const m = frameMatrix(frame)
+  if (mesh.instances) {
+    const instances = new Float32Array(mesh.instances.length)
+    for (let i = 0; i < mesh.instances.length; i += 16)
+      transformToPackage(m, mesh.instances.subarray(i, i + 16), instances, i)
+    return { ...mesh, instances }
+  }
+  const positions = new Float32Array(mesh.positions.length)
+  const normals = new Float32Array(mesh.normals.length)
+  for (let i = 0; i < mesh.positions.length; i += 3) {
+    const [x, y, z] = [mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]
+    const [nx, ny, nz] = [mesh.normals[i], mesh.normals[i + 1], mesh.normals[i + 2]]
+    for (let row = 0; row < 3; row += 1) {
+      positions[i + row] = m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]
+      normals[i + row] = m[row] * nx + m[4 + row] * ny + m[8 + row] * nz
+    }
+  }
+  return { ...mesh, positions, normals }
+}
+
+/** A frame's camera: as `pgmaps-camera`, never rolled. */
+export type LiveCamera = {
+  position: [number, number, number]
+  bearingDegrees: number
+  pitchDegrees: number
+  verticalFovDegrees: number
+}
+
+/**
+ * The camera at `eye` looking at `target`, both in the package's frame: bearing clockwise from north, pitch up from
+ * level. Looking straight up or down keeps north as the bearing.
+ */
+export function cameraFromEyeTarget(
+  eye: readonly [number, number, number],
+  target: readonly [number, number, number],
+  verticalFovDegrees: number,
+): LiveCamera {
+  const east = target[0] - eye[0]
+  const north = target[1] - eye[1]
+  const up = target[2] - eye[2]
+  const level = Math.hypot(east, north)
+  const bearing = level > 1e-9 ? (Math.atan2(east, north) * 180) / Math.PI : 0
+  return {
+    position: [eye[0], eye[1], eye[2]],
+    bearingDegrees: ((bearing % 360) + 360) % 360,
+    pitchDegrees: (Math.atan2(up, level) * 180) / Math.PI,
+    verticalFovDegrees,
+  }
+}

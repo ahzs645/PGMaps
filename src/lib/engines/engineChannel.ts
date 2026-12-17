@@ -1,8 +1,8 @@
 /**
- * The line to another engine drawing the road view (`externalRenderers.ts`), whichever way it runs: a page in a
- * frame, or a worker PGMaps starts itself. Both speak the same `pgmaps-engine` messages; the bridges
- * (`ExternalRoadRenderer.tsx`, `BackgroundRenders.tsx`) post and listen through an `EngineChannel` and never touch
- * the frame or the worker. Browser-only.
+ * The line to an engine (`catalogue.ts`), whichever way it runs: a page in a frame, or a worker PGMaps starts itself.
+ * Both speak the same `pgmaps-engine` messages; a page talks to the engine through an `EngineSession`
+ * (`engineSession.ts`) over this channel and never touches the frame or the worker. Where the engine draws is
+ * `EngineSurface` (`src/components/ui/engine-surface.tsx`). Browser-only, but `separateSiteUrl` is DOM-free.
  */
 
 export type EngineChannel = {
@@ -41,6 +41,27 @@ function listeners() {
       early = []
     },
   }
+}
+
+/**
+ * The engine's address on a different site from the page, so the browser draws it in its own process. A same-site
+ * frame shares the page's main thread: an engine building a scene or a final frame (tens of seconds of script) then
+ * freezes PGMaps for as long. Development serves both on the loopback address, which is one site to the browser
+ * whatever the port, so the other loopback name is used (`127.0.0.1` and `localhost` are separate sites and reach
+ * the same server). Any other same-site engine stays as it is, with `shared` saying so.
+ */
+export function separateSiteUrl(url: string, pageHref: string): { url: string; shared: boolean } {
+  const engine = new URL(url, pageHref)
+  const page = new URL(pageHref)
+  const loopback = ['127.0.0.1', 'localhost']
+  if (engine.hostname !== page.hostname) {
+    // Different hosts can still be one site (a.example.org and b.example.org); loopback names never are.
+    const site = (host: string) => (loopback.includes(host) ? host : host.split('.').slice(-2).join('.'))
+    return { url: engine.href, shared: site(engine.hostname) === site(page.hostname) }
+  }
+  if (!loopback.includes(engine.hostname)) return { url: engine.href, shared: true }
+  engine.hostname = engine.hostname === 'localhost' ? '127.0.0.1' : 'localhost'
+  return { url: engine.href, shared: false }
 }
 
 /** An engine page in `frame`: messages only from that frame's window and its origin. */

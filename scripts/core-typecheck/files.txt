@@ -706,3 +706,10 @@ src/pages/climate-vulnerability/types.ts
 src/lib/geo/terrainFraming.ts
 src/pages/dev-ski-hills/forest.ts
 src/pages/dev-ski-hills/skiHill.ts
+src/pages/dev-ski-hills/rideScene.ts
+
+# Live scenes on another engine (docs/engine-live-scenes.md)
+src/lib/engines/catalogue.ts
+src/lib/engines/chooseEngine.ts
+src/lib/engines/conditions.ts
+src/lib/engines/liveScene.ts

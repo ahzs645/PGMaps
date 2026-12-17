@@ -16,7 +16,6 @@ import {
   parseEngineBrowserOptions,
   roadRendererUrl,
   siteTimeZone,
-  separateSiteUrl,
 } from './externalRenderers'
 import { renderJobKey } from './renderJobKey'
 import { metersPerDegree } from './visibility'
@@ -66,8 +65,15 @@ describe('other road-view renderers', () => {
     expect(roadRendererUnavailable('worldgen', { url: null, webGpu: true })).toMatch(/Not set up/)
     // worldgen falls back to WebGL2; Nanite cannot.
     expect(roadRendererUnavailable('worldgen', { url: 'x', webGpu: false })).toBeNull()
-    expect(roadRendererUnavailable('nanite', { url: 'x', webGpu: false })).toMatch(/WebGPU/)
-    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: false })).toMatch(/WebGPU/)
+    // The shared host's decision and reason (`chooseEngine`), worded beside the option that names the engine.
+    expect(roadRendererUnavailable('nanite', { url: 'x', webGpu: false })).toBe(
+      'Needs WebGPU, which this browser does not offer.',
+    )
+    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: false })).toBe(
+      'Needs WebGPU, which this browser does not offer.',
+    )
+    // The road view offers SmartImposter on any device with WebGPU, as before.
+    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: true })).toBeNull()
   })
 
   it('keeps SmartImposter as a road preview without claiming analysis capture support', () => {
@@ -123,32 +129,6 @@ describe('other road-view renderers', () => {
     expect(
       engineStatsLine(roadRendererInfo('nanite'), { fps: 60, completedFps: 30, queue: { completionLatencyMs: 55 } }),
     ).toBe('Drawn by Nanite Forest · 60 submitted fps · 30 completed fps · 55 ms GPU completion')
-  })
-})
-
-describe('an engine on a site of its own', () => {
-  it('moves a loopback engine to the other loopback name, so it runs in its own process', () => {
-    expect(
-      separateSiteUrl('http://127.0.0.1:8460/pgmaps-scene.html?embed', 'http://127.0.0.1:5173/dev/forestry'),
-    ).toEqual({
-      url: 'http://localhost:8460/pgmaps-scene.html?embed',
-      shared: false,
-    })
-    expect(separateSiteUrl('http://localhost:8461/x.html', 'http://localhost:5173/').url).toBe(
-      'http://127.0.0.1:8461/x.html',
-    )
-    // Already apart: left as it is.
-    expect(separateSiteUrl('http://127.0.0.1:8460/x.html', 'http://localhost:5173/')).toEqual({
-      url: 'http://127.0.0.1:8460/x.html',
-      shared: false,
-    })
-    expect(separateSiteUrl('https://engines.example.net/w.html', 'https://maps.example.org/')).toMatchObject({
-      shared: false,
-    })
-    // A same-site engine elsewhere cannot be moved, and says so.
-    expect(separateSiteUrl('https://engine.example.org/w.html', 'https://maps.example.org/')).toMatchObject({
-      shared: true,
-    })
   })
 })
 

@@ -133,7 +133,7 @@ Correct a name, shape or rating in OpenStreetMap and rebuild; do not patch the f
 
 ## The route planner and the ride
 
-A hill with `rideable: true` in `hills.ts` also has a route planner, on the map, and a ride on skis or a
+A hill whose entry in `hills.ts` names a ride package (`ride`) also has a route planner, on the map, and a ride on skis or a
 snowboard, chosen at the top of the sidebar and held in the address as `show=ride`. Only Hart has them: each
 hill needs its own LiDAR package (the project's README).
 
@@ -152,6 +152,63 @@ hill needs its own LiDAR package (the project's README).
 - `?show=ride&item=<run>` starts at the top of a run. A planned route is not in the address.
 - The ride's ground and trees are LiDARBC's, its wider ground NRCan's, its runs, lifts, roads and houses
   OpenStreetMap's. The run widths, jumps and rails are the game's, not surveyed.
+
+### Who draws the ride
+
+The ride is drawn by an engine first and by its own picture second (`docs/engine-live-scenes.md`). _Ride
+drawn by_ chooses: automatically (SmartImposter, then PGMaps), SmartImposter, or PGMaps; changing it starts
+the ride again. _Light_, _Weather_, _Clouds_ and _Visibility_ choose the light and weather and change the
+picture as the rider goes, without starting anything again. Both are in the sidebar and, during the ride,
+behind the sliders button under the minimap; both are kept in this browser.
+
+- **SmartImposter** (`engineRide.ts` over the shared engine host): the hill as a scene package
+  (`rideScene.ts`: the hill's 2 m ground near and the land round it to 2.8 km, the trees clear of the
+  runs at the height and crown the survey found, species drawn by size for the hill's forest, the groomed
+  snow), the game's houses, lifts, poles, rails, jumps and route as meshes, and each frame the camera,
+  the rider's forty-odd parts, the wingsuit's cloth as it changes shape, the snow thrown up, and the
+  marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
+  lean). A clip (`Y`) records the engine's picture. If it stops answering for 5 s, or reports a failure,
+  the ride's own picture takes over where the rider is.
+- **PGMaps**: the ride's own three.js picture in `vendor/hart-ski-hill`. It draws every choice too: the
+  sun where the light puts it (its long shadows baked again for each sun), its colour and the sky's,
+  dusk and night dark, overcast soft and without hard shadows, falling snow or rain round the eye, and
+  haze from the visibility. The ride's own sun, a clear sky and 12 km look as the ride always has.
+- **One light for both.** The choice is worked out once (`resolveLight`, `src/lib/engines/conditions.ts`)
+  and handed to the picture drawing: the ride's own takes the sun's place and colours as they are; the
+  engine is sent them in `pgmaps-environment`, with snow on its trees (`canopySnow` 1).
+- **What still differs, looked at side by side (16 December 2026).** The engine's sky is its own: a blue
+  dome where the ride's is pink and gold under its morning sun, and a blue rather than violet dusk. Its
+  crowns carry only a light frost of snow where the ride's own trees are white on every tier. It draws
+  no falling rain or snow yet, though the contract asks for both. Its trees are its own detailed
+  species, the ride's its own stylised ones. Night is darker in the engine.
+- **The fallback.** SmartImposter is not tried without WebGPU or on a phone or tablet. If it is not built,
+  does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
+  own picture takes over where the rider is, and a line over the ride (and under the choice in the
+  sidebar) says why.
+
+### Making a hill rideable
+
+A hill becomes rideable by data alone: its ride package, and one entry. Nothing on the page changes.
+
+- **The package** is a folder under `vendor/hart-ski-hill/public/hills/<package>/`, in the game's format
+  (its README, _Hill package format_): `hill.json` (the hill, its UTM grid and attribution), `terrain.bin`
+  (2 m ground), `runs.geojson`, `lifts.geojson`, `boundary.geojson`, `forest.geojson`, and for the land
+  round it `surroundings.bin` (16 m ground and cover over 5.76 km), `trees.bin` (every tree found within
+  2.4 km) and `neighbourhood.json` (houses and roads). `winterHill.ts` reads whichever package the hill
+  names.
+- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
+  species another renderer draws its trees as (`RIDE_FORESTS` in `rideScene.ts`; only `SBS` today).
+  The page's list joins the package's runs and lifts by OpenStreetMap way.
+- **The scripts** are the game's and are written for Hart today. `scripts/build-hart-data.mjs` builds the
+  hill from an OpenStreetMap extract and a 1 m LiDAR DEM; what is Hart's in it: UTM zone 10 hard-coded
+  (central meridian 123° W, EPSG:26910), the DEM must be 1 m in that zone, the default paths and
+  `HART_OSM`/`HART_DEM`, the package's id, folder, `shortName`, region ("Prince George") and the trail
+  map's attribution, and it takes the extract's first `landuse=winter_sports` way as the hill.
+  `scripts/build_surroundings.py` adds the land round it from NRCan's HRDEM (Canada-wide, read over HTTP)
+  and the same OpenStreetMap extract, and reads the zone from `hill.json`; what is Hart's in it: the
+  default `--hill` folder, and a view (5.76 km at 16 m) and tree area (2.4 km) sized for a small hill.
+  Its crown radii are a rule of height, not surveyed. A second hill needs those made parameters, in the
+  game's repository, before its package is built.
 
 ## The reference
 

@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
 import { rideAlongRoute, rideFromRun } from '@hart-ski-hill'
 import { RideView } from '@hart-ski-hill/ride'
 import '@hart-ski-hill/ride.css'
+import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
+import type { EnginePlan } from '@/lib/engines/chooseEngine'
+import type { Conditions } from '@/lib/engines/conditions'
+import { engineRideRenderer, rideConditions, type EngineRideStatus } from './engineRide'
+import type { RideEntry } from './hills'
+import { RIDE_OWN_PICTURE } from './rideEngines'
 import type { RoutePlan } from './routePlan'
 import type { WinterHill } from './winterHill'
 
@@ -31,24 +38,71 @@ const INTERFACE = {
   '--ride-panel-hover': 'hsl(var(--accent))',
 } as CSSProperties
 
-/** Riding the hill: from the chosen run, along the planned route, or from where the ride starts by itself. */
+/** How long a note of why the ride draws itself stays over it. */
+const NOTE_MS = 12_000
+
+/** One line on what draws the ride: the engine starting or drawing, or why the ride's own picture does. */
+function statusLine(status: EngineRideStatus | null, ownReason: string | null): string | null {
+  if (!status) return ownReason ? `Drawn by ${RIDE_OWN_PICTURE}: ${ownReason}` : null
+  if (status.phase === 'starting') return `Starting ${status.label}…`
+  if (status.phase === 'fallback') return `Drawn by ${RIDE_OWN_PICTURE}: ${status.reason}`
+  const ms = status.frameMs === null ? '' : ` · ${Math.round(status.frameMs)} ms a frame`
+  return `Drawn by ${status.label}${ms}`
+}
+
+/**
+ * Riding the hill: from the chosen run, along the planned route, or from where the ride starts by itself. Drawn by
+ * the engine `engines` chose (`engineRide.ts`), else by the ride's own picture, with a note of why.
+ */
 export function SkiRide({
   winter,
   itemId,
   plan,
+  engines,
+  forest,
+  conditions,
+  settings,
+  onRenderer,
   onClose,
 }: {
   winter: WinterHill
   itemId: string | null
   /** Given when the ride is along its route. */
   plan: RoutePlan | null
+  /** Which engine to ask (`chooseEngine`), or why the ride draws itself. A new plan starts the ride again. */
+  engines: EnginePlan
+  forest: RideEntry['forest']
+  /** The light and weather, applied to whichever picture draws, without starting the ride again. */
+  conditions: Conditions
+  /** The page's own ride settings (what draws it, the light and weather), offered over the ride in a popover. */
+  settings: ReactNode
+  /** What drew the ride, for the page's own control: why it fell back to its own picture, or null. */
+  onRenderer: (fallbackReason: string | null) => void
   onClose: () => void
 }) {
   const mount = useRef<HTMLDivElement>(null)
+  const ride = useRef<RideView | null>(null)
+  const settingsButton = useRef<HTMLButtonElement>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // Where the hill is, for its clock and sun.
+  const [place] = useState(() => {
+    const { terrain, projection } = winter.hill
+    const { lon, lat } = projection.toLngLat(terrain.localWidth / 2, terrain.localHeight / 2)
+    return { lng: lon, lat }
+  })
+  // The conditions a ride starts under: the latest, without starting it again when they change.
+  const startConditions = useRef(conditions)
+  useEffect(() => {
+    startConditions.current = conditions
+  })
   const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<EngineRideStatus | null>(null)
+  const [noteShown, setNoteShown] = useState(true)
   const close = useRef(onClose)
+  const told = useRef(onRenderer)
   useEffect(() => {
     close.current = onClose
+    told.current = onRenderer
   })
   // Where the ride starts is settled when it opens.
   const [options] = useState(() => {
@@ -60,23 +114,100 @@ export function SkiRide({
 
   useEffect(() => {
     if (!mount.current) return
-    let ride: RideView
+    let view: RideView
+    const { engine, label, url } = engines
+    const renderer =
+      engine && label && url
+        ? engineRideRenderer({
+            engine,
+            label,
+            url,
+            forest,
+            today: new Date(),
+            onStatus: (next) => {
+              setStatus(next)
+              if (next.phase === 'fallback') {
+                setNoteShown(true)
+                told.current(next.reason)
+              } else if (next.phase === 'drawing') told.current(null)
+            },
+          })
+        : undefined
     try {
-      ride = new RideView(mount.current, winter.hill, { onOpenMap: () => close.current() })
+      view = new RideView(
+        mount.current,
+        winter.hill,
+        { onOpenMap: () => close.current() },
+        { renderer, conditions: rideConditions(startConditions.current, place, new Date()) },
+      )
     } catch (reason) {
       mount.current.replaceChildren()
       const message = reason instanceof Error ? reason.message : String(reason)
       queueMicrotask(() => setError(message))
       return
     }
-    ride.setActive(true)
-    ride.start(options)
-    return () => ride.destroy()
-  }, [winter, options])
+    view.setActive(true)
+    view.start(options)
+    ride.current = view
+    return () => {
+      ride.current = null
+      view.destroy()
+      setStatus(null)
+      setNoteShown(true)
+    }
+  }, [winter, options, engines, forest, place])
+
+  // A change of light and weather reaches the ride as it runs: it carries on where it is.
+  useEffect(() => {
+    ride.current?.setConditions(rideConditions(conditions, place, new Date()))
+  }, [conditions, place])
+
+  const line = statusLine(status, engines.reason)
+  const isNote = status ? status.phase === 'fallback' : engines.reason !== null
+  useEffect(() => {
+    if (!isNote) return
+    const timer = window.setTimeout(() => setNoteShown(false), NOTE_MS)
+    return () => window.clearTimeout(timer)
+  }, [isNote, line])
 
   return (
     <div className="absolute inset-0" style={INTERFACE}>
       <div ref={mount} className="absolute inset-0" />
+      {/* PGMaps' own settings for the ride, under the ride's minimap: the ride's buttons stay the game's. */}
+      <Button
+        ref={settingsButton}
+        size="icon"
+        variant="outline"
+        aria-label="Ride drawn by, light and weather"
+        aria-expanded={settingsOpen}
+        title="Ride drawn by, light and weather"
+        className="absolute right-3.5 top-[7.75rem] z-[5] bg-background/90 shadow-sm md:top-[11rem]"
+        onClick={() => setSettingsOpen((open) => !open)}
+      >
+        <SlidersHorizontal className="size-4" aria-hidden="true" />
+      </Button>
+      <AnchoredPopover
+        anchorRef={settingsButton}
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        role="dialog"
+        ariaLabel="Ride drawn by, light and weather"
+        width={340}
+        align="end"
+        className="max-w-[calc(100vw-2rem)] rounded-lg p-3"
+      >
+        <div className="space-y-3">{settings}</div>
+      </AnchoredPopover>
+      {line && (!isNote || noteShown) && (
+        <p
+          role="status"
+          data-testid="ski-ride-renderer"
+          data-phase={status?.phase ?? 'own'}
+          className="pointer-events-none absolute bottom-11 left-1/2 z-[5] max-md:bottom-auto max-md:top-[13.5rem] max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-md bg-background/90 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm"
+        >
+          {line}
+        </p>
+      )}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center p-6">
           <InlineAlert tone="error" title="The ride cannot start here">
