@@ -519,3 +519,76 @@ test('EFL through Building 4 uses two allowed entrances and the indoor worker in
   await expect(page.getByText(/No supported indoor approach/)).toBeVisible({ timeout: 25000 })
   await expect(button('Through building')).toHaveCount(0)
 })
+
+test('local interior review keeps drawing labels out of directions and supports both buildings', async ({
+  page,
+  request,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  for (const headers of [
+    {},
+    { 'Sec-Fetch-Site': 'cross-site' },
+    { 'Sec-Fetch-Site': 'same-origin', 'x-forwarded-host': 'external.example' },
+  ]) {
+    expect((await request.get('/__indoor/campus-interiors.json', { headers })).status()).toBe(404)
+  }
+  await page.goto('/dev/indoor-maps?view=nsc')
+  if (!existsSync(resolve('../UNBC-private/campus-interiors.json'))) {
+    await expect(page.getByText('Local interior unavailable')).toBeVisible()
+    await button('Exterior').click()
+    await expect(button('Review floor plans')).toBeVisible()
+    return
+  }
+  await expect(page.locator('[data-room]')).toHaveCount(55)
+  await expect(page.locator('canvas[aria-label="Main · interior drawing"]')).toBeVisible()
+  const links = page.getByRole('combobox', { name: 'Stairs and elevators' })
+  if (await links.count()) {
+    await choose(links, 'lift-upper')
+    await button('Go to Upper').click()
+    await expect(page.locator('[data-room]')).toHaveCount(13)
+    await expect(page.getByText(/Assumed elevator/)).toBeVisible()
+    await button('Go to Main').click()
+    await choose(links, 'central-lower')
+    await button('Go to Lower').click()
+    await expect(page.getByText(/Assumed stairs/)).toBeVisible()
+    await button('Go to Main').click()
+  }
+  await button('Check-in sketch').click()
+  await expect(page.getByText(/Proposed entrance to reception/)).toBeVisible()
+  await button('Upper').click()
+  await expect(page.locator('[data-room]')).toHaveCount(13)
+  await button('Lower').click()
+  await expect(page.locator('[data-room]')).toHaveCount(47)
+  await button('Plan').click()
+  await button('Directions').click()
+  await expect(button('Swap endpoints')).toBeVisible()
+  await page.goto('/dev/indoor-maps?view=efl')
+  await expect(page.locator('[data-room]')).toHaveCount(31)
+  await button('From Bookstore').click()
+  await expect(button('Review destination interior')).toBeVisible({ timeout: 25000 })
+  await expect(page).toHaveURL(/to=n0295/)
+  await button('Review destination interior').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  if (await links.count()) {
+    await choose(links, 'lab-stair')
+    await button('Go to Level 2').click()
+    await expect(page.getByText(/Assumed stairs/)).toBeVisible()
+    await button('Go to Level 1').click()
+  }
+  await button('Level 2').click()
+  await expect(page.locator('[data-room]')).toHaveCount(8)
+  await button('Plan').click()
+  const combo = page.getByRole('combobox', { name: 'Find a room' })
+  await choose(combo, { index: 1 })
+  const selected = page.locator('[data-room][aria-pressed=true]')
+  await expect(selected).toBeVisible()
+  const label = await selected.getAttribute('data-room')
+  expect(page.url()).not.toContain(label)
+  await button('3D').click()
+  await expect(selected).toBeVisible()
+  await button('Fit level').click()
+  await expect(selected).toHaveCount(0)
+  expect(errors).toEqual([])
+})

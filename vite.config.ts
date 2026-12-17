@@ -22,7 +22,7 @@ function indoorVisitorPlugin(): Plugin {
         const file = (req.url ?? '').split('?')[0]
         // Optional private reference. Even a LAN-bound dev server cannot serve
         // this packet. Do not add it to the visitor whitelist or the Vite build.
-        if (file === '/sport-plans.json') {
+        if (file === '/sport-plans.json' || file === '/campus-interiors.json') {
           const address = server.httpServer?.address()
           const local = (ip?: string) => ip === '127.0.0.1' || ip === '::1'
           if (
@@ -43,7 +43,7 @@ function indoorVisitorPlugin(): Plugin {
           res.setHeader('Cache-Control', 'private, no-store')
           res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
           res.setHeader('Content-Type', 'application/json')
-          const packet = fs.createReadStream(path.resolve(__dirname, '../UNBC-private/sport-plans.json'))
+          const packet = fs.createReadStream(path.resolve(__dirname, '../UNBC-private' + file))
           packet.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end()))
           packet.on('open', () => packet.pipe(res))
           return

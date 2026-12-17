@@ -422,7 +422,7 @@ label alone is insufficient to identify a destination or establish a door.
 
 The visitor allowlist covers the module, its two workers and the campus
 and floor binaries from `build/campus`. A separate loopback check guards
-the optional Sport Centre review packet. Keep private source models
+the optional Sport Centre plans and Reviter interior packet. Keep private source models
 outside this integration. The City alignment belongs to the PGMaps development
 page. The standalone indoor viewer works independently of the basemap.
 
@@ -440,3 +440,42 @@ for the public drawings, graph and campus policy. The downloadable atlas has
 its own planner. Keep it separate until its review modes have parity tests.
 Before public use, verify the entrance matches and assumed trail links in the
 field and decide where to host the versioned visitor build.
+
+## Local Reviter interior review
+
+Build the private drawing packet with Reviter's `cad:import`, `cad:analyze`,
+`cad:paths` and `cad:preview` commands. Follow `docs/dwg-import.md` in Reviter.
+Store the resulting `campus-interiors.json` in `../UNBC-private/` beside
+PGMaps. The development server must listen on loopback. A direct request,
+cross-site request or forwarded request cannot fetch this file. Keep the
+analysis archive and original drawings outside the web root.
+
+- Open `/dev/indoor-maps?view=nsc` for Building 14. Select Main to inspect
+  the optional check-in sketch. Outdoor directions still stop at the
+  proposed west door. The [facility policy](https://www.unbc.ca/northern-sport-centre/facility-access)
+  requires front desk check-in. A fob controls access to some areas.
+- Open `/dev/indoor-maps?view=efl` for Building 11. The assigned number
+  follows the drawing and the campus parking map. The [lab homepage](https://www.unbc.ca/enhanced-forestry-lab)
+  uses a conflicting number. The exterior uses City outline 187629.
+  Walking directions stop at n0295 on L16. No path crosses the remaining
+  gap to the building.
+- Switch between Plan and 3D, choose a floor and select a room. A label can
+  refer to a shared area or a point with no recovered outline. These
+  selections are private to the review and never become public room
+  destinations. After walking directions, **Review destination interior**
+  opens the drawing independently.
+
+Reviter supplies the floor meshes and registration. GeoToolkit manages
+projection, camera and gestures. PGMaps keeps the local file reader,
+building choices, outdoor destinations and access notices. A new facility
+needs an explicit campus stop and a review of its access policy.
+
+### Inspect assumed connections
+
+A local packet with Reviter drawing edits displays the inferred areas in
+gold. Choose a label to read its assumption. Under **Stairs and elevators**,
+select a pair of stops and choose **Go to**. The view focuses on the other
+end in Plan or 3D. Switching floors directly clears that selection.
+Connections must have a matching return record on the same building and
+remain separate from walking links and the step-free profile. The map
+also accepts earlier review packets without connections.

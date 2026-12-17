@@ -1,3 +1,4 @@
+import { readDrawing, type DrawingPacket } from '../interiorDrawing'
 import roofUrl from '../sport-roof.json?url'
 import type { Roof } from '../sportCentre'
 import { notAsked } from '@/lib/state/reads'
@@ -84,3 +85,15 @@ export const sportPlansAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:sport-plans'))
+
+export const interiorAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:interiors'))

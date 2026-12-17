@@ -16,6 +16,7 @@ export function SportPanel({
   close,
   plans,
   change,
+  explore,
   directions,
   example,
   excluded,
@@ -24,6 +25,7 @@ export function SportPanel({
   close: () => void
   plans: boolean
   change: () => void
+  explore: () => void
   directions: () => void
   example?: () => void
   excluded: boolean
@@ -37,7 +39,11 @@ export function SportPanel({
           <Button size="sm" variant="outline" onClick={close}>
             <ArrowLeft /> Campus
           </Button>
-          <Button size="sm" onClick={change}>
+          <Button size="sm" onClick={explore}>
+            <Building2 />
+            Explore interior
+          </Button>
+          <Button size="sm" variant="outline" onClick={change}>
             <Layers />
             {plans ? 'Show exterior' : 'Review floor plans'}
           </Button>
