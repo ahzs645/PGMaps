@@ -28,10 +28,10 @@ describe('Northern Sport Centre', () => {
       }),
     ).toThrow()
   })
-  it('offers only the proposed door as a destination', () => {
+  it('keeps the west door distinct from the indoor track', () => {
     for (const label of ['NSC', 'northern sports center', '14-200'])
       expect(searchCampus(campus, label)[0]).toEqual(sportStop)
-    expect(searchCampus(campus, '14-304')).toHaveLength(0)
+    expect(searchCampus(campus, '14-304')[0]).toMatchObject({ id: '14-304', level: '14-3' })
   })
   it('decodes the projected roof and walls into finite GPU vertices', () => {
     const roof: Roof = JSON.parse(readFileSync(new URL('./sport-roof.json', import.meta.url), 'utf8'))

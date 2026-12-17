@@ -1,3 +1,10 @@
+import {
+  destinations,
+  facilityName as buildingName,
+  facilityPlace,
+  isFacility,
+  levels,
+} from './dev-indoor-maps/facilityRoutes'
 import { belowToolbar } from './dev-indoor-maps/mobileToolbar'
 import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
@@ -45,6 +52,7 @@ import { reviewEntrances, type Entrance } from './dev-indoor-maps/entrances'
 import { fitCampus, original } from './dev-indoor-maps/alignment'
 import {
   forestryNode,
+  sameFacility,
   forestryStop,
   initialDraft,
   indoors,
@@ -66,7 +74,7 @@ import {
   type Visitor,
 } from './dev-indoor-maps/campus'
 
-const InteriorExplorer = import.meta.env.DEV ? lazy(() => import('./dev-indoor-maps/InteriorExplorer')) : null
+const InteriorExplorer = lazy(() => import('./dev-indoor-maps/InteriorExplorer'))
 const CityMap = lazy(() => import('./dev-indoor-maps/CityMap'))
 
 export default function DevIndoorMaps() {
@@ -126,10 +134,15 @@ function PlaceInput({
         <MapPin className="size-4 shrink-0 text-primary" />
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-semibold">
-            {place.name} · {indoors(place) ? floorName(place.floor) : 'Outdoors'}
+            {place.name} ·{' '}
+            {indoors(place) ? floorName(place.floor) : isFacility(place) ? levels[place.level] : 'Outdoors'}
           </div>
           <div className="text-xs text-muted-foreground">
-            {indoors(place) ? place.description : 'UNBC walking network'}
+            {indoors(place)
+              ? place.description
+              : isFacility(place)
+                ? buildingName(place.facility)
+                : 'UNBC walking network'}
           </div>
         </div>
         <Button size="icon-xs" variant="ghost" aria-label={'Clear ' + label} onClick={() => choose()}>
@@ -158,11 +171,13 @@ function PlaceInput({
           subtitle={
             indoors(item)
               ? item.description
-              : item.id === sportRoom
-                ? 'Proposed entrance · Trail L02'
-                : 'Campus path · ' + item.id
+              : isFacility(item)
+                ? buildingName(item.facility)
+                : item.id === sportRoom
+                  ? 'Proposed entrance · Trail L02'
+                  : 'Campus path · ' + item.id
           }
-          trailing={indoors(item) ? floorName(item.floor) : 'Outdoors'}
+          trailing={indoors(item) ? floorName(item.floor) : isFacility(item) ? levels[item.level] : 'Outdoors'}
           onClick={() => choose(item)}
         />
       ))}
@@ -193,23 +208,24 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const restoreStep = useRef<number | undefined>(undefined)
   const linked = useRef(!!saved)
   const requestedView = new URLSearchParams(location.search).get('view')
-  const labDirections = !import.meta.env.DEV && requestedView === 'efl' && !saved
-  const openDirections = !saved && (requestedView === 'directions' || labDirections)
+  const openDirections = !saved && requestedView === 'directions'
   const [mode, setMode] = useState<(typeof modes)[number]['value']>(() => {
     const requested = saved ? null : requestedView
     if (import.meta.env.DEV && (requested === 'directory' || requested === 'site' || requested === 'guide'))
       return 'guide'
     if (requested === 'sport' || requested === 'nsc' || requested === 'efl') return 'map'
-    return requested === 'trails' || requested === 'map' ? requested : '3d'
+    return requested === 'trails' || requested === 'plan' || requested === '3d' ? requested : saved ? '3d' : 'map'
   })
   const [sport, setSport] = useState<false | 'exterior' | 'plans'>(() =>
-    !saved && (requestedView === 'sport' || (!import.meta.env.DEV && requestedView === 'nsc')) ? 'exterior' : false,
+    !saved && requestedView === 'sport' ? 'exterior' : false,
   )
   const [interior, setInterior] = useState<'14' | '11' | undefined>(() => {
-    if (!import.meta.env.DEV || saved) return undefined
+    if (saved) return undefined
     const v = requestedView
     return v === 'nsc' ? '14' : v === 'efl' ? '11' : undefined
   })
+  const [room, setRoom] = useState<string>()
+  const [lift, setLift] = useState(saved?.lift ?? false)
   const [drawing, setDrawing] = useState<Outline>()
   const trails = mode === 'trails'
   const guiding = mode === 'guide'
@@ -219,9 +235,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
   const [routing, setRouting] = useState(!!saved || openDirections)
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
-  const [to, setTo] = useState<Destination | undefined>(() =>
-    labDirections ? forestryStop(campus.network) : saved?.to,
-  )
+  const [to, setTo] = useState<Destination | undefined>(saved?.to)
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
     state: openDirections ? 'half' : 'collapsed',
@@ -244,6 +258,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     }
   }
   const mixed = !!((from && !indoors(from)) || (to && !indoors(to)))
+  const sportRoute = [from, to].some((p) => isFacility(p) && p.facility === '14')
+  const reviewDrawing = import.meta.env.DEV && new URLSearchParams(location.search).get('review') === '1'
   const [result, run] = useOwnedRun(routeAtom)
   const trip = settledSuccess(result)
   const problem = failureText(result, 'Could not calculate this route.')
@@ -257,21 +273,15 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     view.current?.setPlan(next === 'plan')
   }
   const openSport = () => openFacility()
-  function openFacility(code?: '14' | '11') {
+  function openFacility(code?: '14' | '11', number?: string) {
     clearTrip()
     setRouting(false)
     setFrom(undefined)
     setTo(undefined)
     setViaOutside(false)
     switchView('map')
-    if (!import.meta.env.DEV && code === '11') {
-      setTo(forestryStop(campus.network))
-      setRouting(true)
-      setProfile('walk')
-      snap('half')
-      return
-    }
-    if (import.meta.env.DEV && code) setInterior(code)
+    setRoom(number)
+    if (code) setInterior(code)
     else setSport('exterior')
     snap('collapsed')
   }
@@ -307,9 +317,12 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (start) setFrom(place)
     else setTo(place)
     if (place) {
-      if (indoors(place)) view.current?.focus(place.key)
-      else {
+      if (indoors(place)) {
+        if (!routing) inside()
+        view.current?.focus(place.key)
+      } else {
         switchView('map')
+        if (!routing && !start && isFacility(place)) return openFacility(place.facility, place.id)
         if (!routing && !start && place.id === forestryNode) return openFacility('11')
         if (!routing && !start && place.id === sportRoom) {
           openSport()
@@ -320,13 +333,22 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
       snap('half')
     }
   }
-  function directions(a = from, b = to, preference = profile, via = viaOutside) {
+  function directions(a = from, b = to, preference = profile, via = viaOutside, preferLift = lift) {
     if (!a || !b || !view.current) return
-    const outside = via || !indoors(a) || !indoors(b)
+    const outside = !sameFacility(a, b) && (via || !indoors(a) || !indoors(b))
     if (outside) switchView('map')
     else inside()
     clearTrip()
-    run({ view: view.current, campus, from: a, to: b, profile: preference, outside, excludedEntrances })
+    run({
+      view: view.current,
+      campus,
+      from: a,
+      to: b,
+      profile: preference,
+      outside,
+      excludedEntrances,
+      lift: preferLift,
+    })
     snap(outside && preference === 'walk' ? 'collapsed' : 'half')
   }
   function startExample(a: Destination, b: Destination, via = false) {
@@ -337,7 +359,23 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     setProfile('walk')
     directions(a, b, 'walk', via)
   }
-  const facilityStop = interior === '11' ? forestryStop(campus.network) : sportStop
+  const facilityStop =
+    interior && !reviewDrawing
+      ? facilityPlace(campus.network, room ?? (interior === '11' ? '11-121' : '14-206'))!
+      : interior === '11'
+        ? forestryStop(campus.network)
+        : sportStop
+  function routeRoom(id: string, start: boolean) {
+    const place = facilityPlace(campus.network, id)
+    if (!place) return
+    clearTrip()
+    setFrom(start ? place : undefined)
+    setTo(start ? undefined : place)
+    setRouting(true)
+    setProfile('walk')
+    switchView('map')
+    snap('half')
+  }
   function directionsToFacility() {
     clearTrip()
     setRouting(true)
@@ -352,7 +390,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const bookstore = campus.directory.pick('07-240', '1')
   function showStep(i?: number) {
     if (!trip) return
-    if (trip.overview && (i === undefined || !trip.steps[i].floor)) switchView('map')
+    if (trip.overview && (i === undefined || (!trip.steps[i].floor && !trip.steps[i].facility))) switchView('map')
     else inside()
     trip.show(i)
     setIndex(i)
@@ -400,7 +438,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (awaitingViewer.current || result.waiting || (!linked.current && !trip)) return
     const query = routeParams(
       window.location.search,
-      trip && from && to ? { from, to, profile, via: viaOutside, excluded: excludedEntrances, index } : undefined,
+      trip && from && to
+        ? { from, to, profile, lift: sportRoute && lift, via: viaOutside, excluded: excludedEntrances, index }
+        : undefined,
     )
     linked.current = !!trip
     if (query.toString() !== window.location.search.slice(1))
@@ -414,6 +454,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (index !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
   }, [index])
   const activeStep = index === undefined ? undefined : trip?.steps[index]
+  const section = !mapped
+    ? (activeStep?.facility ?? (index === undefined && !trip?.overview ? trip?.steps[0]?.facility : undefined))
+    : undefined
   const directionsPanel = (
     <>
       <SidebarSection
@@ -470,6 +513,17 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 </option>
               ))}
             </SelectField>
+            {sportRoute && profile === 'walk' && (
+              <ToggleRow
+                label="Use Sport Centre elevator"
+                icon={ArrowUpDown}
+                active={lift}
+                onClick={() => {
+                  setLift(!lift)
+                  if (trip || result.waiting || problem) directions(from, to, profile, viaOutside, !lift)
+                }}
+              />
+            )}
             {to && !indoors(to) && to.id === forestryNode && (
               <InlineAlert title="Enhanced Forestry Laboratory" tone="warning">
                 Directions end on the L16 path. Arrange access with the lab before visiting.
@@ -528,14 +582,18 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   </strong>
                   <TextButton onClick={() => showStep()}>Overview</TextButton>
                 </div>
-                {import.meta.env.DEV && to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom) && (
+                {to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom || isFacility(to)) && (
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => openFacility(to.id === forestryNode ? '11' : '14')}
+                    onClick={() =>
+                      isFacility(to)
+                        ? openFacility(to.facility, to.id)
+                        : openFacility(to.id === forestryNode ? '11' : '14')
+                    }
                   >
                     <Building2 />
-                    Review destination interior
+                    {reviewDrawing ? 'Review destination interior' : 'Explore destination floor'}
                   </Button>
                 )}
                 {trip.overview && (
@@ -547,19 +605,23 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                     <div className="flex flex-wrap gap-2">
                       {trip.steps.map(
                         (step, i) =>
-                          (i === 0 || !!step.floor !== !!trip.steps[i - 1].floor) && (
+                          (i === 0 ||
+                            !!(step.floor || step.facility) !==
+                              !!(trip.steps[i - 1].floor || trip.steps[i - 1].facility)) && (
                             <Button key={i} size="xs" variant="outline" onClick={() => showStep(i)}>
-                              {trip.overview?.walks.length === 2
-                                ? step.floor
-                                  ? 'Through building'
-                                  : i === 0
-                                    ? 'First walk'
-                                    : 'Last walk'
-                                : step.floor
-                                  ? i === 0
-                                    ? 'Indoor start'
-                                    : 'Indoor finish'
-                                  : 'Outside'}
+                              {step.facility
+                                ? levels[step.facility.level] + ' · ' + (i === 0 ? 'Start' : 'Finish')
+                                : trip.overview?.walks.length === 2
+                                  ? step.floor
+                                    ? 'Through building'
+                                    : i === 0 || trip.steps[i - 1].facility
+                                      ? 'First walk'
+                                      : 'Last walk'
+                                  : step.floor
+                                    ? i === 0
+                                      ? 'Indoor start'
+                                      : 'Indoor finish'
+                                    : 'Outside'}
                             </Button>
                           ),
                       )}
@@ -580,9 +642,11 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                       subtitle={
                         s.crossing
                           ? s.crossing.room + ' · Floor ' + s.crossing.floor + ' · Provisional'
-                          : s.floor
-                            ? floorName(s.floor)
-                            : 'Outdoors'
+                          : s.facility
+                            ? levels[s.facility.level] + ' · Estimated'
+                            : s.floor
+                              ? floorName(s.floor)
+                              : 'Outdoors'
                       }
                       selected={i === index}
                       onClick={() => showStep(i)}
@@ -599,8 +663,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             </Button>
             {!to && (
               <p className="text-sm leading-5 text-muted-foreground">
-                Search {campus.directory.count.toLocaleString('en-CA')} indoor destinations, the bus shelter or parking.
-                Select a building on Map to go inside.
+                Search {(campus.directory.count + destinations.length).toLocaleString('en-CA')} indoor destinations, the
+                bus shelter or parking. Select a building on Map to go inside.
               </p>
             )}
           </>
@@ -713,20 +777,20 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         </Button>
       }
     >
-      {import.meta.env.DEV && interior ? (
+      {interior ? (
         <SidebarSection title={facilityName} icon={Building2} className="space-y-3">
           <p className="text-sm">
             {interior === '14'
-              ? 'Select a level or a room number. On Main, show the check-in sketch to see the approach to reception.'
-              : 'Level 1 includes the four greenhouse compartments and detached storage. Level 2 contains offices. The shed is shown in its drawing position.'}
+              ? 'Choose a level and destination for directions. The lobby elevator serves all three levels.'
+              : 'Choose a destination on Level 1 or Level 2. Office routes end in the corridor. No elevator has been confirmed.'}
           </p>
           <InlineAlert
             title={interior === '14' ? 'Check in at reception' : 'Arrange access before visiting'}
             tone="warning"
           >
             {interior === '14'
-              ? 'Walking directions end outside the proposed west door. Some areas require an authorized fob.'
-              : 'Directions end on the L16 path. The entrance, stairs and access to the lab are unverified.'}
+              ? 'The west entrance and floor connections are estimates. Some areas require an authorized fob.'
+              : 'The L16 approach and stairs are estimates. Enter only with permission.'}
           </InlineAlert>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={facilityExcluded} onClick={directionsToFacility}>
@@ -744,8 +808,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             )}
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            Drag to pan. Use right-drag to orbit in 3D. Amber areas may share a boundary. Labels without a recovered
-            outline remain selectable.
+            Drag to pan. Use right-drag to orbit in 3D. Use the floor connection menu to follow a staircase or elevator.
           </p>
           <ExternalLink
             href={
@@ -840,7 +903,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
       }
       mobilePeekSubtitle={
         interior
-          ? 'Local drawing review and outdoor directions'
+          ? 'Floor plans and walking directions'
           : sport
             ? 'Directions to the proposed entrance'
             : review
@@ -872,8 +935,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         <div
           ref={mount}
           className="absolute inset-0"
-          inert={mapped}
-          style={{ visibility: mapped ? 'hidden' : undefined }}
+          inert={mapped || !!section}
+          style={{ visibility: mapped || section ? 'hidden' : undefined }}
           data-status={status}
           data-floor={floor}
         />
@@ -903,10 +966,26 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             }}
           />
         )}
-        {InteriorExplorer && interior && (
+        {interior && (
           <Suspense fallback={<p role="status">Opening drawing…</p>}>
-            <InteriorExplorer key={interior} code={interior} back={leaveInterior} />
+            <InteriorExplorer key={interior} code={interior} back={leaveInterior} room={room} route={routeRoom} />
           </Suspense>
+        )}
+        {section && (
+          <div
+            className="absolute inset-x-0 bottom-0"
+            style={{ ...belowToolbar, top: index === undefined ? '4rem' : '9.5rem' }}
+          >
+            <Suspense fallback={<p role="status">Opening floor…</p>}>
+              <InteriorExplorer
+                key={index}
+                code={section.level.startsWith('14') ? '14' : '11'}
+                section={section}
+                plan={plan}
+                back={() => showStep()}
+              />
+            </Suspense>
+          </div>
         )}
         {import.meta.env.DEV && sport === 'plans' && <SportPlans back={() => setSport('exterior')} />}
         {mapped && !interior && !guiding && sport !== 'plans' && drawing && (
@@ -935,7 +1014,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
               hash={campus.outlineHash}
               place={indoors(to) ? to : undefined}
               onEnter={(id) => {
-                if (id === '14') return openSport()
+                if (id === '14') return openFacility('14')
                 if (id === '11') return openFacility('11')
                 inside()
                 view.current?.focusBuilding(id)
@@ -969,7 +1048,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
               onChange={switchView}
             />
             {!mapped && (!trip || index !== undefined) && (
-              <div className="rounded-lg bg-background px-3 py-2 text-sm font-medium shadow-sm">{floorName(floor)}</div>
+              <div className="rounded-lg bg-background px-3 py-2 text-sm font-medium shadow-sm">
+                {section ? levels[section.level] : floorName(floor)}
+              </div>
             )}
           </div>
         )}
@@ -1012,10 +1093,16 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   {index + 1} / {trip.steps.length} ·{' '}
                   {activeStep?.crossing
                     ? 'Entrance connection'
-                    : activeStep?.floor
-                      ? floorName(activeStep.floor)
-                      : 'Outdoors'}
-                  {trip.overview && !activeStep?.crossing && !activeStep?.floor && ' · Provisional'}
+                    : activeStep?.facility
+                      ? levels[activeStep.facility.level] + ' · Estimated'
+                      : activeStep?.floor
+                        ? floorName(activeStep.floor)
+                        : 'Outdoors'}
+                  {trip.overview &&
+                    !activeStep?.crossing &&
+                    !activeStep?.floor &&
+                    !activeStep?.facility &&
+                    ' · Provisional'}
                 </div>
                 <strong>{trip.steps[index].message}</strong>
                 <progress
@@ -1039,7 +1126,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
               </Button>
             </div>
           ))}
-        {!mapped && (
+        {!mapped && !section && (
           <div
             role="group"
             aria-label="Camera"

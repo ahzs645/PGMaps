@@ -1,3 +1,17 @@
+import {
+  destinations,
+  entranceKey,
+  facilityJourney,
+  facilityName,
+  facilityPlace,
+  forestryStop,
+  forestryNode,
+  isFacility,
+  labDoor,
+  type FacilitySection,
+  type FacilityStop,
+} from './facilityRoutes'
+export { forestryStop, forestryNode } from './facilityRoutes'
 import { sportRoom, sportLabels, sportStop, sportTrail, approach as sportPath, sportGap } from './sportCentre'
 import { reviewEntrances, maxEntranceGap, type Entrance } from './entrances'
 import { fitCampus, original, pixel, shellHash } from './alignment'
@@ -9,17 +23,6 @@ import type { Campus, Floor, Place, Profile, Trip, Visitor } from './campus'
 export type CampusMapData = Campus & { network: Walking }
 export type Destination = Place | Stop
 export const indoors = (item?: Destination): item is Place => !!item && 'key' in item
-// The first L16 vertex is near the lab footprint. It is not an entrance.
-export const forestryNode = 'n0295'
-export function forestryStop(network: Walking): Stop {
-  return {
-    id: forestryNode,
-    node: forestryNode,
-    name: 'Enhanced Forestry Laboratory · L16 path',
-    coordinate: network.point(forestryNode),
-  }
-}
-
 export function searchCampus(campus: CampusMapData, query: string): Destination[] {
   const { choices, anchor, nameOf } = campus.network
   const q = query.trim().toLowerCase()
@@ -39,7 +42,20 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
     )
   )
     matches.unshift(forestryStop(campus.network))
-  return [...matches.slice(0, 4), ...campus.directory.search(query), ...matches.slice(4)]
+  const rooms = q
+    ? destinations.flatMap((item) => {
+        const code = item.id.startsWith('14') ? '14' : '11'
+        const text = [item.id, item.name, facilityName(code), code === '11' ? 'efl' : 'nsc'].join(' ').toLowerCase()
+        return text.includes(q) ? [facilityPlace(campus.network, item.id)!] : []
+      })
+    : []
+  return [
+    ...matches.slice(0, 4),
+    ...rooms.slice(0, 5),
+    ...campus.directory.search(query),
+    ...rooms.slice(5),
+    ...matches.slice(4),
+  ]
 }
 
 export function initialDraft() {
@@ -52,7 +68,7 @@ export function initialDraft() {
   }
 }
 
-type Side = { approach?: XY[]; stop: Stop; leg?: Trip; line: XY[]; gap: number; entrance?: Entrance }
+type Side = { lab?: boolean; approach?: XY[]; stop: Stop; leg?: Trip; line: XY[]; gap: number; entrance?: Entrance }
 export type Overview = {
   indoor: XY[][]
   walks: XY[][]
@@ -65,6 +81,7 @@ export type Overview = {
   gapMetres: number
 }
 type Step = {
+  facility?: FacilitySection
   message: string
   crossing?: { direction: 'Enter' | 'Exit'; room: string; floor: Floor; building: string }
   floor?: Floor
@@ -83,6 +100,7 @@ export type Request = {
   from: Destination
   to: Destination
   profile: Profile
+  lift?: boolean
   outside: boolean
   excludedEntrances?: ReadonlySet<string>
 }
@@ -95,7 +113,20 @@ async function sides(
   entrances: Entrance[],
 ): Promise<Side[]> {
   const place = start ? req.from : req.to
-  if (!indoors(place) && place.id === sportRoom) {
+  if (isFacility(place) && place.facility === '11') {
+    const { network } = req.campus
+    const stop = forestryStop(network)
+    const gap = groundDistance(stop.coordinate, labDoor)
+    if (
+      !(gap <= maxEntranceGap) ||
+      !network.walks.edges.some((e) => e.sourceRoute === 'L16' && (e.from === forestryNode || e.to === forestryNode))
+    )
+      throw Error('Recheck the L16 connection to the lab lobby.')
+    return [
+      { stop, line: [], lab: true, gap, approach: start ? [labDoor, stop.coordinate] : [stop.coordinate, labDoor] },
+    ]
+  }
+  if (!indoors(place) && (place.id === sportRoom || isFacility(place))) {
     if (req.excludedEntrances?.has(sportRoom))
       throw Error('The Sport Centre approach is excluded. Review Building 14 to enable it.')
     return [
@@ -154,6 +185,17 @@ function combine(
     if (side.approach) {
       links.push(side.approach)
       sections[steps.length] = side.approach
+      if (side.lab) {
+        steps.push({
+          message:
+            (exit ? 'From the lab lobby to L16' : 'From L16 to the lab lobby · Permission required') +
+            ' · ' +
+            distanceText(side.gap) +
+            ' estimated',
+        })
+        warnings.add('The L16 connection to the lab door is unverified.')
+        return
+      }
       steps.push({
         message:
           (exit ? 'From the Sport Centre entrance 14-200 to L02' : 'From L02 to the Sport Centre entrance 14-200') +
@@ -161,9 +203,7 @@ function combine(
           distanceText(side.gap) +
           ' estimated',
       })
-      warnings.add(
-        'The Sport Centre approach is unverified. The stop is at the proposed exterior door. There is no indoor route in Building 14.',
-      )
+      warnings.add('The Sport Centre approach to the west door is unverified.')
       return
     }
     if (!side.entrance) return
@@ -273,7 +313,7 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
   return best?.route
 }
 
-export async function campusJourney(req: Request, signal: AbortSignal): Promise<Journey> {
+async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   const { from, to, profile, outside, campus, view } = req
   if (indoors(from) && indoors(to) && !outside) return view.directions(from.key, to.key, profile, signal)
   if (profile !== 'walk')
@@ -314,4 +354,56 @@ export async function campusJourney(req: Request, signal: AbortSignal): Promise<
       'No supported indoor approach connects these stops to the trails. Check the placement or choose another route.',
     )
   return combine(campus.network, best.start.stop, best.end.stop, best.walk.route, best.walk.overlap)
+}
+
+// Facility drawings have independent local coordinates. Stitch at a single
+// entrance, leaving all campus entrance exclusions and trail routing intact.
+export function sameFacility(from?: Destination, to?: Destination) {
+  const code = (p?: Destination) =>
+    isFacility(p) ? p.facility : p && !indoors(p) && p.id === sportRoom ? '14' : undefined
+  return (isFacility(from) || isFacility(to)) && code(from) === code(to) ? code(from) : undefined
+}
+export async function campusJourney(req: Request, signal: AbortSignal): Promise<Journey> {
+  signal.throwIfAborted()
+  const { from, to, profile, lift = false } = req
+  const local = sameFacility(from, to)
+  if (local && !indoors(from) && !indoors(to)) {
+    if ((from.id === sportRoom || to.id === sportRoom) && req.excludedEntrances?.has(sportRoom))
+      throw Error('The Sport Centre entrance is excluded.')
+    return { ...facilityJourney(local, from.id, to.id, profile, lift), show: () => {} }
+  }
+  const base = await campusBase(req, signal)
+  if (!isFacility(from) && !isFacility(to)) return base
+  const leg = (stop: FacilityStop, exit: boolean) => {
+    const door = entranceKey(stop.facility)
+    return facilityJourney(stop.facility, exit ? stop.id : door, exit ? door : stop.id, profile, lift)
+  }
+  const first = isFacility(from) ? leg(from, true) : undefined
+  const last = isFacility(to) ? leg(to, false) : undefined
+  const steps = [...(first?.steps ?? []), ...base.steps, ...(last?.steps ?? [])]
+  const shift = first?.steps.length ?? 0
+  const metres = (first?.metres ?? 0) + (last?.metres ?? 0)
+  const map = base.overview!
+  const doors = map.doors.map((d) => ({ ...d, index: d.index + shift }))
+  function addDoor(p: FacilityStop, index: number) {
+    const lab = p.facility === '11'
+    doors.push({ name: lab ? '11-121' : sportRoom, coordinate: lab ? labDoor : sportStop.coordinate, index })
+  }
+  if (isFacility(from)) addDoor(from, shift - 1)
+  if (isFacility(to)) addDoor(to, shift + base.steps.length)
+  return {
+    steps,
+    metres: base.metres + metres,
+    warnings: [...new Set([...(first?.warnings ?? []), ...(last?.warnings ?? []), ...base.warnings])],
+    overview: {
+      ...map,
+      doors,
+      indoorMetres: map.indoorMetres + metres,
+      sections: Object.fromEntries(Object.entries(map.sections).map(([k, v]) => [Number(k) + shift, v])),
+    },
+    show(index) {
+      if (index === undefined) base.show()
+      else if (index >= shift && index < shift + base.steps.length) base.show(index - shift)
+    },
+  }
 }

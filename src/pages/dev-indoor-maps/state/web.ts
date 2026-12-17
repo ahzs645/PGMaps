@@ -1,4 +1,6 @@
 import { readDrawing, type DrawingPacket } from '../interiorDrawing'
+import floorUrl from '../facility-floors.json?url'
+import { readVisitorFloors, type VisitorFloors } from '../visitorFloors'
 import roofUrl from '../sport-roof.json?url'
 import type { Roof } from '../sportCentre'
 import { notAsked } from '@/lib/state/reads'
@@ -96,15 +98,22 @@ export const sportPlansAtom = toolRuntime
   )
   .pipe(Atom.withLabel('indoor-maps:sport-plans'))
 
-export const interiorAtom = toolRuntime
-  .atom(
-    Effect.gen(function* () {
-      if (!import.meta.env.DEV) return yield* Effect.fail(new Error('Local drawing review only.'))
-      const files = yield* DataFiles
-      return yield* Effect.tryPromise({
-        try: async (signal) => readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal)),
-        catch: failed,
-      })
-    }),
-  )
-  .pipe(Atom.withLabel('indoor-maps:interiors'))
+function drawingAtom(review: boolean) {
+  return toolRuntime
+    .atom(
+      Effect.gen(function* () {
+        const files = yield* DataFiles
+        return yield* Effect.tryPromise({
+          try: async (signal) => {
+            if (import.meta.env.DEV && review)
+              return readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal))
+            return readVisitorFloors(await files.json<VisitorFloors>(floorUrl, signal))
+          },
+          catch: failed,
+        })
+      }),
+    )
+    .pipe(Atom.withLabel(review ? 'indoor-maps:review' : 'indoor-maps:interiors'))
+}
+export const interiorAtom = drawingAtom(false)
+export const reviewAtom = import.meta.env.DEV ? drawingAtom(true) : interiorAtom

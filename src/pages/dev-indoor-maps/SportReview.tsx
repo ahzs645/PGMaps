@@ -39,17 +39,15 @@ export function SportPanel({
           <Button size="sm" variant="outline" onClick={close}>
             <ArrowLeft /> Campus
           </Button>
+          <Button size="sm" onClick={explore}>
+            <Building2 />
+            Explore interior
+          </Button>
           {import.meta.env.DEV && (
-            <>
-              <Button size="sm" onClick={explore}>
-                <Building2 />
-                Explore interior
-              </Button>
-              <Button size="sm" variant="outline" onClick={change}>
-                <Layers />
-                {plans ? 'Show exterior' : 'Review floor plans'}
-              </Button>
-            </>
+            <Button size="sm" variant="outline" onClick={change}>
+              <Layers />
+              {plans ? 'Show exterior' : 'Review floor plans'}
+            </Button>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -75,8 +73,8 @@ export function SportPanel({
           and may be interpolated.
         </p>
         <InlineAlert title="Confirm the entrance" tone="warning">
-          The brochure lists an accessible facility. Check the door location, grade, sill and public access on site.
-          Routes stop outside.
+          The brochure lists an accessible facility. Check the door location, grade, sill and public access on site. For
+          a destination inside, choose Explore interior. Check in at reception.
         </InlineAlert>
         <ToggleRow label="Exclude 14-200 from routes" active={excluded} onClick={toggle} />
       </SidebarSection>
@@ -91,7 +89,7 @@ export function SportPanel({
           <strong>Upper</strong> · Three-lane 280 m track overlooking the courts and field house
         </p>
         <p className="text-xs text-muted-foreground">
-          Northern Sport Centre facilities brochure, July 2024, pp. 1–2. Indoor circulation awaits review.
+          Northern Sport Centre facilities brochure, July 2024, pp. 1–2. Indoor paths are estimates.
         </p>
       </SidebarSection>
     </>

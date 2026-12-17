@@ -41,6 +41,8 @@ const devEntries: DevEntry[] = [
     subpages: [
       { label: 'Directions', href: INDOOR_PATH + '?view=directions' },
       { label: 'Try an indoor route', href: INDOOR_PATH + '?from=08-155&to=10-1060&instruction=1' },
+      { label: 'Northern Sport Centre', href: INDOOR_PATH + '?view=nsc' },
+      { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
     ],
   },

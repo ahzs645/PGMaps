@@ -3,9 +3,38 @@
 Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
 The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
 and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
-The public map supports indoor search, plan and 3D views, floor changes and directions.
-Outdoor connections are walking previews. The Sport Centre stop is outside and the
-Forestry Lab stop is on path L16. Neither opens a private drawing on the public site.
+The campus opens in **Map**. Direct links can also open `?view=3d`, `?view=plan`
+or a saved instruction. Outdoor connections are walking previews.
+
+## Sport Centre and Forestry Lab visitor floors
+
+Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
+or [Enhanced Forestry Laboratory](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=efl).
+Select a level and a destination, then choose **Route here** or **Start here**.
+The main Directions search also accepts those room numbers. **Follow steps**
+switches between the campus map and each floor. **Stairs and elevators**
+lets you inspect both ends of a transfer without calculating a trip.
+
+- [Bookstore to the training track](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=07-240&to=14-304&lift=1)
+  uses L02, estimated entrance 14-200 and reception. Check in before continuing.
+  Some areas require a fob. **Use Sport Centre elevator** selects the lobby
+  elevator instead of stairs, including on mixed trips.
+- [Lab lobby to Level 2](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=11-121&to=11-201&instruction=1)
+  uses the estimated stair. Arrange access with the lab first. Office trips
+  stop on the corridor side. The proposed entrance is on the east edge
+  of City outline 187629, about 5.7 m from L16. No elevator is confirmed.
+
+The 24 destinations, entrance walks and ten floor connections are estimates.
+Do not use them as evidence of step-free access. The strict profile rejects
+these routes. Avoiding stairs across floors works only inside the Sport Centre.
+Outdoor grades remain unknown. The two buildings are endpoints only.
+
+`facility-floors.json` stores display shapes rounded to decimetres, without
+CAD entities, source labels or editing metadata. PGMaps loads this file on
+demand and generates the display walls locally. `facilityRoutes.ts` supplies
+the visitor labels and explicit links for GeoToolkit. To update the plans,
+regenerate the display file in the private workspace, check the corridor lines
+against the walls and review the public destination list separately.
 
 ## Publish or restore the visitor
 
@@ -109,8 +138,8 @@ The two files in the supplied UNBC Floorplan folder are a site drawing and
 a multi-layout building drawing. Buildings 03 through 10 already have
 visitor scenes. Building 14 is the ninth building in the main guide. The
 drawings also cover 02 Physical Plant, 11 Enhanced Forestry Laboratory,
-12 Maintenance and 19 Bioenergy. Those four have no visitor scene or
-verified door connection in this integration.
+12 Maintenance and 19 Bioenergy. Building 11 has a visitor preview.
+Buildings 02, 12 and 19 have no visitor interiors in this integration.
 
 The footprint of the distinctive wing and main roof in the site drawing
 matches unnamed City of Prince George Building Outlines feature 187677,
@@ -152,7 +181,7 @@ room on the current floor to enlarge it. These 47, 55 and 13 distinct
 room labels are for visual checks only. The source importer reported DWG
 warnings. Compare the originals before using any measurements. Check the
 door, lobby, accessible lift landings and stair connections independently
-before creating a routable interior.
+before relying on the visitor estimates.
 
 For an authorized local copy, use Reviter's flattened millimetre entities
 within layouts 50, 51 and 52 of the supplied floor drawing as `plan50.json`,
@@ -487,15 +516,14 @@ PGMaps. The development server must listen on loopback. A direct request,
 cross-site request or forwarded request cannot fetch this file. Keep the
 analysis archive and original drawings outside the web root.
 
-- Open `/dev/indoor-maps?view=nsc` for Building 14. Select Main to inspect
+- Open `/dev/indoor-maps?view=nsc&review=1` for the private Building 14 review. Select Main to inspect
   the optional check-in sketch. Outdoor directions still stop at the
   proposed west door. The [facility policy](https://www.unbc.ca/northern-sport-centre/facility-access)
   requires front desk check-in. A fob controls access to some areas.
-- Open `/dev/indoor-maps?view=efl` for Building 11. The assigned number
+- Open `/dev/indoor-maps?view=efl&review=1` for the private Building 11 review. The assigned number
   follows the drawing and the campus parking map. The [lab homepage](https://www.unbc.ca/enhanced-forestry-lab)
   uses a conflicting number. The exterior uses City outline 187629.
-  Walking directions stop at n0295 on L16. No path crosses the remaining
-  gap to the building.
+  The review's exterior stop remains n0295 on L16.
 - Switch between Plan and 3D, choose a floor and select a room. A label can
   refer to a shared area or a point with no recovered outline. These
   selections are private to the review and never become public room

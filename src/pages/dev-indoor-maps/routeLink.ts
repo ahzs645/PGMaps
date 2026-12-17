@@ -1,3 +1,4 @@
+import { facilityPlace } from './facilityRoutes'
 import { forestryNode, forestryStop, indoors, type CampusMapData, type Destination } from './campusJourney'
 import { sportRoom, sportStop } from './sportCentre'
 import type { Profile } from './campus'
@@ -7,6 +8,7 @@ type SavedTrip = {
   from: Destination
   to: Destination
   profile: Profile
+  lift?: boolean
   via: boolean
   excluded: ReadonlySet<string>
   index?: number
@@ -14,6 +16,8 @@ type SavedTrip = {
 
 function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
   if (!id || id.length > 128) return
+  const facility = facilityPlace(network, id)
+  if (facility) return facility
   if (id === sportRoom) return sportStop
   if (id === forestryNode && network.walks.nodes[id]) return forestryStop(network)
   if (network.choices.includes(id)) return network.anchor(id)
@@ -47,6 +51,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
     from,
     to,
     profile,
+    lift: params.get('lift') === '1',
     via: params.get('via') === 'outside',
     excluded: new Set(params.getAll('exclude').filter((room) => allowed.has(room))),
     index: Number.isSafeInteger(step) && step > 0 ? step - 1 : undefined,
@@ -57,13 +62,14 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
 // Always recalculate the route with the current provider and its access rules.
 export function routeParams(search: string, trip?: SavedTrip) {
   const params = new URLSearchParams(search)
-  for (const key of ['from', 'to', 'via', 'profile', 'exclude', 'instruction']) params.delete(key)
+  for (const key of ['from', 'to', 'via', 'profile', 'exclude', 'lift', 'instruction']) params.delete(key)
   if (trip) {
     params.delete('view')
     const id = (p: Destination) => (indoors(p) ? p.key : p.id)
     params.set('from', id(trip.from))
     params.set('to', id(trip.to))
     params.set('profile', trip.profile)
+    if (trip.lift) params.set('lift', '1')
     if (trip.via) params.set('via', 'outside')
     for (const room of trip.excluded) params.append('exclude', room)
     if (trip.index !== undefined) params.set('instruction', String(trip.index + 1))

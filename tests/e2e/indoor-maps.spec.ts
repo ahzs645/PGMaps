@@ -101,7 +101,7 @@ test('a phone can open a sample route, collapse the panel and explore another fl
 
 test('a missing drawing has a working retry', async ({ page }) => {
   await page.route('**/__indoor/assets/1-*.bin', (route) => route.fulfill({ body: 'damaged' }), { times: 1 })
-  await page.goto('/dev/indoor-maps')
+  await page.goto('/dev/indoor-maps?view=3d')
   await expect(page.getByText('Drawing unavailable')).toBeVisible()
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
@@ -133,7 +133,7 @@ test('the map locates the campus, compares City geometry and saves paired points
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setViewportSize({ width: 1440, height: 970 })
   await page.goto('/dev/indoor-maps')
-  await page.getByRole('button', { name: 'Show on city map' }).click()
+  await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-pressed', 'true')
   const map = page.getByTestId('unbc-city-map')
   await expect(map.getByText('3333 University Way')).toBeVisible()
   await expect(map.getByRole('link', { name: /187676/ })).toHaveAttribute('href', /2f515830cc0843cc857ae2dea9ad5e5b_7/)
@@ -534,7 +534,7 @@ test('local interior review keeps drawing labels out of directions and supports 
   ]) {
     expect((await request.get('/__indoor/campus-interiors.json', { headers })).status()).toBe(404)
   }
-  await page.goto('/dev/indoor-maps?view=nsc')
+  await page.goto('/dev/indoor-maps?view=nsc&review=1')
   if (!existsSync(resolve('../UNBC-private/campus-interiors.json'))) {
     await expect(page.getByText('Local interior unavailable')).toBeVisible()
     await button('Exterior').click()
@@ -564,7 +564,7 @@ test('local interior review keeps drawing labels out of directions and supports 
   await button('Plan').click()
   await button('Directions').click()
   await expect(button('Swap endpoints')).toBeVisible()
-  await page.goto('/dev/indoor-maps?view=efl')
+  await page.goto('/dev/indoor-maps?view=efl&review=1')
   await expect(page.locator('[data-room]')).toHaveCount(31)
   await button('From Bookstore').click()
   await expect(button('Review destination interior')).toBeVisible({ timeout: 25000 })

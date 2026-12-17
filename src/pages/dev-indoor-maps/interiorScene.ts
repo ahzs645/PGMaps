@@ -10,7 +10,7 @@ function fill(name: string) {
   return 0xb6e2d7
 }
 
-/** All geometry comes from Reviter. Only the view, annotations and selection are local. */
+/** A shared renderer for the visitor plans and local drawing reviews. */
 export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: boolean, labels: HTMLElement[]) {
   let frame = 0,
     selected = -1,
@@ -44,7 +44,7 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
     return mesh
   }
   const areas = floor.regions.map((r) => {
-    const color = r.assumed ? 0xf6cb82 : r.shared ? 0xf4e4c8 : fill(floor.rooms[r.room].name)
+    const color = r.assumed ? 0xf6cb82 : r.shared ? 0xf4e4c8 : fill(floor.rooms[r.room]?.name ?? '')
     return { room: r.shared ? -1 : r.room, mesh: faces(r.positions, color), color }
   })
   faces(floor.stairs, 0xd6c4e9)
@@ -74,8 +74,8 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
     const pts = t.points.map(([x, z]) => new THREE.Vector3(x, 0.16, z))
     const path = new THREE.CurvePath<THREE.Vector3>()
     pts.slice(1).forEach((p, i) => path.add(new THREE.LineCurve3(pts[i], p)))
-    const paint = new THREE.MeshBasicMaterial({ color: 0x1b61dc })
-    trace.add(new THREE.Mesh(new THREE.TubeGeometry(path, 128, 0.105, 8), paint))
+    const paint = new THREE.MeshBasicMaterial({ color: 0x1b61dc, transparent: true, depthTest: false })
+    trace.add(new THREE.Mesh(new THREE.TubeGeometry(path, 128, 0.16, 8), paint))
     for (const p of [pts[0], pts[pts.length - 1]]) {
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.24), paint)
       dot.position.copy(p)
@@ -153,7 +153,7 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
     } else if (sketch) {
       const box = new THREE.Box3().setFromObject(trace)
       const size = box.getSize(new THREE.Vector3()).length()
-      view.focus(box.getCenter(new THREE.Vector3()), Math.min(width, height) / (size * 1.16))
+      view.focus(box.getCenter(new THREE.Vector3()), Math.min(width, height) / Math.max(10, size * 1.16))
     } else if (index >= 0) {
       const [x, z] = floor.rooms[index].at
       view.focus(new THREE.Vector3(x, 0, z), Math.max(fit, Math.min(width, height) / 13))
