@@ -7,13 +7,16 @@ import { loadPackage } from '../../../vendor/hart-ski-hill/src/hill/package.fixt
 import { buildRunField, groomedLines, RunFields } from '../../../vendor/hart-ski-hill/src/game/world/runField'
 import { clearTrees } from '../../../vendor/hart-ski-hill/src/game/world/forest'
 import {
+  distantWoods,
   hillCentre,
   rideFrame,
   rideSceneInput,
   rideWindowShape,
+  RIDE_FAR_TREES_EVERY,
   RIDE_WINDOW_HALF_M,
   snowRunsOf,
   treeSpecies,
+  windowTrees,
   RIDE_FORESTS,
 } from './rideScene'
 
@@ -146,5 +149,63 @@ describe('a hill larger than one window', () => {
     const column = Math.round((east - runs.west) / runs.spacing)
     const row = Math.round((north - runs.south) / runs.spacing)
     expect(runs.groomed[row * runs.columns + column]).toBe(1)
+  })
+
+  it('keeps every tree near the rider and an even, wider share of the rest, the same ones for every window', () => {
+    const all = clearTrees(large)
+    const at = (x: number, z: number) => windowTrees(all, { x, z }, 800)
+    const inside = (t: { x: number; z: number }, x: number, z: number) =>
+      Math.abs(t.x - x) <= 800 && Math.abs(t.z - z) <= 800
+    const shown = at(2000, 2400)
+    expect(shown.filter((t) => inside(t, 2000, 2400))).toEqual(all.filter((t) => inside(t, 2000, 2400)))
+    const far = shown.filter((t) => !inside(t, 2000, 2400))
+    const farAll = all.filter((t) => !inside(t, 2000, 2400))
+    expect(far.length / farAll.length).toBeCloseTo(1 / RIDE_FAR_TREES_EVERY, 1)
+    const mean = (trees: readonly { crownM: number }[]) => trees.reduce((sum, t) => sum + t.crownM, 0) / trees.length
+    expect(mean(far)).toBeGreaterThan(mean(farAll) * 1.3)
+    // A tree far from both windows is in both or in neither.
+    const key = (t: { x: number; z: number }) => `${t.x} ${t.z}`
+    const next = at(2400, 2400)
+    const farOfBoth = (t: { x: number; z: number }) => !inside(t, 2000, 2400) && !inside(t, 2400, 2400)
+    expect(next.filter(farOfBoth).map(key)).toEqual(shown.filter(farOfBoth).map(key))
+  })
+
+  it('gives the engine the woods past the survey and none inside it, so none on a run', () => {
+    const centre = { x: 2000, z: 2400 }
+    const frame = rideFrame(centre)
+    const woods = distantWoods(large, 'ICH', frame)!
+    const survey = large.meta.trees!
+    for (const run of large.runs)
+      for (const point of run.local) {
+        const [east, north] = toPackage(frame, [point.x, 0, point.z])
+        expect(woods.closureAt(east, north)).toBe(0)
+      }
+    // Just outside the survey the land round the hill is wooded, as its cover was measured.
+    const { around } = large.land
+    const x = survey.x + survey.spanM + 600
+    const closures = Array.from({ length: 40 }, (_, i) => {
+      const z = survey.z + i * 150
+      const [east, north] = toPackage(frame, [x, 0, z])
+      expect(woods.closureAt(east, north)).toBeCloseTo(around!.coverAt(x, z), 9)
+      return woods.closureAt(east, north)
+    })
+    expect(Math.max(...closures)).toBeGreaterThan(0.8)
+    const large1 = buildLiveScene({
+      ...rideSceneInput({
+        hill: large,
+        field: fields.fieldOver(1200, 1600, 1600, 2),
+        trees: [],
+        forest: 'ICH',
+        centre,
+        verticalFovDegrees: 58,
+      }),
+      createdAt: new Date(0),
+    })
+    expect(() => parseScenePackage(large1)).not.toThrow()
+    expect(large1.terrain.canopy).toBeUndefined()
+    expect(large1.farTerrain!.canopy!.some((share) => share !== null && share > 0.8)).toBe(true)
+    expect(large1.species.westernRedcedar).toBeDefined()
+    // The engine's own trees start past the fine ground, where every tree is listed.
+    expect(large1.treeRadiusMeters).toBe(800)
   })
 })

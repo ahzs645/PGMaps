@@ -49,6 +49,23 @@ describe('the drawn hill and the page’s list', () => {
   })
 })
 
+describe('how a lift runs', () => {
+  it('reaches the ride’s lifts from the map’s own list, with station outlines in the hill’s metres', async () => {
+    const folder = path.resolve('vendor/hart-ski-hill/public/hills/revelstoke')
+    vi.stubGlobal('fetch', async (file: string) => new Response(new Uint8Array(readFileSync(path.join(folder, file)))))
+    const revelstoke = await loadHill((file) => file)
+    const data = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/revelstoke.json', 'utf8')) as SkiHill
+    const { lifts } = joinWinterHill(revelstoke, hillItems(data, 'Revelstoke')).hill
+    const gondola = lifts.find((lift) => lift.name?.includes('Lower'))!
+    expect(gondola).toMatchObject({ seats: 8, perHour: 2000, rideMinutes: 2.8 })
+    const foot = gondola.local[0]
+    const nearest = Math.min(...gondola.stations!.bottom!.map((p) => Math.hypot(p.x - foot.x, p.z - foot.z)))
+    expect(nearest).toBeLessThan(40)
+    // A lift mapped with no building is left to what is usual for its kind.
+    expect(lifts.find((lift) => lift.name === 'Stellar')?.stations).toEqual({ bottom: undefined, top: undefined })
+  })
+})
+
 describe('evenHeights', () => {
   it('reads heights at equal steps between uneven points', () => {
     const profile = [

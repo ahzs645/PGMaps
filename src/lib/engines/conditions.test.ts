@@ -4,6 +4,7 @@ import {
   conditionsEnvironment,
   lightColours,
   moonFor,
+  nowAt,
   MOON_STRENGTH,
   parseConditions,
   resolveLight,
@@ -61,6 +62,36 @@ describe('the light a page shows', () => {
     expect(light.elevationDegrees).toBeGreaterThan(8)
     expect(light.elevationDegrees).toBeLessThan(15)
     expect(Math.abs(light.azimuthDegrees - 180)).toBeLessThan(25)
+  })
+
+  it('puts the real sun of this moment over the place, whatever the machine’s time zones say', () => {
+    const now = { ...clear, sun: { kind: 'now' } } as const
+    // Solar noon at Prince George on the winter solstice: the sun due south, 90 − 53.98 − 23.44 = 12.6° up.
+    const noon = resolveLight(now, { place, today: new Date('2026-12-21T20:09:30Z'), page })
+    expect(noon.azimuthDegrees).toBeCloseTo(180, 0)
+    expect(noon.elevationDegrees).toBeCloseTo(12.6, 1)
+    // The same moment stands elsewhere in the sky over another place, and it moves with the minutes.
+    const revelstoke = resolveLight(now, {
+      place: { lng: -118.12, lat: 50.96 },
+      today: new Date('2026-12-21T20:09:30Z'),
+      page,
+    })
+    expect(revelstoke.azimuthDegrees).toBeGreaterThan(184)
+    expect(revelstoke.elevationDegrees).toBeGreaterThan(noon.elevationDegrees + 2)
+    const later = resolveLight(now, { place, today: new Date('2026-12-21T20:39:30Z'), page })
+    expect(later.azimuthDegrees).toBeGreaterThan(noon.azimuthDegrees + 5)
+    const midnight = resolveLight(now, { place, today: new Date('2026-12-21T08:00:00Z'), page })
+    expect(midnight.elevationDegrees).toBeLessThan(-50)
+    expect(midnight.sunColour).toEqual([0, 0, 0])
+    expect(midnight.nightLight.strength).toBe(MOON_STRENGTH)
+  })
+
+  it('says what now is at the place', () => {
+    expect(nowAt(place, new Date('2026-12-21T20:09:30Z'))).toMatch(/^1[23]:09 there: the sun is 13° up in the south\.$/)
+    expect(nowAt(place, new Date('2026-12-21T08:00:00Z'))).toMatch(/there: the sun is down\.$/)
+    expect(nowAt(place, new Date('2026-12-21T16:05:00Z'))).toMatch(/twilight before sunrise\.$/)
+    expect(nowAt(place, new Date('2026-12-21T16:34:00Z'))).toMatch(/on the horizon in the southeast\.$/)
+    expect(nowAt(place, new Date('2026-12-22T00:10:00Z'))).toMatch(/twilight after sunset\.$/)
   })
 
   it('has no sunlight at dusk or night, and a dim blue sky at night', () => {
@@ -141,7 +172,12 @@ describe('the engine’s environment for it', () => {
     expect(parseConditions({ sun: { kind: 'stated', id: 'noon' }, weather: 'hail' }, clear).sun).toEqual({
       kind: 'page',
     })
-    for (const sun of [{ kind: 'page' }, { kind: 'clock', time: '09:00' }, { kind: 'stated', id: 'night' }] as const)
+    for (const sun of [
+      { kind: 'page' },
+      { kind: 'now' },
+      { kind: 'clock', time: '09:00' },
+      { kind: 'stated', id: 'night' },
+    ] as const)
       expect(sunFromKey(sunKey(sun))).toEqual(sun)
   })
 })

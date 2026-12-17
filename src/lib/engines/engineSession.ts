@@ -68,6 +68,12 @@ export const LIGHT_COLOUR = 'light-colour-v1'
 export const AUTO_EXPOSURE = 'auto-exposure-v1'
 /** In an engine's hello: it takes `nightLight` (the moon) in `pgmaps-environment`. */
 export const NIGHT_LIGHT = 'night-light-v1'
+/** In an engine's hello: it takes a frame's `lamps`. */
+export const FRAME_LAMPS = 'frame-lamps-v1'
+/** In an engine's hello: it takes `stars` in `pgmaps-environment`. */
+export const SKY_STARS = 'sky-stars-v1'
+/** Numbers to a lamp in a frame's `lamps`: place, way it points, colour, strength, reach (m), half angle (degrees). */
+export const LAMP_FIELDS = 12
 /** Numbers to a mark in a frame's `marks`: start east, north, end east, north, half width (m), depth 0 to 1. */
 export const MARK_FIELDS = 6
 /** Marks held for an engine that is not being sent frames, at most; past it the oldest go. */
@@ -105,6 +111,11 @@ export type LiveFrame = {
    * an engine that takes `mesh-shapes-v1`; not handed over.
    */
   shapes?: ReadonlyArray<{ id: string; positions: Float32Array; normals?: Float32Array }>
+  /**
+   * Lamps lit in this frame, `LAMP_FIELDS` numbers each, in the package's frame: at most four. Handed over; sent only to
+   * an engine that takes `frame-lamps-v1`.
+   */
+  lamps?: Float32Array
 }
 
 /** A still view's camera, as `pgmaps-camera` (`engineCamera`), with any fields an engine takes beside it. */
@@ -162,7 +173,7 @@ export interface EngineSession {
   /**
    * Kept across scenes and sent again on each hello. `canopySnow` goes only to an engine listing `canopy-snow-v1`,
    * `sunColour` and `skyColour` only to one listing `light-colour-v1`, `exposure` only to one listing
-   * `auto-exposure-v1`, `nightLight` only to one listing `night-light-v1`.
+   * `auto-exposure-v1`, `nightLight` only to one listing `night-light-v1`, `stars` only to one listing `sky-stars-v1`.
    */
   setEnvironment: (environment: EngineEnvironment) => void
   /** A new scene: replaces the last, counts frames from 1 again, and is followed by the meshes and the camera. */
@@ -326,6 +337,7 @@ export function createEngineSession(
     }
     if (!has(AUTO_EXPOSURE)) delete sent.exposure
     if (!has(NIGHT_LIGHT)) delete sent.nightLight
+    if (!has(SKY_STARS)) delete sent.stars
     channel.post(sent)
   }
   const postMeshes = () => {
@@ -514,7 +526,7 @@ export function createEngineSession(
       postMeshes()
     },
     frame(frame) {
-      const { camera: view, near, transforms, points } = frame
+      const { camera: view, near, transforms, points, lamps } = frame
       // Marks and shapes wait for an engine that has not said hello yet; one that lacks the capability never gets them.
       const waiting = accepted === null && !failed && !disposed
       if (waiting || (live() && has(GROUND_MARKS))) holdMarks(frame)
@@ -550,6 +562,10 @@ export function createEngineSession(
       if (points && has(FRAME_POINTS)) {
         message.points = points
         transfer.push(points.buffer as ArrayBuffer)
+      }
+      if (lamps?.length && has(FRAME_LAMPS)) {
+        message.lamps = lamps
+        transfer.push(lamps.buffer as ArrayBuffer)
       }
       if (has(GROUND_MARKS)) {
         if (heldClear) message.clearMarks = true

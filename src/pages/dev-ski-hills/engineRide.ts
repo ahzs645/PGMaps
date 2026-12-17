@@ -6,8 +6,9 @@
  * - On setup it builds the hill's live scene (`rideScene.ts`), the game's scenery and rider as meshes
  *   (`rideScenery`, `RiderFigure`), and starts the engine over a box laid on the ride's canvas, under its buttons.
  * - Each `draw` is one frame: the camera from the ride's eye and target, the rider's parts, the snow in the air, the
- *   marks pressed since the last frame (`ground-marks-v1`) and the wingsuit's cloth (`mesh-shapes-v1`). An engine
- *   without either draws no marks, and no cloth.
+ *   marks pressed since the last frame (`ground-marks-v1`) and the shapes of the rider's clothes and wingsuit
+ *   (`mesh-shapes-v1`). An engine without the first draws no marks; one without the second is given the clothes in
+ *   stiff pieces, and no wingsuit.
  * - The light and weather (`setConditions`) go to the engine as `pgmaps-environment` (`conditionsEnvironment`), from
  *   the same numbers the ride's own picture draws by (`rideConditions`).
  * - Should the engine fail (no hello, a hello without what the ride needs, an error, no first picture), the ride's own
@@ -22,12 +23,16 @@
 import {
   clearTrees,
   createRideStage,
+  LiftCarriers,
   RIDE_CONDITIONS,
+  RIDE_LAMP,
   RIDE_LENS,
   rideScenery,
   RiderFigure,
   routeMesh,
+  siderealDegrees,
   SprayPuffs,
+  starsUp,
   type Gear,
   type Point3,
   type RideConditions,
@@ -37,7 +42,13 @@ import {
   type RiderPose,
   type RideViewpoint,
 } from '@hart-ski-hill/ride'
-import { MESH_SHAPES, startEngineSession, type EngineSession, type LiveMesh } from '@/lib/engines/engineSession'
+import {
+  LAMP_FIELDS,
+  MESH_SHAPES,
+  startEngineSession,
+  type EngineSession,
+  type LiveMesh,
+} from '@/lib/engines/engineSession'
 import type { LiveEngineId } from '@/lib/engines/chooseEngine'
 import { conditionsEnvironment, moonFor, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
 import {
@@ -54,7 +65,7 @@ import {
 import type { EngineEnvironment } from '@/lib/engines/environment'
 import type { RideEntry } from './hills'
 import { RIDE_ENGINE_NEEDS } from './rideEngines'
-import { hillCentre, rideSceneInput, rideWindowShape, type RideRunField } from './rideScene'
+import { hillCentre, rideSceneInput, rideWindowShape, windowTrees, type RideRunField } from './rideScene'
 
 /** One window a hill is drawn in, worked out: its scene, frame and safe middle. */
 type Window = {
@@ -129,6 +140,8 @@ export function rideConditions(
     cloudCover: light.cloudCover,
     visibilityKm: light.visibilityKm,
     moon: { ...light.nightLight },
+    // From the sun as it is drawn, so a stated night has the stars of that midnight.
+    stars: { siderealDegrees: siderealDegrees(light, place.lat, today), latitudeDegrees: place.lat },
   }
 }
 
@@ -189,6 +202,7 @@ class EngineRide implements RideRenderer {
   private box: HTMLDivElement | null
   private fallback: RideRenderer | null = null
   private readonly figure = new RiderFigure()
+  private readonly carriers: LiftCarriers
   private readonly spray = new SprayPuffs()
   private readonly scenery: ReturnType<typeof rideScenery>
   private readonly trees: ReturnType<typeof clearTrees>
@@ -221,6 +235,7 @@ class EngineRide implements RideRenderer {
     this.options = options
     this.conditions = setup.conditions
     this.scenery = rideScenery(setup.hill, setup.world)
+    this.carriers = new LiftCarriers(setup.world.lifts)
     this.trees = clearTrees(setup.hill)
     this.centre = hillCentre(setup.hill)
 
@@ -266,9 +281,7 @@ class EngineRide implements RideRenderer {
     const { hill, world } = this.setup
     const shape = rideWindowShape(hill, centre)
     const half = shape.near.half
-    const trees = world.fields.whole
-      ? this.trees
-      : this.trees.filter((t) => Math.abs(t.x - centre.x) <= half && Math.abs(t.z - centre.z) <= half)
+    const trees = world.fields.whole ? this.trees : windowTrees(this.trees, centre, half)
     yield
     const input = rideSceneInput({
       hill,
@@ -312,7 +325,7 @@ class EngineRide implements RideRenderer {
       : windowSafeRadius(input.shape)
     this.origin = input.origin
     const session = this.session!
-    session.setEnvironment(rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine))
+    this.sendLight()
     const t0 = performance.now()
     session.setScene(scene)
     const t1 = performance.now()
@@ -386,7 +399,8 @@ class EngineRide implements RideRenderer {
     const meshes: LiveMesh[] = [
       ...this.scenery.map((mesh) => meshToPackage(this.frame, mesh)),
       ...(route ? [meshToPackage(this.frame, route)] : []),
-      ...this.figure.parts.map((part) => ({ ...part, moving: true as const })),
+      // The moving parts' transforms come in this order (`draw`).
+      ...[...this.figure.parts, ...this.carriers.parts].map((part) => ({ ...part, moving: true as const })),
     ]
     this.session?.setMeshes(meshes)
   }
@@ -418,7 +432,22 @@ class EngineRide implements RideRenderer {
   setConditions(conditions: RideConditions): void {
     this.conditions = conditions
     if (this.fallback) this.fallback.setConditions(conditions)
-    else this.session?.setEnvironment(rideEnvironment(conditions, this.origin, this.options.today, this.options.engine))
+    else this.sendLight()
+  }
+
+  /** The light, and the stars turned into the package's frame. */
+  private sendLight(): void {
+    const { conditions, origin, matrix: m } = this
+    const { today, engine } = this.options
+    const stars = starsUp(conditions)
+    for (let i = 0; i < stars.length; i += 5) {
+      const [x, y, z] = [stars[i], stars[i + 1], stars[i + 2]]
+      for (let k = 0; k < 3; k++) stars[i + k] = m[k] * x + m[4 + k] * y + m[8 + k] * z
+    }
+    this.session?.setEnvironment({
+      ...rideEnvironment(conditions, origin, today, engine),
+      ...(stars.length ? { stars } : {}),
+    })
   }
 
   setGear(gear: Gear): void {
@@ -475,14 +504,14 @@ class EngineRide implements RideRenderer {
     this.clearMarks = true
   }
 
-  throwSnow(x: number, y: number, z: number, vx: number, vy: number, vz: number, sizeM: number): void {
-    if (this.fallback) this.fallback.throwSnow(x, y, z, vx, vy, vz, sizeM)
-    else this.spray.emit(x, y, z, vx, vy, vz, sizeM)
+  throwSnow(...snow: Parameters<RideRenderer['throwSnow']>): void {
+    if (this.fallback) this.fallback.throwSnow(...snow)
+    else this.spray.emit(...snow)
   }
 
-  stepSnow(dt: number): void {
-    if (this.fallback) this.fallback.stepSnow(dt)
-    else this.spray.step(dt)
+  stepSnow(...step: Parameters<RideRenderer['stepSnow']>): void {
+    if (this.fallback) this.fallback.stepSnow(...step)
+    else this.spray.step(...step)
   }
 
   clearSnow(): void {
@@ -505,13 +534,13 @@ class EngineRide implements RideRenderer {
       m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
       m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14],
     ]
-    const local = this.figure.transforms()
-    // An engine that cannot reshape a mesh is not shown the cloth: its declared shape is the unposed one.
-    const shapes = session.accepts(MESH_SHAPES) ? this.figure.shapes() : []
-    if (!session.accepts(MESH_SHAPES)) {
-      const cloth = this.figure.parts.findIndex((part) => part.reshaped)
-      if (cloth >= 0) local.fill(0, cloth * 16, cloth * 16 + 16)
-    }
+    // An engine that cannot reshape a mesh is shown the clothes in stiff pieces, and not the wingsuit's cloth.
+    const reshapes = session.accepts(MESH_SHAPES)
+    const rider = this.figure.parts.length * 16
+    const local = new Float32Array(rider + this.carriers.parts.length * 16)
+    this.figure.transforms(local.subarray(0, rider), reshapes)
+    this.carriers.transforms(view, local.subarray(rider))
+    const shapes = reshapes ? this.figure.shapes() : []
     const transforms = new Float32Array(local.length)
     for (let i = 0; i < local.length; i += 16) transformToPackage(m, local.subarray(i, i + 16), transforms, i)
     const points = this.spray.live()
@@ -527,14 +556,26 @@ class EngineRide implements RideRenderer {
     this.clearMarks = false
     // The session holds marks it cannot send yet: every mark the game pressed reaches the engine, in order.
     session.frame({
-      camera: cameraFromEyeTarget(place(view.eye), place(view.target), RIDE_LENS.verticalFovDegrees),
+      camera: cameraFromEyeTarget(place(view.eye), place(view.target), view.fovDegrees ?? RIDE_LENS.verticalFovDegrees),
       near: RIDE_LENS.nearM,
       transforms,
       points,
       ...(marks ? { marks } : {}),
       ...(clearMarks ? { clearMarks: true as const } : {}),
       ...(shapes.length ? { shapes } : {}),
+      ...(view.lamp ? { lamps: this.lampNumbers(view.lamp) } : {}),
     })
+  }
+
+  private lampNumbers({ at, toward }: NonNullable<RideViewpoint['lamp']>): Float32Array {
+    const m = this.matrix
+    const out = new Float32Array(LAMP_FIELDS)
+    for (let k = 0; k < 3; k++) {
+      out[k] = m[k] * at.x + m[4 + k] * at.y + m[8 + k] * at.z + m[12 + k]
+      out[3 + k] = m[k] * toward.x + m[4 + k] * toward.y + m[8 + k] * toward.z
+    }
+    out.set([...RIDE_LAMP.colour, 1, RIDE_LAMP.reachM, RIDE_LAMP.halfAngleDegrees], 6)
+    return out
   }
 
   resize(width: number, height: number, pixelRatio: number): void {

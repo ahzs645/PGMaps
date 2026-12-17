@@ -3,8 +3,9 @@
  * drives it frame by frame, and the frame helpers every such page needs.
  *
  * - **The package** (`buildLiveScene`) is a `ScenePackage` (`scenePackage.ts`), the road view's too, made from plain inputs: an origin, a ground
- *   height over the package's frame, a list of trees, optionally `snowRuns`, a start camera and notes. It carries no
- *   crown closure, cover or stand grid, so an engine grows no trees of its own: only the trees listed stand.
+ *   height over the package's frame, a list of trees, optionally the distant woods past them and `snowRuns`, a start
+ *   camera and notes. An engine grows trees of its own only to the closure of the distant woods (`DistantWoods`), on
+ *   the far ground; without them only the trees listed stand.
  * - **The window** (`WindowShape`): the ground is one square near grid about the origin and an optional coarser far
  *   grid, both within what the engines take (`ENGINE_GRID_POSTS` posts a side as they count them). A place bigger than
  *   one window is drawn a window at a time: `needsNewWindow` says when what the page follows has left the middle of
@@ -20,7 +21,13 @@ import type { EngineEnvironment } from './environment'
 import { packageSpeciesRecord, type PackageSpeciesId } from './packageSpecies'
 import type { SceneCamera } from './sceneCamera'
 import { SCENE_TREE_FIELDS } from './sceneComponents'
-import { SCENE_DEBRIS_FIELDS, SCENE_PACKAGE_FORMAT, SCENE_PACKAGE_VERSION, type ScenePackage } from './scenePackage'
+import {
+  SCENE_DEBRIS_FIELDS,
+  SCENE_PACKAGE_FORMAT,
+  SCENE_PACKAGE_VERSION,
+  type ScenePackage,
+  type SceneStandRecord,
+} from './scenePackage'
 
 /** Posts a side the engines take for the whole ground, near and far together (SmartImposter's limit). */
 export const ENGINE_GRID_POSTS = 2049
@@ -64,6 +71,19 @@ export type LiveTree = {
   form?: 'young' | 'shrub'
 }
 
+/**
+ * The forest past the trees listed one by one, as a measured share of ground under crowns: an engine grows its own
+ * distant trees to that share and never on ground a page gives as 0. Written on the far ground's posts, so it needs a
+ * window with far ground.
+ */
+export type DistantWoods = {
+  /** Share of the ground under trees at a point of the package's frame, 0 to 1; 0 wherever the page lists the trees. */
+  closureAt: (east: number, north: number) => number
+  /** Which of `stands` grows there. */
+  standAt: (east: number, north: number) => number
+  stands: readonly SceneStandRecord[]
+}
+
 export type LiveSceneInput = {
   /** The window's centre on the globe: the package's origin. */
   origin: { lng: number; lat: number }
@@ -76,6 +96,8 @@ export type LiveSceneInput = {
    * rule). Written into each tree's `source` field.
    */
   treeSource: 'measured' | 'generated'
+  /** The forest past `trees`, for the far ground. */
+  woods?: DistantWoods
   snowRuns?: SnowRuns
   camera: SceneCamera
   environment?: EngineEnvironment
@@ -151,6 +173,24 @@ function groundGrid(grid: GroundGrid, groundAt: LiveSceneInput['groundAt']): Sce
   return { west: -grid.half, south: -grid.half, spacing: grid.spacing, columns: count, rows: count, heights }
 }
 
+/** The far ground with its distant woods: how closed, and which stand, at each post. */
+function woodedGrid(grid: GroundGrid, input: LiveSceneInput, woods: DistantWoods): ScenePackage['terrain'] {
+  const ground = groundGrid(grid, input.groundAt)
+  const canopy: Array<number | null> = new Array(ground.heights.length)
+  const cells: number[] = new Array(ground.heights.length)
+  for (let row = 0; row < ground.rows; row += 1) {
+    const north = ground.south + row * grid.spacing
+    for (let column = 0; column < ground.columns; column += 1) {
+      const east = ground.west + column * grid.spacing
+      const closure = Math.max(0, Math.min(1, woods.closureAt(east, north) || 0))
+      const i = row * ground.columns + column
+      canopy[i] = round(closure, 2)
+      cells[i] = closure > 0 ? woods.standAt(east, north) : -1
+    }
+  }
+  return { ...ground, canopy, stand: { cells, records: [...woods.stands] } }
+}
+
 /** A small stable number from a place, 0 to 1: each tree's shade of green. */
 function toneAt(east: number, north: number): number {
   let h = Math.imul(Math.round(east * 20) | 0, 0x27d4eb2d) ^ Math.imul(Math.round(north * 20) | 0, 0x165667b1)
@@ -192,6 +232,12 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
     farthest = Math.max(farthest, Math.hypot(tree.east, tree.north))
   }
   const originHeight = input.groundAt(0, 0)
+  const woods = far ? input.woods : undefined
+  for (const stand of woods?.stands ?? [])
+    for (const entry of stand.species) {
+      const id = entry.species as PackageSpeciesId
+      if (!species.includes(id)) species.push(id)
+    }
   return {
     format: SCENE_PACKAGE_FORMAT,
     version: SCENE_PACKAGE_VERSION,
@@ -203,7 +249,7 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
     },
     frame: 'local metres: x east, y north, z up; heights absolute',
     terrain: groundGrid(near, input.groundAt),
-    ...(far ? { farTerrain: groundGrid(far, input.groundAt) } : {}),
+    ...(far ? { farTerrain: woods ? woodedGrid(far, input, woods) : groundGrid(far, input.groundAt) } : {}),
     trees: { fields: SCENE_TREE_FIELDS, species, count: data.length / SCENE_TREE_FIELDS.length, data },
     species: packageSpeciesRecord(species),
     openings: [],
@@ -211,11 +257,14 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
     roadScars: [],
     camera: input.camera,
     ...(input.environment ? { environment: input.environment } : {}),
-    treeRadiusMeters: Math.max(near.half, Math.ceil(farthest)),
+    // Past this an engine may grow the distant woods; their closure is 0 wherever the trees are listed.
+    treeRadiusMeters: woods ? near.half : Math.max(near.half, Math.ceil(farthest)),
     ...(input.snowRuns ? { snowRuns: input.snowRuns } : {}),
     notes: [
       'A live scene: the page sends frames (docs/engine-live-scenes.md).',
-      'No crown closure, cover or stand: only the trees listed stand.',
+      woods
+        ? 'Crown closure on the far ground only, where no tree is listed: the engine grows those woods.'
+        : 'No crown closure, cover or stand: only the trees listed stand.',
       ...(input.notes ?? []),
     ],
   }

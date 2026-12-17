@@ -4,6 +4,9 @@ import {
   createEngineSession,
   AUTO_EXPOSURE,
   CANOPY_SNOW,
+  FRAME_LAMPS,
+  LAMP_FIELDS,
+  SKY_STARS,
   GROUND_MARKS,
   LIGHT_COLOUR,
   LIVE_FRAMES,
@@ -461,6 +464,32 @@ describe('marks, shapes and light for a live scene', () => {
     both.engine.say({ type: 'pgmaps-engine-hello', accepts: [...NEEDS, CANOPY_SNOW, LIGHT_COLOUR, AUTO_EXPOSURE] })
     both.session.setEnvironment(light)
     expect(both.engine.posted[both.engine.posted.length - 1].data).toEqual(light)
+  })
+})
+
+describe('lamps and stars for a live scene', () => {
+  const frames = (engine: ReturnType<typeof fakeEngine>) =>
+    engine.posted.filter((p) => p.data.type === 'pgmaps-frame').map((p) => p.data)
+
+  it('go only to an engine that lists them', () => {
+    const light = { type: 'pgmaps-environment', weather: 'clear', stars: new Float32Array(5) } as never
+    const lamps = () => new Float32Array(LAMP_FIELDS).fill(1)
+    const old = open()
+    old.engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    old.session.setEnvironment(light)
+    old.session.setScene(scene())
+    old.session.frame({ camera, near: 0.3, lamps: lamps() })
+    expect('stars' in old.engine.posted.find((p) => p.data.type === 'pgmaps-environment')!.data).toBe(false)
+    expect('lamps' in frames(old.engine)[0]).toBe(false)
+    const lit = open()
+    lit.engine.say({ type: 'pgmaps-engine-hello', accepts: [...NEEDS, FRAME_LAMPS, SKY_STARS] })
+    lit.session.setEnvironment(light)
+    lit.session.setScene(scene())
+    lit.session.frame({ camera, near: 0.3, lamps: lamps() })
+    lit.session.frame({ camera, near: 0.3 })
+    expect(lit.engine.posted.find((p) => p.data.type === 'pgmaps-environment')!.data).toEqual(light)
+    expect(frames(lit.engine)[0].lamps).toEqual(lamps())
+    expect('lamps' in frames(lit.engine)[1]).toBe(false)
   })
 })
 

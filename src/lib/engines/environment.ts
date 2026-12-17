@@ -144,6 +144,12 @@ export type EngineEnvironment = {
    * set by `environmentMessage`.
    */
   nightLight?: { elevationDegrees: number; azimuthDegrees: number; strength: number }
+  /**
+   * The stars up, five numbers each: the way to it in the package's frame (east, north, up), its brightness (0 to 1) and
+   * how warm its colour is (0 blue, 1 orange). The engine brings them out as daylight goes and hides them behind cloud.
+   * Sent only to an engine listing `sky-stars-v1`; never set by `environmentMessage`.
+   */
+  stars?: Float32Array
 }
 
 /** What a page has decided the light and weather are, resolved to the message's own terms. */

@@ -36,6 +36,10 @@ export interface SkiLift {
   name: string | null
   kind: LiftKind
   seats: number | null
+  /** People an hour, minutes to the top and the outline of the station at each end, as mapped: the ride's lifts run by them. */
+  perHour?: number | null
+  rideMinutes?: number | null
+  stations?: { bottom?: [number, number][]; top?: [number, number][] }
   /** Bottom to top. */
   line: GroundPoint[]
   lengthM: number

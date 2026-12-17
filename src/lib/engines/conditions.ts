@@ -1,6 +1,6 @@
 /**
  * The light and weather a page shows (`docs/engine-live-scenes.md`, Light and weather), as one plain value a page can
- * keep: when (the page's own light, a time on the place's clock, or a stated sun), the weather, the cloud and how far
+ * keep: when (now, the page's own light, a time on the place's clock, or a stated sun), the weather, the cloud and how far
  * one can see. `resolveLight` turns it into numbers every picture can use (the sun's place and colour, the sky's
  * colour), and `conditionsEnvironment` into the engine's `pgmaps-environment`, so the engine and the page's own picture
  * are lit alike. The shared control is `ConditionsFields` (`src/components/ui/light-conditions.tsx`).
@@ -10,6 +10,7 @@
  * DOM-free and network-free.
  */
 
+import { sunPosition } from '@/lib/geo/solarPosition'
 import type { RendererId } from './catalogue'
 import {
   ENGINE_WEATHER,
@@ -17,6 +18,7 @@ import {
   ENVIRONMENT_FALLBACK,
   NEUTRAL_FOREST_LIGHT,
   NO_HAZE_KM,
+  siteTimeZone,
   type EngineEnvironment,
   type EngineLook,
   type EngineWeather,
@@ -33,6 +35,8 @@ export type StatedSun = { azimuthDegrees: number; elevationDegrees: number }
 
 /** When the light is for. */
 export type ConditionsSun =
+  /** This moment: the real sun over the place. A page shows it again every minute (`NOW_STEP_MS`) as the sun moves. */
+  | { kind: 'now' }
   /** The page's own light (`PageLight`), as it was before conditions could be chosen. */
   | { kind: 'page' }
   /** `HH:MM` on the place's clock, today there (or on `date`, `YYYY-MM-DD`). */
@@ -168,13 +172,36 @@ function clockSun(time: string, date: string | null | undefined, place: { lng: n
   return environmentMessage({ ...CLEAR_CLOCK, date: date ?? null, time }, place, today).sunPosition
 }
 
+/** How often a page showing `{ kind: 'now' }` works the light out again: the sun moves a quarter of a degree in it. */
+export const NOW_STEP_MS = 60_000
+
+const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
+
+/** What "now" is at a place, in words: its clock, and where its sun stands. */
+export function nowAt(place: { lng: number; lat: number }, at: Date): string {
+  const { elevationDegrees, azimuthDegrees } = sunPosition(at, place)
+  const clock = new Intl.DateTimeFormat('en-CA', {
+    timeZone: siteTimeZone(place),
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at)
+  const up = Math.round(elevationDegrees)
+  const where = COMPASS[Math.round(azimuthDegrees / 45) % 8]
+  if (up > 0) return `${clock} there: the sun is ${up}° up in the ${where}.`
+  // The air lifts the sun's upper edge into sight until its centre is 0.83° under; civil twilight ends at 6° under.
+  if (elevationDegrees > -0.83) return `${clock} there: the sun is on the horizon in the ${where}.`
+  if (elevationDegrees <= -6) return `${clock} there: the sun is down.`
+  return azimuthDegrees < 180 ? `${clock} there: twilight before sunrise.` : `${clock} there: twilight after sunset.`
+}
+
 /** The weather a stored value names, or clear; cloud as `pgmaps-environment` reads it (full but in clear weather). */
 function weatherOf(conditions: Conditions): { weather: EngineWeather; cloudCover: number } {
   const weather = ENGINE_WEATHER.some((entry) => entry.id === conditions.weather) ? conditions.weather : 'clear'
   return { weather, cloudCover: weather === 'clear' ? clamp01(conditions.cloudCover) : 1 }
 }
 
-/** The light the conditions stand for at a place: `page` is the page's own light, given. */
+/** The light the conditions stand for at a place: `today` is this moment, `page` the page's own light, given. */
 export function resolveLight(
   conditions: Conditions,
   { place, today, page }: { place: { lng: number; lat: number }; today: Date; page: PageLight },
@@ -197,9 +224,12 @@ export function resolveLight(
     }
   }
   const placed =
-    sun.kind === 'clock'
-      ? clockSun(sun.time, sun.date, place, today)
-      : STATED_SUNS[sun.id in STATED_SUNS ? sun.id : 'dusk']
+    sun.kind === 'now'
+      ? // From the instant and the place alone: no clock or time zone to read wrongly.
+        sunPosition(today, place)
+      : sun.kind === 'clock'
+        ? clockSun(sun.time, sun.date, place, today)
+        : STATED_SUNS[sun.id in STATED_SUNS ? sun.id : 'dusk']
   return {
     azimuthDegrees: Math.round(placed.azimuthDegrees * 100) / 100,
     elevationDegrees: Math.round(placed.elevationDegrees * 100) / 100,
@@ -306,8 +336,8 @@ export function parseConditions(raw: unknown, fallback: Conditions): Conditions 
       ? { kind: 'clock', time: sun.time }
       : sun?.kind === 'stated' && typeof sun.id === 'string' && sun.id in STATED_SUNS
         ? { kind: 'stated', id: sun.id as StatedSunId }
-        : sun?.kind === 'page'
-          ? { kind: 'page' }
+        : sun?.kind === 'page' || sun?.kind === 'now'
+          ? { kind: sun.kind }
           : fallback.sun
   const weather = ENGINE_WEATHER.find((entry) => entry.id === value.weather)?.id ?? fallback.weather
   const number = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
@@ -321,11 +351,15 @@ export function parseConditions(raw: unknown, fallback: Conditions): Conditions 
 
 /** The key a control uses for a sun choice, and back. */
 export function sunKey(sun: ConditionsSun): string {
-  return sun.kind === 'page' ? 'page' : sun.kind === 'clock' ? `clock:${sun.time}` : `stated:${sun.id}`
+  return sun.kind === 'page' || sun.kind === 'now'
+    ? sun.kind
+    : sun.kind === 'clock'
+      ? `clock:${sun.time}`
+      : `stated:${sun.id}`
 }
 export function sunFromKey(key: string): ConditionsSun {
   if (key.startsWith('clock:')) return { kind: 'clock', time: key.slice(6) }
   if (key.startsWith('stated:') && key.slice(7) in STATED_SUNS)
     return { kind: 'stated', id: key.slice(7) as StatedSunId }
-  return { kind: 'page' }
+  return { kind: key === 'now' ? 'now' : 'page' }
 }

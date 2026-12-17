@@ -16,9 +16,9 @@ export const RIDE_OWN_PICTURE = 'PGMaps'
 /** Where this browser keeps the person's choice. */
 export const RIDE_RENDERER_KEY = 'pgmaps-ski-ride-renderer'
 
-/** The ride's own light and weather: its low morning sun, a clear sky, the haze it always had (12 km). */
+/** What a ride opens in: the sun as it stands over the hill now, a clear sky, the haze the ride always had (12 km). */
 export const RIDE_DEFAULT_CONDITIONS: Conditions = {
-  sun: { kind: 'page' },
+  sun: { kind: 'now' },
   weather: 'clear',
   cloudCover: 0,
   visibilityKm: 12,

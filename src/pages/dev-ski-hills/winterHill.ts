@@ -1,6 +1,15 @@
-import { hillPlaces, loadHill, SkiRouter, type Hill, type Place, type SkiRoute, type Vec2 } from '@hart-ski-hill'
+import {
+  hillPlaces,
+  loadHill,
+  SkiRouter,
+  type Hill,
+  type LiftInfo,
+  type Place,
+  type SkiRoute,
+  type Vec2,
+} from '@hart-ski-hill'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
-import type { SkiItem } from './skiHill'
+import type { SkiItem, SkiLift } from './skiHill'
 
 /**
  * Every ride package's files, by address: LiDAR ground and trees, and OpenStreetMap lines, roads and houses. A hill
@@ -40,11 +49,26 @@ const itemWays = (item: SkiItem): number[] =>
       ? [item.lift.way ?? Number(item.id.replace('lift-', ''))]
       : []
 
+/** What the map knows of how a lift runs and where its stations stand, for the ride's lifts. */
+function liftFacts(hill: Hill, { seats, perHour, rideMinutes, stations = {} }: SkiLift): Partial<LiftInfo> {
+  const outline = (ring?: [number, number][]) => ring?.map(([lng, lat]) => hill.projection.toLocal(lng, lat))
+  return {
+    ...(seats ? { seats } : {}),
+    ...(perHour ? { perHour } : {}),
+    ...(rideMinutes ? { rideMinutes } : {}),
+    stations: { bottom: outline(stations.bottom), top: outline(stations.top) },
+  }
+}
+
 export function joinWinterHill(hill: Hill, items: readonly SkiItem[]): WinterHill {
   const byWay = new Map(items.flatMap((item) => itemWays(item).map((way) => [way, item] as const)))
   const features = [...hill.runs, ...hill.lifts]
   // One name for a run, on the list, on the map and in a route.
   for (const feature of features) feature.displayName = byWay.get(feature.osmWayId)?.title ?? feature.displayName
+  for (const lift of hill.lifts) {
+    const item = byWay.get(lift.osmWayId)
+    if (item?.type === 'lift') Object.assign(lift, liftFacts(hill, item.lift))
+  }
   const router = new SkiRouter(hill)
   return {
     hill,

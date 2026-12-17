@@ -21,6 +21,7 @@ describe('choosing the light and weather', () => {
     const selects = view!.root.findAllByType(AppSelect)
     const labels = (i: number) => selects[i].props.options.map((option: { label: string }) => option.label)
     expect(labels(0)).toEqual([
+      'Now',
       'Morning sun, the ride’s own',
       'Morning, 10:30',
       'Midday, 13:00',
@@ -39,6 +40,26 @@ describe('choosing the light and weather', () => {
       view!.update(<ConditionsFields value={{ ...value, weather: 'rain' }} onChange={change} pageLightLabel="Own" />),
     )
     expect(view!.root.findAllByType(StyledSelect)[2].props.disabled).toBe(true)
+    act(() => view!.unmount())
+  })
+
+  it('says what now is at the place, only while now is chosen', () => {
+    const place = { lng: -122.79, lat: 53.98 }
+    const text = (view: ReturnType<typeof create>) => view.root.findAllByType('p').map((p) => p.children.join(''))
+    let view: ReturnType<typeof create>
+    act(() => {
+      view = create(
+        <ConditionsFields
+          value={{ ...value, sun: { kind: 'now' } }}
+          onChange={vi.fn()}
+          pageLightLabel="Own"
+          place={place}
+        />,
+      )
+    })
+    expect(text(view!)[0]).toMatch(/^\d{2}:\d{2} there: /)
+    act(() => view!.update(<ConditionsFields value={value} onChange={vi.fn()} pageLightLabel="Own" place={place} />))
+    expect(text(view!)).toEqual([])
     act(() => view!.unmount())
   })
 })

@@ -63,7 +63,7 @@ describe('other road-view renderers', () => {
     expect(DEFAULT_ENGINE_ENVIRONMENT).toMatchObject(ENVIRONMENT_FALLBACK)
     // The fields only the engine host's conditions set never come from the road view's choice.
     const road = engineEnvironment(DEFAULT_ENGINE_ENVIRONMENT, origin, new Date(0), 'smartimposter')
-    for (const field of ['canopySnow', 'sunColour', 'skyColour', 'exposure', 'nightLight'])
+    for (const field of ['canopySnow', 'sunColour', 'skyColour', 'exposure', 'nightLight', 'stars'])
       expect(field in road).toBe(false)
   })
 

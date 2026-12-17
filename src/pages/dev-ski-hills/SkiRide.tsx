@@ -7,6 +7,7 @@ import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import type { EnginePlan } from '@/lib/engines/chooseEngine'
+import { useNow } from '@/components/ui/light-conditions'
 import type { Conditions } from '@/lib/engines/conditions'
 import { engineRideRenderer, rideConditions, type EngineRideStatus } from './engineRide'
 import type { RideEntry } from './hills'
@@ -164,10 +165,11 @@ export function SkiRide({
     }
   }, [winter, options, engines, forest, place])
 
-  // A change of light and weather reaches the ride as it runs: it carries on where it is.
+  // A change of light and weather reaches the ride as it runs: it carries on where it is. Under "now" the sun moves too.
+  const now = useNow(conditions.sun.kind === 'now')
   useEffect(() => {
-    ride.current?.setConditions(rideConditions(conditions, place, new Date()))
-  }, [conditions, place])
+    ride.current?.setConditions(rideConditions(conditions, place, now))
+  }, [conditions, place, now])
 
   const line = statusLine(status, engines.reason)
   const isNote = status ? status.phase === 'fallback' : engines.reason !== null
@@ -206,12 +208,13 @@ export function SkiRide({
       >
         <div className="space-y-3">{settings}</div>
       </AnchoredPopover>
+      {/* Clear of the ride's own buttons: above the credit on the right, or under the timer (and the lift button) by touch. */}
       {line && (!isNote || noteShown) && (
         <p
           role="status"
           data-testid="ski-ride-renderer"
           data-phase={status?.phase ?? 'own'}
-          className="pointer-events-none absolute bottom-11 left-1/2 z-[5] max-md:bottom-auto max-md:top-[13.5rem] max-w-[min(32rem,calc(100%-2rem))] [@media(max-height:500px)]:max-w-[20rem] -translate-x-1/2 rounded-md bg-background/90 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm"
+          className="pointer-events-none absolute bottom-16 right-3.5 z-[5] max-w-[22rem] [@media(pointer:coarse)]:bottom-auto [@media(pointer:coarse)]:left-1/2 [@media(pointer:coarse)]:right-auto [@media(pointer:coarse)]:top-16 [@media(pointer:coarse)]:w-max [@media(pointer:coarse)]:max-w-[min(20rem,calc(100%-2rem))] [@media(pointer:coarse)]:-translate-x-1/2 [@media(pointer:coarse)_and_(orientation:portrait)]:top-[16.5rem] rounded-md bg-background/90 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm"
         >
           {line}
         </p>

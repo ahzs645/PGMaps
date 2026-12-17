@@ -50,6 +50,8 @@ transform is 16 numbers, column-major, in the package's frame, mapping a mesh's 
 | `light-colour-v1` | `sunColour` and `skyColour` in `pgmaps-environment` |
 | `auto-exposure-v1` | `exposure: 'auto'` in `pgmaps-environment` |
 | `night-light-v1` | `nightLight` in `pgmaps-environment` |
+| `sky-stars-v1` | `stars` in `pgmaps-environment` |
+| `frame-lamps-v1` | the `lamps` of a frame |
 
 A page says which of these it cannot do without. The ride needs `live-frames-v1` and
 `scene-meshes-v1`; without both it draws itself.
@@ -87,6 +89,12 @@ One message for each picture, sent at most once an animation frame:
     /** Absent: the engine works flat ones out from the triangles. */
     normals?: Float32Array
   }>
+  /**
+   * Lamps burning in this frame (a headlamp), at most 4, twelve numbers each: where it is (x, y, z), the way it points
+   * (a unit vector), its linear colour (red, green, blue), its strength, how far it reaches in metres, and half the
+   * angle of its cone in degrees. Its buffer is handed over. A frame without it has none. `frame-lamps-v1`.
+   */
+  lamps?: Float32Array
 }
 ```
 
@@ -105,6 +113,12 @@ One message for each picture, sent at most once an animation frame:
   ground's shape, and shows as a groove the sun lights from the side: a depth of 1 is a scrape about
   6 cm deep, and a later mark over an earlier one deepens it. An engine keeps the marks within at
   least 20 m of the eye and may forget those farther. A new `pgmaps-scene` clears them.
+- A lamp lights what stands in its cone (ground, trees, meshes, and the puffs and falling snow in it), brightest
+  in the middle and fading to nothing at its edge and its reach. Strength 1 lights snow about 10 m off to a
+  readable brightness at night under `exposure: 'auto'`, and is lost in daylight. Lamps are not metered: the
+  picture does not darken because one is lit, and its strength is for the screen, not beside the moon's. Shadows from
+  a lamp are the engine's choice. (SmartImposter's casts none, levels off near the lamp, and comes in as the sun
+  goes from +1° to −6°.)
 - `near` is a wish: an engine may draw from a nearer plane than asked, never a farther one
   (SmartImposter draws from 0.1 m and honours only a nearer `near`).
 
@@ -154,7 +168,8 @@ page sends its meshes again after every scene. Meshes and frames that come befor
   the eye.
 - Lines are sent as thin solids; there is no line primitive.
 - The ride sends a few hundred thousand vertices at most: houses, lifts, marker poles, rails, the
-  shaped snow of jumps, the route, and the rider in about forty moving parts.
+  shaped snow of jumps, the route, the rider in about forty moving parts, and the nearest lift chairs,
+  cabins and bars, one moving part each.
 
 ## `snowRuns` in a scene package, `snow-runs-v1`
 
@@ -218,6 +233,14 @@ exposure?: 'auto'
  * it can be made out, as by an eye used to the dark. `night-light-v1`. Absent: night as before, lit by the sky alone.
  */
 nightLight?: { elevationDegrees: number; azimuthDegrees: number; strength: number }
+/**
+ * The stars over the place, at most 2048, five numbers each: the way to it in the package's frame (a unit vector:
+ * east, north, up), its brightness 0 to 1 (already eased for a screen: each magnitude fainter is 1.9 times less, not
+ * 2.5), and its warmth, 0 blue-white to 1 orange. They come out as the sky darkens (none above a sun at about −4°, all by −12°), are hidden by
+ * `cloudCover` and by what stands before them, and sit still in the sky as the camera turns. `sky-stars-v1`.
+ * Absent: a sky without them.
+ */
+stars?: Float32Array
 ```
 
 An environment without them draws exactly as before they existed.
@@ -251,7 +274,7 @@ A page makes three calls, after reading the catalogue once:
    page's picture (or `createEngineSession(channel, …)` over a channel `EngineSurface` opened), then
    `setEnvironment`, `setScene(buildLiveScene(…))` and `setMeshes(…)`, in any order: the session
    holds them until the hello and sends them in the order the engine needs.
-3. **Drive**: `frame({ camera, near, transforms, points, marks, clearMarks, shapes })` once an
+3. **Drive**: `frame({ camera, near, transforms, points, marks, clearMarks, shapes, lamps })` once an
    animation frame (or `setCamera` for a still view someone else moves). It returns false when the
    engine is behind; the page simply draws on. Each field goes only to an engine that lists its
    capability. Marks given to a frame that does not go are held and go, in order, with the next one,
@@ -263,8 +286,8 @@ gives `answerWaitMs` so that an engine which has drawn and then stops answering 
 without a word) ends the session too.
 
 **Light and weather.** A page keeps its choice as one plain value, `Conditions`
-(`src/lib/engines/conditions.ts`): when (the page's own light, a time on the place's clock, or a
-stated sun such as dusk or night), the weather, the cloud in clear weather and the visibility, with
+(`src/lib/engines/conditions.ts`): when (now, with the real sun over the place at that instant, the
+page's own light, a time on the place's clock, or a stated sun such as dusk or night), the weather, the cloud in clear weather and the visibility, with
 the road view's own steps and wording. `resolveLight` turns it into the sun's place, the colours of
 the sun's and the sky's light, and the moon (`nightLight`, from `moonFor`: a stated moon, the same
 every night, opposite the sun and climbing as the sun sinks, strength 0.85), and
@@ -273,7 +296,13 @@ every night, opposite the sun and climbing as the sun sinks, strength 0.85), and
 The moon's strength goes undimmed: the engine dims it by `cloudCover`, as the page's own picture does
 for itself. The page's own picture is lit from the same numbers, so both pictures show one light.
 `ConditionsFields` (`src/components/ui/light-conditions.tsx`) is the shared control, kept in this
-browser with `useStoredConditions`.
+browser with `useStoredConditions`; given the page's `place` it says what _Now_ is there. A page showing
+_Now_ takes the moment from `useNow` and resolves the light again as it changes, once a minute.
+
+**Distant forest.** A page lists the trees it knows one by one and may give `buildLiveScene` the `woods` past them:
+the share of ground under crowns and the stand there, at any point, written on the far ground as the road view's
+`canopy` and `stand`. The engine grows its own trees to it, only outside the near ground. The page gives 0 wherever
+its own trees stand, or the two are drawn on top of each other.
 
 A place bigger than one engine grid is drawn a window at a time: `needsNewWindow` says when what the page follows has
 left the window's safe middle, `windowCentre` where the next one goes, and the page sends a new scene

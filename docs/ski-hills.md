@@ -181,26 +181,35 @@ hill needs its own package (the project's README).
 The ride is drawn by an engine first and by its own picture second (`docs/engine-live-scenes.md`). _Ride
 drawn by_ chooses: automatically (SmartImposter, then PGMaps), SmartImposter, or PGMaps; changing it starts
 the ride again. _Light_, _Weather_, _Clouds_ and _Visibility_ choose the light and weather and change the
-picture as the rider goes, without starting anything again. Both are in the sidebar and, during the ride,
+picture as the rider goes, without starting anything again. A ride opens in _Now_: the real sun over that hill at
+that minute, from the hill's coordinates and the instant (`src/lib/geo/solarPosition.ts`), moving as the ride goes
+on (worked out again every minute); the line under the choices says the hill's clock and where the sun is. After
+dark that is the moonlit night below. The sky is clear unless a weather is chosen: it is not the hill's weather
+now. The sun sets behind the hill's own ground in the ride's own picture only: the engine has no shadow of the
+ground on itself. Both are in the sidebar and, during the ride,
 behind the sliders button under the minimap; both are kept in this browser.
 
 - **SmartImposter** (`engineRide.ts` over the shared engine host): the hill as a scene package
   (`rideScene.ts`: the hill's own ground near and the land round it beyond, the trees clear of the
   runs at the height and crown the survey found, species drawn by size for the hill's forest, the groomed
   snow), the game's houses, lifts, poles, rails, jumps and route as meshes, and each frame the camera,
-  the rider's forty-odd parts, the wingsuit's cloth as it changes shape, the snow thrown up, and the
-  marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
+  the rider's parts, the clothes and the wingsuit's cloth as they change shape, the snow in the air (mist,
+  grains and crystals, as points: the game's `snowThrown.ts`), and the marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
   lean). A clip (`Y`) records the engine's picture. If it stops answering for 5 s, or reports a failure,
   the ride's own picture takes over where the rider is.
 - **A window at a time.** Hart fits one window, as it always has. A larger hill's window is its own ground for
-  800 m each way of a centre (`RIDE_WINDOW_HALF_M`), with only that square's trees and its groomed snow every
-  2 m. Once the rider is part-way to the edge the next window, ahead along the rider's way, is made a step at a
+  800 m each way of a centre (`RIDE_WINDOW_HALF_M`), with its groomed snow every 2 m. Once the rider is part-way to the edge the next window, ahead along the rider's way, is made a step at a
   time (3 ms a frame), and it is sent when the rider leaves the safe middle (half-way to the edge). Measured
   down Pitch Black under SmartImposter (17 December 2026, this Mac): eight changes made ready ahead, each in
   140 to 230 ms over 9 to 14 frames; sending one took 17 to 44 ms on the page, the engine drew the new scene
   250 to 290 ms later, and the old one stayed on screen until then, with no blank frame seen; the page held
   16.7 ms at the median and 95th percentile, worst 33 ms. The first window, at the ride's start, is made at
   once.
+- **The forest to the horizon, in three rings.** Every surveyed tree stands in the window's fine ground. Past it
+  one in four of the hill's own trees stands for the rest with a wider crown (`windowTrees`), so far slopes are
+  wooded and the runs cut through them stay open. Past the square the trees were surveyed in, the engine grows its
+  own distant forest to the tree cover the package measured there (`distantWoods`, from `surroundings.bin`), and
+  none where the survey had no LiDAR, so a slope beyond it can look barer than it is.
 - **PGMaps**: the ride's own three.js picture in `vendor/hart-ski-hill`. It draws every choice too: the
   sun where the light puts it (its long shadows baked again for each sun), its colour and the sky's,
   dusk and night dark, overcast soft and without hard shadows, falling snow or rain round the eye, and
@@ -214,12 +223,20 @@ behind the sliders button under the minimap; both are kept in this browser.
 - **One light for both.** The choice is worked out once (`resolveLight`, `src/lib/engines/conditions.ts`)
   and handed to the picture drawing: the ride's own takes the sun's place and colours as they are; the
   engine is sent them in `pgmaps-environment`, with snow on its trees and the moon (`nightLight`).
+- **By night.** The ride hands a renderer the headlamp with each view (`RideViewpoint.lamp`) and the stars with
+  the light (`RideConditions.stars`, worked out from where the drawn sun stands, so a stated night has that
+  day's midnight sky). `engineRide.ts` turns both into the engine's frame (`frame-lamps-v1`, `sky-stars-v1`).
+- **Replay and photographs** are the game's (its README) and drive either picture through the same views: the lens
+  of a view (`fovDegrees`) goes to the engine each frame, which follows it at no extra cost since December 2026.
+  Best times stay in the browser (`hart-ski-times:<hill>`), apart for skis and board.
+- **Far trees.** Past a window's fine ground one tree in `RIDE_FAR_TREES_EVERY` (4) is sent, its crown wider to
+  cover for the rest. On 17 December 2026 at 1920 × 1080 the wooded views of Revelstoke took 11 to 14 ms a frame so;
+  one in two took 13 to 24 ms and looked the same, all of them 53 to 88 ms.
 - **What still differs, looked at side by side (16 December 2026).** The engine's sky is its own: a blue
   dome where the ride's is pink and gold under its morning sun, and a blue rather than violet dusk. Its
   crowns carry only a light frost of snow where the ride's own trees are white on every tier. Its trees
-  are its own detailed species, the ride's its own stylised ones. By night the engine is darker (its
-  moonlit snow about half as bright) and its sky a grey-blue with no moon drawn in it; under a cloudy
-  night it lights the rider warmer and brighter than the snow round them.
+  are its own detailed species, the ride's its own stylised ones. By night both have the
+  same navy sky, stars and headlamp; the engine's moon is not drawn in it, and its lamp casts no shadow.
 - **The fallback.** SmartImposter is not tried without WebGPU or on a phone or tablet. If it is not built,
   does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
   own picture takes over where the rider is, and a line over the ride (and under the choice in the
@@ -238,7 +255,10 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
 - **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
   species another renderer draws its trees as (`RIDE_FORESTS` in `rideScene.ts`: `SBS` at Hart, `ICH` at
   Revelstoke). The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
-  way (`way` on each lift in the hill file).
+  way (`way` on each lift in the hill file). The same join gives the ride how each lift runs, which
+  the package does not hold: `seats`, `perHour`, `rideMinutes` and `stations` (the outline at each end), read
+  from OpenStreetMap by `build_hills.py`. Where OpenStreetMap gives two ride times, the script takes the one
+  with a plausible rope speed.
 - **The scripts** are the game's, and everything about one hill is in its config,
   `scripts/hills/<package>.json` there (its README, _Building a hill package_): names, region, the
   OpenStreetMap boundary way and box, the UTM zone, the DEM's tiles and box, the grid's spacing and margin,
@@ -249,6 +269,20 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
   height, not surveyed. Revelstoke's ground is HRDEM's (LiDARBC covers only two thirds of it), averaged to
   4 m. What a hill larger still would need is in that README's _A large hill_. After a package is built or
   rebuilt, run `build_forest.py <hill> --trees-only` here (_Trees_).
+
+## Known rough edges
+
+Left as they are on 17 December 2026. The first two are the game's (its README lists them too), the next two
+SmartImposter's.
+
+- Lift stations, huts, name boards and run signs are not lit at night, in either picture.
+- The skis poke through a gondola cabin for a moment as the rider steps in.
+- Distant lift ropes look slightly broken up under SmartImposter, which draws a thin line only where a pixel
+  falls on it, and its headlamp casts no shadows.
+- On a busy machine SmartImposter can still drop to about 30 frames a second. Each frame then takes about 20 ms,
+  about 8 of them on the processor, sorting the trees; moving that work to the graphics card is the next step.
+  On a quiet machine a ride down Revelstoke held 60.
+- The phone layouts were checked on a simulated phone, upright and sideways, never on a real one.
 
 ## The reference
 

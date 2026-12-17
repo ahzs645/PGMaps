@@ -69,6 +69,10 @@ STEP_M = 25  # a run is sampled at least this often
 STEEP_WINDOW_M = 100  # "steepest 100 m"
 PART_GAP_M = 80  # parts of one run whose ends are this near are drawn as joined
 LIFT_TOP_REACH_M = 250  # a run starting this near a lift's top is one the lift serves
+STATION_REACH_M = 8  # a station building holds a lift's end, or stands this near it
+# m/s: a fixed chair runs at 2.3 to 2.6, a detachable chair or a gondola at 4.5 to 6, and a belt at a walk.
+ROPE_SPEEDS = (1.5, 6.5)
+BELT_SPEEDS = (0.4, 1.3)
 
 
 def get(url, data=None, tries=5):
@@ -208,17 +212,42 @@ def whole(value):
     return math.floor(value + 0.5)
 
 
+def inside(x, y, ring):
+    odd = False
+    for (ax, ay, *_), (bx, by, *_) in zip(ring, ring[1:] + ring[:1]):
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+            odd = not odd
+    return odd
+
+
 def mostly_inside(points, ring):
     """Whether at least half of a line's points lie inside the boundary."""
+    return 2 * sum(inside(x, y, ring) for x, y in points) >= len(points)
 
-    def inside(x, y):
-        odd = False
-        for (ax, ay, *_), (bx, by, *_) in zip(ring, ring[1:] + ring[:1]):
-            if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
-                odd = not odd
-        return odd
 
-    return 2 * sum(inside(x, y) for x, y in points) >= len(points)
+def ride_minutes(tags, line):
+    """Minutes from the bottom to the top. Where `aerialway:duration` and `duration` disagree, the first that gives
+    a speed such a lift runs at is taken: both gondola sections say 7m30s, which is 2.2 m/s on the lower one."""
+    slowest, fastest = BELT_SPEEDS if tags["aerialway"] == "magic_carpet" else ROPE_SPEEDS
+    slope = sum(math.hypot(metres(a, b), b[2] - a[2]) for a, b in zip(line, line[1:]))
+    for text in (tags.get("aerialway:duration", ""), tags.get("duration", "")):
+        parts = re.fullmatch(r"(?:(\d+(?:\.\d+)?)m?)?(?:(\d+)s)?", text)
+        minutes = float(parts[1] or 0) + float(parts[2] or 0) / 60 if parts else 0
+        if minutes and slowest <= slope / minutes / 60 <= fastest:
+            return round(minutes, 2)
+    return None
+
+
+def stations_at(line, outlines):
+    """The outline of the station building at each end of a lift, where one is mapped."""
+    found = {}
+    for end, (x, y, _) in (("bottom", line[0]), ("top", line[-1])):
+        for ring in outlines:
+            near = min(metres((x, y), (ax + (bx - ax) * i / 20, ay + (by - ay) * i / 20))
+                       for (ax, ay), (bx, by) in zip(ring, ring[1:]) for i in range(21))
+            if inside(x, y, ring) or near <= STATION_REACH_M:
+                found[end] = [[round(a, 6), round(b, 6)] for a, b in ring]
+    return found
 
 
 def rings_of(members, role):
@@ -267,6 +296,11 @@ def build(hill_id, refresh):
     source = overpass(hill_id, refresh)
     terrain = Terrain()
     boundary, groups, areas, lifts = None, {}, [], []
+    stations = [
+        [(p["lon"], p["lat"]) for p in way["geometry"]]
+        for way in source["elements"]
+        if way.get("tags", {}).get("aerialway") == "station" and len(way.get("geometry") or []) > 3
+    ]
 
     for way in sorted(source["elements"], key=lambda e: e["id"]):
         tags = way.get("tags", {})
@@ -291,13 +325,18 @@ def build(hill_id, refresh):
             groups.setdefault(key, []).append((way, name, kind, points))
         elif tags.get("aerialway") in LIFT_KINDS:
             line = downhill(sampled(points, terrain))[::-1]
+            kind = LIFT_KINDS[tags["aerialway"]]
             lifts.append(
                 {
                     "id": f"lift-{slug(name)}" if name else f"lift-{way['id']}",
                     "way": way["id"],
                     "name": name,
-                    "kind": LIFT_KINDS[tags["aerialway"]],
+                    "kind": kind,
                     "seats": int(tags["aerialway:occupancy"]) if tags.get("aerialway:occupancy", "").isdigit() else None,
+                    # What the ride's lifts are built and run from; a carpet has no rope and no station.
+                    "perHour": int(tags["aerialway:capacity"]) if tags.get("aerialway:capacity", "").isdigit() else None,
+                    "rideMinutes": ride_minutes(tags, line),
+                    "stations": stations_at(line, stations) if kind in ("chair", "gondola") else {},
                     "line": line,
                     "lengthM": whole(length(line)),
                     "topM": whole(line[-1][2]),

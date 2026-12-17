@@ -226,6 +226,11 @@ function SkiHillMap({
   const [renderer, setRenderer] = useStoredEnginePreference(RIDE_RENDERER_KEY, RIDE_ENGINES)
   const [rideFellBack, setRideFellBack] = useState<string | null>(null)
   const [conditions, setConditions] = useStoredConditions(RIDE_CONDITIONS_KEY, RIDE_DEFAULT_CONDITIONS)
+  // Where the hill is, for its clock and its sun.
+  const hillPlace = useMemo(() => {
+    const mean = (axis: 0 | 1) => hill.boundary.reduce((sum, point) => sum + point[axis], 0) / hill.boundary.length
+    return { lng: mean(0), lat: mean(1) }
+  }, [hill])
   const enginePlan = useMemo(
     () =>
       chooseEngine({
@@ -253,7 +258,7 @@ function SkiHillMap({
         }}
         note={rideFellBack ?? enginePlan.reason}
       />
-      <ConditionsFields value={conditions} onChange={setConditions} pageLightLabel={RIDE_OWN_LIGHT} />
+      <ConditionsFields value={conditions} onChange={setConditions} pageLightLabel={RIDE_OWN_LIGHT} place={hillPlace} />
     </>
   ) : null
 
