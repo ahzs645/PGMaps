@@ -8,6 +8,7 @@ import {
   LIGHT_COLOUR,
   LIVE_FRAMES,
   MESH_SHAPES,
+  NIGHT_LIGHT,
   RENDER_OPTIONS,
   SCENE_MESHES,
   SNOW_RUNS,
@@ -460,5 +461,23 @@ describe('marks, shapes and light for a live scene', () => {
     both.engine.say({ type: 'pgmaps-engine-hello', accepts: [...NEEDS, CANOPY_SNOW, LIGHT_COLOUR, AUTO_EXPOSURE] })
     both.session.setEnvironment(light)
     expect(both.engine.posted[both.engine.posted.length - 1].data).toEqual(light)
+  })
+})
+
+describe('the moon for a live scene', () => {
+  it('goes only to an engine that lists night-light-v1', () => {
+    const moon = { elevationDegrees: 44, azimuthDegrees: 180, strength: 0.85 }
+    const light = { type: 'pgmaps-environment', weather: 'clear', nightLight: moon } as never
+    const old = open()
+    old.session.setEnvironment(light)
+    old.engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    expect(old.engine.posted.find((p) => p.data.type === 'pgmaps-environment')!.data).toEqual({
+      type: 'pgmaps-environment',
+      weather: 'clear',
+    })
+    const lit = open()
+    lit.engine.say({ type: 'pgmaps-engine-hello', accepts: [...NEEDS, NIGHT_LIGHT] })
+    lit.session.setEnvironment(light)
+    expect(lit.engine.posted[lit.engine.posted.length - 1].data).toEqual(light)
   })
 })

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { SceneCamera } from '../../../../src/pages/dev-forestry/sceneCamera'
+import type { SceneCamera } from '../../../../src/lib/engines/sceneCamera'
 import { loadImage, createCanvas } from '@napi-rs/canvas'
 
 /**

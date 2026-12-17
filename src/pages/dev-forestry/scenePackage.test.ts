@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { forestBands, forestPatches, growForestPatch } from './forestPatches'
-import {
-  SCENE_TREE_FIELDS,
-  buildScenePackage,
-  packageHeightAt,
-  parseScenePackage,
-  type ScenePackageInput,
-} from './scenePackage'
+import { SCENE_TREE_FIELDS, packageHeightAt, parseScenePackage } from '@/lib/engines/scenePackage'
+import { buildScenePackage, type ScenePackageInput } from './scenePackage'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { metersPerDegree } from './visibility'
 import { DEFAULT_ENGINE_ENVIRONMENT, engineEnvironment } from './externalRenderers'

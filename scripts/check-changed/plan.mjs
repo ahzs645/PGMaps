@@ -62,6 +62,9 @@ const FORMAT_RULES = [
 ]
 // What vitest's `include` (vitest.config.ts) and its module graph start from.
 const VITEST_ROOTS = ['src/', 'packages/geo-toolkit/src/', 'packages/legal-rules/', 'packages/map-apps/']
+// Script folders whose `.test.mjs` files vitest runs (vitest.config.ts `include`), so `node --test` must not:
+// they import vitest and stop at their first `describe` under node's own runner.
+const VITEST_SCRIPT_ROOTS = ['scripts/eslint-plugin-pgmaps/']
 const VITEST_INPUTS = /\.(ts|tsx|js|jsx|mjs|json|css)$/
 
 // Whether the core type check (scripts/core-typecheck) may be affected. Which files it reaches is
@@ -132,7 +135,9 @@ export function planChecks(changed, context) {
   } else
     skipped.push({ name: 'road-design:check-boundary', why: 'nothing changed in the road designer or its shared code' })
 
-  const related = files.filter((file) => under(file, VITEST_ROOTS) && VITEST_INPUTS.test(file))
+  const related = files.filter(
+    (file) => under(file, [...VITEST_ROOTS, ...VITEST_SCRIPT_ROOTS]) && VITEST_INPUTS.test(file),
+  )
   const extra = new Map(SOURCE_SCANS.map((scan) => [scan.test, `scans the source: ${scan.why}`]))
   for (const rule of READ_BY_PATH) {
     if (files.some((file) => under(file, rule.match))) extra.set(rule.test, rule.why)
@@ -147,6 +152,7 @@ export function planChecks(changed, context) {
   })
 
   const nodeTests = context.nodeTests.filter((test) => {
+    if (under(test, VITEST_SCRIPT_ROOTS)) return false
     const subject = test.replace(/\.test\.mjs$/, '.mjs')
     return files.includes(test) || files.includes(subject)
   })

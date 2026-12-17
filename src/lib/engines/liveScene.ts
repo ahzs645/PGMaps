@@ -2,7 +2,7 @@
  * A live scene for a road-view engine (`docs/engine-live-scenes.md`): the scene package a page hands an engine before it
  * drives it frame by frame, and the frame helpers every such page needs.
  *
- * - **The package** (`buildLiveScene`) is the road view's `ScenePackage`, made from plain inputs: an origin, a ground
+ * - **The package** (`buildLiveScene`) is a `ScenePackage` (`scenePackage.ts`), the road view's too, made from plain inputs: an origin, a ground
  *   height over the package's frame, a list of trees, optionally `snowRuns`, a start camera and notes. It carries no
  *   crown closure, cover or stand grid, so an engine grows no trees of its own: only the trees listed stand.
  * - **The window** (`WindowShape`): the ground is one square near grid about the origin and an optional coarser far
@@ -16,17 +16,11 @@
  * Nothing here knows what the page shows. DOM-free and network-free.
  */
 
-import { isBroadleaf, SPECIES_CROWN_RATIO, type PackageSpeciesId } from '@/pages/dev-forestry/forest'
-import type { EngineEnvironment } from '@/pages/dev-forestry/externalRenderers'
-import { TREE_SPECIES_DRAWING } from '@/pages/dev-forestry/impostor'
-import type { SceneCamera } from '@/pages/dev-forestry/sceneCamera'
-import { SCENE_TREE_FIELDS } from '@/pages/dev-forestry/sceneComponents'
-import {
-  SCENE_DEBRIS_FIELDS,
-  SCENE_PACKAGE_FORMAT,
-  SCENE_PACKAGE_VERSION,
-  type ScenePackage,
-} from '@/pages/dev-forestry/scenePackage'
+import type { EngineEnvironment } from './environment'
+import { packageSpeciesRecord, type PackageSpeciesId } from './packageSpecies'
+import type { SceneCamera } from './sceneCamera'
+import { SCENE_TREE_FIELDS } from './sceneComponents'
+import { SCENE_DEBRIS_FIELDS, SCENE_PACKAGE_FORMAT, SCENE_PACKAGE_VERSION, type ScenePackage } from './scenePackage'
 
 /** Posts a side the engines take for the whole ground, near and far together (SmartImposter's limit). */
 export const ENGINE_GRID_POSTS = 2049
@@ -211,17 +205,7 @@ export function buildLiveScene(input: LiveSceneInput): LiveScenePackage {
     terrain: groundGrid(near, input.groundAt),
     ...(far ? { farTerrain: groundGrid(far, input.groundAt) } : {}),
     trees: { fields: SCENE_TREE_FIELDS, species, count: data.length / SCENE_TREE_FIELDS.length, data },
-    species: Object.fromEntries(
-      species.map((id) => [
-        id,
-        {
-          label: TREE_SPECIES_DRAWING[id].label,
-          crownRatio: SPECIES_CROWN_RATIO[id],
-          crownBase: TREE_SPECIES_DRAWING[id].crownBase,
-          broadleaf: isBroadleaf(id),
-        },
-      ]),
-    ),
+    species: packageSpeciesRecord(species),
     openings: [],
     debris: { fields: SCENE_DEBRIS_FIELDS, count: 0, data: [] },
     roadScars: [],

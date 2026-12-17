@@ -18,7 +18,7 @@
  */
 
 import type { PackageSpeciesId } from '@/pages/dev-forestry/forest'
-import type { SceneCamera } from '@/pages/dev-forestry/sceneCamera'
+import type { SceneCamera } from '@/lib/engines/sceneCamera'
 import {
   cameraFromEyeTarget,
   toPackage,

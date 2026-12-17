@@ -5,10 +5,19 @@
 # ///
 """Build the forest /dev/ski-hills draws: tree cover over the hill, and single trees to stand on it.
 
-    uv run scripts/ski-hills/build_forest.py [hill ...]
+    uv run scripts/ski-hills/build_forest.py [hill ...] [--trees-only]
 
-Run it after build_hills.py. The canopy is the 1 m surface less the 1 m ground of Natural Resources
-Canada's HRDEM mosaic (Open Government Licence - Canada), read over HTTP and never downloaded whole.
+Run it after build_hills.py, and for a hill with a ride package after that package is rebuilt
+(--trees-only then reads nothing over the network but the terrain tiles not yet kept). The canopy is
+the 1 m surface less the 1 m ground of Natural Resources Canada's HRDEM mosaic (Open Government
+Licence - Canada), read over HTTP and never downloaded whole.
+
+The single trees are found once, by the ride's detector (vendor/hart-ski-hill/scripts/treetops.py),
+so the map and the ride agree about where a hill's trees are. A hill with a ride package (one under
+vendor/hart-ski-hill/public/hills whose centre is inside the hill's boundary: the package `ride`
+names in hills.ts) takes that package's trees.bin as it is; any other hill has its trees found by
+the same detector here. Either way the map then leaves out the trees on its
+lifts, ungladed runs and buildings, as the ride clears its own when it starts.
 Tree feet are sampled from the Mapterhorn tiles the page draws, so a tree stands on the ground under it.
 
 Writes to src/pages/dev-ski-hills/data:
@@ -32,20 +41,24 @@ from rasterio.enums import Resampling
 from rasterio.features import rasterize
 from rasterio.transform import from_bounds as transform_from_bounds
 from rasterio.vrt import WarpedVRT
+from rasterio.warp import transform as warp_transform
 from rasterio.windows import from_bounds
 from scipy import ndimage
 
-from build_hills import CACHE, HILLS, OUT, OVERPASS, Terrain, get
+from build_hills import CACHE, HILLS, OUT, OVERPASS, ROOT, Terrain, get
 
-HRDEM = "/vsicurl/https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_4-mosaic-1m-{}.tif"
+GAME = ROOT / "vendor" / "hart-ski-hill"
+sys.path.insert(0, str(GAME / "scripts"))
+from treetops import HRDEM, package_trees, trees_in  # noqa: E402
+
 # How far past the boundary, in metres: the cover, which fades out there, and the single trees.
-# `cell` is what trees are found in: 1 m where every tree is kept, 2 m where most are thinned out.
+# `cell` is what trees are found in, and the map's own filters drawn in: 1 m where every tree is
+# kept, 2 m where most are thinned out.
 FOREST = {
     "revelstoke": {"cover_margin": 3000, "cover_cell": 9, "tree_margin": 900, "cell": 2},
     "hart": {"cover_margin": 2000, "cover_cell": 5, "tree_margin": 900, "cell": 1},
 }
 MOST_TREES = 48_000
-MIN_TREE_M = 3.0
 OUTSIDE_SHARE = 0.3  # of the trees at the margin's outer edge, against those inside the boundary
 CLEAR_OF_LIFT_M, CLEAR_OF_RUN_M = 7, 6
 RADIUS = 6378137.0
@@ -80,7 +93,41 @@ def buildings_of(hill_id, box):
     return [[(to_x(p["lon"]), to_y(p["lat"])) for p in way["geometry"]] for way in ways if len(way.get("geometry") or []) > 3]
 
 
-def build(hill_id):
+def ride_package(boundary):
+    """The ride package whose hill.json centre lies inside this boundary (longitude, latitude), if any."""
+    found = []
+    for meta in sorted((GAME / "public" / "hills").glob("*/hill.json")):
+        centre = json.loads(meta.read_text())["center"]
+        x, y, inside = centre["lon"], centre["lat"], False
+        for (x0, y0, *_), (x1, y1, *_) in zip(boundary, boundary[1:] + boundary[:1]):
+            if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+                inside = not inside
+        if inside:
+            found.append(meta.parent)
+    if len(found) > 1:
+        raise SystemExit(f"More than one ride package lies in this hill: {found}")
+    return found[0] if found else None
+
+
+def found_trees(how, near, folder):
+    """Every tree in the box `near` (Web Mercator): x, y, height and crown."""
+    if folder is None:
+        x, y, heights, crowns, missing = trees_in("EPSG:3857", *near, cell=how["cell"])
+        print(f"  {missing:.2%} of the tree area without LiDAR")
+        return x, y, heights, crowns
+    crs, square, east, north, heights, crowns = package_trees(folder)
+    ex, ny = warp_transform("EPSG:3857", crs, [near[0], near[2], near[2], near[0]], [near[3], near[3], near[1], near[1]])
+    if min(ex) < square[0] or max(ex) > square[2] or min(ny) < square[1] or max(ny) > square[3]:
+        raise SystemExit(
+            f"The trees of {folder} do not reach as far as the map's; widen trees.spanM in its config or narrow tree_margin"
+        )
+    x, y = (np.asarray(v) for v in warp_transform(crs, "EPSG:3857", east, north))
+    inside = (x >= near[0]) & (x < near[2]) & (y > near[1]) & (y <= near[3])
+    print(f"  the trees of the ride package {folder.name}")
+    return x[inside], y[inside], heights[inside], crowns[inside]
+
+
+def build(hill_id, trees_only=False):
     hill = json.loads((OUT / f"{hill_id}.json").read_text())
     how = FOREST[hill_id]
     ring = [(to_x(p[0]), to_y(p[1])) for p in hill["boundary"]]
@@ -93,31 +140,25 @@ def build(hill_id):
 
     print(hill_id)
     box = box_past(how["cover_margin"])
-    size = how["cover_cell"] * stretch
-    shape = (round((box[3] - box[1]) / size), round((box[2] - box[0]) / size))
-    # Measured three times finer than it is drawn: a cell is part trees, part gap.
-    fine = canopy_in(box, (shape[0] * 3, shape[1] * 3))
-    cover = (fine > 2.5).reshape(shape[0], 3, shape[1], 3).mean(axis=(1, 3))
-    path = OUT / f"{hill_id}-cover.webp"
-    Image.fromarray(np.round(cover * 255).astype("u1")).save(path, quality=72, method=6)
-    print(f"  cover {cover.mean():.0%}, {path.stat().st_size / 1024:.0f} kB")
+    if not trees_only:
+        size = how["cover_cell"] * stretch
+        shape = (round((box[3] - box[1]) / size), round((box[2] - box[0]) / size))
+        # Measured three times finer than it is drawn: a cell is part trees, part gap.
+        fine = canopy_in(box, (shape[0] * 3, shape[1] * 3))
+        cover = (fine > 2.5).reshape(shape[0], 3, shape[1], 3).mean(axis=(1, 3))
+        path = OUT / f"{hill_id}-cover.webp"
+        Image.fromarray(np.round(cover * 255).astype("u1")).save(path, quality=72, method=6)
+        print(f"  cover {cover.mean():.0%}, {path.stat().st_size / 1024:.0f} kB")
 
     near = box_past(how["tree_margin"])
     cell = how["cell"] * stretch
     shape = (round((near[3] - near[1]) / cell), round((near[2] - near[0]) / cell))
     grid = transform_from_bounds(*near, shape[1], shape[0])
-    canopy = canopy_in(near, shape)
-    smooth = ndimage.gaussian_filter(canopy, 0.8 / how["cell"])
-    tops = np.zeros(shape, bool)
-    for low, high, radius in ((MIN_TREE_M, 8, 1), (8, 16, 2), (16, 99, 3)):
-        r = max(1, round(radius / how["cell"]))
-        yy, xx = np.ogrid[-r : r + 1, -r : r + 1]
-        highest = ndimage.maximum_filter(smooth, footprint=xx * xx + yy * yy <= r * r + 1)
-        tops |= (smooth == highest) & (canopy >= low) & (canopy < high)
-    # A roof is flat; a crown is not.
-    mean = ndimage.uniform_filter(canopy, 5)
-    rough = np.sqrt(np.maximum(0, ndimage.uniform_filter(canopy**2, 5) - mean**2))
-    tops &= ~((rough < 0.6) & (canopy < 12))
+    tx, ty, heights, crowns = found_trees(how, near, ride_package(hill["boundary"]))
+    # The map's own filters are drawn on a grid of `cell`; each tree is looked up in its cell.
+    cols, rows = (np.floor(v).astype(int) for v in ~grid * (tx, ty))
+    rows, cols = np.clip(rows, 0, shape[0] - 1), np.clip(cols, 0, shape[1] - 1)
+    keep = np.ones(len(tx), bool)
 
     def mask(shapes):
         return rasterize(shapes, shape, transform=grid, all_touched=True).astype(bool) if shapes else np.zeros(shape, bool)
@@ -125,23 +166,25 @@ def build(hill_id):
     line = lambda points: {"type": "LineString", "coordinates": [(to_x(p[0]), to_y(p[1])) for p in points]}
     outline = lambda points: {"type": "Polygon", "coordinates": [points]}
     grown = lambda shapes, by: ndimage.distance_transform_edt(~mask(shapes)) * how["cell"] < by if shapes else mask([])
-    tops &= ~grown([outline(b) for b in buildings_of(hill_id, near)], 2.5)
+    found = len(tx)
+    keep &= ~grown([outline(b) for b in buildings_of(hill_id, near)], 2.5)[rows, cols]
     # Cables and chairs read as trees, and a mapped line can stray a few metres off its cut.
-    tops &= ~grown([line(lift["line"]) for lift in hill["lifts"]], CLEAR_OF_LIFT_M)
-    tops &= ~grown([line(p["line"]) for r in hill["runs"] if not r["gladed"] for p in r["parts"]], CLEAR_OF_RUN_M)
+    keep &= ~grown([line(lift["line"]) for lift in hill["lifts"]], CLEAR_OF_LIFT_M)[rows, cols]
+    keep &= ~grown([line(p["line"]) for r in hill["runs"] if not r["gladed"] for p in r["parts"]], CLEAR_OF_RUN_M)[
+        rows, cols
+    ]
+    tx, ty, heights, crowns, rows, cols = tx[keep], ty[keep], heights[keep], crowns[keep], rows[keep], cols[keep]
 
-    rows, cols = np.nonzero(tops)
-    heights = canopy[rows, cols]
     away = ndimage.distance_transform_edt(~mask([outline(ring)]))[rows, cols] * how["cell"]
     share = 1 - (1 - OUTSIDE_SHARE) * np.clip(away / how["tree_margin"], 0, 1)
-    if len(rows) <= MOST_TREES:
+    if len(tx) <= MOST_TREES:
         share[:] = 1
     rng = np.random.default_rng(1)
     # Weighted draw without replacement; its order is the file's.
-    order = np.argsort(rng.exponential(size=len(rows)) / share)[:MOST_TREES]
-    found = len(rows)
-    rows, cols, heights = rows[order], cols[order], heights[order]
-    x, y = (cols + 0.5) / shape[1], (rows + 0.5) / shape[0]
+    order = np.argsort(rng.exponential(size=len(tx)) / share)[:MOST_TREES]
+    kept = len(tx)
+    tx, ty, heights, crowns = tx[order], ty[order], heights[order], crowns[order]
+    x, y = (tx - near[0]) / (near[2] - near[0]), (near[3] - ty) / (near[3] - near[1])
     terrain = Terrain()
     feet = [
         terrain.height(to_lng(near[0] + u * (near[2] - near[0])), to_lat(near[3] - v * (near[3] - near[1])))
@@ -151,16 +194,20 @@ def build(hill_id):
     trees["x"], trees["y"] = np.round(x * 65535), np.round(y * 65535)
     trees["foot"] = np.round(np.array(feet) * 20)
     trees["h"] = np.round(heights * 5)
-    trees["r"] = np.round(np.clip(0.6 + 0.11 * heights, 0.8, 3.6) * 10)
+    trees["r"] = np.round(crowns * 10)
 
     def corners(b):
         return np.array([to_lng(b[0]), to_lat(b[1]), to_lng(b[2]), to_lat(b[3])], "<f8").tobytes()
 
     path = OUT / f"{hill_id}-trees.bin"
     path.write_bytes(corners(near) + corners(box) + trees.tobytes())
-    print(f"  {len(x)} of {found} trees, median {np.median(heights):.1f} m, {path.stat().st_size / 1024:.0f} kB")
+    print(
+        f"  {len(x)} of the {kept} trees clear of lifts, runs and houses ({found} found),"
+        f" median {np.median(heights):.1f} m, {path.stat().st_size / 1024:.0f} kB"
+    )
 
 
 if __name__ == "__main__":
-    for item in sys.argv[1:] or list(FOREST):
-        build(item)
+    hills = [a for a in sys.argv[1:] if not a.startswith("--")]
+    for item in hills or list(FOREST):
+        build(item, trees_only="--trees-only" in sys.argv)

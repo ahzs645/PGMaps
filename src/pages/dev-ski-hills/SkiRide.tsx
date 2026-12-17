@@ -84,6 +84,8 @@ export function SkiRide({
   const ride = useRef<RideView | null>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // The ride's own layer: on a phone it is fixed over the page, so the settings popover goes inside it, not under it.
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   // Where the hill is, for its clock and sun.
   const [place] = useState(() => {
     const { terrain, projection } = winter.hill
@@ -171,9 +173,9 @@ export function SkiRide({
   }, [isNote, line])
 
   return (
-    <div className="absolute inset-0" style={INTERFACE}>
+    <div ref={setLayer} className="absolute inset-0" style={INTERFACE}>
       <div ref={mount} className="absolute inset-0" />
-      {/* PGMaps' own settings for the ride, under the ride's minimap: the ride's buttons stay the game's. */}
+      {/* PGMaps' own settings for the ride, under the ride's minimap (beside it on a short screen): the ride's buttons stay the game's. */}
       <Button
         ref={settingsButton}
         size="icon"
@@ -181,7 +183,7 @@ export function SkiRide({
         aria-label="Ride drawn by, light and weather"
         aria-expanded={settingsOpen}
         title="Ride drawn by, light and weather"
-        className="absolute right-3.5 top-[7.75rem] z-[5] bg-background/90 shadow-sm md:top-[11rem]"
+        className="absolute right-3.5 top-[7.75rem] z-[5] bg-background/90 shadow-sm md:top-[11rem] [@media(max-height:500px)]:right-[11rem] [@media(max-height:500px)]:top-3.5"
         onClick={() => setSettingsOpen((open) => !open)}
       >
         <SlidersHorizontal className="size-4" aria-hidden="true" />
@@ -194,6 +196,7 @@ export function SkiRide({
         ariaLabel="Ride drawn by, light and weather"
         width={340}
         align="end"
+        container={layer}
         className="max-w-[calc(100vw-2rem)] rounded-lg p-3"
       >
         <div className="space-y-3">{settings}</div>
@@ -203,7 +206,7 @@ export function SkiRide({
           role="status"
           data-testid="ski-ride-renderer"
           data-phase={status?.phase ?? 'own'}
-          className="pointer-events-none absolute bottom-11 left-1/2 z-[5] max-md:bottom-auto max-md:top-[13.5rem] max-w-[min(32rem,calc(100%-2rem))] -translate-x-1/2 rounded-md bg-background/90 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm"
+          className="pointer-events-none absolute bottom-11 left-1/2 z-[5] max-md:bottom-auto max-md:top-[13.5rem] max-w-[min(32rem,calc(100%-2rem))] [@media(max-height:500px)]:max-w-[20rem] -translate-x-1/2 rounded-md bg-background/90 px-3 py-1.5 text-center text-xs text-muted-foreground shadow-sm"
         >
           {line}
         </p>

@@ -36,7 +36,7 @@ import {
   type RenderEngineId,
   type RenderPhase,
 } from './renderEstimate'
-import type { ScenePackage } from './scenePackage'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { captureForEngine } from './engineRequests'
 import { DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
 import {

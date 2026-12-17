@@ -131,6 +131,25 @@ run(
   ],
 )
 
+// Written in the engine host, so a relative path is read from there.
+tester.run('engine-host-no-page-imports', plugin.rules['engine-host-no-page-imports'], {
+  valid: [
+    "import { packScene } from './scenePosting'",
+    "import type { ScenePackage } from '@/lib/engines/scenePackage'",
+    "import { sunPosition } from '@/lib/geo/solarPosition'",
+    "import { withBase } from '../dataUrl'",
+    "export { ENGINE_CLOUDS } from './environment'",
+    "const pages = '@/pages/x'",
+  ].map((code) => ({ code, filename: 'src/lib/engines/x.ts' })),
+  invalid: [
+    "import type { ScenePackage } from '@/pages/dev-forestry/scenePackage'",
+    "import { forest } from '../../pages/dev-forestry/forest'",
+    "export { ENGINE_CLOUDS } from '@/pages/dev-forestry/externalRenderers'",
+    "export * from '../../pages/dev-ski-hills/rideScene'",
+    "const m = await import('@/pages/DevSkiHills')",
+  ].map((code) => ({ code, filename: 'src/lib/engines/x.test.ts', errors: [{ messageId: 'use' }] })),
+})
+
 describe('the plugin', () => {
   it('scopes every rule and has a rule for every scope', () => {
     expect(Object.keys(SCOPES).sort()).toEqual(Object.keys(plugin.rules).sort())

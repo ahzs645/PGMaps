@@ -96,3 +96,13 @@ test('aliasImports resolves @/ imports to the files that exist', () => {
     'src/pages/dev-forestry-roads/types.ts',
   ])
 })
+
+test("the lint plugin's tests are vitest's, never node --test's", () => {
+  const files = ['scripts/eslint-plugin-pgmaps/index.mjs', 'scripts/eslint-plugin-pgmaps/rules.test.mjs']
+  const plan = planChecks(files, {
+    ...context,
+    nodeTests: [...context.nodeTests, 'scripts/eslint-plugin-pgmaps/rules.test.mjs'],
+  })
+  assert.equal(step(plan, 'node --test'), undefined)
+  for (const file of files) assert.ok(step(plan, 'vitest').args.includes(file), file)
+})

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BRIDGE_RESET, useBackgroundRenders, type RenderJob, type RenderRunner } from './BackgroundRenders'
 import { DEFAULT_ENGINE_ENVIRONMENT } from './externalRenderers'
-import type { ScenePackage } from './scenePackage'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { DEFAULT_ENGINE_RENDER_OPTIONS } from './engineRenderOptions'
 import type { EngineCaptureRequest } from './engineCapture'
 

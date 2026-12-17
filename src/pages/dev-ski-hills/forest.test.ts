@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { loadHill } from '@hart-ski-hill'
 import { coverPixels, farToNear, mercatorX, mercatorY, readForest, shareShown } from './forest'
+import { HILLS } from './hills'
 import type { SkiHill } from './skiHill'
 import { WINTER } from './winterStyle'
 
@@ -43,6 +46,48 @@ describe.each(['revelstoke', 'hart'])('the trees of %s', (id) => {
     for (const [lng, lat] of hill.boundary) expect(lng > west && lng < east && lat > south && lat < north).toBe(true)
   })
 })
+
+// One detection: a hill with a ride draws the ride package's own trees on the map (`build_forest.py`), less
+// those on its lifts, ungladed runs and houses.
+describe.each(HILLS.flatMap((hill) => (hill.ride ? [[hill.id, hill.ride.package] as const] : [])))(
+  'the map trees of %s',
+  (id, ridePackage) => {
+    it('are the ride’s trees, at the same places and heights', async () => {
+      const folder = path.resolve('vendor/hart-ski-hill/public/hills', ridePackage)
+      vi.stubGlobal(
+        'fetch',
+        async (file: string) => new Response(new Uint8Array(readFileSync(path.join(folder, file)))),
+      )
+      const hill = await loadHill((file) => file)
+      vi.unstubAllGlobals()
+      const forest = readForest(bytes(id))
+      const metre = 40_075_016.7 * Math.cos((hill.meta.center.lat * Math.PI) / 180)
+      // The ride's trees by the 1 m square they stand in, in the map's Web Mercator shares.
+      const cells = new Map<string, { x: number; y: number; height: number }[]>()
+      const key = (x: number, y: number) => `${Math.floor(x * metre)},${Math.floor(y * metre)}`
+      for (const tree of hill.trees) {
+        const { lon, lat } = hill.projection.toLngLat(tree.x, tree.z)
+        const at = { x: mercatorX(lon) - forest.origin[0], y: mercatorY(lat) - forest.origin[1], height: tree.heightM }
+        const list = cells.get(key(at.x, at.y)) ?? []
+        list.push(at)
+        cells.set(key(at.x, at.y), list)
+      }
+      let matched = 0
+      for (let i = 0; i < forest.count; i++) {
+        const [cx, cy] = [Math.floor(forest.x[i] * metre), Math.floor(forest.y[i] * metre)]
+        const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => cells.get(`${cx + dx},${cy + dy}`) ?? []))
+        const same = near.find(
+          (tree) =>
+            Math.hypot(tree.x - forest.x[i], tree.y - forest.y[i]) * metre < 0.5 &&
+            Math.abs(tree.height - forest.height[i]) < 0.01,
+        )
+        if (same) matched++
+      }
+      expect(matched).toBe(forest.count)
+      expect(forest.count).toBeLessThan(hill.trees.length)
+    })
+  },
+)
 
 it('refuses a file that is cut short', () => {
   expect(() => readForest(bytes('hart').slice(0, 1001))).toThrow(/cut short/)

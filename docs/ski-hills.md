@@ -82,15 +82,28 @@ and asking for ways alone dropped ten of them without an error.
 
 ### Trees
 
-`uv run scripts/ski-hills/build_forest.py [hill …]`, after `build_hills.py`, writes `data/<hill>-cover.webp`
-and `data/<hill>-trees.bin`. The canopy is NRCan's HRDEM 1 m surface less its 1 m ground (Open Government
-Licence – Canada, credited on the map), read over HTTP; tree feet are sampled from the Mapterhorn tiles.
-`forest.ts` reads the files and the script's header gives their format.
+`uv run scripts/ski-hills/build_forest.py [hill …] [--trees-only]`, after `build_hills.py`, writes
+`data/<hill>-cover.webp` and `data/<hill>-trees.bin` (`--trees-only` the trees alone). The canopy is NRCan's
+HRDEM 1 m surface less its 1 m ground (Open Government Licence – Canada, credited on the map), read over HTTP;
+tree feet are sampled from the Mapterhorn tiles. `forest.ts` reads the files and the script's header gives
+their format.
 
+- **One detection.** The single trees are found by one detector, the ride's `scripts/treetops.py` in
+  `vendor/hart-ski-hill`, which `build_forest.py` imports: tops of the canopy in HRDEM's own 1 m cells (2 m
+  blocks of them for Revelstoke), never warped onto another grid first. A hill with a ride package (one
+  whose `hill.json` centre is inside its boundary) takes that package's `trees.bin` as it is, so the map
+  and the ride draw the same trees at the same places and heights (`forest.test.ts`). Rebuild the package
+  first, then run `build_forest.py <hill> --trees-only`.
 - Trees on lifts, ungladed runs and OpenStreetMap buildings are left out, as the survey can be older than
-  a cut run, and a lift or roof looks like a tree to it.
-- A file holds at most 48,000 trees. Hart's has all 20,790 found; Revelstoke's has 48,000 of 172,586, and the
-  list's footnote says about one in four. The order is random, so any first part is an even, thinner forest.
+  a cut run, and a lift or roof looks like a tree to it. The ride clears its own near its runs and lifts.
+- A file holds at most 48,000 trees. Hart's has all 26,799 of its package's trees in the box that are clear
+  of those; Revelstoke's has 48,000 of 268,760, and the list's footnote says about one in six. The order is
+  random, so any first part is an even, thinner forest.
+- The two detectors before this one (the map's and the ride's, with the same rules) warped the canopy
+  first, and on Hart found a fifth fewer tops, 0.8 m lower, measured against LiDARBC's sharper 2024
+  survey. Known faults of all three: HRDEM at Hart sits about 1.3 m north-west of LiDARBC's survey, and
+  thin straight lines in its canopy between the houses, most likely overhead wires (not in OpenStreetMap),
+  give straight rows of "trees".
 
 ### Closed runs
 
@@ -105,7 +118,7 @@ date. Do not schedule it without the resort's agreement.
   A run listed once as closed is closed throughout; any other state covers only its own section.
 - A run or glade the report does not list is not marked, and a run's details say "Not listed".
 
-To add a hill, add its box and boundary way to `HILLS` in `build_hills.py`, run it and `build_forest.py`, and
+To add a hill, add its box and boundary way to `HILLS` in `build_hills.py` and its margins to `FOREST` in `build_forest.py`, run both, and
 list the files in `src/pages/dev-ski-hills/hills.ts` with its `exaggeration` and `shading`. `skiHill.test.ts` then frames every item on it at desktop and
 phone sizes, in 3D and flat.
 
@@ -150,8 +163,8 @@ hill needs its own LiDAR package (the project's README).
   or a point picked on the map. The route is drawn in violet and framed by the same camera. *Ride this route*
   starts there with the route drawn on the snow; from a point picked off the runs, so does the rider.
 - `?show=ride&item=<run>` starts at the top of a run. A planned route is not in the address.
-- The ride's ground and trees are LiDARBC's, its wider ground NRCan's, its runs, lifts, roads and houses
-  OpenStreetMap's. The run widths, jumps and rails are the game's, not surveyed.
+- The ride's ground is LiDARBC's, its trees (the map's too) and wider ground NRCan's, its runs, lifts, roads
+  and houses OpenStreetMap's. The run widths, jumps and rails are the game's, not surveyed.
 
 ### Who draws the ride
 
@@ -173,14 +186,21 @@ behind the sliders button under the minimap; both are kept in this browser.
   sun where the light puts it (its long shadows baked again for each sun), its colour and the sky's,
   dusk and night dark, overcast soft and without hard shadows, falling snow or rain round the eye, and
   haze from the visibility. The ride's own sun, a clear sky and 12 km look as the ride always has.
+- **Night is rideable in both.** As the sun goes down a moon takes over (`moonFor`: the same stated moon
+  every night, opposite the sun and climbing as it sinks, about 44° up in the south at _Night_): a dim,
+  cool light from its place, casting the live shadows and, in the ride's own picture, the long baked ones
+  again. The snow reads a soft blue-grey, clearly lighter than the trees, with the rider, the poles and
+  the next turns plain; the sky is dark with the moon in it. Under cloud the moon is hidden and dimmed:
+  darker, shadowless, still rideable. Falling snow at night stays visible.
 - **One light for both.** The choice is worked out once (`resolveLight`, `src/lib/engines/conditions.ts`)
   and handed to the picture drawing: the ride's own takes the sun's place and colours as they are; the
-  engine is sent them in `pgmaps-environment`, with snow on its trees (`canopySnow` 1).
+  engine is sent them in `pgmaps-environment`, with snow on its trees and the moon (`nightLight`).
 - **What still differs, looked at side by side (16 December 2026).** The engine's sky is its own: a blue
   dome where the ride's is pink and gold under its morning sun, and a blue rather than violet dusk. Its
-  crowns carry only a light frost of snow where the ride's own trees are white on every tier. It draws
-  no falling rain or snow yet, though the contract asks for both. Its trees are its own detailed
-  species, the ride's its own stylised ones. Night is darker in the engine.
+  crowns carry only a light frost of snow where the ride's own trees are white on every tier. Its trees
+  are its own detailed species, the ride's its own stylised ones. By night the engine is darker (its
+  moonlit snow about half as bright) and its sky a grey-blue with no moon drawn in it; under a cloudy
+  night it lights the rider warmer and brighter than the snow round them.
 - **The fallback.** SmartImposter is not tried without WebGPU or on a phone or tablet. If it is not built,
   does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
   own picture takes over where the rider is, and a line over the ride (and under the choice in the
@@ -199,16 +219,16 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
 - **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
   species another renderer draws its trees as (`RIDE_FORESTS` in `rideScene.ts`; only `SBS` today).
   The page's list joins the package's runs and lifts by OpenStreetMap way.
-- **The scripts** are the game's and are written for Hart today. `scripts/build-hart-data.mjs` builds the
-  hill from an OpenStreetMap extract and a 1 m LiDAR DEM; what is Hart's in it: UTM zone 10 hard-coded
-  (central meridian 123° W, EPSG:26910), the DEM must be 1 m in that zone, the default paths and
-  `HART_OSM`/`HART_DEM`, the package's id, folder, `shortName`, region ("Prince George") and the trail
-  map's attribution, and it takes the extract's first `landuse=winter_sports` way as the hill.
-  `scripts/build_surroundings.py` adds the land round it from NRCan's HRDEM (Canada-wide, read over HTTP)
-  and the same OpenStreetMap extract, and reads the zone from `hill.json`; what is Hart's in it: the
-  default `--hill` folder, and a view (5.76 km at 16 m) and tree area (2.4 km) sized for a small hill.
-  Its crown radii are a rule of height, not surveyed. A second hill needs those made parameters, in the
-  game's repository, before its package is built.
+- **The scripts** are the game's, and everything about one hill is in its config,
+  `scripts/hills/<package>.json` there (its README, _Building a hill package_): names, region, the
+  OpenStreetMap boundary way and box, the UTM zone, the DEM's tiles and box, the grid's spacing and margin,
+  the size of the land and tree squares, the output folder and the attribution. `fetch_sources.py` fetches
+  the two extracts it names, to a folder outside the repository; `build-hill.mjs` builds the hill and
+  `build_surroundings.py` adds the land, trees, houses and roads round it from NRCan's HRDEM. Hart's
+  package, rebuilt from its config, is the committed one byte for byte. Its crown radii are a rule of
+  height, not surveyed. A hill as large as Revelstoke still needs what that README's _A large hill_ lists
+  (its terrain in tiles, a tree format and a cap for a square wider than 3.3 km) before its package will
+  ride. After a package is built or rebuilt, run `build_forest.py <hill> --trees-only` here (_Trees_).
 
 ## The reference
 

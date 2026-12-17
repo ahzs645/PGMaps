@@ -33,16 +33,16 @@
  */
 
 import { startEngineWorker, type EngineChannel } from './engineChannel'
-import type { EngineEnvironment } from '@/pages/dev-forestry/externalRenderers'
-import type { ScenePackage } from '@/pages/dev-forestry/scenePackage'
-import { sceneForEngine } from '@/pages/dev-forestry/sceneComponents'
+import type { EngineEnvironment } from './environment'
+import type { ScenePackage } from './scenePackage'
+import { sceneForEngine } from './sceneComponents'
 import {
   ACCEPTS_NARROW_ARRAYS,
   ACCEPTS_PACKED_ARRAYS,
   ACCEPTS_SCENE_KEYS,
   engineAccepts,
   packScene,
-} from '@/pages/dev-forestry/scenePosting'
+} from './scenePosting'
 import { failedReason, helloReason, missingCapabilities, silentReason } from './chooseEngine'
 import type { LiveCamera, LiveScenePackage, LocalMesh } from './liveScene'
 
@@ -66,6 +66,8 @@ export const CANOPY_SNOW = 'canopy-snow-v1'
 export const LIGHT_COLOUR = 'light-colour-v1'
 /** In an engine's hello: it takes `exposure: 'auto'` in `pgmaps-environment`. */
 export const AUTO_EXPOSURE = 'auto-exposure-v1'
+/** In an engine's hello: it takes `nightLight` (the moon) in `pgmaps-environment`. */
+export const NIGHT_LIGHT = 'night-light-v1'
 /** Numbers to a mark in a frame's `marks`: start east, north, end east, north, half width (m), depth 0 to 1. */
 export const MARK_FIELDS = 6
 /** Marks held for an engine that is not being sent frames, at most; past it the oldest go. */
@@ -159,7 +161,8 @@ export interface EngineSession {
   setRenderOptions: (options: unknown) => void
   /**
    * Kept across scenes and sent again on each hello. `canopySnow` goes only to an engine listing `canopy-snow-v1`,
-   * `sunColour` and `skyColour` only to one listing `light-colour-v1`, `exposure` only to one listing `auto-exposure-v1`.
+   * `sunColour` and `skyColour` only to one listing `light-colour-v1`, `exposure` only to one listing
+   * `auto-exposure-v1`, `nightLight` only to one listing `night-light-v1`.
    */
   setEnvironment: (environment: EngineEnvironment) => void
   /** A new scene: replaces the last, counts frames from 1 again, and is followed by the meshes and the camera. */
@@ -322,6 +325,7 @@ export function createEngineSession(
       delete sent.skyColour
     }
     if (!has(AUTO_EXPOSURE)) delete sent.exposure
+    if (!has(NIGHT_LIGHT)) delete sent.nightLight
     channel.post(sent)
   }
   const postMeshes = () => {

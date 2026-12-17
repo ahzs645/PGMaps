@@ -1,6 +1,16 @@
 /** Additive v1 stand fields and capability-based compatibility. No DOM or network access. */
-import type { TreeInstance } from './forest'
 import type { ScenePackage } from './scenePackage'
+
+/** What `treeComponents` reads of a stem: the road view's `TreeInstance` (`src/pages/dev-forestry/forest.ts`) is one. */
+export type TreeComponentsSource = {
+  crownBase?: number | null
+  dbhCm?: number | null
+  expansion?: number | null
+  form?: 'young' | 'shrub' | null
+  source?: 'regional' | 'inventory' | 'imported' | null
+  /** A stem carries its position, species and size too; only the fields above are read. */
+  [field: string]: unknown
+}
 
 export const ACCEPTS_STAND_COMPONENTS = 'stand-components-v1'
 /** In an engine's hello: a capture's package may carry `captureBearings` (its frames' span) for the far forest. */
@@ -12,7 +22,7 @@ export const SCENE_TREE_FIELDS = [...LEGACY_TREE_FIELDS, 'crownBase', 'dbhCm', '
 export const LEGACY_PACKAGE_SPECIES = ['pine', 'spruce', 'fir', 'douglasFir', 'aspen', 'birch'] as const
 
 /** Values appended after the unchanged first seven fields. Crown-base zero is a valid measurement. */
-export function treeComponents(tree: TreeInstance): [number, number, number, number, number] {
+export function treeComponents(tree: TreeComponentsSource): [number, number, number, number, number] {
   return [
     tree.crownBase != null && Number.isFinite(tree.crownBase) ? Math.max(0, Math.min(1, tree.crownBase)) : -1,
     tree.dbhCm != null && Number.isFinite(tree.dbhCm) && tree.dbhCm > 0 ? tree.dbhCm : 0,

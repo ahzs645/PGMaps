@@ -9,6 +9,8 @@
  * breaks its rule (see `scripts/core-typecheck/exceptions.json` for the same idea).
  */
 
+import path from 'node:path'
+
 const SRC = 'src/**/*.{ts,tsx,mts,mjs,js}'
 const TESTS = ['src/**/*.test.{ts,tsx,mjs}', 'src/**/*TestDouble.ts', 'src/lib/testing/**']
 
@@ -46,6 +48,15 @@ function isBaseUrl(node) {
     propertyName(node.object.property) === 'env' &&
     node.object.object.type === 'MetaProperty'
   )
+}
+
+/** Whether an import's source, written in `filename`, names a module under `src/pages/` (by alias or relative path). */
+function importsPage(source, filename) {
+  if (typeof source !== 'string') return false
+  if (/^@\/pages(\/|$)/.test(source)) return true
+  if (!source.startsWith('.')) return false
+  const resolved = path.posix.join(path.posix.dirname(filename.split(path.sep).join('/')), source)
+  return /(^|\/)src\/pages(\/|$)/.test(resolved)
 }
 
 function rule(message, create) {
@@ -229,6 +240,22 @@ const rules = {
       }
     },
   ),
+
+  'engine-host-no-page-imports': rule(
+    "The shared engine host (src/lib/engines/) imports nothing from a page: the protocol's types and functions (the scene package, its posting and negotiation, the camera, the environment, the package species) live in the host, and pages import them from there. Move what the host needs into it, or have the page hand it in as an input. See docs/agent-rules/engine-live-scenes.md.",
+    (context) => {
+      const check = (node, source) => {
+        if (importsPage(stringValue(source) ?? source?.value, context.filename))
+          context.report({ node, messageId: 'use' })
+      }
+      return {
+        ImportDeclaration: (node) => check(node, node.source),
+        ExportNamedDeclaration: (node) => node.source && check(node, node.source),
+        ExportAllDeclaration: (node) => check(node, node.source),
+        ImportExpression: (node) => check(node, node.source),
+      }
+    },
+  ),
 }
 
 /** Where each rule applies, and where it never will. */
@@ -260,6 +287,8 @@ export const SCOPES = {
   'no-static-whitebox': { files: [SRC], ignores: TESTS },
   'geotiff-through-shared-modules': { files: [SRC], ignores: ['src/lib/geotiff/**', ...TESTS] },
   'no-native-scrollbar-styles': { files: ['src/**/*.tsx'], ignores: [] },
+  // Tests too: a host test that needs a page's module belongs beside that page.
+  'engine-host-no-page-imports': { files: ['src/lib/engines/**/*.{ts,tsx,mts,mjs,js}'], ignores: [] },
 }
 
 export default { meta: { name: 'eslint-plugin-pgmaps' }, rules }

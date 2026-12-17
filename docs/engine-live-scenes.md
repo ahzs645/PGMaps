@@ -49,6 +49,7 @@ transform is 16 numbers, column-major, in the package's frame, mapping a mesh's 
 | `canopy-snow-v1` | `canopySnow` in `pgmaps-environment` |
 | `light-colour-v1` | `sunColour` and `skyColour` in `pgmaps-environment` |
 | `auto-exposure-v1` | `exposure: 'auto'` in `pgmaps-environment` |
+| `night-light-v1` | `nightLight` in `pgmaps-environment` |
 
 A page says which of these it cannot do without. The ride needs `live-frames-v1` and
 `scene-meshes-v1`; without both it draws itself.
@@ -208,6 +209,14 @@ skyColour?: [number, number, number]
  * the engine's own brightness for that sun, as a road view.
  */
 exposure?: 'auto'
+/**
+ * The moon: a dim, cool light from a place in the sky that takes over as the sun goes down, casting the shadows
+ * the sun would. `strength` 1 is a full moon on a clear night, 0 none. It fades in through twilight (nothing while
+ * the sun is above the horizon, all of it once the sun is about 6° under) and is dimmed by `cloudCover`. With
+ * `exposure: 'auto'` a night under it is dark but readable: the ground, the trees against it, and what moves on
+ * it can be made out, as by an eye used to the dark. `night-light-v1`. Absent: night as before, lit by the sky alone.
+ */
+nightLight?: { elevationDegrees: number; azimuthDegrees: number; strength: number }
 ```
 
 An environment without them draws exactly as before they existed.
@@ -255,10 +264,13 @@ without a word) ends the session too.
 **Light and weather.** A page keeps its choice as one plain value, `Conditions`
 (`src/lib/engines/conditions.ts`): when (the page's own light, a time on the place's clock, or a
 stated sun such as dusk or night), the weather, the cloud in clear weather and the visibility, with
-the road view's own steps and wording. `resolveLight` turns it into the sun's place and the colours of
-the sun's and the sky's light, and `conditionsEnvironment` into `pgmaps-environment` (with
-`canopySnow`, `sunColour` and `skyColour` for an engine that lists them; `setEnvironment` sends each
-only there). The page's own picture is lit from the same numbers, so both pictures show one light.
+the road view's own steps and wording. `resolveLight` turns it into the sun's place, the colours of
+the sun's and the sky's light, and the moon (`nightLight`, from `moonFor`: a stated moon, the same
+every night, opposite the sun and climbing as the sun sinks, strength 0.85), and
+`conditionsEnvironment` into `pgmaps-environment` (with `canopySnow`, `sunColour`, `skyColour`,
+`exposure` and `nightLight` for an engine that lists them; `setEnvironment` sends each only there).
+The moon's strength goes undimmed: the engine dims it by `cloudCover`, as the page's own picture does
+for itself. The page's own picture is lit from the same numbers, so both pictures show one light.
 `ConditionsFields` (`src/components/ui/light-conditions.tsx`) is the shared control, kept in this
 browser with `useStoredConditions`.
 

@@ -8,7 +8,7 @@ import {
   type FinalStandInput,
 } from './finalStand'
 import { REGIONAL_STAND } from './forest'
-import { SCENE_TREE_FIELDS } from './scenePackage'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/scenePackage'
 import { metersPerDegree, pointInPolygon } from './visibility'
 
 const eye = { lng: -122.905, lat: 50.846 }

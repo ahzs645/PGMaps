@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { engineEnvironment, DEFAULT_ENGINE_ENVIRONMENT } from '@/pages/dev-forestry/externalRenderers'
+import { environmentMessage, NO_HAZE_KM, type EnvironmentRequest } from './environment'
 import {
   conditionsEnvironment,
   lightColours,
+  moonFor,
+  MOON_STRENGTH,
   parseConditions,
   resolveLight,
   STATED_SUNS,
@@ -20,6 +22,19 @@ const page: PageLight = {
   sunColour: [1, 0.55, 0.29],
   skyColour: [0.55, 0.45, 0.82],
 }
+// The road view's default light and weather, as the request its View options make of them.
+const roadDefault: EnvironmentRequest = {
+  date: null,
+  time: '14:00',
+  timeZone: null,
+  sun: 'true',
+  ground: 'bare',
+  weather: 'clear',
+  cloudCover: 0,
+  visibilityKm: NO_HAZE_KM,
+  windMs: 0,
+  look: 'via',
+}
 const clear: Conditions = { sun: { kind: 'page' }, weather: 'clear', cloudCover: 0, visibilityKm: 12 }
 
 describe('the light a page shows', () => {
@@ -32,12 +47,13 @@ describe('the light a page shows', () => {
       weather: 'clear',
       cloudCover: 0,
       visibilityKm: 12,
+      nightLight: moonFor(page),
     })
   })
 
   it('places the sun from the place’s clock, as the road view does', () => {
     const light = resolveLight({ ...clear, sun: { kind: 'clock', time: '12:00' } }, { place, today, page })
-    const road = engineEnvironment({ ...DEFAULT_ENGINE_ENVIRONMENT, time: '12:00' }, place, today)
+    const road = environmentMessage({ ...roadDefault, time: '12:00' }, place, today)
     expect(light.elevationDegrees).toBe(road.sunPosition.elevationDegrees)
     expect(light.azimuthDegrees).toBe(road.sunPosition.azimuthDegrees)
     // Midwinter noon at 54° N: low, and to the south. How far from due south depends on the machine's time-zone
@@ -105,7 +121,7 @@ describe('the engine’s environment for it', () => {
   })
 
   it('leaves the road view’s own environment as it was', () => {
-    const road = engineEnvironment(DEFAULT_ENGINE_ENVIRONMENT, place, today, 'smartimposter')
+    const road = environmentMessage(roadDefault, place, today)
     expect('canopySnow' in road || 'sunColour' in road || 'skyColour' in road || 'exposure' in road).toBe(false)
   })
 
@@ -127,5 +143,34 @@ describe('the engine’s environment for it', () => {
     })
     for (const sun of [{ kind: 'page' }, { kind: 'clock', time: '09:00' }, { kind: 'stated', id: 'night' }] as const)
       expect(sunFromKey(sunKey(sun))).toEqual(sun)
+  })
+})
+
+describe('the moon', () => {
+  it('stands opposite the sun and climbs as the sun sinks, the same moon every night', () => {
+    expect(moonFor(STATED_SUNS.night)).toEqual({ azimuthDegrees: 180, elevationDegrees: 44, strength: MOON_STRENGTH })
+    const dusk = moonFor(STATED_SUNS.dusk)
+    expect(dusk.azimuthDegrees).toBe(55)
+    expect(dusk.elevationDegrees).toBeCloseTo(11.6, 9)
+    // While the sun is up it waits low and unseen.
+    expect(moonFor({ azimuthDegrees: 200, elevationDegrees: 20 })).toEqual({
+      azimuthDegrees: 20,
+      elevationDegrees: 8,
+      strength: MOON_STRENGTH,
+    })
+  })
+
+  it('goes with every light, and to the engine undimmed (the engine dims it by the cloud)', () => {
+    const night = resolveLight(
+      { ...clear, weather: 'overcast', sun: { kind: 'stated', id: 'night' } },
+      { place, today, page },
+    )
+    expect(night.nightLight).toEqual(moonFor(STATED_SUNS.night))
+    expect(resolveLight(clear, { place, today, page }).nightLight).toEqual(moonFor(page))
+    const environment = conditionsEnvironment(night, { place, today, renderer: 'smartimposter', ground: 'snow' })
+    expect(environment.nightLight).toEqual(night.nightLight)
+    expect(environment.cloudCover).toBe(1)
+    // The road view's own environment has no moon.
+    expect('nightLight' in environmentMessage(roadDefault, place, today)).toBe(false)
   })
 })

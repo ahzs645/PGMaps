@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONE_BASE_DIAMETER, type TreeInstance } from '../forest'
-import { SCENE_TREATED_FIELDS, SCENE_TREATED_KINDS, buildScenePackage, type ScenePackageInput } from '../scenePackage'
+import { SCENE_TREATED_FIELDS, SCENE_TREATED_KINDS } from '@/lib/engines/scenePackage'
+import { buildScenePackage, type ScenePackageInput } from '../scenePackage'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { metersPerDegree } from '../visibility'
 

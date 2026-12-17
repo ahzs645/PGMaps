@@ -364,7 +364,6 @@ src/pages/dev-forestry/runRevision.ts
 src/pages/dev-forestry/sceneCover.ts
 src/pages/dev-forestry/sceneGis.ts
 src/pages/dev-forestry/sceneGisFiles.ts
-src/pages/dev-forestry/scenePosting.ts
 src/pages/dev-forestry/sceneRoads.ts
 src/pages/dev-forestry/screenHeight.ts
 src/pages/dev-forestry/shapeImport.ts
@@ -713,3 +712,9 @@ src/lib/engines/catalogue.ts
 src/lib/engines/chooseEngine.ts
 src/lib/engines/conditions.ts
 src/lib/engines/liveScene.ts
+src/lib/engines/environment.ts
+src/lib/engines/packageSpecies.ts
+src/lib/engines/sceneCamera.ts
+src/lib/engines/sceneComponents.ts
+src/lib/engines/scenePackage.ts
+src/lib/engines/scenePosting.ts

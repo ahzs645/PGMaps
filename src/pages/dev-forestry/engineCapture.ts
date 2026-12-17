@@ -34,7 +34,7 @@ import type { ClassPassLayer } from './figureClassPass'
 import type { FinalStand } from './finalStand'
 import { parseEngineRenderOptions, type EngineRenderOptions } from './engineRenderOptions'
 import type { FrameCamera } from './figureFraming'
-import type { ScenePackage } from './scenePackage'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { skylineTerrainRadius, type SkylineReach } from './skylineReach'
 import { metersPerDegree } from './visibility'
 

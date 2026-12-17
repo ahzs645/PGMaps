@@ -39,7 +39,7 @@ import {
 } from '@hart-ski-hill/ride'
 import { MESH_SHAPES, startEngineSession, type EngineSession, type LiveMesh } from '@/lib/engines/engineSession'
 import type { LiveEngineId } from '@/lib/engines/chooseEngine'
-import { conditionsEnvironment, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
+import { conditionsEnvironment, moonFor, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
 import {
   buildLiveScene,
   cameraFromEyeTarget,
@@ -51,7 +51,7 @@ import {
   windowSafeRadius,
   type LocalFrame,
 } from '@/lib/engines/liveScene'
-import type { EngineEnvironment } from '@/pages/dev-forestry/externalRenderers'
+import type { EngineEnvironment } from '@/lib/engines/environment'
 import type { RideEntry } from './hills'
 import { RIDE_ENGINE_NEEDS } from './rideEngines'
 import { hillCentre, rideSceneInput, rideWindowShape } from './rideScene'
@@ -100,6 +100,7 @@ export function rideConditions(
     weather: light.weather,
     cloudCover: light.cloudCover,
     visibilityKm: light.visibilityKm,
+    moon: { ...light.nightLight },
   }
 }
 
@@ -129,7 +130,13 @@ export function rideEnvironment(
   engine: LiveEngineId,
 ): EngineEnvironment {
   return conditionsEnvironment(
-    { ...conditions, azimuthDegrees: conditions.sun.azimuthDegrees, elevationDegrees: conditions.sun.elevationDegrees },
+    {
+      ...conditions,
+      azimuthDegrees: conditions.sun.azimuthDegrees,
+      elevationDegrees: conditions.sun.elevationDegrees,
+      // A host's conditions without a moon get the shared stated one.
+      nightLight: conditions.moon ?? moonFor(conditions.sun),
+    },
     {
       place,
       today,

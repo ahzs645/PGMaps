@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_ENGINE_ENVIRONMENT,
-  ENGINE_CLOUDS,
   engineEnvironment,
   engineEnvironmentKey,
   engineCamera,
@@ -15,8 +14,8 @@ import {
   DEFAULT_ENGINE_BROWSER_OPTIONS,
   parseEngineBrowserOptions,
   roadRendererUrl,
-  siteTimeZone,
 } from './externalRenderers'
+import { ENGINE_CLOUDS, ENVIRONMENT_FALLBACK, siteTimeZone } from '@/lib/engines/environment'
 import { renderJobKey } from './renderJobKey'
 import { metersPerDegree } from './visibility'
 
@@ -58,6 +57,14 @@ describe('other road-view renderers', () => {
     for (const stored of [null, 'yes', {}, { keepGrownTrees: 'true' }, { keepGrownTrees: 1 }])
       expect(parseEngineBrowserOptions(stored)).toEqual(DEFAULT_ENGINE_BROWSER_OPTIONS)
     expect(DEFAULT_ENGINE_BROWSER_OPTIONS.keepGrownTrees).toBe(false)
+  })
+
+  it('keeps the light and weather it starts from equal to what the message falls back to', () => {
+    expect(DEFAULT_ENGINE_ENVIRONMENT).toMatchObject(ENVIRONMENT_FALLBACK)
+    // The fields only the engine host's conditions set never come from the road view's choice.
+    const road = engineEnvironment(DEFAULT_ENGINE_ENVIRONMENT, origin, new Date(0), 'smartimposter')
+    for (const field of ['canopySnow', 'sunColour', 'skyColour', 'exposure', 'nightLight'])
+      expect(field in road).toBe(false)
   })
 
   it('says why an engine cannot be chosen', () => {

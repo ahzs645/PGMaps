@@ -1,8 +1,8 @@
 /** Negotiate additive adapter features before transferring a capture's buffers. */
 import type { EngineCaptureRequest } from './engineCapture'
 import { ACCEPTS_RENDER_OPTIONS, parseEngineRenderOptions, type EngineRenderOptions } from './engineRenderOptions'
-import { finalStandForEngine } from './sceneComponents'
-import { engineAccepts } from './scenePosting'
+import { finalStandForEngine } from '@/lib/engines/sceneComponents'
+import { engineAccepts } from '@/lib/engines/scenePosting'
 
 export function captureForEngine(
   request: EngineCaptureRequest,

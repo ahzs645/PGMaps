@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildLiveScene, fromPackage, groundPosts, toPackage } from '@/lib/engines/liveScene'
-import { parseScenePackage } from '@/pages/dev-forestry/scenePackage'
+import { parseScenePackage } from '@/lib/engines/scenePackage'
 import { loadHart } from '../../../vendor/hart-ski-hill/src/hill/hart.fixture'
 import { groomingOf } from '../../../vendor/hart-ski-hill/src/hill/grooming'
 import { buildRunField } from '../../../vendor/hart-ski-hill/src/game/world/runField'

@@ -5,25 +5,24 @@
  * colour), and `conditionsEnvironment` into the engine's `pgmaps-environment`, so the engine and the page's own picture
  * are lit alike. The shared control is `ConditionsFields` (`src/components/ui/light-conditions.tsx`).
  *
- * The weather, cloud and visibility steps are the road view's own (`ENGINE_WEATHER`, `ENGINE_CLOUDS`,
- * `ENGINE_VISIBILITY`), so a page offering them reads as its View options do. Nothing here knows what the page shows.
+ * The weather, cloud and visibility steps are the ones the road view's View options offer (`ENGINE_WEATHER`,
+ * `ENGINE_CLOUDS`, `ENGINE_VISIBILITY`, `environment.ts`), so a page offering them reads as its View options do. Nothing here knows what the page shows.
  * DOM-free and network-free.
  */
 
+import type { RendererId } from './catalogue'
 import {
-  DEFAULT_ENGINE_ENVIRONMENT,
-  engineEnvironment,
   ENGINE_WEATHER,
+  environmentMessage,
+  ENVIRONMENT_FALLBACK,
+  NEUTRAL_FOREST_LIGHT,
+  NO_HAZE_KM,
   type EngineEnvironment,
   type EngineLook,
   type EngineWeather,
-} from '@/pages/dev-forestry/externalRenderers'
-import type { RendererId } from './catalogue'
+} from './environment'
 
-export {
-  ENGINE_CLOUDS as CONDITION_CLOUDS,
-  ENGINE_VISIBILITY as CONDITION_VISIBILITY,
-} from '@/pages/dev-forestry/externalRenderers'
+export { ENGINE_CLOUDS as CONDITION_CLOUDS, ENGINE_VISIBILITY as CONDITION_VISIBILITY } from './environment'
 export { ENGINE_WEATHER as CONDITION_WEATHER }
 
 /** Linear red, green, blue, each 0 to 1. */
@@ -50,6 +49,9 @@ export type Conditions = {
   visibilityKm: number
 }
 
+/** The moon: where it is in the sky, and how full (1 a full moon on a clear night). As `pgmaps-environment`'s `nightLight`. */
+export type NightLight = { azimuthDegrees: number; elevationDegrees: number; strength: number }
+
 /** A page's own light, which `{ kind: 'page' }` stands for. */
 export type PageLight = StatedSun & { sunColour: Rgb; skyColour: Rgb }
 
@@ -65,7 +67,30 @@ export type ResolvedLight = {
   /** 1 in overcast, rain and snow. */
   cloudCover: number
   visibilityKm: number
+  /**
+   * The moon for whenever the sun is down (`moonFor`). Its strength is the moon's own: each picture
+   * dims it by the cloud, as `pgmaps-environment` asks an engine to.
+   */
+  nightLight: NightLight
 }
+
+/**
+ * A stated moon, not an ephemeris: a night ride should be lit the same readable way every night, whatever the moon's
+ * real phase and whether it is up. It is a bright gibbous moon (0.85), opposite the sun, as a near-full moon rises
+ * against the setting sun, and it climbs as the sun sinks: low in the east at dusk (about 12° when the sun is 3°
+ * under), high in the south by night (about 44° when the sun is 30° under). While the sun is up it waits low (8°),
+ * unseen: an engine and a page's own picture take no light from it until the sun has gone down.
+ */
+export function moonFor(sun: StatedSun): NightLight {
+  return {
+    azimuthDegrees: Math.round(((((sun.azimuthDegrees + 180) % 360) + 360) % 360) * 100) / 100,
+    elevationDegrees: Math.round(Math.min(45, Math.max(8, 8 - sun.elevationDegrees * 1.2)) * 100) / 100,
+    strength: MOON_STRENGTH,
+  }
+}
+
+/** The stated moon's strength: a bright gibbous moon. */
+export const MOON_STRENGTH = 0.85
 
 /**
  * Suns placed by hand for the times a clock cannot name the same everywhere and every day: dusk (the sun just under
@@ -124,9 +149,23 @@ export function lightColours(elevationDegrees: number, cloudCover: number): { su
   return { sunColour: round(sun), skyColour: round(sky) }
 }
 
+/** A clear, bare, windless request on the place's own clock: what `clockSun` and `conditionsEnvironment` start from. */
+const CLEAR_CLOCK = {
+  date: null,
+  time: ENVIRONMENT_FALLBACK.time,
+  timeZone: null,
+  sun: 'true',
+  ground: 'bare',
+  weather: 'clear',
+  cloudCover: ENVIRONMENT_FALLBACK.cloudCover,
+  visibilityKm: NO_HAZE_KM,
+  windMs: 0,
+  look: 'via',
+} as const
+
 /** Where the sun is at a clock time at a place: read on the site's clock and placed as the road view places it. */
 function clockSun(time: string, date: string | null | undefined, place: { lng: number; lat: number }, today: Date) {
-  return engineEnvironment({ ...DEFAULT_ENGINE_ENVIRONMENT, date: date ?? null, time }, place, today).sunPosition
+  return environmentMessage({ ...CLEAR_CLOCK, date: date ?? null, time }, place, today).sunPosition
 }
 
 /** The weather a stored value names, or clear; cloud as `pgmaps-environment` reads it (full but in clear weather). */
@@ -154,6 +193,7 @@ export function resolveLight(
       weather,
       cloudCover,
       visibilityKm,
+      nightLight: moonFor(page),
     }
   }
   const placed =
@@ -167,6 +207,7 @@ export function resolveLight(
     weather,
     cloudCover,
     visibilityKm,
+    nightLight: moonFor(placed),
   }
 }
 
@@ -183,9 +224,9 @@ function lightColoursUnder(page: PageLight, cloudCover: number): { sunColour: Rg
 }
 
 /**
- * The engine's environment for a resolved light: the road view's `engineEnvironment` for the place's clock, with the
+ * The engine's environment for a resolved light: `environmentMessage` for the place's clock, with the
  * sun put where the light says (`sun: 'true'`: below the horizon it is dusk or night), and the light's colours and the
- * snow on the trees for an engine that takes them (the session sends each only to one that lists it).
+ * snow on the trees and the moon for an engine that takes them (the session sends each only to one that lists it).
  */
 export function conditionsEnvironment(
   light: ResolvedLight,
@@ -215,11 +256,11 @@ export function conditionsEnvironment(
   },
 ): EngineEnvironment {
   const clock = conditions?.sun.kind === 'clock' ? conditions.sun : null
-  const time = clock ? clock.time : DEFAULT_ENGINE_ENVIRONMENT.time
+  const time = clock ? clock.time : ENVIRONMENT_FALLBACK.time
   const date = clock ? (clock.date ?? null) : null
-  const environment = engineEnvironment(
+  const environment = environmentMessage(
     {
-      ...DEFAULT_ENGINE_ENVIRONMENT,
+      ...CLEAR_CLOCK,
       date,
       time,
       ground,
@@ -227,10 +268,11 @@ export function conditionsEnvironment(
       cloudCover: light.cloudCover,
       visibilityKm: light.visibilityKm,
       look,
+      // The engine's own forest light, as a page that sets none sends it to any engine.
+      ...(renderer === 'pgmaps' ? {} : { forestLight: { ...NEUTRAL_FOREST_LIGHT } }),
     },
     place,
     today,
-    renderer,
   )
   const towards = (c: Rgb): Rgb => round(c.map((v) => 1 + (v - 1) * colourScale) as Rgb)
   // Below the horizon the sun's colour is black; the engine's own darkness takes over there.
@@ -243,6 +285,8 @@ export function conditionsEnvironment(
     skyColour: towards(scaleToMax(light.skyColour)),
     // A sun a few degrees up is still plainly day: the engine holds its exposure as a camera would.
     exposure: 'auto',
+    // The moon, for the engine to fade in as the sun goes down and to dim by the cloud.
+    nightLight: { ...light.nightLight },
     ...(canopySnow === undefined ? {} : { canopySnow: clamp01(canopySnow) }),
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseScenePackage } from '@/pages/dev-forestry/scenePackage'
-import { unpackScene, packScene } from '@/pages/dev-forestry/scenePosting'
+import { parseScenePackage } from './scenePackage'
+import { unpackScene, packScene } from './scenePosting'
 import {
   buildLiveScene,
   cameraFromEyeTarget,

@@ -4474,6 +4474,7 @@ of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChan
 | Path | Role |
 | --- | --- |
 | `src/pages/dev-forestry/scenePackage.ts` | The road view's scene as a renderer-neutral file, for the other-renderer trial |
+| `src/lib/engines/scenePackage.ts`, `sceneCamera.ts`, `scenePosting.ts`, `sceneComponents.ts`, `environment.ts`, `packageSpecies.ts` | The shared engine host's wire format: the package's types and reader, its camera, posting and packing, capability negotiation, the `pgmaps-environment` message and the package's species |
 | `src/pages/dev-forestry/externalRenderers.ts` | The road view's renderer choice: engines, where each is found, the camera in package metres, the message protocol |
 | `src/pages/dev-forestry/ExternalRoadRenderer.tsx` | An engine's frame over the road view and the `postMessage` bridge that feeds it |
 | `src/pages/DevForestryVisuals.tsx` | Page: scene state, the tiled workspace and its two maps, drawing, import/export |

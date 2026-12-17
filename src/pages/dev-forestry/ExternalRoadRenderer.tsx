@@ -28,7 +28,7 @@ import {
 } from './externalRenderers'
 import type { RenderEngineId } from './renderEstimate'
 import { captureTransfer, type EngineCaptureRequest } from './engineCapture'
-import type { ScenePackage } from './scenePackage'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { TREE_TILE_CAPABILITY, TREE_TILE_INTERVAL_MS, type createLiveTreeTiles } from './liveTreeTiles'
 import { captureForEngine, withTimeLeft } from './engineRequests'
 import { DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
