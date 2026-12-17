@@ -169,7 +169,7 @@ width estimate in the page. Neither is wired into a panel yet.
   - The answer is 0.5–1.5 kB (`limit` 100 segments, 512 kB cap).
   - The code is 5.2 kB minified (2.6 kB gzipped). The formula is three numbers.
   - Nothing is downloaded ahead and nothing is stored. The 7 GB provincial model stays out of the browser; the bench
-    uses it only for scoring.
+    uses it only for scoring (see the next section for what it holds).
 - **Test** (`scripts/forestry/stream-class-bench/browser_check.mjs`). It bundled the module, served it from
   localhost to headless Chromium and asked 600 points, 4 at a time:
   - all 600 points took 5.4 s, a median 32 ms a request (95th percentile 38 ms) from this container;
@@ -185,6 +185,60 @@ width estimate in the page. Neither is wired into a panel yet.
   can be the river beside the road: 3 sample sites read a river polygon 15× too wide.
 - **Dependency.** The FWA API is a public server run by the author of bcfishpass, with no service agreement. If it is
   down, the estimate is missing and nothing else changes.
+
+## Why the provincial model is 7 GB, and how small it gets
+
+The province publishes the access model as one GeoPackage: 3.1 GB zipped, 7.0 GB unzipped. Three bench scripts take
+it apart: `model_contents.py` (column by column and piece by piece), `density_map.py` (the heat maps) and
+`compact_model.py` (smaller versions, each read back).
+
+**What the 7.0 GB holds.**
+
+| Part                             | Size         | What it is                                                                                                                                                           |
+| -------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Line shapes of the stream pieces | 3.60 GB      | 4.27 M pieces (3.39 M FWA lines cut at barriers and crossings), a mean of 24 vertices each. Every vertex stores x, y, elevation and route measure as 8-byte numbers. |
+| – of which the measure           | 0.83 GB      | It equals the piece's own downstream and upstream measures, interpolated along the line, to 10⁻¹⁰ m: a copy.                                                         |
+| – of which the elevation         | 0.83 GB      | Already summed up in the `gradient` column, and in the FWA itself.                                                                                                   |
+| Stream pieces' other columns     | 1.12 GB      | ID lists of the barriers below each piece (0.42 GB), watershed codes stored as text (0.26 GB), measures, codes.                                                      |
+| SQLite page and record overhead  | about 1.0 GB | The table's pages hold 5.79 GB for 4.75 GB of values.                                                                                                                |
+| Crossings                        | 0.83 GB      | 524,309 crossings. 0.46 GB of it is ID lists of every crossing and barrier above and below each one; two columns are always empty.                                   |
+| Spatial indexes                  | 0.30 GB      |                                                                                                                                                                      |
+| Barriers and observations        | 0.07 GB      | What the bench scored against.                                                                                                                                       |
+
+- **Pieces with no answer.** 1.13 M pieces (26 %) have neither salmon nor steelhead access. 44 watershed groups are
+  almost all such pieces: the Columbia and Peace basins, the Eutsuk lakes behind the Kenney Dam, the Skagit, and a few
+  Fraser groups such as Murtle Lake and Green Lake. They hold 1.08 GB of line shapes, 30 % of the shapes.
+- **Lists that can be rebuilt.** Every downstream or upstream list follows from the watershed codes, by the same rule
+  the bench's `below()` uses.
+
+**Where the bytes are.** The size comes from covering the province, not from a dense spot.
+
+![Line-shape bytes, vertices per piece and the unmodelled share, in 10 km cells](../assets/stream-class/access-model-density.png)
+
+- Streams fill 7,795 cells of 10 km, with a median of 0.43 MB of line shapes each and at most 1.66 MB.
+- The densest tenth of cells holds only 21 % of the bytes.
+- The Prince George test area (26,000 km²) has 165,000 pieces and 145 MB of values, 3.1 % of the file.
+- The biggest watershed groups (Morkill River, Seton Lake, Columbia Reach) each hold under 2 % of the line shapes.
+
+**Smaller versions** (Parquet with zstd for tables; line shapes as integer steps, zstd). The access table and the
+line shapes were read back and checked against the GeoPackage.
+
+| Version                                                                            | B.C.                                        | Prince George test area |
+| ---------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------- |
+| The GeoPackage                                                                     | 7.0 GB (3.1 GB zipped)                      | —                       |
+| Every column but the line shapes                                                   | 155 MB                                      | 6.0 MB                  |
+| The same without the ID lists                                                      | 136 MB                                      | 5.4 MB                  |
+| The answer only: blue line key, piece's start measure, salmon and steelhead access | 17.8 MB (13.2 MB without unmodelled pieces) | 0.9 MB                  |
+| Line shapes, x and y within 0.05 m                                                 | 280 MB                                      | 8.6 MB                  |
+| Line shapes, x and y within 0.5 m                                                  | 209 MB                                      | 6.6 MB                  |
+
+Every column plus the 0.1 m line shapes comes to 435 MB, a sixteenth of the GeoPackage and a seventh of the zip.
+
+**For the road designer, none of the line shapes are needed.** The designer already draws FWA streams from DataBC,
+whose layer carries each line's blue line key and downstream measure, so a piece is found on them by those two. The
+access answer for the whole test area is 0.9 MB. For one
+crossing, the FWA API's `bcfishpass.streams_vw` gives the same piece with every species' access, bull trout and
+westslope cutthroat included, in about 3 kB. That API answers any origin.
 
 ## Limits
 

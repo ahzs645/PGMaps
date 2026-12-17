@@ -19,7 +19,13 @@ python3 $B/fwa_segments.py       # FWA attributes for the PSCIS crossings' segme
 python3 $B/width_eval.py         # modelled width vs crew widths -> results/width.json
 python3 $B/fish_eval.py          # fish-stream rules vs fish records -> results/fish.json
 node $B/browser_check.mjs 300 4  # the designer's width module in headless Chromium -> results/browser.txt
+python3 $B/model_contents.py     # the model's columns and each piece's place and bytes -> model/contents.json
+python3 $B/density_map.py        # heat maps of where the bytes are -> results/density.png
+python3 $B/compact_model.py      # smaller versions, read back and measured -> compact/, results/compact.json
 ```
+
+The last three need NumPy, Matplotlib, PyArrow and zstandard (`pip install numpy matplotlib pyarrow zstandard` in a
+virtual environment).
 
 `browser_check.mjs` bundles `src/pages/dev-forestry-roads/modelledWidthService.ts` with esbuild, serves it from
 localhost and runs it in Chromium through the repository's Playwright. Set `PLAYWRIGHT_CHROMIUM` to a browser binary
