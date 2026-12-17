@@ -40,10 +40,11 @@ describe('the light a page shows', () => {
     const road = engineEnvironment({ ...DEFAULT_ENGINE_ENVIRONMENT, time: '12:00' }, place, today)
     expect(light.elevationDegrees).toBe(road.sunPosition.elevationDegrees)
     expect(light.azimuthDegrees).toBe(road.sunPosition.azimuthDegrees)
-    // Midwinter noon at 54° N: low, and to the south.
-    expect(light.elevationDegrees).toBeGreaterThan(10)
+    // Midwinter noon at 54° N: low, and to the south. How far from due south depends on the machine's time-zone
+    // data: British Columbia's clock is an hour later where the data has its year-round daylight time.
+    expect(light.elevationDegrees).toBeGreaterThan(8)
     expect(light.elevationDegrees).toBeLessThan(15)
-    expect(Math.abs(light.azimuthDegrees - 180)).toBeLessThan(10)
+    expect(Math.abs(light.azimuthDegrees - 180)).toBeLessThan(25)
   })
 
   it('has no sunlight at dusk or night, and a dim blue sky at night', () => {
