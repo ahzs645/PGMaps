@@ -13,6 +13,7 @@ import { RoadSection } from './SidebarParts'
 import { ConstraintPolicyEditor } from './ConstraintPolicyEditor'
 import { NaturalChannelPanel } from './NaturalChannelPanel'
 import { FieldWidthsPanel } from './FieldWidthsPanel'
+import { CrossingContextPanel } from './CrossingContextPanel'
 import { FishAccessPanel } from './FishAccessPanel'
 import { crossingForCulvert } from './culverts/naturalChannel'
 import type { ConstraintPolicy } from './constraints'
@@ -162,6 +163,7 @@ export function StreamsPanel({
               }
             />
           }
+          crossingContext={<CrossingContextPanel stream={open} crossings={openCrossings} />}
           channelReading={
             <NaturalChannelPanel
               stream={open}
@@ -245,6 +247,7 @@ function StreamDetails({
   crossings,
   fieldWidths,
   fishAccess,
+  crossingContext,
   channelReading,
   onBack,
   onProfile,
@@ -258,6 +261,8 @@ function StreamDetails({
   fieldWidths?: ReactNode
   /** bcfishpass's fish access and modelled width at this stream's crossings (`FishAccessPanel`). */
   fishAccess?: ReactNode
+  /** The FWA watershed, gradient and likely structure at this stream's crossings (`CrossingContextPanel`). */
+  crossingContext?: ReactNode
   /** The candidate channel read from the terrain at this stream's crossings (`NaturalChannelPanel`). */
   channelReading?: ReactNode
   onBack: () => void
@@ -403,6 +408,7 @@ function StreamDetails({
       </div>
       {fieldWidths}
       {fishAccess}
+      {crossingContext}
       {channelReading}
       {assessment.reviewedClass && assessment.assessedOn && (
         <p className="text-2xs text-muted-foreground">

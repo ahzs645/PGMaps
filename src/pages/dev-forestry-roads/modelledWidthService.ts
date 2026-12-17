@@ -4,12 +4,12 @@
  * (`modelledWidth.ts`). One request of a few kilobytes per point.
  */
 import { readBoundedText } from '@/lib/boundedText'
+import { FWA_API, FWA_API_CLIENT } from './fwaApi'
 import { withTimeout } from './requestTimeout'
 import { MAX_SEGMENT_DISTANCE_M, parseFwaWidthSegment, widthEstimateAt, type WidthEstimate } from './modelledWidth'
 import type { Coordinate } from './types'
 
-export const FWA_API_STREAMS =
-  'https://features.hillcrestgeo.ca/fwa/collections/whse_basemapping.fwa_streams_vw/items.json'
+export const FWA_API_STREAMS = `${FWA_API}/collections/whse_basemapping.fwa_streams_vw/items.json`
 const PROPERTIES =
   'linear_feature_id,blue_line_key,stream_order,gradient,upstream_area_ha,map_upstream,channel_width,channel_width_source'
 export const MAX_WIDTH_RESPONSE_BYTES = 512 * 1024
@@ -25,6 +25,7 @@ export function buildFwaWidthQuery(point: Coordinate, blueLineKey?: number | nul
     bbox: [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((v) => v.toFixed(7)).join(','),
     properties: PROPERTIES,
     limit: '100',
+    client: FWA_API_CLIENT,
   })
   if (blueLineKey != null) {
     if (!Number.isSafeInteger(blueLineKey)) throw Error('The blue line key is not a whole number.')

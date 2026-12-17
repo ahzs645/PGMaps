@@ -76,7 +76,41 @@ line when no road crosses it). It is context for the reviewer and never sets a c
 - **Checked.** Every one of the provincial model's 4.26 million pieces reads back from the copy with its
   own answer (bcdatamapper `validate-fish-access.py`). On 120 FWA segments round Prince George, the copy
   and live bcfishpass gave the same salmon and steelhead answer on all 107 that bcfishpass models; the
-  other 13 were lake shoreline (edge type 1400), which neither models.
+  other 13 were inferred connection lines (FWA edge type 1400), which neither models.
+
+Both public APIs on that host (`fwaApi.ts`: `/fwa` and `/bcfishpass`) sit behind a cache that keeps the
+first answer's headers for each URL: a URL first fetched without an `Origin` (a script, a server) is
+cached without `Access-Control-Allow-Origin`, and browsers then refuse it. Every read the page makes
+adds `client=pgmaps` (`fwaApiUrl`), a parameter the servers ignore, so the page's URLs are cached only
+from browsers. Scripts that read these URLs should send an `Origin` header.
+
+## At the crossing (FWA)
+
+Under fish access, **At the crossing (FWA)** reads, on **Read at the crossing**, what the Freshwater
+Atlas and the structure records say at the chosen crossing (`CrossingContextPanel.tsx`,
+`fwaCrossing.ts`, `crossingStructure.ts`, `crossingContextService.ts`, read through
+`state/crossingContext.ts`). Evidence for the reviewer for the visit: it never sizes a culvert, changes
+a modelled flow or places a structure, and it is not saved in the project.
+
+- **Watershed above the crossing.** fwapg's `fwa_watershedatmeasure` (Simon Norris, MIT) on the public
+  FWA API: the atlas's fundamental watersheds above the point, the one the point falls in cut at the
+  point on a DEM, with a link to its outline. The point's place on the network is the stream's own blue
+  line and measure (as fish access finds it), or `fwa_indexpoint` within 100 m for other streams. It
+  sits beside the whole catchment the drainage check reads on the regional DEM (`wholeCatchments.ts`),
+  which the culvert check's flows do not use either.
+- **Gradient upstream.** `fwa_slopealonginterval`: 100 m intervals over 500 m from the atlas's own
+  stream elevations; the first interval, the whole reach and the steepest interval. A reach of 20 % or
+  more is pointed out, since FPPR presumes fish only under 20 %.
+- **Likely bridge or culvert.** bcfishpass's rules for open-bottom crossings (`modelled_stream_crossings`,
+  Apache-2.0, rewritten from their description): a likely bridge when the stream is order 6 or more, is
+  mapped through a double-line river or a lake (FWA edge types 1200, 1250, 1300, 1350, 1400, 1450,
+  1475), or a recorded bridge is within 15 m: an open Ministry of Transportation bridge (DataBC WFS
+  `MOT_ROAD_STRUCTURE_SP`), a PSCIS crossing assessed as open-bottom (its current crossing type and
+  subtype only), or a Digital Road Atlas road with structure code B, C, E, F, O, R or V (bcfishpass's
+  API's copy of `transport_line`). The atlas publishes no meanings for those codes, so the panel quotes
+  the code. Otherwise a likely culvert. Recorded culverts nearby are listed apart, and a source that did
+  not answer is named, since the call may then miss a bridge. bcfishpass also counts railway bridges
+  within 10 m, which this does not read.
 
 ## Channel read from the terrain
 

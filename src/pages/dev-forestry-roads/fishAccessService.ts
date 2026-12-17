@@ -17,13 +17,13 @@ import {
   type FishAccessGroup,
   type FishAccessReading,
 } from './fishAccess'
+import { BCFISHPASS_API, FWA_API_CLIENT } from './fwaApi'
 import { fetchWidthEstimate } from './modelledWidthService'
 import { withTimeout } from './requestTimeout'
 import type { WidthEstimate } from './modelledWidth'
 import type { Coordinate } from './types'
 
-export const BCFISHPASS_STREAMS =
-  'https://features.hillcrestgeo.ca/bcfishpass/collections/bcfishpass.streams_vw/items.json'
+export const BCFISHPASS_STREAMS = `${BCFISHPASS_API}/collections/bcfishpass.streams_vw/items.json`
 export const MAX_FISH_RESPONSE_BYTES = 512 * 1024
 export const FISH_QUERY_TIMEOUT_MS = 20_000
 
@@ -57,6 +57,7 @@ export function buildBcfishpassQuery(point: Coordinate, blueLineKey?: number | n
     bbox: [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map((v) => v.toFixed(7)).join(','),
     properties: BCFISHPASS_PROPERTIES.join(','),
     limit: '100',
+    client: FWA_API_CLIENT,
   })
   if (blueLineKey != null) {
     if (!Number.isSafeInteger(blueLineKey)) throw Error('The blue line key is not a whole number.')
