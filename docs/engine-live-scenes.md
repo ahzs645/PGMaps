@@ -29,6 +29,18 @@ For the ride, the game (`vendor/hart-ski-hill`) keeps the physics, the controls,
 scoring, the minimap and its buttons, and draws through its `RideRenderer`
 (`src/game/rideRenderer.ts` there), in plain numbers.
 
+## First picture
+
+A page can display progress from optional `pgmaps-engine-trace` messages. SmartImposter sends the stages
+`prepare scene`, `model files` (with `detail.done` and `detail.total` for the files missing from the worker)
+and `prepared scene`. Wait for `pgmaps-engine-ready` before starting the simulation. File counts exclude
+the plant catalogue and do not measure shader compilation or drawing time.
+
+For a fixed groomed snow scene the worker loads only the variants used by the scene, including distant trees.
+It reuses those files across scene changes and fetches any missing ones before replacing the view. Streamed
+tree tiles can bring in any species and retain the full catalogue. In live views the temporal filter estimates
+coverage along plant edges where branches alternate with sky or snow between frames.
+
 ## Frames of reference
 
 A scene package is in local metres, **x east, y north, z up**, heights absolute, about `origin`

@@ -21,7 +21,6 @@
  */
 
 import {
-  clearTrees,
   createRideStage,
   LiftCarriers,
   RIDE_CONDITIONS,
@@ -41,6 +40,7 @@ import {
   type RideRendererSetup,
   type RiderPose,
   type RideViewpoint,
+  type RideWorld,
 } from '@hart-ski-hill/ride'
 import {
   LAMP_FIELDS,
@@ -64,7 +64,7 @@ import {
 } from '@/lib/engines/liveScene'
 import type { EngineEnvironment } from '@/lib/engines/environment'
 import type { RideEntry } from './hills'
-import { RIDE_ENGINE_NEEDS } from './rideEngines'
+import { RIDE_ENGINE_NEEDS, type RideProgress } from './rideEngines'
 import { hillCentre, rideSceneInput, rideWindowShape, windowTrees, type RideRunField } from './rideScene'
 
 /** One window a hill is drawn in, worked out: its scene, frame and safe middle. */
@@ -146,7 +146,7 @@ export function rideConditions(
 }
 
 export type EngineRideStatus =
-  | { phase: 'starting'; label: string }
+  | { phase: 'starting'; label: string; message: string; files?: RideProgress }
   | { phase: 'drawing'; label: string; frameMs: number | null }
   | { phase: 'fallback'; label: string; reason: string }
 
@@ -205,7 +205,7 @@ class EngineRide implements RideRenderer {
   private readonly carriers: LiftCarriers
   private readonly spray = new SprayPuffs()
   private readonly scenery: ReturnType<typeof rideScenery>
-  private readonly trees: ReturnType<typeof clearTrees>
+  private readonly trees: RideWorld['surveyedTrees']
   private centre: { x: number; z: number }
   private frame!: LocalFrame
   private matrix!: Float64Array
@@ -236,7 +236,7 @@ class EngineRide implements RideRenderer {
     this.conditions = setup.conditions
     this.scenery = rideScenery(setup.hill, setup.world)
     this.carriers = new LiftCarriers(setup.world.lifts)
-    this.trees = clearTrees(setup.hill)
+    this.trees = setup.world.surveyedTrees
     this.centre = hillCentre(setup.hill)
 
     // Under the ride's buttons and panels (positioned after it), over its canvas, which stays without a context.
@@ -252,7 +252,19 @@ class EngineRide implements RideRenderer {
       answerWaitMs: SILENT_MS,
     })
     this.session = session
-    options.onStatus({ phase: 'starting', label: options.label })
+    const starting = (message: string, files?: RideProgress) =>
+      options.onStatus({ phase: 'starting', label: options.label, message, files })
+    starting(`Starting ${options.label}…`)
+    session.on('pgmaps-engine-trace', ({ stage, detail }) => {
+      if (session.drawn) return
+      if (stage === 'prepare scene') starting('Preparing the forest…')
+      if (stage === 'model files' && detail && typeof detail === 'object' && 'done' in detail && 'total' in detail) {
+        const { done, total } = detail
+        if (typeof done === 'number' && typeof total === 'number' && total > 0 && done >= 0 && done <= total)
+          starting('Loading forest models…', { done, total })
+      }
+      if (stage === 'prepared scene') starting('Drawing the first view…')
+    })
     session.onFailure((reason) => this.fallBack(reason))
     session.onReady(() => {
       const last = this.changes?.at(-1)
@@ -267,7 +279,10 @@ class EngineRide implements RideRenderer {
         if (this.session) options.onStatus({ phase: 'drawing', label: options.label, frameMs: this.session.frameMs })
       }, 1000)
     })
-    this.sendWindow(null)
+  }
+
+  get waiting(): boolean {
+    return !!this.session && !this.session.drawn
   }
 
   /**
@@ -432,7 +447,7 @@ class EngineRide implements RideRenderer {
   setConditions(conditions: RideConditions): void {
     this.conditions = conditions
     if (this.fallback) this.fallback.setConditions(conditions)
-    else this.sendLight()
+    else if (this.frame) this.sendLight()
   }
 
   /** The light, and the stars turned into the package's frame. */
@@ -465,7 +480,7 @@ class EngineRide implements RideRenderer {
   setRoute(line: readonly Point3[] | null): void {
     this.route = line
     if (this.fallback) this.fallback.setRoute(line)
-    else this.sendMeshes()
+    else if (this.frame) this.sendMeshes()
   }
 
   poseRider(pose: RiderPose, dt: number): void {
@@ -527,7 +542,21 @@ class EngineRide implements RideRenderer {
     const session = this.session
     if (!session) return
     // A hill bigger than one window: the next one made ready ahead, and shown once the rider nears the edge.
-    this.followWindows(view)
+    if (!this.frame) {
+      // Wait for the chosen start and route. A distant run otherwise makes
+      // one expensive window at the hill centre and immediately discards it.
+      if (!this.setup.world.fields.whole) {
+        const shape = rideWindowShape(this.setup.hill, this.centre)
+        const [x, z] = windowCentre(shape, [view.rider.x, view.rider.z])
+        this.centre = { x, z }
+      }
+      try {
+        this.sendWindow(view)
+      } catch (error) {
+        this.fallBack(error instanceof Error ? error.message : String(error))
+        return
+      }
+    } else if (!this.waiting) this.followWindows(view)
     const m = this.matrix
     const place = (p: Point3): [number, number, number] => [
       m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],

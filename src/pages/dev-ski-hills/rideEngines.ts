@@ -8,6 +8,8 @@ import type { LiveEngineId } from '@/lib/engines/chooseEngine'
 import type { Conditions } from '@/lib/engines/conditions'
 import { LIVE_FRAMES, SCENE_MESHES } from '@/lib/engines/engineSession'
 
+export type RideProgress = { done: number; total: number }
+
 export const RIDE_ENGINES: readonly LiveEngineId[] = ['smartimposter']
 /** Frames in step, and the ride's own meshes moved by them. */
 export const RIDE_ENGINE_NEEDS: readonly string[] = [LIVE_FRAMES, SCENE_MESHES]

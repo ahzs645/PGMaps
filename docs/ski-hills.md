@@ -176,6 +176,30 @@ hill needs its own package (the project's README).
   thinned. Revelstoke rides at 60 frames a second in the ride's own picture on this Mac (17 December 2026:
   median and 95th percentile 16.7 ms down Pitch Black).
 
+### Starting a ride
+
+A ride link starts the hill package and game code together. A free ride skips building the route graph and
+finding the summit. On a large hill the first scene starts at the rider’s chosen position. The loader shows
+the current step and the number of forest files loaded when available. *Back to map* works during loading.
+The rider and timer wait for the first picture. Later changes of scenery leave the ride in progress.
+
+To measure startup, open `?show=ride&hill=hart&measure` or `?show=ride&hill=revelstoke&measure` in a fresh
+browser context. Time navigation to the worker’s first `pgmaps-engine-ready`. Count the requests for
+`assets/*.bin.br`, including the plant catalogue. The progress display counts the files after that catalogue.
+On this Mac on 17 December 2026, with the same page in local Chrome and 80 ms added to each model request,
+changing the worker took Hart from 126 files (26.3 MB) and 8.6 seconds to 36 files (10.5 MB) and 2.7 seconds.
+Revelstoke went from 126 files and 9.2 seconds to 48 files (14.0 MB) and 3.8 seconds. These single runs
+exercise request latency. A different starting run, a warm cache or a different GPU can change the result.
+
+Tap `Space` or *Jump* for a hop. Hold until the ring fills (0.65 seconds) and release for more height, or hold
+through a lip for an automatic takeoff. The push follows the slope and carries the rider’s speed through the
+jump.
+
+The scrape comes from the outside of each turn. The edges get louder under pressure and rougher as the skis
+slide sideways, even without braking. The ride and its replay use the same edge angle and snow firmness.
+Wind follows the rider’s speed relative to the gusts. Takeoff and landing sound different on packed snow
+and in powder. `U` mutes the ride. Pausing fades the sound until play resumes.
+
 ### Who draws the ride
 
 The ride is drawn by an engine first and by its own picture second (`docs/engine-live-scenes.md`). _Ride

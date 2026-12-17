@@ -40,6 +40,7 @@ import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { uphillView } from '@/lib/geo/terrainFraming'
 import { hillById, HILLS } from './dev-ski-hills/hills'
+import { RideLoading } from './dev-ski-hills/RideLoading'
 import { RatingBadge } from './dev-ski-hills/RatingBadge'
 import {
   RIDE_CONDITIONS_KEY,
@@ -81,7 +82,8 @@ import { useWinterHill } from './dev-ski-hills/useWinterHill'
 import { winterStyle } from './dev-ski-hills/winterStyle'
 
 const RoutePlanner = lazy(() => import('./dev-ski-hills/RoutePlanner').then((m) => ({ default: m.RoutePlanner })))
-const SkiRide = lazy(() => import('./dev-ski-hills/SkiRide').then((m) => ({ default: m.SkiRide })))
+const loadRide = () => import('./dev-ski-hills/SkiRide').then((m) => ({ default: m.SkiRide }))
+const SkiRide = lazy(loadRide)
 
 /** The ways to see a hill: its map, or riding it. The address holds which, in `show`. */
 type Show = 'map' | 'ride'
@@ -175,6 +177,17 @@ function itemLeading(item: SkiItem, report: RunReport | null) {
 export default function DevSkiHills() {
   const [params] = useSearchParams()
   const hillEntry = hillById(params.get('hill'))
+  const setParams = useSetUrlParams()
+  const riding = params.get('show') === 'ride' && !!hillEntry.ride
+  useEffect(() => {
+    const ride = hillEntry.ride
+    if (!riding || !ride) return
+    // The lazy component and useWinterHill handle failures when mounted.
+    void loadRide().catch(() => undefined)
+    void import('./dev-ski-hills/winterHill')
+      .then(({ readRidePackage }) => readRidePackage(ride.package))
+      .catch(() => undefined)
+  }, [hillEntry, riding])
   const { data: hill, error, retry } = useFetchData<SkiHill>(hillEntry.url)
   // Without the report the map is whole, only unmarked.
   const report = useFetchData<RunReport>(hillEntry.reportUrl)
@@ -192,7 +205,9 @@ export default function DevSkiHills() {
       </div>
     )
   // The winter colours go into the first style the map gets: changing them later would blank it.
-  if (!hill || style.loading || report.loading)
+  if (riding && !hill)
+    return <RideLoading hill={hillEntry.name} message="Loading the hill…" onClose={() => setParams({ show: null })} />
+  if (!hill || (!riding && (style.loading || report.loading)))
     return <div className="h-full bg-background" role="status" aria-label="Loading ski hill" />
   return <SkiHillMap key={hill.id} hill={hill} report={report.data} entry={hillEntry} style={style.data} />
 }
@@ -270,7 +285,7 @@ function SkiHillMap({
     error: winterError,
     retry: retryWinter,
   } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning)
-  const plan = useRoutePlan(winter, planning, setPlanning)
+  const plan = useRoutePlan(planning ? winter : null, planning, setPlanning)
   const go = (next: Show, alongRoute = false) => {
     setRidesRoute(alongRoute)
     setCursor(null)
@@ -552,13 +567,20 @@ function SkiHillMap({
     <div className="flex h-full items-center justify-center p-6">
       <InlineAlert tone="error" title="Could not load the ride">
         <p className="mb-2">{winterError}</p>
+        <Button size="sm" variant="outline" onClick={() => go('map')}>
+          Back to map
+        </Button>
         <Button size="sm" variant="outline" onClick={retryWinter}>
           Try again
         </Button>
       </InlineAlert>
     </div>
   ) : (
-    <div className="h-full bg-background" role="status" aria-label="Loading the hill" />
+    <RideLoading
+      hill={name}
+      message={winter ? 'Preparing the ride…' : 'Loading terrain and trails…'}
+      onClose={() => go('map')}
+    />
   )
 
   // Over the page's own header on a phone, where there is no room for both.
@@ -568,6 +590,7 @@ function SkiHillMap({
         {winter && ride ? (
           <Suspense fallback={waiting}>
             <SkiRide
+              name={name}
               winter={winter}
               itemId={selectedId}
               plan={ridesRoute ? plan : null}

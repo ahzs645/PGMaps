@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadHill, type Hill } from '@hart-ski-hill'
 import { evenHeights } from './routePlan'
 import { hillItems, type SkiHill } from './skiHill'
-import { joinWinterHill, packageFile } from './winterHill'
+import { joinWinterHill, loadWinterHill, packageFile, readRidePackage } from './winterHill'
 
 const PACKAGE = path.resolve('vendor/hart-ski-hill/public/hills/hart-highlands')
 const hart = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/hart.json', 'utf8')) as SkiHill
@@ -17,6 +17,21 @@ beforeAll(async () => {
   vi.unstubAllGlobals()
 })
 afterEach(() => vi.unstubAllGlobals())
+
+it('shares the early package request with the ride and allows a retry after failure', async () => {
+  const read = vi.fn(async (file: string) => {
+    const name = path.basename(new URL(file, 'https://example.com').pathname)
+    return new Response(new Uint8Array(readFileSync(path.join(PACKAGE, name))))
+  })
+  vi.stubGlobal('fetch', read)
+  read.mockRejectedValueOnce(new Error('offline'))
+  await expect(readRidePackage('hart-highlands')).rejects.toThrow('offline')
+  const next = readRidePackage('hart-highlands')
+  const winter = await loadWinterHill(items, 'hart-highlands')
+  expect(winter.hill).toBe(await next)
+  expect(readRidePackage('hart-highlands')).toBe(next)
+  expect(read.mock.calls.filter(([url]) => url.includes('hill.json'))).toHaveLength(2)
+})
 
 describe('the drawn hill and the page’s list', () => {
   it('joins every run and lift both ways, under one name', () => {
