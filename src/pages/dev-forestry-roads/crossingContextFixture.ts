@@ -81,15 +81,18 @@ export const MOT_ANSWER = {
 }
 
 export const PSCIS_ANSWER = {
-  geometryType: 'esriGeometryPoint',
+  type: 'FeatureCollection',
   features: [
     {
-      attributes: {
+      type: 'Feature',
+      id: 'WHSE_FISH.PSCIS_ASSESSMENT_SVW.1',
+      geometry: { type: 'Point', coordinates: east(8) },
+      properties: {
+        OBJECTID: 1,
         STREAM_CROSSING_ID: 197512,
         CURRENT_CROSSING_TYPE_CODE: 'CBS',
         CURRENT_CROSSING_SUBTYPE_CODE: 'ROUND',
       },
-      geometry: { x: east(8)[0], y: east(8)[1] },
     },
   ],
 }
@@ -101,7 +104,7 @@ export function crossingService(url: string, body?: string): string {
   if (url.includes('fwa_slopealonginterval')) return 'slope'
   if (url.includes('transport_line')) return 'road-atlas'
   if (url.includes('openmaps.gov.bc.ca') && body?.includes('MOT_ROAD_STRUCTURE_SP')) return 'mot'
-  if (url.includes('MapServer/15/query')) return 'pscis'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('PSCIS_ASSESSMENT_SVW')) return 'pscis'
   return 'unknown'
 }
 

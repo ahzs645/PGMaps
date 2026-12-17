@@ -329,33 +329,38 @@ async function routeCrossingContext(page: Page) {
     },
   )
   await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs**', (route) => {
-    if (!route.request().postData()?.includes('MOT_ROAD_STRUCTURE_SP')) return route.fallback()
-    asked.push('mot')
-    return route.fulfill({ status: 503, body: 'down' })
-  })
-  await page.route(
-    'https://delivery.maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_fish/MapServer/15/query**',
-    (route) => {
-      const url = new URL(route.request().url())
-      if (!url.searchParams.get('outFields')?.includes('CURRENT_CROSSING_TYPE_CODE')) return route.fallback()
-      asked.push('pscis')
-      const [x, y] = url.searchParams.get('geometry')!.split(',').map(Number)
-      return route.fulfill({
-        json: {
-          features: [
-            {
-              attributes: {
-                STREAM_CROSSING_ID: 19,
-                CURRENT_CROSSING_TYPE_CODE: 'OBS',
-                CURRENT_CROSSING_SUBTYPE_CODE: 'BRIDGE',
-              },
-              geometry: { x, y },
+    const body = new URLSearchParams(route.request().postData() ?? '')
+    const layer = body.get('typeNames') ?? ''
+    if (layer.endsWith('MOT_ROAD_STRUCTURE_SP')) {
+      asked.push('mot')
+      return route.fulfill({ status: 503, body: 'down' })
+    }
+    if (!layer.endsWith('PSCIS_ASSESSMENT_SVW')) return route.fallback()
+    asked.push('pscis')
+    // The box's middle: the crossing the read was asked at.
+    const [w, s, e, n] = body
+      .get('CQL_FILTER')!
+      .match(/BBOX\(GEOMETRY,([^']+),'/)![1]
+      .split(',')
+      .map(Number)
+    return route.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [(w + e) / 2, (s + n) / 2] },
+            properties: {
+              OBJECTID: 1,
+              STREAM_CROSSING_ID: 19,
+              CURRENT_CROSSING_TYPE_CODE: 'OBS',
+              CURRENT_CROSSING_SUBTYPE_CODE: 'BRIDGE',
             },
-          ],
-        },
-      })
-    },
-  )
+          },
+        ],
+      },
+    })
+  })
   return asked
 }
 

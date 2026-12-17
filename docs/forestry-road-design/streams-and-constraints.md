@@ -109,7 +109,8 @@ a modelled flow or places a structure, and it is not saved in the project.
   mapped through a double-line river or a lake (FWA edge types 1200, 1250, 1300, 1350, 1400, 1450,
   1475), or a recorded bridge is within 15 m: an open Ministry of Transportation bridge (DataBC WFS
   `MOT_ROAD_STRUCTURE_SP`), a PSCIS crossing assessed as open-bottom (its current crossing type and
-  subtype only), or a Digital Road Atlas road with structure code B, C, E, F, O, R or V (bcfishpass's
+  subtype only, from DataBC's WFS view `PSCIS_ASSESSMENT_SVW`: DataBC's ArcGIS layer of assessments
+  served 10,000 of the view's 19,905, 72 of 477 round Prince George), or a Digital Road Atlas road with structure code B, C, E, F, O, R or V (bcfishpass's
   API's copy of `transport_line`). The atlas publishes no meanings for those codes, so the panel quotes
   the code. Otherwise a likely culvert. Recorded culverts nearby are listed apart, and a source that did
   not answer is named, since the call may then miss a bridge. bcfishpass also counts railway bridges

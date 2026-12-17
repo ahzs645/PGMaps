@@ -2,7 +2,7 @@
  * Reads what the Freshwater Atlas and the structure records say at one crossing (`fwaCrossing.ts`,
  * `crossingStructure.ts`): the watershed above it and the stream's gradient upstream from fwapg's
  * functions on the public FWA API, and the recorded structures within 15 m: Ministry of
- * Transportation structures (DataBC WFS), PSCIS assessments (DataBC's ArcGIS service) and Digital
+ * Transportation structures and PSCIS assessments (DataBC WFS) and Digital
  * Road Atlas roads (the bcfishpass API's copy of the road atlas). Every part says why it is missing
  * when it is; none waits for another but the watershed and gradient, which need the point's measure.
  * A few kilobytes a crossing, but the watershed's outline (up to ~0.5 MB for a large basin).
@@ -39,8 +39,7 @@ export const MAX_WATERSHED_RESPONSE_BYTES = 4 * 1024 * 1024
 export const INDEX_TOLERANCE_M = 100
 
 export const MOT_STRUCTURES_LAYER = 'pub:WHSE_IMAGERY_AND_BASE_MAPS.MOT_ROAD_STRUCTURE_SP'
-export const PSCIS_ASSESSMENTS =
-  'https://delivery.maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_fish/MapServer/15'
+export const PSCIS_ASSESSMENTS_LAYER = 'pub:WHSE_FISH.PSCIS_ASSESSMENT_SVW'
 export const ROAD_ATLAS_COLLECTION = 'collections/whse_basemapping.transport_line'
 
 export interface CrossingContextRequest {
@@ -200,23 +199,44 @@ export async function readRoadAtlasStructures(point: Coordinate, fetcher: Fetche
   })
 }
 
-/** Ministry of Transportation bridges and culverts within reach. */
-export async function readMotStructures(point: Coordinate, fetcher: Fetcher, signal?: AbortSignal) {
-  const [w, s, e, n] = boxAround(point, RECORDED_STRUCTURE_NEAR_M + 5)
+/** DataBC WFS records of a layer in a box round the point, by POST (`wfsRead`). */
+async function wfsNear(
+  point: Coordinate,
+  layer: string,
+  filter: string | null,
+  propertyName: string,
+  fetcher: Fetcher,
+  signal?: AbortSignal,
+) {
+  const [w, s, e, n] = boxAround(point, RECORDED_STRUCTURE_NEAR_M + 5).map((v) => v.toFixed(7))
+  const bbox = `BBOX(GEOMETRY,${w},${s},${e},${n},'EPSG:4326')`
   const { features } = await withTimeout(
     (sig) =>
       wfsRead({
         fetch: fetcher,
         signal: sig,
-        layer: MOT_STRUCTURES_LAYER,
-        filter: `BMIS_STRUCTURE_TYPE IN ('BRIDGE','CULVERT') AND BBOX(GEOMETRY,${w.toFixed(7)},${s.toFixed(7)},${e.toFixed(7)},${n.toFixed(7)},'EPSG:4326')`,
-        propertyName: 'OBJECTID,BMIS_STRUCTURE_TYPE,BMIS_STRUCT_STATUS_TYPE_DESC,GEOMETRY',
+        layer,
+        filter: filter ? `${filter} AND ${bbox}` : bbox,
+        propertyName,
         sortBy: 'OBJECTID',
         cap: 50,
       }),
     signal,
     CROSSING_READ_TIMEOUT_MS,
     `DataBC did not answer in ${CROSSING_READ_TIMEOUT_MS / 1000} s.`,
+  )
+  return features
+}
+
+/** Ministry of Transportation bridges and culverts within reach. */
+export async function readMotStructures(point: Coordinate, fetcher: Fetcher, signal?: AbortSignal) {
+  const features = await wfsNear(
+    point,
+    MOT_STRUCTURES_LAYER,
+    "BMIS_STRUCTURE_TYPE IN ('BRIDGE','CULVERT')",
+    'OBJECTID,BMIS_STRUCTURE_TYPE,BMIS_STRUCT_STATUS_TYPE_DESC,GEOMETRY',
+    fetcher,
+    signal,
   )
   return features.flatMap((f): NearbyStructure[] => {
     const code = text(f.properties.BMIS_STRUCTURE_TYPE)
@@ -234,39 +254,31 @@ export async function readMotStructures(point: Coordinate, fetcher: Fetcher, sig
   })
 }
 
-/** PSCIS assessments within reach: their crossing type and subtype only. */
+/**
+ * PSCIS assessments within reach: their crossing type and subtype only. From DataBC's WFS view, which
+ * holds every assessment (19,905 on 2026-12-17); DataBC's ArcGIS layer of them served 10,000.
+ */
 export async function readPscisStructures(point: Coordinate, fetcher: Fetcher, signal?: AbortSignal) {
-  const params = new URLSearchParams({
-    geometry: `${point[0].toFixed(7)},${point[1].toFixed(7)}`,
-    geometryType: 'esriGeometryPoint',
-    inSR: '4326',
-    spatialRel: 'esriSpatialRelIntersects',
-    distance: String(RECORDED_STRUCTURE_NEAR_M),
-    units: 'esriSRUnit_Meter',
-    outFields: 'STREAM_CROSSING_ID,CURRENT_CROSSING_TYPE_CODE,CURRENT_CROSSING_SUBTYPE_CODE',
-    returnGeometry: 'true',
-    outSR: '4326',
-    resultRecordCount: '20',
-    f: 'json',
-  })
-  const body = (await readJson(fetcher, `${PSCIS_ASSESSMENTS}/query?${params}`, signal, 'PSCIS')) as {
-    error?: { message?: string }
-    features?: { attributes?: Record<string, unknown>; geometry?: { x?: number; y?: number } }[]
-  }
-  if (body.error) throw Error(`PSCIS: ${body.error.message ?? 'the query failed'}.`)
-  if (!Array.isArray(body.features)) throw Error('PSCIS returned no feature list.')
-  return body.features.flatMap((f): NearbyStructure[] => {
-    const code = text(f.attributes?.CURRENT_CROSSING_TYPE_CODE)
-    const { x, y } = f.geometry ?? {}
-    if (!code || typeof x !== 'number' || typeof y !== 'number') return []
+  const features = await wfsNear(
+    point,
+    PSCIS_ASSESSMENTS_LAYER,
+    null,
+    'OBJECTID,STREAM_CROSSING_ID,CURRENT_CROSSING_TYPE_CODE,CURRENT_CROSSING_SUBTYPE_CODE,GEOMETRY',
+    fetcher,
+    signal,
+  )
+  return features.flatMap((f): NearbyStructure[] => {
+    const code = text(f.properties.CURRENT_CROSSING_TYPE_CODE)
+    const distanceM = distanceTo(point, f.geometry)
+    if (!code || !(distanceM <= RECORDED_STRUCTURE_NEAR_M)) return []
     return [
       {
         source: 'pscis',
         code,
-        subtype: text(f.attributes?.CURRENT_CROSSING_SUBTYPE_CODE),
+        subtype: text(f.properties.CURRENT_CROSSING_SUBTYPE_CODE),
         status: null,
-        distanceM: distanceToLineM(point, [[x, y]]),
-        id: String(f.attributes?.STREAM_CROSSING_ID ?? ''),
+        distanceM,
+        id: String(f.properties.STREAM_CROSSING_ID ?? ''),
       },
     ]
   })
