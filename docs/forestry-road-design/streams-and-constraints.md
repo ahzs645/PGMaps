@@ -49,6 +49,35 @@ provisions, are not modelled.
   reach geometry or rules version reads as **Needs review**. Restoring the same inputs and rules clears it.
 - **Older projects** open with their streams unassessed.
 
+## Fish access and modelled width (bcfishpass)
+
+Opening a provincial (FWA) stream shows **Fish access (bcfishpass)** under its measured widths
+(`FishAccessPanel.tsx`, `fishAccess.ts`, `fishAccessService.ts`, read through `state/fishAccess.ts`).
+Nothing is read until **Read fish access** is pressed, at the chosen crossing (or the middle of the
+line when no road crosses it). It is context for the reviewer and never sets a class, a fish status or
+`reviewedClass`; it is not saved in the project.
+
+- **bcfishpass, live.** `bcfishpass.streams_vw` on the public FWA API (pg_featureserv, any origin), on
+  the stream's own blue line within 60 m of the point: access for salmon (any and each species),
+  steelhead, bull trout and westslope cutthroat (not modelled, natural barrier downstream, modelled
+  accessible, observed), the human-made barriers, dams and remediated crossings downstream, and the
+  species observed upstream and downstream. ODbL: the panel prints bcfishpass's attribution.
+- **Modelled width beside it** (`modelledWidth.ts`): bcfishpass's width from the segment's upstream area
+  and precipitation, with the range holding half of crew widths and a warning near a class edge.
+  **Use** saves it as the channel width with basis **estimate**, on the reviewer's click only.
+- **The provincial copy when bcfishpass does not answer.** The province's salmon and steelhead
+  accessibility model (OGL-BC), cut to the answer at a crossing by bcdatamapper
+  (`datascrapers/bc/fish-access`): per watershed group, each blue line's route measures where access
+  changes, 24 MB for B.C. against the source's 7 GB. The panel finds the crossing's measure from the
+  FWA segment's `DOWNSTREAM_ROUTE_MEASURE` plus the distance along its line (FWA lines run upstream), so
+  only streams loaded since these fields were read (and a single-part segment) can use it; within 25 m
+  of a change the panel says so. Served at `/data/fish-access/v1/` on the bcdatamapper data site; until
+  that folder is published, the fallback reports that it cannot read the copy.
+- **Checked.** Every one of the provincial model's 4.26 million pieces reads back from the copy with its
+  own answer (bcdatamapper `validate-fish-access.py`). On 120 FWA segments round Prince George, the copy
+  and live bcfishpass gave the same salmon and steelhead answer on all 107 that bcfishpass models; the
+  other 13 were lake shoreline (edge type 1400), which neither models.
+
 ## Channel read from the terrain
 
 Opening a stream that a road crosses shows **Channel read from the terrain** under its widths

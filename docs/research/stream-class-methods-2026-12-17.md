@@ -240,6 +240,13 @@ access answer for the whole test area is 0.9 MB. For one
 crossing, the FWA API's `bcfishpass.streams_vw` gives the same piece with every species' access, bull trout and
 westslope cutthroat included, in about 3 kB. That API answers any origin.
 
+**Built since** (17 December 2026): the stream panel reads that API at a crossing (**Fish access (bcfishpass)**,
+`docs/forestry-road-design/streams-and-constraints.md`), and bcdatamapper's `datascrapers/bc/fish-access` publishes
+the answer as a fallback. Merging each blue line's pieces into the measures where access changes, with the dam and
+human-made barrier flags in the same byte, it is 24 MB of JSON in 188 watershed-group files (5 MB gzipped, largest
+568 kB; 44 groups have nothing modelled), built in 11 s from the GeoPackage. All 4,261,089 pieces of 2 m or more read
+back with their own answer; on 120 FWA segments round Prince George it matched live bcfishpass on all 107 it models.
+
 ## Limits
 
 - No S1–S6 truth. Each half was tested on its own. The Cariboo Region classification is the only published S1–S6

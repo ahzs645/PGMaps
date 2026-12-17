@@ -4,6 +4,7 @@
  * (`modelledWidth.ts`). One request of a few kilobytes per point.
  */
 import { readBoundedText } from '@/lib/boundedText'
+import { withTimeout } from './requestTimeout'
 import { MAX_SEGMENT_DISTANCE_M, parseFwaWidthSegment, widthEstimateAt, type WidthEstimate } from './modelledWidth'
 import type { Coordinate } from './types'
 
@@ -38,15 +39,20 @@ export async function fetchWidthEstimate(
   options: { blueLineKey?: number | null; signal?: AbortSignal; fetcher?: typeof fetch } = {},
 ): Promise<WidthEstimate | null> {
   const { blueLineKey, fetcher = fetch } = options
-  const timeout = AbortSignal.timeout(WIDTH_QUERY_TIMEOUT_MS)
-  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
-  const response = await fetcher(buildFwaWidthQuery(point, blueLineKey), { signal })
-  if (!response.ok) throw Error(`The FWA API answered ${response.status}.`)
-  const text = await readBoundedText(response, {
-    maxBytes: MAX_WIDTH_RESPONSE_BYTES,
-    tooLarge: 'The FWA API sent more than a point’s streams.',
-    signal,
-  })
+  const text = await withTimeout(
+    async (signal) => {
+      const response = await fetcher(buildFwaWidthQuery(point, blueLineKey), { signal })
+      if (!response.ok) throw Error(`The FWA API answered ${response.status}.`)
+      return readBoundedText(response, {
+        maxBytes: MAX_WIDTH_RESPONSE_BYTES,
+        tooLarge: 'The FWA API sent more than a point’s streams.',
+        signal,
+      })
+    },
+    options.signal,
+    WIDTH_QUERY_TIMEOUT_MS,
+    `The FWA API did not answer in ${WIDTH_QUERY_TIMEOUT_MS / 1000} s.`,
+  )
   const body = JSON.parse(text) as { features?: unknown }
   if (!Array.isArray(body.features)) throw Error('The FWA API returned no feature list.')
   const segments = body.features.map(parseFwaWidthSegment).filter((s) => s !== null)

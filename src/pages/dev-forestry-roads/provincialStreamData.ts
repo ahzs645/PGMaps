@@ -17,7 +17,8 @@ export const BC_STREAM_SOURCES = {
     name: 'Freshwater Atlas stream network',
     serviceUrl: 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/56',
     catalogueUrl: 'https://catalogue.data.gov.bc.ca/dataset/92344413-8035-4c08-b996-65a9b3f62fca',
-    fields: 'OBJECTID,GNIS_NAME,EDGE_TYPE,BLUE_LINE_KEY,FWA_WATERSHED_CODE,STREAM_ORDER,FEATURE_CODE,FEATURE_SOURCE',
+    fields:
+      'OBJECTID,GNIS_NAME,EDGE_TYPE,BLUE_LINE_KEY,FWA_WATERSHED_CODE,STREAM_ORDER,FEATURE_CODE,FEATURE_SOURCE,DOWNSTREAM_ROUTE_MEASURE,WATERSHED_GROUP_CODE',
     limit: MAX_PROVINCIAL_STREAM_FEATURES,
   },
   fish: {
@@ -65,6 +66,10 @@ export interface ProvincialStreamSource {
   streamOrder: number | null
   featureCode: string | null
   featureSource: string | null
+  /** The segment's route measure at its downstream end (its first vertex), m; absent in older projects. */
+  downstreamRouteMeasure?: number | null
+  /** Its FWA watershed group (four letters); absent in older projects. */
+  watershedGroup?: string | null
 }
 
 export interface ProvincialFishObservation {
@@ -211,7 +216,21 @@ export function parseProvincialStreamSource(raw: unknown): ProvincialStreamSourc
     streamOrder: finiteOrNull(r.streamOrder, 'Stream order'),
     featureCode: nullableText(r.featureCode, 'Feature code'),
     featureSource: nullableText(r.featureSource, 'Feature source'),
+    ...(r.downstreamRouteMeasure == null
+      ? {}
+      : { downstreamRouteMeasure: nonNegative(r.downstreamRouteMeasure, 'Downstream route measure') }),
+    ...(r.watershedGroup == null ? {} : { watershedGroup: watershedGroup(r.watershedGroup) }),
   }
+}
+
+function nonNegative(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw Error(`${label} is not a measure.`)
+  return value
+}
+
+function watershedGroup(value: unknown): string {
+  if (typeof value !== 'string' || !/^[A-Z]{4}$/.test(value)) throw Error('Watershed group is not four letters.')
+  return value
 }
 
 function polygon(raw: unknown, budget: { vertices: number }): ProvincialWatershed['geometry'] {

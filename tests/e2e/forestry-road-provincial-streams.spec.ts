@@ -48,6 +48,8 @@ const fixtures = {
         EDGE_TYPE: 1000,
         STREAM_ORDER: 2,
         BLUE_LINE_KEY: 100,
+        DOWNSTREAM_ROUTE_MEASURE: 1000,
+        WATERSHED_GROUP_CODE: 'TEST',
       },
     },
   ],
@@ -180,6 +182,106 @@ test('provincial sources render, retain separate assessment evidence, and travel
   expect(report).toContain('Fixture FWA reach')
   expect(report).toContain('Fixture community watershed')
   expect(report).toContain('does not support fish absence')
+})
+
+/** A bcfishpass segment on the fixture stream (properties as `bcfishpass.streams_vw` serves them). */
+const bcfishpassSegment = {
+  type: 'Feature',
+  geometry: streamGeometry,
+  properties: {
+    linear_feature_id: 1,
+    blue_line_key: 100,
+    downstream_route_measure: 1000,
+    watershed_group_code: 'TEST',
+    gradient: 0.031,
+    channel_width: 2.4,
+    access_salmon: 1,
+    access_ch: 1,
+    access_co: 2,
+    access_sk: 0,
+    access_cm: -9,
+    access_pk: -9,
+    access_st: 1,
+    access_bt: 1,
+    access_wct: -9,
+    barriers_anthropogenic_dnstr: '11;12',
+    dam_dnstr_ind: false,
+    dam_hydro_dnstr_ind: false,
+    remediated_dnstr_ind: false,
+    obsrvtn_species_codes_upstr: 'CO;RB',
+    species_codes_dnstr: 'CH;CO;RB',
+  },
+}
+
+async function routeFishAccess(page: Page, live: boolean) {
+  await page.route('https://features.hillcrestgeo.ca/bcfishpass/**', (route) =>
+    live ? route.fulfill({ json: { features: [bcfishpassSegment] } }) : route.fulfill({ status: 503, body: 'down' }),
+  )
+  await page.route('https://features.hillcrestgeo.ca/fwa/**', (route) =>
+    route.fulfill({
+      json: {
+        features: [
+          {
+            type: 'Feature',
+            geometry: streamGeometry,
+            properties: {
+              linear_feature_id: 1,
+              blue_line_key: 100,
+              stream_order: 2,
+              gradient: 0.031,
+              upstream_area_ha: 900,
+              map_upstream: 650,
+              channel_width: 2.4,
+              channel_width_source: 'MODELLED',
+            },
+          },
+        ],
+      },
+    }),
+  )
+  // The provincial copy: salmon accessible, steelhead behind a natural barrier, from the line's start.
+  await page.route('**/data/fish-access/v1/groups/TEST.json', (route) =>
+    route.fulfill({ json: { '100': [0, 2 | (1 << 2) | 16] } }),
+  )
+}
+
+test('bcfishpass fish access and its modelled width are read on request and written only by Use', async ({ page }) => {
+  await routeFishAccess(page, true)
+  await open(page)
+  await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
+  await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
+  const panel = page.getByTestId('road-stream-fish-access')
+  await expect(panel).toContainText('Fish access (bcfishpass)')
+  await panel.getByRole('button', { name: 'Read fish access', exact: true }).click()
+  await expect(panel.locator('[data-fish-group="co"]')).toHaveAttribute('data-fish-access', 'observed')
+  await expect(panel.locator('[data-fish-group="sk"]')).toHaveAttribute('data-fish-access', 'barrier-downstream')
+  await expect(panel).toContainText('Downstream: 2 human-made barriers (crossings or dams).')
+  await expect(panel).toContainText('Observed upstream: CO, RB; downstream: CH, CO, RB.')
+  await expect(panel).toContainText('Open Database License')
+  await expect(page.getByRole('combobox', { name: 'Fish stream', exact: true })).toHaveAttribute(
+    'data-value',
+    'unresolved',
+  )
+  await expect(page.getByRole('spinbutton', { name: 'Channel width (m)' })).toHaveValue('')
+  await panel.screenshot({ path: test.info().outputPath('fish-access-panel.png') })
+  await panel.getByRole('button', { name: 'Use 2.4 m as an estimated channel width', exact: true }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Channel width (m)' })).toHaveValue('2.4')
+})
+
+test('the provincial copy answers for salmon and steelhead when bcfishpass does not', async ({ page }) => {
+  await routeFishAccess(page, false)
+  await open(page)
+  await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
+  await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
+  const panel = page.getByTestId('road-stream-fish-access')
+  await panel.getByRole('button', { name: 'Read fish access', exact: true }).click()
+  await expect(panel).toContainText('bcfishpass answered 503. Showing the provincial model')
+  await expect(panel.locator('[data-fish-access-source="provincial-model"]')).toBeVisible()
+  await expect(panel.locator('[data-fish-group="salmon"]')).toHaveAttribute('data-fish-access', 'accessible')
+  await expect(panel.locator('[data-fish-group="st"]')).toHaveAttribute('data-fish-access', 'barrier-downstream')
+  await expect(panel).toContainText('Downstream: a human-made barrier (a crossing or a dam).')
+  await expect(panel).toContainText('Open Government Licence')
+  await panel.screenshot({ path: test.info().outputPath('fish-access-fallback.png') })
 })
 
 test('a failed companion source leaves the existing project untouched', async ({ page }) => {

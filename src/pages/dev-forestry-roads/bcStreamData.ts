@@ -207,6 +207,9 @@ export function normalizeProvincialContext(
           streamOrder: sourceNumber(p.STREAM_ORDER),
           featureCode: sourceText(p.FEATURE_CODE),
           featureSource: sourceText(p.FEATURE_SOURCE),
+          // A measure locates a point only along a single line: a second part starts elsewhere.
+          downstreamRouteMeasure: parts.length === 1 ? sourceNumber(p.DOWNSTREAM_ROUTE_MEASURE) : null,
+          watershedGroup: sourceGroup(p.WATERSHED_GROUP_CODE),
         }),
       })
     })
@@ -285,4 +288,9 @@ export async function loadBcStreamContext(
     clearTimeout(timeout)
     signal?.removeEventListener('abort', cancel)
   }
+}
+
+function sourceGroup(value: unknown): string | null {
+  const text = sourceText(value)
+  return text && /^[A-Z]{4}$/.test(text) ? text : null
 }
