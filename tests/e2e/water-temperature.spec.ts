@@ -68,6 +68,23 @@ async function selectStation(page: Page, code: string) {
   await expect(page.locator('body')).not.toHaveCSS('pointer-events', 'none')
 }
 
+async function expectYAxisClear(region: Locator, title: string) {
+  const area = region.locator('.water-chart-area')
+  const label = area.getByText(title, { exact: true })
+  const ticks = area.locator('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')
+  await expect(label).toBeVisible()
+  await expect(ticks.first()).toBeVisible()
+  const bounds = (await area.boundingBox())!
+  const box = (await label.boundingBox())!
+  const tickLeft = await ticks.evaluateAll((nodes) =>
+    Math.min(...nodes.map((node) => node.getBoundingClientRect().left)),
+  )
+  expect(box.y).toBeGreaterThanOrEqual(bounds.y - 1)
+  expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1)
+  expect(box.x).toBeGreaterThanOrEqual(bounds.x - 1)
+  expect(box.x + box.width).toBeLessThanOrEqual(tickLeft - 2)
+}
+
 async function dragZoom(page: Page, region: Locator) {
   const plot = region.getByTestId('xy-plot')
   await plot.scrollIntoViewIfNeeded()
@@ -227,7 +244,7 @@ test('edge tooltips stay inside charts and years hover emphasizes one original y
     '10',
     '15',
   ])
-  await expect(timeline.locator('.recharts-label')).toContainText('Water °C')
+  await expectYAxisClear(timeline, 'Water °C')
   for (const fraction of [0.01, 0.99]) {
     await inspectCurve(
       page,
@@ -333,6 +350,7 @@ test('reference dashboard shows simultaneous graphs, collapses stations, and kee
     expect(box!.y).toBeGreaterThanOrEqual(0)
     expect(box!.y + box!.height).toBeLessThanOrEqual(721)
     await expect(region.locator('.recharts-wrapper')).toBeVisible()
+    await expectYAxisClear(region, title === 'Seasonality' ? '°C' : 'Water °C')
     if (title !== 'Water temperature over time') {
       const plot = await region.getByTestId('xy-plot').boundingBox()
       expect(plot!.height).toBeGreaterThan(150)
@@ -490,6 +508,7 @@ test('scatter renders raw observations on canvas with precise point tooltips and
 test('aggregate markers, period tooltips and all chart download formats retain the rendered observations', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
   await prepare(page)
   await selectStation(page, 'A')
   const timeline = page.getByRole('region', { name: 'Water temperature over time', exact: true })
@@ -500,7 +519,7 @@ test('aggregate markers, period tooltips and all chart download formats retain t
   await markers.first().hover()
   await expect(timeline.locator('.recharts-default-tooltip')).toContainText('January 2023')
   await expect(timeline.locator('.recharts-default-tooltip')).toContainText('A')
-  await expect(timeline.locator('.recharts-label')).toContainText('Monthly mean °C')
+  await expectYAxisClear(timeline, 'Monthly mean °C')
   await page.getByRole('button', { name: 'Seasonal', exact: true }).click()
   await choose(page.getByRole('combobox', { name: 'Season starts', exact: true }), '1')
   await choose(page.getByRole('combobox', { name: 'Season ends', exact: true }), '3')
@@ -537,6 +556,7 @@ test('aggregate markers, period tooltips and all chart download formats retain t
         const svg = bytes.toString()
         expect(svg).toContain(title)
         expect(svg).toContain('A: River A')
+        expect(svg).toContain(title === 'Seasonality' ? '>°C<' : '>Water °C<')
         expect(svg).not.toContain('Reset zoom')
         if (title === 'Air vs. water') expect(svg).toContain('data:image/png;base64,')
       } else if (format === 'PDF') {

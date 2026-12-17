@@ -293,7 +293,9 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                               dataKey="period"
                               tick={{ fontSize: 10, fill: 'currentColor' }}
                               interval={0}
-                              angle={-20}
+                              angle={-35}
+                              textAnchor="end"
+                              tickMargin={9}
                               height={42}
                             />
                             <YAxis

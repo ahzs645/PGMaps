@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
+import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { ScatterPlot, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
 import { CheckboxField } from '@/components/ui/form-field'
 import { InlineAlert, LegendItem } from '@/components/ui/map-panels'
@@ -146,23 +147,25 @@ export function SpatialPatternPanel({
 
           {scatter && (
             <figure className="space-y-1" data-moran-scatter="true">
-              <ScatterPlot<MoranScatterPoint>
-                series={scatter.series}
-                extent={scatter.extent}
-                height={230}
-                radius={3}
-                label={`Moran scatter plot of ${variableLabel}: each region's standardised value against its neighbours' mean`}
-                xAxis={{ label: `${variableLabel} (z)`, ticks: scatter.xTicks, format: tickLabel }}
-                yAxis={{ label: 'Neighbours (z)', ticks: scatter.yTicks, format: tickLabel, width: 46 }}
-                renderTooltip={(point) => (
-                  <>
-                    <div className="font-medium">{regionNames.get(point.id) ?? point.id}</div>
-                    <div>
-                      {CLUSTER_LABELS[point.cluster]} · value {point.x.toFixed(2)} · neighbours {point.y.toFixed(2)}
-                    </div>
-                  </>
-                )}
-              />
+              <ChartAxisTitles y="Neighbours (z)" x={`${variableLabel} (z)`}>
+                <ScatterPlot<MoranScatterPoint>
+                  series={scatter.series}
+                  extent={scatter.extent}
+                  height={230}
+                  radius={3}
+                  label={`Moran scatter plot of ${variableLabel}: each region's standardised value against its neighbours' mean`}
+                  xAxis={{ ticks: scatter.xTicks, format: tickLabel }}
+                  yAxis={{ ticks: scatter.yTicks, format: tickLabel, width: 46 }}
+                  renderTooltip={(point) => (
+                    <>
+                      <div className="font-medium">{regionNames.get(point.id) ?? point.id}</div>
+                      <div>
+                        {CLUSTER_LABELS[point.cluster]} · value {point.x.toFixed(2)} · neighbours {point.y.toFixed(2)}
+                      </div>
+                    </>
+                  )}
+                />
+              </ChartAxisTitles>
               <figcaption className="text-xs leading-snug text-muted-foreground">
                 Each dot is a region: its value against the mean of its neighbours&apos;, both in standard deviations.
                 The cloud&apos;s slope is Moran&apos;s I. Top right and bottom left are clusters; the other corners are

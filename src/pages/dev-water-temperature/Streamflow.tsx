@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChartViewport, TimeSeriesChart } from '@pgmaps/geo-toolkit/visualizations/react'
+import { ChartViewport } from '@pgmaps/geo-toolkit/visualizations/react'
+import { TimeSeriesChart } from './Charts'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'

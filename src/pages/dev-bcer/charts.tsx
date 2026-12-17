@@ -8,6 +8,7 @@ import {
   Line,
   LineChart,
   ResponsiveContainer,
+  Text,
   Tooltip,
   XAxis,
   YAxis,
@@ -89,6 +90,7 @@ export function ColumnChart({
           dataKey="label"
           tick={AXIS_TICK}
           angle={-angle}
+          tickMargin={angle ? 9 : 5}
           textAnchor={angle ? 'end' : 'middle'}
           height={angle ? 44 : 24}
           minTickGap={8}
@@ -135,7 +137,7 @@ export function SeriesChart({
     <ChartFrame height={height} label={label}>
       <LineChart
         data={data as Array<Record<string, number | string | null>>}
-        margin={{ top: 8, right: 12, bottom: xLabel ? 16 : 4, left: 0 }}
+        margin={{ top: 8, right: 12, bottom: 4, left: 0 }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.15} />
         <XAxis
@@ -143,9 +145,10 @@ export function SeriesChart({
           tick={AXIS_TICK}
           tickFormatter={formatX}
           minTickGap={24}
+          height={xLabel ? 48 : 30}
           label={
             xLabel
-              ? { value: xLabel, position: 'insideBottom', offset: -8, fontSize: 10, fill: 'currentColor' }
+              ? { value: xLabel, position: 'insideBottom', offset: 6, fontSize: 10, fill: 'currentColor' }
               : undefined
           }
         />
@@ -195,7 +198,7 @@ export function GroupedColumnChart({
         margin={{ top: 8, right: 8, bottom: 4, left: 0 }}
       >
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
-        <XAxis dataKey="label" tick={AXIS_TICK} minTickGap={8} />
+        <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={5} minTickGap={8} />
         <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
         <Tooltip
           contentStyle={TOOLTIP_STYLE}
@@ -241,7 +244,7 @@ export function RankedChart({
   /** Values are fractions shown as percentages (a gas composition). */
   percent?: boolean
 }) {
-  const height = Math.max(120, data.length * 26 + 24)
+  const height = Math.max(120, data.length * 30 + 38)
   return (
     <ChartFrame height={height} label={label}>
       <BarChart data={data as RankedPoint[]} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }}>
@@ -251,7 +254,29 @@ export function RankedChart({
           tick={AXIS_TICK}
           tickFormatter={(value: number) => (percent ? `${formatValue(value * 100, 0)}%` : compact(value))}
         />
-        <YAxis dataKey="label" type="category" width={128} tick={{ ...AXIS_TICK, fontSize: 10 }} interval={0} />
+        <YAxis
+          dataKey="label"
+          type="category"
+          width={128}
+          interval={0}
+          tick={({ x, y, payload }) => (
+            <g>
+              <title>{payload.value}</title>
+              <Text
+                x={x}
+                y={y}
+                width={118}
+                textAnchor="end"
+                verticalAnchor="middle"
+                maxLines={2}
+                style={{ fontSize: 10 }}
+                fill="currentColor"
+              >
+                {payload.value}
+              </Text>
+            </g>
+          )}
+        />
         <Tooltip
           contentStyle={TOOLTIP_STYLE}
           cursor={{ fill: 'currentColor', opacity: 0.06 }}

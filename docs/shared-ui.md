@@ -1725,6 +1725,12 @@ in `src/lib/diagrams/storyDiagrams.ts`.
 navigation, viewport measurement and chapter navigation. See the
 [native editorial contract](native-editorial-stories.md) for JSON invocation.
 
+## Chart axis titles
+
+`ChartAxisTitles` (`src/components/ui/chart-axis-titles.tsx`) puts a chart's axis titles on rows of their own, the
+vertical axis' (and a second axis') above the plot and the horizontal one's below, where a long field name wraps
+instead of running into the tick labels. Use it round a chart in place of the chart library's own axis label.
+
 ## Chart dashboards
 
 Use toolkit `/ui` exports `DashboardToolbar` for a compact title/control row,

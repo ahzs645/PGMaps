@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { FlipHorizontal } from 'lucide-react'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
@@ -248,7 +249,7 @@ function CorrelationScatter({
   const yLabel = getMetricLabel(metricY)
   const width = 280
   const height = 210
-  const margin = { top: 10, right: 12, bottom: 38, left: 34 }
+  const margin = { top: 10, right: 12, bottom: 20, left: 12 }
   const innerW = width - margin.left - margin.right
   const innerH = height - margin.top - margin.bottom
   const xRange = stats.xMax - stats.xMin || 1
@@ -268,96 +269,77 @@ function CorrelationScatter({
 
   return (
     <div className="rounded border border-border bg-background p-2 text-foreground">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        width="100%"
-        height={height}
-        role="img"
-        aria-label={`Scatter plot of ${xLabel} against ${yLabel}, one dot per region`}
-        onPointerLeave={() => setHoveredRegionId(null)}
-      >
-        <rect x={margin.left} y={margin.top} width={innerW} height={innerH} fill="hsl(var(--muted))" opacity={0.25} />
-        <line
-          x1={xAt(stats.xMin)}
-          y1={yAt(stats.slope * stats.xMin + stats.intercept)}
-          x2={xAt(stats.xMax)}
-          y2={yAt(stats.slope * stats.xMax + stats.intercept)}
-          stroke="currentColor"
-          strokeWidth={1.25}
-          strokeDasharray="3 3"
-          opacity={0.7}
-        />
-        <line
-          x1={margin.left}
-          y1={margin.top + innerH}
-          x2={margin.left + innerW}
-          y2={margin.top + innerH}
-          stroke="currentColor"
-          strokeWidth={0.75}
-          opacity={0.4}
-        />
-        <line
-          x1={margin.left}
-          y1={margin.top}
-          x2={margin.left}
-          y2={margin.top + innerH}
-          stroke="currentColor"
-          strokeWidth={0.75}
-          opacity={0.4}
-        />
-        {points.map((point) => {
-          const isFocused = point.regionId === focused?.regionId
-          return (
-            <g
-              key={point.regionId}
-              className="cursor-pointer"
-              onPointerEnter={() => setHoveredRegionId(point.regionId)}
-              onClick={() => onRegionSelect(point.regionId)}
-            >
-              <title>{describe(point)}</title>
-              <circle cx={xAt(point.x)} cy={yAt(point.y)} r={hitRadius} fill="transparent" />
-              <circle
-                cx={xAt(point.x)}
-                cy={yAt(point.y)}
-                r={isFocused ? dotRadius + 2 : dotRadius}
-                className="fill-cyan-600 dark:fill-cyan-400"
-                fillOpacity={isFocused ? 1 : dense ? 0.45 : 0.7}
-                stroke={isFocused ? 'currentColor' : 'none'}
-                strokeWidth={1.25}
-              />
-            </g>
-          )
-        })}
-        <g fontSize={9} fill="currentColor" opacity={0.65}>
-          <text x={margin.left} y={margin.top + innerH + 11}>
-            {formatMetricValue(metricX, stats.xMin, true)}
-          </text>
-          <text x={margin.left + innerW} y={margin.top + innerH + 11} textAnchor="end">
-            {formatMetricValue(metricX, stats.xMax, true)}
-          </text>
-        </g>
-        <text
-          x={margin.left + innerW / 2}
-          y={height - 6}
-          textAnchor="middle"
-          fontSize={10}
-          fill="currentColor"
-          opacity={0.7}
+      <ChartAxisTitles y={yLabel} x={xLabel}>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          width="100%"
+          height={height}
+          role="img"
+          aria-label={`Scatter plot of ${xLabel} against ${yLabel}, one dot per region`}
+          onPointerLeave={() => setHoveredRegionId(null)}
         >
-          {xLabel}
-        </text>
-        <text
-          x={-margin.top - innerH / 2}
-          y={11}
-          textAnchor="middle"
-          fontSize={10}
-          fill="currentColor"
-          opacity={0.7}
-          transform="rotate(-90)"
-        >
-          {yLabel}
-        </text>
-      </svg>
+          <rect x={margin.left} y={margin.top} width={innerW} height={innerH} fill="hsl(var(--muted))" opacity={0.25} />
+          <line
+            x1={xAt(stats.xMin)}
+            y1={yAt(stats.slope * stats.xMin + stats.intercept)}
+            x2={xAt(stats.xMax)}
+            y2={yAt(stats.slope * stats.xMax + stats.intercept)}
+            stroke="currentColor"
+            strokeWidth={1.25}
+            strokeDasharray="3 3"
+            opacity={0.7}
+          />
+          <line
+            x1={margin.left}
+            y1={margin.top + innerH}
+            x2={margin.left + innerW}
+            y2={margin.top + innerH}
+            stroke="currentColor"
+            strokeWidth={0.75}
+            opacity={0.4}
+          />
+          <line
+            x1={margin.left}
+            y1={margin.top}
+            x2={margin.left}
+            y2={margin.top + innerH}
+            stroke="currentColor"
+            strokeWidth={0.75}
+            opacity={0.4}
+          />
+          {points.map((point) => {
+            const isFocused = point.regionId === focused?.regionId
+            return (
+              <g
+                key={point.regionId}
+                className="cursor-pointer"
+                onPointerEnter={() => setHoveredRegionId(point.regionId)}
+                onClick={() => onRegionSelect(point.regionId)}
+              >
+                <title>{describe(point)}</title>
+                <circle cx={xAt(point.x)} cy={yAt(point.y)} r={hitRadius} fill="transparent" />
+                <circle
+                  cx={xAt(point.x)}
+                  cy={yAt(point.y)}
+                  r={isFocused ? dotRadius + 2 : dotRadius}
+                  className="fill-cyan-600 dark:fill-cyan-400"
+                  fillOpacity={isFocused ? 1 : dense ? 0.45 : 0.7}
+                  stroke={isFocused ? 'currentColor' : 'none'}
+                  strokeWidth={1.25}
+                />
+              </g>
+            )
+          })}
+          <g fontSize={9} fill="currentColor" opacity={0.65}>
+            <text x={margin.left} y={margin.top + innerH + 11}>
+              {formatMetricValue(metricX, stats.xMin, true)}
+            </text>
+            <text x={margin.left + innerW} y={margin.top + innerH + 11} textAnchor="end">
+              {formatMetricValue(metricX, stats.xMax, true)}
+            </text>
+          </g>
+        </svg>
+      </ChartAxisTitles>
       <div className="mt-1 min-h-8 text-xs leading-4 text-muted-foreground" data-correlation-readout="true">
         {focused ? (
           <span className="font-medium text-foreground">{describe(focused)}</span>
