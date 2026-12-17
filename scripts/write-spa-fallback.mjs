@@ -1,5 +1,6 @@
 import console from 'node:console'
 import process from 'node:process'
+import { publishVisitor } from './indoor-maps/visitor.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +28,7 @@ const spaRoutes = [
   'correlation-lab',
   'projects',
   'dev',
+  'dev/indoor-maps',
   'dev/trace',
   'dev/atlas',
   'dev/view',
@@ -118,6 +120,7 @@ if (!existsSync(indexPath)) {
   process.exit(1)
 }
 
+publishVisitor(join(root, 'dist'))
 copyFileSync(indexPath, fallbackPath)
 console.log('[spa] copied dist/index.html -> dist/404.html')
 

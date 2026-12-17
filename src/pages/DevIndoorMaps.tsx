@@ -66,7 +66,7 @@ import {
   type Visitor,
 } from './dev-indoor-maps/campus'
 
-const InteriorExplorer = lazy(() => import('./dev-indoor-maps/InteriorExplorer'))
+const InteriorExplorer = import.meta.env.DEV ? lazy(() => import('./dev-indoor-maps/InteriorExplorer')) : null
 const CityMap = lazy(() => import('./dev-indoor-maps/CityMap'))
 
 export default function DevIndoorMaps() {
@@ -83,10 +83,14 @@ function IndoorMaps() {
   return (
     <div className="grid h-full place-content-center p-6">
       {error ? (
-        <InlineAlert tone="error" title="The local campus viewer is unavailable">
-          <p>
-            Run <code>npm run build:campus</code> in the OpenIndoorMaps checkout beside PGMaps.
-          </p>
+        <InlineAlert tone="error" title="The UNBC campus map is unavailable">
+          {import.meta.env.DEV ? (
+            <p>
+              Run <code>npm run build:campus</code> in the OpenIndoorMaps checkout beside PGMaps.
+            </p>
+          ) : (
+            <p>Check your connection and retry, or open the map in OpenIndoorMaps.</p>
+          )}
           <div className="mt-3 flex gap-4">
             <TextButton onClick={retry}>Retry</TextButton>
             <ExternalLink href={PUBLIC_MAP}>Open public 3D map</ExternalLink>
@@ -188,17 +192,22 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const awaitingViewer = useRef(!!saved)
   const restoreStep = useRef<number | undefined>(undefined)
   const linked = useRef(!!saved)
+  const requestedView = new URLSearchParams(location.search).get('view')
+  const labDirections = !import.meta.env.DEV && requestedView === 'efl' && !saved
+  const openDirections = !saved && (requestedView === 'directions' || labDirections)
   const [mode, setMode] = useState<(typeof modes)[number]['value']>(() => {
-    const requested = new URLSearchParams(location.search).get('view')
-    if (requested === 'directory' || requested === 'site' || requested === 'guide') return 'guide'
+    const requested = saved ? null : requestedView
+    if (import.meta.env.DEV && (requested === 'directory' || requested === 'site' || requested === 'guide'))
+      return 'guide'
     if (requested === 'sport' || requested === 'nsc' || requested === 'efl') return 'map'
     return requested === 'trails' || requested === 'map' ? requested : '3d'
   })
   const [sport, setSport] = useState<false | 'exterior' | 'plans'>(() =>
-    new URLSearchParams(location.search).get('view') === 'sport' ? 'exterior' : false,
+    !saved && (requestedView === 'sport' || (!import.meta.env.DEV && requestedView === 'nsc')) ? 'exterior' : false,
   )
   const [interior, setInterior] = useState<'14' | '11' | undefined>(() => {
-    const v = new URLSearchParams(location.search).get('view')
+    if (!import.meta.env.DEV || saved) return undefined
+    const v = requestedView
     return v === 'nsc' ? '14' : v === 'efl' ? '11' : undefined
   })
   const [drawing, setDrawing] = useState<Outline>()
@@ -208,11 +217,16 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
-  const [routing, setRouting] = useState(!!saved)
+  const [routing, setRouting] = useState(!!saved || openDirections)
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
-  const [to, setTo] = useState<Destination | undefined>(saved?.to)
+  const [to, setTo] = useState<Destination | undefined>(() =>
+    labDirections ? forestryStop(campus.network) : saved?.to,
+  )
   const [index, setIndex] = useState<number>()
-  const [sheet, setSheet] = useState({ state: 'collapsed' as 'collapsed' | 'half', id: 0 })
+  const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
+    state: openDirections ? 'half' : 'collapsed',
+    id: 0,
+  })
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
   const [excludedEntrances, setExcludedEntrances] = useState<ReadonlySet<string>>(saved?.excluded ?? new Set())
   const [review, setReview] = useState<{ rows: Entrance[]; selected: Entrance }>()
@@ -250,7 +264,14 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     setTo(undefined)
     setViaOutside(false)
     switchView('map')
-    if (code) setInterior(code)
+    if (!import.meta.env.DEV && code === '11') {
+      setTo(forestryStop(campus.network))
+      setRouting(true)
+      setProfile('walk')
+      snap('half')
+      return
+    }
+    if (import.meta.env.DEV && code) setInterior(code)
     else setSport('exterior')
     snap('collapsed')
   }
@@ -449,6 +470,11 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 </option>
               ))}
             </SelectField>
+            {to && !indoors(to) && to.id === forestryNode && (
+              <InlineAlert title="Enhanced Forestry Laboratory" tone="warning">
+                Directions end on the L16 path. Arrange access with the lab before visiting.
+              </InlineAlert>
+            )}
             {!mixed && profile === 'walk' && (
               <ToggleRow
                 label="Route via outdoors"
@@ -502,7 +528,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   </strong>
                   <TextButton onClick={() => showStep()}>Overview</TextButton>
                 </div>
-                {to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom) && (
+                {import.meta.env.DEV && to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom) && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -687,7 +713,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         </Button>
       }
     >
-      {interior ? (
+      {import.meta.env.DEV && interior ? (
         <SidebarSection title={facilityName} icon={Building2} className="space-y-3">
           <p className="text-sm">
             {interior === '14'
@@ -816,7 +842,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         interior
           ? 'Local drawing review and outdoor directions'
           : sport
-            ? 'Floor plans and directions to the proposed door'
+            ? 'Directions to the proposed entrance'
             : review
               ? 'Unverified gap · ' + distanceText(review.selected.gap)
               : guiding
@@ -877,12 +903,12 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             }}
           />
         )}
-        {interior && (
+        {InteriorExplorer && interior && (
           <Suspense fallback={<p role="status">Opening drawing…</p>}>
             <InteriorExplorer key={interior} code={interior} back={leaveInterior} />
           </Suspense>
         )}
-        {sport === 'plans' && <SportPlans back={() => setSport('exterior')} />}
+        {import.meta.env.DEV && sport === 'plans' && <SportPlans back={() => setSport('exterior')} />}
         {mapped && !interior && !guiding && sport !== 'plans' && drawing && (
           <Suspense
             fallback={
@@ -935,7 +961,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           >
             <SegmentedControl
               label="Map view"
-              options={modes}
+              options={import.meta.env.DEV ? modes : modes.filter((mode) => mode.value !== 'guide')}
               fullWidth={false}
               value={mode}
               variant="solid"

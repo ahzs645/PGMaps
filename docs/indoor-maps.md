@@ -1,9 +1,46 @@
 # UNBC campus map in PGMaps
 
-Open **Dev Library → UNBC indoor map** at `/dev/indoor-maps` on a development
-server. This page and its asset handler are excluded from the production build.
+Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
+The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
+and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
+The public map supports indoor search, plan and 3D views, floor changes and directions.
+Outdoor connections are walking previews. The Sport Centre stop is outside and the
+Forestry Lab stop is on path L16. Neither opens a private drawing on the public site.
 
-## Explore the campus guide
+## Publish or restore the visitor
+
+PGMaps builds from the pinned `scripts/indoor-maps/visitor.zip`. No sibling
+checkout, Drive credentials or source drawings are needed on GitHub Pages.
+`npm run build:deploy` runs Vite and then `scripts/write-spa-fallback.mjs`.
+The second step writes the real entry page and verifies the ZIP against
+`src/pages/dev-indoor-maps/visitor.json`. Only the module, two workers,
+six checked drawings and license notices are written to the versioned
+`dist/unbc-visitor/<sha256>/` directory. Each floor loads on demand.
+
+To refresh the package from an approved public OpenIndoorMaps revision,
+use the clean sibling checkout described below. Run these commands in PGMaps.
+
+```sh
+(cd "${OPENINDOORMAPS_DIR:-../openindoormaps}" && npm ci && npm run build:campus)
+node scripts/indoor-maps/prepare-entrances.mjs
+node scripts/indoor-maps/pack-visitor.mjs
+node --test scripts/indoor-maps/visitor.test.mjs
+npm run build:deploy
+```
+
+Commit the ZIP and its pin together. Check the built site with a static
+server from the PGMaps directory, for example `python3 -m http.server 42174 --bind 127.0.0.1 --directory dist`.
+In another terminal run the public browser tests.
+
+```sh
+PGMAPS_INDOOR_PUBLIC=1 PGMAPS_E2E_BASE_URL=http://127.0.0.1:42174 npx playwright test tests/e2e/indoor-maps-public.spec.ts --workers=1
+```
+
+Keep the original DWGs, source archives, Reviter drawings and working
+files outside the checkout and web root. The following reference guide
+and private review controls are available in local development only.
+
+## Explore the campus guide locally
 
 Choose **Guide** and then **Directory** (`/dev/indoor-maps?view=guide`) or
 **Site plan** (`/dev/indoor-maps?view=site`). The directory shows nine main
@@ -438,8 +475,8 @@ Keeping
 only the directory in OpenIndoorMaps would also require a versioned source
 for the public drawings, graph and campus policy. The downloadable atlas has
 its own planner. Keep it separate until its review modes have parity tests.
-Before public use, verify the entrance matches and assumed trail links in the
-field and decide where to host the versioned visitor build.
+Keep estimated entrances and assumed trail links marked as provisional
+until field verification. They do not establish step-free access.
 
 ## Local Reviter interior review
 

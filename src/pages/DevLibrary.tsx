@@ -31,6 +31,20 @@ const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0
 
 const devEntries: DevEntry[] = [
   {
+    title: 'UNBC indoor map',
+    description:
+      'Find a room, explore each floor in 3D and follow indoor directions. Preview walks to the bus shelter and campus trails.',
+    href: INDOOR_PATH,
+    icon: Building2,
+    color: 'bg-sky-700',
+    label: INDOOR_PATH,
+    subpages: [
+      { label: 'Directions', href: INDOOR_PATH + '?view=directions' },
+      { label: 'Try an indoor route', href: INDOOR_PATH + '?from=08-155&to=10-1060&instruction=1' },
+      { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
+    ],
+  },
+  {
     title: 'Corridor watch',
     description:
       'Fly along 25 mapped towers near Prince George, inspect LiDAR wire profiles and replay simulated alerts over satellite terrain.',
@@ -189,14 +203,6 @@ const devEntries: DevEntry[] = [
   },
   ...(import.meta.env.DEV
     ? [
-        {
-          title: 'UNBC indoor map',
-          description: 'Explore UNBC in 3D and plan walks between rooms, campus trails and the bus shelter.',
-          href: INDOOR_PATH,
-          icon: Building2,
-          color: 'bg-sky-700',
-          label: INDOOR_PATH,
-        },
         {
           title: 'Early development',
           description: 'Local EDI review: historical and current results, source releases, and boundary editions.',

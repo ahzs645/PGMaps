@@ -2,7 +2,7 @@ import { readDrawing, type DrawingPacket } from '../interiorDrawing'
 import roofUrl from '../sport-roof.json?url'
 import type { Roof } from '../sportCentre'
 import { notAsked } from '@/lib/state/reads'
-import guideUrl from '../guide.json?url'
+import visitor from '../visitor.json'
 import type { GuidePacket } from '../guide'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
@@ -24,7 +24,9 @@ export const campusAtom = toolRuntime
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const url = withBase('/__indoor/campus.js')
+          const url = withBase(
+            import.meta.env.DEV ? '/__indoor/campus.js' : '/unbc-visitor/' + visitor.sha256 + '/campus.js',
+          )
           const [{ campus }, packet, paths] = await Promise.all([
             import(/* @vite-ignore */ url) as Promise<{ campus: Campus }>,
             files.json<TrailPacket>(trailsUrl, signal),
@@ -54,7 +56,14 @@ export const guideAtom = toolRuntime
   .atom(
     Effect.gen(function* () {
       const files = yield* DataFiles
-      return yield* Effect.tryPromise({ try: (signal) => files.json<GuidePacket>(guideUrl, signal), catch: failed })
+      return yield* Effect.tryPromise({
+        try: async (signal) => {
+          if (!import.meta.env.DEV) throw Error('The reference sheets are for local review.')
+          const { default: guideUrl } = await import('../guide.json?url')
+          return files.json<GuidePacket>(guideUrl, signal)
+        },
+        catch: failed,
+      })
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:guide'))
@@ -77,6 +86,7 @@ export type SportPlan = {
 export const sportPlansAtom = toolRuntime
   .atom(
     Effect.gen(function* () {
+      if (!import.meta.env.DEV) return yield* Effect.fail(new Error('Local drawing review only.'))
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: (signal) => files.json<SportPlan[]>('/__indoor/sport-plans.json', signal),
@@ -89,6 +99,7 @@ export const sportPlansAtom = toolRuntime
 export const interiorAtom = toolRuntime
   .atom(
     Effect.gen(function* () {
+      if (!import.meta.env.DEV) return yield* Effect.fail(new Error('Local drawing review only.'))
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal)),

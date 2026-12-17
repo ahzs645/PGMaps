@@ -39,14 +39,18 @@ export function SportPanel({
           <Button size="sm" variant="outline" onClick={close}>
             <ArrowLeft /> Campus
           </Button>
-          <Button size="sm" onClick={explore}>
-            <Building2 />
-            Explore interior
-          </Button>
-          <Button size="sm" variant="outline" onClick={change}>
-            <Layers />
-            {plans ? 'Show exterior' : 'Review floor plans'}
-          </Button>
+          {import.meta.env.DEV && (
+            <>
+              <Button size="sm" onClick={explore}>
+                <Building2 />
+                Explore interior
+              </Button>
+              <Button size="sm" variant="outline" onClick={change}>
+                <Layers />
+                {plans ? 'Show exterior' : 'Review floor plans'}
+              </Button>
+            </>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={excluded} onClick={directions}>

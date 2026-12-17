@@ -69,7 +69,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/density-lab': 'Density Lab',
   '/correlation-lab': 'Correlation Lab',
   '/dev': 'Dev Library',
-  ...(import.meta.env.DEV ? { [INDOOR_PATH]: 'UNBC campus map' } : {}),
+  [INDOOR_PATH]: 'UNBC campus map',
   '/dev/lidar/change': 'LiDAR change',
   '/dev/lidar/change/': 'LiDAR change',
   '/dev/nechako': 'Nechako Portal',
