@@ -29,6 +29,7 @@ describe('reading the FWA API and structure records at a crossing', () => {
     const r = await readCrossingContext(request, f.fetch)
     expect(r.indexed).toEqual({ blueLineKey: 356339599, measureM: 115.18, distanceM: 0.82 })
     expect(r.watershed?.areaHa).toBe(120.17)
+    expect(r.watershedMeasureM).toBe(115.18)
     expect(r.gradient).toMatchObject({ firstInterval: 0.03, steepest: 0.05, readM: 200 })
     expect(r.nearby.map((s) => [s.source, s.code, Math.round(s.distanceM)])).toEqual([
       ['mot', 'BRIDGE', 0],
@@ -42,6 +43,8 @@ describe('reading the FWA API and structure records at a crossing', () => {
     for (const a of f.asked.filter((x) => x.url.includes('hillcrestgeo'))) expect(a.url).toContain('client=pgmaps')
     const watershed = new URL(f.asked.find((a) => a.service === 'watershed')!.url)
     expect(watershed.searchParams.get('downstream_route_measure')).toBe('115.2')
+    const slope = new URL(f.asked.find((a) => a.service === 'slope')!.url)
+    expect(slope.searchParams.get('start_measure')).toBe('115')
   })
 
   it('uses the stream’s own measure when it has one, without placing the point', async () => {
@@ -61,6 +64,21 @@ describe('reading the FWA API and structure records at a crossing', () => {
       'Ministry of Transportation structures: DataBC answered 503 for WHSE_IMAGERY_AND_BASE_MAPS.MOT_ROAD_STRUCTURE_SP.',
     ])
     expect(r.suggestion.kind).toBe('culvert')
+  })
+
+  it('reads the whole stream’s watershed at its mouth when fwapg cuts none at the point', async () => {
+    const asked: string[] = []
+    const base = fetcher()
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (url.includes('fwa_watershedatmeasure')) {
+        asked.push(new URL(url).searchParams.get('downstream_route_measure')!)
+        if (!url.includes('downstream_route_measure=1.0&')) return new Response(JSON.stringify({ features: [] }))
+      }
+      return base.fetch(url, init)
+    }
+    const r = await readCrossingContext(request, fetch)
+    expect(asked).toEqual(['115.2', '1.0'])
+    expect(r).toMatchObject({ watershed: { areaHa: 120.17 }, watershedMeasureM: 1, watershedError: null })
   })
 
   it('reads no watershed when the point is off the network', async () => {

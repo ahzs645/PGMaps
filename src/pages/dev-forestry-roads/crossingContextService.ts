@@ -58,6 +58,12 @@ export interface CrossingContextResult {
   indexed: FwaIndexedPoint | null
   indexError: string | null
   watershed: FwaWatershed | null
+  /**
+   * The measure the watershed was read at: the point's, or `MOUTH_MEASURE_M` when fwapg returned none
+   * at the point (seen on first-order streams near Prince George: 16 of 44). From the mouth it is the
+   * whole stream's watershed, so at most the area above the point.
+   */
+  watershedMeasureM: number | null
   watershedError: string | null
   gradient: FwaGradient | null
   gradientError: string | null
@@ -133,13 +139,20 @@ export async function indexPoint(
   return parseIndexPoint(body, request.blueLineKey)
 }
 
+/** Where the whole stream's watershed is read when fwapg cannot cut one at the point: a metre above its mouth. */
+export const MOUTH_MEASURE_M = 1
+
+/** The URL of the watershed above a measure on a blue line. */
+export const watershedUrl = (blueLineKey: number, measureM: number) =>
+  fwaApiUrl(FWA_API, 'functions/postgisftw.fwa_watershedatmeasure', {
+    blue_line_key: String(blueLineKey),
+    downstream_route_measure: measureM.toFixed(1),
+  })
+
 export async function readWatershed(at: FwaIndexedPoint, fetcher: Fetcher, signal?: AbortSignal) {
   const body = await readJson(
     fetcher,
-    fwaApiUrl(FWA_API, 'functions/postgisftw.fwa_watershedatmeasure', {
-      blue_line_key: String(at.blueLineKey),
-      downstream_route_measure: at.measureM.toFixed(1),
-    }),
+    watershedUrl(at.blueLineKey, at.measureM),
     signal,
     'The FWA watershed',
     MAX_WATERSHED_RESPONSE_BYTES,
@@ -154,7 +167,8 @@ export async function readGradient(at: FwaIndexedPoint, fetcher: Fetcher, signal
       blue_line_key: String(at.blueLineKey),
       interval_length: String(GRADIENT_INTERVAL_M),
       distance: String(GRADIENT_READ_M),
-      start_measure: at.measureM.toFixed(1),
+      // A whole number: given a decimal, the function answers an empty list.
+      start_measure: String(Math.round(at.measureM)),
     }),
     signal,
     'The FWA gradient',
@@ -275,6 +289,7 @@ export async function readCrossingContext(
       indexed: null as FwaIndexedPoint | null,
       indexError: null as string | null,
       watershed: null as FwaWatershed | null,
+      watershedMeasureM: null as number | null,
       watershedError: null as string | null,
       gradient: null as FwaGradient | null,
       gradientError: null as string | null,
@@ -291,10 +306,22 @@ export async function readCrossingContext(
       readWatershed(out.indexed, fetcher, signal),
       readGradient(out.indexed, fetcher, signal),
     ])
-    if (watershed.status === 'fulfilled') {
+    if (watershed.status === 'fulfilled' && watershed.value) {
       out.watershed = watershed.value
-      if (!watershed.value) out.watershedError = 'The FWA API found no watershed above this point.'
-    } else out.watershedError = message(watershed.reason, 'The FWA watershed could not be read.')
+      out.watershedMeasureM = out.indexed.measureM
+    } else if (watershed.status === 'rejected')
+      out.watershedError = message(watershed.reason, 'The FWA watershed could not be read.')
+    else if (out.indexed.measureM > MOUTH_MEASURE_M) {
+      try {
+        const mouth = { ...out.indexed, measureM: MOUTH_MEASURE_M }
+        out.watershed = await readWatershed(mouth, fetcher, signal)
+        if (out.watershed) out.watershedMeasureM = MOUTH_MEASURE_M
+      } catch (error) {
+        signal?.throwIfAborted()
+        out.watershedError = message(error, 'The FWA watershed could not be read.')
+      }
+    }
+    if (!out.watershed && !out.watershedError) out.watershedError = 'The FWA API found no watershed above this point.'
     if (gradient.status === 'fulfilled') out.gradient = gradient.value
     else out.gradientError = message(gradient.reason, 'The FWA gradient could not be read.')
     return out

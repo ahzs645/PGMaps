@@ -97,10 +97,13 @@ a modelled flow or places a structure, and it is not saved in the project.
   point on a DEM, with a link to its outline. The point's place on the network is the stream's own blue
   line and measure (as fish access finds it), or `fwa_indexpoint` within 100 m for other streams. It
   sits beside the whole catchment the drainage check reads on the regional DEM (`wholeCatchments.ts`),
-  which the culvert check's flows do not use either.
+  which the culvert check's flows do not use either. Where fwapg returns no watershed at the point (16 of 44
+  first-order sites near Prince George), the panel reads the whole stream's at its mouth and says it is
+  at most that.
 - **Gradient upstream.** `fwa_slopealonginterval`: 100 m intervals over 500 m from the atlas's own
   stream elevations; the first interval, the whole reach and the steepest interval. A reach of 20 % or
-  more is pointed out, since FPPR presumes fish only under 20 %.
+  more is pointed out, since FPPR presumes fish only under 20 %. The function takes a whole-number start
+  measure: given a decimal it answers an empty list, so the read rounds it.
 - **Likely bridge or culvert.** bcfishpass's rules for open-bottom crossings (`modelled_stream_crossings`,
   Apache-2.0, rewritten from their description): a likely bridge when the stream is order 6 or more, is
   mapped through a double-line river or a lake (FWA edge types 1200, 1250, 1300, 1350, 1400, 1450,
@@ -111,6 +114,17 @@ a modelled flow or places a structure, and it is not saved in the project.
   the code. Otherwise a likely culvert. Recorded culverts nearby are listed apart, and a source that did
   not answer is named, since the call may then miss a bridge. bcfishpass also counts railway bridges
   within 10 m, which this does not read.
+- **Checked near Prince George** (live, against crew records, 2026-12-17). Gradient: at 73 FDIS sites
+  within 30 m of an FWA stream, the first 100 m was within 2 points of the crew's gradient at 62 % and
+  within 5 at 92 % (bcfishpass's segment gradient 70 % and 88 %); these sites are gentle (crews up to
+  9.5 %), so the 20 % note was not exercised. Watershed: at 28 sites the area at the point was within
+  10 % of bcfishpass's segment upstream area at 64 % and within 25 % at 79 %, always smaller where they
+  differ (bcfishpass's is at the segment's downstream end); crew widths follow it (r 0.72 in log). Likely
+  structure, on 626 PSCIS crossings round Prince George with PSCIS's own record left out: 98 % of
+  culverts were called culverts, 49 % of PSCIS bridges and none of the 111 wood boxes were called
+  bridges. Of the missed bridges, 76 of 89 had no road atlas bridge code within 100 m: the structure
+  records are thin on resource roads, so **Likely culvert** is weak evidence there, and a PSCIS
+  assessment, where one exists, is the better record.
 
 ## Channel read from the terrain
 

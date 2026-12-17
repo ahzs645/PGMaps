@@ -5,11 +5,10 @@ import { insetBox } from '@/components/ui/inset-box'
 import { notAsked } from '@/lib/state/reads'
 import { useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
-import type { CrossingContextRequest, CrossingContextResult } from './crossingContextService'
+import { watershedUrl, type CrossingContextRequest, type CrossingContextResult } from './crossingContextService'
 import { CROSSING_STRUCTURE_SOURCE, RECORDED_STRUCTURE_NEAR_M } from './crossingStructure'
 import { measureAlong } from './fishAccess'
 import { fishAccessPoints } from './FishAccessPanel'
-import { FWA_API, fwaApiUrl } from './fwaApi'
 import { areaText, percentText, type FwaGradient } from './fwaCrossing'
 import { crossingContextReadAtom } from './state/crossingContext'
 import type { ContextFeature, Coordinate, Crossing } from './types'
@@ -118,21 +117,21 @@ function CrossingContextView({ result: r }: { result: CrossingContextResult }) {
   return (
     <>
       {r.indexError && <p className="text-warning">Watershed and gradient: {r.indexError}</p>}
-      {r.watershed && r.indexed && (
+      {r.watershed && r.indexed && r.watershedMeasureM !== null && (
         <p data-testid="road-stream-fwa-watershed" data-area-ha={r.watershed.areaHa.toFixed(2)}>
-          Watershed above: {areaText(r.watershed.areaHa)}
-          {r.watershed.refineMethod === 'DEM'
-            ? ' (the piece the crossing falls in cut at the crossing on a DEM)'
-            : r.watershed.refineMethod
-              ? ` (fwapg’s refinement: ${r.watershed.refineMethod})`
-              : ''}
+          Watershed above: {r.watershedMeasureM === r.indexed.measureM ? '' : 'at most '}
+          {areaText(r.watershed.areaHa)}
+          {r.watershedMeasureM !== r.indexed.measureM
+            ? ' (fwapg could not cut one at the crossing: this is the whole stream’s, at its mouth)'
+            : r.watershed.refineMethod === 'DEM'
+              ? ' (the piece the crossing falls in cut at the crossing on a DEM)'
+              : r.watershed.refineMethod
+                ? ` (fwapg’s refinement: ${r.watershed.refineMethod})`
+                : ''}
           .{' '}
           <a
             className="underline"
-            href={fwaApiUrl(FWA_API, 'functions/postgisftw.fwa_watershedatmeasure', {
-              blue_line_key: String(r.indexed.blueLineKey),
-              downstream_route_measure: r.indexed.measureM.toFixed(1),
-            })}
+            href={watershedUrl(r.indexed.blueLineKey, r.watershedMeasureM)}
             target="_blank"
             rel="noreferrer"
           >
@@ -149,6 +148,12 @@ function CrossingContextView({ result: r }: { result: CrossingContextResult }) {
         </p>
       )}
       {r.gradientError && <p className="text-muted-foreground">Gradient: {r.gradientError}</p>}
+      {r.gradient && r.gradient.readM === 0 && (
+        <p className="text-muted-foreground">
+          Gradient: no whole {r.gradient.intervalM} m interval upstream of the point (it may be near the stream&apos;s
+          head).
+        </p>
+      )}
       {r.indexed && (
         <p className="text-muted-foreground">
           Blue line {r.indexed.blueLineKey} at {Math.round(r.indexed.measureM)} m
