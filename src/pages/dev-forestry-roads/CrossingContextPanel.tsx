@@ -6,7 +6,7 @@ import { notAsked } from '@/lib/state/reads'
 import { useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
 import { watershedUrl, type CrossingContextRequest, type CrossingContextResult } from './crossingContextService'
-import { CROSSING_STRUCTURE_SOURCE, RECORDED_STRUCTURE_NEAR_M } from './crossingStructure'
+import { CROSSING_STRUCTURE_SOURCE, RECORDED_STRUCTURE_NEAR_M, SMALL_WATERBODY_HA } from './crossingStructure'
 import { measureAlong } from './fishAccess'
 import { fishAccessPoints } from './FishAccessPanel'
 import { dataUrl } from '@/lib/dataUrl'
@@ -77,10 +77,11 @@ export function CrossingContextPanel({
           through fwapg&apos;s functions on the public FWA API: the atlas&apos;s fundamental watersheds above the point,
           the one it falls in cut at the point on a DEM, and the gradient from the atlas&apos;s own stream elevations.
           The likely structure follows bcfishpass&apos;s rules for open-bottom crossings: stream order 6 or more, a
-          stream mapped through a double-line river or a lake, or a recorded bridge within {RECORDED_STRUCTURE_NEAR_M} m
-          (a Ministry of Transportation bridge, a PSCIS crossing assessed as open-bottom, or a road atlas structure
-          code), or a railway bridge within 10 m. It is evidence beside the whole catchment and the culvert check: none
-          of it sizes a culvert or places a structure.
+          stream mapped through a double-line river or a lake (but not a pond: a lake, wetland or man-made waterbody
+          under {SMALL_WATERBODY_HA} ha), or a recorded bridge within {RECORDED_STRUCTURE_NEAR_M} m (a Ministry of
+          Transportation bridge, a PSCIS crossing assessed as open-bottom, or a road atlas structure code), or a railway
+          bridge within 10 m. It is evidence beside the whole catchment and the culvert check: none of it sizes a
+          culvert or places a structure.
         </InfoTip>
       </div>
       {points.length > 1 && (
@@ -178,7 +179,9 @@ function CrossingContextView({ result: r }: { result: CrossingContextResult }) {
       <div data-testid="road-stream-likely-structure" data-structure={s.kind}>
         <p className="font-medium">
           {s.kind === 'bridge' ? 'Likely bridge or open-bottom structure' : 'Likely culvert'}
-          {s.kind === 'culvert' ? ': nothing here meets bcfishpass’s rules for an open-bottom structure.' : ':'}
+          {s.kind === 'culvert' && !s.notes.length
+            ? ': nothing here meets bcfishpass’s rules for an open-bottom structure.'
+            : ':'}
         </p>
         {s.reasons.length > 0 && (
           <ul className="list-disc pl-4">
@@ -186,6 +189,16 @@ function CrossingContextView({ result: r }: { result: CrossingContextResult }) {
               <li key={reason}>{reason}</li>
             ))}
           </ul>
+        )}
+        {s.notes.map((note) => (
+          <p key={note} data-testid="road-stream-structure-note">
+            {note}
+          </p>
+        ))}
+        {r.waterbodyError && (
+          <p className="text-muted-foreground">
+            Waterbody: {r.waterbodyError} The rule for lines through rivers and lakes applies whatever its size.
+          </p>
         )}
         {s.others.length > 0 && <p className="text-muted-foreground">Also recorded: {s.others.join(' ')}</p>}
       </div>

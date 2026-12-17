@@ -92,7 +92,7 @@ const fixtures = {
   ],
 }
 
-async function open(page: Page, failFish = false) {
+async function open(page: Page, failFish = false, streamEdgeType?: number) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
@@ -101,7 +101,10 @@ async function open(page: Page, failFish = false) {
     const id = url.pathname.match(/MapServer\/(\d+)\/query$/)?.[1] as keyof typeof fixtures | undefined
     if (!id || !fixtures[id]) return route.continue()
     if (failFish && id === '20') return route.fulfill({ status: 503, body: 'source unavailable' })
-    const records = fixtures[id]
+    const records =
+      id === '56' && streamEdgeType !== undefined
+        ? fixtures[id].map((f) => ({ ...f, properties: { ...f.properties, EDGE_TYPE: streamEdgeType } }))
+        : fixtures[id]
     return route.fulfill({
       json: url.searchParams.has('returnIdsOnly')
         ? { objectIdFieldName: 'OBJECTID', objectIds: records.map((f) => f.properties.OBJECTID) }
@@ -432,6 +435,41 @@ test('the FWA watershed, gradient and likely structure are read at a crossing on
     'unresolved',
   )
   await panel.screenshot({ path: test.info().outputPath('crossing-context-panel.png') })
+})
+
+test('a stream mapped through a pond under 1 ha is not called a likely bridge', async ({ page }) => {
+  // A construction line through a lake (edge type 1400), as at the training road's pond near Prince George.
+  await open(page, false, 1400)
+  await routeCrossingContext(page)
+  const asked: string[] = []
+  await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs**', (route) => {
+    const body = new URLSearchParams(route.request().postData() ?? '')
+    const layer = body.get('typeNames') ?? ''
+    const answer = (features: object[]) => route.fulfill({ json: { type: 'FeatureCollection', features } })
+    if (layer.endsWith('FWA_STREAM_NETWORKS_SP')) {
+      asked.push(body.get('CQL_FILTER')!)
+      return answer([{ type: 'Feature', geometry: null, properties: { WATERBODY_KEY: 329549259 } }])
+    }
+    if (layer.endsWith('FWA_LAKES_POLY'))
+      return answer([{ type: 'Feature', geometry: null, properties: { AREA_HA: 0.127610368551461 } }])
+    if (/FWA_(WETLANDS|MANMADE_WATERBODIES|RIVERS)_POLY$/.test(layer)) return answer([])
+    // No open-bottom PSCIS record here: only the pond could make it a bridge.
+    if (layer.endsWith('PSCIS_ASSESSMENT_SVW') && body.get('propertyName')?.includes('CURRENT_CROSSING_TYPE_CODE'))
+      return answer([])
+    return route.fallback()
+  })
+  await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
+  await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
+  const panel = page.getByTestId('road-stream-crossing-context')
+  await panel.getByRole('button', { name: 'Read at the crossing', exact: true }).click()
+  await expect(panel.getByTestId('road-stream-likely-structure')).toHaveAttribute('data-structure', 'culvert')
+  await expect(panel.getByTestId('road-stream-structure-note')).toHaveText(
+    'The FWA line runs through a 0.13 ha lake (edge type 1400), under 1 ha: the rule for lines through rivers and lakes is left out for a pond.',
+  )
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toMatch(
+    /^BLUE_LINE_KEY=100 AND DOWNSTREAM_ROUTE_MEASURE<=[\d.]+ AND DOWNSTREAM_ROUTE_MEASURE\+LENGTH_METRE>=[\d.]+$/,
+  )
 })
 
 test('a failed companion source leaves the existing project untouched', async ({ page }) => {

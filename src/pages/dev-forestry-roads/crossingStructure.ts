@@ -6,7 +6,9 @@
  *
  * - the stream is order 6 or more;
  * - the FWA maps it as a construction line through a double-line river or a lake (edge types 1200,
- *   1250, 1300, 1350, 1400, 1450, 1475: the FWA user guide's table 2);
+ *   1250, 1300, 1350, 1400, 1450, 1475: the FWA user guide's table 2), unless the line's waterbody is
+ *   known and is a lake, wetland or man-made waterbody under `SMALL_WATERBODY_HA` (a pond: a road
+ *   crossing one needs a culvert or goes round it; added here, not bcfishpass's);
  * - a recorded bridge is near: a Ministry of Transportation bridge within 15 m, a PSCIS crossing
  *   assessed as open-bottom within 15 m (bcfishpass measures 15 m along the stream; here, straight),
  *   a Digital Road Atlas road within 15 m whose structure code bcfishpass reads as a bridge, or a
@@ -17,12 +19,24 @@
  * its maintainers retyped by hand) are not rules: its crossings snapshot carries them. Pure.
  */
 
+import { areaText } from './fwaCrossing'
+
 export const LIKELY_BRIDGE_ORDER = 6
 export const DOUBLE_LINE_EDGE_TYPES: readonly number[] = [1200, 1250, 1300, 1350, 1400, 1450, 1475]
 /** Road atlas structure codes bcfishpass reads as an open-bottom structure. */
 export const BRIDGE_STRUCTURE_CODES: readonly string[] = ['B', 'C', 'E', 'F', 'O', 'R', 'V']
 export const RECORDED_STRUCTURE_NEAR_M = 15
 export const RAIL_BRIDGE_NEAR_M = 10
+/** Lakes, wetlands and man-made waterbodies under this are ponds: the edge-type rule is not applied. */
+export const SMALL_WATERBODY_HA = 1
+
+/** The FWA waterbody a stream's line runs through at the crossing (`WATERBODY_KEY`). */
+export interface CrossingWaterbody {
+  key: number
+  kind: 'lake' | 'wetland' | 'man-made waterbody' | 'river'
+  /** Summed over the waterbody's polygons. */
+  areaHa: number
+}
 
 export const CROSSING_STRUCTURE_SOURCE =
   'Rules after bcfishpass’s modelled stream crossings (Simon Norris, Apache-2.0), rewritten here.'
@@ -48,6 +62,8 @@ export interface StructureSuggestion {
   reasons: string[]
   /** Recorded structures near the crossing that are not bridges (a PSCIS culvert), for the reviewer. */
   others: string[]
+  /** A rule left out and why (a pond under `SMALL_WATERBODY_HA`). */
+  notes: string[]
 }
 
 const SOURCE_LABEL: Record<NearbyStructureSource, string> = {
@@ -80,16 +96,35 @@ export function suggestCrossingStructure(input: {
   streamOrder: number | null
   edgeType: number | null
   nearby: readonly NearbyStructure[]
+  /** The waterbody at the crossing when the edge type is one of `DOUBLE_LINE_EDGE_TYPES`; null unknown. */
+  waterbody?: CrossingWaterbody | null
 }): StructureSuggestion {
   const reasons: string[] = []
+  const notes: string[] = []
   if (input.streamOrder !== null && input.streamOrder >= LIKELY_BRIDGE_ORDER)
     reasons.push(`Stream order ${input.streamOrder} (${LIKELY_BRIDGE_ORDER} or more).`)
-  if (input.edgeType !== null && DOUBLE_LINE_EDGE_TYPES.includes(input.edgeType))
-    reasons.push(`Mapped through a double-line river or a lake (FWA edge type ${input.edgeType}).`)
+  const w = input.waterbody ?? null
+  if (input.edgeType !== null && DOUBLE_LINE_EDGE_TYPES.includes(input.edgeType)) {
+    const ha = w ? waterbodyArea(w.areaHa) : ''
+    if (w && w.kind !== 'river' && w.areaHa < SMALL_WATERBODY_HA)
+      notes.push(
+        `The FWA line runs through a ${ha} ${w.kind} (edge type ${input.edgeType}), under ${SMALL_WATERBODY_HA} ha: ` +
+          'the rule for lines through rivers and lakes is left out for a pond.',
+      )
+    else
+      reasons.push(
+        w
+          ? `Mapped through a ${ha} ${w.kind === 'river' ? 'double-line river' : w.kind} (FWA edge type ${input.edgeType}).`
+          : `Mapped through a double-line river or a lake (FWA edge type ${input.edgeType}).`,
+      )
+  }
   const near = [...input.nearby].sort((a, b) => a.distanceM - b.distanceM)
   for (const s of near) if (isRecordedBridge(s)) reasons.push(`${structureText(s)}.`)
   const others = near
     .filter((s) => s.distanceM <= RECORDED_STRUCTURE_NEAR_M && !isRecordedBridge(s))
     .map((s) => `${structureText(s)}.`)
-  return { kind: reasons.length ? 'bridge' : 'culvert', reasons, others }
+  return { kind: reasons.length ? 'bridge' : 'culvert', reasons, others, notes }
 }
+
+/** A pond's area to two places (`0.13 ha`), a larger waterbody's as `areaText` gives it. */
+const waterbodyArea = (ha: number) => (ha < 1 ? `${ha.toFixed(2)} ha` : areaText(ha))

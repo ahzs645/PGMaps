@@ -45,6 +45,31 @@ describe('reading the FWA API and structure records at a crossing', () => {
     expect(watershed.searchParams.get('downstream_route_measure')).toBe('115.2')
     const slope = new URL(f.asked.find((a) => a.service === 'slope')!.url)
     expect(slope.searchParams.get('start_measure')).toBe('115')
+    // A main-flow line (edge type 1000) asks for no waterbody.
+    expect(f.asked.some((a) => a.body?.includes('FWA_'))).toBe(false)
+    expect(r.waterbody).toBeNull()
+  })
+
+  it('reads the waterbody at a line through a lake, and leaves the lake rule out for a pond', async () => {
+    const f = fetcher(['mot', 'road-atlas'])
+    const r = await readCrossingContext({ ...request, edgeType: 1400 }, f.fetch)
+    expect(r.waterbody).toEqual({ key: 329549259, kind: 'lake', areaHa: 0.127610368551461 })
+    const segment = new URLSearchParams(f.asked.find((a) => a.service === 'fwa-segment')!.body)
+    expect(segment.get('CQL_FILTER')).toBe(
+      'BLUE_LINE_KEY=356339599 AND DOWNSTREAM_ROUTE_MEASURE<=115.18 AND DOWNSTREAM_ROUTE_MEASURE+LENGTH_METRE>=115.18',
+    )
+    expect(segment.get('propertyName')).toBe('WATERBODY_KEY')
+    const lake = new URLSearchParams(f.asked.find((a) => a.service === 'lake')!.body)
+    expect([lake.get('CQL_FILTER'), lake.get('propertyName')]).toEqual(['WATERBODY_KEY=329549259', 'AREA_HA'])
+    expect(r.suggestion.kind).toBe('culvert')
+    expect(r.suggestion.notes[0]).toContain('0.13 ha lake')
+  })
+
+  it('keeps bcfishpass’s lake rule when the waterbody cannot be read', async () => {
+    const r = await readCrossingContext({ ...request, edgeType: 1400 }, fetcher(['mot', 'road-atlas', 'lake']).fetch)
+    expect(r.waterbody).toBeNull()
+    expect(r.waterbodyError).toMatch(/503/)
+    expect(r.suggestion.kind).toBe('bridge')
   })
 
   it('uses the stream’s own measure when it has one, without placing the point', async () => {

@@ -11,7 +11,7 @@ const near = (s: Partial<NearbyStructure> & Pick<NearbyStructure, 'source' | 'co
 describe('likely bridge or culvert at a crossing', () => {
   it('calls a small stream with nothing recorded a likely culvert', () => {
     const s = suggestCrossingStructure({ streamOrder: 2, edgeType: 1000, nearby: [] })
-    expect(s).toEqual({ kind: 'culvert', reasons: [], others: [] })
+    expect(s).toEqual({ kind: 'culvert', reasons: [], others: [], notes: [] })
   })
 
   it('calls order 6 and more a likely bridge', () => {
@@ -26,6 +26,34 @@ describe('likely bridge or culvert at a crossing', () => {
       expect(suggestCrossingStructure({ streamOrder: 1, edgeType, nearby: [] }).kind).toBe('bridge')
     for (const edgeType of [1000, 1050, 1100, 1150, 1410, 1425])
       expect(suggestCrossingStructure({ streamOrder: 1, edgeType, nearby: [] }).kind).toBe('culvert')
+  })
+
+  it('leaves the lake rule out for a pond under 1 ha, but keeps it for rivers and larger lakes', () => {
+    const at = (kind: 'lake' | 'wetland' | 'man-made waterbody' | 'river', areaHa: number) =>
+      suggestCrossingStructure({ streamOrder: 1, edgeType: 1400, nearby: [], waterbody: { key: 1, kind, areaHa } })
+    // The training road near Prince George crosses a 0.13 ha pond (waterbody 329549259).
+    const pond = at('lake', 0.1276)
+    expect(pond.kind).toBe('culvert')
+    expect(pond.reasons).toEqual([])
+    expect(pond.notes).toEqual([
+      'The FWA line runs through a 0.13 ha lake (edge type 1400), under 1 ha: the rule for lines through rivers and lakes is left out for a pond.',
+    ])
+    expect(at('wetland', 0.5).kind).toBe('culvert')
+    expect(at('man-made waterbody', 0.99).kind).toBe('culvert')
+    expect(at('lake', 1).reasons).toEqual(['Mapped through a 1.0 ha lake (FWA edge type 1400).'])
+    expect(at('river', 0.4).reasons).toEqual(['Mapped through a 0.40 ha double-line river (FWA edge type 1400).'])
+    // An unknown waterbody keeps bcfishpass's rule as it is; a recorded bridge still counts at a pond.
+    expect(suggestCrossingStructure({ streamOrder: 1, edgeType: 1400, nearby: [], waterbody: null }).kind).toBe(
+      'bridge',
+    )
+    const bridged = suggestCrossingStructure({
+      streamOrder: 1,
+      edgeType: 1400,
+      nearby: [near({ source: 'pscis', code: 'OBS' })],
+      waterbody: { key: 1, kind: 'lake', areaHa: 0.2 },
+    })
+    expect(bridged.kind).toBe('bridge')
+    expect(bridged.notes).toHaveLength(1)
   })
 
   it('reads each source’s bridges by its own codes, within 15 m', () => {

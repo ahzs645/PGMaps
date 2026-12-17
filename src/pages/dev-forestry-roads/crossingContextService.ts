@@ -11,7 +11,9 @@ import { readBoundedText } from '@/lib/boundedText'
 import { wfsRead } from '@/lib/forestry/wfsReads'
 import {
   suggestCrossingStructure,
+  DOUBLE_LINE_EDGE_TYPES,
   RECORDED_STRUCTURE_NEAR_M,
+  type CrossingWaterbody,
   type NearbyStructure,
   type StructureSuggestion,
 } from './crossingStructure'
@@ -48,6 +50,14 @@ export const INDEX_TOLERANCE_M = 100
 export const MOT_STRUCTURES_LAYER = 'pub:WHSE_IMAGERY_AND_BASE_MAPS.MOT_ROAD_STRUCTURE_SP'
 export const PSCIS_ASSESSMENTS_LAYER = 'pub:WHSE_FISH.PSCIS_ASSESSMENT_SVW'
 export const RAIL_STRUCTURES_LAYER = 'pub:WHSE_BASEMAPPING.GBA_RAILWAY_STRUCTURE_LINES_SP'
+export const FWA_STREAMS_LAYER = 'pub:WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP'
+/** The FWA's waterbody polygons, by the kind the structure rule names them. */
+export const WATERBODY_LAYERS: readonly [CrossingWaterbody['kind'], string][] = [
+  ['lake', 'pub:WHSE_BASEMAPPING.FWA_LAKES_POLY'],
+  ['wetland', 'pub:WHSE_BASEMAPPING.FWA_WETLANDS_POLY'],
+  ['man-made waterbody', 'pub:WHSE_BASEMAPPING.FWA_MANMADE_WATERBODIES_POLY'],
+  ['river', 'pub:WHSE_BASEMAPPING.FWA_RIVERS_POLY'],
+]
 export const ROAD_ATLAS_COLLECTION = 'collections/whse_basemapping.transport_line'
 
 export interface CrossingContextRequest {
@@ -76,6 +86,12 @@ export interface CrossingContextResult {
   watershedError: string | null
   gradient: FwaGradient | null
   gradientError: string | null
+  /**
+   * The waterbody the stream's line runs through at the crossing, read only when its edge type is one
+   * of `DOUBLE_LINE_EDGE_TYPES` (to leave out the rule for ponds); null otherwise or when it has none.
+   */
+  waterbody: CrossingWaterbody | null
+  waterbodyError: string | null
   nearby: NearbyStructure[]
   /** The structure sources that did not answer, each with why. */
   structureErrors: string[]
@@ -356,6 +372,40 @@ export function readCrossingsGroup(url: string, fetcher: Fetcher, signal?: Abort
   return group
 }
 
+/**
+ * The FWA waterbody a blue line runs through at a measure, from DataBC's WFS with no geometry: the
+ * stream segment's `WATERBODY_KEY`, then that key's lake, wetland, man-made or river polygons' area.
+ * Null when the segment has no waterbody.
+ */
+export async function readWaterbody(
+  at: FwaIndexedPoint,
+  fetcher: Fetcher,
+  signal?: AbortSignal,
+): Promise<CrossingWaterbody | null> {
+  const read = (layer: string, filter: string, propertyName: string) =>
+    withTimeout(
+      (s) => wfsRead({ fetch: fetcher, signal: s, layer, filter, propertyName, sortBy: 'OBJECTID', cap: 50 }),
+      signal,
+      CROSSING_READ_TIMEOUT_MS,
+      `DataBC did not answer in ${CROSSING_READ_TIMEOUT_MS / 1000} s.`,
+    )
+  const m = at.measureM.toFixed(2)
+  const segments = await read(
+    FWA_STREAMS_LAYER,
+    `BLUE_LINE_KEY=${Math.trunc(at.blueLineKey)} AND DOWNSTREAM_ROUTE_MEASURE<=${m} AND DOWNSTREAM_ROUTE_MEASURE+LENGTH_METRE>=${m}`,
+    'WATERBODY_KEY',
+  )
+  const key = segments.features.map((f) => Number(f.properties.WATERBODY_KEY)).find((k) => k > 0)
+  if (!key) return null
+  const polygons = await Promise.all(
+    WATERBODY_LAYERS.map(([, layer]) => read(layer, `WATERBODY_KEY=${key}`, 'AREA_HA')),
+  )
+  const i = polygons.findIndex((p) => p.features.length > 0)
+  if (i < 0) return null
+  const areaHa = polygons[i].features.reduce((sum, f) => sum + (Number(f.properties.AREA_HA) || 0), 0)
+  return { key, kind: WATERBODY_LAYERS[i][0], areaHa }
+}
+
 /** Everything at one crossing, each part saying why it is missing when it is. */
 export async function readCrossingContext(
   request: CrossingContextRequest,
@@ -371,6 +421,8 @@ export async function readCrossingContext(
       watershedError: null as string | null,
       gradient: null as FwaGradient | null,
       gradientError: null as string | null,
+      waterbody: null as CrossingWaterbody | null,
+      waterbodyError: null as string | null,
     }
     try {
       out.indexed = await indexPoint(request, fetcher, signal)
@@ -380,10 +432,14 @@ export async function readCrossingContext(
       out.indexError = message(error, 'The FWA API did not answer.')
     }
     if (!out.indexed) return out
-    const [watershed, gradient] = await Promise.allSettled([
+    const throughWater = request.edgeType !== null && DOUBLE_LINE_EDGE_TYPES.includes(request.edgeType)
+    const [watershed, gradient, waterbody] = await Promise.allSettled([
       readWatershed(out.indexed, fetcher, signal),
       readGradient(out.indexed, fetcher, signal),
+      throughWater ? readWaterbody(out.indexed, fetcher, signal) : null,
     ])
+    if (waterbody.status === 'fulfilled') out.waterbody = waterbody.value
+    else out.waterbodyError = message(waterbody.reason, 'The FWA waterbody could not be read.')
     if (watershed.status === 'fulfilled' && watershed.value) {
       out.watershed = watershed.value
       out.watershedMeasureM = out.indexed.measureM
@@ -426,7 +482,12 @@ export async function readCrossingContext(
     ...context,
     nearby,
     structureErrors,
-    suggestion: suggestCrossingStructure({ streamOrder: request.streamOrder, edgeType: request.edgeType, nearby }),
+    suggestion: suggestCrossingStructure({
+      streamOrder: request.streamOrder,
+      edgeType: request.edgeType,
+      nearby,
+      waterbody: context.waterbody,
+    }),
     recorded:
       group?.group && (context.indexed?.blueLineKey ?? request.blueLineKey) != null
         ? nearestRecordedCrossing(group.group, (context.indexed?.blueLineKey ?? request.blueLineKey)!, request.point)

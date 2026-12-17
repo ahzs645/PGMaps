@@ -106,6 +106,11 @@ export function crossingService(url: string, body?: string): string {
   if (url.includes('openmaps.gov.bc.ca') && body?.includes('MOT_ROAD_STRUCTURE_SP')) return 'mot'
   if (url.includes('openmaps.gov.bc.ca') && body?.includes('PSCIS_ASSESSMENT_SVW')) return 'pscis'
   if (url.includes('openmaps.gov.bc.ca') && body?.includes('GBA_RAILWAY_STRUCTURE_LINES_SP')) return 'rail'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('FWA_STREAM_NETWORKS_SP')) return 'fwa-segment'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('FWA_LAKES_POLY')) return 'lake'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('FWA_WETLANDS_POLY')) return 'wetland'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('FWA_MANMADE_WATERBODIES_POLY')) return 'man-made'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('FWA_RIVERS_POLY')) return 'river'
   return 'unknown'
 }
 
@@ -117,6 +122,18 @@ export const CROSSING_ANSWERS: Record<string, unknown> = {
   mot: MOT_ANSWER,
   pscis: PSCIS_ANSWER,
   rail: { type: 'FeatureCollection', features: [] },
+  // The pond the training road crosses near Prince George (DataBC's WFS, 2026-12-17; no geometry asked).
+  'fwa-segment': {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', geometry: null, properties: { WATERBODY_KEY: 329549259 } }],
+  },
+  lake: {
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', geometry: null, properties: { AREA_HA: 0.127610368551461 } }],
+  },
+  wetland: { type: 'FeatureCollection', features: [] },
+  'man-made': { type: 'FeatureCollection', features: [] },
+  river: { type: 'FeatureCollection', features: [] },
 }
 
 /** Shaped as the snapshot's LCHL file (2026-12-17): codes are indexes into `codes`. */

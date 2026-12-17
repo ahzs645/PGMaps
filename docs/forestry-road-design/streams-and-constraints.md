@@ -107,7 +107,7 @@ a modelled flow or places a structure, and it is not saved in the project.
 - **Likely bridge or culvert.** bcfishpass's rules for open-bottom crossings (`modelled_stream_crossings`,
   Apache-2.0, rewritten from their description): a likely bridge when the stream is order 6 or more, is
   mapped through a double-line river or a lake (FWA edge types 1200, 1250, 1300, 1350, 1400, 1450,
-  1475), or a recorded bridge is within 15 m: an open Ministry of Transportation bridge (DataBC WFS
+  1475; the FWA user guide's table 2), or a recorded bridge is within 15 m: an open Ministry of Transportation bridge (DataBC WFS
   `MOT_ROAD_STRUCTURE_SP`), a PSCIS crossing assessed as open-bottom (its current crossing type and
   subtype only, from DataBC's WFS view `PSCIS_ASSESSMENT_SVW`: DataBC's ArcGIS layer of assessments
   served 10,000 of the view's 19,905, 72 of 477 round Prince George), or a Digital Road Atlas road with structure code B, C, E, F, O, R or V (bcfishpass's
@@ -117,6 +117,16 @@ a modelled flow or places a structure, and it is not saved in the project.
   (the federal railway network's structure lines, `GBA_RAILWAY_STRUCTURE_LINES_SP`, OGL-Canada).
   bcfishpass's manual fixes, crossings its maintainers retyped by hand, are not rules and are not
   read here.
+- **Ponds are left out of the lake rule** (added here, not bcfishpass's). When the edge type is one of
+  those, the panel reads the line's waterbody from DataBC's WFS with no geometry: the stream segment
+  holding the crossing's measure (`FWA_STREAM_NETWORKS_SP`, `WATERBODY_KEY`), then that key's polygons in
+  `FWA_LAKES_POLY`, `FWA_WETLANDS_POLY`, `FWA_MANMADE_WATERBODIES_POLY` and `FWA_RIVERS_POLY`, their
+  `AREA_HA` summed (`readWaterbody`). A lake, wetland or man-made waterbody under 1 ha
+  (`SMALL_WATERBODY_HA`) does not make the crossing a likely bridge, and the panel says the rule was left
+  out; a double-line river counts at any size, and so does a recorded bridge at a pond. If the waterbody
+  cannot be read, bcfishpass's rule applies as it is and the panel says so. Found on the training road
+  near Prince George, whose crossing of a 0.13 ha pond (waterbody 329549259, edge type 1400) was called a
+  likely bridge.
 - **bcfishpass's recorded crossing.** For a provincial stream, the nearest crossing bcfishpass records on
   the same stream within 50 m, from bcdatamapper's snapshot of its crossings (`fishPassageCrossings.ts`,
   `datascrapers/bc/fish-passage-crossings`, per watershed group at `/data/fish-passage-crossings/v1/`,
@@ -138,6 +148,16 @@ a modelled flow or places a structure, and it is not saved in the project.
   round Prince George (its crossings snapshot, 203 open-bottom and 300 of 6,457 culverts), the rules
   gave the same answer on all 300 culverts and on all 134 open-bottom crossings typed by a rule read
   here; the rest were 62 manual fixes and 4 railway bridges, read since.
+
+- **Seen live on the training road** (Prince George, 2026-12-17, every read live; screenshots taken
+  with Playwright, not kept). Of the road's four FWA crossings: the pond above; a stream whose
+  watershed fwapg cut only at its mouth (at most 461 ha), gradient 5.6 % over the first 100 m, likely
+  culvert, bcfishpass's modelled width 1.3 m; a first-order stream (at most 46 ha, likely culvert); a
+  stream fwapg can cut no watershed for at all (empty at
+  the crossing, an error at the mouth: the panel now says both), gradient 7.5 % rising to 10 %, with
+  bcfishpass's modelled public-road culvert 26 m away recorded as a potential barrier. The crossing types
+  bcfishpass calls `ROAD, DEMOGRAPHIC` and `ROAD, RESOURCE/OTHER` read as "public road" and "resource
+  road". The full write-up, with sources: `docs/research/crossing-reads-prince-george-2026-12-17.md`.
 
 ## Channel read from the terrain
 
