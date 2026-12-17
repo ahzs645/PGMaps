@@ -120,13 +120,17 @@ function emptyCollection<P>(): Collection<P> {
 export const OUTDOORS_RELIEF_ID = 'outdoors-relief'
 const RELIEF_INTENSITY = { plain: 0.6, imagery: 0.35 }
 
-function cardHtml(card: CardText, extra = ''): string {
-  return `<div class="max-w-64 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
-    <div class="font-semibold">${escapeHtml(card.title)}</div>
+/** A card's text without a frame, which a click card draws itself. */
+function cardContent(card: CardText, extra = ''): string {
+  return `<div class="font-semibold">${escapeHtml(card.title)}</div>
     ${card.lines.map((line) => `<div class="mt-1 text-muted-foreground">${escapeHtml(line)}</div>`).join('')}
     ${extra}
-    ${card.caution ? `<div class="mt-1 text-warning">${escapeHtml(card.caution)}</div>` : ''}
-  </div>`
+    ${card.caution ? `<div class="mt-1 text-warning">${escapeHtml(card.caution)}</div>` : ''}`
+}
+
+/** The framed card of a hover popup. */
+function cardHtml(card: CardText): string {
+  return `<div class="max-w-64 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">${cardContent(card)}</div>`
 }
 
 /** A read's answer as the sidebar states it. A failed read keeps the last answer on the map. */
@@ -450,7 +454,7 @@ const depthChartClickHtml = (properties: Record<string, unknown>) => {
         }</a>`,
     )
     .join('')
-  return cardHtml({ ...describeDepthChart(properties), lines: [] }, links)
+  return cardContent({ ...describeDepthChart(properties), lines: [] }, links)
 }
 /** `step` reads "this colour until the depth reaches the next band's start". */
 const DEPTH_COLOR = [

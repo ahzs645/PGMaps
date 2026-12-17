@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 
 import { MapFillLayer } from '@/components/ui/map-layers'
-import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { mapPopupHtml, mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { fetchJson } from '@/lib/fetchJson'
 import { productById, yearColorExpression } from '@/lib/lidar/bcLidarIndex'
 import { readProductTiles, type AreaShape } from '@/lib/lidar/lidarBcArea'
@@ -174,10 +174,10 @@ export function LidarBcFocusLayer({
     [shape],
   )
   const pieces = useMemo(() => ground && groundCollection(ground), [ground])
-  const hoverHtml = useCallback(
+  const spot = useCallback(
     ({ id }: Record<string, unknown>) => {
       const piece = ground?.pieces[Number(id)]
-      return piece ? mapTooltipHtml({ title: name, rows: pieceRows(piece) }) : null
+      return piece ? { title: name, rows: pieceRows(piece) } : null
     },
     [ground, name],
   )
@@ -247,8 +247,14 @@ export function LidarBcFocusLayer({
           fillColor="#000000"
           fillOpacity={0}
           lineOpacity={0}
-          hoverHtml={hoverHtml}
-          clickHtml={hoverHtml}
+          hoverHtml={(piece) => {
+            const card = spot(piece)
+            return card && mapTooltipHtml(card)
+          }}
+          clickHtml={(piece) => {
+            const card = spot(piece)
+            return card && mapPopupHtml(card)
+          }}
         />
       )}
     </>
