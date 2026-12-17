@@ -113,8 +113,17 @@ a modelled flow or places a structure, and it is not saved in the project.
   served 10,000 of the view's 19,905, 72 of 477 round Prince George), or a Digital Road Atlas road with structure code B, C, E, F, O, R or V (bcfishpass's
   API's copy of `transport_line`). The atlas publishes no meanings for those codes, so the panel quotes
   the code. Otherwise a likely culvert. Recorded culverts nearby are listed apart, and a source that did
-  not answer is named, since the call may then miss a bridge. bcfishpass also counts railway bridges
-  within 10 m, which this does not read.
+  not answer is named, since the call may then miss a bridge. A railway bridge within 10 m counts too
+  (the federal railway network's structure lines, `GBA_RAILWAY_STRUCTURE_LINES_SP`, OGL-Canada).
+  bcfishpass's manual fixes, crossings its maintainers retyped by hand, are not rules and are not
+  read here.
+- **bcfishpass's recorded crossing.** For a provincial stream, the nearest crossing bcfishpass records on
+  the same stream within 50 m, from bcdatamapper's snapshot of its crossings (`fishPassageCrossings.ts`,
+  `datascrapers/bc/fish-passage-crossings`, per watershed group at `/data/fish-passage-crossings/v1/`,
+  up to 1.2 MB a group, read once a session; ODbL): modelled or PSCIS, culvert or open-bottom and why
+  (its manual fixes included), and whether it is a barrier. It is an existing crossing, possibly
+  another road's. Matched round Prince George, 98 of 103 PSCIS crossings on the network found their own
+  record and 5 a neighbouring one. Until that folder is published the panel says it could not read it.
 - **Checked near Prince George** (live, against crew records, 2026-12-17). Gradient: at 73 FDIS sites
   within 30 m of an FWA stream, the first 100 m was within 2 points of the crew's gradient at 62 % and
   within 5 at 92 % (bcfishpass's segment gradient 70 % and 88 %); these sites are gentle (crews up to
@@ -125,7 +134,10 @@ a modelled flow or places a structure, and it is not saved in the project.
   culverts were called culverts, 49 % of PSCIS bridges and none of the 111 wood boxes were called
   bridges. Of the missed bridges, 76 of 89 had no road atlas bridge code within 100 m: the structure
   records are thin on resource roads, so **Likely culvert** is weak evidence there, and a PSCIS
-  assessment, where one exists, is the better record.
+  assessment, where one exists, is the better record. Against bcfishpass's own calls on its modelled crossings
+  round Prince George (its crossings snapshot, 203 open-bottom and 300 of 6,457 culverts), the rules
+  gave the same answer on all 300 culverts and on all 134 open-bottom crossings typed by a rule read
+  here; the rest were 62 manual fixes and 4 railway bridges, read since.
 
 ## Channel read from the terrain
 

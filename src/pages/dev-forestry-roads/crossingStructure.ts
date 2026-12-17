@@ -9,11 +9,12 @@
  *   1250, 1300, 1350, 1400, 1450, 1475: the FWA user guide's table 2);
  * - a recorded bridge is near: a Ministry of Transportation bridge within 15 m, a PSCIS crossing
  *   assessed as open-bottom within 15 m (bcfishpass measures 15 m along the stream; here, straight),
- *   or a Digital Road Atlas road within 15 m whose structure code bcfishpass reads as a bridge.
+ *   a Digital Road Atlas road within 15 m whose structure code bcfishpass reads as a bridge, or a
+ *   railway bridge within 10 m (the federal railway network's structure lines).
  *
  * A planning label for the reviewer, as bcfishpass uses it to flag crossings that are not barriers:
- * it never places a structure, sizes one or changes a culvert. bcfishpass also counts railway bridges
- * within 10 m, which this does not read. Pure.
+ * it never places a structure, sizes one or changes a culvert. bcfishpass's manual fixes (crossings
+ * its maintainers retyped by hand) are not rules: its crossings snapshot carries them. Pure.
  */
 
 export const LIKELY_BRIDGE_ORDER = 6
@@ -21,11 +22,12 @@ export const DOUBLE_LINE_EDGE_TYPES: readonly number[] = [1200, 1250, 1300, 1350
 /** Road atlas structure codes bcfishpass reads as an open-bottom structure. */
 export const BRIDGE_STRUCTURE_CODES: readonly string[] = ['B', 'C', 'E', 'F', 'O', 'R', 'V']
 export const RECORDED_STRUCTURE_NEAR_M = 15
+export const RAIL_BRIDGE_NEAR_M = 10
 
 export const CROSSING_STRUCTURE_SOURCE =
   'Rules after bcfishpass’s modelled stream crossings (Simon Norris, Apache-2.0), rewritten here.'
 
-export type NearbyStructureSource = 'mot' | 'pscis' | 'road-atlas'
+export type NearbyStructureSource = 'mot' | 'pscis' | 'road-atlas' | 'rail'
 
 export interface NearbyStructure {
   source: NearbyStructureSource
@@ -52,10 +54,12 @@ const SOURCE_LABEL: Record<NearbyStructureSource, string> = {
   mot: 'Ministry of Transportation structure',
   pscis: 'PSCIS crossing',
   'road-atlas': 'Digital Road Atlas road',
+  rail: 'Railway structure',
 }
 
 /** True when a record is a bridge by bcfishpass's reading of its source. */
 export function isRecordedBridge(s: NearbyStructure): boolean {
+  if (s.source === 'rail') return /^bridge$/i.test(s.code) && s.distanceM <= RAIL_BRIDGE_NEAR_M
   if (s.distanceM > RECORDED_STRUCTURE_NEAR_M) return false
   if (s.source === 'mot') return s.code === 'BRIDGE' && (s.status === null || /OPEN|IN USE/.test(s.status))
   if (s.source === 'pscis') return s.code === 'OBS'
@@ -64,7 +68,7 @@ export function isRecordedBridge(s: NearbyStructure): boolean {
 
 function structureText(s: NearbyStructure): string {
   const what =
-    s.source === 'mot'
+    s.source === 'mot' || s.source === 'rail'
       ? s.code.toLowerCase()
       : s.source === 'pscis'
         ? `assessed as ${s.code === 'OBS' ? 'open-bottom' : s.code === 'CBS' ? 'closed-bottom' : s.code}${s.subtype ? ` (${s.subtype.toLowerCase()})` : ''}`

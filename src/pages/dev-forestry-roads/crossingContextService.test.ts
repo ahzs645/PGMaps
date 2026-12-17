@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CROSSING_ANSWERS, CROSSING_POINT, crossingService } from './crossingContextFixture'
+import { CROSSING_ANSWERS, CROSSING_POINT, CROSSINGS_GROUP, crossingService } from './crossingContextFixture'
 import { readCrossingContext, type CrossingContextRequest } from './crossingContextService'
 
 const request: CrossingContextRequest = {
@@ -79,6 +79,32 @@ describe('reading the FWA API and structure records at a crossing', () => {
     const r = await readCrossingContext(request, fetch)
     expect(asked).toEqual(['115.2', '1.0'])
     expect(r).toMatchObject({ watershed: { areaHa: 120.17 }, watershedMeasureM: 1, watershedError: null })
+  })
+
+  it('reads bcfishpass’s recorded crossing from the snapshot, once a session per file', async () => {
+    const base = fetcher()
+    let files = 0
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/LCHL.json')) {
+        files++
+        return new Response(JSON.stringify(CROSSINGS_GROUP))
+      }
+      return base.fetch(url, init)
+    }
+    const at = { ...request, point: [-123.12625, 53.95182] as [number, number], blueLineKey: 356002369, measureM: 140 }
+    const r = await readCrossingContext(
+      { ...at, crossingsUrl: '/data/fish-passage-crossings/v1/groups/LCHL.json' },
+      fetch,
+    )
+    expect(r).toMatchObject({ recorded: { id: '1009903811' }, recordedRead: true, recordedError: null })
+    await readCrossingContext({ ...at, crossingsUrl: '/data/fish-passage-crossings/v1/groups/LCHL.json' }, fetch)
+    expect(files).toBe(1)
+    const missing = await readCrossingContext(
+      { ...at, crossingsUrl: '/data/fish-passage-crossings/v1/groups/NONE.json' },
+      async (url, init) => (url.endsWith('NONE.json') ? new Response('', { status: 404 }) : base.fetch(url, init)),
+    )
+    expect(missing).toMatchObject({ recorded: null, recordedRead: false })
+    expect(missing.recordedError).toContain('no file for this watershed group')
   })
 
   it('reads no watershed when the point is off the network', async () => {

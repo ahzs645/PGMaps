@@ -17,6 +17,6 @@ describe('the crossing read', () => {
     expect(crossingContextReadAtom(request)).toBe(crossingContextReadAtom({ ...request }))
     const result = await settledValue(registry, crossingContextReadAtom(request))
     expect(result).toMatchObject({ watershed: { areaHa: 120.17 }, suggestion: { kind: 'bridge' } })
-    expect(asked.sort()).toEqual(['mot', 'pscis', 'road-atlas', 'slope', 'watershed'])
+    expect(asked.sort()).toEqual(['mot', 'pscis', 'rail', 'road-atlas', 'slope', 'watershed'])
   })
 })

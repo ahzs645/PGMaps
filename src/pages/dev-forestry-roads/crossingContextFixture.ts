@@ -105,6 +105,7 @@ export function crossingService(url: string, body?: string): string {
   if (url.includes('transport_line')) return 'road-atlas'
   if (url.includes('openmaps.gov.bc.ca') && body?.includes('MOT_ROAD_STRUCTURE_SP')) return 'mot'
   if (url.includes('openmaps.gov.bc.ca') && body?.includes('PSCIS_ASSESSMENT_SVW')) return 'pscis'
+  if (url.includes('openmaps.gov.bc.ca') && body?.includes('GBA_RAILWAY_STRUCTURE_LINES_SP')) return 'rail'
   return 'unknown'
 }
 
@@ -115,4 +116,41 @@ export const CROSSING_ANSWERS: Record<string, unknown> = {
   'road-atlas': ROAD_ATLAS_ANSWER,
   mot: MOT_ANSWER,
   pscis: PSCIS_ANSWER,
+  rail: { type: 'FeatureCollection', features: [] },
+}
+
+/** Shaped as the snapshot's LCHL file (2026-12-17): codes are indexes into `codes`. */
+export const CROSSINGS_GROUP = {
+  fields: [
+    'id',
+    'lon',
+    'lat',
+    'crossing_source',
+    'crossing_feature_type',
+    'crossing_type_code',
+    'crossing_subtype_code',
+    'modelled_crossing_type_source',
+    'barrier_status',
+    'pscis_status',
+    'blue_line_key',
+    'downstream_route_measure',
+    'stream_order',
+    'gradient',
+    'channel_width',
+  ],
+  codes: {
+    barrier_status: ['BARRIER', 'PASSABLE', 'POTENTIAL', 'UNKNOWN'],
+    crossing_feature_type: ['DAM', 'RAIL', 'ROAD, DEMOGRAPHIC', 'ROAD, RESOURCE/OTHER', 'TRAIL', 'WEIR'],
+    crossing_source: ['CABD', 'MODELLED CROSSINGS', 'PSCIS', 'USER_CROSSINGS_MISC'],
+    crossing_subtype_code: ['BRIDGE', 'ROUND'],
+    crossing_type_code: ['CBS', 'OBS', 'OTHER'],
+    modelled_crossing_type_source: ['FWA_STREAM_ORDER', 'MANUAL FIX'],
+    pscis_status: ['ASSESSED'],
+  },
+  rows: [
+    ['1009903810', -123.126437, 53.951808, 1, 3, 0, null, null, 2, null, 356002369, 122.4, 1, 0.069, null],
+    ['1009903811', -123.1262, 53.95182, 1, 3, 1, null, 1, 1, null, 356002369, 140.0, 1, 0.01, 2.1],
+    ['6274', -123.12, 53.9518, 2, 3, 0, 1, null, 0, 0, 356002369, 600, 1, 0.02, 0.91],
+    ['1009901509', -122.937421, 53.913749, 1, 3, 0, null, null, 2, null, 356002785, 179.0, 1, 0.0863, null],
+  ],
 }

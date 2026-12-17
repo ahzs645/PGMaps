@@ -9,6 +9,13 @@ import { watershedUrl, type CrossingContextRequest, type CrossingContextResult }
 import { CROSSING_STRUCTURE_SOURCE, RECORDED_STRUCTURE_NEAR_M } from './crossingStructure'
 import { measureAlong } from './fishAccess'
 import { fishAccessPoints } from './FishAccessPanel'
+import { dataUrl } from '@/lib/dataUrl'
+import {
+  CROSSING_MATCH_M,
+  FISH_PASSAGE_CROSSINGS_ATTRIBUTION,
+  FISH_PASSAGE_CROSSINGS_FORMAT,
+  recordedCrossingText,
+} from './fishPassageCrossings'
 import { areaText, percentText, type FwaGradient } from './fwaCrossing'
 import { crossingContextReadAtom } from './state/crossingContext'
 import type { ContextFeature, Coordinate, Crossing } from './types'
@@ -30,6 +37,14 @@ export function crossingContextRequest(stream: ContextFeature, point: Coordinate
       blueLineKey != null && measure != null && line ? Math.round(measureAlong(line, measure, point) * 10) / 10 : null,
     streamOrder: source?.streamOrder ?? null,
     edgeType: source?.edgeType ?? null,
+    crossingsUrl: source?.watershedGroup
+      ? dataUrl(
+          'fish-passage-crossings',
+          `v${FISH_PASSAGE_CROSSINGS_FORMAT}`,
+          'groups',
+          `${source.watershedGroup}.json`,
+        )
+      : null,
   }
 }
 
@@ -64,8 +79,8 @@ export function CrossingContextPanel({
           The likely structure follows bcfishpass&apos;s rules for open-bottom crossings: stream order 6 or more, a
           stream mapped through a double-line river or a lake, or a recorded bridge within {RECORDED_STRUCTURE_NEAR_M} m
           (a Ministry of Transportation bridge, a PSCIS crossing assessed as open-bottom, or a road atlas structure
-          code). It is evidence beside the whole catchment and the culvert check: none of it sizes a culvert or places a
-          structure.
+          code), or a railway bridge within 10 m. It is evidence beside the whole catchment and the culvert check: none
+          of it sizes a culvert or places a structure.
         </InfoTip>
       </div>
       {points.length > 1 && (
@@ -174,11 +189,23 @@ function CrossingContextView({ result: r }: { result: CrossingContextResult }) {
         )}
         {s.others.length > 0 && <p className="text-muted-foreground">Also recorded: {s.others.join(' ')}</p>}
       </div>
+      {r.recorded ? (
+        <p data-testid="road-stream-recorded-crossing" data-crossing-type={r.recorded.type ?? ''}>
+          bcfishpass records: {recordedCrossingText(r.recorded)}
+        </p>
+      ) : r.recordedRead ? (
+        <p className="text-muted-foreground" data-testid="road-stream-recorded-crossing">
+          bcfishpass records no crossing on this stream within {CROSSING_MATCH_M} m.
+        </p>
+      ) : (
+        r.recordedError && <p className="text-muted-foreground">bcfishpass crossings: {r.recordedError}</p>
+      )}
       {r.structureErrors.length > 0 && (
         <p className="text-warning">Not read, so the call may miss a recorded bridge: {r.structureErrors.join(' ')}</p>
       )}
       <p className="text-muted-foreground">
         Freshwater Atlas through fwapg (Simon Norris, MIT) on the public FWA API. {CROSSING_STRUCTURE_SOURCE}
+        {r.recordedRead ? ` ${FISH_PASSAGE_CROSSINGS_ATTRIBUTION}` : ''}
       </p>
     </>
   )

@@ -58,3 +58,18 @@ describe('likely bridge or culvert at a crossing', () => {
     ])
   })
 })
+
+describe('railway bridges', () => {
+  it('count within 10 m, as bcfishpass reads them', () => {
+    expect(isRecordedBridge(near({ source: 'rail', code: 'Bridge', distanceM: 9 }))).toBe(true)
+    expect(isRecordedBridge(near({ source: 'rail', code: 'Bridge', distanceM: 12 }))).toBe(false)
+    expect(isRecordedBridge(near({ source: 'rail', code: 'Tunnel', distanceM: 2 }))).toBe(false)
+    expect(
+      suggestCrossingStructure({
+        streamOrder: 2,
+        edgeType: 1000,
+        nearby: [near({ source: 'rail', code: 'Bridge', id: '7' })],
+      }).reasons,
+    ).toEqual(['Railway structure 7 5 m away, bridge.'])
+  })
+})

@@ -2,7 +2,7 @@
  * Reads what the Freshwater Atlas and the structure records say at one crossing (`fwaCrossing.ts`,
  * `crossingStructure.ts`): the watershed above it and the stream's gradient upstream from fwapg's
  * functions on the public FWA API, and the recorded structures within 15 m: Ministry of
- * Transportation structures and PSCIS assessments (DataBC WFS) and Digital
+ * Transportation structures, PSCIS assessments and railway bridges (DataBC WFS) and Digital
  * Road Atlas roads (the bcfishpass API's copy of the road atlas). Every part says why it is missing
  * when it is; none waits for another but the watershed and gradient, which need the point's measure.
  * A few kilobytes a crossing, but the watershed's outline (up to ~0.5 MB for a large basin).
@@ -27,6 +27,13 @@ import {
   type FwaIndexedPoint,
   type FwaWatershed,
 } from './fwaCrossing'
+import {
+  MAX_CROSSINGS_FILE_BYTES,
+  nearestRecordedCrossing,
+  parseCrossingsGroup,
+  type CrossingsGroup,
+  type RecordedCrossing,
+} from './fishPassageCrossings'
 import { withTimeout } from './requestTimeout'
 import type { Coordinate } from './types'
 
@@ -40,6 +47,7 @@ export const INDEX_TOLERANCE_M = 100
 
 export const MOT_STRUCTURES_LAYER = 'pub:WHSE_IMAGERY_AND_BASE_MAPS.MOT_ROAD_STRUCTURE_SP'
 export const PSCIS_ASSESSMENTS_LAYER = 'pub:WHSE_FISH.PSCIS_ASSESSMENT_SVW'
+export const RAIL_STRUCTURES_LAYER = 'pub:WHSE_BASEMAPPING.GBA_RAILWAY_STRUCTURE_LINES_SP'
 export const ROAD_ATLAS_COLLECTION = 'collections/whse_basemapping.transport_line'
 
 export interface CrossingContextRequest {
@@ -50,6 +58,8 @@ export interface CrossingContextRequest {
   measureM: number | null
   streamOrder: number | null
   edgeType: number | null
+  /** The crossings snapshot's file for the stream's watershed group, when it has one. */
+  crossingsUrl?: string | null
 }
 
 export interface CrossingContextResult {
@@ -70,6 +80,12 @@ export interface CrossingContextResult {
   /** The structure sources that did not answer, each with why. */
   structureErrors: string[]
   suggestion: StructureSuggestion
+  /** bcfishpass's recorded crossing nearest the point on the same stream, from the snapshot. */
+  recorded: (RecordedCrossing & { distanceM: number }) | null
+  /** Why the snapshot was not read, when it was asked and failed; null when read or not asked. */
+  recordedError: string | null
+  /** Whether the snapshot was read (it is asked only for a provincial stream with a group). */
+  recordedRead: boolean
 }
 
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message) || fallback
@@ -207,9 +223,10 @@ async function wfsNear(
   propertyName: string,
   fetcher: Fetcher,
   signal?: AbortSignal,
+  geometryColumn = 'GEOMETRY',
 ) {
   const [w, s, e, n] = boxAround(point, RECORDED_STRUCTURE_NEAR_M + 5).map((v) => v.toFixed(7))
-  const bbox = `BBOX(GEOMETRY,${w},${s},${e},${n},'EPSG:4326')`
+  const bbox = `BBOX(${geometryColumn},${w},${s},${e},${n},'EPSG:4326')`
   const { features } = await withTimeout(
     (sig) =>
       wfsRead({
@@ -284,11 +301,60 @@ export async function readPscisStructures(point: Coordinate, fetcher: Fetcher, s
   })
 }
 
+/** Railway bridges within reach, from the federal railway network's structure lines (OGL-Canada). */
+export async function readRailStructures(point: Coordinate, fetcher: Fetcher, signal?: AbortSignal) {
+  const features = await wfsNear(
+    point,
+    RAIL_STRUCTURES_LAYER,
+    "STRUCTURE_TYPE = 'Bridge'",
+    'OBJECTID,STRUCTURE_TYPE,SHAPE',
+    fetcher,
+    signal,
+    'SHAPE',
+  )
+  return features.flatMap((f): NearbyStructure[] => {
+    const code = text(f.properties.STRUCTURE_TYPE)
+    const distanceM = distanceTo(point, f.geometry)
+    if (!code || !(distanceM <= RECORDED_STRUCTURE_NEAR_M)) return []
+    return [{ source: 'rail', code, status: null, distanceM, id: String(f.properties.OBJECTID ?? '') }]
+  })
+}
+
 const STRUCTURE_SOURCES = [
   ['Road atlas', readRoadAtlasStructures],
   ['Ministry of Transportation structures', readMotStructures],
   ['PSCIS', readPscisStructures],
+  ['Railway structures', readRailStructures],
 ] as const
+
+const crossingGroups = new Map<string, Promise<CrossingsGroup>>()
+
+/** A group file of the crossings snapshot, read once a session (a failed read is tried again next time). */
+export function readCrossingsGroup(url: string, fetcher: Fetcher, signal?: AbortSignal): Promise<CrossingsGroup> {
+  let group = crossingGroups.get(url)
+  if (!group) {
+    group = withTimeout(
+      async (s) => {
+        const response = await fetcher(url, { signal: s })
+        if (response.status === 404) throw Error('The crossings snapshot has no file for this watershed group.')
+        if (!response.ok || (response.headers.get('content-type') ?? '').includes('text/html'))
+          throw Error(`The crossings snapshot answered ${response.status}.`)
+        const text = await readBoundedText(response, {
+          maxBytes: MAX_CROSSINGS_FILE_BYTES,
+          tooLarge: 'The crossings snapshot sent more than one watershed group.',
+          signal: s,
+        })
+        return parseCrossingsGroup(JSON.parse(text))
+      },
+      signal,
+      CROSSING_READ_TIMEOUT_MS,
+      `The crossings snapshot did not answer in ${CROSSING_READ_TIMEOUT_MS / 1000} s.`,
+    )
+    crossingGroups.set(url, group)
+    group.catch(() => crossingGroups.delete(url))
+  }
+  return group
+}
 
 /** Everything at one crossing, each part saying why it is missing when it is. */
 export async function readCrossingContext(
@@ -339,7 +405,15 @@ export async function readCrossingContext(
     return out
   })()
   const structures = Promise.allSettled(STRUCTURE_SOURCES.map(([, read]) => read(request.point, fetcher, signal)))
-  const [context, settled] = await Promise.all([fwa, structures])
+  const recorded = request.crossingsUrl ? readCrossingsGroup(request.crossingsUrl, fetcher, signal) : null
+  const [context, settled, group] = await Promise.all([
+    fwa,
+    structures,
+    recorded?.then(
+      (g) => ({ group: g, error: null }),
+      (error: unknown) => ({ group: null, error: message(error, 'The crossings snapshot could not be read.') }),
+    ),
+  ])
   signal?.throwIfAborted()
   const nearby: NearbyStructure[] = []
   const structureErrors: string[] = []
@@ -353,5 +427,11 @@ export async function readCrossingContext(
     nearby,
     structureErrors,
     suggestion: suggestCrossingStructure({ streamOrder: request.streamOrder, edgeType: request.edgeType, nearby }),
+    recorded:
+      group?.group && (context.indexed?.blueLineKey ?? request.blueLineKey) != null
+        ? nearestRecordedCrossing(group.group, (context.indexed?.blueLineKey ?? request.blueLineKey)!, request.point)
+        : null,
+    recordedError: group?.error ?? null,
+    recordedRead: !!group?.group,
   }
 }

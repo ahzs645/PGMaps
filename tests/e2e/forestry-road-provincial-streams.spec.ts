@@ -339,6 +339,10 @@ async function routeCrossingContext(page: Page) {
   await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs**', (route) => {
     const body = new URLSearchParams(route.request().postData() ?? '')
     const layer = body.get('typeNames') ?? ''
+    if (layer.endsWith('GBA_RAILWAY_STRUCTURE_LINES_SP')) {
+      asked.push('rail')
+      return route.fulfill({ json: { type: 'FeatureCollection', features: [] } })
+    }
     if (layer.endsWith('MOT_ROAD_STRUCTURE_SP')) {
       asked.push('mot')
       return route.fulfill({ status: 503, body: 'down' })
@@ -371,6 +375,33 @@ async function routeCrossingContext(page: Page) {
       },
     })
   })
+  // The crossings snapshot's group file: one crossing on the stream, far from the road.
+  await page.route('**/data/fish-passage-crossings/v1/groups/TEST.json', (route) => {
+    asked.push('crossings')
+    return route.fulfill({
+      json: {
+        fields: [
+          'id',
+          'lon',
+          'lat',
+          'crossing_source',
+          'crossing_feature_type',
+          'crossing_type_code',
+          'crossing_subtype_code',
+          'modelled_crossing_type_source',
+          'barrier_status',
+          'pscis_status',
+          'blue_line_key',
+          'downstream_route_measure',
+          'stream_order',
+          'gradient',
+          'channel_width',
+        ],
+        codes: { crossing_source: ['MODELLED CROSSINGS'], crossing_type_code: ['CBS'], barrier_status: ['POTENTIAL'] },
+        rows: [['1000000001', -122.5, 53.5, 0, null, 0, null, null, 0, null, 100, 5000, 2, 0.03, null]],
+      },
+    })
+  })
   return asked
 }
 
@@ -389,6 +420,10 @@ test('the FWA watershed, gradient and likely structure are read at a crossing on
   await expect(panel.getByTestId('road-stream-likely-structure')).toHaveAttribute('data-structure', 'bridge')
   await expect(panel).toContainText('PSCIS crossing 19 0 m away, assessed as open-bottom (bridge).')
   await expect(panel).toContainText('Ministry of Transportation structures: DataBC answered 503')
+  await expect(panel.getByTestId('road-stream-recorded-crossing')).toHaveText(
+    'bcfishpass records no crossing on this stream within 50 m.',
+  )
+  await expect(panel).toContainText('Open Database License')
   // The stream's own blue line and measure place the read: no index call, and every Hillcrest read is tagged.
   expect(asked.some((u) => u.includes('fwa_indexpoint'))).toBe(false)
   for (const u of asked.filter((x) => x.includes('hillcrestgeo'))) expect(u).toContain('client=pgmaps')
