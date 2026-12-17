@@ -317,10 +317,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (start) setFrom(place)
     else setTo(place)
     if (place) {
-      if (indoors(place)) {
-        if (!routing) inside()
-        view.current?.focus(place.key)
-      } else {
+      if (indoors(place)) view.current?.focus(place.key)
+      else {
         switchView('map')
         if (!routing && !start && isFacility(place)) return openFacility(place.facility, place.id)
         if (!routing && !start && place.id === forestryNode) return openFacility('11')
