@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import { useMatch } from 'react-router-dom'
 import { NotificationProvider } from '@/components/ui/notification'
 import { AppUpdateNotice } from '@/updates/AppUpdateNotice'
 import { Navbar } from './Navbar'
@@ -9,6 +10,7 @@ interface ShellProps {
 }
 
 export function Shell({ children }: ShellProps) {
+  const corridor = useMatch('/dev/corridor')
   // One notification stack for the whole app, so notices from different pages stack instead of overlapping.
   return (
     <NotificationProvider>
@@ -20,7 +22,7 @@ export function Shell({ children }: ShellProps) {
         >
           Skip to main content
         </a>
-        <Navbar />
+        {!corridor && <Navbar />}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
           {children}
         </main>

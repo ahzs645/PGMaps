@@ -1,3 +1,5 @@
+import console from 'node:console'
+import process from 'node:process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,6 +73,7 @@ const spaRoutes = [
     'block-sheets',
   ].map((tool) => `dev/forestry/${tool}`),
   'dev/gov',
+  'dev/corridor',
   'dev/mmgis',
   'dev/viewshed',
   'dev/viewshed/terrain',

@@ -1,6 +1,7 @@
 import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  RadioTower,
   Recycle,
   Beaker,
   Building2,
@@ -29,6 +30,15 @@ import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './f
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Corridor watch',
+    description:
+      'Fly along 25 mapped towers near Prince George, inspect LiDAR wire profiles and replay simulated alerts over satellite terrain.',
+    href: '/dev/corridor',
+    icon: RadioTower,
+    color: 'bg-slate-800',
+    label: '/dev/corridor',
+  },
   {
     title: 'Trace',
     description:

@@ -214,6 +214,7 @@
     "@deck.gl/geo-layers": "^9.3.4",
     "@deck.gl/layers": "^9.3.4",
     "@deck.gl/mapbox": "^9.3.4",
+    "@deck.gl/mesh-layers": "9.3.4",
     "@effect/atom-react": "4.2.0",
     "@firstform/json-url": "file:vendor/json-url",
     "@kninnug/constrainautor": "4.1.0",
