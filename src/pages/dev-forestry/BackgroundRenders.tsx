@@ -4,18 +4,21 @@
  * the browser from throttling it), the progress of the job running and the time left for the queue
  * (`renderEstimate.ts`). The page supplies what a job does (`run`: build the view's capture scene and ask the
  * engine through the handle this host provides); the host times each phase, records finished renders in this
- * browser's history, and forgets the engine page once the queue is empty, which frees its GPU memory.
+ * browser's history, and forgets the engine page once the queue is empty, which frees its GPU memory. The bridge talks
+ * to the engine only through an `EngineSession` (`src/lib/engines/engineSession.ts`); captures, their progress and the
+ * engine's trace go through its `post` and `on`.
  */
 
 import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2, X } from 'lucide-react'
 
+import { EngineSurface } from '@/components/ui/engine-surface'
 import { TextButton } from '@/components/ui/text-button'
+import type { EngineChannel } from '@/lib/engines/engineChannel'
+import { createEngineSession, type SceneSentAs } from '@/lib/engines/engineSession'
 
 import type { EngineCaptureHandle } from './ExternalRoadRenderer'
-import type { EngineChannel } from './engineChannel'
-import { EngineSurface } from './EngineSurface'
 import {
   captureTransfer,
   readCaptureProgress,
@@ -23,13 +26,7 @@ import {
   withTraceLine,
   type EngineTraceLine,
 } from './engineCapture'
-import {
-  engineCamera,
-  engineEnvironment,
-  readEngineMessage,
-  roadRendererInfo,
-  type EngineEnvironmentChoice,
-} from './externalRenderers'
+import { engineCamera, engineEnvironment, roadRendererInfo, type EngineEnvironmentChoice } from './externalRenderers'
 import {
   estimateRender,
   formatRemaining,
@@ -39,17 +36,9 @@ import {
   type RenderEngineId,
   type RenderPhase,
 } from './renderEstimate'
-import type { ScenePackage } from './scenePackage'
-import {
-  ACCEPTS_NARROW_ARRAYS,
-  ACCEPTS_PACKED_ARRAYS,
-  ACCEPTS_SCENE_KEYS,
-  engineAccepts,
-  packScene,
-} from './scenePosting'
-import { sceneForEngine } from './sceneComponents'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { captureForEngine } from './engineRequests'
-import { ACCEPTS_RENDER_OPTIONS, DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
+import { DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
 import {
   patchedJob,
   queueEngine,
@@ -166,13 +155,21 @@ function useCaptureBridge(
     const info = roadRendererInfo(engine)
     const hello = (helloRef.current ??= deferred())
     const resolveHello = hello.resolve
+    // One session for this engine page. Its errors fail the capture in flight and never end it; its hello wait is the
+    // job's (`HELLO_TIMEOUT_MS`, with a restart); a page that says hello again is sent only the options, the next job
+    // its scene (`resendOnHello`); and the tray's camera goes with each scene (`keepCamera`).
+    const session = createEngineSession(channel, {
+      label: info.label,
+      needs: [],
+      helloWaitMs: HELLO_TIMEOUT_MS,
+      keepWaiting: true,
+      endsOn: () => false,
+      resendOnHello: false,
+      keepCamera: false,
+    })
     let readyWaiter: (() => void) | null = null
-    // What this engine page takes (its hello), and the key of the package it was last sent: a page that says hello
-    // again has loaded again and holds nothing.
-    let accepts: unknown = null
-    let heldKey: string | null = null
-    // Sends the capture's package whole, for an engine that answers a key with "scene needed".
-    let sendWhole: ((key: unknown) => void) | null = null
+    // How the capture's scene last went, for the render log: by its key alone until the engine asks for it whole.
+    let sentAs: SceneSentAs | null = null
     let progress: ((p: { done: number; total: number }) => void) | null = null
     const replies = new Map<string, (data: unknown) => void>()
     let failure: ((message: string) => void) | null = null
@@ -180,42 +177,40 @@ function useCaptureBridge(
     let abandon: (() => void) | null = null
     // A handle taken before the bridge was torn down must not post into a bridge nothing listens to any more.
     let closed = false
-    const post = channel.post
+    // Sent only to an engine that takes them (`render-options-v1`), which the session checks.
     const postOptions = () => {
-      if (engineAccepts(accepts, ACCEPTS_RENDER_OPTIONS))
-        post({ type: 'pgmaps-render-options', options: renderOptionsRef.current })
+      if (session.accepted) session.setRenderOptions(renderOptionsRef.current)
     }
     postOptionsRef.current = postOptions
-    const onMessage = (message: unknown) => {
-      const raw = message as { type?: unknown; id?: unknown } | null
-      if (raw?.type === 'pgmaps-engine-capture' && typeof raw.id === 'string') {
-        const reply = replies.get(raw.id)
-        replies.delete(raw.id)
-        reply?.(raw)
-        return
-      }
+    session.on('pgmaps-engine-capture', (raw) => {
+      if (typeof raw.id !== 'string') return
+      const reply = replies.get(raw.id)
+      replies.delete(raw.id)
+      reply?.(raw)
+    })
+    session.on('pgmaps-engine-trace', (message) => {
       const line = readEngineTrace(message)
-      if (line) {
-        keepTraceLine(line)
-        renderLog('trace', line)
-        return
-      }
+      if (!line) return
+      keepTraceLine(line)
+      renderLog('trace', line)
+    })
+    session.on('pgmaps-capture-progress', (message) => {
       const step = readCaptureProgress(message)
-      if (step) {
-        if (replies.has(step.id)) progress?.(step)
-        return
-      }
-      const data = readEngineMessage(message)
-      if (data?.type === 'pgmaps-engine-hello') {
-        accepts = data.accepts
-        heldKey = null
-        postOptions()
-        resolveHello()
-      } else if (data?.type === 'pgmaps-engine-scene-needed') sendWhole?.(data.key)
-      else if (data?.type === 'pgmaps-engine-ready') readyWaiter?.()
-      else if (data?.type === 'pgmaps-engine-error') failure?.(data.message ?? 'The engine stopped.')
-    }
-    const unlisten = channel.listen(onMessage)
+      if (step && replies.has(step.id)) progress?.(step)
+    })
+    session.on('pgmaps-engine-hello', () => {
+      postOptions()
+      resolveHello()
+    })
+    session.on('pgmaps-engine-scene-needed', () => {
+      if (sentAs !== 'key' || session.sceneSentAs !== 'packed') return
+      sentAs = 'packed'
+      renderLog('scene', { sent: 'packed', asked: true })
+    })
+    session.onReady(() => readyWaiter?.())
+    session.on('pgmaps-engine-error', (data) =>
+      failure?.((data.message as string | undefined) ?? 'The engine stopped.'),
+    )
     const capture: EngineCaptureHandle['capture'] = (
       scene: ScenePackage,
       makeRequest,
@@ -258,7 +253,7 @@ function useCaptureBridge(
             .then(
               (request) => {
                 if (closed || finished) return
-                request = captureForEngine(request, accepts, options)
+                request = captureForEngine(request, session.accepted, options)
                 id = request.id
                 replies.set(request.id, (data) => {
                   finished = true
@@ -271,7 +266,7 @@ function useCaptureBridge(
                 const standStems =
                   (request as { final?: { stand?: { count?: number } | null } }).final?.stand?.count ?? 0
                 tracePageStep('post-request', { standStems })
-                post(request, captureTransfer(request))
+                session.post(request, captureTransfer(request))
                 tracePageStep('posted-request')
               },
               (error: unknown) => {
@@ -286,38 +281,19 @@ function useCaptureBridge(
         // The queued engine can differ from the live one. Keep the scene and the separate light message in sync.
         const light = engineEnvironment(environmentRef.current, scene.origin, new Date(), engine)
         scene = { ...scene, environment: light }
-        post(light)
+        session.setEnvironment(light)
         // The package's numbers go as buffers handed over, not copied, and a page that still draws this very
         // package is sent its key alone (`scenePosting.ts`); an engine that takes neither gets the plain package.
-        const compatible = sceneForEngine(scene, accepts)
-        const packed = engineAccepts(accepts, ACCEPTS_PACKED_ARRAYS)
-          ? packScene(compatible, { narrow: engineAccepts(accepts, ACCEPTS_NARROW_ARRAYS) })
-          : null
-        const keyOnly = packed !== null && engineAccepts(accepts, ACCEPTS_SCENE_KEYS) && heldKey === packed.key
+        session.setScene(scene)
+        sentAs = session.sceneSentAs
         renderLog('scene', {
           stems: scene.trees?.count ?? null,
           water: scene.water?.length ?? 0,
-          sent: keyOnly ? 'key' : packed ? 'packed' : 'plain',
+          sent: sentAs ?? 'held',
         })
-        if (!packed) post({ type: 'pgmaps-scene', scene: compatible })
-        else {
-          const whole = () => {
-            sendWhole = null
-            post({ type: 'pgmaps-scene', scene: packed.scene, key: packed.key }, packed.transfer)
-          }
-          heldKey = packed.key
-          if (keyOnly) {
-            sendWhole = (key) => {
-              if (key !== packed.key) return
-              renderLog('scene', { sent: 'packed', asked: true })
-              whole()
-            }
-            post({ type: 'pgmaps-scene', key: packed.key })
-          } else whole()
-        }
         // A still camera at the package's eye: the engine's live picture in the tray. The capture sets its own.
         const eye = { lng: scene.origin.lng, lat: scene.origin.lat, elevationMeters: scene.camera.position[2] }
-        post(
+        session.setCamera(
           engineCamera(scene.origin, eye, {
             bearingDegrees: scene.camera.bearingDegrees ?? 0,
             pitchDegrees: 0,
@@ -334,12 +310,11 @@ function useCaptureBridge(
     }
     return () => {
       closed = true
-      unlisten()
+      session.dispose()
       abandon?.()
       abandon = null
       replies.clear()
       readyWaiter = null
-      sendWhole = null
       handleRef.current = null
       postOptionsRef.current = null
       // A restart (`restartEngine`) has already put a new hello in its place for the next page to answer.

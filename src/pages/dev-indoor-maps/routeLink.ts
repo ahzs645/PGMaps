@@ -1,0 +1,71 @@
+import { indoors, type CampusMapData, type Destination } from './campusJourney'
+import { sportRoom, sportStop } from './sportCentre'
+import type { Profile } from './campus'
+import proposal from './entrances.json'
+
+type SavedTrip = {
+  from: Destination
+  to: Destination
+  profile: Profile
+  via: boolean
+  excluded: ReadonlySet<string>
+  index?: number
+}
+
+function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
+  if (!id || id.length > 128) return
+  if (id === sportRoom) return sportStop
+  if (network.choices.includes(id)) return network.anchor(id)
+  if (/^n\d+$/.test(id) && network.walks.nodes[id])
+    return { id, node: id, name: 'Trail point ' + id, coordinate: network.point(id) }
+  // For a tap partway along a path, reconstruct only on the specified edge.
+  const partial = /^(e\d+)@([\d.e-]+)$/.exec(id)
+  if (partial) {
+    const t = Number(partial[2])
+    const edge = network.walks.edges.find((e) => e.id === partial[1])
+    if (!edge || !(t > 0 && t < 1)) return
+    const [x, y] = network.point(edge.from),
+      [u, v] = network.point(edge.to)
+    return network.onEdge(edge.id, [x + t * (u - x), y + t * (v - y)])
+  }
+  const exact = directory.get(id)
+  if (exact) return exact
+  const matches = floors.flatMap((f) => directory.pick(id, f) ?? [])
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+export function readRoute(campus: CampusMapData, search: string): SavedTrip | undefined {
+  const params = new URLSearchParams(search)
+  const from = destination(campus, params.get('from') ?? ''),
+    to = destination(campus, params.get('to') ?? '')
+  const profile = params.get('profile') ?? 'walk'
+  if (!from || !to || (profile !== 'walk' && profile !== 'strict' && profile !== 'nosteps')) return
+  const step = Number(params.get('instruction'))
+  const allowed = new Set([...proposal.candidates.map((e) => e.room), sportRoom])
+  return {
+    from,
+    to,
+    profile,
+    via: params.get('via') === 'outside',
+    excluded: new Set(params.getAll('exclude').filter((room) => allowed.has(room))),
+    index: Number.isSafeInteger(step) && step > 0 ? step - 1 : undefined,
+  }
+}
+
+// Only visitor keys and existing outdoor references go in the address bar.
+// Always recalculate the route with the current provider and its access rules.
+export function routeParams(search: string, trip?: SavedTrip) {
+  const params = new URLSearchParams(search)
+  for (const key of ['from', 'to', 'via', 'profile', 'exclude', 'instruction']) params.delete(key)
+  if (trip) {
+    params.delete('view')
+    const id = (p: Destination) => (indoors(p) ? p.key : p.id)
+    params.set('from', id(trip.from))
+    params.set('to', id(trip.to))
+    params.set('profile', trip.profile)
+    if (trip.via) params.set('via', 'outside')
+    for (const room of trip.excluded) params.append('exclude', room)
+    if (trip.index !== undefined) params.set('instruction', String(trip.index + 1))
+  }
+  return params
+}

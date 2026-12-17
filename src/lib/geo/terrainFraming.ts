@@ -68,11 +68,14 @@ export function bearingBetween(a: GroundPoint, b: GroundPoint): number {
 /** How much steeper than the slope itself the camera tilts, and the most it tilts. */
 export const PITCH_PER_SLOPE_DEGREE = 2.5
 export const MAX_FRAMING_PITCH = 60
+/** The least it tilts on ground that slopes at all (3 degrees), so a gentle run is seen from below too and not from above. */
+export const LEAST_FRAMING_PITCH = 48
+const SLOPES_AT = 3
 
 /**
  * Look straight up the slope: from the lowest point to the highest, so uphill is the top of the
- * screen, tilted more the steeper the ground. A level line keeps the map's own direction
- * (`bearing` null) and is seen from above.
+ * screen, tilted more the steeper the ground and never by much less than `LEAST_FRAMING_PITCH`. A
+ * level line keeps the map's own direction (`bearing` null) and is seen from above.
  */
 export function uphillView(points: readonly GroundPoint[]): { bearing: number | null; pitch: number } {
   if (points.length < 2) return { bearing: null, pitch: 0 }
@@ -82,7 +85,9 @@ export function uphillView(points: readonly GroundPoint[]): { bearing: number | 
   const rise = high[2] - low[2]
   if (run < 1 || rise <= 0) return { bearing: null, pitch: 0 }
   const slope = Math.atan(rise / run) / RAD
-  return { bearing: bearingBetween(low, high), pitch: Math.min(slope * PITCH_PER_SLOPE_DEGREE, MAX_FRAMING_PITCH) }
+  const least = LEAST_FRAMING_PITCH * Math.min(1, slope / SLOPES_AT)
+  const pitch = Math.min(Math.max(slope * PITCH_PER_SLOPE_DEGREE, least), MAX_FRAMING_PITCH)
+  return { bearing: bearingBetween(low, high), pitch }
 }
 
 /** A function from a ground point to its place on screen for one camera; `depth` ≤ 0 is behind it. */

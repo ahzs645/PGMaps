@@ -7,6 +7,9 @@
 //!   [--read-only]`, or `rs_tile --returns FILE <out dir> ...` in place of the LAZ
 //!
 //! - `--cache-utm` caches exact per-axis Krüger terms for dense files.
+//!   On PAVICS, `PGMAPS_GUARDED_CM=1` filters UTM points away from centimetre
+//!   rounding boundaries and `PGMAPS_CANOPY_BOUNDS=1` prunes non-winning returns.
+//!   Both are opt-in and fall back to the original calculation outside their supported modes.
 //!   `--direct-returns` loads a saved .ret file directly into its final arrays.
 //! - The LAZ is read a batch of chunks at a time (`READ_BATCH_POINTS`, 8 million returns by default)
 //!   and each batch decompressed in parallel (laz-rs), only the fields used (XY, returns, Z,
@@ -70,6 +73,8 @@ mod gpu;
 mod metrics;
 mod utm_cache;
 mod direct_returns;
+mod guarded_cm;
+mod canopy_bounds;
 
 const CHUNK: f64 = 250.0;
 const DEFAULT_BUFFER: f64 = 20.0;
@@ -470,6 +475,14 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         _ => None,
     };
     if axes.is_some() { t.push(("utm_table_s".into(), table_start.elapsed().as_secs_f64())); }
+    let filter = match albers {
+        Some(a) if cache_utm && lattice.is_none() && quantum == 0.01 && !after
+            && shift == (0.0, 0.0) && std::env::var("PGMAPS_GUARDED_CM").as_deref() == Ok("1") =>
+            guarded_cm::Filter::new(a, zone,
+                [f64_at(&data,187), f64_at(&data,203), f64_at(&data,179), f64_at(&data,195)]),
+        _ => None,
+    };
+    if filter.is_some() { t.push(("guarded_cm_setup_s".into(),table_start.elapsed().as_secs_f64())); }
     let mut r = Returns::new(ox, oy);
     let (mut read_s, mut decompress_s, mut parse_s) = (header_s, 0.0, 0.0);
     let (mut held, mut noise, mut outside) = (0usize, 0usize, 0usize);
@@ -533,12 +546,14 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
                     let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
                     let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
                     let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
-                    let (x, y) = match (&lattice, &axes, albers) {
+                    // Only an unambiguous centimetre is used here. The original
+                    // rounding and packing below are common to both paths.
+                    let (x, y) = filter.as_ref().and_then(|f| f.interior(x,y)).unwrap_or_else(|| match (&lattice, &axes, albers) {
                         (Some(l), _, _) => l.at(x, y),
                         (_, Some(table), Some(a)) => table.project(a, [i32_at(p,0), i32_at(p,4)], x, y, zone),
                         (_, _, Some(a)) => a.from_utm(x, y, zone),
                         (_, _, None) => (x, y),
-                    };
+                    });
                     let (x, y) = (x + shift.0, y + shift.1);
                     let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
                     let (x, y) = if after { (x, y) } else { (xq, yq) };
@@ -702,6 +717,10 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
     let (kill_chm, kill_bem, edges) = (kill("KILL_M"), kill("BEM_KILL_M"), edge_out());
     let q = quantum();
     let f32_abs = std::env::var("TIN_F32_ABS").map(|v| v == "1").unwrap_or(false);
+    let bounded = cells.is_none() && !edges && kill_chm == f64::INFINITY
+        && !f32_abs && edge_up && res == 1.0 && q == 0.01
+        && r.exact && !r.round_after && r.u == q
+        && std::env::var("PGMAPS_CANOPY_BOUNDS").as_deref() == Ok("1");
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -738,6 +757,10 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                         }
                     }
                 }
+            }
+            if bounded && canopy_bounds::fill(&tri, r, &returns_in[k], ox, oy, cw, &mut o.chm) {
+                o.heights_s = tt.elapsed().as_secs_f64();
+                return o;
             }
             for &i in &returns_in[k] {
                 let i = i as usize;

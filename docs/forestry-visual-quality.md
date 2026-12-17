@@ -4217,7 +4217,7 @@ View options → **Trees → Renderer** picks what draws the road view: *PGMaps*
 road view's map, which stays mounted underneath and keeps driving: the engine
 takes no pointer input, so dragging to look round, the drive bar and every
 control still act on PGMaps' map, and the engine follows it. An engine runs one
-of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
+of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChannel.ts`):
 
 - **As a worker PGMaps starts.** PGMaps lays a canvas over the
   map, hands it to the worker as an OffscreenCanvas
@@ -4242,7 +4242,10 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   URL.
 
 - **The bridge** is `postMessage` (`pgmaps-engine` v1, described at the top of
-  `externalRenderers.ts`), the same to a worker as to a frame: the engine says
+  `externalRenderers.ts`), the same to a worker as to a frame, and the road view
+  and the background renders talk to an engine only through an `EngineSession`
+  (`src/lib/engines/engineSession.ts`) over the channel `EngineSurface` opens;
+  live tree tiles and captures go through its `post` and `on`. The engine says
   hello, the page sends a scene package
   and then the camera on every map move (once a frame at most), in the
   package's local metres. A new package goes when the stand changes (harvest
@@ -4471,6 +4474,7 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
 | Path | Role |
 | --- | --- |
 | `src/pages/dev-forestry/scenePackage.ts` | The road view's scene as a renderer-neutral file, for the other-renderer trial |
+| `src/lib/engines/scenePackage.ts`, `sceneCamera.ts`, `scenePosting.ts`, `sceneComponents.ts`, `environment.ts`, `packageSpecies.ts` | The shared engine host's wire format: the package's types and reader, its camera, posting and packing, capability negotiation, the `pgmaps-environment` message and the package's species |
 | `src/pages/dev-forestry/externalRenderers.ts` | The road view's renderer choice: engines, where each is found, the camera in package metres, the message protocol |
 | `src/pages/dev-forestry/ExternalRoadRenderer.tsx` | An engine's frame over the road view and the `postMessage` bridge that feeds it |
 | `src/pages/DevForestryVisuals.tsx` | Page: scene state, the tiled workspace and its two maps, drawing, import/export |

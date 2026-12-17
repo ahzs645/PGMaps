@@ -1,0 +1,558 @@
+/**
+ * The ride drawn by an engine (`docs/engine-live-scenes.md`): the game's `RideRenderer` over a session with the shared
+ * engine host (`src/lib/engines/`), for any hill the game can load. The only place that knows both the game and the
+ * engines.
+ *
+ * - On setup it builds the hill's live scene (`rideScene.ts`), the game's scenery and rider as meshes
+ *   (`rideScenery`, `RiderFigure`), and starts the engine over a box laid on the ride's canvas, under its buttons.
+ * - Each `draw` is one frame: the camera from the ride's eye and target, the rider's parts, the snow in the air, the
+ *   marks pressed since the last frame (`ground-marks-v1`) and the wingsuit's cloth (`mesh-shapes-v1`). An engine
+ *   without either draws no marks, and no cloth.
+ * - The light and weather (`setConditions`) go to the engine as `pgmaps-environment` (`conditionsEnvironment`), from
+ *   the same numbers the ride's own picture draws by (`rideConditions`).
+ * - Should the engine fail (no hello, a hello without what the ride needs, an error, no first picture), the ride's own
+ *   picture (`createRideStage`) takes over in place, with the gear, the rider, the route and the size it had, and the
+ *   page is told why. The ride carries on where it was.
+ * - Clips: the ride records the canvas it is given; under an engine that is the page's placeholder for the engine's
+ *   OffscreenCanvas, which Chrome records as it records any canvas.
+ *
+ * Imported only by `SkiRide.tsx`, which is loaded on demand (the game brings three.js).
+ */
+
+import {
+  clearTrees,
+  createRideStage,
+  RIDE_CONDITIONS,
+  RIDE_LENS,
+  rideScenery,
+  RiderFigure,
+  routeMesh,
+  SprayPuffs,
+  type Gear,
+  type Point3,
+  type RideConditions,
+  type RideRenderer,
+  type RideRendererFactory,
+  type RideRendererSetup,
+  type RiderPose,
+  type RideViewpoint,
+} from '@hart-ski-hill/ride'
+import { MESH_SHAPES, startEngineSession, type EngineSession, type LiveMesh } from '@/lib/engines/engineSession'
+import type { LiveEngineId } from '@/lib/engines/chooseEngine'
+import { conditionsEnvironment, moonFor, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
+import {
+  buildLiveScene,
+  cameraFromEyeTarget,
+  frameMatrix,
+  meshToPackage,
+  needsNewWindow,
+  transformToPackage,
+  windowCentre,
+  windowSafeRadius,
+  type LocalFrame,
+} from '@/lib/engines/liveScene'
+import type { EngineEnvironment } from '@/lib/engines/environment'
+import type { RideEntry } from './hills'
+import { RIDE_ENGINE_NEEDS } from './rideEngines'
+import { hillCentre, rideSceneInput, rideWindowShape, type RideRunField } from './rideScene'
+
+/** One window a hill is drawn in, worked out: its scene, frame and safe middle. */
+type Window = {
+  centre: { x: number; z: number }
+  input: ReturnType<typeof rideSceneInput>
+  scene: ReturnType<typeof buildLiveScene>
+}
+
+/** A window's making, a step at a time: its snow a segment at a time, then its trees, then its scene. */
+type Making = { centre: { x: number; z: number }; steps: Generator<void, Window>; started: number }
+
+/** What a window change took, for `?measure` (README there, "Testing"). */
+export type WindowChange = {
+  at: number
+  prepareMs: number
+  slices: number
+  swapMs: number
+  sceneMs?: number
+  meshesMs?: number
+  ready?: number
+  centre: [number, number]
+}
+
+/** How long the engine has to draw the hill once sent: it builds the forest and loads its tree drawings first. */
+const FIRST_PICTURE_MS = 60_000
+/** An engine that has drawn and then answers no frame for this long has died: the ride's own picture takes over. */
+const SILENT_MS = 5000
+/** Metres the rider may come within the fine ground's edge before the window moves (never, on a small hill). */
+const WINDOW_MARGIN_M = 60
+/** Share of the way to a window's edge at which the next is made ready, a little each frame. */
+const PREPARE_AT = 0.45
+/** Time a frame may spend making the next window ready, ms. */
+const PREPARE_BUDGET_MS = 3
+/** The groomed snow an engine is given on a large hill, one value every 2 m (a whole hill that fits one window: every metre). */
+const SNOW_CELL_M = 2
+/**
+ * The deepest mark the game presses (`pressTracks` in `rideView.ts`): 78 in powder, plus 46 at full lean. Its marks go
+ * to an engine as that share, so the game's deepest scrape is an engine's deepest (1, about 6 cm).
+ */
+const DEEPEST_MARK = 78 + 46
+/**
+ * Snow on the trees under an engine: the ride's own trees carry snow on every tier with green between. Looked at on
+ * SmartImposter on 16 December 2026: at 1 (heavy) its crowns are white all over; half gives white tiers on green.
+ */
+export const RIDE_CANOPY_SNOW = 0.5
+/**
+ * How far the ride's light colours are taken for an engine. Looked at side by side on 16 December 2026: at 0.55
+ * SmartImposter stayed a cold daylight; the whole way gives its snow the ride's lilac shade and warm lit faces, the
+ * nearest it comes (`docs/ski-hills.md`, Who draws the ride, says what still differs).
+ */
+export const ENGINE_COLOUR_SCALE = 1
+
+/** The ride's own light (`RIDE_CONDITIONS`): what `{ kind: 'page' }` conditions stand for. */
+export const RIDE_PAGE_LIGHT: PageLight = {
+  ...RIDE_CONDITIONS.sun,
+  sunColour: RIDE_CONDITIONS.sunColour,
+  skyColour: RIDE_CONDITIONS.skyColour,
+}
+
+/** The game's conditions for the page's choice at a place: the same light whichever picture draws. */
+export function rideConditions(
+  conditions: Conditions,
+  place: { lng: number; lat: number },
+  today: Date,
+): RideConditions {
+  const light = resolveLight(conditions, { place, today, page: RIDE_PAGE_LIGHT })
+  return {
+    sun: { azimuthDegrees: light.azimuthDegrees, elevationDegrees: light.elevationDegrees },
+    sunColour: light.sunColour,
+    skyColour: light.skyColour,
+    weather: light.weather,
+    cloudCover: light.cloudCover,
+    visibilityKm: light.visibilityKm,
+    moon: { ...light.nightLight },
+  }
+}
+
+export type EngineRideStatus =
+  | { phase: 'starting'; label: string }
+  | { phase: 'drawing'; label: string; frameMs: number | null }
+  | { phase: 'fallback'; label: string; reason: string }
+
+export type EngineRideOptions = {
+  engine: LiveEngineId
+  label: string
+  url: string
+  forest: RideEntry['forest']
+  /** The day the engine's clock reads (the sun's place comes from the conditions). */
+  today: Date
+  onStatus: (status: EngineRideStatus) => void
+}
+
+/**
+ * The engine's light for the ride's conditions: snow on the ground and on the trees, the sun where the conditions put
+ * it (from the hill grid's north, as the ride's own picture), and its colours taken `ENGINE_COLOUR_SCALE` of the way.
+ */
+export function rideEnvironment(
+  conditions: RideConditions,
+  place: { lng: number; lat: number },
+  today: Date,
+  engine: LiveEngineId,
+): EngineEnvironment {
+  return conditionsEnvironment(
+    {
+      ...conditions,
+      azimuthDegrees: conditions.sun.azimuthDegrees,
+      elevationDegrees: conditions.sun.elevationDegrees,
+      // A host's conditions without a moon get the shared stated one.
+      nightLight: conditions.moon ?? moonFor(conditions.sun),
+    },
+    {
+      place,
+      today,
+      renderer: engine,
+      ground: 'snow',
+      look: 'photo',
+      canopySnow: RIDE_CANOPY_SNOW,
+      colourScale: ENGINE_COLOUR_SCALE,
+    },
+  )
+}
+
+/** The ride's renderer, drawn by `options.engine`, with the ride's own picture as its fallback. */
+export function engineRideRenderer(options: EngineRideOptions): RideRendererFactory {
+  return (setup) => new EngineRide(setup, options)
+}
+
+class EngineRide implements RideRenderer {
+  private readonly setup: RideRendererSetup
+  private readonly options: EngineRideOptions
+  private session: EngineSession | null
+  private box: HTMLDivElement | null
+  private fallback: RideRenderer | null = null
+  private readonly figure = new RiderFigure()
+  private readonly spray = new SprayPuffs()
+  private readonly scenery: ReturnType<typeof rideScenery>
+  private readonly trees: ReturnType<typeof clearTrees>
+  private centre: { x: number; z: number }
+  private frame!: LocalFrame
+  private matrix!: Float64Array
+  private safeRadius = 0
+  private route: readonly Point3[] | null = null
+  private gear: Gear = 'board'
+  private shown = true
+  private size: [number, number, number] | null = null
+  private statusTimer = 0
+  private conditions: RideConditions
+  private origin: { lng: number; lat: number } = { lng: 0, lat: 0 }
+  /** Marks pressed since the last frame, in the package's frame, and whether the marks were cleared first. */
+  private marks: number[] = []
+  private clearMarks = false
+  /** The next window, being made or made, on a hill larger than one. */
+  private making: Making | null = null
+  private made: Window | null = null
+  private slices = 0
+  private madeAt = 0
+  private timing: { sceneMs: number; meshesMs: number } | null = null
+  /** Each window change, kept only under `?measure`. */
+  private readonly changes: WindowChange[] | null =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).has('measure') ? [] : null
+
+  constructor(setup: RideRendererSetup, options: EngineRideOptions) {
+    this.setup = setup
+    this.options = options
+    this.conditions = setup.conditions
+    this.scenery = rideScenery(setup.hill, setup.world)
+    this.trees = clearTrees(setup.hill)
+    this.centre = hillCentre(setup.hill)
+
+    // Under the ride's buttons and panels (positioned after it), over its canvas, which stays without a context.
+    const box = document.createElement('div')
+    Object.assign(box.style, { position: 'absolute', inset: '0', zIndex: '1', pointerEvents: 'none' })
+    box.dataset.engine = options.engine
+    setup.canvas.after(box)
+    this.box = box
+    const session = startEngineSession(options.url, box, {
+      label: options.label,
+      needs: RIDE_ENGINE_NEEDS,
+      drawWaitMs: FIRST_PICTURE_MS,
+      answerWaitMs: SILENT_MS,
+    })
+    this.session = session
+    options.onStatus({ phase: 'starting', label: options.label })
+    session.onFailure((reason) => this.fallBack(reason))
+    session.onReady(() => {
+      const last = this.changes?.at(-1)
+      if (last && last.ready === undefined) last.ready = performance.now() - last.at
+    })
+    if (this.changes) Object.assign(window, { rideWindows: this.changes })
+    const stopReady = session.onReady(() => {
+      if (!session.drawn) return
+      stopReady()
+      options.onStatus({ phase: 'drawing', label: options.label, frameMs: null })
+      this.statusTimer = window.setInterval(() => {
+        if (this.session) options.onStatus({ phase: 'drawing', label: options.label, frameMs: this.session.frameMs })
+      }, 1000)
+    })
+    this.sendWindow(null)
+  }
+
+  /**
+   * The scene of a window about `centre`, a step at a time (`windowAt` runs it through). A hill that fits one window is
+   * given all its trees and its whole run field, as it always was; a larger one the trees and the groomed snow of the
+   * window's fine ground only.
+   */
+  private *windowSteps(centre: { x: number; z: number }, view: RideViewpoint | null): Generator<void, Window> {
+    const field = yield* this.fieldSteps(centre)
+    yield
+    const { hill, world } = this.setup
+    const shape = rideWindowShape(hill, centre)
+    const half = shape.near.half
+    const trees = world.fields.whole
+      ? this.trees
+      : this.trees.filter((t) => Math.abs(t.x - centre.x) <= half && Math.abs(t.z - centre.z) <= half)
+    yield
+    const input = rideSceneInput({
+      hill,
+      field,
+      trees,
+      forest: this.options.forest,
+      centre,
+      verticalFovDegrees: RIDE_LENS.verticalFovDegrees,
+      view: view ? { eye: view.eye, target: view.target } : null,
+    })
+    yield
+    const environment = rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine)
+    return { centre, input, scene: buildLiveScene({ ...input, environment }) }
+  }
+
+  private windowAt(centre: { x: number; z: number }, view: RideViewpoint | null): Window {
+    const steps = this.windowSteps(centre, view)
+    for (;;) {
+      const step = steps.next()
+      if (step.done) return step.value
+    }
+  }
+
+  /** The groomed snow of the window about `centre`: the whole field on a hill that fits one window. */
+  private *fieldSteps(centre: { x: number; z: number }): Generator<void, RideRunField> {
+    const { hill, world } = this.setup
+    if (world.fields.whole) return world.field
+    const half = rideWindowShape(hill, centre).near.half
+    return yield* world.fields.stepsOver(centre.x - half, centre.z - half, half * 2, SNOW_CELL_M)
+  }
+
+  /** Sends a window: its scene, then the meshes in its frame. */
+  private show(window: Window): void {
+    const { input, scene } = window
+    this.centre = window.centre
+    this.frame = input.frame
+    this.matrix = frameMatrix(input.frame)
+    // A large hill moves its window half-way to the fine ground's edge, so trees stand well ahead of the rider.
+    this.safeRadius = this.setup.world.fields.whole
+      ? windowSafeRadius(input.shape, WINDOW_MARGIN_M)
+      : windowSafeRadius(input.shape)
+    this.origin = input.origin
+    const session = this.session!
+    session.setEnvironment(rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine))
+    const t0 = performance.now()
+    session.setScene(scene)
+    const t1 = performance.now()
+    // A new scene clears the engine's marks: those not yet sent were the old window's.
+    this.marks = []
+    this.clearMarks = false
+    this.sendMeshes()
+    this.timing = { sceneMs: t1 - t0, meshesMs: performance.now() - t1 }
+  }
+
+  /** The hill's scene about the current centre, made at once. */
+  private sendWindow(view: RideViewpoint | null): void {
+    this.show(this.windowAt(this.centre, view))
+  }
+
+  /**
+   * On a hill larger than one window: once the rider is part-way to the edge, makes the window ahead ready, a little
+   * each frame, and shows it when the rider leaves the safe middle; made at once only if it is not ready by then.
+   */
+  private followWindows(view: RideViewpoint): void {
+    // Not before the ride has put the rider on the hill.
+    if (this.setup.world.fields.whole || (view.rider.x === 0 && view.rider.z === 0)) return
+    const at: [number, number] = [view.rider.x, view.rider.z]
+    const away = Math.hypot(at[0] - this.centre.x, at[1] - this.centre.z)
+    const shape = rideWindowShape(this.setup.hill, this.centre)
+    if (!this.making && !this.made && away > this.safeRadius * PREPARE_AT) {
+      // Ahead along the way the rider has come from the centre, as far as the safe middle reaches.
+      const ahead: [number, number] = [
+        this.centre.x + ((at[0] - this.centre.x) / away) * this.safeRadius,
+        this.centre.z + ((at[1] - this.centre.z) / away) * this.safeRadius,
+      ]
+      const [x, z] = windowCentre(shape, ahead)
+      this.making = { centre: { x, z }, steps: this.windowSteps({ x, z }, view), started: performance.now() }
+      this.slices = 0
+    }
+    if (this.making) {
+      const until = performance.now() + PREPARE_BUDGET_MS
+      this.slices++
+      let step = this.making.steps.next()
+      while (!step.done && performance.now() < until) step = this.making.steps.next()
+      if (step.done) {
+        this.made = step.value
+        this.madeAt = performance.now() - this.making.started
+        this.making = null
+      }
+    }
+    if (!needsNewWindow([this.centre.x, this.centre.z], at, this.safeRadius)) return
+    const begun = performance.now()
+    const prepared = this.made
+    const fits = prepared && !needsNewWindow([prepared.centre.x, prepared.centre.z], at, this.safeRadius * 0.8)
+    this.making = null
+    this.made = null
+    if (fits) this.show(prepared)
+    else {
+      const [x, z] = windowCentre(shape, at)
+      this.centre = { x, z }
+      this.sendWindow(view)
+    }
+    this.changes?.push({
+      at: begun,
+      prepareMs: fits ? this.madeAt : 0,
+      slices: fits ? this.slices : 0,
+      swapMs: performance.now() - begun,
+      ...(this.timing ?? {}),
+      centre: [this.centre.x, this.centre.z],
+    })
+  }
+
+  private sendMeshes(): void {
+    const route = routeMesh(this.route)
+    const meshes: LiveMesh[] = [
+      ...this.scenery.map((mesh) => meshToPackage(this.frame, mesh)),
+      ...(route ? [meshToPackage(this.frame, route)] : []),
+      ...this.figure.parts.map((part) => ({ ...part, moving: true as const })),
+    ]
+    this.session?.setMeshes(meshes)
+  }
+
+  private fallBack(reason: string): void {
+    if (this.fallback) return
+    window.clearInterval(this.statusTimer)
+    this.session?.dispose()
+    this.session = null
+    this.box?.remove()
+    this.box = null
+    const stage = createRideStage({ ...this.setup, conditions: this.conditions })
+    stage.setGear(this.gear)
+    stage.showRider(this.shown)
+    stage.setRoute(this.route)
+    if (this.size) stage.resize(...this.size)
+    this.fallback = stage
+    this.options.onStatus({ phase: 'fallback', label: this.options.label, reason })
+  }
+
+  /** The canvas a clip is recorded from: the engine's placeholder while it draws, the ride's own after a fallback. */
+  get canvas(): HTMLCanvasElement | null {
+    if (this.fallback) return this.fallback.canvas
+    return this.session && 'canvas' in this.session
+      ? (this.session as EngineSession & { canvas: HTMLCanvasElement }).canvas
+      : null
+  }
+
+  setConditions(conditions: RideConditions): void {
+    this.conditions = conditions
+    if (this.fallback) this.fallback.setConditions(conditions)
+    else this.session?.setEnvironment(rideEnvironment(conditions, this.origin, this.options.today, this.options.engine))
+  }
+
+  setGear(gear: Gear): void {
+    this.gear = gear
+    this.figure.setGear(gear)
+    this.fallback?.setGear(gear)
+  }
+
+  showRider(shown: boolean): void {
+    this.shown = shown
+    this.figure.show(shown)
+    this.fallback?.showRider(shown)
+  }
+
+  setRoute(line: readonly Point3[] | null): void {
+    this.route = line
+    if (this.fallback) this.fallback.setRoute(line)
+    else this.sendMeshes()
+  }
+
+  poseRider(pose: RiderPose, dt: number): void {
+    if (this.fallback) this.fallback.poseRider(pose, dt)
+    else this.figure.pose(pose, dt)
+  }
+
+  moveTracks(x: number, z: number): void {
+    // An engine keeps the marks near the eye itself.
+    this.fallback?.moveTracks(x, z)
+  }
+
+  pressTrack(ax: number, az: number, bx: number, bz: number, halfWidthM: number, depth: number): void {
+    if (this.fallback) {
+      this.fallback.pressTrack(ax, az, bx, bz, halfWidthM, depth)
+      return
+    }
+    const m = this.matrix
+    // East and north of the hill's x and z (the package's frame turns about the vertical only).
+    this.marks.push(
+      m[0] * ax + m[8] * az + m[12],
+      m[1] * ax + m[9] * az + m[13],
+      m[0] * bx + m[8] * bz + m[12],
+      m[1] * bx + m[9] * bz + m[13],
+      halfWidthM,
+      Math.min(1, Math.max(0, depth / DEEPEST_MARK)),
+    )
+  }
+
+  clearTracks(): void {
+    if (this.fallback) {
+      this.fallback.clearTracks()
+      return
+    }
+    this.marks = []
+    this.clearMarks = true
+  }
+
+  throwSnow(x: number, y: number, z: number, vx: number, vy: number, vz: number, sizeM: number): void {
+    if (this.fallback) this.fallback.throwSnow(x, y, z, vx, vy, vz, sizeM)
+    else this.spray.emit(x, y, z, vx, vy, vz, sizeM)
+  }
+
+  stepSnow(dt: number): void {
+    if (this.fallback) this.fallback.stepSnow(dt)
+    else this.spray.step(dt)
+  }
+
+  clearSnow(): void {
+    if (this.fallback) this.fallback.clearSnow()
+    else this.spray.clear()
+  }
+
+  draw(view: RideViewpoint): void {
+    if (this.fallback) {
+      this.fallback.draw(view)
+      return
+    }
+    const session = this.session
+    if (!session) return
+    // A hill bigger than one window: the next one made ready ahead, and shown once the rider nears the edge.
+    this.followWindows(view)
+    const m = this.matrix
+    const place = (p: Point3): [number, number, number] => [
+      m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],
+      m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
+      m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14],
+    ]
+    const local = this.figure.transforms()
+    // An engine that cannot reshape a mesh is not shown the cloth: its declared shape is the unposed one.
+    const shapes = session.accepts(MESH_SHAPES) ? this.figure.shapes() : []
+    if (!session.accepts(MESH_SHAPES)) {
+      const cloth = this.figure.parts.findIndex((part) => part.reshaped)
+      if (cloth >= 0) local.fill(0, cloth * 16, cloth * 16 + 16)
+    }
+    const transforms = new Float32Array(local.length)
+    for (let i = 0; i < local.length; i += 16) transformToPackage(m, local.subarray(i, i + 16), transforms, i)
+    const points = this.spray.live()
+    for (let i = 0; i < points.length; i += 5) {
+      const [e, n, u] = place({ x: points[i], y: points[i + 1], z: points[i + 2] })
+      points[i] = e
+      points[i + 1] = n
+      points[i + 2] = u
+    }
+    const marks = this.marks.length ? Float32Array.from(this.marks) : undefined
+    const clearMarks = this.clearMarks
+    this.marks = []
+    this.clearMarks = false
+    // The session holds marks it cannot send yet: every mark the game pressed reaches the engine, in order.
+    session.frame({
+      camera: cameraFromEyeTarget(place(view.eye), place(view.target), RIDE_LENS.verticalFovDegrees),
+      near: RIDE_LENS.nearM,
+      transforms,
+      points,
+      ...(marks ? { marks } : {}),
+      ...(clearMarks ? { clearMarks: true as const } : {}),
+      ...(shapes.length ? { shapes } : {}),
+    })
+  }
+
+  resize(width: number, height: number, pixelRatio: number): void {
+    // The engine's box follows its own size (`startEngineWorker`); the fallback is given it when it starts.
+    this.size = [width, height, pixelRatio]
+    this.fallback?.resize(width, height, pixelRatio)
+  }
+
+  lighten(): boolean {
+    return this.fallback?.lighten() ?? false
+  }
+
+  dispose(): void {
+    window.clearInterval(this.statusTimer)
+    this.session?.dispose()
+    this.session = null
+    this.box?.remove()
+    this.box = null
+    this.fallback?.dispose()
+  }
+}

@@ -12,16 +12,20 @@ import {
   panLimits,
   pointAlong,
   ringHectares,
+  runFeatures,
   runMatches,
   screenDistance,
+  stationFeatures,
   type SkiHill,
 } from './skiHill'
+import { HILLS as ENTRIES } from './hills'
 import { reliefPlace, WINTER, winterStyle } from './winterStyle'
 
 const read = (id: string) => JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
 const HILLS = [read('revelstoke'), read('hart')]
 
-describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (_id, hill) => {
+describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (id, hill) => {
+  const drawnHeights = ENTRIES.find((entry) => entry.id === id)!.exaggeration
   const items = hillItems(hill, hill.id)
 
   it('gives every item its own id, and lifts only runs that exist', () => {
@@ -40,7 +44,7 @@ describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (_id, hill) =
     ['desktop', 1100, 800, { top: 30, right: 30, bottom: 30, left: 30 }],
     ['phone under a card', 390, 780, { top: 70, right: 60, bottom: 320, left: 20 }],
   ])('fits every run, lift, area and the boundary on screen: %s', (_name, width, height, insets) => {
-    for (const exaggeration of [1.5, 0])
+    for (const exaggeration of [drawnHeights, 0])
       for (const item of items) {
         const seen = item.type === 'boundary' ? hillView(hill) : uphillView(item.points)
         const direction = { bearing: seen.bearing ?? 0, pitch: exaggeration ? seen.pitch : 0 }
@@ -64,7 +68,7 @@ describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (_id, hill) =
       const { center, zoom } = frameOnTerrain(
         item.points,
         { bearing: seen.bearing ?? 0, pitch: seen.pitch },
-        { ...screen, exaggeration: 1.5, minZoom: 10, maxZoom: 17 },
+        { ...screen, exaggeration: drawnHeights, minZoom: 10, maxZoom: 17 },
       )!
       // As MapLibre checks it: the screen laid flat, north up.
       const perPixel = 360 / (512 * 2 ** zoom)
@@ -136,6 +140,22 @@ describe('reading a run', () => {
       for (const ring of area.polygons.flat()) expect(ring[0]).toEqual(ring[ring.length - 1])
     }
     expect(revelstoke.runs.filter((r) => r.slow)).toHaveLength(5)
+  })
+
+  it('gives every run on the map a label, and says which are only numbers', () => {
+    const hart = HILLS[1]
+    const titles = new Map(hillItems(hart, 'Hart Ski Hill').map((item) => [item.id, item.title]))
+    const drawn = runFeatures(hart, null, titles).features.map((feature) => feature.properties!)
+    expect(drawn.every((run) => run.label)).toBe(true)
+    expect(drawn.filter((run) => run.named).map((run) => run.label)).toEqual(['Terrain Park'])
+  })
+
+  it('boards a lift at the bottom and leaves it at the top', () => {
+    const [on, off] = stationFeatures(HILLS[0]).features
+    const { line } = HILLS[0].lifts[0]
+    expect([on.properties!.boards, off.properties!.boards]).toEqual([true, false])
+    expect(on.geometry.coordinates).toEqual(line[0].slice(0, 2))
+    expect(off.geometry.coordinates).toEqual(line[line.length - 1].slice(0, 2))
   })
 
   it('measures a boundary in hectares', () => {

@@ -195,6 +195,10 @@ Rules for a run:
 
 ## What was measured
 
+### BCTS provincial sales schedule
+
+On `/dev/forestry/bcts-sales`, `scripts/map-loading/setups/bcts-sales.mjs` followed the schedule's circle and polygon layers during a drag, zoom in and zoom out. The original page recorded 375 frames and the version using GeoToolkit zoom ranges recorded 276. Both runs had zero missing-layer frames, zero unexpected fully empty frames during gestures and zero further requests to `maps.gov.bc.ca` after the initial read. Chromium used software rendering, so these runs check layer presence and requests only. The dashboard browser test separately checks the block label and polygon click after zooming to a sale.
+
 ### Trace collection map
 
 The previous view showed two WebP sheets and 12 fixed markers. It made zero CARTO requests and had no MapLibre map to sample. The new view uses the shared PGMaps map. The collection points and connections are GeoJSON from the project already in memory.
@@ -253,6 +257,14 @@ establish layer continuity only.
 `/dev/ski-hills` (Revelstoke, 3D) with `scripts/map-loading/setups/ski-hills.mjs`: hillshade,
 contours and runs were present on every frame of a drag, zoom in and zoom out (201 / 78 / 93
 frames), with 31 / 41 / 27 requests to `tiles.mapterhorn.com`.
+
+Again the same day with the woods, trees and groomed snow added (`ski-cover`, `ski-trees`, `ski-groomed`),
+1400 × 900 in Chrome on an Apple GPU. No frame missed a layer.
+
+| Hill | Frames (drag / zoom in / zoom out) | Worst frame (ms) | Mapterhorn requests |
+| --- | --- | --- | --- |
+| Hart | 202 / 72 / 111 | 67 / 100 / 67 | 8 / 2 / 5 |
+| Revelstoke | 206 / 61 / 88 | 115 / none long / 83 | 32 / 44 / 25 |
 
 ### Field online streets, 15 December 2026
 

@@ -12,10 +12,12 @@ can use them.
 
 - **Direction**: from the subject's lowest point to its highest, so uphill is at the top. The whole
   hill faces up its lifts, the longer climbs counting most (`hillView`).
-- **Tilt**: from the subject's slope in `uphillView`; 0 in 2D.
+- **Tilt**: from the subject's slope in `uphillView`, 2.5 degrees for each degree and at most 60. From a
+  3° slope up it is at least 48° (`LEAST_FRAMING_PITCH`), so a gentle hill like Hart still reads as one;
+  below 3° it falls to nothing, so level ground is seen from above. 0 in 2D.
 - **Fit**: the line's own points are projected at the height they are drawn, then the camera moves
-  until all of them are in the clear area. `fitBounds` is not used: it frames a flat box, and at 1.5
-  times the height the top of a run lands off the screen.
+  until all of them are in the clear area. `fitBounds` is not used: it frames a flat box, and with
+  raised heights the top of a run lands off the screen.
 - **Clear area**: `watchVisibleMapArea` measures the sidebar, sheets and cards over the map; the
   docked table is the map's own padding. A card being dragged counts when the finger lifts. With
   less than 160 px clear (`LEAST_CLEAR_HEIGHT`) the map stays where it is.
@@ -32,11 +34,22 @@ can use them.
 
 ## The map
 
-- The winter base map recolours the basemap in `winterStyle.ts`: white ground, pale blue woods, blue
-  water; the basemap's own paths and pistes are hidden. It stays light in the dark theme. Satellite
-  is the other choice.
-- Relief, contours and 3D come from Mapterhorn tiles, drawn 1.5 times the height (`EXAGGERATION`);
-  the legend says so. Figures use true heights.
+Every hill is drawn by the same layers in the same colours; only what `hills.ts` lists for it differs.
+
+- The winter base map recolours the basemap in `winterStyle.ts`: snow, pale green woods, grey-blue roads,
+  warm grey houses; the basemap's own paths and pistes are hidden. It stays light in the dark theme.
+  Satellite is the other choice, without the drawn woods, trees and groomed snow.
+- Relief, contours and 3D come from Mapterhorn tiles. Each hill has its own `exaggeration` (Revelstoke
+  1.5 times the height, Hart 2.5) and `shading`: a small hill needs more height, a mountain less shade.
+  The legend gives the height drawn. Figures use true heights.
+- The woods are a picture of tree cover laid on the ground (`ski-cover`) with single trees standing on it
+  (`ski-trees`, `treeLayer.ts`), hidden where the ground hides them. All the file's trees are drawn close
+  up and fewer further out (`shareShown`). They are ordered from far to near again as the map turns.
+- The trees lie under the runs, lifts and boundary, so no tree hides a line, and over the groomed snow.
+  `SKI_TREES_BELOW` names the place.
+- Groomed snow is drawn in ground metres, with the width set by the run's rating: no source gives the real
+  width, and the footnote says so. A glade has none. Arrows on a run point downhill. A lift is red with
+  bars across it, filled where you board and open where you get off; the bars are not surveyed towers.
 - The boundary is a dashed orange line with sign plates just outside it: four for the whole hill,
   eight, then sixteen closer in (`boundarySigns`). "Not patrolled" is only on Revelstoke's
   (`boundarySign` in `hills.ts`). A part that runs behind a bank is hidden in 3D, as at the foot of
@@ -48,7 +61,8 @@ can use them.
 - Lines keep nearly one width at every zoom (`RUN_WIDTH`). MapLibre measures dashes in line widths, so
   a line that widens with zoom stretches its dashes; at a steady width, zooming in shows more dashes of
   the same size.
-- A run's name sits on its line from zoom 12.7 (`LABEL_ZOOM`), with its badge in front. Each part of a
+- A run's name sits on its line from zoom 12.7 (`LABEL_ZOOM`), with its badge in front. A name the page
+  made up for an unnamed run waits for zoom 15 (`NUMBER_ZOOM`). Each part of a
   run is named once, with the section where the resort's report splits it ("Snow Rodeo Mid"). The
   placement is `line-center`: `line` joins parts with one name into one label in the first part's
   colour. Further out the names are hidden, not transparent, as a transparent name still keeps
@@ -66,6 +80,35 @@ name are one run, joined across gaps of up to 80 m.
 The download asks for relations as well as ways. Most of Revelstoke's large glades are multipolygons,
 and asking for ways alone dropped ten of them without an error.
 
+### Trees
+
+`uv run scripts/ski-hills/build_forest.py [hill …] [--trees-only]`, after `build_hills.py`, writes
+`data/<hill>-cover.webp` and `data/<hill>-trees.bin` (`--trees-only` the trees alone). The canopy is NRCan's
+HRDEM 1 m surface less its 1 m ground (Open Government Licence – Canada, credited on the map), read over HTTP;
+tree feet are sampled from the Mapterhorn tiles. `forest.ts` reads the files and the script's header gives
+their format.
+
+- **One detection.** The single trees are found by one detector, the ride's `scripts/treetops.py` in
+  `vendor/hart-ski-hill`, which `build_forest.py` imports: tops of the canopy in HRDEM's own 1 m cells (2 m
+  blocks of them for Revelstoke), never warped onto another grid first. A hill with a ride package (one
+  whose `hill.json` centre is inside its boundary) takes that package's `trees.bin` as it is, so the map
+  and the ride draw the same trees at the same places and heights (`forest.test.ts`). Rebuild the package
+  first, then run `build_forest.py <hill> --trees-only`.
+- Trees on lifts, ungladed runs and OpenStreetMap buildings are left out, as the survey can be older than
+  a cut run, and a lift or roof looks like a tree to it. The ride clears its own near its runs and lifts.
+- A file holds at most 48,000 trees. Hart's has all 24,800 of its package's trees in the box that are clear
+  of those; Revelstoke's has 48,000 of the 268,498 of its package's trees there, and the list's footnote says
+  about one in six. The order is random, so any first part is an even, thinner forest.
+- The two detectors before this one (the map's and the ride's, with the same rules) warped the canopy
+  first, and on Hart found a fifth fewer tops, 0.8 m lower, measured against LiDARBC's sharper 2024
+  survey. HRDEM at Hart sits about 1.3 m north-west of LiDARBC's survey.
+- **Wires.** Overhead wires along streets and lanes are ridges in HRDEM's canopy, and their tops made straight
+  rows of "trees". The detector leaves out a top whose canopy 2 to 6 m round it lies along one axis, on both
+  sides, and fills little of the ring (the game's README, _Building a hill package_, Wires): at Hart about half
+  of the wire rows' tops go (330 of 2,841 tops in LiDARBC's area), and 6 tops with a LiDARBC tree within
+  1.5 m; at Revelstoke 264 of 242,454, on street lines in the town. Wires that branch to the houses are
+  still found as trees.
+
 ### Closed runs
 
 `python3 scripts/ski-hills/read_report.py` reads the resort's public lifts and grooming page once and
@@ -79,8 +122,8 @@ date. Do not schedule it without the resort's agreement.
   A run listed once as closed is closed throughout; any other state covers only its own section.
 - A run or glade the report does not list is not marked, and a run's details say "Not listed".
 
-To add a hill, add its box and boundary way to `HILLS` in the script, run it, and list the file in
-`src/pages/dev-ski-hills/hills.ts`. `skiHill.test.ts` then frames every item on it at desktop and
+To add a hill, add its box and boundary way to `HILLS` in `build_hills.py` and its margins to `FOREST` in `build_forest.py`, run both, and
+list the files in `src/pages/dev-ski-hills/hills.ts` with its `exaggeration` and `shading`. `skiHill.test.ts` then frames every item on it at desktop and
 phone sizes, in 3D and flat.
 
 Unnamed lines OpenStreetMap tags as backcountry and that lie past the boundary are left out (17 at
@@ -105,27 +148,107 @@ SteepDeep map:
 
 Correct a name, shape or rating in OpenStreetMap and rebuild; do not patch the file.
 
-## The trail map and the ride
+## The route planner and the ride
 
-A hill with `drawn: true` in `hills.ts` has two more views, chosen at the top of the sidebar and held in the
-address as `show`: `trails` is a winter map drawn from LiDAR, with a route planner, and `ride` is the hill on
-skis or a snowboard. Only Hart has them: each hill needs its own LiDAR package (the project's README).
+A hill whose entry in `hills.ts` names a ride package (`ride`) also has a route planner, on the map, and a ride on skis or a
+snowboard, chosen at the top of the sidebar and held in the address as `show=ride`. Both hills have them: each
+hill needs its own package (the project's README).
 
+- There was a separate drawn trail map of Hart (`show=trails`). Its look is now the map's, for every hill; an
+  old link opens the map.
 - Both come from `vendor/hart-ski-hill`, a project of its own linked as a submodule. PGMaps compiles its source:
-  `@hart-ski-hill` (`src/index.ts`: the hill, router and trail map) and `@hart-ski-hill/ride` (the ride, apart
-  because it brings three.js). The code and the hill's files load when a view first needs them.
-- The page keeps its own list, search, rating chips, details, legend and buttons in every view. `winterHill.ts`
-  joins the list to the drawn lines by OpenStreetMap way and gives both one set of names. What the chips or the
-  search leave out is drawn faint.
-- The map's drawing and the ride's scene are the project's own and do not change with the theme. The legend
-  therefore uses the colours the map is drawn in, which differ a little from the terrain map's.
+  `@hart-ski-hill` (`src/index.ts`: the hill, the router and the drawn tree) and `@hart-ski-hill/ride` (the ride,
+  apart because it brings three.js). The code and the hill's files load when first needed.
+- `winterHill.ts` joins the page's list to the project's runs by OpenStreetMap way and gives both one set of
+  names. Run and lift colours are the same in both, so the ride's minimap matches the map.
 - The ride's own buttons and panels take PGMaps' colours, corners and font through the `--ride-*` names set in
-  `SkiRide.tsx`. On a phone the ride covers the page's header; its map button, or M, goes back to the trail map.
+  `SkiRide.tsx`. On a phone the ride covers the page's header; its map button, or M, goes back to the map.
 - The route planner (`routePlan.ts`, `RoutePlanner.tsx`) starts as summit to base. An end is a place on the hill
-  or a point picked on the map; *Ride this route* starts there with the route drawn on the snow.
-- `?show=ride&item=<run>` starts at the top of a run. A planned route is not in the address.
-- Its ground and trees are LiDARBC's, its wider ground NRCan's, its runs, lifts, roads and houses
-  OpenStreetMap's. The run widths, jumps and rails are the game's, not surveyed.
+  or a point picked on the map. The route is drawn in violet and framed by the same camera. *Ride this route*
+  starts there with the route drawn on the snow; from a point picked off the runs, so does the rider.
+- `?show=ride&item=<run>` starts at the top of a run, of its highest part for a run mapped in several. A planned
+  route is not in the address.
+- Hart's ride ground is LiDARBC's, Revelstoke's NRCan's HRDEM; the trees (the map's too) and the wider ground
+  are NRCan's, the runs, lifts, glades, roads and houses OpenStreetMap's. The run widths, jumps and rails are
+  the game's, not surveyed.
+- A large hill rides as a small one does (the game's README, _A large hill_): its ground is drawn in tiles as
+  fine as their distance needs, its groomed snow in a field round the rider made ready ahead, its far trees
+  thinned. Revelstoke rides at 60 frames a second in the ride's own picture on this Mac (17 December 2026:
+  median and 95th percentile 16.7 ms down Pitch Black).
+
+### Who draws the ride
+
+The ride is drawn by an engine first and by its own picture second (`docs/engine-live-scenes.md`). _Ride
+drawn by_ chooses: automatically (SmartImposter, then PGMaps), SmartImposter, or PGMaps; changing it starts
+the ride again. _Light_, _Weather_, _Clouds_ and _Visibility_ choose the light and weather and change the
+picture as the rider goes, without starting anything again. Both are in the sidebar and, during the ride,
+behind the sliders button under the minimap; both are kept in this browser.
+
+- **SmartImposter** (`engineRide.ts` over the shared engine host): the hill as a scene package
+  (`rideScene.ts`: the hill's own ground near and the land round it beyond, the trees clear of the
+  runs at the height and crown the survey found, species drawn by size for the hill's forest, the groomed
+  snow), the game's houses, lifts, poles, rails, jumps and route as meshes, and each frame the camera,
+  the rider's forty-odd parts, the wingsuit's cloth as it changes shape, the snow thrown up, and the
+  marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
+  lean). A clip (`Y`) records the engine's picture. If it stops answering for 5 s, or reports a failure,
+  the ride's own picture takes over where the rider is.
+- **A window at a time.** Hart fits one window, as it always has. A larger hill's window is its own ground for
+  800 m each way of a centre (`RIDE_WINDOW_HALF_M`), with only that square's trees and its groomed snow every
+  2 m. Once the rider is part-way to the edge the next window, ahead along the rider's way, is made a step at a
+  time (3 ms a frame), and it is sent when the rider leaves the safe middle (half-way to the edge). Measured
+  down Pitch Black under SmartImposter (17 December 2026, this Mac): eight changes made ready ahead, each in
+  140 to 230 ms over 9 to 14 frames; sending one took 17 to 44 ms on the page, the engine drew the new scene
+  250 to 290 ms later, and the old one stayed on screen until then, with no blank frame seen; the page held
+  16.7 ms at the median and 95th percentile, worst 33 ms. The first window, at the ride's start, is made at
+  once.
+- **PGMaps**: the ride's own three.js picture in `vendor/hart-ski-hill`. It draws every choice too: the
+  sun where the light puts it (its long shadows baked again for each sun), its colour and the sky's,
+  dusk and night dark, overcast soft and without hard shadows, falling snow or rain round the eye, and
+  haze from the visibility. The ride's own sun, a clear sky and 12 km look as the ride always has.
+- **Night is rideable in both.** As the sun goes down a moon takes over (`moonFor`: the same stated moon
+  every night, opposite the sun and climbing as it sinks, about 44° up in the south at _Night_): a dim,
+  cool light from its place, casting the live shadows and, in the ride's own picture, the long baked ones
+  again. The snow reads a soft blue-grey, clearly lighter than the trees, with the rider, the poles and
+  the next turns plain; the sky is dark with the moon in it. Under cloud the moon is hidden and dimmed:
+  darker, shadowless, still rideable. Falling snow at night stays visible.
+- **One light for both.** The choice is worked out once (`resolveLight`, `src/lib/engines/conditions.ts`)
+  and handed to the picture drawing: the ride's own takes the sun's place and colours as they are; the
+  engine is sent them in `pgmaps-environment`, with snow on its trees and the moon (`nightLight`).
+- **What still differs, looked at side by side (16 December 2026).** The engine's sky is its own: a blue
+  dome where the ride's is pink and gold under its morning sun, and a blue rather than violet dusk. Its
+  crowns carry only a light frost of snow where the ride's own trees are white on every tier. Its trees
+  are its own detailed species, the ride's its own stylised ones. By night the engine is darker (its
+  moonlit snow about half as bright) and its sky a grey-blue with no moon drawn in it; under a cloudy
+  night it lights the rider warmer and brighter than the snow round them.
+- **The fallback.** SmartImposter is not tried without WebGPU or on a phone or tablet. If it is not built,
+  does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
+  own picture takes over where the rider is, and a line over the ride (and under the choice in the
+  sidebar) says why.
+
+### Making a hill rideable
+
+A hill becomes rideable by data alone: its ride package, and one entry. Nothing on the page changes.
+
+- **The package** is a folder under `vendor/hart-ski-hill/public/hills/<package>/`, in the game's format
+  (its README, _Hill package format_): `hill.json` (the hill, its UTM grid and attribution), `terrain.bin`
+  (the hill's ground, 2 m at Hart, 4 m at Revelstoke), `runs.geojson`, `lifts.geojson`, `boundary.geojson`,
+  `forest.geojson`, `areas.geojson` (glades and parks, when there are any), and for the land round it
+  `surroundings.bin`, `trees.bin` (every tree found in a square round the hill) and `neighbourhood.json`
+  (houses and roads). `winterHill.ts` reads whichever package the hill names.
+- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone saying what
+  species another renderer draws its trees as (`RIDE_FORESTS` in `rideScene.ts`: `SBS` at Hart, `ICH` at
+  Revelstoke). The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
+  way (`way` on each lift in the hill file).
+- **The scripts** are the game's, and everything about one hill is in its config,
+  `scripts/hills/<package>.json` there (its README, _Building a hill package_): names, region, the
+  OpenStreetMap boundary way and box, the UTM zone, the DEM's tiles and box, the grid's spacing and margin,
+  the size of the land and tree squares, the output folder and the attribution. `fetch_sources.py` fetches
+  the two extracts it names, to a folder outside the repository; `build-hill.mjs` builds the hill and
+  `build_surroundings.py` adds the land, trees, houses and roads round it from NRCan's HRDEM. Hart's
+  package, rebuilt from its config, is the committed one byte for byte. Its crown radii are a rule of
+  height, not surveyed. Revelstoke's ground is HRDEM's (LiDARBC covers only two thirds of it), averaged to
+  4 m. What a hill larger still would need is in that README's _A large hill_. After a package is built or
+  rebuilt, run `build_forest.py <hill> --trees-only` here (_Trees_).
 
 ## The reference
 
@@ -136,5 +259,7 @@ keys. The capture held no run, lift or boundary shapes.
 ## Loading
 
 Measured on 16 December 2026 with `scripts/map-loading/measure.mjs` and
-`scripts/map-loading/setups/ski-hills.mjs`: the relief, contours and runs were present on every frame
-of a drag (201), a zoom in (78) and a zoom out (93), with 31, 41 and 27 requests to Mapterhorn.
+`scripts/map-loading/setups/ski-hills.mjs`: the woods, trees, groomed snow, relief, contours and runs were
+present on every frame of a drag, a zoom in and a zoom out, on both hills (figures in
+`docs/map-layer-loading.md`). Turning the map, which orders the trees again, held 60 frames a second on an
+Apple GPU at 1400 × 900, the worst frame 33 ms. No slower machine or real phone has been measured.

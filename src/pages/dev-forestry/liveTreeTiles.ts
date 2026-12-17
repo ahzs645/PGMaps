@@ -1,8 +1,9 @@
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { DEFAULT_SPECIES_MIX, PACKAGE_SPECIES_IDS, packageSpecies } from './forest'
 import { forestBands, forestPatches, growForestPatch } from './forestPatches'
-import { SCENE_TREE_FIELDS, treeComponents } from './sceneComponents'
-import type { ScenePackage, ScenePackageInput } from './scenePackage'
+import { SCENE_TREE_FIELDS, treeComponents } from '@/lib/engines/sceneComponents'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
+import type { ScenePackageInput } from './scenePackage'
 import { metersPerDegree } from './visibility'
 
 export const TREE_TILE_CAPABILITY = 'live-tree-tiles-v1'

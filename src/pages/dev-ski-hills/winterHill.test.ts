@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadHill, type Hill } from '@hart-ski-hill'
 import { evenHeights } from './routePlan'
 import { hillItems, type SkiHill } from './skiHill'
-import { joinWinterHill } from './winterHill'
+import { joinWinterHill, packageFile } from './winterHill'
 
 const PACKAGE = path.resolve('vendor/hart-ski-hill/public/hills/hart-highlands')
 const hart = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/hart.json', 'utf8')) as SkiHill
@@ -63,5 +63,42 @@ describe('evenHeights', () => {
     const at = (distanceM: number, elevation: number) => ({ distanceM, elevation })
     expect(evenHeights([at(0, 5)])).toEqual([5])
     expect(evenHeights([at(0, 5), at(0, 6)], 1).every(Number.isFinite)).toBe(true)
+  })
+})
+
+describe('ride packages', () => {
+  it('finds a file in the package a hill names, and says which package lacks one', () => {
+    const files = {
+      '/vendor/hart-ski-hill/public/hills/hart-highlands/hill.json': '/assets/hart-hill.json',
+      '/vendor/hart-ski-hill/public/hills/other-hill/hill.json': '/assets/other-hill.json',
+    }
+    expect(packageFile(files, 'other-hill', 'hill.json')).toBe('/assets/other-hill.json')
+    expect(packageFile(files, 'hart-highlands', 'hill.json')).toBe('/assets/hart-hill.json')
+    expect(() => packageFile(files, 'other-hill', 'terrain.bin')).toThrow('other-hill has no file called terrain.bin')
+  })
+})
+
+describe('a large hill’s package and the page’s list', () => {
+  const folder = path.resolve('vendor/hart-ski-hill/public/hills/revelstoke')
+  const revelstoke = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/revelstoke.json', 'utf8')) as SkiHill
+  const list = hillItems(revelstoke, 'Revelstoke Mountain Resort')
+
+  it('joins every run, in all its parts, and every lift', async () => {
+    vi.stubGlobal('fetch', async (file: string) => new Response(new Uint8Array(readFileSync(path.join(folder, file)))))
+    const large = await loadHill((file) => file)
+    vi.unstubAllGlobals()
+    const winter = joinWinterHill(large, list)
+    for (const item of list.filter((entry) => entry.type === 'run')) {
+      const parts = item.type === 'run' ? item.run.parts.length : 0
+      const drawn = winter.drawn(item.id)
+      expect(drawn, item.title).toHaveLength(parts)
+      for (const id of drawn) expect(winter.itemOf(id)).toBe(item.id)
+    }
+    for (const item of list.filter((entry) => entry.type === 'lift'))
+      expect(winter.drawn(item.id), item.title).toHaveLength(1)
+    // A run the page splits into sections is one run in the package's list too, under one name.
+    const split = list.find((entry) => entry.type === 'run' && entry.run.parts.length > 2)!
+    const names = new Set(winter.drawn(split.id).map((id) => large.runs.find((r) => r.id === id)?.displayName))
+    expect([...names]).toEqual([split.title])
   })
 })

@@ -1,4 +1,4 @@
-import { startEngineWorker, type EngineConnection } from './engineChannel'
+import { startEngineWorker, type EngineConnection } from '@/lib/engines/engineChannel'
 import type { Map as MapGL } from 'maplibre-gl'
 import { withBase } from '@/lib/dataUrl'
 import { localFrame } from '@/lib/geo/sceneCamera'

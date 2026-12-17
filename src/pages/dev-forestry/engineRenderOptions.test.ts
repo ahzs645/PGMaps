@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { captureForEngine, withTimeLeft } from './engineRequests'
 import { DEFAULT_ENGINE_RENDER_OPTIONS, engineCaptureOptionsKey, parseEngineRenderOptions } from './engineRenderOptions'
 import type { EngineCaptureRequest } from './engineCapture'
-import { SCENE_TREE_FIELDS } from './sceneComponents'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/sceneComponents'
 
 describe('external renderer quality controls', () => {
   it('invalidates final images for dissolve changes and reuses them across live pacing changes', () => {

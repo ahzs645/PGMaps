@@ -136,6 +136,111 @@ class Schedule(unittest.TestCase):
         self.assertEqual(choose_product(keys, set(keys), decoded, meta, sizes, 3), "small")
         self.assertIsNone(choose_product(keys, set(), decoded, meta, sizes, 0))
 
+    def test_account_cpu_limit(self):
+        # Load only the scheduler. The rest of parallel.py needs private queue files.
+        stub = types.ModuleType("checked_mosaic")
+        stub.cf, stub.threading, stub.time = concurrent.futures, threading, time
+        stub.now = lambda: "test"
+        stub.RAM_BUDGET = 0
+        modules = {"checked_mosaic": stub, "return_store": types.SimpleNamespace(**store)}
+        with patch.dict(sys.modules, modules):
+            env = runpy.run_path(str(HERE / "app/shared_workers.py"))
+        path = HERE / "app/parallel.py"
+        tree = ast.parse(path.read_bytes())
+        tree.body = [
+            node for node in tree.body
+            if getattr(node, "name", None) in ("bind_cpus", "cpus", "BudgetedCapacity")
+            or (isinstance(node, ast.Assign)
+                and getattr(node.targets[0], "id", None) in ("WORKERS", "THREADS", "CPU_CEILING"))
+        ]
+
+        class Topology:
+            def __init__(self, name):
+                self.cpu = int(name.split("/")[-2][3:])
+
+            def __truediv__(self, name):
+                return types.SimpleNamespace(read_text=lambda: "0" if name == "physical_package_id" else str(self.cpu % 16))
+
+        masks = {k: set(range(32)) for k in (0, 1)}
+        threads = [types.SimpleNamespace(id=k) for k in masks]
+        env.update(
+            os=types.SimpleNamespace(sched_getaffinity=masks.get, sched_setaffinity=masks.__setitem__),
+            Path=Topology,
+            psutil=types.SimpleNamespace(
+                Process=lambda: types.SimpleNamespace(threads=lambda: threads),
+                cpu_percent=lambda **kw: list(range(32)),
+            ),
+        )
+        exec(compile(tree, str(path), "exec"), env)
+        pool = env["BudgetedCapacity"]
+        with self.assertRaises(ValueError):
+            pool(["0,1,2,3", "4,5,6,7"])
+        with self.assertRaises(ValueError):
+            env["bind_cpus"]([33])
+        groups = env["cpus"]()
+        self.assertEqual(groups, list(map(str, range(10))))
+        self.assertEqual(masks[0], masks[1])
+        self.assertEqual(len(masks[0]), 10)
+        with patch.dict(sys.modules, modules):
+            for bad in (groups * 5, groups[:1], groups[:1] * 10, [*groups[:-1], "12"]):
+                with self.assertRaises(ValueError):
+                    pool(bad)
+            cap = pool(groups)
+        gate = threading.Event()
+        try:
+            cap.put(1, phase="tiles", total=12)
+            cap.put(2, phase="tiles", total=12)
+            jobs = [cap.submit(i, lambda core: gate.wait(5)) for i in (1, 2) * 5]
+            self.assertTrue(all(jobs))
+            self.assertIsNone(cap.submit(1, lambda core: core))
+            cap.observe_account(0, {(1, 0): 12})
+            cap.observe_account(30, {(1, 0): 252, (2, 1): 16})
+            cap.observe_account(35, {(1, 0): 292, (2, 1): 36})
+            self.assertEqual(cap.limit, 10)  # A short burst within the rolling budget.
+            cap.observe_account(60, {(1, 0): 540, (2, 1): 76})
+            self.assertEqual(cap.limit, 9)
+            self.assertFalse(cap.hold)
+            cap.observe_account(120, {(1, 0): 1140, (2, 2): 2})
+            self.assertTrue(cap.hold)
+            self.assertEqual(cap.view()["account_cores"], 10)
+            self.assertIsNone(cap.submit(1, lambda: None, network=True))
+            gate.set()
+            self.assertTrue(all(job.result() for job in jobs))
+            for t in range(180, 187):
+                cap.adjust(40, 256, 30, 1e12)
+                cap.observe_account(t, {(2, 2): 2})
+            self.assertFalse(cap.hold)
+            self.assertEqual(cap.limit, 10)
+            self.assertIn(cap.submit(1, lambda core: core).result(), groups)
+        finally:
+            gate.set()
+            cap.close()
+
+    def test_sample_includes_reaped_cpu_once(self):
+        sample = next(n for n in ast.walk(ast.parse((HERE / "app/parallel.py").read_bytes()))
+                      if isinstance(n, ast.ClassDef) and n.name == "BudgetedCapacity")
+
+        class Base:
+            def sample(self):
+                pass
+
+        # One child exits during enumeration. Its CPU transfers to the parent.
+        parent_times = iter([(3, 2, 8, 1), (3, 2, 17, 2), (3, 2, 17, 2), (3, 2, 17, 2)])
+        survivor = types.SimpleNamespace(pid=13, cpu_times=lambda: types.SimpleNamespace(user=5, system=3))
+        exited = types.SimpleNamespace(pid=14, cpu_times=lambda: types.SimpleNamespace(user=9, system=1))
+        lists = iter([[survivor, exited], [survivor]])
+        parent = types.SimpleNamespace(pid=12, cpu_times=lambda: next(parent_times), children=lambda: next(lists))
+        other = types.SimpleNamespace(pid=15, info=dict(pid=15, create_time=1, uids=types.SimpleNamespace(real=42),
+                                                      cpu_times=types.SimpleNamespace(user=7, system=1)))
+        psutil = types.SimpleNamespace(Process=lambda: parent, process_iter=lambda _: [parent, survivor, other])
+        env = dict(Capacity=Base, psutil=psutil, time=time, os=types.SimpleNamespace(getuid=lambda: 42))
+        exec(compile(ast.Module(body=[sample], type_ignores=[]), "parallel.py", "exec"), env)
+        cap = object.__new__(env["BudgetedCapacity"])
+        samples = []
+        cap.observe_account = lambda clock, times: samples.append(times)
+        cap.sample()
+        self.assertEqual(samples, [{"queue": 32, (15, 1): 8}])
+
     def test_capacity_guard_and_prefetch(self):
         # Load the production pool without importing the private source catalog or GDAL.
         stub = types.ModuleType("checked_mosaic")

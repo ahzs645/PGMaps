@@ -9,43 +9,7 @@ import {
   type TreeSpeciesId,
 } from './forest'
 import { boxedPolygonLookup, type CanopyGrid, type CanopyInputs } from './sceneCover'
-
-export type SceneStandRecord = {
-  heightMeters: number
-  species: Array<{ species: string; share: number; heightMeters?: number }>
-  source: 'regional' | 'inventory' | 'imported'
-}
-export type SceneStandGrid = { cells: number[]; records: SceneStandRecord[] }
-
-/** The optional palette is external file data too: reject invalid references before an adapter samples it. */
-export function validStandGrid(value: unknown, posts: number): value is SceneStandGrid {
-  const grid = value as Partial<SceneStandGrid> | null
-  if (!grid || !Array.isArray(grid.cells) || grid.cells.length !== posts || !Array.isArray(grid.records)) return false
-  const records = grid.records
-  if (grid.cells.some((slot) => !Number.isInteger(slot) || slot < -1 || slot >= records.length)) return false
-  return records.every((record) => {
-    if (
-      !record ||
-      !Number.isFinite(record.heightMeters) ||
-      record.heightMeters <= 0 ||
-      !['regional', 'inventory', 'imported'].includes(record.source) ||
-      !Array.isArray(record.species)
-    )
-      return false
-    return (
-      record.species.length > 0 &&
-      record.species.every(
-        (entry) =>
-          typeof entry.species === 'string' &&
-          entry.species.length > 0 &&
-          Number.isFinite(entry.share) &&
-          entry.share >= 0 &&
-          (entry.heightMeters === undefined || (Number.isFinite(entry.heightMeters) && entry.heightMeters > 0)),
-      ) &&
-      record.species.reduce((sum, entry) => sum + entry.share, 0) > 0
-    )
-  })
-}
+import type { SceneStandGrid, SceneStandRecord } from '@/lib/engines/scenePackage'
 
 /** One resolved stand, before the native generator's per-stem height and crown variation. */
 function resolvedStand(

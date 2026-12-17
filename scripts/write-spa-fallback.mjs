@@ -63,6 +63,7 @@ const spaRoutes = [
     'cciss-suitability',
     'timber-sales',
     'avast-volume',
+    'bcts-sales',
     'drought-risk',
     'road-restoration',
     'thlb-impact',

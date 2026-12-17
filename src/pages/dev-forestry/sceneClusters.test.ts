@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clusterPhotoTrees } from './sceneClusters'
-import { SCENE_TREE_FIELDS } from './sceneComponents'
-import type { ScenePackage } from './scenePackage'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/sceneComponents'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 
 const origin = { lng: -122, lat: 54, elevationMeters: 610 }
 const stride = SCENE_TREE_FIELDS.length

@@ -3,15 +3,55 @@
 This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.
+The [current production settings](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#current-production-settings)
+list all enabled optimizations alongside the evidence for each choice.
 The [earlier scaling trial](../../../../docs/research/lidar-pavics-scaling-2026-12-11.md)
 used a different workload. See the [100-tile comparison](#reproduce-the-100-tile-transfer-and-rust-comparison)
 for transfer recovery, concurrency and decoder batch size, the
 [40, 48 and 56 thread comparison](#reproduce-the-40-48-and-56-thread-comparison)
-for the CPU limits, the [prefetch and worker comparison](#reproduce-the-prefetch-and-rust-comparison)
+for earlier CPU tests, the [prefetch and worker comparison](#reproduce-the-prefetch-and-rust-comparison)
 for queue settings, the [85-tile trial](#reproduce-the-85-tile-comparison)
 for the download limit, the [59-tile trial](#reproduce-the-59-tile-comparison)
 for the Rust and mosaic settings and the [46-tile trial](#reproduce-the-46-tile-comparison)
 for the earlier reader and scheduling tests.
+
+## Current CPU budget
+
+Start the queue only with the current `sh start.sh` from the workspace root.
+Two operating areas can share up to **ten single-thread Rust workers**.
+All Rust jobs, downloads, Python threads and GDAL work share one affinity
+mask of ten logical CPUs. The queue can use fewer when the network,
+tile dependencies, host load, memory or disk space limit throughput.
+Earlier 40–56 thread schedules are historical. Do not launch those
+controllers or replay those schedules on shared PAVICS.
+
+Watch `account_cores` and `cpu_ceiling` in `live.json`. The separate
+`cpu` field measures the shared host in percent. The rolling account
+estimate uses CPU seconds over up to 60 seconds. It includes time charged
+to finished children and samples other visible processes of the same UID.
+At 9.8 cores the controller limits new admissions to nine workers or the
+lower host limit. At ten it holds new starts and lets running jobs finish.
+The affinity mask applies to the queue. Unrelated jobs can still consume CPU.
+
+## Scheduling and temporary exclusions
+
+- The controller reads the original queue in two groups. `TSN` (Stuart -
+  Nechako, DJA and DVA) runs first, including one retry pass. Prefetch
+  stays within each group. Both groups keep their existing order. See
+  `summary.json` for `priority_pending_ids`, `deferred_faib_ids` and
+  `issues`. Saved failures stay visible until their turn to retry.
+- A matching `run.json` and verified CHM hash restore both `complete`
+  and `no_data`. A no-data area has no valid cell inside the boundary.
+  Its tile entries count toward processing and its ID stays out of
+  the usable CHM total.
+- Only untouched plans with full matching FAIB product listings can be
+  deferred. The controller checks the evidence hash, area name, plan
+  hash, all sheet IDs and all product records, including buffer sheets.
+  Missing evidence or a changed plan leaves the area eligible. To
+  process deferred areas, create an empty `INCLUDE_FAIB` file at the
+  queue root before the next controlled restart. Remove the marker
+  before a later restart to enable deferrals again. No plan changes
+  or mixing of different canopy products are needed.
 
 ## Check the mirror
 
@@ -24,6 +64,8 @@ python3 -B check_sources.py
 python3 -B test_release.py
 python3 -B benchmark/smt/test_smt.py
 python3 -B benchmark/range/test_range.py
+python3 -B benchmark/points/test_points.py
+python3 -B benchmark/budget/test_budget.py
 ```
 
 The first command checks the Linux release manifest against the Python sources,
@@ -32,7 +74,9 @@ PAVICS variant of the raster writer in a temporary directory and verifies its
 SHA-256. The second checks the worker limits and release decisions without
 contacting PAVICS. The third checks the CPU comparison, including the
 recorded measurements and script hashes. The fourth checks the recovery
-and decoder trials, including a local interrupted transfer. For a source-only
+and decoder trials, including a local interrupted transfer. The fifth
+checks the Rust timing and byte comparison gates. The sixth checks
+priority, retries, FAIB decisions and replay acceptance. For a source-only
 copy in a new folder, pass
 `--stage /path/to/new-folder` to `check_sources.py`. Keep that copy outside
 a running workspace.
@@ -57,6 +101,46 @@ plans, prior product references and receipts. A code export alone cannot
 restart this queue. Keep those inputs, results and temporary LAZ files out
 of Git. Rebuilding a Linux executable can change its hash, even when source
 files match. A new executable needs its own validation and manifest.
+
+## Reproduce the constrained worker comparison
+
+[Aggregate measurements](benchmark/budget/budget-results.json) compare
+the last cached block of the [Rust trial](#reproduce-the-rust-parsing-and-canopy-comparison)
+with a new replay on the same 32 files. The earlier manifest is
+[archived here](benchmark/budget/previous-engine.json). Keep all tile-level
+data and the FAIB evidence on PAVICS.
+
+1. From the workspace root, use a new private directory under `releases/`
+   and put its basename without a newline in `PAUSE`. Use the Birdy Python
+   environment, the same thread and Rust exports as `workspace/start.sh`
+   and `PYTHONPATH` covering the new directory and workspace root. Staging
+   requires the verified `points-ItPbah3t` baseline, the previous trial
+   files and at least 700 GB free. The archived comparison targets that
+   baseline and will refuse a different production manifest.
+2. Copy `benchmark/budget/{check_faib,stage_pool,budget_trial}.py`,
+   `release/{checkpoint,activate_budget}.py`, `workspace/{report,make_notebook}.py`
+   and the new `app/parallel.py` as `candidate.py` to the new directory.
+   Run `check_faib.py --index PATH` with pyshp on the pinned
+   [FAIB distribution index](https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution/FAIB_LIDAR_FOREST_INFORMATION_PRODUCT_INDEX.zip)
+   and save stdout without its trailing newline as `completed.json` there.
+   Run `check_faib.py --audit` from the workspace root. The hash in the
+   activation script pins the reviewed evidence. Review new inventory
+   versions or different candidate sets before changing the pin.
+3. Run `budget_trial.py --prepare` once. It copies the verified release,
+   changes the controller and adjusts the replay's thread-count assertion.
+   Run `stage_pool.py` to wait for idle transfers and validate the 32 LAZ
+   files by SHA-256. Run `budget_trial.py --after` to wait for a paused
+   queue and verified inputs. It acquires the queue lock and writes to
+   temporary directories. Both timings must improve, hashes must match,
+   and observed resource use must pass the checks in `budget_trial.py`.
+4. Review the results. Run `activate_budget.py --checkpoint` and
+   `activate_budget.py --apply` in separate processes. Activation checks the
+   staged files, receipts, expected issues and priority set, removes the
+   verified raw replay cache, then switches the launcher under the lock.
+   The previous files remain under `previous/`. Follow the
+   [restart instructions](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#check-progress-or-resume).
+   Back up the status notebook and its generator before refreshing an
+   unchanged template. Keep any manual notebook edits.
 
 ## Check synthetic tiles locally
 
@@ -85,6 +169,94 @@ With `--axes` it also checks that dense UTM data uses the exact cache and
 that a direct reload reproduces the original columns and both rasters.
 The mosaic check reverses two overlapping rasters and verifies the higher
 canopy at a seam, zero height, missing cells, CRS and identical file bytes.
+
+## Reproduce the Rust parsing and canopy comparison
+
+The [129-tile trial](benchmark/points/) compares the previous Rust reader
+and canopy calculation with the proposed shortcuts. See the [method,
+bounds and timings](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#dense-rust-parsing-and-canopy-trial).
+The [aggregate measurements](benchmark/points/points-results.json)
+exclude private plans, per-sheet timings, point clouds and products.
+
+To reproduce the [16 December estimate](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#remaining-work-at-the-16-december-checkpoint),
+run the following from the private queue root. The script reads only
+the saved plans and checkpoint, makes 589 sequential public requests for
+375-byte LAS headers and prints the weighted totals. It does not change
+queue state. It estimates the checkpoint backlog even if processing has
+since moved on.
+
+```sh
+T=releases/points-ItPbah3t
+/opt/conda/envs/birdy/bin/python -B "$T/sample_backlog.py" --sample "$T/checkpoint.json"
+```
+
+Run the decision tests from this folder with `python3 -B benchmark/points/test_points.py`.
+For the synthetic comparison, use a Python environment with `numpy`
+and `laspy[lazrs]`. Use two different release binaries built with the
+same toolchain. From the repository root, build the previous executable
+from commit `87221cc8` and the candidate from this checkout.
+
+```sh
+scratch=$(mktemp -d)
+crate=scripts/lidar/speed/rs_tile
+git archive 87221cc8 "$crate" | tar -x -C "$scratch"
+cargo build --locked --release --manifest-path "$scratch/$crate/Cargo.toml"
+cargo test --locked --release --manifest-path "$crate/Cargo.toml"
+cargo build --locked --release --manifest-path "$crate/Cargo.toml"
+python3 -B scripts/lidar/speed/pavics/benchmark/points/compare_points.py \
+  "$scratch/$crate/target/release/rs_tile" "$crate/target/release/rs_tile"
+```
+
+The full trial needs a private copy of the paused 16 December queue,
+the 284 completed area records, partial MULDOE receipts and the PAVICS
+Linux toolchain. Allow space for 116.63 GB of cached inputs and one
+block of intermediate files above the normal 500 GB free-space guard.
+Use an isolated copy to reproduce it without affecting production.
+
+1. From the workspace root, create a fresh folder under `releases/`
+   and export its absolute path as `T`. Use the Birdy environment with
+   the numerical thread limits in the baseline launcher. Set
+   `PYTHONPATH="$T:$PWD"` and leave both experimental switches unset.
+   Copy `app/` and `rust/` including the pinned executable from
+   `releases/range-vieuiwy_` to `$T`. Replace `$T/app/parallel.py` with
+   [the capped controller](app/parallel.py) from this checkout. A fresh
+   run uses two workers in all four blocks. The archived first block is
+   included only in the original evidence.
+2. Put `cache_points.py`, `points_trial.py`, `points_decision.py` and
+   `build_points.sh` from [points](benchmark/points/) in `$T`. Add
+   [range_checkpoint.py](benchmark/range/range_checkpoint.py) and
+   `checkpoint.py`, `activate_release.py`, `activate_points.py`,
+   `validate_release.py`, `decisions.py` and `resume_points.py` from
+   [release](release/). Put the candidate `main.rs`, `guarded_cm.rs`
+   and `canopy_bounds.rs` in `$T/proposed/`.
+3. Run `sh "$T/build_points.sh" > "$T/compile.log" 2>&1`. The script
+   verifies that an offline rebuild of the control matches the original
+   binary before compiling the candidate. Then run
+   `python -Bu "$T/points_trial.py" --check`.
+4. On the isolated copy, set a fresh `PAUSE` marker containing the
+   basename of `T` without a newline. Never replace a pending pause.
+   Confirm that the saved issue matches the original MULDOE failure.
+   The following commands take the controller lock in turn.
+
+```sh
+python -Bu "$T/cache_points.py" --stage &&
+  python -Bu "$T/points_trial.py" --run &&
+  python -Bu "$T/activate_points.py" --check
+```
+
+Review `points-results.json`. Each complete round can be reused with the
+same checkpoint and binaries. An incomplete round must run again.
+`--apply` repeats verification, hashes and removes the trial inputs,
+and installs only an eligible selection. If no build qualifies, the queue
+stays paused until the baseline binary has a CPU-limited launcher. Follow the [standard restart instructions](../../../../docs/research/lidar-pavics-chm-2026-12-15.md#check-progress-or-resume).
+For an unattended trial, `--after` in place of `--run` waits for a
+successful cache stage and `resume_points.py` handles both activation
+checks and the single restart. Redirect the staging and trial processes
+to `$T/cache.log` and `$T/trial.log` respectively. Do not also restart
+the controller by hand.
+
+The remaining sections document earlier experiments for offline analysis.
+Their worker settings and restart scripts predate the current CPU limit.
 
 ## Reproduce the 100-tile transfer and Rust comparison
 

@@ -364,7 +364,6 @@ src/pages/dev-forestry/runRevision.ts
 src/pages/dev-forestry/sceneCover.ts
 src/pages/dev-forestry/sceneGis.ts
 src/pages/dev-forestry/sceneGisFiles.ts
-src/pages/dev-forestry/scenePosting.ts
 src/pages/dev-forestry/sceneRoads.ts
 src/pages/dev-forestry/screenHeight.ts
 src/pages/dev-forestry/shapeImport.ts
@@ -488,6 +487,7 @@ src/pages/dev-avast/report.ts
 src/pages/dev-avast/run.ts
 src/pages/dev-avast/slope.ts
 src/pages/dev-avast/workbookRows.ts
+src/pages/dev-bcts-sales/state/schedule.ts
 src/pages/dev-avast/state/run.ts
 src/pages/dev-avast/state/vriFill.ts
 
@@ -705,4 +705,18 @@ src/pages/climate-vulnerability/types.ts
 
 # Ski hills, and the camera that fits a line on terrain into the clear part of a map
 src/lib/geo/terrainFraming.ts
+src/pages/dev-ski-hills/forest.ts
 src/pages/dev-ski-hills/skiHill.ts
+src/pages/dev-ski-hills/rideScene.ts
+
+# Live scenes on another engine (docs/engine-live-scenes.md)
+src/lib/engines/catalogue.ts
+src/lib/engines/chooseEngine.ts
+src/lib/engines/conditions.ts
+src/lib/engines/liveScene.ts
+src/lib/engines/environment.ts
+src/lib/engines/packageSpecies.ts
+src/lib/engines/sceneCamera.ts
+src/lib/engines/sceneComponents.ts
+src/lib/engines/scenePackage.ts
+src/lib/engines/scenePosting.ts

@@ -18,10 +18,16 @@ def display():
     phase=s['phase'] if running or s['phase'] in ('finished','paused','review failures','repeated errors') else 'stopped since last update'
     print(f"Queue   {phase.upper()}    |    {s['verified']} of {s['planned']} new IDs verified    |    {s['failures']} failed")
     print(f"Map     {s['verified']+s['previous_ids']} of {s['candidates']} IDs with a CHM    |    {s['no_points_inside']} with no cells inside")
+    if s.get('priority_pending_ids'):
+        print(f"First   Stuart - Nechako  |  {len(s['priority_pending_ids'])} pending including active work")
+    for i in s.get('deferred_faib_ids', []):
+        print(f"FAIB    OA-{i:04d} deferred with full published coverage")
     print(f"Tiles   {s['checked_tile_entries']:,} of {s['planned_tile_entries']:,} in checked area mosaics")
-    if running and 'areas' in v:
+    if running and phase not in ('paused', 'finished', 'review failures') and 'areas' in v:
         print()
         print(f"Pool    {v['active']} computing  |  limit {v['limit']}/{v['capacity']} x {v.get('threads_per_worker',4)} threads  |  {v['fetching']}/{v.get('transfer_limit',6)} downloads  |  peak {v['peak_workers']} workers")
+        if 'account_cores' in v:
+            print(f"        Estimated account use {v['account_cores']:.2f} cores  |  queue ceiling {v['cpu_ceiling']} logical CPUs")
         print(f"        Host CPU {v['cpu']}%  |  job memory {v['rss_GiB']} GiB  |  {v['utc'][11:19]} UTC")
         if v['held']: print('        Admissions held for resource pressure', v.get('fault') or '')
         for a in v['areas']:

@@ -1,3 +1,4 @@
+import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
@@ -23,6 +24,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const MiscDataSection = lazy(() => import('@/maps/pgdata/MiscDataSection'))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
+const DevIndoorMaps = import.meta.env.DEV ? lazy(() => import('@/pages/DevIndoorMaps')) : null
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
@@ -77,6 +79,7 @@ const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
 const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
+const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
@@ -170,6 +173,7 @@ function Application() {
             <Route path="/misc" element={<MiscDataSection />} />
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
+            {DevIndoorMaps && <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />}
             <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
@@ -200,6 +204,7 @@ function Application() {
             <Route path="/dev/fallout" element={<DevFallout />} />
             <Route path="/dev/forestry" element={<DevForestry />} />
             <Route path="/dev/forestry/timber-sales" element={<DevTimberSales />} />
+            <Route path="/dev/forestry/bcts-sales" element={<DevBctsSales />} />
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />

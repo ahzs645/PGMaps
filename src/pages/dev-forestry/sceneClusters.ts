@@ -1,5 +1,5 @@
 import { isBroadleaf, mulberry32, seedForCell } from './forest'
-import type { ScenePackage } from './scenePackage'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { metersPerDegree } from './visibility'
 
 function noise(x: number, y: number, salt: number) {

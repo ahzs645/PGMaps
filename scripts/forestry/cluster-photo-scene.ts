@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import type { VegetationResult } from '../../src/pages/dev-forestry/bcVegetationInventory'
 import { clusterPhotoTrees } from '../../src/pages/dev-forestry/sceneClusters'
 import { boxedPolygonLookup } from '../../src/pages/dev-forestry/sceneCover'
-import { parseScenePackage } from '../../src/pages/dev-forestry/scenePackage'
+import { parseScenePackage } from '../../src/lib/engines/scenePackage'
 
 const [input, inventory, output, photo] = process.argv.slice(2)
 if (!input || !inventory || !output)

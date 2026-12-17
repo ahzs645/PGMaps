@@ -6,18 +6,160 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
-The active `range-vieuiwy_` release uses
+The active `budget-gavfs334` release uses
+[the lower CPU limit and tested Rust settings](#dense-rust-parsing-and-canopy-trial) alongside
 [resumable downloads and smaller Rust batches](#interrupted-downloads-and-rust-batch-size)
 with a [24-tile window and early downloads](#prefetch-worker-layouts-and-rust-16-december-utc).
 It retains the 36 corrected download URLs from `links-pgsyryan`, six
-simultaneous downloads, grid order and ten four-thread workers with
+simultaneous downloads, grid order and ten single-thread workers with
 automatic throttling. The [85-tile comparison](#six-versus-ten-downloads-on-85-dense-tiles)
 measured both transfer limits. The [59-tile comparison](#results-on-59-dense-tiles)
 covers exact coordinate tables, direct return loading and uncompressed
 temporary mosaics. See the [deployed manifest](../../scripts/lidar/speed/pavics/engine.json)
 and [raw LiDAR cleanup](#download-urls-and-raw-lidar-cleanup).
 The [40, 48 and 56 thread comparison](#testing-48-and-56-threads) measured
-the effect of sharing physical cores between workers.
+the effect of sharing physical cores between workers. Those historical
+tests exceed the current budget and should stay off shared PAVICS.
+
+## Current production settings
+
+The release uses the following settings together. The measurements come
+from different file sets and worker limits. The [32-tile replay](#worker-replay-and-queue-order)
+measures the latest change to the worker layout.
+The percentages in this table cannot be added together.
+
+| Stage | Enabled in production | Evidence |
+| --- | --- | --- |
+| CPU and scheduling | Ten shared single-thread workers, ten logical CPUs total, rolling account check and host throttling. Keep grid order and one mosaic at a time. | [CPU budget](#shared-cpu-limit) and [tile order](#scheduling-results-and-deployment) |
+| Downloads | Six HTTPS requests across both areas, URL space encoding, retry on resets, validated byte-range recovery with a strong ETag | [36 repaired URLs](#download-urls-and-raw-lidar-cleanup), [transfer limit](#six-versus-ten-downloads-on-85-dense-tiles) and [interrupted transfers](#comparison-on-100-dense-tiles) |
+| Prefetch | Up to 24 tiles per area, 30 GB buffer guard, four-minute handoff target. Two decodes can share the existing workers during assembly. | [10.8% less time through readback](#confirmation-and-calibration) |
+| LAZ reader | Batched decoding, packed returns, efficient border writes and two million points per read batch | [46-file comparison](#transfer-and-reader-results) and [8.1% less time with smaller batches](#rust-profile) |
+| Coordinates and returns | Cache exact UTM terms, use guarded projection for eligible centimetre rounding and reload temporary columns directly from disk | [Exact tables and direct reads](#results-on-59-dense-tiles) and [rounding fallback](#centimetre-projection-filter) |
+| Terrain and heights | Skip redundant configuration lookups and avoid terrain interpolation when the return cannot raise the canopy maximum | [Earlier Rust upgrade](#first-production-upgrade) and [canopy bounds](#canopy-maximum) |
+| Outputs | Keep both bands per tile. Assemble only canopy in windows, use uncompressed staging, then write and verify the final LERC_DEFLATE GeoTIFF. Remove temporary raw files after successful decoding. | [Canopy assembly](#validation-before-the-first-restart), [temporary compression](#results-on-59-dense-tiles) and [cleanup](#download-urls-and-raw-lidar-cleanup) |
+
+The benchmark code also records alternatives that stayed off. Dense-first
+ordering, extra downloads, split S3 requests, in-memory returns, fused
+LAZ handling and skipping terrain edges did not consistently improve the
+tested workload. Earlier 12 × 3 and 40–56 thread layouts exceed the new
+shared-host budget. The production launcher uses the CPU build.
+
+## Worker replay and queue order
+
+The 16 December replay compared the archived final block from
+`points-ItPbah3t` with `budget-gavfs334`. Both runs used the same
+binary, Rust flags, eight original CPUs and 32 cached inputs for
+Fisher Creek and Mud Lake, totalling 27.59 GB and 4.18 billion retained returns.
+The new layout used two more CPUs inside the same ten-CPU ceiling.
+It kept six shared download slots, one mosaic at a time and the same
+tile order. [Aggregate measurements](../../scripts/lidar/speed/pavics/benchmark/budget/budget-results.json)
+and the [replay procedure](../../scripts/lidar/speed/pavics/README.md#reproduce-the-constrained-worker-comparison)
+record the comparison.
+
+| Shared Rust layout | Through last tile | Including mosaic readback | Tiles/hour | Mean / peak estimated cores | Peak sampled job memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 workers × 4 threads | 968.838 s | 980.358 s | 117.5 | 5.62 / 6.70 | 8.1 GiB |
+| 10 workers × 1 thread | 562.627 s | 574.636 s | 200.5 | 9.05 / 9.98 | 22.6 GiB |
+
+This run took **41.4% less time** through verification, equivalent to
+**70.6% more tiles per hour**. SHA-256 matched for packed returns,
+border files, bare-earth and canopy arrays, all tile products and
+both final mosaics. The replay excludes downloads and comparison
+hashing. These were separate runs on a shared host with average host
+utilization of 64.74% and 64.45%. The new sampler includes reaped
+children, so the two rolling CPU estimates differ in accounting too.
+The production affinity ceiling remains ten logical CPUs.
+
+The controller stopped after Kaslo and verified 285 area records
+covering 8,814 tile entries. That brought usable coverage to **319
+of 433 IDs** (48 earlier and 271 new). Another 14 had no cells inside,
+one is deferred for FAIB and MULDOE still needs a footprint review.
+The 98 pending areas account for 21,242 entries, including the
+Stuart - Nechako group. The checkpoint also retained ten valid
+receipts from MULDOE. The 32 verified raw trial files were removed
+after comparison.
+
+**Stuart - Nechako runs first.** The TSN business area covers DJA and DVA.
+At this switch 12 IDs already had verified CHMs. The remaining 16 eligible
+IDs need 3,328 planned tile entries, starting with Barlow/Pitka, Ta-Da-Chun
+and Crystal. Sawtooth has no listed point cloud. The first pass and one
+retry pass run before other areas, preserving order within each group.
+Applying the [header sampling method](#remaining-work-at-the-16-december-checkpoint)
+to these 16 plans alone gave 91 samples and weighted estimates of
+247 billion points and 1.44 TB. These describe the input volume and
+exclude any benefit from reuse. A persistent failure remains visible.
+Check `priority_pending_ids` and `issues` together in `summary.json`.
+
+For planning, scaling the 574.636 seconds by the estimated point
+count gives 9.4 hours of computation for TSN. Scaling only by tile count
+gives 16.6 hours. The previous 90% point and 10% tile assumption gives
+10.1 hours with cached inputs. At the earlier transfer rate of about
+76 MB/s, downloading 1.44 TB takes another 5.3 hours, some of which
+can overlap processing. Allow roughly **12–18 hours for TSN** including
+larger mosaics and varying shared-host load. Applying the same calculation
+to the earlier provincial backlog sample gives about 71 compute hours
+and 39 transfer hours, or **roughly 4–6 days in total** with partial
+overlap and overhead. These projections assume continuous operation,
+use a single cached replay and exclude time to resolve bad source data.
+Recheck after several large areas.
+
+**Published FAIB products.** The 16 December
+[FAIB index](https://nrs.objectstore.gov.bc.ca/sihgte/FAIB_ProvLidarForestProduct_Distribution/FAIB_LIDAR_FOREST_INFORMATION_PRODUCT_INDEX.zip)
+had 20,344 completed rows with source files and archive URLs. During
+Kaslo processing the audit matched all planned files in one of 101
+unfinished areas. Landslide had matching acquisitions for all 95 interior
+and three buffer sheets. ZIP directory range requests confirmed a nonempty
+canopy GeoTIFF entry for each. These checks establish catalogue availability.
+They do not test raster pixels or establish equivalence to PGMaps CHMs.
+The queue marks this ID `deferred_faib` without changing any product,
+queue or plan file. Create `INCLUDE_FAIB` at the workspace root before a
+controlled restart to process deferred areas. The 18 partially matching
+areas had 1,962 of 3,907 planned entries listed. They retain their full
+plans, including Baptiste in TSN.
+
+**No cells inside.** All 14 records passed the plan and output hash
+checks and accounted for all 37 planned tile receipts. Thirteen had
+no valid canopy cells even with the 100 m output buffer. West Cracroft
+had 501 cells in the buffer alone. These records stay out of the queue
+after verification and do not count as usable CHMs.
+
+## Remaining work at the 16 December checkpoint
+
+**Before the worker replay, 318 of 433 areas had a CHM.** This includes 270 new results and 48
+areas covered by earlier mosaics. Another 14 had no valid cells inside
+the boundary. The remaining 101 comprised 100 queued areas and MULDOE,
+which [needs source review](#interrupted-downloads-and-rust-batch-size).
+Checked area records covered 8,721 of 30,209 planned tile entries.
+Subtracting nine saved MULDOE receipts leaves 21,479 entries to plan for.
+A sheet used by two areas can require different neighbours, so this
+estimate counts entries rather than distinct filenames.
+
+The [header sample](../../scripts/lidar/speed/pavics/benchmark/points/sample_backlog.py)
+used seed 20261216. In queue order, split each unfinished area into
+`ceil(entries / 40)` consecutive groups of nearly equal size. Choose
+one file per group, request only bytes 0–374 and weight the LAS point
+count and compressed object size by the number of entries in that group.
+All 589 requests succeeded across 101 areas. The sample suggests
+**10.66 TB** and **1.75 trillion source points**. The 496 MB average
+is well below the 905 MB in the 96-tile comparison under the new limit.
+
+| Projection from the optimized runs | Time |
+| --- | ---: |
+| Same rate per tile, 96 in 3,392.643 seconds, or 101.9 per hour | 210.9 hours |
+| Same rate per compressed byte, 86.89 GB in the timed sample | 115.6 hours |
+| Same rate per point, 13.99 billion retained returns in the sample | 118.1 hours |
+
+These are cached-input scenarios. Raw header counts include points the
+reader may discard. For planning, assign 10% of processing time to fixed
+work per tile and scale 90% by point count, giving about 127 hours.
+This is a planning assumption based on earlier receipts. The
+[100-tile transfer control](#comparison-on-100-dense-tiles) suggests about
+39 hours of downloads, much of which can overlap computation.
+Allowing for incomplete overlap, retries, large mosaics and variation
+in shared-host load gave **roughly 6–8 days** of continuous operation
+from the previous restart. Long pauses and new source errors would extend the estimate.
+MULDOE may still need a corrected source. Recheck after several large
+areas using new receipts and elapsed wall time from this release only.
 
 ## Check progress or resume
 
@@ -30,7 +172,8 @@ cd /notebook_dir/writable-workspace/bcts-bc-chm-2026-12-15
 
 - `areas.csv` lists every operating area ID and its output location. `summary.json` counts
   finished areas and failures. `live.json` shows active areas, workers, transfers and resource limits.
-  Times in the logs are UTC.
+  Times in the logs are UTC. `account_cores` is a rolling estimate in cores. The host-wide
+  `cpu` percentage can be high even when the account is quiet.
 - A verified `complete` record requires a finite height inside the original boundary.
   `no_data` means the check finished with no usable cells inside. Count these separately.
   See `products/OA-####/run.json` for coverage and checksums and `chm.tif` for the canopy.
@@ -72,7 +215,7 @@ still uses the existing branch. The optimized source SHA-256 is
 `a01753d36275bfdab053fc26209ab14b8b5a90736f802726584be56d1a3b06f0`.
 The release manifest records the Linux executable hash separately.
 
-- Up to ten four-thread workers share the CPU pool. The controller reduces concurrency under
+- The first release used up to ten four-thread workers. The controller reduces concurrency under
   resource pressure and checks free scratch space. Two areas of up to 64 tiles each can run together.
   A larger area gets the compute pool to itself.
 - Six transfers are shared across the queue. The next area's downloads can overlap final assembly.
@@ -717,6 +860,200 @@ retry path. The trial did not measure authenticated requests.
 PAVICS activated `range-vieuiwy_` at 16:55:55 UTC on 16 December.
 The controller rechecked all 283 saved area records by 16:57:12 UTC,
 confirmed the 700 area boundaries and started MULDOE and Cochrane.
-The release uses the same ten four-thread groups, six shared downloads,
+That release used the same ten four-thread groups, six shared downloads,
 24-tile window, four-minute lead and up to two decodes during assembly.
 The verified temporary inputs from both comparisons were removed.
+
+## Dense Rust parsing and canopy trial
+
+The 16 December comparison uses five complete areas and 129 distinct
+LAZ files. Each has more than 100 million retained returns. The paired
+runs use the deployed `range-vieuiwy_` executable at commit `87221cc8`
+and one Linux candidate built offline with the same locked dependencies.
+The control rebuild reproduced the production executable byte for byte.
+Both binaries read two million points per batch. The first pair finished
+before PAVICS requested a lower CPU footprint. The interrupted run on
+Mow Creek was discarded and repeated from the verified input cache.
+Blocks 2–4 used two four-thread workers throughout. These 96 tiles
+supply a separate timing comparison under the new production limits.
+
+| Block | Areas | Tiles | First build |
+| ---: | --- | ---: | --- |
+| 1 | Gloucester Amendment | 33 | Control |
+| 2 | Mow Creek | 40 | Candidate |
+| 3 | Tranquille Lake | 24 | Control |
+| 4 | Fisher Creek and Mud Lake | 32 | Candidate |
+
+The queue finished its active area and saved a checkpoint before staging
+the 116.63 GB of inputs. These contained 18.50 billion retained returns
+in UTM zones 10 and 11. The two runs in each block share the same CPU
+assignments. Each uses local links to the same verified LAZ files. The
+timer includes source checks, Rust decoding and gridding, raster writing,
+mosaic assembly and readback. Download time and the extra comparison of
+intermediate file hashes are outside the timed interval.
+
+The parser and canopy stages run in separate Rust processes. For each
+tile, the comparison checks SHA-256 for the packed returns, neighbour
+border, bare earth and canopy float arrays and two-band GeoTIFF. It also
+compares signatures, counts, mosaic SHA-256 and readback statistics to
+the saved production results. The test retains temporary hard links so
+the uncompressed arrays can be checked even after the normal cleanup.
+No raw LiDAR or per-tile results go into Git.
+
+### Shared CPU limit
+
+PAVICS requested about ten cores for sustained work, allowing occasional
+short peaks. The controller restricts every existing thread to a common
+mask of at most ten logical CPUs before loading the queue. Children
+inherit that limit. The Rust trial used two groups of four CPUs.
+The current schedule assigns one CPU to each of ten Rust workers.
+Both areas, downloads, GDAL and mosaic work share the same mask. Neither prefetch nor mosaic overlap opens another Rust pool.
+
+Every two seconds the controller samples process CPU times for its own
+user ID, starting with a ten-second warm-up and keeping the last minute.
+The current controller includes CPU time charged to reaped children.
+At 9.8 cores it reduces admission to at most nine workers. At ten
+it holds new starts and lets running tiles finish. Existing host load, memory and disk checks
+can reduce concurrency further. Short-lived processes between samples
+can be missed, and the affinity limit only covers this job. The
+controller cannot enforce a quota on unrelated notebooks.
+
+### Centimetre projection filter
+
+`PGMAPS_GUARDED_CM=1` applies only to early 1 cm packing with UTM
+caching, the Krüger series, no shift and no diagnostic lattice. For
+dense inputs it builds a 4 m grid of exact projection samples. A
+bilinear estimate is accepted only when **both** axes are more than
+0.5 mm from a rounding boundary. Other returns go through the original
+projection. Points outside the header bounds always use that fallback.
+The stored coordinates still pass through the same centimetre rounding.
+The table is limited to zones 7–11, eastings 100–900 km, northings
+5,300–6,800 km and spans of at most 3 km on each axis.
+
+The guard uses the linear interpolation error bound twice. For each
+output coordinate and grid spacing `s`, the error is bounded by
+`s² (max |f_xx| + max |f_yy|) / 8`. The following conservative bounds
+come from the series and ellipsoid constants in `rs_tile/src/main.rs`.
+
+- Divide the source axes by `0.9996 × big_a`, over 6.36 million metres.
+  Including the grid padding, the absolute corrected arguments are
+  below 1.08 and 0.066. Summing the six absolute coefficient terms
+  after differentiation bounds their first and second derivatives
+  along either normalized axis by 1.02 and 0.02.
+- The argument to arcsine stays below 0.883 in magnitude. Combining
+  the chain rule with the six latitude correction terms gives bounds
+  of 2.6 and 21 for the first and second latitude derivatives. The
+  two-vector used by atan2 has length above 0.47, giving longitude
+  bounds of 3.2 and 17.
+- For latitude below 1.09 radians the Albers square root exceeds 0.46.
+  Radius in units of the ellipsoid major axis and its first two
+  derivatives with respect to latitude are bounded by 2, 2.5 and 16.
+  The product rule for the final sine and cosine coordinates gives
+  a bound below 300 in normalized units. Multiplying by
+  `6378137 / (6.36e6)²` leaves each pure second derivative below
+  `0.0001 / m`. At 4 m the interpolation allowance is therefore
+  0.4 mm, with a further 0.1 mm margin for numerical error.
+
+### Canopy maximum
+
+`PGMAPS_CANOPY_BOUNDS=1` keeps the original triangulation and bare
+earth. For each 1 m cell it records the minimum vertex elevation over
+all triangles whose bounding boxes touch that cell. A linear terrain
+height inside a triangle cannot be below its lowest vertex. Including
+extra triangles can only weaken this bound. The implementation subtracts
+another 10 cm from that minimum and disables pruning for cells touching
+nearly degenerate faces. It tries the highest absolute return in each
+cell first. The next return bypasses interpolation only if its height
+upper bound cannot improve an existing valid result. A missing first
+height or a return above 80 m still allows a runner-up.
+
+An initial synthetic test detected a wrong row for points exactly on
+a metre boundary. The corrected path uses the existing row-above rule
+for both the triangle bounds and the returns. Column boundaries still
+go to the right. If opposite orientations of an edge would give
+different rounded heights, it restores the original lookup hint and
+recomputes the chunk in input order. Metrics, edge output, finite CHM
+edge thresholds, late rounding, nonstandard precision and sparse or
+degenerate chunks use the original traversal.
+
+The Linux and local Rust suites each passed eight tests. The local
+comparison matched 144 synthetic cases, including point formats 3 and 6,
+millimetre and centimetre scales, withheld points, overlap, direct
+reloads, edge outputs, alternate rounding and height thresholds.
+
+### Timing criteria
+
+Each switch needs lower summed stage times, improvements on at least
+three of four blocks and wins on a majority of the 129 tiles. This
+applies to parsing and total read time for the parser, and height,
+terrain and total product time for the canopy calculation. The complete
+build must also improve elapsed time to the last tile and through final
+readback in total and on at least three blocks. If only one switch
+qualifies it runs across all 129 inputs on its own before activation.
+The lower-budget pairs must independently improve the same metrics,
+including two of the three blocks and a majority of their 96 tiles for
+each stage. The interrupted timing cannot enter either comparison.
+
+### Results under the new CPU limit
+
+Both switches passed. The two builds produced identical SHA-256 hashes
+for all 129 sets of packed returns, borders, bare-earth and canopy float
+arrays, two-band GeoTIFFs, and five area mosaics. The files contained
+100.2 to 243.2 million retained returns each. See the
+[aggregate run records](../../scripts/lidar/speed/pavics/benchmark/points/points-results.json).
+Each row below compares the same inputs and worker placement for both
+builds. The sum excludes the initial higher-concurrency block.
+
+| Run | Tiles | Previous build (s) | Both changes (s) | Time saved |
+| --- | ---: | ---: | ---: | ---: |
+| Mow Creek | 40 | 1,731.600 | 1,525.189 | 11.9% |
+| Tranquille Lake | 24 | 1,030.852 | 887.096 | 13.9% |
+| Fisher Creek and Mud Lake | 32 | 1,172.669 | 980.358 | 16.4% |
+| Two-worker total through readback | 96 | 3,935.121 | 3,392.643 | 13.8% |
+
+This gives 101.9 dense tiles per hour, up from 87.8, or 16.0% higher
+throughput excluding network time. The rolling account estimate averaged
+5.6–5.8 cores across the three optimized runs and peaked at 6.72. A
+separate one-minute process-tree sample during Mow Creek averaged 6.49
+cores, with a highest five-second interval of 7.52. Both areas shared
+the two workers in the last block. The earlier Gloucester Amendment
+pair took 528.461 and 383.261 seconds. It had different host throttling
+and used the old concurrency setting.
+
+| Stage across the 96 tiles | Previous (s) | Optimized (s) | Time saved | Faster tiles |
+| --- | ---: | ---: | ---: | ---: |
+| Parsing | 1,745.74 | 913.51 | 47.7% | 96 |
+| Total read | 4,109.17 | 3,332.91 | 18.9% | 95 |
+| Canopy height CPU time | 7,478.66 | 5,637.15 | 24.6% | 87 |
+| Terrain and heights | 2,414.10 | 1,977.51 | 18.1% | 83 |
+| Total product | 3,468.90 | 3,103.04 | 10.5% | 76 |
+
+The stage totals overlap across workers. Decompression, triangulation
+and bucketing individually took 2.0%, 4.3% and 6.0% longer. The faster
+parsing and height calculation more than covered these increases.
+The [forecast](#remaining-work-at-the-16-december-checkpoint) uses the
+elapsed totals from this comparison and the
+[remaining area sample](../../scripts/lidar/speed/pavics/benchmark/points/backlog.json).
+
+### Production restart with both Rust improvements
+
+At 20:58:53 UTC on 16 December, PAVICS activated `points-ItPbah3t` and
+started one controller. It rechecked 284 completed area records,
+8,721 tile entries and all 700 boundaries, then started Kaslo and
+retried MULDOE with nine saved receipts. The release verified and
+removed the 116.63 GB test cache before starting production. The two
+Rust settings are opt-in in the shared crate. The PAVICS launcher sets
+`PGMAPS_GUARDED_CM=1` and `PGMAPS_CANOPY_BOUNDS=1`. Other consumers
+keep the original defaults.
+
+The terminal report and the private `BCTS-CHM.ipynb` show the mapped
+area count, rolling account CPU estimate, job ceiling and host-wide
+utilization separately. A retry can move an area from failed to active
+before its source is checked again. Count it only after final readback.
+
+A 60-second production sample starting at 21:01:13 UTC averaged
+**6.86 CPU cores** for the controller and its descendants. The highest
+five-second interval was 7.51. Both Rust workers were present at all
+13 observations, each restricted to four CPUs inside the controller's
+ten-CPU mask. Other visible processes under the same user ID averaged
+about 0.04 cores. The sample describes this interval only.

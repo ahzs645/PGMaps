@@ -11,14 +11,15 @@ import {
   sceneForEngine,
   ACCEPTS_CAPTURE_BEARINGS,
   treeComponents,
-} from './sceneComponents'
-import { buildScenePackage, parseScenePackage, type ScenePackageInput } from './scenePackage'
+} from '@/lib/engines/sceneComponents'
+import { parseScenePackage } from '@/lib/engines/scenePackage'
+import { buildScenePackage, type ScenePackageInput } from './scenePackage'
 import { finalStandSteps, type FinalStandInput } from './finalStand'
 import { metersPerDegree } from './visibility'
 import { buildStandFromImport } from './stand/standTrees'
 import { applyPrescription, DEFAULT_PRESCRIPTION } from './stand/prescription'
 import { prescribedCells } from './stand/prescribedCells'
-import { packScene, unpackScene } from './scenePosting'
+import { packScene, unpackScene } from '@/lib/engines/scenePosting'
 
 const eye = { lng: -122.8, lat: 53.9 },
   metres = metersPerDegree(eye.lat)

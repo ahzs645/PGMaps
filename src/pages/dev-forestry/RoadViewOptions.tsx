@@ -10,16 +10,13 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { cn } from '@/lib/utils'
+import { ENGINE_CLOUDS, ENGINE_VISIBILITY, ENGINE_WEATHER, localDate } from '@/lib/engines/environment'
 
 import {
-  ENGINE_CLOUDS,
   ENGINE_LOOKS,
-  ENGINE_VISIBILITY,
   ENGINE_WIND,
-  ENGINE_WEATHER,
   SITE_TIME_ZONES,
   TREE_LAB_EXPOSURE,
-  localDate,
   ROAD_RENDERERS,
   roadRendererUnavailable,
   roadRendererUrl,

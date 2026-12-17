@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import { SkiForest } from './SkiForest'
 import { reliefPlace, WINTER } from './winterStyle'
-
-/** Heights are drawn this many times their size, so a slope still reads as one on a phone. */
-export const EXAGGERATION = 1.5
 
 const TILES = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
 const CREDIT = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>'
@@ -109,8 +107,30 @@ function Contours({ beforeId }: { beforeId: string | undefined }) {
   return null
 }
 
-/** The hill's shape: soft blue shading and contours on the winter map, raised into 3D when `terrain` is on. */
-export function SkiRelief({ terrain, contours }: { terrain: boolean; contours: boolean }) {
+/**
+ * The hill's ground: snow and woods, blue shading and contours, raised into 3D when `terrain` is on.
+ * Under imagery only the shading is left.
+ */
+export function SkiRelief({
+  terrain,
+  exaggeration,
+  shading,
+  winter,
+  coverUrl,
+  treesUrl,
+  treesBeforeId,
+}: {
+  terrain: boolean
+  /** Times the heights are drawn. */
+  exaggeration: number
+  /** How hard the slopes are shaded, 0 to 1. */
+  shading: number
+  /** The winter map, not imagery. */
+  winter: boolean
+  coverUrl: string
+  treesUrl: string
+  treesBeforeId: string
+}) {
   const { map, isLoaded } = useMap()
   const [beforeId, setBeforeId] = useState<string>()
   const [placed, setPlaced] = useState(false)
@@ -132,14 +152,21 @@ export function SkiRelief({ terrain, contours }: { terrain: boolean; contours: b
         id="ski"
         dem={DEM}
         terrain={terrain}
-        exaggeration={EXAGGERATION}
-        hillshadeIntensity={0.36}
+        exaggeration={exaggeration}
+        hillshadeIntensity={shading}
         hillshadeShadowColor={WINTER.shadow}
         hillshadeHighlightColor={WINTER.highlight}
         beforeId={beforeId}
         sky={SKY}
       />
-      {contours && <Contours beforeId={beforeId} />}
+      {winter && <Contours beforeId={beforeId} />}
+      <SkiForest
+        coverUrl={coverUrl}
+        treesUrl={treesUrl}
+        beforeId="ski-hillshade"
+        treesBeforeId={treesBeforeId}
+        visible={winter}
+      />
     </>
   )
 }

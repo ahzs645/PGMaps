@@ -57,13 +57,16 @@ describe('uphillView', () => {
     expect(uphillView([...RUN].reverse())).toEqual(down)
   })
 
-  it('tilts 2.5 degrees for each degree of slope and no more than 60', () => {
-    const gentle: GroundPoint[] = [
+  it('tilts 2.5 degrees for each degree of slope, no more than 60 and no less than 48 on a real slope', () => {
+    const climbing = (rise: number): GroundPoint[] => [
       [-122.8, 54, 800],
-      [-122.8, 54.001, 810],
+      [-122.8, 54.001, 800 + rise],
     ]
-    expect(uphillView(gentle).pitch).toBeCloseTo(((Math.atan(10 / 111.2) * 180) / Math.PI) * 2.5, 1)
-    expect(uphillView([gentle[0], [-122.8, 54.001, 1000]]).pitch).toBe(60)
+    expect(uphillView(climbing(45)).pitch).toBeCloseTo(((Math.atan(45 / 111.2) * 180) / Math.PI) * 2.5, 1)
+    expect(uphillView(climbing(200)).pitch).toBe(60)
+    expect(uphillView(climbing(10)).pitch).toBe(48)
+    // Nearly level ground is seen from nearly above, so there is no jump between the two.
+    expect(uphillView(climbing(0.2)).pitch).toBeLessThan(3)
   })
 
   it('leaves the direction alone on level ground', () => {

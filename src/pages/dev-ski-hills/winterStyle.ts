@@ -1,29 +1,33 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 
 /**
- * The app's light street map seen in winter: snow-white ground, forest in pale blue, blue water and
- * quiet grey roads, so the runs carry the only strong colour. Trails and paths are taken out: a
- * basemap's own ski and bike lines would lie beside the hill's and read as more runs.
+ * The app's light street map seen in winter, in the colours of the drawn trail map in
+ * `vendor/hart-ski-hill`: snow with blue shade, grey-green woods, cool grey roads and warm houses,
+ * so the runs carry the only strong colour. Every hill has these same colours. Trails and paths are
+ * taken out: a basemap's own ski and bike lines would lie beside the hill's and read as more runs.
  *
  * It recolours whichever layers the style has by type and source layer, so a layer CARTO renames
  * keeps its own colour and nothing else breaks.
  */
 export const WINTER = {
-  snow: '#ffffff',
-  forest: 'rgba(183, 212, 232, 0.62)',
-  scrub: 'rgba(214, 231, 241, 0.6)',
-  open: 'rgba(240, 247, 251, 0.7)',
-  ice: 'rgba(219, 232, 240, 0.8)',
+  snow: '#f1f5fb',
+  groomed: '#ffffff',
+  groomedEdge: '#a9bbd8',
+  forest: '#b4c8c3',
+  scrub: '#dae3e6',
+  open: '#f1f5fb',
+  ice: '#e3ecf6',
   water: '#a9cfe3',
   waterText: '#4b7f99',
-  road: '#ffffff',
-  roadCase: '#d3d9de',
-  building: '#d9dee3',
+  road: '#d3dae5',
+  roadCase: '#a7b3c6',
+  building: '#ded6d1',
+  buildingEdge: '#a79f9f',
   place: '#56677a',
-  shadow: 'rgba(52, 84, 112, 0.55)',
-  steep: 'rgba(52, 84, 112, 0.2)',
+  shadow: 'rgba(96, 124, 176, 0.75)',
+  steep: 'rgba(110, 138, 186, 0.12)',
   highlight: '#ffffff',
-  contour: '#6d8597',
+  contour: '#4a6ca0',
 } as const
 
 const FOREST = ['wood', 'forest', 'nature_reserve', 'national_park', 'park', 'protected_area']
@@ -68,7 +72,12 @@ export function winterStyle(base: StyleSpecification): StyleSpecification {
     if (layer.type === 'line' && part === 'water')
       return [{ ...layer, paint: { ...layer.paint, 'line-color': WINTER.water } }]
     if (layer.type === 'fill' && part === 'buildings')
-      return [{ ...layer, paint: { ...layer.paint, 'fill-color': WINTER.building } }]
+      return [
+        {
+          ...layer,
+          paint: { ...layer.paint, 'fill-color': WINTER.building, 'fill-outline-color': WINTER.buildingEdge },
+        },
+      ]
     if (layer.type === 'line' && part === 'roads' && /_case/.test(layer.id))
       return [{ ...layer, paint: { ...layer.paint, 'line-color': WINTER.roadCase } }]
     if (layer.type === 'line' && part === 'roads' && /_fill/.test(layer.id))

@@ -2,17 +2,20 @@ import { useEffect, useState } from 'react'
 import type { SkiItem } from './skiHill'
 import type { WinterHill } from './winterHill'
 
-/** Reads the hill behind the trail map and the ride, with the code that draws them, once one is asked for. */
-export function useWinterHill(items: readonly SkiItem[], wanted: boolean) {
+/**
+ * Reads the hill behind the route planner and the ride from its ride package, with the code that draws them, once one
+ * is asked for. Null `ridePackage`: the hill has none.
+ */
+export function useWinterHill(items: readonly SkiItem[], ridePackage: string | null, wanted: boolean) {
   const [winter, setWinter] = useState<WinterHill | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!wanted || winter) return
+    if (!wanted || winter || !ridePackage) return
     let gone = false
     import('./winterHill')
-      .then(({ loadWinterHill }) => loadWinterHill(items))
+      .then(({ loadWinterHill }) => loadWinterHill(items, ridePackage))
       .then(
         (loaded) => !gone && setWinter(loaded),
         (reason: unknown) => !gone && setError(reason instanceof Error ? reason.message : String(reason)),
@@ -20,7 +23,7 @@ export function useWinterHill(items: readonly SkiItem[], wanted: boolean) {
     return () => {
       gone = true
     }
-  }, [wanted, winter, items, attempt])
+  }, [wanted, winter, items, ridePackage, attempt])
 
   return {
     winter,

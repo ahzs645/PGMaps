@@ -24,7 +24,7 @@ import {
 } from './engineCapture'
 import type { ClassPassLayer } from './figureClassPass'
 import { PACKAGE_SPECIES_IDS } from './forest'
-import { SCENE_TREE_FIELDS } from './scenePackage'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/scenePackage'
 import { metersPerDegree } from './visibility'
 
 const origin = { lng: -122.86, lat: 50.86, elevationMeters: 860 }
