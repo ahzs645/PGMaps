@@ -8,21 +8,22 @@ test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 15
 test.setTimeout(120_000)
 const streamGeometry = createDemoProject().context.find((f) => f.kind === 'stream')!.geometry
 const onStream = streamGeometry.coordinates[1] as number[]
-const fixtures = {
-  '15': [
-    {
-      type: 'Feature',
-      geometry: { type: 'Point', coordinates: onStream },
-      properties: {
-        OBJECTID: 9,
-        STREAM_CROSSING_ID: 19,
-        ASSESSMENT_DATE: 1285286400000,
-        LOCATION_CONFIDENCE_IND: 'Y',
-        DOWNSTREAM_CHANNEL_WIDTH: 0.8,
-        FISH_OBSERVED_IND: 'N',
-      },
+/** PSCIS assessments, served by DataBC's WFS view (`loadPscis`). */
+const pscisFixture = [
+  {
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: onStream },
+    properties: {
+      OBJECTID: 9,
+      STREAM_CROSSING_ID: 19,
+      ASSESSMENT_DATE: '2010-09-24Z',
+      LOCATION_CONFIDENCE_IND: 'Y',
+      DOWNSTREAM_CHANNEL_WIDTH: 0.8,
+      FISH_OBSERVED_IND: 'N',
     },
-  ],
+  },
+]
+const fixtures = {
   '0': [
     {
       type: 'Feature',
@@ -105,6 +106,13 @@ async function open(page: Page, failFish = false) {
       json: url.searchParams.has('returnIdsOnly')
         ? { objectIdFieldName: 'OBJECTID', objectIds: records.map((f) => f.properties.OBJECTID) }
         : { type: 'FeatureCollection', features: records },
+    })
+  })
+  await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs**', (route) => {
+    const body = new URLSearchParams(route.request().postData() ?? '')
+    if (!body.get('typeNames')?.endsWith('PSCIS_ASSESSMENT_SVW')) return route.fallback()
+    return route.fulfill({
+      json: { type: 'FeatureCollection', features: body.get('startIndex') === '0' ? pscisFixture : [] },
     })
   })
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
@@ -335,7 +343,9 @@ async function routeCrossingContext(page: Page) {
       asked.push('mot')
       return route.fulfill({ status: 503, body: 'down' })
     }
-    if (!layer.endsWith('PSCIS_ASSESSMENT_SVW')) return route.fallback()
+    // The stream loader's PSCIS read (`open`) asks for widths; the crossing read for crossing types.
+    if (!layer.endsWith('PSCIS_ASSESSMENT_SVW') || !body.get('propertyName')?.includes('CURRENT_CROSSING_TYPE_CODE'))
+      return route.fallback()
     asked.push('pscis')
     // The box's middle: the crossing the read was asked at.
     const [w, s, e, n] = body

@@ -4,7 +4,8 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
 import { FIELD_WIDTH_NEAR_M, fieldWidthsNear, fieldWidthText } from './fieldWidths'
-import { BC_STREAM_SOURCES, type ProvincialFieldWidth } from './provincialStreamData'
+import { fieldWidthRecordUrl } from './bcStreamData'
+import type { ProvincialFieldWidth } from './provincialStreamData'
 import type { ContextFeature, Coordinate } from './types'
 
 /** Records listed per stream, nearest first. */
@@ -79,19 +80,11 @@ export function FieldWidthsPanel({
                         {inUse ? 'In use as channel width' : `Use ${n.width.widthM} m as channel width`}
                       </Button>
                     )}
-                    <a
-                      className="underline"
-                      href={`${BC_STREAM_SOURCES[n.width.dataset].serviceUrl}/query?${new URLSearchParams({
-                        f: 'pjson',
-                        objectIds: n.width.id,
-                        outFields: BC_STREAM_SOURCES[n.width.dataset].fields,
-                        returnGeometry: 'false',
-                      })}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Source record
-                    </a>
+                    {fieldWidthRecordUrl(n.width) && (
+                      <a className="underline" href={fieldWidthRecordUrl(n.width)!} target="_blank" rel="noreferrer">
+                        Source record
+                      </a>
+                    )}
                   </div>
                 </li>
               )

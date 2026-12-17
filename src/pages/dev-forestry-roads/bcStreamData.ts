@@ -1,4 +1,5 @@
 import { readBoundedText } from '@/lib/boundedText'
+import { DATABC_WFS, wfsRead } from '@/lib/forestry/wfsReads'
 import {
   BC_STREAM_SOURCES,
   MAX_PROVINCIAL_STREAM_FEATURES,
@@ -6,6 +7,7 @@ import {
   parseProvincialStreamData,
   parseProvincialStreamSource,
   parseStreamQueryBounds,
+  type ArcgisDataset,
   type FieldWidthDataset,
   type ProvincialDataset,
   type ProvincialFieldWidth,
@@ -20,7 +22,7 @@ export const STREAM_QUERY_TIMEOUT_MS = 30_000
 const datasets: ProvincialDataset[] = ['streams', 'fish', 'watersheds', 'pscis', 'fdis']
 type SourceFeature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>
 
-export function buildProvincialQuery(dataset: ProvincialDataset, bounds: StreamQueryBounds, ids?: string[]): string {
+export function buildProvincialQuery(dataset: ArcgisDataset, bounds: StreamQueryBounds, ids?: string[]): string {
   parseStreamQueryBounds(bounds)
   const params = new URLSearchParams({ f: ids ? 'geojson' : 'json', where: '1=1' })
   if (ids) {
@@ -57,7 +59,7 @@ function responseObject(raw: unknown): Record<string, unknown> {
     throw Error('The provincial service truncated this query. No partial evidence was loaded; use a smaller extent.')
   return r
 }
-function sourceIds(raw: unknown, dataset: ProvincialDataset): string[] {
+function sourceIds(raw: unknown, dataset: ArcgisDataset): string[] {
   const r = responseObject(raw)
   // ArcGIS uses null for a successful empty ID inventory (observed on fish and watershed queries).
   if (r.objectIds === null && r.objectIdFieldName === 'OBJECTID') return []
@@ -101,8 +103,8 @@ async function readJson(url: string, signal: AbortSignal, fetcher: typeof fetch,
   }
 }
 
-async function loadDataset(
-  dataset: ProvincialDataset,
+async function loadArcgisDataset(
+  dataset: ArcgisDataset,
   bounds: StreamQueryBounds,
   signal: AbortSignal,
   fetcher: typeof fetch,
@@ -123,13 +125,74 @@ async function loadDataset(
   return result
 }
 
+/**
+ * PSCIS from DataBC's WFS view in one query sorted by OBJECTID: every record in the box, or an error
+ * when there are more than the limit (asked for one more to tell). No partial evidence is returned.
+ */
+async function loadPscis(bounds: StreamQueryBounds, signal: AbortSignal, fetcher: typeof fetch) {
+  const source = BC_STREAM_SOURCES.pscis
+  const [w, s, e, n] = bounds
+  const { features, truncated } = await wfsRead({
+    fetch: fetcher,
+    signal,
+    layer: source.wfsLayer,
+    filter: `BBOX(GEOMETRY,${w},${s},${e},${n},'EPSG:4326')`,
+    propertyName: `${source.fields},GEOMETRY`,
+    sortBy: 'OBJECTID',
+    cap: source.limit + 1,
+  })
+  if (truncated || features.length > source.limit)
+    throw Error(`Too many ${source.name} records. Use a shorter active road; no partial data was loaded.`)
+  const result = features.map((f): SourceFeature => {
+    if (!f || !f.geometry || !f.properties) throw Error('A provincial feature is malformed.')
+    return { type: 'Feature', geometry: f.geometry, properties: f.properties }
+  })
+  const ids = result.map((f) => recordId(f.properties.OBJECTID))
+  if (new Set(ids).size !== ids.length) throw Error('The provincial ID inventory contains duplicate records.')
+  return result
+}
+
+function loadDataset(
+  dataset: ProvincialDataset,
+  bounds: StreamQueryBounds,
+  signal: AbortSignal,
+  fetcher: typeof fetch,
+) {
+  return dataset === 'pscis' ? loadPscis(bounds, signal, fetcher) : loadArcgisDataset(dataset, bounds, signal, fetcher)
+}
+
+/** A field width's source record: PSCIS by its crossing ID on the WFS view, FDIS by OBJECTID on ArcGIS. */
+export function fieldWidthRecordUrl(width: Pick<ProvincialFieldWidth, 'dataset' | 'id' | 'recordId'>): string | null {
+  if (width.dataset === 'pscis') {
+    if (!width.recordId) return null
+    const source = BC_STREAM_SOURCES.pscis
+    return `${DATABC_WFS}?${new URLSearchParams({
+      service: 'WFS',
+      version: '2.0.0',
+      request: 'GetFeature',
+      typeNames: source.wfsLayer,
+      outputFormat: 'json',
+      srsName: 'EPSG:4326',
+      propertyName: source.fields,
+      CQL_FILTER: `STREAM_CROSSING_ID=${recordId(width.recordId)}`,
+    })}`
+  }
+  return `${BC_STREAM_SOURCES.fdis.serviceUrl}/query?${new URLSearchParams({
+    f: 'pjson',
+    objectIds: width.id,
+    outFields: BC_STREAM_SOURCES.fdis.fields,
+    returnGeometry: 'false',
+  })}`
+}
+
 const sourceText = (value: unknown, max = 300): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null
 const sourceNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 const optionalId = (value: unknown) => (value == null ? null : recordId(value))
-/** ArcGIS dates come as epoch milliseconds (or text): the day, or null. */
+/** ArcGIS dates come as epoch milliseconds, WFS dates as text (`2006-08-21Z`): the day, or null. */
 function sourceDay(value: unknown): string | null {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?!\d)/.test(value)) return value.slice(0, 10)
   const date = typeof value === 'number' || typeof value === 'string' ? new Date(value) : null
   return date && Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null
 }
