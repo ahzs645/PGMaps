@@ -1,4 +1,4 @@
-import { indoors, type CampusMapData, type Destination } from './campusJourney'
+import { forestryNode, forestryStop, indoors, type CampusMapData, type Destination } from './campusJourney'
 import { sportRoom, sportStop } from './sportCentre'
 import type { Profile } from './campus'
 import proposal from './entrances.json'
@@ -15,6 +15,7 @@ type SavedTrip = {
 function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
   if (!id || id.length > 128) return
   if (id === sportRoom) return sportStop
+  if (id === forestryNode && network.walks.nodes[id]) return forestryStop(network)
   if (network.choices.includes(id)) return network.anchor(id)
   if (/^n\d+$/.test(id) && network.walks.nodes[id])
     return { id, node: id, name: 'Trail point ' + id, coordinate: network.point(id) }

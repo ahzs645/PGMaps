@@ -3,6 +3,7 @@ import { belowToolbar, cameraTop } from './mobileToolbar'
 import { useRead } from '@/lib/state/web/hooks'
 import { roofAtom } from './state/web'
 import { approach, sportStop, roofVertices } from './sportCentre'
+import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Focus, ScanLine } from 'lucide-react'
@@ -36,6 +37,7 @@ import {
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
 
+const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
 const sport = JSON.parse(rawSport) as GeoJSON.Feature<GeoJSON.Polygon>
 const mainRing = city.geometry.coordinates[0]
 const sportRing = sport.geometry.coordinates[0]
@@ -44,6 +46,11 @@ const outlines: typeof cityLines = {
   type: 'FeatureCollection',
   features: [
     ...cityLines.features,
+    {
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'MultiLineString', coordinates: forestry.geometry.coordinates },
+    },
     { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: sport.geometry.coordinates } },
   ],
 }
@@ -210,13 +217,22 @@ export default function CityMap({
         {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
         {campus && !outline && <SportRoof />}
         {campus && !place && !sportFocus && !outline && (
-          <MapMarker longitude={-122.81235} latitude={53.88898}>
-            <MarkerContent>
-              <Button size="xs" aria-label="Explore Building 14" onClick={() => onEnter('14')}>
-                14
-              </Button>
-            </MarkerContent>
-          </MapMarker>
+          <>
+            <MapMarker longitude={-122.815882} latitude={53.893286}>
+              <MarkerContent>
+                <Button size="xs" aria-label="Explore Building 11" onClick={() => onEnter('11')}>
+                  11
+                </Button>
+              </MarkerContent>
+            </MapMarker>
+            <MapMarker longitude={-122.81235} latitude={53.88898}>
+              <MarkerContent>
+                <Button size="xs" aria-label="Explore Building 14" onClick={() => onEnter('14')}>
+                  14
+                </Button>
+              </MarkerContent>
+            </MapMarker>
+          </>
         )}
         {campus && sportFocus && (
           <>

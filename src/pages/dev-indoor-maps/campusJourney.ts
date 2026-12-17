@@ -9,6 +9,17 @@ import type { Campus, Floor, Place, Profile, Trip, Visitor } from './campus'
 export type CampusMapData = Campus & { network: Walking }
 export type Destination = Place | Stop
 export const indoors = (item?: Destination): item is Place => !!item && 'key' in item
+// The first L16 vertex is near the lab footprint. It is not an entrance.
+export const forestryNode = 'n0295'
+export function forestryStop(network: Walking): Stop {
+  return {
+    id: forestryNode,
+    node: forestryNode,
+    name: 'Enhanced Forestry Laboratory · L16 path',
+    coordinate: network.point(forestryNode),
+  }
+}
+
 export function searchCampus(campus: CampusMapData, query: string): Destination[] {
   const { choices, anchor, nameOf } = campus.network
   const q = query.trim().toLowerCase()
@@ -21,6 +32,13 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
     )
     .map(anchor)
   if (q && sportLabels.some((label) => label.toLowerCase().includes(q))) matches.unshift(sportStop)
+  if (
+    q &&
+    ['11', 'Building 11', 'EFL', 'I.K. Barber Enhanced Forestry Laboratory'].some((label) =>
+      label.toLowerCase().includes(q),
+    )
+  )
+    matches.unshift(forestryStop(campus.network))
   return [...matches.slice(0, 4), ...campus.directory.search(query), ...matches.slice(4)]
 }
 
