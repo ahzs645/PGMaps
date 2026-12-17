@@ -396,7 +396,7 @@ export async function readCrossingContext(
         if (out.watershed) out.watershedMeasureM = MOUTH_MEASURE_M
       } catch (error) {
         signal?.throwIfAborted()
-        out.watershedError = message(error, 'The FWA watershed could not be read.')
+        out.watershedError = `fwapg cut no watershed at the crossing, and its read at the stream’s mouth failed: ${message(error, 'no answer')}`
       }
     }
     if (!out.watershed && !out.watershedError) out.watershedError = 'The FWA API found no watershed above this point.'

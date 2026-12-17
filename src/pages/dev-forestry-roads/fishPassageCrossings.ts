@@ -152,6 +152,16 @@ const BARRIER: Record<string, string> = {
   UNKNOWN: 'of unknown passability',
 }
 
+/** bcfishpass's `crossing_feature_type`: `DEMOGRAPHIC` roads are the road atlas's public ones. */
+const FEATURE_TYPE: Record<string, string> = {
+  'ROAD, DEMOGRAPHIC': 'public road',
+  'ROAD, RESOURCE/OTHER': 'resource road',
+  RAIL: 'railway',
+  TRAIL: 'trail',
+  DAM: 'dam',
+  WEIR: 'weir',
+}
+
 /** One sentence for the reviewer: what bcfishpass records at the matched crossing. */
 export function recordedCrossingText(c: RecordedCrossing & { distanceM: number }): string {
   const what =
@@ -159,7 +169,7 @@ export function recordedCrossingText(c: RecordedCrossing & { distanceM: number }
       ? `PSCIS crossing ${c.id}${c.pscisStatus ? ` (${c.pscisStatus.toLowerCase()})` : ''}`
       : c.source === 'CABD'
         ? `Dam ${c.id}`
-        : `Modelled ${(c.featureType ?? 'crossing').toLowerCase()} crossing ${c.id}`
+        : `Modelled ${c.featureType ? (FEATURE_TYPE[c.featureType] ?? c.featureType.toLowerCase()) + ' ' : ''}crossing ${c.id}`
   const structure =
     c.type === 'OBS'
       ? `open-bottom${c.subtype ? ` (${c.subtype.toLowerCase()})` : ''}`

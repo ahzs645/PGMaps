@@ -81,6 +81,22 @@ describe('reading the FWA API and structure records at a crossing', () => {
     expect(r).toMatchObject({ watershed: { areaHa: 120.17 }, watershedMeasureM: 1, watershedError: null })
   })
 
+  it('says so when fwapg cuts no watershed at the point and fails at the mouth', async () => {
+    const base = fetcher()
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (url.includes('fwa_watershedatmeasure'))
+        return url.includes('downstream_route_measure=1.0&')
+          ? new Response('Unable to read data', { status: 500 })
+          : new Response(JSON.stringify({ features: [] }))
+      return base.fetch(url, init)
+    }
+    const r = await readCrossingContext(request, fetch)
+    expect(r.watershed).toBeNull()
+    expect(r.watershedError).toBe(
+      'fwapg cut no watershed at the crossing, and its read at the stream’s mouth failed: The FWA watershed answered 500.',
+    )
+  })
+
   it('reads bcfishpass’s recorded crossing from the snapshot, once a session per file', async () => {
     const base = fetcher()
     let files = 0

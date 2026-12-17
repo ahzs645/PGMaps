@@ -9,7 +9,7 @@ describe('the crossings snapshot', () => {
     expect(c).toMatchObject({ id: '1009903811', type: 'OBS', openBecause: ['MANUAL FIX'], barrier: 'PASSABLE' })
     expect(c.distanceM).toBeLessThan(5)
     expect(recordedCrossingText(c)).toBe(
-      'Modelled road, resource/other crossing 1009903811, 3 m away: open-bottom, retyped by hand by bcfishpass’s maintainers; passable to fish.',
+      'Modelled resource road crossing 1009903811, 3 m away: open-bottom, retyped by hand by bcfishpass’s maintainers; passable to fish.',
     )
     // Another stream's crossing a few metres off is not this stream's.
     expect(nearestRecordedCrossing(g, 356002785, [-123.12625, 53.95182])).toBeNull()
