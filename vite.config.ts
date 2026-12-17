@@ -10,6 +10,65 @@ import { waterTempDevDataPlugin } from './scripts/water-temp-dev-data'
 import { sourceRevisions } from './scripts/source-revisions-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
 
+// The sibling visitor build owns its workers and their same-origin, checksum-verified drawings.
+// Never expose a checkout, its public directory, source models or arbitrary paths through Vite.
+function indoorVisitorPlugin(): Plugin {
+  return {
+    name: 'indoor-visitor',
+    apply: 'serve',
+    configureServer(server) {
+      const root = path.resolve(__dirname, process.env.OPENINDOORMAPS_DIR || '../openindoormaps', 'build/campus')
+      server.middlewares.use(`${server.config.base}__indoor`, (req, res) => {
+        const file = (req.url ?? '').split('?')[0]
+        // Optional private reference. Even a LAN-bound dev server cannot serve
+        // this packet. Do not add it to the visitor whitelist or the Vite build.
+        if (file === '/sport-plans.json') {
+          const address = server.httpServer?.address()
+          const local = (ip?: string) => ip === '127.0.0.1' || ip === '::1'
+          if (
+            req.method !== 'GET' ||
+            !address ||
+            typeof address === 'string' ||
+            !local(address.address) ||
+            !local(req.socket.remoteAddress) ||
+            !/^(?:127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(req.headers.host ?? '') ||
+            req.headers['sec-fetch-site'] !== 'same-origin' ||
+            req.headers.forwarded ||
+            req.headers['x-forwarded-for'] ||
+            req.headers['x-forwarded-host']
+          ) {
+            res.writeHead(404).end()
+            return
+          }
+          res.setHeader('Cache-Control', 'private, no-store')
+          res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+          res.setHeader('Content-Type', 'application/json')
+          const packet = fs.createReadStream(path.resolve(__dirname, '../UNBC-private/sport-plans.json'))
+          packet.on('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end()))
+          packet.on('open', () => packet.pipe(res))
+          return
+        }
+        if (
+          !/^\/(?:campus\.js|assets\/(?:(?:scene|route)\.worker-[\w-]+\.js|(?:campus|[1-4B])-[\w-]+\.bin))$/.test(file)
+        ) {
+          res.writeHead(404).end()
+          return
+        }
+        const stream = fs.createReadStream(path.join(root, file))
+        stream.on('error', () => {
+          if (res.headersSent) res.destroy()
+          else res.writeHead(404).end('Build the OpenIndoorMaps visitor with npm run build:campus.')
+        })
+        stream.on('open', () => {
+          res.setHeader('Content-Type', file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+          res.setHeader('Cache-Control', 'no-store')
+          stream.pipe(res)
+        })
+      })
+    },
+  }
+}
+
 // Local review only: restricted EDI caches never enter public/ or the build.
 function earlyLearningDevDataPlugin(): Plugin {
   const root = path.resolve(__dirname, 'vendor/bcdatamapper/datascrapers/bc/early-learning/cache/products')
@@ -103,6 +162,7 @@ export default defineConfig({
     aqmapApiPlugin(),
     networkDevDataPlugin(),
     earlyLearningDevDataPlugin(),
+    indoorVisitorPlugin(),
     remediationDevDataPlugin(),
     waterTempDevDataPlugin(),
     // The files the service worker keeps for offline use, and the shell's size budget

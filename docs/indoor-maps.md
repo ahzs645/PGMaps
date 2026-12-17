@@ -1,0 +1,442 @@
+# UNBC campus map in PGMaps
+
+Open **Dev Library → UNBC indoor map** at `/dev/indoor-maps` on a development
+server. This page and its asset handler are excluded from the production build.
+
+## Explore the campus guide
+
+Choose **Guide** and then **Directory** (`/dev/indoor-maps?view=guide`) or
+**Site plan** (`/dev/indoor-maps?view=site`). The directory shows nine main
+buildings, 33 numbered destinations and nine lettered lecture theatres. The
+site plan places the buildings in the context of roads, residences, parking
+and the bus loop. On phones, the overview turns to use the available height.
+Pinch to zoom, or select a marker to see its detail.
+
+Select a building, marker or printed list entry. The panel also searches by
+name or key. **Focus** enlarges the selected area. **Show all** restores the
+overview. Try **Bookstore** or **07-238**. **Open 3D** shows the matching
+room or building. **Directions** fills the destination and uses the normal
+visitor routing rules. The table lists the filtered entries.
+
+**Print / PDF** and **SVG** use the entire landscape sheet (14 × 8½ inches)
+with live text, regardless of the current zoom, selection and screen size.
+Open the panel on a phone to find those actions.
+
+### How the sheets are made
+
+The UNBC *Main Building Directory* (April 2026) and *Overhead Campus Map*
+(March 2026) supplied the schematic outlines, positions, captions and keys.
+The development page reads [guide.json](../src/pages/dev-indoor-maps/guide.json).
+GeoToolkit draws its paths, type, symbols and legend from those records.
+The diagrams preserve the design of the supplied sheets, including the
+Building 14 inset. Their page coordinates have no geographic scale. They
+are independent of the City fit, current floor plans and route graph.
+
+[guide.ts](../src/pages/dev-indoor-maps/guide.ts) links the nine theatre
+numbers plus the Bookstore, Senate and Cashiers to floor-specific
+OpenIndoorMaps records. The Bookstore marker opens the Bookstore, without
+assuming a separate Parking Office location. Building 14 opens its LiDAR exterior.
+Unmatched services remain available on the diagram. Entrance stars and lift symbols add no
+connections to the walking network.
+
+To regenerate from the two supplied files, use Python with PyMuPDF and run
+
+```sh
+python3 scripts/indoor-maps/import-guide.py unbccampusmapsmainbuildingdirectory.pdf unbccampusmapssitemapbuilding-overview.pdf
+npx vitest run src/pages/dev-indoor-maps/guide.test.ts
+```
+
+The importer checks both input hashes and the drawing order. When UNBC
+issues new sheets, review the drawing order, labels and room matches before
+adapting the importer. The campus artwork remains attributed to UNBC.
+Confirm redistribution rights before including it in a public release.
+
+## Northern Sport Centre
+
+Open `/dev/indoor-maps?view=sport`, select **14** on the map, or open
+Building 14 from either guide sheet. In the room search, **NSC** and
+**14-200** open the same review. On a phone, expand the bottom sheet.
+**From Bookstore** calculates a walking preview to the proposed exterior
+door. **Directions** lets you choose a different start. The stop works in
+either direction. Exclude it from the building panel during field review.
+
+With the default fit the route from 07-240 is 476.3 m across 14 instructions.
+It uses a lift, the proposed 06-201 exit and the bus loop path. The assumed
+trail links J16, J15 and J19 are part of the outdoor distance. The last
+9.6 m from L02 under the canopy are an estimate. Confirm that the bus loop
+path meets the exit at the intended floor before relying on this walk.
+
+### Evidence for the exterior
+
+The two files in the supplied UNBC Floorplan folder are a site drawing and
+a multi-layout building drawing. Buildings 03 through 10 already have
+visitor scenes. Building 14 is the ninth building in the main guide. The
+drawings also cover 02 Physical Plant, 11 Enhanced Forestry Laboratory,
+12 Maintenance and 19 Bioenergy. Those four have no visitor scene or
+verified door connection in this integration.
+
+The footprint of the distinctive wing and main roof in the site drawing
+matches unnamed City of Prince George Building Outlines feature 187677,
+beside the main campus footprint 187676. The six-corner rigid fit between
+the main floor and the City polygon has 0.26 m RMS residual. Leaving one
+corner out at a time gives up to 0.70 m discrepancy. Those numbers measure
+agreement of the drawings. The actual position of the door is unknown.
+
+The L02 trace ends at n0009. The provisional turn follows the orientation
+of the outer and inner swing pairs by vestibule 14-200. It stays separate
+from both the original walking graph and the indoor worker. The July 2024
+Northern Sport Centre brochure, pp. 1–2, supports the covered entrance,
+lower field house and gym, main-level squash courts, and upper 280 m
+track. The open space over the courts must stay open. An accessible
+facility designation gives no door-specific clearance, grade or opening hours.
+
+For the surface model run [prepare-sport.py](../scripts/indoor-maps/prepare-sport.py)
+in a separate staging folder containing these pinned inputs.
+
+- [LidarBC DSM](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dsm/bc_093g086_4_4_4_xli1m_utm10_20240713_20240713_dsm.tif)
+  saved as `raw.tif`. Tile 093G086 4.4.4, 13 July 2024, 1 m cells.
+- [PGMaps bare-earth DTM](https://pgmaps.ahmadjalil.com/data/lidar-analysis/bc-093g086/dtm-1m.tif)
+  saved as `dtm-1m.tif`. The analysis crop has its own grid origin.
+
+Use EPSG 3157 for the horizontal fit. Terrain heights use CGVD2013.
+The script clips a median-filtered surface to the City polygon, samples a
+2 m grid and its outline and subtracts the City ground reference of 766.83 m.
+The rendering approximates the roof and exterior walls. The survey export
+keeps modelled terrain separate from all measured elevations. Interpolation
+under roofs and the resolution of the raster preclude deriving sill heights,
+grades or a step-free classification. Contains information licensed under
+the Open Government Licence – British Columbia and the Open Government
+Licence – City of Prince George.
+
+### Local drawing review
+
+**Review floor plans** opens the lower, main and upper drawings. Select a
+room on the current floor to enlarge it. These 47, 55 and 13 distinct
+room labels are for visual checks only. The source importer reported DWG
+warnings. Compare the originals before using any measurements. Check the
+door, lobby, accessible lift landings and stair connections independently
+before creating a routable interior.
+
+For an authorized local copy, use Reviter's flattened millimetre entities
+within layouts 50, 51 and 52 of the supplied floor drawing as `plan50.json`,
+`plan51.json` and `plan52.json`. Run
+[prepare-local-plans.py](../scripts/indoor-maps/prepare-local-plans.py)
+from that private working directory. The output lives in
+`../UNBC-private/sport-plans.json` beside PGMaps. Keep it outside version
+control, public data, deployment artifacts and the OpenIndoorMaps build.
+The optional endpoint checks the bound and remote addresses, host and
+same-origin browser request and disables caching. It will be unavailable
+on a LAN-bound development server. The exterior and directions still work.
+
+## Walk between rooms and outdoor stops
+
+Open **Directions** and choose a starting point and destination. Both fields
+search rooms, the bus shelter and the 35 path anchors. Select a path on
+**Map** to use a specific point. Choose **Walking** and turn on **Route via
+outdoors** to leave one building and enter another. Two rooms default to an
+indoor route. A trail stop always includes the outdoor network.
+
+- **Try Bus shelter → Bookstore** starts at the shelter and enters near
+  06-201. The default placement gives an estimated 108.2 m trip.
+- **Try Bookstore → 10-1060 via outdoors** shows both transfers. The default
+  placement gives about 594 m including 324 m on the outdoor network.
+- **Follow steps** moves between the 3D indoor view and the street or
+  satellite map as you advance. Select a numbered entrance label to see
+  its indoor approach. **Overview** returns to the entire trip.
+
+Purple lines follow the indoor route worker's solved hallway geometry,
+projected onto the map across all floors. Blue lines follow the walking graph.
+Orange dashes mark estimated entrances and assumed trail links. The total
+includes both kinds of links. The listed trail distance includes the graph's
+assumed links. The estimated entrance distance is listed separately.
+
+### Reopen a route at an instruction
+
+With a route open, copy the address bar. PGMaps records visitor keys or
+trail references, the selected profile, outdoor preference, exclusions
+and the current one-based instruction. The page recalculates the route
+after reload and returns to the overview if the step is out of range.
+A different local placement can change the calculated instructions.
+Use the following local examples for review.
+
+- `/dev/indoor-maps?from=07-240&to=14-200&instruction=14`
+- `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=6`
+- `/dev/indoor-maps?from=08-155&to=10-1060&instruction=2`
+
+The selected outdoor line is emphasized. Estimated links stay dashed.
+For a trip wholly inside, **Follow steps** advances through the same
+GeoToolkit scene without adding outdoor warnings.
+
+### Provisional entrance matches
+
+Choose **Review entrances** under **Campus location**. Select a row to
+zoom to its dashed gap. The indoor button opens that stop on its floor.
+Exclude an entrance to keep it out of subsequent trips. Active route links
+retain exclusions on reload.
+**Back to campus** keeps the endpoints so you can calculate a new route.
+The GeoJSON checklist contains all four estimates for the current fit.
+Blank measurement fields are intentional.
+
+| Indoor stop | Floor | Trail point | Gap | Trail point relative to City outline |
+| --- | --- | --- | --- | --- |
+| 06-201 | 2 | L11, partway along e0236 | 11.4 m | On the south outline by construction |
+| 07-211 | 1 | L18, n0313 | 1.8 m | 2.6 m inside |
+| 04-238 | 2 | L16, n0304 | 6.0 m | About 0.1 m outside |
+| 10-1314 | 1 | L04, n0079 | 10.9 m | 4.4 m outside |
+
+The estimates use the default fit to City building 187676. At 07-211 both
+estimated endpoints fall inside the polygon. The model has an area stop
+here. The other three stops have adjoining indoor door edges. None of
+these observations establishes a public exit. The site diagram is schematic.
+The trace elevations are all zero. The model height at 10-1314 is 1 m above
+its local zero on level 1.25, displayed on Floor 1. Do not add model heights
+to the City's building-wide ground elevation.
+
+At each location, survey the actual exterior threshold and the path on
+the same elevation datum. Record the approach, clear width, sill, steps,
+grade, curb cuts, automatic opener, posted hours and public access in both
+directions. Include the date and any obstructions. A physical route review
+and a separate data update are needed before enabling accessible trips.
+
+These are candidates for field review. The distances come from the fitted
+endpoints of the indoor routes. The matches need confirmation of door
+locations, public access, levels, grades and barriers. The level of the
+Building 8 bus loop trace remains unresolved. A portion overlaps the City
+footprint. The retired 35.7 m link at Building 4 crossed the footprint.
+Outdoor and combined trips are previews for walking only.
+
+The planner checks the venue, graph, drawing and trail revisions and rejects
+a changed indoor endpoint. It tests available indoor approaches with the visitor's
+current closures. It discards a candidate if its indoor leg fails or the
+adjusted drawing puts it over 15 m from the chosen trail point. Through
+trips use distinct vestibules. The planner prefers trips avoiding the overlapping portion of L11,
+then minimizes the combined distance. A selected stop on the overlapping portion can still
+use it with a warning. Keep room and floor matches under review when
+changing the drawing or importing new trails.
+
+### Direction steps
+
+Each transfer has a door icon, an **Enter** or **Exit** action, a floor, a
+vestibule number and a trail identifier. Select it to focus the estimated
+connection. Use the neighbouring steps to move between map and floor.
+This follows the visible door step in the [Mappedin parking to reception
+example](https://demos.mappedin.com/web/mappedin-web/bc-children-s-and-women-s-hospital-campus/bc-childrens-hospital.html#/directions?to=Emercgency%20Reception%20%28Turtle%20Bay%29&from=Valet%20%20Parking&textDirectionsVisible=true&instruction=1).
+In the example, **Enter Teck Acute Care Centre** separates the walk from
+Valet Parking and the indoor approach to Emergency Reception. The reverse
+trip labels the door **Enter BC Children's Hospital**. The UNBC instructions
+use the actual walking direction at the proposed transfer. The
+[Mappedin wayfinding guide](https://developer.mappedin.com/web-sdk/wayfinding)
+also explains preserving doors and floor transitions during smoothing.
+PGMaps keeps the original drawing separately and preserves both ends
+of each estimated entrance gap. No hospital data or SDK is used.
+
+## Inspect the outdoor data
+
+Open **Trails** at `/dev/indoor-maps?view=trails`.
+
+- **Walk** shows 35 paths covering about 5 km including short links.
+  Select two points, listed stops or table rows. **Use in campus directions**
+  carries the selection into the room search. Taps split only the selected
+  edge for that trip. Purple branches are new, teal lines follow the
+  edited drawing and amber marks assumed links and crossings.
+- **Original** keeps the 19 lines (4.41 km) and one shelter in the KML.
+  The table and original length figures use the supplied data.
+- **Review** shows the decisions on all 35 original proposals. Nearby P1–P4
+  codes indicate coloured areas within 3 m of the original review point.
+  A band can touch a point without covering the whole path.
+
+### Drawing decisions
+
+The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
+is tied to the SHA-256 of the trail source. Applying it preserves the
+original packet. It adjusts 86 vertices across 13 traces and adds 16
+approaches (about 560 m) at explicit shared nodes. X01 moves along the
+distribution walk onto the P1 approach. X04 moves with the two adjacent
+courtyard traces. The five crossings and 20 short links are accepted
+planning assumptions. Eight suggestions duplicate these junctions. D01
+keeps both parallel paths. Confirm the level of the bus loop route and
+passage at the residence before relying on them.
+
+M01 would run through the Research Laboratory for about 35.5 m. The
+working outdoor graph omits it. Try
+`/dev/indoor-maps?from=P01&to=L16` to enter via 06-201 and leave via
+04-238. The indoor worker must return a permitted corridor route with
+both ends matching the reviewed approaches. The two outdoor legs stay
+separate on the map. Excluding 04-238 disables the transfer. The default
+preview totals 296.8 m, including 17.4 m of estimated entrance links.
+
+### Optional reference layers
+
+**Campus layers** lets you compare Walk, Original or Review with these
+independent overlays. Neither layer supplies routing edges.
+
+- **Snow clearing priority** shows the four [UNBC Facilities plans](https://www.unbc.ca/facilities/snow-and-ice-removal),
+  dated September 25, 2019. P1 red covers key approaches, including stairs.
+  P2 yellow includes the west Sport Centre approach and parking sidewalks.
+  P3 green includes the bus loop sidewalk and drop-off routes. P4 cyan
+  includes other walks, fire lanes, hydrants and exits. P1 and P2 may be
+  repeated before P3. Conditions and clearing times are unknown.
+  The GeoJSON contains the approximate highlight bands, registered to
+  City of Prince George building outlines in NAD83(CSRS) / UTM zone 10N
+  (EPSG 3157) and exported as longitude and latitude. Each feature
+  records its PDF URL. The band width is a graphic convention. It cannot
+  establish a public door, crossing, surface width or step-free route.
+- **Roads and parking aisles** shows road alignments from
+  [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+  under ODbL 1.0. The separate unbc-roads.geojson contains clipped
+  linework, OSM way IDs, highway classes and available one-way tags.
+  It distinguishes parking aisles, driveways, the one-way bus loop,
+  primary campus roads and sections of Ring Road mapped as track.
+  Follow [UNBC parking and traffic rules](https://www.unbc.ca/parking/driver-responsibility).
+  Verify permitted users, signs, barriers and crossings before enabling
+  turn-by-turn driving or transfers between parking and walking.
+  In Walk, **Flag walking and road overlaps** shows 24 intersections
+  between the revised centrelines and OSM motor-vehicle lines. The
+  19 red markers meet at 45° or more. The five grey markers have a
+  shallower angle. These are geometry checks, not marked crosswalks.
+  W11 joins L04 on the Library side of Ring Road at n0053 to avoid a
+  second crossing next to the original one.
+
+To rebuild the data from the two original uploads, run from PGMaps
+
+```sh
+python3 scripts/indoor-maps/import-trails.py "UNBC Trail Map.kml" "UNBC Outdoor Paths.zip"
+npx vitest run src/pages/dev-indoor-maps
+```
+
+The importer checks the KML digest, original names and coordinates, ZIP
+data checksums and graph structure. Review the patch against any
+new baseline before changing its digest. The walking tests compare all 190 pairs of distinct supplied
+anchors with the distances and assumptions in the network verification file.
+
+## Place the campus on the map
+
+Select **Map** or open `/dev/indoor-maps?view=map`. The exterior at **3333
+University Way, Prince George, BC V2N 4Z9** uses the same verified visitor
+drawing as the indoor view. Choose a building number to enter it, or search
+for a room and choose **Go inside**. **City outline** shows the reference
+footprint from above. **Street map** switches the imagery to streets.
+
+**Match points** opens the PGMaps Georeference tools. The teal image is a
+top view of the visitor model and the gold line is the City polygon. Zoom
+in on a distinctive outer corner, click it on the left and then on the right.
+Drag an existing numbered point to adjust it. Select **Use as check** to
+hold the pair out of the fit. At least two different control pairs are needed.
+Spread them across the campus. Compare **Original placement** with **Adjusted**
+before saving. **Save alignment** keeps this drawing's draft in the current
+browser. **Reset to original** followed by **Save alignment** restores the
+supplied pairs. Cancel leaves the saved version alone.
+
+### What the placement measures
+
+The address identifies the campus. Six exterior corners determine a single
+translation, rotation and uniform scale in Web Mercator. The model rotates
+approximately 0.97° counterclockwise with a ground scale near 1.000. The
+default fit has 0.66 m RMS disagreement at the controls and 0.81 m at six
+additional corners excluded from the fit. These are comparisons between
+two drawings. They do not establish survey accuracy or accessibility.
+The public building shell fills some open courtyards and connecting spaces.
+The placement preserves that geometry, indoor distances and floor heights.
+The City's 765.5 m ground elevation and 17.03 m height describe a single
+feature and are not floor elevations.
+
+For a separate footprint check, project each triangle of the public shell
+onto its X/Z plane, union the nonzero areas, apply the six-point fit and
+compare the two polygons in BC Albers (EPSG:3005). The fitted silhouette
+covers about 96.7% of the City polygon and extends about 8,600 m² beyond it.
+This compares an overhead silhouette against a mapped footprint. Moving
+more control points cannot resolve different shapes. For land or building
+area measurements, use the City's own feature and its reported area.
+
+The map uses the public shell only after its checksum passes. A different
+shell needs a new comparison and a new hash in `alignment.ts`. The top view
+uses local X and Z axes at five pixels per metre. The shared fit maps those
+same axes to map coordinates for the building triangles and place markers.
+
+Contains information licensed under the [Open Government Licence – City of
+Prince George](https://pgmapinfo.princegeorge.ca/opendata/CityofPrinceGeorge_Open_Government_License_Open_Data.pdf).
+The local [Building Outlines](https://data-cityofpg.opendata.arcgis.com/datasets/2f515830cc0843cc857ae2dea9ad5e5b_7/explore)
+reference is feature 187676, GlobalID `bbbe5f17-0f96-423e-a5ba-8615fdddf742`,
+edited December 15, 2026. The development page pins the polygon and selected
+attributes in `unbc-187676.geojson`. To refresh it, [query the City service](https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_Cadastre/FeatureServer/7/query?where=OBJECTID%3D187676&outFields=*&outSR=4326&f=geojson)
+and review the feature identity and vertex order before replacing it. The fit
+uses the pinned ring indices. Change the draft source ID when revising the
+reference or pixel frame to avoid restoring incompatible edits.
+
+## Run locally
+
+Use the normal PGMaps development setup with dependencies and pinned packages
+built. Place OpenIndoorMaps beside PGMaps or set `OPENINDOORMAPS_DIR` to the
+absolute path of its checkout for both Vite and the tests. From PGMaps run
+
+```sh
+(cd "${OPENINDOORMAPS_DIR:-../openindoormaps}" && npm ci && npm run build:campus)
+npx vite --host 127.0.0.1 --port 42173 --strictPort
+```
+
+Rebuild the visitor and reload the page after editing OpenIndoorMaps.
+The general “Verify access on site” reminder defaults to off. To enable it,
+run `VITE_CAMPUS_ACCESS_REMINDER=true npm run build:campus` in OpenIndoorMaps.
+Route-specific warnings continue to appear in either mode.
+
+## Try the map
+
+- Select a building or search for **Bookstore**, then switch between **3D** and **Plan**.
+- Choose **Try 08-155 → 10-1060** to see a 30.1 m walk on Floor 1.
+- Route from **10-1000** to **10-2000** with the profile that avoids steps.
+  Select the arrival instruction to see Floor 2.
+- **Open in OpenIndoorMaps** carries an indoor place or indoor route into the public
+  viewer using its opaque place keys.
+
+With the default build and the development server running, test the integration from PGMaps.
+
+```sh
+PGMAPS_E2E_BASE_URL=http://127.0.0.1:42173 npx playwright test tests/e2e/indoor-maps.spec.ts --workers=1
+```
+
+## Ownership and distribution
+
+The UNBC page uses version 2 of the visitor interface in
+[`campus.ts`](../src/pages/dev-indoor-maps/campus.ts). One visitor powers the
+indoor and outdoor directions panel.
+
+| Responsibility | Implementation |
+| --- | --- |
+| GeoToolkit `/indoor` | Room lookup and search interface, versioned drawing and graph providers, worker lifecycle, outdoor shortest paths, floor projection, routing across public hallways, doors, ramps, stairs and lifts, accessibility filters and comparison of combined journeys |
+| GeoToolkit `/indoor/rendering` | Optional Three.js scene, plan and 3D floor controls, camera, label selection, room focus and route display |
+| OpenIndoorMaps | Public room names, opaque keys and positions, native search ranking, approved drawing and graph revisions, UNBC access rules, worker entry points, asset verification and instruction text |
+| PGMaps | Development page and search fields, City alignment, trail data, point snapping, proposed entrance matches, local restrictions and map display |
+
+For **Bookstore → 10-1060 via outdoors**, PGMaps resolves each candidate
+entrance through `campus.directory.pick(number, floor)`. The visitor worker
+checks if each indoor approach is possible under the current rules. PGMaps
+passes the trace edges to GeoToolkit’s `createOutdoorRouter` with explicit
+preview access. It supplies the resulting walk and its priority to `campus.selectIndoorJourney`.
+GeoToolkit compares the valid combinations, including the estimated distance
+to each door. PGMaps shows the chosen legs in order on the same trip.
+
+To add a campus, provide its directory, drawing loader, floor projection,
+public graph and access policy through the toolkit interfaces. Configure
+the map fit, trail data and explicit entrance pairs for that site. A room
+label alone is insufficient to identify a destination or establish a door.
+
+The visitor allowlist covers the module, its two workers and the campus
+and floor binaries from `build/campus`. A separate loopback check guards
+the optional Sport Centre review packet. Keep private source models
+outside this integration. The City alignment belongs to the PGMaps development
+page. The standalone indoor viewer works independently of the basemap.
+
+PGMaps imports the outdoor router from the pinned GeoToolkit submodule
+through `@pgmaps/geo-toolkit/indoor`. After updating that revision, run
+`npm run toolkit:build` in PGMaps. Synchronize the public visitor modules
+in OpenIndoorMaps as described in its [campus build guide](https://github.com/ahzs645/openindoormaps/blob/main/docs/unbc-central-hallways.md#public-routing-and-toolkit-updates)
+and rebuild the visitor. Run `node scripts/indoor-maps/prepare-entrances.mjs`
+in PGMaps to check the four explicit hypotheses against the public projection.
+After reviewing changes, use `--write` to regenerate the entrance inventory.
+
+Keeping
+only the directory in OpenIndoorMaps would also require a versioned source
+for the public drawings, graph and campus policy. The downloadable atlas has
+its own planner. Keep it separate until its review modes have parity tests.
+Before public use, verify the entrance matches and assumed trail links in the
+field and decide where to host the versioned visitor build.

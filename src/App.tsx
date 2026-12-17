@@ -1,3 +1,4 @@
+import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
@@ -23,6 +24,7 @@ const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ defa
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
 const MiscDataSection = lazy(() => import('@/maps/pgdata/MiscDataSection'))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
+const DevIndoorMaps = import.meta.env.DEV ? lazy(() => import('@/pages/DevIndoorMaps')) : null
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
 const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
@@ -171,6 +173,7 @@ function Application() {
             <Route path="/misc" element={<MiscDataSection />} />
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
+            {DevIndoorMaps && <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />}
             <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />

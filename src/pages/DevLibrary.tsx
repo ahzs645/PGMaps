@@ -1,7 +1,9 @@
+import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
   Recycle,
   Beaker,
+  Building2,
   CircleDollarSign,
   CircleDot,
   Clock3,
@@ -177,6 +179,14 @@ const devEntries: DevEntry[] = [
   },
   ...(import.meta.env.DEV
     ? [
+        {
+          title: 'UNBC indoor map',
+          description: 'Explore UNBC in 3D and plan walks between rooms, campus trails and the bus shelter.',
+          href: INDOOR_PATH,
+          icon: Building2,
+          color: 'bg-sky-700',
+          label: INDOOR_PATH,
+        },
         {
           title: 'Early development',
           description: 'Local EDI review: historical and current results, source releases, and boundary editions.',

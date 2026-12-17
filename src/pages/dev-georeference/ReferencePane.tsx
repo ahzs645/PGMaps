@@ -19,7 +19,7 @@ import { STREET_RASTER_STYLE } from '@/lib/geo/streetRasterStyle'
 
 const protocol = new Protocol()
 maplibregl.addProtocol('pmtiles', protocol.tile)
-const SATELLITE: StyleSpecification = {
+export const SATELLITE: StyleSpecification = {
   version: 8,
   sources: {
     reference: {
@@ -81,6 +81,7 @@ function MapInteraction({
 
 export function ReferencePane({
   source,
+  referenceLines,
   readOnly = false,
   points,
   selectedId,
@@ -92,10 +93,11 @@ export function ReferencePane({
   onSelect,
 }: {
   source: LoadedSource | null
+  referenceLines?: GeoJSON.FeatureCollection
   readOnly?: boolean
   points: ControlPair[]
   selectedId: string | null
-  preview: WarpedPreview | null
+  preview: Pick<WarpedPreview, 'canvas' | 'coordinates'> | null
   fit: FittedTransformation | null
   armed: boolean
   onPick: (coordinate: Coordinate) => void
@@ -295,6 +297,9 @@ export function ReferencePane({
               opacity={opacity / 100}
               visible={mode === 'adjusted'}
             />
+          )}
+          {referenceLines && (
+            <MapLineLayer data={referenceLines} interactive={false} color="#ffbf36" width={2.5} layerOrder={490} />
           )}
           {fit && (
             <MapLineLayer

@@ -52,3 +52,11 @@ declare module '@turf/point-on-feature' {
     feature: GeoJSON.FeatureCollection | GeoJSON.Feature,
   ): GeoJSON.Feature<GeoJSON.Point>
 }
+
+declare module '@turf/nearest-point-on-line' {
+  export default function nearestPointOnLine(
+    lines: GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>,
+    point: GeoJSON.Point,
+    options: { units: 'meters' },
+  ): GeoJSON.Feature<GeoJSON.Point, { dist: number }>
+}
