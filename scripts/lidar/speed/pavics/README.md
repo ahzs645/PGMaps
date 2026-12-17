@@ -1,5 +1,9 @@
 # PAVICS BCTS canopy queue
 
+For the 17 December 2026 [two-band storage, on-demand products and browser trials](benchmark/derived/README.md),
+see the paired results and the separate product tools. These keep BEM and CHM,
+leave the ten-CPU controller running and require no change to its release manifest.
+
 This is the source mirror for the private, resumable provincial run on PAVICS.
 See the [production notes](../../../../docs/research/lidar-pavics-chm-2026-12-15.md)
 for coverage, output definitions, measurements, monitoring and restart instructions.

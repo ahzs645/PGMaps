@@ -1,0 +1,83 @@
+{
+  "date_utc": "2026-12-17",
+  "bytes": {
+    "renolds": [263170945, 391376300, 150318588, 98468467, 16297139, 28408644],
+    "previous_25": [4434662387, 5330408565, 5034304580, 3266215622, 635711405, 825906047],
+    "layers": ["bem", "chm", "slope_pct", "hillshade", "slope_class", "chm_class"]
+  },
+  "pavics": {
+    "gdal": "3.10.3",
+    "tiles": 128,
+    "areas": 16,
+    "points_in_source_files": 13959737595,
+    "min_points": 80721154,
+    "max_points": 376892004,
+    "verified_tile_bytes": 1624062074,
+    "window_size": 512,
+    "terrain_cells": 31687868,
+    "canopy_cells": 31447853,
+    "paired_mismatches": 0,
+    "stored_mismatches": 0,
+    "read_trial_seconds": {
+      "separate": 6.0326,
+      "shared": 5.7643
+    },
+    "seconds": [
+      {
+        "order": "forward",
+        "copy": 15.6498,
+        "copy_cpu": 5.4537,
+        "link": 13.2771,
+        "link_cpu": 4.637,
+        "separate": 12.2153,
+        "separate_cpu": 4.2428,
+        "shared": 9.9444,
+        "shared_cpu": 3.4352
+      },
+      {
+        "order": "reverse",
+        "copy": 16.0914,
+        "copy_cpu": 5.6095,
+        "link": 13.8105,
+        "link_cpu": 4.8207,
+        "separate": 12.6095,
+        "separate_cpu": 4.4014,
+        "shared": 9.7869,
+        "shared_cpu": 3.4603
+      }
+    ]
+  },
+  "rust_metrics": {
+    "matched_base_arrays": true,
+    "results": [
+      {
+        "returns": 92376681,
+        "base_s": 92.33,
+        "metrics_s": 202.51
+      },
+      {
+        "returns": 87418382,
+        "base_s": 86.48,
+        "metrics_s": 185.96
+      }
+    ]
+  },
+  "browser": {
+    "windows": 128,
+    "valid_terrain": 31968612,
+    "combined_ms": {
+      "median": 6.7,
+      "p95": 9.3
+    },
+    "classification_ms": {
+      "median": 3.1,
+      "p95": 4.7
+    },
+    "mismatches": {
+      "slope": 0,
+      "slope_class": 0,
+      "chm_class": 0,
+      "hillshade": 216
+    }
+  }
+}
