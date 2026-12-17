@@ -154,6 +154,7 @@ src/pages/dev-forestry-roads/profileAnnotations.ts
 src/pages/dev-forestry-roads/profileBands.ts
 src/pages/dev-forestry-roads/profileGeometry.ts
 src/pages/dev-forestry-roads/profileJunctions.ts
+src/pages/dev-forestry-roads/profileDitches.ts
 src/pages/dev-forestry-roads/profileLabelLayout.ts
 src/pages/dev-forestry-roads/projectBudget.ts
 src/pages/dev-forestry-roads/projectChangeLabel.ts

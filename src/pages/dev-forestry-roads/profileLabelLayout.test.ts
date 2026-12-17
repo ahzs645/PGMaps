@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearFirst,
   clusterByPixels,
+  fittingText,
+  GRADE_LABEL_ABOVE_PX,
+  GRADE_LABEL_BELOW_PX,
+  gradeLabelSpots,
   GROUND_GRADE_MAX_PIECES,
   groundGradeBreaks,
   groundGradePieceCount,
   junctionDifferenceShown,
   junctionLabelNames,
+  lineBoxes,
+  lineLevelAt,
   placeLabels,
   rotatedTextBox,
   textBox,
@@ -113,6 +120,66 @@ describe('placing labels', () => {
       steep = rotatedTextBox(100, 50, 'abcdefghij', 9, 60)
     expect(steep.bottom - steep.top).toBeGreaterThan(flat.bottom - flat.top)
     expect(steep.right - steep.left).toBeLessThan(flat.right - flat.left)
+  })
+})
+
+describe('grade labels along their line', () => {
+  it('stand the same distance off the line however steep it is drawn', () => {
+    for (const angle of [0, 35, -57, 80]) {
+      const a = (angle * Math.PI) / 180
+      // Signed distance from the line through (100, 50) at this angle; negative is above it on screen.
+      const off = gradeLabelSpots(100, 50, angle).map((p) => (p.y - 50) * Math.cos(a) - (p.x - 100) * Math.sin(a))
+      expect(off[0]).toBeCloseTo(-GRADE_LABEL_ABOVE_PX, 9)
+      expect(off[1]).toBeCloseTo(GRADE_LABEL_BELOW_PX, 9)
+    }
+  })
+
+  it('read the level of the line between stations, and none in a gap or off its ends', () => {
+    const line = [0, 10, 20, 30, 40].map((x) => ({ x, design: x === 30 ? null : x / 10 }))
+    expect(lineLevelAt(line, 'design', 14)).toBeCloseTo(1.4, 9)
+    expect(lineLevelAt(line, 'design', 20)).toBe(2)
+    expect(lineLevelAt(line, 'design', 40)).toBe(4)
+    expect(lineLevelAt(line, 'design', 25)).toBeNull()
+    expect(lineLevelAt(line, 'design', 41)).toBeNull()
+    expect(lineLevelAt([], 'design', 0)).toBeNull()
+  })
+})
+
+describe('a callout with little room', () => {
+  it('drops to its shorter text, then to none', () => {
+    const texts = ['0+343.1 · 712.28', '0+343.1']
+    expect(fittingText(texts, 8.5, 200)).toBe(texts[0])
+    expect(fittingText(texts, 8.5, 50)).toBe(texts[1])
+    expect(fittingText(texts, 8.5, 20)).toBeNull()
+  })
+})
+
+describe('a drawn line as boxes', () => {
+  it('covers the line between two pixels and nothing across a gap', () => {
+    const boxes = lineBoxes((px) => (px > 11 && px < 13 ? null : px * 2), 0, 24, 6)
+    expect(boxes.map((b) => [b.left, b.right])).toEqual([
+      [0, 6],
+      [18, 24],
+    ])
+    expect(boxes[0]).toMatchObject({ top: -1.5, bottom: 13.5 })
+  })
+
+  it('prefers the options clear of a box and refuses none', () => {
+    const at = (x: number) => ({ box: textBox(x, 50, 'abc', 9) })
+    const [hit, clear, alsoHit] = [at(50), at(120), at(52)]
+    expect(clearFirst([hit, clear, alsoHit], [hit.box])).toEqual([clear, hit, alsoHit])
+  })
+
+  it('moves only the label told to avoid it', () => {
+    const bounds = { left: 0, top: 0, right: 200, bottom: 100 }
+    const box = textBox(50, 50, 'abc', 9),
+      clear = textBox(50, 90, 'abc', 9)
+    const options = [
+      { box, value: 'on it' },
+      { box: clear, value: 'clear' },
+    ]
+    expect(placeLabels([{ id: 'a', priority: 1, options, avoid: [box] }], { bounds }).get('a')).toBe('clear')
+    expect(placeLabels([{ id: 'a', priority: 1, options }], { bounds }).get('a')).toBe('on it')
   })
 })
 

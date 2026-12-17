@@ -5,6 +5,9 @@ import { ChartViewport, SizedChart } from '@pgmaps/geo-toolkit/visualizations/re
 import { Button } from '@/components/ui/button'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold } from '@/hooks/useSizeFold'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
+import { useHorizontalWheel } from '@/components/ui/horizontal-scroll'
+import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/ui/info-tip'
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
 import {
@@ -493,6 +496,24 @@ interface CameraView {
   height: number
   angle: number
   make: (zoom: number, focus: CameraFocus | null) => PreviewCamera
+}
+
+/**
+ * The pane height below which its tools take one sideways row and its notices one line: wrapped, they
+ * left a 1366 × 650 window 37 px of picture. The pane's height is its panel's, so the fold never moves it.
+ */
+const SHORT_PANE_FOLD = { foldBelow: 300, unfoldFrom: 320 }
+
+/** Fades the tool row out at each side that has more to scroll to. */
+function toolFade({ previous, next }: { previous: boolean; next: boolean }) {
+  const maskImage = `linear-gradient(to right, ${previous ? 'transparent, black 20px' : 'black'}, ${next ? 'black calc(100% - 20px), transparent' : 'black'})`
+  return { maskImage, WebkitMaskImage: maskImage }
+}
+
+/** What an unfinished batter edge means, by why its batter stopped. */
+const UNFINISHED_BATTER_TEXT: Record<PreviewBatterEdge['reason'], string> = {
+  reach: 'Batter continues beyond the sampled section reach; it has not met the ground.',
+  terrain: 'Batter stops at missing terrain; its connection to the ground is unknown.',
 }
 
 export function TerrainPreview({
@@ -1083,6 +1104,12 @@ export function TerrainPreview({
   const northAngle = northBearing * radians - angle
   const northDegrees = (Math.atan2(Math.sin(northAngle), Math.cos(northAngle) * Math.sin(tilt)) * 180) / Math.PI
 
+  const paneRef = useRef<HTMLDivElement>(null)
+  const toolsRef = useRef<HTMLDivElement>(null)
+  const shortPane = useSizeFold(useElementSize(paneRef).height, SHORT_PANE_FOLD)
+  const moreTools = useScrollEdges(toolsRef)
+  useHorizontalWheel(toolsRef)
+
   const controlHelp = (
     <InfoTip label="3D view controls" bubbleClassName="max-w-72">
       <span className="block">
@@ -1106,8 +1133,10 @@ export function TerrainPreview({
 
   return (
     <div
+      ref={paneRef}
       className="relative flex h-full min-h-0 min-w-0 flex-col"
       data-testid="road-terrain-preview"
+      data-short={shortPane || undefined}
       data-renderer={gpuActive ? 'webgl' : 'canvas'}
       data-design-surface={design?.status}
       data-surface-kind={surfaceKind}
@@ -1122,7 +1151,16 @@ export function TerrainPreview({
       data-batter-face-count={reportedGeometry?.earthwork.length ?? 0}
       aria-label={`${sourceLabel} 3D preview`}
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b px-1.5 py-1 [&>*]:shrink-0">
+      <div
+        ref={toolsRef}
+        className={cn(
+          'flex shrink-0 items-center justify-between gap-x-1 gap-y-1 border-b px-1.5 py-1 [&>*]:shrink-0',
+          shortPane ? 'overflow-x-auto [&>div]:flex-nowrap' : 'flex-wrap',
+        )}
+        // One row in a short pane: it fades at a side with more tools to scroll to.
+        style={shortPane && (moreTools.previous || moreTools.next) ? toolFade(moreTools) : undefined}
+        data-testid="road-3d-tools"
+      >
         <SegmentedControl
           value={mode}
           onChange={(value) => setMode(value as 'orbit' | 'follow')}
@@ -1747,6 +1785,44 @@ export function TerrainPreview({
                         }}
                       />
                     )}
+                    {/* What the unfinished edges and the scale bar say on hover. Under the road and everything
+                        else that can be pressed, so neither takes a click from it; a press here still reaches the
+                        view. The accelerated view hides edges behind the ground, so there the legend says it. */}
+                    <g data-testid="road-3d-tips" fill="transparent" stroke="transparent" strokeWidth={8}>
+                      {showEarthwork &&
+                        !gpuDrawsUnfinished &&
+                        (['reach', 'terrain'] as const).map((reason) => {
+                          const d = sourceGeometry.unfinishedEdges
+                            .flatMap((edge) => {
+                              if (edge.reason !== reason) return []
+                              const a = project(edge.a),
+                                b = project(edge.b)
+                              if (!visible([a, b])) return []
+                              return `M${a.x.toFixed(1)},${a.y.toFixed(1)}L${b.x.toFixed(1)},${b.y.toFixed(1)}`
+                            })
+                            .join('')
+                          return (
+                            d && (
+                              <path key={reason} d={d} pointerEvents="stroke" data-unfinished-tip={reason}>
+                                <title>{UNFINISHED_BATTER_TEXT[reason]}</title>
+                              </path>
+                            )
+                          )
+                        })}
+                      {scaleBar && (
+                        <rect
+                          x={10}
+                          y={height - 28}
+                          width={scaleBar.pixels}
+                          height={18}
+                          strokeWidth={0}
+                          pointerEvents="all"
+                          data-scale-tip
+                        >
+                          <title>Scale at the view centre; perspective shortens distances farther away.</title>
+                        </rect>
+                      )}
+                    </g>
                     {faces(
                       gpuActive && selectedRange
                         ? sourceGeometry.road.filter(
@@ -1796,13 +1872,7 @@ export function TerrainPreview({
                             strokeWidth={1.5}
                             strokeDasharray="4 3"
                             pointerEvents="none"
-                          >
-                            <title>
-                              {edge.reason === 'reach'
-                                ? 'Batter continues beyond the sampled section reach; it has not met the ground.'
-                                : 'Batter stops at missing terrain; its connection to the ground is unknown.'}
-                            </title>
-                          </line>
+                          />
                         )
                       })}
                     {!gpuActive &&
@@ -1978,7 +2048,6 @@ export function TerrainPreview({
                         transform={`translate(10 ${height - 12})`}
                         pointerEvents="none"
                       >
-                        <title>Scale at the view centre; perspective shortens distances farther away.</title>
                         <path
                           d={`M0,-5 V0 H${scaleBar.pixels.toFixed(1)} V-5`}
                           fill="none"
@@ -2032,7 +2101,9 @@ export function TerrainPreview({
                 {playing ? 'Following' : 'Around'} {formatRoadStation(station)}
               </p>
             ) : (
-              !interacted && (
+              // A short pane has no room for it over the picture; the controls' ⓘ says the same.
+              !interacted &&
+              !shortPane && (
                 <p
                   className="rounded-sm bg-background/85 px-1.5 py-0.5 text-muted-foreground"
                   data-testid="road-3d-hint"
@@ -2057,7 +2128,8 @@ export function TerrainPreview({
           />
         )}
       </div>
-      <div className="shrink-0 text-3xs">
+      {/* In a short pane the notices keep one line and scroll, so they never take the picture's room. */}
+      <div className={cn('shrink-0 text-3xs', shortPane && 'max-h-6 overflow-y-auto')} data-testid="road-3d-notices">
         {rendererReason && (
           <p role="status" className="border-t px-2 py-1 text-muted-foreground">
             {rendererReason}
@@ -2204,7 +2276,11 @@ function TerrainColourLegend({
                 </>
               )}
               {unfinished && (
-                <LegendItem color={UNFINISHED_BATTER_COLOUR} swatchShape="dashed-line" label="Unfinished batter" />
+                <LegendItem
+                  color={UNFINISHED_BATTER_COLOUR}
+                  swatchShape="dashed-line"
+                  label={<span title={Object.values(UNFINISHED_BATTER_TEXT).join(' ')}>Unfinished batter</span>}
+                />
               )}
               {maxGradePercent !== undefined && (
                 <LegendItem color={OVER_GRADE_FILL} swatchShape="square" label="Grade standard not met" />

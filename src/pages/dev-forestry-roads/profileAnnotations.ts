@@ -467,3 +467,20 @@ export function earthworkText(tangent: TangentEarthwork, which: 'cut' | 'fill'):
   if (!deepest) return tangent.unknownStations ? `${tag} unknown` : `no ${which}`
   return `${tag} ${tangent.unknownStations ? '≥ ' : ''}${deepest.depthM.toFixed(2)} @ ${formatStation(deepest.chainage)}`
 }
+
+/**
+ * What a curve point's label may print, longest first, for a plot with little height: the elevation
+ * goes, then "no culvert" (its red says so), so the station is the last thing lost. A flagged sag
+ * keeps its name alone before nothing.
+ */
+export function curvePointLabelTexts(point: CurvePoint, crowded: boolean): string[] {
+  const name = CURVE_POINT_NAMES[point.kind]
+  return [
+    ...new Set([
+      ...(crowded ? [] : [curvePointLabel(point)]),
+      curvePointShortLabel(point),
+      `${name} ${formatStation(point.chainage)}`,
+      ...(point.noCulvert ? [name] : []),
+    ]),
+  ]
+}

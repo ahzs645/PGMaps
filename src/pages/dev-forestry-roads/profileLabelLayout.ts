@@ -149,6 +149,10 @@ export function textBox(
   return { left, top: y - fontSize * 0.85, right: left + width, bottom: y + fontSize * 0.3 }
 }
 
+/** The first of `texts`, longest first, that fits in `roomPx`; null when none does. */
+export const fittingText = (texts: readonly string[], fontSize: number, roomPx: number) =>
+  texts.find((text) => textWidthPx(text, fontSize) <= roomPx) ?? null
+
 /** The upright box around middle-anchored text at (x, baseline y), rotated about that point. */
 export function rotatedTextBox(x: number, y: number, text: string, fontSize: number, angleDeg: number): LabelBox {
   const width = textWidthPx(text, fontSize),
@@ -165,16 +169,93 @@ export function rotatedTextBox(x: number, y: number, text: string, fontSize: num
   return { left: cx - halfW, top: cy - halfH, right: cx + halfW, bottom: cy + halfH }
 }
 
+/** A grade label's baseline this far off its line, across the line: over the tangent grip, then under it. */
+export const GRADE_LABEL_ABOVE_PX = 7
+export const GRADE_LABEL_BELOW_PX = 15
+
+/**
+ * Where a label that follows a line sits: over it, then under it. The offset is across the line, not
+ * straight up: moved up by the same amount on a steep tangent, the label landed on the line and under
+ * the tangent's grip.
+ */
+export function gradeLabelSpots(
+  x: number,
+  y: number,
+  angleDeg: number,
+  /** Distances off the line in order of preference, positive over it. */
+  offsets: readonly number[] = [GRADE_LABEL_ABOVE_PX, -GRADE_LABEL_BELOW_PX],
+): { x: number; y: number }[] {
+  const angle = (angleDeg * Math.PI) / 180
+  return offsets.map((offset) => ({
+    x: x + offset * Math.sin(angle),
+    y: y - offset * Math.cos(angle),
+  }))
+}
+
+/** The level of the drawn line at `x`, between the points either side; null off its ends or in a gap. */
+export function lineLevelAt<K extends string>(
+  points: readonly ({ x: number } & Record<K, number | null>)[],
+  key: K,
+  x: number,
+): number | null {
+  let low = 0,
+    high = points.length - 1
+  if (high < 0 || x < points[0].x - STATION_MATCH_M || x > points[high].x + STATION_MATCH_M) return null
+  while (high - low > 1) {
+    const mid = (low + high) >> 1
+    if (points[mid].x <= x) low = mid
+    else high = mid
+  }
+  const a = points[low],
+    b = points[high],
+    from = a[key],
+    to = b[key]
+  if (Math.abs(x - a.x) < STATION_MATCH_M) return finite(from) ? from : null
+  if (Math.abs(x - b.x) < STATION_MATCH_M) return finite(to) ? to : null
+  return finite(from) && finite(to) ? from + ((to - from) * (x - a.x)) / (b.x - a.x) : null
+}
+
+/** Small boxes along a drawn line between two pixels, for a label that must not sit on it. */
+export function lineBoxes(
+  yAt: (px: number) => number | null,
+  fromPx: number,
+  toPx: number,
+  stepPx = 6,
+  halfWidthPx = 1.5,
+): LabelBox[] {
+  const out: LabelBox[] = []
+  let left = fromPx,
+    y = yAt(fromPx)
+  while (left < toPx - 1e-6) {
+    const right = Math.min(toPx, left + stepPx),
+      next = yAt(right)
+    if (finite(y) && finite(next))
+      out.push({ left, right, top: Math.min(y, next) - halfWidthPx, bottom: Math.max(y, next) + halfWidthPx })
+    left = right
+    y = next
+  }
+  return out
+}
+
 export interface LabelCandidate<T> {
   id: string
   /** Higher places first and wins a contested spot. */
   priority: number
   /** Positions in order of preference; the first that fits is used. */
   options: readonly { box: LabelBox; value: T }[]
+  /** Boxes this label alone keeps clear of, beside the pass's obstacles. */
+  avoid?: readonly LabelBox[]
 }
 
 const overlaps = (a: LabelBox, b: LabelBox, gap: number) =>
   a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap
+
+/** The options that clear every box first, then the rest, each in its own order: a preference, never a refusal. */
+export function clearFirst<T extends { box: LabelBox }>(options: readonly T[], boxes: readonly LabelBox[]): T[] {
+  const clear = ({ box }: T) =>
+    !boxes.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom)
+  return [...options.filter(clear), ...options.filter((option) => !clear(option))]
+}
 
 /**
  * Greedy placement: candidates go in priority order (ties keep their given order), each at its
@@ -196,7 +277,8 @@ export function placeLabels<T>(
         box.right <= bounds.right &&
         box.top >= bounds.top &&
         box.bottom <= bounds.bottom &&
-        !taken.some((other) => overlaps(box, other, gapPx)),
+        !taken.some((other) => overlaps(box, other, gapPx)) &&
+        !candidate.avoid?.some((other) => overlaps(box, other, gapPx)),
     )
     if (!option) continue
     taken.push(option.box)

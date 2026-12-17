@@ -143,13 +143,39 @@ describe('profile overlays', () => {
       'BVC 0+150.0 · 815.00',
       'HP 0+216.7 · 818.33',
       'EVC 0+250.0 · 817.50',
-      'LP 0+400.0 · 810.00 · no culvert',
+      // Neither side of the mark has room for its elevation too.
+      'LP 0+400.0 · no culvert',
     ])
     const sag = root.find((n) => n.props['data-curve-point'] === 'low')
     expect(sag.props['data-no-culvert']).toBe(true)
     expect(sag.props.role).toBe('button')
     await act(async () => sag.props.onKeyDown({ key: 'Enter', preventDefault() {}, stopPropagation() {} }))
     expect(onStation).toHaveBeenCalledWith(400)
+  })
+
+  it('shortens a flagged sag’s label on a short plot, its station last, and never runs past the edge', async () => {
+    const sagLabel = async (height: number) => {
+      const root = await render(
+        createElement(
+          'svg',
+          null,
+          createElement(ProfileCurvePoints, {
+            points: curvePoints(alignment, analysis.length, []).filter((p) => p.kind === 'low'),
+            frame: { ...frame, y: () => height / 2, top: 0, bottom: height },
+            domain: [0, 800],
+            onStation: () => {},
+          }),
+        ),
+      )
+      const label = texts(root)[0]
+      await act(async () => renderer!.unmount())
+      return label
+    }
+    expect(await sagLabel(400)).toBe('LP 0+400.0 · 810.00 · no culvert')
+    expect(await sagLabel(260)).toBe('LP 0+400.0 · no culvert')
+    expect(await sagLabel(140)).toBe('LP 0+400.0')
+    expect(await sagLabel(60)).toBe('LP')
+    expect(await sagLabel(20)).toBeUndefined()
   })
 
   it('thins labels when zoomed out so none overlaps', async () => {
@@ -167,7 +193,7 @@ describe('profile overlays', () => {
       ),
     )
     // 150–250 m is 10 px wide: the high point keeps its label and the curve ends drop out.
-    expect(texts(root)).toEqual(['HP 0+216.7 · 818.33', 'LP 0+400.0 · 810.00 · no culvert'])
+    expect(texts(root)).toEqual(['HP 0+216.7 · 818.33', 'LP 0+400.0 · no culvert'])
   })
 
   it('shows grade in and out and the deepest cut and fill while a PVI is dragged', async () => {
@@ -275,6 +301,63 @@ describe('profile chart', () => {
     await act(async () => renderer!.unmount())
     const again = await render(createElement(ProfileChart, props))
     expect(again.findAll((n) => n.props['data-testid'] === 'road-profile-value-bands')).toHaveLength(1)
+  })
+})
+
+/** Nothing between a mark and the chart may turn pointer events off, or its tooltip never opens. */
+const hoverable = (node: ReactTestInstance) => {
+  for (let n: ReactTestInstance | null = node; n && n.type !== 'svg'; n = n.parent)
+    if (n.props.pointerEvents) return n.props.pointerEvents !== 'none'
+  return true
+}
+const tipOf = (node: ReactTestInstance) => node.findByType('title').children.join('')
+
+describe('profile line tips', () => {
+  // Level ground at 812: the road starts 12 m under it, climbs over it at 120 m and comes back at 355 m.
+  const chart = (road = alignment, calculated = analysis) =>
+    render(
+      createElement(ProfileChart, {
+        analysis: calculated,
+        alignment: road,
+        station: 100,
+        onStation: () => {},
+        onVerticalChange: () => {},
+        gradeLimits: limits,
+      }),
+    )
+
+  it('explain the ditch lines, which stop where the road is in fill', async () => {
+    const root = await chart()
+    const line = root.findByProps({ 'data-testid': 'road-profile-left-ditch' })
+    // Cut, fill over the crest, then cut again up to the missing ground and after it.
+    expect(line.props.d.match(/M/g).length).toBeGreaterThan(1)
+    const tips = root.findAll((n) => n.type === 'path' && /^ditch-/.test(String(n.props['data-line-tip'])))
+    expect(tips).toHaveLength(line.props.d.match(/M/g).length)
+    expect(tips.every(hoverable)).toBe(true)
+    expect(tipOf(tips[0])).toMatch(/^Left and right ditch bottom, 0\+000\.0 [^]*water runs back[^]*Gaps are fill/)
+    // Each stretch shows where it starts and stops.
+    expect(root.findAll((n) => n.props['data-ditch-ends'] === 'both')).toHaveLength(tips.length)
+    const details = root.findAll((n) => n.type === 'span' && /ditch/.test(String(n.props.title)))
+    expect(details).toHaveLength(1)
+    expect(details[0].findAll((n) => n.children.includes('L/R ditch bottoms (cut only)'))).not.toHaveLength(0)
+  })
+
+  it('say the limit an over-limit tangent breaks, and the grade of every other', async () => {
+    const root = await chart()
+    const tips = root.findAll((n) => n.type === 'path' && /^grade-/.test(String(n.props['data-line-tip'])))
+    expect(tips).toHaveLength(3)
+    expect(tips.every(hoverable)).toBe(true)
+    expect(tipOf(tips[0])).toContain('8% grade limit')
+    expect(tipOf(tips[1])).toMatch(/^Design tangent/)
+  })
+
+  it('mark a ditch built at one station alone', async () => {
+    const at = analysis.stations.findIndex((s) => s.chainage === 200)
+    const cut = analysis.stations[0]
+    // One cut section on the crest, where every neighbour is in fill.
+    const stations = analysis.stations.map((s, i) => (i === at ? { ...cut, chainage: s.chainage } : s))
+    const root = await chart(alignment, { ...analysis, stations })
+    expect(root.findAll((n) => n.props['data-ditch-dot'] !== undefined)).toHaveLength(1)
   })
 })
 
@@ -530,6 +613,8 @@ describe('rotated curve-point labels', () => {
     expect(rotatedLabelSide(100, 200, 60, frame, [vcLabel])).toBe('below')
     const under = { left: 90, top: 230, right: 110, bottom: 240 }
     expect(rotatedLabelSide(100, 200, 60, frame, [vcLabel, under])).toBeNull()
+    // With no room on either side it is not drawn past the plot's edge.
+    expect(rotatedLabelSide(100, 160, 160, frame, [])).toBeNull()
     // A label clear of every obstacle keeps its old place.
     expect(rotatedLabelSide(300, 200, 60, frame, [vcLabel])).toBe('above')
   })

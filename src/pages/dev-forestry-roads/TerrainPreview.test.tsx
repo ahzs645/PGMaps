@@ -226,6 +226,47 @@ describe('terrain preview infill restoration', () => {
   })
 })
 
+describe('terrain preview hover texts', () => {
+  it('says why a batter is unfinished and what the scale bar means, under everything that can be pressed', async () => {
+    const project = createDemoProject()
+    const alignment = project.alignments[0]
+    const origin = alignment.points[0].coordinate
+    alignment.points = [
+      { id: 'start', coordinate: origin, radiusM: 0 },
+      { id: 'end', coordinate: offsetCoordinate(origin, 0, 100), radiusM: 0 },
+    ]
+    alignment.vertical = [
+      { id: 'start', chainage: 0, elevation: 800, curveLength: 0 },
+      { id: 'end', chainage: 100, elevation: 800, curveLength: 0 },
+    ]
+    // Ground steeper than the fill batter across the road: the batter never reaches it.
+    const metres = 111_195 * Math.cos((origin[1] * Math.PI) / 180)
+    const terrain = { elevationAt: (longitude: number) => 800 - (longitude - origin[0]) * metres }
+    const analysis = analyzeRoad(alignment, terrain, { ...project.settings, stationInterval: 10 })
+    await act(async () => {
+      renderer = create(createElement(TerrainPreview, { terrain, alignment, analysis, station: 0, onStation: vi.fn() }))
+    })
+    const root = renderer!.root
+    // SVG shows no title for a mark that is out of reach of the pointer.
+    expect(
+      root.findAll(
+        (node) => node.type === 'title' && node.parent?.type !== 'svg' && node.parent?.props.pointerEvents === 'none',
+      ),
+    ).toHaveLength(0)
+    const tip = (name: string) => root.find((node) => node.props[name] !== undefined && typeof node.type === 'string')
+    expect(tip('data-unfinished-tip').props.pointerEvents).toBe('stroke')
+    expect(tip('data-unfinished-tip').findByType('title').children.join('')).toContain('has not met the ground')
+    expect(tip('data-scale-tip').findByType('title').children.join('')).toContain('view centre')
+    const order = root.findAll(
+      (node) =>
+        node.props['data-testid'] === 'road-3d-tips' ||
+        (node.type === 'polygon' && node.props.className === 'cursor-pointer'),
+    )
+    expect(order.length).toBeGreaterThan(1)
+    expect(order[0].props['data-testid']).toBe('road-3d-tips')
+  })
+})
+
 describe('terrain preview camera controls', () => {
   async function mount(onStation = vi.fn()) {
     const { terrain, analysis } = demoAnalysis()
