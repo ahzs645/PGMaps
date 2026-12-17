@@ -1,0 +1,82 @@
+'use dom'
+
+import { useEffect, useRef } from 'react'
+import type { DOMProps } from 'expo/dom'
+import type { FacilityLevel, FacilitySection } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { interiorScene } from '@/pages/dev-indoor-maps/interiorScene'
+import { readVisitorFloors } from '@/pages/dev-indoor-maps/visitorFloors'
+import drawings from '@/pages/dev-indoor-maps/facility-floors.json?raw'
+
+type Props = {
+  dom?: DOMProps
+  plan: boolean
+  level: FacilityLevel
+  room?: string
+  section?: FacilitySection
+  reset: number
+  pick(id: string): Promise<void>
+  ready(error?: string): Promise<void>
+}
+
+// The pinned campus viewer has its own Three.js runtime. Load the secondary
+// floor renderer only for buildings 11 and 14, in its own document.
+const floors = readVisitorFloors(JSON.parse(drawings)).buildings.flatMap((b) => b.floors)
+
+export default function FacilityDOM({ plan, level, room, section, reset, pick, ready }: Props) {
+  const host = useRef<HTMLDivElement>(null)
+  const scene = useRef<ReturnType<typeof interiorScene> | undefined>(undefined)
+  const latest = useRef({ pick, ready })
+  latest.current = { pick, ready }
+  // Expo serializes new objects on each update. Keep the camera when a sheet
+  // opens, a search result arrives or a label changes outside the drawing.
+  const trace = JSON.stringify(section)
+  useEffect(() => {
+    const element = host.current!
+    try {
+      const drawing = floors.find((f) => f.id === level)!
+      const labels = drawing.rooms.map((item) => {
+        const label = document.createElement('button')
+        label.textContent = item.number
+        label.ariaLabel = item.number + ' ' + item.name
+        label.onclick = () => void latest.current.pick(item.number)
+        element.append(label)
+        return label
+      })
+      const points = section?.points
+      scene.current = interiorScene(
+        element,
+        { ...drawing, traces: points?.length ? [{ label: 'Walking route', points }] : [] },
+        plan,
+        labels,
+      )
+      scene.current.focus(
+        drawing.rooms.findIndex((item) => item.number === room),
+        !!points?.length,
+        section?.transfer,
+      )
+      void latest.current.ready()
+    } catch {
+      void latest.current.ready('The facility drawing could not be displayed.')
+    }
+    return () => {
+      scene.current?.dispose()
+      scene.current = undefined
+      element.replaceChildren()
+    }
+  }, [level, plan, room, trace])
+  const fitted = useRef(reset)
+  useEffect(() => {
+    if (reset !== fitted.current) scene.current?.focus(-1, false)
+    fitted.current = reset
+  }, [reset])
+  return (
+    <>
+      <style>{`
+      body {margin:0;overflow:hidden}
+      canvas {width:100%;height:100%;display:block}
+      button {position:absolute;transform:translate(-50%,-50%);background:white;color:#203f49;border:0;border-radius:6px;padding:4px 6px;font:600 12px system-ui}
+    `}</style>
+      <div ref={host} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }} />
+    </>
+  )
+}

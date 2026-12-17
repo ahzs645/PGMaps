@@ -10,6 +10,18 @@ import { incidents, report } from '../src/features/diagnostics/events'
 vi.mock('expo-constants', () => ({ default: {} }))
 
 describe('native navigation', () => {
+  it.each(['maps', 'search'] as const)('returns from UNBC to the same %s visit and ignores a late close', (panel) => {
+    const parent = { kind: 'map', panel } as const
+    const indoor = transition(parent, { kind: 'map', panel: 'indoor' })
+    if (indoor?.kind !== 'map') throw Error('Missing campus')
+    expect(pageContext(indoor)[panel]).toBe(true)
+    expect(pageHistory(indoor, true)).toBeUndefined()
+    const back = { kind: 'back', from: indoor } as const
+    expect(transition(indoor, back)).toBe(parent)
+    const reopened = transition(parent, { kind: 'map', panel: 'indoor' })
+    expect(transition(reopened, back)).toBe(reopened)
+  })
+
   it('updates the bar once per change across gestures, reselection and unmount', () => {
     const activity = createTabActivity()
     const sizes: boolean[] = []

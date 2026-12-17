@@ -5,6 +5,8 @@
     "allowJs": false,
     "allowImportingTsExtensions": true,
     "paths": {
+      "@pgmaps/geo-toolkit/indoor": ["../../packages/geo-toolkit/src/indoor/outdoor.ts"],
+      "@pgmaps/geo-toolkit/local-scene": ["../../packages/geo-toolkit/src/local-scene.ts"],
       "@pgmaps/atlas/model": ["../../standalone/atlas/src/model.ts"],
       "@pgmaps/geo-toolkit/projects": ["../../packages/geo-toolkit/src/projects/index.ts"],
       "@/components/map/TrailProfile": ["../../src/components/map/TrailProfile.tsx"],

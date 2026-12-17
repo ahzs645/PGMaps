@@ -845,6 +845,34 @@ once and stays mounted across the three sections. An 80-point native target cove
 history are passed into the widget. The browser and phone share the dining rules, sampling,
 inspection counts, branch disambiguation, the spinner audio manager and the clips in `public/media`.
 
+### UNBC indoor maps
+
+Open **Maps → Indoor maps → UNBC campus**. Tap a building in 3D or on Campus,
+choose a floor, or search by room, name or path. **Directions** accepts a
+starting point and destination. **Follow steps** switches between the selected
+indoor view (3D or Plan) and the outdoor path. Tap **Map information** in any
+view for campus sources, access notes and visitor licences. **Basemap credits**
+opens the native attribution dialog for the active basemap. **Steps** lists the instructions,
+access notes and a share action that opens the equivalent trip on the web.
+These are route previews. Estimated connections use orange dashes. Follow posted
+restrictions and check access on site. There is no live indoor positioning.
+
+Campus contributes layers to FieldMap's existing MapLibre view. Its camera
+returns to the preceding map when the visit ends. The two local Expo DOM
+components draw the main campus and the separate Sport Centre and lab floors
+edge to edge. Native glass, pickers, sheets and step controls float above them.
+The Expo modules bridge stays off. Field verifies the bundled public visitor
+archive against the web viewer's SHA-256 pin before loading its workers and
+drawings. The map uses the shared directory, walking graph and routing rules.
+The basemap follows Field's existing online or offline selection.
+
+Restart Metro after changing the public drawings. Its config prepares the
+allowlisted text assets in `.expo/indoor`. When updating the visitor, run
+`node --test scripts/indoor-maps/visitor.test.mjs` from the repository root and
+`npm --prefix apps/mobile test`. On the simulator, check the lift from 10-1000
+to 10-2000 and the bookstore to training track example in both directions
+through the steps. Check that closing the map restores the prior view.
+
 ## Basemaps and offline areas
 
 - **Online** uses OpenFreeMap Positron and Dark for streets. At launch, credits appear in the top-right

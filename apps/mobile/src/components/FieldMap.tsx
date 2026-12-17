@@ -24,7 +24,9 @@ import {
   type MapRef,
   type CameraRef,
 } from '@maplibre/maplibre-react-native'
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { IndoorMap, type IndoorInfo } from '../indoor/IndoorMap'
+import { CampusLayers, type CampusOverlay } from '../indoor/CampusLayers'
 import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
@@ -55,6 +57,7 @@ export interface FieldMapHandle {
 }
 
 interface Props {
+  indoorInfo: IndoorInfo
   attributionPosition?: { top: number; right: number }
   footerHeight: number
   landscape: boolean
@@ -96,6 +99,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const native = useRef<MapRef>(null)
   const lastCamera = useRef<Pick<ViewState, 'center' | 'zoom' | 'bearing' | 'pitch'> | undefined>(undefined)
   const fitted = useRef(!props.workspace.offline && props.workspace.inField)
+  const indoor = props.workspace.panel === 'indoor'
+  const [campus, setCampus] = useState<CampusOverlay>()
+  const floorVisible = indoor && !campus?.visible
   const scale = useRef<MapScaleHandle>(null)
   const [transitView] = useState(() => transitCamera(props.workspace.offline?.camera.z ?? cityView.z))
   const [styleRevision, setStyleRevision] = useState(0)
@@ -129,6 +135,38 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
     }),
     [insets.top, insets.bottom, insets.left, insets.right, props.landscape],
   )
+  // Campus borrows the live map. Its camera moves must never change the
+  // Explorer or Field bookmark, even after a pan or a building visit.
+  const returnView = useRef<typeof lastCamera.current>(undefined)
+  useLayoutEffect(() => {
+    if (!indoor) {
+      // Camera reinstalls its imperative handle on each render. Restore after
+      // that commit, while the previous camera ref would be null in cleanup.
+      if (returnView.current) {
+        const inset = fitted.current ? padding : { top: 0, right: 0, bottom: 0, left: 0 }
+        camera.current?.jumpTo({ ...returnView.current, padding: inset })
+        returnView.current = undefined
+      }
+      return
+    }
+    returnView.current = lastCamera.current
+    let current = true
+    // A map opened directly from the catalogue may have no region event yet.
+    // MapLibre can throw synchronously while its native view is reattaching.
+    async function rememberCamera() {
+      if (!native.current) return
+      try {
+        const { center, zoom, pitch, bearing } = await native.current.getViewState()
+        if (current) returnView.current = { center, zoom, pitch, bearing }
+      } catch {
+        // Keep the last completed region change as the return view.
+      }
+    }
+    void rememberCamera()
+    return () => {
+      current = false
+    }
+  }, [indoor])
   useImperativeHandle(
     ref,
     () => ({
@@ -204,66 +242,8 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
-  const map = (
-    <Map
-      ref={native}
-      style={StyleSheet.absoluteFill}
-      mapStyle={props.mapStyle as string}
-      // The shared information control opens the native attribution dialog.
-      attribution={false}
-      attributionPosition={
-        props.attributionPosition && {
-          top: Math.max(0, props.attributionPosition.top - (ornamentsRespectSafeArea ? insets.top : 0)),
-          right: Math.max(0, props.attributionPosition.right - (ornamentsRespectSafeArea ? insets.right : 0)),
-        }
-      }
-      compassPosition={{
-        top: safe.top + (props.landscape ? 12 : 126),
-        right: safe.right + (props.landscape ? 78 : 16),
-      }}
-      logo={false}
-      compass={!props.workspace.framing}
-      touchRotate={!props.workspace.framing}
-      touchPitch={!props.workspace.framing}
-      scaleBar={false}
-      onRegionWillChange={({ nativeEvent }) => {
-        if (props.workspace.framing) props.workspace.setFrameMoving(true)
-        if (nativeEvent.userInteraction) props.workspace.onMapInteraction()
-      }}
-      onRegionIsChanging={({ nativeEvent }) => {
-        scale.current?.update(nativeEvent.pitch, true)
-        transitView.update(nativeEvent.zoom)
-      }}
-      onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
-      onRegionDidChange={({ nativeEvent: v }) => {
-        lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
-        scale.current?.update(v.pitch)
-        transitView.update(v.zoom)
-        props.workspace.onCamera(
-          { lng: v.center[0], lat: v.center[1], z: v.zoom },
-          v.userInteraction ? v.bounds : undefined,
-          { fitted: fitted.current, pitch: v.pitch, bearing: v.bearing },
-        )
-      }}
-      onPress={(event) => {
-        props.workspace.onMapInteraction()
-        const { lngLat } = event.nativeEvent
-        props.onPress([lngLat[0], lngLat[1]])
-      }}
-    >
-      <Camera
-        ref={camera}
-        initialViewState={
-          props.workspace.offline
-            ? {
-                center: [props.workspace.offline.camera.lng, props.workspace.offline.camera.lat],
-                zoom: props.workspace.offline.camera.z,
-              }
-            : props.workspace.inField
-              ? { bounds: props.initialBounds ?? BC, padding }
-              : { center: [cityView.lng, cityView.lat], zoom: cityView.z }
-        }
-      />
+  const fieldLayers = indoor ? null : (
+    <>
       <MapLayers
         transitView={transitView}
         counts={counts}
@@ -377,13 +357,82 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         pending={props.pending}
         onNote={props.onNote}
       />
+    </>
+  )
+  const map = (
+    <Map
+      ref={native}
+      accessibilityElementsHidden={floorVisible}
+      importantForAccessibility={floorVisible ? 'no-hide-descendants' : 'auto'}
+      pointerEvents={floorVisible ? 'none' : 'auto'}
+      style={StyleSheet.absoluteFill}
+      mapStyle={props.mapStyle as string}
+      // The shared information control opens the native attribution dialog.
+      attribution={false}
+      attributionPosition={
+        props.attributionPosition && {
+          top: Math.max(0, props.attributionPosition.top - (ornamentsRespectSafeArea ? insets.top : 0)),
+          right: Math.max(0, props.attributionPosition.right - (ornamentsRespectSafeArea ? insets.right : 0)),
+        }
+      }
+      compassPosition={{
+        top: safe.top + (props.landscape ? 12 : 126),
+        right: safe.right + (props.landscape ? 78 : 16),
+      }}
+      logo={false}
+      compass={!props.workspace.framing}
+      touchRotate={!props.workspace.framing}
+      touchPitch={!props.workspace.framing}
+      scaleBar={false}
+      onRegionWillChange={({ nativeEvent }) => {
+        if (indoor) return
+        if (props.workspace.framing) props.workspace.setFrameMoving(true)
+        if (nativeEvent.userInteraction) props.workspace.onMapInteraction()
+      }}
+      onRegionIsChanging={({ nativeEvent }) => {
+        scale.current?.update(nativeEvent.pitch, true)
+        transitView.update(nativeEvent.zoom)
+      }}
+      onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
+      onRegionDidChange={({ nativeEvent: v }) => {
+        scale.current?.update(v.pitch)
+        transitView.update(v.zoom)
+        if (indoor) return
+        lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
+        props.workspace.onCamera(
+          { lng: v.center[0], lat: v.center[1], z: v.zoom },
+          v.userInteraction ? v.bounds : undefined,
+          { fitted: fitted.current, pitch: v.pitch, bearing: v.bearing },
+        )
+      }}
+      onPress={(event) => {
+        if (indoor) return
+        props.workspace.onMapInteraction()
+        const { lngLat } = event.nativeEvent
+        props.onPress([lngLat[0], lngLat[1]])
+      }}
+    >
+      <Camera
+        ref={camera}
+        initialViewState={
+          props.workspace.offline
+            ? {
+                center: [props.workspace.offline.camera.lng, props.workspace.offline.camera.lat],
+                zoom: props.workspace.offline.camera.z,
+              }
+            : props.workspace.inField
+              ? { bounds: props.initialBounds ?? BC, padding }
+              : { center: [cityView.lng, cityView.lat], zoom: cityView.z }
+        }
+      />
+      {indoor ? campus && <CampusLayers camera={camera} reduced={reduced} dark={dark} overlay={campus} /> : fieldLayers}
       <PositionLayer fix={props.fix} />
     </Map>
   )
   return (
     <>
       {map}
-      {!props.workspace.framing ? (
+      {!props.workspace.framing && !floorVisible ? (
         <MapScale
           ref={scale}
           settings={props.workspace.scale}
@@ -392,10 +441,11 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           map={native}
           styleRevision={styleRevision}
           left={Math.max(insets.left, frame.left) + mapControlInset}
-          footer={Math.max(insets.bottom, props.footerHeight)}
+          footer={indoor && campus ? campus.footer : Math.max(insets.bottom, props.footerHeight)}
           sheetTop={frame.bottom}
         />
       ) : null}
+      {indoor ? <IndoorMap close={props.workspace.back} publish={setCampus} info={props.indoorInfo} /> : null}
     </>
   )
 })

@@ -1,0 +1,100 @@
+import type { Campus, Outline, Trip as VisitorTrip } from '@/pages/dev-indoor-maps/campus'
+import { fitCampus, original, pixel, shellHash, city } from '@/pages/dev-indoor-maps/alignment'
+import {
+  campusJourney,
+  indoors,
+  sameFacility,
+  type CampusMapData,
+  type Journey,
+  type Destination as CampusPlace,
+} from '@/pages/dev-indoor-maps/campusJourney'
+import { destinations, facilityPlace, labDoor } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { sportStop } from '@/pages/dev-indoor-maps/sportCentre'
+import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
+import { routeParams } from '@/pages/dev-indoor-maps/routeLink'
+import trails from '@/pages/dev-indoor-maps/trails.json?raw'
+import paths from '@/pages/dev-indoor-maps/campus-paths.json?raw'
+import roads from '@/pages/dev-indoor-maps/unbc-roads.geojson?raw'
+import sport from '@/pages/dev-indoor-maps/unbc-187677.geojson?raw'
+import lab from '@/pages/dev-indoor-maps/unbc-187629.geojson?raw'
+import { stepLevel, type CampusData, type Destination, type RouteInput, type Trip, type XY } from './model'
+
+const fit = fitCampus(original)
+export function located(place: CampusPlace): Destination {
+  return indoors(place) ? { ...place, coordinate: fit.forward(pixel(...place.local)) } : place
+}
+
+export function loadCampus(campus: Campus): CampusMapData {
+  if (campus.outlineHash !== shellHash) throw Error('Campus placement needs updating.')
+  return { ...campus, network: createWalking(JSON.parse(trails), JSON.parse(paths)) }
+}
+
+export function campusData(campus: CampusMapData, drawing: Outline): CampusData {
+  const { network, directory } = campus
+  const bus = network.anchor('P01')
+  const book = located(directory.pick('07-240', '1')!)
+  const track = facilityPlace(network, '14-304')!
+  const lobby = facilityPlace(network, '11-121')!
+  const west = located(directory.pick('10-1000', '1')!)
+  const east = located(directory.pick('10-2000', '2')!)
+  return {
+    count: directory.count + destinations.length,
+    profiles: [...campus.profiles],
+    suggestions: [book, bus, west, east, track, lobby],
+    facilities: destinations.map((p) => facilityPlace(network, p.id)!),
+    examples: [
+      [west, east],
+      [bus, book],
+      [book, track],
+      [located(campus.example[0]), located(campus.example[1])],
+    ],
+    buildings: [
+      ...drawing.labels.map(([id, x, , z]) => ({ id, at: fit.forward(pixel(x / 1000, z / 1000)) })),
+      { id: '14', at: sportStop.coordinate },
+      { id: '11', at: labDoor },
+      { id: 'P01', at: bus.coordinate },
+    ],
+    paths: {
+      type: 'FeatureCollection',
+      features: [
+        ...JSON.parse(roads).features,
+        ...[city, JSON.parse(sport), JSON.parse(lab)].map((feature) => ({
+          ...feature,
+          properties: { kind: 'building' },
+        })),
+        ...network.walks.edges.map((edge) => ({
+          type: 'Feature',
+          properties: { edge: edge.id, kind: edge.assumptionId ? 'estimate' : 'walk' },
+          geometry: { type: 'LineString', coordinates: [network.point(edge.from), network.point(edge.to)] },
+        })),
+      ],
+    },
+  }
+}
+
+export function solve(
+  campus: CampusMapData,
+  view: Parameters<typeof campusJourney>[0]['view'],
+  input: RouteInput,
+  signal: AbortSignal,
+) {
+  const { from, to } = input
+  const outside = !sameFacility(from, to) && (input.outside || !indoors(from) || !indoors(to))
+  return campusJourney({ ...input, campus, view, outside }, signal)
+}
+
+// Keep worker handles and step callbacks inside the renderer.
+export function itinerary(route: Journey & Partial<Pick<VisitorTrip, 'line'>>, input: RouteInput): Trip {
+  // A visitor-only trip has local metres. Facility floors have independent
+  // origins, so mark only their campus entrance on the outdoor map.
+  const extent: XY[] = route.overview?.extent ??
+    route.line?.map(([x, z]) => fit.forward(pixel(x, z))) ?? [input.from.coordinate]
+  return {
+    warnings: route.warnings,
+    distance: distanceText(route.metres),
+    steps: route.steps.map((step) => ({ message: step.message, level: stepLevel(step), facility: step.facility })),
+    overview: route.overview,
+    extent,
+    link: '?' + routeParams('', { ...input, via: input.outside, excluded: new Set() }).toString(),
+  }
+}

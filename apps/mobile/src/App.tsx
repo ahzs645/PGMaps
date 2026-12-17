@@ -196,6 +196,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const showNotes = inField ? fieldNotes : exploreNotes
   const setShowNotes = inField ? setFieldNotes : setExploreNotes
   const projectMap = inField ? fieldMap : undefined
+  const indoor = workspace.panel === 'indoor'
   const selectedMap = workspace.visibleMiniMap
   const fieldMini = inField ? selectedMap : undefined
   const activeCamera = selectedMap ? miniCamera : map
@@ -426,7 +427,11 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     else tools.start(action)
   }
   const infoInHeader = landscape || sideWidth > 0
-  const mapInfo = (
+  function showAttribution() {
+    if (fieldMini && !indoor) return miniCamera.current?.showInfo()
+    void map.current?.showAttribution().catch((error) => Alert.alert('Map information', String(error)))
+  }
+  const infoButton = (onPress: () => void) => (
     <View
       ref={infoAnchor}
       collapsable={false}
@@ -438,16 +443,10 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         })
       }}
     >
-      <RoundButton
-        symbol="info"
-        label="Map information"
-        onPress={() => {
-          if (fieldMini) return miniCamera.current?.showInfo()
-          void map.current?.showAttribution().catch((error) => Alert.alert('Map information', String(error)))
-        }}
-      />
+      <RoundButton symbol="info" label="Map information" onPress={onPress} />
     </View>
   )
+  const mapInfo = infoButton(showAttribution)
   const measurements = {
     surveys: tracking.session ? [...(visibleSurveys ?? []), ...tracking.session.tracks] : visibleSurveys,
     draft,
@@ -817,10 +816,11 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       onHeight={setTabHeight}
       visible={showTabs}
     >
-      <MapSurface dark={fixedMap ? undefined : darkMap} overlay={miniViewer}>
+      <MapSurface dark={fixedMap ? undefined : darkMap} overlay={miniViewer} suspendOverlay={indoor}>
         <StatusBar style={fixedMap ? 'auto' : darkMap ? 'light' : 'dark'} />
         <FieldMap
           ref={map}
+          indoorInfo={{ button: infoButton, showAttribution }}
           attributionPosition={attributionPosition}
           footerHeight={controlsHidden && !tabPage && workspace.panel !== 'table' ? 0 : footerHeight}
           landscape={landscape}
@@ -837,7 +837,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           initialBounds={fieldBounds}
           onPress={onMapPress}
         />
-        {!selectedMap && mapControls}
+        {!selectedMap && !indoor && mapControls}
         <AddSheet
           visible={sheet === 'add'}
           close={() => navigation.closeSheet('add')}

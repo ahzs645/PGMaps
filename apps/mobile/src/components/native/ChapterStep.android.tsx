@@ -6,9 +6,13 @@ import { chapterSteps, type ChapterStepProps } from './ChapterStep.types'
 
 export function ChapterStep(props: ChapterStepProps) {
   const step = chapterSteps[props.direction]
-  if (props.subject === 'trail')
+  if (props.subject === 'trail' || props.subject === 'step')
     return (
-      <IconButton onClick={props.onPress} modifiers={[semantics({ contentDescription: step.name + ' trail' })]}>
+      <IconButton
+        enabled={!props.disabled}
+        onClick={props.onPress}
+        modifiers={[semantics({ contentDescription: step.name + ' ' + props.subject })]}
+      >
         <RNHostView matchContents>
           <RowIcon
             name={

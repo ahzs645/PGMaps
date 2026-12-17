@@ -333,7 +333,7 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
         : w.app.title
   const sheet = (
     <Sheet
-      visible={w.panel !== null}
+      visible={w.panel !== null && w.panel !== 'indoor'}
       sideWidth={w.presentation.sideWidth}
       peek={reader?.peek}
       reader={reader ? (w.selected?.facts?.story ? 'story' : 'project') : undefined}

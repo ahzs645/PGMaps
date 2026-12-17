@@ -33,6 +33,11 @@
 !/apps/mobile/shared-paths.json
 !/apps/mobile/src
 !/apps/mobile/tsconfig.json
+!/scripts
+/scripts/*
+!/scripts/indoor-maps
+/scripts/indoor-maps/*
+!/scripts/indoor-maps/visitor.zip
 !/packages
 /packages/*
 !/packages/map-apps
@@ -79,6 +84,9 @@
 /src/pages/*
 !/src/pages/dev-forestry
 !/src/pages/dev-forestry-roads
+!/src/pages/dev-georeference
+!/src/pages/dev-indoor-maps
+/src/pages/dev-indoor-maps/guide.json
 !/src/components
 /src/components/*
 !/src/components/field-notes

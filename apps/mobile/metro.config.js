@@ -4,6 +4,7 @@
 // imports resolves from this app's node_modules, so the bundle never depends on the repository
 // root being installed and never loads a second React.
 const path = require('node:path')
+const fs = require('node:fs')
 const { getDefaultConfig } = require('expo/metro-config')
 
 const shared = require('./shared-paths.json')
@@ -24,12 +25,40 @@ const packagesFromApp = shared.packagesFromApp.map(fromRepo)
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(projectRoot)
 
+// The visitor shares Vite's ?raw imports. Keep the public drawings as text,
+// outside the native JS bundle, and never resolve arbitrary paths from the viewer.
+const indoor = fromRepo('src/pages/dev-indoor-maps')
+const directory = path.join(projectRoot, '.expo/indoor')
+fs.mkdirSync(directory, { recursive: true })
+const raw = new Map()
+for (const name of [
+  'unbc-187676.geojson',
+  'unbc-187677.geojson',
+  'unbc-187629.geojson',
+  'unbc-roads.geojson',
+  'trails.json',
+  'campus-paths.json',
+  'facility-floors.json',
+]) {
+  const file = path.join(directory, name + '.js')
+  const source = 'export default ' + JSON.stringify(fs.readFileSync(path.join(indoor, name), 'utf8'))
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) fs.writeFileSync(file, source)
+  raw.set(path.join(indoor, name) + '?raw', file)
+}
+
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), ...shared.watch.map(fromRepo)])]
 config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')]
 
 const defaultResolve = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolve = defaultResolve ?? context.resolveRequest
+  if (moduleName.endsWith('?raw')) {
+    const request = moduleName.startsWith('@/')
+      ? fromRepo('src/' + moduleName.slice(2))
+      : path.resolve(path.dirname(context.originModulePath), moduleName)
+    const filePath = raw.get(request)
+    if (filePath) return { type: 'sourceFile', filePath }
+  }
   if (
     moduleName === '@expo/dom-webview' &&
     /expo\/(?:build|src)\/dom\/webview\/ExpoDOMWebView\.[jt]s$/.test(context.originModulePath)

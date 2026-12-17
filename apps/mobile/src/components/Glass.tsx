@@ -9,6 +9,7 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { createContext, useContext, type ReactNode } from 'react'
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useTheme } from './theme'
+import { PageActive } from './native/FullScreen'
 
 // Asked once: it reads the system version and the app's build settings, which do not change.
 const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable()
@@ -16,20 +17,35 @@ const GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable()
 // Against an opposite-brightness map the system glass alone can leave white labels on pale roads.
 const MapTint = createContext<string | undefined>(undefined)
 
-export function MapSurface({ dark, children, overlay }: { dark?: boolean; children: ReactNode; overlay?: ReactNode }) {
+export function MapSurface({
+  dark,
+  children,
+  overlay,
+  suspendOverlay,
+}: {
+  dark?: boolean
+  children: ReactNode
+  overlay?: ReactNode
+  suspendOverlay?: boolean
+}) {
+  const covered = !!overlay && !suspendOverlay
   const theme = useTheme()
   const tint = dark !== undefined && dark !== theme.dark ? theme.mapGlassTint : undefined
   return (
     <MapTint value={tint}>
       <View
         style={{ flex: 1 }}
-        pointerEvents={overlay ? 'none' : 'auto'}
-        accessibilityElementsHidden={!!overlay}
-        importantForAccessibility={overlay ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={covered ? 'none' : 'auto'}
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
       >
         {children}
       </View>
-      {overlay}
+      {overlay ? (
+        <PageActive value={covered}>
+          <View style={[StyleSheet.absoluteFill, !covered && { display: 'none' }]}>{overlay}</View>
+        </PageActive>
+      ) : null}
     </MapTint>
   )
 }

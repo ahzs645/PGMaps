@@ -1,6 +1,8 @@
 {
   "about": "What PGMaps Field takes from outside apps/mobile, as paths from the repository root. metro.config.js and vitest.config.mts read this file; tsconfig.json's paths and the repository's .easignore cannot, so scripts/check-shared-paths.mjs (npm run paths:check, and test/sharedPaths.test.ts) holds them to it. README, Shared code.",
   "modules": [
+    { "id": "@pgmaps/geo-toolkit/indoor", "file": "packages/geo-toolkit/src/indoor/outdoor.ts" },
+    { "id": "@pgmaps/geo-toolkit/local-scene", "file": "packages/geo-toolkit/src/local-scene.ts" },
     { "id": "@pgmaps/atlas/model", "file": "standalone/atlas/src/model.ts" },
     { "id": "@pgmaps/geo-toolkit/projects", "file": "packages/geo-toolkit/src/projects/index.ts" },
     { "id": "@/components/map/TrailProfile", "file": "src/components/map/TrailProfile.tsx" },
@@ -65,25 +67,19 @@
     }
   ],
   "watch": [
+    "scripts/indoor-maps",
+    "packages/geo-toolkit/src",
     "standalone/atlas/src",
     "src",
     "packages/map-apps/src",
     "public/media",
     "vendor/spinnerwheel/packages/spinner-wheel/src",
-    "packages/geo-toolkit/src/calculations",
-    "packages/geo-toolkit/src/terrain",
-    "packages/geo-toolkit/src/scales",
-    "packages/geo-toolkit/src/map",
-    "packages/geo-toolkit/src/index-lab",
-    "packages/geo-toolkit/src/format",
-    "packages/geo-toolkit/src/export",
-    "packages/geo-toolkit/src/stories",
     "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate"
   ],
   "packagesFromApp": [
+    "packages/geo-toolkit/src",
     "src",
     "vendor/spinnerwheel/packages/spinner-wheel/src",
-    "packages/geo-toolkit/src/stories",
     "standalone/atlas/src"
   ]
 }
