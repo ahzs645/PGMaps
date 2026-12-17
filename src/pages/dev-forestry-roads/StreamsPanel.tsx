@@ -13,6 +13,8 @@ import { RoadSection } from './SidebarParts'
 import { ConstraintPolicyEditor } from './ConstraintPolicyEditor'
 import { NaturalChannelPanel } from './NaturalChannelPanel'
 import { FieldWidthsPanel } from './FieldWidthsPanel'
+import { CrossingContextPanel } from './CrossingContextPanel'
+import { FishAccessPanel } from './FishAccessPanel'
 import { crossingForCulvert } from './culverts/naturalChannel'
 import type { ConstraintPolicy } from './constraints'
 import { riparianArea } from './riparian'
@@ -85,6 +87,10 @@ export function StreamsPanel({
     return true
   }
   const open = streams.find((f) => f.id === openId)
+  const openCrossings = useMemo(
+    () => (openId ? [...analyses.values()].flatMap((r) => r.crossings.filter((c) => c.featureId === openId)) : []),
+    [analyses, openId],
+  )
   const unassessed = streams.filter((f) => status(f) === 'unassessed').length
   const save = (id: string, patch: Partial<StreamAssessment>) =>
     w.update((x) => ({
@@ -147,10 +153,21 @@ export function StreamsPanel({
               }
             />
           }
+          fishAccess={
+            <FishAccessPanel
+              stream={open}
+              crossings={openCrossings}
+              recordedWidthM={open.streamAssessment?.channelWidthM ?? null}
+              onUseWidth={(channelWidthM) =>
+                save(open.id, { channelWidthM, widthBasis: 'estimate', widthDate: today() })
+              }
+            />
+          }
+          crossingContext={<CrossingContextPanel stream={open} crossings={openCrossings} />}
           channelReading={
             <NaturalChannelPanel
               stream={open}
-              crossings={[...analyses.values()].flatMap((r) => r.crossings.filter((c) => c.featureId === open.id))}
+              crossings={openCrossings}
               terrain={w.source}
               terrainMeta={project.terrain}
               recordedWidthM={open.streamAssessment?.channelWidthM ?? null}
@@ -229,6 +246,8 @@ function StreamDetails({
   stream,
   crossings,
   fieldWidths,
+  fishAccess,
+  crossingContext,
   channelReading,
   onBack,
   onProfile,
@@ -240,6 +259,10 @@ function StreamDetails({
   crossings: number
   /** Widths crews measured near this stream (`FieldWidthsPanel`). */
   fieldWidths?: ReactNode
+  /** bcfishpass's fish access and modelled width at this stream's crossings (`FishAccessPanel`). */
+  fishAccess?: ReactNode
+  /** The FWA watershed, gradient and likely structure at this stream's crossings (`CrossingContextPanel`). */
+  crossingContext?: ReactNode
   /** The candidate channel read from the terrain at this stream's crossings (`NaturalChannelPanel`). */
   channelReading?: ReactNode
   onBack: () => void
@@ -384,6 +407,8 @@ function StreamDetails({
         />
       </div>
       {fieldWidths}
+      {fishAccess}
+      {crossingContext}
       {channelReading}
       {assessment.reviewedClass && assessment.assessedOn && (
         <p className="text-2xs text-muted-foreground">

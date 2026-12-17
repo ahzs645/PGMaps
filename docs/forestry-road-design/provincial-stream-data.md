@@ -21,6 +21,14 @@ record fails the operation. This detects inventory changes and truncated pages; 
 a transaction across the provincial services and cannot detect an attribute edit that
 leaves the ID inventory unchanged.
 
+PSCIS is the exception: it is read from DataBC's WFS view `WHSE_FISH.PSCIS_ASSESSMENT_SVW` in one
+query sorted by `OBJECTID`, asking for one record more than the limit to tell when the box holds too
+many (`loadPscis` in `bcStreamData.ts`). Its ArcGIS layer (`bcgw_pub_whse_fish/MapServer/15`) served
+10,000 of the view's 19,905 assessments on 2026-12-17: 72 of 477 in a box round Prince George. The
+other four sources' ArcGIS layers hold as many records as their WFS views, or have none (FDIS). PSCIS
+records keep the view's `OBJECTID`, which differs from the ArcGIS layer's that projects loaded earlier
+hold; **Source record** opens a PSCIS record by its stream crossing ID, which both share.
+
 ## Measured widths and the class they give
 
 A stream's assessment lists, under **Measured widths nearby**, the PSCIS and FDIS records within

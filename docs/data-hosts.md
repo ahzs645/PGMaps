@@ -6,10 +6,10 @@ from this site.
 
 ## Current hosts
 
-| Host                  | Base URL                                                   | Folders                                                                  |
-| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `bcdatamapper`        | `https://projects.ahmadjalil.com/bcdatamapper/data`        | `cciss`, `census`, `citypg`, `drought`, `forest`, `network-availability` |
-| `pgmaps-story-prague` | `https://projects.ahmadjalil.com/pgmaps-story-prague/data` | `story-documents/prague`                                                 |
+| Host                  | Base URL                                                   | Folders                                                                                                           |
+| --------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `bcdatamapper`        | `https://projects.ahmadjalil.com/bcdatamapper/data`        | `cciss`, `census`, `citypg`, `drought`, `fish-access`, `fish-passage-crossings`, `forest`, `network-availability` |
+| `pgmaps-story-prague` | `https://projects.ahmadjalil.com/pgmaps-story-prague/data` | `story-documents/prague`                                                                                          |
 
 A host is named after its repository, checked out as `vendor/<name>`, whose
 `pages/site.mjs` exports `readSite` and `folderFingerprints`.
@@ -18,8 +18,8 @@ deploy compares each live site with its pinned submodule (below).
 
 ### The Prague story
 
-The imported story `example-prague` renders (IPR Prague's *The Diverse
-Prague*, 78 files, 50.5 MB) is its own repository,
+The imported story `example-prague` renders (IPR Prague's _The Diverse
+Prague_, 78 files, 50.5 MB) is its own repository,
 [`ahzs645/pgmaps-story-prague`](https://github.com/ahzs645/pgmaps-story-prague),
 moved out of this one on 24 November 2026. Its Pages site serves it at the
 layout above, so the story's own `/data/story-documents/prague/...` links are

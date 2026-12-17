@@ -49,6 +49,96 @@ provisions, are not modelled.
   reach geometry or rules version reads as **Needs review**. Restoring the same inputs and rules clears it.
 - **Older projects** open with their streams unassessed.
 
+## Fish access and modelled width (bcfishpass)
+
+Opening a provincial (FWA) stream shows **Fish access (bcfishpass)** under its measured widths
+(`FishAccessPanel.tsx`, `fishAccess.ts`, `fishAccessService.ts`, read through `state/fishAccess.ts`).
+Nothing is read until **Read fish access** is pressed, at the chosen crossing (or the middle of the
+line when no road crosses it). It is context for the reviewer and never sets a class, a fish status or
+`reviewedClass`; it is not saved in the project.
+
+- **bcfishpass, live.** `bcfishpass.streams_vw` on the public FWA API (pg_featureserv, any origin), on
+  the stream's own blue line within 60 m of the point: access for salmon (any and each species),
+  steelhead, bull trout and westslope cutthroat (not modelled, natural barrier downstream, modelled
+  accessible, observed), the human-made barriers, dams and remediated crossings downstream, and the
+  species observed upstream and downstream. ODbL: the panel prints bcfishpass's attribution.
+- **Modelled width beside it** (`modelledWidth.ts`): bcfishpass's width from the segment's upstream area
+  and precipitation, with the range holding half of crew widths and a warning near a class edge.
+  **Use** saves it as the channel width with basis **estimate**, on the reviewer's click only.
+- **The provincial copy when bcfishpass does not answer.** The province's salmon and steelhead
+  accessibility model (OGL-BC), cut to the answer at a crossing by bcdatamapper
+  (`datascrapers/bc/fish-access`): per watershed group, each blue line's route measures where access
+  changes, 24 MB for B.C. against the source's 7 GB. The panel finds the crossing's measure from the
+  FWA segment's `DOWNSTREAM_ROUTE_MEASURE` plus the distance along its line (FWA lines run upstream), so
+  only streams loaded since these fields were read (and a single-part segment) can use it; within 25 m
+  of a change the panel says so. Served at `/data/fish-access/v1/` on the bcdatamapper data site; until
+  that folder is published, the fallback reports that it cannot read the copy.
+- **Checked.** Every one of the provincial model's 4.26 million pieces reads back from the copy with its
+  own answer (bcdatamapper `validate-fish-access.py`). On 120 FWA segments round Prince George, the copy
+  and live bcfishpass gave the same salmon and steelhead answer on all 107 that bcfishpass models; the
+  other 13 were inferred connection lines (FWA edge type 1400), which neither models.
+
+Both public APIs on that host (`fwaApi.ts`: `/fwa` and `/bcfishpass`) sit behind a cache that keeps the
+first answer's headers for each URL: a URL first fetched without an `Origin` (a script, a server) is
+cached without `Access-Control-Allow-Origin`, and browsers then refuse it. Every read the page makes
+adds `client=pgmaps` (`fwaApiUrl`), a parameter the servers ignore, so the page's URLs are cached only
+from browsers. Scripts that read these URLs should send an `Origin` header.
+
+## At the crossing (FWA)
+
+Under fish access, **At the crossing (FWA)** reads, on **Read at the crossing**, what the Freshwater
+Atlas and the structure records say at the chosen crossing (`CrossingContextPanel.tsx`,
+`fwaCrossing.ts`, `crossingStructure.ts`, `crossingContextService.ts`, read through
+`state/crossingContext.ts`). Evidence for the reviewer for the visit: it never sizes a culvert, changes
+a modelled flow or places a structure, and it is not saved in the project.
+
+- **Watershed above the crossing.** fwapg's `fwa_watershedatmeasure` (Simon Norris, MIT) on the public
+  FWA API: the atlas's fundamental watersheds above the point, the one the point falls in cut at the
+  point on a DEM, with a link to its outline. The point's place on the network is the stream's own blue
+  line and measure (as fish access finds it), or `fwa_indexpoint` within 100 m for other streams. It
+  sits beside the whole catchment the drainage check reads on the regional DEM (`wholeCatchments.ts`),
+  which the culvert check's flows do not use either. Where fwapg returns no watershed at the point (16 of 44
+  first-order sites near Prince George), the panel reads the whole stream's at its mouth and says it is
+  at most that.
+- **Gradient upstream.** `fwa_slopealonginterval`: 100 m intervals over 500 m from the atlas's own
+  stream elevations; the first interval, the whole reach and the steepest interval. A reach of 20 % or
+  more is pointed out, since FPPR presumes fish only under 20 %. The function takes a whole-number start
+  measure: given a decimal it answers an empty list, so the read rounds it.
+- **Likely bridge or culvert.** bcfishpass's rules for open-bottom crossings (`modelled_stream_crossings`,
+  Apache-2.0, rewritten from their description): a likely bridge when the stream is order 6 or more, is
+  mapped through a double-line river or a lake (FWA edge types 1200, 1250, 1300, 1350, 1400, 1450,
+  1475), or a recorded bridge is within 15 m: an open Ministry of Transportation bridge (DataBC WFS
+  `MOT_ROAD_STRUCTURE_SP`), a PSCIS crossing assessed as open-bottom (its current crossing type and
+  subtype only, from DataBC's WFS view `PSCIS_ASSESSMENT_SVW`: DataBC's ArcGIS layer of assessments
+  served 10,000 of the view's 19,905, 72 of 477 round Prince George), or a Digital Road Atlas road with structure code B, C, E, F, O, R or V (bcfishpass's
+  API's copy of `transport_line`). The atlas publishes no meanings for those codes, so the panel quotes
+  the code. Otherwise a likely culvert. Recorded culverts nearby are listed apart, and a source that did
+  not answer is named, since the call may then miss a bridge. A railway bridge within 10 m counts too
+  (the federal railway network's structure lines, `GBA_RAILWAY_STRUCTURE_LINES_SP`, OGL-Canada).
+  bcfishpass's manual fixes, crossings its maintainers retyped by hand, are not rules and are not
+  read here.
+- **bcfishpass's recorded crossing.** For a provincial stream, the nearest crossing bcfishpass records on
+  the same stream within 50 m, from bcdatamapper's snapshot of its crossings (`fishPassageCrossings.ts`,
+  `datascrapers/bc/fish-passage-crossings`, per watershed group at `/data/fish-passage-crossings/v1/`,
+  up to 1.2 MB a group, read once a session; ODbL): modelled or PSCIS, culvert or open-bottom and why
+  (its manual fixes included), and whether it is a barrier. It is an existing crossing, possibly
+  another road's. Matched round Prince George, 98 of 103 PSCIS crossings on the network found their own
+  record and 5 a neighbouring one. Until that folder is published the panel says it could not read it.
+- **Checked near Prince George** (live, against crew records, 2026-12-17). Gradient: at 73 FDIS sites
+  within 30 m of an FWA stream, the first 100 m was within 2 points of the crew's gradient at 62 % and
+  within 5 at 92 % (bcfishpass's segment gradient 70 % and 88 %); these sites are gentle (crews up to
+  9.5 %), so the 20 % note was not exercised. Watershed: at 28 sites the area at the point was within
+  10 % of bcfishpass's segment upstream area at 64 % and within 25 % at 79 %, always smaller where they
+  differ (bcfishpass's is at the segment's downstream end); crew widths follow it (r 0.72 in log). Likely
+  structure, on 626 PSCIS crossings round Prince George with PSCIS's own record left out: 98 % of
+  culverts were called culverts, 49 % of PSCIS bridges and none of the 111 wood boxes were called
+  bridges. Of the missed bridges, 76 of 89 had no road atlas bridge code within 100 m: the structure
+  records are thin on resource roads, so **Likely culvert** is weak evidence there, and a PSCIS
+  assessment, where one exists, is the better record. Against bcfishpass's own calls on its modelled crossings
+  round Prince George (its crossings snapshot, 203 open-bottom and 300 of 6,457 culverts), the rules
+  gave the same answer on all 300 culverts and on all 134 open-bottom crossings typed by a rule read
+  here; the rest were 62 manual fixes and 4 railway bridges, read since.
+
 ## Channel read from the terrain
 
 Opening a stream that a road crosses shows **Channel read from the terrain** under its widths

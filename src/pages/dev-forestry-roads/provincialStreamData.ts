@@ -2,6 +2,8 @@ import type { ContextFeature, Coordinate } from './types'
 
 export type StreamQueryBounds = [number, number, number, number]
 export type ProvincialDataset = 'streams' | 'fish' | 'watersheds' | 'pscis' | 'fdis'
+/** The sources read from DataBC's ArcGIS services; PSCIS is read from its WFS. */
+export type ArcgisDataset = Exclude<ProvincialDataset, 'pscis'>
 /** The sources of crew-measured channel widths, loaded since they were added: older projects have none. */
 export type FieldWidthDataset = 'pscis' | 'fdis'
 export const FIELD_WIDTH_DATASETS: readonly FieldWidthDataset[] = ['pscis', 'fdis']
@@ -17,7 +19,8 @@ export const BC_STREAM_SOURCES = {
     name: 'Freshwater Atlas stream network',
     serviceUrl: 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/56',
     catalogueUrl: 'https://catalogue.data.gov.bc.ca/dataset/92344413-8035-4c08-b996-65a9b3f62fca',
-    fields: 'OBJECTID,GNIS_NAME,EDGE_TYPE,BLUE_LINE_KEY,FWA_WATERSHED_CODE,STREAM_ORDER,FEATURE_CODE,FEATURE_SOURCE',
+    fields:
+      'OBJECTID,GNIS_NAME,EDGE_TYPE,BLUE_LINE_KEY,FWA_WATERSHED_CODE,STREAM_ORDER,FEATURE_CODE,FEATURE_SOURCE,DOWNSTREAM_ROUTE_MEASURE,WATERSHED_GROUP_CODE',
     limit: MAX_PROVINCIAL_STREAM_FEATURES,
   },
   fish: {
@@ -35,10 +38,11 @@ export const BC_STREAM_SOURCES = {
     fields: 'OBJECTID,WLS_CW_SYSID,CW_CODE,CW_NAME,CW_LEGISLATION,CW_STATUS',
     limit: MAX_PROVINCIAL_WATERSHEDS,
   },
-  // Measured fields only: no stream, road, crew, consultant or funding names.
+  // Measured fields only: no stream, road, crew, consultant or funding names. Read from DataBC's WFS
+  // view: its ArcGIS layer (bcgw_pub_whse_fish/MapServer/15) served 10,000 of 19,905 assessments.
   pscis: {
     name: 'PSCIS culvert assessments',
-    serviceUrl: 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_fish/MapServer/15',
+    wfsLayer: 'pub:WHSE_FISH.PSCIS_ASSESSMENT_SVW',
     catalogueUrl: 'https://catalogue.data.gov.bc.ca/dataset/7ecfafa6-5e18-48cd-8d9b-eae5b5ea2881',
     fields:
       'OBJECTID,STREAM_CROSSING_ID,ASSESSMENT_DATE,LOCATION_CONFIDENCE_IND,DOWNSTREAM_CHANNEL_WIDTH,FISH_OBSERVED_IND',
@@ -65,6 +69,10 @@ export interface ProvincialStreamSource {
   streamOrder: number | null
   featureCode: string | null
   featureSource: string | null
+  /** The segment's route measure at its downstream end (its first vertex), m; absent in older projects. */
+  downstreamRouteMeasure?: number | null
+  /** Its FWA watershed group (four letters); absent in older projects. */
+  watershedGroup?: string | null
 }
 
 export interface ProvincialFishObservation {
@@ -93,7 +101,7 @@ export interface ProvincialWatershed {
  */
 export interface ProvincialFieldWidth {
   dataset: FieldWidthDataset
-  /** Service OBJECTID. */
+  /** Service OBJECTID: for PSCIS, the WFS view's (projects loaded before 2026-12-17 hold the ArcGIS layer's). */
   id: string
   /** PSCIS stream crossing ID or FDIS stream sample site ID. */
   recordId: string | null
@@ -211,7 +219,21 @@ export function parseProvincialStreamSource(raw: unknown): ProvincialStreamSourc
     streamOrder: finiteOrNull(r.streamOrder, 'Stream order'),
     featureCode: nullableText(r.featureCode, 'Feature code'),
     featureSource: nullableText(r.featureSource, 'Feature source'),
+    ...(r.downstreamRouteMeasure == null
+      ? {}
+      : { downstreamRouteMeasure: nonNegative(r.downstreamRouteMeasure, 'Downstream route measure') }),
+    ...(r.watershedGroup == null ? {} : { watershedGroup: watershedGroup(r.watershedGroup) }),
   }
+}
+
+function nonNegative(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw Error(`${label} is not a measure.`)
+  return value
+}
+
+function watershedGroup(value: unknown): string {
+  if (typeof value !== 'string' || !/^[A-Z]{4}$/.test(value)) throw Error('Watershed group is not four letters.')
+  return value
 }
 
 function polygon(raw: unknown, budget: { vertices: number }): ProvincialWatershed['geometry'] {

@@ -1,18 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   buildProvincialQuery,
+  fieldWidthRecordUrl,
   loadBcStreamContext,
   normalizeProvincialContext,
   STREAM_QUERY_PAGE_SIZE,
 } from './bcStreamData'
 import {
   BC_STREAM_SOURCES,
+  MAX_PROVINCIAL_FIELD_WIDTHS,
   mergeProvincialStreams,
   parseProvincialStreamData,
   streamQueryBounds,
-  type ProvincialDataset,
+  type ArcgisDataset,
   type StreamQueryBounds,
 } from './provincialStreamData'
+import { DATABC_WFS } from '@/lib/forestry/wfsReads'
 import { assessmentFingerprint, EMPTY_STREAM_ASSESSMENT, RIPARIAN_RULES, streamStatus } from './streamClass'
 import { createDemoProject } from './terrain'
 import { importContextGeoJson, parseProject, projectGeoJson, serializeProject } from './project'
@@ -83,10 +86,22 @@ const normalized = () => normalizeProvincialContext(fixture(), bounds, date)
 
 function fetchFixture(data = fixture(), alter?: (url: URL, raw: unknown, call: number) => unknown) {
   let call = 0
-  return vi.fn(async (input: string | URL | Request) => {
+  return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input))
-    const dataset = (Object.keys(BC_STREAM_SOURCES) as ProvincialDataset[]).find((k) =>
-      url.href.startsWith(BC_STREAM_SOURCES[k].serviceUrl),
+    if (url.href === DATABC_WFS) {
+      // PSCIS: one sorted WFS query (`loadPscis`), paged by startIndex.
+      const body = new URLSearchParams(String(init?.body))
+      expect(body.get('typeNames')).toBe(BC_STREAM_SOURCES.pscis.wfsLayer)
+      const start = Number(body.get('startIndex')),
+        count = Number(body.get('count'))
+      // `alter` tampers with the ArcGIS answers only.
+      const raw = { type: 'FeatureCollection', features: data.pscis.slice(start, start + count) }
+      return new Response(JSON.stringify(raw), {
+        headers: { 'content-type': 'application/json' },
+      })
+    }
+    const dataset = (Object.keys(BC_STREAM_SOURCES) as ArcgisDataset[]).find(
+      (k) => k !== ('pscis' as string) && url.href.startsWith(BC_STREAM_SOURCES[k].serviceUrl),
     )!
     const records = data[dataset]
     const ids = url.searchParams.get('objectIds')?.split(',')
@@ -129,7 +144,7 @@ describe('provincial stream loading', () => {
     expect(() => buildProvincialQuery('fish', bounds, ['1) OR 1=1'])).toThrow(/record IDs/)
   })
 
-  it('loads every ID page and rechecks all five inventories, including empty sources', async () => {
+  it('loads every ID page and rechecks the four ArcGIS inventories, including empty sources, and PSCIS once', async () => {
     const data = {
       streams: Array.from({ length: STREAM_QUERY_PAGE_SIZE + 1 }, (_, i) => line(i)),
       fish: [],
@@ -147,7 +162,7 @@ describe('provincial stream loading', () => {
       pscis: 0,
       fdis: 0,
     })
-    expect(fetcher).toHaveBeenCalledTimes(12)
+    expect(fetcher).toHaveBeenCalledTimes(11) // streams 2 + 2 pages, fish, watersheds, FDIS 2 each, PSCIS 1
     expect(result.streams.every((f) => !f.streamAssessment)).toBe(true)
   })
 
@@ -318,5 +333,33 @@ describe('provincial stream evidence and persistence', () => {
       ],
     }
     expect(() => parseProvincialStreamData(invalid)).toThrow(/closed/)
+  })
+})
+
+describe('PSCIS from the WFS view', () => {
+  it('reads every record in the box, refuses more than the limit, and links each by its crossing ID', async () => {
+    const wfsCulvert = {
+      ...culvert,
+      properties: { ...culvert.properties, OBJECTID: 56055654, ASSESSMENT_DATE: '2010-09-24Z' },
+    }
+    const result = await loadBcStreamContext(bounds, undefined, fetchFixture({ ...fixture(), pscis: [wfsCulvert] }))
+    expect(result.data.fieldWidths?.find((w) => w.dataset === 'pscis')).toMatchObject({
+      id: '56055654',
+      recordId: '4927',
+      measuredOn: '2010-09-24',
+      widthM: 0.45,
+    })
+    const many = Array.from({ length: MAX_PROVINCIAL_FIELD_WIDTHS + 1 }, (_, i) => ({
+      ...culvert,
+      properties: { ...culvert.properties, OBJECTID: i + 1 },
+    }))
+    await expect(loadBcStreamContext(bounds, undefined, fetchFixture({ ...fixture(), pscis: many }))).rejects.toThrow(
+      /Too many PSCIS/,
+    )
+    const link = new URL(fieldWidthRecordUrl({ dataset: 'pscis', id: '241922', recordId: '6282' })!)
+    expect(link.searchParams.get('typeNames')).toBe('pub:WHSE_FISH.PSCIS_ASSESSMENT_SVW')
+    expect(link.searchParams.get('CQL_FILTER')).toBe('STREAM_CROSSING_ID=6282')
+    expect(fieldWidthRecordUrl({ dataset: 'pscis', id: '1', recordId: null })).toBeNull()
+    expect(fieldWidthRecordUrl({ dataset: 'fdis', id: '12', recordId: '38753' })).toContain('MapServer/0/query')
   })
 })
