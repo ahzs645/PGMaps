@@ -3,13 +3,15 @@ import { buildLiveScene, fromPackage, groundPosts, toPackage } from '@/lib/engin
 import { parseScenePackage } from '@/lib/engines/scenePackage'
 import { loadHart } from '../../../vendor/hart-ski-hill/src/hill/hart.fixture'
 import { groomingOf } from '../../../vendor/hart-ski-hill/src/hill/grooming'
-import { buildRunField } from '../../../vendor/hart-ski-hill/src/game/world/runField'
+import { loadPackage } from '../../../vendor/hart-ski-hill/src/hill/package.fixture'
+import { buildRunField, groomedLines, RunFields } from '../../../vendor/hart-ski-hill/src/game/world/runField'
 import { clearTrees } from '../../../vendor/hart-ski-hill/src/game/world/forest'
 import {
   hillCentre,
   rideFrame,
   rideSceneInput,
   rideWindowShape,
+  RIDE_WINDOW_HALF_M,
   snowRunsOf,
   treeSpecies,
   RIDE_FORESTS,
@@ -110,5 +112,39 @@ describe('a ski hill as a live scene', () => {
     expect(snow.columns).toBe(Math.floor((field.width - 1) / 2) + 1)
     expect(snow.south).toBe(278 - (snow.rows - 1))
     expect(snowRunsOf(field, input.frame, 0.5).spacing).toBe(0.5)
+  })
+})
+
+describe('a hill larger than one window', () => {
+  const large = loadPackage('revelstoke')
+  const fields = new RunFields(groomedLines(large.runs), large.terrain.localWidth, large.terrain.localHeight)
+
+  it('holds near ground of the window only, on the hill’s own posts, inside what the engine takes', () => {
+    const centre = { x: 2000, z: 2400 }
+    const shape = rideWindowShape(large, centre)
+    expect(shape.near.half).toBeLessThanOrEqual(RIDE_WINDOW_HALF_M + large.terrain.pixelSize * 4)
+    expect(shape.near.spacing).toBe(large.terrain.pixelSize)
+    expect(groundPosts(shape)).toBeLessThanOrEqual(2049)
+  })
+
+  it('places a window’s groomed snow where it lies on the hill', () => {
+    const centre = { x: 2000, z: 2400 }
+    const half = rideWindowShape(large, centre).near.half
+    const field = fields.fieldOver(centre.x - half, centre.z - half, half * 2, 1)
+    const frame = rideFrame(centre)
+    const runs = snowRunsOf(field, frame)
+    expect(runs.west).toBeCloseTo(-half, 6)
+    expect(runs.south).toBeCloseTo(-half, 6)
+    // A groomed cell of the field is groomed in the scene's own frame at the same place.
+    const k = field.data.findIndex((value, i) => i % 4 === 1 && value === 1)
+    const cell = (k - 1) / 4
+    const [x, z] = [
+      field.x! + (cell % field.width) * field.cellM,
+      field.z! + Math.floor(cell / field.width) * field.cellM,
+    ]
+    const [east, north] = toPackage(frame, [x, 0, z])
+    const column = Math.round((east - runs.west) / runs.spacing)
+    const row = Math.round((north - runs.south) / runs.spacing)
+    expect(runs.groomed[row * runs.columns + column]).toBe(1)
   })
 })

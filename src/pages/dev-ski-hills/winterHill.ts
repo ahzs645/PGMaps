@@ -37,7 +37,7 @@ const itemWays = (item: SkiItem): number[] =>
   item.type === 'run'
     ? item.run.parts.map((part) => part.way)
     : item.type === 'lift'
-      ? [Number(item.id.replace('lift-', ''))]
+      ? [item.lift.way ?? Number(item.id.replace('lift-', ''))]
       : []
 
 export function joinWinterHill(hill: Hill, items: readonly SkiItem[]): WinterHill {

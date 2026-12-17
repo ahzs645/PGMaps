@@ -54,7 +54,29 @@ import {
 import type { EngineEnvironment } from '@/lib/engines/environment'
 import type { RideEntry } from './hills'
 import { RIDE_ENGINE_NEEDS } from './rideEngines'
-import { hillCentre, rideSceneInput, rideWindowShape } from './rideScene'
+import { hillCentre, rideSceneInput, rideWindowShape, type RideRunField } from './rideScene'
+
+/** One window a hill is drawn in, worked out: its scene, frame and safe middle. */
+type Window = {
+  centre: { x: number; z: number }
+  input: ReturnType<typeof rideSceneInput>
+  scene: ReturnType<typeof buildLiveScene>
+}
+
+/** A window's making, a step at a time: its snow a segment at a time, then its trees, then its scene. */
+type Making = { centre: { x: number; z: number }; steps: Generator<void, Window>; started: number }
+
+/** What a window change took, for `?measure` (README there, "Testing"). */
+export type WindowChange = {
+  at: number
+  prepareMs: number
+  slices: number
+  swapMs: number
+  sceneMs?: number
+  meshesMs?: number
+  ready?: number
+  centre: [number, number]
+}
 
 /** How long the engine has to draw the hill once sent: it builds the forest and loads its tree drawings first. */
 const FIRST_PICTURE_MS = 60_000
@@ -62,6 +84,12 @@ const FIRST_PICTURE_MS = 60_000
 const SILENT_MS = 5000
 /** Metres the rider may come within the fine ground's edge before the window moves (never, on a small hill). */
 const WINDOW_MARGIN_M = 60
+/** Share of the way to a window's edge at which the next is made ready, a little each frame. */
+const PREPARE_AT = 0.45
+/** Time a frame may spend making the next window ready, ms. */
+const PREPARE_BUDGET_MS = 3
+/** The groomed snow an engine is given on a large hill, one value every 2 m (a whole hill that fits one window: every metre). */
+const SNOW_CELL_M = 2
 /**
  * The deepest mark the game presses (`pressTracks` in `rideView.ts`): 78 in powder, plus 46 at full lean. Its marks go
  * to an engine as that share, so the game's deepest scrape is an engine's deepest (1, about 6 cm).
@@ -178,6 +206,15 @@ class EngineRide implements RideRenderer {
   /** Marks pressed since the last frame, in the package's frame, and whether the marks were cleared first. */
   private marks: number[] = []
   private clearMarks = false
+  /** The next window, being made or made, on a hill larger than one. */
+  private making: Making | null = null
+  private made: Window | null = null
+  private slices = 0
+  private madeAt = 0
+  private timing: { sceneMs: number; meshesMs: number } | null = null
+  /** Each window change, kept only under `?measure`. */
+  private readonly changes: WindowChange[] | null =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).has('measure') ? [] : null
 
   constructor(setup: RideRendererSetup, options: EngineRideOptions) {
     this.setup = setup
@@ -202,6 +239,11 @@ class EngineRide implements RideRenderer {
     this.session = session
     options.onStatus({ phase: 'starting', label: options.label })
     session.onFailure((reason) => this.fallBack(reason))
+    session.onReady(() => {
+      const last = this.changes?.at(-1)
+      if (last && last.ready === undefined) last.ready = performance.now() - last.at
+    })
+    if (this.changes) Object.assign(window, { rideWindows: this.changes })
     const stopReady = session.onReady(() => {
       if (!session.drawn) return
       stopReady()
@@ -213,30 +255,130 @@ class EngineRide implements RideRenderer {
     this.sendWindow(null)
   }
 
-  /** The hill's scene about the current centre, then the meshes in its frame. */
-  private sendWindow(view: RideViewpoint | null): void {
+  /**
+   * The scene of a window about `centre`, a step at a time (`windowAt` runs it through). A hill that fits one window is
+   * given all its trees and its whole run field, as it always was; a larger one the trees and the groomed snow of the
+   * window's fine ground only.
+   */
+  private *windowSteps(centre: { x: number; z: number }, view: RideViewpoint | null): Generator<void, Window> {
+    const field = yield* this.fieldSteps(centre)
+    yield
     const { hill, world } = this.setup
+    const shape = rideWindowShape(hill, centre)
+    const half = shape.near.half
+    const trees = world.fields.whole
+      ? this.trees
+      : this.trees.filter((t) => Math.abs(t.x - centre.x) <= half && Math.abs(t.z - centre.z) <= half)
+    yield
     const input = rideSceneInput({
       hill,
-      field: world.field,
-      trees: this.trees,
+      field,
+      trees,
       forest: this.options.forest,
-      centre: this.centre,
+      centre,
       verticalFovDegrees: RIDE_LENS.verticalFovDegrees,
       view: view ? { eye: view.eye, target: view.target } : null,
     })
+    yield
+    const environment = rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine)
+    return { centre, input, scene: buildLiveScene({ ...input, environment }) }
+  }
+
+  private windowAt(centre: { x: number; z: number }, view: RideViewpoint | null): Window {
+    const steps = this.windowSteps(centre, view)
+    for (;;) {
+      const step = steps.next()
+      if (step.done) return step.value
+    }
+  }
+
+  /** The groomed snow of the window about `centre`: the whole field on a hill that fits one window. */
+  private *fieldSteps(centre: { x: number; z: number }): Generator<void, RideRunField> {
+    const { hill, world } = this.setup
+    if (world.fields.whole) return world.field
+    const half = rideWindowShape(hill, centre).near.half
+    return yield* world.fields.stepsOver(centre.x - half, centre.z - half, half * 2, SNOW_CELL_M)
+  }
+
+  /** Sends a window: its scene, then the meshes in its frame. */
+  private show(window: Window): void {
+    const { input, scene } = window
+    this.centre = window.centre
     this.frame = input.frame
     this.matrix = frameMatrix(input.frame)
-    this.safeRadius = windowSafeRadius(input.shape, WINDOW_MARGIN_M)
+    // A large hill moves its window half-way to the fine ground's edge, so trees stand well ahead of the rider.
+    this.safeRadius = this.setup.world.fields.whole
+      ? windowSafeRadius(input.shape, WINDOW_MARGIN_M)
+      : windowSafeRadius(input.shape)
     this.origin = input.origin
     const session = this.session!
-    const environment = rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine)
-    session.setEnvironment(environment)
-    session.setScene(buildLiveScene({ ...input, environment }))
+    session.setEnvironment(rideEnvironment(this.conditions, input.origin, this.options.today, this.options.engine))
+    const t0 = performance.now()
+    session.setScene(scene)
+    const t1 = performance.now()
     // A new scene clears the engine's marks: those not yet sent were the old window's.
     this.marks = []
     this.clearMarks = false
     this.sendMeshes()
+    this.timing = { sceneMs: t1 - t0, meshesMs: performance.now() - t1 }
+  }
+
+  /** The hill's scene about the current centre, made at once. */
+  private sendWindow(view: RideViewpoint | null): void {
+    this.show(this.windowAt(this.centre, view))
+  }
+
+  /**
+   * On a hill larger than one window: once the rider is part-way to the edge, makes the window ahead ready, a little
+   * each frame, and shows it when the rider leaves the safe middle; made at once only if it is not ready by then.
+   */
+  private followWindows(view: RideViewpoint): void {
+    // Not before the ride has put the rider on the hill.
+    if (this.setup.world.fields.whole || (view.rider.x === 0 && view.rider.z === 0)) return
+    const at: [number, number] = [view.rider.x, view.rider.z]
+    const away = Math.hypot(at[0] - this.centre.x, at[1] - this.centre.z)
+    const shape = rideWindowShape(this.setup.hill, this.centre)
+    if (!this.making && !this.made && away > this.safeRadius * PREPARE_AT) {
+      // Ahead along the way the rider has come from the centre, as far as the safe middle reaches.
+      const ahead: [number, number] = [
+        this.centre.x + ((at[0] - this.centre.x) / away) * this.safeRadius,
+        this.centre.z + ((at[1] - this.centre.z) / away) * this.safeRadius,
+      ]
+      const [x, z] = windowCentre(shape, ahead)
+      this.making = { centre: { x, z }, steps: this.windowSteps({ x, z }, view), started: performance.now() }
+      this.slices = 0
+    }
+    if (this.making) {
+      const until = performance.now() + PREPARE_BUDGET_MS
+      this.slices++
+      let step = this.making.steps.next()
+      while (!step.done && performance.now() < until) step = this.making.steps.next()
+      if (step.done) {
+        this.made = step.value
+        this.madeAt = performance.now() - this.making.started
+        this.making = null
+      }
+    }
+    if (!needsNewWindow([this.centre.x, this.centre.z], at, this.safeRadius)) return
+    const begun = performance.now()
+    const prepared = this.made
+    const fits = prepared && !needsNewWindow([prepared.centre.x, prepared.centre.z], at, this.safeRadius * 0.8)
+    this.making = null
+    this.made = null
+    if (fits) this.show(prepared)
+    else {
+      const [x, z] = windowCentre(shape, at)
+      this.centre = { x, z }
+      this.sendWindow(view)
+    }
+    this.changes?.push({
+      at: begun,
+      prepareMs: fits ? this.madeAt : 0,
+      slices: fits ? this.slices : 0,
+      swapMs: performance.now() - begun,
+      ...(this.timing ?? {}),
+      centre: [this.centre.x, this.centre.z],
+    })
   }
 
   private sendMeshes(): void {
@@ -355,13 +497,8 @@ class EngineRide implements RideRenderer {
     }
     const session = this.session
     if (!session) return
-    // A hill bigger than one window: a new one once the rider nears the fine ground's edge.
-    const at: [number, number] = [view.rider.x, view.rider.z]
-    if (needsNewWindow([this.centre.x, this.centre.z], at, this.safeRadius)) {
-      const [x, z] = windowCentre(rideWindowShape(this.setup.hill, this.centre), at)
-      this.centre = { x, z }
-      this.sendWindow(view)
-    }
+    // A hill bigger than one window: the next one made ready ahead, and shown once the rider nears the edge.
+    this.followWindows(view)
     const m = this.matrix
     const place = (p: Point3): [number, number, number] => [
       m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],

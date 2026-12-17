@@ -294,6 +294,7 @@ def build(hill_id, refresh):
             lifts.append(
                 {
                     "id": f"lift-{slug(name)}" if name else f"lift-{way['id']}",
+                    "way": way["id"],
                     "name": name,
                     "kind": LIFT_KINDS[tags["aerialway"]],
                     "seats": int(tags["aerialway:occupancy"]) if tags.get("aerialway:occupancy", "").isdigit() else None,

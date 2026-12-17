@@ -110,7 +110,12 @@ export function SkiRide({
   const [options] = useState(() => {
     if (plan?.route) return rideAlongRoute(plan.route, `${plan.start?.label} to ${plan.finish?.label}`)
     const drawn = itemId ? winter.drawn(itemId) : []
-    const run = winter.hill.runs.find((r) => drawn.includes(r.id))
+    // A run mapped in several parts starts at the top of its highest one.
+    const run = winter.hill.runs
+      .filter((r) => drawn.includes(r.id))
+      .reduce<
+        (typeof winter.hill.runs)[number] | null
+      >((top, r) => (!top || r.startElevation > top.startElevation ? r : top), null)
     return run ? rideFromRun(run) : {}
   })
 

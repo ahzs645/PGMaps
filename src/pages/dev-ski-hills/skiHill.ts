@@ -31,6 +31,8 @@ export interface SkiRun {
 
 export interface SkiLift {
   id: string
+  /** Its OpenStreetMap way, which a ride package's lift carries too. */
+  way?: number
   name: string | null
   kind: LiftKind
   seats: number | null

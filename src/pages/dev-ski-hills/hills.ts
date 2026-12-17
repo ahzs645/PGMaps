@@ -25,13 +25,16 @@ export const HILLS = [
     coverUrl: revelstokeCoverUrl,
     treesUrl: revelstokeTreesUrl,
     reportUrl: revelstokeReportUrl,
+    // The map's tree file holds 48,000 of the 268,498 found (`build_forest.py` prints both): the footnote says so.
+    treesShown: 'about one in six of them',
     // Times the heights are drawn. A small hill needs more for its slopes to read as slopes.
     exaggeration: 1.5,
     // How hard its slopes are shaded, 0 to 1: less where they are steep, or a mountain goes slate grey.
     shading: 0.24,
     // Its trail map tells skiers to stay in bounds; past it is backcountry.
     boundarySign: 'not-patrolled',
-    ride: null,
+    // A route planner and a ride, from its package in `vendor/hart-ski-hill` (NRCan's ground and trees).
+    ride: { package: 'revelstoke', forest: 'ICH' },
   },
   {
     id: 'hart',
@@ -41,6 +44,8 @@ export const HILLS = [
     coverUrl: hartCoverUrl,
     treesUrl: hartTreesUrl,
     reportUrl: null,
+    // Every tree found is in its file.
+    treesShown: null,
     exaggeration: 2.5,
     shading: 0.5,
     boundarySign: 'plain',

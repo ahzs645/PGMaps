@@ -507,8 +507,8 @@ function SkiHillMap({
         <p className="p-4 text-xs text-muted-foreground">
           Runs, lifts and the boundary are from OpenStreetMap ({hill.osmDate}), not the resort. Figures are measured on
           the terrain map. Trees are from LiDAR (NRCan)
-          {entry.id === 'revelstoke' && ', about one in six of them'}. The width of the groomed snow is drawn by rating,
-          not surveyed. Not for finding your way on the mountain.
+          {entry.treesShown && `, ${entry.treesShown}`}. The width of the groomed snow is drawn by rating, not surveyed.
+          Not for finding your way on the mountain.
           {report && (
             <>
               {' '}

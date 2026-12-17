@@ -211,8 +211,9 @@ skyColour?: [number, number, number]
 exposure?: 'auto'
 /**
  * The moon: a dim, cool light from a place in the sky that takes over as the sun goes down, casting the shadows
- * the sun would. `strength` 1 is a full moon on a clear night, 0 none. It fades in through twilight (nothing while
- * the sun is above the horizon, all of it once the sun is about 6° under) and is dimmed by `cloudCover`. With
+ * the sun would. `strength` 1 is a full moon on a clear night, 0 none. It lights nothing while the sun is above
+ * the horizon; below it, what is seen falls smoothly from dusk to the moonlit night and never dips under it on the
+ * way (an engine may bring the moon in at once and let the twilight sky outshine it). It is dimmed by `cloudCover`. With
  * `exposure: 'auto'` a night under it is dark but readable: the ground, the trees against it, and what moves on
  * it can be made out, as by an eye used to the dark. `night-light-v1`. Absent: night as before, lit by the sky alone.
  */

@@ -204,6 +204,15 @@ function hashWords(words: Uint32Array): [number, number] {
   return [finish(a), finish(b)]
 }
 
+/** The hash of a typed array's bytes, padded with zeros to whole 32-bit words. */
+function hashBytes(view: ArrayBufferView): [number, number] {
+  if (view.byteOffset % 4 === 0 && view.byteLength % 4 === 0)
+    return hashWords(new Uint32Array(view.buffer, view.byteOffset, view.byteLength / 4))
+  const copy = new Uint8Array(Math.ceil(view.byteLength / 4) * 4)
+  copy.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength))
+  return hashWords(new Uint32Array(copy.buffer))
+}
+
 const hex = (pair: [number, number]) => pair.map((h) => h.toString(16).padStart(8, '0')).join('')
 
 function hashText(text: string): string {
@@ -221,10 +230,14 @@ export function packScene(scene: ScenePackage, { narrow: narrowed = false }: { n
   const packed = pack(scene, transfer) as Record<string, unknown>
   // The key: the structure as text, each packed array standing in it as its length and hash. Taken before narrowing,
   // so a package has one key however it travels.
+  // Any other typed array (a package's own, such as `snowRuns`) by its bytes too: written out as JSON it would be an
+  // object of one key a value, megabytes of text to hash.
   const outline = JSON.stringify({ ...packed, createdAt: undefined }, (_name, value: unknown) =>
     value instanceof Float64Array
       ? `f64:${value.length}:${hex(hashWords(new Uint32Array(value.buffer, value.byteOffset, value.length * 2)))}`
-      : value,
+      : ArrayBuffer.isView(value)
+        ? `${value.constructor.name}:${value.byteLength}:${hex(hashBytes(value))}`
+        : value,
   )
   const key = `${outline.length.toString(16)}-${hashText(outline)}`
   if (!narrowed) return { scene: packed, transfer, key }

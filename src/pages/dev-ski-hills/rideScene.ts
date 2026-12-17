@@ -46,14 +46,23 @@ export type RideHill = {
 /** One of the hill's trees as the game reads it: `crownM` is the crown's radius. */
 export type RideHillTree = { x: number; z: number; heightM: number; crownM: number }
 
-/** The game's run field (`world/runField.ts`): four values a cell, the groomed share second, then the way across. */
-export type RideRunField = { width: number; height: number; cellM: number; data: Float32Array }
+/**
+ * The game's run field (`world/runField.ts`): four values a cell, the groomed share second, then the way across; `x`
+ * and `z` its first cell on the hill (0 for a field of the whole hill).
+ */
+export type RideRunField = { width: number; height: number; cellM: number; data: Float32Array; x?: number; z?: number }
 
 /** How far past the hill's own grid the game blends it into the land round it (`SEAM_M` there). */
 const SEAM_M = 60
 
 /** A biogeoclimatic zone a rideable hill can stand in (`RideEntry.forest` in `hills.ts`). */
-export type RideForestZone = 'SBS'
+export type RideForestZone = 'SBS' | 'ICH'
+
+/**
+ * The near ground of one window reaches this far each way at most: a hill larger than that is drawn a window at a time,
+ * the trees and the groomed snow of each window only.
+ */
+export const RIDE_WINDOW_HALF_M = 800
 
 type SpeciesShare = readonly [PackageSpeciesId, number]
 type SizeClass = { below: number; young?: true; species: readonly SpeciesShare[] }
@@ -99,6 +108,45 @@ export const RIDE_FORESTS: Record<RideForestZone, readonly SizeClass[]> = {
       ],
     },
   ],
+  /*
+   * `ICH`, the Interior Cedar–Hemlock zone of the Columbia Mountains (Revelstoke), as a reading of the zone, not
+   * surveyed: western redcedar and western hemlock lead the tall forest, with Engelmann spruce and subalpine fir,
+   * which take over towards the subalpine (ESSF) above, so they lead the short and young trees here; Douglas-fir and
+   * western larch on warm slopes, birch a few in a hundred.
+   */
+  ICH: [
+    {
+      below: 5,
+      young: true,
+      species: [
+        ['fir', 0.5],
+        ['spruce', 0.3],
+        ['hemlock', 0.2],
+      ],
+    },
+    {
+      below: 15,
+      species: [
+        ['fir', 0.3],
+        ['spruce', 0.25],
+        ['hemlock', 0.25],
+        ['westernRedcedar', 0.15],
+        ['birch', 0.05],
+      ],
+    },
+    {
+      below: Infinity,
+      species: [
+        ['westernRedcedar', 0.3],
+        ['hemlock', 0.3],
+        ['spruce', 0.2],
+        ['fir', 0.1],
+        ['douglasFir', 0.05],
+        ['westernLarch', 0.03],
+        ['birch', 0.02],
+      ],
+    },
+  ],
 }
 
 /** A fixed roll 0 to 1 for a place on the hill: the same tree is the same species on every visit. */
@@ -141,7 +189,7 @@ export function rideWindowShape(hill: RideHill, centre: { x: number; z: number }
   const farSpacing = around ? Math.max(around.cellM, pixelSize * 2) : 0
   const lattice = Math.max(pixelSize, farSpacing)
   const reachOfHill = Math.max(centre.x, localWidth - centre.x, centre.z, localHeight - centre.z) + SEAM_M
-  const nearHalf = Math.ceil(reachOfHill / lattice) * lattice
+  const nearHalf = Math.ceil(Math.min(reachOfHill, RIDE_WINDOW_HALF_M) / lattice) * lattice
   const far =
     around && farSpacing
       ? (() => {
@@ -198,7 +246,7 @@ export function snowRunsOf(field: RideRunField, frame: LocalFrame, stepM = 1): S
       } else across[j * columns + i] = Number.NaN
     }
   }
-  const [west, south] = toPackage(frame, [0, 0, lastRow * field.cellM])
+  const [west, south] = toPackage(frame, [field.x ?? 0, 0, (field.z ?? 0) + lastRow * field.cellM])
   return { west, south, spacing: step * field.cellM, columns, rows, groomed, across }
 }
 
