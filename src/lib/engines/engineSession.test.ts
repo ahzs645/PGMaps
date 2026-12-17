@@ -354,8 +354,7 @@ describe('an engine that stops answering', () => {
     clock = 2900
     expect(session.frame({ camera, near: 0.3 })).toBe(true)
     expect(session.failed).toBeNull()
-    expect(session.failed).toBeNull()
-    clock = 6000
+    for (clock = 3000; clock < 6000; clock += 100) session.frame({ camera, near: 0.3 })
     expect(session.frame({ camera, near: 0.3 })).toBe(false)
     expect(session.failed).toBe('Test engine stopped answering.')
     // Without the option, an engine that falls silent is only paced.
@@ -366,6 +365,49 @@ describe('an engine that stops answering', () => {
     patient.session.frame({ camera, near: 0.3 })
     clock = 60_000
     expect(patient.session.frame({ camera, near: 0.3 })).toBe(true)
+  })
+
+  /** Frames asked for every 100 ms up to `until`. */
+  const ask = (session: ReturnType<typeof open>['session'], until: number) => {
+    for (; clock < until; clock += 100) session.frame({ camera, near: 0.3 })
+  }
+
+  it('does not count the time a slow first picture took, though frames went meanwhile', () => {
+    const { engine, session } = open({ answerWaitMs: 3000, drawWaitMs: 60_000 })
+    engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    session.setScene(scene())
+    ask(session, 9000)
+    engine.say({ type: 'pgmaps-engine-ready' })
+    expect(session.frame({ camera, near: 0.3 })).toBe(true)
+    expect(session.failed).toBeNull()
+    // An engine that dies right after its first picture is still noticed.
+    ask(session, 13_000)
+    expect(session.failed).toBe('Test engine stopped answering.')
+  })
+
+  it('does not count the time the page was hidden or stalled', () => {
+    const { engine, session } = open({ answerWaitMs: 3000 })
+    engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    session.setScene(scene())
+    engine.say({ type: 'pgmaps-engine-ready' })
+    session.frame({ camera, near: 0.3 })
+    engine.say({ type: 'pgmaps-engine-frame', id: 1 })
+    clock = 600_000
+    expect(session.frame({ camera, near: 0.3 })).toBe(true)
+    expect(session.failed).toBeNull()
+  })
+
+  it('gives an engine building a later scene as long as it had for the first', () => {
+    const { engine, session } = open({ answerWaitMs: 3000, drawWaitMs: 20_000 })
+    engine.say({ type: 'pgmaps-engine-hello', accepts: NEEDS })
+    session.setScene(scene())
+    engine.say({ type: 'pgmaps-engine-ready' })
+    session.setScene(scene())
+    ask(session, 10_000)
+    expect(session.failed).toBeNull()
+    engine.say({ type: 'pgmaps-engine-ready' })
+    ask(session, 14_000)
+    expect(session.failed).toBe('Test engine stopped answering.')
   })
 })
 

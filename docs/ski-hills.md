@@ -195,7 +195,8 @@ behind the sliders button under the minimap; both are kept in this browser.
   snow), the game's houses, lifts, poles, rails, jumps and route as meshes, and each frame the camera,
   the rider's parts, the clothes and the wingsuit's cloth as they change shape, the snow in the air (mist,
   grains and crystals, as points: the game's `snowThrown.ts`), and the marks the board or skis press (a depth of 1 is the game's deepest, 124 of its units: powder at full
-  lean). A clip (`Y`) records the engine's picture. If it stops answering for 5 s, or reports a failure,
+  lean). A clip (`Y`) records the engine's picture. If it stops answering for 5 s once it has
+  drawn (a slow start, a hidden tab and a stalled page do not count), or reports a failure,
   the ride's own picture takes over where the rider is.
 - **A window at a time.** Hart fits one window, as it always has. A larger hill's window is its own ground for
   800 m each way of a centre (`RIDE_WINDOW_HALF_M`), with its groomed snow every 2 m. Once the rider is part-way to the edge the next window, ahead along the rider's way, is made a step at a

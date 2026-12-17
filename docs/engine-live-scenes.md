@@ -283,7 +283,11 @@ A page makes three calls, after reading the catalogue once:
 
 `onFailure(reason)` is where the page switches to its own picture and shows the reason. A live page
 gives `answerWaitMs` so that an engine which has drawn and then stops answering (a worker that died
-without a word) ends the session too.
+without a word) ends the session too. Only the time the page spends asking for frames counts, at most
+a second for each frame (`SILENCE_STEP_MS`), and never the time before the first picture: until 17
+December 2026 the count began with the first frame sent, so an engine that took over 5 s to draw the
+hill was called dead as soon as it had drawn it. While the engine builds a later scene it has
+`drawWaitMs`, if that is longer.
 
 **Light and weather.** A page keeps its choice as one plain value, `Conditions`
 (`src/lib/engines/conditions.ts`): when (now, with the real sun over the place at that instant, the

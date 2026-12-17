@@ -83,6 +83,11 @@ export const MAX_HELD_MARKS = 50_000
 export const MAX_UNANSWERED = 2
 /** An unanswered frame older than this is given up on, so one lost answer never stops the picture. */
 export const ANSWER_GIVE_UP_MS = 1000
+/**
+ * The most silence one frame adds to an engine's count. A page that was hidden, asleep or busy for longer asked for
+ * nothing meanwhile, so its gap says nothing about the engine.
+ */
+export const SILENCE_STEP_MS = 1000
 /** How long an engine has to say hello, by default: its worker fetches and compiles its script first. */
 export const HELLO_WAIT_MS = 20_000
 /** How long a live page might give an engine to draw its first scene: it loads its assets first. */
@@ -138,7 +143,8 @@ export type EngineSessionOptions = {
   drawWaitMs?: number
   /**
    * A live page's limit on an engine that stops answering frames (a worker that died without a word): past this many
-   * milliseconds since the last answer while frames are sent, the session ends. No limit when absent.
+   * milliseconds without an answer while the page asks for frames, the session ends. The time before the first picture
+   * never counts, and an engine building a later scene has `drawWaitMs` if that is longer. No limit when absent.
    */
   answerWaitMs?: number
   /** Whether an engine's error ends the session. Default: any not marked `fatal: false`. */
@@ -281,8 +287,11 @@ export function createEngineSession(
   /** The newest shape of each reshaped mesh not yet sent. */
   const heldShapes = new Map<string, { id: string; positions: Float32Array; normals?: Float32Array }>()
   const sentAt = new Map<number, number>()
-  /** When the engine last answered a frame (or the first frame of a scene went). */
-  let lastAnswerAt: number | null = null
+  /** How long the page has asked for frames since the engine last answered one or drew a scene. */
+  let silentMs = 0
+  let lastFrameAt: number | null = null
+  /** A scene has gone and the engine has neither drawn it nor answered a frame since. */
+  let building = false
   const times: number[] = []
   let stats: EngineReply | null = null
   let drawn = false
@@ -412,6 +421,8 @@ export function createEngineSession(
     lastSent = 0
     lastAnswered = 0
     sentAt.clear()
+    silentMs = 0
+    building = true
     postMeshes()
     postCamera()
   }
@@ -451,13 +462,16 @@ export function createEngineSession(
           drawn = true
           clearTimeout(drawTimer)
         }
+        silentMs = 0
+        building = false
         readyHandlers.emit(data)
         return
       case 'pgmaps-engine-frame': {
         const id = typeof data.id === 'number' ? data.id : NaN
         if (!(id > lastAnswered && id <= lastSent)) return
         lastAnswered = id
-        lastAnswerAt = now()
+        silentMs = 0
+        building = false
         for (const sent of sentAt.keys()) if (sent <= id) sentAt.delete(sent)
         if (typeof data.ms === 'number' && Number.isFinite(data.ms)) {
           times.push(data.ms)
@@ -534,14 +548,14 @@ export function createEngineSession(
         for (const shape of frame.shapes ?? []) heldShapes.set(shape.id, shape)
       if (!live() || !sceneSent || !has(LIVE_FRAMES)) return false
       const at = now()
-      if (
-        options.answerWaitMs !== undefined &&
-        drawn &&
-        lastAnswerAt !== null &&
-        at - lastAnswerAt > options.answerWaitMs
-      ) {
-        fail(`${label} stopped answering.`)
-        return false
+      if (drawn && lastFrameAt !== null) silentMs += Math.min(at - lastFrameAt, SILENCE_STEP_MS)
+      lastFrameAt = at
+      if (options.answerWaitMs !== undefined) {
+        const limit = building ? Math.max(options.answerWaitMs, options.drawWaitMs ?? 0) : options.answerWaitMs
+        if (silentMs > limit) {
+          fail(`${label} stopped answering.`)
+          return false
+        }
       }
       // Give up on answers that never came, oldest first.
       for (const [id, time] of sentAt) {
@@ -552,7 +566,6 @@ export function createEngineSession(
       if (lastSent - lastAnswered >= MAX_UNANSWERED) return false
       lastSent += 1
       sentAt.set(lastSent, at)
-      lastAnswerAt ??= at
       const message: Record<string, unknown> = { type: 'pgmaps-frame', id: lastSent, camera: view, near }
       const transfer: ArrayBuffer[] = []
       if (transforms && has(SCENE_MESHES)) {
