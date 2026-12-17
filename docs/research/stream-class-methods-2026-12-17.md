@@ -160,6 +160,32 @@ Stream order 3 or less, where road crossings mostly are: 883 listed-species reco
 This matches what `streamClass.ts` already does: fish status is never derived, and missing evidence stays missing.
 The new part would be the modelled width, with `widthBasis: 'estimate'`.
 
+## Running it in the browser
+
+`src/pages/dev-forestry-roads/modelledWidth.ts` (pure) and `modelledWidthService.ts` (the read) give a stream's
+width estimate in the page. Neither is wired into a panel yet.
+
+- **Resources.** One request to the FWA API per crossing, with no server of our own. The API answers any origin.
+  - The answer is 0.5–1.5 kB (`limit` 100 segments, 512 kB cap).
+  - The code is 5.2 kB minified (2.6 kB gzipped). The formula is three numbers.
+  - Nothing is downloaded ahead and nothing is stored. The 7 GB provincial model stays out of the browser; the bench
+    uses it only for scoring.
+- **Test** (`scripts/forestry/stream-class-bench/browser_check.mjs`). It bundled the module, served it from
+  localhost to headless Chromium and asked 600 points, 4 at a time:
+  - all 600 points took 5.4 s, a median 32 ms a request (95th percentile 38 ms) from this container;
+  - no read failed; 66 points had no FWA stream within 60 m;
+  - the page heap was 9 MB.
+- **Scores in the browser.** The model alone matched the bench: 65 % of 260 sample sites and 62 % of 274 culverts got
+  the crew's S1–S4 class. Away from every class edge (1.5, 3, 5 and 20 m, within ×1.5), the class was right for 86 %
+  and 92 %, but only about a quarter of sites are that far from an edge.
+- **Where a crew width exists.** The API serves a crew's width in place of the model on 58 % of those sample sites and
+  97 % of those culverts (`FIELD_MEASURMENT`). That is a field width, often the very site's: the module labels it
+  `bcfishpass-field` and keeps the model's own width beside it (`formulaM`), so it isn't shown twice as an estimate.
+- **A crossing's own stream.** Pass the blue line key of the stream the designer has. Without it the nearest segment
+  can be the river beside the road: 3 sample sites read a river polygon 15× too wide.
+- **Dependency.** The FWA API is a public server run by the author of bcfishpass, with no service agreement. If it is
+  down, the estimate is missing and nothing else changes.
+
 ## Limits
 
 - No S1–S6 truth. Each half was tested on its own. The Cariboo Region classification is the only published S1–S6

@@ -18,7 +18,12 @@ python3 $B/snap.py data/fish_obs.json snap/obs.json
 python3 $B/fwa_segments.py       # FWA attributes for the PSCIS crossings' segments
 python3 $B/width_eval.py         # modelled width vs crew widths -> results/width.json
 python3 $B/fish_eval.py          # fish-stream rules vs fish records -> results/fish.json
+node $B/browser_check.mjs 300 4  # the designer's width module in headless Chromium -> results/browser.txt
 ```
+
+`browser_check.mjs` bundles `src/pages/dev-forestry-roads/modelledWidthService.ts` with esbuild, serves it from
+localhost and runs it in Chromium through the repository's Playwright. Set `PLAYWRIGHT_CHROMIUM` to a browser binary
+when that Playwright has no browser of its own.
 
 - `common.py`: the test area, API addresses and helpers.
 - `snap.py`: nearest FWA segment within 60 m through the public FWA API (`features.hillcrestgeo.ca/fwa`), six
