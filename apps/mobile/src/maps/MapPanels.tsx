@@ -532,6 +532,8 @@ export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: Reac
     prepareMap: entries.actions.prepareMap,
     offline: w.offline,
     downloads: { areas: entries.actions.areas },
+    skiCopies: entries.actions.skiCopies,
+    openSki: entries.actions.openSki,
     setPanel: entries.actions.setPanel,
     useArea: entries.actions.useArea,
   }

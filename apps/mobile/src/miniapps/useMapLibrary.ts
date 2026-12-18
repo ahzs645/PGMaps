@@ -79,6 +79,7 @@ export function useMapLibrary(
     if (!home || browsing || workspace.panel || inbox.pending) return
     if (typeof home === 'string') return void workspace.open(home)
     if (isIndoorDefault(home)) return workspace.openIndoor()
+    if ('ski' in home) return workspace.openSki(home.ski)
     const direct = maps.find((map) => map.key === home.mini)
     if (direct) return workspace.openMiniMap(direct)
     if (!failed) makeDefault('explorer')

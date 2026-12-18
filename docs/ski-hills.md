@@ -195,10 +195,72 @@ Tap `Space` or *Jump* for a hop. Hold until the ring fills (0.65 seconds) and re
 through a lip for an automatic takeoff. The push follows the slope and carries the rider’s speed through the
 jump.
 
-The scrape comes from the outside of each turn. The edges get louder under pressure and rougher as the skis
-slide sideways, even without braking. The ride and its replay use the same edge angle and snow firmness.
-Wind follows the rider’s speed relative to the gusts. Takeoff and landing sound different on packed snow
-and in powder. `U` mutes the ride. Pausing fades the sound until play resumes.
+Press `G` or tap *Wing* to launch or to open the canopy in midair. Bank with `A` and `D`, dive with `W`
+and flare with `S` just before landing. On a touchscreen, steer with the stick, push up to dive and pull
+down to flare. A steep bank costs height. A flare trades speed for lift, so pulling back too early leaves
+less lift for landing. Landing, pressing `G` again or switching to the faster wingsuit (`F`) folds the
+canopy and starts its ten-second cooldown.
+
+The web ride and PGMaps Field use [Cold Smoke’s MIT-licensed sound engine](../vendor/hart-ski-hill/NOTICE.md).
+The scrape comes from the outside of each turn. Packed snow creaks as the edges take the rider’s weight,
+and the scrape softens in powder. Wind follows the rider’s speed relative to the gusts. The ride and replay
+use the same edge angle, sideways slip, load and landing force. All sounds work offline. `U` mutes the
+ride. Pausing fades the sound until play resumes.
+
+Brushing branches and hitting a trunk sound different. The wooden knock comes from the side you hit and
+gets sharper with speed into the trunk. The ride records the impact before the rebound so the replay keeps
+its force and direction. Trees also catch a low-flying rider. You can fly over the tops.
+
+### Ski Hills in PGMaps Field
+
+**Maps → Ski Hills** opens a native trail map for Hart or Revelstoke. The installed
+app includes both hills' OpenStreetMap trails, woods, buildings and roads. Field
+draws the winter colours with MapLibre Native on a flat background. The trails stay
+available before a download and after removing one. See [Field's guide](../apps/mobile/README.md#ski-hills)
+for choosing a launch hill, finding a run and managing saved rides.
+
+**Download map and ride** saves the whole hill. The app checks the byte length
+and SHA-256 of each file in a temporary directory before publishing it under
+`Documents/ski-hills`. The package list pins the public game's hill data to a
+commit. Regenerate it with `node apps/mobile/scripts/ski-packages.mjs` after
+publishing new data. A new data revision needs a fresh download.
+
+The Expo DOM component bundles the game's WebGL renderer, controls and sound. It
+reads verified files from the phone through a bridge restricted to the selected
+hill's file names. It never contacts a rendering server. Both platforms use
+`skiDestinations.ts` to match hill packages and `joinWinterHill.ts` to start the
+rider on the selected run. The sun uses the hill's position and the device clock.
+
+Field passes `mobile: true` to the shared ride so even a phone with a paired
+pointer starts with the mobile graphics settings. The built-in renderer
+adjusts resolution, tree distance, shadow detail and effects as frame times
+change. It keeps the same canvas, terrain, tree index and rider. Loading,
+pausing, taking photos and recording clips don't contribute timing samples.
+The native buttons, readouts and minimap keep their screen resolution.
+The game owns the settings in `src/game/rideQuality.ts`. A separate engine
+that draws on its own canvas manages its own frame rate.
+
+The ride fills the screen, including the space behind the home indicator.
+Field passes the device’s safe area to the game so its readouts, minimap and
+steering stick stay aligned with the native controls when the phone turns.
+Field owns the ride toolbar. On iOS, `PGMapsRideButton` supplies UIKit buttons
+and progress indicators. The game keeps steering, the minimap and the live timer
+on its own surface. Its `command` method handles both web and native actions.
+The host receives only changes to control state. Opening **…** suspends play
+while the native options sheet is open. The trail map and simulator both show
+the hill's original source names, licences and links there. The package script
+takes these from the same pinned `hill.json` so they work before downloading.
+The standalone website retains its own controls and credits.
+
+From `apps/mobile`, run `npx expo export --platform ios --platform android`. From
+the repository root, run `node scripts/ski-hills/test-field-ride.mjs apps/mobile/dist`.
+The test opens the exported game in offline Chrome with a simulated native file
+bridge, starts a named run on each hill, checks the toolbar clearance, switches,
+hold and cancel events, wing and return to the map. It also checks the fallback
+controls. The UIKit views themselves need an installed iOS build.
+On a device, download a hill, quit Field, turn on airplane mode, reopen the hill
+from **Saved → Downloads** and repeat those steps. Check that pausing and resuming
+Field keeps the same rider and that removing the download leaves the map usable.
 
 ### Who draws the ride
 

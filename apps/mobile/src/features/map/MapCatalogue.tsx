@@ -22,6 +22,7 @@ import {
   type IndoorEntry,
   type RecentMap,
 } from '../../indoor/catalogue'
+import { skiEntry, firstHill, matchingHills, type SkiDestination } from '../../ski/catalogue'
 import { matchesCampus } from '../../indoor/model'
 
 const symbols = {
@@ -65,9 +66,10 @@ const tones = {
   rose: '#C04168',
 } satisfies Record<MapTone, string>
 
-type CatalogueMap = MapApp | SavedMiniApp | IndoorEntry
+type CatalogueMap = MapApp | SavedMiniApp | IndoorEntry | typeof skiEntry
 const mapKey = (app: CatalogueMap) => ('manifest' in app ? app.key : app.id)
 const isIndoor = (app: CatalogueMap): app is IndoorEntry => !('manifest' in app) && isIndoorMap(app.id)
+const skiSymbol = { ios: 'figure.skiing.downhill', android: 'downhill_skiing' } as const
 const indoorSymbol = { ios: 'building.2.fill', android: 'apartment' } as const
 
 export function MapIcon({
@@ -94,7 +96,15 @@ export function MapIcon({
       }}
     >
       <SymbolView
-        name={'manifest' in app ? { ios: 'map.fill', android: 'map' } : isIndoor(app) ? indoorSymbol : symbols[app.id]}
+        name={
+          'manifest' in app
+            ? { ios: 'map.fill', android: 'map' }
+            : isIndoor(app)
+              ? indoorSymbol
+              : app.id === skiEntry.id
+                ? skiSymbol
+                : symbols[app.id]
+        }
         size={size / 2}
         tintColor="#ffffff"
       />
@@ -137,17 +147,35 @@ export function useMapEntries(w: Workspace, library: MapLibrary) {
   const prepareMap = useLiveAction(w.prepareMap)
   const useArea = useLiveAction(w.useArea)
   const openIndoor = useLiveAction(w.openIndoor)
+  const openSki = useLiveAction(w.openSki)
+  const home = library.home
+  const preferred = typeof home === 'object' && 'ski' in home ? home.ski : undefined
+  const skiId = w.ski?.id ?? preferred ?? w.skiCopies[0]?.id ?? firstHill
+  const skiCopies = w.skiCopies
   const { areas } = w.downloads
   const actions = useMemo(
-    () => ({ open, setPanel, prepareMap, useArea, openIndoor, areas, offline: w.offline, library }),
-    [open, setPanel, prepareMap, useArea, openIndoor, areas, w.offline, library],
+    () => ({
+      open,
+      setPanel,
+      prepareMap,
+      useArea,
+      openIndoor,
+      openSki,
+      skiId,
+      skiCopies,
+      areas,
+      offline: w.offline,
+      library,
+    }),
+    [open, setPanel, prepareMap, useArea, openIndoor, openSki, skiId, skiCopies, areas, w.offline, library],
   )
-  const active = w.inField || library.current ? undefined : w.indoor ? indoorEntry.id : w.app.id
+  const active = w.inField || library.current ? undefined : w.ski ? skiEntry.id : w.indoor ? indoorEntry.id : w.app.id
   return useMemo(() => ({ actions, active }), [actions, active])
 }
 type Entries = ReturnType<typeof useMapEntries>
 type DestinationProps = {
   app: CatalogueMap
+  skiTarget?: SkiDestination
   cellWidth?: number
   current?: boolean
 }
@@ -159,6 +187,7 @@ export function MapDestination({ w, ...props }: DestinationProps & { w: Entries 
 const MapCard = memo(function MapCard({
   w,
   app,
+  skiTarget,
   cellWidth,
   current = false,
   selected,
@@ -195,6 +224,47 @@ const MapCard = memo(function MapCard({
         onPress={open}
         actions={actions}
         summary={(home ? 'Default · ' : '') + count + (count === 1 ? ' layer · ' : ' layers · ') + sizeLabel(app.bytes)}
+      />
+    )
+  }
+  if (app.id === skiEntry.id) {
+    const id = skiTarget?.id ?? w.skiId
+    const home = typeof w.library.home === 'object' && 'ski' in w.library.home && w.library.home.ski === id
+    const same = selected && id === w.skiId
+    const saved = w.skiCopies.some((copy) => copy.id === id)
+    const open = () => (same ? w.setPanel(null) : w.openSki(id))
+    return (
+      <Card
+        app={app}
+        cellWidth={cellWidth}
+        selected={same}
+        downloaded={skiTarget ? saved : !!w.skiCopies.length}
+        id="open-ski-hills"
+        title={app.title}
+        onPress={open}
+        summary={(home && !current ? 'Default · ' : '') + (skiTarget?.name ?? app.summary)}
+        actions={[
+          { id: 'open', label: 'Open map', icon: 'open', onPress: open },
+          {
+            id: 'download',
+            label: saved ? 'Manage ski downloads' : 'Download map and ride',
+            icon: 'download',
+            onPress: () => w.openSki(id, true),
+          },
+          ...w.skiCopies.map((hill) => ({
+            id: 'offline-' + hill.id,
+            label: 'Open offline · ' + hill.name,
+            icon: 'offline' as const,
+            onPress: () => w.openSki(hill.id),
+          })),
+          {
+            id: 'default-map-ski-hills',
+            label: home ? 'Use Explorer as default' : 'Make default',
+            icon: home ? 'starred' : 'star',
+            selected: home,
+            onPress: () => w.library.makeDefault(home ? 'explorer' : { ski: id }),
+          },
+        ]}
       />
     )
   }
@@ -370,6 +440,9 @@ export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, 
       (app) => app.topic === topic && (search.trim() || (app.id !== active && !recentIds.includes(app.id))),
     ),
   }))
+  const targets = matchingHills(search)
+  const ski = search.trim() ? targets.length > 0 : active !== skiEntry.id && !recentIds.includes(skiEntry.id)
+  if (ski) groups[0].group.push(skiEntry)
   const indoor = search.trim()
     ? matchesCampus(search)
     : indoorEntry.id !== active && !recentIds.includes(indoorEntry.id)
@@ -377,7 +450,9 @@ export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, 
   if (recentIds.length)
     groups.unshift({
       topic: 'Recently opened',
-      group: recentIds.map((id): CatalogueMap => (isIndoorMap(id) ? indoorEntry : mapApp(id))),
+      group: recentIds.map(
+        (id): CatalogueMap => (isIndoorMap(id) ? indoorEntry : id === skiEntry.id ? skiEntry : mapApp(id)),
+      ),
     })
   const imports = search.trim() ? miniMaps : miniMaps.filter((map) => map.key !== w.actions.library.current?.key)
   if (imports.length) groups.unshift({ topic: 'Mini maps', group: imports })
@@ -390,7 +465,7 @@ export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, 
             {!cellWidth
               ? group.map((app) => (
                   <BareRow key={mapKey(app)}>
-                    <MapDestination w={w} app={app} />
+                    <MapDestination w={w} app={app} skiTarget={targets.length === 1 ? targets[0] : undefined} />
                   </BareRow>
                 ))
               : Array.from({ length: Math.ceil(group.length / columns) }, (_, row) => (

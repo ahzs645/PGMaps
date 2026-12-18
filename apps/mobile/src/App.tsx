@@ -75,6 +75,7 @@ import { MapPanels, useMapPages } from './maps/MapPanels'
 import { MiniApps } from './miniapps/MiniApps'
 import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
+import { SkiMap } from './ski/SkiMap'
 import { isIndoorDefault } from './indoor/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
@@ -425,7 +426,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const fix = location.fix
   const darkMap = mapStyle.dark ?? dark
   // What is behind the status bar, the tab bar and the glass: undefined for a map with its own colours.
-  const surfaceDark = indoor && indoorFloor ? dark : fixedMap ? undefined : darkMap
+  const surfaceDark = workspace.ski ? false : indoor && indoorFloor ? dark : fixedMap ? undefined : darkMap
   function create(action: MapAction) {
     workspace.pinMode()
     setSheet(null)
@@ -767,7 +768,21 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       </SafeAreaView>
     </>
   )
-  const miniViewer = selectedMap ? (
+  const miniViewer = workspace.ski ? (
+    <SkiMap
+      hill={workspace.ski}
+      skiCopies={workspace.skiCopies}
+      refreshSki={workspace.refreshSki}
+      openSki={workspace.openSki}
+      active={!workspace.panel && !sheet}
+      sideWidth={sideWidth}
+      tabHeight={tabHeight}
+      close={() => {
+        workspace.closeSki()
+        workspace.navigate('maps')
+      }}
+    />
+  ) : selectedMap ? (
     <MiniAppViewer
       key={selectedMap.uri}
       fitRef={miniCamera}
@@ -857,7 +872,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           initialBounds={fieldBounds}
           onPress={onMapPress}
         />
-        {!selectedMap && !indoor && mapControls}
+        {!miniViewer && !indoor && mapControls}
         <AddSheet
           visible={sheet === 'add'}
           close={() => navigation.closeSheet('add')}

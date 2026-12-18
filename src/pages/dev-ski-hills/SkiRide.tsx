@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
-import { rideAlongRoute, rideFromRun } from '@hart-ski-hill'
+import { rideAlongRoute } from '@hart-ski-hill'
 import { RideView } from '@hart-ski-hill/ride'
 import '@hart-ski-hill/ride.css'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
@@ -15,7 +15,7 @@ import { inertProps } from '@/lib/inertProps'
 import { RideLoading } from './RideLoading'
 import { RIDE_OWN_PICTURE } from './rideEngines'
 import type { RoutePlan } from './routePlan'
-import type { WinterHill } from './winterHill'
+import { rideStart, type WinterHill } from './joinWinterHill'
 
 /** The ride's buttons and panels in the interface's own colours, corners and font (`--ride-*` in its `ride.css`). */
 const INTERFACE = {
@@ -115,14 +115,7 @@ export function SkiRide({
   // Where the ride starts is settled when it opens.
   const [options] = useState(() => {
     if (plan?.route) return rideAlongRoute(plan.route, `${plan.start?.label} to ${plan.finish?.label}`)
-    const drawn = itemId ? winter.drawn(itemId) : []
-    // A run mapped in several parts starts at the top of its highest one.
-    const run = winter.hill.runs
-      .filter((r) => drawn.includes(r.id))
-      .reduce<
-        (typeof winter.hill.runs)[number] | null
-      >((top, r) => (!top || r.startElevation > top.startElevation ? r : top), null)
-    return run ? rideFromRun(run) : {}
+    return rideStart(winter, itemId)
   })
 
   useEffect(() => {

@@ -4,6 +4,13 @@
 
 ## Map layer loading
 
+- On the UNBC web map keep the visitor shell and each building's current floor mounted across zooms. Let each floor control its own exterior. Unmounting all exteriors when the main floor opened left a gap on zoom-out and fetched both LiDAR files again. Check with `scripts/map-loading/setups/indoor-maps.mjs`.
+
+- On the UNBC web map place the main shell from the terrain at the fitted doors and keep its terraces level. If the DEM is missing, the map is at zero. Apply the same vertical offset to the exterior and the floor projection, or both can be hundreds of metres above the view.
+- Regenerate the UNBC web exterior with `scripts/indoor-maps/prepare-exterior.py` when the visitor shell, original fit or measured roofs change. Use the original shell for matching corners. Drawing it directly covers Agora Courtyard and the lawn beside 08.
+
+- Keep Field's ski trails and surroundings in one local GeoJSON source per hill. Changing the selection updates the highlight filter. Panning, zooming and searching must still work offline before downloading a ride. Check both hills with `scripts/map-loading/setups/field-ski.mjs`.
+
 - Keep the BCTS schedule's point and polygon sources mounted across zoom changes. Use the same zoom boundary for the circles' `maxZoom` and the polygons' `minZoom`. Filter the map by block ID and apply the settled viewport to the results and charts. Check with `scripts/map-loading/setups/bcts-sales.mjs`.
 
 - For route replay, keep the GeoJSON sources stable and move the marker in `MapRoutePlayback`. A number over a circle must let the map receive the click. Apply `pointer-events-none` to the outer `MapMarker` because its MapLibre wrapper can intercept clicks even when its child ignores them. The Trace browser test clicks a numbered stop to check this.

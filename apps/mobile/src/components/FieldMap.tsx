@@ -27,6 +27,7 @@ import {
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
+import { winterPaper } from '../ski/style'
 import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
@@ -103,6 +104,8 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const lastCamera = useRef<Pick<ViewState, 'center' | 'zoom' | 'bearing' | 'pitch'> | undefined>(undefined)
   const fitted = useRef(!props.workspace.offline && props.workspace.inField)
   const indoor = !!props.workspace.indoor
+  const ski = !!props.workspace.ski
+  const special = indoor || ski
   const [campus, setCampus] = useState<CampusOverlay>()
   const floorVisible = indoor && !campus?.visible
   const { onIndoorFloor } = props
@@ -255,7 +258,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   )
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
-  const fieldLayers = indoor ? null : (
+  const fieldLayers = special ? null : (
     <>
       <MapLayers
         transitView={transitView}
@@ -379,7 +382,8 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       importantForAccessibility={floorVisible ? 'no-hide-descendants' : 'auto'}
       pointerEvents={floorVisible ? 'none' : 'auto'}
       style={StyleSheet.absoluteFill}
-      mapStyle={props.mapStyle as string}
+      // Retain Explorer's camera without fetching its tiles behind the offline hill.
+      mapStyle={ski ? winterPaper : (props.mapStyle as string)}
       // The shared information control opens the native attribution dialog.
       attribution={false}
       attributionPosition={
@@ -393,12 +397,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         right: safe.right + (props.landscape ? 78 : 16),
       }}
       logo={false}
-      compass={!props.workspace.framing}
+      // A followed step turns the map to face the way ahead, under cards that cover the compass.
+      compass={!props.workspace.framing && !campus?.cards}
       touchRotate={!props.workspace.framing}
       touchPitch={!props.workspace.framing}
       scaleBar={false}
       onRegionWillChange={({ nativeEvent }) => {
-        if (indoor) return
+        if (special) return
         if (props.workspace.framing) props.workspace.setFrameMoving(true)
         if (nativeEvent.userInteraction) props.workspace.onMapInteraction()
       }}
@@ -412,7 +417,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         scale.current?.update(v.pitch)
         transitView.update(v.zoom)
         campusView.update(v)
-        if (indoor) return
+        if (special) return
         lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
         props.workspace.onCamera(
           { lng: v.center[0], lat: v.center[1], z: v.zoom },
@@ -421,7 +426,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         )
       }}
       onPress={(event) => {
-        if (indoor) return
+        if (special) return
         props.workspace.onMapInteraction()
         const { lngLat } = event.nativeEvent
         props.onPress([lngLat[0], lngLat[1]])
@@ -443,13 +448,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       {indoor
         ? campus && <CampusLayers camera={camera} view={campusView} reduced={reduced} dark={dark} overlay={campus} />
         : fieldLayers}
-      <PositionLayer fix={props.fix} />
+      {!ski && <PositionLayer fix={props.fix} />}
     </Map>
   )
   return (
     <>
       {map}
-      {!props.workspace.framing && !floorVisible ? (
+      {!ski && !props.workspace.framing && !floorVisible ? (
         <MapScale
           ref={scale}
           settings={props.workspace.scale}

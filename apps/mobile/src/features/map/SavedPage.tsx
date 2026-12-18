@@ -11,7 +11,7 @@ import { RowIcon, ROW_ICONS } from '../../components/native/RowIcon'
 import { samePlace } from '../../state/favourites'
 import { savedHref } from '../explore/favourites'
 import { MapPage, type Destination } from '../../navigation/MapPage'
-import { DownloadsLink, type DownloadsLinkProps } from '../../offline/DownloadManager'
+import { DownloadsLink, SkiDownloads, type DownloadsLinkProps } from '../../offline/DownloadManager'
 import { DownloadResults, matchingDownloads } from './DownloadResults'
 import { MapIcon } from './MapCatalogue'
 
@@ -88,7 +88,11 @@ export function SavedPage({
         </FieldGroup.Section>
       ) : null}
       <DownloadResults areas={downloads} w={w} />
-      {term && !downloads.length && !favourites.length ? (
+      {term ? <SkiDownloads w={w} search={term} /> : null}
+      {term &&
+      !downloads.length &&
+      !favourites.length &&
+      !w.skiCopies.some((h) => ('ski hills ' + h.name).toLowerCase().includes(term)) ? (
         <FieldGroup.Section>
           <Text>No matching favourites or downloads.</Text>
         </FieldGroup.Section>

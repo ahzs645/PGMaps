@@ -555,6 +555,44 @@ legend to return to the default. The map shows individual points while a point c
 | Drought | **Basin history** opens with each basin’s annual high. Tap a report in the chart to display that start date. Use **Show highest level** to return to the year. Grey means a report without a numeric level, and transparent means no report. |
 | Projects | Stories follow chapters. Explorers list mapped features. Presets offer sections and model controls. Tap a feature for details, toggle a layer or use **Map view** to switch between comparison sides, tour stops or source measures. |
 
+### Ski Hills
+
+Open **Maps → Ski Hills** or search for **Hart** or **Revelstoke**. Tap the hill name
+to switch hills. To start Field on that hill, long-press the current map in **Maps**
+and choose **Make default**. Both trail maps come with the app. Tap a run or lift
+for details, or open **Trails** to find one by name or difficulty. Check signs at
+the hill for current closures.
+
+Before leaving coverage, tap the hill name and choose **Download map and ride**.
+Hart Ski Hill takes about 1.0 MB and Revelstoke Mountain Resort about 6.8 MB.
+The first **Download & ride** also saves the whole hill. You can cancel a download
+and retry it later. Wait for **Map and ride offline** before disconnecting.
+
+Reopen a hill from **Saved → Downloads**. Select a run and tap **Ride this run**
+or show the whole hill and choose **Free ride**. The map button in the simulator
+returns to your trail map. Tap the hill name and choose **Remove downloaded ride**
+to free space. The trail map stays available.
+
+On the trail map, **…** below the recenter button opens the hill's map credits.
+During a ride, the four buttons across the top pause or resume, return to the
+start, open the trail map and show **Ride options**. Tap **…** to change sound,
+headlamp, falls, camera or gear, or scroll to **Map credits**. Closing the
+options returns to the previous play or pause state. Credit names and licences
+work offline. Tapping a source opens its website.
+
+The iOS build includes the local `ride-button` module. UIKit handles each tap,
+hold, release and cancellation. The left thumb stays on the game's steering
+surface while the right can charge a jump or boost. Rebuild the iOS client after
+adding or changing the module. Older development clients and Android use the
+shared map buttons across the top and the game's own thumb controls.
+
+Test cold launches offline with an installed release build. A development client
+still needs Metro for its JavaScript. The game and stylesheet ship with the app,
+and the phone downloads only the hill files listed in `src/ski/packages.json`.
+After publishing new hill data, run `node apps/mobile/scripts/ski-packages.mjs`
+from the repository root. See [the ski guide](../../docs/ski-hills.md#ski-hills-in-pgmaps-field)
+for the offline export test.
+
 ### Open a mini map ZIP
 
 In **Maps → Map options → Mini maps**, choose **Open ZIP** to pick a file, or paste a direct
@@ -855,23 +893,30 @@ sheet is closed, returns to Maps. Choosing **Field** closes it, since Field draw
 the same map. As the default map, Field opens on it at launch.
 
 Its controls stand where every map's do. The top row is Close, the title and Search; the title is
-the map's menu (Campus, 3D or Plan, and Make default). Under it the view picker fills the row with
-**Map information** at its right end, and under that the legend (collapsed; shown when the view has
-entries). Fit stands at the lower right, with **Centre on me** in Campus view when there is a
-position fix; there is no indoor positioning, so 3D and Plan have none. The floor picker, the
+the map's menu (Make default). Under it, as on the web page, the floor button says where you are and
+opens a popover (`ChoicePopover`) with the building's floors, highest first, and **Campus outdoors**.
+Beside it one button changes between 3D and 2D, named for the view it changes to; Campus is always
+from above and has none. **Map information** is at the row's right end, and under it the legend
+(collapsed; shown when the view has entries). During a trip the popover lists only the floors it
+crosses, and choosing one goes to its first step there. Fit stands at the lower right, with **Centre on me** in Campus view when there is a
+position fix; there is no indoor positioning, so the floors have none. The
 selected place, **Directions** and the route card stand above the tab bar and give way while one of
-the map's sheets is open. In landscape the view picker takes the title's place and the information
+the map's sheets is open. In landscape the floor button takes the title's place and the information
 button joins the top row.
 
 Tap a building in 3D or on Campus, choose a floor, or search by room, name or path. **Directions**
-accepts a starting point and destination. **Follow steps** switches between the selected indoor
-view (3D or Plan) and the outdoor path. **Map information** has Make default, campus sources,
+accepts a starting point and destination. **Start** follows the trip
+as the web page does (`docs/indoor-maps.md`, Following a trip): from above with the way ahead up the
+screen, and in 3D only where a lift or stair changes floor. `TripCards.tsx` draws the card with the
+next move, which takes the place of the title row, and the card with the progress line and the
+previous and next buttons (`StepButtons`). `useFollowing` moves the floor drawing once the cards are
+laid out, and `CampusLayers` the outdoor map. **Map information** has Make default, campus sources,
 access notes and visitor licences. **Basemap credits** opens the native attribution dialog for the
 active basemap. **Steps** lists the instructions, access notes and a share action that opens the
-equivalent trip on the web. These are route previews. Estimated connections use orange dashes.
+equivalent trip on the web. These are route previews.
 Follow posted restrictions and check access on site.
 
-Names, view labels, campus colours, the legend and the drawings' dark appearance come from the web
+Names, campus colours, the legend and the drawings' dark appearance come from the web
 page's `src/pages/dev-indoor-maps/presentation.ts`, so the page and the phone match. The campus
 layers take every colour from `campusPalette`; the floor drawings follow the map appearance (Maps →
 Map appearance, System by default): in dark, each DOM component draws its paper and drawing through

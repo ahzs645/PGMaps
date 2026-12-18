@@ -1,5 +1,5 @@
 # EAS reads this file instead of every .gitignore. Ship just the mobile app
-# and Metro's shared inputs, including the three checked-out submodules.
+# and Metro's shared inputs, including the checked-out submodules.
 # apps/mobile/shared-paths.json lists those inputs; `npm --prefix apps/mobile run paths:check`
 # fails when one of them is left out here.
 /*
@@ -70,6 +70,17 @@
 !/vendor/spinnerwheel/packages/spinner-wheel
 /vendor/spinnerwheel/packages/spinner-wheel/*
 !/vendor/spinnerwheel/packages/spinner-wheel/src
+!/vendor/hart-ski-hill
+/vendor/hart-ski-hill/*
+!/vendor/hart-ski-hill/src
+!/vendor/hart-ski-hill/public
+/vendor/hart-ski-hill/public/*
+!/vendor/hart-ski-hill/public/hills
+/vendor/hart-ski-hill/public/hills/*/*
+!/vendor/hart-ski-hill/public/hills/*/forest.geojson
+!/vendor/hart-ski-hill/public/hills/*/roads.geojson
+!/vendor/hart-ski-hill/public/hills/*/buildings.geojson
+/vendor/hart-ski-hill/src/**/*.test.*
 !/src
 /src/*
 !/src/branding
@@ -86,6 +97,10 @@
 !/src/pages/dev-forestry-roads
 !/src/pages/dev-georeference
 !/src/pages/dev-indoor-maps
+!/src/pages/dev-ski-hills
+/src/pages/dev-ski-hills/data/*
+!/src/pages/dev-ski-hills/data/hart.json
+!/src/pages/dev-ski-hills/data/revelstoke.json
 /src/pages/dev-indoor-maps/guide.json
 !/src/components
 /src/components/*

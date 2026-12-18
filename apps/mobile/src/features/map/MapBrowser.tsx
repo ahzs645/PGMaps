@@ -10,6 +10,7 @@ import type { Workspace } from '../../maps/useMapWorkspace'
 import { DownloadResults, matchingDownloads } from './DownloadResults'
 import { BareRow } from '../../components/native/BareRow'
 import { MapCatalogue, MapDestination, type useMapEntries } from './MapCatalogue'
+import { matchingHills, skiEntry } from '../../ski/catalogue'
 import { matchesCampus } from '../../indoor/model'
 import { indoorEntry } from '../../indoor/catalogue'
 
@@ -54,7 +55,9 @@ export function MapBrowser({
   )
   const maps =
     !searchingPlaces &&
-    (browse || miniMaps.length > 0 || (!!search && (findMaps(search).length > 0 || matchesCampus(search))))
+    (browse ||
+      miniMaps.length > 0 ||
+      (!!search && (findMaps(search).length > 0 || matchesCampus(search) || matchingHills(search).length > 0)))
   const catalogue = maps ? (
     <MapCatalogue w={entries} miniMaps={miniMaps} recentMaps={w.recentMaps} search={search} list={list} />
   ) : null
@@ -65,7 +68,10 @@ export function MapBrowser({
           <BareRow>
             <MapDestination
               w={entries}
-              app={entries.actions.library.current ?? (entries.active === indoorEntry.id ? indoorEntry : w.app)}
+              app={
+                entries.actions.library.current ??
+                (entries.active === indoorEntry.id ? indoorEntry : entries.active === skiEntry.id ? skiEntry : w.app)
+              }
               current
             />
           </BareRow>

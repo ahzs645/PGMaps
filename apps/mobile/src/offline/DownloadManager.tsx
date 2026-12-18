@@ -15,12 +15,13 @@ import { useUpdateChecks } from './useUpdateChecks'
 import { dataDate, freshness, inventory, type DataDate, type InventoryOrder } from './inventory'
 
 export type DownloadsLinkProps = DownloadActionProps &
-  Pick<Workspace, 'setPanel'> & {
+  Pick<Workspace, 'setPanel' | 'skiCopies' | 'openSki'> & {
     downloads: Pick<Workspace['downloads'], 'areas'>
   }
 export function DownloadsLink({ w }: { w: DownloadsLinkProps }) {
   const { areas } = w.downloads
-  const bytes = areas.reduce((n, a) => n + a.bytes, 0)
+  const bytes = [...areas, ...w.skiCopies].reduce((n, a) => n + a.bytes, 0)
+  const count = areas.length + w.skiCopies.length
   return (
     <FieldGroup.Section>
       <ListItem
@@ -30,12 +31,8 @@ export function DownloadsLink({ w }: { w: DownloadsLinkProps }) {
         onPress={() => w.setPanel('downloads')}
         supportingText={
           <Supporting>
-            {areas.length
-              ? areas.length +
-                (areas.length === 1 ? ' download' : ' downloads') +
-                ' · ' +
-                sizeLabel(bytes) +
-                ' on this device'
+            {count
+              ? count + (count === 1 ? ' download' : ' downloads') + ' · ' + sizeLabel(bytes) + ' on this device'
               : 'Offline maps, schedules and data'}
           </Supporting>
         }
@@ -137,7 +134,9 @@ export function useDownloadPages(w: Workspace) {
   }
   if (!summary) return
   if (w.downloads.progress) return { list: <TransferStatus w={w} name={w.downloads.jobName} /> }
-  const { rows, review, bytes } = summary
+  const { rows, review } = summary
+  const count = areas.length + w.skiCopies.length
+  const bytes = summary.bytes + w.skiCopies.reduce((n, h) => n + h.bytes, 0)
   const updated = areas.filter((a) => checks.get(a.id)?.changed).length
   let detail: ReactNode
   if (area) {
@@ -283,10 +282,7 @@ export function useDownloadPages(w: Workspace) {
           leading={<RowIcon name={ROW_ICONS.offline} />}
           supportingText={
             <Supporting>
-              {[
-                areas.length + (areas.length === 1 ? ' download' : ' downloads'),
-                free != null ? sizeLabel(free) + ' available' : '',
-              ]
+              {[count + (count === 1 ? ' download' : ' downloads'), free != null ? sizeLabel(free) + ' available' : '']
                 .filter(Boolean)
                 .join(' · ')}
             </Supporting>
@@ -323,6 +319,7 @@ export function useDownloadPages(w: Workspace) {
         ) : null}
         <DownloadAction w={w} />
       </FieldGroup.Section>
+      <SkiDownloads w={w} />
       {areas.length ? (
         <FieldGroup.Section title="Offline maps and data">
           <Picker accessibilityLabel="Order downloads" selectedValue={order} onValueChange={sort}>
@@ -368,7 +365,7 @@ export function useDownloadPages(w: Workspace) {
             </Text>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>
-      ) : (
+      ) : w.skiCopies.length ? null : (
         <FieldGroup.Section>
           <Text>
             Download the current view or save a profile, station history, schedule, story or report trend from its tool.
@@ -378,4 +375,27 @@ export function useDownloadPages(w: Workspace) {
     </>
   )
   return { list, detail }
+}
+
+export function SkiDownloads({ w, search = '' }: { w: Pick<Workspace, 'skiCopies' | 'openSki'>; search?: string }) {
+  const copies = w.skiCopies.filter((h) => ('ski hills ' + h.name).toLowerCase().includes(search.toLowerCase()))
+  if (!copies.length) return null
+  return (
+    <FieldGroup.Section title="Ski Hills">
+      {copies.map((h) => (
+        <ListItem
+          key={h.id}
+          testID={'saved-ski-' + h.id}
+          leading={<RowIcon name={ROW_ICONS.offline} />}
+          supportingText={<Supporting>{'Trail map and ride · ' + sizeLabel(h.bytes)}</Supporting>}
+          onPress={() => w.openSki(h.id)}
+        >
+          {h.name}
+        </ListItem>
+      ))}
+      <FieldGroup.SectionFooter>
+        <Text>Open a hill to ride or manage its download.</Text>
+      </FieldGroup.SectionFooter>
+    </FieldGroup.Section>
+  )
 }

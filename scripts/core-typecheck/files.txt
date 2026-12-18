@@ -718,6 +718,7 @@ src/pages/dev-indoor-maps/campusGround.ts
 src/pages/dev-indoor-maps/campusBuildings.ts
 src/pages/dev-indoor-maps/campusLabels.ts
 src/pages/dev-indoor-maps/roomLabels.ts
+src/pages/dev-indoor-maps/stepCamera.ts
 
 # Live scenes on another engine (docs/engine-live-scenes.md)
 src/lib/engines/catalogue.ts

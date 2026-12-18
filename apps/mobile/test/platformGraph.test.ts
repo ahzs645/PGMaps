@@ -33,6 +33,11 @@ it.each(['ios', 'android'])(
         if (!id.startsWith('.')) continue
         const path = resolve(dirname(file), id)
         if (relative(root, path).startsWith('..')) continue
+        if (id.endsWith('.json')) {
+          // Metro treats JSON as a leaf module. Check the file and its syntax.
+          JSON.parse(readFileSync(path, 'utf8'))
+          continue
+        }
         const match = ['', '/index']
           .flatMap((base) =>
             [platform + '.', 'native.', ''].flatMap((prefix) =>
@@ -45,7 +50,15 @@ it.each(['ios', 'android'])(
       }
     }
     visit(resolve(root, 'App.tsx'), [])
-    for (const control of ['MapEntry', 'MapNavigation', 'SegmentedPicker', 'Sheet', 'Progress', 'DangerButton'])
+    for (const control of [
+      'MapEntry',
+      'MapNavigation',
+      'SegmentedPicker',
+      'Sheet',
+      'Progress',
+      'DangerButton',
+      'RideButton',
+    ])
       expect(seen.has('components/native/' + control + (platform === 'android' ? '.android' : '') + '.tsx')).toBe(true)
   },
   20000,

@@ -213,7 +213,7 @@ class EngineRide implements RideRenderer {
   private route: readonly Point3[] | null = null
   private gear: Gear = 'board'
   private shown = true
-  private size: [number, number, number] | null = null
+  private size: Parameters<RideRenderer['resize']> | null = null
   private statusTimer = 0
   private conditions: RideConditions
   private origin: { lng: number; lat: number } = { lng: 0, lat: 0 }
@@ -607,10 +607,10 @@ class EngineRide implements RideRenderer {
     return out
   }
 
-  resize(width: number, height: number, pixelRatio: number): void {
+  resize(...size: Parameters<RideRenderer['resize']>): void {
     // The engine's box follows its own size (`startEngineWorker`); the fallback is given it when it starts.
-    this.size = [width, height, pixelRatio]
-    this.fallback?.resize(width, height, pixelRatio)
+    this.size = size
+    this.fallback?.resize(...size)
   }
 
   lighten(): boolean {

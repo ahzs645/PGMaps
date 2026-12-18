@@ -29,6 +29,10 @@ export const mapHeader = {
 } as const
 
 const SYMBOLS = {
+  options: { ios: 'ellipsis', android: 'more_horiz' },
+  pause: { ios: 'pause.fill', android: 'pause' },
+  play: { ios: 'play.fill', android: 'play_arrow' },
+  ski: { ios: 'figure.skiing.downhill', android: 'downhill_skiing' },
   search: { ios: 'magnifyingglass', android: 'search' },
   info: { ios: 'info.circle', android: 'info' },
   loop: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },

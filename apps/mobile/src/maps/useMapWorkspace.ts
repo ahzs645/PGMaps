@@ -45,6 +45,8 @@ import { favourites } from '../features/explore/favourites'
 
 import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
+import { skiEntry, type SkiId } from '../ski/catalogue'
+import { savedRides } from '../ski/storage'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { shownRecents, withRecent } from '../indoor/catalogue'
 import type { PanelNavigation } from '../navigation/useNavigation'
@@ -87,18 +89,34 @@ export function useMapWorkspace({
   const [miniMap, setMiniMap] = useState<SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean }>()
   // The indoor map opens like a mini map: over Explorer, with the tab bar, never as a panel.
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
-  const [indoor, setIndoor] = useState<{ returnTo?: TabCamera }>()
+  const [special, setSpecial] = useState<
+    { kind: 'indoor'; returnTo?: TabCamera } | { kind: 'ski'; id: SkiId; downloads: boolean }
+  >()
+  const indoor = special?.kind === 'indoor' ? special : undefined
+  const ski = special?.kind === 'ski' ? special : undefined
+  const [skiCopies, setSkiCopies] = useState<ReturnType<typeof savedRides>>([])
+  const refreshSki = useCallback(() => setSkiCopies(savedRides()), [])
+  useEffect(refreshSki, [refreshSki])
+  function openSki(id: SkiId, downloads = false) {
+    setMiniMap(undefined)
+    setSpecial({ kind: 'ski', id, downloads })
+    navigate('explore')
+    recordSpecial(skiEntry.id)
+  }
   function openMiniMap(item: SavedMiniApp) {
-    setIndoor(undefined)
+    setSpecial(undefined)
     setMiniMap(item)
     navigate('explore')
   }
   function openIndoor() {
     setMiniMap(undefined)
-    setIndoor({ returnTo: inField ? exploreCamera.current : undefined })
+    setSpecial({ kind: 'indoor', returnTo: inField ? exploreCamera.current : undefined })
     navigate('explore', true)
-    if (state?.recentMaps?.[0] === indoorMap.id) return
-    void update((s) => ({ ...s, recentMaps: withRecent(s.recentMaps, indoorMap.id) })).catch(() => {
+    recordSpecial(indoorMap.id)
+  }
+  function recordSpecial(id: typeof indoorMap.id | typeof skiEntry.id) {
+    if (state?.recentMaps?.[0] === id) return
+    void update((s) => ({ ...s, recentMaps: withRecent(s.recentMaps, id) })).catch(() => {
       /* Recents must not interrupt a working map. */
     })
   }
@@ -272,7 +290,8 @@ export function useMapWorkspace({
 
   // Leaving a loaded Explore map for Field doesn't change its data source.
   // Starting in Field still defers the first read until Explore is opened.
-  const readExplore = ready && (!inField || (last?.id === active && last.area === offline?.id && last.level === level))
+  const readExplore =
+    ready && !ski && (!inField || (last?.id === active && last.area === offline?.id && last.level === level))
   useEffect(() => {
     if (!readExplore) return
     const c = new AbortController()
@@ -306,7 +325,7 @@ export function useMapWorkspace({
       await update((s) => ({ ...s, activeArea: area.id }))
       resetFilters()
       setMiniMap(undefined)
-      setIndoor(undefined)
+      setSpecial(undefined)
       setActive(area.mode)
       setField(asField)
       setRequestedGuide(!asField && area.mode === 'projects' && area.records === 1 ? area.id : undefined)
@@ -324,7 +343,7 @@ export function useMapWorkspace({
       return
     }
     setMiniMap(undefined)
-    setIndoor(undefined)
+    setSpecial(undefined)
     setCatalogueRequest({
       mode,
       basemapOnly,
@@ -390,7 +409,7 @@ export function useMapWorkspace({
       })
     cancelAutoFocus()
     setMiniMap(undefined)
-    setIndoor(undefined)
+    setSpecial(undefined)
     setBookmark(item)
     if (external) {
       // An explicit URL starts a new view even when reopening the current project list.
@@ -442,7 +461,7 @@ export function useMapWorkspace({
     setPanel(null)
     if (tab === 'field') {
       // Field draws its own layers on the live map; the indoor map is an Explorer map.
-      setIndoor(undefined)
+      setSpecial(undefined)
       if (!inField) {
         exploreCamera.current = { ...camera.current, ...pose.current }
         setField(true)
@@ -460,12 +479,12 @@ export function useMapWorkspace({
   const current = loaded?.id === active
   // Record a visit once the destination is available. Never store searches, locations or offline filenames.
   const recentMaps = useMemo(
-    () => shownRecents(state?.recentMaps, { inField, indoor: !!indoor, active }),
-    [state?.recentMaps, inField, indoor, active],
+    () => shownRecents(state?.recentMaps, { inField, indoor: !!indoor, ski: !!ski, active }),
+    [state?.recentMaps, inField, indoor, ski, active],
   )
   const recorded = useRef<MapAppId | undefined>(undefined)
   useEffect(() => {
-    if (!current || pending || error || inField || offline || recorded.current === active) return
+    if (special || !current || pending || error || inField || offline || recorded.current === active) return
     recorded.current = active
     if (state?.recentMaps?.[0] === active) return
     void update((s) => ({
@@ -474,7 +493,7 @@ export function useMapWorkspace({
     })).catch(() => {
       /* Recents must not interrupt a working map. */
     })
-  }, [active, current, pending, error, inField, offline, state?.recentMaps, update])
+  }, [active, current, pending, error, inField, offline, special, state?.recentMaps, update])
   const data = useMemo(
     () => (current && choice && loaded.data.select ? loaded.data.select(choice) : loaded?.data),
     [current, loaded, choice],
@@ -799,8 +818,13 @@ export function useMapWorkspace({
       setMiniMap({ ...item, switchedFrom: view, streetsHidden }),
     closeMiniMap: () => setMiniMap(undefined),
     indoor,
+    ski,
+    skiCopies,
+    refreshSki,
+    openSki,
+    closeSki: () => setSpecial(undefined),
     openIndoor,
-    closeIndoor: () => setIndoor(undefined),
+    closeIndoor: () => setSpecial(undefined),
     currentView,
     tableLayout: (layer: string) =>
       state?.tableLayouts?.find((layout) => layout.map === app.id && layout.layer === layer),
@@ -812,7 +836,7 @@ export function useMapWorkspace({
     setOrdering,
     openShared: (view: MapCamera) => {
       setMiniMap(undefined)
-      setIndoor(undefined)
+      setSpecial(undefined)
       navigate('field')
       setJump(view)
     },

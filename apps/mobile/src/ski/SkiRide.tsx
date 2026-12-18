@@ -1,0 +1,186 @@
+'use dom'
+
+import { useEffect, useRef, type Ref } from 'react'
+import { useDOMImperativeHandle, type DOMProps } from 'expo/dom'
+import type { EdgeInsets } from 'react-native-safe-area-context'
+import { RideView } from '@hart-ski-hill/ride'
+import { rideConditions } from '@/pages/dev-ski-hills/engineRide'
+import { RIDE_DEFAULT_CONDITIONS } from '@/pages/dev-ski-hills/rideEngines'
+import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
+import { loadRide } from './loadRide'
+import type { SkiId } from './catalogue'
+import { dispatchControl, type RideControlState, type RideHandle } from './rideControls'
+
+type Props = {
+  ref?: Ref<RideHandle>
+  id: SkiId
+  run: string | null
+  nativeThumbs: boolean
+  insets: EdgeInsets
+  controls(state: RideControlState): Promise<void>
+  read(name: string): Promise<string>
+  report(status: 'ready' | 'close' | 'failed', message?: string): Promise<void>
+  active: boolean
+  dom?: DOMProps
+}
+
+/** This is bundled into the application. Only verified hill data crosses the native bridge. */
+export default function SkiRide(props: Props) {
+  const host = useRef<HTMLDivElement>(null)
+  const rider = useRef<RideView | null>(null)
+  const latest = useRef(props)
+  useDOMImperativeHandle<RideHandle>(
+    props.ref ?? null,
+    () => ({
+      command(action, phase) {
+        dispatchControl((name, press) => rider.current?.command(name, press), action, phase)
+      },
+    }),
+    [],
+  )
+  useEffect(() => {
+    latest.current = props
+  })
+  useEffect(() => {
+    rider.current?.setActive(props.active)
+  }, [props.active])
+  const { id, run } = props
+  useEffect(() => {
+    const target = host.current!
+    const stop = new AbortController()
+    const send = (status: 'ready' | 'close' | 'failed', message?: string) => {
+      if (!stop.signal.aborted) void latest.current.report(status, message)
+    }
+    void loadRide(id, run, (name) => latest.current.read(name), stop.signal)
+      .then(({ hill, start }) => {
+        if (stop.signal.aborted) return
+        const { lon, lat } = hill.meta.center
+        const conditions = rideConditions(RIDE_DEFAULT_CONDITIONS, { lng: lon, lat }, new Date())
+        const view = new RideView(
+          target,
+          hill,
+          {
+            onOpenMap: () => send('close'),
+            onControls(state) {
+              if (stop.signal.aborted) return
+              target.classList.toggle('field-toolbar', state.visible)
+              void latest.current.controls(state)
+            },
+          },
+          { conditions, mobile: true },
+        )
+        rider.current = view
+        view.start(start)
+        view.setActive(latest.current.active)
+        send('ready')
+      })
+      .catch((error: unknown) =>
+        send('failed', error instanceof Error ? error.message : 'Could not start the simulator.'),
+      )
+    return () => {
+      stop.abort()
+      rider.current?.destroy()
+      rider.current = null
+      target.replaceChildren()
+    }
+  }, [id, run])
+  // Change the HUD frame without remounting the ride or changing the camera aspect ratio.
+  const { top, right, bottom, left } = props.insets
+  const frame = {
+    position: 'fixed',
+    inset: 0,
+    '--ride-safe-area': `${top}px ${right}px ${bottom}px ${left}px`,
+  } as const
+  return (
+    <>
+      <style>
+        {css}
+        {fieldStyle}
+      </style>
+      <div style={frame} data-thumbs={props.nativeThumbs ? 'native' : 'game'} ref={host} />
+    </>
+  )
+}
+
+// The native toolbar occupies the first 56 points. Keep the live readouts in the renderer
+// so the timer, speed and joystick never need a round trip through React Native.
+const fieldStyle = `
+html, body { margin:0; overflow:hidden; touch-action:none }
+.ride-root, .ride-root * { box-sizing:border-box }
+/* Position the readouts and touch zones inside the same bounds as the native buttons.
+   The renderer measures the full host, so its canvas must fill that viewport too. */
+.ride-root { position:absolute; inset:var(--ride-safe-area); width:auto; height:auto; overflow:visible; background:transparent }
+.ride-root .ride-canvas { position:fixed; inset:0 }
+.ride-root.is-touch { --inset-x:14px; --inset-bottom:14px }
+.ride-root .ride-hud-attribution,
+.field-toolbar .ride-hud-run button,
+.field-toolbar[data-thumbs="native"] :is(.touch-buttons, .hud-lift-btn, .ability-btn-wing) { display:none }
+.field-toolbar .ride-root .ride-minimap-card { width:var(--mini); height:var(--mini) }
+.field-toolbar .ride-root .ride-hud-minimap { top:8px; right:8px }
+/* The speed column spans both rows. The name and clock share its surface, and a
+   timed run can grow the second row without pushing the tip over the controls. */
+.field-toolbar .ride-root {
+  --stats-left:10px; --stats-top:64px; --stats-width:204px; --mini:clamp(82px,24vw,112px);
+  display:grid;
+  grid-template-columns:var(--stats-left) 64px calc(var(--stats-width) - 64px) 1fr;
+  grid-template-rows:var(--stats-top) 29px minmax(27px, max-content) max-content 1fr;
+}
+.field-toolbar .ride-root:has(.hud-score-card:not([hidden])) {
+  --stats-width:min(232px, 100% - var(--stats-left) - var(--mini) - 16px);
+}
+.field-toolbar .ride-root .ride-hud-bottom-left {
+  grid-area:2 / 2 / 4 / 4; position:relative; inset:auto; z-index:2; --card:48px;
+  background:var(--hud-surface); border-radius:var(--hud-corner);
+  box-shadow:var(--hud-shadow); backdrop-filter:blur(10px);
+}
+.field-toolbar .ride-root :is(.ride-hud-run, .ride-hud-timer, .hud-speed-card, .hud-score-card) {
+  position:relative; inset:auto; max-width:none; height:auto; padding:0; transform:none;
+  border:0; background:none; box-shadow:none; backdrop-filter:none; pointer-events:none;
+}
+.field-toolbar .ride-root .hud-speed-card {
+  width:64px; flex-direction:column; justify-content:center; gap:1px;
+  margin:8px 0; border-radius:0; border-right:1px solid color-mix(in srgb, var(--hud-text) 16%, transparent);
+}
+.field-toolbar .ride-root .hud-speed-value { text-align:center; font-size:26px }
+.field-toolbar .ride-root .hud-unit { align-self:center; margin:0; line-height:1 }
+.field-toolbar .ride-root .ride-hud-run {
+  grid-area:2 / 3; min-width:0; padding:7px 10px 0; gap:6px;
+}
+.field-toolbar .ride-root .hud-run-value { font-size:13px }
+.field-toolbar .ride-root .ride-hud-timer {
+  grid-area:3 / 3; justify-self:start; flex-direction:column; align-items:start; gap:3px;
+  padding:1px 0 8px 10px; font-size:12px; line-height:17px; color:var(--hud-soft);
+}
+.field-toolbar .ride-root .hud-run-time {
+  margin:0; padding:0; border:0; font-size:11px; white-space:normal;
+}
+.field-toolbar .ride-root .hud-score-card {
+  position:absolute; right:8px; top:30px; gap:3px; height:17px;
+}
+.field-toolbar .ride-root .hud-score-value { font-size:11px }
+.field-toolbar .ride-root .hud-score-card .hud-unit { font-size:10px }
+@media (max-width:350px), (orientation:landscape) and (max-width:580px) {
+  .field-toolbar .ride-root:has(.hud-score-card:not([hidden])) .hud-timer-value { font-size:11px }
+}
+.field-toolbar .ride-root :is(.ride-school, .ride-toast) {
+  grid-area:4 / 1 / 5 / -1; position:static; transform:none; place-self:start;
+  margin:8px 10px 0; white-space:normal;
+}
+.field-toolbar .ride-root .ride-school {
+  height:auto; min-height:34px; padding-block:4px; gap:7px;
+  background:rgba(26,20,45,.76); color:var(--hud-panel-soft); --hud-text:var(--hud-panel-main);
+  --hud-soft:var(--hud-panel-main); --hud-well:var(--hud-panel-edge); font-size:12px;
+}
+.field-toolbar .ride-root .school-close { font-size:15px; flex:none }
+.field-toolbar .ride-root:has(.ride-toast.is-visible) .ride-school { visibility:hidden }
+.field-toolbar[data-thumbs="game"] .ride-root .ability-btn-wing {
+  position:absolute; top:calc(100% + 8px); left:calc(10px - var(--stats-left));
+}
+.field-toolbar[data-thumbs="game"] .ride-root :is(.ride-school, .ride-toast) { margin-left:66px }
+.field-toolbar .ride-root .hud-lift-btn { top:224px; bottom:auto }
+@media (orientation:landscape) and (min-width:560px) {
+  .field-toolbar .ride-root { --stats-left:226px; --stats-top:8px }
+  .field-toolbar .ride-root :is(.ride-school, .ride-toast) { max-width:60% }
+  .field-toolbar .ride-root .hud-lift-btn { top:auto; bottom:16px }
+}
+`

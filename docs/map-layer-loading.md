@@ -195,6 +195,49 @@ Rules for a run:
 
 ## What was measured
 
+### UNBC campus
+
+On 18 December 2026, Chrome with Metal at 1400 × 900 crossed from zoom 16.1
+to 17.65 and back twice. Run `measure.mjs` on `/dev/indoor-maps` with
+`--setup scripts/map-loading/setups/indoor-maps.mjs --journey none --layer unbc-building-187676 --layer-prefix unbc-floor-main- --host 127.0.0.1 --host https://`.
+Use `--no-isolate` for the normal view and omit it for the pixel check.
+
+| Normal map | Frames in / out / in / out | Frames over 50 ms | Local roof reads | External requests during the four phases |
+| --- | --- | --- | --- | --- |
+| LiDAR main building, layers removed and rebuilt | 44 / 51 / 45 / 51 | 2, worst 95 ms | 0 / 2 / 0 / 2 | 0 |
+| Visitor shell, exterior and current floor retained per building | 58 / 54 / 57 / 53 | 0 | 0 / 0 / 0 / 0 | 0 |
+
+The isolated runs sampled 161 and 150 frames. Neither run lost the layer or
+showed an unexpected empty view. The original trace did show bare ground on
+both zoom-outs while the two files loaded. Local responses came back in about
+1 ms in the baseline. The original shell covered some open courtyards.
+See [placement](indoor-maps.md#place-the-campus-on-the-map).
+A separate wheel test with a mid-fade reversal on the development page recorded
+182 renders with a main building or floor draw on every frame, the same layer
+instances throughout and no further roof requests.
+
+The terrain follow-up used the same zoom journey. The fixed-height model
+drew 56 / 51 / 57 / 41 frames, with three long frames (worst 217 ms).
+The model placed on Mapterhorn drew 58 / 53 / 55 / 51, with one long frame
+(83 ms). Both isolated runs sampled 151 frames without a missing layer or
+empty view. Neither run made any further local or external requests during
+the four phases. With Mapterhorn held back until rooms opened, the buildings
+and rooms stayed visible on flat ground and moved onto the loaded terrain
+without another roof request.
+
+The [courtyard cuts](indoor-maps.md#ground-and-slopes) ship with the web
+map chunk. On the same journey the uncut shell drew 58 / 55 / 58 / 54 frames
+and the cut shell drew 55 / 49 / 56 / 51. Neither made additional local or
+external requests. The isolated checks sampled 152 and 151 frames respectively
+without a missing layer or unexpected empty view. On the cut shell, reversing
+the wheel mid-fade retained the same layers for all 183 renders.
+
+The normal run recorded two long frames (100 and 101 ms) with the cuts and
+none before. To check the timing, repeat the four phases three times in one
+tab, taking the release screenshots only on the middle pass. All four long
+frames on that pass began 97–99 ms after the zoom ended, during capture.
+The eight zooms without release screenshots had one long frame (53 ms).
+
 ### BCTS provincial sales schedule
 
 On `/dev/forestry/bcts-sales`, `scripts/map-loading/setups/bcts-sales.mjs` followed the schedule's circle and polygon layers during a drag, zoom in and zoom out. The original page recorded 375 frames and the version using GeoToolkit zoom ranges recorded 276. Both runs had zero missing-layer frames, zero unexpected fully empty frames during gestures and zero further requests to `maps.gov.bc.ca` after the initial read. Chromium used software rendering, so these runs check layer presence and requests only. The dashboard browser test separately checks the block label and polygon click after zooming to a sale.
@@ -265,6 +308,24 @@ Again the same day with the woods, trees and groomed snow added (`ski-cover`, `s
 | --- | --- | --- | --- |
 | Hart | 202 / 72 / 111 | 67 / 100 / 67 | 8 / 2 / 5 |
 | Revelstoke | 206 / 61 / 88 | 115 / none long / 83 | 32 / 44 / 25 |
+
+### Field ski maps, 17 December 2026
+
+Field had no ski map before this change. The existing 3D website provides context
+for the data requests. The two views use different scales and terrain.
+
+| View | Hill | Frames (drag / zoom in / zoom out) | Frames missing a layer | Mapterhorn requests |
+| --- | --- | --- | --- | --- |
+| Web, 1400 × 900 | Hart | 214 / 75 / 109 | 0 | 8 / 2 / 5 |
+| Web, 1400 × 900 | Revelstoke | 228 / 88 / 90 | 0 | 31 / 44 / 24 |
+| Field style in Chrome, 390 × 844 | Hart | 187 / 59 / 75 | 0 | 0 / 0 / 0 |
+| Field style in Chrome, 390 × 844 | Revelstoke | 191 / 59 / 80 | 0 | 0 / 0 / 0 |
+
+Run the frozen Explorer with `SKI_HILL=hart` or `SKI_HILL=revelstoke` and
+`--setup scripts/map-loading/setups/field-ski.mjs --width 390 --height 844 --layer ski-run --layer ski-lift --host tiles.mapterhorn.com --host raw.githubusercontent.com`.
+The setup applies Field's local source, camera and paint to MapLibre GL JS.
+Neither hill requested files from GitHub during the gestures. These measurements
+cover the layer inputs in Chrome. Frame times on MapLibre Native need a device.
 
 ### Field online streets, 15 December 2026
 

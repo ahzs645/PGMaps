@@ -40,10 +40,24 @@ for (const name of [
   'campus-paths.json',
   'facility-floors.json',
 ]) {
+  addRaw(path.join(indoor, name), name)
+}
+// Keep trail files as text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
+for (const name of ['hart.json', 'revelstoke.json'])
+  addRaw(fromRepo('src/pages/dev-ski-hills/data/' + name), 'ski-' + name)
+addRaw(fromRepo('vendor/hart-ski-hill/src/ride.css'), 'ski-ride.css')
+for (const folder of Object.keys(require('./src/ski/packages.json').packages))
+  for (const name of ['forest', 'roads', 'buildings'])
+    addRaw(
+      fromRepo('vendor/hart-ski-hill/public/hills/' + folder + '/' + name + '.geojson'),
+      'ski-' + folder + '-' + name,
+    )
+
+function addRaw(input, name) {
   const file = path.join(directory, name + '.js')
-  const source = 'export default ' + JSON.stringify(fs.readFileSync(path.join(indoor, name), 'utf8'))
+  const source = 'export default ' + JSON.stringify(fs.readFileSync(input, 'utf8'))
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) fs.writeFileSync(file, source)
-  raw.set(path.join(indoor, name) + '?raw', file)
+  raw.set(input + '?raw', file)
 }
 
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), ...shared.watch.map(fromRepo)])]

@@ -1,3 +1,4 @@
+import { skiDestinations } from './skiDestinations'
 import type { RideForestZone } from './rideScene'
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'
@@ -18,9 +19,7 @@ export type RideEntry = { package: string; forest: RideForestZone }
 /** The hills on the page. `build_hills.py` and `build_forest.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
 export const HILLS = [
   {
-    id: 'revelstoke',
-    name: 'Revelstoke Mountain Resort',
-    place: 'Revelstoke, BC',
+    ...skiDestinations.revelstoke,
     url: revelstokeUrl,
     coverUrl: revelstokeCoverUrl,
     treesUrl: revelstokeTreesUrl,
@@ -33,13 +32,9 @@ export const HILLS = [
     shading: 0.24,
     // Its trail map tells skiers to stay in bounds; past it is backcountry.
     boundarySign: 'not-patrolled',
-    // A route planner and a ride, from its package in `vendor/hart-ski-hill` (NRCan's ground and trees).
-    ride: { package: 'revelstoke', forest: 'ICH' },
   },
   {
-    id: 'hart',
-    name: 'Hart Ski Hill',
-    place: 'Prince George, BC',
+    ...skiDestinations.hart,
     url: hartUrl,
     coverUrl: hartCoverUrl,
     treesUrl: hartTreesUrl,
@@ -49,8 +44,6 @@ export const HILLS = [
     exaggeration: 2.5,
     shading: 0.5,
     boundarySign: 'plain',
-    // It has a route planner and a ride, from its LiDAR package in `vendor/hart-ski-hill` (`RideEntry`).
-    ride: { package: 'hart-highlands', forest: 'SBS' },
   },
 ] as const satisfies ReadonlyArray<Record<string, unknown> & { ride: RideEntry | null }>
 
