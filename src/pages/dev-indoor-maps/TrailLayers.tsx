@@ -14,6 +14,14 @@ import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
 import type { Overview } from './campusJourney'
 import type { Planner } from './TrailPlanner'
+import { campusPalette } from './presentation'
+import { useDark } from './useDark'
+
+/** The campus map's colours (shared with the phone) and the casing that lifts a line off the basemap. */
+function useLook() {
+  const dark = useDark()
+  return { palette: campusPalette(dark), casing: dark ? '#0b1f22' : '#ffffff' }
+}
 
 type Lines = GeoJSON.FeatureCollection<GeoJSON.LineString>
 type Points = GeoJSON.FeatureCollection<GeoJSON.Point>
@@ -146,15 +154,18 @@ export function TraceLines({
   raw = false,
   dim = false,
   comparison = false,
+  approaches = false,
 }: {
   data: TrailData
   raw?: boolean
   dim?: boolean
   comparison?: boolean
+  /** Tell the approaches added to the trail map apart (the Trails view's own review). */
+  approaches?: boolean
 }) {
   const traces = raw ? data.originals : data.working
   const source = raw ? 'unbc-traces' : 'unbc-working'
-
+  const { palette, casing } = useLook()
   return (
     <>
       <MapLineLayer
@@ -162,9 +173,9 @@ export function TraceLines({
         data={traces}
         sourceTolerance={0}
         layerOrder={20}
-        color="#073a40"
-        width={comparison ? 2 : dim ? 4 : 5}
-        opacity={dim ? 0.64 : 0.9}
+        color={casing}
+        width={comparison ? 2.5 : dim ? 4.5 : 5.5}
+        opacity={dim ? 0.6 : 0.85}
         interactive={false}
       />
       <MapLineLayer
@@ -172,11 +183,27 @@ export function TraceLines({
         data={traces}
         sourceTolerance={0}
         layerOrder={21}
-        color={raw ? '#60f1da' : ['case', ['==', ['slice', ['get', 'id'], 0, 1], 'W'], '#a6a3ff', '#60f1da']}
-        width={comparison ? 1 : dim ? 2 : 3}
-        opacity={dim ? 0.8 : 1}
+        color={
+          raw || !approaches
+            ? palette.path
+            : ['case', ['==', ['slice', ['get', 'id'], 0, 1], 'W'], '#8a86f0', palette.path]
+        }
+        width={comparison ? 1 : dim ? 2.5 : 3}
+        opacity={dim ? 0.85 : 1}
         interactive={false}
       />
+    </>
+  )
+}
+
+/** Estimated connections between paths and doors, dashed as on the phone. */
+export function EstimateLines({ data }: { data: TrailData }) {
+  const { palette, casing } = useLook()
+  const style = { data: data.links, sourceKey: 'unbc-estimates', sourceTolerance: 0, interactive: false } as const
+  return (
+    <>
+      <MapLineLayer {...style} layerOrder={22} color={casing} width={4} opacity={0.6} />
+      <MapLineLayer {...style} layerOrder={23} color={palette.estimate} width={2} opacity={1} dashArray={[2, 2]} />
     </>
   )
 }
@@ -196,15 +223,15 @@ export function PathPicker({ data: { edges, onEdge }, pick }: { data: TrailData;
     />
   )
 }
-export function Pin({ coordinate, label }: { coordinate: XY; label: string }) {
+export function Pin({ coordinate, label }: { coordinate: XY; label: 'A' | 'B' }) {
+  const { badge } = useLook().palette
   return (
     <MapMarker longitude={coordinate[0]} latitude={coordinate[1]}>
       <MarkerContent>
         <span
-          className={
-            'fixed-palette grid size-7 place-items-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md ' +
-            (label === 'A' ? 'bg-emerald-800' : 'bg-rose-800')
-          }
+          aria-label={label === 'A' ? 'Start' : 'End'}
+          className="grid size-7 place-items-center rounded-full border-2 border-white text-xs font-bold shadow-md"
+          style={{ backgroundColor: label === 'A' ? badge.start : badge.end, color: badge.text }}
         >
           {label}
         </span>
@@ -214,12 +241,14 @@ export function Pin({ coordinate, label }: { coordinate: XY; label: string }) {
 }
 
 export function Shelter({ data: { shelter }, pick }: { data: TrailData; pick: () => void }) {
+  const { badge } = useLook().palette
   return (
     <MapMarker longitude={shelter.coordinate[0]} latitude={shelter.coordinate[1]} anchor="bottom">
       <MarkerContent>
         <button
           type="button"
-          className="flex items-center gap-1 rounded-md border bg-background px-2 py-1.5 text-xs font-medium text-foreground shadow-md"
+          className="flex items-center gap-1 rounded-md border border-white px-2 py-1 text-xs font-bold shadow-md"
+          style={{ backgroundColor: badge.bus, color: badge.text }}
           onClick={(e) => {
             e.stopPropagation()
             pick()
@@ -236,6 +265,7 @@ export function Shelter({ data: { shelter }, pick }: { data: TrailData; pick: ()
 export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner }) {
   const { all, originals, links, proposals, crossings, shelter, traces, revised, records, anchor } = data
   const { map, isLoaded } = useMap()
+  const { palette, casing } = useLook()
   const { review, mode, original, selected, from, to } = p
   const route = mode === 'walk' ? p.route : undefined
   const visible = useMemo(
@@ -290,6 +320,7 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
         raw={mode !== 'walk'}
         dim={!!route || !!original}
         comparison={p.access.priority !== 'off'}
+        approaches
       />
       {mode === 'walk' && (
         <>
@@ -355,7 +386,7 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
             data={links}
             layerOrder={36}
             sourceTolerance={0}
-            color="#fff7df"
+            color={casing}
             width={7}
             opacity={1}
             interactive={false}
@@ -364,7 +395,7 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
             data={links}
             layerOrder={37}
             sourceTolerance={0}
-            color="#ed8306"
+            color={palette.estimate}
             width={4}
             opacity={1}
             interactive={false}
@@ -377,10 +408,10 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
         <Shelter data={data} pick={() => (mode === 'walk' ? p.pick(shelter) : p.select('P01'))} />
       )}
       <MapTableBridge table={table} />
-      <div style={belowToolbar} className="absolute right-3 top-3">
+      <div style={belowToolbar} className="absolute right-3 top-3" data-map-chrome>
         {table.button}
       </div>
-      <div style={belowToolbar} className="absolute left-3 top-16 flex items-center gap-1.5">
+      <div style={belowToolbar} className="absolute left-3 top-16 flex items-center gap-1.5" data-map-chrome>
         <SegmentedControl
           label="Trail view"
           value={mode}
@@ -433,6 +464,7 @@ export function JourneyLayers({
   onStep: (i?: number) => void
 }) {
   const { map, isLoaded } = useMap()
+  const { palette, casing } = useLook()
   const [focus, setFocus] = useState(0)
   const section = activeStep === undefined ? undefined : o.sections[activeStep]
   useEffect(() => {
@@ -460,21 +492,28 @@ export function JourneyLayers({
   return (
     <>
       <TraceLines data={trails} dim />
-      <MapLineLayer {...style} data={data.all} layerOrder={31} color="#ffffff" width={10} />
-      <MapLineLayer {...style} data={data.rooms} layerOrder={32} color="#7021c9" width={6} />
-      <MapLineLayer {...style} data={data.paths} layerOrder={33} color="#1457ee" width={6} />
-      <MapLineLayer {...style} data={data.links} layerOrder={34} color="#ffffff" width={7} />
-      <MapLineLayer {...style} data={data.links} layerOrder={35} color="#d45505" width={4} dashArray={[1.5, 1.8]} />
+      <MapLineLayer {...style} data={data.all} layerOrder={31} color={casing} width={10} />
+      <MapLineLayer {...style} data={data.rooms} layerOrder={32} color={palette.route.indoors} width={6} />
+      <MapLineLayer {...style} data={data.paths} layerOrder={33} color={palette.route.outdoors} width={6} />
+      <MapLineLayer {...style} data={data.links} layerOrder={34} color={casing} width={7} />
+      <MapLineLayer
+        {...style}
+        data={data.links}
+        layerOrder={35}
+        color={palette.route.gap}
+        width={4}
+        dashArray={[1.5, 1.8]}
+      />
       {section && section.length > 1 && (
         <>
-          <MapLineLayer {...style} data={active} layerOrder={36} color="#ffffff" width={11} />
+          <MapLineLayer {...style} data={active} layerOrder={36} color={casing} width={11} />
           {/* MapLineLayer reads its dash pattern when mounting the paint layer. */}
           <MapLineLayer
             key={estimated ? 'estimated' : 'trail'}
             {...style}
             data={active}
             layerOrder={37}
-            color={estimated ? '#bf4600' : '#092e96'}
+            color={estimated ? palette.route.gap : palette.route.current}
             width={7}
             dashArray={estimated ? [1.2, 1.2] : undefined}
           />
@@ -503,23 +542,7 @@ export function JourneyLayers({
       <Pin label="A" coordinate={o.extent[0]} />
       <Pin label="B" coordinate={o.extent.at(-1)!} />
       {!section && (
-        <div style={belowToolbar} className="absolute left-3 top-16 flex items-center gap-1.5">
-          <div className="flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-xs font-medium shadow">
-            {o.indoor.length > 0 && (
-              <span className="flex items-center gap-1">
-                <span className="w-4 border-t-4 border-[#7021c9]" />
-                Indoors
-              </span>
-            )}
-            <span className="flex items-center gap-1">
-              <span className="w-4 border-t-4 border-[#1457ee]" />
-              Trail
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-4 border-t-4 border-dashed border-[#d45505]" />
-              Assumed
-            </span>
-          </div>
+        <div style={belowToolbar} className="absolute left-3 top-16 flex items-center gap-1.5" data-map-chrome>
           <Button
             variant="outline"
             size="icon"
@@ -575,11 +598,19 @@ export function EntranceLayers({
     }
   }, [map, isLoaded, e])
   const north = e.tip[1] >= e.stop.coordinate[1]
+  const { palette, casing } = useLook()
   return (
     <>
       <TraceLines data={trails} dim />
-      <MapLineLayer interactive={false} data={data} layerOrder={31} width={8} color="#ffffff" />
-      <MapLineLayer interactive={false} data={data} layerOrder={32} width={4} color="#d45505" dashArray={[1.5, 1.8]} />
+      <MapLineLayer interactive={false} data={data} layerOrder={31} width={8} color={casing} />
+      <MapLineLayer
+        interactive={false}
+        data={data}
+        layerOrder={32}
+        width={4}
+        color={palette.route.gap}
+        dashArray={[1.5, 1.8]}
+      />
       <MapMarker longitude={e.tip[0]} latitude={e.tip[1]} anchor={north ? 'bottom' : 'top'}>
         <MarkerContent>
           <Button variant="outline" size="xs" onClick={open}>

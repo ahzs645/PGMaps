@@ -1,0 +1,247 @@
+/**
+ * How the UNBC indoor map looks and is named on every surface: the web page at desktop and
+ * phone widths, and PGMaps Field. Names, view labels, colours, the legend and the light and
+ * dark appearance come from here, so a change is made once. No DOM, network or React.
+ */
+export const indoorMap = {
+  id: 'unbc',
+  title: 'UNBC campus',
+  place: 'Prince George',
+  summary: 'Floor plans, rooms and walking directions',
+  topic: 'Indoor maps',
+} as const
+
+export type IndoorView = 'campus' | '3d' | 'plan'
+
+/** The three views every surface offers, in this order and under these labels. */
+export const indoorViews = [
+  { value: 'campus', label: 'Campus' },
+  { value: '3d', label: '3D' },
+  { value: 'plan', label: 'Plan' },
+] as const satisfies readonly { value: IndoorView; label: string }[]
+
+/**
+ * What the campus map draws over the street basemap. Start and end match the A and B the floor
+ * drawings mark, so a trip's ends look the same on the map and inside. Buildings in dark
+ * appearance are the light colours seen through the drawings' filter (`drawnColour`), as the web
+ * map's 3D campus model is.
+ */
+export function campusPalette(dark: boolean) {
+  return dark
+    ? {
+        road: '#405057',
+        building: drawnColour('#bcd6df', true),
+        buildingOutline: drawnColour('#86a8b4', true),
+        path: '#72d4cc',
+        estimate: '#e0a155',
+        route: { outdoors: '#6f9bff', indoors: '#b48cf0', current: '#3dbbff', gap: '#f59a3c' },
+        badge: { building: '#173b52', bus: '#087b74', start: '#00665b', end: '#9c3155', text: '#ffffff' },
+        chosen: '#6f9bff',
+      }
+    : {
+        road: '#d2d6cd',
+        building: '#bcd6df',
+        buildingOutline: '#86a8b4',
+        path: '#32998e',
+        estimate: '#c68131',
+        route: { outdoors: '#2460d3', indoors: '#8851ca', current: '#00a3ff', gap: '#e37610' },
+        badge: { building: '#173b52', bus: '#087b74', start: '#00665b', end: '#9c3155', text: '#ffffff' },
+        chosen: '#275ccb',
+      }
+}
+
+/**
+ * The floor drawings' own light colours. The campus drawing's come from OpenIndoorMaps' scene
+ * export (`scripts/indoor/export-campus-scene.mjs`, `roomUseColor` in
+ * `app/indoor-project/room-block-view.ts`, the renderer's labels and route) and were checked against
+ * the pinned tiles; PGMaps' own floor renderer (`interiorScene.ts`) draws with the same ones, so a
+ * Sport Centre floor and a main-campus floor read as one map.
+ */
+export const drawingColours = {
+  /** Behind the drawing. */
+  paper: '#f6f8fa',
+  /** A floor plate that is not a walking area. */
+  floor: '#f7f7f5',
+  /** Corridors, lobbies and other walking areas. */
+  walkway: '#dcebf2',
+  wallTop: '#deded9',
+  wallSide: '#a3a3a0',
+  /** Openings in a wall. */
+  opening: '#9ecbf1',
+  stairs: '#c8ded2',
+  treads: '#bdd5c9',
+  /** Room-use tints, by the names OpenIndoorMaps reads them from. */
+  rooms: {
+    teaching: '#ffce7c',
+    lab: '#bba9e6',
+    study: '#a1d9bf',
+    meeting: '#ffdb95',
+    office: '#c9b9ed',
+    retail: '#eab9d4',
+    dining: '#f7cea0',
+    suite: '#dcd7ed',
+    other: '#f1f2f4',
+  },
+  /** A room number's chip and text, and the ring round the chosen one. */
+  label: '#ffffff',
+  labelText: '#203f49',
+  selection: '#00629d',
+  route: '#073bb9',
+  routeCasing: '#ffffff',
+  current: '#0088eb',
+  start: '#00665b',
+  end: '#9c3155',
+  lift: '#215476',
+  liftUnsure: '#8e561a',
+} as const
+
+// The floor drawings come with their colours built in: the campus viewer is a pinned package and
+// its tiles carry a colour per vertex. Dark appearance therefore redraws them through one filter,
+// the same on the web and in the phone's web views, and everything else asks `drawnColour` what a
+// drawing colour becomes, so the page behind a drawing and a legend swatch always match it.
+const DRAWING_PAPER = drawingColours.paper
+// Nearly a full inversion, turned back to the colours' own hues. Short of a full one, so the paper
+// is a dark grey rather than black and the white chips do not glare; less desaturated than that,
+// pale room tints become heavy browns and purples.
+const DARK_INVERT = 0.9
+const DARK_SATURATE = 0.8
+const DARK_FILTER = `invert(${DARK_INVERT}) hue-rotate(180deg) saturate(${DARK_SATURATE})`
+
+type Rgb = [number, number, number]
+
+function channels(colour: string): Rgb {
+  const value = parseInt(colour.slice(1), 16)
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+}
+
+const clamp = (c: number) => Math.min(255, Math.max(0, c))
+
+/**
+ * What the dark filter does to one 0–255 sRGB colour, step by step as the filter list reads and as
+ * browsers apply it: each function on sRGB values, clamped between functions. Unrounded.
+ */
+export function drawnRgb([red, green, blue]: readonly number[], dark: boolean): Rgb {
+  if (!dark) return [red, green, blue]
+  // invert(a)
+  const [r, g, b] = [red, green, blue].map((c) => clamp(255 * DARK_INVERT + c * (1 - 2 * DARK_INVERT)))
+  // hue-rotate(180deg)
+  const [r2, g2, b2] = [
+    clamp(-0.574 * r + 1.43 * g + 0.144 * b),
+    clamp(0.426 * r + 0.43 * g + 0.144 * b),
+    clamp(0.426 * r + 1.43 * g - 0.856 * b),
+  ]
+  // saturate(s)
+  const s = DARK_SATURATE
+  return [
+    clamp((0.213 + 0.787 * s) * r2 + (0.715 - 0.715 * s) * g2 + (0.072 - 0.072 * s) * b2),
+    clamp((0.213 - 0.213 * s) * r2 + (0.715 + 0.285 * s) * g2 + (0.072 - 0.072 * s) * b2),
+    clamp((0.213 - 0.213 * s) * r2 + (0.715 - 0.715 * s) * g2 + (0.072 + 0.928 * s) * b2),
+  ]
+}
+
+/** The colour a floor drawing's own colour is shown as: itself in light, filtered in dark. */
+export function drawnColour(colour: string, dark: boolean) {
+  if (!dark) return colour
+  return (
+    '#' +
+    drawnRgb(channels(colour), true)
+      .map((c) => Math.round(c).toString(16).padStart(2, '0'))
+      .join('')
+  )
+}
+
+/**
+ * How a floor drawing is presented. `paper` goes behind the drawing inside the filtered element;
+ * `filter` is the CSS filter for that element; `surface` is the colour the paper ends up as, for
+ * anything outside the filter (a native view behind a web view, a status bar's style).
+ */
+export function drawingAppearance(dark: boolean) {
+  return {
+    paper: DRAWING_PAPER,
+    filter: dark ? DARK_FILTER : undefined,
+    surface: drawnColour(DRAWING_PAPER, dark),
+    /** Whether what the person sees behind the controls is dark. */
+    dark,
+  }
+}
+
+export interface IndoorLegendEntry {
+  id: string
+  label: string
+  colour: string
+  symbol: 'area' | 'line' | 'dash' | 'point'
+}
+
+const campusRooms: [keyof typeof drawingColours.rooms, string][] = [
+  ['teaching', 'Classrooms and lecture halls'],
+  ['lab', 'Labs and research'],
+  ['study', 'Library and study'],
+  ['meeting', 'Meeting rooms and lounges'],
+  ['office', 'Offices'],
+  ['retail', 'Retail'],
+  ['dining', 'Dining'],
+  ['suite', 'Shared suites'],
+  ['other', 'Other rooms'],
+]
+
+/**
+ * The key for one view. Only what the view really draws, with a meaning the data supports:
+ * a route's rows appear only while a route is shown. In 3D and Plan, `facility` keys a Sport
+ * Centre or Forestry Laboratory floor (PGMaps' own drawing) instead of the main campus drawing.
+ */
+export function indoorLegend(
+  view: IndoorView,
+  options: { dark: boolean; route: boolean; facility?: boolean },
+): IndoorLegendEntry[] {
+  const { dark, route } = options
+  const palette = campusPalette(dark)
+  const entries: IndoorLegendEntry[] = []
+  if (view === 'campus') {
+    entries.push(
+      { id: 'building', label: 'Buildings', colour: palette.building, symbol: 'area' },
+      { id: 'path', label: 'Walking paths', colour: palette.path, symbol: 'line' },
+      { id: 'estimate', label: 'Estimated connections', colour: palette.estimate, symbol: 'dash' },
+    )
+    if (route)
+      entries.push(
+        { id: 'route-outdoors', label: 'Route outdoors', colour: palette.route.outdoors, symbol: 'line' },
+        { id: 'route-indoors', label: 'Route indoors', colour: palette.route.indoors, symbol: 'line' },
+        { id: 'route-current', label: 'Current step', colour: palette.route.current, symbol: 'line' },
+        { id: 'route-gap', label: 'Unconfirmed link', colour: palette.route.gap, symbol: 'dash' },
+      )
+    return entries
+  }
+  const drawn = (colour: string) => drawnColour(colour, dark)
+  const c = drawingColours
+  if (options.facility) {
+    // interiorScene: the floor plate, its stairs and, in 3D, its doorways.
+    entries.push(
+      { id: 'floor', label: 'Floor', colour: drawn(c.walkway), symbol: 'area' },
+      { id: 'stairs', label: 'Stairs', colour: drawn(c.stairs), symbol: 'area' },
+    )
+    if (view === '3d') entries.push({ id: 'doorway', label: 'Doorways', colour: drawn(c.opening), symbol: 'area' })
+    if (route) entries.push({ id: 'route', label: 'Route', colour: drawn(c.route), symbol: 'line' })
+    return entries
+  }
+  entries.push(
+    { id: 'walkway', label: 'Walking areas', colour: drawn(c.walkway), symbol: 'area' },
+    ...campusRooms.map(
+      ([id, label]): IndoorLegendEntry => ({
+        id: 'room-' + id,
+        label,
+        colour: drawn(c.rooms[id]),
+        symbol: 'area',
+      }),
+    ),
+    { id: 'lift', label: 'Lifts', colour: drawn(c.lift), symbol: 'point' },
+    { id: 'lift-unsure', label: 'Lifts · check service', colour: drawn(c.liftUnsure), symbol: 'point' },
+  )
+  if (route)
+    entries.push(
+      { id: 'route', label: 'Route', colour: drawn(c.route), symbol: 'line' },
+      { id: 'route-current', label: 'Current step', colour: drawn(c.current), symbol: 'line' },
+      { id: 'start', label: 'Start', colour: drawn(c.start), symbol: 'point' },
+      { id: 'end', label: 'End', colour: drawn(c.end), symbol: 'point' },
+    )
+  return entries
+}

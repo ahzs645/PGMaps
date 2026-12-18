@@ -1,13 +1,30 @@
 import * as THREE from 'three'
 import { createLocalScene } from '@pgmaps/geo-toolkit/local-scene'
 import type { DrawingFloor } from './interiorDrawing'
+import { drawingColours as colours } from './presentation'
 
+// The campus drawing's colours (`presentation.ts`), so a Sport Centre or Forestry Laboratory floor
+// reads as the same map as a main-campus floor: unlit, walls two-toned rather than shaded by a
+// light, and the same paper, walking-area tint, stairs, openings, route and ends. Dark appearance
+// is the host's: it draws this element through `drawingAppearance(dark).filter`.
+const tints = {
+  washroom: '#c5daff',
+  assumed: '#f6cb82',
+  shared: '#f4e4c8',
+  /** A chosen room's floor, a pale step of the selection ring's blue. */
+  chosen: '#bcdcf0',
+  /** The campus stairs' riser shade, so the treads show on the stairs' own tint. */
+  treads: '#9fb3a9',
+  stairsLink: '#2f6b55',
+}
+
+/** A named room's floor colour, by the room-use words the campus drawing reads. */
 function fill(name: string) {
-  if (/stair/i.test(name)) return 0xe3d5ee
-  if (/wash|shower|w,c|gender/i.test(name)) return 0xc5daff
-  if (/lobby|foyer|corridor|vestibule/i.test(name)) return 0xffe2a9
-  if (/office|storage|mech/i.test(name)) return 0xdce6ed
-  return 0xb6e2d7
+  if (/stair/i.test(name)) return colours.stairs
+  if (/wash|shower|w,c|gender/i.test(name)) return tints.washroom
+  if (/lobby|foyer|corridor|vestibule/i.test(name)) return colours.walkway
+  if (/office/i.test(name)) return colours.rooms.office
+  return colours.rooms.other
 }
 
 /** A shared renderer for the visitor plans and local drawing reviews. */
@@ -22,43 +39,53 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
   const { scene, canvas, camera, controls } = view
   canvas.className = 'block size-full'
   host.prepend(canvas)
-  scene.background = new THREE.Color(0xf6f8fa)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb2c7ce, 1.95))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.85)
-  sun.position.set(-30, 50, 20)
-  scene.add(sun)
+  scene.background = new THREE.Color(colours.paper)
   const geometry = (positions: number[]) => {
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     return geo
   }
-  function faces(points: number[], color: number, lit = false) {
+  function faces(points: number[], color: string) {
+    const mesh = new THREE.Mesh(geometry(points), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }))
+    scene.add(mesh)
+    return mesh
+  }
+  // A level triangle is a top and any other a side, coloured as the campus drawing's walls are.
+  function twoTone(points: number[], top: string, side: string) {
     const geo = geometry(points)
-    const options = { color, side: THREE.DoubleSide }
-    if (lit) geo.computeVertexNormals()
-    const mesh = new THREE.Mesh(
-      geo,
-      lit ? new THREE.MeshLambertMaterial(options) : new THREE.MeshBasicMaterial(options),
-    )
+    const [up, across] = [new THREE.Color(top), new THREE.Color(side)]
+    const rgb = new Float32Array(points.length)
+    for (let i = 0; i < points.length; i += 9) {
+      const c = points[i + 1] === points[i + 4] && points[i + 1] === points[i + 7] ? up : across
+      for (let k = 0; k < 9; k += 3) rgb.set([c.r, c.g, c.b], i + k)
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3))
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
     scene.add(mesh)
     return mesh
   }
   const areas = floor.regions.map((r) => {
-    const color = r.assumed ? 0xf6cb82 : r.shared ? 0xf4e4c8 : fill(floor.rooms[r.room]?.name ?? '')
+    const color = r.assumed
+      ? tints.assumed
+      : r.shared
+        ? tints.shared
+        : r.room < 0
+          ? colours.walkway
+          : fill(floor.rooms[r.room]?.name ?? '')
     return { room: r.shared ? -1 : r.room, mesh: faces(r.positions, color), color }
   })
-  faces(floor.stairs, 0xd6c4e9)
-  const walls = faces(floor.walls, plan ? 0x6a8596 : 0x9bb1bf, !plan)
+  faces(floor.stairs, colours.stairs)
+  const walls = twoTone(floor.walls, colours.wallTop, colours.wallSide)
   walls.scale.y = plan ? 0.003 : 1
-  if (!plan) faces(floor.doors, 0x31949a, true)
+  if (!plan) faces(floor.doors, colours.opening)
   const strokes = geometry(floor.strokes)
-  scene.add(new THREE.LineSegments(strokes, new THREE.LineBasicMaterial({ color: 0x355267 })))
-  scene.add(new THREE.LineSegments(geometry(floor.treads), new THREE.LineBasicMaterial({ color: 0x8953a5 })))
+  scene.add(new THREE.LineSegments(strokes, new THREE.LineBasicMaterial({ color: colours.wallSide })))
+  scene.add(new THREE.LineSegments(geometry(floor.treads), new THREE.LineBasicMaterial({ color: tints.treads })))
   const markers = (floor.connections ?? []).map((c) => {
     const dot = new THREE.Mesh(
       new THREE.SphereGeometry(0.34, 20, 12),
       new THREE.MeshBasicMaterial({
-        color: c.kind === 'stairs' ? 0x7637ba : 0x145ac2,
+        color: c.kind === 'stairs' ? tints.stairsLink : colours.lift,
         depthTest: false,
         transparent: true,
       }),
@@ -70,16 +97,26 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
   })
   let stopId = ''
   const trace = new THREE.Group()
+  // The campus drawing's route: a white casing under the line, both over everything else.
+  const casing = new THREE.MeshBasicMaterial({ color: colours.routeCasing, transparent: true, depthTest: false })
+  const paint = new THREE.MeshBasicMaterial({ color: colours.route, transparent: true, depthTest: false })
   for (const t of floor.traces) {
     const pts = t.points.map(([x, z]) => new THREE.Vector3(x, 0.16, z))
     const path = new THREE.CurvePath<THREE.Vector3>()
     pts.slice(1).forEach((p, i) => path.add(new THREE.LineCurve3(pts[i], p)))
-    const paint = new THREE.MeshBasicMaterial({ color: 0x1b61dc, transparent: true, depthTest: false })
-    trace.add(new THREE.Mesh(new THREE.TubeGeometry(path, 128, 0.16, 8), paint))
-    for (const p of [pts[0], pts[pts.length - 1]]) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.24), paint)
-      dot.position.copy(p)
-      trace.add(dot)
+    for (const [material, radius, order] of [
+      [casing, 0.26, 4],
+      [paint, 0.16, 5],
+    ] as const) {
+      const line = new THREE.Mesh(new THREE.TubeGeometry(path, 128, radius, 8), material)
+      line.renderOrder = order
+      trace.add(line)
+      for (const p of [pts[0], pts[pts.length - 1]]) {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(radius + 0.08), material)
+        dot.renderOrder = order
+        dot.position.copy(p)
+        trace.add(dot)
+      }
     }
   }
   trace.visible = false
@@ -122,7 +159,7 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
     })
     selected = index
     areas.forEach(({ mesh, room, color }) =>
-      mesh.material.color.set(room === selected && selected >= 0 ? 0x64cfc1 : color),
+      mesh.material.color.set(room === selected && selected >= 0 ? tints.chosen : color),
     )
     trace.visible = sketch
     const width = host.clientWidth,

@@ -710,6 +710,10 @@ src/pages/dev-ski-hills/forest.ts
 src/pages/dev-ski-hills/skiHill.ts
 src/pages/dev-ski-hills/rideScene.ts
 
+# UNBC indoor map: names, colours, legend and the drawings' dark appearance, shared by the web page
+# and PGMaps Field
+src/pages/dev-indoor-maps/presentation.ts
+
 # Live scenes on another engine (docs/engine-live-scenes.md)
 src/lib/engines/catalogue.ts
 src/lib/engines/chooseEngine.ts

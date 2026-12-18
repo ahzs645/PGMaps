@@ -13,9 +13,9 @@ import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { ExternalLink } from '@/components/ui/text-button'
 import { sceneLayer } from '@/lib/geo/sceneLayers'
-import { STREET_RASTER_STYLE } from '@/lib/geo/streetRasterStyle'
 import { SATELLITE } from '../dev-georeference/ReferencePane'
 import type { LocalDraft } from '../dev-georeference/drafts'
 import type { FittedTransformation } from '../dev-georeference/transforms'
@@ -27,6 +27,7 @@ import type { Entrance } from './entrances'
 import type { Walking, Stop } from './walking'
 import {
   createTrailData,
+  EstimateLines,
   TraceLines,
   TrailLayers,
   Shelter,
@@ -36,6 +37,9 @@ import {
   EntranceLayers,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
+import { IndoorLegend } from './IndoorLegend'
+import { campusPalette, drawnRgb, indoorLegend } from './presentation'
+import { useDark } from './useDark'
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
 const sport = JSON.parse(rawSport) as GeoJSON.Feature<GeoJSON.Polygon>
@@ -59,17 +63,29 @@ const entry: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
   features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: approach } }],
 }
 
-function SportRoof() {
+// The campus model is the floor drawing's own outline, and the Sport Centre's roof stands beside it:
+// in dark appearance both are seen as the drawings are, through `drawnRgb`. In place, on the
+// colours of `sceneLayer` vertices (XYZ then RGB from 0 to 1).
+function seenAsDrawn(vertices: Float32Array, dark: boolean) {
+  if (dark)
+    for (let i = 3; i < vertices.length; i += 6) {
+      const rgb = drawnRgb([vertices[i] * 255, vertices[i + 1] * 255, vertices[i + 2] * 255], true)
+      for (let k = 0; k < 3; k++) vertices[i + k] = rgb[k] / 255
+    }
+  return vertices
+}
+
+function SportRoof({ dark }: { dark: boolean }) {
   const { map, isLoaded } = useMap()
   const { data, error } = useRead(roofAtom)
   useEffect(() => {
     if (!map || !isLoaded || !data) return
-    const layer = sceneLayer('unbc-sport-roof', data.center, roofVertices(data))
+    const layer = sceneLayer('unbc-sport-roof', data.center, seenAsDrawn(roofVertices(data), dark))
     map.addLayer(layer)
     return () => {
       if (map.getLayer(layer.id)) map.removeLayer(layer.id)
     }
-  }, [map, isLoaded, data])
+  }, [map, isLoaded, data, dark])
   return error ? (
     <div style={belowToolbar} className="absolute left-3 top-32 rounded-lg bg-background p-2 text-xs">
       Sport Centre roof unavailable
@@ -87,12 +103,14 @@ function Buildings({
   outline,
   focus,
   sportFocus,
+  dark,
 }: {
   drawing: Outline
   fit: FittedTransformation
   outline: boolean
   focus: number
   sportFocus: boolean
+  dark: boolean
 }) {
   const { map, isLoaded } = useMap()
   const framed = useRef<{ map: typeof map; focus: number; outline: boolean; sportFocus: boolean } | null>(null)
@@ -123,12 +141,16 @@ function Buildings({
   }, [map, isLoaded, focus, outline, sportFocus])
   useEffect(() => {
     if (!map || !isLoaded || outline) return
-    const layer = sceneLayer('unbc-visitor-shell', fit.forward(pixel(0, 0)), mapVertices(drawing, fit))
+    const layer = sceneLayer(
+      'unbc-visitor-shell',
+      fit.forward(pixel(0, 0)),
+      seenAsDrawn(mapVertices(drawing, fit), dark),
+    )
     map.addLayer(layer)
     return () => {
       if (map.getLayer(layer.id)) map.removeLayer(layer.id)
     }
-  }, [map, isLoaded, outline, drawing, fit])
+  }, [map, isLoaded, outline, drawing, fit, dark])
   return null
 }
 
@@ -175,8 +197,25 @@ export default function CityMap({
   const data = useMemo(() => createTrailData(network), [network])
   const campus = !planner && !overview && !review
   const outline = mode === 'outline'
-  const style = base === 'satellite' ? SATELLITE : STREET_RASTER_STYLE
-  const styles = useMemo(() => ({ light: style, dark: style }), [style])
+  // The street map is the app's own, light or dark with the appearance; imagery is the same in both.
+  const styles = useMemo(() => (base === 'satellite' ? { light: SATELLITE, dark: SATELLITE } : undefined), [base])
+  const dark = useDark()
+  const palette = campusPalette(dark)
+  const drawn = new Set<string>()
+  if (campus && !outline) for (const id of ['building', 'path', 'estimate']) drawn.add(id)
+  if (planner) drawn.add('path')
+  if (planner?.mode === 'walk') drawn.add('estimate')
+  if (review) for (const id of ['path', 'route-gap']) drawn.add(id)
+  if (overview) {
+    drawn.add('path')
+    drawn.add('route-outdoors')
+    if (overview.indoor.length) drawn.add('route-indoors')
+    if (overview.links.length) drawn.add('route-gap')
+    const section = activeStep === undefined ? undefined : overview.sections[activeStep]
+    // An estimated step is drawn as an unconfirmed link, not as the current step.
+    if (section?.length && !overview.links.includes(section)) drawn.add('route-current')
+  }
+  const legend = indoorLegend('campus', { dark, route: true }).filter((entry) => drawn.has(entry.id))
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     setEditing(false)
@@ -193,7 +232,7 @@ export default function CityMap({
     )
   const target = place && fit.forward(pixel(...place.local))
   return (
-    <div className="absolute inset-0 bg-slate-200" data-testid="unbc-city-map">
+    <div className="absolute inset-0 bg-muted" data-testid="unbc-city-map">
       <Map
         styles={styles}
         center={fit.forward(pixel(0, 0))}
@@ -209,27 +248,40 @@ export default function CityMap({
         ) : overview ? (
           <JourneyLayers trails={data} overview={overview} activeStep={activeStep} onStep={onStep} />
         ) : (
-          <Buildings drawing={drawing} fit={fit} outline={outline} focus={focus} sportFocus={sportFocus} />
+          <Buildings drawing={drawing} fit={fit} outline={outline} focus={focus} sportFocus={sportFocus} dark={dark} />
         )}
         {!campus && (
-          <MapLineLayer data={outlines} layerOrder={10} color="#ffffff" width={1.5} opacity={0.8} interactive={false} />
+          <MapLineLayer
+            data={outlines}
+            layerOrder={10}
+            color={base === 'satellite' ? '#ffffff' : palette.buildingOutline}
+            width={1.5}
+            opacity={0.8}
+            interactive={false}
+          />
         )}
         {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
-        {campus && !outline && <SportRoof />}
+        {campus && !outline && <SportRoof dark={dark} />}
         {campus && !place && !sportFocus && !outline && (
           <>
             <MapMarker longitude={-122.815882} latitude={53.893286}>
               <MarkerContent>
-                <Button size="xs" aria-label="Explore Building 11" onClick={() => onEnter('11')}>
-                  11
-                </Button>
+                <BuildingBadge
+                  id="11"
+                  label="Explore Building 11"
+                  colours={palette.badge}
+                  onClick={() => onEnter('11')}
+                />
               </MarkerContent>
             </MapMarker>
             <MapMarker longitude={-122.81235} latitude={53.88898}>
               <MarkerContent>
-                <Button size="xs" aria-label="Explore Building 14" onClick={() => onEnter('14')}>
-                  14
-                </Button>
+                <BuildingBadge
+                  id="14"
+                  label="Explore Building 14"
+                  colours={palette.badge}
+                  onClick={() => onEnter('14')}
+                />
               </MarkerContent>
             </MapMarker>
           </>
@@ -239,7 +291,7 @@ export default function CityMap({
             <MapLineLayer
               data={entry}
               layerOrder={35}
-              color="#d45505"
+              color={palette.estimate}
               width={5}
               dashArray={[1.5, 1.8]}
               interactive={false}
@@ -261,6 +313,7 @@ export default function CityMap({
         {campus && !outline && (
           <>
             <TraceLines data={data} dim />
+            <EstimateLines data={data} />
             <PathPicker data={data} pick={onOutdoor} />
             {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} />
@@ -278,14 +331,12 @@ export default function CityMap({
             return (
               <MapMarker longitude={lng} latitude={lat} key={id}>
                 <MarkerContent>
-                  <button
-                    type="button"
-                    className="rounded-md bg-background/95 px-2 py-1 text-xs font-semibold text-foreground shadow transition hover:bg-primary hover:text-primary-foreground"
-                    aria-label={'Enter building ' + id}
+                  <BuildingBadge
+                    id={id}
+                    label={'Enter building ' + id}
+                    colours={palette.badge}
                     onClick={() => onEnter(id)}
-                  >
-                    {id}
-                  </button>
+                  />
                 </MarkerContent>
               </MapMarker>
             )
@@ -299,11 +350,54 @@ export default function CityMap({
             </MarkerContent>
           </MapMarker>
         )}
+        <MapFloatingPanel
+          position="bottom-left"
+          data-map-chrome
+          className="max-w-[calc(100%-5rem)] space-y-1 rounded-lg border bg-background/95 px-3 py-2 text-xs shadow"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>
+              {review
+                ? 'Unverified gap · ' + review.gap.toFixed(1) + ' m'
+                : planner
+                  ? 'UNBC trails'
+                  : overview
+                    ? 'Provisional walk'
+                    : sportFocus
+                      ? '14 · Northern Sport Centre'
+                      : '3333 University Way'}
+            </strong>
+            <Button variant="outline" size="xs" onClick={() => setBase(base === 'satellite' ? 'street' : 'satellite')}>
+              {base === 'satellite' ? 'Street map' : 'Satellite'}
+            </Button>
+          </div>
+          <div className="text-muted-foreground">
+            <ExternalLink href={CITY_URL}>Building outlines · City of Prince George · 187676 / 187677</ExternalLink>
+            {campus && !outline && <span> · LidarBC 2024</span>}
+            {campus && !sportFocus && fit.stats.check.count > 0 && (
+              <span className="hidden sm:inline"> · {fit.stats.check.groundMetres.rmse?.toFixed(2)} m check RMS</span>
+            )}
+          </div>
+          {planner?.access.vehicles && (
+            <div>
+              <ExternalLink href="https://www.openstreetmap.org/copyright">
+                © OpenStreetMap contributors · ODbL
+              </ExternalLink>
+            </div>
+          )}
+          {planner && planner.access.priority !== 'off' && (
+            <div>
+              <ExternalLink href={facilities}>UNBC Facilities · 2019 snow priorities</ExternalLink>
+            </div>
+          )}
+          {saved.warning && <p>{saved.warning}</p>}
+        </MapFloatingPanel>
+        <IndoorLegend entries={legend} />
       </Map>
       {campus && (
         <>
           {!sportFocus && (
-            <div style={belowToolbar} className="absolute right-3 top-3">
+            <div style={belowToolbar} className="absolute right-3 top-3" data-map-chrome>
               <Button
                 variant="outline"
                 size="sm"
@@ -315,7 +409,11 @@ export default function CityMap({
               </Button>
             </div>
           )}
-          <div style={belowToolbar} className="absolute left-3 top-16 flex flex-wrap items-center gap-2">
+          <div
+            style={belowToolbar}
+            className="absolute left-3 top-16 flex flex-wrap items-center gap-2"
+            data-map-chrome
+          >
             <SegmentedControl
               label="Campus on map"
               fullWidth={false}
@@ -328,7 +426,7 @@ export default function CityMap({
             <Button
               variant="outline"
               size="icon"
-              aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus on map'}
+              aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'}
               onClick={() => setFocus((n) => n + 1)}
             >
               <Focus />
@@ -336,44 +434,6 @@ export default function CityMap({
           </div>
         </>
       )}
-      <div className="absolute bottom-[calc(var(--map-bottom-left-controls-height,0px)+0.75rem)] left-3 max-w-[calc(100%-5rem)] space-y-1 rounded-lg border bg-background/95 px-3 py-2 text-xs shadow">
-        <div className="flex flex-wrap items-center gap-2">
-          <strong>
-            {review
-              ? 'Unverified gap · ' + review.gap.toFixed(1) + ' m'
-              : planner
-                ? 'UNBC trails'
-                : overview
-                  ? 'Provisional walk'
-                  : sportFocus
-                    ? '14 · Northern Sport Centre'
-                    : '3333 University Way'}
-          </strong>
-          <Button variant="outline" size="xs" onClick={() => setBase(base === 'satellite' ? 'street' : 'satellite')}>
-            {base === 'satellite' ? 'Street map' : 'Satellite'}
-          </Button>
-        </div>
-        <div className="text-muted-foreground">
-          <ExternalLink href={CITY_URL}>City of Prince George · 187676 / 187677</ExternalLink>
-          {campus && !outline && <span> · LidarBC 2024</span>}
-          {campus && !sportFocus && fit.stats.check.count > 0 && (
-            <span className="hidden sm:inline"> · {fit.stats.check.groundMetres.rmse?.toFixed(2)} m check RMS</span>
-          )}
-        </div>
-        {planner?.access.vehicles && (
-          <div>
-            <ExternalLink href="https://www.openstreetmap.org/copyright">
-              © OpenStreetMap contributors · ODbL
-            </ExternalLink>
-          </div>
-        )}
-        {planner && planner.access.priority !== 'off' && (
-          <div>
-            <ExternalLink href={facilities}>UNBC Facilities · 2019 snow priorities</ExternalLink>
-          </div>
-        )}
-        {saved.warning && <p>{saved.warning}</p>}
-      </div>
       {editing && campus && (
         <MatchCorners
           drawing={drawing}
@@ -384,5 +444,30 @@ export default function CityMap({
         />
       )}
     </div>
+  )
+}
+
+/** A building number on the campus map, as the phone draws it. */
+function BuildingBadge({
+  id,
+  label,
+  colours,
+  onClick,
+}: {
+  id: string
+  label: string
+  colours: { building: string; text: string }
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      style={{ backgroundColor: colours.building, color: colours.text }}
+      onClick={onClick}
+    >
+      {id}
+    </button>
   )
 }

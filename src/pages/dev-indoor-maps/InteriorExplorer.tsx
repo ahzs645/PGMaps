@@ -3,10 +3,14 @@ import { ArrowLeft, Focus, Minus, Plus, Route } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { MapOverlayRoot } from '@/components/ui/map-overlays'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useRead } from '@/lib/state/web/hooks'
 import { interiorAtom, reviewAtom } from './state/web'
 import { interiorScene } from './interiorScene'
+import { IndoorLegend } from './IndoorLegend'
+import { drawingAppearance, drawingColours, indoorLegend, indoorViews } from './presentation'
+import { useDark } from './useDark'
 import { accessNote, type Facility, type FacilitySection } from './facilityRoutes'
 import type { DrawingFloor } from './interiorDrawing'
 
@@ -52,10 +56,7 @@ export default function InteriorExplorer({
             fullWidth={false}
             value={mode}
             onChange={setMode}
-            options={[
-              { label: '3D', value: '3d' },
-              { label: 'Plan', value: 'plan' },
-            ]}
+            options={indoorViews.filter((v) => v.value !== 'campus')}
           />
           {building && floor && (
             <SegmentedControl
@@ -137,6 +138,8 @@ function FloorReview({
   const [unavailable, setUnavailable] = useState(false)
   const active = floor.rooms[selection]
   const sketch = section ? !!section.points.length : selection === -2
+  const dark = useDark()
+  const appearance = drawingAppearance(dark)
   useEffect(() => {
     const element = host.current!
     try {
@@ -167,7 +170,7 @@ function FloorReview({
           <div className="flex flex-wrap items-end gap-2 bg-background px-3 pb-2 pt-1">
             <div className="min-w-0 max-w-sm flex-1">
               <SelectField
-                label="Find a room"
+                label="Find a place"
                 value={String(sketch ? -1 : selection)}
                 onChange={(e) => select(Number(e.target.value))}
               >
@@ -185,8 +188,12 @@ function FloorReview({
             </div>
             {active && route && (
               <div className="flex gap-1">
-                <Button size="sm" onClick={() => route(active.number, false)}>
-                  Route here
+                <Button
+                  size="sm"
+                  aria-label={'Directions to ' + active.number}
+                  onClick={() => route(active.number, false)}
+                >
+                  Directions
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => route(active.number, true)}>
                   Start here
@@ -233,22 +240,32 @@ function FloorReview({
           )}
         </>
       )}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        <div className="absolute inset-0" ref={host}>
+      <MapOverlayRoot className="h-auto min-h-0 flex-1 overflow-hidden">
+        {/* The drawing and its room numbers, drawn as the campus drawing's chips, go through the
+            dark filter together (presentation.ts). */}
+        <div
+          className="absolute inset-0"
+          ref={host}
+          style={{ background: appearance.paper, filter: appearance.filter }}
+        >
           {!section &&
             floor.rooms.map((room, i) => (
-              <Button
+              <button
+                type="button"
                 data-room={room.number}
-                size="xs"
                 key={i}
                 aria-label={room.number + ' ' + room.name}
                 aria-pressed={selection === i}
-                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-md px-1.5 text-[10px] shadow-sm"
-                variant={selection === i ? 'default' : 'outline'}
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-2xs font-semibold shadow-sm"
+                style={{
+                  background: drawingColours.label,
+                  color: drawingColours.labelText,
+                  outline: selection === i ? '2.5px solid ' + drawingColours.selection : undefined,
+                }}
                 onClick={() => select(selection === i ? -1 : i)}
               >
                 {room.number}
-              </Button>
+              </button>
             ))}
         </div>
         {unavailable && (
@@ -256,11 +273,18 @@ function FloorReview({
             Enable WebGL to view this drawing.
           </div>
         )}
-        <div className="absolute bottom-3 right-3 flex rounded-lg bg-background shadow">
+        {!unavailable && (
+          <IndoorLegend entries={indoorLegend(plan ? 'plan' : '3d', { dark, route: sketch, facility: true })} />
+        )}
+        <div
+          data-map-chrome
+          className="absolute right-3 flex rounded-lg border bg-background shadow"
+          style={{ bottom: 'max(0.75rem, calc(var(--map-legend-panel-visible-height, 0px) + 0.5rem))' }}
+        >
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label="Fit level"
+            aria-label="Fit floor"
             onClick={() => {
               select(-1)
               scene.current?.focus(-1, !!section?.points.length, section?.transfer)
@@ -275,7 +299,7 @@ function FloorReview({
             <Minus />
           </Button>
         </div>
-      </div>
+      </MapOverlayRoot>
       <p className="border-t bg-background px-3 py-2 text-xs text-muted-foreground" role="status">
         {section
           ? floor.name + ' · Estimated route · ' + accessNote(section.level.startsWith('14') ? '14' : '11')

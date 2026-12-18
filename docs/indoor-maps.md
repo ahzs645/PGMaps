@@ -3,14 +3,14 @@
 Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
 The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
 and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
-The campus opens in **Map**. Direct links can also open `?view=3d`, `?view=plan`
+The campus opens in **Campus**. Direct links can also open `?view=3d`, `?view=plan`
 or a saved instruction. Outdoor connections are walking previews.
 
 ## Sport Centre and Forestry Lab visitor floors
 
 Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
 or [Enhanced Forestry Laboratory](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=efl).
-Select a level and a destination, then choose **Route here** or **Start here**.
+Select a level and a destination, then choose **Directions** or **Start here**.
 The main Directions search also accepts those room numbers. **Follow steps**
 switches between the campus map and each floor. **Stairs and elevators**
 lets you inspect both ends of a transfer without calculating a trip.
@@ -198,7 +198,7 @@ on a LAN-bound development server. The exterior and directions still work.
 
 Open **Directions** and choose a starting point and destination. Both fields
 search rooms, the bus shelter and the 35 path anchors. Select a path on
-**Map** to use a specific point. Choose **Walking** and turn on **Route via
+**Campus** to use a specific point. Choose **Walking** and turn on **Route via
 outdoors** to leave one building and enter another. Two rooms default to an
 indoor route. A trail stop always includes the outdoor network.
 
@@ -377,7 +377,7 @@ anchors with the distances and assumptions in the network verification file.
 
 ## Place the campus on the map
 
-Select **Map** or open `/dev/indoor-maps?view=map`. The exterior at **3333
+Select **Campus** or open `/dev/indoor-maps?view=map`. The exterior at **3333
 University Way, Prince George, BC V2N 4Z9** uses the same verified visitor
 drawing as the indoor view. Choose a building number to enter it, or search
 for a room and choose **Go inside**. **City outline** shows the reference
@@ -428,6 +428,36 @@ attributes in `unbc-187676.geojson`. To refresh it, [query the City service](htt
 and review the feature identity and vertex order before replacing it. The fit
 uses the pinned ring indices. Change the draft source ID when revising the
 reference or pixel frame to avoid restoring incompatible edits.
+
+## Names, colours and dark appearance
+
+`src/pages/dev-indoor-maps/presentation.ts` holds what the web page and PGMaps
+Field share: the map's name, the three views (**Campus**, **3D**, **Plan**),
+the campus map's colours (`campusPalette`), the floor drawings' colours
+(`drawingColours`), the legend (`indoorLegend`) and the dark appearance of the
+drawings. It has no DOM, network or React and is in the core type check. Change
+a shared name or colour there, never in one surface.
+
+The floor drawings carry their colours: the pinned visitor's tiles have one per
+vertex and no theme option. In dark appearance the element that holds a drawing
+and its paper is drawn through one CSS filter (`drawingAppearance(dark).filter`,
+an inversion turned back to the colours' hues and slightly desaturated), on the
+web and in the phone's web views alike. `drawnColour` computes what any drawing
+colour becomes under that filter, so legend swatches, the area round a drawing
+and the campus model on the map match it. `presentation.test.ts` checks it
+against the CSS filter functions as the specification defines them; the page's
+pixels matched it exactly in Chrome. The Sport Centre and Forestry Laboratory
+floors (`interiorScene.ts`) draw with the campus drawing's own colours (paper,
+walking-area tint, two-tone walls, stairs, openings, route with its casing,
+label chips) so both read as one map, and go through the same filter.
+
+Each view has a legend from `indoorLegend`. The campus drawing's room colours
+are OpenIndoorMaps' use tints (`roomUseColor` and the scene export's own key);
+each was found in the pinned tiles. The stairs' green and a few other tints come
+from the private source drawing, not from a rule in the public code, and the
+pale blue wall segments are "connected" wall features the public code does not
+name, so the legend leaves them out. The campus map's street basemap is
+the app's own, light or dark with the appearance; Satellite is the same in both.
 
 ## Run locally
 
