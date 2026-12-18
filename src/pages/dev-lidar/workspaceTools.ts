@@ -161,7 +161,11 @@ export function resolveLidarRoute(pathname: string, search: string) {
       : null
   const inspect = family === 'neural' && params.get('inspect') === 'trees' ? '&inspect=trees' : ''
   let canonical = `${toolPath(tool?.id, mode)}${panel && tool?.id === 'buildings' ? `${mode !== tool.defaultMode ? '&' : '?'}panel=roofs` : ''}${family ? `?family=${family}` : ''}${inspect}`
-  if (tool?.id === 'inventory' && params.get('property') === '1') canonical += '?property=1'
+  if (tool?.id === 'inventory' && params.get('property') === '1') {
+    canonical += '?property=1'
+    const stock = params.get('stock')
+    if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
+  }
   // A shared map view survives normalising the rest of the address.
   const camera = params.get(CAMERA_PARAM)
   if (camera)

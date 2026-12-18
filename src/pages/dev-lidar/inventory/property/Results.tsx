@@ -10,7 +10,7 @@ import { histogram } from '@/lib/histogram'
 import { treeVolume } from '@/lib/forestry/timberVolume/taper/treeVolume'
 import { speciesLabel } from './model'
 import type { Inventory, Tree } from './inventory'
-import { metrics, overview, productRows, sum, treeRow, type Row } from './reports'
+import { metrics, overview, stockTotals, productRows, sum, treeRow, type Row } from './reports'
 import type { profile } from './terrain'
 
 export const fmt = (v: number | null | undefined, n = 2) =>
@@ -110,9 +110,63 @@ export function RouteStats({
     </>
   )
 }
-export function Results({ data, id, pick }: { data: Inventory; id: string; pick: (id: string) => void }) {
-  const [view, setView] = useState('summary'),
-    [cost, setCost] = useState(0)
+export function StockReadout({ data, id, clear }: { data: Inventory; id: string; clear: () => void }) {
+  const { peak, stock } = useMemo(() => {
+    const cells = id
+      ? data.cells.filter((c) => c.id === id || c.stand === id || c.trees.some((t) => t.key === id))
+      : data.cells
+    return { peak: id ? cells[0]?.trees.find((t) => t.key === id) : undefined, stock: stockTotals(cells) }
+  }, [data, id])
+  return (
+    <div className="space-y-1 rounded-md border p-2 text-xs tabular-nums" aria-live="polite">
+      <div className="flex items-center justify-between gap-1 font-medium">
+        {id || 'Whole property'}
+        {id && (
+          <Button size="sm" variant="ghost" onClick={clear}>
+            Clear selection
+          </Button>
+        )}
+      </div>
+      {peak ? (
+        <>
+          <p>
+            {fmt(peak.h)} m tall · {fmt(peak.dbh)} cm DBH
+          </p>
+          <p>
+            {fmt(peak.mass?.biomass)} kg dry · {fmt(peak.mass?.carbon)} kg C
+          </p>
+          <p>
+            Cell {peak.cell} · {fmt(stock.hybrid ? stock.hybrid.carbon / stock.modelHa : null)} t C/ha hybrid
+          </p>
+        </>
+      ) : (
+        <Readouts
+          row={{
+            'Dots · dry t': stock.mapped?.biomass ?? null,
+            'Dots · t C': stock.mapped?.carbon ?? null,
+            'Hybrid · dry t': stock.hybrid?.biomass ?? null,
+            'Hybrid · t C': stock.hybrid?.carbon ?? null,
+          }}
+        />
+      )}
+    </div>
+  )
+}
+export function Results({
+  data,
+  id,
+  pick,
+  stockMap,
+}: {
+  data: Inventory
+  id: string
+  pick: (id: string) => void
+  stockMap: boolean
+}) {
+  const [report, setReport] = useState({ stockMap, view: stockMap ? 'mass' : 'summary' })
+  if (report.stockMap !== stockMap) setReport({ stockMap, view: stockMap ? 'mass' : 'summary' })
+  const view = report.view
+  const [cost, setCost] = useState(0)
   const scope = useMemo(() => {
     const group = data.stands.find((g) => g.id === id)
     const cell = data.cells.find((c) => c.id === id || c.trees.some((t) => t.key === id))
@@ -149,7 +203,13 @@ export function Results({ data, id, pick }: { data: Inventory; id: string; pick:
             </div>
           )}
           {tree ? (
-            <Stem t={tree} />
+            <>
+              <p className="text-xs">
+                Mass uses the cell’s donor mix · {speciesLabel(cell!.stock.mix) || 'Unavailable'}. The species proxy
+                below is for taper.
+              </p>
+              <Stem t={tree} />
+            </>
           ) : (
             <>
               <Readouts
@@ -181,13 +241,72 @@ export function Results({ data, id, pick }: { data: Inventory; id: string; pick:
                       : 'No model'}
                 </p>
               )}
-              <SelectField label="Report" value={view} onChange={(e) => setView(e.target.value)}>
+              <SelectField label="Report" value={view} onChange={(e) => setReport({ stockMap, view: e.target.value })}>
+                <option value="mass">Biomass and carbon</option>
                 <option value="summary">Inventory attributes</option>
                 <option value="classes">2 m tree list and cohorts</option>
                 <option value="products">Log products and value</option>
                 <option value="habitat">Winter cover and carbon</option>
                 <option value="structure">Crown distributions</option>
               </SelectField>
+              {view === 'mass' && (
+                <>
+                  <p className="text-xs font-medium">Aboveground stocks · {fmt(data.settings.carbon * 100)}% carbon</p>
+                  <Schedule
+                    title="Stock estimates"
+                    rows={[
+                      {
+                        Source: 'Tree dots',
+                        'Dry t': o.stock.mapped?.biomass ?? null,
+                        't C': o.stock.mapped?.carbon ?? null,
+                      },
+                      {
+                        Source: 'Hybrid',
+                        'Dry t': o.stock.hybrid?.biomass ?? null,
+                        't C': o.stock.hybrid?.carbon ?? null,
+                      },
+                      { Source: 'VRI', 'Dry t': o.stock.vriBio, 't C': o.stock.vriC },
+                    ]}
+                  />
+                  <p className="text-xs">
+                    Separate estimates. Dots cover {o.stock.scored} of {o.trees.length} candidates. Hybrid covers{' '}
+                    {fmt(o.stock.covered)} of {fmt(m?.stems)} modelled stems across {fmt(o.ha, 3)} ha. VRI covers{' '}
+                    {fmt(o.stock.vriHa, 3)} ha.
+                  </p>
+                  {o.stock.hybrid && (
+                    <Readouts
+                      row={{
+                        'Hybrid t/ha': o.stock.hybrid.biomass / o.ha,
+                        'Hybrid t C/ha': o.stock.hybrid.carbon / o.ha,
+                      }}
+                    />
+                  )}
+                  <Schedule
+                    title="Dry mass by component"
+                    rows={(['wood', 'bark', 'branches', 'foliage'] as const).map((k) => ({
+                      Component: k,
+                      'Dots t': o.stock.mapped?.[k] ?? null,
+                      'Hybrid t': o.stock.hybrid?.[k] ?? null,
+                    }))}
+                  />
+                  {cell && (
+                    <p className="text-xs">
+                      Species weights for dots · {speciesLabel(cell.stock.mix) || 'Unavailable'}
+                    </p>
+                  )}
+                  {(o.stock.outside > 0 || o.stock.peakOutside > 0) && (
+                    <p className="text-xs">
+                      {o.stock.peakOutside} dots and {fmt(o.stock.outside)} estimated stems fall outside the fitted
+                      height or diameter ranges.
+                    </p>
+                  )}
+                  <p className="text-xs">
+                    Dots use estimated diameter, peak height and supported donor species shares. Hybrid weights each
+                    live field tree separately. Unsupported species are omitted. Roots, soil and dead wood are excluded
+                    from both estimates.
+                  </p>
+                </>
+              )}
               {view === 'summary' && summary && (
                 <>
                   <Readouts

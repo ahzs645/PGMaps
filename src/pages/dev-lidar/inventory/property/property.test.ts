@@ -5,7 +5,9 @@ import { examples, exampleShape, unpack, area, rectangle, frame, type Surface } 
 import { runInventory, defaults } from './inventory'
 import type { Forest } from './model'
 import { terrain, profile, watershed } from './terrain'
-import { archive } from './reports'
+import { archive, stockTotals, treeRow, cellRow, standRows } from './reports'
+import { cellStock, treeMass, peakMass, donorStock } from './biomass'
+import { themes } from './themes'
 import { unzipSync, strFromU8 } from 'fflate'
 
 function read(name: string) {
@@ -21,13 +23,24 @@ describe('BC property workflow', () => {
       () => {
         const s = unpack(read(site.value)),
           shape = exampleShape(site)
-        const { cells, stands, property } = runInventory(s, shape, model, defaults)
+        const data = runInventory(s, shape, model, defaults)
+        const { cells, stands, property } = data
         const trees = cells.flatMap((c) => c.trees)
         const logs = trees.flatMap((t) => t.cut?.logs ?? [])
         const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
         // Independent Python replay with the same centimetre grids (scipy and scikit-image).
         expect(trees.length).toBe({ quesnel: 1821, thompson: 3842, omineca: 4658 }[site.value])
         expect(property).toBeTruthy()
+        const o = stockTotals(cells)
+        expect(o.scored).toBe(trees.length)
+        expect(o.hybrid!.carbon).toBeCloseTo({ quesnel: 477.69, thompson: 583.82, omineca: 473.08 }[site.value], 2)
+        expect(o.mapped!.carbon).toBeCloseTo({ quesnel: 247.73, thompson: 269.07, omineca: 263.72 }[site.value], 2)
+        expect(o.hybrid!.carbon).toBeCloseTo(o.hybrid!.biomass * defaults.carbon, 8)
+        expect(o.mapped!.carbon).toBeCloseTo(sum(trees.map((t) => Number(treeRow(t)['Tree carbon kg C']))) / 1000, 7)
+        expect(sum(standRows(data).map((r) => Number(r['Hybrid carbon t C'])))).toBeCloseTo(o.hybrid!.carbon, 7)
+        expect(sum(cells.map((c) => Number(cellRow(c)['Hybrid biomass t'])))).toBeCloseTo(o.hybrid!.biomass, 7)
+        expect(o.covered).toBeLessThanOrEqual(property!.values.stems + 1e-6)
+        expect(themes.dotCarbon.radius!(trees[0])).toBeGreaterThan(0)
         expect(sum(cells.map((c) => c.total))).toBeCloseTo(9, 6)
         expect(sum(stands.map((g) => area(g.shape) / 1e4))).toBeCloseTo(
           sum(cells.filter((c) => c.ha).map((c) => c.total)),
@@ -123,4 +136,53 @@ it('uses signed grades, 20 m stations and the upstream contributing cells only',
     ).rows[1].grade,
   ).toBe(100)
   expect(line.nominalHa).toBeCloseTo(0.021)
+})
+it('matches whole-kg NFI examples and weights each donor before averaging', () => {
+  const a = treeMass('PL', 25, 20, 0.47)!
+  const b = treeMass('SW', 25, 20, 0.47)!
+  expect([a.wood, a.bark, a.branches, a.foliage].map(Math.round)).toEqual([189, 16, 20, 10])
+  expect(b.biomass).toBeCloseTo(216, -1)
+  expect(treeMass('KC', 20, 18, 0.47)).toBeNull()
+  const f: Forest = {
+    ...model,
+    donors: [
+      {
+        ...model.donors[0],
+        ha: 0.04,
+        stems: [
+          [20, 25, 'PL', 0],
+          [20, 25, 'KC', 0],
+        ],
+      },
+      { ...model.donors[1], ha: 0.08, stems: [[20, 25, 'SW', 1]] },
+    ],
+  }
+  const c = cellStock(donorStock(f, 0.47), new Float64Array([0.5, 0.5]), 0.02)
+  expect(c.covered).toBeCloseTo(0.375)
+  expect(c.hybrid!.biomass).toBeCloseTo((a.biomass * 0.25 + b.biomass * 0.125) / 1000, 8)
+  expect(peakMass(c.mix, 25, 20, 0.47)!.carbon).toBeCloseTo((2 * a.carbon + b.carbon) / 3, 8)
+  expect(peakMass({}, 25, 20, 0.47)).toBeNull()
+})
+it('keeps both stocks with no VRI, changes only carbon with the fraction and leaves unscored cells blank', async () => {
+  const s = block()
+  s.canopy.fill(14)
+  s.canopy[58 * 120 + 58] = 23
+  const data = runInventory(s, shape, model, { ...defaults, squares: true, carbon: 0 })
+  const other = runInventory(s, shape, model, { ...defaults, squares: true, carbon: 0.5 })
+  const o = stockTotals(data.cells)
+  const n = stockTotals(other.cells)
+  expect(o.vriC).toBeNull()
+  expect(o.mapped!.carbon).toBe(0)
+  expect(o.hybrid!.carbon).toBe(0)
+  expect(n.mapped!.carbon).toBeCloseTo(o.mapped!.biomass * 0.5, 8)
+  expect(n.hybrid!.carbon).toBeCloseTo(o.hybrid!.biomass * 0.5, 8)
+  const z = unzipSync(new Uint8Array(await archive(other, profile(s, null, [], 4), []).arrayBuffer()))
+  const rows = JSON.parse(strFromU8(z['treetops.geojson'])).features
+  expect(rows).toHaveLength(n.scored)
+  expect(rows[0].properties['Tree carbon kg C']).toBeGreaterThan(0)
+  expect(JSON.parse(strFromU8(z['property.geojson'])).properties['Hybrid carbon t C']).toBeCloseTo(n.hybrid!.carbon)
+  s.canopy.fill(0)
+  const open = stockTotals(runInventory(s, shape, model, defaults).cells)
+  expect(open.hybrid).toBeNull()
+  expect(open.mapped).toBeNull()
 })

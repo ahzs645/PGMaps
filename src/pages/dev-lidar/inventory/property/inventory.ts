@@ -26,6 +26,7 @@ import {
   type Forest,
   type Weighted,
 } from './model'
+import { cellStock, donorStock, peakMass, type Mass } from './biomass'
 import { cluster } from './stands'
 
 export const defaults = {
@@ -51,6 +52,7 @@ interface Tree extends Peak {
   zone: string
   dbh: number
   extrapolated: boolean
+  mass: Mass | null
   cut: ReturnType<typeof buck>
 }
 interface Cell extends Weighted {
@@ -72,6 +74,7 @@ interface Cell extends Weighted {
   overlap: boolean
   trees: Tree[]
   winter: string
+  stock: ReturnType<typeof cellStock>
   carbon: number | null
   vriFraction: number
 }
@@ -133,7 +136,7 @@ function tree(s: Surface, p: Peak, cell: string, xy: XY, model: Forest, settings
     zone = settings.zone || v?.zone || ''
   const fit = diameter(model, p)
   const cut = species && zone ? buck({ species, bec: zone, dbhCm: fit.dbh, heightM: p.h }, settings.sorts) : null
-  return { ...p, ...fit, key: 'T' + p.pixel, cell, xy, species, zone, cut }
+  return { ...p, ...fit, mass: null, key: 'T' + p.pixel, cell, xy, species, zone, cut }
 }
 export function runInventory(s: Surface, shape: Shape, model: Forest, settings: Settings) {
   frame(shape)
@@ -156,6 +159,7 @@ export function runInventory(s: Surface, shape: Shape, model: Forest, settings: 
   if (!settings.sorts.length) throw Error('Provide a log schedule.')
   buck({ species: 'PL', bec: 'SBS', dbhCm: 20, heightM: 20 }, settings.sorts)
   const { tops, labels } = delineate(s, settings.sigma)
+  const stocks = donorStock(model, settings.carbon)
   const selected = new Map<number, Tree>()
   const cells: Cell[] = []
   for (const { poly, piece } of grid(shape, settings.squares)) {
@@ -193,6 +197,8 @@ export function runInventory(s: Surface, shape: Shape, model: Forest, settings: 
     const weights = fit?.weights ?? new Float64Array(0),
       ha = fit ? observed : 0
     const info = context(s, part)
+    const stock = cellStock(stocks, weights, ha)
+    for (const t of trees) t.mass = peakMass(stock.mix, t.dbh, t.h, settings.carbon)
     cells.push({
       id,
       shape: part,
@@ -200,6 +206,7 @@ export function runInventory(s: Surface, shape: Shape, model: Forest, settings: 
       total,
       observed,
       support,
+      stock,
       context: frac,
       x,
       cover,

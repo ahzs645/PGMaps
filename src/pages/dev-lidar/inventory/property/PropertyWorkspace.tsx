@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { calculator } from './biomass'
 import { Atom } from 'effect/reactivity'
 import { Button } from '@/components/ui/button'
 import { FileButton } from '@/components/ui/file-button'
@@ -25,7 +27,7 @@ import { PropertyMap, Legend } from './PropertyMap'
 import { panels, themes } from './themes'
 import { terrain, pixel, profile, watershed } from './terrain'
 import { archive, treeRow, cellRow, standRows, type Row } from './reports'
-import { Results, RouteStats, fmt } from './Results'
+import { Results, RouteStats, fmt, StockReadout } from './Results'
 import { FilesHere, Parameters } from './Inputs'
 
 function tables(data: Inventory) {
@@ -69,8 +71,10 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
   const [vri, setVri] = useState(false),
     [parameters, showSettings] = useState(false),
     [lookup, showLookup] = useState(false)
-  const [mode, setMode] = useState('net'),
-    [group, setGroup] = useState('single'),
+  const [params] = useSearchParams()
+  const preset = params.get('stock')
+  const [mode, setMode] = useState(preset === 'carbon' ? 'carbonOverlay' : 'net'),
+    [group, setGroup] = useState(preset === 'biomass' ? 'stocks' : 'single'),
     [selected, pick] = useState('')
   const [locator, setLocator] = useState(false),
     [tilt, setTilt] = useState(false),
@@ -113,8 +117,9 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
     setPath([])
     setMessage('')
     setLocator(false)
-    setGroup('single')
-    setMode('net')
+    if (group !== 'stocks' && group !== 'vriStock' && group !== 'compareCarbon') setGroup('single')
+    if (!['dotCarbon', 'dotMass', 'hybridCarbon', 'hybridMass', 'massOverlay', 'carbonOverlay'].includes(mode))
+      setMode('net')
     sketch.clear()
   }
   function change(s: Source) {
@@ -158,6 +163,19 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
   const loading = runState.waiting || readState.waiting
   const file = () => archive(data!, route!, path)
   const maps = group === 'single' ? [mode] : panels[group].maps
+  const stockMap = maps.some((k) =>
+    [
+      'dotCarbon',
+      'dotMass',
+      'hybridCarbon',
+      'hybridMass',
+      'massOverlay',
+      'carbonOverlay',
+      'biomass',
+      'carbon',
+    ].includes(k),
+  )
+  const dryMap = group === 'single' && ['dotMass', 'hybridMass', 'massOverlay', 'biomass'].includes(mode)
   const flow = data && t && maps.includes('flow')
   const title =
     fmt(area(shape) / 1e4, 3) +
@@ -180,6 +198,51 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
                   <Button variant="outline" size="sm" onClick={clear}>
                     Change property or settings
                   </Button>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant={group === 'stocks' ? 'default' : 'outline'}
+                      onClick={() => setGroup('stocks')}
+                    >
+                      Biomass and carbon
+                    </Button>
+                    {stockMap && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setGroup('single')
+                          setMode('net')
+                        }}
+                      >
+                        Volume
+                      </Button>
+                    )}
+                  </div>
+                  {stockMap && (
+                    <div className="flex flex-wrap gap-1">
+                      {(
+                        [
+                          [dryMap ? 'dotMass' : 'dotCarbon', 'Tree dots'],
+                          [dryMap ? 'hybridMass' : 'hybridCarbon', 'Hybrid'],
+                          [dryMap ? 'massOverlay' : 'carbonOverlay', 'Overlay'],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <Button
+                          key={key}
+                          size="sm"
+                          variant={group === 'single' && mode === key ? 'default' : 'outline'}
+                          onClick={() => {
+                            setMode(key)
+                            setGroup('single')
+                          }}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {stockMap && <StockReadout data={data} id={selected} clear={() => pick('')} />}
                   <SelectField label="Comparison" value={group} onChange={(e) => setGroup(e.target.value)}>
                     {Object.entries(panels)
                       .filter(([, p]) => t || p.maps.every((k) => !themes[k].terrain))
@@ -199,6 +262,15 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
                           </option>
                         ))}
                     </SelectField>
+                  )}
+                  {stockMap && (
+                    <p className="text-xs">
+                      {maps.some((k) => themes[k].radius) &&
+                        'Click a dot for a detected crown. Larger dots indicate more mass. '}
+                      {maps.includes('massOverlay') && 'Dark dots show dry kg per crown over cell colours in t/ha. '}
+                      {maps.includes('carbonOverlay') && 'Dark dots show kg C per crown over cell colours in t C/ha. '}
+                      Hybrid cells include estimated live stems over 10 m. Compare the totals separately.
+                    </p>
                   )}
                   {maps.map(
                     (k) =>
@@ -418,7 +490,7 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
               {message && <InlineAlert tone="error">{message}</InlineAlert>}
             </div>
           </SidebarSection>
-          {data && <Results data={data} id={selected} pick={pick} />}
+          {data && <Results data={data} id={selected} pick={pick} stockMap={stockMap} />}
           {data && route && path.length > 0 && (
             <SidebarSection title="Alignment profile">
               <RouteStats route={route} width={width} setWidth={setWidth} />
@@ -433,6 +505,13 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
               <p>
                 Contains information licensed under the Open Government Licence – British Columbia. LidarBC, provincial
                 sample plots and Vegetation Resources Inventory.
+              </p>
+              <p>
+                Aboveground mass uses local fits to the{' '}
+                <a className="underline" href={calculator} target="_blank" rel="noreferrer">
+                  Canadian NFI calculator
+                </a>
+                . Tree dots use the cell’s field species mix. The taper species setting only affects timber.
               </p>
               {source === 'satellite' && <p>{META_CHM_CREDIT}</p>}
               {data?.s.sources.map((src, i) => (
@@ -497,7 +576,7 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
           )}
         </div>
         <PropertyMap
-          key={fit + '-' + group + '-' + String(tilt)}
+          key={fit + '-' + (data ? group : 'single') + '-' + String(tilt)}
           {...{
             basemap,
             data,

@@ -90,7 +90,12 @@ function Pane({
           list.push({
             type: 'Feature',
             geometry: { type: 'Point', coordinates: albersToLngLat(...tree.xy) },
-            properties: { id: tree.key, colour: theme.tree(tree), selected: selected === tree.key },
+            properties: {
+              id: tree.key,
+              colour: theme.tree(tree),
+              selected: selected === tree.key,
+              ...(theme.radius ? { massRadius: theme.radius(tree) } : {}),
+            },
           })
           if (mode === 'crowns' || selected === tree.key)
             list.push({
@@ -99,7 +104,7 @@ function Pane({
               properties: { id: tree.key, colour: selected === tree.key ? '#f43f5e' : '#27372d' },
             })
         }
-    else if (theme.cell)
+    if (theme.cell)
       for (const c of data.cells)
         list.push(
           geo(c.shape, {
@@ -142,7 +147,7 @@ function Pane({
         features={features}
         references={references}
         image={layer}
-        overlayOpacity={mode === 'stands' ? 0 : 0.78}
+        overlayOpacity={mode === 'stands' ? 0 : mode === 'carbonOverlay' ? 0.58 : 0.78}
         onMapClick={drawing ? undefined : click}
         drawing={drawing || locator}
         onFeaturePick={pick}
@@ -201,7 +206,10 @@ export function Legend({ mode }: { mode: string }) {
     <div className="flex flex-wrap gap-2 text-xs">
       {[...themes[mode].legend, ['Unknown', '#94a3b8']].map(([title, c]) => (
         <span className="flex items-center gap-1" key={title}>
-          <span className="size-3 rounded-sm" style={{ backgroundColor: c }} />
+          <span
+            className={themes[mode].radius && !themes[mode].cell ? 'size-3 rounded-full' : 'size-3 rounded-sm'}
+            style={{ backgroundColor: c }}
+          />
           {title}
         </span>
       ))}

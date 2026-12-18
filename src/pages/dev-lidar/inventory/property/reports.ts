@@ -5,6 +5,7 @@ import { META_CHM_CREDIT } from '@/lib/forestry/canopy/metaChm'
 import { area, lonLat, type Shape } from './grid'
 import { speciesLabel, type Summary } from './model'
 import type { Cell, Tree, Inventory } from './inventory'
+import { beyondMassFit, calculator, massModel, sumMass, type Mass } from './biomass'
 import type { profile } from './terrain'
 
 export type Row = Record<string, string | number | null>
@@ -31,6 +32,53 @@ export function metrics(s: Summary | null) {
     'Unlinked suppressed/ha': m?.hidden ?? null,
   }
 }
+export function massFields(title: string, m: Mass | null, unit: string): Row {
+  return {
+    [title + ' biomass ' + unit]: m?.biomass ?? null,
+    [title + ' carbon ' + unit + ' C']: m?.carbon ?? null,
+    [title + ' wood ' + unit]: m?.wood ?? null,
+    [title + ' bark ' + unit]: m?.bark ?? null,
+    [title + ' branches ' + unit]: m?.branches ?? null,
+    [title + ' foliage ' + unit]: m?.foliage ?? null,
+  }
+}
+export function stockTotals(cs: Cell[]) {
+  const trees = cs.flatMap((c) => c.trees)
+  const modelHa = sum(cs, (c) => c.ha)
+  const hybrid = sumMass(cs.map((c) => c.stock.hybrid))
+  const mapped = sumMass(
+    trees.map((t) => t.mass),
+    1 / 1000,
+  )
+  const vriHa = sum(cs, (c) => (c.carbon !== null ? c.total : 0))
+  return {
+    modelHa,
+    hybrid,
+    mapped,
+    vriHa,
+    vriBio: vriHa ? sum(cs, (c) => (c.carbon != null ? c.total * c.vri!.biomass! : 0)) : null,
+    vriC: vriHa ? sum(cs, (c) => (c.carbon != null ? c.total * c.carbon : 0)) : null,
+    covered: sum(cs, (c) => c.stock.covered),
+    outside: sum(cs, (c) => c.stock.outside),
+    scored: sum(trees, (t) => Number(!!t.mass)),
+    peakOutside: sum(trees, (t) => Number(!!t.mass && beyondMassFit(t.dbh, t.h))),
+  }
+}
+export function stockFields(o: ReturnType<typeof stockTotals>): Row {
+  return {
+    ...massFields('Hybrid', o.hybrid, 't'),
+    'Hybrid biomass t/ha': o.hybrid ? o.hybrid.biomass / o.modelHa : null,
+    'Hybrid carbon t C/ha': o.hybrid ? o.hybrid.carbon / o.modelHa : null,
+    'Hybrid stems with mass': o.covered,
+    'Hybrid stems outside mass range': o.outside,
+    ...massFields('Dots', o.mapped, 't'),
+    'Dots with mass': o.scored,
+    'Dots outside mass range': o.peakOutside,
+    'VRI biomass t': o.vriBio,
+    'VRI carbon t C': o.vriC,
+    'VRI carbon area ha': o.vriHa,
+  }
+}
 export function cellRow(c: Cell): Row {
   const v = c.vri
   return {
@@ -55,6 +103,8 @@ export function cellRow(c: Cell): Row {
     'Mean peak m': c.x[6] ?? null,
     'Mean crown m²': c.x[7] ?? null,
     'Peak SD m': c.x[8] ?? null,
+    ...stockFields(stockTotals([c])),
+    'Mass donor mix': speciesLabel(c.stock.mix),
     'VRI mix': speciesLabel(c.mix),
     'VRI ID': v?.id ?? null,
     'VRI fraction': c.vriFraction,
@@ -80,6 +130,8 @@ export function treeRow(t: Tree): Row {
     'Crown m²': t.area,
     'Width m': Math.sqrt((4 * t.area) / Math.PI),
     'DBH cm': t.dbh,
+    ...massFields('Tree', t.mass, 'kg'),
+    'Mass range': t.mass ? (beyondMassFit(t.dbh, t.h) ? 'Outside' : 'Within') : null,
     'DBH range': t.extrapolated ? 'Outside' : 'Within',
     'Species proxy': t.species,
     BEC: t.zone,
@@ -137,6 +189,7 @@ export const sum = <T>(items: T[], fn: (x: T) => number) => items.reduce((a, x) 
 export function overview(cs: Cell[]) {
   const trees = cs.flatMap((c) => c.trees)
   const ha = sum(cs, (c) => c.ha)
+  const stock = stockTotals(cs)
   return {
     trees,
     ha,
@@ -151,8 +204,9 @@ export function overview(cs: Cell[]) {
     count: sum(cs, (c) => c.summary?.values.stems ?? 0),
     merchantable: sum(cs, (c) => c.summary?.values.merchantable ?? 0),
     suppressed: sum(cs, (c) => (c.summary?.values.suppressed ?? 0) * c.ha),
-    carbonHa: sum(cs, (c) => (c.carbon != null ? c.total : 0)),
-    carbon: sum(cs, (c) => (c.carbon ?? 0) * c.total),
+    stock,
+    carbonHa: stock.vriHa,
+    carbon: stock.vriC ?? 0,
   }
 }
 export function standRows(data: Inventory) {
@@ -165,6 +219,7 @@ export function standRows(data: Inventory) {
       'Outside ha': o.flagged,
       Crowns: o.trees.length,
       ...metrics(g.summary),
+      ...stockFields(o.stock),
       'Candidate logs': o.logs,
       'Paid m³': o.paid,
       CAD: o.cut ? o.cad : null,
@@ -213,6 +268,7 @@ export function archive(data: Inventory, route: ReturnType<typeof profile>, path
       'Observed ha': o.observed,
       'Model ha': o.ha,
       'Outside ha': o.flagged,
+      ...stockFields(o.stock),
       'Carbon t': o.carbonHa ? o.carbon : null,
       'Carbon ha': o.carbonHa,
     },
@@ -249,7 +305,7 @@ export function archive(data: Inventory, route: ReturnType<typeof profile>, path
       cad: cut ? cut.cad * row.weight : null,
     })),
   )
-  json('property.geojson', geo(data.shape, {}))
+  json('property.geojson', geo(data.shape, { ...stockFields(o.stock), 'Model ha': o.ha }))
   json('cells.geojson', collection(cells.map((c) => geo(c.shape, cellRow(c)))))
   json('stands.geojson', collection(stands.map((g, i) => geo(g.shape, sr[i]))))
   json(
@@ -267,7 +323,7 @@ export function archive(data: Inventory, route: ReturnType<typeof profile>, path
     collection(
       trees.map((t) => ({
         type: 'Feature',
-        properties: { id: t.key, cell: t.cell },
+        properties: { id: t.key, cell: t.cell, ...massFields('Tree', t.mass, 'kg') },
         geometry: { type: 'MultiLineString', coordinates: lonLat([t.outline])[0] },
       })),
     ),
@@ -280,6 +336,8 @@ export function archive(data: Inventory, route: ReturnType<typeof profile>, path
     settings,
     sources: s.sources,
     estimated: s.estimated,
+    massModel,
+    calculator,
     model: 'BC 130 plots / ExtraTrees 160',
     crs: 'EPSG:3005, vector exports WGS84',
     credit: [
@@ -291,7 +349,11 @@ export function archive(data: Inventory, route: ReturnType<typeof profile>, path
       'Crown IDs are local to the raster. Species use stand proxies or an override.',
       'Candidate and reconstructed cuts are alternatives. Top band is the lower 2 cm edge. CAD is gross scenario value.',
       'Height bins use inclusive lower edges. The last includes 48 m and above. Cohorts start at the tallest height.',
-      'Carbon uses VRI component sums with majority coverage. Cover screen thresholds are assumptions.',
+      'Hybrid, dots and VRI are alternative estimates. Never add the totals. Carbon t, Carbon ha and Carbon t C/ha remain VRI fields.',
+      'Hybrid uses weighted live donor stems taller than 10 m. Unsupported species are excluded, including KC. Rates use model hectares.',
+      'Dots use peak height, fitted DBH and the supported donor mix for their cell. Species proxy is for taper only. No suppressed stem is positioned.',
+      'Aboveground dry mass comprises wood, bark, branches and foliage. Multiply by settings.carbon for elemental carbon. Mass fit bounds are DBH 5–115 cm and height 10–50 m.',
+      'VRI uses component sums with majority coverage. Cover screen thresholds are assumptions.',
     ],
   })
   return new Blob([new Uint8Array(zipSync(files, { level: 3 }))], { type: 'application/zip' })

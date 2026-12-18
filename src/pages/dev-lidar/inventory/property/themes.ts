@@ -6,6 +6,8 @@ import type { Terrain } from './terrain'
 const green = ['#006100', '#619900', '#C5DB00', '#FFD900', '#FF8400', '#FF2600']
 const blue = ['#2267a0', '#64adbc', '#adce98', '#f6dc6c', '#f88a40', '#cc302a']
 const forest = ['#f1eedc', '#c1d793', '#78b771', '#378a6c', '#1c5e56', '#163840']
+const massGreen = ['#b6dd89', '#74c475', '#31a367', '#087b57', '#035143', '#062b32']
+const massBlue = ['#9ddfee', '#59c1d2', '#228eb6', '#2d60a4', '#413887', '#301945']
 const grey = '#94a3b8'
 const palette: Record<string, string> = {
   AT: '#e99f22',
@@ -33,6 +35,7 @@ interface Theme {
   legend: Legend
   cell?: (c: Cell) => string
   tree?: (t: Tree) => string
+  radius?: (t: Tree) => number
   raster?: string
   terrain?: boolean
 }
@@ -70,8 +73,46 @@ const canopy = [3, 10, 15, 25],
 const vri = (c: Cell) => (c.vriFraction >= 0.5 ? c.vri : null)
 const share = (title: string, codes: string[]) =>
   field(title, (c) => (c.mix.UNK ? null : codes.reduce((n, k) => n + (c.mix[k] ?? 0), 0)), percent, forest)
+function dots(title: string, k: 'biomass' | 'carbon', breaks: number[], colors: string[]): Theme {
+  return {
+    title,
+    legend: key(breaks, colors),
+    tree: (t) => ramp(t.mass?.[k] ?? null, breaks, colors),
+    radius: (t) => Math.min(9, Math.max(1.6, 4 * Math.sqrt((t.mass?.[k] ?? 0) / breaks[2]))),
+  }
+}
+const hybridMass = field(
+  'Hybrid biomass · t/ha',
+  (c) => (c.stock.hybrid ? c.stock.hybrid.biomass / c.ha : null),
+  [25, 50, 100, 150, 200],
+  massGreen,
+)
+const hybridCarbon = field(
+  'Hybrid carbon · t C/ha',
+  (c) => (c.stock.hybrid ? c.stock.hybrid.carbon / c.ha : null),
+  [10, 25, 50, 75, 100],
+  massBlue,
+)
+const dotMass = dots('Tree biomass · kg', 'biomass', [50, 100, 200, 350, 500], massGreen)
+const dotCarbon = dots('Tree carbon · kg C', 'carbon', [25, 50, 100, 175, 250], massBlue)
 export const themes: Record<string, Theme> = {
   net: field('Net volume · m³/ha', (c) => c.summary?.values.net ?? null, volume),
+  dotMass,
+  dotCarbon,
+  hybridMass,
+  hybridCarbon,
+  massOverlay: {
+    ...hybridMass,
+    title: 'Tree dots on hybrid biomass · t/ha',
+    tree: (t) => (t.mass ? '#122024' : grey),
+    radius: dotMass.radius,
+  },
+  carbonOverlay: {
+    ...hybridCarbon,
+    title: 'Tree dots on hybrid carbon · t C/ha',
+    tree: (t) => (t.mass ? '#122024' : grey),
+    radius: dotCarbon.radius,
+  },
   merch: field('Merchantable stems/ha', (c) => c.summary?.values.merch ?? null, density, blue),
   piece: field('Net piece · m³/stem', (c) => c.summary?.values.piece ?? null, [0.2, 0.4, 0.6, 1, 2]),
   basal: field('Basal area · m²/ha', (c) => c.summary?.values.basal ?? null, [10, 25, 40, 55, 70]),
@@ -123,8 +164,8 @@ export const themes: Record<string, Theme> = {
   age: field('VRI age · yr', (c) => vri(c)?.age ?? null, [20, 40, 60, 80, 120], forest),
   closure: field('VRI closure · %', (c) => vri(c)?.closure ?? null, percent, forest),
   cover: field('Canopy cover >3 m · %', (c) => c.cover, percent, forest),
-  biomass: field('VRI aboveground · t/ha', (c) => vri(c)?.biomass ?? null, [25, 50, 100, 150, 200], forest),
-  carbon: field('Carbon scenario · t C/ha', (c) => c.carbon, [10, 25, 50, 75, 100], forest),
+  biomass: field('VRI aboveground · t/ha', (c) => vri(c)?.biomass ?? null, [25, 50, 100, 150, 200], massGreen),
+  carbon: field('VRI carbon · t C/ha', (c) => c.carbon, [10, 25, 50, 75, 100], massBlue),
   winter: { title: 'Winter cover screen', legend: Object.entries(winter), cell: (c) => winter[c.winter] },
   vri: { title: 'VRI polygons', legend: [], raster: 'vri' },
   stands: { title: 'Proposed stands', legend: [], raster: 'stands' },
@@ -154,6 +195,9 @@ export const themes: Record<string, Theme> = {
 }
 export const panels: Record<string, { title: string; maps: string[] }> = {
   single: { title: 'Single map', maps: [] },
+  stocks: { title: 'Biomass and carbon', maps: ['dotMass', 'hybridMass', 'dotCarbon', 'hybridCarbon'] },
+  compareCarbon: { title: 'Carbon · trees and hybrid', maps: ['dotCarbon', 'hybridCarbon'] },
+  vriStock: { title: 'Hybrid and VRI', maps: ['hybridMass', 'biomass', 'hybridCarbon', 'carbon'] },
   structure: { title: 'Inventory comparison', maps: ['live', 'basal', 'leading', 'species'] },
   yield: { title: 'Timber comparison', maps: ['live', 'merch', 'piece', 'net'] },
   methods: { title: 'Estimation methods', maps: ['itc', 'aba', 'sph', 'suppressed'] },

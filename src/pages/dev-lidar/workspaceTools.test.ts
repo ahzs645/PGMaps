@@ -28,6 +28,13 @@ describe('focused LiDAR routes', () => {
   })
   it('preserves the property runner only in the inventory tool', () => {
     expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1').canonical).toBe('/dev/lidar/inventory/?property=1')
+    for (const key of ['biomass', 'carbon'])
+      expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1&stock=' + key).canonical).toBe(
+        '/dev/lidar/inventory/?property=1&stock=' + key,
+      )
+    expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1&stock=bad').canonical).toBe(
+      '/dev/lidar/inventory/?property=1',
+    )
     expect(resolveLidarRoute('/dev/lidar/trees/', '?property=1').canonical).toBe('/dev/lidar/trees/')
   })
   it('preserves valid comparison family links during canonical navigation', () => {

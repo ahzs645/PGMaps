@@ -218,6 +218,14 @@ it on 223/223 (21 in, 32 out, 170 drag). The two viewer gestures settled at
 different zooms. Magenta beyond the finite survey edge on a drag is expected.
 Use these software WebGL checks for layer continuity only.
 
+For tree stocks use the same Quesnel setup, then choose **Tree carbon · kg C**
+in **Map attribute**. Follow `comparison-output-tops` with the same zoom and
+journey plus `--host .gz`. The original fixed-radius crown species dots were
+present on 215/215 frames and carbon dots on 184/184 (20 in, 30 out, 134
+drag). Neither journey requested any compressed model or surface assets
+after Run. Sizing and switching between tree dots and hybrid cells use the
+existing analysis. These numbers describe visibility, without a speed claim.
+
 ### UNBC campus
 
 On 18 December 2026, Chrome with Metal at 1400 × 900 crossed from zoom 16.1
