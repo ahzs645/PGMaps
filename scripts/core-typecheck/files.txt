@@ -476,6 +476,7 @@ src/lib/forestry/designerCrossings.ts
 src/lib/forestry/routeCard/*.ts
 src/lib/forestry/timberVolume/*.ts
 src/lib/forestry/timberVolume/taper/treeVolume.ts
+src/lib/forestry/timberVolume/taper/bucking.ts
 src/lib/forestry/viaFigure/*.ts
 src/lib/forestry/wfsReads.ts
 

@@ -153,12 +153,20 @@ def interpolate_ground(dtm, observed, res, max_distance=30.0, max_edge=60.0):
 
 
 def main():
+    from crown_review import add_review_option, validate_review
+    from tree_registration import add_registration_options, registration_args, write_registration
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--resolution", type=float, default=1.0, choices=[1.0])
-    args = parser.parse_args()
+    add_review_option(parser)
+    add_registration_options(parser)
+    args = registration_args(parser)
+    validate_review(parser, args)
     out = args.output
+    if args.registration_out and args.registration_out.resolve().is_relative_to(out.resolve()):
+        parser.error("Keep the private registration file outside the analysis directory")
     out.mkdir(parents=True, exist_ok=True)
     start = time.time()
     with args.source.open("rb") as stream:
@@ -348,6 +356,14 @@ def main():
     (out / "tree-candidates.geojson").write_text(
         json.dumps(feature_collection(trees), separators=(",", ":"))
     )
+    write_registration(trees, digest, 3157, args.registration_out, args.tree_controls)
+    if args.crown_review_out:
+        from crown_review import from_las
+
+        from_las(
+            args.source, 3157, digest, args.crown_review_out,
+            ground=dtm, valid=valid & (~roof_buffer) & (distance <= 3), origin=(xmin, ymax),
+        )
     # Sensitivity is disclosed rather than implying a single true tree count.
     sensitivity = [
         {"minimum_separation_m": 2, "local_maxima": len(crown_peaks(2))},

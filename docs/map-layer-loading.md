@@ -195,6 +195,18 @@ Rules for a run:
 
 ## What was measured
 
+### Local LiDAR inventory
+
+Set `PGMAPS_HYBRID_INVENTORY` to the absolute path of the Quesnel
+`PGMaps.inventory.json` example. Use the frozen server above and measure
+`/dev/lidar/inventory/` with `--setup scripts/map-loading/setups/hybrid-inventory.mjs`,
+`--layer comparison-output-fill --zoom 19 --journey zoom-in,zoom-out,drag`.
+The original local importer showed the fill in 221 of 221 rendered frames and
+the updated importer in 173 of 173. Both used Chromium with software WebGL at
+1400 × 900. These measurements check continuity only. The survey is just 300 m
+across. A drag at the initial fit can legitimately leave the whole survey outside
+the viewport. Inspect the frame and bounds before treating this as a loading gap.
+
 ### UNBC campus
 
 On 18 December 2026, Chrome with Metal at 1400 × 900 crossed from zoom 16.1

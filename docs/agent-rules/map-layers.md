@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Keep the local LiDAR inventory on the shared comparison map. Check movement with `scripts/map-loading/setups/hybrid-inventory.mjs` inside the survey bounds. A drag at the initial fit can take the entire example off screen.
+
 - On the UNBC web map keep the visitor shell and each building's current floor mounted across zooms. Let each floor control its own exterior. Unmounting all exteriors when the main floor opened left a gap on zoom-out and fetched both LiDAR files again. Check with `scripts/map-loading/setups/indoor-maps.mjs`.
 
 - On the UNBC web map place the main shell from the terrain at the fitted doors and keep its terraces level. If the DEM is missing, the map is at zero. Apply the same vertical offset to the exterior and the floor projection, or both can be hundreds of metres above the view.

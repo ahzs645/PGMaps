@@ -90,15 +90,10 @@ export function treeVolumeProblem(t: Pick<TreeVolumeInput, 'species' | 'bec' | '
 }
 
 /** One tree's volumes, FAIBBase's `treeVolCalculator` without broken tops or log lengths. */
-export function treeVolume({
-  species,
-  bec,
-  dbhCm: dbh,
-  heightM: height,
-  stumpM = 0.3,
-  topDibCm = 10,
-  minLogM = 3,
-}: TreeVolumeInput): TreeVolume | null {
+export function treeVolume(
+  { species, bec, dbhCm: dbh, heightM: height, stumpM = 0.3, topDibCm = 10, minLogM = 3 }: TreeVolumeInput,
+  onSlice?: (heightM: number, endCm: number, volumeM3: number) => void,
+): TreeVolume | null {
   if (treeVolumeProblem({ species, bec, dbhCm: dbh, heightM: height })) return null
   const coef = COEFFICIENTS[taperSpecies(species)!][bec.toUpperCase()]
   const dib = (h: number) => insideBarkDiameter(coef, dbh, height, h) as number
@@ -117,6 +112,7 @@ export function treeVolume({
     d = dib(hi)
     if (hi < 1.3 && dibBh > d) d = dibBh
     const v = (VCONS * 0.1 * (last * last + d * d)) / 2
+    onSlice?.(hi, d, v)
     wsv += v
     last = d
     if (d + TOL > topDibCm) {

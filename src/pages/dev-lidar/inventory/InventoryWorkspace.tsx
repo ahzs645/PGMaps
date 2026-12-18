@@ -1,3 +1,4 @@
+import { useHybridImport } from './HybridInventory'
 import { splitFamily } from './refinement'
 import { supportedInventory } from './experimental'
 import { SelectField } from '@/components/ui/form-field'
@@ -46,6 +47,8 @@ type TableTab = (typeof TABLE_TABS)[number]['value']
 
 export function InventoryWorkspace({ basemap, sourceSha }: { basemap: Basemap; sourceSha?: string }) {
   const { data, error, retry, warning } = useInventoryData(sourceSha)
+  const hybrid = useHybridImport(basemap)
+  if (!data && hybrid.viewer) return hybrid.viewer
   if (!data)
     return (
       <LidarToolLayout
@@ -65,6 +68,7 @@ export function InventoryWorkspace({ basemap, sourceSha }: { basemap: Basemap; s
             {error || 'Loading the completed inventory comparison…'}
           </InlineAlert>
           {error && <Button onClick={retry}>Retry inventory</Button>}
+          {hybrid.action}
         </div>
       </LidarToolLayout>
     )
@@ -75,11 +79,19 @@ export function InventoryWorkspace({ basemap, sourceSha }: { basemap: Basemap; s
           {warning}
         </p>
       )}
-      <InventoryViews data={data} basemap={basemap} />
+      <InventoryViews data={data} basemap={basemap} hybrid={hybrid} />
     </>
   )
 }
-export function InventoryViews({ data, basemap }: { data: InventoryData; basemap: Basemap }) {
+export function InventoryViews({
+  data,
+  basemap,
+  hybrid,
+}: {
+  data: InventoryData
+  basemap: Basemap
+  hybrid?: ReturnType<typeof useHybridImport>
+}) {
   const mobile = useIsMobile()
   const [method, setMethod] = useState('foresttools-base'),
     [areaId, setAreaId] = useState(
@@ -253,6 +265,7 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
     inlineButton: true,
     buttonClassName: 'text-xs',
   })
+  if (hybrid?.viewer) return hybrid.viewer
   return (
     <LidarToolLayout
       toolId="inventory"
@@ -420,6 +433,7 @@ export function InventoryViews({ data, basemap }: { data: InventoryData; basemap
           totals={totals}
         >
           {table.button}
+          {hybrid?.action}
           <Button size="sm" variant="outline" aria-pressed={showPoints} onClick={() => setShowPoints(!showPoints)}>
             <Boxes aria-hidden="true" />
             Points & profile

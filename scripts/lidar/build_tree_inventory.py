@@ -34,7 +34,8 @@ def label_groups(labels):
         yield labels[group[0]], group
 
 
-def build(root, inputs, runs, foresttools, output, analysis):
+def build(root, inputs, runs, foresttools, output, analysis, *, registration_out=None, tree_controls=None):
+    from tree_registration import write_registration
     snapshot = json.loads((root/'src/pages/dev-lidar/comparisons/neural.generated.json').read_text())
     manifest = json.loads((inputs/'manifest.json').read_text())
     assert snapshot['source_sha256'] == manifest['source_sha256']
@@ -149,10 +150,15 @@ def build(root, inputs, runs, foresttools, output, analysis):
             'height_sha256':hashlib.sha256((analysis/'height-1m.tif').read_bytes()).hexdigest(),'fora':json.loads((foresttools/'fora-run.json').read_text()) if (foresttools/'fora-run.json').exists() else None,
             'foresttools':json.loads((foresttools/'foresttools-run.json').read_text()) if (foresttools/'foresttools-run.json').exists() else None,
             'crowns':{'type':'FeatureCollection','features':features}}
+    write_registration(features, snapshot['source_sha256'], 3157, registration_out, tree_controls)
     output.parent.mkdir(exist_ok=True,parents=True);output.write_text(json.dumps(result,separators=(',',':'))+'\n')
     print(json.dumps({'features':len(features),'by_method':{m:sum(f['properties']['method']==m for f in features) for m in [x['id'] for x in result['methods']]},'bytes':output.stat().st_size}))
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for a in ['root','input','run','foresttools','output','analysis']:p.add_argument('--'+a,type=Path,required=True)
-    a=p.parse_args();build(a.root,a.input,a.run,a.foresttools,a.output,a.analysis)
+    from tree_registration import add_registration_options, registration_args
+    add_registration_options(p)
+    a = registration_args(p)
+    build(a.root, a.input, a.run, a.foresttools, a.output, a.analysis,
+          registration_out=a.registration_out, tree_controls=a.tree_controls)
