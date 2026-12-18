@@ -25,7 +25,7 @@ import {
   type CameraRef,
 } from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { IndoorMap, type IndoorInfo } from '../indoor/IndoorMap'
+import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, type CampusOverlay } from '../indoor/CampusLayers'
 import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -57,7 +57,10 @@ export interface FieldMapHandle {
 }
 
 interface Props {
-  indoorInfo: IndoorInfo
+  /** What the indoor map takes from the shell while it is open (`workspace.indoor`). */
+  indoor: Omit<IndoorShell, 'mapDark'>
+  /** Whether an indoor floor drawing, not the live map, is what shows. */
+  onIndoorFloor(visible: boolean): void
   attributionPosition?: { top: number; right: number }
   footerHeight: number
   landscape: boolean
@@ -99,9 +102,11 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const native = useRef<MapRef>(null)
   const lastCamera = useRef<Pick<ViewState, 'center' | 'zoom' | 'bearing' | 'pitch'> | undefined>(undefined)
   const fitted = useRef(!props.workspace.offline && props.workspace.inField)
-  const indoor = props.workspace.panel === 'indoor'
+  const indoor = !!props.workspace.indoor
   const [campus, setCampus] = useState<CampusOverlay>()
   const floorVisible = indoor && !campus?.visible
+  const { onIndoorFloor } = props
+  useLayoutEffect(() => onIndoorFloor(floorVisible), [onIndoorFloor, floorVisible])
   const scale = useRef<MapScaleHandle>(null)
   const [transitView] = useState(() => transitCamera(props.workspace.offline?.camera.z ?? cityView.z))
   const [styleRevision, setStyleRevision] = useState(0)
@@ -147,6 +152,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         camera.current?.jumpTo({ ...returnView.current, padding: inset })
         returnView.current = undefined
       }
+      return
+    }
+    // Opened from Field, the live map shows Field's view; the visit returns to Explorer's own.
+    const explore = props.workspace.indoor?.returnTo
+    if (explore) {
+      const { lng, lat, z, pitch = 0, bearing = 0 } = explore
+      returnView.current = { center: [lng, lat], zoom: z, pitch, bearing }
       return
     }
     returnView.current = lastCamera.current
@@ -445,7 +457,15 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           sheetTop={frame.bottom}
         />
       ) : null}
-      {indoor ? <IndoorMap close={props.workspace.back} publish={setCampus} info={props.indoorInfo} /> : null}
+      {indoor ? (
+        <IndoorMap
+          {...props.indoor}
+          mapDark={dark}
+          publish={setCampus}
+          fix={props.fix}
+          centre={(lon, lat) => camera.current?.flyTo({ center: [lon, lat], zoom: 17, duration: reduced ? 0 : 600 })}
+        />
+      ) : null}
     </>
   )
 })

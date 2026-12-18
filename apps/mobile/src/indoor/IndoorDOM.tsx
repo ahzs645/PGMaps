@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DOMProps } from 'expo/dom'
 import type { Visitor } from '@/pages/dev-indoor-maps/campus'
 import { indoors, searchCampus, type Journey } from '@/pages/dev-indoor-maps/campusJourney'
+import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { campusData, itinerary, loadCampus, located, solve } from './campus'
 import { type SceneEvent, type Command } from './model'
 import { openVisitor } from './visitor'
@@ -11,6 +12,8 @@ import { openVisitor } from './visitor'
 type Props = {
   dom?: DOMProps
   plan: boolean
+  /** Dark appearance draws the whole drawing, paper included, through the shared filter. */
+  dark: boolean
   query: string
   command?: { id: number; action: Command }
   load(): Promise<string>
@@ -27,6 +30,13 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
     (level) => send({ type: 'floor', level }),
     (drawing) => send({ type: 'ready', data: campusData(campus, drawing) }),
   )
+  // The visitor marks its host `data-layer="interior"` once rooms are drawn rather than the outline.
+  let rooms = false
+  const layers = new MutationObserver(() => {
+    const drawn = (host.querySelector<HTMLElement>('[data-layer]') ?? host).dataset.layer === 'interior'
+    if (drawn !== rooms) send({ type: 'rooms', drawn: (rooms = drawn) })
+  })
+  layers.observe(host, { attributes: true, subtree: true, attributeFilter: ['data-layer'] })
 
   function clear() {
     request?.abort()
@@ -36,6 +46,7 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
   }
   return {
     dispose() {
+      layers.disconnect()
       request?.abort()
       view.dispose()
       host.replaceChildren()
@@ -98,7 +109,7 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
   }
 }
 
-export default function IndoorDOM({ load, report, plan, query, command }: Props) {
+export default function IndoorDOM({ load, report, plan, dark, query, command }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<ReturnType<typeof mount>>()
   const latest = useRef(report)
@@ -136,10 +147,13 @@ export default function IndoorDOM({ load, report, plan, query, command }: Props)
   useEffect(() => {
     if (scene && command) void scene.run(command).catch(fail)
   }, [scene, id])
+  const { paper, filter, surface } = drawingAppearance(dark)
   return (
     <>
-      <style>{'body {margin:0;overflow:hidden}'}</style>
-      <div ref={host} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }} />
+      <style>{`body {margin:0;overflow:hidden;background:${surface}}`}</style>
+      <div style={{ position: 'fixed', inset: 0, background: paper, filter }}>
+        <div ref={host} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} />
+      </div>
     </>
   )
 }

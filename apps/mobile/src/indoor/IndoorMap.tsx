@@ -1,13 +1,24 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
-import { StatusBar } from 'expo-status-bar'
 import { useLiveAction } from '../components/useLiveAction'
 import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, Host, Row, Spacer } from '@expo/ui'
+import { Button, Host, RNHostView, Row, Spacer } from '@expo/ui'
 import { levels, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { drawingAppearance, indoorLegend, indoorMap, indoorViews } from '@/pages/dev-indoor-maps/presentation'
 import { useTheme } from '../components/theme'
-import { MapBar, ActionButton, RoundButton, Notice, mapHeader, mapControlInset } from '../components/MapChrome'
+import {
+  MapBar,
+  ActionButton,
+  RoundButton,
+  Notice,
+  mapHeader,
+  mapControlInset,
+  mapControlSize,
+} from '../components/MapChrome'
 import { Glass } from '../components/Glass'
+import { MapEntry } from '../components/native/MapEntry'
+import { CompactLegend } from '../maps/Legend'
+import type { Fix } from '../location/useLocation'
 import { ChapterStep } from '../components/native/ChapterStep'
 import { SegmentedPicker } from '../components/native/SegmentedPicker'
 import { Progress } from '../components/native/Progress'
@@ -20,27 +31,56 @@ import { floors, isMainFloor, type Level, type Mode, type XY } from './model'
 import IndoorDOM from './IndoorDOM'
 import FacilityDOM from './FacilityDOM'
 
-const modes = [
-  { label: 'Campus', value: 'campus' },
-  { label: '3D', value: '3d' },
-  { label: 'Plan', value: 'plan' },
-] as const
-
 export type IndoorInfo = { button(onPress: () => void): ReactNode; showAttribution(): void }
-type Props = { close(): void; info: IndoorInfo; publish(overlay?: CampusOverlay): void }
+/** What the shell lends the indoor map, which opens over Explorer like a mini map. */
+export type IndoorShell = {
+  info: IndoorInfo
+  close(): void
+  /** The map's appearance, which the floor drawings follow. */
+  dark: boolean
+  /** The live basemap's, which the campus layers follow. */
+  mapDark: boolean
+  tabHeight: number
+  /** A side panel's width on a wide screen; the map's controls stand to its right. */
+  sideWidth: number
+  /** No page of the shell covers the map, so Back is the map's own. */
+  active: boolean
+  home: boolean
+  makeDefault(home: boolean): void
+}
+type Props = IndoorShell & {
+  publish(overlay?: CampusOverlay): void
+  fix: Fix | null
+  centre(lon: number, lat: number): void
+}
 
 export function IndoorMap(props: Props) {
   const [attempt, retry] = useState(0)
   return <Screen key={attempt} {...props} retry={() => retry((a) => a + 1)} />
 }
 
-function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
+function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): void }) {
   const c = useCampus()
   const theme = useTheme()
   const { height, width } = useWindowDimensions()
   const small = height < 520 && width > height
   const { mode, data, level, trip, index, to } = c
   const campus = mode === 'campus'
+  const drawing = drawingAppearance(shell.dark)
+  // The main campus drawing has a key only once its rooms, not just the outline, are drawn,
+  // and marks a current step only while one is followed.
+  const legend =
+    !campus && !c.facility && !c.rooms
+      ? []
+      : indoorLegend(mode, {
+          dark: campus ? shell.mapDark : shell.dark,
+          route: !!trip,
+          facility: !!c.facility,
+        }).filter((entry) => entry.id !== 'route-current' || index !== undefined)
+  const insets = useSafeAreaInsets()
+  // Like a mini map's, the controls at the foot stand above the tab bar and give way to a sheet.
+  const above = Math.max(insets.bottom, shell.tabHeight) + mapControlInset
+  const sheetOpen = !!c.panel
   const reduced = useReduceMotion()
   const opacity = useMapMotion(campus || c.facility ? 0 : 1, reduced)
   const facilityOpacity = useMapMotion(!campus && c.facility && c.facilityReady ? 1 : 0, reduced)
@@ -50,17 +90,16 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
     : (Object.keys(levels) as (keyof typeof levels)[])
         .filter((key) => key.startsWith(level.slice(0, 2)))
         .map((value) => ({ label: levels[value], value }))
-  const insets = useSafeAreaInsets()
-  const [footer, setFooter] = useState(insets.bottom + 76)
+  const [footer, setFooter] = useState(above + 76)
   const [header, setHeader] = useState(insets.top + 100)
   const padding = useMemo(
     () => ({
       top: Math.min(header + 24, height * 0.35),
       bottom: Math.min(footer + 40, height * 0.4),
-      left: insets.left + 26,
+      left: insets.left + shell.sideWidth + 26,
       right: insets.right + 26,
     }),
-    [header, footer, height, insets.left, insets.right],
+    [header, footer, height, insets.left, insets.right, shell.sideWidth],
   )
   const enter = useLiveAction(c.enter)
   const path = useLiveAction((edge: string, point: XY) => {
@@ -68,12 +107,13 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
   })
   const back = useLiveAction(() => (c.panel ? c.closePanel() : close()))
   useEffect(() => {
+    if (!shell.active) return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       back()
       return true
     })
     return () => sub.remove()
-  }, [back])
+  }, [back, shell.active])
   // Updating the search sheet must not serialize the campus GeoJSON again.
   const reset = c.reset
   useLayoutEffect(() => {
@@ -82,9 +122,10 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
   useLayoutEffect(() => () => publish(undefined), [publish])
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      {!campus ? <StatusBar style="dark" /> : null}
+      {/* The visitor is transparent at overview zoom, and its floor coordinates are not the
+          basemap's: the drawing's own paper, as the dark filter shows it, stands behind it. */}
       <Animated.View
-        style={[StyleSheet.absoluteFill, ui.paper, { opacity }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: drawing.surface, opacity }]}
         pointerEvents={hidden ? 'none' : 'auto'}
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
@@ -95,12 +136,13 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
           query={c.query}
           command={c.command}
           plan={c.inside === 'plan'}
+          dark={shell.dark}
           dom={{ style: { flex: 1 }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
         />
       </Animated.View>
       {c.facility ? (
         <Animated.View
-          style={[StyleSheet.absoluteFill, ui.paper, { opacity: facilityOpacity }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: drawing.surface, opacity: facilityOpacity }]}
           pointerEvents={campus ? 'none' : 'auto'}
           accessibilityElementsHidden={campus}
           importantForAccessibility={campus ? 'no-hide-descendants' : 'auto'}
@@ -108,6 +150,7 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
           <FacilityDOM
             level={c.facility}
             plan={c.inside === 'plan'}
+            dark={shell.dark}
             reset={c.refit}
             pick={c.pick}
             ready={c.ready}
@@ -133,44 +176,59 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
       <SafeAreaView
         edges={['top', 'left', 'right']}
         pointerEvents="box-none"
-        style={ui.top}
+        style={[ui.top, { left: shell.sideWidth }]}
         onLayout={(e) => setHeader(e.nativeEvent.layout.height)}
       >
         <View style={mapHeader.row} pointerEvents="box-none">
           <RoundButton symbol="cancel" label="Close indoor map" onPress={close} />
-          <View style={{ flex: 1 }}>
-            {small ? (
-              <ViewPicker c={c} />
-            ) : (
-              <MapBar
-                title="UNBC campus"
-                subtitle={
-                  campus
-                    ? 'Prince George'
-                    : isMainFloor(level)
-                      ? levelTitle(level)
-                      : level.startsWith('14')
-                        ? 'Northern Sport Centre'
-                        : 'Forestry Laboratory'
-                }
-                disclosure={false}
-              />
-            )}
-          </View>
+          <View style={{ flex: 1 }}>{small ? <ViewPicker c={c} /> : <TitleMenu c={c} {...shell} />}</View>
           {data && !c.failure ? (
             <RoundButton symbol="search" label="Find a place" onPress={() => c.open('search')} />
           ) : null}
+          {small && data && !c.failure ? info.button(() => c.open('about')) : null}
         </View>
-        {!small ? <ViewPicker c={c} /> : null}
+        {!small ? (
+          <View style={mapHeader.row} pointerEvents="box-none">
+            <View style={{ flex: 1 }}>
+              <ViewPicker c={c} />
+            </View>
+            {data && !c.failure ? info.button(() => c.open('about')) : null}
+          </View>
+        ) : null}
+        {legend.length && !c.failure ? (
+          <CompactLegend
+            testID="indoor-legend"
+            label="Legend"
+            maxHeight={Math.max(64, height - header - footer - 24)}
+            entries={legend.map((entry) => ({
+              label: entry.label,
+              color: entry.colour,
+              symbol: entry.symbol === 'dash' ? undefined : entry.symbol,
+              dashed: entry.symbol === 'dash',
+            }))}
+          />
+        ) : null}
       </SafeAreaView>
       {data && !c.failure ? (
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={ui.bottom} pointerEvents="box-none">
-          <View style={ui.fit} pointerEvents="box-none">
-            {info.button(() => c.open('about'))}
+        <SafeAreaView
+          edges={['left', 'right']}
+          style={[ui.bottom, { bottom: above, left: shell.sideWidth }, sheetOpen && ui.hidden]}
+          pointerEvents={sheetOpen ? 'none' : 'box-none'}
+          accessibilityElementsHidden={sheetOpen}
+          importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}
+        >
+          <View style={[ui.fit, small && ui.across]} pointerEvents="box-none">
             <RoundButton label={campus ? 'Fit campus' : 'Fit floor'} symbol="area" onPress={c.fit} />
+            {campus && shell.fix ? (
+              <RoundButton
+                symbol="centre"
+                label="Centre on me"
+                onPress={() => shell.fix && shell.centre(shell.fix.lon, shell.fix.lat)}
+              />
+            ) : null}
           </View>
           <View
-            onLayout={(e) => setFooter(insets.bottom + e.nativeEvent.layout.height)}
+            onLayout={(e) => setFooter(above + e.nativeEvent.layout.height)}
             style={ui.group}
             pointerEvents="box-none"
           >
@@ -185,8 +243,48 @@ function Screen({ close, info, publish, retry }: Props & { retry(): void }) {
           </View>
         </SafeAreaView>
       ) : null}
-      <CampusSheet c={c} showAttribution={info.showAttribution} />
+      <CampusSheet c={c} showAttribution={info.showAttribution} home={shell.home} makeDefault={shell.makeDefault} />
     </View>
+  )
+}
+
+function subtitle({ mode, level }: CampusController) {
+  if (mode === 'campus') return indoorMap.place
+  if (isMainFloor(level)) return levelTitle(level)
+  return level.startsWith('14') ? 'Northern Sport Centre' : 'Forestry Laboratory'
+}
+
+/** The title is the map's menu, as a mini map's is: its views, and the launch preference. */
+function TitleMenu({ c, home, makeDefault }: { c: CampusController } & Pick<IndoorShell, 'home' | 'makeDefault'>) {
+  const locked = !c.data || c.routing
+  const bar = <MapBar testID="indoor-title" title={indoorMap.title} subtitle={subtitle(c)} disclosure />
+  return (
+    <Host style={{ height: mapControlSize, width: '100%' }}>
+      <MapEntry
+        id="indoor-menu"
+        title={indoorMap.title + ', ' + subtitle(c)}
+        actions={[
+          ...indoorViews.map((view) => ({
+            id: 'indoor-view-' + view.value,
+            label: view.label,
+            selected: view.value === c.mode,
+            onPress: () => {
+              if (!locked && view.value !== c.mode) c.changeMode(view.value)
+            },
+          })),
+          {
+            id: 'indoor-default',
+            label: home ? 'Use Explorer as default' : 'Make default',
+            icon: home ? ('starred' as const) : ('star' as const),
+            onPress: () => makeDefault(!home),
+          },
+        ]}
+      >
+        <RNHostView>
+          <View pointerEvents="none">{bar}</View>
+        </RNHostView>
+      </MapEntry>
+    </Host>
   )
 }
 
@@ -196,7 +294,7 @@ function ViewPicker({ c }: { c: CampusController }) {
       <Host matchContents={{ vertical: true }}>
         <SegmentedPicker<Mode>
           label="Map view"
-          options={modes}
+          options={indoorViews}
           value={c.mode}
           onChange={c.changeMode}
           disabled={!c.data || c.routing}
@@ -280,9 +378,6 @@ function Footer({ c }: { c: CampusController }) {
 }
 
 const ui = StyleSheet.create({
-  // The visitor is transparent at overview zoom. Its local floor coordinates
-  // are independent of the geographic basemap below it.
-  paper: { backgroundColor: '#f6f8fa' },
   top: {
     position: 'absolute',
     left: 0,
@@ -292,7 +387,9 @@ const ui = StyleSheet.create({
     paddingTop: mapHeader.top,
     gap: mapHeader.gap,
   },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: mapControlInset, gap: 8 },
+  bottom: { position: 'absolute', left: 0, right: 0, paddingHorizontal: mapControlInset, gap: 8 },
+  hidden: { opacity: 0 },
+  across: { flexDirection: 'row' },
   selector: { padding: 4, borderRadius: 24 },
   group: { gap: 8 },
   selected: { paddingLeft: 16, paddingRight: 5, paddingVertical: 5, borderRadius: 28 },

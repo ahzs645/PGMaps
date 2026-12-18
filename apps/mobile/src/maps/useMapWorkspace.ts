@@ -45,6 +45,8 @@ import { favourites } from '../features/explore/favourites'
 
 import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
+import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
+import { shownRecents, withRecent } from '../indoor/catalogue'
 import type { PanelNavigation } from '../navigation/useNavigation'
 import { pageHistory, pageContext, returnLabel, selectedTab } from '../navigation/routes'
 
@@ -83,9 +85,22 @@ export function useMapWorkspace({
   const [online, setActive] = useState<MapAppId>('explorer')
   const active = offline?.mode ?? online
   const [miniMap, setMiniMap] = useState<SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean }>()
+  // The indoor map opens like a mini map: over Explorer, with the tab bar, never as a panel.
+  // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
+  const [indoor, setIndoor] = useState<{ returnTo?: TabCamera }>()
   function openMiniMap(item: SavedMiniApp) {
+    setIndoor(undefined)
     setMiniMap(item)
     navigate('explore')
+  }
+  function openIndoor() {
+    setMiniMap(undefined)
+    setIndoor({ returnTo: inField ? exploreCamera.current : undefined })
+    navigate('explore', true)
+    if (state?.recentMaps?.[0] === indoorMap.id) return
+    void update((s) => ({ ...s, recentMaps: withRecent(s.recentMaps, indoorMap.id) })).catch(() => {
+      /* Recents must not interrupt a working map. */
+    })
   }
   const levelsForMap = areaLevels(active)
   const level = offline ? undefined : (levels[active] ?? levelsForMap?.[0])
@@ -291,6 +306,7 @@ export function useMapWorkspace({
       await update((s) => ({ ...s, activeArea: area.id }))
       resetFilters()
       setMiniMap(undefined)
+      setIndoor(undefined)
       setActive(area.mode)
       setField(asField)
       setRequestedGuide(!asField && area.mode === 'projects' && area.records === 1 ? area.id : undefined)
@@ -308,6 +324,7 @@ export function useMapWorkspace({
       return
     }
     setMiniMap(undefined)
+    setIndoor(undefined)
     setCatalogueRequest({
       mode,
       basemapOnly,
@@ -373,6 +390,7 @@ export function useMapWorkspace({
       })
     cancelAutoFocus()
     setMiniMap(undefined)
+    setIndoor(undefined)
     setBookmark(item)
     if (external) {
       // An explicit URL starts a new view even when reopening the current project list.
@@ -416,13 +434,15 @@ export function useMapWorkspace({
     return () => cancelAnimationFrame(frame)
   }, [jump, ready, map])
 
-  function navigate(tab: Tab) {
+  function navigate(tab: Tab, keepCamera = false) {
     if (panel === 'downloads' && downloads.progress) downloads.pause()
     tabActivity.expand()
     cancelAutoFocus()
     if (tab === 'maps' || tab === 'saved') return setPanel(tab)
     setPanel(null)
     if (tab === 'field') {
+      // Field draws its own layers on the live map; the indoor map is an Explorer map.
+      setIndoor(undefined)
       if (!inField) {
         exploreCamera.current = { ...camera.current, ...pose.current }
         setField(true)
@@ -430,7 +450,7 @@ export function useMapWorkspace({
       }
     } else if (inField) {
       setField(false)
-      if (!visibleMiniMap) setJump(exploreCamera.current)
+      if (!visibleMiniMap && !keepCamera) setJump(exploreCamera.current)
     }
   }
   const catalogue = 'openResults' in app
@@ -440,8 +460,8 @@ export function useMapWorkspace({
   const current = loaded?.id === active
   // Record a visit once the destination is available. Never store searches, locations or offline filenames.
   const recentMaps = useMemo(
-    () => (state?.recentMaps ?? []).filter((id) => inField || id !== active).slice(0, 4),
-    [state?.recentMaps, inField, active],
+    () => shownRecents(state?.recentMaps, { inField, indoor: !!indoor, active }),
+    [state?.recentMaps, inField, indoor, active],
   )
   const recorded = useRef<MapAppId | undefined>(undefined)
   useEffect(() => {
@@ -450,7 +470,7 @@ export function useMapWorkspace({
     if (state?.recentMaps?.[0] === active) return
     void update((s) => ({
       ...s,
-      recentMaps: [active, ...(s.recentMaps ?? []).filter((id) => id !== active)].slice(0, 5),
+      recentMaps: withRecent(s.recentMaps, active),
     })).catch(() => {
       /* Recents must not interrupt a working map. */
     })
@@ -778,6 +798,9 @@ export function useMapWorkspace({
     switchMiniMap: (item: SavedMiniApp, view: MiniMapView, streetsHidden: boolean) =>
       setMiniMap({ ...item, switchedFrom: view, streetsHidden }),
     closeMiniMap: () => setMiniMap(undefined),
+    indoor,
+    openIndoor,
+    closeIndoor: () => setIndoor(undefined),
     currentView,
     tableLayout: (layer: string) =>
       state?.tableLayouts?.find((layout) => layout.map === app.id && layout.layer === layer),
@@ -789,6 +812,7 @@ export function useMapWorkspace({
     setOrdering,
     openShared: (view: MapCamera) => {
       setMiniMap(undefined)
+      setIndoor(undefined)
       navigate('field')
       setJump(view)
     },

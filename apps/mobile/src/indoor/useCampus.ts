@@ -28,6 +28,7 @@ export function useCampus() {
   const [mode, setMode] = useState<Mode>('3d')
   const [inside, setInside] = useState<'plan' | '3d'>('3d')
   const [floor, setFloor] = useState<Floor>('1')
+  const [rooms, setRooms] = useState(false)
   const [facility, setFacility] = useState<FacilityLevel>()
   const [facilityReady, setFacilityReady] = useState(false)
   const [refit, fitFacility] = useState(0)
@@ -165,6 +166,9 @@ export function useCampus() {
       case 'floor':
         setFloor(event.level)
         break
+      case 'rooms':
+        setRooms(event.drawn)
+        break
       case 'pick':
         if (!trip && !routing) choose(event.place)
         break
@@ -201,6 +205,7 @@ export function useCampus() {
     mode,
     inside,
     level,
+    rooms,
     panel,
     query,
     field,

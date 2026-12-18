@@ -11,6 +11,7 @@ import { DownloadResults, matchingDownloads } from './DownloadResults'
 import { BareRow } from '../../components/native/BareRow'
 import { MapCatalogue, MapDestination, type useMapEntries } from './MapCatalogue'
 import { matchesCampus } from '../../indoor/model'
+import { indoorEntry } from '../../indoor/catalogue'
 
 /** Search the active results, including offscreen geometry. Browsing never writes the map or table search. */
 export function MapBrowser({
@@ -51,8 +52,9 @@ export function MapBrowser({
     () => matchingMiniMaps(entries.actions.library.maps, search),
     [entries.actions.library.maps, search],
   )
-  const maps = !searchingPlaces && (browse || miniMaps.length > 0 || (!!search && findMaps(search).length > 0))
-  const indoor = !searchingPlaces && matchesCampus(search)
+  const maps =
+    !searchingPlaces &&
+    (browse || miniMaps.length > 0 || (!!search && (findMaps(search).length > 0 || matchesCampus(search))))
   const catalogue = maps ? (
     <MapCatalogue w={entries} miniMaps={miniMaps} recentMaps={w.recentMaps} search={search} list={list} />
   ) : null
@@ -61,21 +63,12 @@ export function MapBrowser({
       {(entries.active || entries.actions.library.current) && browse ? (
         <FieldGroup.Section title="Current map">
           <BareRow>
-            <MapDestination w={entries} app={entries.actions.library.current ?? w.app} current />
+            <MapDestination
+              w={entries}
+              app={entries.actions.library.current ?? (entries.active === indoorEntry.id ? indoorEntry : w.app)}
+              current
+            />
           </BareRow>
-        </FieldGroup.Section>
-      ) : null}
-      {indoor ? (
-        <FieldGroup.Section title="Indoor maps">
-          <ListItem
-            testID="open-unbc"
-            leading={<RowIcon name={{ ios: 'building.2.fill', android: 'apartment' }} />}
-            trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
-            supportingText={<Supporting>Floor plans, rooms and walking directions</Supporting>}
-            onPress={() => entries.actions.setPanel('indoor')}
-          >
-            UNBC campus
-          </ListItem>
         </FieldGroup.Section>
       ) : null}
       {catalogue}
@@ -142,7 +135,7 @@ export function MapBrowser({
             </FieldGroup.Section>
           ) : null}
           <DownloadResults areas={saved} w={entries.actions} />
-          {!matches.length && !layers.length && !saved.length && !maps && !indoor ? (
+          {!matches.length && !layers.length && !saved.length && !maps ? (
             <FieldGroup.Section>
               <Text>
                 {w.pending

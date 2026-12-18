@@ -75,6 +75,8 @@ import { MapPanels, useMapPages } from './maps/MapPanels'
 import { MiniApps } from './miniapps/MiniApps'
 import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
+import { isIndoorDefault } from './indoor/catalogue'
+import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
 
@@ -196,7 +198,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const showNotes = inField ? fieldNotes : exploreNotes
   const setShowNotes = inField ? setFieldNotes : setExploreNotes
   const projectMap = inField ? fieldMap : undefined
-  const indoor = workspace.panel === 'indoor'
+  const indoor = !!workspace.indoor
+  // An indoor floor drawing, not the live map, is behind the chrome; it follows the map appearance.
+  const [indoorFloor, setIndoorFloor] = useState(false)
   const selectedMap = workspace.visibleMiniMap
   const fieldMini = inField ? selectedMap : undefined
   const activeCamera = selectedMap ? miniCamera : map
@@ -420,6 +424,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     : undefined
   const fix = location.fix
   const darkMap = mapStyle.dark ?? dark
+  // What is behind the status bar, the tab bar and the glass: undefined for a map with its own colours.
+  const surfaceDark = indoor && indoorFloor ? dark : fixedMap ? undefined : darkMap
   function create(action: MapAction) {
     workspace.pinMode()
     setSheet(null)
@@ -806,21 +812,35 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       }}
     />
   ) : null
+  function closeIndoor() {
+    workspace.closeIndoor()
+    workspace.navigate('maps')
+  }
   const main = (
     <MapNavigation
       pages={pages}
-      mapDark={fixedMap ? undefined : darkMap}
+      mapDark={surfaceDark}
       selected={workspace.tab}
       onSelect={workspace.navigate}
       activity={workspace.tabActivity}
       onHeight={setTabHeight}
       visible={showTabs}
     >
-      <MapSurface dark={fixedMap ? undefined : darkMap} overlay={miniViewer} suspendOverlay={indoor}>
-        <StatusBar style={fixedMap ? 'auto' : darkMap ? 'light' : 'dark'} />
+      <MapSurface dark={surfaceDark} overlay={miniViewer}>
+        <StatusBar style={surfaceDark === undefined ? 'auto' : surfaceDark ? 'light' : 'dark'} />
         <FieldMap
           ref={map}
-          indoorInfo={{ button: infoButton, showAttribution }}
+          indoor={{
+            info: { button: infoButton, showAttribution },
+            close: closeIndoor,
+            dark,
+            tabHeight,
+            sideWidth,
+            active: !workspace.panel && !sheet,
+            home: isIndoorDefault(miniMaps.catalogue.home),
+            makeDefault: (home) => miniMaps.catalogue.makeDefault(home ? { indoor: indoorMap.id } : 'explorer'),
+          }}
+          onIndoorFloor={setIndoorFloor}
           attributionPosition={attributionPosition}
           footerHeight={controlsHidden && !tabPage && workspace.panel !== 'table' ? 0 : footerHeight}
           landscape={landscape}

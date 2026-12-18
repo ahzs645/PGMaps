@@ -8,6 +8,16 @@ import { readRoute } from '@/pages/dev-indoor-maps/routeLink'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
 import { campusData, itinerary, loadCampus, located, solve } from '../src/indoor/campus'
 import { instructionLink, matchesCampus, stepView, type RouteInput } from '../src/indoor/model'
+import {
+  indoorEntry,
+  isIndoorDefault,
+  miniDefault,
+  readDefaultMap,
+  readRecentMaps,
+  shownRecents,
+  withRecent,
+} from '../src/indoor/catalogue'
+import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 import { visitorModule } from '../src/indoor/visitor'
 
 describe('UNBC visitor in Field', () => {
@@ -109,5 +119,58 @@ describe('UNBC visitor in Field', () => {
       ),
     ).rejects.toThrow('No stair-free connection')
     await expect(solve(campus, view, input, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+describe('UNBC in the Maps catalogue', () => {
+  const mini = '65603588-09a2-4350-8242-aa881920ab32'
+  const validMini = (key: string) => key === mini
+
+  it('names the card from the shared presentation and is found by search', () => {
+    expect(indoorEntry).toMatchObject({ id: 'unbc', title: 'UNBC campus', topic: 'Indoor maps' })
+    for (const search of ['', 'UNBC', 'indoor maps', 'campus rooms', 'sport centre'])
+      expect(matchesCampus(search)).toBe(true)
+    for (const search of ['food', 'unbc food']) expect(matchesCampus(search)).toBe(false)
+  })
+
+  it('keeps the indoor map as a launch map and drops what it does not know', () => {
+    expect(readDefaultMap({ indoor: 'unbc' }, validMini)).toEqual({ indoor: 'unbc' })
+    expect(readDefaultMap({ indoor: 'sfu' }, validMini)).toBeUndefined()
+    expect(readDefaultMap({ mini, indoor: 'unbc' }, validMini)).toEqual({ mini })
+    expect(readDefaultMap('food', validMini)).toBe('food')
+    expect(readDefaultMap('unbc', validMini)).toBeUndefined()
+    expect(isIndoorDefault({ indoor: 'unbc' })).toBe(true)
+    expect(isIndoorDefault('explorer')).toBe(false)
+    expect(miniDefault({ indoor: 'unbc' })).toBeUndefined()
+    expect(miniDefault({ mini })).toBe(mini)
+    const saved = { ...EMPTY_STATE, defaultMap: { indoor: 'unbc' as const } }
+    expect(parseAppState(serializeAppState(saved)).defaultMap).toEqual({ indoor: 'unbc' })
+  })
+
+  it('records visits once, newest first, and never lists the map on screen', () => {
+    expect(readRecentMaps(['unbc', 'food', 'unbc', 'nowhere', 3, 'transit', 'parks', 'ev', 'crime'])).toEqual([
+      'unbc',
+      'food',
+      'transit',
+      'parks',
+      'ev',
+    ])
+    expect(readRecentMaps('unbc')).toEqual([])
+    const recent = withRecent(withRecent(['food', 'unbc', 'transit'], 'explorer'), 'unbc')
+    expect(recent).toEqual(['unbc', 'explorer', 'food', 'transit'])
+    expect(withRecent(['a', 'b', 'c', 'd', 'e'] as never, 'unbc')).toHaveLength(5)
+    expect(shownRecents(recent, { inField: false, indoor: true, active: 'explorer' })).toEqual([
+      'explorer',
+      'food',
+      'transit',
+    ])
+    expect(shownRecents(recent, { inField: false, indoor: false, active: 'explorer' })).toEqual([
+      'unbc',
+      'food',
+      'transit',
+    ])
+    expect(shownRecents(recent, { inField: true, indoor: false, active: 'explorer' })).toEqual(recent)
+    const stored = parseAppState(serializeAppState({ ...EMPTY_STATE, recentMaps: recent })).recentMaps
+    expect(stored).toEqual(recent)
   })
 })

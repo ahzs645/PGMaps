@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Text, View } from 'react-native'
 import { GeoJSONSource, Layer, Marker, type CameraRef } from '@maplibre/maplibre-react-native'
+import { campusPalette } from '@/pages/dev-indoor-maps/presentation'
 import type { CampusData, Trip, XY } from './model'
 
 const campusBounds: [number, number, number, number] = [-122.8163, 53.88855, -122.8111, 53.8949]
@@ -32,6 +33,8 @@ export const CampusLayers = memo(function CampusLayers({
   dark: boolean
 }) {
   const { data, enter, path, trip, index, target, reset, padding, visible } = overlay
+  const palette = campusPalette(dark)
+  const { badge } = palette
   const overview = trip?.overview
   const extent = trip?.extent
   const section = index === undefined ? undefined : overview?.sections[index]
@@ -91,29 +94,29 @@ export const CampusLayers = memo(function CampusLayers({
           id="campus-roads"
           type="line"
           filter={['!', ['has', 'kind']]}
-          paint={{ 'line-color': dark ? '#405057' : '#d2d6cd', 'line-width': 3, 'line-opacity': 0.55 }}
+          paint={{ 'line-color': palette.road, 'line-width': 3, 'line-opacity': 0.55 }}
         />
         <Layer
           id="campus-buildings"
           type="fill"
           filter={['==', ['get', 'kind'], 'building']}
           paint={{
-            'fill-color': dark ? '#486c7a' : '#bcd6df',
+            'fill-color': palette.building,
             'fill-opacity': 0.8,
-            'fill-outline-color': dark ? '#88b4c4' : '#86a8b4',
+            'fill-outline-color': palette.buildingOutline,
           }}
         />
         <Layer
           id="campus-paths"
           type="line"
           filter={['==', ['get', 'kind'], 'walk']}
-          paint={{ 'line-color': dark ? '#72d4cc' : '#32998e', 'line-width': 2.5 }}
+          paint={{ 'line-color': palette.path, 'line-width': 2.5 }}
         />
         <Layer
           id="campus-assumptions"
           type="line"
           filter={['==', ['get', 'kind'], 'estimate']}
-          paint={{ 'line-color': '#c68131', 'line-width': 2, 'line-dasharray': [2, 2] }}
+          paint={{ 'line-color': palette.estimate, 'line-width': 2, 'line-dasharray': [2, 2] }}
         />
       </GeoJSONSource>
       <GeoJSONSource id="campus-journey" data={linework} tolerance={0}>
@@ -122,7 +125,15 @@ export const CampusLayers = memo(function CampusLayers({
           type="line"
           filter={['!=', ['get', 'kind'], 'gap']}
           paint={{
-            'line-color': ['match', ['get', 'kind'], 'indoors', '#8851ca', 'current', '#00a3ff', '#2460d3'],
+            'line-color': [
+              'match',
+              ['get', 'kind'],
+              'indoors',
+              palette.route.indoors,
+              'current',
+              palette.route.current,
+              palette.route.outdoors,
+            ],
             'line-width': ['case', ['==', ['get', 'kind'], 'current'], 7, 4],
           }}
         />
@@ -130,7 +141,7 @@ export const CampusLayers = memo(function CampusLayers({
           id="campus-gaps"
           type="line"
           filter={['==', ['get', 'kind'], 'gap']}
-          paint={{ 'line-color': '#e37610', 'line-width': 5, 'line-dasharray': [1, 1] }}
+          paint={{ 'line-color': palette.route.gap, 'line-width': 5, 'line-dasharray': [1, 1] }}
         />
       </GeoJSONSource>
       {!trip
@@ -146,23 +157,28 @@ export const CampusLayers = memo(function CampusLayers({
             >
               <View
                 style={{
-                  backgroundColor: id === 'P01' ? '#087b74' : '#173b52',
+                  backgroundColor: id === 'P01' ? badge.bus : badge.building,
                   borderRadius: 10,
                   paddingHorizontal: 6,
                   paddingVertical: 4,
                   borderWidth: 1,
-                  borderColor: 'white',
+                  borderColor: badge.text,
                 }}
               >
-                <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>{id === 'P01' ? 'Bus' : id}</Text>
+                <Text style={{ color: badge.text, fontSize: 12, fontWeight: '700' }}>{id === 'P01' ? 'Bus' : id}</Text>
               </View>
             </Marker>
           ))
         : null}
       {extent?.length && !section ? (
         <>
-          {extent.length > 1 ? <Endpoint key="start" name="Start" at={extent[0]} /> : null}
-          <Endpoint key="end" name={extent.length > 1 ? 'End' : 'Entrance'} at={extent[extent.length - 1]} />
+          {extent.length > 1 ? <Endpoint key="start" name="Start" at={extent[0]} badge={badge} /> : null}
+          <Endpoint
+            key="end"
+            name={extent.length > 1 ? 'End' : 'Entrance'}
+            at={extent[extent.length - 1]}
+            badge={badge}
+          />
         </>
       ) : null}
       {target && !trip ? (
@@ -172,9 +188,9 @@ export const CampusLayers = memo(function CampusLayers({
               width: 16,
               height: 16,
               borderRadius: 8,
-              backgroundColor: '#275ccb',
+              backgroundColor: palette.chosen,
               borderWidth: 2,
-              borderColor: 'white',
+              borderColor: badge.text,
             }}
           />
         </Marker>
@@ -183,20 +199,20 @@ export const CampusLayers = memo(function CampusLayers({
   )
 })
 
-function Endpoint({ name, at }: { name: string; at: XY }) {
+function Endpoint({ name, at, badge }: { name: string; at: XY; badge: ReturnType<typeof campusPalette>['badge'] }) {
   return (
     <Marker id={'route-' + name} lngLat={at} anchor={name === 'Start' ? 'bottom' : 'top'} accessibilityLabel={name}>
       <View
         style={{
-          backgroundColor: name === 'Start' ? '#166451' : '#3e3979',
+          backgroundColor: name === 'Start' ? badge.start : badge.end,
           borderRadius: 12,
           paddingVertical: 3,
           paddingHorizontal: 7,
           borderWidth: 1,
-          borderColor: 'white',
+          borderColor: badge.text,
         }}
       >
-        <Text style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>{name}</Text>
+        <Text style={{ color: badge.text, fontSize: 12, fontWeight: '700' }}>{name}</Text>
       </View>
     </Marker>
   )

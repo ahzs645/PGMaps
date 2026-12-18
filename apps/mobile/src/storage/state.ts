@@ -23,6 +23,7 @@ import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
 import { categories, type PhoneObservation } from '../observations/model'
 import { scaleSettings, type ScaleSettings } from '@/lib/mapApps/scale'
 import { mapPreferences, type MapPreferences } from '@/lib/mapApps/controls'
+import { readDefaultMap, readRecentMaps, type DefaultMap, type RecentMap } from '../indoor/catalogue'
 
 export const STATE_VERSION = 1
 export class StateVersionError extends Error {}
@@ -38,8 +39,7 @@ export type BasemapChoice =
   | { kind: 'online' }
   | { kind: 'pmtiles'; file: string; tileType: string }
 
-/** An imported map is addressed by its local copy ID, never a path or a remote URL. */
-export type DefaultMap = MapAppId | { mini: string }
+export type { DefaultMap, RecentMap }
 
 export interface AppState extends MapPreferences {
   scale?: ScaleSettings
@@ -57,7 +57,7 @@ export interface AppState extends MapPreferences {
   sheets?: FieldSheet[]
   saved?: SavedPlace[]
   tableLayouts?: SavedColumns[]
-  recentMaps?: MapAppId[]
+  recentMaps?: RecentMap[]
   defaultMap?: DefaultMap
   wheelSound?: WheelSound
   areas?: Area[]
@@ -165,14 +165,8 @@ export function parseAppState(text: string): AppState {
         : { kind: 'online' }
   const areas = Array.isArray(raw.areas) ? raw.areas.filter(validArea) : []
   const tableLayouts = readTableLayouts(raw.tableLayouts)
-  const home = raw.defaultMap
-  const defaultMap =
-    home && typeof home === 'object' && validId(home.mini)
-      ? { mini: home.mini }
-      : MAP_APPS.find((app) => app.id === home)?.id
-  const recentMaps = Array.isArray(raw.recentMaps)
-    ? [...new Set(raw.recentMaps.filter((id) => MAP_APPS.some((app) => app.id === id)))].slice(0, 5)
-    : []
+  const defaultMap = readDefaultMap(raw.defaultMap, validId)
+  const recentMaps = readRecentMaps(raw.recentMaps)
   return {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),

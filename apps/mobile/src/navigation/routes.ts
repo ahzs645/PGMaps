@@ -3,7 +3,6 @@ import type { RecordTarget } from '../components/RecordSheet'
 import type { Tab } from '../components/native/MapNavigation.types'
 
 export type Panel =
-  | 'indoor'
   | 'maps'
   | 'search'
   | 'saved'

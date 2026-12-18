@@ -847,31 +847,57 @@ inspection counts, branch disambiguation, the spinner audio manager and the clip
 
 ### UNBC indoor maps
 
-Open **Maps → Indoor maps → UNBC campus**. Tap a building in 3D or on Campus,
-choose a floor, or search by room, name or path. **Directions** accepts a
-starting point and destination. **Follow steps** switches between the selected
-indoor view (3D or Plan) and the outdoor path. Tap **Map information** in any
-view for campus sources, access notes and visitor licences. **Basemap credits**
-opens the native attribution dialog for the active basemap. **Steps** lists the instructions,
-access notes and a share action that opens the equivalent trip on the web.
-These are route previews. Estimated connections use orange dashes. Follow posted
-restrictions and check access on site. There is no live indoor positioning.
+**UNBC campus** is a card in **Maps** under **Indoor maps**, like every other map: its menu has
+**Open map** and **Make default** (or **Use Explorer as default**), search finds it (`matchesCampus`),
+it shows as **Current map** with the tick while it is open and under **Recently opened** after. It
+opens like a mini map, over Explorer with the tab bar still showing; closing it, or Back once its
+sheet is closed, returns to Maps. Choosing **Field** closes it, since Field draws its own layers on
+the same map. As the default map, Field opens on it at launch.
 
-Campus contributes layers to FieldMap's existing MapLibre view. Its camera
-returns to the preceding map when the visit ends. The two local Expo DOM
-components draw the main campus and the separate Sport Centre and lab floors
-edge to edge. Native glass, pickers, sheets and step controls float above them.
-The Expo modules bridge stays off. Field verifies the bundled public visitor
-archive against the web viewer's SHA-256 pin before loading its workers and
-drawings. The map uses the shared directory, walking graph and routing rules.
-The basemap follows Field's existing online or offline selection.
+Its controls stand where every map's do. The top row is Close, the title and Search; the title is
+the map's menu (Campus, 3D or Plan, and Make default). Under it the view picker fills the row with
+**Map information** at its right end, and under that the legend (collapsed; shown when the view has
+entries). Fit stands at the lower right, with **Centre on me** in Campus view when there is a
+position fix; there is no indoor positioning, so 3D and Plan have none. The floor picker, the
+selected place, **Directions** and the route card stand above the tab bar and give way while one of
+the map's sheets is open. In landscape the view picker takes the title's place and the information
+button joins the top row.
+
+Tap a building in 3D or on Campus, choose a floor, or search by room, name or path. **Directions**
+accepts a starting point and destination. **Follow steps** switches between the selected indoor
+view (3D or Plan) and the outdoor path. **Map information** has Make default, campus sources,
+access notes and visitor licences. **Basemap credits** opens the native attribution dialog for the
+active basemap. **Steps** lists the instructions, access notes and a share action that opens the
+equivalent trip on the web. These are route previews. Estimated connections use orange dashes.
+Follow posted restrictions and check access on site.
+
+Names, view labels, campus colours, the legend and the drawings' dark appearance come from the web
+page's `src/pages/dev-indoor-maps/presentation.ts`, so the page and the phone match. The campus
+layers take every colour from `campusPalette`; the floor drawings follow the map appearance (Maps →
+Map appearance, System by default): in dark, each DOM component draws its paper and drawing through
+`drawingAppearance`'s filter, and the native view behind it takes the paper's filtered colour. The
+status bar, the tab bar and the glass are told what is behind them (the drawing, or the basemap in
+Campus view), so the usual opposite-brightness tint applies only when the two differ. The phone's
+own catalogue logic (recents, the stored default, what an older Field reads) is
+`src/indoor/catalogue.ts`, tested in `test/indoor.test.ts`. The indoor map is not one of the shared
+catalogue's map ids, which the web menu and links also read. A Field build from before this one
+reads an indoor default as Explorer and drops the indoor recent.
+
+Campus contributes layers to FieldMap's existing MapLibre view. Its camera returns to the preceding
+map when the visit ends, or to Explorer's own view when it was opened from Field. The two local
+Expo DOM components draw the main campus and the separate Sport Centre and lab floors edge to
+edge. Native glass, pickers, sheets and step controls float above them. The Expo modules bridge
+stays off. Field verifies the bundled public visitor archive against the web viewer's SHA-256 pin
+before loading its workers and drawings. The map uses the shared directory, walking graph and
+routing rules. The basemap follows Field's existing online or offline selection.
 
 Restart Metro after changing the public drawings. Its config prepares the
 allowlisted text assets in `.expo/indoor`. When updating the visitor, run
 `node --test scripts/indoor-maps/visitor.test.mjs` from the repository root and
 `npm --prefix apps/mobile test`. On the simulator, check the lift from 10-1000
 to 10-2000 and the bookstore to training track example in both directions
-through the steps. Check that closing the map restores the prior view.
+through the steps, in light and dark appearance. Check that closing the map restores the prior view.
+Android has not been built: its menu, legend and sheet layout are unchecked.
 
 ## Basemaps and offline areas
 

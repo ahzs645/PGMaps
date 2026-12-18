@@ -14,6 +14,15 @@ import { sizeLabel, type SavedMiniApp } from '../../miniapps/files'
 import type { MapLibrary } from '../../miniapps/useMapLibrary'
 import { areaDownloadLabel, canDownloadArea, mapDownloads } from '../../offline/area'
 import { useTheme } from '../../components/theme'
+import {
+  indoorEntry,
+  isIndoorDefault,
+  isIndoorMap,
+  miniDefault,
+  type IndoorEntry,
+  type RecentMap,
+} from '../../indoor/catalogue'
+import { matchesCampus } from '../../indoor/model'
 
 const symbols = {
   explorer: { ios: 'safari.fill', android: 'explore' },
@@ -56,8 +65,10 @@ const tones = {
   rose: '#C04168',
 } satisfies Record<MapTone, string>
 
-type CatalogueMap = MapApp | SavedMiniApp
+type CatalogueMap = MapApp | SavedMiniApp | IndoorEntry
 const mapKey = (app: CatalogueMap) => ('manifest' in app ? app.key : app.id)
+const isIndoor = (app: CatalogueMap): app is IndoorEntry => !('manifest' in app) && isIndoorMap(app.id)
+const indoorSymbol = { ios: 'building.2.fill', android: 'apartment' } as const
 
 export function MapIcon({
   app,
@@ -83,7 +94,7 @@ export function MapIcon({
       }}
     >
       <SymbolView
-        name={'manifest' in app ? { ios: 'map.fill', android: 'map' } : symbols[app.id]}
+        name={'manifest' in app ? { ios: 'map.fill', android: 'map' } : isIndoor(app) ? indoorSymbol : symbols[app.id]}
         size={size / 2}
         tintColor="#ffffff"
       />
@@ -125,12 +136,13 @@ export function useMapEntries(w: Workspace, library: MapLibrary) {
   const setPanel = useLiveAction(w.setPanel)
   const prepareMap = useLiveAction(w.prepareMap)
   const useArea = useLiveAction(w.useArea)
+  const openIndoor = useLiveAction(w.openIndoor)
   const { areas } = w.downloads
   const actions = useMemo(
-    () => ({ open, setPanel, prepareMap, useArea, areas, offline: w.offline, library }),
-    [open, setPanel, prepareMap, useArea, areas, w.offline, library],
+    () => ({ open, setPanel, prepareMap, useArea, openIndoor, areas, offline: w.offline, library }),
+    [open, setPanel, prepareMap, useArea, openIndoor, areas, w.offline, library],
   )
-  const active = w.inField || library.current ? undefined : w.app.id
+  const active = w.inField || library.current ? undefined : w.indoor ? indoorEntry.id : w.app.id
   return useMemo(() => ({ actions, active }), [actions, active])
 }
 type Entries = ReturnType<typeof useMapEntries>
@@ -152,7 +164,7 @@ const MapCard = memo(function MapCard({
   selected,
 }: DestinationProps & { w: Entries['actions']; selected: boolean }) {
   if ('manifest' in app) {
-    const home = typeof w.library.home === 'object' && app.key === w.library.home.mini
+    const home = app.key === miniDefault(w.library.home)
     const count = app.manifest.layers.length
     const open = () => w.library.open(app)
     const actions: MapEntryProps['actions'] = [
@@ -183,6 +195,32 @@ const MapCard = memo(function MapCard({
         onPress={open}
         actions={actions}
         summary={(home ? 'Default · ' : '') + count + (count === 1 ? ' layer · ' : ' layers · ') + sizeLabel(app.bytes)}
+      />
+    )
+  }
+  if (isIndoor(app)) {
+    const home = isIndoorDefault(w.library.home)
+    const open = () => (selected ? w.setPanel(null) : w.openIndoor())
+    return (
+      <Card
+        app={app}
+        cellWidth={cellWidth}
+        selected={selected}
+        downloaded={false}
+        id={'open-' + app.id}
+        title={app.title}
+        onPress={open}
+        actions={[
+          { id: 'open', label: 'Open map', icon: 'open', onPress: open },
+          {
+            id: 'default-map-' + app.id,
+            label: home ? 'Use Explorer as default' : 'Make default',
+            icon: home ? 'starred' : 'star',
+            selected: home,
+            onPress: () => w.library.makeDefault(home ? 'explorer' : { indoor: app.id }),
+          },
+        ]}
+        summary={(home && !current ? 'Default · ' : '') + app.summary}
       />
     )
   }
@@ -304,7 +342,7 @@ function Card({
 interface Props {
   miniMaps: SavedMiniApp[]
   w: Entries
-  recentMaps: MapAppId[]
+  recentMaps: RecentMap[]
   search: string
   list: boolean
 }
@@ -332,7 +370,15 @@ export const MapCatalogue = memo(function MapCatalogue({ w, recentMaps, search, 
       (app) => app.topic === topic && (search.trim() || (app.id !== active && !recentIds.includes(app.id))),
     ),
   }))
-  if (recentIds.length) groups.unshift({ topic: 'Recently opened', group: recentIds.map(mapApp) })
+  const indoor = search.trim()
+    ? matchesCampus(search)
+    : indoorEntry.id !== active && !recentIds.includes(indoorEntry.id)
+  groups.splice(1, 0, { topic: indoorEntry.topic, group: indoor ? [indoorEntry] : [] })
+  if (recentIds.length)
+    groups.unshift({
+      topic: 'Recently opened',
+      group: recentIds.map((id): CatalogueMap => (isIndoorMap(id) ? indoorEntry : mapApp(id))),
+    })
   const imports = search.trim() ? miniMaps : miniMaps.filter((map) => map.key !== w.actions.library.current?.key)
   if (imports.length) groups.unshift({ topic: 'Mini maps', group: imports })
   return (

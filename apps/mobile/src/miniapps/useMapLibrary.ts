@@ -4,7 +4,7 @@ import { haptic } from '../components/haptics'
 import { useLiveAction } from '../components/useLiveAction'
 import type { Workspace } from '../maps/useMapWorkspace'
 import type { useInbox } from '../navigation/useInbox'
-import type { DefaultMap } from '../storage/state'
+import { isIndoorDefault, miniDefault, type DefaultMap } from '../indoor/catalogue'
 import type { useAppStore } from '../storage/useAppStore'
 import { removeMiniApp, savedMiniApps, type LibraryItem, type SavedMiniApp } from './files'
 
@@ -30,7 +30,7 @@ export function useMapLibrary(
   const [failed, setFailed] = useState(false)
   const started = useRef(false)
   const home = state?.defaultMap
-  const defaultKey = typeof home === 'object' ? home.mini : undefined
+  const defaultKey = miniDefault(home)
   const maps = useMemo(() => (rows ?? []).filter((row): row is SavedMiniApp => 'manifest' in row), [rows])
   useEffect(() => {
     let active = true
@@ -78,6 +78,7 @@ export function useMapLibrary(
   const launch = useEffectEvent(() => {
     if (!home || browsing || workspace.panel || inbox.pending) return
     if (typeof home === 'string') return void workspace.open(home)
+    if (isIndoorDefault(home)) return workspace.openIndoor()
     const direct = maps.find((map) => map.key === home.mini)
     if (direct) return workspace.openMiniMap(direct)
     if (!failed) makeDefault('explorer')

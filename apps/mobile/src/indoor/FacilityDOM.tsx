@@ -4,12 +4,15 @@ import { useEffect, useRef } from 'react'
 import type { DOMProps } from 'expo/dom'
 import type { FacilityLevel, FacilitySection } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { interiorScene } from '@/pages/dev-indoor-maps/interiorScene'
+import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { readVisitorFloors } from '@/pages/dev-indoor-maps/visitorFloors'
 import drawings from '@/pages/dev-indoor-maps/facility-floors.json?raw'
 
 type Props = {
   dom?: DOMProps
   plan: boolean
+  /** Dark appearance draws the whole drawing, paper and labels included, through the shared filter. */
+  dark: boolean
   level: FacilityLevel
   room?: string
   section?: FacilitySection
@@ -22,7 +25,7 @@ type Props = {
 // floor renderer only for buildings 11 and 14, in its own document.
 const floors = readVisitorFloors(JSON.parse(drawings)).buildings.flatMap((b) => b.floors)
 
-export default function FacilityDOM({ plan, level, room, section, reset, pick, ready }: Props) {
+export default function FacilityDOM({ plan, dark, level, room, section, reset, pick, ready }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof interiorScene> | undefined>(undefined)
   const latest = useRef({ pick, ready })
@@ -69,14 +72,17 @@ export default function FacilityDOM({ plan, level, room, section, reset, pick, r
     if (reset !== fitted.current) scene.current?.focus(-1, false)
     fitted.current = reset
   }, [reset])
+  const { paper, filter, surface } = drawingAppearance(dark)
   return (
     <>
       <style>{`
-      body {margin:0;overflow:hidden}
+      body {margin:0;overflow:hidden;background:${surface}}
       canvas {width:100%;height:100%;display:block}
       button {position:absolute;transform:translate(-50%,-50%);background:white;color:#203f49;border:0;border-radius:6px;padding:4px 6px;font:600 12px system-ui}
     `}</style>
-      <div ref={host} style={{ position: 'fixed', inset: 0, overflow: 'hidden' }} />
+      <div style={{ position: 'fixed', inset: 0, background: paper, filter }}>
+        <div ref={host} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} />
+      </div>
     </>
   )
 }

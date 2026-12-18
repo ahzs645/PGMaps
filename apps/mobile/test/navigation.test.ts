@@ -10,16 +10,18 @@ import { incidents, report } from '../src/features/diagnostics/events'
 vi.mock('expo-constants', () => ({ default: {} }))
 
 describe('native navigation', () => {
-  it.each(['maps', 'search'] as const)('returns from UNBC to the same %s visit and ignores a late close', (panel) => {
-    const parent = { kind: 'map', panel } as const
-    const indoor = transition(parent, { kind: 'map', panel: 'indoor' })
-    if (indoor?.kind !== 'map') throw Error('Missing campus')
-    expect(pageContext(indoor)[panel]).toBe(true)
-    expect(pageHistory(indoor, true)).toBeUndefined()
-    const back = { kind: 'back', from: indoor } as const
-    expect(transition(indoor, back)).toBe(parent)
-    const reopened = transition(parent, { kind: 'map', panel: 'indoor' })
-    expect(transition(reopened, back)).toBe(reopened)
+  it.each(['maps', 'search'] as const)('opens UNBC from %s like a mini map, off the route chain', (panel) => {
+    // The indoor map is workspace state, not a panel: opening it dismisses the catalogue page,
+    // so the tab bar stays and shows Explore, and closing it opens Maps again as a mini map's close does.
+    const parent = transition(null, { kind: 'map', panel })
+    if (parent?.kind !== 'map') throw Error('Missing catalogue')
+    const open = transition(parent, { kind: 'dismiss', owner: 'map' })
+    expect(open).toBeNull()
+    expect(selectedTab(pageHistory(undefined, false), false)).toBe('explore')
+    const closed = transition(open, { kind: 'map', panel: 'maps' })
+    if (closed?.kind !== 'map') throw Error('Missing Maps')
+    expect(selectedTab(pageHistory(closed, false), false)).toBe('maps')
+    expect(closed.previous).toBeUndefined()
   })
 
   it('updates the bar once per change across gestures, reselection and unmount', () => {

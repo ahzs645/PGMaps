@@ -38,7 +38,18 @@ const titles = {
   about: 'Map information',
 }
 
-export function CampusSheet({ c, showAttribution }: { c: CampusController; showAttribution(): void }) {
+export function CampusSheet({
+  c,
+  showAttribution,
+  home,
+  makeDefault,
+}: {
+  c: CampusController
+  showAttribution(): void
+  /** Whether Field opens on this map; the information sheet offers the choice, as a mini map's does. */
+  home: boolean
+  makeDefault(home: boolean): void
+}) {
   // MapLibre presents its own dialog from the map's information button.
   // Give that presentation back to the map only once the sheet is gone.
   const pendingAttribution = useRef(false)
@@ -218,6 +229,15 @@ export function CampusSheet({ c, showAttribution }: { c: CampusController; showA
         </>
       ) : panel === 'about' ? (
         <>
+          <FieldGroup.Section>
+            <ListItem
+              testID="indoor-make-default"
+              leading={<RowIcon name={{ ios: home ? 'star.fill' : 'star', android: 'star' }} />}
+              onPress={() => makeDefault(!home)}
+            >
+              {home ? 'Use Explorer as default' : 'Make default'}
+            </ListItem>
+          </FieldGroup.Section>
           <FieldGroup.Section title="Campus sources">
             <Text>Building outlines under the Open Government Licence – City of Prince George</Text>
             <Text>Roads © OpenStreetMap contributors, ODbL 1.0</Text>

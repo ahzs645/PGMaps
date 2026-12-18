@@ -38,6 +38,7 @@ export type SceneEvent =
   | { type: 'ready'; data: CampusData }
   | { type: 'status'; status: Status }
   | { type: 'floor'; level: Floor }
+  | { type: 'rooms'; drawn: boolean }
   | { type: 'pick'; place: Destination }
   | { type: 'results'; query: string; places: Destination[] }
   | { type: 'route'; id: number; trip?: Trip; error?: string }
