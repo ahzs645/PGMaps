@@ -37,7 +37,21 @@ Removing VRI left both sets of results unchanged. See the model hectares below. 
 
 From the repository root run `python scripts/lidar/hybrid/tree_biomass.py --input synthetic.csv`. Submit the generated dimensions using the NFI calculator's file option. Save its CSV and run `python scripts/lidar/hybrid/tree_biomass.py --results results.csv --output fitted.json`. The first 28 combinations per species fit the power terms by least squares in kg. A maximum training residual over 1 kg enables a fitted intercept. The other 12 pairs per species give 216 held-out cases. Mean absolute error against the sum of the calculator's four rounded outputs was 0.499 kg per tree, maximum 1.658 kg. This checks reproduction of the calculator.
 
-Run `python scripts/lidar/hybrid/check_biomass.py PATH_TO_REPLAY` using the expanded calibration folder. On 130 plots in 78 geographic groups, leaving one group out at a time yielded mean absolute error of 42.61 dry t/ha for the hybrid and 47.02 for weighted area-only estimation. On 101 plots outside the original pilot regions these were 45.92 and 50.40. The field-list reference and predicted stocks use the same biomass equations. This measures plot transfer, with no direct harvested biomass measurements, no independent carbon assay and no accuracy claim for the dots.
+### Comparing the three estimates on BC plots
+
+Run `python scripts/lidar/hybrid/check_biomass.py PATH_TO_REPLAY --dots --output scores` with the [expanded calibration folder](../scripts/lidar/hybrid/README.md). This writes two aggregate CSVs. Omit `--dots` to skip raster processing.
+
+The test holds out one geographic group at a time across 130 plots in 78 groups. The dots use 3,831 LiDAR peaks, with diameter and species weights fitted without the held-out group. Each circular plot is one estimation unit. Seven plots have no peaks and contribute an empty sum for the detection test. The app leaves unsupported property estimates blank. The area-only method uses five canopy metrics. The hybrid also uses peak density, height and crown area descriptors.
+
+| Aboveground dry biomass | Mean estimate (t/ha) | Mean absolute error (t/ha) | Mean error (t/ha) | Mean absolute error outside pilot regions (101 plots) |
+|---|---:|---:|---:|---:|
+| Sum of tree dots | 118.14 | 71.85 | −66.12 | 73.17 |
+| Weighted area only | 178.23 | 47.02 | −6.02 | 50.40 |
+| Hybrid | 184.06 | 42.61 | −0.19 | 45.92 |
+
+The field lists averaged 184.25 dry t/ha. Hybrid estimates were closer than the dot sums on 90 of 130 plots. The reduction in mean absolute error was 29.24 t/ha (95% paired bootstrap interval 21.08–36.90, resampling geographic groups 10,000 times). Against the area-only estimate, the reduction was 4.41 t/ha (1.10–7.80). Intervals describe the held-out errors with fixed predictions. These plots have informed method development.
+
+This measures how well the inventories reproduce biomass calculated from field tree lists with the same equations. It cannot verify individual stem identity, physical dry mass, the carbon fraction or accuracy on a new property. Use the hybrid for a provisional area total and the dots to review visible crown candidates.
 
 ## Workshop crosswalk
 
