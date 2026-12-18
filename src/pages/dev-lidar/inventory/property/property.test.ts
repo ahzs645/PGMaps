@@ -9,7 +9,8 @@ import { archive, stockTotals, treeRow, cellRow, standRows } from './reports'
 import { cellStock, treeMass, peakMass, donorStock } from './biomass'
 import { headroom, recover, availableSearch } from './recovery'
 import { panels, themes } from './themes'
-import { lessons } from './lessons'
+import { lessons, workshopPath } from './lessons'
+import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { unzipSync, strFromU8 } from 'fflate'
 
 function read(name: string) {
@@ -218,6 +219,16 @@ it('keeps both stocks with no VRI, changes only carbon with the fraction and lea
   expect(open.hybrid).toBeNull()
   expect(open.mapped).toBeNull()
 })
+it('samples the workshop route inside each BC terrain tile', () => {
+  for (const site of examples) {
+    const s = unpack(read(site.value))
+    const path = workshopPath(site).map((p) => lngLatToAlbers(...p))
+    const result = profile(s, terrain(s), path, 6)
+    expect(result.distance).toBeCloseTo(Math.hypot(100, 90) + Math.hypot(123, 68), 2)
+    expect(result.rows.every((r) => r.elevation != null)).toBe(true)
+  }
+})
+
 it('routes every workshop example to an available view and indexes the complete PDF', () => {
   const ids = lessons.map((l) => l.id)
   expect(new Set(ids).size).toBe(21)

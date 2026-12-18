@@ -217,12 +217,11 @@ export function PropertyMap(props: Props) {
   )
 }
 export function Legend({ mode }: { mode: string }) {
+  const { review, legend } = themes[mode]
+  const complete = review || mode === 'original' || legend.some(([label]) => label === 'Unknown')
   return (
     <div className="flex flex-wrap gap-2 text-xs">
-      {(themes[mode].review || mode === 'original'
-        ? themes[mode].legend
-        : [...themes[mode].legend, ['Unknown', '#94a3b8']]
-      ).map(([title, c]) => (
+      {(complete ? legend : [...legend, ['Unknown', '#94a3b8']]).map(([title, c]) => (
         <span className="flex items-center gap-1" key={title}>
           <span
             className={

@@ -1,3 +1,14 @@
+import { albersToLngLat } from '@/lib/geo/bcAlbers'
+import type { Example, XY } from './grid'
+
+// Drawn paths and the map use longitude and latitude. Only the profile sampler
+// projects the line back into the survey's metre grid.
+export const workshopPath = ({ x, y }: Example): XY[] => [
+  albersToLngLat(x - 125, y - 70),
+  albersToLngLat(x - 25, y + 20),
+  albersToLngLat(x + 98, y + 88),
+]
+
 export interface Lesson {
   id: string
   title: string

@@ -28,7 +28,7 @@ import { panels, themes } from './themes'
 import { terrain, pixel, profile, watershed } from './terrain'
 import { ReviewPanel } from './ReviewPanel'
 import { availableSearch, type Search } from './recovery'
-import type { Lesson } from './lessons'
+import { workshopPath, type Lesson } from './lessons'
 import { archive, reviewRow, treeRow, cellRow, standRows, type Row } from './reports'
 import { Results, RouteStats, fmt, StockReadout } from './Results'
 import { FilesHere, Parameters } from './Inputs'
@@ -113,15 +113,7 @@ export default function PropertyWorkspace({
     [outlines, setOutlines] = useState(true)
   const [message, setMessage] = useState(''),
     [fit, setFit] = useState(0)
-  const [path, setPath] = useState<XY[]>(() =>
-      lesson?.id === 'profile'
-        ? [
-            [site.x - 125, site.y - 70],
-            [site.x - 25, site.y + 20],
-            [site.x + 98, site.y + 88],
-          ]
-        : [],
-    ),
+  const [path, setPath] = useState<XY[]>(() => (lesson?.id === 'profile' ? workshopPath(site) : [])),
     [width, setWidth] = useState(6),
     [outlet, setOutlet] = useState(-1)
   const t = useMemo(() => (data ? terrain(data.s) : null), [data])
@@ -358,12 +350,14 @@ export default function PropertyWorkspace({
                         </div>
                       ),
                   )}
-                  <CheckboxField
-                    label="Cyan proposed stand boundaries"
-                    disabled={group === 'exploded'}
-                    checked={outlines}
-                    onCheckedChange={setOutlines}
-                  />
+                  {maps.some((k) => themes[k].cell) && (
+                    <CheckboxField
+                      label="Cyan proposed stand boundaries"
+                      disabled={group === 'exploded'}
+                      checked={outlines}
+                      onCheckedChange={setOutlines}
+                    />
+                  )}
                   <CheckboxField
                     disabled={group === 'exploded'}
                     label="Tilt map"
