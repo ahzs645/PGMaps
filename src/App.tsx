@@ -82,6 +82,7 @@ const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
+const DevWeather = lazy(() => import('@/pages/DevWeather'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
 
@@ -239,6 +240,7 @@ function Application() {
             <Route path="/dev/outdoors" element={<DevOutdoors />} />
             <Route path="/dev/ski-hills" element={<DevSkiHills />} />
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />
+            <Route path="/dev/weather" element={<DevWeather />} />
             <Route path="/dev/bcer" element={<DevBcer />} />
             <Route path="/dev/aqmap" element={<AqMapSection />} />
             <Route path="/dev/aqmap/main" element={<AqMapSection variant="main" />} />

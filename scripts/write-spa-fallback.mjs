@@ -107,6 +107,7 @@ const spaRoutes = [
   'dev/outdoors',
   'dev/ski-hills',
   'dev/water-temperature',
+  'dev/weather',
   'dev/bcer',
   'dev/color-palettes',
   'dev/illustrated-map',
