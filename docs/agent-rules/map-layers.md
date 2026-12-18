@@ -5,6 +5,7 @@
 ## Map layer loading
 
 - Keep the local LiDAR inventory on the shared comparison map. Check movement with `scripts/map-loading/setups/hybrid-inventory.mjs` inside the survey bounds. A drag at the initial fit can take the entire example off screen.
+- Test the property path with `scripts/map-loading/setups/property-inventory.mjs`. Read the selected rasters and model on Run only. Camera changes and thematic switches reuse that result.
 
 - On the UNBC web map keep the visitor shell and each building's current floor mounted across zooms. Let each floor control its own exterior. Unmounting all exteriors when the main floor opened left a gap on zoom-out and fetched both LiDAR files again. Check with `scripts/map-loading/setups/indoor-maps.mjs`.
 

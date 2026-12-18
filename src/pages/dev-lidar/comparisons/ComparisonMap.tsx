@@ -28,6 +28,7 @@ export function sameCamera(a: ComparisonCamera | null | undefined, b: Comparison
   )
 }
 interface Props {
+  children?: React.ReactNode
   label: string
   centre: [number, number]
   focusKey: string
@@ -53,6 +54,7 @@ interface Props {
 export function ComparisonMap(props: Props) {
   const map = useRef<maplibregl.Map | null>(null),
     latest = useRef(props),
+    fitted = useRef(false),
     applying = useRef(false)
   const [ready, setReady] = useState(false),
     [error, setError] = useState(''),
@@ -154,7 +156,7 @@ export function ComparisonMap(props: Props) {
     })
     instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat]))
     instance.on('moveend', () => {
-      if (applying.current) return
+      if (applying.current || !fitted.current) return
       const p = latest.current,
         c = instance.getCenter()
       p.onCamera?.({
@@ -167,6 +169,7 @@ export function ComparisonMap(props: Props) {
     })
     return () => {
       active = false
+      fitted.current = false
       map.current = null
     }
   }
@@ -234,6 +237,7 @@ export function ComparisonMap(props: Props) {
       })
     else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch: props.view === '3d' ? 50 : 0, bearing: 0 })
     applying.current = false
+    fitted.current = true
     // focusKey deliberately owns re-fitting; model/point styling updates retain the user's camera.
   }, [ready, props.focusKey, props.view, props.bounds])
   useEffect(() => {
@@ -269,7 +273,9 @@ export function ComparisonMap(props: Props) {
         pitch={props.view === '3d' ? 50 : 0}
         onMapCreate={createMap}
         onCreateError={(e) => setError(`Map unavailable: ${String(e)}`)}
-      />
+      >
+        {props.children}
+      </LidarMap>
       {error && (
         <Notification
           tone="error"

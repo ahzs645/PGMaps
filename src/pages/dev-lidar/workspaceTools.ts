@@ -45,8 +45,8 @@ export const LIDAR_TOOLS: LidarTool[] = [
   {
     id: 'inventory',
     title: 'Tree inventory',
-    description: 'Inspect crown attributes, modelled diameter and volume, and polygon summaries.',
-    outputs: 'ForestTools · neural candidates · stand tables · reviews',
+    description: 'Run a property inventory from a boundary and canopy heights or inspect individual crowns.',
+    outputs: 'Hybrid inventory · stand polygons · tree and log tables',
     modes: [],
     defaultMode: null,
   },
@@ -161,6 +161,7 @@ export function resolveLidarRoute(pathname: string, search: string) {
       : null
   const inspect = family === 'neural' && params.get('inspect') === 'trees' ? '&inspect=trees' : ''
   let canonical = `${toolPath(tool?.id, mode)}${panel && tool?.id === 'buildings' ? `${mode !== tool.defaultMode ? '&' : '?'}panel=roofs` : ''}${family ? `?family=${family}` : ''}${inspect}`
+  if (tool?.id === 'inventory' && params.get('property') === '1') canonical += '?property=1'
   // A shared map view survives normalising the rest of the address.
   const camera = params.get(CAMERA_PARAM)
   if (camera)

@@ -1,0 +1,524 @@
+import { useMemo, useState } from 'react'
+import { Atom } from 'effect/reactivity'
+import { Button } from '@/components/ui/button'
+import { FileButton } from '@/components/ui/file-button'
+import { SaveAsButton } from '@/components/ui/save-as-button'
+import { CheckboxField, SelectField } from '@/components/ui/form-field'
+import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
+import { useMapSketch } from '@/components/ui/map-sketch'
+import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { shownRead } from '@/lib/state/results'
+import { META_CHM_CREDIT } from '@/lib/forestry/canopy/metaChm'
+import { downloadBlob } from '@/lib/download'
+import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
+import { parcelFile, vegetationFile } from './province'
+import { inventoryRunAtom, boundaryAtom } from '../../state/web/property'
+import { LidarToolLayout } from '../../LidarToolLayout'
+import type { Basemap } from '../../basemaps'
+import { drawnPolygon } from '../geometry'
+import { frame, projected, examples, exampleShape, area, type Shape, type XY } from './grid'
+import { defaults, type Inventory } from './inventory'
+import type { Source } from './sources'
+import { PropertyMap, Legend } from './PropertyMap'
+import { panels, themes } from './themes'
+import { terrain, pixel, profile, watershed } from './terrain'
+import { archive, treeRow, cellRow, standRows, type Row } from './reports'
+import { Results, RouteStats, fmt } from './Results'
+import { FilesHere, Parameters } from './Inputs'
+
+function tables(data: Inventory) {
+  const source = (id: string, label: string, rows: Row[]) =>
+    defineTableSource<Row>({
+      id,
+      label,
+      rows,
+      exportFileName: 'property-' + id,
+      getRowId: (r) => String(r.id),
+      columns: Object.keys(rows[0] ?? {}).map((k) =>
+        rows.some((r) => typeof r[k] === 'string')
+          ? textColumn<Row>(k, k, (r) => String(r[k] ?? ''))
+          : numberColumn<Row>(k, k, (r) => r[k] as number | null),
+      ),
+    })
+  return [
+    source('cells', 'Inventory cells', data.cells.map(cellRow)),
+    source('stands', 'Proposed stands', standRows(data)),
+    source(
+      'crowns',
+      'Candidate trees',
+      data.cells.flatMap((c) => c.trees.map(treeRow)),
+    ),
+  ].filter((s) => s.columns.length)
+}
+
+export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap; close: () => void }) {
+  const [runState, run] = useOwnedRun(inventoryRunAtom),
+    [readState, read] = useOwnedRun(boundaryAtom)
+  const { data, error } = shownRead(runState),
+    boundary = shownRead(readState)
+  const [draft, setDraft] = useState<Shape>(() => exampleShape(examples[0]))
+  const shape = boundary.data ?? draft
+  const [source, setSource] = useState<Source>('quesnel'),
+    [settings, setSettings] = useState(defaults)
+  const [surface, setSurface] = useState<File>(),
+    [ground, setGround] = useState<File>()
+  const [layer, setLayer] = useState<File>(),
+    [point, setPoint] = useState<XY>()
+  const [vri, setVri] = useState(false),
+    [parameters, showSettings] = useState(false),
+    [lookup, showLookup] = useState(false)
+  const [mode, setMode] = useState('net'),
+    [group, setGroup] = useState('single'),
+    [selected, pick] = useState('')
+  const [locator, setLocator] = useState(false),
+    [tilt, setTilt] = useState(false),
+    [outlines, setOutlines] = useState(true)
+  const [message, setMessage] = useState(''),
+    [fit, setFit] = useState(0)
+  const [path, setPath] = useState<XY[]>([]),
+    [width, setWidth] = useState(6),
+    [outlet, setOutlet] = useState(-1)
+  const t = useMemo(() => (data ? terrain(data.s) : null), [data])
+  const basin = useMemo(() => (t && outlet >= 0 ? watershed(t, outlet) : undefined), [t, outlet])
+  const route = useMemo(
+    () =>
+      data
+        ? profile(
+            data.s,
+            t,
+            path.map(([x, y]) => lngLatToAlbers(x, y)),
+            width,
+          )
+        : null,
+    [data, t, path, width],
+  )
+  const sketch = useMapSketch()
+  const drawing = sketch.state.mode === 'drawing'
+  const choices = useMemo(() => (data ? tables(data) : []), [data])
+  const table = useMapTable({
+    sources: choices,
+    selectedRowId: selected,
+    onSelectRow: (r, s) => pick(s.getRowId(r)),
+    url: false,
+    flyOnSelect: false,
+    inlineButton: true,
+  })
+  const sample = examples.find((e) => e.value === source)
+  function clear() {
+    run(Atom.Reset)
+    pick('')
+    setOutlet(-1)
+    setPath([])
+    setMessage('')
+    setLocator(false)
+    setGroup('single')
+    setMode('net')
+    sketch.clear()
+  }
+  function change(s: Source) {
+    clear()
+    setSource(s)
+    showLookup(false)
+    setSurface(undefined)
+    setGround(undefined)
+    const example = examples.find((e) => e.value === s)
+    if (example) {
+      read(Atom.Reset)
+      setDraft(exampleShape(example))
+      setFit((v) => v + 1)
+    }
+  }
+  function finish() {
+    if (!sketch.canFinish) return
+    if (sketch.state.shape === 'line') {
+      setPath(sketch.state.points)
+      sketch.clear()
+      return
+    }
+    try {
+      const next = projected(drawnPolygon(sketch.state.points))
+      frame(next)
+      clear()
+      read(Atom.Reset)
+      setDraft(next)
+      setFit((v) => v + 1)
+    } catch (e) {
+      setMessage(String(e))
+    }
+  }
+  function locate(p: XY) {
+    clear()
+    if (sample) setSource('satellite')
+    setPoint(p)
+    setLayer(undefined)
+    read({ point: p })
+  }
+  const loading = runState.waiting || readState.waiting
+  const file = () => archive(data!, route!, path)
+  const maps = group === 'single' ? [mode] : panels[group].maps
+  const flow = data && t && maps.includes('flow')
+  const title =
+    fmt(area(shape) / 1e4, 3) +
+    ' ha · ' +
+    (sample?.label ?? (source === 'satellite' ? 'Satellite estimate' : 'Local raster'))
+  return (
+    <LidarToolLayout
+      toolId="inventory"
+      label="Property inventory"
+      subtitle="BC research scenarios"
+      mobilePeekSubtitle={title}
+      reserveMobileSheet
+      table={data ? table : undefined}
+      sidebar={
+        <>
+          <SidebarSection title="Property inventory" subtitle={title}>
+            <div className="space-y-3">
+              {data ? (
+                <>
+                  <Button variant="outline" size="sm" onClick={clear}>
+                    Change property or settings
+                  </Button>
+                  <SelectField label="Comparison" value={group} onChange={(e) => setGroup(e.target.value)}>
+                    {Object.entries(panels)
+                      .filter(([, p]) => t || p.maps.every((k) => !themes[k].terrain))
+                      .map(([k, p]) => (
+                        <option key={k} value={k}>
+                          {p.title}
+                        </option>
+                      ))}
+                  </SelectField>
+                  {group === 'single' && (
+                    <SelectField label="Map attribute" value={mode} onChange={(e) => setMode(e.target.value)}>
+                      {Object.entries(themes)
+                        .filter(([, v]) => t || !v.terrain)
+                        .map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v.title}
+                          </option>
+                        ))}
+                    </SelectField>
+                  )}
+                  {maps.map(
+                    (k) =>
+                      themes[k].legend.length > 0 && (
+                        <div key={k}>
+                          {maps.length > 1 && <p className="text-xs font-medium">{themes[k].title}</p>}
+                          <Legend mode={k} />
+                        </div>
+                      ),
+                  )}
+                  <CheckboxField
+                    label="Cyan proposed stand boundaries"
+                    disabled={group === 'exploded'}
+                    checked={outlines}
+                    onCheckedChange={setOutlines}
+                  />
+                  <CheckboxField
+                    disabled={group === 'exploded'}
+                    label="Tilt map"
+                    checked={tilt}
+                    onCheckedChange={setTilt}
+                  />
+                  <p className="text-xs">
+                    Rose marks the property. Cyan groups adjoining forest cells. Purple shows traditional VRI polygons.
+                    Proposed stands may cross roads and streams.
+                  </p>
+                  {flow && (
+                    <p className="text-xs">
+                      Click an outlet to trace uphill.{' '}
+                      {outlet >= 0 && fmt(t.flow[outlet], 0) + ' m² in the input window.'} D8 stops at pits and raster
+                      edges.
+                    </p>
+                  )}
+                  {data.s.estimated && (
+                    <InlineAlert tone="info">
+                      Satellite-estimated canopy. Zero may mean absent data. All model outputs are exploratory.
+                    </InlineAlert>
+                  )}
+                  {!data.s.stands.length && (
+                    <InlineAlert tone="info">
+                      No VRI polygons loaded. Stand attributes are unavailable. Specify species and BEC under settings
+                      for an illustrative log schedule.
+                    </InlineAlert>
+                  )}
+                </>
+              ) : (
+                <>
+                  <SelectField
+                    label="Height source"
+                    value={source}
+                    disabled={loading}
+                    onChange={(e) => change(e.target.value as Source)}
+                  >
+                    {examples.map((e) => (
+                      <option key={e.value} value={e.value}>
+                        {e.label}
+                      </option>
+                    ))}
+                    <option value="satellite">Online · Meta canopy estimate</option>
+                    <option value="paired">Local · DSM and DEM</option>
+                    <option value="local">Local · canopy height</option>
+                  </SelectField>
+                  <p className="text-xs">
+                    {sample
+                      ? 'Public 9 ha example with 1 m LiDAR and VRI. Draw a smaller area here or select another source for your property.'
+                      : source === 'satellite'
+                        ? 'Uses satellite imagery, mostly from 2018–2020. Run requests canopy tiles for this location from Source Cooperative.'
+                        : 'Use north-up GeoTIFFs in metres, 1 m or finer with 30 m of context. Files stay on this device.'}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      disabled={loading}
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setLocator(false)
+                        sketch.start('polygon')
+                      }}
+                    >
+                      Draw property
+                    </Button>
+                    <FileButton
+                      label="Import one WGS84 property"
+                      accept=".geojson,.json"
+                      disabled={loading}
+                      onFiles={([file]) => {
+                        clear()
+                        if (sample) setSource('satellite')
+                        setPoint(undefined)
+                        setLayer(undefined)
+                        read({ file })
+                      }}
+                    >
+                      Import GeoJSON
+                    </FileButton>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={loading}
+                      onClick={() => {
+                        sketch.clear()
+                        setLocator(!locator)
+                      }}
+                    >
+                      {locator ? 'Cancel parcel' : 'Pick parcel'}
+                    </Button>
+                  </div>
+                  {locator && (
+                    <p className="text-xs">
+                      Click inside a parcel. Sends that point to ParcelMap BC. Check the boundary before running.
+                    </p>
+                  )}
+                  {boundary.error && (
+                    <InlineAlert tone="error">
+                      {boundary.error}{' '}
+                      {point && (
+                        <a href={parcelFile(point)} target="_blank" rel="noreferrer" className="underline">
+                          Save parcel GeoJSON from DataBC and import it
+                        </a>
+                      )}
+                    </InlineAlert>
+                  )}
+                  {!sample && (
+                    <>
+                      <Button variant="outline" size="sm" onClick={() => showLookup(!lookup)}>
+                        {lookup ? 'Hide tile links' : 'Find LidarBC files here'}
+                      </Button>
+                      {lookup && <FilesHere shape={shape} />}
+                      {source !== 'satellite' && (
+                        <div className="flex flex-wrap gap-1">
+                          <FileButton
+                            label="Select height raster"
+                            accept=".tif,.tiff"
+                            disabled={loading}
+                            onFiles={([file]) => setSurface(file)}
+                          >
+                            {surface?.name ?? (source === 'paired' ? 'Open DSM' : 'Open canopy GeoTIFF')}
+                          </FileButton>
+                          {source === 'paired' && (
+                            <FileButton
+                              label="Select terrain raster"
+                              accept=".tif,.tiff"
+                              disabled={loading}
+                              onFiles={([file]) => setGround(file)}
+                            >
+                              {ground?.name ?? 'Open DEM'}
+                            </FileButton>
+                          )}
+                        </div>
+                      )}
+                      <CheckboxField
+                        label="Request VRI from DataBC using the bounding box"
+                        checked={vri}
+                        onCheckedChange={setVri}
+                        disabled={!!layer || loading}
+                      />
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <a href={vegetationFile(shape)} rel="noreferrer" target="_blank" className="underline">
+                          Download VRI for this box
+                        </a>
+                        {layer ? (
+                          <Button variant="outline" size="sm" disabled={loading} onClick={() => setLayer(undefined)}>
+                            Remove {layer.name}
+                          </Button>
+                        ) : (
+                          <FileButton
+                            label="Load VRI stand polygons"
+                            accept=".geojson,.json,application/json"
+                            disabled={loading}
+                            onFiles={([f]) => setLayer(f)}
+                          >
+                            Import VRI
+                          </FileButton>
+                        )}
+                      </div>
+                    </>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {loading ? (
+                      <Button
+                        onClick={() => {
+                          if (readState.waiting) read(Atom.Reset)
+                          run(Atom.Reset)
+                        }}
+                      >
+                        Stop
+                      </Button>
+                    ) : (
+                      <Button
+                        disabled={drawing || locator || !!boundary.error}
+                        onClick={() => {
+                          setMessage('')
+                          run({ shape, source, settings, layer, vri, surface, terrain: ground })
+                        }}
+                      >
+                        Run inventory
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" disabled={loading} onClick={() => showSettings(!parameters)}>
+                      {parameters ? 'Hide settings' : 'Model and log settings'}
+                    </Button>
+                  </div>
+                  {loading && (
+                    <InlineAlert tone="info" loading>
+                      {readState.waiting
+                        ? 'Looking up the boundary…'
+                        : 'Processing canopy, forest plots and log schedules…'}
+                    </InlineAlert>
+                  )}
+                  {error && <InlineAlert tone="error">{error}</InlineAlert>}
+                  {parameters && <Parameters value={settings} change={setSettings} />}
+                  <p className="text-xs">
+                    Choose one WGS84 polygon or multipolygon. Buffered work area up to 160 ha and 5 km per side.
+                  </p>
+                </>
+              )}
+              {message && <InlineAlert tone="error">{message}</InlineAlert>}
+            </div>
+          </SidebarSection>
+          {data && <Results data={data} id={selected} pick={pick} />}
+          {data && route && path.length > 0 && (
+            <SidebarSection title="Alignment profile">
+              <RouteStats route={route} width={width} setWidth={setWidth} />
+            </SidebarSection>
+          )}
+          <SidebarSection title="Sources and limits">
+            <div className="space-y-2 text-xs text-muted-foreground">
+              <p>
+                Research estimates from 130 BC field plots. A crown peak is a candidate. Suppressed counts have no
+                mapped positions. Tree species use a stand proxy or a chosen scenario. Field confirmation is required.
+              </p>
+              <p>
+                Contains information licensed under the Open Government Licence – British Columbia. LidarBC, provincial
+                sample plots and Vegetation Resources Inventory.
+              </p>
+              {source === 'satellite' && <p>{META_CHM_CREDIT}</p>}
+              {data?.s.sources.map((src, i) => (
+                <p className="break-all" key={i}>
+                  {src.split('/').pop()}
+                </p>
+              ))}
+            </div>
+          </SidebarSection>
+        </>
+      }
+    >
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-1 border-b p-2">
+          {drawing ? (
+            <>
+              <Button size="sm" disabled={!sketch.canFinish} onClick={finish}>
+                Finish {sketch.state.shape === 'line' ? 'line' : 'property'}
+              </Button>
+              <Button size="sm" variant="outline" disabled={!sketch.canUndo} onClick={sketch.undo}>
+                Undo
+              </Button>
+              <Button size="sm" variant="outline" onClick={sketch.clear}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="outline" onClick={close}>
+                Back to trees
+              </Button>
+              <Button size="sm" variant="outline" disabled={group === 'exploded'} onClick={() => setFit((v) => v + 1)}>
+                Fit property
+              </Button>
+              {data && (
+                <>
+                  {table.button}
+                  {t && (
+                    <Button size="sm" variant="outline" onClick={() => sketch.start('line')}>
+                      Draw profile
+                    </Button>
+                  )}
+                  {path.length > 0 && (
+                    <Button size="sm" variant="outline" onClick={() => setPath([])}>
+                      Clear profile
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => downloadBlob(file(), 'PGMaps-property.zip')}>
+                    Download results
+                  </Button>
+                  <SaveAsButton
+                    suggestedName="PGMaps-property"
+                    fileType={{ description: 'Property inventory', mime: 'application/zip', extension: 'zip' }}
+                    content={file}
+                  />
+                  <span className="text-xs">
+                    {data.cells.length} cells · {data.stands.length} proposed stands
+                  </span>
+                </>
+              )}
+            </>
+          )}
+        </div>
+        <PropertyMap
+          key={fit + '-' + group + '-' + String(tilt)}
+          {...{
+            basemap,
+            data,
+            shape,
+            mode,
+            group,
+            selected,
+            pick,
+            outlines,
+            tilt,
+            fit,
+            sketch,
+            finish,
+            path,
+            basin,
+            locator,
+          }}
+          terrain={t}
+          click={locator ? locate : flow ? (p) => setOutlet(pixel(data!.s, lngLatToAlbers(...p))) : undefined}
+        />
+      </div>
+    </LidarToolLayout>
+  )
+}

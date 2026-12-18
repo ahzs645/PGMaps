@@ -1,0 +1,298 @@
+import type { FeatureCollection } from 'geojson'
+import { strToU8, zipSync } from 'fflate'
+import { albersToLngLat } from '@/lib/geo/bcAlbers'
+import { META_CHM_CREDIT } from '@/lib/forestry/canopy/metaChm'
+import { area, lonLat, type Shape } from './grid'
+import { speciesLabel, type Summary } from './model'
+import type { Cell, Tree, Inventory } from './inventory'
+import type { profile } from './terrain'
+
+export type Row = Record<string, string | number | null>
+export function metrics(s: Summary | null) {
+  const m = s?.values
+  return {
+    TOT_STEM_GT_10m: m?.stems ?? null,
+    SPH_GT_10m: m?.sph ?? null,
+    TOT_STEM_MERCH: m?.merchantable ?? null,
+    SPH_MERCH: m?.merch ?? null,
+    'Net total m³': m?.volume ?? null,
+    GROSS_MVOL_PRED_HA: m?.gross ?? null,
+    DWB_Factor: m?.retained ?? null,
+    NET_MVOL_PRED_HA: m?.net ?? null,
+    NET_VOL_TREE: m?.piece ?? null,
+    Basal_Area_Ha: m?.basal ?? null,
+    AV_DIAM: m?.dbh ?? null,
+    QMD: m?.qmd ?? null,
+    LoreyHt: m?.lorey ?? null,
+    Top_Height: m?.top ?? null,
+    MAX_HT: m?.max ?? null,
+    'Suppressed/ha': m?.suppressed ?? null,
+    'Unlinked/ha': m?.unlinked ?? null,
+    'Unlinked suppressed/ha': m?.hidden ?? null,
+  }
+}
+export function cellRow(c: Cell): Row {
+  const v = c.vri
+  return {
+    id: c.id,
+    stand: c.stand,
+    status: c.support,
+    'Area ha': c.total,
+    'Observed ha': c.observed,
+    'Model ha': c.ha,
+    'Training range': c.summary ? (c.outside ? 'Outside' : 'Within') : null,
+    Crowns: c.trees.length,
+    ...metrics(c.summary),
+    'ABA stems/ha': c.abaSph,
+    'ABA net m³/ha': c.abaNet,
+    'Cover >3 m %': c.cover,
+    'Cell >3 m %': c.x.length ? 100 * c.x[0] : null,
+    'Cell >10 m %': c.x.length ? 100 * c.x[1] : null,
+    'P95 m': c.x[2] ?? null,
+    'Mean m': c.x[3] ?? null,
+    'SD m': c.x[4] ?? null,
+    'Peaks/ha': c.x[5] ?? null,
+    'Mean peak m': c.x[6] ?? null,
+    'Mean crown m²': c.x[7] ?? null,
+    'Peak SD m': c.x[8] ?? null,
+    'VRI mix': speciesLabel(c.mix),
+    'VRI ID': v?.id ?? null,
+    'VRI fraction': c.vriFraction,
+    'VRI year': v?.year ?? null,
+    BEC: v?.zone ?? null,
+    'VRI age': v?.age ?? null,
+    'VRI height m': v?.height ?? null,
+    'VRI closure %': v?.closure ?? null,
+    'VRI live/ha': v?.live ?? null,
+    'VRI dead/ha': v?.dead ?? null,
+    'VRI BA m²/ha': v?.basal ?? null,
+    'VRI biomass t/ha': v?.biomass ?? null,
+    'Carbon t C/ha': c.carbon,
+    'Winter screen': c.winter,
+  }
+}
+export function treeRow(t: Tree): Row {
+  const [lon, lat] = albersToLngLat(...t.xy)
+  return {
+    id: t.key,
+    cell: t.cell,
+    'Height m': t.h,
+    'Crown m²': t.area,
+    'Width m': Math.sqrt((4 * t.area) / Math.PI),
+    'DBH cm': t.dbh,
+    'DBH range': t.extrapolated ? 'Outside' : 'Within',
+    'Species proxy': t.species,
+    BEC: t.zone,
+    'Whole m³': t.cut?.wholeStemM3 ?? null,
+    'Gross merch m³': t.cut?.merchantableM3 ?? null,
+    'Paid m³': t.cut?.paid ?? null,
+    'Trim m³': t.cut?.trim ?? null,
+    'Residual m³': t.cut?.residual ?? null,
+    'Non-merch m³': t.cut?.nonMerchantable ?? null,
+    Logs: t.cut?.logs.length ?? null,
+    CAD: t.cut?.cad ?? null,
+    lon,
+    lat,
+  }
+}
+export function productRows(input: { species: string; weight: number; cut: Tree['cut'] }[]) {
+  const rows = new Map<
+    string,
+    {
+      species: string
+      sort: string
+      length: number
+      topBand: number
+      logs: number
+      paid: number
+      trim: number
+      cad: number
+    }
+  >()
+  for (const { species, weight, cut } of input)
+    for (const log of cut?.logs ?? []) {
+      const topBand = 2 * Math.floor(log.smallEndCm / 2)
+      const id = [species, log.sort, log.lengthM, topBand].join('/')
+      const r = rows.get(id) ?? {
+        species,
+        sort: log.sort,
+        length: log.lengthM,
+        topBand,
+        logs: 0,
+        paid: 0,
+        trim: 0,
+        cad: 0,
+      }
+      r.logs += weight
+      r.paid += weight * log.m3
+      r.trim += weight * log.trimM3
+      r.cad += weight * log.cad
+      rows.set(id, r)
+    }
+  return Array.from(rows.values()).sort(
+    (a, b) => a.species.localeCompare(b.species) || b.length - a.length || a.topBand - b.topBand,
+  )
+}
+export const sum = <T>(items: T[], fn: (x: T) => number) => items.reduce((a, x) => a + fn(x), 0)
+export function overview(cs: Cell[]) {
+  const trees = cs.flatMap((c) => c.trees)
+  const ha = sum(cs, (c) => c.ha)
+  return {
+    trees,
+    ha,
+    observed: sum(cs, (c) => c.observed),
+    total: sum(cs, (c) => c.total),
+    flagged: sum(cs, (c) => (c.outside ? c.ha : 0)),
+    cut: trees.filter((t) => t.cut).length,
+    paid: sum(trees, (t) => t.cut?.paid ?? 0),
+    logs: sum(trees, (t) => t.cut?.logs.length ?? 0),
+    cad: sum(trees, (t) => t.cut?.cad ?? 0),
+    net: sum(cs, (c) => c.summary?.values.volume ?? 0),
+    count: sum(cs, (c) => c.summary?.values.stems ?? 0),
+    merchantable: sum(cs, (c) => c.summary?.values.merchantable ?? 0),
+    suppressed: sum(cs, (c) => (c.summary?.values.suppressed ?? 0) * c.ha),
+    carbonHa: sum(cs, (c) => (c.carbon != null ? c.total : 0)),
+    carbon: sum(cs, (c) => (c.carbon ?? 0) * c.total),
+  }
+}
+export function standRows(data: Inventory) {
+  return data.stands.map((g) => {
+    const o = overview(data.cells.filter((c) => c.stand === g.id))
+    return {
+      id: g.id,
+      'Area ha': area(g.shape) / 10000,
+      'Model ha': o.ha,
+      'Outside ha': o.flagged,
+      Crowns: o.trees.length,
+      ...metrics(g.summary),
+      'Candidate logs': o.logs,
+      'Paid m³': o.paid,
+      CAD: o.cut ? o.cad : null,
+    }
+  })
+}
+const csv = (rows: Row[]) => {
+  const headers = Object.keys(rows[0] ?? {})
+  const field = (v: Row[string]) =>
+    typeof v === 'number'
+      ? String(v)
+      : '"' +
+        String(v ?? '')
+          .replace(/^[\s]*[=+@-]/, "'$&")
+          .replace(/"/g, '""') +
+        '"'
+  return [headers.map(field).join(','), ...rows.map((r) => headers.map((h) => field(r[h])).join(','))].join('\r\n')
+}
+export function geo(shape: Shape, properties: Record<string, string | number | boolean | null>) {
+  return {
+    type: 'Feature' as const,
+    geometry: { type: 'MultiPolygon' as const, coordinates: lonLat(shape) },
+    properties,
+  }
+}
+export function collection(features: FeatureCollection['features']): FeatureCollection {
+  return { type: 'FeatureCollection', features }
+}
+export function archive(data: Inventory, route: ReturnType<typeof profile>, path: Shape[0][0]) {
+  const files: Record<string, Uint8Array> = {}
+  const table = (name: string, rows: Row[]) => {
+    files[name + '.csv'] = strToU8(csv(rows))
+  }
+  const json = (name: string, value: unknown) => {
+    files[name] = strToU8(JSON.stringify(value))
+  }
+  const { cells, stands, property, settings, s } = data
+  const o = overview(cells),
+    trees = o.trees,
+    sr = standRows(data)
+  const models = [{ id: 'Property', summary: property }, ...stands, ...cells]
+  table('property', [
+    {
+      ...metrics(property),
+      'Requested ha': o.total,
+      'Observed ha': o.observed,
+      'Model ha': o.ha,
+      'Outside ha': o.flagged,
+      'Carbon t': o.carbonHa ? o.carbon : null,
+      'Carbon ha': o.carbonHa,
+    },
+  ])
+  table('cells', cells.map(cellRow))
+  table('stands', sr)
+  table('crowns', trees.map(treeRow))
+  table(
+    'height-classes',
+    models.flatMap(({ id, summary }) => (summary?.classes ?? []).map((c) => ({ id, ...c }))),
+  )
+  table(
+    'height-cohorts',
+    models.flatMap(({ id, summary }) =>
+      (summary?.cohorts ?? []).flatMap((c) =>
+        Object.entries(c.mix).map(([species, pct]) => ({ id, from: c.lo, to: c.hi, stems: c.count, species, pct })),
+      ),
+    ),
+  )
+  table(
+    'candidate-logs',
+    trees.flatMap((t) => (t.cut?.logs ?? []).map((log) => ({ id: t.key, cell: t.cell, species: t.species, ...log }))),
+  )
+  table('candidate-sorts', productRows(trees.map((t) => ({ ...t, weight: 1 }))))
+  table('reconstructed-sorts', productRows(data.reconstructed))
+  table(
+    'reconstructed-cuts',
+    data.reconstructed.map(({ cut, ...row }) => ({
+      ...row,
+      logs: cut ? cut.logs.length * row.weight : null,
+      paid: cut ? cut.paid * row.weight : null,
+      trim: cut ? cut.trim * row.weight : null,
+      residual: cut ? cut.residual * row.weight : null,
+      cad: cut ? cut.cad * row.weight : null,
+    })),
+  )
+  json('property.geojson', geo(data.shape, {}))
+  json('cells.geojson', collection(cells.map((c) => geo(c.shape, cellRow(c)))))
+  json('stands.geojson', collection(stands.map((g, i) => geo(g.shape, sr[i]))))
+  json(
+    'treetops.geojson',
+    collection(
+      trees.map((t) => ({
+        type: 'Feature',
+        properties: treeRow(t),
+        geometry: { type: 'Point', coordinates: albersToLngLat(...t.xy) },
+      })),
+    ),
+  )
+  json(
+    'crowns.geojson',
+    collection(
+      trees.map((t) => ({
+        type: 'Feature',
+        properties: { id: t.key, cell: t.cell },
+        geometry: { type: 'MultiLineString', coordinates: lonLat([t.outline])[0] },
+      })),
+    ),
+  )
+  if (route.rows.length) {
+    table('profile', route.rows)
+    json('route.geojson', { type: 'LineString', coordinates: path })
+  }
+  json('run.json', {
+    settings,
+    sources: s.sources,
+    estimated: s.estimated,
+    model: 'BC 130 plots / ExtraTrees 160',
+    crs: 'EPSG:3005, vector exports WGS84',
+    credit: [
+      'Contains information licensed under the Open Government Licence – British Columbia.',
+      ...(s.estimated ? [META_CHM_CREDIT] : []),
+    ],
+    notes: [
+      'Research scenario. Counts and volumes apply on model ha only.',
+      'Crown IDs are local to the raster. Species use stand proxies or an override.',
+      'Candidate and reconstructed cuts are alternatives. Top band is the lower 2 cm edge. CAD is gross scenario value.',
+      'Height bins use inclusive lower edges. The last includes 48 m and above. Cohorts start at the tallest height.',
+      'Carbon uses VRI component sums with majority coverage. Cover screen thresholds are assumptions.',
+    ],
+  })
+  return new Blob([new Uint8Array(zipSync(files, { level: 3 }))], { type: 'application/zip' })
+}

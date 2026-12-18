@@ -207,6 +207,17 @@ the updated importer in 173 of 173. Both used Chromium with software WebGL at
 across. A drag at the initial fit can legitimately leave the whole survey outside
 the viewport. Inspect the frame and bounds before treating this as a loading gap.
 
+The [property runner](lidar-property-inventory.md) uses the same output layer.
+Use the same flags with the path `/dev/lidar/inventory/?property=1` and
+`--setup scripts/map-loading/setups/property-inventory.mjs`. The setup runs
+the public Quesnel window. Asset and height reads are scoped to the run.
+Dragging or changing themes must reuse the result without another analysis.
+When adding the runner, the original file viewer retained the layer on
+226/226 frames before and 200/200 afterwards. The new property path retained
+it on 223/223 (21 in, 32 out, 170 drag). The two viewer gestures settled at
+different zooms. Magenta beyond the finite survey edge on a drag is expected.
+Use these software WebGL checks for layer continuity only.
+
 ### UNBC campus
 
 On 18 December 2026, Chrome with Metal at 1400 × 900 crossed from zoom 16.1

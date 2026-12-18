@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
 import { FileButton } from '@/components/ui/file-button'
 import { Button } from '@/components/ui/button'
@@ -15,12 +16,21 @@ import { ComparisonMap } from '../comparisons/ComparisonMap'
 import type { Basemap } from '../basemaps'
 import { themes, colour, standSummary, type HybridData, type HybridCell } from './hybrid'
 
+const PropertyWorkspace = lazy(() => import('./property/PropertyWorkspace'))
 export function useHybridImport(basemap: Basemap) {
+  const [params, setParams] = useSearchParams()
+  function toggle(open: boolean) {
+    const next = new URLSearchParams(params)
+    if (open) next.set('property', '1')
+    else next.delete('property')
+    setParams(next)
+  }
   const [result, read] = useOwnedRun(readHybridAtom)
   const { data, error } = shownRead(result)
   return {
     action: (
       <>
+        <Button onClick={() => toggle(true)}>Property inventory</Button>
         <FileButton
           label="Open PGMaps hybrid inventory JSON"
           accept=".json"
@@ -32,7 +42,20 @@ export function useHybridImport(basemap: Basemap) {
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
       </>
     ),
-    viewer: data ? <HybridInventory data={data} basemap={basemap} close={() => read(Atom.Reset)} /> : null,
+    viewer:
+      params.get('property') === '1' ? (
+        <Suspense
+          fallback={
+            <InlineAlert tone="info" loading>
+              Opening property inventory…
+            </InlineAlert>
+          }
+        >
+          <PropertyWorkspace basemap={basemap} close={() => toggle(false)} />
+        </Suspense>
+      ) : data ? (
+        <HybridInventory data={data} basemap={basemap} close={() => read(Atom.Reset)} />
+      ) : null,
   }
 }
 const fields = [

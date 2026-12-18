@@ -26,6 +26,10 @@ describe('focused LiDAR routes', () => {
     expect(resolveLidarRoute('/', '?view=analysis').tool?.id).toBe('forestry')
     expect(resolveLidarRoute('/dev/lidar', '?view=inspection').canonical).toBe('/dev/lidar/buildings/?panel=roofs')
   })
+  it('preserves the property runner only in the inventory tool', () => {
+    expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1').canonical).toBe('/dev/lidar/inventory/?property=1')
+    expect(resolveLidarRoute('/dev/lidar/trees/', '?property=1').canonical).toBe('/dev/lidar/trees/')
+  })
   it('preserves valid comparison family links during canonical navigation', () => {
     expect(resolveLidarRoute('/dev/lidar/compare/', '?family=neural&inspect=trees').canonical).toBe(
       '/dev/lidar/compare/?family=neural&inspect=trees',

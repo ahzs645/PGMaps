@@ -1,0 +1,210 @@
+import { SurfaceStack } from './SurfaceStack'
+import { useMemo, useState } from 'react'
+import type { Feature } from 'geojson'
+import { MapSketchDraft, type MapSketchController } from '@/components/ui/map-sketch'
+import { albersToLngLat } from '@/lib/geo/bcAlbers'
+import type { Basemap } from '../../basemaps'
+import { ComparisonMap, sameCamera, type ComparisonCamera } from '../../comparisons/ComparisonMap'
+import { bounds, lonLat, type Surface, type Shape, type XY } from './grid'
+import type { Inventory } from './inventory'
+import { collection, geo } from './reports'
+import { panels, themes, pixelsFor } from './themes'
+import type { Terrain } from './terrain'
+
+function image(s: Surface, t: Terrain, mode: string, basin?: Uint8Array) {
+  const canvas = document.createElement('canvas')
+  canvas.width = s.width
+  canvas.height = s.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.putImageData(new ImageData(pixelsFor(s, t, mode, basin), s.width, s.height), 0, 0)
+  const { x, y, width: w, height: h } = s
+  return {
+    url: canvas.toDataURL(),
+    coordinates: [
+      albersToLngLat(x, y),
+      albersToLngLat(x + w, y),
+      albersToLngLat(x + w, y - h),
+      albersToLngLat(x, y - h),
+    ],
+  }
+}
+interface Props {
+  basemap: Basemap
+  shape: Shape
+  data: Inventory | null
+  mode: string
+  group: string
+  terrain: Terrain
+  selected: string
+  pick: (id: string) => void
+  outlines: boolean
+  tilt: boolean
+  fit: number
+  sketch: MapSketchController
+  finish: () => void
+  click?: (p: XY) => void
+  basin?: Uint8Array
+  path: XY[]
+  locator: boolean
+}
+function Pane({
+  basemap,
+  data,
+  mode,
+  group,
+  terrain,
+  selected,
+  pick,
+  outlines,
+  tilt,
+  fit,
+  sketch,
+  finish,
+  click,
+  basin,
+  path,
+  shape,
+  locator,
+  frame,
+  camera,
+  move,
+}: Props & {
+  frame: ReturnType<typeof bounds>
+  camera: ComparisonCamera | null
+  move: (c: ComparisonCamera) => void
+}) {
+  const theme = themes[mode]
+  const raster = theme.raster
+  const layer = useMemo(
+    () => (data && raster ? image(data.s, terrain, raster, basin) : undefined),
+    [data, raster, terrain, basin],
+  )
+  const drawing = sketch.state.mode === 'drawing'
+  const features = useMemo(() => {
+    const list: Feature[] = []
+    if (!data) return collection(list)
+    if (theme.tree)
+      for (const cell of data.cells)
+        for (const tree of cell.trees) {
+          list.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: albersToLngLat(...tree.xy) },
+            properties: { id: tree.key, colour: theme.tree(tree), selected: selected === tree.key },
+          })
+          if (mode === 'crowns' || selected === tree.key)
+            list.push({
+              type: 'Feature',
+              geometry: { type: 'MultiLineString', coordinates: lonLat([tree.outline])[0] },
+              properties: { id: tree.key, colour: selected === tree.key ? '#f43f5e' : '#27372d' },
+            })
+        }
+    else if (theme.cell)
+      for (const c of data.cells)
+        list.push(
+          geo(c.shape, {
+            id: c.id,
+            colour: theme.cell(c),
+            selected:
+              selected === c.id || (!!selected && selected === c.stand) || c.trees.some((t) => t.key === selected),
+          }),
+        )
+    else if (mode === 'stands')
+      for (const g of data.stands) list.push(geo(g.shape, { id: g.id, colour: '#0d9488', selected: selected === g.id }))
+    return collection(list)
+  }, [data, mode, selected, theme])
+  const references = useMemo(() => {
+    const list: Feature[] = [geo(shape, { id: 'Property', colour: '#ed4264' })]
+    if (data && mode === 'vri')
+      for (const v of data.s.stands) list.push(geo(v.polygons, { id: v.id, colour: '#823dab' }))
+    else if (data && (mode === 'stands' || (outlines && theme.cell)))
+      for (const g of data.stands) list.push(geo(g.shape, { id: g.id }))
+    if (path.length)
+      list.push({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: path },
+        properties: { colour: '#e11d48' },
+      })
+    return collection(list)
+  }, [data, mode, outlines, path, shape, theme])
+  const centre = useMemo((): XY => [(frame[0] + frame[2]) / 2, (frame[1] + frame[3]) / 2], [frame])
+  return (
+    <div className="relative min-h-0 min-w-0">
+      <ComparisonMap
+        label={data ? theme.title : 'Property boundary'}
+        centre={centre}
+        bounds={frame}
+        focusKey={String(fit)}
+        view={tilt ? '3d' : 'top'}
+        basemap={data && mode === 'imagery' ? 'satellite' : basemap}
+        camera={camera}
+        onCamera={group === 'single' ? undefined : move}
+        features={features}
+        references={references}
+        image={layer}
+        overlayOpacity={mode === 'stands' ? 0 : 0.78}
+        onMapClick={drawing ? undefined : click}
+        drawing={drawing || locator}
+        onFeaturePick={pick}
+      >
+        {drawing && (
+          <MapSketchDraft
+            shape={sketch.state.shape}
+            points={sketch.state.points}
+            onAdd={sketch.add}
+            onFinish={finish}
+            onRemoveLast={sketch.undo}
+            color="#e11d48"
+          />
+        )}
+      </ComparisonMap>
+      {data && (
+        <span className="pointer-events-none absolute top-2 left-2 max-w-[75%] rounded bg-background/95 px-2 py-1 text-xs font-medium shadow">
+          {theme.title}
+        </span>
+      )}
+    </div>
+  )
+}
+export function PropertyMap(props: Props) {
+  const [camera, setCamera] = useState<ComparisonCamera | null>(null)
+  const frame = useMemo(() => bounds(lonLat(props.shape)), [props.shape])
+  if (props.group === 'exploded' && props.data && props.terrain && props.sketch.state.mode !== 'drawing')
+    return <SurfaceStack s={props.data.s} shape={props.data.shape} t={props.terrain} />
+  const keys =
+    props.data && props.group !== 'single' && props.sketch.state.mode !== 'drawing'
+      ? panels[props.group].maps
+      : [props.mode]
+  return (
+    <div
+      className={
+        'grid min-h-[190px] flex-1 gap-px bg-border ' +
+        (keys.length > 1 ? 'grid-cols-2 ' : 'grid-cols-1 ') +
+        (keys.length > 2 ? 'grid-rows-2' : 'grid-rows-1')
+      }
+    >
+      {keys.map((mode, i) => (
+        <Pane
+          key={i}
+          {...props}
+          mode={mode}
+          frame={frame}
+          camera={camera}
+          move={(next) => setCamera((prev) => (sameCamera(prev, next) ? prev : next))}
+        />
+      ))}
+    </div>
+  )
+}
+export function Legend({ mode }: { mode: string }) {
+  return (
+    <div className="flex flex-wrap gap-2 text-xs">
+      {[...themes[mode].legend, ['Unknown', '#94a3b8']].map(([title, c]) => (
+        <span className="flex items-center gap-1" key={title}>
+          <span className="size-3 rounded-sm" style={{ backgroundColor: c }} />
+          {title}
+        </span>
+      ))}
+    </div>
+  )
+}
