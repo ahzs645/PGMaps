@@ -9,6 +9,10 @@ interface ColoredVertexLayerOptions {
   vertexShader: string
   fragmentShader: string
   primitive: 'triangles' | 'points'
+  /** Fade an opaque mesh in place, keeping its buffers when hidden. */
+  opacity?: () => number
+  /** Translation in Mercator units without rebuilding the vertex buffer. */
+  offsetZ?: () => number
 }
 
 /** Shared GPU lifetime for the LiDAR point and roof renderers; geometry and shaders stay with each tool. */
@@ -19,6 +23,8 @@ export function coloredVertexLayer({
   vertexShader,
   fragmentShader,
   primitive,
+  opacity,
+  offsetZ,
 }: ColoredVertexLayerOptions): CustomLayerInterface {
   let program: WebGLProgram | null = null
   let buffer: WebGLBuffer | null = null
@@ -86,21 +92,35 @@ export function coloredVertexLayer({
     },
     render(context, args) {
       if (!program || !vao) return
+      const alpha = opacity?.() ?? 1
+      if (alpha <= 0) return
       const gl = context as WebGL2RenderingContext
       const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
       if (!projection) return
+      const z = offsetZ?.() ?? 0
       for (let i = 0; i < 16; i++) matrix[i] = projection[i]
       for (let row = 0; row < 4; row++)
-        matrix[12 + row] = projection[row] * origin[0] + projection[4 + row] * origin[1] + projection[12 + row]
+        matrix[12 + row] =
+          projection[row] * origin[0] + projection[4 + row] * origin[1] + projection[8 + row] * z + projection[12 + row]
       gl.useProgram(program)
       gl.uniformMatrix4fv(matrixLocation, false, matrix)
       gl.enable(gl.DEPTH_TEST)
       gl.depthFunc(gl.LEQUAL)
       gl.depthMask(true)
-      gl.disable(gl.BLEND)
       gl.disable(gl.CULL_FACE)
       gl.bindVertexArray(vao)
-      gl.drawArrays(primitive === 'triangles' ? gl.TRIANGLES : gl.POINTS, 0, vertices.length / 6)
+      const mode = primitive === 'triangles' ? gl.TRIANGLES : gl.POINTS
+      if (alpha < 1) {
+        // Blend only the nearest face. Otherwise every wall behind it shows through the roof.
+        gl.colorMask(false, false, false, false)
+        gl.drawArrays(mode, 0, vertices.length / 6)
+        gl.colorMask(true, true, true, true)
+        gl.enable(gl.BLEND)
+        gl.blendColor(0, 0, 0, alpha)
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
+      } else gl.disable(gl.BLEND)
+      gl.drawArrays(mode, 0, vertices.length / 6)
+      if (alpha < 1) gl.blendColor(0, 0, 0, 0)
       gl.bindVertexArray(null)
     },
     onRemove(_map, context) {

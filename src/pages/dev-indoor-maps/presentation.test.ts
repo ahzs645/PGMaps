@@ -108,8 +108,8 @@ describe('the shared names and legend', () => {
     for (const dark of [false, true]) {
       const palette = campusPalette(dark)
       const plain = indoorLegend('campus', { dark, route: false })
-      expect(plain.map((e) => e.id)).toEqual(['building', 'path', 'estimate'])
-      expect(plain.map((e) => e.colour)).toEqual([palette.building, palette.path, palette.estimate])
+      expect(plain.map((e) => e.id)).toEqual(['building', 'path'])
+      expect(plain.map((e) => e.colour)).toEqual([palette.building, palette.path])
       const routed = indoorLegend('campus', { dark, route: true })
       expect(routed.map((e) => e.colour)).toContain(palette.route.current)
     }

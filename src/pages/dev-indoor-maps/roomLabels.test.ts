@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { wrap } from './floorOverlay'
-import { chooseLabels, distanceTo, mapScale, roomLabel, showsFrom, type LabelCandidate } from './roomLabels'
+import {
+  chooseLabels,
+  distanceTo,
+  mapScale,
+  roomLabel,
+  showsFrom,
+  visitorLabels,
+  type LabelCandidate,
+} from './roomLabels'
 
 describe('which rooms are named', () => {
   it('ranks what a visitor looks for over what the building needs', () => {
@@ -57,6 +65,8 @@ describe('which labels are drawn', () => {
   it('gives a crowded spot to the landmark, whatever the order', () => {
     expect(chooseLabels([label('number', '07-1', 0, 0), label('landmark', 'Agora', 20, 5)], 20)).toEqual([1])
     expect(chooseLabels([label('landmark', 'Agora', 0, 0)], 20, [{ x0: -5, y0: -5, x1: 5, y1: 5 }])).toEqual([])
+    // A lift just beside it is no reason to leave it out.
+    expect(chooseLabels([label('landmark', 'Agora', 0, 0)], 20, [{ x0: 33, y0: -14, x1: 61, y1: 14 }])).toEqual([0])
   })
 
   it('says the same name once for a department', () => {
@@ -68,6 +78,23 @@ describe('which labels are drawn', () => {
     const pair = (second: boolean) => [label('room', 'A', 0, 0), label('room', 'B', 50, 0, second)]
     expect(chooseLabels(pair(false), 20)).toEqual([0])
     expect(chooseLabels(pair(true), 20)).toEqual([1])
+  })
+
+  it('gives the visitor the same names and keeps to a walk on show', () => {
+    const rooms = new Map([
+      ['07-240', 'Bookstore'],
+      ['07-150', 'Corridor'],
+    ])
+    const rules = visitorLabels((_: string, number) => rooms.get(number))
+    expect(rules.name('1', '07-240')).toMatchObject({ rank: 'landmark', text: 'Bookstore' })
+    expect(rules.name('1', '07-150')).toBeUndefined()
+    const labels = [
+      { ...label('room', 'Far', 0, 0), fromRoute: 30 },
+      { ...label('landmark', 'Agora', 300, 0), fromRoute: 30 },
+      { ...label('room', 'Near', 600, 0), fromRoute: 4 },
+      label('room', 'No walk', 900, 0),
+    ]
+    expect(rules.choose(labels, 20, [])).toEqual([1, 2, 3])
   })
 
   it('measures how far a room is from a route', () => {

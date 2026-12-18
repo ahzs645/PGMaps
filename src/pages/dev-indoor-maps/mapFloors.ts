@@ -6,8 +6,11 @@
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { pixel } from './alignment'
-import { floorName, type Campus, type Floor } from './campus'
+import { floorName, type Campus, type Floor, type Outline } from './campus'
+import ground from './campus-ground.json'
+import entrances from './entrances.json'
 import { levels, type Facility, type FacilityLevel } from './facilityRoutes'
+import { lngLat, mercator } from './mercator'
 import placement from './floor-placement.json'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
@@ -38,13 +41,6 @@ export function storeysOf(venue: Venue, floors: readonly Floor[]): Storey[] {
 }
 
 const CIRCUMFERENCE = 40075016.68557849
-/** Longitude and latitude to the 0–1 square MapLibre draws in. */
-export function mercator([lng, lat]: XY): XY {
-  return [(lng + 180) / 360, 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)]
-}
-function lngLat([x, y]: XY): XY {
-  return [x * 360 - 180, (Math.atan(Math.sinh((0.5 - y) * 2 * Math.PI)) * 180) / Math.PI]
-}
 
 /** Places a venue's own metres (x right, y up, z down the plan) on the map. */
 export interface Frame {
@@ -54,6 +50,8 @@ export interface Frame {
   metre: number
   /** From the venue's metres; `height` is above the datum. */
   put: (x: number, z: number, height: number) => [number, number, number]
+  /** Same projection directly into a mesh buffer, without temporary arrays per vertex. */
+  write: (out: Float32Array, offset: number, x: number, z: number, height: number) => void
   /** From longitude and latitude, for what is already on the map. */
   locate: (at: XY, height: number) => [number, number, number]
   at: (x: number, z: number) => XY
@@ -83,20 +81,29 @@ export function venueFrame(venue: Venue, fit: FittedTransformation): Frame {
     zero = anchor as XY
   }
   const metre = 1 / (CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180))
-  const plane = (x: number, z: number): XY => [
-    (x - zero[0]) * right[0] + (z - zero[1]) * down[0],
-    (x - zero[0]) * right[1] + (z - zero[1]) * down[1],
-  ]
+  const write = (out: Float32Array | number[], offset: number, x: number, z: number, height: number) => {
+    const dx = x - zero[0]
+    const dz = z - zero[1]
+    out[offset] = dx * right[0] + dz * down[0]
+    out[offset + 1] = dx * right[1] + dz * down[1]
+    out[offset + 2] = height * metre
+  }
+  const put = (x: number, z: number, height: number) => {
+    const point: [number, number, number] = [0, 0, 0]
+    write(point, 0, x, z, height)
+    return point
+  }
   return {
     origin,
     metre,
-    put: (x, z, height) => [...plane(x, z), height * metre],
+    put,
+    write,
     locate(at, height) {
       const [x, y] = mercator(at)
       return [x - origin[0], y - origin[1], height * metre]
     },
     at(x, z) {
-      const [a, b] = plane(x, z)
+      const [a, b] = put(x, z, 0)
       return lngLat([a + origin[0], b + origin[1]])
     },
   }
@@ -144,6 +151,60 @@ function tint(colours: Uint8Array, dark: boolean) {
   return out
 }
 
+// Local ground samples at the proposed doors estimate the drawing's zero. Leave a skirt below the
+// basement until the map's terrain is available, including on the low side of Building 10.
+const SKIRT = 2
+const fallbackGround = { base: ground.floor1, foot: storeyElevation('B') - SKIRT }
+
+/** Without terrain the map and its camera are at sea level. Bring each building and its
+ * floor labels down together until the DEM arrives. Never move a model with the camera on hills. */
+export function terrainOffset(venue: Venue, centreElevation: number) {
+  if (centreElevation !== 0) return 0
+  return venue === 'main' ? -ground.floor1 : -storeyElevation(venue === '14' ? '14-2' : '11-1')
+}
+
+/** Keep the shell rigid. The three doors with an indoor edge tie the same model zero to
+ * different parts of the slope. The Agora area stop is a storey off and has no door edge. */
+export function shellGround(drawing: Outline, frame: Frame, elevation: (point: XY) => number | null) {
+  const zeros: number[] = []
+  for (const door of entrances.candidates) {
+    if (door.indoorDoor === null) continue
+    const value = elevation(frame.at(door.x, door.z))
+    // MapLibre returns zero for missing DEM tiles. This campus is well above sea level.
+    if (!value || !Number.isFinite(value)) return
+    zeros.push(value - door.height)
+  }
+  zeros.sort((a, b) => a - b)
+  const base = zeros[Math.floor(zeros.length / 2)]
+  // Extend the wall band below the lowest grade. The terrain depth buffer then cuts it
+  // at the actual ground at every pixel, even between vertices on a long straight wall.
+  let lowest = base
+  const { positions } = drawing
+  for (let i = 0; i < positions.length; i += 3) {
+    if (positions[i + 1] !== 0) continue
+    const value = elevation(frame.at(positions[i], positions[i + 2]))
+    if (!value || !Number.isFinite(value)) return
+    lowest = Math.min(lowest, value)
+  }
+  return { base, foot: lowest - SKIRT }
+}
+
+/** Only the exterior uses the illustrative storey heights. Occupied floors keep their own datums. */
+export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { base, foot } = fallbackGround) {
+  const { positions, indices } = drawing
+  const colours = tint(drawing.colors, dark)
+  const out = new Float32Array(indices.length * 6)
+  let at = 0
+  for (const index of indices) {
+    const i = index * 3
+    const height = positions[i + 1]
+    frame.write(out, at, positions[i], positions[i + 2], height === 0 ? foot : base + height)
+    for (let c = 0; c < 3; c++) out[at + 3 + c] = colours[i + c] / 255
+    at += 6
+  }
+  return out
+}
+
 export function mainFloorScene(
   floor: Floor,
   drawing: IndoorDrawing,
@@ -154,7 +215,7 @@ export function mainFloorScene(
   const base = storeyElevation(floor)
   const positions = new Float32Array(drawing.positions.length)
   for (let i = 0; i < positions.length; i += 3)
-    positions.set(frame.put(drawing.positions[i], drawing.positions[i + 2], base + drawing.positions[i + 1]), i)
+    frame.write(positions, i, drawing.positions[i], drawing.positions[i + 2], base + drawing.positions[i + 1])
   return {
     storey: floor,
     frame,

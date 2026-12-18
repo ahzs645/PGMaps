@@ -1,7 +1,7 @@
 import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { useRef, useState } from 'react'
 import { Alert, Share } from 'react-native'
-import { levels, facilityName, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { facilityName, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import { withBase } from '../maps/source'
 import { BareRow } from '../components/native/BareRow'
@@ -9,20 +9,9 @@ import { FilterSearch } from '../components/native/FilterSearch'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
-import {
-  destinationId,
-  instructionLink,
-  isMainFloor,
-  levelOf,
-  type Destination,
-  type Level,
-  type Profile,
-} from './model'
+import { destinationId, instructionLink, levelOf, levelTitle, type Destination, type Profile } from './model'
 import type { CampusController } from './useCampus'
 
-export function levelTitle(level: Level) {
-  return isMainFloor(level) ? floorName(level) : levels[level]
-}
 export function detail(place: Destination) {
   const level = levelOf(place)
   if (!level) return 'Campus path'
@@ -258,10 +247,7 @@ export function CampusSheet({
               {(data?.count ?? 0).toLocaleString() +
                 ' indoor destinations. Select a building number or a walking path on the campus map. Pinch to zoom in on rooms.'}
             </Text>
-            <Text>
-              Orange dashes are estimated connections. Outdoor grades, entrances and door access need confirmation.
-              Follow posted restrictions.
-            </Text>
+            <Text>Outdoor grades, door access and step-free passage are not surveyed. Follow posted restrictions.</Text>
             <Text>{'Northern Sport Centre · ' + accessNote('14')}</Text>
             <Text>{'Enhanced Forestry Laboratory · ' + accessNote('11')}</Text>
           </FieldGroup.Section>

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { DOMProps } from 'expo/dom'
-import type { Visitor } from '@/pages/dev-indoor-maps/campus'
+import type { Floor, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { indoors, searchCampus, type Journey } from '@/pages/dev-indoor-maps/campusJourney'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
+import { visitorLabels } from '@/pages/dev-indoor-maps/roomLabels'
 import { campusData, itinerary, loadCampus, located, solve } from './campus'
 import { type SceneEvent, type Command } from './model'
 import { openVisitor } from './visitor'
@@ -23,12 +24,22 @@ type Props = {
 function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (event: SceneEvent) => void) {
   let route: Journey | undefined
   let request: AbortController | undefined
+  let level: Floor = '1'
+  let plan = false
+  let guiding = false
+  /** A followed step brings its own angle; the drawing's returns with the end of it. */
+  function follow(next: boolean) {
+    if (guiding === next) return
+    guiding = next
+    if (!next) view.setPlan(plan)
+  }
   const view: Visitor = campus.mount(
     host,
     (status) => send({ type: 'status', status }),
     (place) => send({ type: 'pick', place: located(place) }),
-    (level) => send({ type: 'floor', level }),
+    (next) => send({ type: 'floor', level: (level = next) }),
     (drawing) => send({ type: 'ready', data: campusData(campus, drawing) }),
+    visitorLabels((floor, number) => campus.directory.pick(number, floor)?.description),
   )
   // The visitor marks its host `data-layer="interior"` once rooms are drawn rather than the outline.
   let rooms = false
@@ -43,6 +54,7 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
     request = undefined
     route = undefined
     view.clearRoute()
+    follow(false)
   }
   return {
     dispose() {
@@ -52,7 +64,8 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
       host.replaceChildren()
     },
     mode(value: boolean) {
-      view.setPlan(value)
+      plan = value
+      if (!guiding) view.setPlan(value)
     },
     search(query: string) {
       send({
@@ -81,7 +94,8 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
           break
         }
         case 'show':
-          route?.show(action.index)
+          route?.show(action.index, action.guide)
+          follow(!!action.guide)
           break
         case 'clear':
           clear()
@@ -94,6 +108,8 @@ function mount(host: HTMLElement, campus: ReturnType<typeof loadCampus>, send: (
           break
         case 'floor':
           clear()
+          // The floor already open may still be under the roofs, when only a closer view shows it.
+          if (action.level === level && !rooms) view.zoom(2)
           view.setFloor(action.level)
           break
         case 'building':

@@ -41,8 +41,7 @@ export function EntrancePanel({
       >
         {!mobile && (
           <p className="text-xs leading-5 text-muted-foreground">
-            Select a gap to compare the indoor stop and trail. The dashed line is an estimate. All four crossings need
-            field checks.
+            Select an entrance to compare the indoor stop and trail. All four are accepted as placed.
           </p>
         )}
         <div className={mobile ? 'grid grid-cols-2 gap-1' : 'space-y-1'}>
@@ -96,7 +95,7 @@ export function EntrancePanel({
             Floor {e.floor}. Look for stairs here, or a door on another floor.
           </InlineAlert>
         )}
-        <InlineAlert tone="warning" title={e.gap > maxEntranceGap ? 'Too far for preview' : 'Unverified entrance'}>
+        <InlineAlert tone="warning" title={e.gap > maxEntranceGap ? 'Too far to use' : 'Not surveyed'}>
           The trail point is {e.location}. {e.review} Door elevation, public access and step-free passage are unknown.
         </InlineAlert>
         <Button size="sm" variant="outline" onClick={inside}>

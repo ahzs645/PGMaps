@@ -3,12 +3,20 @@ import { coloredVertexLayer } from './coloredVertexLayer'
 import { localFrame, type Position } from './sceneCamera'
 
 export type RGB = [number, number, number]
-export function sceneLayer(id: string, centre: Position, values: Float32Array, pointSize = 0) {
-  const { origin } = localFrame(centre)
+export function sceneLayer(
+  id: string,
+  centre: Position,
+  values: Float32Array,
+  pointSize = 0,
+  { opacity, offsetMetres }: { opacity?: () => number; offsetMetres?: () => number } = {},
+) {
+  const { origin, unit } = localFrame(centre)
   return coloredVertexLayer({
     id,
     origin: [origin.x, origin.y, 0],
     vertices: values,
+    opacity,
+    offsetZ: offsetMetres && (() => offsetMetres() * unit),
     primitive: pointSize ? 'points' : 'triangles',
     vertexShader: `#version 300 es
       in vec3 position; in vec3 color; uniform mat4 matrix; out vec3 tint;

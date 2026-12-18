@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type RefObject 
 import { Text, useWindowDimensions, View } from 'react-native'
 import { GeoJSONSource, Layer, Marker, type CameraRef } from '@maplibre/maplibre-react-native'
 import { onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
+import { stepCamera } from '@/pages/dev-indoor-maps/stepCamera'
 import { campusPalette } from '@/pages/dev-indoor-maps/presentation'
 import type { CampusData, Trip, XY } from './model'
 
@@ -12,6 +13,8 @@ export type CampusOverlay = {
   visible: boolean
   footer: number
   padding: { top: number; bottom: number; left: number; right: number }
+  /** What a followed step's cards cover, while one is followed. */
+  cards?: { top: number; bottom: number }
   enter(id: string): void
   path(edge: string, point: XY): void
   trip?: Trip
@@ -35,7 +38,8 @@ export const CampusLayers = memo(function CampusLayers({
   reduced: boolean
   dark: boolean
 }) {
-  const { data, enter, path, trip, index, target, reset, padding, visible } = overlay
+  const { data, enter, path, trip, index, target, reset, padding, cards, visible } = overlay
+  const { width, height } = useWindowDimensions()
   const palette = campusPalette(dark)
   const { badge } = palette
   const overview = trip?.overview
@@ -52,22 +56,41 @@ export const CampusLayers = memo(function CampusLayers({
         })
     }
     overview?.walks.forEach((points) => line(points, 'outdoors'))
+    overview?.approaches.forEach((points) => line(points, 'outdoors'))
     overview?.indoor.forEach((points) => line(points, 'indoors'))
     if (!overview && extent) line(extent, 'indoors')
-    overview?.links.forEach((points) => line(points, 'gap'))
     if (section) line(section, 'current')
     return lines
   }, [overview, section, extent])
-  const previous = useRef<{ points?: XY[]; target?: XY; reset: number; left: number } | undefined>(undefined)
+  const top = cards?.top
+  const bottom = cards?.bottom
+  const previous = useRef<
+    { points?: XY[]; target?: XY; reset: number; left: number; top?: number; bottom?: number } | undefined
+  >(undefined)
   useEffect(() => {
     if (!visible) return
     const points = section ?? extent
     // Keep the user's pan/zoom on a return from Plan or 3D. Reframe for
     // another place, route section, orientation or an explicit Fit.
     const last = previous.current
-    if (last && last.points === points && last.target === target && last.reset === reset && last.left === padding.left)
+    if (
+      last &&
+      last.points === points &&
+      last.target === target &&
+      last.reset === reset &&
+      last.left === padding.left &&
+      last.top === top &&
+      last.bottom === bottom
+    )
       return
-    previous.current = { points, target, reset, left: padding.left }
+    previous.current = { points, target, reset, left: padding.left, top, bottom }
+    if (section && top !== undefined && bottom !== undefined) {
+      // The way ahead is up the screen, as on the floors.
+      const view = { width, height, top, bottom, side: padding.right + 20 }
+      const { center, ...look } = stepCamera(section, view, { min: 15.5, max: 19.5 })
+      camera.current?.easeTo({ center, ...look, pitch: 0, duration: reduced ? 0 : 600 })
+      return
+    }
     const options = { pitch: 0, bearing: 0, padding, duration: reduced ? 0 : 380 }
     if (!points?.length) {
       if (target) camera.current?.easeTo({ center: target, zoom: 17.8, ...options })
@@ -80,7 +103,7 @@ export const CampusLayers = memo(function CampusLayers({
       [Math.min(...xs) - 0.00022, Math.min(...ys) - 0.00012, Math.max(...xs) + 0.00022, Math.max(...ys) + 0.00012],
       options,
     )
-  }, [camera, visible, padding, section, extent, target, reduced, reset])
+  }, [camera, visible, padding, section, extent, target, reduced, reset, top, bottom, width, height])
   if (!data) return null
   return (
     <>
@@ -115,18 +138,11 @@ export const CampusLayers = memo(function CampusLayers({
           filter={['==', ['get', 'kind'], 'walk']}
           paint={{ 'line-color': palette.path, 'line-width': 2.5 }}
         />
-        <Layer
-          id="campus-assumptions"
-          type="line"
-          filter={['==', ['get', 'kind'], 'estimate']}
-          paint={{ 'line-color': palette.estimate, 'line-width': 2, 'line-dasharray': [2, 2] }}
-        />
       </GeoJSONSource>
       <GeoJSONSource id="campus-journey" data={linework} tolerance={0}>
         <Layer
           id="campus-route"
           type="line"
-          filter={['!=', ['get', 'kind'], 'gap']}
           paint={{
             'line-color': [
               'match',
@@ -139,12 +155,6 @@ export const CampusLayers = memo(function CampusLayers({
             ],
             'line-width': ['case', ['==', ['get', 'kind'], 'current'], 7, 4],
           }}
-        />
-        <Layer
-          id="campus-gaps"
-          type="line"
-          filter={['==', ['get', 'kind'], 'gap']}
-          paint={{ 'line-color': palette.route.gap, 'line-width': 5, 'line-dasharray': [1, 1] }}
         />
       </GeoJSONSource>
       {!trip ? <BuildingNumbers buildings={data.buildings} view={view} enter={enter} badge={badge} /> : null}

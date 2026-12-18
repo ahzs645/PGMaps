@@ -19,6 +19,12 @@ const tints = {
   stairsLink: '#2f6b55',
 }
 
+/** The screen a followed step's cards cover, in CSS pixels. */
+export interface StepCards {
+  top: number
+  bottom: number
+}
+
 /** A named room's floor colour, by the room-use words the campus drawing reads. */
 function fill(name: string) {
   if (/stair/i.test(name)) return colours.stairs
@@ -192,7 +198,27 @@ export function interiorScene(
   function zoom(factor: number) {
     view.focus(controls.target.clone(), camera.zoom * factor)
   }
-  function focus(index: number, sketch: boolean, connection = '') {
+  /** Turned so the way ahead is up the screen, between the host's cards (GeoToolkit's followed step). */
+  function follow(target: THREE.Vector3, size: number, { top, bottom }: StepCards) {
+    const way = floor.traces[0]?.points
+    const [from, to] = [way?.[0], way?.at(-1)]
+    const azimuth = trace.visible && from && to ? Math.atan2(from[0] - to[0], from[1] - to[1]) : 0
+    const orbit = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
+    const tall = Math.max(120, host.clientHeight - top - bottom)
+    const scale = Math.max(fit, Math.min(host.clientWidth * 0.8, tall * 0.7) / Math.max(13, size))
+    const up = new THREE.Vector3(-Math.sin(azimuth), 0, -Math.cos(azimuth))
+    target.y = 0
+    target.addScaledVector(up, (top - bottom) / 2 / (scale * Math.cos(orbit.phi)))
+    view.focus(target, scale)
+    camera.position
+      .copy(controls.target)
+      .add(new THREE.Vector3().setFromSphericalCoords(orbit.radius, orbit.phi, azimuth))
+    controls.update()
+    schedule()
+  }
+  let cards: StepCards | undefined
+  function focus(index: number, sketch: boolean, connection = '', guide?: StepCards) {
+    cards = guide
     stopId = connection
     const stop = floor.connections?.find((c) => c.id === connection)
     markers.forEach((m, i) => {
@@ -227,11 +253,13 @@ export function interiorScene(
           centre[axis] + size[axis] / 2 - inset,
         )
       }
-      view.focus(target, Math.max(fit, Math.min(width, height) / 14))
+      if (guide) follow(target, 14, guide)
+      else view.focus(target, Math.max(fit, Math.min(width, height) / 14))
     } else if (sketch) {
       const box = new THREE.Box3().setFromObject(trace)
       const size = box.getSize(new THREE.Vector3()).length()
-      view.focus(box.getCenter(new THREE.Vector3()), Math.min(width, height) / Math.max(10, size * 1.16))
+      if (guide) follow(box.getCenter(new THREE.Vector3()), size, guide)
+      else view.focus(box.getCenter(new THREE.Vector3()), Math.min(width, height) / Math.max(10, size * 1.16))
     } else if (index >= 0) {
       const [x, z] = floor.rooms[index].at
       view.focus(new THREE.Vector3(x, 0, z), Math.max(fit, Math.min(width, height) / 13))
@@ -248,7 +276,7 @@ export function interiorScene(
       view.focus(centre.applyMatrix4(camera.matrixWorld), fit)
     }
   }
-  const observer = new ResizeObserver(() => focus(selected, trace.visible, stopId))
+  const observer = new ResizeObserver(() => focus(selected, trace.visible, stopId, cards))
   observer.observe(host)
   return {
     focus,

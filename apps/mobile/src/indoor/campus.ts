@@ -10,6 +10,7 @@ import {
 } from '@/pages/dev-indoor-maps/campusJourney'
 import { destinations, facilityPlace, labDoor } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { sportStop } from '@/pages/dev-indoor-maps/sportCentre'
+import { tripGuide } from '@/pages/dev-indoor-maps/tripGuide'
 import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
 import { routeParams } from '@/pages/dev-indoor-maps/routeLink'
 import trails from '@/pages/dev-indoor-maps/trails.json?raw'
@@ -64,7 +65,7 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
         })),
         ...network.walks.edges.map((edge) => ({
           type: 'Feature',
-          properties: { edge: edge.id, kind: edge.assumptionId ? 'estimate' : 'walk' },
+          properties: { edge: edge.id, kind: 'walk' },
           geometry: { type: 'LineString', coordinates: [network.point(edge.from), network.point(edge.to)] },
         })),
       ],
@@ -93,6 +94,7 @@ export function itinerary(route: Journey & Partial<Pick<VisitorTrip, 'line'>>, i
     warnings: route.warnings,
     distance: distanceText(route.metres),
     steps: route.steps.map((step) => ({ message: step.message, level: stepLevel(step), facility: step.facility })),
+    guide: tripGuide(route.steps),
     overview: route.overview,
     extent,
     link: '?' + routeParams('', { ...input, via: input.outside, excluded: new Set() }).toString(),

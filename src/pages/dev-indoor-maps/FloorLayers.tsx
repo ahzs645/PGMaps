@@ -34,6 +34,18 @@ export type Storeys = Record<Venue, Storey>
 /** Tells a path under a floor whether the click was meant for a name drawn over it. */
 export interface FloorPicker {
   names: (at: [lng: number, lat: number]) => boolean
+  /** Each exterior waits for its own floor, including when another venue failed to load. */
+  cover: (venue: Venue) => number
+}
+
+interface DrawnFloor {
+  scene: FloorScene
+  layer: FloorLayer
+  previous?: FloorLayer
+}
+
+function coverage(floor?: DrawnFloor) {
+  return floor ? Math.max(floor.layer.opacity(), floor.previous?.opacity() ?? 0) : 0
 }
 
 /**
@@ -92,10 +104,10 @@ export function FloorLayers({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
     [lab?.level, lab?.floor, lab?.frame, dark],
   )
-  const drawn = useRef(new Map<Venue, { scene: FloorScene; layer: FloorLayer }>())
+  const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
   const [fades] = useState(labelFades)
-  const [ready, setReady] = useState(false)
+  const ready = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
   useVenueLayer('main', shown, mainScene, steps, drawn)
@@ -103,31 +115,47 @@ export function FloorLayers({
   useVenueLayer('11', shown, labScene, false, drawn)
 
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
-    const states = [...drawn.current.values()].map(({ scene, layer }) => ({
+    const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
+    const main = drawn.current.get('main')
+    const covered = shown && coverage(main) === 1
+    if (covered !== ready.current) {
+      ready.current = covered
+      onCover(covered)
+    }
+    if (!visible.length) {
+      if (context.canvas.style.opacity !== '0') {
+        context.canvas.style.opacity = '0'
+        hits.current = []
+        fades.alpha.clear()
+      }
+      return
+    }
+    const scale = mapScale(map!.getZoom(), map!.getCenter().lat)
+    const states = visible.map(({ scene, layer }) => ({
       scene,
       layer,
-      scale: mapScale(map!.getZoom(), map!.getCenter().lat),
+      scale,
       dark,
       route,
       selected,
     }))
     const { hits: found, fading } = drawOverlay(context, width, height, states, fades)
-    hits.current = found
+    hits.current = shown ? found : []
     if (fading) map!.triggerRepaint()
-    const main = drawn.current.get('main')
-    // Names come in with the first floor, then stay while one floor changes to another.
-    context.canvas.style.opacity = String(ready || !main ? 1 : main.layer.opacity())
-    // Once covered they stay covered: the next floor opens over the last one.
-    const covered = shown && (ready || !!main?.layer.settled())
-    if (covered !== ready) {
-      setReady(covered)
-      onCover(covered)
-    }
+    const opacity = String(Math.max(...visible.map(coverage)))
+    if (context.canvas.style.opacity !== opacity) context.canvas.style.opacity = opacity
   })
-  useImperativeHandle(ref, () => ({ names: (at) => !!map && !!pointed(hits.current, map.project(at)) }), [map])
+  useImperativeHandle(
+    ref,
+    () => ({
+      names: (at) => !!map && !!pointed(hits.current, map.project(at)),
+      cover: (venue) => coverage(drawn.current.get(venue)),
+    }),
+    [map],
+  )
   const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
   const leave = useEffectEvent(() => {
-    if (ready) onCover(false)
+    if (ready.current) onCover(false)
   })
   useEffect(() => () => leave(), [])
 
@@ -210,40 +238,44 @@ function useVenueLayer(
   shown: boolean,
   scene: FloorScene | undefined,
   steps: boolean,
-  held: RefObject<Map<Venue, { scene: FloorScene; layer: FloorLayer }>>,
+  held: RefObject<Map<Venue, DrawnFloor>>,
 ) {
   const { map, isLoaded } = useMap()
   const count = useRef(0)
   useEffect(() => {
-    if (!map || !isLoaded || !shown || !scene) return
+    if (!map || !isLoaded || !scene) return
     const drawn = held.current
-    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene, true)
-    const before = drawn.get(venue)
+    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene)
+    const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
-    drawn.set(venue, { scene, layer })
-    if (!before) return
-    // The floor being left goes once the new one covers it.
-    const clear = () => {
-      if (!layer.settled()) return
+    drawn.set(venue, current)
+    if (!current.previous) return
+    // Only a change of drawing retires a layer. Zooming back out keeps the buffers ready.
+    const retire = () => {
       map.off('render', clear)
-      if (map.getLayer(before.layer.id)) map.removeLayer(before.layer.id)
+      const id = current.previous?.id
+      current.previous = undefined
+      if (id && map.getLayer(id)) map.removeLayer(id)
+    }
+    const clear = () => {
+      if (layer.settled()) retire()
     }
     map.on('render', clear)
-    return () => {
-      map.off('render', clear)
-      if (map.getLayer(before.layer.id)) map.removeLayer(before.layer.id)
-    }
-  }, [map, isLoaded, shown, scene, venue, held])
+    return retire
+  }, [map, isLoaded, scene, venue, held])
   useEffect(() => {
-    held.current.get(venue)?.layer.setSteps(steps)
-  }, [steps, shown, scene, venue, held])
+    const floor = held.current.get(venue)
+    floor?.layer.setShown(shown)
+    if (!shown) floor?.previous?.setShown(false)
+    floor?.layer.setSteps(steps)
+  }, [map, isLoaded, steps, shown, scene, venue, held])
   useEffect(() => {
-    if (!map || !shown) return
+    if (!map || !isLoaded) return
     const drawn = held.current
     return () => {
       const last = drawn.get(venue)
       drawn.delete(venue)
       if (last && map.getLayer(last.layer.id)) map.removeLayer(last.layer.id)
     }
-  }, [map, shown, venue, held])
+  }, [map, isLoaded, venue, held])
 }

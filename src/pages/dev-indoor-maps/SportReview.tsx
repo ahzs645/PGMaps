@@ -67,14 +67,13 @@ export function SportPanel({
         </p>
       </SidebarSection>
       <SidebarSection title="L02 to the main level" icon={DoorOpen} className="space-y-3">
-        <div className="text-sm font-medium">14-200 · Estimated approach · {distanceText(sportGap)}</div>
+        <div className="text-sm font-medium">14-200 · Entrance · {distanceText(sportGap)}</div>
         <p className="text-xs leading-5 text-muted-foreground">
           The trace ends under the canopy. Modelled ground there is about {terrain.ground.n0009.toFixed(1)} m CGVD2013
           and may be interpolated.
         </p>
-        <InlineAlert title="Confirm the entrance" tone="warning">
-          The brochure lists an accessible facility. Check the door location, grade, sill and public access on site. For
-          a destination inside, choose Explore interior. Check in at reception.
+        <InlineAlert title="Check in at reception">
+          The brochure lists an accessible facility. For a destination inside, choose Explore interior.
         </InlineAlert>
         <ToggleRow label="Exclude 14-200 from routes" active={excluded} onClick={toggle} />
       </SidebarSection>
@@ -88,9 +87,7 @@ export function SportPanel({
         <p>
           <strong>Upper</strong> · Three-lane 280 m track overlooking the courts and field house
         </p>
-        <p className="text-xs text-muted-foreground">
-          Northern Sport Centre facilities brochure, July 2024, pp. 1–2. Indoor paths are estimates.
-        </p>
+        <p className="text-xs text-muted-foreground">Northern Sport Centre facilities brochure, July 2024, pp. 1–2.</p>
       </SidebarSection>
     </>
   )

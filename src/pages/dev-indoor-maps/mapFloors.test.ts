@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { city, fitCampus, original, pixel } from './alignment'
+import campusGround from './campus-ground.json'
+import entrances from './entrances.json'
 import placement from './floor-placement.json'
-import { storeyElevation, storeyName, storeysOf, venueFrame } from './mapFloors'
+import {
+  shellGround,
+  shellVertices,
+  storeyElevation,
+  storeyName,
+  storeysOf,
+  terrainOffset,
+  venueFrame,
+} from './mapFloors'
 import { sportStop } from './sportCentre'
 import { turnsAlong, readShape, type WorkerPath } from './tripShape'
 
@@ -10,6 +20,71 @@ const metres = ([a, b]: number[], [c, d]: number[]) =>
 const fit = fitCampus(original)
 
 describe('floors on the map', () => {
+  it('puts the indexed visitor shell over the same floor coordinates, preserving terraces and colours', () => {
+    const frame = venueFrame('main', fit)
+    const drawing = {
+      positions: new Float32Array([40, 0, -20, 40, 7, -20, 41, 10.5, -20]),
+      indices: new Uint32Array([2, 0, 1]),
+      colors: new Uint8Array([12, 34, 56, 78, 90, 111, 120, 150, 180]),
+      labels: [],
+    }
+    const ground = { base: 761.1, foot: 755 }
+    const light = shellVertices(drawing, frame, false, ground)
+    const dark = shellVertices(drawing, frame, true, ground)
+    expect(light).toHaveLength(18)
+    for (const [i, x, height] of [
+      [0, 41, ground.base + 10.5],
+      [6, 40, ground.foot],
+      [12, 40, ground.base + 7],
+    ]) {
+      const placed = new Float32Array(frame.put(x, -20, height))
+      expect(light.slice(i, i + 3)).toEqual(placed)
+      expect(dark.slice(i, i + 3)).toEqual(placed)
+    }
+    expect([...light.slice(3, 6)].map((c) => Math.round(c * 255))).toEqual([120, 150, 180])
+    expect(dark.slice(3, 6)).not.toEqual(light.slice(3, 6))
+    expect(drawing.colors[0]).toBe(12)
+  })
+
+  it('anchors the shell to the DEM at fitted doors and extends walls below the low side of the slope', () => {
+    const frame = venueFrame('main', fit)
+    const drawing = {
+      positions: new Float32Array([40, 0, -20, 40, 7, -20, -30, 0, 90, -30, 7, 90]),
+      indices: new Uint32Array([0, 1, 2, 1, 2, 3]),
+      colors: new Uint8Array(12),
+      labels: [],
+    }
+    const at = (x: number, z: number) => frame.at(x, z).join()
+    const heights = new Map([
+      [at(40, -20), 757],
+      [at(-30, 90), 766],
+    ])
+    const doors = entrances.candidates.filter((d) => d.indoorDoor !== null)
+    doors.forEach((d, i) => heights.set(at(d.x, d.z), [761, 762, 770][i] + d.height))
+    const read = () => shellGround(drawing, frame, (point) => heights.get(point.join()) ?? null)
+    const ground = read()
+    expect(ground).toEqual({ base: 762, foot: 755 })
+    const mesh = shellVertices(drawing, frame, false, ground)
+    expect(mesh[8] / frame.metre).toBeCloseTo(769)
+    expect(mesh[8]).toBe(mesh[32])
+    heights.delete(at(40, -20))
+    expect(read()).toBeUndefined()
+    heights.set(at(40, -20), 0)
+    expect(read()).toBeUndefined()
+    heights.set(at(doors[0].x, doors[0].z), 0)
+    expect(read()).toBeUndefined()
+    const fallback = shellVertices(drawing, frame, false)
+    expect(fallback[8] / frame.metre).toBeCloseTo(campusGround.floor1 + 7)
+    expect(fallback[2] / frame.metre).toBeLessThan(757)
+  })
+
+  it('keeps exteriors and floors together on a flat map until elevation tiles arrive', () => {
+    expect(terrainOffset('main', 0)).toBe(-campusGround.floor1)
+    expect(terrainOffset('11', 0)).toBe(-storeyElevation('11-1'))
+    expect(terrainOffset('14', 0)).toBe(-storeyElevation('14-2'))
+    for (const centre of [757, 761, 770]) expect(terrainOffset('main', centre)).toBe(0)
+  })
+
   it('puts the main building where the City alignment does, to the centimetre', () => {
     const frame = venueFrame('main', fit)
     for (const [x, z] of [

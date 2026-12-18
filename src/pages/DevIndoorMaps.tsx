@@ -20,8 +20,6 @@ import {
   Bus,
   Car,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Coffee,
   DoorOpen,
   Footprints,
@@ -76,6 +74,9 @@ import type { Aim, Seen } from './dev-indoor-maps/CityMap'
 import type { Storeys } from './dev-indoor-maps/FloorLayers'
 import type { FloorHit } from './dev-indoor-maps/floorOverlay'
 import { storeyBadge, storeyName, storeysOf, venueNames, venueOf, type Storey } from './dev-indoor-maps/mapFloors'
+import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
+import { TripCards } from './dev-indoor-maps/TripCards'
+import { tripGuide } from './dev-indoor-maps/tripGuide'
 import { visited } from './dev-indoor-maps/tripShape'
 import { MapOverlayRoot } from '@/components/ui/map-overlays'
 import {
@@ -215,7 +216,7 @@ function PlaceInput({
               : isFacility(item)
                 ? buildingName(item.facility)
                 : item.id === sportRoom
-                  ? 'Proposed entrance · Trail L02'
+                  ? 'Entrance · Trail L02'
                   : 'Campus path · ' + item.id
           }
           trailing={indoors(item) ? floorName(item.floor) : isFacility(item) ? levels[item.level] : 'Outdoors'}
@@ -330,9 +331,13 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const [flatModel, setFlatModel] = useState(requestedView === 'plan')
   const [flatPaths, setFlatPaths] = useState(true)
   const onPaths = trails || !!review || !!trip?.overview
-  const flat = onPaths ? flatPaths : flatModel
+  // A followed trip chooses its own: walking from above, a lift or stair at an angle.
+  const [flatStep, setFlatStep] = useState<boolean>()
+  const flat = flatStep ?? (onPaths ? flatPaths : flatModel)
+  const guideSteps = useMemo(() => trip && tripGuide(trip.steps), [trip])
   function setAngle(above: boolean) {
-    if (onPaths) setFlatPaths(above)
+    if (flatStep !== undefined) setFlatStep(above)
+    else if (onPaths) setFlatPaths(above)
     else setFlatModel(above)
   }
   function switchView(next: Mode) {
@@ -405,6 +410,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     run(Atom.Reset)
     view.current?.clearRoute()
     setIndex(undefined)
+    setFlatStep(undefined)
   }
   function choose(place?: Destination, start = false) {
     clearTrip()
@@ -488,6 +494,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   function showStep(i?: number) {
     if (!trip) return
     switchView('map')
+    setFlatStep(i === undefined ? undefined : !guideSteps![i].to)
     setIndex(i)
     frameTrip(trip, i)
     snap('collapsed')
@@ -498,10 +505,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     const line = i === undefined ? undefined : lines[i]
     const first = line ?? (i === undefined ? stretches[0] : undefined)
     if (first) setStoreys((all) => ({ ...all, [venueOf(first.storey)]: first.storey }))
-    if (shown.overview) return
-    const points = line
-      ? line.points
-      : stretches.filter((s) => venueOf(s.storey) === venueOf(first!.storey)).flatMap((s) => s.points)
+    // The map follows a step itself.
+    if (shown.overview || i !== undefined) return
+    const points = stretches.filter((s) => venueOf(s.storey) === venueOf(first!.storey)).flatMap((s) => s.points)
     if (first && points.length)
       setAim({ at: 'inside', storey: first.storey, points: points.map(([x, z]) => [x, z]), zoom: 19.4 })
   }
@@ -566,13 +572,20 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   useEffect(() => {
     if (index !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
   }, [index])
-  const activeStep = index === undefined ? undefined : trip?.steps[index]
+  // The floor a lift or stair leaves gives way to the one it reaches.
+  const reaches = index === undefined ? undefined : guideSteps?.[index].to
+  useEffect(() => {
+    if (!reaches) return
+    const timer = setTimeout(() => setStoreys((all) => ({ ...all, [venueOf(reaches)]: reaches })), ARRIVE_AFTER)
+    return () => clearTimeout(timer)
+  }, [trip, index, reaches])
   const tripFloors = visited(trip?.floors)
   const storey = storeys[seen.venue]
   const here = seen.inside ? storey : undefined
   function goOutside() {
     switchView('map')
     setIndex(undefined)
+    setFlatStep(undefined)
     setAim({ at: 'campus' })
     snap('collapsed')
   }
@@ -774,7 +787,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   <>
                     <p className="text-xs leading-5 text-muted-foreground">
                       {distanceText(trip.overview.indoorMetres)} indoors · {distanceText(trip.overview.outsideMetres)}{' '}
-                      outside · {distanceText(trip.overview.gapMetres)} estimated links
+                      outside
                     </p>
                     {tripProfile && tripProfile.metres > 0 && (
                       <div className="space-y-1">
@@ -808,22 +821,22 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                     </div>
                   </>
                 )}
-                {(trip.overview || trip.warnings.length > 0) && (
-                  <InlineAlert tone="warning" title={trip.overview ? 'Provisional walk' : 'Access'}>
-                    {trip.warnings.join(' ') || 'Doors, stairs and access are unverified.'}
+                {trip.warnings.length > 0 && (
+                  <InlineAlert tone="warning" title="Access">
+                    {trip.warnings.join(' ')}
                   </InlineAlert>
                 )}
                 {trip.steps.map((s, i) => (
                   <div key={i} ref={i === index ? activeRow : undefined}>
                     <ResultRow
                       leading={s.crossing && <DoorOpen className="size-4" aria-hidden="true" />}
-                      accent={s.crossing ? 'orange' : 'theme'}
+                      accent="theme"
                       title={s.crossing ? s.crossing.direction + ' ' + s.crossing.building : s.message}
                       subtitle={
                         s.crossing
-                          ? s.crossing.room + ' · Floor ' + s.crossing.floor + ' · Provisional'
+                          ? s.crossing.room + ' · Floor ' + s.crossing.floor
                           : s.facility
-                            ? levels[s.facility.level] + ' · Estimated'
+                            ? levels[s.facility.level]
                             : s.floor
                               ? floorName(s.floor)
                               : 'Outdoors'
@@ -913,8 +926,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           contentClassName="space-y-3"
         >
           <p className="text-xs leading-5 text-muted-foreground">
-            Orange dashes are estimated connections. Entrances and door access need confirmation. Buildings and ground
-            come from LiDAR flown in July 2024. Path slopes do not show stairs or curbs. Follow posted restrictions and
+            The main campus at 3333 University Way uses the OpenIndoorMaps 3D model on Mapterhorn terrain. The Sport
+            Centre and Forestry Laboratory exteriors and path slopes come from July 2024 LiDAR. Door access and
+            step-free passage are not surveyed. Path slopes do not show stairs or curbs. Follow posted restrictions and
             check service at amber lift markers.
           </p>
           <Button size="sm" variant="outline" onClick={inspectEntrances}>
@@ -989,9 +1003,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             title={interior === '14' ? 'Check in at reception' : 'Arrange access before visiting'}
             tone="warning"
           >
-            {interior === '14'
-              ? 'The west entrance and floor connections are estimates. Some areas require an authorized fob.'
-              : 'The L16 approach and stairs are estimates. Enter only with permission.'}
+            {interior === '14' ? 'Some areas require an authorized fob.' : 'Enter only with permission.'}
           </InlineAlert>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={facilityExcluded} onClick={directionsToFacility}>
@@ -1113,9 +1125,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         interior
           ? indoorMap.summary
           : sport
-            ? 'Directions to the proposed entrance'
+            ? 'Directions to the entrance'
             : review
-              ? 'Unverified gap · ' + distanceText(review.selected.gap)
+              ? 'Entrance · ' + distanceText(review.selected.gap)
               : guiding
                 ? guide.page === 'site'
                   ? '9 main buildings'
@@ -1127,7 +1139,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                     : index !== undefined && trip
                       ? trip.steps[index].message
                       : trip?.overview
-                        ? 'Provisional walk · Open for directions'
+                        ? 'Walk · Open for directions'
                         : here
                           ? storeyName(here) + ' · ' + indoorMap.title
                           : indoorMap.summary
@@ -1285,60 +1297,14 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 <span className="sm:hidden">Steps</span>
               </Button>
             ) : (
-              <div
-                data-map-chrome
-                style={belowToolbar}
-                className="absolute left-3 top-16 flex w-[calc(100%-1.5rem)] max-w-md items-center gap-1 rounded-xl border bg-background p-1.5 shadow-lg"
-                role="group"
-                aria-label="Journey steps"
-              >
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Previous step"
-                  disabled={index === 0}
-                  onClick={() => showStep(index - 1)}
-                >
-                  <ChevronLeft />
-                </Button>
-                <div role="status" className="min-w-0 flex-1 text-xs leading-4">
-                  <div className="text-muted-foreground">
-                    {activeStep?.crossing && <DoorOpen aria-hidden="true" className="mr-1 inline size-3.5" />}
-                    {index + 1} / {trip.steps.length} ·{' '}
-                    {activeStep?.crossing
-                      ? 'Entrance connection'
-                      : activeStep?.facility
-                        ? levels[activeStep.facility.level] + ' · Estimated'
-                        : activeStep?.floor
-                          ? floorName(activeStep.floor)
-                          : 'Outdoors'}
-                    {trip.overview &&
-                      !activeStep?.crossing &&
-                      !activeStep?.floor &&
-                      !activeStep?.facility &&
-                      ' · Provisional'}
-                  </div>
-                  <strong>{trip.steps[index].message}</strong>
-                  <progress
-                    className="mt-1 block h-1 w-full accent-primary"
-                    aria-label="Route progress"
-                    value={index + 1}
-                    max={trip.steps.length}
-                  />
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Next step"
-                  disabled={index === trip.steps.length - 1}
-                  onClick={() => showStep(index + 1)}
-                >
-                  <ChevronRight />
-                </Button>
-                <Button variant="ghost" size="icon" aria-label="Route overview" onClick={() => showStep()}>
-                  <X />
-                </Button>
-              </div>
+              <TripCards
+                guide={guideSteps!}
+                index={index}
+                name={to?.name}
+                show={showStep}
+                overview={() => showStep()}
+                finish={clearTrip}
+              />
             ))}
           {status !== 'ready' && !guiding && !drawing && (
             <div className="absolute inset-0 grid place-items-center p-4">

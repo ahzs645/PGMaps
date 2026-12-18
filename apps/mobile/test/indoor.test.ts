@@ -7,7 +7,15 @@ import { facilityPlace } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { readRoute } from '@/pages/dev-indoor-maps/routeLink'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
 import { campusData, itinerary, loadCampus, located, solve } from '../src/indoor/campus'
-import { instructionLink, matchesCampus, stepView, type RouteInput } from '../src/indoor/model'
+import {
+  floorGroups,
+  instructionLink,
+  levelTitle,
+  matchesCampus,
+  stepAngle,
+  stepView,
+  type RouteInput,
+} from '../src/indoor/model'
 import {
   indoorEntry,
   isIndoorDefault,
@@ -19,6 +27,36 @@ import {
 } from '../src/indoor/catalogue'
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 import { visitorModule } from '../src/indoor/visitor'
+
+describe('the floor popover', () => {
+  const names = (view: Parameters<typeof floorGroups>[0]) =>
+    floorGroups(view).map((g) => [g.title, ...g.floors.map((f) => levelTitle(f.level) + (f.selected ? '*' : ''))])
+
+  it('lists the building on show, highest floor first, and the main building from outdoors', () => {
+    const main = ['Main building', 'Floor 4', 'Floor 3', 'Floor 2', 'Floor 1', 'Basement']
+    expect(names({ mode: '3d', level: '2' })).toEqual([main.map((n) => (n === 'Floor 2' ? n + '*' : n))])
+    expect(names({ mode: 'plan', level: '14-1' })).toEqual([['Northern Sport Centre', 'Upper', 'Main', 'Lower*']])
+    expect(names({ mode: 'campus', level: '14-1' })).toEqual([main])
+  })
+
+  it('lists only the floors a trip crosses, with the step that reaches each', () => {
+    const steps = [
+      { message: 'a', level: '1' },
+      { message: 'b', level: '2' },
+      { message: 'c' },
+      { message: 'd', level: '14-2' },
+      { message: 'e', level: '14-2' },
+    ] as const
+    const trip = { steps: [...steps], guide: [], warnings: [], distance: '', extent: [], link: '' }
+    expect(floorGroups({ mode: '3d', level: '1', trip }).map((g) => g.floors.map((f) => [f.level, f.step]))).toEqual([
+      [
+        ['2', 1],
+        ['1', 0],
+      ],
+      [['14-2', 3]],
+    ])
+  })
+})
 
 describe('UNBC visitor in Field', () => {
   let campus: ReturnType<typeof loadCampus>
@@ -103,6 +141,17 @@ describe('UNBC visitor in Field', () => {
     expect(stepView(trip, reception, 'plan')).toBe('plan')
     expect(stepView(trip, reception, '3d')).toBe('3d')
     expect(trip.steps.at(-1)?.level).toBe('14-3')
+  })
+
+  it('walks from above and shows only a change of floor in 3D', async () => {
+    const input = { ...sport(), from: campus.network.anchor('P01'), profile: 'walk' as const, lift: true }
+    const trip = itinerary(await solve(campus, view, input, signal), input)
+    const angled = trip.guide.flatMap((step, i) =>
+      stepAngle(trip, i) === '3d' ? [[step.move, step.storey, step.to]] : [],
+    )
+    expect(angled).toEqual([['lift', '14-2', '14-3']])
+    expect(trip.guide).toHaveLength(trip.steps.length)
+    expect(trip.guide.at(-1)).toMatchObject({ move: 'arrive', at: 1 })
   })
 
   it('rejects unverified accessible routes and respects cancellation', async () => {

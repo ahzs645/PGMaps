@@ -97,6 +97,7 @@ const space: Record<LabelRank, [number, number]> = {
   number: [14, 10],
   never: [0, 0],
 }
+const BESIDE = 2
 /** The same words are not said again within this distance. */
 const AGAIN = 220
 
@@ -118,7 +119,7 @@ export interface LabelCandidate extends RoomLabel {
 
 /** The labels to draw, by position in the list, so that none touches another or a `taken` box. */
 export function chooseLabels(labels: readonly LabelCandidate[], scale: number, taken: readonly Box[] = []): number[] {
-  const boxes: Box[] = [...taken]
+  const boxes: Box[] = []
   const said = new Map<string, LabelCandidate[]>()
   const kept: number[] = []
   const turn = labels
@@ -138,12 +139,10 @@ export function chooseLabels(labels: readonly LabelCandidate[], scale: number, t
       x1: label.x + label.width / 2,
       y1: label.y + label.height / 2,
     }
-    if (
-      boxes.some(
-        (b) => box.x0 - across < b.x1 && box.x1 + across > b.x0 && box.y0 - down < b.y1 && box.y1 + down > b.y0,
-      )
-    )
-      continue
+    const meets = (b: Box, dx: number, dy: number) =>
+      box.x0 - dx < b.x1 && box.x1 + dx > b.x0 && box.y0 - dy < b.y1 && box.y1 + dy > b.y0
+    // A name may stand right beside a lift or a route's end: it is words that crowd words.
+    if (taken.some((b) => meets(b, BESIDE, BESIDE)) || boxes.some((b) => meets(b, across, down))) continue
     boxes.push(box)
     said.set(label.text, [...alike, label])
     kept.push(i)
@@ -164,3 +163,32 @@ export function distanceTo(line: readonly (readonly number[])[], x: number, y: n
 }
 /** While a trip is shown, only landmarks and the rooms it passes keep their labels. */
 export const NEAR_ROUTE = 9
+
+const written: Record<LabelRank, { size: number; weight: number }> = {
+  landmark: { size: 13, weight: 700 },
+  amenity: { size: 10, weight: 700 },
+  room: { size: 11.5, weight: 600 },
+  detail: { size: 11, weight: 600 },
+  number: { size: 10.5, weight: 500 },
+  never: { size: 10.5, weight: 500 },
+}
+/** These rules for the visitor's own drawing of the main building, which PGMaps Field shows. */
+export function visitorLabels<F>(describe: (floor: F, number: string) => string | undefined) {
+  return {
+    name(floor: F, number: string) {
+      const label = roomLabel(number, describe(floor, number) ?? '')
+      return label.rank === 'never' ? undefined : { ...label, ...written[label.rank] }
+    },
+    choose(labels: readonly (LabelCandidate & { fromRoute?: number })[], scale: number, taken: readonly Box[]) {
+      const near = labels.flatMap(({ rank, fromRoute = 0 }, i) =>
+        rank === 'landmark' || fromRoute <= NEAR_ROUTE ? [i] : [],
+      )
+      const kept = chooseLabels(
+        near.map((i) => labels[i]),
+        scale,
+        taken,
+      )
+      return kept.map((i) => near[i])
+    },
+  }
+}

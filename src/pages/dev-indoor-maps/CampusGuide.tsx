@@ -297,7 +297,7 @@ export function GuideDrawing({
                 ? place.name + ' · Floor ' + place.floor + ' · ' + place.description
                 : matched
                   ? building === '14'
-                    ? 'LiDAR exterior · Proposed entrance'
+                    ? 'LiDAR exterior · West entrance'
                     : 'Building ' + building
                   : 'Guide only · No confirmed indoor link'}
             </div>

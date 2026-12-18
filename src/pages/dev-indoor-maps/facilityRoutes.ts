@@ -220,7 +220,7 @@ export function facilityJourney(code: Facility, from: string, to: string, profil
   )
   if (!result)
     throw Error('No stair-free connection is mapped between these levels. Contact the facility before visiting.')
-  const steps: { facility: FacilitySection; message: string }[] = []
+  const steps: { facility: FacilitySection; message: string; metres?: number }[] = []
   let points: XY[] = [],
     metres = 0,
     current = from
@@ -229,6 +229,7 @@ export function facilityJourney(code: Facility, from: string, to: string, profil
       steps.push({
         facility: { level: nodes.get(current)!.level, points },
         message: title + ' · ' + distanceText(metres),
+        metres,
       })
     points = []
     metres = 0
@@ -257,6 +258,6 @@ export function facilityJourney(code: Facility, from: string, to: string, profil
   return {
     metres: result.metres,
     steps,
-    warnings: [accessNote(code), 'Estimated paths and landings. Verify doors and access on site.'],
+    warnings: [accessNote(code)],
   }
 }

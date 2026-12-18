@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { gunzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { fitCampus, original } from './alignment'
+import { fitCampus, original, pixel } from './alignment'
 import { buildingVertices, type LidarBuilding } from './campusBuildings'
 import grid from './campus-ground.json'
 import {
@@ -39,11 +41,12 @@ describe('campus ground file', () => {
     expect(digest(bytes)).toBe(grid.sha256)
     expect(grid.trails).toBe(network.walks.sourceSha256)
     expect(() => groundReader(grid, bytes.subarray(2))).toThrow()
-    // prepare-ground.py places the doors with these numbers.
-    const script = readFileSync(new URL('../../../scripts/indoor-maps/prepare-ground.py', import.meta.url), 'utf8')
-    for (const value of fitCampus(original).matrix3857!.flat()) {
+    // Both the door samples and the courtyard cuts use the original City fit.
+    for (const name of ['prepare-ground.py', 'prepare-exterior.py']) {
+      const script = readFileSync(new URL('../../../scripts/indoor-maps/' + name, import.meta.url), 'utf8')
       const near = [...script.matchAll(/-?\d+\.\d{6,}/g)].map((m) => Number(m[0]))
-      expect(near.some((n) => Math.abs(n - value) <= Math.abs(value) * 1e-9)).toBe(true)
+      for (const value of fitCampus(original).matrix3857!.flat())
+        expect(near.some((n) => Math.abs(n - value) <= Math.abs(value) * 1e-9)).toBe(true)
     }
   })
   it('puts three of the four doors on their own floor and 07-211 a storey off', () => {
@@ -55,6 +58,50 @@ describe('campus ground file', () => {
   it('has no height away from the campus', () => {
     expect(heightAt([-122.9, 53.89])).toBeNull()
     expect(heightAt(network.anchor('P01').coordinate)).toBeGreaterThan(750)
+  })
+})
+
+describe('visitor exterior', () => {
+  const { positions, indices } = decodeOpenIndoorDrawing(gunzipSync(read('campus-exterior.bin')))
+
+  // Cast a vertical ray in model metres. A roof contains the point if it
+  // lies on the same side of all three edges of a horizontal triangle.
+  function roofAt(x: number, z: number) {
+    const side = (a: number, b: number) =>
+      (positions[b] - positions[a]) * (z - positions[a + 2]) -
+      (positions[b + 2] - positions[a + 2]) * (x - positions[a])
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i] * 3
+      const b = indices[i + 1] * 3
+      const c = indices[i + 2] * 3
+      if (positions[a + 1] !== positions[b + 1] || positions[b + 1] !== positions[c + 1]) continue
+      const sides = [side(a, b), side(b, c), side(c, a)]
+      if (Math.min(...sides) >= 0 || Math.max(...sides) <= 0) return positions[a + 1]
+    }
+  }
+
+  it('exposes measured ground through Agora to Campus Ring Road and beside 08', () => {
+    const fit = fitCampus(original)
+    for (const [x, z] of [
+      [10, 45],
+      [20, 60],
+      [30, 60],
+      [70, 55],
+      [12, 100],
+      [5, 140],
+      [-40, -100],
+    ]) {
+      expect(heightAt(fit.forward(pixel(x, z)))).not.toBeNull()
+      expect(roofAt(x, z)).toBeUndefined()
+    }
+  })
+
+  it('preserves the visitor terraces on both sides of Agora, the covered walk and the main wings', () => {
+    expect(roofAt(-8, 71)).toBe(7)
+    expect(roofAt(65, 88)).toBe(10.5)
+    expect(roofAt(0, 0)).toBe(10.5)
+    expect(roofAt(52, -3)).toBe(10.5)
+    expect(roofAt(-3, -85)).toBe(17.5)
   })
 })
 

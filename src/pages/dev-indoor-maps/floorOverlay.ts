@@ -14,6 +14,7 @@ import {
   distanceTo,
   LIFTS_FROM,
   NEAR_ROUTE,
+  showsFrom,
   type Box,
   type LabelCandidate,
   type LabelRank,
@@ -321,6 +322,11 @@ function drawFloor(
   const seen: (LabelCandidate & { label: FloorLabel; key: string; lines: string[] })[] = []
   for (const label of scene.labels) {
     if (label.rank === 'never' || label.id === chosen?.id) continue
+    // At campus scale most rooms cannot be picked or named yet. Keep fading labels until gone.
+    const key = storey + ' ' + label.id
+    const shown = fade.had(key)
+    const tooSmall = !shown && scale < showsFrom[label.rank]
+    if (tooSmall && scale < ROOMS_FROM) continue
     const at = on(label.at)
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
@@ -329,9 +335,8 @@ function drawFloor(
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
-    if (along && label.rank !== 'landmark' && !along.has(label)) continue
-    const key = storey + ' ' + label.id
-    seen.push({ ...label, ...measured(context, label), x, y, key, label, shown: fade.had(key) })
+    if (tooSmall || (along && label.rank !== 'landmark' && !along.has(label))) continue
+    seen.push({ ...label, ...measured(context, label), x, y, key, label, shown })
   }
   const kept = new Set(chooseLabels(seen, scale, taken))
   seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key }, i) => {

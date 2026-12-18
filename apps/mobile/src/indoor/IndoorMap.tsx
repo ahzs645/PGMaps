@@ -1,10 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
-import { ActivityIndicator, Animated, BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import {
+  ActivityIndicator,
+  Animated,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Host, RNHostView, Row, Spacer } from '@expo/ui'
-import { levels, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
-import { drawingAppearance, indoorLegend, indoorMap, indoorViews } from '@/pages/dev-indoor-maps/presentation'
+import { accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { drawingAppearance, indoorLegend, indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useTheme } from '../components/theme'
 import {
   MapBar,
@@ -19,15 +28,15 @@ import { Glass } from '../components/Glass'
 import { MapEntry } from '../components/native/MapEntry'
 import { CompactLegend } from '../maps/Legend'
 import type { Fix } from '../location/useLocation'
-import { ChapterStep } from '../components/native/ChapterStep'
-import { SegmentedPicker } from '../components/native/SegmentedPicker'
-import { Progress } from '../components/native/Progress'
+import { ChoicePopover } from '../components/native/ChoicePopover'
+import { RowIcon } from '../components/native/RowIcon'
 import { useMapMotion, useReduceMotion } from '../components/useMapMotion'
 import type { CampusOverlay } from './CampusLayers'
-import { CampusSheet, detail, levelTitle } from './CampusSheet'
+import { CampusSheet, detail } from './CampusSheet'
 import { loadVisitor } from './archive'
-import { useCampus, type CampusController } from './useCampus'
-import { floors, isMainFloor, type Level, type Mode, type XY } from './model'
+import { ManeuverCard, TripCard } from './TripCards'
+import { useCampus, useFollowing, type CampusController } from './useCampus'
+import { buildingOf, floorGroups, isMainFloor, levelTitle, type XY } from './model'
 import IndoorDOM from './IndoorDOM'
 import FacilityDOM from './FacilityDOM'
 
@@ -66,11 +75,13 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
   const small = height < 520 && width > height
   const { mode, data, level, trip, index, to } = c
   const campus = mode === 'campus'
+  // While a step is followed its cards take the place of the title, the search and the legend.
+  const following = !!trip && index !== undefined
   const drawing = drawingAppearance(shell.dark)
   // The main campus drawing has a key only once its rooms, not just the outline, are drawn,
   // and marks a current step only while one is followed.
   const legend =
-    !campus && !c.facility && !c.rooms
+    following || (!campus && !c.facility && !c.rooms)
       ? []
       : indoorLegend(mode, {
           dark: campus ? shell.mapDark : shell.dark,
@@ -85,11 +96,6 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
   const opacity = useMapMotion(campus || c.facility ? 0 : 1, reduced)
   const facilityOpacity = useMapMotion(!campus && c.facility && c.facilityReady ? 1 : 0, reduced)
   const hidden = campus || !!c.facility
-  const options = isMainFloor(level)
-    ? floors.map((value) => ({ label: value, value }))
-    : (Object.keys(levels) as (keyof typeof levels)[])
-        .filter((key) => key.startsWith(level.slice(0, 2)))
-        .map((value) => ({ label: levels[value], value }))
   const [footer, setFooter] = useState(above + 76)
   const [header, setHeader] = useState(insets.top + 100)
   const padding = useMemo(
@@ -101,11 +107,12 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
     }),
     [header, footer, height, insets.left, insets.right, shell.sideWidth],
   )
+  useFollowing(c, { top: header, bottom: footer }, reduced)
   const enter = useLiveAction(c.enter)
   const path = useLiveAction((edge: string, point: XY) => {
     if (!trip && !c.routing) c.send({ type: 'path', edge, point })
   })
-  const back = useLiveAction(() => (c.panel ? c.closePanel() : close()))
+  const back = useLiveAction(() => (c.panel ? c.closePanel() : following ? c.show() : close()))
   useEffect(() => {
     if (!shell.active) return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -115,10 +122,22 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
     return () => sub.remove()
   }, [back, shell.active])
   // Updating the search sheet must not serialize the campus GeoJSON again.
-  const reset = c.reset
+  const { reset, reframe } = c
   useLayoutEffect(() => {
-    publish({ data, trip, index, reset, target: to?.coordinate, enter, path, visible: campus, footer, padding })
-  }, [publish, data, trip, index, reset, to, enter, path, campus, footer, padding])
+    publish({
+      data,
+      trip,
+      index,
+      reset: reset + reframe,
+      target: to?.coordinate,
+      enter,
+      path,
+      visible: campus,
+      footer,
+      padding,
+      cards: following ? { top: header, bottom: footer } : undefined,
+    })
+  }, [publish, data, trip, index, reset, reframe, following, header, to, enter, path, campus, footer, padding])
   useLayoutEffect(() => () => publish(undefined), [publish])
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -156,6 +175,7 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
             ready={c.ready}
             room={!trip && to && 'id' in to ? to.id : undefined}
             section={trip?.steps[index ?? 0]?.facility}
+            cards={following ? { top: Math.round(header), bottom: Math.round(footer) } : undefined}
             dom={{ style: { flex: 1 }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
           />
         </Animated.View>
@@ -179,18 +199,24 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
         style={[ui.top, { left: shell.sideWidth }]}
         onLayout={(e) => setHeader(e.nativeEvent.layout.height)}
       >
-        <View style={mapHeader.row} pointerEvents="box-none">
-          <RoundButton symbol="cancel" label="Close indoor map" onPress={close} />
-          <View style={{ flex: 1 }}>{small ? <ViewPicker c={c} /> : <TitleMenu c={c} {...shell} />}</View>
-          {data && !c.failure ? (
-            <RoundButton symbol="search" label="Find a place" onPress={() => c.open('search')} />
-          ) : null}
-          {small && data && !c.failure ? info.button(() => c.open('about')) : null}
-        </View>
-        {!small ? (
+        {following ? (
+          <View style={small && ui.half}>
+            <ManeuverCard trip={trip} index={index} overview={() => c.show()} />
+          </View>
+        ) : (
+          <View style={mapHeader.row} pointerEvents="box-none">
+            <RoundButton symbol="cancel" label="Close indoor map" onPress={close} />
+            <View style={{ flex: 1 }}>{small ? <Place c={c} /> : <TitleMenu c={c} {...shell} />}</View>
+            {data && !c.failure ? (
+              <RoundButton symbol="search" label="Find a place" onPress={() => c.open('search')} />
+            ) : null}
+            {small && data && !c.failure ? info.button(() => c.open('about')) : null}
+          </View>
+        )}
+        {!small || following ? (
           <View style={mapHeader.row} pointerEvents="box-none">
             <View style={{ flex: 1 }}>
-              <ViewPicker c={c} />
+              <Place c={c} />
             </View>
             {data && !c.failure ? info.button(() => c.open('about')) : null}
           </View>
@@ -229,16 +255,9 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
           </View>
           <View
             onLayout={(e) => setFooter(above + e.nativeEvent.layout.height)}
-            style={ui.group}
+            style={[ui.group, small && following && ui.half]}
             pointerEvents="box-none"
           >
-            {!campus && !trip ? (
-              <Glass style={ui.selector}>
-                <Host matchContents={{ vertical: true }}>
-                  <SegmentedPicker<Level> label="Floor" options={options} value={level} onChange={c.changeLevel} />
-                </Host>
-              </Glass>
-            ) : null}
             <Footer c={c} />
           </View>
         </SafeAreaView>
@@ -249,14 +268,11 @@ function Screen({ close, info, publish, retry, ...shell }: Props & { retry(): vo
 }
 
 function subtitle({ mode, level }: CampusController) {
-  if (mode === 'campus') return indoorMap.place
-  if (isMainFloor(level)) return levelTitle(level)
-  return level.startsWith('14') ? 'Northern Sport Centre' : 'Forestry Laboratory'
+  return mode === 'campus' || isMainFloor(level) ? indoorMap.place : buildingOf(level)
 }
 
-/** The title is the map's menu, as a mini map's is: its views, and the launch preference. */
+/** The title is the map's menu, as a mini map's is. */
 function TitleMenu({ c, home, makeDefault }: { c: CampusController } & Pick<IndoorShell, 'home' | 'makeDefault'>) {
-  const locked = !c.data || c.routing
   const bar = <MapBar testID="indoor-title" title={indoorMap.title} subtitle={subtitle(c)} disclosure />
   return (
     <Host style={{ height: mapControlSize, width: '100%' }}>
@@ -264,14 +280,6 @@ function TitleMenu({ c, home, makeDefault }: { c: CampusController } & Pick<Indo
         id="indoor-menu"
         title={indoorMap.title + ', ' + subtitle(c)}
         actions={[
-          ...indoorViews.map((view) => ({
-            id: 'indoor-view-' + view.value,
-            label: view.label,
-            selected: view.value === c.mode,
-            onPress: () => {
-              if (!locked && view.value !== c.mode) c.changeMode(view.value)
-            },
-          })),
           {
             id: 'indoor-default',
             label: home ? 'Use Explorer as default' : 'Make default',
@@ -288,68 +296,115 @@ function TitleMenu({ c, home, makeDefault }: { c: CampusController } & Pick<Indo
   )
 }
 
-function ViewPicker({ c }: { c: CampusController }) {
+/** Where the map is, as on the web page: the floor, with the outdoors in its list, and the angle. */
+function Place({ c }: { c: CampusController }) {
+  const theme = useTheme()
+  const { mode, level, trip } = c
+  const campus = mode === 'campus'
+  const locked = !c.data || c.routing
+  const name = campus ? 'Campus' : levelTitle(level)
+  const other = c.inside === 'plan' ? '3D' : '2D'
   return (
-    <Glass style={ui.selector}>
-      <Host matchContents={{ vertical: true }}>
-        <SegmentedPicker<Mode>
-          label="Map view"
-          options={indoorViews}
-          value={c.mode}
-          onChange={c.changeMode}
-          disabled={!c.data || c.routing}
-        />
+    <View style={mapHeader.row} pointerEvents="box-none">
+      <Host matchContents>
+        <ChoicePopover
+          testID="indoor-floor"
+          label={'Floor, ' + name}
+          disabled={locked}
+          groups={[
+            ...floorGroups(c).map(({ title, floors }) => ({
+              id: title,
+              title,
+              choices: floors.map((floor) => ({
+                id: floor.level,
+                label: levelTitle(floor.level),
+                selected: floor.selected,
+                onPress: () => (trip ? c.show(floor.step) : c.changeLevel(floor.level)),
+              })),
+            })),
+            {
+              id: 'outdoors',
+              choices: [
+                {
+                  id: 'campus',
+                  label: 'Campus outdoors',
+                  selected: campus,
+                  onPress: () => c.changeMode('campus'),
+                },
+              ],
+            },
+          ]}
+        >
+          <RNHostView matchContents>
+            <View pointerEvents="none">
+              <Glass style={ui.place}>
+                {campus ? <RowIcon name={{ ios: 'map', android: 'map' }} /> : null}
+                <Text maxFontSizeMultiplier={1.35} style={[ui.name, { color: theme.label }]}>
+                  {name}
+                </Text>
+                <RowIcon name={{ ios: 'chevron.up.chevron.down', android: 'unfold_more' }} tone="muted" />
+              </Glass>
+            </View>
+          </RNHostView>
+        </ChoicePopover>
       </Host>
-    </Glass>
+      {/* Like the system's maps, it names the view it changes to. Outdoors is always from above. */}
+      {!campus ? (
+        <Pressable
+          testID="indoor-angle"
+          disabled={locked}
+          accessibilityRole="button"
+          accessibilityLabel={'Show in ' + other}
+          hitSlop={6}
+          onPress={() => c.changeMode(c.inside === 'plan' ? '3d' : 'plan')}
+        >
+          <Glass style={ui.angle} interactive>
+            <Text maxFontSizeMultiplier={1.2} style={[ui.name, { color: theme.label }]}>
+              {other}
+            </Text>
+          </Glass>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
 function Footer({ c }: { c: CampusController }) {
   const { trip, index, level, to, mode } = c
   const theme = useTheme()
-  const step = trip && index !== undefined ? trip.steps[index] : undefined
+  if (trip && index !== undefined)
+    return (
+      <TripCard
+        trip={trip}
+        index={index}
+        name={to?.name}
+        steps={() => c.open('steps')}
+        previous={() => c.show(index - 1)}
+        next={() => (index === trip.steps.length - 1 ? c.end() : c.show(index + 1))}
+      />
+    )
   return trip ? (
     <Glass style={ui.card}>
       <View accessible accessibilityLiveRegion="polite">
         <Text style={{ color: theme.secondaryLabel, fontSize: 13 }}>
-          {trip.distance +
-            ' · ' +
-            (index === undefined
-              ? trip.steps.length + ' steps'
-              : index + 1 + ' of ' + trip.steps.length + ' · ' + (step?.level ? levelTitle(step.level) : 'Campus'))}
+          {trip.guide[0].left.minutes + ' min · ' + trip.distance + ' · ' + trip.steps.length + ' steps'}
         </Text>
         <Text style={{ color: theme.label, fontSize: 17, fontWeight: '600' }} numberOfLines={3}>
-          {step?.message ?? c.from?.name + ' → ' + to?.name}
+          {c.from?.name + ' → ' + to?.name}
         </Text>
-        {trip.warnings.length && !step ? (
+        {trip.warnings.length ? (
           <Text style={{ color: theme.secondaryLabel }} numberOfLines={2}>
             {trip.warnings[0] + ' See Steps for details.'}
           </Text>
         ) : null}
       </View>
       <Host matchContents={{ vertical: true }}>
-        {index !== undefined ? <Progress value={(index + 1) / trip.steps.length} /> : null}
         <Row alignment="center">
-          {index !== undefined ? (
-            <ChapterStep subject="step" direction="previous" disabled={!index} onPress={() => c.show(index - 1)} />
-          ) : null}
           <Button label="Steps" variant="text" onPress={() => c.open('steps')} />
           <Spacer />
-          {index === undefined ? (
-            <Button label="Follow steps" variant="filled" onPress={() => c.show(0)} />
-          ) : (
-            <Button label="Overview" variant="text" onPress={() => c.show()} />
-          )}
+          <Button label="Start" variant="filled" onPress={() => c.show(0)} />
           <Spacer />
           <Button label="End" variant="text" onPress={c.end} />
-          {index !== undefined ? (
-            <ChapterStep
-              subject="step"
-              direction="next"
-              disabled={index === trip.steps.length - 1}
-              onPress={() => c.show(index + 1)}
-            />
-          ) : null}
         </Row>
       </Host>
     </Glass>
@@ -390,8 +445,25 @@ const ui = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, paddingHorizontal: mapControlInset, gap: 8 },
   hidden: { opacity: 0 },
   across: { flexDirection: 'row' },
-  selector: { padding: 4, borderRadius: 24 },
+  place: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: mapControlSize,
+    borderRadius: mapControlSize / 2,
+    paddingHorizontal: 16,
+  },
+  angle: {
+    width: mapControlSize,
+    height: mapControlSize,
+    borderRadius: mapControlSize / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  name: { fontSize: 16, fontWeight: '600' },
   group: { gap: 8 },
+  /** On its side the phone has width to spare and no height. */
+  half: { width: '50%' },
   selected: { paddingLeft: 16, paddingRight: 5, paddingVertical: 5, borderRadius: 28 },
   card: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, gap: 8 },
   row: mapHeader.row,

@@ -1,5 +1,5 @@
 import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
-import type { FloorScene } from './mapFloors'
+import { terrainOffset, venueOf, type FloorScene } from './mapFloors'
 
 const VERTEX = `#version 300 es
 in vec3 position; in vec3 colour; uniform mat4 matrix; uniform vec2 depth; out vec3 tint;
@@ -15,13 +15,38 @@ void main(){ result = vec4(tint * alpha, alpha); }`
 
 const FADE = 220
 
+/** A change of direction continues from the visible fraction, even mid-gesture. */
+export function floorFade(now = () => performance.now()) {
+  let from = 0
+  let target = 0
+  let start = 0
+  const opacity = () => {
+    if (from === target) return target
+    const elapsed = (now() - start) / FADE
+    const value = target ? Math.min(1, from + elapsed) : Math.max(0, from - elapsed)
+    if (value === target) from = target
+    return value
+  }
+  return {
+    opacity,
+    settled: () => opacity() === target,
+    setShown(shown: boolean) {
+      if (target === Number(shown)) return
+      from = opacity()
+      target = Number(shown)
+      start = now()
+    },
+  }
+}
+
 export interface FloorLayer extends CustomLayerInterface {
   /** Where a point of the scene is on screen, in CSS pixels, as of the last frame; null behind the eye. */
   project: (at: readonly number[], width: number, height: number) => [number, number] | null
   setSteps: (shown: boolean) => void
-  /** How far the fade in has come, from 0 to 1. */
+  setShown: (shown: boolean) => void
+  /** The fraction on screen, from 0 to 1. */
   opacity: () => number
-  /** Whether the fade in has finished, so what it covers may go. */
+  /** Whether the transition has finished in either direction. */
   settled: () => boolean
 }
 
@@ -30,12 +55,13 @@ export interface FloorLayer extends CustomLayerInterface {
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
  * depth buffer and hides only itself.
  */
-export function floorLayer(id: string, scene: FloorScene, fade: boolean): FloorLayer {
+export function floorLayer(id: string, scene: FloorScene): FloorLayer {
   const { positions, colours, indices, common, plain, frame } = scene
+  const venue = venueOf(scene.storey)
   const matrix = new Float32Array(16)
   let map: MapGL | undefined
   let drawn = false
-  let started = fade ? 0 : -Infinity
+  const fade = floorFade()
   let steps = false
   let gpu:
     | {
@@ -45,14 +71,15 @@ export function floorLayer(id: string, scene: FloorScene, fade: boolean): FloorL
         uniforms: Record<'matrix' | 'depth' | 'alpha', WebGLUniformLocation | null>
       }
     | undefined
-  let low = [Infinity, Infinity, Infinity],
+  const low = [Infinity, Infinity, Infinity],
     high = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < positions.length; i += 3) {
-    low = low.map((v, k) => Math.min(v, positions[i + k]))
-    high = high.map((v, k) => Math.max(v, positions[i + k]))
+    for (let k = 0; k < 3; k++) {
+      low[k] = Math.min(low[k], positions[i + k])
+      high[k] = Math.max(high[k], positions[i + k])
+    }
   }
   const corners = Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((k) => (n & (1 << k) ? high : low)[k]))
-  const opacity = () => (started ? Math.min(1, (performance.now() - started) / FADE) : 0)
   const distance = (p: readonly number[]) => matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15]
   return {
     id,
@@ -104,19 +131,22 @@ export function floorLayer(id: string, scene: FloorScene, fade: boolean): FloorL
       }
     },
     render(context, args) {
+      const alpha = fade.opacity()
+      if (!fade.settled()) map?.triggerRepaint()
+      if (!alpha) return
       const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
-      if (!gpu || !projection) return
+      if (!map || !gpu || !projection) return
       const gl = context as WebGL2RenderingContext
       const [x, y] = frame.origin
+      const z = terrainOffset(venue, map.getCenterElevation()) * frame.metre
       for (let i = 0; i < 12; i++) matrix[i] = projection[i]
       for (let row = 0; row < 4; row++)
-        matrix[12 + row] = projection[row] * x + projection[4 + row] * y + projection[12 + row]
+        matrix[12 + row] =
+          projection[row] * x + projection[4 + row] * y + projection[8 + row] * z + projection[12 + row]
       drawn = true
       const far = Math.max(...corners.map(distance)) * 1.01
       if (far <= 0) return
       const near = Math.max(Math.min(...corners.map(distance)) * 0.99, far / 400)
-      if (!started) started = performance.now()
-      const alpha = opacity()
       gl.useProgram(gpu.program)
       gl.uniformMatrix4fv(gpu.uniforms.matrix, false, matrix)
       gl.uniform2f(gpu.uniforms.depth, (far + near) / (far - near), (-2 * far * near) / (far - near))
@@ -132,7 +162,6 @@ export function floorLayer(id: string, scene: FloorScene, fade: boolean): FloorL
       if (alpha < 1) {
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-        map?.triggerRepaint()
       } else gl.disable(gl.BLEND)
       gl.bindVertexArray(gpu.vao)
       const draw = (from: number, to: number) => {
@@ -164,7 +193,11 @@ export function floorLayer(id: string, scene: FloorScene, fade: boolean): FloorL
       steps = shown
       map?.triggerRepaint()
     },
-    opacity,
-    settled: () => opacity() === 1,
+    setShown(shown) {
+      fade.setShown(shown)
+      map?.triggerRepaint()
+    },
+    opacity: fade.opacity,
+    settled: fade.settled,
   }
 }

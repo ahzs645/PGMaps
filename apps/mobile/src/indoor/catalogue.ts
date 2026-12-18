@@ -1,18 +1,20 @@
 /**
- * The UNBC indoor map as an entry of the Maps catalogue: its key in recents and as the launch map,
- * and how the stored values are read. It is not one of the shared catalogue's `MapAppId`s, which the
- * web menu and links also read; the phone keeps it beside them under its own id.
+ * The indoor and ski maps in the Maps catalogue, in recents and as launch maps,
+ * and how the stored values are read. Neither is one of the shared catalogue's `MapAppId`s, which the
+ * web menu and links also read; the phone keeps each beside them under its own id.
  *
  * Pure: no React Native, DOM or network access.
  */
 import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 
+import { hills, skiEntry, type SkiId } from '../ski/catalogue'
+
 export type IndoorMapId = typeof indoorMap.id
 /** A map the catalogue lists under Recently opened. */
-export type RecentMap = MapAppId | IndoorMapId
+export type RecentMap = MapAppId | IndoorMapId | typeof skiEntry.id
 /** The map Field opens at launch. An imported map is addressed by its local copy ID, never a path or a URL. */
-export type DefaultMap = MapAppId | { mini: string } | { indoor: IndoorMapId }
+export type DefaultMap = MapAppId | { mini: string } | { indoor: IndoorMapId } | { ski: SkiId }
 
 /** The catalogue card's subject: the shared names, and the tone of its icon tile. */
 export const indoorEntry = { ...indoorMap, tone: 'violet' } as const
@@ -24,10 +26,12 @@ export function isIndoorMap(id: unknown): id is IndoorMapId {
 
 const RECENT_LIMIT = 5
 
-/** Recents as stored: known catalogue maps and the indoor map, each once, newest first. */
+/** Recents as stored: known catalogue maps, including indoor and ski maps, each once, newest first. */
 export function readRecentMaps(raw: unknown): RecentMap[] {
   if (!Array.isArray(raw)) return []
-  const known = raw.filter((id): id is RecentMap => isIndoorMap(id) || MAP_APPS.some((app) => app.id === id))
+  const known = raw.filter(
+    (id): id is RecentMap => id === skiEntry.id || isIndoorMap(id) || MAP_APPS.some((app) => app.id === id),
+  )
   return [...new Set(known)].slice(0, RECENT_LIMIT)
 }
 
@@ -42,17 +46,25 @@ export function withRecent(recent: readonly RecentMap[] | undefined, id: RecentM
  */
 export function shownRecents(
   recent: readonly RecentMap[] | undefined,
-  current: { inField: boolean; indoor: boolean; active: MapAppId },
+  current: { inField: boolean; indoor: boolean; ski?: boolean; active: MapAppId },
 ): RecentMap[] {
-  const open: RecentMap | undefined = current.indoor ? indoorMap.id : current.inField ? undefined : current.active
+  const open: RecentMap | undefined = current.ski
+    ? skiEntry.id
+    : current.indoor
+      ? indoorMap.id
+      : current.inField
+        ? undefined
+        : current.active
   return (recent ?? []).filter((id) => id !== open).slice(0, 4)
 }
 
 /** The launch map as stored. An unknown value means Explorer; an older Field reads `{ indoor }` the same way. */
 export function readDefaultMap(raw: unknown, validMini: (key: string) => boolean): DefaultMap | undefined {
   if (raw && typeof raw === 'object') {
-    const value = raw as { mini?: unknown; indoor?: unknown }
+    const value = raw as { mini?: unknown; indoor?: unknown; ski?: unknown }
     if (typeof value.mini === 'string' && validMini(value.mini)) return { mini: value.mini }
+    const hill = hills.find((h) => h.id === value.ski)
+    if (hill) return { ski: hill.id }
     if (isIndoorMap(value.indoor)) return { indoor: value.indoor }
     return
   }

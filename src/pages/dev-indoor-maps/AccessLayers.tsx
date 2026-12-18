@@ -25,7 +25,7 @@ const roads = [
 ]
 const roadColor = ['match', ['get', 'category'], ...roads.flatMap(([id, color]) => [id, color]), '#71717a']
 const snowColor = ['match', ['get', 'priority'], ...snow.flatMap(([color], i) => [i + 1, color]), '#00badd']
-export const facilities = 'https://www.unbc.ca/facilities/snow-and-ice-removal'
+const facilities = 'https://www.unbc.ca/facilities/snow-and-ice-removal'
 
 export function useAccessLayers() {
   const [priority, setPriority] = useState('off')
@@ -131,6 +131,11 @@ export function AccessPanel({
           <ExternalLink href="https://www.unbc.ca/parking/driver-responsibility">
             UNBC driving and parking rules
           </ExternalLink>
+          <div>
+            <ExternalLink href="https://www.openstreetmap.org/copyright">
+              © OpenStreetMap contributors · ODbL
+            </ExternalLink>
+          </div>
         </div>
       )}
       <SelectField label="Snow clearing priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
@@ -159,7 +164,7 @@ export function AccessPanel({
             Crews may clear and sand P1 and P2 repeatedly before P3. The 2019 bands are approximate. They include stairs
             and service areas. Current conditions and step-free access are unknown.
           </p>
-          <ExternalLink href={facilities}>UNBC snow and ice removal</ExternalLink>
+          <ExternalLink href={facilities}>UNBC Facilities · 2019 snow priorities</ExternalLink>
         </div>
       )}
     </SidebarSection>

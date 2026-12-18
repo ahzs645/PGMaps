@@ -65,7 +65,7 @@ export function useTrailPlanner(network: Walking, collapse: () => void, ground?:
       ? route?.floorSensitive
         ? 'Floor 2 transition unresolved'
         : route
-          ? route.contacts.length + ' assumed connections'
+          ? distanceText(route.metres)
           : route === null
             ? 'Open campus directions via Building 4'
             : 'Tap a path or use the list'
@@ -134,7 +134,7 @@ function StopPicker({
 }
 
 function RouteSummary({
-  network: { decisions, nameOf },
+  network: { nameOf },
   route,
   profile,
   onPoint,
@@ -148,9 +148,6 @@ function RouteSummary({
     <SidebarSection title="Walking route" icon={Route} className="space-y-3">
       <div role="status" className="flex items-baseline justify-between gap-2">
         <strong className="text-xl tabular-nums">{distanceText(route.metres)}</strong>
-        <span className="text-xs text-muted-foreground">
-          {route.contacts.length} assumed {route.contacts.length === 1 ? 'connection' : 'connections'}
-        </span>
       </div>
       {!route.metres && <p className="text-sm">Both stops are at the same point.</p>}
       {profile && route.metres > 0 && <WalkSlope profile={profile} onPoint={onPoint} />}
@@ -162,25 +159,11 @@ function RouteSummary({
       <ol className="space-y-2 text-xs">
         {route.steps.map((step, i) => (
           <li key={i} className="flex items-baseline justify-between gap-3">
-            <span>{decisions.has(step.id) ? 'Assumed link · ' + step.id : nameOf(step.id)}</span>
+            <span>{nameOf(step.id)}</span>
             <span className="shrink-0 tabular-nums text-muted-foreground">{distanceText(step.metres)}</span>
           </li>
         ))}
       </ol>
-      {route.contacts.length > 0 && (
-        <details className="text-xs">
-          <summary className="cursor-pointer font-medium">Crossings and links used</summary>
-          {route.contacts.map((d) => (
-            <p className="mt-2 leading-5" key={d.id}>
-              <strong>
-                {d.id} · {d.title}
-              </strong>
-              <br />
-              {d.reason}
-            </p>
-          ))}
-        </details>
-      )}
     </SidebarSection>
   )
 }
@@ -296,7 +279,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
       <AccessPanel access={p.access} walk={mode === 'walk'} slopes={p.slopes} />
       <SidebarSection title="UNBC Trail Map" icon={MapPin} className="space-y-3">
         {mode === 'walk' ? (
-          <p className="text-sm">35 paths · {distanceText(networkLength)} including links</p>
+          <p className="text-sm">35 paths · {distanceText(networkLength)}</p>
         ) : (
           <p className="text-sm">19 traced paths · {distanceText(totalLength)}</p>
         )}
@@ -315,11 +298,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
                   16 added approaches
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                <span className="h-1 w-6 rounded bg-amber-500" />
-                20 short links and 5 crossings
-              </div>
-              <p>Drawing assumptions only. Check crossings, doors and levels on site.</p>
+              <p>Check crossings, doors and levels on site.</p>
             </>
           )}
           {mode === 'review' && <p>Gold points mark the 35 proposals. Select one for the recorded decision.</p>}

@@ -74,7 +74,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths) {
       dy = (by - ay) * my
     const t = Math.max(0, Math.min(1, ((x - ax) * mx * dx + (y - ay) * my * dy) / (dx * dx + dy * dy)))
     const node = t === 0 ? edge.from : t === 1 ? edge.to : id + '@' + t
-    const name = edge.sourceRoute ? nameOf(edge.sourceRoute) : 'Link ' + edge.assumptionId
+    const name = edge.sourceRoute ? nameOf(edge.sourceRoute) : 'Walking path'
     return {
       id: node,
       node,
@@ -106,10 +106,13 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths) {
     const assumptions = new Set<string>()
     const coordinates = [start.coordinate]
     const steps: { id: string; metres: number; coordinates: XY[] }[] = []
+    // The short links and crossings that join the traces are part of the paths they join, never a
+    // step of their own: one belongs to the path it leaves, or at the start to the path it reaches.
+    const first = links.find((l) => l.edge.sourceRoute)?.edge.sourceRoute
     for (const { edge, to, metres: distance } of links) {
       coordinates.push(to === end.node ? end.coordinate : point(to))
-      const id = edge.sourceRoute ?? edge.assumptionId!
       const last = steps.at(-1)
+      const id = edge.sourceRoute ?? last?.id ?? first ?? edge.assumptionId!
       if (last?.id === id) {
         last.metres += distance
         last.coordinates.push(coordinates.at(-1)!)

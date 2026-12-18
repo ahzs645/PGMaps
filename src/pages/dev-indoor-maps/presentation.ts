@@ -36,8 +36,7 @@ export function campusPalette(dark: boolean) {
         building: drawnColour('#bcd6df', true),
         buildingOutline: drawnColour('#86a8b4', true),
         path: '#72d4cc',
-        estimate: '#e0a155',
-        route: { outdoors: '#6f9bff', indoors: '#b48cf0', current: '#3dbbff', gap: '#f59a3c' },
+        route: { outdoors: '#6f9bff', indoors: '#b48cf0', current: '#3dbbff' },
         badge: { building: '#173b52', bus: '#087b74', start: '#00665b', end: '#9c3155', text: '#ffffff' },
         chosen: '#6f9bff',
       }
@@ -46,8 +45,7 @@ export function campusPalette(dark: boolean) {
         building: '#bcd6df',
         buildingOutline: '#86a8b4',
         path: '#32998e',
-        estimate: '#c68131',
-        route: { outdoors: '#2460d3', indoors: '#8851ca', current: '#00a3ff', gap: '#e37610' },
+        route: { outdoors: '#2460d3', indoors: '#8851ca', current: '#00a3ff' },
         badge: { building: '#173b52', bus: '#087b74', start: '#00665b', end: '#9c3155', text: '#ffffff' },
         chosen: '#275ccb',
       }
@@ -216,14 +214,12 @@ export function indoorLegend(
     entries.push(
       { id: 'building', label: 'Buildings', colour: palette.building, symbol: 'area' },
       { id: 'path', label: 'Walking paths', colour: palette.path, symbol: 'line' },
-      { id: 'estimate', label: 'Estimated connections', colour: palette.estimate, symbol: 'dash' },
     )
     if (route)
       entries.push(
         { id: 'route-outdoors', label: 'Route outdoors', colour: palette.route.outdoors, symbol: 'line' },
         { id: 'route-indoors', label: 'Route indoors', colour: palette.route.indoors, symbol: 'line' },
         { id: 'route-current', label: 'Current step', colour: palette.route.current, symbol: 'line' },
-        { id: 'route-gap', label: 'Unconfirmed link', colour: palette.route.gap, symbol: 'dash' },
       )
     return entries
   }

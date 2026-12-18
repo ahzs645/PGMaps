@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { DOMProps } from 'expo/dom'
 import type { FacilityLevel, FacilitySection } from '@/pages/dev-indoor-maps/facilityRoutes'
-import { interiorScene } from '@/pages/dev-indoor-maps/interiorScene'
+import { interiorScene, type StepCards } from '@/pages/dev-indoor-maps/interiorScene'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { roomLabel } from '@/pages/dev-indoor-maps/roomLabels'
 import { readVisitorFloors } from '@/pages/dev-indoor-maps/visitorFloors'
@@ -17,6 +17,8 @@ type Props = {
   level: FacilityLevel
   room?: string
   section?: FacilitySection
+  /** While a step is followed, what its cards cover. */
+  cards?: StepCards
   reset: number
   pick(id: string): Promise<void>
   ready(error?: string): Promise<void>
@@ -26,7 +28,7 @@ type Props = {
 // floor renderer only for buildings 11 and 14, in its own document.
 const floors = readVisitorFloors(JSON.parse(drawings)).buildings.flatMap((b) => b.floors)
 
-export default function FacilityDOM({ plan, dark, level, room, section, reset, pick, ready }: Props) {
+export default function FacilityDOM({ plan, dark, level, room, section, cards, reset, pick, ready }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof interiorScene> | undefined>(undefined)
   const latest = useRef({ pick, ready })
@@ -34,6 +36,7 @@ export default function FacilityDOM({ plan, dark, level, room, section, reset, p
   // Expo serializes new objects on each update. Keep the camera when a sheet
   // opens, a search result arrives or a label changes outside the drawing.
   const trace = JSON.stringify(section)
+  const covered = cards && cards.top + ' ' + cards.bottom
   useEffect(() => {
     const element = host.current!
     try {
@@ -60,6 +63,7 @@ export default function FacilityDOM({ plan, dark, level, room, section, reset, p
         drawing.rooms.findIndex((item) => item.number === room),
         !!points?.length,
         section?.transfer,
+        cards,
       )
       void latest.current.ready()
     } catch {
@@ -70,7 +74,7 @@ export default function FacilityDOM({ plan, dark, level, room, section, reset, p
       scene.current = undefined
       element.replaceChildren()
     }
-  }, [level, plan, room, trace])
+  }, [level, plan, room, trace, covered])
   const fitted = useRef(reset)
   useEffect(() => {
     if (reset !== fitted.current) scene.current?.focus(-1, false)

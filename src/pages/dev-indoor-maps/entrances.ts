@@ -26,7 +26,7 @@ export function reviewEntrances(
     campus.outlineHash !== shellHash ||
     proposal.outline !== shellHash
   )
-    throw Error('The visitor or trail data changed. Review the proposed entrances first.')
+    throw Error('The visitor or trail data changed. Review the entrances first.')
   return proposal.candidates.map((candidate) => {
     const { room, trail, target, x, z } = candidate
     const floor = candidate.floor as Floor
@@ -67,7 +67,7 @@ export function reviewEntrances(
 export function entranceSurvey(entries: Entrance[]) {
   return {
     type: 'FeatureCollection',
-    name: 'UNBC provisional entrance links for field review',
+    name: 'UNBC entrance links for field review',
     description:
       'Each line runs from an estimated hallway stop to a trail point. Locate the actual exterior door separately. Model heights use a local zero. LiDAR estimates may interpolate under cover. Measure both path and sill independently.',
     attribution:
@@ -91,7 +91,7 @@ export function entranceSurvey(entries: Entrance[]) {
         target: e.target,
         trail_position: e.location,
         gap_m: Number(e.gap.toFixed(1)),
-        status: 'Provisional, unverified',
+        status: 'Accepted as placed, not surveyed',
         review: e.review,
         door_lat: null,
         door_lon: null,

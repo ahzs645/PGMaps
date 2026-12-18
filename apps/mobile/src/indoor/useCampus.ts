@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
 import { haptic } from '../components/haptics'
 import { useSheetSearch } from '../components/native/Sheet'
 import {
   destinationId,
   isMainFloor,
   levelOf,
+  stepAngle,
   stepView,
   type CampusData,
   type Command,
@@ -51,6 +53,18 @@ export function useCampus() {
   const [lift, setLift] = useState(false)
   const [trip, setTrip] = useState<Trip>()
   const [index, setIndex] = useState<number>()
+  /** Whether the floor a lift or stair reaches has taken the place of the one it leaves. */
+  const [arrived, setArrived] = useState(false)
+  const [reframe, again] = useState(0)
+  /** The angle to go back to after a trip, which chooses its own while it is followed. */
+  const angle = useRef<'plan' | '3d' | undefined>(undefined)
+  function leaveGuide() {
+    const before = angle.current ?? inside
+    angle.current = undefined
+    setInside(before)
+    setArrived(false)
+    return before
+  }
   const [error, setError] = useState('')
   const [routing, setRouting] = useState(false)
   const [command, setCommand] = useState<{ id: number; action: Command }>()
@@ -72,6 +86,7 @@ export function useCampus() {
     setRouting(false)
     setTrip(undefined)
     setIndex(undefined)
+    leaveGuide()
     setError('')
     send({ type: 'clear' })
   }
@@ -113,6 +128,7 @@ export function useCampus() {
       setFloor(next)
       send({ type: 'floor', level: next })
     }
+    setMode(inside)
     haptic.select()
   }
   function changeMode(next: Mode) {
@@ -138,8 +154,18 @@ export function useCampus() {
     if (!trip || (next !== undefined && !trip.steps[next])) return
     setIndex(next)
     enterLevel(next === undefined && trip.overview ? undefined : trip.steps[next ?? 0]?.level)
-    setMode(stepView(trip, next, inside))
-    send({ type: 'show', index: next })
+    if (next === undefined) {
+      setMode(stepView(trip, next, leaveGuide()))
+      send({ type: 'show' })
+    } else {
+      // The camera follows once the step's cards are laid out (`useFollowing`).
+      angle.current ??= inside
+      const view = stepAngle(trip, next)
+      setInside(view)
+      setMode(stepView(trip, next, view))
+      setArrived(false)
+      again((n) => n + 1)
+    }
     open()
     haptic.select()
   }
@@ -229,6 +255,12 @@ export function useCampus() {
     lift,
     trip,
     index,
+    arrived,
+    reframe,
+    arrive: (next: Level) => {
+      enterLevel(next)
+      setArrived(true)
+    },
     error,
     routing,
     command,
@@ -283,5 +315,38 @@ export function useCampus() {
       setLift(value)
     },
   }
+}
+
+/**
+ * Moves the main building's drawing with the step: the screen its cards cover, its angle, and the
+ * floor a lift or stair reaches, shown a moment after the one it leaves.
+ */
+export function useFollowing(c: CampusController, cards: { top: number; bottom: number }, still: boolean) {
+  const { trip, index, arrived, inside, reframe } = c
+  const step = index === undefined ? undefined : trip?.guide[index]
+  const to = step?.to
+  const arrive = useRef(c.arrive)
+  const send = useRef(c.send)
+  useEffect(() => {
+    arrive.current = c.arrive
+    send.current = c.send
+  })
+  useEffect(() => {
+    if (!to) return
+    const timer = setTimeout(() => arrive.current(to), ARRIVE_AFTER)
+    return () => clearTimeout(timer)
+  }, [trip, index, to, reframe])
+  const storey = step?.storey
+  const top = Math.round(cards.top)
+  const bottom = Math.round(cards.bottom)
+  useEffect(() => {
+    if (!storey || !isMainFloor(storey)) return
+    const floor = arrived && to && isMainFloor(to) ? to : undefined
+    send.current({
+      type: 'show',
+      index,
+      guide: { plan: inside === 'plan', top, bottom, floor, ms: still ? 0 : 600 },
+    })
+  }, [trip, index, storey, to, arrived, inside, top, bottom, still, reframe])
 }
 export type CampusController = ReturnType<typeof useCampus>

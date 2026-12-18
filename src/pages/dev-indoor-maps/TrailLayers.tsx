@@ -1,6 +1,6 @@
 import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop } from './mobileToolbar'
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Map as MapGL } from 'maplibre-gl'
 import { BusFront, DoorOpen, Focus, X } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
@@ -79,11 +79,7 @@ export function createTrailData(
   }
   const working: Lines = {
     type: 'FeatureCollection',
-    features: walks.edges.flatMap((e) => (e.sourceRoute ? [line(e.sourceRoute, [point(e.from), point(e.to)])] : [])),
-  }
-  const links: Lines = {
-    type: 'FeatureCollection',
-    features: walks.edges.flatMap((e) => (e.assumptionId ? [line(e.assumptionId, [point(e.from), point(e.to)])] : [])),
+    features: walks.edges.map((e) => line(e.sourceRoute ?? e.assumptionId!, [point(e.from), point(e.to)])),
   }
   const proposals: Points = {
     type: 'FeatureCollection',
@@ -92,16 +88,6 @@ export function createTrailData(
       properties: { id: d.id },
       geometry: { type: 'Point', coordinates: d.coordinate },
     })),
-  }
-  const crossings: Points = {
-    type: 'FeatureCollection',
-    features: Object.values(walks.nodes).flatMap((n) =>
-      (n.assumptionIds ?? []).map((id) => ({
-        type: 'Feature' as const,
-        properties: { id },
-        geometry: { type: 'Point' as const, coordinates: n.coordinate },
-      })),
-    ),
   }
   const shelter = anchor('P01')
   const traces = [
@@ -163,9 +149,7 @@ export function createTrailData(
     working,
     originals,
     edges,
-    links,
     proposals,
-    crossings,
     shelter,
     traces,
     revised,
@@ -217,18 +201,6 @@ export function TraceLines({
         opacity={dim ? 0.85 : 1}
         interactive={false}
       />
-    </>
-  )
-}
-
-/** Estimated connections between paths and doors, dashed as on the phone. */
-export function EstimateLines({ data }: { data: TrailData }) {
-  const { palette, casing } = useLook()
-  const style = { data: data.links, sourceKey: 'unbc-estimates', sourceTolerance: 0, interactive: false } as const
-  return (
-    <>
-      <MapLineLayer {...style} layerOrder={22} color={casing} width={4} opacity={0.6} />
-      <MapLineLayer {...style} layerOrder={23} color={palette.estimate} width={2} opacity={1} dashArray={[2, 2]} />
     </>
   )
 }
@@ -388,9 +360,8 @@ export function BuildingNumbers({
 
 export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: TrailData; plan: Planner }) {
   const angle = useEffectEvent(() => pitch)
-  const { all, originals, links, proposals, crossings, shelter, traces, revised, records, anchor } = data
+  const { all, originals, proposals, shelter, traces, revised, records, anchor } = data
   const { map, isLoaded } = useMap()
-  const { palette, casing } = useLook()
   const { review, mode, original, selected, from, to } = p
   const route = mode === 'walk' ? p.route : undefined
   const slopes = mode === 'walk' && p.access.slope ? p.slopes : undefined
@@ -448,19 +419,7 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
         comparison={p.access.priority !== 'off'}
         approaches
       />
-      {mode === 'walk' && (
-        <>
-          <MapCircleLayer
-            data={crossings}
-            layerOrder={26}
-            color="#ffb12d"
-            radius={4}
-            strokeColor="#573714"
-            strokeWidth={1.5}
-          />
-          <PathPicker data={data} pick={p.pick} />
-        </>
-      )}
+      {mode === 'walk' && <PathPicker data={data} pick={p.pick} />}
       {mode === 'original' && (
         <MapLineLayer
           data={originals}
@@ -509,24 +468,6 @@ export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: Tra
       {slopes && <SlopeLines slopes={slopes} />}
       {mode === 'walk' && (
         <>
-          <MapLineLayer
-            data={links}
-            layerOrder={36}
-            sourceTolerance={0}
-            color={casing}
-            width={7}
-            opacity={1}
-            interactive={false}
-          />
-          <MapLineLayer
-            data={links}
-            layerOrder={37}
-            sourceTolerance={0}
-            color={palette.estimate}
-            width={4}
-            opacity={1}
-            interactive={false}
-          />
           {from && <Pin label="A" coordinate={from.coordinate} />}
           {to && <Pin label="B" coordinate={to.coordinate} />}
           {route && p.spot && <ProfileSpot at={p.spot} />}
@@ -585,7 +526,6 @@ export function JourneyLayers({
   trails,
   overview: o,
   activeStep,
-  indoors,
   ends,
   inside,
   spot,
@@ -595,8 +535,6 @@ export function JourneyLayers({
   trails: TrailData
   overview: Overview
   activeStep?: number
-  /** Where the active step runs when it is on a floor. */
-  indoors?: XY[]
   /** The ends drawn on the floors themselves. */
   ends: { start: boolean; end: boolean }
   /** Whether the floors, which draw the route's indoor part, are showing. */
@@ -609,25 +547,29 @@ export function JourneyLayers({
   const angle = useEffectEvent(() => pitch)
   const [focus, setFocus] = useState(0)
   const section = activeStep === undefined ? undefined : o.sections[activeStep]
+  const following = activeStep !== undefined
+  const followed = useRef(false)
   useEffect(() => {
     if (!map || !isLoaded) return
+    const back = followed.current
+    followed.current = following
+    // `FollowCamera` has the map while a step is followed.
+    if (following) return
     const h = map.getContainer().clientHeight
-    map.fitBounds(extent(indoors ?? section ?? o.extent), {
-      duration: 0,
+    map.fitBounds(extent(o.extent), {
+      duration: back ? 600 : 0,
       pitch: angle(),
       bearing: 0,
-      maxZoom: indoors ? 19.6 : section ? 20 : 18.8,
+      maxZoom: 18.8,
       padding: { top: cameraTop(map.getContainer(), 150, 0.28), left: 55, right: 62, bottom: Math.min(182, h * 0.28) },
     })
-  }, [map, isLoaded, o, section, indoors, focus])
-  const estimated = !!section && o.links.includes(section)
+  }, [map, isLoaded, o, following, focus])
   const active = useMemo(() => collection(section ? [section] : []), [section])
   const data = useMemo(() => {
     return {
-      all: collection([...(inside ? [] : o.indoor), ...o.walks, ...o.links]),
+      all: collection([...(inside ? [] : o.indoor), ...o.walks, ...o.approaches]),
       rooms: collection(inside ? [] : o.indoor),
-      paths: collection(o.walks),
-      links: collection(o.links),
+      paths: collection([...o.walks, ...o.approaches]),
     }
   }, [o, inside])
   const style = { interactive: false, sourceTolerance: 0, opacity: 1 }
@@ -637,28 +579,10 @@ export function JourneyLayers({
       <MapLineLayer {...style} data={data.all} layerOrder={31} color={casing} width={10} />
       <MapLineLayer {...style} data={data.rooms} layerOrder={32} color={palette.route.indoors} width={6} />
       <MapLineLayer {...style} data={data.paths} layerOrder={33} color={palette.route.outdoors} width={6} />
-      <MapLineLayer {...style} data={data.links} layerOrder={34} color={casing} width={7} />
-      <MapLineLayer
-        {...style}
-        data={data.links}
-        layerOrder={35}
-        color={palette.route.gap}
-        width={4}
-        dashArray={[1.5, 1.8]}
-      />
       {section && section.length > 1 && (
         <>
           <MapLineLayer {...style} data={active} layerOrder={36} color={casing} width={11} />
-          {/* MapLineLayer reads its dash pattern when mounting the paint layer. */}
-          <MapLineLayer
-            key={estimated ? 'estimated' : 'trail'}
-            {...style}
-            data={active}
-            layerOrder={37}
-            color={estimated ? palette.route.gap : palette.route.current}
-            width={7}
-            dashArray={estimated ? [1.2, 1.2] : undefined}
-          />
+          <MapLineLayer {...style} data={active} layerOrder={37} color={palette.route.current} width={7} />
         </>
       )}
       {o.doors.map((door) => (
@@ -671,7 +595,7 @@ export function JourneyLayers({
           <MarkerContent>
             <button
               type="button"
-              className="mb-3 mr-3 rounded-md border-2 border-orange-500 bg-background px-1.5 py-1 text-xs font-semibold text-foreground shadow"
+              className="mb-3 mr-3 rounded-md border-2 border-primary bg-background px-1.5 py-1 text-xs font-semibold text-foreground shadow"
               aria-label={'View indoor approach at ' + door.name}
               onClick={() => onStep(door.index)}
             >
@@ -749,14 +673,7 @@ export function EntranceLayers({
     <>
       <TraceLines data={trails} dim />
       <MapLineLayer interactive={false} data={data} layerOrder={31} width={8} color={casing} />
-      <MapLineLayer
-        interactive={false}
-        data={data}
-        layerOrder={32}
-        width={4}
-        color={palette.route.gap}
-        dashArray={[1.5, 1.8]}
-      />
+      <MapLineLayer interactive={false} data={data} layerOrder={32} width={4} color={palette.route.outdoors} />
       <MapMarker longitude={e.tip[0]} latitude={e.tip[1]} anchor={north ? 'bottom' : 'top'}>
         <MarkerContent>
           <Button variant="outline" size="xs" onClick={open}>
@@ -766,8 +683,9 @@ export function EntranceLayers({
       </MapMarker>
       <MapMarker longitude={e.stop.coordinate[0]} latitude={e.stop.coordinate[1]} anchor={north ? 'top' : 'bottom'}>
         <MarkerContent>
-          <span className="block rounded-md border bg-background px-2 py-1 text-xs font-semibold shadow">
-            Trail {e.trail}
+          <span className="block rounded-md border bg-background px-2 py-1 text-center text-xs font-semibold shadow">
+            <span>Trail {e.trail}</span>
+            <span className="block font-normal">Entrance gap · {e.gap.toFixed(1)} m</span>
           </span>
         </MarkerContent>
       </MapMarker>
