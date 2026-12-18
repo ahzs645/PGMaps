@@ -273,6 +273,12 @@ The eight zooms without release screenshots had one long frame (53 ms).
 
 On `/dev/forestry/bcts-sales`, `scripts/map-loading/setups/bcts-sales.mjs` followed the schedule's circle and polygon layers during a drag, zoom in and zoom out. The original page recorded 375 frames and the version using GeoToolkit zoom ranges recorded 276. Both runs had zero missing-layer frames, zero unexpected fully empty frames during gestures and zero further requests to `maps.gov.bc.ca` after the initial read. Chromium used software rendering, so these runs check layer presence and requests only. The dashboard browser test separately checks the block label and polygon click after zooming to a sale.
 
+### B.C. air quality, 18 December 2026
+
+On `/dev/gov/air?view=pm25`, `scripts/map-loading/setups/gov-air.mjs` followed the station circles through a drag, a zoom in and a zoom out, then through three view changes (PM2.5 24-hour, NO₂, all stations). Installed Chrome on the GPU (Apple Metal), live data read through the Province's CSV parser. Every phase had zero frames without the layer and zero fully empty frames during a gesture: drag 189 frames over 3,020 ms, zoom in 59 over 819 ms, zoom out 75 over 1,155 ms, and each view change 5 frames, idle within 10 ms, no long frames. The points are GeoJSON read once: a view or AQHI-period change repaints the same sources in place through `match` expressions on the record ID, so nothing is fetched or re-added and the camera never triggers a read. The page's browser test checks the class filter, forecast period and station history with stubbed feeds.
+
+The PM2.5 forecast layer (`gov-air-smoke.mjs`, `--layer gov-air-smoke --layer gov-air-smoke-handoff --host geo.weather.gc.ca`), same browser and day: zero frames without the layer and zero fully empty frames in the drag (200 frames, 14 GeoMet requests, 2 during the gesture), zoom in (59, 12 requests, 8 during) and zoom out (95, 25 requests, 17 during, filled 154 ms after release), and in three hour steps (5 frames each, idle within 14 ms, no requests during the step: the hand-off showed the warmed hour). No long frames.
+
 ### Trace collection map
 
 The previous view showed two WebP sheets and 12 fixed markers. It made zero CARTO requests and had no MapLibre map to sample. The new view uses the shared PGMaps map. The collection points and connections are GeoJSON from the project already in memory.

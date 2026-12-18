@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, Database, Landmark, MapPinned } from 'lucide-react'
+import { BookOpen, Database, Gauge, Landmark, MapPinned } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -26,7 +26,7 @@ function AirSourceCard({ entry }: { entry: AirCatalogEntry }) {
       className="flex flex-col rounded-lg border bg-card p-5"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Badge tone="info">Recreation option</Badge>
+        <Badge tone="success">Native view</Badge>
         <span className="text-xs text-muted-foreground">{entry.period}</span>
       </div>
       <h3 id={`${entry.id}-title`} className="text-lg font-semibold">
@@ -34,6 +34,9 @@ function AirSourceCard({ entry }: { entry: AirCatalogEntry }) {
       </h3>
       <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{entry.description}</p>
       <div className="mt-4 flex flex-wrap gap-3">
+        <Link to={entry.native} className="text-sm font-medium text-primary hover:underline">
+          Open in PGMaps
+        </Link>
         {entry.originalViewAvailable !== false ? (
           <ExternalLink href={airSourcePage(entry.sourcePath) + (entry.sourceQuery ?? '')}>Original view</ExternalLink>
         ) : (
@@ -48,7 +51,7 @@ function AirSourceCard({ entry }: { entry: AirCatalogEntry }) {
       </div>
       <details className="mt-4 border-t pt-4">
         <summary className="cursor-pointer rounded text-sm font-medium text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
-          Data stream and recreation plan
+          Data stream and how it is recreated
         </summary>
         <div className="mt-3 space-y-4 text-sm leading-6">
           <p>{entry.recreation}</p>
@@ -99,25 +102,33 @@ export default function DevGov() {
           eyebrowIcon={Landmark}
           eyebrowClassName="text-muted-foreground"
           title="Government map catalog"
-          description="Explore every map in B.C.’s air-monitoring visualization project, its data streams and an option for recreating it in PGMaps. This catalog contains plans and original-source links; native recreations and refreshed feeds are proposed."
+          description="Every map, graph, table and widget in B.C.’s air-monitoring visualization project, with its data streams and its native view on the PGMaps air-quality dashboard."
         />
 
         <section aria-labelledby="integration-title" className="my-8 rounded-lg border bg-card p-5 sm:p-6">
           <h2 id="integration-title" className="flex items-center gap-2 text-xl font-semibold">
             <Database className="size-5" aria-hidden="true" />
-            One ingestion pipeline, many map views
+            One dashboard, every view
           </h2>
           <p className="mt-3 max-w-4xl text-sm leading-6 text-muted-foreground">
-            Fetch the original CSVs on a schedule, validate them, and publish shared station and AQHI products. PGMaps
-            already reads a bundled station CSV. Its refresh date needs checking before it can represent current
-            conditions.
+            The twelve maps are views of one map on the air-quality dashboard, with the station and AQHI graphs, the
+            AQHI table and the widgets beside it. It reads the live CSVs through the Province&apos;s public CSV parser,
+            the one route browsers may use, and checks every row against the columns it reads; the station list falls
+            back to the copy published with PGMaps, marked as such, when the parser is down.
           </p>
           <p className="mt-2 max-w-4xl text-sm leading-6 text-muted-foreground">
-            Tests on 2 November 2026 found that direct CSV reads were blocked across origins. The legacy parser allowed
-            browser access, but PHP messages broke normal JSON parsing. Diagnostic cleanup recovered matching data; a
-            scheduled CSV feed is the preferred integration.
+            Tests on 2 November and 18 December 2026 found the CSVs themselves blocked across origins and the parser
+            answering with PHP notices before its JSON; the recovered rows matched the CSVs exactly. A scheduled
+            collector remains the way to keep an archive.
           </p>
           <div className="mt-4 flex flex-wrap gap-4">
+            <Link
+              to="/dev/gov/air"
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Gauge className="size-3.5" aria-hidden="true" />
+              Air-quality dashboard
+            </Link>
             <ExternalLink href={AIR_RESEARCH_GUIDE} variant="button">
               <BookOpen className="size-3.5" aria-hidden="true" />
               Findings and integration guide
@@ -151,7 +162,7 @@ export default function DevGov() {
             Graphs, table and widgets <Badge>{AIR_DATA_VIEWS.length}</Badge>
           </h2>
           <p className="mb-5 mt-2 text-sm text-muted-foreground">
-            Related views can become reusable history panels, a summary table and AQHI cards.
+            On the dashboard these are the history panels, the table and the AQHI cards.
           </p>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {AIR_DATA_VIEWS.map((entry) => (

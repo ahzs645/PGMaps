@@ -14,6 +14,15 @@ export interface MapExperience {
 
 export const MAP_EXPERIENCES: MapExperience[] = [
   {
+    id: 'bc-air-quality',
+    title: 'B.C. air quality',
+    description:
+      'Live AQHI, forecasts and pollutant readings from B.C. air monitoring stations, with 30-day histories, objectives and CAAQS status.',
+    path: '/dev/gov/air',
+    stage: 'lab',
+    tags: ['air quality', 'aqhi', 'pm2.5', 'ozone', 'no2', 'so2', 'smoke', 'forecast', 'stations'],
+  },
+  {
     id: 'government-map-catalog',
     title: 'Government map catalog',
     description: 'B.C. air-monitoring source maps, data-stream proposals, access findings and native recreation plans.',

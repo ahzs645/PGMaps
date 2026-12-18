@@ -1786,6 +1786,18 @@ height slot. `XYPlot` also supports controlled zoom and supplied plot insets for
 custom renderers. Axis units, tooltip content, calendars and calculations belong
 to the host. See the toolkit API guide and independent consumer's `/charts` page.
 
+A dashboard that rebuilds a government viewer (the BCTS schedule, the B.C.
+air-quality maps) uses the same set: `DashboardToolbar` across the top, a
+`ResizableSplit` of list, map and side panel, `SelectableBarChart` as the linked
+filter (`orientation="horizontal"` in a side panel), `useMapTable` for the table
+and CSV, and `DashboardMapTools` (`src/components/map/DashboardMapTools.tsx`) for
+the map's Layers card, session bookmarks, fit button and table button: hand it
+the layer switches and basemaps, never a copy of the bar. Readings in published
+classes use `PeriodStrip` for an observation and its forecasts, `ScaleLegend`
+with `binLabel` and `marker` for the class scale, `TimeSeriesChart` `references`
+for objectives and `TimelineColumnChart` for an hourly index with missing hours
+hatched. `/dev/gov/air` is the worked example (`docs/gov-air-dashboard.md`).
+
 ## Scrollbars
 
 The application has one scrollbar, installed once in `src/main.tsx`

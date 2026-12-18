@@ -61,6 +61,8 @@ export interface AirCatalogEntry {
   wrapperPath?: string
   streams: AirStreamId[]
   fields: string[]
+  /** The PGMaps view that recreates it, on the air-quality dashboard. */
+  native: string
   period: string
   recreation: string
 }
@@ -85,6 +87,7 @@ export const AIR_MAPS: AirCatalogEntry[] = [
     title: 'Air Quality Health Index',
     description: 'Observed AQHI, four forecast periods, health messages and links to area histories.',
     sourcePath: 'readings/map_aqhi.html',
+    native: '/dev/gov/air',
     wrapperPath: 'readings/find-stations-map.html',
     streams: ['aqhiMap', 'history'],
     fields: ['VALUE', 'VALUE_CHAR', 'FIRST_FORECAST', 'SECOND_FORECAST', 'THIRD_FORECAST', 'FOURTH_FORECAST'],
@@ -97,6 +100,7 @@ export const AIR_MAPS: AirCatalogEntry[] = [
     title: 'All air monitoring stations',
     description: 'Station locations, operating status and the available pollutant measurements at each site.',
     sourcePath: 'readings/map_stations.html',
+    native: '/dev/gov/air?view=stations',
     wrapperPath: 'readings/find-stations-map-ALL.html',
     streams: ['stations', 'history'],
     fields: ['EMS_ID', 'SERIAL_CODE', 'STATION_NAME', 'STATUS', 'LATITUDE', 'LONGITUDE'],
@@ -110,6 +114,7 @@ export const AIR_MAPS: AirCatalogEntry[] = [
       title,
       description: `A station map classified by ${field}, with the averaging period preserved.`,
       sourcePath: `readings/map_${sourceName}.html`,
+      native: `/dev/gov/air?view=${id}`,
       wrapperPath: `readings/find-stations-map-${wrapperName}.html`,
       streams: ['stations', 'history'],
       fields: [field],
@@ -123,6 +128,7 @@ export const AIR_MAPS: AirCatalogEntry[] = [
     title: 'Northeast monitoring stations',
     description: 'A regional view combining the AQHI summary and physical monitoring stations.',
     sourcePath: 'readings/ne-stations-map.html',
+    native: '/dev/gov/air?view=stations&region=northeast',
     streams: ['aqhiSummary', 'stations', 'history'],
     fields: ['VALUE', 'EMS_ID', 'LATITUDE', 'LONGITUDE'],
     period: 'Latest AQHI and station observations',
@@ -137,6 +143,7 @@ export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
     title: 'Station history graph',
     description: 'Time series for a physical station, with selectable pollutant measurements.',
     sourcePath: 'data/station.html',
+    native: '/dev/gov/air?view=pm25&id=E315110',
     sourceQuery: '?id=E315110',
     streams: ['history', 'aqhiSummary'],
     fields: ['DATE_LOCAL', 'DATE_PST', 'PM25', 'PM10', 'NO2', 'O3', 'SO2'],
@@ -149,6 +156,7 @@ export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
     title: 'AQHI history graph',
     description: 'AQHI-area history alongside the latest observations and forecast information.',
     sourcePath: 'data/aqhi.html',
+    native: '/dev/gov/air?id=AQHI-SMITHERS',
     sourceQuery: '?id=AQHI-SMITHERS',
     streams: ['history', 'aqhiMap'],
     // AQHI_PLUS/RP/GP are variables in upstream graph-aqhi.js, not CSV columns. History supplies the plotted
@@ -172,6 +180,7 @@ export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
     title: 'AQHI summary table',
     description: 'Observed AQHI and forecast values in a province-wide table.',
     sourcePath: 'data/aqhi-table.html',
+    native: '/dev/gov/air',
     streams: ['aqhiSummary'],
     fields: ['AQHI_AREA', 'VALUE', 'DATE_PST'],
     period: 'Observed AQHI and forecast periods',
@@ -189,6 +198,7 @@ export const AIR_DATA_VIEWS: AirCatalogEntry[] = [
       title: `${title} AQHI widget`,
       description: 'A compact observation, forecast and health-message card for this AQHI area.',
       sourcePath: `aqhi-widget/${id}.html`,
+      native: `/dev/gov/air?id=AQHI-${title.toUpperCase().replace(/ /g, '_')}`,
       originalViewAvailable: false,
       streams: [stream],
       fields: ['AQHI_AREA', 'VALUE', 'VALUE_CHAR', 'DATE_LOCAL', 'DATE_PST'],

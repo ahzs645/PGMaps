@@ -86,11 +86,15 @@ const devEntries: DevEntry[] = [
   {
     title: 'Government map catalog',
     description:
-      'B.C. air-monitoring maps, source data streams, tested access limits and options for native PGMaps recreations.',
+      'B.C. air-monitoring maps, their data streams and access limits, each with its native view on the air-quality dashboard.',
     href: '/dev/gov',
     icon: Landmark,
     color: 'bg-sky-700',
     label: '/dev/gov',
+    subpages: [
+      { label: 'Air-quality dashboard', href: '/dev/gov/air' },
+      { label: 'PM2.5 (24 h)', href: '/dev/gov/air?view=pm25-24hr' },
+    ],
   },
   {
     title: 'Mission workbench',

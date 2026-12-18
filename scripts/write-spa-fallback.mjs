@@ -75,6 +75,7 @@ const spaRoutes = [
     'block-sheets',
   ].map((tool) => `dev/forestry/${tool}`),
   'dev/gov',
+  'dev/gov/air',
   'dev/corridor',
   'dev/mmgis',
   'dev/viewshed',
