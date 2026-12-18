@@ -14,6 +14,14 @@ export const MAX_PROVINCIAL_WATERSHEDS = 40
 export const MAX_PROVINCIAL_VERTICES = 50_000
 export const MAX_PROVINCIAL_FIELD_WIDTHS = 1000
 
+export const STREAM_SOURCE_LABELS: Record<ProvincialDataset, string> = {
+  streams: 'Streams',
+  fish: 'Fish observations',
+  watersheds: 'Community watersheds',
+  pscis: 'PSCIS widths',
+  fdis: 'FDIS widths',
+}
+
 export const BC_STREAM_SOURCES = {
   streams: {
     name: 'Freshwater Atlas stream network',
@@ -126,10 +134,9 @@ export interface ProvincialStreamData {
   bounds: StreamQueryBounds
   retrievedAt: string
   /** All IDs in the scoped service query were fetched and checked again after retrieval. */
-  coverage: 'complete-query'
+  coverage: 'complete-query' | 'partial-query'
   /** The field-width sources are absent from a query made before they were loaded. */
-  sourceCounts: Record<Exclude<ProvincialDataset, FieldWidthDataset>, number> &
-    Partial<Record<FieldWidthDataset, number>>
+  sourceCounts: { streams: number } & Partial<Record<ProvincialDataset, number>>
   streamFeatureIds: string[]
   fish: ProvincialFishObservation[]
   watersheds: ProvincialWatershed[]
@@ -260,19 +267,25 @@ function polygon(raw: unknown, budget: { vertices: number }): ProvincialWatershe
 
 export function parseProvincialStreamData(raw: unknown): ProvincialStreamData {
   const r = object(raw, 'Provincial stream context')
-  if (r.schema !== 'bc-stream-context-v1' || r.coverage !== 'complete-query')
-    throw Error('Provincial stream context requires a complete scoped query.')
+  const partial = r.coverage === 'partial-query'
+  if (r.schema !== 'bc-stream-context-v1' || (!partial && r.coverage !== 'complete-query'))
+    throw Error('Unknown provincial stream coverage.')
   const counts = object(r.sourceCounts, 'Provincial source counts')
   const widthsLoaded = r.fieldWidths !== undefined
   const sourceCounts = Object.fromEntries(
     Object.entries(BC_STREAM_SOURCES).flatMap(([key, source]) => {
       const count = counts[key]
+      if (partial && key !== 'streams' && count === undefined) return []
       if (count === undefined && !widthsLoaded && FIELD_WIDTH_DATASETS.includes(key as FieldWidthDataset)) return []
       if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > source.limit)
         throw Error(`${source.name} record count is invalid.`)
       return [[key, count]]
     }),
   ) as ProvincialStreamData['sourceCounts']
+  if (partial && Object.keys(sourceCounts).length === Object.keys(BC_STREAM_SOURCES).length)
+    throw Error('Partial coverage requires at least one missing source.')
+  if (widthsLoaded !== FIELD_WIDTH_DATASETS.some((d) => sourceCounts[d] !== undefined))
+    throw Error('Measured widths require a checked source.')
   const streamFeatureIds = list(r.streamFeatureIds, 'Provincial stream parts', MAX_PROVINCIAL_STREAM_FEATURES).map(
     (v) => text(v, 'Provincial stream ID', 100),
   )
@@ -317,13 +330,13 @@ export function parseProvincialStreamData(raw: unknown): ProvincialStreamData {
     : undefined
   if (
     fieldWidths &&
-    (FIELD_WIDTH_DATASETS.some((d) => fieldWidths.filter((w) => w.dataset === d).length !== sourceCounts[d]) ||
+    (FIELD_WIDTH_DATASETS.some((d) => fieldWidths.filter((w) => w.dataset === d).length !== (sourceCounts[d] ?? 0)) ||
       new Set(fieldWidths.map((w) => `${w.dataset}-${w.id}`)).size !== fieldWidths.length)
   )
     throw Error('Measured channel width counts or identities do not match the retained records.')
   if (
-    fish.length !== sourceCounts.fish ||
-    watersheds.length !== sourceCounts.watersheds ||
+    fish.length !== (sourceCounts.fish ?? 0) ||
+    watersheds.length !== (sourceCounts.watersheds ?? 0) ||
     new Set(fish.map((f) => f.id)).size !== fish.length ||
     new Set(watersheds.map((w) => w.id)).size !== watersheds.length ||
     new Set(streamFeatureIds.map((id) => id.split('-')[2])).size !== sourceCounts.streams
@@ -333,7 +346,7 @@ export function parseProvincialStreamData(raw: unknown): ProvincialStreamData {
     schema: 'bc-stream-context-v1',
     bounds: parseStreamQueryBounds(r.bounds),
     retrievedAt: timestamp(r.retrievedAt, 'Provincial retrieval time'),
-    coverage: 'complete-query',
+    coverage: partial ? 'partial-query' : 'complete-query',
     sourceCounts,
     streamFeatureIds,
     fish,

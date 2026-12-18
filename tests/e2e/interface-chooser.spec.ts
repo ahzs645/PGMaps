@@ -267,7 +267,7 @@ for (const width of [390, 1440]) {
     })
     await page.goto('/dev/forestry/road-design?interface=ribbon&example=training')
     const ribbon = page.getByRole('region', { name: 'Command ribbon' })
-    const pane = (name: string) => page.getByRole(width < 900 ? 'dialog' : 'complementary', { name, exact: true })
+    const pane = (name: string) => page.getByRole(width === 390 ? 'dialog' : 'complementary', { name, exact: true })
     const tabs = ribbon.getByRole('tablist', { name: 'Ribbon tabs' })
     const tab = (name: string) => tabs.getByRole('tab', { name, exact: true })
     await tab('Terrain').click()

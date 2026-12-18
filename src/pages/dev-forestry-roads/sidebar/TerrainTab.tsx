@@ -153,6 +153,7 @@ export function TerrainTab({ existingRoads, ...p }: SidebarProps & { existingRoa
         </div>
       </RoadSection>
       <StreamsPanel
+        onInspectCrossing={p.onInspectCrossing}
         workspace={p.workspace}
         onDraw={() => run('drawStream')}
         onImport={() => p.onFile('context')}

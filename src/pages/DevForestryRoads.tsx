@@ -21,7 +21,7 @@ import { createPortal } from 'react-dom'
 import { PanelWindowProvider, PanelWindowLayoutRestore } from '@pgmaps/geo-toolkit/ui/panel-window-workspace'
 import { PanelWindowControls } from '@/components/ui/panel-window-controls'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
@@ -158,6 +158,12 @@ import { sketchStats } from '@/lib/geo/mapSketch'
 import { MapToolPanel } from '@/components/ui/map-tool-panel'
 import { leavesDrawingOnEscape } from './dev-forestry-roads/PlanTools'
 import { useRoadColouring } from './dev-forestry-roads/useRoadColouring'
+import { provincialRunAtom } from './dev-forestry-roads/state/provincialStreams'
+import {
+  crossingSelectionAtom,
+  structureReadsAtom,
+  type InspectCrossing,
+} from './dev-forestry-roads/state/crossingContext'
 import { roadDesignerBindings } from './dev-forestry-roads/state/web'
 import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import { RoadColouringFields } from './dev-forestry-roads/RoadColouringFields'
@@ -732,6 +738,17 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   // The detail pane's chart header, so a lesson can unfold the readouts a short pane folds away.
   const detailChart = useRef<ChartHeaderHandle | null>(null)
   const { project, analysis, alignment, source, terrainSource, update, updateAlignment, setStation, busy } = w
+  // Keep evidence loading through tab and layout changes. A different corridor cancels it.
+  useLayoutEffect(() => {
+    toolRegistry.set(crossingSelectionAtom, null)
+    toolRegistry.set(structureReadsAtom, new Map())
+  }, [toolRegistry, w.openedCount])
+  const streamScope = JSON.stringify([
+    w.openedCount,
+    alignment.id,
+    awaitingFirstRoad(project) ? project.terrain.bounds : alignment.points.map((p) => p.coordinate),
+  ])
+  useLayoutEffect(() => () => toolRegistry.set(provincialRunAtom, null), [streamScope, toolRegistry])
   const investigation = isAccessInvestigation(project)
   // Block sheets and road tracing read the terrain itself; the roads read the ground the project chose.
   const blockSheet = useBlockSheet(project, terrainSource, () => setStyleLibraryRevision((n) => n + 1))
@@ -739,7 +756,6 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   const [mapPdfSettings, setMapPdfSettings] = useMapPdfSettings()
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
   const compact = useMediaQuery('(max-width: 767px), (max-height: 760px)')
-  const dockLayers = useMediaQuery('(min-width: 900px)')
   const wideHeader = useMediaQuery('(min-width: 1024px)')
   const mobileWorkspace = useMediaQuery('(max-width: 767px)')
   // The header's own form: the phone's one line on a phone and on any short screen (`ONE_LINE_HEADER_QUERY`).
@@ -748,7 +764,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   const shortRibbon = tinyHeight && active.toolbar?.dock === 'top' && active.toolbar.compact
   const shortPanePicker =
     shortRibbon || (tinyHeight && active.toolbar?.dock === 'side' && active.panelFrame?.resizeCorners)
-  const smallSummary = useMediaQuery('(max-width: 767px), (max-height: 480px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const smallSummary = mobileWorkspace || tinyHeight || narrowViews
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [summaryTarget, setSummaryTarget] = useState<string | null>(null)
   const summaryControls = useSummaryPreferences(active)
@@ -1372,7 +1389,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     const buffers = selectedId ? [] : (project.cutblockBuffers ?? []).filter(({ layer }) => keys.has(layer))
     setFocusedReferenceId(selectedId)
     changeLayerVisibility([...keys, ...buffers.map(({ layer }) => cutblockBufferKey(layer))], true)
-    if (!dockLayers) setLayersOpen(false)
+    if (!taskPaneDocked) setLayersOpen(false)
     showOnPlan(
       layerFitPoints([
         ...features,
@@ -1936,14 +1953,28 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     (id: string) => {
       if (busy) return
       setPlaying(false)
+      toolRegistry.set(crossingSelectionAtom, null)
       update((p) => ({ ...p, activeAlignmentId: id }))
       setActiveProfile(null)
       setTemplatePreview(null)
       setOverlay({ type: 'FeatureCollection', features: [] })
       setStation(0)
     },
-    [update, setStation, busy],
+    [update, setStation, busy, toolRegistry],
   )
+  const inspectCrossing: InspectCrossing = (pick, roadId = alignment.id, intent = 'inspect') => {
+    if (busy) return
+    if (roadId !== alignment.id) selectAlignment(roadId)
+    selectStation(pick.chainage)
+    toolRegistry.set(crossingSelectionAtom, {
+      opened: w.openedCount,
+      roadId,
+      featureId: pick.featureId,
+      chainage: pick.chainage,
+      intent,
+    })
+    showControls('terrain')
+  }
   /** Brings the Terrain tab's existing-road review forward, on one road when given. */
   const openRoadReview = (id?: string) => {
     setWorkflowTab('terrain')
@@ -4140,7 +4171,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       w.setNotice(`Copied ${feature.name} as an editable road.`)
       w.setStation(0)
       setActiveProfile(null)
-      if (!dockLayers) setLayersOpen(false)
+      if (!taskPaneDocked) setLayersOpen(false)
       showOnPlan(combinedReferenceBounds([feature]))
     } catch (cause) {
       w.setError(cause instanceof Error ? cause.message : 'Could not copy the proposed road.')
@@ -7780,6 +7811,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                             workspace={w}
                             workflowTab={workflowTab}
                             onWorkflowTabChange={showControls}
+                            onInspectCrossing={inspectCrossing}
                             roadReviewRequest={roadReviewRequest}
                             onCompareCompleteCosts={openCompleteCosts}
                             onPlanNetwork={() => setNetworkOpen(true)}
@@ -8123,6 +8155,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                                   source={source}
                                   onStation={selectStation}
                                   stationHover={!playing}
+                                  onInspectCrossing={displayedAlignment === alignment ? inspectCrossing : undefined}
                                   onSelectAlignment={selectAlignment}
                                   onMode={investigation || busy || costPreview ? undefined : beginMode}
                                   mode={investigation || costPreview ? 'inspect' : mode}
@@ -8332,6 +8365,9 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                                         <PageStation.View>
                                           {({ station, at }) => (
                                             <ProfileChart
+                                              onInspectCrossing={
+                                                displayedAlignment === alignment ? inspectCrossing : undefined
+                                              }
                                               sheets={profileSheets}
                                               sharedXAxis={profileView === 'profile-grade'}
                                               sharedMeasurement={
@@ -8811,6 +8847,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                                       )}
                                       {detail === 'compare' && (
                                         <CompareAlternatives
+                                          onInspectCrossing={inspectCrossing}
                                           // The hidden placeholder of a design with no road is never a road to compare.
                                           alignments={
                                             noRoad
@@ -9214,7 +9251,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           onCopyRoad={copyLayerRoad}
           onShowRoad={(road) => {
             if (road.id !== project.activeAlignmentId) selectAlignment(road.id)
-            if (!dockLayers) setLayersOpen(false)
+            if (!taskPaneDocked) setLayersOpen(false)
             showOnPlan(
               w.analyses.get(road.id)?.centerline?.length
                 ? w.analyses.get(road.id)!.centerline
@@ -9227,11 +9264,11 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           onMoveLayers={moveReferenceLayerOrder}
           onFitBuffer={(setting) => {
             changeLayerVisibility([setting.layer, cutblockBufferKey(setting.layer)], true)
-            if (!dockLayers) setLayersOpen(false)
+            if (!taskPaneDocked) setLayersOpen(false)
             showOnPlan(layerFitPoints(cutblockBufferFeatures(setting, project.context, project.reference ?? [])))
           }}
           onPegAt={(at, name) => {
-            if (!dockLayers) setLayersOpen(false)
+            if (!taskPaneDocked) setLayersOpen(false)
             pegAt(at, name)
           }}
           onRoadEndAt={moveRoadEnd}

@@ -7,7 +7,7 @@ import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
 import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import type { WorkspaceNoticeValue } from '@/components/interfaces/WorkspaceNotice'
@@ -276,6 +276,7 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
     if (drawing && sketch.canFinish) return sketch.finish()
     if (drawing) return cancelDrawing()
     setDrawing(true)
+    setPhonePane('map')
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -365,7 +366,8 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialFile.cases.length ? 'review' : 'cases') as ReviewEditor)
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
   const [savedLayouts, setSavedLayouts] = useState(() => readSavedTileLayouts(REVIEW_WORKSPACE))
   const workspaceLayout = resolveTileLayout(REVIEW_WORKSPACE, layoutSelection, savedLayouts)
   const [hiddenPanes, setHiddenPanes, restorePreset] = useTilePanels(
@@ -503,7 +505,7 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
     if (id) setSelected(id)
     setCollapsed(false)
     selectWorkflow('review')
-    if (phone) {
+    if (singleView) {
       setPhonePane('review')
       setSheetLowered((n) => n + 1)
     }
@@ -558,7 +560,7 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
           .map((id) => ({ value: id, label: REVIEW_SCOPES[id].label }))}
       />
     ),
-    presets: phone ? null : (
+    presets: singleView ? null : (
       <TileLayoutPicker
         config={REVIEW_WORKSPACE}
         selection={layoutSelection}
@@ -877,7 +879,7 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
       mobilePeekTitle="Legal review"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="legal-review-workspace">
-        {phone && (
+        {singleView && (
           <TabBar
             label="Visible view"
             value={phonePane}
@@ -889,8 +891,8 @@ function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFi
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
             columns={REVIEW_COLUMNS}
-            hidden={phone ? [] : hiddenNow}
-            focusedPane={phone ? phonePane : undefined}
+            hidden={singleView ? [] : hiddenNow}
+            focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(REVIEW_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
           />

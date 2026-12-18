@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
@@ -57,20 +58,18 @@ export function NaturalChannelPanel({
     })
   }, [line, key, terrain, cellSizeM])
   if (!line || !crossings.length) return null
-  return (
-    <div className={cn(insetBox({ tone: 'muted' }), 'space-y-2 text-2xs')} data-testid="road-stream-natural-channel">
-      <div className="flex items-center gap-1">
-        <p className="min-w-0 flex-1 text-xs font-medium">Channel read from the terrain</p>
-        <InfoTip label="About the channel reading">
-          A section of the existing ground {NATURAL_CHANNEL.upstreamM} m upstream of each crossing, square to the
-          stream, at the terrain&apos;s {trim(cellSizeM)} m resolution. Bankfull is the first bench: the lowest stage
-          where the waterline spreads onto ground flatter than 1 in 10 (Riley 1972 bench index), with the width-to-depth
-          minimum (Wolman 1955) beside it. It is a candidate for the reviewer, not a field measurement, and never a
-          class: on 1 m LiDAR each bank is placed to within about a cell, and a channel under about four cells wide, or
-          one whose bed LiDAR read as water, is flagged.
-        </InfoTip>
-      </div>
-      {readings.map((r, i) =>
+  const help = (
+    <>
+      The terrain section is {NATURAL_CHANNEL.upstreamM} m upstream at {trim(cellSizeM)} m resolution. The first bench
+      estimates bankfull width. Verify the banks in the field before relying on the estimate.
+    </>
+  )
+  const sites = readings.map((result, i) => ({ result, culverts: culvertsAt?.(crossings[i]) ?? [] }))
+  // Keep usable readings, culvert checks and their warnings in view. Unsuccessful sections can be inspected on demand.
+  const noWidth = sites.every(({ result, culverts }) => result?.reading.state !== 'read' && !culverts.length)
+  const sections = (
+    <>
+      {sites.map(({ result: r, culverts }, i) =>
         r ? (
           <CrossingReading
             key={i}
@@ -79,7 +78,7 @@ export function NaturalChannelPanel({
             recordedWidthM={recordedWidthM}
             onUse={onUse}
             multiple={readings.length > 1}
-            culverts={culvertsAt?.(crossings[i]) ?? []}
+            culverts={culverts}
           />
         ) : (
           <p key={i} className="text-muted-foreground">
@@ -91,6 +90,30 @@ export function NaturalChannelPanel({
         <p className="text-muted-foreground">
           {crossings.length - MAX_READINGS} more crossing{crossings.length - MAX_READINGS === 1 ? '' : 's'} not read.
         </p>
+      )}
+    </>
+  )
+  return (
+    <div
+      className={cn(insetBox({ tone: 'muted' }), 'space-y-2 text-2xs', noWidth && 'py-0')}
+      data-testid="road-stream-natural-channel"
+    >
+      {noWidth ? (
+        <DisclosureRow
+          title="Terrain sections"
+          summary={<span className="text-warning">No width found</span>}
+          help={help}
+        >
+          {sections}
+        </DisclosureRow>
+      ) : (
+        <>
+          <div className="flex items-center gap-1">
+            <p className="min-w-0 flex-1 text-xs font-medium">Terrain sections</p>
+            <InfoTip label="About terrain sections">{help}</InfoTip>
+          </div>
+          {sections}
+        </>
       )}
     </div>
   )
@@ -137,11 +160,13 @@ function CrossingReading({
         <p className="text-warning">Not read: {reading.reason}</p>
       )}
       <SectionSketch reading={reading} />
-      {reading.flags.map((flag) => (
-        <p key={flag.id} className={flag.id === 'gap' ? 'text-muted-foreground' : 'text-warning'}>
-          {flag.text}
-        </p>
-      ))}
+      {reading.flags
+        .filter((flag) => flag.text !== reading.reason)
+        .map((flag) => (
+          <p key={flag.id} className={flag.id === 'gap' ? 'text-muted-foreground' : 'text-warning'}>
+            {flag.text}
+          </p>
+        ))}
       {reading.state === 'read' && (
         <div className="flex items-center gap-1">
           <Button

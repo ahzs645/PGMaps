@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useElementSize } from '@/hooks/useElementSize'
+import { useSizeFold } from '@/hooks/useSizeFold'
 import { PanelCorner } from '@/components/ui/panel-corner'
-import { ResizableSplit } from '@/components/ui/resizable-split'
+import { ResizableSplit, SPLIT_SEPARATOR_PX } from '@/components/ui/resizable-split'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './ribbonTaskPane.css'
 
@@ -16,6 +17,21 @@ export const RibbonPaneHost = createContext<{
   onDockChange: (docked: boolean) => void
 } | null>(null)
 const owners = new WeakMap<HTMLElement, () => void>()
+
+// The split spans both columns, even with the panel hidden. A guide or a map sidebar
+// can leave less room here than the width of the window suggests.
+const MIN_VIEW = 400
+const MIN_TASK = 320
+const MIN_COLUMNS = MIN_VIEW + SPLIT_SEPARATOR_PX + MIN_TASK
+const TASK_FOLD = { foldBelow: MIN_COLUMNS, unfoldFrom: MIN_COLUMNS + 8 }
+
+/** Fold secondary views according to the space left after docking or dragging the divider. */
+export function useNarrowTaskViews(slot: HTMLElement | null, docked: boolean) {
+  const views = docked ? slot?.closest('[data-task-columns]')?.querySelector(':scope > [data-pane="road-views"]') : null
+  const { width } = useElementSize(views)
+  const narrow = useSizeFold(width, { foldBelow: 660, unfoldFrom: 680 })
+  return docked && narrow
+}
 
 export function RibbonPaneColumns({
   docked,
@@ -36,16 +52,18 @@ export function RibbonPaneColumns({
       direction="row"
       splitQuery="(min-width: 0px)"
       storageKey={storageKey}
+      constrainPair
+      data-task-columns=""
       className="flex-1"
       panes={[
         // The id names the views' stored width; it stays 'road-views' so earlier road sizes still read.
-        { id: 'road-views', label: viewsLabel, size: 0.73, min: 420, content: children },
+        { id: 'road-views', label: viewsLabel, size: 0.73, min: MIN_VIEW, content: children },
         {
           id: 'task-column',
           label: 'task panel',
           hidden: !docked,
           size: 0.27,
-          min: 200,
+          min: MIN_TASK,
           max: 560,
           content: <div className="flex min-h-0 min-w-0 flex-1" ref={slotRef} />,
         },
@@ -63,8 +81,8 @@ export function restorePaneFocus(target: HTMLElement | null) {
 }
 
 /**
- * A single workspace slot keeps desktop panels alongside the map. Narrower screens use the same content in a
- * side drawer, and phones in a bottom sheet.
+ * Keep settings beside the working view whenever both fit. In less space the toolkit
+ * anchors the same content to the right edge or, on a phone, the bottom edge.
  */
 export function RibbonTaskPane({
   title,
@@ -94,7 +112,8 @@ export function RibbonTaskPane({
   const host = placement?.slot
   const docked = placement?.docked
   const onDockChange = placement?.onDockChange
-  const wide = useMediaQuery('(min-width: 900px)')
+  const { width } = useElementSize(host?.closest('[data-task-columns]'))
+  const wide = !useSizeFold(width, TASK_FOLD, true)
   const heading = useId()
   const closeButton = useRef<HTMLButtonElement>(null)
   const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -129,7 +148,8 @@ export function RibbonTaskPane({
     onClose()
     restorePaneFocus(previous)
   }
-  if (!host) return null
+  // Wait for the pre-paint measurement before mounting a modal and moving focus.
+  if (!host || !width) return null
   const header = (
     <header className="lp-task-heading">
       <div>
@@ -161,7 +181,7 @@ export function RibbonTaskPane({
         {children}
       </div>
       {footer && <footer className="lp-task-footer">{footer}</footer>}
-      {placement?.resizeKey && <PanelCorner label="settings panel" storageKey={placement.resizeKey} viewport={!wide} />}
+      {wide && placement?.resizeKey && <PanelCorner label="settings panel" storageKey={placement.resizeKey} />}
     </>
   )
   if (wide)

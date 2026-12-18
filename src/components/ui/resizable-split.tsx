@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
+import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { setPaneResizing } from './pane-resize'
@@ -39,6 +40,7 @@ export type ResizablePane = {
 }
 
 const STEP = 16
+export const SPLIT_SEPARATOR_PX = 12
 
 /** The same accessible grip for proportional pane splits and fixed-width workspace panels. */
 export const ResizeSeparator = forwardRef<
@@ -84,6 +86,7 @@ export function ResizableSplit({
   panes: allPanes,
   storageKey,
   splitQuery = '(min-width: 1280px)',
+  constrainPair = false,
   className,
   ...props
 }: {
@@ -91,6 +94,8 @@ export function ResizableSplit({
   panes: ResizablePane[]
   storageKey?: string
   splitQuery?: string
+  /** Apply both panes’ pixel limits on mount and resize, including restored proportions. */
+  constrainPair?: boolean
   className?: string
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'className'>) {
   const panes = allPanes.filter((pane) => !pane.hidden)
@@ -102,7 +107,7 @@ export function ResizableSplit({
   )
   const stackedDefaults = panes.map((pane) => (pane.stackedHeight === 'auto' ? 0 : (pane.stackedHeight ?? 360)))
   const stackedKey = storageKey && `${storageKey}:stacked`
-  const [fractions, setFractions] = useState(() =>
+  const [preferredFractions, setFractions] = useState(() =>
     normalizeFractions(readStoredSizes(storageKey, panes.length) ?? defaults, panes.length),
   )
   const [heights, setHeights] = useState(() => readStoredSizes(stackedKey, panes.length) ?? stackedDefaults)
@@ -136,7 +141,15 @@ export function ResizableSplit({
   const limits: PaneLimits[] = panes.map((pane) =>
     split ? { min: pane.min ?? 120, max: pane.max } : { min: Math.min(pane.min ?? 160, 160), max: 2400 },
   )
-  const separators = (split ? panes.length - 1 : panes.filter((pane) => pane.stackedHeight !== 'auto').length) * 12
+  const separators =
+    (split ? panes.length - 1 : panes.filter((pane) => pane.stackedHeight !== 'auto').length) * SPLIT_SEPARATOR_PX
+  // Keep the user's saved split intact when a smaller window temporarily needs a different ratio.
+  // Start keyboard and pointer resizing from the visible divider too.
+  const fit = constrainPair && split && panes.length === 2
+  const box = useElementSize(fit ? container : null)
+  const fractions = fit
+    ? resizeFractions(preferredFractions, 0, 0, (row ? box.width : box.height) - separators, limits)
+    : preferredFractions
   const available = () => {
     const box = container.current?.getBoundingClientRect()
     return Math.max(1, (row ? (box?.width ?? 0) : (box?.height ?? 0)) - separators)

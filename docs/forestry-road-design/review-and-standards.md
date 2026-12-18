@@ -253,6 +253,44 @@ presses **Confirm standards**. Confirming records the date; it does not lock the
 - Roads added after the project is created start from the workspace's starting template, not the
   running-surface width. The Review template row raises the difference.
 
+## Comparing mapped crossings
+
+**Review → Compare roads** counts mapped stream intersections on each alignment.
+A road can cross one reach twice. That gives two structure sites and one stream review.
+The review count includes reaches with an unreviewed or stale class, or a blocked route
+treatment. Select the count to open the first outstanding site on that road.
+
+Structure estimates use a placed culvert or current crossing record first. Otherwise
+the table uses a site check from this visit at the same stream and location. Stream order
+six or higher can flag a likely bridge before the check. Smaller streams also have bridges,
+so the table leaves them open. Select **Check structure** to read the next unchecked site in
+that group, or **Check waterbody** when area could change the result under the
+[pond rule](streams-and-constraints.md#at-the-crossing-fwa). A partial estimate flags missing
+structure evidence. Checking one site leaves the other sites alone.
+No structure is added or priced by this comparison. Verify the terrain, channel and
+fish passage requirements in the field. The drainage check can identify additional sites.
+
+### Why small streams need a structure check
+
+A screening test on 18 December 2026 used [bcfishpass](https://github.com/smnorris/bcfishpass)
+road crossings sourced from [PSCIS](https://catalogue.data.gov.bc.ca/dataset/7ecfafa6-5e18-48cd-8d9b-eae5b5ea2881).
+The sample covered 1,177 distinct crossing IDs in BOWR, LCHL, MCGR, QUES, THOM and WILL.
+The blue line key and downstream measure matched each site to one Freshwater Atlas arc.
+Only its order and edge type went into the initial comparison. All records and site
+lookups were withheld.
+
+| Recorded subtype | Sites | High-order bridge flag | Check structure | Check waterbody |
+| --- | ---: | ---: | ---: | ---: |
+| Bridge | 127 | 5 | 117 | 5 |
+| Round culvert | 1,050 | 0 | 1,039 | 11 |
+
+Defaulting the **Check structure** column to culverts would have missed 117 bridges.
+The sample is geographically uneven and excludes other structure types. A separate
+live retrieval check at PSCIS sites 6411, 195611, 126185 and 199228 found the expected
+three bridges and one round culvert. Those lookups use the assessment itself. For a
+test of the [full rule with PSCIS withheld](../research/crossing-reads-prince-george-2026-12-17.md),
+see the Prince George study.
+
 ## The crossing register
 
 Review → **Crossing register** lists every place water crosses the active road, once
@@ -265,6 +303,8 @@ Review → **Crossing register** lists every place water crosses the active road
   with the distance between the two stations. Pairs are made nearest first, and a flow line is
   never paired twice. Everything else is listed as mapped only or modelled only.
 
+Selecting a mapped row opens its stream at that road and station. A modelled-only row
+moves the station without opening an unrelated stream.
 Each row gives the station, the structure and what stops it counting as sized, and the riparian
 class of a mapped stream. A modelled-only crossing has no reach to classify.
 

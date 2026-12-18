@@ -1058,6 +1058,7 @@ export function ProfileChart({
   station,
   selectedStation,
   onStation,
+  onInspectCrossing,
   onVerticalChange,
   onViewRangeChange,
   selectedCulvertId,
@@ -1088,6 +1089,7 @@ export function ProfileChart({
   /** The selected station's record, when it was typed and lies between calculated stations. */
   selectedStation?: RoadStation
   onStation: (chainage: number) => void
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   onVerticalChange?: (points: VerticalPoint[]) => void
   onViewRangeChange?: (range: [number, number]) => void
   selectedCulvertId?: string
@@ -2327,6 +2329,10 @@ export function ProfileChart({
                 </g>
                 {crossingGroups.map((group) => {
                   const [crossing] = group
+                  const inspect = () => {
+                    if (crossing.kind === 'stream' && onInspectCrossing) onInspectCrossing(crossing)
+                    else onStation(crossing.chainage)
+                  }
                   const x = f.x(crossing.chainage)
                   const names =
                     group.length === 1
@@ -2349,13 +2355,13 @@ export function ProfileChart({
                       className="cursor-pointer"
                       onPointerDown={(event) => {
                         event.stopPropagation()
-                        onStation(crossing.chainage)
+                        inspect()
                       }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
                           event.stopPropagation()
-                          onStation(crossing.chainage)
+                          inspect()
                         }
                       }}
                     >

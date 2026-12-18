@@ -6,7 +6,7 @@ import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
 import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
@@ -179,6 +179,7 @@ function BlockPlannerPage({
     }
     if (kind === 'shape' && !selectedBlock) return
     setDrawing(kind)
+    setPhonePane('map')
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -295,7 +296,8 @@ function BlockPlannerPage({
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialPlan.blocks.length ? 'compare' : 'area') as PlanningEditor)
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
   const [savedLayouts, setSavedLayouts] = useState(() => readSavedTileLayouts(PLANNING_WORKSPACE))
   const workspaceLayout = resolveTileLayout(PLANNING_WORKSPACE, layoutSelection, savedLayouts)
   const [hiddenPanes, setHiddenPanes, restorePreset] = useTilePanels(
@@ -474,7 +476,7 @@ function BlockPlannerPage({
         options={years.map((y) => ({ value: String(y), label: String(y) }))}
       />
     ),
-    presets: phone ? null : (
+    presets: singleView ? null : (
       <TileLayoutPicker
         config={PLANNING_WORKSPACE}
         selection={layoutSelection}
@@ -761,7 +763,7 @@ function BlockPlannerPage({
       mobilePeekTitle="Block planning"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="block-planning-workspace">
-        {phone && (
+        {singleView && (
           <TabBar
             label="Visible view"
             value={phonePane}
@@ -773,8 +775,8 @@ function BlockPlannerPage({
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
             columns={PLANNING_COLUMNS}
-            hidden={phone ? [] : hiddenPanes}
-            focusedPane={phone ? phonePane : undefined}
+            hidden={singleView ? [] : hiddenPanes}
+            focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(PLANNING_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
           />

@@ -89,7 +89,7 @@ function structureText(s: NearbyStructure): string {
       : s.source === 'pscis'
         ? `assessed as ${s.code === 'OBS' ? 'open-bottom' : s.code === 'CBS' ? 'closed-bottom' : s.code}${s.subtype ? ` (${s.subtype.toLowerCase()})` : ''}`
         : `structure code ${s.code}${BRIDGE_STRUCTURE_CODES.includes(s.code) ? ', one bcfishpass reads as a bridge' : ''}`
-  return `${SOURCE_LABEL[s.source]} ${s.id} ${Math.round(s.distanceM)} m away, ${what}`
+  return `${SOURCE_LABEL[s.source]} ${s.id} · ${Math.round(s.distanceM)} m away, ${what}`
 }
 
 export function suggestCrossingStructure(input: {
@@ -108,8 +108,7 @@ export function suggestCrossingStructure(input: {
     const ha = w ? waterbodyArea(w.areaHa) : ''
     if (w && w.kind !== 'river' && w.areaHa < SMALL_WATERBODY_HA)
       notes.push(
-        `The FWA line runs through a ${ha} ${w.kind} (edge type ${input.edgeType}), under ${SMALL_WATERBODY_HA} ha: ` +
-          'the rule for lines through rivers and lakes is left out for a pond.',
+        `This ${ha} ${w.kind} counts as a pond (under ${SMALL_WATERBODY_HA} ha), so it doesn’t trigger the bridge rule.`,
       )
     else
       reasons.push(
@@ -126,5 +125,10 @@ export function suggestCrossingStructure(input: {
   return { kind: reasons.length ? 'bridge' : 'culvert', reasons, others, notes }
 }
 
-/** A pond's area to two places (`0.13 ha`), a larger waterbody's as `areaText` gives it. */
-const waterbodyArea = (ha: number) => (ha < 1 ? `${ha.toFixed(2)} ha` : areaText(ha))
+/** Keep rounding from making a pond look like it meets the 1 ha cutoff. */
+function waterbodyArea(ha: number): string {
+  if (ha >= 1) return areaText(ha)
+  if (ha < 0.01) return '<0.01 ha'
+  const rounded = ha.toFixed(2)
+  return rounded === '1.00' ? '<1 ha' : `${rounded} ha`
+}

@@ -38,7 +38,11 @@ export function WorkspaceMapControls({ locations, fitKey, basemap, onBasemapChan
     lastFit.current = camera(map)
     const resize = () => {
       if (camera(map).some((v, i) => Math.abs(v - lastFit.current[i]) > 1e-6)) return
-      fitMapToPoints(map, fitted.current, { ...pointFrame, duration: 0 })
+      // When a sheet docks, the camera can already use the new container size
+      // while the canvas still reports its old width. Leave room in both.
+      const { clientWidth, clientHeight } = map.getContainer()
+      const padding = Math.max(0, Math.min(pointFrame.padding, (Math.min(clientWidth, clientHeight) - 40) / 2))
+      fitMapToPoints(map, fitted.current, { ...pointFrame, padding, duration: 0 })
       lastFit.current = camera(map)
     }
     map.on('resize', resize)

@@ -256,6 +256,7 @@ interface PlanProps {
   onStation: (station: number) => void
   /** Playback owns the station until a click; pointer movement must not redirect it. */
   stationHover?: boolean
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   onSelectAlignment: (id: string) => void
   mode: DrawMode
   onMode?: (mode: DrawMode) => void
@@ -3067,13 +3068,22 @@ function Layers(
       {analysis.crossings
         .filter((c) => c.kind === 'stream' && !props.hiddenContextKinds.includes('stream'))
         .map((crossing) => (
-          <MapMarker key={crossing.id} longitude={crossing.coordinate[0]} latitude={crossing.coordinate[1]}>
+          <MapMarker
+            className="z-20"
+            key={crossing.id}
+            longitude={crossing.coordinate[0]}
+            latitude={crossing.coordinate[1]}
+          >
             <MarkerContent>
               <MapIconButton
                 tone="sky"
                 title={`${crossing.name} — crossing review`}
                 aria-label={`Select crossing ${crossing.name}`}
-                onClick={() => props.onStation(crossing.chainage)}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (props.onInspectCrossing) props.onInspectCrossing(crossing)
+                  else props.onStation(crossing.chainage)
+                }}
               >
                 <Waves aria-hidden="true" />
               </MapIconButton>

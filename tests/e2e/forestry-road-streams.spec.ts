@@ -17,6 +17,8 @@ const stream = (page: Page) => page.getByTestId('road-streams').getByRole('butto
 const suggestion = (page: Page) => page.getByTestId('road-stream-suggestion')
 
 test('a stream goes from unassessed to a reviewed class, and survives a reload', async ({ page }) => {
+  // Saving and reopening the project boots the map twice.
+  test.setTimeout(90_000)
   await open(page)
   await expect(stream(page)).toContainText('No class · unassessed')
   await expect(stream(page)).toContainText(/\d road crossing/)
@@ -27,7 +29,9 @@ test('a stream goes from unassessed to a reviewed class, and survives a reload',
   await page.getByRole('spinbutton', { name: 'Channel width (m)', exact: true }).press('Tab')
   await expect(suggestion(page)).toContainText('No class yet')
   await expect(suggestion(page)).toContainText('S3 if fish-bearing or in a community watershed, otherwise S6')
-  await expect(suggestion(page)).toContainText('Outstanding: determine whether it is a fish stream')
+  await expect(suggestion(page).getByRole('list', { name: 'Outstanding checks' })).toContainText(
+    'Determine whether it is a fish stream',
+  )
 
   await choose(page.getByRole('combobox', { name: 'Fish stream' }), 'presumed')
   await expect(suggestion(page)).toContainText('S3')
@@ -103,8 +107,11 @@ test('riparian screening keeps unresolved evidence visible and condition reviews
   // A narrow channel can still have a wide active floodplain; the average is always available.
   await expect(page.getByRole('spinbutton', { name: '1 km average width (m)', exact: true })).toBeVisible()
   const policy = page.getByTestId('stream-riparian-policy')
-  await expect(policy).toContainText('100 m horizontal screening allowance')
-  await expect(policy).toContainText('not surveyed legal boundaries')
+  await expect(policy).toContainText('Unresolved · 100 m horizontal screen from the centreline')
+  const help = policy.getByRole('button', { name: /About riparian map/ })
+  await help.focus()
+  await expect(page.getByRole('tooltip')).toContainText('not surveyed legal boundaries')
+  await help.press('Escape')
   await expect(policy).toContainText('Blocked: conditional review pending')
   await policy.getByRole('button', { name: 'Review conditional use', exact: true }).click()
   await expect(policy.getByRole('button', { name: 'Record conditional review', exact: true })).toBeDisabled()
@@ -117,4 +124,36 @@ test('riparian screening keeps unresolved evidence visible and condition reviews
   await page.getByRole('spinbutton', { name: 'Channel width (m)', exact: true }).fill('2.4')
   await page.getByRole('spinbutton', { name: 'Channel width (m)', exact: true }).press('Tab')
   await expect(policy).toContainText('Blocked: conditional review stale')
+})
+
+test('plan, profile, and review follow the selected alternative at the stream', async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  const details = page.getByTestId('road-stream-details')
+  const site = details.getByRole('combobox', { name: 'Crossing for stream evidence' })
+  const marker = page.getByRole('button', { name: 'Select crossing Synthetic drainage', exact: true })
+  await marker.click()
+  await expect(site).toContainText('Hillside access')
+  await expect(details.getByRole('button', { name: /^Stream assessment/ })).toHaveAttribute('aria-expanded', 'false')
+  const station = page.getByLabel('Selected station metres', { exact: true })
+  const first = await station.inputValue()
+  await choose(site, { label: /Contour alternative/ })
+  await expect(station).not.toHaveValue(first)
+  const selected = await station.inputValue()
+  await expect(site).toContainText('Contour alternative')
+  await expect(site).toContainText(Number(selected).toFixed(1))
+  await details.getByRole('button', { name: 'Back to streams' }).click()
+  await stream(page).click()
+  await expect(site).toContainText('Contour alternative')
+  await page.getByRole('tab', { name: 'Review', exact: true }).click()
+  await page.getByRole('button', { name: 'Classify', exact: true }).click()
+  await expect(site).toContainText('Contour alternative')
+  await expect(details.getByRole('button', { name: /^Stream assessment/ })).toHaveAttribute('aria-expanded', 'true')
+  await details.getByRole('button', { name: 'Back to streams' }).click()
+  await page
+    .getByRole('button', { name: /^Inspect Synthetic drainage crossing/ })
+    .first()
+    .press('Enter')
+  await expect(site).toContainText('Contour alternative')
+  await expect(station).toHaveValue(selected)
 })

@@ -49,13 +49,34 @@ provisions, are not modelled.
   reach geometry or rules version reads as **Needs review**. Restoring the same inputs and rules clears it.
 - **Older projects** open with their streams unassessed.
 
+## Reading stream evidence
+
+Select a mapped crossing on the plan or profile to open its road, station and remaining checks.
+Open **Stream assessment** to enter evidence or **Route treatment** to review a condition.
+Choosing **Classify** in Design checks opens the first outstanding crossing on the active road
+with the assessment expanded. A stream row opens the crossing nearest the selected station
+on the active road. Hover over, focus or
+tap an information button for the rule behind a value. Open **FWA source** for the provincial record
+or **Nearby widths** to compare field sites and use a measurement. A difference in the fish-stream
+classes stays visible even when the records are folded.
+
+Choose a road and station for both **Read at the crossing** and **Read fish access**.
+The selector lists every crossing of the reach. Changing the selection also changes
+the active road and moves the station on the plan and profile.
+Each read starts only when requested. Changing crossings updates the requested results together.
+The station beside each result uses that road’s stationing. If no road crosses the stream, **Read
+on stream** and fish access use the middle vertex of the mapped line.
+
+The result shows the likely structure, pond exception where relevant, upstream figures and any
+incomplete reads. **Crossing details** holds the original service errors, network identifiers,
+watershed outline, rules and credits. **Fish details** holds observation codes, segment information,
+width source and credits. Opening the details changes no project value.
+
 ## Fish access and modelled width (bcfishpass)
 
-Opening a provincial (FWA) stream shows **Fish access (bcfishpass)** under its measured widths
+A provincial (FWA) stream offers **Read fish access** below the crossing check
 (`FishAccessPanel.tsx`, `fishAccess.ts`, `fishAccessService.ts`, read through `state/fishAccess.ts`).
-Nothing is read until **Read fish access** is pressed, at the chosen crossing (or the middle of the
-line when no road crosses it). It is context for the reviewer and never sets a class, a fish status or
-`reviewedClass`; it is not saved in the project.
+The result is available for the visit and never sets a class, fish status or `reviewedClass`.
 
 - **bcfishpass, live.** `bcfishpass.streams_vw` on the public FWA API (pg_featureserv, any origin), on
   the stream's own blue line within 60 m of the point: access for salmon (any and each species),
@@ -64,7 +85,7 @@ line when no road crosses it). It is context for the reviewer and never sets a c
   species observed upstream and downstream. ODbL: the panel prints bcfishpass's attribution.
 - **Modelled width beside it** (`modelledWidth.ts`): bcfishpass's width from the segment's upstream area
   and precipitation, with the range holding half of crew widths and a warning near a class edge.
-  **Use** saves it as the channel width with basis **estimate**, on the reviewer's click only.
+  **Use estimate** saves it as the channel width with basis **estimate** on the reviewer’s click.
 - **The provincial copy when bcfishpass does not answer.** The province's salmon and steelhead
   accessibility model (OGL-BC), cut to the answer at a crossing by bcdatamapper
   (`datascrapers/bc/fish-access`): per watershed group, each blue line's route measures where access
@@ -86,7 +107,7 @@ from browsers. Scripts that read these URLs should send an `Origin` header.
 
 ## At the crossing (FWA)
 
-Under fish access, **At the crossing (FWA)** reads, on **Read at the crossing**, what the Freshwater
+**Read at the crossing** shows what the Freshwater
 Atlas and the structure records say at the chosen crossing (`CrossingContextPanel.tsx`,
 `fwaCrossing.ts`, `crossingStructure.ts`, `crossingContextService.ts`, read through
 `state/crossingContext.ts`). Evidence for the reviewer for the visit: it never sizes a culvert, changes
@@ -161,13 +182,15 @@ a modelled flow or places a structure, and it is not saved in the project.
 
 ## Channel read from the terrain
 
-Opening a stream that a road crosses shows **Channel read from the terrain** under its widths
-(`NaturalChannelPanel.tsx`, `culverts/naturalChannel.ts`). For each crossing (the first three) it
+Opening a stream that a road crosses shows **Terrain sections** below the crossing results
+(`NaturalChannelPanel.tsx`, `culverts/naturalChannel.ts`). For the selected crossing it
 cuts a straight section of the existing ground square to the stream, 20 m upstream of the crossing
 along the stream line so road fill is not read as channel, 20 m either side of the line, at the
 terrain's own cell or point spacing (`terrainResolution`), never finer. Upstream is the line's
 higher end on the terrain; where the terrain cannot tell, the line's own order is used and the
-reading says so. A gap in the terrain stays unknown.
+reading says so. A gap in the terrain stays unknown. When no section yields a width and there
+are no culvert checks, open **Terrain sections** to inspect the sketches and reasons. A missing
+width is flagged even when the sections are folded.
 
 From the section it reads a **candidate bankfull** width, mean and maximum depth, area and
 width-to-depth ratio:

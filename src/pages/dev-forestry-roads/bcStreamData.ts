@@ -14,11 +14,12 @@ import {
   type ProvincialStreamData,
   type StreamQueryBounds,
 } from './provincialStreamData'
+import type { ProvincialProgress, StreamLoad } from './state/provincialStreams'
 import type { ContextFeature, Coordinate } from './types'
 
 export const STREAM_QUERY_PAGE_SIZE = 150
 export const MAX_STREAM_RESPONSE_BYTES = 8 * 1024 * 1024
-export const STREAM_QUERY_TIMEOUT_MS = 30_000
+export const STREAM_QUERY_TIMEOUT_MS = 120_000
 const datasets: ProvincialDataset[] = ['streams', 'fish', 'watersheds', 'pscis', 'fdis']
 type SourceFeature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>
 
@@ -317,40 +318,114 @@ export function normalizeProvincialContext(
   return { streams, data }
 }
 
-/** Atomic bounded load: no project mutation until all five sources pass their completeness checks. */
-export async function loadBcStreamContext(
-  bounds: StreamQueryBounds,
-  signal?: AbortSignal,
+/**
+ * Start the five inventories together. The checked stream inventory anchors the query. Publish
+ * only whole, normalized sources, with no count for any source that has not passed its checks.
+ * Retrying a partial query asks for only its missing sources, over the identical bounds.
+ */
+export async function loadProvincialSources(
+  { bounds, resume, publish }: StreamLoad,
+  signal: AbortSignal,
+  report: (status: ProvincialProgress) => void,
   fetcher: typeof fetch = fetch,
 ) {
   parseStreamQueryBounds(bounds)
+  signal.throwIfAborted()
+  if (resume && (resume.coverage !== 'partial-query' || resume.bounds.some((v, i) => v !== bounds[i])))
+    throw Error('Retry requires the same incomplete stream query.')
+  const pending = new Set(datasets.filter((d) => resume?.sourceCounts[d] === undefined))
+  const failures: ProvincialProgress['failures'] = {}
+  const progress = () => report({ pending: [...pending], failures: { ...failures } })
   const controller = new AbortController()
-  const cancel = () => controller.abort(signal?.reason)
-  if (signal?.aborted) cancel()
-  signal?.addEventListener('abort', cancel, { once: true })
-  const timeout = setTimeout(
-    () => controller.abort(new Error('The provincial stream query timed out. Try a smaller extent.')),
-    STREAM_QUERY_TIMEOUT_MS,
-  )
-  try {
-    const loaded = await Promise.all(
-      datasets.map(
-        async (dataset) => [dataset, await loadDataset(dataset, bounds, controller.signal, fetcher)] as const,
-      ),
+  const stop = () => controller.abort(signal.reason)
+  signal.addEventListener('abort', stop, { once: true })
+  const retrievedAt = resume?.retrievedAt ?? new Date().toISOString()
+  const counts = { ...resume?.sourceCounts }
+  let fish = resume?.fish ?? []
+  let watersheds = resume?.watersheds ?? []
+  let widths = resume?.fieldWidths ?? []
+  let ids = resume?.streamFeatureIds
+  const read = async (dataset: ProvincialDataset) => {
+    const timer = new AbortController()
+    const cancel = () => timer.abort(controller.signal.reason)
+    controller.signal.addEventListener('abort', cancel, { once: true })
+    const timeout = setTimeout(
+      () => timer.abort(Error('The source timed out. Retry the query.')),
+      STREAM_QUERY_TIMEOUT_MS,
     )
-    controller.signal.throwIfAborted()
-    return normalizeProvincialContext(
-      Object.fromEntries(loaded) as Record<ProvincialDataset, SourceFeature[]>,
-      bounds,
-      new Date().toISOString(),
-    )
-  } catch (error) {
-    controller.abort()
-    throw error
-  } finally {
-    clearTimeout(timeout)
-    signal?.removeEventListener('abort', cancel)
+    try {
+      const features = await loadDataset(dataset, bounds, timer.signal, fetcher)
+      timer.signal.throwIfAborted()
+      const part = normalizeProvincialContext(
+        { streams: [], fish: [], watersheds: [], pscis: [], fdis: [], [dataset]: features },
+        bounds,
+        retrievedAt,
+      )
+      if (dataset === 'streams') ids = part.data.streamFeatureIds
+      if (dataset === 'fish') fish = part.data.fish
+      if (dataset === 'watersheds') watersheds = part.data.watersheds
+      if (dataset === 'pscis' || dataset === 'fdis') widths = [...widths, ...(part.data.fieldWidths ?? [])]
+      counts[dataset] = features.length
+      if (ids) {
+        const data = parseProvincialStreamData({
+          schema: 'bc-stream-context-v1',
+          bounds,
+          retrievedAt,
+          coverage: datasets.every((d) => counts[d] !== undefined) ? 'complete-query' : 'partial-query',
+          sourceCounts: counts,
+          streamFeatureIds: ids,
+          fish,
+          watersheds,
+          ...(counts.pscis !== undefined || counts.fdis !== undefined ? { fieldWidths: widths } : {}),
+        })
+        publish(data, dataset === 'streams' ? part.streams : undefined)
+      }
+    } catch (cause) {
+      if (controller.signal.aborted) return
+      const error = timer.signal.reason ?? cause
+      failures[dataset] = error instanceof Error ? error.message : 'Source unavailable.'
+      if (dataset === 'streams') controller.abort()
+    } finally {
+      clearTimeout(timeout)
+      controller.signal.removeEventListener('abort', cancel)
+      pending.delete(dataset)
+      if (!signal.aborted) progress()
+    }
   }
+  try {
+    progress()
+    await Promise.all([...pending].map(read))
+    signal.throwIfAborted()
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+// For callers that need a complete snapshot, use exactly the same inventory and timeout checks.
+export async function loadBcStreamContext(
+  bounds: StreamQueryBounds,
+  signal = new AbortController().signal,
+  fetcher: typeof fetch = fetch,
+) {
+  let streams: ContextFeature[] = []
+  let data: ProvincialStreamData | undefined
+  let failure: string | undefined
+  await loadProvincialSources(
+    {
+      bounds,
+      publish: (next, lines) => {
+        if (lines) streams = lines
+        data = next
+      },
+    },
+    signal,
+    ({ failures }) => {
+      failure = failures.streams ?? Object.values(failures)[0]
+    },
+    fetcher,
+  )
+  if (!data || data.coverage !== 'complete-query') throw Error(failure ?? 'Stream evidence incomplete.')
+  return { streams, data }
 }
 
 function sourceGroup(value: unknown): string | null {

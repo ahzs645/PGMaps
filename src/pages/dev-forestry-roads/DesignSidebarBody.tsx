@@ -66,6 +66,7 @@ export interface SidebarProps {
   embedded?: boolean
   workflowTab?: SidebarTab
   onWorkflowTabChange?: (tab: SidebarTab) => void
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   roadReviewRequest?: { id?: string; sequence: number }
   mode: DrawMode
   onMode: (mode: DrawMode) => void
@@ -299,7 +300,7 @@ export function DesignSidebar(p: SidebarProps) {
             />
           </div>
           <div data-workflow-editor="engineering" hidden={tab !== 'engineering'}>
-            <StreamCrossingsPanel workspace={p.workspace} />
+            <StreamCrossingsPanel workspace={p.workspace} onInspectCrossing={p.onInspectCrossing} />
             <EngineeringControls
               workspace={p.workspace}
               onPreviewTemplate={p.onPreviewTemplate}

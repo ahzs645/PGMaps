@@ -1,3 +1,4 @@
+import { choose } from './styled-select'
 import { openWorkbench } from './road-workbench'
 import fs from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
@@ -92,7 +93,18 @@ const fixtures = {
   ],
 }
 
-async function open(page: Page, failFish = false, streamEdgeType?: number) {
+async function open(
+  page: Page,
+  {
+    failFish = false,
+    streamEdgeType,
+    ribbon = false,
+  }: {
+    failFish?: boolean
+    streamEdgeType?: number
+    ribbon?: boolean
+  } = {},
+) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
@@ -118,6 +130,14 @@ async function open(page: Page, failFish = false, streamEdgeType?: number) {
       json: { type: 'FeatureCollection', features: body.get('startIndex') === '0' ? pscisFixture : [] },
     })
   })
+  if (ribbon) {
+    await page.goto('/dev/forestry/road-design?interface=ribbon&example=training')
+    await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
+    const commands = page.getByRole('region', { name: 'Command ribbon' })
+    await commands.getByRole('tab', { name: 'Terrain', exact: true }).click()
+    await commands.getByRole('button', { name: 'All settings' }).click()
+    return
+  }
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   if (page.viewportSize()!.width < 768)
@@ -166,13 +186,23 @@ test('provincial sources render, retain separate assessment evidence, and travel
   await expect(row).toContainText('No class · unassessed')
   await expect.poll(() => mapEvidenceCounts(page)).toEqual({ fish: 1, watersheds: 1, widths: 2 })
   await row.click()
-  await expect(page.getByTestId('stream-source-evidence')).toContainText('FWA source record 42')
+  const source = page.getByTestId('stream-source-evidence')
+  const sourceToggle = source.getByRole('button', { name: /^FWA source/ })
+  await expect(sourceToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(source.getByRole('link')).toBeHidden()
+  await sourceToggle.press('Enter')
+  await expect(source.getByRole('link')).toBeVisible()
+  await expect(source).toContainText('FWA source record 42')
+  await sourceToggle.press('Space')
   await expect(page.getByRole('combobox', { name: 'Fish stream', exact: true })).toHaveAttribute(
     'data-value',
     'unresolved',
   )
   // Crew-measured widths are listed with the class each gives; none is written until Use.
   const widths = page.getByTestId('road-stream-field-widths')
+  await expect(widths.getByText(/Widths suggest S3 or S4/)).toBeVisible()
+  await expect(widths.getByRole('button', { name: /^Nearby widths/ })).toContainText('0.8–2.2 m')
+  await widths.getByRole('button', { name: /^Nearby widths/ }).click()
   await expect(widths).toContainText('PSCIS culvert assessment 2010-09-24 · 0.8 m downstream of the culvert')
   await expect(widths).toContainText('S4 if fish-bearing or in a community watershed, otherwise S6')
   await expect(widths).toContainText('S3 if fish-bearing or in a community watershed, otherwise S6')
@@ -187,9 +217,9 @@ test('provincial sources render, retain separate assessment evidence, and travel
   expect(project.provincialStreamData.sourceCounts).toEqual({ streams: 1, fish: 1, watersheds: 1, pscis: 1, fdis: 1 })
   expect(project.provincialStreamData.fieldWidths).toHaveLength(2)
   expect(project.context.find((f: { id: string }) => f.id === 'bc-fwa-42-0').streamSource.sourceId).toBe('42')
-  const reportDownload = page.waitForEvent('download')
-  await (await chooseExport(page, 'Report HTML')).click()
-  const report = fs.readFileSync((await (await reportDownload).path())!, 'utf8')
+  const downloadReport = await chooseExport(page, 'Report HTML')
+  const [reportDownload] = await Promise.all([page.waitForEvent('download'), downloadReport.click()])
+  const report = fs.readFileSync((await reportDownload.path())!, 'utf8')
   expect(report).toContain('Fixture FWA reach')
   expect(report).toContain('Fixture community watershed')
   expect(report).toContain('does not support fish absence')
@@ -262,20 +292,25 @@ test('bcfishpass fish access and its modelled width are read on request and writ
   await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
   await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
   const panel = page.getByTestId('road-stream-fish-access')
-  await expect(panel).toContainText('Fish access (bcfishpass)')
+  await expect(panel).toContainText('bcfishpass')
   await panel.getByRole('button', { name: 'Read fish access', exact: true }).click()
   await expect(panel.locator('[data-fish-group="co"]')).toHaveAttribute('data-fish-access', 'observed')
   await expect(panel.locator('[data-fish-group="sk"]')).toHaveAttribute('data-fish-access', 'barrier-downstream')
   await expect(panel).toContainText('Downstream: 2 human-made barriers (crossings or dams).')
-  await expect(panel).toContainText('Observed upstream: CO, RB; downstream: CH, CO, RB.')
-  await expect(panel).toContainText('Open Database License')
+  const details = panel.getByRole('button', { name: /^Fish details/ })
+  await expect(details).toContainText('BCFISHPASS (ODbL)')
+  await expect(panel.getByText(/Open Database License/)).toBeHidden()
+  await details.click()
+  await expect(panel.getByText(/Upstream observations · CO, RB. Downstream species · CH, CO, RB./)).toBeVisible()
+  await expect(panel.getByText(/Open Database License/)).toBeVisible()
+  await details.click()
   await expect(page.getByRole('combobox', { name: 'Fish stream', exact: true })).toHaveAttribute(
     'data-value',
     'unresolved',
   )
   await expect(page.getByRole('spinbutton', { name: 'Channel width (m)' })).toHaveValue('')
   await panel.screenshot({ path: test.info().outputPath('fish-access-panel.png') })
-  await panel.getByRole('button', { name: 'Use 2.4 m as an estimated channel width', exact: true }).click()
+  await panel.getByRole('button', { name: 'Use estimate of 2.4 m as channel width', exact: true }).click()
   await expect(page.getByRole('spinbutton', { name: 'Channel width (m)' })).toHaveValue('2.4')
 })
 
@@ -291,7 +326,10 @@ test('the provincial copy answers for salmon and steelhead when bcfishpass does 
   await expect(panel.locator('[data-fish-group="salmon"]')).toHaveAttribute('data-fish-access', 'accessible')
   await expect(panel.locator('[data-fish-group="st"]')).toHaveAttribute('data-fish-access', 'barrier-downstream')
   await expect(panel).toContainText('Downstream: a human-made barrier (a crossing or a dam).')
-  await expect(panel).toContainText('Open Government Licence')
+  await panel.getByRole('button', { name: /^Fish details/ }).click()
+  await expect(panel.getByText(/Open Government Licence/)).toBeVisible()
+  // A provincial reading can still sit next to a bcfishpass width.
+  await expect(panel.getByText(/Open Database License/)).toBeVisible()
   await panel.screenshot({ path: test.info().outputPath('fish-access-fallback.png') })
 })
 
@@ -414,19 +452,37 @@ test('the FWA watershed, gradient and likely structure are read at a crossing on
   await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
   await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
   const panel = page.getByTestId('road-stream-crossing-context')
-  await expect(panel).toContainText('At the crossing (FWA)')
+  const tip = panel.getByRole('button', { name: 'About the crossing read' })
+  await tip.hover()
+  await expect(page.getByRole('tooltip')).toContainText('Freshwater Atlas')
+  await page.mouse.move(0, 0)
+  await expect(page.getByRole('tooltip')).toBeHidden()
+  await tip.focus()
+  await expect(page.getByRole('tooltip')).toContainText('Freshwater Atlas')
+  await tip.press('Escape')
+  await expect(page.getByRole('tooltip')).toBeHidden()
   expect(asked).toEqual([])
   await panel.getByRole('button', { name: 'Read at the crossing', exact: true }).click()
-  await expect(panel.getByTestId('road-stream-fwa-watershed')).toContainText('Watershed above: 413 ha')
-  await expect(panel.getByTestId('road-stream-fwa-gradient')).toContainText('first 100 m 4.0 %')
-  await expect(panel).toContainText('A reach of 20 % or more upstream')
+  await expect(panel.getByTestId('road-stream-fwa-watershed')).toContainText('413 ha')
+  const gradients = panel.getByTestId('road-stream-fwa-gradient')
+  await expect(gradients.locator('dt')).toHaveText(['First 100 m', 'Full 200 m', 'Steepest 100 m'])
+  await expect(gradients.locator('dd')).toHaveText(['4.0 %', '13.0 %', '22.0 %'])
+  await expect(gradients.getByText(/20 % or more/)).toBeVisible()
   await expect(panel.getByTestId('road-stream-likely-structure')).toHaveAttribute('data-structure', 'bridge')
-  await expect(panel).toContainText('PSCIS crossing 19 0 m away, assessed as open-bottom (bridge).')
-  await expect(panel).toContainText('Ministry of Transportation structures: DataBC answered 503')
+  await expect(panel).toContainText('PSCIS crossing 19 · 0 m away, assessed as open-bottom (bridge).')
+  await expect(panel.getByText(/Bridge records incomplete/)).toBeVisible()
+  const details = panel.getByRole('button', { name: /^Crossing details/ })
+  await expect(details).toContainText('BCFISHPASS (ODbL)')
+  const outline = panel.getByRole('link', { name: /Watershed outline/ })
+  await expect(outline).toBeHidden()
+  await details.click()
+  await expect(outline).toHaveAttribute('href', /fwa_watershedatmeasure/)
+  await expect(panel.getByText(/Ministry of Transportation structures: DataBC answered 503/)).toBeVisible()
   await expect(panel.getByTestId('road-stream-recorded-crossing')).toHaveText(
-    'bcfishpass records no crossing on this stream within 50 m.',
+    'No bcfishpass crossing within 50 m on this stream.',
   )
-  await expect(panel).toContainText('Open Database License')
+  await expect(panel.getByText(/Open Database License/)).toBeVisible()
+  await details.click()
   // The stream's own blue line and measure place the read: no index call, and every Hillcrest read is tagged.
   expect(asked.some((u) => u.includes('fwa_indexpoint'))).toBe(false)
   for (const u of asked.filter((x) => x.includes('hillcrestgeo'))) expect(u).toContain('client=pgmaps')
@@ -439,7 +495,7 @@ test('the FWA watershed, gradient and likely structure are read at a crossing on
 
 test('a stream mapped through a pond under 1 ha is not called a likely bridge', async ({ page }) => {
   // A construction line through a lake (edge type 1400), as at the training road's pond near Prince George.
-  await open(page, false, 1400)
+  await open(page, { streamEdgeType: 1400 })
   await routeCrossingContext(page)
   const asked: string[] = []
   await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs**', (route) => {
@@ -463,27 +519,191 @@ test('a stream mapped through a pond under 1 ha is not called a likely bridge', 
   const panel = page.getByTestId('road-stream-crossing-context')
   await panel.getByRole('button', { name: 'Read at the crossing', exact: true }).click()
   await expect(panel.getByTestId('road-stream-likely-structure')).toHaveAttribute('data-structure', 'culvert')
+  await expect(panel.getByTestId('road-stream-structure-note')).toBeVisible()
   await expect(panel.getByTestId('road-stream-structure-note')).toHaveText(
-    'The FWA line runs through a 0.13 ha lake (edge type 1400), under 1 ha: the rule for lines through rivers and lakes is left out for a pond.',
+    'This 0.13 ha lake counts as a pond (under 1 ha), so it doesn’t trigger the bridge rule.',
   )
+  const terrain = page.getByTestId('road-stream-natural-channel')
+  const sections = terrain.getByRole('button', { name: /^Terrain sections/ })
+  await expect(sections).toContainText('No width found')
+  await expect(terrain.getByTestId('road-stream-channel-reading').first()).toBeHidden()
+  await sections.click()
+  await expect(terrain.getByTestId('road-stream-channel-reading').first()).toContainText('Not read')
   expect(asked).toHaveLength(1)
   expect(asked[0]).toMatch(
     /^BLUE_LINE_KEY=100 AND DOWNSTREAM_ROUTE_MEASURE<=[\d.]+ AND DOWNSTREAM_ROUTE_MEASURE\+LENGTH_METRE>=[\d.]+$/,
   )
 })
 
-test('a failed companion source leaves the existing project untouched', async ({ page }) => {
-  await open(page, true)
+test('a failed companion source keeps validated streams and marks missing evidence', async ({ page }) => {
+  await open(page, { failFish: true })
   await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
   await expect(page.getByTestId('provincial-stream-context')).toContainText('failed (503)')
-  await expect(page.locator('[data-stream-row="bc-fwa-42-0"]')).toHaveCount(0)
+  await expect(page.locator('[data-stream-row="bc-fwa-42-0"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry missing sources' })).toBeVisible()
   await expect(page.locator('[data-stream-row="demo-stream"]')).toBeVisible()
 })
 
-test('the provincial loading controls remain usable on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+test('the map and crossing stay usable during a slow source and only the failed source retries', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let fail = true,
+    inventories = 0
+  await page.route('**/MapServer/56/query**', async (route) => {
+    inventories++
+    await route.fallback()
+  })
+  await page.route('**/MapServer/20/query**', async (route) => {
+    if (!fail) return route.fallback()
+    await gate
+    return route.fulfill({ status: 503, body: 'source unavailable' })
+  })
+  const panel = page.getByTestId('provincial-stream-context')
+  await panel.getByRole('button', { name: 'Load BC streams & evidence' }).click()
+  const row = page.locator('[data-stream-row="bc-fwa-42-0"]')
+  await expect(row).toBeVisible()
+  await expect(panel).toContainText(/Pending .*Fish observations/)
+  await row.click()
+  await expect(page.getByTestId('road-stream-details')).toBeVisible()
+  await expect(panel).toContainText('Fish observations')
+  release()
+  await expect(panel).toContainText('failed (503)')
+  const before = inventories
+  expect(before).toBeGreaterThan(0)
+  fail = false
+  await panel.getByRole('button', { name: 'Retry missing sources' }).click()
+  await expect.poll(() => mapEvidenceCounts(page)).toEqual({ fish: 1, watersheds: 1, widths: 2 })
+  expect(inventories).toBe(before)
+  await expect(panel).toBeHidden()
+  await expect(page.getByTestId('road-stream-details')).toBeVisible()
+})
+
+test('Compare roads checks just the chosen site before estimating a small stream', async ({ page }) => {
+  await open(page, { ribbon: true })
+  const asked = await routeCrossingContext(page)
+  await page.getByRole('button', { name: 'Load BC streams & evidence' }).click()
   await expect(page.locator('[data-stream-row="bc-fwa-42-0"]')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  const commands = page.getByRole('region', { name: 'Command ribbon' })
+  const compare = async () => {
+    await commands.getByRole('tab', { name: 'Review', exact: true }).click()
+    await commands.getByRole('button', { name: 'Compare roads', exact: true }).click()
+  }
+  await compare()
+  const table = page.getByTestId('road-compare')
+  const first = table.getByRole('button', { name: /^Check structure on Hillside/ })
+  const other = table.getByRole('button', { name: /^Check structure on Contour/ })
+  await expect(first).toBeVisible()
+  await expect(other).toBeVisible()
+  expect(asked).toEqual([])
+  await first.click()
+  await expect(page.getByTestId('road-stream-likely-structure')).toHaveAttribute('data-structure', 'bridge')
+  await compare()
+  await expect(table.locator('td[data-metric="crossings"]').first()).toContainText('bridge (partial)')
+  await expect(other).toBeVisible()
+  await expect(first).toHaveCount(0)
+})
+
+test('the tablet ribbon keeps the watershed bound and a failed pond check visible', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1024 })
+  await open(page, { streamEdgeType: 1400, ribbon: true })
+  const settings = page.getByRole('complementary', { name: 'Terrain settings' })
+  await expect(settings).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Load BC streams & evidence' })).toBeVisible()
+  await routeCrossingContext(page)
+  await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs**', (route) => {
+    const body = new URLSearchParams(route.request().postData() ?? '')
+    if (body.get('typeNames')?.endsWith('FWA_STREAM_NETWORKS_SP')) return route.fulfill({ status: 503, body: 'down' })
+    if (body.get('propertyName')?.includes('CURRENT_CROSSING_TYPE_CODE'))
+      return route.fulfill({ json: { type: 'FeatureCollection', features: [] } })
+    return route.fallback()
+  })
+  await page.route('**/functions/postgisftw.fwa_watershedatmeasure**', (route) =>
+    new URL(route.request().url()).searchParams.get('downstream_route_measure') === '1.0'
+      ? route.fallback()
+      : route.fulfill({ json: { features: [] } }),
+  )
+  await page.getByRole('button', { name: 'Load BC streams & evidence' }).click()
+  await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
+  const panel = page.getByTestId('road-stream-crossing-context')
+  await panel.getByRole('button', { name: 'Read at the crossing' }).click()
+  await expect(panel.getByTestId('road-stream-likely-structure')).toHaveAttribute('data-structure', 'bridge')
+  await expect(panel.getByText(/Waterbody size unavailable/)).toBeVisible()
+  await expect(panel.getByText('At most 413 ha')).toBeVisible()
+  await expect(panel.getByText(/whole watershed at the stream mouth/)).toBeVisible()
+  await panel.getByRole('button', { name: /^Crossing details/ }).click()
+  await expect(panel.getByText(/Waterbody lookup failed.*503/)).toBeVisible()
+  await expect(panel.getByRole('link', { name: /Watershed outline/ })).toHaveAttribute(
+    'href',
+    /downstream_route_measure=1.0/,
+  )
+})
+
+test.describe('phone stream assessment', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' })
+  test('help is tappable and both reads follow the selected crossing', async ({ page }) => {
+    const fishBoxes = new Set<string>()
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.pathname.includes('bcfishpass.streams_vw')) fishBoxes.add(url.searchParams.get('bbox')!)
+    })
+    await routeFishAccess(page, true)
+    await open(page)
+    const asked = await routeCrossingContext(page)
+    await page.getByRole('button', { name: 'Load BC streams & evidence' }).tap()
+    await page.locator('[data-stream-row="bc-fwa-42-0"]').tap()
+    const details = page.getByTestId('road-stream-details')
+    const selector = details.getByRole('combobox', { name: 'Crossing for stream evidence' })
+    const tip = details.getByRole('button', { name: 'About fish access' })
+    await tip.tap()
+    const bubble = page.getByRole('tooltip')
+    await expect(bubble).toContainText('Resident fish')
+    await expect(bubble).toBeInViewport({ ratio: 1 })
+    await tip.tap()
+    await expect(bubble).toBeHidden()
+    expect(asked).toEqual([])
+    expect(fishBoxes.size).toBe(0)
+    await details.getByRole('button', { name: 'Read at the crossing' }).tap()
+    const crossing = details.getByTestId('road-stream-crossing-context')
+    const fish = details.getByTestId('road-stream-fish-access')
+    await expect(crossing.getByText('413 ha')).toBeVisible()
+    expect(fishBoxes.size).toBe(0)
+    await fish.getByRole('button', { name: 'Read fish access' }).tap()
+    const station = /^\d+\+\d+\.\d$/
+    const firstStation = await crossing.getByText(station).innerText()
+    await expect(fish.getByText(station)).toHaveText(firstStation)
+    await choose(selector, { index: 1 })
+    await expect(selector).toHaveAttribute('data-value', '1')
+    await expect(details.getByRole('button', { name: /^Stream assessment/ })).toHaveAttribute('aria-expanded', 'true')
+    await expect(crossing.getByText(station)).not.toHaveText(firstStation)
+    await expect(fish.getByText(station)).toHaveText(await crossing.getByText(station).innerText())
+    await expect(fish.getByTestId('road-stream-modelled-width')).toBeVisible()
+    expect(fishBoxes.size).toBe(2)
+    const watershedReads = asked.filter((url) => url.includes('fwa_watershedatmeasure'))
+    expect(new Set(watershedReads).size).toBe(2)
+    await crossing.getByRole('button', { name: /^Crossing details/ }).tap()
+    await expect(crossing.getByRole('link', { name: /Watershed outline/ })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(
+      await details.evaluate((el) =>
+        Array.from(el.querySelectorAll('button,a,dd')).every((child) => {
+          const box = child.getBoundingClientRect()
+          return (
+            !box.width ||
+            (box.left >= el.getBoundingClientRect().left - 1 && box.right <= el.getBoundingClientRect().right + 1)
+          )
+        }),
+      ),
+    ).toBe(true)
+
+    // At the narrowest phone width the fields stack so their values stay legible.
+    await page.setViewportSize({ width: 320, height: 650 })
+    const width = details.getByRole('spinbutton', { name: 'Channel width (m)' })
+    const basis = details.getByRole('combobox', { name: 'Measured from' })
+    await expect.poll(async () => (await basis.boundingBox())!.y > (await width.boundingBox())!.y + 20).toBe(true)
+    await width.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: test.info().outputPath('narrow-phone.png') })
+  })
 })

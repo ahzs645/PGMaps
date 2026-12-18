@@ -57,9 +57,15 @@ describe('FieldWidthsPanel', () => {
     expect(text(root)).toMatch(/Load BC streams & evidence/)
   })
 
-  it('says a query with nothing nearby is not a measurement', async () => {
+  it('asks for a field measurement when the query has no nearby records', async () => {
     const root = await draw([width('2', 400, 3)])
-    expect(text(root)).toMatch(/No PSCIS or FDIS record within 150 m.*not a measurement/)
+    expect(text(root)).toMatch(/No PSCIS or FDIS records within 150 m.*Measure in the field/)
+  })
+
+  it('keeps a nearby fish sighting visible even with no measured width', async () => {
+    const root = await draw([{ ...width('1', 30, null), fishObserved: true }])
+    expect(text(root.findByProps({ 'aria-expanded': false }))).toContain('No width')
+    expect(root.findAll((n) => n.type === 'p' && text(n).includes('A crew saw fish nearby'))).toHaveLength(1)
   })
 
   it('lists nearby widths with their classes, flags a disagreement and writes only on Use', async () => {
@@ -68,7 +74,11 @@ describe('FieldWidthsPanel', () => {
     const all = text(root)
     expect(all).toMatch(/S4 if fish-bearing or in a community watershed, otherwise S6/)
     expect(all).toMatch(/S2 if fish-bearing or in a community watershed, otherwise S5/)
-    expect(all).toMatch(/different classes \(S4, S2 if fish-bearing\)/)
+    expect(all).toMatch(/Widths suggest S4 or S2 for fish streams/)
+    const toggle = root.findByProps({ 'aria-expanded': false })
+    expect(text(toggle)).toContain('0.9–6 m')
+    await act(async () => toggle.props.onClick())
+    expect(toggle.props['aria-expanded']).toBe(true)
     expect(onUse).not.toHaveBeenCalled()
     const use = root.findAll((n) => n.type === 'button' && /Use 0.9 m/.test(text(n)))[0]
     await act(async () => use.props.onClick())

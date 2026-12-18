@@ -1,8 +1,11 @@
+import { useAtomValue } from '@effect/atom-react'
+import { compareCrossings } from './crossingComparison'
+import { structureReadsAtom, type InspectCrossing } from './state/crossingContext'
 import { RoadSelect } from './Controls'
 import { ROAD_TOUR_ANCHORS, roadCompareRowAnchor } from './tours/roadTour'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { ColumnHeader, EngineeringTable, engineeringPinnedColumnClass } from '@/components/ui/engineering-table'
 import { isFullCostRecordCurrent } from './fullCostRecord'
 import { VerticalAlternativesEditor } from './VerticalAlternativesEditor'
 import { terrainReferenceSurfaces } from './terrain'
@@ -53,6 +56,7 @@ export function CompareAlternatives({
   analyses,
   activeId,
   onSelect,
+  onInspectCrossing,
   project,
   onCompareCompleteCosts,
   terrain,
@@ -62,12 +66,19 @@ export function CompareAlternatives({
   analyses: Map<string, RoadAnalysis>
   activeId: string
   onSelect: (id: string) => void
+  onInspectCrossing?: InspectCrossing
   project?: RoadProject
   onCompareCompleteCosts?: () => void
   terrain?: TerrainSource
   onAlignmentChange?: (alignment: Alignment) => void
 }) {
   const [baselineId, setBaselineId] = useState(alignments[0]?.id ?? '')
+  const reads = useAtomValue(structureReadsAtom)
+  const context = project?.context
+  const streams = useMemo(() => {
+    if (!context) return null
+    return new Map(alignments.map((a) => [a.id, compareCrossings(a, analyses.get(a.id)!, context, reads)]))
+  }, [context, alignments, analyses, reads])
   const metadata = project?.terrain
   const referenceSurfaces = useMemo(() => (metadata ? terrainReferenceSurfaces(metadata) : undefined), [metadata])
   const baselineAlignment = alignments.find((a) => a.id === baselineId) ?? alignments[0]
@@ -116,6 +127,14 @@ export function CompareAlternatives({
           Changes are against the baseline on the same terrain and rates. Disturbance is the area between catch points.
           Partial earthwork and disturbance subtotals show no percentage ranking. Base engineering excludes the drainage
           allowance in Find the best route, and the complete connected-access and delivered-supply comparison.
+          {streams && (
+            <span className="mt-2 block">
+              Counts use the mapped streams in this project. Each reach with an unreviewed class or blocked route
+              treatment counts once. Select a count to inspect a crossing. Check structure or Check waterbody looks up
+              the next unchecked site. A small stream can still have a bridge. Estimates use placed culverts and current
+              records first, then site checks or high stream order. Verify in the field.
+            </span>
+          )}
         </InfoTip>
         {onCompareCompleteCosts && (
           <Button size="xs" variant="ghost" className="ml-auto" onClick={onCompareCompleteCosts}>
@@ -123,104 +142,173 @@ export function CompareAlternatives({
           </Button>
         )}
       </div>
-      <EngineeringTable>
-        <thead className="sticky top-0 z-10">
-          <tr>
-            <ColumnHeader label="Alternative" className="text-left" />
-            {METRICS.map((m) => (
-              <ColumnHeader key={m.id} label={m.label} unit={m.unit} />
-            ))}
-            {partial && <ColumnHeader label="Coverage" unit="%" />}
-            {completeCosts.size > 0 && <ColumnHeader label="Saved complete access" unit="CAD" />}
-          </tr>
-        </thead>
-        <tbody>
-          {alignments.map((a) => {
-            const result = analyses.get(a.id)!
-            const available = result.stations.length > 0
-            return (
-              <tr
-                key={a.id}
-                aria-selected={a.id === activeId}
-                data-tutorial-id={roadCompareRowAnchor(a.id)}
-                title={available ? undefined : result.warnings.join('; ')}
-                className="cursor-pointer"
-                onClick={() => onSelect(a.id)}
-              >
-                <td className="max-w-56 truncate text-left">
-                  <button className="flex max-w-full items-center gap-1.5 hover:underline" title={a.name}>
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ background: colors.get(a.id) }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{names.get(a.id)}</span>
-                    {a.mappedRoad && (
-                      <span className="shrink-0 rounded-sm bg-violet-100 px-1 text-3xs text-violet-800 dark:bg-violet-950 dark:text-violet-200">
-                        mapped
-                      </span>
-                    )}
-                  </button>
-                </td>
-                {METRICS.map((m) => {
-                  if (!available) return <td key={m.id}>—</td>
-                  if (a.mappedRoad && BUILD_METRICS.has(m.id))
-                    return (
-                      <td key={m.id} data-metric={m.id} title={EXISTING_ROAD_NOTE} className="text-muted-foreground">
-                        Existing
-                      </td>
-                    )
-                  if (m.id === 'cost' && alternativeCostLabel(result))
-                    return (
-                      <td key={m.id} data-metric={m.id} className="text-warning">
-                        {alternativeCostLabel(result)}
-                      </td>
-                    )
-                  const compared = compareMetric(baseline, result, m.id, {
-                    baseHasProfile: baselineAlignment.vertical.length > 0,
-                    otherHasProfile: a.vertical.length > 0,
-                  })
-                  const { value } = compared
-                  const againstExisting = !!baselineAlignment.mappedRoad && BUILD_METRICS.has(m.id)
-                  const change = againstExisting ? null : compared.change
-                  const reason = againstExisting ? EXISTING_ROAD_NOTE : compared.reason
-                  const better = change !== null && change < -0.05,
-                    worse = change !== null && change > 0.05
-                  return (
-                    <td key={m.id} data-metric={m.id} title={reason ?? undefined}>
-                      {m.id === 'cost' ? `$${number(value)}` : number(value, m.digits ?? 0)}
-                      {(m.id === 'earthworks' || m.id === 'disturbance') && !hasCompleteCoverage(result) && (
-                        <span className="ml-1 text-3xs text-warning">covered</span>
-                      )}
-                      {m.id === 'grade' && !a.vertical.length && (
-                        <span className="ml-1 text-3xs text-muted-foreground">ground</span>
-                      )}
-                      {result !== baseline && change !== null && (
-                        <span
-                          className={`ml-1 text-3xs ${better ? 'text-success' : worse ? 'text-warning' : 'text-muted-foreground'}`}
-                        >
-                          {change > 0 ? '+' : ''}
-                          {number(change, 0)}%
+      {project?.provincialStreamData?.coverage === 'partial-query' && (
+        <p className="text-2xs text-warning">Provincial evidence incomplete · check missing sources in Streams</p>
+      )}
+      <div className="max-w-full overflow-x-auto">
+        <EngineeringTable compact>
+          <thead className="sticky top-0 z-10">
+            <tr>
+              <ColumnHeader label="Alternative" className={`${engineeringPinnedColumnClass} text-left`} />
+              {streams && <ColumnHeader label="Mapped crossings" unit="Structure estimates" />}
+              {METRICS.map((m) => (
+                <ColumnHeader key={m.id} label={m.label} unit={m.unit} className="whitespace-normal" />
+              ))}
+              {partial && <ColumnHeader label="Coverage" unit="%" />}
+              {completeCosts.size > 0 && <ColumnHeader label="Saved complete access" unit="CAD" />}
+            </tr>
+          </thead>
+          <tbody>
+            {alignments.map((a) => {
+              const result = analyses.get(a.id)!
+              const available = result.stations.length > 0
+              const summary = streams?.get(a.id)
+              const query = project?.provincialStreamData
+              const outside =
+                query &&
+                a.points.some(
+                  ({ coordinate: [x, y] }) =>
+                    x < query.bounds[0] || x > query.bounds[2] || y < query.bounds[1] || y > query.bounds[3],
+                )
+              const count = summary?.count
+              const first = summary?.first
+              return (
+                <tr
+                  key={a.id}
+                  aria-selected={a.id === activeId}
+                  data-tutorial-id={roadCompareRowAnchor(a.id)}
+                  title={available ? undefined : result.warnings.join('; ')}
+                  className="cursor-pointer"
+                  onClick={() => onSelect(a.id)}
+                >
+                  <td className={`${engineeringPinnedColumnClass} max-w-36 truncate bg-background text-left`}>
+                    <button className="flex max-w-full items-center gap-1.5 hover:underline" title={a.name}>
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ background: colors.get(a.id) }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{names.get(a.id)}</span>
+                      {a.mappedRoad && (
+                        <span className="shrink-0 rounded-sm bg-violet-100 px-1 text-3xs text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+                          mapped
                         </span>
                       )}
-                    </td>
-                  )
-                })}
-                {partial && <td>{available ? number(result.coveragePercent, 1) : '—'}</td>}
-                {completeCosts.size > 0 && (
-                  <td>
-                    {a.fullCostRecord
-                      ? completeCosts.get(a.id)
-                        ? `$${number(a.fullCostRecord.totalCost)}`
-                        : 'Stale — recalculate'
-                      : 'Not compared'}
+                    </button>
                   </td>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </EngineeringTable>
+                  {summary && (
+                    <td data-metric="crossings">
+                      {!available ? (
+                        '—'
+                      ) : !count ? (
+                        context?.some((f) => f.kind === 'stream') || query ? (
+                          '0 mapped'
+                        ) : (
+                          'No stream data'
+                        )
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="font-medium underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-current"
+                            disabled={!onInspectCrossing}
+                            aria-label={`Review ${count} mapped crossing${count === 1 ? '' : 's'} on ${a.name}, ${summary.pending} streams to review`}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              if (first) onInspectCrossing?.(first, a.id)
+                            }}
+                          >
+                            {count} mapped{' '}
+                            <span className={summary.pending ? 'text-warning' : 'text-muted-foreground'}>
+                              · {summary.pending} to review
+                            </span>
+                          </button>
+                          <div className="max-w-44 whitespace-normal text-2xs text-muted-foreground">
+                            {summary.estimates.map(({ label, count, check }) => {
+                              const text = count === 1 ? label : `${count} × ${label}`
+                              return check && onInspectCrossing ? (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  aria-label={`${label} on ${a.name}`}
+                                  className="block min-h-6 underline underline-offset-2 hover:text-foreground"
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    onInspectCrossing(check, a.id, 'read')
+                                  }}
+                                >
+                                  {text}
+                                </button>
+                              ) : (
+                                <div key={label}>{text}</div>
+                              )
+                            })}
+                          </div>
+                        </>
+                      )}
+                      {outside && <div className="text-3xs text-warning">Outside query</div>}
+                    </td>
+                  )}
+                  {METRICS.map((m) => {
+                    if (!available) return <td key={m.id}>—</td>
+                    if (a.mappedRoad && BUILD_METRICS.has(m.id))
+                      return (
+                        <td key={m.id} data-metric={m.id} title={EXISTING_ROAD_NOTE} className="text-muted-foreground">
+                          Existing
+                        </td>
+                      )
+                    if (m.id === 'cost' && alternativeCostLabel(result))
+                      return (
+                        <td key={m.id} data-metric={m.id} className="text-warning">
+                          {alternativeCostLabel(result)}
+                        </td>
+                      )
+                    const compared = compareMetric(baseline, result, m.id, {
+                      baseHasProfile: baselineAlignment.vertical.length > 0,
+                      otherHasProfile: a.vertical.length > 0,
+                    })
+                    const { value } = compared
+                    const againstExisting = !!baselineAlignment.mappedRoad && BUILD_METRICS.has(m.id)
+                    const change = againstExisting ? null : compared.change
+                    const reason = againstExisting ? EXISTING_ROAD_NOTE : compared.reason
+                    const better = change !== null && change < -0.05,
+                      worse = change !== null && change > 0.05
+                    return (
+                      <td key={m.id} data-metric={m.id} title={reason ?? undefined}>
+                        {m.id === 'cost' ? `$${number(value)}` : number(value, m.digits ?? 0)}
+                        {(m.id === 'earthworks' || m.id === 'disturbance') && !hasCompleteCoverage(result) && (
+                          <span className="ml-1 text-3xs text-warning">covered</span>
+                        )}
+                        {m.id === 'grade' && !a.vertical.length && (
+                          <span className="ml-1 text-3xs text-muted-foreground">ground</span>
+                        )}
+                        {result !== baseline && change !== null && (
+                          <span
+                            className={`ml-1 text-3xs ${better ? 'text-success' : worse ? 'text-warning' : 'text-muted-foreground'}`}
+                          >
+                            {change > 0 ? '+' : ''}
+                            {number(change, 0)}%
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                  {partial && <td>{available ? number(result.coveragePercent, 1) : '—'}</td>}
+                  {completeCosts.size > 0 && (
+                    <td>
+                      {a.fullCostRecord
+                        ? completeCosts.get(a.id)
+                          ? `$${number(a.fullCostRecord.totalCost)}`
+                          : 'Stale — recalculate'
+                        : 'Not compared'}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </EngineeringTable>
+      </div>
       {onAlignmentChange && alignments.find((a) => a.id === activeId && !a.mappedRoad) && (
         <VerticalAlternativesEditor
           alignment={alignments.find((a) => a.id === activeId)!}

@@ -1,94 +1,123 @@
-import { useEffect, useRef, useState } from 'react'
+import { useAtomValue, useAtomSet } from '@effect/atom-react'
+import { useState } from 'react'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { loadBcStreamContext } from './bcStreamData'
-import { BC_STREAM_SOURCES, mergeProvincialStreams, streamQueryBounds } from './provincialStreamData'
+import { provincialProgressAtom, provincialRunAtom } from './state/provincialStreams'
+import {
+  STREAM_SOURCE_LABELS,
+  type ProvincialDataset,
+  BC_STREAM_SOURCES,
+  mergeProvincialStreams,
+  streamQueryBounds,
+  parseStreamQueryBounds,
+} from './provincialStreamData'
 import { parseProject } from './project'
 import type { ContextFeature } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 
-export function ProvincialStreamsPanel({ workspace: w }: { workspace: RoadWorkspace }) {
-  const [loading, setLoading] = useState(false)
+export function ProvincialStreamsPanel({
+  workspace: w,
+  inspecting,
+}: {
+  workspace: RoadWorkspace
+  inspecting?: boolean
+}) {
+  const progress = useAtomValue(provincialProgressAtom)
+  const run = useAtomSet(provincialRunAtom)
   const [error, setError] = useState('')
-  const latest = useRef(w)
-  latest.current = w
-  const pending = useRef<AbortController | null>(null)
-  const road = w.project.alignments.find((a) => a.id === w.project.activeAlignmentId)
-  const scope = JSON.stringify([w.projectId, w.project.name, w.project.terrain.name, road?.id, road?.points])
-  const currentScope = useRef(scope)
-  currentScope.current = scope
-  useEffect(() => {
-    setLoading(false)
-    return () => pending.current?.abort()
-  }, [scope])
-  const load = async () => {
-    pending.current?.abort()
-    const controller = new AbortController()
-    pending.current = controller
-    setLoading(true)
+  const road = w.project.designPlaceholderId ? undefined : w.alignment
+  const data = w.project.provincialStreamData
+  const loading = !!progress?.pending.length
+  const sources = Object.keys(STREAM_SOURCE_LABELS) as ProvincialDataset[]
+  const missing =
+    data?.coverage === 'partial-query' ? sources.filter((key) => data.sourceCounts[key] === undefined) : []
+  const load = (retry = false) => {
     setError('')
     try {
-      const bounds = streamQueryBounds(road?.points.map((p) => p.coordinate) ?? [])
-      const loaded = await loadBcStreamContext(bounds, controller.signal)
-      if (controller.signal.aborted || currentScope.current !== scope) return
-      latest.current.update((p) =>
-        parseProject({
-          ...p,
-          context: mergeProvincialStreams(p.context, loaded.streams),
-          provincialStreamData: loaded.data,
-        }),
-      )
-      latest.current.setNotice(
-        `Loaded ${loaded.streams.length} FWA flow arcs, ${loaded.data.fish.length} fish observations, ${loaded.data.watersheds.length} community watersheds and ${loaded.data.fieldWidths?.length ?? 0} measured channel widths for review.`,
-      )
+      const resume = retry ? data : undefined
+      if (!road && !w.project.terrain.bounds && !resume) throw Error('Draw a road to define the stream query area.')
+      const bounds =
+        resume?.bounds ??
+        (road
+          ? streamQueryBounds(road.points.map((p) => p.coordinate))
+          : parseStreamQueryBounds(w.project.terrain.bounds))
+      let expected = data
+      run({
+        bounds,
+        resume,
+        publish: (next, streams) => {
+          w.update(
+            (project) => {
+              // Undo, opening a project or a newer load must never be overwritten by a late page.
+              if (project.provincialStreamData !== expected) throw Error('Saved query changed. Reload the corridor.')
+              if (streams) {
+                const context = mergeProvincialStreams(project.context, streams)
+                parseProject({ ...project, context, provincialStreamData: next })
+                return { ...project, context, provincialStreamData: next }
+              }
+              return { ...project, provincialStreamData: next }
+            },
+            streams ? 'Load BC streams' : 'Update stream evidence',
+          )
+          expected = next
+        },
+      })
     } catch (cause) {
-      if (!controller.signal.aborted)
-        setError(cause instanceof Error ? cause.message : 'Could not load provincial stream evidence.')
-    } finally {
-      if (pending.current === controller) setLoading(false)
+      setError(cause instanceof Error ? cause.message : 'Could not load provincial stream evidence.')
     }
   }
-  const data = w.project.provincialStreamData
   const outsideScope =
     data &&
     road?.points.some(
       ({ coordinate: [x, y] }) => x < data.bounds[0] || x > data.bounds[2] || y < data.bounds[1] || y > data.bounds[3],
     )
+  const failed = sources.filter((key) => progress?.failures[key])
+  const retry = missing.length > 0 && !failed.includes('streams') && !outsideScope
+  if (inspecting && !loading && !failed.length && !missing.length && !outsideScope) return null
   return (
     <div className={cn(insetBox(), 'space-y-1')} data-testid="provincial-stream-context">
-      <div className="flex items-center gap-1">
-        <Button
-          size="sm"
-          variant="outline"
-          className="min-w-0 flex-1 text-xs"
-          disabled={loading || !!w.busy}
-          onClick={() => void load()}
-        >
-          {loading ? 'Loading BC stream evidence…' : 'Load BC streams & evidence'}
-        </Button>
-        <InfoTip label="About provincial stream evidence">
-          Loads the active road plus a 500 m margin. FWA includes observed, inferred and constructed flow arcs; these
-          are not surveyed banks. Channel widths crews measured at PSCIS culvert assessments and FDIS stream sample
-          sites are listed under the streams they lie near; none is written to a stream. Fish observations and community
-          watershed boundaries stay separate from your assessment. Missing records do not establish fish absence or an
-          outside-watershed determination. Every query must complete before any records are added. Refresh retains your
-          notes and makes changed reach geometry require review. Earlier project streams remain when the query area
-          changes.
-        </InfoTip>
-        {loading && (
+      {!inspecting && (
+        <div className="flex items-center gap-1">
           <Button
-            variant="ghost"
             size="sm"
-            onClick={() => {
-              pending.current?.abort()
-              setLoading(false)
-            }}
+            variant="outline"
+            className="min-w-0 flex-1 text-xs"
+            disabled={loading || !!w.busy}
+            onClick={() => load()}
           >
-            Cancel
+            {loading ? 'Loading BC stream evidence…' : 'Load BC streams & evidence'}
+          </Button>
+          <InfoTip label="About provincial stream evidence">
+            Reads the regional terrain area before drawing, then the active road’s bounds plus 500 m. Retry uses the
+            saved area. Missing records cannot rule out fish or a watershed. A refresh keeps your streams and notes.
+            Review any reach whose geometry changed.
+          </InfoTip>
+          {loading && (
+            <Button variant="ghost" size="sm" onClick={() => run(null)}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      )}
+      <div role="status" className="space-y-1 text-2xs">
+        {loading && <p>Pending · {progress?.pending.map((key) => STREAM_SOURCE_LABELS[key]).join(', ')}</p>}
+        {failed.map((key) => (
+          <p key={key} className="text-warning">
+            {STREAM_SOURCE_LABELS[key]} · {progress?.failures[key]}
+          </p>
+        ))}
+        {missing.length > 0 && !loading && (
+          <p className="text-warning">
+            Evidence incomplete · {missing.map((key) => STREAM_SOURCE_LABELS[key]).join(', ')}
+          </p>
+        )}
+        {retry && !loading && (
+          <Button size="xs" variant="outline" disabled={!!w.busy} onClick={() => load(true)}>
+            Retry missing sources
           </Button>
         )}
       </div>
@@ -98,21 +127,30 @@ export function ProvincialStreamsPanel({ workspace: w }: { workspace: RoadWorksp
           The active road extends outside the saved provincial query. Load evidence for its current corridor.
         </InlineAlert>
       )}
-      {data && (
+      {data && !inspecting && (
         <DisclosureRow
           title="BC evidence"
-          summary={`${data.streamFeatureIds.length} flow arcs · ${data.fish.length} fish observations · ${data.watersheds.length} watersheds${data.fieldWidths ? ` · ${data.fieldWidths.length} measured widths` : ''}`}
+          summary={
+            missing.length
+              ? `${data.streamFeatureIds.length} flow arcs · evidence incomplete`
+              : `${data.streamFeatureIds.length} flow arcs · ${data.fish.length} fish observations · ${data.watersheds.length} watersheds${data.fieldWidths ? ` · ${data.fieldWidths.length} measured widths` : ''}`
+          }
           contentClassName="space-y-1 text-2xs"
         >
-          <p className="text-muted-foreground">
-            Retrieved {data.retrievedAt}. Complete for this query only; no absence determination.
-          </p>
+          {missing.length > 0 &&
+            sources.map((key) => (
+              <p key={key}>
+                {STREAM_SOURCE_LABELS[key]} · {data.sourceCounts[key] ?? 'Unchecked'}
+              </p>
+            ))}
+          <p className="text-muted-foreground">Retrieved {data.retrievedAt}. Results cover this query only.</p>
           <p className="break-words text-muted-foreground">
             Query W/S/E/N: {data.bounds.map((v) => v.toFixed(5)).join(', ')}
           </p>
           <p className="text-muted-foreground">
-            Fish observations are violet points; community watersheds have an amber outline. Measured channel widths are
-            listed under each stream{data.fieldWidths ? '' : ' (not in this query: load again to add them)'}.
+            FWA flow lines include inferred and constructed reaches. Check banks in the field. Violet points mark fish
+            observations and amber outlines mark community watersheds. Measured channel widths are listed under each
+            stream{data.fieldWidths ? '' : ' (not in this query: load again to add them)'}.
           </p>
           <div className="flex flex-wrap gap-x-2 gap-y-1">
             {Object.entries(BC_STREAM_SOURCES).map(([id, source]) => (
@@ -131,23 +169,29 @@ export function ProvincialStreamSourceView({ stream }: { stream: ContextFeature 
   const source = stream.streamSource
   if (!source) return null
   return (
-    <div className={cn(insetBox(), 'text-2xs text-muted-foreground')} data-testid="stream-source-evidence">
-      <p>
-        FWA source record {source.sourceId} · retrieved {source.retrievedAt.slice(0, 10)}
-      </p>
-      <p>
-        Flow arc type {source.edgeType ?? 'unknown'} · source {source.featureSource ?? 'not recorded'} · stream order{' '}
-        {source.streamOrder ?? 'unknown'}
-      </p>
-      <p>Stream order is a network attribute; it does not determine the riparian class.</p>
-      <a
-        className="underline"
-        href={`${BC_STREAM_SOURCES.streams.serviceUrl}/query?${new URLSearchParams({ f: 'pjson', objectIds: source.sourceId, outFields: '*', returnGeometry: 'false' })}`}
-        target="_blank"
-        rel="noreferrer"
+    <div className="text-2xs text-muted-foreground" data-testid="stream-source-evidence">
+      <DisclosureRow
+        title="FWA source"
+        summary={`Order ${source.streamOrder ?? 'unknown'} · #${source.sourceId}`}
+        contentClassName="space-y-1 [overflow-wrap:anywhere]"
       >
-        Inspect provincial source record
-      </a>
+        <p>
+          FWA source record {source.sourceId} · retrieved {source.retrievedAt.slice(0, 10)}
+        </p>
+        <p>
+          Flow arc type {source.edgeType ?? 'unknown'} · source {source.featureSource ?? 'not recorded'} · stream order{' '}
+          {source.streamOrder ?? 'unknown'}
+        </p>
+        <p>Stream order is a network attribute; it does not determine the riparian class.</p>
+        <a
+          className="underline"
+          href={`${BC_STREAM_SOURCES.streams.serviceUrl}/query?${new URLSearchParams({ f: 'pjson', objectIds: source.sourceId, outFields: '*', returnGeometry: 'false' })}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Inspect provincial source record
+        </a>
+      </DisclosureRow>
     </div>
   )
 }

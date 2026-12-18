@@ -163,11 +163,13 @@ const classText = (row: CrossingRegisterRow) =>
 
 /** Every place water crosses the road, once, with its source, structure and class. */
 export function CrossingRegisterList({
+  onInspectCrossing,
   register,
   station,
   onStation,
 }: {
   register: CrossingRegister
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   station: number
   onStation: (chainage: number) => void
 }) {
@@ -215,7 +217,7 @@ export function CrossingRegisterList({
                 {CROSSING_SOURCE_LABELS[row.source]}
               </Badge>
             }
-            onClick={() => onStation(row.chainage)}
+            onClick={() => (row.mapped && onInspectCrossing ? onInspectCrossing(row.mapped) : onStation(row.chainage))}
           />
         </li>
       ))}

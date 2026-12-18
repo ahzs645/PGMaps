@@ -993,8 +993,14 @@ border-spacing-0`), never `border-collapse`: a collapsed border belongs to the t
   bar) is a layout entry, not new components. The page supplies one handler, one `CommandState`
   and one widget node per ID. Parse the layout file with `workspaceLayoutSchema.ts` (pure, takes
   the tool's vocabulary as an argument). `RibbonTaskPane` / `RibbonPaneHost` give a task pane
-  beside the drawing (a right-hand drawer below 900 px and a bottom sheet with no grip below
-  640 px), and `PanelCorner` (`panel-corner.tsx`) the dotted resize grip the panels share.
+  beside the drawing when the columns have room for a 400 px view, a 12 px divider and a
+  320 px panel. Measure the columns after any sidebar or guide. The panel docks at 740 px
+  and stays docked down to 732 px so small changes near the cutoff keep it stable.
+  When docking leaves less than 660 px for the working views, `useNarrowTaskViews` folds
+  the road summary and switches Timber Volume, Block Planning and Legal Review to view tabs.
+  The usual layout returns once the views have 680 px or the user closes the panel.
+  When space runs out, the toolkit anchors a drawer to the right edge or a bottom sheet
+  below 640 px. Only docked panels can have the shared `PanelCorner` resize grip.
   `/dev/forestry/road-design` is the reference; `/dev/forestry/visual-quality` the smallest
   adopter.
 - Tiled workspaces: `TiledWorkspace` (`tiled-workspace.tsx`) lays columns of panes out in nested

@@ -1,9 +1,16 @@
 # Provincial stream evidence and reports
 
 In **Terrain → Streams**, **Load BC streams & evidence** queries the active road with a
-500 m margin. It loads five provincial sources as one operation. All five must finish
-and pass their completeness checks before the project changes. A failed, cancelled,
-oversized or changing query leaves the existing project intact.
+500 m margin. Before drawing the first road, a regional project uses its terrain bounds.
+The five sources start together. The checked stream inventory puts the reaches on the map
+as soon as it is ready. Fish observations, community watersheds and each set of measured
+widths appear independently after their checks pass. Opening a crossing keeps the load running.
+
+If the stream inventory fails, the existing project stays intact. If another source fails
+or the load is cancelled, the project keeps only the sources that finished their checks.
+**Retry missing sources** requests the outstanding sources over the original bounds.
+Use a fresh load to change the query area. Changing the active road or its points stops
+outstanding work so that a late answer cannot replace a different corridor.
 
 | Source                                                                                                                        | What appears                                               | What it establishes                                                                                                                                                                                        |
 | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -17,7 +24,7 @@ The source registry is `BC_STREAM_SOURCES` in `provincialStreamData.ts`. It name
 specific ArcGIS services and fields; it does not depend on a map's layer order. The loader
 asks for a complete bounding-box ID inventory, fetches explicit bounded pages of those IDs,
 verifies each returned page, then repeats the inventory. A duplicate, missing or additional
-record fails the operation. This detects inventory changes and truncated pages; it is not
+record rejects that source. This detects inventory changes and truncated pages. It is not
 a transaction across the provincial services and cannot detect an attribute edit that
 leaves the ID inventory unchanged.
 
@@ -71,8 +78,11 @@ assessment and crossing settings. A changed reach makes a recorded assessment st
 its geometry fingerprint. Earlier reaches remain in the project when the query area changes
 or a source record disappears; this preserves the user's work and is not a synchronized
 deletion of provincial records. Their older retrieval dates remain visible. Fish and watershed
-context, and the query summary, describe the latest completed query only. The panel warns when
-the active road extends outside that saved query.
+context and the query summary describe the latest query with verified stream lines. The panel
+warns when the active road extends outside that saved query. While the query is incomplete,
+the project records `partial-query` with no count for an unchecked source. Only a successful
+empty inventory gets a zero. Reports identify missing sources. A retry keeps the original
+query date and the verified records. Older complete queries without width records still open.
 
 ## Portable outputs
 
@@ -113,7 +123,7 @@ fish record are both compatible with an actual watercourse needing field assessm
 | 50,000 FWA vertices; 10,000 vertices per line; 50,000 watershed vertices in total | `MAX_PROVINCIAL_VERTICES` and `normalizeProvincialContext`, `bcStreamData.ts`; `polygon`, `provincialStreamData.ts` |
 | 150 IDs per page                                                                  | `STREAM_QUERY_PAGE_SIZE`, `bcStreamData.ts`                                                                         |
 | 8 MiB cumulative response bytes per source, including its ID inventories          | `MAX_STREAM_RESPONSE_BYTES`, `bcStreamData.ts`                                                                      |
-| 30 seconds for the complete five-source load                                      | `STREAM_QUERY_TIMEOUT_MS`, `bcStreamData.ts`                                                                        |
+| 120 seconds per source, with independent cancellation on timeout                  | `STREAM_QUERY_TIMEOUT_MS`, `bcStreamData.ts`                                                                        |
 | Stream lists over 50 visible rows use the shared virtual list                     | `StreamsPanel.tsx` / `VirtualResultList`                                                                            |
 
 These are browser workload limits. They do not change source coordinates or simplify source
@@ -129,8 +139,8 @@ failure, saved-project round trips, identity conflicts and stale assessments on 
 width gives and that only **Use** writes one. `streamReports.test.ts` checks class separation, provenance, escaping and road/station records.
 
 `tests/e2e/forestry-road-provincial-streams.spec.ts` loads stubbed services through the actual
-page, checks rendered MapLibre source data, downloads a project and report, exercises atomic
-failure, and checks phone-width controls. It is included by the existing manually dispatched
+page, checks rendered MapLibre source data, downloads a project and report, delays a source,
+retries that source after failure, and checks phone-width controls. It is included by the existing manually dispatched
 **Verify forestry road design** workflow. The source check recorded in
 [`provincial-query-check.json`](../research/stream-planning/provincial-query-check.json)
 is a live HTTP query, not browser acceptance evidence.

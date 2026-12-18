@@ -3,6 +3,7 @@ import {
   buildProvincialQuery,
   fieldWidthRecordUrl,
   loadBcStreamContext,
+  loadProvincialSources,
   normalizeProvincialContext,
   STREAM_QUERY_PAGE_SIZE,
 } from './bcStreamData'
@@ -14,6 +15,7 @@ import {
   streamQueryBounds,
   type ArcgisDataset,
   type StreamQueryBounds,
+  type ProvincialStreamData,
 } from './provincialStreamData'
 import { DATABC_WFS } from '@/lib/forestry/wfsReads'
 import { assessmentFingerprint, EMPTY_STREAM_ASSESSMENT, RIPARIAN_RULES, streamStatus } from './streamClass'
@@ -211,6 +213,68 @@ describe('provincial stream loading', () => {
         : raw,
     )
     await expect(loadBcStreamContext(bounds, undefined, fetcher)).rejects.toThrow(/Too many/)
+  })
+})
+
+describe('independent provincial reads', () => {
+  it('publishes whole streams while fish wait, persists missing counts and retries only the failed source', async () => {
+    const fixtureFetch = fetchFixture()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const fetcher: typeof fetch = async (url, init) => {
+      if (String(url).startsWith(BC_STREAM_SOURCES.fish.serviceUrl)) {
+        await gate
+        return new Response('', { status: 503 })
+      }
+      return fixtureFetch(url, init)
+    }
+    const published: ProvincialStreamData[] = []
+    const publish = (data: ProvincialStreamData) => {
+      published.push(data)
+    }
+    const status = vi.fn()
+    const signal = new AbortController().signal
+    const pending = loadProvincialSources({ bounds, publish }, signal, status, fetcher)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith({ pending: ['fish'], failures: {} }))
+    const early = published.at(-1)!
+    expect(early.coverage).toBe('partial-query')
+    expect(early.streamFeatureIds).toEqual(['bc-fwa-1-0'])
+    expect(early.sourceCounts.fish).toBeUndefined()
+    release()
+    await pending
+    expect(status).toHaveBeenLastCalledWith({ pending: [], failures: { fish: expect.stringMatching(/503/) } })
+    const resume = parseProject({ ...createDemoProject(), provincialStreamData: early }).provincialStreamData!
+    expect(resume).toEqual(early)
+    const retry = vi.fn(fetchFixture())
+    await loadProvincialSources({ bounds, publish, resume }, signal, status, retry)
+    expect(retry.mock.calls).toHaveLength(3)
+    expect(retry.mock.calls.every(([url]) => String(url).startsWith(BC_STREAM_SOURCES.fish.serviceUrl))).toBe(true)
+    expect(published.at(-1)).toMatchObject({ coverage: 'complete-query', sourceCounts: { fish: 1 } })
+    expect(early.sourceCounts.fish).toBeUndefined()
+    expect(() => parseProvincialStreamData({ ...early, coverage: 'complete-query' })).toThrow()
+    expect(() => parseProvincialStreamData({ ...early, fish: published.at(-1)!.fish })).toThrow()
+  })
+
+  it('refuses incomplete geometry, including companion data received first', async () => {
+    const fetcher = fetchFixture(fixture(), (url, raw) =>
+      url.href.startsWith(BC_STREAM_SOURCES.streams.serviceUrl) && url.searchParams.has('objectIds')
+        ? { type: 'FeatureCollection', features: [] }
+        : raw,
+    )
+    const publish = vi.fn(),
+      report = vi.fn()
+    await loadProvincialSources({ bounds, publish }, new AbortController().signal, report, fetcher)
+    expect(publish).not.toHaveBeenCalled()
+    expect(report).toHaveBeenLastCalledWith({ pending: [], failures: { streams: expect.stringMatching(/incomplete/) } })
+  })
+
+  it('never publishes the rest of a cancelled load', async () => {
+    const ctrl = new AbortController()
+    const publish = vi.fn(() => ctrl.abort())
+    await expect(loadProvincialSources({ bounds, publish }, ctrl.signal, vi.fn(), fetchFixture())).rejects.toThrow()
+    expect(publish).toHaveBeenCalledTimes(1)
   })
 })
 

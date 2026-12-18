@@ -95,7 +95,7 @@
   --lp-grip-corner: var(--radius);
   --lp-grip-inset: 2px;
 }
-:is(.lp-task-pane, .lp-task-sheet):has(> .lp-panel-grip) {
+.lp-task-pane:has(> .lp-panel-grip) {
   --lp-grip-corner: var(--lp-task-radius);
 }
 .lp-panel-grip {

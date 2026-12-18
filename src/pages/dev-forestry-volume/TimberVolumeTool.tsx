@@ -14,7 +14,7 @@ import { takeHandedArea } from '@/components/forestry-volume/handoff'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
 import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
@@ -92,6 +92,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
       return
     }
     setDrawing(true)
+    setPhonePane('map')
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -210,7 +211,8 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
     attachEditor,
   } = useWorkflowPlacement(active, false, 'area' as VolumeEditor)
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
   const [savedLayouts, setSavedLayouts] = useState(() => readSavedTileLayouts(VOLUME_WORKSPACE))
   const workspaceLayout = resolveTileLayout(VOLUME_WORKSPACE, layoutSelection, savedLayouts)
   const [hiddenPanes, setHiddenPanes, restorePreset] = useTilePanels(
@@ -324,7 +326,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
         options={UTILIZATION_OPTIONS}
       />
     ),
-    presets: phone ? null : (
+    presets: singleView ? null : (
       <TileLayoutPicker
         config={VOLUME_WORKSPACE}
         selection={layoutSelection}
@@ -529,7 +531,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
       mobilePeekTitle="Timber volume"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="timber-volume-workspace">
-        {phone && (
+        {singleView && (
           <TabBar
             label="Visible view"
             value={phonePane}
@@ -541,8 +543,8 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
             columns={VOLUME_COLUMNS}
-            hidden={phone ? [] : hiddenPanes}
-            focusedPane={phone ? phonePane : undefined}
+            hidden={singleView ? [] : hiddenPanes}
+            focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(VOLUME_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
           />

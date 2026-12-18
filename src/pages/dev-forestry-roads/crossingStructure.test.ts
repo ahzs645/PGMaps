@@ -36,8 +36,10 @@ describe('likely bridge or culvert at a crossing', () => {
     expect(pond.kind).toBe('culvert')
     expect(pond.reasons).toEqual([])
     expect(pond.notes).toEqual([
-      'The FWA line runs through a 0.13 ha lake (edge type 1400), under 1 ha: the rule for lines through rivers and lakes is left out for a pond.',
+      'This 0.13 ha lake counts as a pond (under 1 ha), so it doesn’t trigger the bridge rule.',
     ])
+    expect(at('wetland', 0.999).notes[0]).toContain('<1 ha wetland')
+    expect(at('man-made waterbody', 0.003).notes[0]).toContain('<0.01 ha man-made waterbody')
     expect(at('wetland', 0.5).kind).toBe('culvert')
     expect(at('man-made waterbody', 0.99).kind).toBe('culvert')
     expect(at('lake', 1).reasons).toEqual(['Mapped through a 1.0 ha lake (FWA edge type 1400).'])
@@ -79,10 +81,10 @@ describe('likely bridge or culvert at a crossing', () => {
       ],
     })
     expect(s.kind).toBe('bridge')
-    expect(s.reasons).toEqual(['PSCIS crossing 456 9 m away, assessed as open-bottom (bridge).'])
+    expect(s.reasons).toEqual(['PSCIS crossing 456 · 9 m away, assessed as open-bottom (bridge).'])
     expect(s.others).toEqual([
-      'Digital Road Atlas road 789 2 m away, structure code U.',
-      'PSCIS crossing 123 4 m away, assessed as closed-bottom (round).',
+      'Digital Road Atlas road 789 · 2 m away, structure code U.',
+      'PSCIS crossing 123 · 4 m away, assessed as closed-bottom (round).',
     ])
   })
 })
@@ -98,6 +100,6 @@ describe('railway bridges', () => {
         edgeType: 1000,
         nearby: [near({ source: 'rail', code: 'Bridge', id: '7' })],
       }).reasons,
-    ).toEqual(['Railway structure 7 5 m away, bridge.'])
+    ).toEqual(['Railway structure 7 · 5 m away, bridge.'])
   })
 })

@@ -111,8 +111,7 @@ export function LidarToolLayout({
   const frame = useLidarFrame()
   const tool = LIDAR_TOOLS.find((item) => item.id === toolId)
   const [width, setWidth] = useState(360)
-  // The slot the map's Layers pane docks into beside the map (`MapLayersPane`, a `RibbonTaskPane`); below 900 px it is
-  // a sheet over the page instead.
+  // The Layers pane measures the space left beside the LiDAR sidebar before it docks.
   const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null)
   const [paneDocked, setPaneDocked] = useState(false)
   const heading = title ?? tool?.title ?? 'LiDAR'

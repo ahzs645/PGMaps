@@ -88,8 +88,12 @@ export function ReviewTab(
       case 'cross-drain-guide':
         setGuideOpen(true)
         return reveal(guide)
+      case 'streams': {
+        const first = register.rows.find((row) => row.mapped && row.classStatus !== 'reviewed')
+        if (first?.mapped && p.onInspectCrossing) return p.onInspectCrossing(first.mapped, alignment.id, 'assess')
+        return p.onTab('terrain')
+      }
       case 'terrain':
-      case 'streams':
       case 'constraints':
         return p.onTab('terrain')
       case 'profile':
@@ -148,7 +152,14 @@ export function ReviewTab(
         data-testid="road-crossing-register-section"
       >
         <StationValue workspace={p.workspace}>
-          {(station) => <CrossingRegisterList register={register} station={station} onStation={setStation} />}
+          {(station) => (
+            <CrossingRegisterList
+              onInspectCrossing={p.onInspectCrossing}
+              register={register}
+              station={station}
+              onStation={setStation}
+            />
+          )}
         </StationValue>
         {register.drainage !== 'current' && (
           <Button size="sm" variant="outline" className="w-full" onClick={() => p.onShowDrainage?.()}>

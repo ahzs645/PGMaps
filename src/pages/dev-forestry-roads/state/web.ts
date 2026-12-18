@@ -11,6 +11,8 @@ import { CHM_CORRIDOR_MAX_PIXELS, type ChmTileDates } from '@/lib/forestry/canop
 import { readMetaChm } from '@/lib/forestry/canopy/metaChm'
 import { analyzeCableLayout, searchCableLayout } from '../cableLayout/cableLayoutClient'
 import { openChmTiff } from '../canopy/chmFiles'
+import { loadProvincialSources } from '../bcStreamData'
+import { provincialReaderAtom } from './provincialStreams'
 import { loadRegionalTerrain } from '../terrain'
 import { cableLayoutClientAtom, type CableLayoutClient } from './cableLayout'
 import { canopyReaderAtom, type CanopyReader } from './canopy'
@@ -50,6 +52,7 @@ const canopyReader: CanopyReader = {
 export const roadDesignerBindings = [
   [preferenceStorageAtom, browserPreferences],
   [regionalLoaderAtom, regionalLoader],
+  [provincialReaderAtom, { load: loadProvincialSources }],
   [cableLayoutClientAtom, cableLayoutClient],
   [canopyReaderAtom, canopyReader],
 ] as const
