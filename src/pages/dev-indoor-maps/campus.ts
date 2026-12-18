@@ -49,7 +49,14 @@ interface Approach<S> {
 }
 export interface Campus {
   version: 2
-  manifest: { schemaVersion: 1; id: string; revision: string; outline: string }
+  manifest: {
+    schemaVersion: 1
+    id: string
+    revision: string
+    outline: string
+    floors?: { id: Floor; sha256: string }[]
+    buildings?: { id: string; floors: Floor[]; initial: Floor }[]
+  }
   renderIndoorGuide?(sheet: GuideSheet, options?: GuideOptions): string
   outlineHash: string
   directory: {

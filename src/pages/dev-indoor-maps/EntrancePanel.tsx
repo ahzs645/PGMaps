@@ -84,7 +84,18 @@ export function EntrancePanel({
           {e.terrainM !== undefined && (
             <div>LiDAR ground at trail ≈ {e.terrainM.toFixed(1)} m CGVD2013 · May be interpolated under cover.</div>
           )}
+          {e.floorM !== undefined && (
+            <div>
+              Floor {e.floor} here ≈ {e.floorM.toFixed(1)} m{e.levelAgrees && ' · Agrees with the ground outside'}
+            </div>
+          )}
         </div>
+        {e.levelAgrees === false && (
+          <InlineAlert tone="warning" title="The ground and floor differ">
+            The ground outside is about {Math.abs(e.aboveFloor!).toFixed(1)} m {e.aboveFloor! > 0 ? 'above' : 'below'}{' '}
+            Floor {e.floor}. Look for stairs here, or a door on another floor.
+          </InlineAlert>
+        )}
         <InlineAlert tone="warning" title={e.gap > maxEntranceGap ? 'Too far for preview' : 'Unverified entrance'}>
           The trail point is {e.location}. {e.review} Door elevation, public access and step-free passage are unknown.
         </InlineAlert>

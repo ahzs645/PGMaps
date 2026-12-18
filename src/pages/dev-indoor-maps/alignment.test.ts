@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { city, fitCampus, mapVertices, original, pixel } from './alignment'
+import { city, fitCampus, original } from './alignment'
 
 describe('UNBC campus placement', () => {
   it('matches the named City feature and holds six other corners out of the fit', () => {
@@ -19,25 +19,6 @@ describe('UNBC campus placement', () => {
       p.role === 'check' ? { ...p, coordinate: [p.coordinate[0] + 0.001, p.coordinate[1]] as [number, number] } : p,
     )
     expect(fitCampus({ ...original, points: checksMoved }).matrix3857).toEqual(fit.matrix3857)
-  })
-  it('puts GPU offsets at the same location as the point editor and keeps height vertical', () => {
-    const fit = fitCampus(original)
-    const [mx, my] = fit.forwardProjected(pixel(0, 0))
-    const [east, north] = fit.forwardProjected(pixel(40, -195))
-    const [x, y, z, r, g, b] = mapVertices(
-      {
-        positions: new Float32Array([40, 17, -195]),
-        indices: new Uint32Array([0]),
-        colors: new Uint8Array([0, 255, 128]),
-        labels: [],
-      },
-      fit,
-    )
-    expect(mx + x * 40075016.68557849).toBeCloseTo(east, 4)
-    expect(my - y * 40075016.68557849).toBeCloseTo(north, 4)
-    expect(z * 40075016.68557849 * Math.cos((fit.forward(pixel(0, 0))[1] * Math.PI) / 180)).toBeCloseTo(17, 1)
-    expect([r, g]).toEqual([0, 1])
-    expect(b).toBeCloseTo(128 / 255, 6)
   })
   it('prevents a folded or unsupported draft from replacing a similarity fit', () => {
     expect(() => fitCampus({ ...original, transform: 'affine' })).toThrow()

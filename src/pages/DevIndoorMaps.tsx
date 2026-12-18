@@ -9,32 +9,38 @@ import { belowToolbar } from './dev-indoor-maps/mobileToolbar'
 import { readRoute, routeParams } from './dev-indoor-maps/routeLink'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
 import {
   ArrowLeft,
   ArrowUpDown,
   BookOpen,
-  Box,
   Building2,
+  Bus,
+  Car,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
+  Coffee,
   DoorOpen,
-  Focus,
   Footprints,
-  Layers,
+  Library,
+  Link2,
   Map as MapIcon,
   MapPin,
-  Minus,
-  Plus,
+  Presentation,
   Route,
+  ShoppingBag,
+  Toilet,
+  Utensils,
   X,
 } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
-import { Button } from '@/components/ui/button'
+import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
+import { DisclosureRow } from '@/components/ui/disclosure'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
@@ -43,10 +49,11 @@ import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
+import { cn } from '@/lib/utils'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { GuideDrawing, GuidePanel, useGuide } from './dev-indoor-maps/CampusGuide'
 import { entryName } from './dev-indoor-maps/guide'
-import { campusAtom, routeAtom } from './dev-indoor-maps/state/web'
+import { campusAtom, groundAtom, groundIdle, routeAtom } from './dev-indoor-maps/state/web'
 import { EntrancePanel } from './dev-indoor-maps/EntrancePanel'
 import { reviewEntrances, type Entrance } from './dev-indoor-maps/entrances'
 import { CITY_URL, fitCampus, original } from './dev-indoor-maps/alignment'
@@ -60,11 +67,16 @@ import {
   type CampusMapData,
   type Destination,
 } from './dev-indoor-maps/campusJourney'
-import { distanceText } from './dev-indoor-maps/walking'
+import { distanceText, type XY } from './dev-indoor-maps/walking'
+import { joinProfiles, walkingMinutes, walkProfile } from './dev-indoor-maps/campusGround'
+import { WalkSlope } from './dev-indoor-maps/WalkSlope'
 import { TrailPanel, useTrailPlanner } from './dev-indoor-maps/TrailPlanner'
-import { IndoorLegend } from './dev-indoor-maps/IndoorLegend'
-import { drawingAppearance, indoorLegend, indoorMap, indoorViews } from './dev-indoor-maps/presentation'
-import { useDark } from './dev-indoor-maps/useDark'
+import { indoorMap, indoorViews } from './dev-indoor-maps/presentation'
+import type { Aim, Seen } from './dev-indoor-maps/CityMap'
+import type { Storeys } from './dev-indoor-maps/FloorLayers'
+import type { FloorHit } from './dev-indoor-maps/floorOverlay'
+import { storeyBadge, storeyName, storeysOf, venueNames, venueOf, type Storey } from './dev-indoor-maps/mapFloors'
+import { visited } from './dev-indoor-maps/tripShape'
 import { MapOverlayRoot } from '@/components/ui/map-overlays'
 import {
   floorName,
@@ -72,7 +84,6 @@ import {
   visitorLink,
   type Floor,
   type Outline,
-  type Place,
   type Profile,
   type Status,
   type Visitor,
@@ -115,17 +126,32 @@ function IndoorMaps() {
   )
 }
 
+/** What people most often look for, each a search that has results in the directory. */
+const quickSearches = [
+  { label: 'Library', query: 'library', icon: Library },
+  { label: 'Food', query: 'dining', icon: Utensils },
+  { label: 'Coffee', query: 'coffee', icon: Coffee },
+  { label: 'Bookstore', query: 'bookstore', icon: ShoppingBag },
+  { label: 'Lecture halls', query: 'lecture', icon: Presentation },
+  { label: 'Washrooms', query: 'washroom', icon: Toilet },
+  { label: 'Parking', query: 'parking', icon: Car },
+  { label: 'Bus', query: 'bus shelter', icon: Bus },
+]
+
 function PlaceInput({
   campus,
   label,
   placeholder,
   place,
+  quick = false,
   onChange,
 }: {
   campus: CampusMapData
   label: string
   placeholder?: string
   place?: Destination
+  /** Offer the common searches while nothing is typed. */
+  quick?: boolean
   onChange: (place?: Destination) => void
 }) {
   const [query, setQuery] = useState('')
@@ -170,6 +196,15 @@ function PlaceInput({
           if (e.key === 'Escape') setQuery('')
         }}
       />
+      {quick && !query && (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Common searches">
+          {quickSearches.map(({ label, query, icon: Icon }) => (
+            <Button key={label} size="xs" variant="outline" onClick={() => setQuery(query)}>
+              <Icon /> {label}
+            </Button>
+          ))}
+        </div>
+      )}
       {results.map((item) => (
         <ResultRow
           key={indoors(item) ? item.key : item.id}
@@ -196,26 +231,23 @@ function PlaceInput({
   )
 }
 
-// The three views the phone offers come first, under its names; Trails and Guide are the web's own.
-const viewLabel = Object.fromEntries(indoorViews.map((v) => [v.value, v.label])) as Record<
-  (typeof indoorViews)[number]['value'],
-  string
->
-const modes = [
-  { label: viewLabel.campus, value: 'map', icon: MapIcon },
-  { label: viewLabel['3d'], value: '3d', icon: Box },
-  { label: viewLabel.plan, value: 'plan', icon: Layers },
-  { label: 'Trails', value: 'trails', icon: Footprints },
-  { label: 'Guide', value: 'guide', icon: BookOpen },
-] as const
+type Mode = 'map' | 'trails' | 'guide'
+/** Where a destination is on its floor, for those that are on one. */
+function spotOf(place?: Destination): { storey: Storey; at: XY } | undefined {
+  if (indoors(place)) return { storey: place.floor, at: place.local }
+  const room = isFacility(place) ? destinations.find((d) => d.id === place.id) : undefined
+  return room && { storey: room.level, at: room.at }
+}
+const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
+
+// Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
+const angles = indoorViews.filter((v) => v.value !== 'campus')
 
 function CampusMap({ campus }: { campus: CampusMapData }) {
   const view = useRef<Visitor | null>(null)
-  const dark = useDark()
-  const appearance = drawingAppearance(dark)
-  // The visitor marks its host `data-layer="interior"` once rooms are drawn rather than the outline.
-  const [layer, setLayer] = useState<string>()
-  const [floor, setFloor] = useState<Floor>('1')
+  // Each building keeps its own floor: the Sport Centre's middle level is its entrance.
+  const [storeys, setStoreys] = useState<Storeys>({ main: '1', '14': '14-2', '11': '11-1' })
+  const [seen, setSeen] = useState<Seen>({ inside: false, venue: 'main' })
   const location = useLocation()
   const [, writeParams] = useSearchParams()
   const [saved] = useState(() => readRoute(campus, location.search))
@@ -224,12 +256,12 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const linked = useRef(!!saved)
   const requestedView = new URLSearchParams(location.search).get('view')
   const openDirections = !saved && requestedView === 'directions'
-  const [mode, setMode] = useState<(typeof modes)[number]['value']>(() => {
+  const [mode, setMode] = useState<Mode>(() => {
     const requested = saved ? null : requestedView
     if (import.meta.env.DEV && (requested === 'directory' || requested === 'site' || requested === 'guide'))
       return 'guide'
     if (requested === 'sport' || requested === 'nsc' || requested === 'efl') return 'map'
-    return requested === 'trails' || requested === 'plan' || requested === '3d' ? requested : saved ? '3d' : 'map'
+    return requested === 'trails' ? 'trails' : 'map'
   })
   const [sport, setSport] = useState<false | 'exterior' | 'plans'>(() =>
     !saved && requestedView === 'sport' ? 'exterior' : false,
@@ -240,11 +272,27 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     return v === 'nsc' ? '14' : v === 'efl' ? '11' : undefined
   })
   const [room, setRoom] = useState<string>()
+  const [aim, setAim] = useState<Aim>(() => {
+    if (saved) return { at: 'campus' }
+    switch (requestedView) {
+      case 'sport':
+        return { at: 'sport' }
+      case 'nsc':
+        return { at: 'floor', storey: '14-2' }
+      case 'efl':
+        return { at: 'floor', storey: '11-1' }
+      // Links from before the floors moved onto the map.
+      case '3d':
+      case 'plan':
+        return { at: 'floor', storey: '1' }
+      default:
+        return { at: 'campus' }
+    }
+  })
   const [lift, setLift] = useState(saved?.lift ?? false)
   const [drawing, setDrawing] = useState<Outline>()
   const trails = mode === 'trails'
   const guiding = mode === 'guide'
-  const mapped = mode === 'map' || trails || guiding
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
@@ -278,14 +326,30 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const [result, run] = useOwnedRun(routeAtom)
   const trip = settledSuccess(result)
   const problem = failureText(result, 'Could not calculate this route.')
-  const plan = mode === 'plan'
-  function switchView(next: typeof mode) {
+  // A floor and the campus share one angle. Routes and paths outdoors are read from above unless asked.
+  const [flatModel, setFlatModel] = useState(requestedView === 'plan')
+  const [flatPaths, setFlatPaths] = useState(true)
+  const onPaths = trails || !!review || !!trip?.overview
+  const flat = onPaths ? flatPaths : flatModel
+  function setAngle(above: boolean) {
+    if (onPaths) setFlatPaths(above)
+    else setFlatModel(above)
+  }
+  function switchView(next: Mode) {
     setInterior(undefined)
     setSport(false)
     setReview(undefined)
     if (next === 'trails' || trails || next === 'guide' || guiding) snap('collapsed')
     setMode(next)
-    view.current?.setPlan(next === 'plan')
+  }
+  /** Shows a floor on the map, coming closer when the map is too far out to see inside. */
+  function look(next: Extract<Aim, { storey: Storey }>) {
+    setStoreys((all) => ({ ...all, [venueOf(next.storey)]: next.storey }))
+    setAim(next)
+  }
+  function goTo(place: Destination) {
+    const at = spotOf(place)
+    if (at) look({ at: 'inside', storey: at.storey, points: [at.at], zoom: 19.4 })
   }
   const openSport = () => openFacility()
   function openFacility(code?: '14' | '11', number?: string) {
@@ -296,8 +360,15 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     setViaOutside(false)
     switchView('map')
     setRoom(number)
-    if (code) setInterior(code)
-    else setSport('exterior')
+    if (code) {
+      setInterior(code)
+      const place = number ? facilityPlace(campus.network, number) : undefined
+      if (place) goTo(place)
+      else look({ at: 'floor', storey: storeys[code] })
+    } else {
+      setSport('exterior')
+      setAim({ at: 'sport' })
+    }
     snap('collapsed')
   }
   function toggleEntrance(room: string) {
@@ -305,9 +376,6 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (next.has(room)) next.delete(room)
     else next.add(room)
     setExcludedEntrances(next)
-  }
-  function inside() {
-    if (mapped) switchView('3d')
   }
   function snap(state: 'collapsed' | 'half') {
     setSheet((previous) => ({ state, id: previous.id + 1 }))
@@ -319,7 +387,18 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     params.get('view') === 'site' || params.get('sheet') === 'site' ? 'site' : 'directory',
     () => snap('collapsed'),
   )
-  const outdoor = useTrailPlanner(campus.network, () => snap('collapsed'))
+  // Heights are read once a walk is on screen: the campus map itself needs none of them.
+  const ground = useRead(trails || trip?.overview ? groundAtom : groundIdle).data
+  const outdoor = useTrailPlanner(campus.network, () => snap('collapsed'), ground)
+  const profileOf = trip?.overview?.walks
+  const tripProfile = useMemo(
+    () =>
+      ground && profileOf
+        ? joinProfiles(profileOf.filter((w) => w.length > 1).map((w) => walkProfile(w, ground)))
+        : undefined,
+    [ground, profileOf],
+  )
+  const [spot, setSpot] = useState<XY>()
   function clearTrip() {
     awaitingViewer.current = false
     restoreStep.current = undefined
@@ -332,9 +411,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (start) setFrom(place)
     else setTo(place)
     if (place) {
-      if (indoors(place)) view.current?.focus(place.key)
+      switchView('map')
+      if (indoors(place)) goTo(place)
       else {
-        switchView('map')
         if (!routing && !start && isFacility(place)) return openFacility(place.facility, place.id)
         if (!routing && !start && place.id === forestryNode) return openFacility('11')
         if (!routing && !start && place.id === sportRoom) {
@@ -342,6 +421,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           snap('half')
           return
         }
+        if (isFacility(place)) goTo(place)
+        else if (aim.at !== 'campus') setAim({ at: 'campus' })
       }
       snap('half')
     }
@@ -349,8 +430,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   function directions(a = from, b = to, preference = profile, via = viaOutside, preferLift = lift) {
     if (!a || !b || !view.current) return
     const outside = !sameFacility(a, b) && (via || !indoors(a) || !indoors(b))
-    if (outside) switchView('map')
-    else inside()
+    switchView('map')
     clearTrip()
     run({
       view: view.current,
@@ -378,17 +458,6 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
       : interior === '11'
         ? forestryStop(campus.network)
         : sportStop
-  function routeRoom(id: string, start: boolean) {
-    const place = facilityPlace(campus.network, id)
-    if (!place) return
-    clearTrip()
-    setFrom(start ? place : undefined)
-    setTo(start ? undefined : place)
-    setRouting(true)
-    setProfile('walk')
-    switchView('map')
-    snap('half')
-  }
   function directionsToFacility() {
     clearTrip()
     setRouting(true)
@@ -399,32 +468,57 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   }
   const facilityName = interior === '11' ? '11 · Enhanced Forestry Laboratory' : '14 · Northern Sport Centre'
   const facilityExcluded = interior === '14' && excludedEntrances.has(sportRoom)
-  const leaveInterior = () => (interior === '14' ? openSport() : switchView('map'))
+  const leaveInterior = () => {
+    if (interior === '14') return openSport()
+    goOutside()
+  }
+  function openBuilding(id: string) {
+    if (id === '14' || id === '11') return openFacility(id)
+    const label = drawing?.labels.find((l) => l[0] === id)
+    if (!label) return
+    // A building that does not reach the floor on show opens on its own first one.
+    const floors = campus.manifest.buildings?.find((b) => b.id === id)
+    const shown = storeys.main as Floor
+    const floor = floors && !floors.floors.includes(shown) ? floors.initial : shown
+    switchView('map')
+    look({ at: 'inside', storey: floor, points: [[label[1] / 1000, label[3] / 1000]] })
+    snap('collapsed')
+  }
   const bookstore = campus.directory.pick('07-240', '1')
   function showStep(i?: number) {
     if (!trip) return
-    if (trip.overview && (i === undefined || (!trip.steps[i].floor && !trip.steps[i].facility))) switchView('map')
-    else inside()
-    trip.show(i)
+    switchView('map')
     setIndex(i)
+    frameTrip(trip, i)
     snap('collapsed')
   }
-  const onPick = useRef<(place: Place) => void>(() => {})
-  useEffect(() => {
-    onPick.current = (place) => choose(place, routing && !!to && !from)
-  })
+  /** Turns to the floor a step is on; the outdoor part of a trip frames itself. */
+  function frameTrip(shown: NonNullable<typeof trip>, i?: number) {
+    const { steps: lines, stretches } = shown.floors
+    const line = i === undefined ? undefined : lines[i]
+    const first = line ?? (i === undefined ? stretches[0] : undefined)
+    if (first) setStoreys((all) => ({ ...all, [venueOf(first.storey)]: first.storey }))
+    if (shown.overview) return
+    const points = line
+      ? line.points
+      : stretches.filter((s) => venueOf(s.storey) === venueOf(first!.storey)).flatMap((s) => s.points)
+    if (first && points.length)
+      setAim({ at: 'inside', storey: first.storey, points: points.map(([x, z]) => [x, z]), zoom: 19.4 })
+  }
+  const pick = (place: Destination) => choose(place, routing && !!to && !from)
   const mount = useCallback(
     (element: HTMLDivElement | null) => {
       if (!element) return
       try {
-        const mounted = campus.mount(element, setStatus, (p) => onPick.current(p), setFloor, setDrawing)
-        view.current = mounted
-        const layers = new MutationObserver(() =>
-          setLayer((element.querySelector<HTMLElement>('[data-layer]') ?? element).dataset.layer),
+        const mounted = campus.mount(
+          element,
+          setStatus,
+          () => {},
+          () => {},
+          setDrawing,
         )
-        layers.observe(element, { attributes: true, subtree: true, attributeFilter: ['data-layer'] })
+        view.current = mounted
         return () => {
-          layers.disconnect()
           mounted.dispose()
           view.current = null
         }
@@ -440,14 +534,15 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     restoreStep.current = saved.index
   })
   useEffect(() => {
-    if (status === 'ready') replay()
+    // Directions need the visitor's graph, not the drawing it could not open.
+    if (status === 'ready' || status === 'failed') replay()
   }, [status])
   const present = useEffectEvent(() => {
     if (!trip) return
     const i = restoreStep.current
     restoreStep.current = undefined
     if (i !== undefined && trip.steps[i]) showStep(i)
-    else trip.show()
+    else frameTrip(trip)
   })
   useEffect(() => {
     if (trip) present()
@@ -472,9 +567,56 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     if (index !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
   }, [index])
   const activeStep = index === undefined ? undefined : trip?.steps[index]
-  const section = !mapped
-    ? (activeStep?.facility ?? (index === undefined && !trip?.overview ? trip?.steps[0]?.facility : undefined))
-    : undefined
+  const tripFloors = visited(trip?.floors)
+  const storey = storeys[seen.venue]
+  const here = seen.inside ? storey : undefined
+  function goOutside() {
+    switchView('map')
+    setIndex(undefined)
+    setAim({ at: 'campus' })
+    snap('collapsed')
+  }
+  function showFloor(value: Storey) {
+    if (mode !== 'map' || review || sport) switchView('map')
+    if (!trip && !routing && indoors(to) && to.floor !== value) setTo(undefined)
+    look({ at: 'floor', storey: value })
+    snap('collapsed')
+  }
+  function hit(target: FloorHit) {
+    if ('go' in target) return showFloor(target.go)
+    if (venueOf(target.storey) !== 'main') {
+      const place = facilityPlace(campus.network, target.room)
+      if (!place) return
+      if (routing) pick(place)
+      else openFacility(place.facility, place.id)
+      return
+    }
+    const place = campus.directory.pick(target.room, target.storey as Floor)
+    if (place && !trip) pick(place)
+  }
+  const floorItems: ActionMenuItem[] = [
+    { type: 'label', id: 'venue', label: venueNames[seen.venue] },
+    ...storeysOf(seen.venue, campus.floors).map(
+      (value): ActionMenuItem => ({
+        id: value,
+        label: storeyName(value),
+        description: tripFloors.has(value) ? 'On this route' : undefined,
+        radio: true,
+        checked: value === here,
+        onSelect: () => showFloor(value),
+      }),
+    ),
+    { type: 'separator', id: 'outdoors-rule' },
+    {
+      id: 'campus',
+      label: 'Campus outdoors',
+      radio: true,
+      checked: !here,
+      onSelect: goOutside,
+    },
+  ]
+  const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
+  const chosenSpot = spotOf(chosenPlace)
   const directionsPanel = (
     <>
       <SidebarSection
@@ -489,7 +631,6 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 setFrom(undefined)
                 setRouting(false)
                 setViaOutside(false)
-                if (indoors(to)) view.current?.focus(to.key)
               }}
             >
               {trip ? 'End' : 'Close'}
@@ -512,6 +653,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           placeholder={routing ? undefined : 'Room, name or path'}
           campus={campus}
           place={to}
+          quick={!routing}
           onChange={(p) => choose(p)}
         />
         {routing ? (
@@ -564,7 +706,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
               <p className="text-xs leading-5 text-muted-foreground">
                 {profile === 'walk'
                   ? 'Search for rooms, the bus shelter or parking. Tap a walking path on the campus map to choose a point.'
-                  : 'Outdoor grades and barriers are unverified. This profile covers indoor routes only.'}
+                  : 'Stairs, curbs and other barriers outdoors are unverified. This profile covers indoor routes only.'}
               </p>
             )}
             <div className="flex gap-2">
@@ -595,11 +737,24 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             )}
             {trip && (
               <div className="space-y-2">
-                <div className="flex justify-between">
-                  <strong role="status">
-                    {trip.metres.toFixed(1)} m · {trip.steps.length} steps
-                  </strong>
-                  <TextButton onClick={() => showStep()}>Overview</TextButton>
+                <div className="flex items-start justify-between gap-2">
+                  <div role="status">
+                    <div className="text-xl font-semibold">{walkingMinutes(trip.metres)} min walk</div>
+                    <div className="text-sm tabular-nums text-muted-foreground">
+                      {trip.metres.toFixed(1)} m · {trip.steps.length} steps
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <Button size="xs" variant="outline" onClick={() => showStep()}>
+                      Overview
+                    </Button>
+                    <CopyButton
+                      className={buttonVariants({ size: 'xs', variant: 'outline' })}
+                      text={() => window.location.href}
+                    >
+                      <Link2 /> Copy link
+                    </CopyButton>
+                  </div>
                 </div>
                 {to && !indoors(to) && (to.id === forestryNode || to.id === sportRoom || isFacility(to)) && (
                   <Button
@@ -621,6 +776,12 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                       {distanceText(trip.overview.indoorMetres)} indoors · {distanceText(trip.overview.outsideMetres)}{' '}
                       outside · {distanceText(trip.overview.gapMetres)} estimated links
                     </p>
+                    {tripProfile && tripProfile.metres > 0 && (
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium">Slope of the outdoor walk</div>
+                        <WalkSlope key={trip.metres} profile={tripProfile} onPoint={setSpot} />
+                      </div>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {trip.steps.map(
                         (step, i) =>
@@ -649,7 +810,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 )}
                 {(trip.overview || trip.warnings.length > 0) && (
                   <InlineAlert tone="warning" title={trip.overview ? 'Provisional walk' : 'Access'}>
-                    {trip.warnings.join(' ') || 'Outdoor grades and access are unverified.'}
+                    {trip.warnings.join(' ') || 'Doors, stairs and access are unverified.'}
                   </InlineAlert>
                 )}
                 {trip.steps.map((s, i) => (
@@ -677,13 +838,28 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           </>
         ) : (
           <>
-            <Button className="w-full" onClick={() => setRouting(true)}>
-              <Route /> Directions
-            </Button>
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={() => setRouting(true)}>
+                <Route /> Directions
+              </Button>
+              {to && (
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => {
+                    setFrom(to)
+                    setTo(undefined)
+                    setRouting(true)
+                  }}
+                >
+                  <MapPin /> Start here
+                </Button>
+              )}
+            </div>
             {!to && (
-              <p className="text-sm leading-5 text-muted-foreground">
-                Search {(campus.directory.count + destinations.length).toLocaleString('en-CA')} indoor destinations, the
-                bus shelter or parking. Select a building number or a walking path on the campus map.
+              <p className="text-xs leading-5 text-muted-foreground">
+                {(campus.directory.count + destinations.length).toLocaleString('en-CA')} rooms and places indoors. You
+                can also select a building number or a path on the campus map.
               </p>
             )}
           </>
@@ -706,31 +882,15 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           </div>
         )}
       </SidebarSection>
-      <SidebarSection title="Floor" icon={Layers} className="space-y-3">
-        <SegmentedControl
-          label="Campus floor"
-          value={floor}
-          options={[...campus.floors].reverse().map((value) => ({ value, label: value, title: floorName(value) }))}
-          onChange={(value) => {
-            inside()
-            if (!routing) setTo(undefined)
-            setIndex(undefined)
-            view.current?.setFloor(value)
-            snap('collapsed')
-          }}
-        />
-        {campus.hasSteps(floor) && (
-          <ToggleRow
-            label="Show theatre steps"
-            active={steps}
-            onClick={() => {
-              setSteps(!steps)
-              view.current?.setSteps(!steps)
-            }}
-          />
-        )}
-      </SidebarSection>
-      <SidebarSection title="Campus location" icon={MapPin} className="space-y-2">
+      {here && seen.venue === 'main' && campus.hasSteps(here as Floor) && (
+        <SidebarSection>
+          <ToggleRow label="Show theatre steps" active={steps} onClick={() => setSteps(!steps)} />
+        </SidebarSection>
+      )}
+      <SidebarSection title="Explore" icon={MapIcon} className="flex flex-col items-start gap-2">
+        <Button size="sm" variant="outline" onClick={() => switchView('trails')}>
+          <Footprints /> Paths and slopes
+        </Button>
         <Button size="sm" variant="outline" onClick={openSport}>
           <Building2 />
           14 · Northern Sport Centre
@@ -738,67 +898,75 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         <Button size="sm" variant="outline" onClick={() => openFacility('11')}>
           <Building2 /> 11 · Enhanced Forestry Laboratory
         </Button>
-        <Button size="sm" variant="outline" onClick={inspectEntrances}>
-          <DoorOpen /> Review entrances{excludedEntrances.size ? ' · ' + excludedEntrances.size + ' excluded' : ''}
-        </Button>
-        {reviewError && (
-          <InlineAlert title="Review unavailable" tone="warning">
-            {reviewError}
-          </InlineAlert>
-        )}
-        <p className="text-sm">
-          3333 University Way
-          <br />
-          Prince George, BC V2N 4Z9
-        </p>
-        {mapped ? (
-          <p className="text-xs leading-5 text-muted-foreground">
-            Select a building number to go inside or a teal path to set a walking stop. Placement is approximate around
-            courtyards.
-          </p>
-        ) : (
-          <TextButton
-            onClick={() => {
-              switchView('map')
-              snap('collapsed')
-            }}
-          >
-            Show on campus map
-          </TextButton>
+        {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" onClick={() => switchView('guide')}>
+            <BookOpen /> Campus guide
+          </Button>
         )}
       </SidebarSection>
-      <SidebarSection title="Map information" className="space-y-2">
-        <p className="text-xs leading-5 text-muted-foreground">
-          Orange dashes are estimated connections. Outdoor grades, entrances and door access need confirmation. Follow
-          posted restrictions. Check service at amber lift markers.
-        </p>
-        <ul className="space-y-1 text-xs leading-5 text-muted-foreground">
-          <li>
-            <ExternalLink href={CITY_URL}>
-              Building outlines under the Open Government Licence – City of Prince George
+      <SidebarSection>
+        <DisclosureRow
+          title="About this map"
+          summary={excludedEntrances.size ? excludedEntrances.size + ' entrances excluded' : undefined}
+          defaultOpen={excludedEntrances.size > 0}
+          className="text-sm"
+          contentClassName="space-y-3"
+        >
+          <p className="text-xs leading-5 text-muted-foreground">
+            Orange dashes are estimated connections. Entrances and door access need confirmation. Buildings and ground
+            come from LiDAR flown in July 2024. Path slopes do not show stairs or curbs. Follow posted restrictions and
+            check service at amber lift markers.
+          </p>
+          <Button size="sm" variant="outline" onClick={inspectEntrances}>
+            <DoorOpen /> Review entrances{excludedEntrances.size ? ' · ' + excludedEntrances.size + ' excluded' : ''}
+          </Button>
+          {reviewError && (
+            <InlineAlert title="Review unavailable" tone="warning">
+              {reviewError}
+            </InlineAlert>
+          )}
+          <ul className="space-y-1 text-xs leading-5 text-muted-foreground">
+            <li>
+              <ExternalLink href={CITY_URL}>
+                Building outlines under the Open Government Licence – City of Prince George
+              </ExternalLink>
+            </li>
+            <li>
+              <ExternalLink href="https://www.openstreetmap.org/copyright">
+                Roads © OpenStreetMap contributors, ODbL 1.0
+              </ExternalLink>
+            </li>
+            <li>LidarBC under the Open Government Licence – British Columbia</li>
+            <li>UNBC trail map · OpenIndoorMaps · GeoToolkit</li>
+          </ul>
+          {!mixed && !viaOutside && (
+            <ExternalLink
+              href={visitorLink(
+                flat,
+                storeys.main as Floor,
+                profile,
+                indoors(to) ? to : undefined,
+                indoors(from) ? from : undefined,
+              )}
+            >
+              Open in OpenIndoorMaps
             </ExternalLink>
-          </li>
-          <li>
-            <ExternalLink href="https://www.openstreetmap.org/copyright">
-              Roads © OpenStreetMap contributors, ODbL 1.0
-            </ExternalLink>
-          </li>
-          <li>UNBC trail map · OpenIndoorMaps · GeoToolkit</li>
-        </ul>
-        {!mixed && !viaOutside && (
-          <ExternalLink
-            href={visitorLink(plan, floor, profile, indoors(to) ? to : undefined, indoors(from) ? from : undefined)}
-          >
-            Open in OpenIndoorMaps
-          </ExternalLink>
-        )}
+          )}
+        </DisclosureRow>
       </SidebarSection>
     </>
+  )
+  const backToCampus = (
+    <SidebarSection>
+      <Button size="xs" variant="outline" onClick={goOutside}>
+        <ArrowLeft /> Back to campus
+      </Button>
+    </SidebarSection>
   )
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
-      title={trails ? 'UNBC outdoor paths' : indoorMap.title}
+      title={trails ? 'Paths and slopes' : indoorMap.title}
       subtitle={indoorMap.place}
       icon={trails ? Footprints : Building2}
       hideTitleOnMobile
@@ -841,7 +1009,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             )}
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            Drag to pan. Use right-drag to orbit in 3D. Use the floor connection menu to follow a staircase or elevator.
+            Choose a level from the floor menu on the map. Select a destination's name for directions.
           </p>
           <ExternalLink
             href={
@@ -852,14 +1020,14 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           >
             UNBC access information
           </ExternalLink>
-          <Button size="sm" variant="outline" onClick={() => switchView('map')}>
+          <Button size="sm" variant="outline" onClick={goOutside}>
             <MapIcon /> Campus map
           </Button>
         </SidebarSection>
       ) : sport ? (
         <SportPanel
           explore={() => openFacility('14')}
-          close={() => switchView('map')}
+          close={goOutside}
           plans={sport === 'plans'}
           change={() => {
             setSport(sport === 'plans' ? 'exterior' : 'plans')
@@ -881,8 +1049,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           }}
           toggle={(e) => toggleEntrance(e.room)}
           inside={() => {
-            inside()
-            view.current?.focus(review.selected.door.key)
+            switchView('map')
+            setTo(review.selected.door)
+            goTo(review.selected.door)
             snap('collapsed')
           }}
           close={() => {
@@ -891,21 +1060,27 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           }}
         />
       ) : guiding ? (
-        <GuidePanel guide={guide} />
+        <>
+          {backToCampus}
+          <GuidePanel guide={guide} />
+        </>
       ) : trails ? (
-        <TrailPanel
-          plan={outdoor}
-          onDirections={() => {
-            clearTrip()
-            setFrom(outdoor.from)
-            setTo(outdoor.to)
-            setRouting(true)
-            setViaOutside(false)
-            setProfile('walk')
-            switchView('map')
-            snap('half')
-          }}
-        />
+        <>
+          {backToCampus}
+          <TrailPanel
+            plan={outdoor}
+            onDirections={() => {
+              clearTrip()
+              setFrom(outdoor.from)
+              setTo(outdoor.to)
+              setRouting(true)
+              setViaOutside(false)
+              setProfile('walk')
+              switchView('map')
+              snap('half')
+            }}
+          />
+        </>
       ) : (
         directionsPanel
       )}
@@ -953,7 +1128,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                       ? trip.steps[index].message
                       : trip?.overview
                         ? 'Provisional walk · Open for directions'
-                        : floorName(floor) + ' · ' + indoorMap.title
+                        : here
+                          ? storeyName(here) + ' · ' + indoorMap.title
+                          : indoorMap.summary
       }
       mobileSnapTo={sheet.state}
       mobileSnapKey={sheet.id}
@@ -961,27 +1138,15 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
       <div
         className="absolute inset-0 overflow-hidden"
         style={{
-          top: interior || guiding || sport === 'plans' ? belowToolbar.marginTop : 0,
+          top: (interior && reviewDrawing) || guiding || sport === 'plans' ? belowToolbar.marginTop : 0,
           bottom: 'min(65%, var(--map-mobile-sheet-visible-height, 0px))',
-          background: appearance.surface,
         }}
       >
         {/* This area already ends above the phone's sheet, so what is placed in it does not add the
             sheet's height again. */}
         <MapOverlayRoot className="absolute inset-0">
-          {/* The drawing and its paper go through the dark filter together (presentation.ts). */}
-          <div
-            ref={mount}
-            className="absolute inset-0"
-            inert={mapped || !!section}
-            style={{
-              visibility: mapped || section ? 'hidden' : undefined,
-              background: appearance.paper,
-              filter: appearance.filter,
-            }}
-            data-status={status}
-            data-floor={floor}
-          />
+          {/* The visitor answers directions and gives the campus outline; the map draws its floors. */}
+          <div ref={mount} className="absolute inset-0" inert style={{ visibility: 'hidden' }} data-status={status} />
           {guiding && (
             <GuideDrawing
               guide={guide}
@@ -995,11 +1160,10 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 setTo(undefined)
                 setRouting(false)
                 setViaOutside(false)
-                switchView('3d')
-                view.current?.focusBuilding(id)
+                openBuilding(id)
               }}
               openPlace={(place, route) => {
-                switchView('3d')
+                switchView('map')
                 if (!route) setFrom(undefined)
                 setRouting(route)
                 setViaOutside(false)
@@ -1008,29 +1172,13 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
               }}
             />
           )}
-          {interior && (
+          {interior && reviewDrawing && (
             <Suspense fallback={<p role="status">Opening drawing…</p>}>
-              <InteriorExplorer key={interior} code={interior} back={leaveInterior} room={room} route={routeRoom} />
+              <InteriorExplorer key={interior} code={interior} back={leaveInterior} room={room} />
             </Suspense>
           )}
-          {section && (
-            <div
-              className="absolute inset-x-0 bottom-0"
-              style={{ ...belowToolbar, top: index === undefined ? '4rem' : '9.5rem' }}
-            >
-              <Suspense fallback={<p role="status">Opening floor…</p>}>
-                <InteriorExplorer
-                  key={index}
-                  code={section.level.startsWith('14') ? '14' : '11'}
-                  section={section}
-                  plan={plan}
-                  back={() => showStep()}
-                />
-              </Suspense>
-            </div>
-          )}
           {import.meta.env.DEV && sport === 'plans' && <SportPlans back={() => setSport('exterior')} />}
-          {mapped && !interior && !guiding && sport !== 'plans' && drawing && (
+          {!(interior && reviewDrawing) && !guiding && sport !== 'plans' && drawing && (
             <Suspense
               fallback={
                 <p role="status" className="grid h-full place-items-center">
@@ -1039,13 +1187,18 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
               }
             >
               <CityMap
-                sportFocus={sport === 'exterior'}
+                campus={campus}
+                aim={aim}
+                storeys={storeys}
+                steps={steps}
                 drawing={drawing}
                 network={campus.network}
                 planner={trails ? outdoor : undefined}
                 review={review?.selected}
-                overview={trails ? undefined : trip?.overview}
+                trip={trails || review ? undefined : trip}
                 activeStep={index}
+                spot={spot}
+                flat={flat}
                 onStep={showStep}
                 outdoorFrom={from && !indoors(from) ? from : undefined}
                 outdoorTo={to && !indoors(to) ? to : undefined}
@@ -1054,53 +1207,68 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   choose(stop, !from)
                 }}
                 hash={campus.outlineHash}
-                place={indoors(to) ? to : undefined}
-                onEnter={(id) => {
-                  if (id === '14') return openFacility('14')
-                  if (id === '11') return openFacility('11')
-                  inside()
-                  view.current?.focusBuilding(id)
-                  snap('collapsed')
-                }}
-                onLocate={(place) => {
-                  inside()
-                  view.current?.focus(place.key)
+                chosen={chosenPlace && chosenSpot && { ...chosenSpot, id: roomOf(chosenPlace), name: chosenPlace.name }}
+                onSeen={setSeen}
+                onHit={hit}
+                onEnter={openBuilding}
+                onLocate={() => {
+                  const place = review?.selected.door ?? chosenPlace
+                  if (!place) return
+                  if (review) {
+                    switchView('map')
+                    setTo(review.selected.door)
+                  }
+                  goTo(place)
                   snap('collapsed')
                 }}
               />
             </Suspense>
           )}
-          {mapped && !interior && !guiding && !drawing && status === 'ready' && (
+          {!interior && !guiding && !drawing && status === 'ready' && (
             <p className="grid h-full place-items-center" role="alert">
               Rebuild the OpenIndoorMaps visitor to enable the city map.
             </p>
           )}
-          {!interior && (
+          {!(interior && reviewDrawing) && !guiding && sport !== 'plans' && (
             <div
-              style={guiding || sport === 'plans' ? undefined : belowToolbar}
+              style={belowToolbar}
               className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
             >
-              <SegmentedControl
-                label="Map view"
-                options={import.meta.env.DEV ? modes : modes.filter((mode) => mode.value !== 'guide')}
-                fullWidth={false}
-                value={mode}
-                variant="solid"
-                className="pointer-events-auto shadow-md max-sm:[&_button]:px-2 max-md:[&_svg]:hidden max-[375px]:[&_button]:px-1"
-                onChange={switchView}
-              />
-              {!mapped && (!trip || index !== undefined) && (
-                <div
-                  data-map-chrome
-                  className="rounded-lg border bg-background px-3 py-2 text-sm font-medium shadow-sm"
-                >
-                  {section ? levels[section.level] : floorName(floor)}
-                </div>
-              )}
+              <div className="pointer-events-auto flex items-stretch gap-2">
+                <ActionMenu
+                  label={'Floor · ' + (here ? storeyName(here) : 'Campus outdoors')}
+                  align="start"
+                  width={224}
+                  items={floorItems}
+                  triggerClassName={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'h-auto gap-2 bg-background pl-1.5 pr-2 shadow-md',
+                  )}
+                  trigger={
+                    <>
+                      <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
+                        {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
+                      </span>
+                      <span className="truncate">{here ? storeyName(here) : 'Campus'}</span>
+                      <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </>
+                  }
+                />
+                {!guiding && (
+                  <SegmentedControl
+                    label="Map view"
+                    options={angles}
+                    fullWidth={false}
+                    value={flat ? 'plan' : '3d'}
+                    variant="solid"
+                    className="shadow-md"
+                    onChange={(value) => setAngle(value === 'plan')}
+                  />
+                )}
+              </div>
             </div>
           )}
           {trip &&
-            (trip.overview || !mapped) &&
             !trails &&
             !guiding &&
             trip.steps.length > 0 &&
@@ -1172,54 +1340,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 </Button>
               </div>
             ))}
-          {!mapped && !section && !interior && status === 'ready' && layer === 'interior' && (
-            <IndoorLegend
-              entries={indoorLegend(plan ? 'plan' : '3d', { dark, route: !!trip }).filter(
-                // The visitor marks a current step only while one is followed.
-                (entry) => entry.id !== 'route-current' || index !== undefined,
-              )}
-            />
-          )}
-          {!mapped && !section && (
-            <div
-              data-map-chrome
-              role="group"
-              aria-label="Camera"
-              className="absolute right-3 flex rounded-lg border bg-background p-1 shadow-md md:flex-col"
-              // Above the legend, which keeps the corner.
-              style={{ bottom: 'max(0.75rem, calc(var(--map-legend-panel-visible-height, 0px) + 0.5rem))' }}
-            >
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Fit campus"
-                onClick={() => {
-                  view.current?.fit()
-                  if (!routing) setTo(undefined)
-                  setIndex(undefined)
-                }}
-              >
-                <Focus />
-              </Button>
-              <Button size="icon" variant="ghost" aria-label="Zoom in" onClick={() => view.current?.zoom(1.75)}>
-                <Plus />
-              </Button>
-              <Button size="icon" variant="ghost" aria-label="Zoom out" onClick={() => view.current?.zoom(1 / 1.75)}>
-                <Minus />
-              </Button>
-              {!plan && (
-                <>
-                  <Button size="icon" variant="ghost" aria-label="Tilt up" onClick={() => view.current?.tilt(0.2)}>
-                    <ChevronUp />
-                  </Button>
-                  <Button size="icon" variant="ghost" aria-label="Tilt down" onClick={() => view.current?.tilt(-0.2)}>
-                    <ChevronDown />
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-          {!interior && status !== 'ready' && (!mapped || (!guiding && !drawing)) && (
+          {status !== 'ready' && !guiding && !drawing && (
             <div className="absolute inset-0 grid place-items-center p-4">
               {status === 'unavailable' || status === 'failed' ? (
                 <InlineAlert tone="error" title={status === 'failed' ? 'Drawing unavailable' : 'This view needs WebGL'}>
@@ -1236,7 +1357,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   role="status"
                   className="rounded-lg border bg-background px-3 py-2 text-sm shadow-sm"
                 >
-                  {status === 'outline' ? 'Opening UNBC…' : 'Opening ' + floorName(floor) + '…'}
+                  Opening UNBC…
                 </span>
               )}
             </div>

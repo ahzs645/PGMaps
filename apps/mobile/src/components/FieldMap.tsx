@@ -26,7 +26,7 @@ import {
 } from '@maplibre/maplibre-react-native'
 import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
-import { CampusLayers, type CampusOverlay } from '../indoor/CampusLayers'
+import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
 import { Image, StyleSheet, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
@@ -109,6 +109,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   useLayoutEffect(() => onIndoorFloor(floorVisible), [onIndoorFloor, floorVisible])
   const scale = useRef<MapScaleHandle>(null)
   const [transitView] = useState(() => transitCamera(props.workspace.offline?.camera.z ?? cityView.z))
+  const [campusView] = useState(campusCamera)
   const [styleRevision, setStyleRevision] = useState(0)
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
@@ -404,11 +405,13 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       onRegionIsChanging={({ nativeEvent }) => {
         scale.current?.update(nativeEvent.pitch, true)
         transitView.update(nativeEvent.zoom)
+        campusView.update(nativeEvent)
       }}
       onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
       onRegionDidChange={({ nativeEvent: v }) => {
         scale.current?.update(v.pitch)
         transitView.update(v.zoom)
+        campusView.update(v)
         if (indoor) return
         lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
         props.workspace.onCamera(
@@ -437,7 +440,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
               : { center: [cityView.lng, cityView.lat], zoom: cityView.z }
         }
       />
-      {indoor ? campus && <CampusLayers camera={camera} reduced={reduced} dark={dark} overlay={campus} /> : fieldLayers}
+      {indoor
+        ? campus && <CampusLayers camera={camera} view={campusView} reduced={reduced} dark={dark} overlay={campus} />
+        : fieldLayers}
       <PositionLayer fix={props.fix} />
     </Map>
   )

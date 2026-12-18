@@ -1,20 +1,14 @@
 import { useEffect, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
+import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
 import { SkiForest } from './SkiForest'
 import { reliefPlace, WINTER } from './winterStyle'
 
-const TILES = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
-const CREDIT = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>'
-const MAX_ZOOM = 15
-const DEM: MapTerrainProps['dem'] = {
-  tiles: [TILES],
-  encoding: 'terrarium',
-  tileSize: 512,
-  maxZoom: MAX_ZOOM,
-  attribution: CREDIT,
-}
+const DEM: MapTerrainProps['dem'] = MAPTERHORN_DEM
+const [TILES] = DEM.tiles
+const MAX_ZOOM = MAPTERHORN_DEM.maxZoom
 const SKY: maplibregl.SkySpecification = {
   'sky-color': '#a8cbe4',
   'horizon-color': '#f3f8fb',
@@ -60,7 +54,7 @@ function Contours({ beforeId }: { beforeId: string | undefined }) {
     const ids = [`${CONTOURS}-minor`, `${CONTOURS}-major`, `${CONTOURS}-height`]
     void contourUrl().then((url) => {
       if (gone || !map.getStyle() || map.getSource(CONTOURS)) return
-      map.addSource(CONTOURS, { type: 'vector', tiles: [url], minzoom: 11, maxzoom: 16, attribution: CREDIT })
+      map.addSource(CONTOURS, { type: 'vector', tiles: [url], minzoom: 11, maxzoom: 16, attribution: DEM.attribution })
       const under = beforeId && map.getLayer(beforeId) ? beforeId : undefined
       const line = (major: boolean): maplibregl.LineLayerSpecification => ({
         id: major ? ids[1] : ids[0],

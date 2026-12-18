@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { createLocalScene } from '@pgmaps/geo-toolkit/local-scene'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours as colours } from './presentation'
+import { chooseLabels, distanceTo, NEAR_ROUTE, type RoomLabel } from './roomLabels'
 
 // The campus drawing's colours (`presentation.ts`), so a Sport Centre or Forestry Laboratory floor
 // reads as the same map as a main-campus floor: unlit, walls two-toned rather than shaded by a
@@ -27,8 +28,17 @@ function fill(name: string) {
   return colours.rooms.other
 }
 
-/** A shared renderer for the visitor plans and local drawing reviews. */
-export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: boolean, labels: HTMLElement[]) {
+/**
+ * A shared renderer for the visitor plans and local drawing reviews. With `names`, the labels follow
+ * the campus map's rules (`roomLabels.ts`); a review shows every number it has room for.
+ */
+export function interiorScene(
+  host: HTMLElement,
+  floor: DrawingFloor,
+  plan: boolean,
+  labels: HTMLElement[],
+  names?: readonly RoomLabel[],
+) {
   let frame = 0,
     selected = -1,
     fit = 1
@@ -128,6 +138,7 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
     const placed: [number, number][] = []
     const marker = markers.find((m) => m.visible)
     if (marker) placed.push(view.project([marker.position.x, marker.position.y, marker.position.z]))
+    if (names) return drawNames(names, placed)
     const order = labels.map((_, i) => i)
     if (selected >= 0) order.unshift(...order.splice(selected, 1))
     for (const i of order) {
@@ -147,6 +158,36 @@ export function interiorScene(host: HTMLElement, floor: DrawingFloor, plan: bool
         el.style.top = v + 'px'
       }
     }
+  }
+  const onMap = new Set<number>()
+  function drawNames(names: readonly RoomLabel[], taken: [number, number][]) {
+    const walk = trace.visible ? floor.traces[0]?.points : undefined
+    const seen = floor.rooms.flatMap((room, i) => {
+      const [x, y] = view.project([room.at[0], 0.25, room.at[1]])
+      if (x < 8 || y < 8 || x > host.clientWidth - 8 || y > host.clientHeight - 8) return []
+      const chosen = i === selected
+      if (walk && !chosen && names[i].rank !== 'landmark' && distanceTo(walk, ...room.at) > NEAR_ROUTE) return []
+      const { offsetWidth: width, offsetHeight: height } = labels[i]
+      const rank = chosen ? ('landmark' as const) : names[i].rank
+      return [{ ...names[i], rank, x, y, width, height, shown: chosen || onMap.has(i), i, chosen }]
+    })
+    // The chosen place first, whatever else is near it.
+    seen.sort((a, b) => Number(b.chosen) - Number(a.chosen))
+    const boxes = taken.map(([x, y]) => ({ x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12 }))
+    const kept = new Set(chooseLabels(seen, camera.zoom, boxes).map((n) => seen[n].i))
+    onMap.clear()
+    labels.forEach((el, i) => {
+      const at = seen.find((s) => s.i === i)
+      if (at) {
+        el.style.left = at.x + 'px'
+        el.style.top = at.y + 'px'
+      }
+      if (kept.has(i)) onMap.add(i)
+      el.style.opacity = kept.has(i) ? '1' : '0'
+      el.style.pointerEvents = kept.has(i) ? '' : 'none'
+      el.tabIndex = kept.has(i) ? 0 : -1
+      el.ariaHidden = kept.has(i) ? null : 'true'
+    })
   }
   function zoom(factor: number) {
     view.focus(controls.target.clone(), camera.zoom * factor)

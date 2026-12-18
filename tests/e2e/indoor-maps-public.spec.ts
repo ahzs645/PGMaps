@@ -1,10 +1,25 @@
 import { choose } from './styled-select'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // Use an actual Pages build (including write-spa-fallback.mjs), without a
 // sibling checkout, private drawings or Vite development middleware.
 test.skip(process.env.PGMAPS_INDOOR_PUBLIC !== '1', 'Targets a static PGMaps deployment')
 test.setTimeout(90000)
+// The maps need WebGL, which the shared configuration leaves out when a browser path is given.
+test.use({
+  launchOptions: {
+    executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'],
+  },
+})
+
+/** The rooms of a floor are drawn on the map and have replaced the buildings' roofs. */
+async function showsInside(page: Page, storey: string) {
+  const map = page.getByTestId('unbc-city-map')
+  await expect(map).toHaveAttribute('data-inside', 'true', { timeout: 25000 })
+  await expect(map).toHaveAttribute('data-storey', storey)
+  await expect(map).toHaveAttribute('data-covered', 'true', { timeout: 25000 })
+}
 
 test('the Dev Library opens the public visitor and can replay an indoor route', async ({ page }) => {
   const requested: string[] = []
@@ -12,7 +27,7 @@ test('the Dev Library opens the public visitor and can replay an indoor route', 
   await page.goto('/dev/')
   await page.getByRole('link', { name: 'Open UNBC indoor map' }).click()
   await expect(page.getByTestId('unbc-city-map')).toBeVisible({ timeout: 30000 })
-  await expect(page.getByRole('button', { name: 'Campus', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Floor · / })).toHaveText('Campus')
   const scene = page.locator('.scene-viewport')
   await expect(scene).toHaveAttribute('data-status', 'ready', { timeout: 30000 })
   expect(requested.filter((path) => path.endsWith('.bin'))).toHaveLength(2)
@@ -36,18 +51,16 @@ test('the published map offers directions without requesting review files', asyn
   await page.getByRole('button', { name: /14 · Northern Sport Centre/ }).click()
   await expect(page.getByRole('button', { name: 'From Bookstore' })).toBeVisible()
   await page.getByRole('button', { name: 'Explore interior' }).click()
-  await expect(page.locator('canvas[aria-label="Main · interior drawing"]')).toBeVisible()
-  await choose(page.getByRole('combobox', { name: 'Stairs and elevators' }), 'lift-upper')
-  await page.getByRole('button', { name: 'Go to Upper' }).click()
-  await expect(page.locator('canvas[aria-label="Upper · interior drawing"]')).toBeVisible()
+  await showsInside(page, '14-2')
+  await page.getByRole('button', { name: /^Floor · / }).click()
+  await page.getByRole('menuitemradio', { name: 'Upper level' }).click()
+  await showsInside(page, '14-3')
   await expect(page.getByText('Review floor plans')).toHaveCount(0)
   await page.goto('/dev/indoor-maps/?view=efl&review=1')
-  await choose(page.getByRole('combobox', { name: 'Stairs and elevators' }), 'lab-stair')
-  await page.getByRole('button', { name: 'Go to Level 2' }).click()
-  await expect(page.locator('canvas[aria-label="Level 2 · interior drawing"]')).toBeVisible()
-  await choose(page.getByRole('combobox', { name: 'Find a place' }), { label: /11-201/ })
-  await page.getByRole('button', { name: 'Directions to 11-201' }).click()
-  await expect(page.getByText(/11-201 · Upper corridor · Level 2/)).toBeVisible()
+  await showsInside(page, '11-1')
+  await page.getByRole('button', { name: /^Floor · / }).click()
+  await page.getByRole('menuitemradio', { name: 'Level 2' }).click()
+  await showsInside(page, '11-2')
   expect(requests.filter((url) => /__indoor|campus-interiors|sport-plans|\.dwg/i.test(url))).toEqual([])
 })
 
@@ -60,30 +73,29 @@ test('a phone can follow the elevator to the second floor from a directions link
   const next = page.getByRole('button', { name: 'Next step' })
   for (let step = 0; step < 10 && (await next.isEnabled()); step++) await next.click()
   await expect(steps).toContainText('Floor 2')
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-floor', '2')
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
+  await showsInside(page, '2')
 })
 
 test('walk from campus to the track, use the elevator, then replay the last step on a phone', async ({ page }) => {
   await page.goto('/dev/indoor-maps/?from=07-240&to=14-304&lift=1')
   await expect(page.getByRole('button', { name: /Check in at reception · 14-206/ })).toBeVisible({ timeout: 30000 })
   await page.getByRole('button', { name: /Take the lobby elevator to Upper/ }).click()
-  await expect(page.locator('canvas[aria-label="Main · interior drawing"]')).toBeVisible()
+  await showsInside(page, '14-2')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Next step' }).click()
-  await expect(page.locator('canvas[aria-label="Upper · interior drawing"]')).toBeVisible()
+  await showsInside(page, '14-3')
   await expect(page).toHaveURL(/lift=1.*instruction=/)
   await page.reload()
   await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('Training track', { timeout: 30000 })
-  await expect(page.locator('canvas[aria-label="Upper · interior drawing"]')).toBeVisible()
+  await showsInside(page, '14-3')
 })
 
 test('the lab stair connects the upper corridor to L16 and the bus shelter', async ({ page }) => {
   await page.goto('/dev/indoor-maps/?from=11-201&to=P01')
   await page.getByRole('button', { name: /Take the lab stair to Level 1/ }).click({ timeout: 30000 })
-  await expect(page.locator('canvas[aria-label="Level 2 · interior drawing"]')).toBeVisible()
+  await showsInside(page, '11-2')
   await page.getByRole('button', { name: 'Next step' }).click()
-  await expect(page.locator('canvas[aria-label="Level 1 · interior drawing"]')).toBeVisible()
+  await showsInside(page, '11-1')
   await page.getByRole('button', { name: 'Next step' }).click()
   await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('From the lab lobby to L16')
   await expect(page.getByTestId('unbc-city-map')).toBeVisible()
@@ -114,5 +126,5 @@ test('a trip between the two interiors keeps both outdoor legs and their floor t
   await button('Route overview').click()
   await button('View indoor approach at 11-121').click()
   await expect(steps).toContainText('Enter only with permission')
-  await expect(page.locator('canvas[aria-label="Level 1 · interior drawing"]')).toBeVisible()
+  await showsInside(page, '11-1')
 })

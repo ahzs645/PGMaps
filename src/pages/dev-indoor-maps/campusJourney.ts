@@ -68,7 +68,18 @@ export function initialDraft() {
   }
 }
 
-type Side = { lab?: boolean; approach?: XY[]; stop: Stop; leg?: Trip; line: XY[]; gap: number; entrance?: Entrance }
+/** One answer from the visitor, with the question it answers: `tripShape.ts` finds its floors from them. */
+export type IndoorLeg = { from: string; to: string; profile: Profile; trip: Trip }
+type Side = {
+  lab?: boolean
+  approach?: XY[]
+  stop: Stop
+  leg?: Trip
+  ends?: [from: string, to: string]
+  line: XY[]
+  gap: number
+  entrance?: Entrance
+}
 export type Overview = {
   indoor: XY[][]
   walks: XY[][]
@@ -85,6 +96,8 @@ type Step = {
   message: string
   crossing?: { direction: 'Enter' | 'Exit'; room: string; floor: Floor; building: string }
   floor?: Floor
+  /** Which indoor leg, and which of its steps, this is. */
+  indoor?: { leg: IndoorLeg; index: number }
   visit?: () => void
 }
 export type Journey = {
@@ -144,9 +157,10 @@ async function sides(
     signal.throwIfAborted()
     const { room, door, stop, gap } = entrance
     if (req.excludedEntrances?.has(room) || !(gap <= maxEntranceGap)) continue
+    const ends: Side['ends'] = start ? [place.key, door.key] : [door.key, place.key]
     let leg: Trip
     try {
-      leg = await req.view.directions(start ? place.key : door.key, start ? door.key : place.key, 'walk', signal)
+      leg = await req.view.directions(...ends, 'walk', signal)
     } catch {
       signal.throwIfAborted()
       continue
@@ -155,7 +169,7 @@ async function sides(
     const line = leg.line.map(([x, z]) => fit.forward(pixel(x, z)))
     const tip = start ? line.at(-1)! : line[0]
     // Refuse a changed hallway endpoint even when it happens to be near a trail.
-    if (groundDistance(tip, entrance.tip) < 0.1) results.push({ leg, entrance, line, stop, gap })
+    if (groundDistance(tip, entrance.tip) < 0.1) results.push({ leg, ends, entrance, line, stop, gap })
   }
   return results
 }
@@ -176,10 +190,13 @@ function combine(
   const doors: Overview['doors'] = []
   const sections: Overview['sections'] = {}
   function addIndoor(side: Side) {
-    const { leg } = side
+    const { leg, ends } = side
     if (!leg) return
+    const asked: IndoorLeg | undefined = ends && { from: ends[0], to: ends[1], profile: 'walk', trip: leg }
     for (const warning of leg.warnings) warnings.add(warning)
-    leg.steps.forEach((s, index) => steps.push({ ...s, visit: () => leg.show(index) }))
+    leg.steps.forEach((s, index) =>
+      steps.push({ ...s, indoor: asked && { leg: asked, index }, visit: () => leg.show(index) }),
+    )
   }
   function link(side: Side, exit: boolean) {
     if (side.approach) {
@@ -215,6 +232,10 @@ function combine(
     if (side.entrance.footprint === 'inside')
       warnings.add(
         'The ' + trail + ' trail point is ' + side.entrance.location + '. Check the approach at ' + room + '.',
+      )
+    if (side.entrance.levelAgrees === false)
+      warnings.add(
+        `The ground outside ${room} is about ${Math.abs(side.entrance.aboveFloor!).toFixed(1)} m ${side.entrance.aboveFloor! > 0 ? 'above' : 'below'} Floor ${floor}. Expect stairs, or a door on another floor.`,
       )
     const direction = exit ? 'Exit' : 'Enter'
     steps.push({
@@ -315,7 +336,11 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
 
 async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   const { from, to, profile, outside, campus, view } = req
-  if (indoors(from) && indoors(to) && !outside) return view.directions(from.key, to.key, profile, signal)
+  if (indoors(from) && indoors(to) && !outside) {
+    const trip = await view.directions(from.key, to.key, profile, signal)
+    const leg: IndoorLeg = { from: from.key, to: to.key, profile, trip }
+    return { ...trip, steps: trip.steps.map((s, index) => ({ ...s, indoor: { leg, index } })) }
+  }
   if (profile !== 'walk')
     throw Error('Outdoor grades and barriers are unverified. Choose Walking to preview this trip.')
   if (campus.outlineHash !== shellHash) throw Error('The visitor drawing changed. Recheck its alignment first.')

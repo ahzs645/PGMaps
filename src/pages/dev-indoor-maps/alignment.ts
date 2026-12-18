@@ -6,8 +6,7 @@ import {
   type GeoreferenceProject,
   type Pixel,
 } from '../dev-georeference/model'
-import { fitTransformation, type FittedTransformation } from '../dev-georeference/transforms'
-import type { Outline } from './campus'
+import { fitTransformation } from '../dev-georeference/transforms'
 import raw from './unbc-187676.geojson?raw'
 
 // City of Prince George, Building Outlines, Open Government Licence – City of Prince George.
@@ -74,29 +73,6 @@ export function fitCampus(project: GeoreferenceProject) {
   if (project.transform !== 'similarity' || project.recoveredPlacement || project.source.id !== original.source.id)
     throw Error('This alignment needs the matching campus drawing and a similarity transform.')
   return fitTransformation(project)
-}
-
-// Local offsets keep the GPU's single-precision coordinates close to the origin.
-// Subtract the translation before the upload and preserve the model's relative heights.
-export function mapVertices(drawing: Outline, fit: FittedTransformation) {
-  const { indices, positions, colors } = drawing
-  const [[a, b], [d, e]] = fit.matrix3857!
-  const out = new Float32Array(indices.length * 6)
-  const scale = 5 / 40075016.68557849
-  const up = Math.hypot(a, d) * scale
-  let j = 0
-  for (const i of indices) {
-    const k = 3 * i,
-      x = positions[k],
-      z = positions[k + 2]
-    out[j++] = (a * x + b * z) * scale
-    out[j++] = -(d * x + e * z) * scale
-    out[j++] = positions[k + 1] * up
-    out[j++] = colors[k] / 255
-    out[j++] = colors[k + 1] / 255
-    out[j++] = colors[k + 2] / 255
-  }
-  return out
 }
 
 export function extent(coordinates: number[][]): [Coordinate, Coordinate] {

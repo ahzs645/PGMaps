@@ -1,0 +1,377 @@
+import type { FloorLayer } from './floorLayer'
+import {
+  storeyElevation,
+  storeyName,
+  venueOf,
+  type FloorLabel,
+  type FloorLine,
+  type FloorScene,
+  type Storey,
+} from './mapFloors'
+import { drawingColours, drawnColour } from './presentation'
+import {
+  chooseLabels,
+  distanceTo,
+  LIFTS_FROM,
+  NEAR_ROUTE,
+  type Box,
+  type LabelCandidate,
+  type LabelRank,
+} from './roomLabels'
+import type { JourneyFloors } from './tripShape'
+
+type Point = readonly [number, number]
+
+/** What a click on the overlay means. */
+export type FloorHit = { room: string; storey: Storey } | { go: Storey }
+
+export interface OverlayRoute {
+  floors: JourneyFloors
+  /** The step being followed. */
+  step?: number
+  /** The route's colour on the floor, which differs when the walk also goes outdoors. */
+  colour: string
+  current: string
+}
+
+export interface OverlayState {
+  scene: FloorScene
+  layer: FloorLayer
+  /** Screen pixels to a metre of floor. */
+  scale: number
+  dark: boolean
+  route?: OverlayRoute
+  /** The chosen place, by room number. */
+  selected?: { storey: Storey; id: string; x: number; z: number }
+}
+
+const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
+const names: Record<string, string> = { start: 'A', end: 'B' }
+
+/** How each kind of label is written, so a landmark is read before the room beside it. */
+const styles: Record<LabelRank, { font: string; line: number; strength: number }> = {
+  landmark: { font: `700 13px ${FONT}`, line: 15, strength: 1 },
+  amenity: { font: `700 9.5px ${FONT}`, line: 15, strength: 1 },
+  room: { font: `600 11.5px ${FONT}`, line: 13.5, strength: 1 },
+  detail: { font: `500 11px ${FONT}`, line: 13, strength: 0.9 },
+  number: { font: `500 10.5px ${FONT}`, line: 13, strength: 0.8 },
+  never: { font: `500 10.5px ${FONT}`, line: 13, strength: 0 },
+}
+const FADE = 160
+
+/** How far each label has faded in, kept from frame to frame so none pops in or out. */
+export interface LabelFades {
+  at: number
+  alpha: Map<string, number>
+}
+export const labelFades = (): LabelFades => ({ at: 0, alpha: new Map() })
+
+const sizes = new WeakMap<FloorLabel, { lines: string[]; width: number; height: number }>()
+function measured(context: CanvasRenderingContext2D, label: FloorLabel) {
+  let size = sizes.get(label)
+  if (!size) {
+    const { font, line } = styles[label.rank]
+    context.font = font
+    const lines = label.text.includes('\n') ? label.text.split('\n') : wrap(label.text)
+    const width = Math.max(...lines.map((l) => context.measureText(l).width))
+    size = label.rank === 'amenity' ? { lines, width: 22, height: 15 } : { lines, width, height: lines.length * line }
+    sizes.set(label, size)
+  }
+  return size
+}
+
+const passed = new WeakMap<FloorScene, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
+/** The labels a trip goes past on this floor. */
+function alongRoute(scene: FloorScene, floors: JourneyFloors) {
+  const last = passed.get(scene)
+  if (last?.floors === floors) return last.labels
+  const { frame, storey } = scene
+  const lines = floors.stretches
+    .filter((s) => s.storey === storey)
+    .map((s) => s.points.map(([x, z]) => frame.put(x, z, 0)))
+  const labels = new Set(
+    scene.labels.filter((l) => lines.some((line) => distanceTo(line, l.at[0], l.at[1]) <= NEAR_ROUTE * frame.metre)),
+  )
+  passed.set(scene, { floors, labels })
+  return labels
+}
+
+/**
+ * Names, lifts, the route and the chosen place on one floor. They are placed with the floor layer's
+ * own matrix, so they stay on an upper floor when the map is tilted; the map's markers stand on the
+ * ground below it. `fading` asks for another frame.
+ */
+export function drawOverlay(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  states: readonly OverlayState[],
+  fades: LabelFades,
+): { hits: Hits; fading: boolean } {
+  context.clearRect(0, 0, width, height)
+  context.lineJoin = context.lineCap = 'round'
+  context.textBaseline = 'middle'
+  context.textAlign = 'center'
+  const hits: Hits = []
+  const now = performance.now()
+  const step = Math.min(48, now - fades.at) / FADE
+  fades.at = now
+  const before = fades.alpha
+  fades.alpha = new Map()
+  let fading = false
+  for (const state of states) {
+    const fade: Fade = {
+      had: (key) => before.has(key),
+      to(key, wanted) {
+        const alpha = Math.max(0, Math.min(1, (before.get(key) ?? 0) + (wanted ? step : -step)))
+        if (alpha > 0) fades.alpha.set(key, alpha)
+        if (alpha !== (wanted ? 1 : 0)) fading = true
+        return alpha
+      },
+    }
+    hits.push(...drawFloor(context, width, height, state, fade))
+  }
+  return { hits, fading }
+}
+interface Fade {
+  had: (key: string) => boolean
+  to: (key: string, wanted: boolean) => number
+}
+/** Rooms can be picked by clicking anywhere near their middle from this many pixels to a metre. */
+const ROOMS_FROM = 5
+/** What a click finds, in order: drawn labels first, then rooms by how close their middle is. */
+export type Hits = { box: Box; hit: FloorHit; drawn: boolean }[]
+
+function drawFloor(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  state: OverlayState,
+  fade: Fade,
+): Hits {
+  const { scene, layer, scale, dark, route, selected } = state
+  const { storey, frame } = scene
+  const hits: Hits = []
+  const taken: Box[] = []
+  const colour = (c: string) => drawnColour(c, dark)
+  const halo = dark ? 'rgba(20,27,31,.92)' : 'rgba(255,255,255,.95)'
+  const ink = dark ? '#dfe9ec' : drawingColours.labelText
+  const on = (at: readonly number[]) => layer.project(at, width, height)
+  const visible = ([x, y]: Point, margin = 40) =>
+    x > -margin && y > -margin && x < width + margin && y < height + margin
+  const free = (box: Box) => taken.every((t) => box.x1 < t.x0 || box.x0 > t.x1 || box.y1 < t.y0 || box.y0 > t.y1)
+  const around = ([x, y]: Point, w: number, h: number): Box => ({
+    x0: x - w / 2,
+    y0: y - h / 2,
+    x1: x + w / 2,
+    y1: y + h / 2,
+  })
+  const place = (line: FloorLine) => {
+    const base = storeyElevation(line.storey)
+    return line.points.map(([x, z, up]) => on(frame.put(x, z, base + up)))
+  }
+  const sameVenue = (other: Storey) => venueOf(other) === venueOf(storey)
+
+  function stroke(points: (Point | null)[], width: number, style: string, dash: number[] = []) {
+    context.beginPath()
+    let pen = false
+    for (const p of points) {
+      if (!p) {
+        pen = false
+        continue
+      }
+      if (pen) context.lineTo(p[0], p[1])
+      else context.moveTo(p[0], p[1])
+      pen = true
+    }
+    context.setLineDash(dash)
+    context.lineWidth = width
+    context.strokeStyle = style
+    context.stroke()
+    context.setLineDash([])
+  }
+  function chip(at: Point, text: string, fill: string, hit?: FloorHit) {
+    context.font = `600 11px ${FONT}`
+    const box = around(at, context.measureText(text).width + 14, 22)
+    context.beginPath()
+    context.roundRect(box.x0, box.y0, box.x1 - box.x0, 22, 11)
+    context.fillStyle = fill
+    context.fill()
+    context.lineWidth = 1.5
+    context.strokeStyle = '#ffffff'
+    context.stroke()
+    context.fillStyle = '#ffffff'
+    context.fillText(text, at[0], at[1] + 0.5)
+    taken.push(box)
+    if (hit) hits.push({ box, hit, drawn: true })
+  }
+
+  if (route) {
+    const { stretches, steps, start, end } = route.floors
+    const casing = dark ? '#0b1f22' : '#ffffff'
+    const step = route.step === undefined ? undefined : steps[route.step]
+    const here = stretches.filter((s) => s.storey === storey)
+    for (const line of stretches)
+      if (line.storey !== storey && sameVenue(line.storey)) {
+        context.globalAlpha = 0.55
+        stroke(place(line), 3, route.colour, [2, 7])
+        context.globalAlpha = 1
+      }
+    for (const line of here) stroke(place(line), 9, casing)
+    for (const line of here) stroke(place(line), 5, route.colour)
+    if (step?.storey === storey) {
+      const points = place(step)
+      if (step.points.length > 1) {
+        stroke(points, 11, casing)
+        stroke(points, 7, route.current)
+      } else if (points[0]) {
+        context.beginPath()
+        context.arc(points[0][0], points[0][1], 9, 0, 2 * Math.PI)
+        context.fillStyle = route.current
+        context.fill()
+        context.lineWidth = 3
+        context.strokeStyle = casing
+        context.stroke()
+      }
+    }
+    for (const key of ['start', 'end'] as const) {
+      const line = key === 'start' ? start : end
+      if (!line || !sameVenue(line.storey)) continue
+      const tip = key === 'start' ? line.points[0] : line.points.at(-1)!
+      const at = on(frame.put(tip[0], tip[1], storeyElevation(line.storey) + tip[2]))
+      if (!at || !visible(at)) continue
+      if (line.storey !== storey) {
+        chip(at, `${names[key]} · ${storeyName(line.storey)}`, drawingColours[key], { go: line.storey })
+        continue
+      }
+      context.beginPath()
+      context.arc(at[0], at[1], 13, 0, 2 * Math.PI)
+      context.fillStyle = drawingColours[key]
+      context.fill()
+      context.lineWidth = 2
+      context.strokeStyle = '#ffffff'
+      context.stroke()
+      context.font = `700 12px ${FONT}`
+      context.fillStyle = '#ffffff'
+      context.fillText(names[key], at[0], at[1] + 0.5)
+      taken.push(around(at, 30, 30))
+    }
+    // Where the route leaves this floor, the next one is a click away.
+    stretches.forEach((line, i) => {
+      if (line.storey !== storey) return
+      for (const [other, tip] of [
+        [stretches[i + 1], line.points.at(-1)!],
+        [stretches[i - 1], line.points[0]],
+      ] as const) {
+        if (!other || other.storey === storey || !sameVenue(other.storey)) continue
+        const at = on(frame.put(tip[0], tip[1], storeyElevation(storey) + tip[2]))
+        if (!at || !visible(at)) continue
+        const up = storeyElevation(other.storey) > storeyElevation(storey)
+        const text = `${up ? '↑' : '↓'} ${other === stretches[i + 1] ? 'To' : 'From'} ${storeyName(other.storey)}`
+        const spot: Point = [at[0], at[1] - 22]
+        if (free(around(spot, 90, 22))) chip(spot, text, colour(drawingColours.lift), { go: other.storey })
+      }
+    })
+  }
+
+  const chosen = selected?.storey === storey ? selected : undefined
+  if (chosen) {
+    const at = on(frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
+    if (at && visible(at)) {
+      const text = scene.labels.find((l) => l.id === chosen.id)
+      const named = text && text.rank !== 'amenity' && !text.text.includes(chosen.id)
+      const shown = named ? `${text.text} · ${chosen.id}` : (text?.text.replace('\n', ' · ') ?? chosen.id)
+      context.beginPath()
+      context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
+      context.fillStyle = drawingColours.selection
+      context.fill()
+      context.lineWidth = 3
+      context.strokeStyle = '#ffffff'
+      context.stroke()
+      taken.push(around(at, 18, 18))
+      chip([at[0], at[1] - 25], shown, drawingColours.selection)
+    }
+  }
+
+  if (scale >= LIFTS_FROM)
+    for (const lift of scene.lifts) {
+      const at = on(lift.at)
+      if (!at || !visible(at)) continue
+      const box = around(at, 18, 18)
+      if (!free(box)) continue
+      context.beginPath()
+      context.roundRect(box.x0, box.y0, 18, 18, 4)
+      context.fillStyle = lift.uncertain ? drawingColours.liftUnsure : drawingColours.lift
+      context.fill()
+      context.lineWidth = 1.5
+      context.strokeStyle = '#ffffff'
+      context.stroke()
+      context.fillStyle = '#ffffff'
+      for (const way of [-1, 1]) {
+        context.beginPath()
+        context.moveTo(at[0] - 4, at[1] + way * 1.8)
+        context.lineTo(at[0] + 4, at[1] + way * 1.8)
+        context.lineTo(at[0], at[1] + way * 6)
+        context.fill()
+      }
+      taken.push(box)
+    }
+
+  const along = route && alongRoute(scene, route.floors)
+  const seen: (LabelCandidate & { label: FloorLabel; key: string; lines: string[] })[] = []
+  for (const label of scene.labels) {
+    if (label.rank === 'never' || label.id === chosen?.id) continue
+    const at = on(label.at)
+    if (!at || !visible(at, 0)) continue
+    const [x, y] = at
+    // A room is as easy to pick without its label on show.
+    if (scale >= ROOMS_FROM) {
+      const reach = Math.min(44, 2.2 * scale)
+      hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
+    }
+    if (along && label.rank !== 'landmark' && !along.has(label)) continue
+    const key = storey + ' ' + label.id
+    seen.push({ ...label, ...measured(context, label), x, y, key, label, shown: fade.had(key) })
+  }
+  const kept = new Set(chooseLabels(seen, scale, taken))
+  seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key }, i) => {
+    const alpha = fade.to(key, kept.has(i))
+    if (!alpha) return
+    const { font, line, strength } = styles[rank]
+    context.font = font
+    context.globalAlpha = alpha * strength
+    const box = around([x, y], w, h)
+    if (rank === 'amenity') {
+      context.beginPath()
+      context.roundRect(box.x0, box.y0, w, h, 4)
+      context.fillStyle = dark ? '#2d5566' : '#ffffff'
+      context.fill()
+      context.lineWidth = 1
+      context.strokeStyle = dark ? '#7fb0c2' : '#8fb3c2'
+      context.stroke()
+      context.fillStyle = dark ? '#dfe9ec' : '#2d6378'
+      context.fillText(lines[0], x, y + 0.5)
+    } else {
+      context.lineWidth = 3.5
+      context.strokeStyle = halo
+      context.fillStyle = ink
+      lines.forEach((text, n) => {
+        const row = y + (n - (lines.length - 1) / 2) * line
+        context.strokeText(text, x, row)
+        context.fillText(text, x, row)
+      })
+    }
+    if (kept.has(i)) hits.push({ box, hit: { room: label.id, storey }, drawn: true })
+  })
+  context.globalAlpha = 1
+  return hits
+}
+
+/** A long name on two lines, cut at the space nearest its middle. */
+export function wrap(text: string): string[] {
+  if (text.length < 17) return [text]
+  const spaces = [...text.matchAll(/ /g)].map((m) => m.index)
+  if (!spaces.length) return [text]
+  const cut = spaces.reduce((a, b) => (Math.abs(b - text.length / 2) < Math.abs(a - text.length / 2) ? b : a))
+  return [text.slice(0, cut), text.slice(cut + 1)]
+}

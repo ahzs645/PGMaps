@@ -1,31 +1,32 @@
 import { facilities } from './AccessLayers'
 import { belowToolbar, cameraTop } from './mobileToolbar'
-import { useRead } from '@/lib/state/web/hooks'
-import { roofAtom } from './state/web'
-import { approach, sportStop, roofVertices } from './sportCentre'
+import { CampusGround, CampusModel } from './CampusModel'
+import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Focus, ScanLine } from 'lucide-react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { Button } from '@/components/ui/button'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { ExternalLink } from '@/components/ui/text-button'
-import { sceneLayer } from '@/lib/geo/sceneLayers'
 import { SATELLITE } from '../dev-georeference/ReferencePane'
 import type { LocalDraft } from '../dev-georeference/drafts'
-import type { FittedTransformation } from '../dev-georeference/transforms'
-import type { Outline, Place } from './campus'
-import { city, cityLines, CITY_URL, extent, fitCampus, mapVertices, original, pixel, shellHash } from './alignment'
+import type { Campus, Outline } from './campus'
+import { city, cityLines, CITY_URL, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
-import { initialDraft, type Overview } from './campusJourney'
+import { initialDraft, type Journey } from './campusJourney'
+import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
+import type { FloorHit, OverlayRoute } from './floorOverlay'
+import { storeyElevation, venueFrame, venueOf, venues, type Storey, type Venue } from './mapFloors'
+import type { JourneyFloors } from './tripShape'
 import type { Entrance } from './entrances'
-import type { Walking, Stop } from './walking'
+import type { Walking, Stop, XY } from './walking'
 import {
+  BuildingNumbers,
   createTrailData,
   EstimateLines,
   TraceLines,
@@ -35,10 +36,12 @@ import {
   Pin,
   JourneyLayers,
   EntranceLayers,
+  type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
 import { IndoorLegend } from './IndoorLegend'
-import { campusPalette, drawnRgb, indoorLegend } from './presentation'
+import { slopeLegend } from './campusGround'
+import { campusPalette, drawingColours, indoorLegend } from './presentation'
 import { useDark } from './useDark'
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
@@ -63,139 +66,264 @@ const entry: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
   features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: approach } }],
 }
 
-// The campus model is the floor drawing's own outline, and the Sport Centre's roof stands beside it:
-// in dark appearance both are seen as the drawings are, through `drawnRgb`. In place, on the
-// colours of `sceneLayer` vertices (XYZ then RGB from 0 to 1).
-function seenAsDrawn(vertices: Float32Array, dark: boolean) {
-  if (dark)
-    for (let i = 3; i < vertices.length; i += 6) {
-      const rgb = drawnRgb([vertices[i] * 255, vertices[i + 1] * 255, vertices[i + 2] * 255], true)
-      for (let k = 0; k < 3; k++) vertices[i + k] = rgb[k] / 255
-    }
-  return vertices
-}
+/** The two buildings whose numbers do not come from the visitor's drawing. */
+const others: BuildingNumber[] = [
+  { id: '11', at: [-122.815882, 53.893286], label: 'Explore Building 11' },
+  { id: '14', at: [-122.81235, 53.88898], label: 'Explore Building 14' },
+]
+const TILT = 38
 
-function SportRoof({ dark }: { dark: boolean }) {
-  const { map, isLoaded } = useMap()
-  const { data, error } = useRead(roofAtom)
-  useEffect(() => {
-    if (!map || !isLoaded || !data) return
-    const layer = sceneLayer('unbc-sport-roof', data.center, seenAsDrawn(roofVertices(data), dark))
-    map.addLayer(layer)
-    return () => {
-      if (map.getLayer(layer.id)) map.removeLayer(layer.id)
-    }
-  }, [map, isLoaded, data, dark])
-  return error ? (
-    <div style={belowToolbar} className="absolute left-3 top-32 rounded-lg bg-background p-2 text-xs">
-      Sport Centre roof unavailable
-    </div>
-  ) : null
-}
-const layers = [
-  { label: '3D model', value: 'model' },
-  { label: 'City outline', value: 'outline' },
-] as const
+/** Rooms show from here in, and their files are fetched a little before. */
+const INSIDE = 16.8
+const NEAR = 15.9
 
-function Buildings({
+/** Where the page asks the map to look. A new object is a new request, even for the same place. */
+export type Aim =
+  | { at: 'campus' }
+  | { at: 'sport' }
+  /** Points in the floor's own metres. One point is shown close up; several are fitted. */
+  | { at: 'inside'; storey: Storey; points: XY[]; zoom?: number }
+  /** A floor to look at from where the map already is, coming closer only if it has to. */
+  | { at: 'floor'; storey: Storey }
+
+/** Follows the page's requests, and frames the campus again once nothing else is framing the map. */
+function CampusCamera({
+  aim,
+  idle,
+  flat,
   drawing,
   fit,
-  outline,
-  focus,
-  sportFocus,
-  dark,
+  storeyInView,
 }: {
+  aim: Aim
+  /** Whether a route, the trails or a review has the camera. */
+  idle: boolean
+  flat: boolean
   drawing: Outline
-  fit: FittedTransformation
-  outline: boolean
-  focus: number
-  sportFocus: boolean
-  dark: boolean
+  fit: ReturnType<typeof fitCampus>
+  /** The building whose rooms are on show now, if any. */
+  storeyInView?: Venue
 }) {
   const { map, isLoaded } = useMap()
-  const framed = useRef<{ map: typeof map; focus: number; outline: boolean; sportFocus: boolean } | null>(null)
-  useEffect(() => {
-    if (!map || !isLoaded) return
-    if (
-      framed.current?.map === map &&
-      framed.current.focus === focus &&
-      framed.current.outline === outline &&
-      framed.current.sportFocus === sportFocus
-    )
-      return
-    framed.current = { map, focus, outline, sportFocus }
+  const framed = useRef<{ map: typeof map; aim?: Aim } | null>(null)
+  /** The building number nearest the middle of the map. */
+  function nearest(): XY {
+    const { lng, lat } = map!.getCenter()
+    const frame = venueFrame('main', fit)
+    const far = (at: XY) => Math.hypot((at[0] - lng) * 0.59, at[1] - lat)
+    return drawing.labels
+      .map(([, x, , z]): XY => [x / 1000, z / 1000])
+      .reduce((a, b) => (far(frame.at(...b)) < far(frame.at(...a)) ? b : a))
+  }
+  const look = useEffectEvent((first: boolean) => {
+    if (!map) return
+    const pitch = flat ? 0 : TILT
     const { clientWidth: w, clientHeight: h } = map.getContainer()
-    const bearing = sportFocus ? -17 : w > h * 1.2 ? -67 : 0
     const compact = w < 600
-    const camera = map.cameraForBounds(sportFocus ? extent(sportRing) : bounds, {
-      bearing,
-      padding: {
-        top: cameraTop(map.getContainer(), compact ? 108 : 72, 0.2),
-        right: 42,
-        bottom: Math.min(compact ? 176 : 74, h * 0.29),
-        left: 42,
-      },
-      maxZoom: sportFocus ? 19 : 18,
-    })
-    if (camera) map.jumpTo({ ...camera, bearing, pitch: outline ? 0 : 38 })
-  }, [map, isLoaded, focus, outline, sportFocus])
-  useEffect(() => {
-    if (!map || !isLoaded || outline) return
-    const layer = sceneLayer(
-      'unbc-visitor-shell',
-      fit.forward(pixel(0, 0)),
-      seenAsDrawn(mapVertices(drawing, fit), dark),
-    )
-    map.addLayer(layer)
-    return () => {
-      if (map.getLayer(layer.id)) map.removeLayer(layer.id)
+    const duration = first ? 0 : 700
+    if (aim.at === 'campus' || aim.at === 'sport') {
+      const sport = aim.at === 'sport'
+      const bearing = sport ? -17 : w > h * 1.2 ? -67 : 0
+      const camera = map.cameraForBounds(sport ? extent(sportRing) : bounds, {
+        bearing,
+        padding: {
+          top: cameraTop(map.getContainer(), compact ? 108 : 72, 0.2),
+          right: 42,
+          bottom: Math.min(compact ? 176 : 74, h * 0.29),
+          left: 42,
+        },
+        maxZoom: sport ? 19 : INSIDE - 0.3,
+      })
+      if (camera) map.easeTo({ ...camera, bearing, pitch, duration })
+      return
     }
-  }, [map, isLoaded, outline, drawing, fit, dark])
+    const venue = venueOf(aim.storey)
+    if (aim.at === 'floor' && storeyInView === venue) return
+    const frame = venueFrame(venue, fit)
+    // The main building is too long to show whole; the other two fit.
+    const places: XY[] =
+      aim.at === 'floor' && venue !== 'main'
+        ? venue === '14'
+          ? (sportRing as XY[])
+          : (forestry.geometry.coordinates[0] as XY[])
+        : (aim.at === 'floor' ? [nearest()] : aim.points).map(([x, z]) => frame.at(x, z))
+    const bearing = map.getBearing()
+    let zoom = (aim.at === 'inside' && aim.zoom) || (compact ? 18 : 18.6)
+    let center = places[0]
+    if (places.length > 1) {
+      const camera = map.cameraForBounds(extent(places), {
+        bearing,
+        padding: { top: cameraTop(map.getContainer(), 150, 0.28), left: 55, right: 62, bottom: Math.min(120, h * 0.2) },
+        maxZoom: 19.6,
+      })
+      if (!camera) return
+      // Never so far out that the rooms asked for are hidden.
+      zoom = Math.max(camera.zoom ?? zoom, aim.at === 'floor' ? INSIDE + 0.1 : 0)
+      const c = camera.center as { lng: number; lat: number }
+      center = [c.lng, c.lat]
+    }
+    // The map looks at the ground. A floor above or below it appears farther back or nearer when tilted.
+    const ground = map.queryTerrainElevation(center)
+    const rise = ground ? storeyElevation(aim.storey) - ground : 0
+    const back = (rise * Math.tan((pitch * Math.PI) / 180)) / 111320
+    const way = (bearing * Math.PI) / 180
+    center = [
+      center[0] + (Math.sin(way) * back) / Math.cos((center[1] * Math.PI) / 180),
+      center[1] + Math.cos(way) * back,
+    ]
+    map.easeTo({ center, zoom, pitch, duration })
+  })
+  useEffect(() => {
+    if (!idle) {
+      framed.current = null
+      return
+    }
+    if (!map || !isLoaded || (framed.current?.map === map && framed.current.aim === aim)) return
+    const first = framed.current?.map !== map
+    framed.current = { map, aim }
+    look(first)
+  }, [map, isLoaded, aim, idle])
   return null
 }
 
+/** Reports whether the map is close enough to see inside, and which building is in the middle of it. */
+function InsideWatch({ onChange }: { onChange: (seen: { near: boolean; inside: boolean; venue: Venue }) => void }) {
+  const { map, isLoaded } = useMap()
+  const report = useEffectEvent(onChange)
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    let last = { near: false, inside: false, venue: 'main' as Venue }
+    const look = () => {
+      const zoom = map.getZoom()
+      const { lng, lat } = map.getCenter()
+      const away = (ring: number[][]) => Math.min(...ring.map(([x, y]) => Math.hypot((x - lng) * 0.59, y - lat)))
+      const rings = { main: mainRing, '14': sportRing, '11': forestry.geometry.coordinates[0] }
+      const venue = venues.reduce((a, b) => (away(rings[b]) < away(rings[a]) ? b : a))
+      // A little slack on the way out, so the rooms do not come and go at the edge.
+      const next = { near: last.near || zoom >= NEAR, inside: zoom >= INSIDE - (last.inside ? 0.2 : 0), venue }
+      if (next.near === last.near && next.inside === last.inside && next.venue === last.venue) return
+      last = next
+      report(next)
+    }
+    look()
+    map.on('move', look)
+    return () => {
+      map.off('move', look)
+    }
+  }, [map, isLoaded])
+  return null
+}
+
+/** Tips the map when the angle changes, keeping the place on screen. */
+function CampusTilt({ flat }: { flat: boolean }) {
+  const { map, isLoaded } = useMap()
+  const shown = useRef(flat)
+  useEffect(() => {
+    if (!map || !isLoaded || shown.current === flat) return
+    shown.current = flat
+    map.easeTo({ pitch: flat ? 0 : TILT, duration: 500 })
+  }, [map, isLoaded, flat])
+  return null
+}
+
+/** The trip on the map: its outdoor part, if any, and its floors. */
+export type ShownTrip = Pick<Journey, 'overview'> & { floors: JourneyFloors }
+/** Whether rooms are on show, and whose. */
+export type Seen = { inside: boolean; venue: Venue }
+
 export default function CityMap({
+  campus: visitor,
   drawing,
   network,
-  sportFocus,
+  flat,
+  aim,
+  storeys,
+  steps,
   planner,
-  overview,
+  trip,
   review,
   activeStep,
+  spot,
   onStep,
   outdoorFrom,
   outdoorTo,
   onOutdoor,
   hash,
-  place,
+  chosen,
+  onSeen,
+  onHit,
   onEnter,
   onLocate,
 }: {
+  campus: Campus
   drawing: Outline
   network: Walking
-  sportFocus: boolean
+  /** Seen from straight above rather than at an angle. */
+  flat: boolean
+  aim: Aim
+  storeys: Storeys
+  /** The lecture theatres' steps instead of a flat floor. */
+  steps: boolean
   planner?: Planner
-  overview?: Overview
+  trip?: ShownTrip
   review?: Entrance
   activeStep?: number
+  /** The place on the trip's walk that its profile points at. */
+  spot?: XY
   onStep: (i?: number) => void
   outdoorFrom?: Stop
   outdoorTo?: Stop
   onOutdoor: (stop: Stop) => void
   hash: string
-  place?: Place
+  /** The room being looked at, on whichever floor. */
+  chosen?: { storey: Storey; id: string; name: string; at: XY }
+  onSeen: (seen: Seen) => void
+  onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
-  onLocate: (place: Place) => void
+  onLocate: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(initialDraft)
   const [mode, setMode] = useState<'model' | 'outline'>('model')
-  const [base, setBase] = useState<'satellite' | 'street'>('satellite')
-  const [focus, setFocus] = useState(0)
+  const [base, setBase] = useState<'satellite' | 'street'>('street')
+  const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
+    near: false,
+    inside: false,
+    venue: 'main',
+  })
+  const [covered, setCovered] = useState(false)
+  const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
+  const floors = useRef<FloorPicker>(null)
   const project = saved.draft?.project ?? original
   const fit = useMemo(() => fitCampus(project), [project])
-  const data = useMemo(() => createTrailData(network), [network])
+  const data = useMemo(() => createTrailData(network, planner?.slopes?.steepest), [network, planner?.slopes])
+  const overview = trip?.overview
   const campus = !planner && !overview && !review
+  const sportFocus = aim.at === 'sport'
+  // Fitting the campus again from the map's own button holds until the page asks for something else.
+  const looking = refit?.from === aim ? refit.aim : aim
+  const step = activeStep === undefined ? undefined : trip?.floors.steps[activeStep]
+  // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
+  const inside =
+    !planner && !review && !sportFocus && mode === 'model' && (seen.inside || (!!trip && !overview) || !!step)
+  const numbered = campus && !trip && !chosen && !inside && !sportFocus && mode === 'model'
+  const numbers = useMemo<BuildingNumber[]>(
+    () => [
+      ...drawing.labels.map(([id, x, , z]) => ({
+        id,
+        at: fit.forward(pixel(x / 1000, z / 1000)),
+        label: 'Enter building ' + id,
+      })),
+      ...others,
+    ],
+    [drawing, fit],
+  )
+  const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
+  const venue = step ? venueOf(step.storey) : seen.venue
+  useEffect(() => {
+    onSeen({ inside, venue })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's setter; only what is seen matters
+  }, [inside, venue])
   const outline = mode === 'outline'
   // The street map is the app's own, light or dark with the appearance; imagery is the same in both.
   const styles = useMemo(() => (base === 'satellite' ? { light: SATELLITE, dark: SATELLITE } : undefined), [base])
@@ -203,24 +331,65 @@ export default function CityMap({
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
   if (campus && !outline) for (const id of ['building', 'path', 'estimate']) drawn.add(id)
-  if (planner) drawn.add('path')
+  const sloped = planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
+  if (planner && !sloped) drawn.add('path')
   if (planner?.mode === 'walk') drawn.add('estimate')
   if (review) for (const id of ['path', 'route-gap']) drawn.add(id)
   if (overview) {
     drawn.add('path')
     drawn.add('route-outdoors')
-    if (overview.indoor.length) drawn.add('route-indoors')
+    if (overview.indoor.length || trip.floors.stretches.length) drawn.add('route-indoors')
     if (overview.links.length) drawn.add('route-gap')
     const section = activeStep === undefined ? undefined : overview.sections[activeStep]
     // An estimated step is drawn as an unconfirmed link, not as the current step.
-    if (section?.length && !overview.links.includes(section)) drawn.add('route-current')
+    if ((section?.length && !overview.links.includes(section)) || (inside && step)) drawn.add('route-current')
   }
-  const legend = indoorLegend('campus', { dark, route: true }).filter((entry) => drawn.has(entry.id))
+  const onFloors = (overview ? ['route-outdoors', 'route-indoors', 'route-gap', 'route-current'] : []).filter((id) =>
+    drawn.has(id),
+  )
+  const route = useMemo<OverlayRoute | undefined>(
+    () =>
+      trip && {
+        floors: trip.floors,
+        step: activeStep,
+        colour: trip.overview
+          ? campusPalette(dark).route.indoors
+          : dark
+            ? campusPalette(true).route.outdoors
+            : drawingColours.route,
+        current: campusPalette(dark).route.current,
+      },
+    [trip, activeStep, dark],
+  )
+  const stepPoints = useMemo(() => {
+    if (!step) return undefined
+    const frame = venueFrame(venueOf(step.storey), fit)
+    return step.points.map(([x, z]) => frame.at(x, z))
+  }, [step, fit])
+  const campusLegend = [
+    ...(sloped ? slopeLegend() : []),
+    ...indoorLegend('campus', { dark, route: true }).filter((entry) => drawn.has(entry.id)),
+  ]
+  const roomLegend = indoorLegend(flat ? 'plan' : '3d', {
+    dark,
+    route: !!trip && !overview,
+    facility: venue !== 'main',
+  }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
+  const routeSwatch: Record<string, string | undefined> = { route: route?.colour, 'route-current': route?.current }
+  const legend = inside
+    ? [
+        ...roomLegend.map((e) => (routeSwatch[e.id] ? { ...e, colour: routeSwatch[e.id]! } : e)),
+        ...campusLegend.filter((e) => onFloors.includes(e.id)),
+      ]
+    : campusLegend
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     setEditing(false)
     setMode('model')
-    setFocus((n) => n + 1)
+    fitCampusAgain()
+  }
+  function fitCampusAgain() {
+    setRefit({ from: aim, aim: { at: sportFocus ? 'sport' : 'campus' } })
   }
   if (hash !== shellHash)
     return (
@@ -230,9 +399,15 @@ export default function CityMap({
         </InlineAlert>
       </div>
     )
-  const target = place && fit.forward(pixel(...place.local))
+  const target = chosen && venueFrame(venueOf(chosen.storey), fit).at(...chosen.at)
   return (
-    <div className="absolute inset-0 bg-muted" data-testid="unbc-city-map">
+    <div
+      className="absolute inset-0 bg-muted"
+      data-testid="unbc-city-map"
+      data-inside={inside}
+      data-covered={covered}
+      data-storey={storeys[venue]}
+    >
       <Map
         styles={styles}
         center={fit.forward(pixel(0, 0))}
@@ -241,15 +416,50 @@ export default function CityMap({
         controls={<MapControls position="bottom-right" showCompass draggableCompass />}
         canvasContextAttributes={{ antialias: true }}
       >
-        {review ? (
-          <EntranceLayers trails={data} entrance={review} open={() => onLocate(review.door)} />
-        ) : planner ? (
-          <TrailLayers data={data} plan={planner} />
-        ) : overview ? (
-          <JourneyLayers trails={data} overview={overview} activeStep={activeStep} onStep={onStep} />
-        ) : (
-          <Buildings drawing={drawing} fit={fit} outline={outline} focus={focus} sportFocus={sportFocus} dark={dark} />
+        <CampusGround shaded={base === 'street'} dark={dark} />
+        {/* Before the views that frame a route, whose own camera move then has the last word. */}
+        <CampusTilt flat={flat || outline} />
+        <InsideWatch onChange={setSeen} />
+        <CampusCamera
+          aim={looking}
+          idle={campus}
+          flat={flat || outline}
+          drawing={drawing}
+          fit={fit}
+          storeyInView={inside ? venue : undefined}
+        />
+        {(seen.near || inside) && (
+          <FloorLayers
+            ref={floors}
+            campus={visitor}
+            fit={fit}
+            dark={dark}
+            storeys={storeys}
+            shown={inside}
+            steps={steps}
+            route={route}
+            selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}
+            onHit={onHit}
+            onCover={setCovered}
+          />
         )}
+        {review ? (
+          <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
+        ) : planner ? (
+          <TrailLayers pitch={flat ? 0 : TILT} data={data} plan={planner} />
+        ) : overview && trip ? (
+          <JourneyLayers
+            pitch={flat ? 0 : TILT}
+            trails={data}
+            overview={overview}
+            activeStep={activeStep}
+            indoors={stepPoints}
+            ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
+            inside={inside}
+            spot={spot}
+            onStep={onStep}
+          />
+        ) : null}
         {!campus && (
           <MapLineLayer
             data={outlines}
@@ -261,31 +471,10 @@ export default function CityMap({
           />
         )}
         {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
-        {campus && !outline && <SportRoof dark={dark} />}
-        {campus && !place && !sportFocus && !outline && (
-          <>
-            <MapMarker longitude={-122.815882} latitude={53.893286}>
-              <MarkerContent>
-                <BuildingBadge
-                  id="11"
-                  label="Explore Building 11"
-                  colours={palette.badge}
-                  onClick={() => onEnter('11')}
-                />
-              </MarkerContent>
-            </MapMarker>
-            <MapMarker longitude={-122.81235} latitude={53.88898}>
-              <MarkerContent>
-                <BuildingBadge
-                  id="14"
-                  label="Explore Building 14"
-                  colours={palette.badge}
-                  onClick={() => onEnter('14')}
-                />
-              </MarkerContent>
-            </MapMarker>
-          </>
+        {((campus && !outline && !(inside && covered)) || (planner && !flat)) && (
+          <CampusModel dark={dark && base === 'street'} />
         )}
+        {numbered && <BuildingNumbers numbers={numbers} onEnter={onEnter} />}
         {campus && sportFocus && (
           <>
             <MapLineLayer
@@ -314,38 +503,19 @@ export default function CityMap({
           <>
             <TraceLines data={data} dim />
             <EstimateLines data={data} />
-            <PathPicker data={data} pick={onOutdoor} />
+            <PathPicker data={data} pick={onOutdoor} covered={(at) => !!floors.current?.names(at)} />
             {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
-              <Shelter data={data} pick={() => onOutdoor(data.shelter)} />
+              <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
             )}
             {outdoorFrom && <Pin label="A" coordinate={outdoorFrom.coordinate} />}
             {outdoorTo && <Pin label="B" coordinate={outdoorTo.coordinate} />}
           </>
         )}
-        {campus &&
-          !outline &&
-          !sportFocus &&
-          !place &&
-          drawing.labels.map(([id, x, , z]) => {
-            const [lng, lat] = fit.forward(pixel(x / 1000, z / 1000))
-            return (
-              <MapMarker longitude={lng} latitude={lat} key={id}>
-                <MarkerContent>
-                  <BuildingBadge
-                    id={id}
-                    label={'Enter building ' + id}
-                    colours={palette.badge}
-                    onClick={() => onEnter(id)}
-                  />
-                </MarkerContent>
-              </MapMarker>
-            )
-          })}
-        {campus && place && target && (
+        {campus && !trip && !inside && chosen && target && (
           <MapMarker longitude={target[0]} latitude={target[1]}>
             <MarkerContent>
-              <Button size="sm" onClick={() => onLocate(place)}>
-                Go inside · {place.name}
+              <Button size="sm" onClick={onLocate}>
+                Go inside · {chosen.name}
               </Button>
             </MarkerContent>
           </MapMarker>
@@ -371,7 +541,8 @@ export default function CityMap({
               {base === 'satellite' ? 'Street map' : 'Satellite'}
             </Button>
           </div>
-          <div className="text-muted-foreground">
+          {/* On a phone the sources are under About this map. */}
+          <div className="hidden text-muted-foreground sm:block">
             <ExternalLink href={CITY_URL}>Building outlines · City of Prince George · 187676 / 187677</ExternalLink>
             {campus && !outline && <span> · LidarBC 2024</span>}
             {campus && !sportFocus && fit.stats.check.count > 0 && (
@@ -394,43 +565,45 @@ export default function CityMap({
         </MapFloatingPanel>
         <IndoorLegend entries={legend} />
       </Map>
-      {campus && (
+      {campus && !trip && (
         <>
-          {!sportFocus && (
-            <div style={belowToolbar} className="absolute right-3 top-3" data-map-chrome>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Match points"
-                className="shadow"
-                onClick={() => setEditing(true)}
-              >
-                <ScanLine /> <span className="hidden sm:inline">Match points</span>
-              </Button>
-            </div>
-          )}
           <div
             style={belowToolbar}
             className="absolute left-3 top-16 flex flex-wrap items-center gap-2"
             data-map-chrome
           >
-            <SegmentedControl
-              label="Campus on map"
-              fullWidth={false}
-              value={mode}
-              onChange={setMode}
-              options={layers}
-              variant="solid"
-              className="bg-background shadow"
-            />
             <Button
               variant="outline"
               size="icon"
               aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'}
-              onClick={() => setFocus((n) => n + 1)}
+              onClick={fitCampusAgain}
             >
               <Focus />
             </Button>
+            {!inside && (
+              <>
+                <Button
+                  variant={outline ? 'default' : 'outline'}
+                  size="sm"
+                  aria-pressed={outline}
+                  className="shadow"
+                  onClick={() => setMode(outline ? 'model' : 'outline')}
+                >
+                  City outline
+                </Button>
+                {!sportFocus && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label="Match points"
+                    className="shadow"
+                    onClick={() => setEditing(true)}
+                  >
+                    <ScanLine /> <span className="hidden sm:inline">Match points</span>
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         </>
       )}
@@ -444,30 +617,5 @@ export default function CityMap({
         />
       )}
     </div>
-  )
-}
-
-/** A building number on the campus map, as the phone draws it. */
-function BuildingBadge({
-  id,
-  label,
-  colours,
-  onClick,
-}: {
-  id: string
-  label: string
-  colours: { building: string; text: string }
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      style={{ backgroundColor: colours.building, color: colours.text }}
-      onClick={onClick}
-    >
-      {id}
-    </button>
   )
 }

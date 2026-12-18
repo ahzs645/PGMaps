@@ -5,6 +5,7 @@ import type { DOMProps } from 'expo/dom'
 import type { FacilityLevel, FacilitySection } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { interiorScene } from '@/pages/dev-indoor-maps/interiorScene'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
+import { roomLabel } from '@/pages/dev-indoor-maps/roomLabels'
 import { readVisitorFloors } from '@/pages/dev-indoor-maps/visitorFloors'
 import drawings from '@/pages/dev-indoor-maps/facility-floors.json?raw'
 
@@ -37,9 +38,11 @@ export default function FacilityDOM({ plan, dark, level, room, section, reset, p
     const element = host.current!
     try {
       const drawing = floors.find((f) => f.id === level)!
-      const labels = drawing.rooms.map((item) => {
+      const names = drawing.rooms.map((item) => roomLabel(item.number, item.name, true))
+      const labels = drawing.rooms.map((item, i) => {
         const label = document.createElement('button')
-        label.textContent = item.number
+        label.textContent = names[i].text
+        label.dataset.rank = names[i].rank
         label.ariaLabel = item.number + ' ' + item.name
         label.onclick = () => void latest.current.pick(item.number)
         element.append(label)
@@ -51,6 +54,7 @@ export default function FacilityDOM({ plan, dark, level, room, section, reset, p
         { ...drawing, traces: points?.length ? [{ label: 'Walking route', points }] : [] },
         plan,
         labels,
+        names,
       )
       scene.current.focus(
         drawing.rooms.findIndex((item) => item.number === room),
@@ -78,7 +82,8 @@ export default function FacilityDOM({ plan, dark, level, room, section, reset, p
       <style>{`
       body {margin:0;overflow:hidden;background:${surface}}
       canvas {width:100%;height:100%;display:block}
-      button {position:absolute;transform:translate(-50%,-50%);background:white;color:#203f49;border:0;border-radius:6px;padding:4px 6px;font:600 12px system-ui}
+      button {position:absolute;transform:translate(-50%,-50%);background:white;color:#203f49;border:0;border-radius:6px;padding:4px 6px;font:600 12px system-ui;white-space:pre;transition:opacity .16s}
+      button[data-rank=landmark] {font-weight:700;font-size:13px}
     `}</style>
       <div style={{ position: 'fixed', inset: 0, background: paper, filter }}>
         <div ref={host} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} />

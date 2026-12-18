@@ -6,6 +6,8 @@ import { city, cityLines, pixel, shellHash } from './alignment'
 import type { Campus, Floor } from './campus'
 import type { Walking, Stop } from './walking'
 import proposal from './entrances.json'
+import ground from './campus-ground.json'
+import { FLOOR_AGREES, floorOffset } from './campusGround'
 
 export const maxEntranceGap = 15
 export type Entrance = ReturnType<typeof reviewEntrances>[number]
@@ -52,7 +54,13 @@ export function reviewEntrances(
       footprint === 'on' ? 'on the City outline' : offset.toFixed(1) + ' m ' + footprint + ' the City outline'
     const terrainM =
       walks.sourceSha256 === terrain.trails ? terrain.ground[target as keyof typeof terrain.ground] : undefined
-    return { ...candidate, terrainM, floor, door, stop, tip, gap, footprint, location }
+    // Floor 1's own height comes from the doors that agree (prepare-ground.py), so one that does not
+    // shows a storey, a stair or the wrong door between the path and the room.
+    const outside = ground.trails === proposal.trails ? ground.doors.find((d) => d.room === room) : undefined
+    const floorM = outside && ground.floor1 + outside.height
+    const aboveFloor = outside && floorOffset(outside, ground.floor1)
+    const levelAgrees = aboveFloor === undefined ? undefined : Math.abs(aboveFloor) <= FLOOR_AGREES
+    return { ...candidate, terrainM, floorM, aboveFloor, levelAgrees, floor, door, stop, tip, gap, footprint, location }
   })
 }
 
@@ -89,6 +97,8 @@ export function entranceSurvey(entries: Entrance[]) {
         door_lon: null,
         elevation_datum: '',
         terrain_cgvd2013_m: e.terrainM ?? null,
+        floor_estimate_cgvd2013_m: e.floorM ?? null,
+        ground_above_floor_m: e.aboveFloor === undefined ? null : Number(e.aboveFloor.toFixed(1)),
         door_elev_m: null,
         path_elev_m: null,
         grade_pct: null,

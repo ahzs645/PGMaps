@@ -24,7 +24,20 @@ async function checkMobileOverlay(page: Page, selector: string) {
   expect(modes!.y).toBeGreaterThanOrEqual(toolbar!.y + toolbar!.height)
 }
 
-test('UNBC uses one GeoToolkit scene, including cross-floor directions and the public hand-off', async ({
+const cityMap = (page: Page) => page.getByTestId('unbc-city-map')
+const floorMenu = (page: Page) => page.getByRole('button', { name: /^Floor · / })
+async function pickFloor(page: Page, name: string) {
+  await floorMenu(page).click()
+  await page.getByRole('menuitemradio', { name }).click()
+}
+/** The rooms of a floor are drawn on the map and have replaced the buildings' roofs. */
+async function showsInside(page: Page, storey: string) {
+  await expect(cityMap(page)).toHaveAttribute('data-inside', 'true', { timeout: 25000 })
+  await expect(cityMap(page)).toHaveAttribute('data-storey', storey)
+  await expect(cityMap(page)).toHaveAttribute('data-covered', 'true', { timeout: 25000 })
+}
+
+test('UNBC draws its floors on the campus map, including cross-floor directions and the public hand-off', async ({
   page,
   request,
 }) => {
@@ -36,24 +49,31 @@ test('UNBC uses one GeoToolkit scene, including cross-floor directions and the p
   })
   await page.goto('/dev')
   await page.getByRole('link', { name: 'Open UNBC indoor map' }).click()
-  const view = page.locator('.scene-viewport')
-  await expect(view).toHaveAttribute('data-status', 'ready')
-  await expect(view).toHaveAttribute('data-layer', 'outline')
+  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
+  await expect(cityMap(page)).toHaveAttribute('data-inside', 'false')
+  // Outdoors only the visitor's own outline and first floor are here.
   expect(files.filter((f) => f.endsWith('.bin'))).toHaveLength(2)
   expect(files.some((f) => f.includes('route.worker'))).toBe(false)
   expect((await request.get('/__indoor/assets/network.json')).status()).toBe(404)
-  const canvas = await page.getByLabel('3D campus map').elementHandle()
+  const canvas = await cityMap(page).locator('canvas.maplibregl-canvas').elementHandle()
+  await pickFloor(page, 'Floor 1')
+  await showsInside(page, '1')
   await page.getByRole('button', { name: 'Plan', exact: true }).click()
-  await expect(view).toHaveAttribute('data-layer', 'interior')
   await page.getByRole('button', { name: '3D', exact: true }).click()
-  await page.getByRole('button', { name: 'Tilt up' }).click()
   await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
   await page
     .getByRole('button', { name: /07-240/ })
     .first()
     .click()
+  await page.getByRole('button', { name: 'About this map', exact: true }).click()
   const link = page.getByRole('link', { name: /Open in OpenIndoorMaps/ })
   await expect(link).toHaveAttribute('href', /campus\/3d\?profile=walk&place=rm-/)
+  await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  // The map stopped on the Bookstore, so its name is in the middle: a name is also a way to choose a room.
+  await page.waitForTimeout(1000)
+  await cityMap(page).locator('canvas.maplibregl-canvas').click()
+  await expect(page.getByRole('button', { name: 'Clear Find a place' })).toBeVisible()
+  await expect(page.getByText('07-240 · Floor 1')).toBeVisible()
   await page.getByRole('button', { name: 'Clear Find a place' }).click()
   await page.getByRole('button', { name: 'Directions', exact: true }).click()
   for (const [field, name] of [
@@ -74,8 +94,7 @@ test('UNBC uses one GeoToolkit scene, including cross-floor directions and the p
     .getByRole('button', { name: /Arrive.*Floor 2/i })
     .last()
     .click()
-  await expect(view).toHaveAttribute('data-floor', '2')
-  await expect(view).toHaveAttribute('data-status', 'ready')
+  await showsInside(page, '2')
   expect(await canvas?.evaluate((node) => node.isConnected)).toBe(true)
   expect(errors).toEqual([])
 })
@@ -83,28 +102,27 @@ test('UNBC uses one GeoToolkit scene, including cross-floor directions and the p
 test('a phone can open a sample route, collapse the panel and explore another floor', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/dev/indoor-maps')
-  const view = page.locator('.scene-viewport')
-  await expect(view).toHaveAttribute('data-status', 'ready')
+  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await page.getByRole('button', { name: 'Show panel', exact: true }).click()
   await page.getByText('Try 08-155 → 10-1060').click()
   await expect(page.getByText(/^30\.1 m · 5 steps/)).toBeVisible()
   await expect(page.getByText(/verify access on site/i)).toHaveCount(0)
   await expect(page.getByText('Access', { exact: true })).toHaveCount(0)
-  await expect(view).toHaveAttribute('data-layer', 'interior')
+  await showsInside(page, '1')
   await page.getByRole('button', { name: 'End', exact: true }).click()
-  await page.getByRole('group', { name: 'Campus floor' }).getByRole('button', { name: '4', exact: true }).click()
-  await expect(view).toHaveAttribute('data-floor', '4')
-  await expect(view).toHaveAttribute('data-status', 'ready')
+  await pickFloor(page, 'Floor 4')
+  await showsInside(page, '4')
   await expect(page.getByRole('button', { name: 'Show panel', exact: true })).toBeVisible()
-  await expect(view.locator('.scene-lift')).toHaveCount(6)
 })
 
 test('a missing drawing has a working retry', async ({ page }) => {
-  await page.route('**/__indoor/assets/1-*.bin', (route) => route.fulfill({ body: 'damaged' }), { times: 1 })
+  await page.route('**/__indoor/assets/1-*.bin', (route) => route.fulfill({ body: 'damaged' }))
   await page.goto('/dev/indoor-maps?view=3d')
-  await expect(page.getByText('Drawing unavailable')).toBeVisible()
+  await expect(page.getByText('Floor 1 could not be opened')).toBeVisible({ timeout: 25000 })
+  await expect(cityMap(page)).toHaveAttribute('data-covered', 'false')
+  await page.unroute('**/__indoor/assets/1-*.bin')
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
+  await showsInside(page, '1')
 })
 
 test('a real threshold still appears when the general access reminder is off', async ({ page }) => {
@@ -133,7 +151,7 @@ test('the map locates the campus, compares City geometry and saves paired points
   page.on('pageerror', (e) => errors.push(e.message))
   await page.setViewportSize({ width: 1440, height: 970 })
   await page.goto('/dev/indoor-maps')
-  await expect(page.getByRole('button', { name: 'Campus', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(floorMenu(page)).toHaveText('Campus')
   const map = page.getByTestId('unbc-city-map')
   await expect(map.getByText('3333 University Way')).toBeVisible()
   await expect(map.getByRole('link', { name: /187676/ })).toHaveAttribute('href', /2f515830cc0843cc857ae2dea9ad5e5b_7/)
@@ -149,7 +167,6 @@ test('the map locates the campus, compares City geometry and saves paired points
   await dialog.getByRole('button', { name: 'Save alignment' }).click()
   await expect(dialog).toHaveCount(0)
   await page.reload()
-  await page.getByRole('button', { name: 'Campus', exact: true }).click()
   await map.getByRole('button', { name: 'Match points' }).click()
   await expect(dialog.getByText(/5 controls .*7 checks/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Reset to original' }).click()
@@ -168,13 +185,16 @@ test('the map locates the campus, compares City geometry and saves paired points
     .getByRole('button', { name: /07-240/ })
     .first()
     .click()
+  await showsInside(page, '1')
+  // Back outdoors the room keeps a way in.
+  await map.getByRole('button', { name: 'Fit campus' }).click()
+  await expect(map).toHaveAttribute('data-inside', 'false')
   await map.getByRole('button', { name: /Go inside .*07-240/ }).click()
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-layer', 'interior')
-  await expect(map).toHaveCount(0)
+  await showsInside(page, '1')
   expect(errors).toEqual([])
 })
 
-test('phone city view leaves all eight building buttons usable and enters the 3D scene', async ({ page }) => {
+test('phone city view leaves all eight building buttons usable and opens one in place', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 })
   await page.goto('/dev/indoor-maps?view=map')
   const map = page.getByTestId('unbc-city-map')
@@ -182,20 +202,37 @@ test('phone city view leaves all eight building buttons usable and enters the 3D
   await expect(map.getByText('3333 University Way')).toBeVisible()
   await expect(map.getByText('Loading map data')).toHaveCount(0, { timeout: 20000 })
   await checkMobileOverlay(page, 'canvas.maplibregl-canvas')
+  const labels = await map.getByRole('button', { name: /^(Enter building|Explore Building|Bus shelter)/ }).all()
+  expect(labels).toHaveLength(11)
+  const boxes = await Promise.all(labels.map(async (label) => (await label.boundingBox())!))
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(i + 1))
+      expect(
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
+        'one label covers another',
+      ).toBe(false)
   await map.getByRole('button', { name: 'Explore Building 14' }).click({ trial: true })
   for (const button of await map.getByRole('button', { name: /Enter building/ }).all())
     await button.click({ trial: true, timeout: 7000 })
   await map.getByRole('button', { name: 'Enter building 03' }).click()
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-layer', 'interior')
-  await expect(map).toHaveCount(0)
+  await showsInside(page, '1')
+  await expect(map.getByRole('button', { name: /Enter building/ })).toHaveCount(0)
 })
 
 test('UNBC trails retain the raw traces and review decisions beside the connected walk', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/dev/indoor-maps?view=trails')
+  await expect(page.getByRole('list', { name: 'Path slope' })).toContainText('Under 5%')
   await button('Bus shelter').click()
   await choose(page.getByRole('combobox', { name: 'Walk to' }), 'L12')
   await expect(page.getByText('559.9 m', { exact: true })).toBeVisible()
+  const slope = page.getByRole('slider', { name: 'Ground height along the walk' })
+  // A closing list hands the focus back to its button, which would take it from the profile.
+  await expect(page.getByRole('combobox', { name: 'Walk to' })).toBeFocused()
+  await slope.focus()
+  await slope.press('End')
+  await expect(slope).toHaveAttribute('aria-valuetext', /^559\.\d m · 7\d\d\.\d m/)
+  await expect(page.getByTestId('profile-spot')).toBeVisible()
   await button('Swap walking stops').click()
   await expect(page.getByRole('combobox', { name: 'Walk to' })).toHaveAttribute('data-value', 'P01')
   await page.getByText('Bus shelter → EFL to Building 4').click()
@@ -222,24 +259,24 @@ test('a single trip follows indoor steps, the exterior walk and the second indoo
   await page.getByText('Try Bookstore → 10-1060 via outdoors').click()
   await expect(page.getByText(/^594.1 m · 26 steps/)).toBeVisible({ timeout: 25000 })
   await expect(page.getByText(/324.4 m outside/)).toBeVisible()
+  await expect(page.getByText('8 min walk')).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Ground height along the walk' })).toBeVisible()
+  await expect(page.getByText(/The ground outside 07-211 is about 4.6 m above Floor 1/)).toBeVisible()
   await expect(page.getByText(/Dashed entrance links are estimated/)).toBeVisible()
   const map = page.getByTestId('unbc-city-map')
   await expect(map.getByRole('button', { name: /View indoor approach/ })).toHaveCount(2)
   await button('View indoor approach at 06-201').click()
-  await expect(map).toHaveCount(0)
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-floor', '2')
+  await showsInside(page, '2')
   const steps = page.getByRole('group', { name: 'Journey steps' })
   await button('Next step').click()
   await expect(steps).toContainText('Provisional exit · Exit Conference Centre via 06-201 · Floor 2')
-  await expect(map).toBeVisible()
   await button('Next step').click()
   await expect(steps).toContainText('Follow Building 8')
   await button('Indoor finish').click()
   await expect(steps).toContainText('07-211')
-  await expect(map).toHaveCount(0)
+  await showsInside(page, '1')
   await button('Previous step').click()
   await expect(steps).toContainText('Provisional entry · Enter Agora Courtyard via 07-211 · Floor 1')
-  await expect(map).toBeVisible()
   await button('Route overview').click()
   await expect(button('Fit entire route')).toBeVisible()
   await button('Reverse direction').click()
@@ -339,13 +376,14 @@ test('phone guide lets visitors select a marker, enlarge it and return to the in
   await sheet.locator('[role="button"][data-guide-id="pB"]').click()
   await expect(btn('Show all')).toBeVisible()
   await btn('Open 3D').click()
-  await expect(btn('3D')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-floor', '1')
-  await btn('Guide').click()
+  await showsInside(page, '1')
+  await pickFloor(page, 'Campus outdoors')
+  await btn('Show panel').click()
+  await btn('Campus guide').click()
   await btn('Site plan').click()
   await sheet.locator('[role="button"][data-guide-id="b5"]').click()
   await btn('Open 3D').click()
-  await expect(btn('3D')).toHaveAttribute('aria-pressed', 'true')
+  await showsInside(page, '1')
 })
 
 test('entrance review maps the four estimated gaps and honours exclusions without certifying access', async ({
@@ -354,6 +392,7 @@ test('entrance review maps the four estimated gaps and honours exclusions withou
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/dev/indoor-maps')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
+  await button('About this map').click()
   await button('Review entrances').click()
   await expect(page.getByTestId('unbc-city-map').getByText('Unverified gap · 11.4 m')).toBeVisible()
   const file = page.waitForEvent('download')
@@ -366,6 +405,8 @@ test('entrance review maps the four estimated gaps and honours exclusions withou
     expect(p.step_free).toBe('Unknown')
     expect(p.path_elev_m).toBeNull()
     expect(p.door_lon).toBeNull()
+    // Three doors stand on their floor; the Agora courtyard is level with Floor 2.
+    expect(Math.abs(p.ground_above_floor_m) < 1.5).toBe(p.room !== '07-211')
     const choice = page.getByRole('button', { name: new RegExp('^' + p.room + ' · Floor . · L') })
     await expect(choice).toContainText(p.building)
     await expect(choice).toContainText(p.gap_m.toFixed(1) + ' m')
@@ -386,8 +427,7 @@ test('entrance review maps the four estimated gaps and honours exclusions withou
   await expect(button('View indoor approach at 06-201')).toBeVisible({ timeout: 20000 })
   await button('Review entrances · 3 excluded').click()
   await button('Inspect 06-201 indoors').click()
-  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-floor', '2')
-  await expect(page.getByTestId('unbc-city-map')).toHaveCount(0)
+  await showsInside(page, '2')
 })
 
 test('phone entrance panel keeps the selected trail visible and permits exclusions', async ({ page }) => {
@@ -396,6 +436,9 @@ test('phone entrance panel keeps the selected trail visible and permits exclusio
   await page.goto('/dev/indoor-maps')
   await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
   await button('Show panel').click()
+  // The last section of the panel needs the sheet opened all the way.
+  await page.locator('[data-map-mobile-sheet-handle="true"]').press('End')
+  await button('About this map').click()
   await button('Review entrances').click()
   const choice = page.getByRole('button', { name: /^07-211 · Floor 1 · L18/ })
   await expect(choice).toContainText('L18 · 1.8 m')
@@ -461,7 +504,7 @@ test('phone can restore an indoor instruction, continue, then return to overview
   const steps = page.getByRole('group', { name: 'Journey steps' })
   await page.goto('/dev/indoor-maps?from=08-155&to=10-1060&instruction=2')
   await expect(steps).toContainText('2 / 5', { timeout: 25000 })
-  await checkMobileOverlay(page, '.scene-viewport canvas')
+  await checkMobileOverlay(page, 'canvas.maplibregl-canvas')
   const controls = await page.getByRole('group', { name: 'Map view' }).boundingBox()
   expect((await steps.boundingBox())!.y).toBeGreaterThanOrEqual(controls!.y + controls!.height)
   await button('Next step').click()
@@ -509,9 +552,9 @@ test('EFL through Building 4 uses two allowed entrances and the indoor worker in
   await expect(page.getByText(/170.2 m indoors · 109.1 m outside · 17.4 m estimated/)).toBeVisible({ timeout: 30000 })
   await expect(button('View indoor approach at 04-238')).toBeVisible()
   await button('Through building').click()
-  await expect(page.getByTestId('unbc-city-map')).toHaveCount(0)
+  await showsInside(page, '2')
   await button('Last walk').click()
-  await expect(page.getByTestId('unbc-city-map')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Journey steps' })).toContainText('Exit Research Laboratory')
   await button('Reverse direction').click()
   await button('Show route').click()
   await expect(page.getByText(/296.8 m · 29 steps/)).toBeVisible({ timeout: 25000 })
@@ -591,4 +634,86 @@ test('local interior review keeps drawing labels out of directions and supports 
   await button('Fit floor').click()
   await expect(selected).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('common searches find places, and a place can start or end a trip', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/dev/indoor-maps?view=3d')
+  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
+  const searches = page.getByRole('group', { name: 'Common searches' }).getByRole('button')
+  await expect(searches).toHaveCount(8)
+  const field = page.getByRole('textbox', { name: 'Find a place' })
+  for (const name of await searches.allInnerTexts()) {
+    await button(name.trim()).click()
+    await expect(page.getByText(/No matches/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Floor|Basement|Outdoors/ }).first()).toBeVisible()
+    await field.press('Escape')
+  }
+  await button('Bookstore').click()
+  await page
+    .getByRole('button', { name: /07-240/ })
+    .first()
+    .click()
+  await button('Start here').click()
+  await expect(button('Clear Starting point')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Destination' })).toBeVisible()
+})
+
+test('the map opens on the street map, shows rooms on zooming in, and keeps its floors in one menu', async ({
+  page,
+}) => {
+  const angle = (name: string) =>
+    page.getByRole('group', { name: 'Map view' }).getByRole('button', { name, exact: true })
+  const map = cityMap(page)
+  await page.goto('/dev/indoor-maps')
+  await expect(page.locator('.scene-viewport')).toHaveAttribute('data-status', 'ready')
+  await expect(map.getByRole('button', { name: 'Satellite', exact: true })).toBeVisible()
+  await expect(map).toHaveAttribute('data-inside', 'false')
+  await expect(floorMenu(page)).toHaveText('Campus')
+  for (let i = 0; i < 4 && (await map.getAttribute('data-inside')) === 'false'; i++) {
+    await map.getByRole('button', { name: 'Zoom in' }).click()
+    await page.waitForTimeout(700)
+  }
+  await showsInside(page, '1')
+  await expect(floorMenu(page)).toHaveText('1Floor 1')
+  await angle('Plan').click()
+  await floorMenu(page).click()
+  await expect(page.getByRole('menuitemradio')).toHaveText([
+    'Floor 4',
+    'Floor 3',
+    'Floor 2',
+    'Floor 1',
+    'Basement',
+    'Campus outdoors',
+  ])
+  await page.getByRole('menuitemradio', { name: 'Floor 2' }).click()
+  await showsInside(page, '2')
+  await expect(angle('Plan')).toHaveAttribute('aria-pressed', 'true')
+  await angle('3D').click()
+  await pickFloor(page, 'Campus outdoors')
+  await expect(map).toHaveAttribute('data-inside', 'false')
+  await expect(map.getByRole('button', { name: /Enter building/ })).toHaveCount(8)
+  await expect(angle('3D')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Paths and slopes', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Walk from' })).toBeVisible()
+  await expect(angle('Plan')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Back to campus', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Find a place' })).toBeVisible()
+})
+
+test('the Sport Centre and the lab open in place, with their own levels', async ({ page }) => {
+  await page.goto('/dev/indoor-maps')
+  await page.getByRole('button', { name: 'Explore Building 14' }).click()
+  await showsInside(page, '14-2')
+  await expect(page.getByText('Check in at reception', { exact: true })).toBeVisible()
+  await pickFloor(page, 'Upper level')
+  await showsInside(page, '14-3')
+  await page.getByRole('button', { name: 'Campus map', exact: true }).click()
+  await page.getByRole('button', { name: 'Explore Building 11' }).click()
+  await showsInside(page, '11-1')
+  await page.goto('/dev/indoor-maps?from=07-240&to=14-304&lift=1')
+  await page.getByRole('button', { name: /Take the lobby elevator to Upper/ }).click({ timeout: 30000 })
+  await showsInside(page, '14-2')
+  await page.getByRole('button', { name: 'Next step' }).click()
+  await showsInside(page, '14-3')
 })

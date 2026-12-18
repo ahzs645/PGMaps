@@ -13,7 +13,10 @@ export const indoorMap = {
 
 export type IndoorView = 'campus' | '3d' | 'plan'
 
-/** The three views every surface offers, in this order and under these labels. */
+/**
+ * Outdoors, and a floor at an angle or from above. The phone offers the three as one control; the web
+ * puts Campus in a bar with the floors and the two angles beside it. Both use these labels.
+ */
 export const indoorViews = [
   { value: 'campus', label: 'Campus' },
   { value: '3d', label: '3D' },
@@ -49,6 +52,19 @@ export function campusPalette(dark: boolean) {
         chosen: '#275ccb',
       }
 }
+
+/**
+ * A walking path by how steep it is: the network's own teal where it is gentle, then yellow to a
+ * dark red. Lightness falls with the grade, so the order also reads without telling the hues apart.
+ * The classes are `slopeClasses` (campusGround.ts).
+ */
+export const slopeColours = {
+  gentle: '#3fb8a9',
+  ramp: '#f4c934',
+  steep: '#ee7d23',
+  'very-steep': '#b3161b',
+  unmeasured: '#8f9a9e',
+} as const
 
 /**
  * The floor drawings' own light colours. The campus drawing's come from OpenIndoorMaps' scene

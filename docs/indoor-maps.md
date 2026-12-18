@@ -3,17 +3,18 @@
 Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
 The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
 and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
-The campus opens in **Campus**. Direct links can also open `?view=3d`, `?view=plan`
-or a saved instruction. Outdoor connections are walking previews.
+The page is one map. It opens on the campus over the street map; zooming in shows
+the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
+instruction. Outdoor connections are walking previews.
 
 ## Sport Centre and Forestry Lab visitor floors
 
 Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
 or [Enhanced Forestry Laboratory](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=efl).
-Select a level and a destination, then choose **Directions** or **Start here**.
-The main Directions search also accepts those room numbers. **Follow steps**
-switches between the campus map and each floor. **Stairs and elevators**
-lets you inspect both ends of a transfer without calculating a trip.
+Both open in place on the campus map. Choose a level from the floor menu, then a
+room, then **Directions** or **Start here**. The main Directions search also
+accepts those room numbers. **Follow steps** moves the same map from floor to
+floor.
 
 - [Bookstore to the training track](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=07-240&to=14-304&lift=1)
   uses L02, estimated entrance 14-200 and reception. Check in before continuing.
@@ -27,7 +28,7 @@ lets you inspect both ends of a transfer without calculating a trip.
 The 24 destinations, entrance walks and ten floor connections are estimates.
 Do not use them as evidence of step-free access. The strict profile rejects
 these routes. Avoiding stairs across floors works only inside the Sport Centre.
-Outdoor grades remain unknown. The two buildings are endpoints only.
+LiDAR slopes outdoors are estimates (**Ground and slopes** below). The two buildings are endpoints only.
 
 `facility-floors.json` stores display shapes rounded to decimetres, without
 CAD entities, source labels or editing metadata. PGMaps loads this file on
@@ -57,8 +58,9 @@ node --test scripts/indoor-maps/visitor.test.mjs
 npm run build:deploy
 ```
 
-Commit the ZIP and its pin together. Check the built site with a static
-server from the PGMaps directory, for example `python3 -m http.server 42174 --bind 127.0.0.1 --directory dist`.
+Commit the ZIP and its pin together. Check the built site from the
+PGMaps directory with `npx vite preview --host 127.0.0.1 --port 42174 --strictPort`. Python's
+`http.server` drops connections when the map asks for many files at once.
 In another terminal run the public browser tests.
 
 ```sh
@@ -71,7 +73,7 @@ and private review controls are available in local development only.
 
 ## Explore the campus guide locally
 
-Choose **Guide** and then **Directory** (`/dev/indoor-maps?view=guide`) or
+Choose **Campus guide** under **Explore**, then **Directory** (`/dev/indoor-maps?view=guide`) or
 **Site plan** (`/dev/indoor-maps?view=site`). The directory shows nine main
 buildings, 33 numbered destinations and nine lettered lecture theatres. The
 site plan places the buildings in the context of roads, residences, parking
@@ -198,7 +200,7 @@ on a LAN-bound development server. The exterior and directions still work.
 
 Open **Directions** and choose a starting point and destination. Both fields
 search rooms, the bus shelter and the 35 path anchors. Select a path on
-**Campus** to use a specific point. Choose **Walking** and turn on **Route via
+the map to use a specific point. Choose **Walking** and turn on **Route via
 outdoors** to leave one building and enter another. Two rooms default to an
 indoor route. A trail stop always includes the outdoor network.
 
@@ -206,8 +208,8 @@ indoor route. A trail stop always includes the outdoor network.
   06-201. The default placement gives an estimated 108.2 m trip.
 - **Try Bookstore → 10-1060 via outdoors** shows both transfers. The default
   placement gives about 594 m including 324 m on the outdoor network.
-- **Follow steps** moves between the 3D indoor view and the street or
-  satellite map as you advance. Select a numbered entrance label to see
+- **Follow steps** moves the map along the trip and changes the floor on
+  show as you advance. Select a numbered entrance label to see
   its indoor approach. **Overview** returns to the entire trip.
 
 Purple lines follow the indoor route worker's solved hallway geometry,
@@ -231,11 +233,11 @@ Use the following local examples for review.
 
 The selected outdoor line is emphasized. Estimated links stay dashed.
 For a trip wholly inside, **Follow steps** advances through the same
-GeoToolkit scene without adding outdoor warnings.
+floors without adding outdoor warnings.
 
 ### Provisional entrance matches
 
-Choose **Review entrances** under **Campus location**. Select a row to
+Open **About this map** and choose **Review entrances**. Select a row to
 zoom to its dashed gap. The indoor button opens that stop on its floor.
 Exclude an entrance to keep it out of subsequent trips. Active route links
 retain exclusions on reload.
@@ -257,6 +259,15 @@ these observations establishes a public exit. The site diagram is schematic.
 The trace elevations are all zero. The model height at 10-1314 is 1 m above
 its local zero on level 1.25, displayed on Floor 1. Do not add model heights
 to the City's building-wide ground elevation.
+
+The LiDAR ground at each door gives Floor 1 a height of its own. Three doors
+agree that it is near **760.9 m** (CGVD2013), within 1.2 m of one another:
+06-201, 04-238 and 10-1314. At 07-211 the ground is 765.5 m, about 4.6 m above
+Floor 1 and level with Floor 2. Either there are stairs between the path and
+the room, or L18 meets a door on another floor. The review panel and any trip
+through 07-211 say so, and the checklist carries the estimate
+(`floor_estimate_cgvd2013_m`, `ground_above_floor_m`). The link itself is
+unchanged: only a visit can settle it.
 
 At each location, survey the actual exterior threshold and the path on
 the same elevation datum. Record the approach, clear width, sill, steps,
@@ -296,15 +307,51 @@ also explains preserving doors and floor transitions during smoothing.
 PGMaps keeps the original drawing separately and preserves both ends
 of each estimated entrance gap. No hospital data or SDK is used.
 
+## Ground and slopes
+
+The campus map stands on 3D ground, and walking paths are coloured by how
+steep the ground under them is. A trip with an outdoor part shows its profile,
+climb and steepest stretch, and pointing at the profile marks the place on the
+map. Walking time is the whole distance at 1.2 m a second.
+
+`scripts/indoor-maps/prepare-ground.py` builds three files from LidarBC tile
+093G086 4.4.4 (13 July 2024, 1 m cells, EPSG:3157, CGVD2013), read from
+`public/data/lidar-analysis/bc-093g086`. It needs `numpy`, `scipy`, `shapely`,
+`pyproj`, `tifffile` and `imagecodecs`.
+
+- `campus-ground.bin` holds bare ground every 2 m. A cell under a roof or far
+  from a ground return is left out, so 86% is measured and a walk through a
+  building has no height rather than an invented one. `campus-ground.json`
+  describes the grid, the inputs' digests and the doors.
+- `campus-buildings.json` holds the main building (City outline 187676) and
+  the Forestry Laboratory (187629) as separate flat or pitched roofs, each at
+  its own elevation, cut to the City outline with its courtyards open. The
+  roofs sit a median 0.11 m from the surface model, 90% within 1.06 m.
+
+The 3D ground is Mapterhorn (`src/lib/geo/mapterhorn.ts`, shared with the ski
+hills). Against the LidarBC ground here it differs by a median 0.03 m or less
+and 0.3 m for nine cells in ten, so a building cut from one stands on the other.
+
+The classes break at 5% (1:20, where accessible design treats a walk as a
+ramp) and 8.3% (1:12, the steepest ramp built). A grade is fitted over 8 m.
+Over 12% is usually not a slope at all: the ground drops one or two metres
+within a few metres, which is a stair, a wall or the bank beside a trace that
+is slightly off its path. The page says "stairs or bank" there and quotes no
+figure past 20%. A stair, curb or ramp narrower than the grid can also be
+missed entirely. The slopes therefore never make a route step-free, and the
+stricter profiles still refuse outdoor trips. About 270 m of the 5 km network
+has no reading.
+
 ## Inspect the outdoor data
 
-Open **Trails** at `/dev/indoor-maps?view=trails`.
+Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 - **Walk** shows 35 paths covering about 5 km including short links.
   Select two points, listed stops or table rows. **Use in campus directions**
   carries the selection into the room search. Taps split only the selected
   edge for that trip. Purple branches are new, teal lines follow the
-  edited drawing and amber marks assumed links and crossings.
+  edited drawing and amber marks assumed links and crossings. While **Path
+  slope** is on, the paths take the slope colours instead.
 - **Original** keeps the 19 lines (4.41 km) and one shelter in the KML.
   The table and original length figures use the supplied data.
 - **Review** shows the decisions on all 35 original proposals. Nearby P1–P4
@@ -377,11 +424,14 @@ anchors with the distances and assumptions in the network verification file.
 
 ## Place the campus on the map
 
-Select **Campus** or open `/dev/indoor-maps?view=map`. The exterior at **3333
-University Way, Prince George, BC V2N 4Z9** uses the same verified visitor
-drawing as the indoor view. Choose a building number to enter it, or search
-for a room and choose **Go inside**. **City outline** shows the reference
-footprint from above. **Street map** switches the imagery to streets.
+Open `/dev/indoor-maps`. The campus is at **3333 University Way, Prince George,
+BC V2N 4Z9**. Choose a building number to enter it, or search for a room. The
+buildings are the LiDAR ones (**Ground and slopes**), not the visitor's shell.
+When the campus is small on screen, `campusLabels.ts` moves building numbers up to
+14 pixels apart and hides any that still have no room until you zoom in. The bus
+shelter's label gives way to them: below its stop, then as a picture alone.
+**City outline** shows the reference footprint from above, while the map is far
+enough out to show roofs. **Satellite** switches the street map to imagery.
 
 **Match points** opens the PGMaps Georeference tools. The teal image is a
 top view of the visitor model and the gold line is the City polygon. Zoom
@@ -417,7 +467,7 @@ area measurements, use the City's own feature and its reported area.
 The map uses the public shell only after its checksum passes. A different
 shell needs a new comparison and a new hash in `alignment.ts`. The top view
 uses local X and Z axes at five pixels per metre. The shared fit maps those
-same axes to map coordinates for the building triangles and place markers.
+same axes to map coordinates for building labels, indoor routes and place markers.
 
 Contains information licensed under the [Open Government Licence – City of
 Prince George](https://pgmapinfo.princegeorge.ca/opendata/CityofPrinceGeorge_Open_Government_License_Open_Data.pdf).
@@ -433,7 +483,7 @@ reference or pixel frame to avoid restoring incompatible edits.
 
 `src/pages/dev-indoor-maps/presentation.ts` holds what the web page and PGMaps
 Field share: the map's name, the three views (**Campus**, **3D**, **Plan**),
-the campus map's colours (`campusPalette`), the floor drawings' colours
+the campus map's colours (`campusPalette`), the slope colours (`slopeColours`), the floor drawings' colours
 (`drawingColours`), the legend (`indoorLegend`) and the dark appearance of the
 drawings. It has no DOM, network or React and is in the core type check. Change
 a shared name or colour there, never in one surface.
@@ -459,6 +509,80 @@ pale blue wall segments are "connected" wall features the public code does not
 name, so the legend leaves them out. The campus map's street basemap is
 the app's own, light or dark with the appearance; Satellite is the same in both.
 
+## Finding your way round the page
+
+One button over the map says where you are: **Campus**, or the floor on show.
+Its menu lists that building's floors, highest first, and **Campus outdoors**.
+Floors a trip crosses are marked **On this route**. Beside it, **3D** and **Plan**
+set the angle, outdoors and in. Paths, routes and reviews outdoors open from above
+until you choose **3D**. PGMaps Field keeps its own three-way control.
+
+Everything that is a task rather than a place opens from the panel. Common
+searches sit under the search field, each of which must have results (a browser
+test checks them). **Explore** opens the paths and slopes, the Sport Centre, the
+Forestry Laboratory and, locally, the campus guide. **About this map** folds
+away sources, limits and the entrance review. A trip leads with its time and has
+**Copy link**. The layout draws on the Mappedin, Situm and Pointr captures
+compared in OpenIndoorMaps (`docs/feature-matrix.md` there); no code or artwork
+from them is used.
+
+## Rooms on the campus map
+
+From zoom 16.8 the buildings' roofs give way to one floor of each building, drawn
+in place on the map. A search, a building number, a floor or a trip step moves the
+same map there. The main building, the Sport Centre and the Forestry Laboratory
+each remember their own floor; the menu follows the building nearest the middle.
+
+| File | What it holds |
+| --- | --- |
+| `mapFloors.ts` | Turns a floor drawing's metres into map positions, names and lifts. No DOM |
+| `floorLayer.ts` | The MapLibre custom layer that draws one floor |
+| `floorOverlay.ts` | Room labels, lifts, the route and its ends, on a canvas over the map |
+| `roomLabels.ts` | Which rooms are labelled, with what words, and how close the map must be; shared with PGMaps Field |
+| `FloorLayers.tsx` | Loads the floors and swaps them |
+| `tripShape.ts` | Which floor and stretch each indoor step of a trip covers |
+| `floor-placement.json` | Heights and placements, written by `scripts/indoor-maps/place-floors.py` |
+
+- **Files.** A main floor is the visitor's own `.bin`, checked against the hash in
+  its manifest. They start to load at zoom 15.9, before they are wanted. A roof
+  stays until the floor over it has faded in, and a floor stays until the next one
+  has, so nothing blanks. A floor that fails to load leaves the roofs and offers
+  **Retry**.
+- **Depth.** The ground beside the building is higher than some floors. The layer
+  clears the depth buffer first, so terrain never hides a floor, and sets its own
+  near and far planes, because floor, tint and stairs are centimetres apart.
+- **Placement.** The main building uses the City alignment above, including a
+  locally saved draft. The other two are turned, never stretched, onto City
+  outlines 187677 and 187629 by `place-floors.py`, which fits walls to the outline
+  (median gap 0.19 m and 0.13 m, overlap 97% and 98%).
+- **Heights.** Floor 1 stands at the ground the LiDAR gives its doors and the other
+  main floors at the drawing's own heights above it. The Sport Centre's and the
+  laboratory's storeys are drawn 4 m apart for looks: nothing measured says so.
+- **Names.** `roomLabels.ts` ranks every room, because a floor has up to 444 of them.
+  Landmarks (Bookstore, Library desk, lecture theatres) show at every zoom. Washrooms
+  (**WC**), classrooms by number and lounges, then laboratories, then offices by number
+  follow as the map comes closer. Corridors, stairs and plant rooms are labelled only
+  when selected. `showsFrom` holds the steps in screen pixels to a metre of floor, so
+  the campus map and Field's orthographic drawings share them. A crowded spot goes to
+  the higher rank, the same words are not repeated nearby, a label on the map keeps its
+  place against a newcomer, and labels fade in and out. While a trip shows, only
+  landmarks and rooms within 9 m of it are labelled. An unknown name shows as its
+  number, since it may be a person's.
+- **Selecting a room.** Click a label, or anywhere near a room's middle once washrooms
+  show; the room does not need a label.
+- **PGMaps Field** uses the same ranks on the Sport Centre and Forestry Laboratory
+  floors (`FacilityDOM.tsx`) and `campusLabels.ts` for its building numbers. Its main
+  building floors still show room numbers alone: the pinned OpenIndoorMaps visitor draws
+  those labels, in GeoToolkit's `/indoor/rendering`.
+- **Trip steps.** The visitor's instructions say which floor they are on but not
+  where. `tripShape.ts` asks the visitor's route worker for the same path and pairs
+  its turns and lifts with the words. Over 70 test trips it placed 1,064 of 1,103
+  steps. A step it cannot place highlights its whole floor, never a guess.
+
+The visitor's own viewer still loads, hidden, because it supplies the search, the
+directions and the checks on both. `InteriorExplorer.tsx` is only for the local
+drawing review (`?review=1`).
+
 ## Run locally
 
 Use the normal PGMaps development setup with dependencies and pinned packages
@@ -477,7 +601,8 @@ Route-specific warnings continue to appear in either mode.
 
 ## Try the map
 
-- Select a building or search for **Bookstore**, then switch between **3D** and **Plan**.
+- Zoom in on a building until its rooms show, then change the floor from the menu.
+- Choose **Bookstore** under the search field, then switch between **3D** and **Plan**.
 - Choose **Try 08-155 → 10-1060** to see a 30.1 m walk on Floor 1.
 - Route from **10-1000** to **10-2000** with the profile that avoids steps.
   Select the arrival instruction to see Floor 2.

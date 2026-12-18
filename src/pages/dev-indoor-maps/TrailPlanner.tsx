@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
-import { distanceText, type Stop, type Walking } from './walking'
+import { distanceText, type Stop, type Walking, type XY } from './walking'
+import { networkSlopes, walkProfile, type GroundHeight, type WalkProfile } from './campusGround'
+import { WalkSlope } from './WalkSlope'
 export type TrailMode = 'walk' | 'original' | 'review'
-export function useTrailPlanner(network: Walking, collapse: () => void) {
+export function useTrailPlanner(network: Walking, collapse: () => void, ground?: GroundHeight) {
   const access = useAccessLayers()
   const { walkBetween, decisions, walks, anchor, nameOf, pathLength } = network
   const [mode, setMode] = useState<TrailMode>('walk')
@@ -15,6 +17,10 @@ export function useTrailPlanner(network: Walking, collapse: () => void) {
   const [from, setFrom] = useState<Stop>()
   const [to, setTo] = useState<Stop>()
   const route = useMemo(() => (from && to ? walkBetween(from, to) : undefined), [from, to, walkBetween])
+  const profile = useMemo(() => (route && ground ? walkProfile(route.coordinates, ground) : undefined), [route, ground])
+  const slopes = useMemo(() => (ground ? networkSlopes(network, ground) : undefined), [network, ground])
+  // The place on the walk that the profile's pointer is over.
+  const [spot, setSpot] = useState<XY>()
   const review = mode === 'review' ? decisions.get(selected) : undefined
   const original = mode === 'original' ? walks.paths[selected] : undefined
   function change(next: TrailMode) {
@@ -79,6 +85,10 @@ export function useTrailPlanner(network: Walking, collapse: () => void) {
     setTo,
     pick,
     route,
+    profile,
+    slopes,
+    spot,
+    setSpot,
     review,
     original,
     selected,
@@ -126,9 +136,13 @@ function StopPicker({
 function RouteSummary({
   network: { decisions, nameOf },
   route,
+  profile,
+  onPoint,
 }: {
   network: Walking
   route: NonNullable<Planner['route']>
+  profile?: WalkProfile
+  onPoint: (at?: XY) => void
 }) {
   return (
     <SidebarSection title="Walking route" icon={Route} className="space-y-3">
@@ -139,6 +153,7 @@ function RouteSummary({
         </span>
       </div>
       {!route.metres && <p className="text-sm">Both stops are at the same point.</p>}
+      {profile && route.metres > 0 && <WalkSlope profile={profile} onPoint={onPoint} />}
       {route.floorSensitive && (
         <InlineAlert title="Route assumptions" tone="warning">
           <p>The Building 8 bus loop path mentions Floor 2. The level change is unresolved.</p>
@@ -173,6 +188,8 @@ function RouteSummary({
 export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirections: () => void }) {
   const { mode, from, to, route, review, original } = p
   const { walks, totalLength, nameOf, originalChoices, pathLength, networkLength } = p.network
+  // Coloured by slope, the paths do not tell the added approaches apart.
+  const sloped = mode === 'walk' && p.access.slope && !!p.slopes
   return (
     <>
       {mode === 'walk' ? (
@@ -201,8 +218,8 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
               </Button>
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
-              Tap two points on a path to measure a walk. Listed stops mark a point along each trace. Indoor entrances,
-              grades and access are unconfirmed.
+              Tap two points on a path to measure a walk. Listed stops mark a point along each trace. Slopes come from
+              LiDAR ground, which does not show stairs or curbs. Entrances and access are unconfirmed.
             </p>
             {(from || to) && (
               <Button variant="outline" className="w-full" onClick={onDirections}>
@@ -217,7 +234,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
               </InlineAlert>
             )}
           </SidebarSection>
-          {route && <RouteSummary network={p.network} route={route} />}
+          {route && <RouteSummary network={p.network} route={route} profile={p.profile} onPoint={p.setSpot} />}
         </>
       ) : mode === 'review' ? (
         <SidebarSection title="Connection review" icon={Signpost} className="space-y-3">
@@ -276,7 +293,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
           </p>
         </SidebarSection>
       )}
-      <AccessPanel access={p.access} walk={mode === 'walk'} />
+      <AccessPanel access={p.access} walk={mode === 'walk'} slopes={p.slopes} />
       <SidebarSection title="UNBC Trail Map" icon={MapPin} className="space-y-3">
         {mode === 'walk' ? (
           <p className="text-sm">35 paths · {distanceText(networkLength)} including links</p>
@@ -284,16 +301,20 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
           <p className="text-sm">19 traced paths · {distanceText(totalLength)}</p>
         )}
         <div className="space-y-2 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="h-1 w-6 rounded bg-teal-600" />
-            {mode === 'walk' ? 'Revised walking paths' : 'Original path'}
-          </div>
+          {!sloped && (
+            <div className="flex items-center gap-2">
+              <span className="h-1 w-6 rounded bg-teal-600" />
+              {mode === 'walk' ? 'Revised walking paths' : 'Original path'}
+            </div>
+          )}
           {mode === 'walk' && (
             <>
-              <div className="flex items-center gap-2">
-                <span className="h-1 w-6 rounded bg-indigo-500" />
-                16 added approaches
-              </div>
+              {!sloped && (
+                <div className="flex items-center gap-2">
+                  <span className="h-1 w-6 rounded bg-indigo-500" />
+                  16 added approaches
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <span className="h-1 w-6 rounded bg-amber-500" />
                 20 short links and 5 crossings

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import type { NetworkSlopes } from './campusGround'
+import { SlopeKey } from './WalkSlope'
 import { Layers } from 'lucide-react'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { SidebarSection } from '@/components/ui/map-panels'
@@ -29,7 +31,9 @@ export function useAccessLayers() {
   const [priority, setPriority] = useState('off')
   const [vehicles, setVehicles] = useState(false)
   const [overlaps, setOverlaps] = useState(false)
-  return { priority, setPriority, vehicles, setVehicles, overlaps, setOverlaps }
+  // On from the start: how steep a path is matters before which path it is.
+  const [slope, setSlope] = useState(true)
+  return { slope, setSlope, priority, setPriority, vehicles, setVehicles, overlaps, setOverlaps }
 }
 type Access = ReturnType<typeof useAccessLayers>
 export function AccessLayers({ access: { priority, vehicles, overlaps }, walk }: { access: Access; walk: boolean }) {
@@ -90,14 +94,18 @@ export function AccessLayers({ access: { priority, vehicles, overlaps }, walk }:
 }
 
 export function AccessPanel({
-  access: { priority, setPriority, vehicles, setVehicles, overlaps, setOverlaps },
+  access: { slope, setSlope, priority, setPriority, vehicles, setVehicles, overlaps, setOverlaps },
   walk,
+  slopes,
 }: {
   access: Access
   walk: boolean
+  slopes?: NetworkSlopes
 }) {
   return (
     <SidebarSection icon={Layers} title="Campus layers" className="space-y-3">
+      {walk && <CheckboxField label="Path slope" checked={slope} onCheckedChange={setSlope} />}
+      {walk && slope && slopes && <SlopeKey metres={slopes.metres} />}
       <CheckboxField label="Roads and parking aisles" checked={vehicles} onCheckedChange={setVehicles} />
       {vehicles && (
         <div className="space-y-2 text-xs leading-5">

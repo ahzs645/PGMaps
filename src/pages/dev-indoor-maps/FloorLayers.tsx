@@ -1,0 +1,249 @@
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+  type RefObject,
+} from 'react'
+import { Button } from '@/components/ui/button'
+import { useMap } from '@/components/ui/map'
+import { useRead } from '@/lib/state/web/hooks'
+import type { FittedTransformation } from '../dev-georeference/transforms'
+import type { Campus, Floor } from './campus'
+import type { FacilityLevel } from './facilityRoutes'
+import { floorLayer, type FloorLayer } from './floorLayer'
+import { drawOverlay, labelFades, type Hits, type FloorHit, type OverlayRoute, type OverlayState } from './floorOverlay'
+import {
+  facilityFloorScene,
+  mainFloorScene,
+  storeyName,
+  venueFrame,
+  venues,
+  type FloorScene,
+  type Storey,
+  type Venue,
+} from './mapFloors'
+import { mapScale } from './roomLabels'
+import { floorAtom, interiorAtom } from './state/web'
+
+export type Storeys = Record<Venue, Storey>
+
+/** Tells a path under a floor whether the click was meant for a name drawn over it. */
+export interface FloorPicker {
+  names: (at: [lng: number, lat: number]) => boolean
+}
+
+/**
+ * The floors on show, one for each building, drawn in place. They mount before they are wanted
+ * (`shown` is false) so their files are already here when the map comes close enough to see inside.
+ */
+export function FloorLayers({
+  campus,
+  fit,
+  dark,
+  storeys,
+  shown,
+  steps,
+  route,
+  selected,
+  onHit,
+  onCover,
+  ref,
+}: {
+  campus: Campus
+  fit: FittedTransformation
+  dark: boolean
+  storeys: Storeys
+  shown: boolean
+  /** The theatres' steps instead of a flat floor. */
+  steps: boolean
+  route?: OverlayRoute
+  selected?: OverlayState['selected']
+  onHit: (hit: FloorHit) => void
+  /** Whether the floors now cover the buildings' roofs. */
+  onCover: (covered: boolean) => void
+  ref?: Ref<FloorPicker>
+}) {
+  const { map, isLoaded } = useMap()
+  const main = useRead(floorAtom(storeys.main as Floor))
+  const others = useRead(interiorAtom)
+  const frames = useMemo(() => new Map(venues.map((v) => [v, venueFrame(v, fit)])), [fit])
+  const mainScene = useMemo(
+    () => main.data && mainFloorScene(storeys.main as Floor, main.data, campus.directory, frames.get('main')!, dark),
+    [main.data, storeys.main, campus, frames, dark],
+  )
+  const floors = others.data?.buildings.flatMap((b) => b.floors)
+  const scene = (venue: '14' | '11') => {
+    const floor = floors?.find((f) => f.id === storeys[venue])
+    return floor && { floor, level: storeys[venue] as FacilityLevel, frame: frames.get(venue)! }
+  }
+  const sport = scene('14')
+  const lab = scene('11')
+  const sportScene = useMemo(
+    () => sport && facilityFloorScene(sport.level, sport.floor, sport.frame, dark),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
+    [sport?.level, sport?.floor, sport?.frame, dark],
+  )
+  const labScene = useMemo(
+    () => lab && facilityFloorScene(lab.level, lab.floor, lab.frame, dark),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
+    [lab?.level, lab?.floor, lab?.frame, dark],
+  )
+  const drawn = useRef(new Map<Venue, { scene: FloorScene; layer: FloorLayer }>())
+  const hits = useRef<Hits>([])
+  const [fades] = useState(labelFades)
+  const [ready, setReady] = useState(false)
+
+  // Each building keeps its last floor until the next one is here, then shows the new one over it.
+  useVenueLayer('main', shown, mainScene, steps, drawn)
+  useVenueLayer('14', shown, sportScene, false, drawn)
+  useVenueLayer('11', shown, labScene, false, drawn)
+
+  const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
+    const states = [...drawn.current.values()].map(({ scene, layer }) => ({
+      scene,
+      layer,
+      scale: mapScale(map!.getZoom(), map!.getCenter().lat),
+      dark,
+      route,
+      selected,
+    }))
+    const { hits: found, fading } = drawOverlay(context, width, height, states, fades)
+    hits.current = found
+    if (fading) map!.triggerRepaint()
+    const main = drawn.current.get('main')
+    // Names come in with the first floor, then stay while one floor changes to another.
+    context.canvas.style.opacity = String(ready || !main ? 1 : main.layer.opacity())
+    // Once covered they stay covered: the next floor opens over the last one.
+    const covered = shown && (ready || !!main?.layer.settled())
+    if (covered !== ready) {
+      setReady(covered)
+      onCover(covered)
+    }
+  })
+  useImperativeHandle(ref, () => ({ names: (at) => !!map && !!pointed(hits.current, map.project(at)) }), [map])
+  const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
+  const leave = useEffectEvent(() => {
+    if (ready) onCover(false)
+  })
+  useEffect(() => () => leave(), [])
+
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const under = map.getCanvas()
+    const canvas = document.createElement('canvas')
+    canvas.setAttribute('aria-hidden', 'true')
+    canvas.className = 'pointer-events-none absolute inset-0 size-full'
+    canvas.dataset.testid = 'floor-overlay'
+    // Straight after the map's own canvas, so its markers stay on top.
+    under.after(canvas)
+    const context = canvas.getContext('2d')!
+    const draw = () => {
+      const { clientWidth: width, clientHeight: height } = under
+      if (canvas.width !== under.width || canvas.height !== under.height) {
+        canvas.width = under.width
+        canvas.height = under.height
+      }
+      context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
+      overlay(context, width, height)
+    }
+    const at = (point: { x: number; y: number }) => pointed(hits.current, point)
+    let pointing = false
+    const click = (e: { point: { x: number; y: number } }) => {
+      const hit = at(e.point)
+      if (hit) choose(hit)
+    }
+    const move = (e: { point: { x: number; y: number } }) => {
+      const over = !!at(e.point)
+      if (over === pointing) return
+      pointing = over
+      under.style.cursor = over ? 'pointer' : ''
+    }
+    map.on('render', draw)
+    map.on('click', click)
+    map.on('mousemove', move)
+    map.triggerRepaint()
+    return () => {
+      map.off('render', draw)
+      map.off('click', click)
+      map.off('mousemove', move)
+      if (pointing) under.style.cursor = ''
+      canvas.remove()
+    }
+  }, [map, isLoaded])
+  useEffect(() => {
+    map?.triggerRepaint()
+  }, [map, route, selected, shown, dark])
+
+  const problem = shown && (main.error ? main : others.error ? others : undefined)
+  if (problem)
+    return (
+      <div
+        role="status"
+        data-map-chrome
+        className="absolute left-3 top-32 flex items-center gap-2 rounded-lg border bg-background p-2 text-xs shadow"
+      >
+        {main.error ? storeyName(storeys.main) : 'The other buildings’ floors'} could not be opened
+        <Button size="xs" variant="outline" onClick={problem.retry}>
+          Retry
+        </Button>
+      </div>
+    )
+  return null
+}
+
+/** A drawn label under the pointer, or else the room whose middle is nearest to it. */
+function pointed(hits: Hits, { x, y }: { x: number; y: number }) {
+  const found = hits.filter(({ box, drawn }) => {
+    const slack = drawn ? 4 : 0
+    return x >= box.x0 - slack && x <= box.x1 + slack && y >= box.y0 - slack && y <= box.y1 + slack
+  })
+  const away = ({ box }: Hits[number]) => Math.hypot((box.x0 + box.x1) / 2 - x, (box.y0 + box.y1) / 2 - y)
+  return (found.find((h) => h.drawn) ?? found.sort((a, b) => away(a) - away(b))[0])?.hit
+}
+
+function useVenueLayer(
+  venue: Venue,
+  shown: boolean,
+  scene: FloorScene | undefined,
+  steps: boolean,
+  held: RefObject<Map<Venue, { scene: FloorScene; layer: FloorLayer }>>,
+) {
+  const { map, isLoaded } = useMap()
+  const count = useRef(0)
+  useEffect(() => {
+    if (!map || !isLoaded || !shown || !scene) return
+    const drawn = held.current
+    const layer = floorLayer(`unbc-floor-${venue}-${count.current++}`, scene, true)
+    const before = drawn.get(venue)
+    map.addLayer(layer)
+    drawn.set(venue, { scene, layer })
+    if (!before) return
+    // The floor being left goes once the new one covers it.
+    const clear = () => {
+      if (!layer.settled()) return
+      map.off('render', clear)
+      if (map.getLayer(before.layer.id)) map.removeLayer(before.layer.id)
+    }
+    map.on('render', clear)
+    return () => {
+      map.off('render', clear)
+      if (map.getLayer(before.layer.id)) map.removeLayer(before.layer.id)
+    }
+  }, [map, isLoaded, shown, scene, venue, held])
+  useEffect(() => {
+    held.current.get(venue)?.layer.setSteps(steps)
+  }, [steps, shown, scene, venue, held])
+  useEffect(() => {
+    if (!map || !shown) return
+    const drawn = held.current
+    return () => {
+      const last = drawn.get(venue)
+      drawn.delete(venue)
+      if (last && map.getLayer(last.layer.id)) map.removeLayer(last.layer.id)
+    }
+  }, [map, shown, venue, held])
+}

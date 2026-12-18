@@ -1,6 +1,7 @@
 import { AccessLayers } from './AccessLayers'
 import { belowToolbar, cameraTop } from './mobileToolbar'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import type { Map as MapGL } from 'maplibre-gl'
 import { BusFront, DoorOpen, Focus, X } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -10,11 +11,13 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { textColumn, numberColumn } from '@/components/map/tableColumns'
 import { extent } from './alignment'
+import { labelSpot, labelSpots, spreadNumbers, type LabelSpot } from './campusLabels'
 import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
 import type { Overview } from './campusJourney'
 import type { Planner } from './TrailPlanner'
-import { campusPalette } from './presentation'
+import { STEEPEST_WALKED, type NetworkSlopes } from './campusGround'
+import { campusPalette, slopeColours } from './presentation'
 import { useDark } from './useDark'
 
 /** The campus map's colours (shared with the phone) and the casing that lifts a line off the basemap. */
@@ -34,18 +37,37 @@ const trailModes = [
   { label: 'Review', value: 'review' },
 ] as const
 type TrailData = ReturnType<typeof createTrailData>
-export function createTrailData({
-  walks,
-  pathIds,
-  point,
-  onEdge,
-  anchor,
-  choices,
-  originalChoices,
-  source,
-  pathLength,
-  nameOf,
-}: Walking) {
+const slopeColour = ['match', ['get', 'slope'], ...Object.entries(slopeColours).flat(), slopeColours.unmeasured]
+/** The walking paths coloured by how steep the ground under them is. */
+function SlopeLines({ slopes }: { slopes: NetworkSlopes }) {
+  const { casing } = useLook()
+  const style = { data: slopes.lines, sourceKey: 'unbc-slopes', sourceTolerance: 0, interactive: false } as const
+  return (
+    <>
+      <MapLineLayer {...style} layerOrder={33} color={casing} width={6} opacity={0.9} />
+      <MapLineLayer {...style} layerOrder={34} color={slopeColour} width={4} opacity={1} />
+    </>
+  )
+}
+
+/** Where the pointer is on a walk's profile. */
+export function ProfileSpot({ at }: { at: XY }) {
+  return (
+    <MapMarker longitude={at[0]} latitude={at[1]}>
+      <MarkerContent>
+        <span
+          className="block size-3.5 rounded-full border-2 border-white bg-slate-900 shadow-md"
+          data-testid="profile-spot"
+        />
+      </MarkerContent>
+    </MapMarker>
+  )
+}
+
+export function createTrailData(
+  { walks, pathIds, point, onEdge, anchor, choices, originalChoices, source, pathLength, nameOf }: Walking,
+  steepest?: ReadonlyMap<string, number>,
+) {
   const all = Object.values(walks.nodes).map((n) => n.coordinate)
   const originals: Lines = {
     type: 'FeatureCollection',
@@ -112,6 +134,9 @@ export function createTrailData({
         textColumn('name', 'Name', (id) => nameOf(id)),
         textColumn('source', 'Source', (id) => (id.startsWith('W') ? 'Added approach' : 'Trail Map')),
         numberColumn('length', 'Length (m)', (id) => lengths.get(id)),
+        numberColumn('steepest', 'Steepest (%)', (id) => steepest?.get(id), {
+          format: (value) => (value > STEEPEST_WALKED ? 'Over ' + STEEPEST_WALKED : value.toFixed(0)),
+        }),
       ],
     }),
   ]
@@ -208,7 +233,16 @@ export function EstimateLines({ data }: { data: TrailData }) {
   )
 }
 
-export function PathPicker({ data: { edges, onEdge }, pick }: { data: TrailData; pick: (stop: Stop) => void }) {
+export function PathPicker({
+  data: { edges, onEdge },
+  pick,
+  covered,
+}: {
+  data: TrailData
+  pick: (stop: Stop) => void
+  /** Whether something drawn over the path took the click. */
+  covered?: (at: XY) => boolean
+}) {
   return (
     <MapLineLayer
       data={edges}
@@ -218,7 +252,7 @@ export function PathPicker({ data: { edges, onEdge }, pick }: { data: TrailData;
       width={15}
       opacity={0}
       onFeatureClick={(id, e) => {
-        if (e.lngLat) pick(onEdge(id, e.lngLat))
+        if (e.lngLat && !covered?.(e.lngLat)) pick(onEdge(id, e.lngLat))
       }}
     />
   )
@@ -240,34 +274,126 @@ export function Pin({ coordinate, label }: { coordinate: XY; label: 'A' | 'B' })
   )
 }
 
-export function Shelter({ data: { shelter }, pick }: { data: TrailData; pick: () => void }) {
+const nothing: readonly XY[] = []
+/** The bus shelter, whose label gives way to the building numbers (`avoid`) around it. */
+export function Shelter({
+  data: { shelter },
+  pick,
+  avoid = nothing,
+}: {
+  data: TrailData
+  pick: () => void
+  avoid?: readonly XY[]
+}) {
   const { badge } = useLook().palette
+  const { map, isLoaded } = useMap()
+  const [spot, setSpot] = useState<LabelSpot | undefined>(labelSpots[0])
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    return onEveryMove(map, () =>
+      setSpot((shown) =>
+        labelSpot(
+          map.project(shelter.coordinate),
+          spreadNumbers(avoid.map((at) => map.project(at))).filter((n) => n !== undefined),
+          shown,
+        ),
+      ),
+    )
+  }, [map, isLoaded, shelter, avoid])
+  if (!spot) return null
   return (
-    <MapMarker longitude={shelter.coordinate[0]} latitude={shelter.coordinate[1]} anchor="bottom">
+    <MapMarker longitude={shelter.coordinate[0]} latitude={shelter.coordinate[1]}>
       <MarkerContent>
-        <button
-          type="button"
-          className="flex items-center gap-1 rounded-md border border-white px-2 py-1 text-xs font-bold shadow-md"
-          style={{ backgroundColor: badge.bus, color: badge.text }}
-          onClick={(e) => {
-            e.stopPropagation()
-            pick()
-          }}
-        >
-          <BusFront className="size-4" />
-          Bus shelter
-        </button>
+        <div className="relative size-0">
+          <button
+            type="button"
+            aria-label="Bus shelter"
+            className="absolute flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-md border border-white px-1.5 text-xs font-bold shadow-md"
+            style={{ backgroundColor: badge.bus, color: badge.text, left: spot.x, top: spot.y }}
+            onClick={(e) => {
+              e.stopPropagation()
+              pick()
+            }}
+          >
+            <BusFront className="size-4" aria-hidden="true" />
+            {spot.words && 'Bus shelter'}
+          </button>
+        </div>
       </MarkerContent>
     </MapMarker>
   )
 }
 
-export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner }) {
+/** Runs now, as the map moves, and when it settles onto ground whose heights have just come in. */
+function onEveryMove(map: MapGL, place: () => void) {
+  place()
+  const events = ['move', 'resize', 'idle'] as const
+  for (const event of events) map.on(event, place)
+  return () => {
+    for (const event of events) map.off(event, place)
+  }
+}
+
+export interface BuildingNumber {
+  id: string
+  at: XY
+  label: string
+}
+/** The building numbers, which are also the way into each building. */
+export function BuildingNumbers({
+  numbers,
+  onEnter,
+}: {
+  numbers: readonly BuildingNumber[]
+  onEnter: (id: string) => void
+}) {
+  const { building, text } = useLook().palette.badge
+  const { map, isLoaded } = useMap()
+  /** How far each stands from its building, in pixels; null where it has no room. */
+  const [moves, setMoves] = useState<readonly (readonly [number, number] | null)[]>([])
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    return onEveryMove(map, () => {
+      const homes = numbers.map((n) => map.project(n.at))
+      const next = spreadNumbers(homes).map(
+        (spot, i) => spot && ([Math.round(spot.x - homes[i].x), Math.round(spot.y - homes[i].y)] as const),
+      )
+      setMoves((last) =>
+        last.length === next.length && next.every((m, i) => m?.[0] === last[i]?.[0] && m?.[1] === last[i]?.[1])
+          ? last
+          : next.map((m) => m ?? null),
+      )
+    })
+  }, [map, isLoaded, numbers])
+  return numbers.map(({ id, at, label }, i) => {
+    const move = moves[i]
+    if (move === null) return null
+    return (
+      <MapMarker longitude={at[0]} latitude={at[1]} key={id}>
+        <MarkerContent>
+          <button
+            type="button"
+            aria-label={label}
+            className="relative block rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ backgroundColor: building, color: text, left: move?.[0], top: move?.[1] }}
+            onClick={() => onEnter(id)}
+          >
+            {id}
+          </button>
+        </MarkerContent>
+      </MapMarker>
+    )
+  })
+}
+
+export function TrailLayers({ pitch, data, plan: p }: { pitch: number; data: TrailData; plan: Planner }) {
+  const angle = useEffectEvent(() => pitch)
   const { all, originals, links, proposals, crossings, shelter, traces, revised, records, anchor } = data
   const { map, isLoaded } = useMap()
   const { palette, casing } = useLook()
   const { review, mode, original, selected, from, to } = p
   const route = mode === 'walk' ? p.route : undefined
+  const slopes = mode === 'walk' && p.access.slope ? p.slopes : undefined
   const visible = useMemo(
     () =>
       review
@@ -286,7 +412,7 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
     const h = map.getContainer().clientHeight
     map.fitBounds(extent(fit), {
       duration: 0,
-      pitch: 0,
+      pitch: angle(),
       bearing: 0,
       maxZoom: fit === all ? 17 : 19.5,
       padding: { top: cameraTop(map.getContainer(), 130, 0.25), bottom: Math.min(176, h * 0.26), left: 48, right: 55 },
@@ -365,7 +491,7 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
             layerOrder={30}
             sourceTolerance={0}
             color="#ffffff"
-            width={9}
+            width={slopes ? 14 : 9}
             opacity={1}
             interactive={false}
           />
@@ -374,12 +500,13 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
             layerOrder={31}
             sourceTolerance={0}
             color="#1457ee"
-            width={5}
+            width={slopes ? 10 : 5}
             opacity={1}
             interactive={false}
           />
         </>
       )}
+      {slopes && <SlopeLines slopes={slopes} />}
       {mode === 'walk' && (
         <>
           <MapLineLayer
@@ -402,6 +529,7 @@ export function TrailLayers({ data, plan: p }: { data: TrailData; plan: Planner 
           />
           {from && <Pin label="A" coordinate={from.coordinate} />}
           {to && <Pin label="B" coordinate={to.coordinate} />}
+          {route && p.spot && <ProfileSpot at={p.spot} />}
         </>
       )}
       {mode !== 'review' && !(mode === 'walk' && (from?.id === 'P01' || to?.id === 'P01')) && (
@@ -453,41 +581,55 @@ function collection(lines: XY[][]): Lines {
 }
 
 export function JourneyLayers({
+  pitch,
   trails,
   overview: o,
   activeStep,
+  indoors,
+  ends,
+  inside,
+  spot,
   onStep,
 }: {
+  pitch: number
   trails: TrailData
   overview: Overview
   activeStep?: number
+  /** Where the active step runs when it is on a floor. */
+  indoors?: XY[]
+  /** The ends drawn on the floors themselves. */
+  ends: { start: boolean; end: boolean }
+  /** Whether the floors, which draw the route's indoor part, are showing. */
+  inside: boolean
+  spot?: XY
   onStep: (i?: number) => void
 }) {
   const { map, isLoaded } = useMap()
   const { palette, casing } = useLook()
+  const angle = useEffectEvent(() => pitch)
   const [focus, setFocus] = useState(0)
   const section = activeStep === undefined ? undefined : o.sections[activeStep]
   useEffect(() => {
     if (!map || !isLoaded) return
     const h = map.getContainer().clientHeight
-    map.fitBounds(extent(section ?? o.extent), {
+    map.fitBounds(extent(indoors ?? section ?? o.extent), {
       duration: 0,
-      pitch: 0,
+      pitch: angle(),
       bearing: 0,
-      maxZoom: section ? 20 : 18.8,
+      maxZoom: indoors ? 19.6 : section ? 20 : 18.8,
       padding: { top: cameraTop(map.getContainer(), 150, 0.28), left: 55, right: 62, bottom: Math.min(182, h * 0.28) },
     })
-  }, [map, isLoaded, o, section, focus])
+  }, [map, isLoaded, o, section, indoors, focus])
   const estimated = !!section && o.links.includes(section)
   const active = useMemo(() => collection(section ? [section] : []), [section])
   const data = useMemo(() => {
     return {
-      all: collection([...o.indoor, ...o.walks, ...o.links]),
-      rooms: collection(o.indoor),
+      all: collection([...(inside ? [] : o.indoor), ...o.walks, ...o.links]),
+      rooms: collection(inside ? [] : o.indoor),
       paths: collection(o.walks),
       links: collection(o.links),
     }
-  }, [o])
+  }, [o, inside])
   const style = { interactive: false, sourceTolerance: 0, opacity: 1 }
   return (
     <>
@@ -539,9 +681,10 @@ export function JourneyLayers({
           </MarkerContent>
         </MapMarker>
       ))}
-      <Pin label="A" coordinate={o.extent[0]} />
-      <Pin label="B" coordinate={o.extent.at(-1)!} />
-      {!section && (
+      {!(inside && ends.start) && <Pin label="A" coordinate={o.extent[0]} />}
+      {spot && <ProfileSpot at={spot} />}
+      {!(inside && ends.end) && <Pin label="B" coordinate={o.extent.at(-1)!} />}
+      {activeStep === undefined && (
         <div style={belowToolbar} className="absolute left-3 top-16 flex items-center gap-1.5" data-map-chrome>
           <Button
             variant="outline"
@@ -560,14 +703,17 @@ export function JourneyLayers({
 }
 
 export function EntranceLayers({
+  pitch,
   trails,
   entrance: e,
   open,
 }: {
+  pitch: number
   trails: TrailData
   entrance: Entrance
   open: () => void
 }) {
+  const angle = useEffectEvent(() => pitch)
   const { map, isLoaded } = useMap()
   const data = useMemo<Lines>(
     () => ({ type: 'FeatureCollection', features: [line(e.room, [e.tip, e.stop.coordinate])] }),
@@ -581,7 +727,7 @@ export function EntranceLayers({
       map.fitBounds(extent([e.tip, e.stop.coordinate]), {
         maxZoom: 20,
         duration: 0,
-        pitch: 0,
+        pitch: angle(),
         bearing: 0,
         padding: {
           top: cameraTop(map.getContainer(), 104, 0.33),

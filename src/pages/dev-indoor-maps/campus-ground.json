@@ -1,0 +1,45 @@
+{
+  "source": "LidarBC 2024, tile 093G086 4.4.4, 13 July 2024",
+  "datum": "CGVD2013",
+  "inputs": {
+    "dtm-1m.tif": "b1259f310ceed97a11f25883d7df609390b977a293b622f9e4946a7853ad00e2",
+    "dsm-1m.tif": "c8c03a37560df6a52e466119591ed182c5fcba7ed8754de070716f4f699dc75e",
+    "ground-support-distance.tif": "f2d28881bce2cacc0a650e237dbdf2d3bd86bfdf51b00ffbbee589a643a14c26"
+  },
+  "trails": "979ca7675b1b1b61d01e10757f10b4fd716dc1c94c035f148066547b3c4ba1ab",
+  "paths": "c2b6cec77622b5f60b5ccb798e11f645373c68c14968671972b66804fb7147a4",
+  "sha256": "888eaf93c3a34f4af95ed216d85d890b587461514521caf57a1de16111b57745",
+  "west": -122.81806945000001,
+  "north": 53.895627659999995,
+  "step": [
+    3.0486193995433222e-05,
+    1.796622349982034e-05
+  ],
+  "columns": 329,
+  "rows": 494,
+  "base": 711,
+  "floor1": 760.9,
+  "floor1Spread": 1.2,
+  "doors": [
+    {
+      "room": "06-201",
+      "height": 4.4,
+      "ground": 765.4
+    },
+    {
+      "room": "07-211",
+      "height": 0,
+      "ground": 765.5
+    },
+    {
+      "room": "04-238",
+      "height": 4.4,
+      "ground": 765.9
+    },
+    {
+      "room": "10-1314",
+      "height": 1,
+      "ground": 761.3
+    }
+  ]
+}
