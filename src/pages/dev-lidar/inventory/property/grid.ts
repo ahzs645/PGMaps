@@ -27,6 +27,7 @@ export interface Frame {
   height: number
 }
 export interface Surface extends Frame {
+  echoes?: import('./recovery').Echoes
   canopy: Float32Array
   ground?: Float32Array
   stands: Stand[]

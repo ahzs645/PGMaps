@@ -37,6 +37,13 @@ describe('focused LiDAR routes', () => {
     )
     expect(resolveLidarRoute('/dev/lidar/trees/', '?property=1').canonical).toBe('/dev/lidar/trees/')
   })
+  it('keeps a workshop lesson and study area only on the Forsite page', () => {
+    expect(resolveLidarRoute('/dev/lidar/forsite/', '?example=search&site=thompson&other=x').canonical).toBe(
+      '/dev/lidar/forsite/?example=search&site=thompson',
+    )
+    expect(resolveLidarRoute('/dev/lidar/forsite/', '?example=../&site=etc').canonical).toBe('/dev/lidar/forsite/')
+    expect(resolveLidarRoute('/dev/lidar/trees/', '?example=search&site=quesnel').canonical).toBe('/dev/lidar/trees/')
+  })
   it('preserves valid comparison family links during canonical navigation', () => {
     expect(resolveLidarRoute('/dev/lidar/compare/', '?family=neural&inspect=trees').canonical).toBe(
       '/dev/lidar/compare/?family=neural&inspect=trees',

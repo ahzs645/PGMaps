@@ -18,7 +18,7 @@ itc = ["peaks", "peakMean", "areaMean", "peakSD"]
 targets = ["sph", "merch", "ba", "gross", "net", "suppressed"]
 
 
-def detect(H, x0, y0, sigma=0.4):
+def detect(H, x0, y0, sigma=0.4, *, min_height=10):
     """Co-ordinates refer to pixel centres. Segment crowns on the buffered tile."""
     ok = np.isfinite(H)
     blur = lambda h: nd.gaussian_filter(h.astype(float), sigma)
@@ -32,7 +32,7 @@ def detect(H, x0, y0, sigma=0.4):
     # Highest raw metre pixel in each basin, ties broken by first raster index.
     ids = np.arange(1, n + 1)
     m = nd.maximum(np.where(ok, H, 0), labels, ids)
-    ids = ids[m > 10]
+    ids = ids[m > min_height]
     ix = (
         nd.minimum(
             np.where(np.r_[0, m][labels] == H, np.arange(H.size).reshape(H.shape), H.size),

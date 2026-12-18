@@ -34,6 +34,7 @@ export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   coverage: Grid3x3,
   data: Upload,
   inventory: ListTree,
+  forsite: Layers3,
   volume: Cylinder,
   compare: GitCompareArrows,
   canopy: TreeDeciduous,

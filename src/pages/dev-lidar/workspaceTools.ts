@@ -16,6 +16,7 @@ export type LidarToolId =
   | 'compare'
   | 'volume'
   | 'inventory'
+  | 'forsite'
   | 'data'
 export interface LidarTool {
   id: LidarToolId
@@ -47,6 +48,14 @@ export const LIDAR_TOOLS: LidarTool[] = [
     title: 'Tree inventory',
     description: 'Run a property inventory from a boundary and canopy heights or inspect individual crowns.',
     outputs: 'Hybrid inventory · stand polygons · tree and log tables',
+    modes: [],
+    defaultMode: null,
+  },
+  {
+    id: 'forsite',
+    title: 'Forsite examples',
+    description: 'Explore the LiDAR workshop with live BC examples and the full slide index.',
+    outputs: 'Tree search · inventory · terrain · planning',
     modes: [],
     defaultMode: null,
   },
@@ -165,6 +174,14 @@ export function resolveLidarRoute(pathname: string, search: string) {
     canonical += '?property=1'
     const stock = params.get('stock')
     if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
+  }
+  if (tool?.id === 'forsite') {
+    const lesson = params.get('example')
+    const site = params.get('site')
+    const q = new URLSearchParams()
+    if (lesson && /^[a-z]{1,24}$/.test(lesson)) q.set('example', lesson)
+    if (site && ['quesnel', 'thompson', 'omineca'].includes(site)) q.set('site', site)
+    if (q.toString()) canonical += '?' + q.toString()
   }
   // A shared map view survives normalising the rest of the address.
   const camera = params.get(CAMERA_PARAM)

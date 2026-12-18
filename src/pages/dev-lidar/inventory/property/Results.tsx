@@ -37,7 +37,7 @@ function Schedule({ rows, title }: { rows: Row[]; title: string }) {
     />
   )
 }
-function Readouts({ row }: { row: Row }) {
+export function Readouts({ row }: { row: Row }) {
   return (
     <ReadoutGrid
       minColumnWidth="8rem"
@@ -157,13 +157,15 @@ export function Results({
   id,
   pick,
   stockMap,
+  initialReport,
 }: {
   data: Inventory
   id: string
   pick: (id: string) => void
+  initialReport?: string
   stockMap: boolean
 }) {
-  const [report, setReport] = useState({ stockMap, view: stockMap ? 'mass' : 'summary' })
+  const [report, setReport] = useState({ stockMap, view: initialReport ?? (stockMap ? 'mass' : 'summary') })
   if (report.stockMap !== stockMap) setReport({ stockMap, view: stockMap ? 'mass' : 'summary' })
   const view = report.view
   const [cost, setCost] = useState(0)

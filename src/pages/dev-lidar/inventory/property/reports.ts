@@ -8,6 +8,22 @@ import type { Cell, Tree, Inventory } from './inventory'
 import { beyondMassFit, calculator, massModel, sumMass, type Mass } from './biomass'
 import type { profile } from './terrain'
 
+import { availableSearch, searches, type Candidate, type Search } from './recovery'
+export function reviewRow(p: Candidate, method: Search): Row {
+  const [lon, lat] = albersToLngLat(...p.xy)
+  return {
+    id: p.key,
+    cell: p.cell,
+    method: searches[method],
+    evidence: p.evidence,
+    'Height m': p.h,
+    'Support pixels': p.support,
+    'Detached pixels above': p.evidence === 'Shoulder' ? null : p.above,
+    status: 'Unverified · excluded from totals',
+    lon,
+    lat,
+  }
+}
 export type Row = Record<string, string | number | null>
 export function metrics(s: Summary | null) {
   const m = s?.values
@@ -248,7 +264,12 @@ export function geo(shape: Shape, properties: Record<string, string | number | b
 export function collection(features: FeatureCollection['features']): FeatureCollection {
   return { type: 'FeatureCollection', features }
 }
-export function archive(data: Inventory, route: ReturnType<typeof profile>, path: Shape[0][0]) {
+export function archive(
+  data: Inventory,
+  route: ReturnType<typeof profile>,
+  path: Shape[0][0],
+  method: Search = availableSearch(data.review),
+) {
   const files: Record<string, Uint8Array> = {}
   const table = (name: string, rows: Row[]) => {
     files[name + '.csv'] = strToU8(csv(rows))
@@ -332,7 +353,30 @@ export function archive(data: Inventory, route: ReturnType<typeof profile>, path
     table('profile', route.rows)
     json('route.geojson', { type: 'LineString', coordinates: path })
   }
+  const review = data.review[method]
+  if (review) {
+    const rows = review.map((p) => reviewRow(p, method))
+    table('review', rows)
+    json(
+      'review.geojson',
+      collection(
+        rows.map((r) => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [Number(r.lon), Number(r.lat)] },
+          properties: r,
+        })),
+      ),
+    )
+  }
   json('run.json', {
+    review: review
+      ? {
+          method: searches[method],
+          extra: review.length,
+          returns: data.s.echoes?.returns ?? null,
+          rule: 'One review set only. Excluded from all inventory and timber totals. No physical stem ID.',
+        }
+      : null,
     settings,
     sources: s.sources,
     estimated: s.estimated,

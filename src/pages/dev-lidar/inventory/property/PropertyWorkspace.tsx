@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useMemo, useState, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { calculator } from './biomass'
 import { Atom } from 'effect/reactivity'
 import { Button } from '@/components/ui/button'
@@ -26,11 +26,14 @@ import type { Source } from './sources'
 import { PropertyMap, Legend } from './PropertyMap'
 import { panels, themes } from './themes'
 import { terrain, pixel, profile, watershed } from './terrain'
-import { archive, treeRow, cellRow, standRows, type Row } from './reports'
+import { ReviewPanel } from './ReviewPanel'
+import { availableSearch, type Search } from './recovery'
+import type { Lesson } from './lessons'
+import { archive, reviewRow, treeRow, cellRow, standRows, type Row } from './reports'
 import { Results, RouteStats, fmt, StockReadout } from './Results'
 import { FilesHere, Parameters } from './Inputs'
 
-function tables(data: Inventory) {
+function tables(data: Inventory, method: Search) {
   const source = (id: string, label: string, rows: Row[]) =>
     defineTableSource<Row>({
       id,
@@ -52,18 +55,39 @@ function tables(data: Inventory) {
       'Candidate trees',
       data.cells.flatMap((c) => c.trees.map(treeRow)),
     ),
+    source(
+      'review',
+      'Review candidates',
+      (data.review[method] ?? []).map((p) => reviewRow(p, method)),
+    ),
   ].filter((s) => s.columns.length)
 }
 
-export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap; close: () => void }) {
+export default function PropertyWorkspace({
+  basemap,
+  close,
+  lesson,
+  site = examples[0],
+}: {
+  basemap: Basemap
+  close: () => void
+  lesson?: Lesson
+  site?: (typeof examples)[number]
+}) {
   const [runState, run] = useOwnedRun(inventoryRunAtom),
     [readState, read] = useOwnedRun(boundaryAtom)
   const { data, error } = shownRead(runState),
     boundary = shownRead(readState)
-  const [draft, setDraft] = useState<Shape>(() => exampleShape(examples[0]))
+  // Each workshop link opens one named public run. The same owned worker
+  // handles cancellation and file-based reruns in the property workspace.
+  const initialSettings = useMemo(() => ({ ...defaults, squares: lesson?.id === 'inventory' }), [lesson])
+  useEffect(() => {
+    if (lesson) run({ source: site.value, shape: exampleShape(site), settings: initialSettings, vri: false })
+  }, [lesson, run, site, initialSettings])
+  const [draft, setDraft] = useState<Shape>(() => exampleShape(site))
   const shape = boundary.data ?? draft
-  const [source, setSource] = useState<Source>('quesnel'),
-    [settings, setSettings] = useState(defaults)
+  const [source, setSource] = useState<Source>(site.value),
+    [settings, setSettings] = useState(initialSettings)
   const [surface, setSurface] = useState<File>(),
     [ground, setGround] = useState<File>()
   const [layer, setLayer] = useState<File>(),
@@ -73,15 +97,31 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
     [lookup, showLookup] = useState(false)
   const [params] = useSearchParams()
   const preset = params.get('stock')
-  const [mode, setMode] = useState(preset === 'carbon' ? 'carbonOverlay' : 'net'),
-    [group, setGroup] = useState(preset === 'biomass' ? 'stocks' : 'single'),
+  const [preference, prefer] = useState<Search>('fine')
+  const method = data ? availableSearch(data.review, preference) : preference
+  const [mode, setMode] = useState(lesson?.mode ?? (preset === 'carbon' ? 'carbonOverlay' : 'net')),
+    [group, setGroup] = useState(lesson?.group ?? (preset === 'biomass' ? 'stocks' : 'single')),
     [selected, pick] = useState('')
+  const [opened, setOpened] = useState(false)
+  if (data && lesson && !opened) {
+    setOpened(true)
+    if (lesson.id === 'bucking') pick(data.cells.flatMap((c) => c.trees).find((t) => t.cut?.logs.length)?.key ?? '')
+    if (lesson.id === 'hexagons') pick(data.cells.find((c) => c.ha > 0.039 && c.trees.length >= 4)?.id ?? '')
+  }
   const [locator, setLocator] = useState(false),
     [tilt, setTilt] = useState(false),
     [outlines, setOutlines] = useState(true)
   const [message, setMessage] = useState(''),
     [fit, setFit] = useState(0)
-  const [path, setPath] = useState<XY[]>([]),
+  const [path, setPath] = useState<XY[]>(() =>
+      lesson?.id === 'profile'
+        ? [
+            [site.x - 125, site.y - 70],
+            [site.x - 25, site.y + 20],
+            [site.x + 98, site.y + 88],
+          ]
+        : [],
+    ),
     [width, setWidth] = useState(6),
     [outlet, setOutlet] = useState(-1)
   const t = useMemo(() => (data ? terrain(data.s) : null), [data])
@@ -100,7 +140,7 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
   )
   const sketch = useMapSketch()
   const drawing = sketch.state.mode === 'drawing'
-  const choices = useMemo(() => (data ? tables(data) : []), [data])
+  const choices = useMemo(() => (data ? tables(data, method) : []), [data, method])
   const table = useMapTable({
     sources: choices,
     selectedRowId: selected,
@@ -161,8 +201,20 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
     read({ point: p })
   }
   const loading = runState.waiting || readState.waiting
-  const file = () => archive(data!, route!, path)
+  const file = () => archive(data!, route!, path, method)
   const maps = group === 'single' ? [mode] : panels[group].maps
+  const reviewing = maps.some((k) => themes[k].review)
+  const candidate = data?.review[method]?.find((p) => p.key === selected)
+  const detailId = candidate?.cell ?? selected
+  function reviewView(key: string) {
+    if (key === 'beforeAfter') {
+      setGroup(key)
+      setMode('review')
+    } else {
+      setGroup('single')
+      setMode(key)
+    }
+  }
   const stockMap = maps.some((k) =>
     [
       'dotCarbon',
@@ -183,22 +235,32 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
     (sample?.label ?? (source === 'satellite' ? 'Satellite estimate' : 'Local raster'))
   return (
     <LidarToolLayout
-      toolId="inventory"
-      label="Property inventory"
+      toolId={lesson ? 'forsite' : 'inventory'}
+      label={lesson?.title ?? 'Property inventory'}
       subtitle="BC research scenarios"
       mobilePeekSubtitle={title}
       reserveMobileSheet
       table={data ? table : undefined}
       sidebar={
         <>
-          <SidebarSection title="Property inventory" subtitle={title}>
+          <SidebarSection title={lesson?.title ?? 'Property inventory'} subtitle={title}>
             <div className="space-y-3">
+              {lesson && <p className="text-xs">{lesson.note}</p>}
               {data ? (
                 <>
                   <Button variant="outline" size="sm" onClick={clear}>
                     Change property or settings
                   </Button>
                   <div className="flex flex-wrap gap-1">
+                    {!data.s.estimated && (
+                      <Button
+                        size="sm"
+                        variant={reviewing ? 'default' : 'outline'}
+                        onClick={() => reviewView('review')}
+                      >
+                        Find more trees
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant={group === 'stocks' ? 'default' : 'outline'}
@@ -242,10 +304,25 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
                       ))}
                     </div>
                   )}
-                  {stockMap && <StockReadout data={data} id={selected} clear={() => pick('')} />}
+                  {reviewing && (
+                    <ReviewPanel
+                      data={data}
+                      method={method}
+                      change={(m) => {
+                        prefer(m)
+                        pick('')
+                      }}
+                      selected={selected}
+                      show={reviewView}
+                      clear={() => pick('')}
+                    />
+                  )}
+                  {stockMap && <StockReadout data={data} id={detailId} clear={() => pick('')} />}
                   <SelectField label="Comparison" value={group} onChange={(e) => setGroup(e.target.value)}>
                     {Object.entries(panels)
-                      .filter(([, p]) => t || p.maps.every((k) => !themes[k].terrain))
+                      .filter(([, p]) =>
+                        p.maps.every((k) => (t || !themes[k].terrain) && (!themes[k].review || !data.s.estimated)),
+                      )
                       .map(([k, p]) => (
                         <option key={k} value={k}>
                           {p.title}
@@ -255,7 +332,7 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
                   {group === 'single' && (
                     <SelectField label="Map attribute" value={mode} onChange={(e) => setMode(e.target.value)}>
                       {Object.entries(themes)
-                        .filter(([, v]) => t || !v.terrain)
+                        .filter(([, v]) => (t || !v.terrain) && (!v.review || !data.s.estimated))
                         .map(([k, v]) => (
                           <option key={k} value={k}>
                             {v.title}
@@ -490,8 +567,13 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
               {message && <InlineAlert tone="error">{message}</InlineAlert>}
             </div>
           </SidebarSection>
-          {data && <Results data={data} id={selected} pick={pick} stockMap={stockMap} />}
-          {data && route && path.length > 0 && (
+          {data && lesson?.id === 'profile' && route && path.length > 0 && (
+            <SidebarSection title="Alignment profile">
+              <RouteStats route={route} width={width} setWidth={setWidth} />
+            </SidebarSection>
+          )}
+          {data && <Results data={data} initialReport={lesson?.report} id={detailId} pick={pick} stockMap={stockMap} />}
+          {lesson?.id !== 'profile' && data && route && path.length > 0 && (
             <SidebarSection title="Alignment profile">
               <RouteStats route={route} width={width} setWidth={setWidth} />
             </SidebarSection>
@@ -525,7 +607,7 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
       }
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-1 border-b p-2">
+        <div className="flex flex-wrap items-center gap-1 border-b p-2 max-md:pt-14">
           {drawing ? (
             <>
               <Button size="sm" disabled={!sketch.canFinish} onClick={finish}>
@@ -541,8 +623,13 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
           ) : (
             <>
               <Button size="sm" variant="outline" onClick={close}>
-                Back to trees
+                {lesson ? 'All examples' : 'Back to trees'}
               </Button>
+              {!lesson && (
+                <Link to="/dev/lidar/forsite/" className="px-2 text-xs underline">
+                  Forsite examples
+                </Link>
+              )}
               <Button size="sm" variant="outline" disabled={group === 'exploded'} onClick={() => setFit((v) => v + 1)}>
                 Fit property
               </Button>
@@ -582,6 +669,7 @@ export default function PropertyWorkspace({ basemap, close }: { basemap: Basemap
             data,
             shape,
             mode,
+            method,
             group,
             selected,
             pick,

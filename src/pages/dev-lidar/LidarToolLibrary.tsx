@@ -12,6 +12,7 @@ const TOOL_COLORS: Record<LidarToolId, string> = {
   coverage: 'bg-slate-700',
   data: 'bg-slate-700',
   inventory: 'bg-emerald-700',
+  forsite: 'bg-teal-700',
   volume: 'bg-green-800',
   compare: 'bg-teal-700',
   canopy: 'bg-emerald-700',

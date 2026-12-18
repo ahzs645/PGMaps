@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Keep additional peak coordinates tied to LiDAR evidence. The hybrid count only limits their number. Keep review exports separate from stocks. Use `review-peaks.mjs` on Quesnel and `borfit.mjs` on the first covered drone plot. Reuse the analysis and the loaded image pair during camera motion.
+
 - Keep tree mass dots and hybrid stock cells in the property runner's existing analysis. Style the existing comparison sources so a change of metric or camera never re-reads the forest model. Only detected crowns have point coordinates.
 
 - Keep the local LiDAR inventory on the shared comparison map. Check movement with `scripts/map-loading/setups/hybrid-inventory.mjs` inside the survey bounds. A drag at the initial fit can take the entire example off screen.

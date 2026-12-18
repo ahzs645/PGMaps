@@ -27,6 +27,7 @@ import {
   type Weighted,
 } from './model'
 import { cellStock, donorStock, peakMass, type Mass } from './biomass'
+import { recover } from './recovery'
 import { cluster } from './stands'
 
 export const defaults = {
@@ -241,7 +242,7 @@ export function runInventory(s: Surface, shape: Shape, model: Forest, settings: 
   const stands = groups.map((g) => ({ id: g.id, shape: g.shape, summary: roll(g.cells)! }))
   const property = roll(cells)
   const reconstructed = reconstruct(cells, settings)
-  return { s, shape, cells, stands, property, reconstructed, settings }
+  return { s, shape, cells, stands, property, reconstructed, settings, review: recover(s, cells, tops.keys()) }
 }
 export type Inventory = ReturnType<typeof runInventory>
 // A separate hypothetical cut from class means and stand composition. Never add this to mapped logs.

@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, it, expect } from 'vitest'
-import { examples, exampleShape, unpack, area, rectangle, frame, type Surface } from './grid'
+import { examples, exampleShape, unpack, area, inside, rectangle, frame, type Surface } from './grid'
 import { runInventory, defaults } from './inventory'
 import type { Forest } from './model'
 import { terrain, profile, watershed } from './terrain'
 import { archive, stockTotals, treeRow, cellRow, standRows } from './reports'
 import { cellStock, treeMass, peakMass, donorStock } from './biomass'
-import { themes } from './themes'
+import { headroom, recover, availableSearch } from './recovery'
+import { panels, themes } from './themes'
+import { lessons } from './lessons'
 import { unzipSync, strFromU8 } from 'fflate'
 
 function read(name: string) {
@@ -20,12 +22,42 @@ describe('BC property workflow', () => {
   for (const site of examples)
     it(
       site.label,
-      () => {
+      async () => {
         const s = unpack(read(site.value)),
           shape = exampleShape(site)
+        s.echoes = read(site.value + '-returns')
         const data = runInventory(s, shape, model, defaults)
         const { cells, stands, property } = data
         const trees = cells.flatMap((c) => c.trees)
+        const extra = data.review.fine!
+        expect(extra.length).toBe({ quesnel: 1025, thompson: 924, omineca: 934 }[site.value])
+        expect(new Set(extra.map((d) => d.key)).size).toBe(extra.length)
+        for (const c of cells) {
+          const assigned = extra.filter((p) => p.cell === c.id)
+          expect(assigned.length).toBeLessThanOrEqual(Math.floor(headroom(c)))
+          expect(
+            assigned.every(
+              (p) => p.support >= 5 && p.above === 0 && p.h > 10 && c.shape.some((piece) => inside(piece, ...p.xy)),
+            ),
+          ).toBe(true)
+        }
+        const points = trees.map((t) => t.xy)
+        for (const d of extra) {
+          expect(points.some(([x, y]) => (x - d.xy[0]) ** 2 + (y - d.xy[1]) ** 2 < 4)).toBe(false)
+          points.push(d.xy)
+        }
+        if (site.value === 'quesnel') {
+          const result = unzipSync(
+            new Uint8Array(await archive(data, profile(s, null, [], 6), [], 'lower').arrayBuffer()),
+          )
+          const list = JSON.parse(strFromU8(result['review.geojson']))
+          expect(list.features).toHaveLength(382)
+          expect(list.features[0].properties.evidence).toBe('Lower layer')
+          expect(JSON.parse(strFromU8(result['treetops.geojson'])).features).toHaveLength(1821)
+          const zero = recover({ ...s, estimated: true }, cells, [])
+          expect(zero).toEqual({})
+          expect(availableSearch({ shoulders: [] })).toBe('shoulders')
+        }
         const logs = trees.flatMap((t) => t.cut?.logs ?? [])
         const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
         // Independent Python replay with the same centimetre grids (scipy and scikit-image).
@@ -185,4 +217,18 @@ it('keeps both stocks with no VRI, changes only carbon with the fraction and lea
   const open = stockTotals(runInventory(s, shape, model, defaults).cells)
   expect(open.hybrid).toBeNull()
   expect(open.mapped).toBeNull()
+})
+it('routes every workshop example to an available view and indexes the complete PDF', () => {
+  const ids = lessons.map((l) => l.id)
+  expect(new Set(ids).size).toBe(21)
+  for (const { group, mode } of lessons) {
+    for (const k of group ? panels[group].maps : [mode ?? 'net']) expect(themes[k]).toBeDefined()
+  }
+  const slides = readFileSync('src/pages/dev-lidar/inventory/property/slides.tsv', 'utf8')
+    .trim()
+    .split('\n')
+    .map((s) => s.split('\t'))
+  expect(slides.map((s) => Number(s[0]))).toEqual(Array.from({ length: 66 }, (_, i) => i + 1))
+  expect(slides.reduce((n, s) => n + s.length - 3, 0)).toBe(220)
+  expect(slides.every((s) => s[2] === 'context' || ids.includes(s[2]))).toBe(true)
 })

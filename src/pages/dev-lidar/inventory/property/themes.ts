@@ -32,6 +32,7 @@ function ramp(v: number | null, b: number[], colours: string[]) {
 type Legend = [string, string][]
 interface Theme {
   title: string
+  review?: boolean
   legend: Legend
   cell?: (c: Cell) => string
   tree?: (t: Tree) => string
@@ -95,8 +96,26 @@ const hybridCarbon = field(
 )
 const dotMass = dots('Tree biomass · kg', 'biomass', [50, 100, 200, 350, 500], massGreen)
 const dotCarbon = dots('Tree carbon · kg C', 'carbon', [25, 50, 100, 175, 250], massBlue)
+const initial = ['Original crown', '#09486a'] as [string, string]
+const newPeaks: Legend = [
+  ['Review peak', '#e54e00'],
+  ['Lower layer', '#a01484'],
+]
+const reviewTheme: Theme = {
+  title: 'Original and review dots',
+  review: true,
+  tree: () => initial[1],
+  radius: () => 3.9,
+  legend: [initial, ...newPeaks],
+}
+export const reviewColour = (lower: boolean) => newPeaks[lower ? 1 : 0][1]
 export const themes: Record<string, Theme> = {
   net: field('Net volume · m³/ha', (c) => c.summary?.values.net ?? null, volume),
+  original: { title: 'Original crowns', tree: () => initial[1], radius: () => 3.9, legend: [initial] },
+  review: reviewTheme,
+  extra: { title: 'Review dots only', review: true, legend: newPeaks },
+  photos: { ...reviewTheme, title: 'Review dots on imagery' },
+  reviewHeight: { ...reviewTheme, title: 'Review dots on canopy', raster: 'chm' },
   dotMass,
   dotCarbon,
   hybridMass,
@@ -195,6 +214,11 @@ export const themes: Record<string, Theme> = {
 }
 export const panels: Record<string, { title: string; maps: string[] }> = {
   single: { title: 'Single map', maps: [] },
+  standMetrics: { title: 'Stand height and density', maps: ['top', 'sph'] },
+  beforeAfter: { title: 'Original and second pass', maps: ['original', 'review'] },
+  speciesShares: { title: 'Species shares', maps: ['aspen', 'black', 'white', 'pine'] },
+  traces: { title: 'Contour, flow and slope', maps: ['dem', 'flow', 'slope', 'imagery'] },
+  crownLayers: { title: 'Canopy and crown layers', maps: ['imagery', 'chm', 'crowns', 'species'] },
   stocks: { title: 'Biomass and carbon', maps: ['dotMass', 'hybridMass', 'dotCarbon', 'hybridCarbon'] },
   compareCarbon: { title: 'Carbon · trees and hybrid', maps: ['dotCarbon', 'hybridCarbon'] },
   vriStock: { title: 'Hybrid and VRI', maps: ['hybridMass', 'biomass', 'hybridCarbon', 'carbon'] },

@@ -48,6 +48,7 @@ const spaRoutes = [
     'compare',
     'volume',
     'inventory',
+    'forsite',
     'data',
     'change',
     'restoration',

@@ -27,6 +27,9 @@ import forestUrl from './inputs/forest.gz?url'
 import quesnel from './inputs/quesnel.gz?url'
 import thompson from './inputs/thompson.gz?url'
 import omineca from './inputs/omineca.gz?url'
+import qCloud from './inputs/quesnel-returns.gz?url'
+import tCloud from './inputs/thompson-returns.gz?url'
+import oCloud from './inputs/omineca-returns.gz?url'
 
 export type Source = Example['value'] | 'local' | 'paired' | 'satellite'
 export interface Request {
@@ -39,6 +42,7 @@ export interface Request {
   vri: boolean
 }
 export type Reply = { inventory: Inventory } | { error: string }
+const clouds = { quesnel: qCloud, thompson: tCloud, omineca: oCloud }
 const urls = { quesnel, thompson, omineca }
 async function asset(url: string) {
   const response = await fetch(url)
@@ -136,7 +140,12 @@ export async function readSurface(input: Request): Promise<Surface> {
   const { source, surface, terrain, shape } = input
   const f = frame(shape)
   if (source !== 'local' && source !== 'paired' && source !== 'satellite') {
-    const s = unpack(await asset(urls[source]))
+    const [input, echoes] = await Promise.all([asset(urls[source]), asset(clouds[source]).catch(() => undefined)])
+    const s = unpack(input)
+    if (echoes) {
+      s.echoes = echoes
+      s.sources.push(echoes.url)
+    }
     if (clip.difference(shape, extent(s)).length)
       throw Error('Outside this 360 m sample. Choose local files or the satellite estimate.')
     return s

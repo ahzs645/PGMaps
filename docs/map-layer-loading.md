@@ -197,6 +197,10 @@ Rules for a run:
 
 ### Local LiDAR inventory
 
+The additional crown search reuses the property runner’s GeoJSON points. In software Chromium at zoom 19 on Quesnel, the original stock dots were present for 214/214 frames. With `scripts/map-loading/setups/review-peaks.mjs` on `/dev/lidar/inventory/?property=1`, `comparison-output-tops` was present for 208/208 frames (25 zoom in, 35 zoom out, 148 drag). Neither run requested a .gz input during movement. The optional half-metre signal file is fetched on Run and an example link initiates that run.
+
+On `/dev/lidar/forsite/?example=drone&site=quesnel` use `scripts/map-loading/setups/borfit.mjs` and `--layer comparison-image --host .webp --zoom 21 --journey zoom-in,zoom-out,drag`. The new visible-light layer was present for 190/190 frames (22, 30, 138) with no WebP requests during movement. The paired map followed the same centre. Dragging exposed a real image edge in the screenshots. Start within the 24 m display window.
+
 Set `PGMAPS_HYBRID_INVENTORY` to the absolute path of the Quesnel
 `PGMaps.inventory.json` example. Use the frozen server above and measure
 `/dev/lidar/inventory/` with `--setup scripts/map-loading/setups/hybrid-inventory.mjs`,
@@ -747,6 +751,8 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- The BC drone crops have limited coverage. Two display windows have no useful image and other windows can have gaps. Only the basemap shows through missing imagery. The continuity check uses a covered plot. It establishes neither co-registration accuracy nor the identity of an individual stem.
 
 - Trace route replay uses saved demonstration paths. The gesture check tracks layer presence, while the browser test exercises playback, selecting a stop and switching routes. Neither test establishes the accuracy of a real trip.
 

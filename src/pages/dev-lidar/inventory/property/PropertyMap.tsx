@@ -8,7 +8,8 @@ import { ComparisonMap, sameCamera, type ComparisonCamera } from '../../comparis
 import { bounds, lonLat, type Surface, type Shape, type XY } from './grid'
 import type { Inventory } from './inventory'
 import { collection, geo } from './reports'
-import { panels, themes, pixelsFor } from './themes'
+import type { Search } from './recovery'
+import { panels, themes, pixelsFor, reviewColour } from './themes'
 import type { Terrain } from './terrain'
 
 function image(s: Surface, t: Terrain, mode: string, basin?: Uint8Array) {
@@ -30,6 +31,7 @@ function image(s: Surface, t: Terrain, mode: string, basin?: Uint8Array) {
   }
 }
 interface Props {
+  method: Search
   basemap: Basemap
   shape: Shape
   data: Inventory | null
@@ -52,6 +54,7 @@ function Pane({
   basemap,
   data,
   mode,
+  method,
   group,
   terrain,
   selected,
@@ -104,6 +107,18 @@ function Pane({
               properties: { id: tree.key, colour: selected === tree.key ? '#f43f5e' : '#27372d' },
             })
         }
+    if (theme.review)
+      for (const p of data.review[method] ?? [])
+        list.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: albersToLngLat(...p.xy) },
+          properties: {
+            id: p.key,
+            selected: selected === p.key,
+            colour: reviewColour(p.evidence === 'Lower layer'),
+            massRadius: 5.8,
+          },
+        })
     if (theme.cell)
       for (const c of data.cells)
         list.push(
@@ -117,7 +132,7 @@ function Pane({
     else if (mode === 'stands')
       for (const g of data.stands) list.push(geo(g.shape, { id: g.id, colour: '#0d9488', selected: selected === g.id }))
     return collection(list)
-  }, [data, mode, selected, theme])
+  }, [data, method, mode, selected, theme])
   const references = useMemo(() => {
     const list: Feature[] = [geo(shape, { id: 'Property', colour: '#ed4264' })]
     if (data && mode === 'vri')
@@ -141,7 +156,7 @@ function Pane({
         bounds={frame}
         focusKey={String(fit)}
         view={tilt ? '3d' : 'top'}
-        basemap={data && mode === 'imagery' ? 'satellite' : basemap}
+        basemap={data && (mode === 'imagery' || mode === 'photos') ? 'satellite' : basemap}
         camera={camera}
         onCamera={group === 'single' ? undefined : move}
         features={features}
@@ -204,10 +219,17 @@ export function PropertyMap(props: Props) {
 export function Legend({ mode }: { mode: string }) {
   return (
     <div className="flex flex-wrap gap-2 text-xs">
-      {[...themes[mode].legend, ['Unknown', '#94a3b8']].map(([title, c]) => (
+      {(themes[mode].review || mode === 'original'
+        ? themes[mode].legend
+        : [...themes[mode].legend, ['Unknown', '#94a3b8']]
+      ).map(([title, c]) => (
         <span className="flex items-center gap-1" key={title}>
           <span
-            className={themes[mode].radius && !themes[mode].cell ? 'size-3 rounded-full' : 'size-3 rounded-sm'}
+            className={
+              (themes[mode].radius || themes[mode].review) && !themes[mode].cell
+                ? 'size-3 rounded-full'
+                : 'size-3 rounded-sm'
+            }
             style={{ backgroundColor: c }}
           />
           {title}

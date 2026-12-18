@@ -13,6 +13,8 @@ Open [Tree inventory](/dev/lidar/inventory/?property=1). Choose one of the three
 
 ## Tree dots and hybrid biomass
 
+See [Searching for additional crowns](lidar-crown-search.md) for the **Find more trees** review layer and [Forsite examples](/dev/lidar/forsite/) for the slide index and live property views. The three example runs also request a compact set of peaks extracted from LidarBC returns. A failed peak download leaves the canopy shoulder search available.
+
 Open the [four maps](https://pgmaps.ahmadjalil.com/dev/lidar/inventory/?property=1&stock=biomass) or the [carbon overlay](https://pgmaps.ahmadjalil.com/dev/lidar/inventory/?property=1&stock=carbon), then **Run inventory**. In an existing run choose **Biomass and carbon**. The left column shows individual crown candidates in kg and the right shows hybrid cell estimates in tonnes per modelled hectare. The green row is aboveground dry biomass and the blue row is elemental carbon. **Tree dots**, **Hybrid** and **Overlay** open single maps. Choose a biomass or carbon layer in **Map attribute**. Choose **Hybrid and VRI** in **Comparison** to compare the two cell surfaces with the same breaks. Click a dot to see the tree and its cell, or a cell for the stock report. **Clear selection** returns to the property.
 
 The following are alternative stocks. Adding them would count the same trees more than once.
@@ -63,7 +65,7 @@ These are PGMaps analogues of the 2019 [Forsite workshop](https://www.cif-ifc.or
 | 15–18 | Winter cover, age, closure, height, leading species and hectares by screen class | Editable sensitivity screen, default age 80 years, height 15 m and closure 40%. The alternate screen uses P95 and cover above 3 m. Neither is the unpublished cc_50 function or a wildlife determination. |
 | 20–25 | Squares or hexagons, estimation methods, crown outlines, height and DBH chart | Individual locations are raster peaks. Local species are stand proxies. No physical stem IDs, intensity or stereo training library, pathology, subcanopy species classifier or species-coded LAS. |
 | 26–32 | Select a crown for taper and cuts. Log products and value compares two distinct schedules | KBEC taper and illustrative optimized cuts. Test operating cost in the sidebar. No defect model, cruise sign-off, appraisal or mill reconciliation. |
-| 34–41 | Inventory, timber and crown comparisons, attributes, 2 m classes and species cohorts | Fitted plot donor scenario. No mapped coordinates for expected missing trees. |
+| 34–41 | Inventory, timber and crown comparisons, attributes, 2 m classes and species cohorts | Fitted plot donor scenario. New review dots must have separate peak evidence. Expected missing trees have no confirmed coordinates. |
 | 43–50 | Species shares, top height, density and stand boundaries | Purple VRI and cyan proposed polygons. SX remains separate from SB and SW. Stands can cross roads, water and administrative lines. |
 | 52–59 | Draw profile, 20 m intervals, grade, terrain length and nominal corridor footprint | Width × horizontal length before overlaps. No productive-area deduction, automatic route optimization or safety certification. Road design, field checks and visibility studies are separate tasks. |
 | 60–66 | GIS and CSV handoff | Deployment decisions, ROI and strategic planning require operating records. |
