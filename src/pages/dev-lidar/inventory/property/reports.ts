@@ -209,7 +209,7 @@ export function overview(cs: Cell[]) {
     carbon: stock.vriC ?? 0,
   }
 }
-export function standRows(data: Inventory) {
+export function standRows(data: Inventory): Row[] {
   return data.stands.map((g) => {
     const o = overview(data.cells.filter((c) => c.stand === g.id))
     return {
