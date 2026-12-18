@@ -33,6 +33,9 @@
 </div>
 <hr>
 <section id="results"><div class="overline">Experiments &nbsp; / &nbsp; Held-out sites</div><h2>Species identification</h2>
+<div id="nestedBox" hidden><h3>How well do settings transfer to a new site?</h3>
+<p class="small">For each new site, we chose the sampling radius and image features on the other sites alone. The prior always predicts the most common training species. RGB uses visible light. MS can also use red edge, near infrared and thermal signals. Select a field marker above to inspect its predictions. The fixed settings below are separate experiments.</p>
+<div id="nested"></div></div>
 <div class="results">
 <div id="droneBox"><h3>Drone imagery at GPS positions</h3><label for="sample">Sampling radius</label> <select id="sample"><option>0.5</option><option>1</option><option selected>2</option></select> m
 <p class="small">Each site is held out in turn. MS adds red edge, near infrared and vegetation indices to RGB. Thermal adds longwave infrared. Rank uses image percentiles. Ratio uses band shares and relative contrast. Treat the highest score across settings as exploratory.</p><div id="drone"></div></div>
@@ -95,6 +98,11 @@ function draw(){
  line(t.id+' · '+t.species);line('Height '+t.h.toFixed(1)+' m · DBH '+(t.d===null?'unrecorded':t.d.toFixed(1)+' cm'))
  if(c){line('Candidate #'+c.id+' · '+c.h.toFixed(1)+' m high');line(match.distance.toFixed(2)+' m apart · unverified')}
  else line(!st?'No overlapping crown plot':t.h<5?'Below the 5 m test threshold':'No assignment at these settings')
+ if(t.predictions.length){
+  line('Species at the field GPS point')
+  for(const pred of t.predictions)line(pred.family+' · '+pred.radius+' m · '+pred.predicted+(pred.predicted===t.species?' ✓':''))
+  if(!t.predictions[0].seen)line('Field species absent from training')
+ }
 }
 canvas.onclick=ev=>{
  const rect=canvas.getBoundingClientRect()
@@ -115,5 +123,6 @@ for(const k of ['pick','position','radius','showTrees','showCrowns','lines'])$(k
 $('sample').onchange=()=>table('drone',data.drone?.filter(d=>d.radius===+$('sample').value))
 $('split').onchange=()=>table('sat',data[$('split').value])
 $('site').onchange=choose;$('layer').onchange=load
+if(data.nested){$('nestedBox').hidden=false;table('nested',data.nested)}
 $('sample').onchange();$('split').onchange();choose()
 </script></html>

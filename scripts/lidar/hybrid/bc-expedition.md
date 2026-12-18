@@ -40,6 +40,14 @@ The supplied research package can provide the public folder directly. Open BC-id
 - Train 240 extremely randomized trees, minimum leaf size two, on other sites only. Compare to the training-mode prior. Every held-out class remains in the denominator even when it never appears in training. Report the number seen during training, exact accuracy and macro F1 in drone_scores.csv. Genus has a separate score.
 - At 1 m radius, move only the held-out sample centre 2 m in each cardinal direction. position_stress.csv records this sensitivity. The shifts are hypothetical and do not correct the source imagery. Four sites are too few for a confident estimate of regional transfer.
 
+### Choosing settings for a new site
+
+For an estimate of transfer, use nested_scores.csv first. The normalization script runs nested validation with at least three sites. Each outer fold holds back one entire site. Among the remaining sites, take turns holding one out and count correct inner predictions at every radius. Select the highest count separately for visible light (raw, ranked or ratios) and multispectral (raw or ranked with and without thermal, or optical ratios). Break ties by smaller radius then alphabetically by model name. Use the selected settings on the unseen outer site. Each prediction uses all the other sites for training. Image ranks use only unlabelled pixel values within each field crop.
+
+On the four sites, this gave 15/74 for RGB and 18/74 for multispectral, a gain of 4.05 percentage points. Always choosing the most frequent training species gave 17/74. The multispectral change by site was 0, +4, +1 and −2 correct predictions respectively. With only four sites, there is little evidence of consistent improvement. The candidate methods were developed while exploring these data. A completely new survey is still needed.
+
+Inspect nested_predictions.csv for selected radii, settings, inner scores and per-tree predictions. Selecting a field marker in the viewer shows the two held-out predictions when available. These are sampled at the handheld GPS point and do not rely on a proposed crown ID. The fixed-setting predictions appear in normalized_predictions.csv.
+
 ### Relative brightness and temperature
 
 The optional normalization run holds the field records, split and classifier fixed. It checks the unmodified RGB and multispectral (MS) baselines before writing normalization.csv. Rank features express quartiles as percentiles of valid pixels in the same field image. Ties use the midpoint of the value's population. This uses the target site's unlabelled image. Ratio features divide each optical band median by the sum of the medians, and measure each band's relative contrast as (Q75 − Q25) / (Q75 + Q25), with a denominator floor of one digital count. The MS ratio variant also includes NDVI and NDRE.

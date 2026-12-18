@@ -10,7 +10,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import rasterio
-from compare_bc import classify
+from sklearn.metrics import f1_score
+
+from compare_bc import classify, subsets
 
 BANDS = ("blue", "green", "red", "edge", "nir", "thermal")
 STATS = ("q25", "median", "q75")
@@ -50,15 +52,82 @@ def transform(d, folder):
     models = {
         "RGB": names[:9],
         "MS": names[:15] + ["ndvi", "ndre"],
+        "MS_thermal": names[:15] + ["ndvi", "ndre"] + names[15:],
         "rank_RGB": rank[:9],
         "rank_MS": rank[:15],
         "rank_MS_thermal": rank,
-        "ratio_RGB": ["spread_" + k for k in BANDS[:3]] + ["share3_" + k for k in BANDS[:3]],
+        "ratio_RGB": ["spread_" + k for k in BANDS[:3]]
+        + ["share3_" + k for k in BANDS[:3]],
         "ratio_MS": ["spread_" + k for k in BANDS[:5]]
         + ["share5_" + k for k in BANDS[:5]]
         + ["ndvi", "ndre"],
     }
     return d, models
+
+
+def select_settings(train, models):
+    """Choose a radius and feature set by inner leave-one-site-out accuracy."""
+    trials = []
+    for radius, d in train.groupby("radius"):
+        scores, _ = classify(d, models, "RGB", 2)
+        trials.append(scores[scores.fold == "All"].assign(radius=radius))
+    scores = pd.concat(trials).sort_values(
+        ["correct", "radius", "model"], ascending=[False, True, True]
+    )
+    return {
+        family: scores[scores.model.isin(options)].iloc[0]
+        for family, options in {
+            "RGB": ["RGB", "rank_RGB", "ratio_RGB"],
+            "MS": ["MS", "MS_thermal", "rank_MS", "rank_MS_thermal", "ratio_MS"],
+        }.items()
+    }
+
+
+def nested_validation(a, models, predictions):
+    """Reuse predictions fitted on the outer training sites only."""
+    if a.fold.nunique() < 3:
+        raise ValueError("Nested validation needs at least three sites")
+    records = []
+    for i, j in subsets(a):
+        site = a.iloc[j].fold.iloc[0]
+        selected = select_settings(a.iloc[i], models)
+        for family, choice in selected.items():
+            p = predictions[
+                (predictions.fold == site) & (predictions.radius == choice.radius)
+            ]
+            if set(p.stem) != set(a.iloc[j].stem) or p.stem.duplicated().any():
+                raise ValueError("Mismatched outer predictions")
+            records.append(
+                p[["fold", "stem", "species", "seen", "radius"]].assign(
+                    family=family,
+                    setting=choice.model,
+                    inner_correct=int(choice.correct),
+                    inner_n=int(choice.n),
+                    predicted=p[choice.model],
+                )
+            )
+    p = pd.concat(records, ignore_index=True)
+    scores = []
+    for fold, d in [("All", p), *p.groupby("fold")]:
+        for name, q in d.groupby("family", sort=False):
+            matched = q.species == q.predicted
+            scores.append(
+                {
+                    "fold": fold,
+                    "model": name,
+                    "n": len(q),
+                    "correct": matched.sum(),
+                    "accuracy": matched.mean(),
+                    "macro_f1": f1_score(
+                        q.species,
+                        q.predicted,
+                        labels=sorted(q.species.unique()),
+                        average="macro",
+                        zero_division=0,
+                    ),
+                }
+            )
+    return pd.DataFrame(scores), p
 
 
 def run(root, results):
@@ -71,22 +140,38 @@ def run(root, results):
     a["plot"] = a["group"] = a["fold"] = a.site
     a, models = transform(a, root)
     scores = []
+    predictions = []
     for radius, d in a.groupby("radius"):
-        s, _ = classify(d, models, "RGB", 2)
+        s, p = classify(d, models, "RGB", 2)
+        predictions.append(p.assign(radius=radius, stem=d.stem.to_numpy()))
         scores.append(s.assign(radius=radius))
     s = pd.concat(scores)
     ref = pd.read_csv(results / "drone_scores.csv")
-    ref = ref[(ref.target == "species") & ref.model.isin(["RGB", "MS"])]
+    ref = ref[ref.target == "species"]
     keys = ["fold", "model", "radius"]
-    check = s[s.model.isin(["RGB", "MS"])].merge(ref, on=keys, validate="one_to_one")
+    check = s.merge(ref, on=keys, validate="one_to_one")
     if (
         len(check) != len(ref)
         or not check.n_x.equals(check.n_y)
         or not check.correct_x.equals(check.correct_y)
     ):
-        raise ValueError("The reference experiment has changed. Regenerate the scores first.")
+        raise ValueError(
+            "The reference experiment has changed. Regenerate the scores first."
+        )
     s.to_csv(results / "normalization.csv", index=False)
-    print(s.query("fold=='All'").pivot(index="model", columns="radius", values="correct"))
+    print(
+        s.query("fold=='All'").pivot(index="model", columns="radius", values="correct")
+    )
+    predictions = pd.concat(predictions, ignore_index=True)
+    predictions.to_csv(results / "normalized_predictions.csv", index=False)
+    if a.fold.nunique() >= 3:
+        summary, chosen = nested_validation(a, models, predictions)
+        summary.to_csv(results / "nested_scores.csv", index=False)
+        chosen.to_csv(results / "nested_predictions.csv", index=False)
+        print(summary.to_string(index=False))
+    else:
+        for name in ("nested_scores.csv", "nested_predictions.csv"):
+            (results / name).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

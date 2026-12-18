@@ -27,7 +27,9 @@ def renders(file, field):
             aff = src.transform
             units = src.crs
             width = src.width
-            d = src.read(out_shape=(7, 960, 960), resampling=Resampling.nearest).astype("float32")
+            d = src.read(out_shape=(7, 960, 960), resampling=Resampling.nearest).astype(
+                "float32"
+            )
             valid = d[6] == 65535
             if not valid.any():
                 raise ValueError("No valid pixels in field window")
@@ -38,7 +40,10 @@ def renders(file, field):
                 vis = np.clip((a - lo) / np.maximum(1, hi - lo), 0, 1) ** 0.72
                 vis[~valid] = 0.12
                 out[name] = encode((vis * 255).astype("uint8"))
-            for name, arr in [("NDVI", (d[4] - d[2]) / np.maximum(1, d[4] + d[2])), ("LWIR", d[5])]:
+            for name, arr in [
+                ("NDVI", (d[4] - d[2]) / np.maximum(1, d[4] + d[2])),
+                ("LWIR", d[5]),
+            ]:
                 if name == "LWIR":
                     lo, hi = np.percentile(arr[valid], [2, 98])
                     lut = [
@@ -58,7 +63,8 @@ def renders(file, field):
                         [0, 81, 63],
                     ]
                 channels = [
-                    np.interp(arr, np.linspace(lo, hi, len(lut)), channel) for channel in zip(*lut)
+                    np.interp(arr, np.linspace(lo, hi, len(lut)), channel)
+                    for channel in zip(*lut)
                 ]
                 vis = np.stack(channels, axis=2)
                 vis[~valid] = 28
@@ -75,7 +81,10 @@ def renders(file, field):
 
     def pos(epsg, x, y):
         xx, yy = Transformer.from_crs(epsg, units, always_xy=True).transform(x, y)
-        return [round((xx - aff.c) / aff.a / width, 6), round((yy - aff.f) / aff.e / width, 6)]
+        return [
+            round((xx - aff.c) / aff.a / width, 6),
+            round((yy - aff.f) / aff.e / width, 6),
+        ]
 
     return out, round(width * aff.a, 2), pos
 
@@ -85,44 +94,61 @@ def build(root, results, output):
     field = pd.read_csv(results / "field.csv")
     links = pd.read_csv(results / "tentative.csv")
     stats = pd.read_csv(results / "association.csv")
+    predictions = {}
+    path = results / "nested_predictions.csv"
+    if path.exists() and (results / "nested_scores.csv").exists():
+        actual = field.set_index("stem")["species"].to_dict()
+        for row in pd.read_csv(path).itertuples():
+            if actual.get(row.stem) != row.species:
+                raise ValueError("Nested predictions do not match the field survey")
+            predictions.setdefault(row.stem, []).append(
+                {
+                    "family": row.family,
+                    "radius": row.radius,
+                    "predicted": row.predicted,
+                    "seen": row.seen,
+                }
+            )
     sites = []
     for site, g in field.groupby("site"):
         layers, metres, point = renders(root / "chips" / f"{site}_field.tif", g)
         trees = [
-            dict(
-                id=t.stem,
-                species=t.species,
-                h=t.height,
-                d=None if pd.isna(t.dbh) else t.dbh,
-                xy=point(4326, t.lon, t.lat),
-            )
+            {
+                "id": t.stem,
+                "species": t.species,
+                "predictions": predictions.get(t.stem, []),
+                "h": t.height,
+                "d": None if pd.isna(t.dbh) else t.dbh,
+                "xy": point(4326, t.lon, t.lat),
+            }
             for t in g.itertuples()
         ]
         a = crowns[crowns["plot"] == site + "_00"]
         detected = [
-            dict(
-                id=int(t.crown),
-                h=round(t.lidar_h, 2),
-                xy=point(int(t.epsg), t.x, t.y),
-                apex=point(int(t.epsg), t.apex_x, t.apex_y),
-            )
+            {
+                "id": int(t.crown),
+                "h": round(t.lidar_h, 2),
+                "xy": point(int(t.epsg), t.x, t.y),
+                "apex": point(int(t.epsg), t.apex_x, t.apex_y),
+            }
             for t in a.itertuples()
         ]
         sites.append(
-            dict(
-                key=site,
-                date=g.date.iloc[0],
-                metres=metres,
-                layers=layers,
-                trees=trees,
-                crowns=detected,
-                links=links[links.site == site].round(4).to_dict("records"),
-                stats=stats[stats.site == site].round(2).to_dict("records"),
-            )
+            {
+                "key": site,
+                "date": g.date.iloc[0],
+                "metres": metres,
+                "layers": layers,
+                "trees": trees,
+                "crowns": detected,
+                "links": links[links.site == site].round(4).to_dict("records"),
+                "stats": stats[stats.site == site].round(2).to_dict("records"),
+            }
         )
     data = {"sites": sites}
     for label, path in [
         ("drone", "drone_scores"),
+        ("nested", "nested_scores"),
         ("sat", "candidate_scores"),
         ("strict", "scene_holdout/candidate_scores"),
     ]:
@@ -130,20 +156,32 @@ def build(root, results, output):
         if file.exists():
             t = pd.read_csv(file)
             t = t[t.fold == "All"]
+            if label == "nested":
+                drone = data.get("drone", [])
+                if {v["n"] for v in drone} != set(t.n):
+                    raise ValueError("Regenerate the nested results for this sample")
+                prior = next(v for v in drone if v["model"] == "prior")
+                t = pd.concat([pd.DataFrame([prior]), t], ignore_index=True)
             if label == "drone":
                 t = t[t.target == "species"]
                 extra = results / "normalization.csv"
                 if extra.exists():
                     a = pd.read_csv(extra)
-                    a = a[(a.fold == "All") & a.model.str.startswith(("ratio_", "rank_"))]
+                    a = a[
+                        (a.fold == "All") & a.model.str.startswith(("ratio_", "rank_"))
+                    ]
                     if set(zip(a.radius, a.n)) != set(zip(t.radius, t.n)):
-                        raise ValueError("Regenerate the normalization scores for this sample")
+                        raise ValueError(
+                            "Regenerate the normalization scores for this sample"
+                        )
                     t = pd.concat([t, a], ignore_index=True)
             data[label] = t[
                 ["n", "correct", "model", "accuracy", "macro_f1"]
                 + (["radius"] if label == "drone" else [])
             ].to_dict("records")
-    payload = json.dumps(data, allow_nan=False, separators=(",", ":")).replace("<", r"\u003c")
+    payload = json.dumps(data, allow_nan=False, separators=(",", ":")).replace(
+        "<", r"\u003c"
+    )
     html = Path(__file__).with_name("review_bc.html").read_text(encoding="utf8")
     output.write_text(html.replace("__REVIEW_DATA__", payload), encoding="utf8")
 
