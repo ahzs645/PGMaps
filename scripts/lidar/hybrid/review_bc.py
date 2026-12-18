@@ -132,6 +132,13 @@ def build(root, results, output):
             t = t[t.fold == "All"]
             if label == "drone":
                 t = t[t.target == "species"]
+                extra = results / "normalization.csv"
+                if extra.exists():
+                    a = pd.read_csv(extra)
+                    a = a[(a.fold == "All") & a.model.str.startswith(("ratio_", "rank_"))]
+                    if set(zip(a.radius, a.n)) != set(zip(t.radius, t.n)):
+                        raise ValueError("Regenerate the normalization scores for this sample")
+                    t = pd.concat([t, a], ignore_index=True)
             data[label] = t[
                 ["n", "correct", "model", "accuracy", "macro_f1"]
                 + (["radius"] if label == "drone" else [])

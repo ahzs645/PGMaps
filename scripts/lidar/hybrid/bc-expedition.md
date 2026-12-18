@@ -20,6 +20,7 @@ Set HY to the absolute path of scripts/lidar/hybrid. Use a private working folde
     python "$HY/fetch_borfit.py" public
     python "$HY/borfit.py" public results
     python "$HY/compare_bc.py" results --gps results/gps_pixels.csv
+    python "$HY/normalize_bc.py" public results
     python "$HY/review_bc.py" public results BC-identity.html
     (cd "$HY" && python -m unittest test_bc test_field)
 
@@ -38,6 +39,12 @@ The supplied research package can provide the public folder directly. Open BC-id
 - Score field species independently at GPS locations. Require positive field DBH and at least 80% valid data at all radii. Use 0.5, 1 and 2 m circles. Compare RGB quartiles, those quartiles plus red edge, NIR, NDVI and NDRE, then add thermal quartiles. The thermal channel is used as a signal, without inferring absolute temperatures.
 - Train 240 extremely randomized trees, minimum leaf size two, on other sites only. Compare to the training-mode prior. Every held-out class remains in the denominator even when it never appears in training. Report the number seen during training, exact accuracy and macro F1 in drone_scores.csv. Genus has a separate score.
 - At 1 m radius, move only the held-out sample centre 2 m in each cardinal direction. position_stress.csv records this sensitivity. The shifts are hypothetical and do not correct the source imagery. Four sites are too few for a confident estimate of regional transfer.
+
+### Relative brightness and temperature
+
+The optional normalization run holds the field records, split and classifier fixed. It checks the unmodified RGB and multispectral (MS) baselines before writing normalization.csv. Rank features express quartiles as percentiles of valid pixels in the same field image. Ties use the midpoint of the value's population. This uses the target site's unlabelled image. Ratio features divide each optical band median by the sum of the medians, and measure each band's relative contrast as (Q75 − Q25) / (Q75 + Q25), with a denominator floor of one digital count. The MS ratio variant also includes NDVI and NDRE.
+
+In the four-site run, 413 of 504 eligible manual crowns passed the visibility check. The GPS comparison was separate, with 74 field records and eight species. Only 59 records had their species represented in training when their site was withheld. At 2 m, the MS ratios scored 29/74, compared with 11/74 for RGB and 10/74 for the unnormalized MS variant. The strongest RGB radius gave 19/74. Fourteen of the 18 additional correct predictions over 2 m RGB came from EN22063. Macro F1 for MS ratios was 0.167. This is a selected result after testing several settings. Recheck in independent stands before applying it operationally.
 
 ## Expanded plot comparison
 

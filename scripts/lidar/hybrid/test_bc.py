@@ -15,10 +15,18 @@ from rasterio.windows import Window
 from borfit import describe, link, sample_pixels
 from compare_bc import blocks, gain, subsets
 from fetch_borfit import ranges
+from normalize_bc import ranks
 from satellite import run, sample
 
 
 class BCChecks(unittest.TestCase):
+    def test_tied_pixel_values_receive_mid_ranks(self):
+        vals = np.array([10, 10, 30, 40], dtype=np.uint16)
+        self.assertTrue(np.allclose(ranks(vals, [5, 10, 30, 40, 90]), [0, 0.25, 0.625, 0.875, 1]))
+        self.assertTrue(np.allclose(ranks(vals * 2, [20, 60]), [0.25, 0.625]))
+        with self.assertRaises(ValueError):
+            ranks(np.array([], dtype=np.uint16), [5])
+
     def test_changed_plots_cannot_reuse_satellite_cache(self):
         with TemporaryDirectory() as tmp:
             parent = Path(tmp)

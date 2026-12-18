@@ -34,8 +34,8 @@
 <hr>
 <section id="results"><div class="overline">Experiments &nbsp; / &nbsp; Held-out sites</div><h2>Species identification</h2>
 <div class="results">
-<div id="droneBox"><h3>Drone imagery at GPS positions</h3><label for="sample">Sampling radius</label> <select id="sample"><option>0.5</option><option selected>1</option><option>2</option></select> m
-<p class="small">Each site is scored using the other sites for training. This test uses records with diameter and valid imagery. MS adds red edge, near infrared and vegetation indices to RGB. Thermal adds longwave infrared.</p><div id="drone"></div></div>
+<div id="droneBox"><h3>Drone imagery at GPS positions</h3><label for="sample">Sampling radius</label> <select id="sample"><option>0.5</option><option>1</option><option selected>2</option></select> m
+<p class="small">Each site is held out in turn. MS adds red edge, near infrared and vegetation indices to RGB. Thermal adds longwave infrared. Rank uses image percentiles. Ratio uses band shares and relative contrast. Treat the highest score across settings as exploratory.</p><div id="drone"></div></div>
 <div id="satBox"><h3>BC plot inventory and Sentinel‑2</h3><select id="split" aria-label="Validation design"><option value="strict">Hold out whole scenes and areas</option><option value="sat">Hold out geographic groups</option></select>
 <p class="small">A separate experiment uses tentative crown links on permanent plots. LiDAR includes ecological zone. VRI uses regional inventory species shares. MS includes infrared and red-edge bands at stand scale.</p><div id="sat"></div></div>
 </div>
