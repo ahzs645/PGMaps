@@ -143,8 +143,11 @@ function AirDashboard() {
     // A station stays selected across pollutant views; an AQHI area and a station are different things.
     if (nextView.kind !== view.kind) setSelectedId(null)
   }
-  const choose = (id: string | null) => {
+  // Points drawn on top of each other when one was clicked, offered beside it as the source's pager did.
+  const [nearby, setNearby] = useState<string[]>([])
+  const choose = (id: string | null, others: string[] = []) => {
     setSelectedId(id)
+    setNearby(id ? [id, ...others] : [])
     const record = id ? records.find((r) => r.id === id) : null
     if (record && !desktop) document.getElementById('pane-air-map')?.scrollIntoView({ block: 'center' })
   }
@@ -428,6 +431,12 @@ function AirDashboard() {
         now={now}
         onClose={() => setSelectedId(null)}
         onZoom={() => zoomTo(selected)}
+        nearby={
+          nearby.includes(selected.id) && nearby.length > 1
+            ? nearby.flatMap((id) => records.find((r) => r.id === id) ?? [])
+            : []
+        }
+        onPick={(id) => setSelectedId(id)}
       />
     </div>
   ) : (

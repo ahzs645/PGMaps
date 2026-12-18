@@ -35,7 +35,14 @@ The source's objectives disagreed between pages (NO₂ 60, 70 or 100 ppb; ozone 
 | AQHI graph (`data/aqhi.html`) | Selecting an area: `PeriodStrip` with the observation and four forecasts (choosing one moves the map to that period), the AQHI scale with a pointer, the health messages, and `TimelineColumnChart`: one column per hour in its AQHI colour, a missing hour hatched at full height, as the source drew it. |
 | AQHI table (`data/aqhi-table.html`) | The map's Table button, read by column name (the source's fixed positions no longer match the CSV), sortable, with CSV export. |
 | Widgets (`aqhi-widget/*.html`) | The card view of the list (the grid button beside **Map extent**), one `AqhiCard` per area, for all 27 areas rather than three. |
-| AQHI modal | **Health messages** in the toolbar. |
+| AQHI modal | **Health messages** in the toolbar, with the SO₂-adjusted (`3*`) row the AQHI page added and the links the map pages carried (advisories, subscriptions, the data archive, objectives, the data licence, FireSmoke). |
+| "N stations selected" pager | A click where points overlap lists every shown point within 10 px of it at the top of the side panel (eight, then **+N more**); pick one to switch. |
+| Station labels (`labels_stations.js`) | Station names from zoom 7.6, the scale the source showed them at, placed by `MapPolygonLabels` with collisions resolved by value order, and the six Lower Mainland AQHI area names in grey caps, as the source drew them on every map. |
+
+Two layers go beyond the source, both off until switched on in **Layers**:
+
+- **CAAQS air zones (2022–2024).** The seven air zones from `/data/bc/caaqs-2022-2024-air-zones.geojson` (bcdatamapper), coloured by the management level the Province published for the view's pollutant (PM2.5 for the PM, AQHI, TRS and all-station views; ozone, NO₂ or SO₂ for theirs). Read only when switched on. The source wrapper had an air-zones KML commented out.
+- **PM2.5 forecast (ECCC).** GeoMet's `RAQDPS.SFC_PM2.5`, the operational surface PM2.5 forecast that carries the FireWork wildfire emissions, hourly for about 72 hours, in GeoMet's 1–100 µg/m³ style under the stations. It opens on the latest hour at or before now; `PlaybackControls` steps and plays it. Each hour hands over through the shared raster hand-off and the next and previous hours are warmed. The source only linked to FireSmoke Canada.
 
 The side panel without a selection counts the stations or areas in each class (`SelectableBarChart`, horizontal): select a class to narrow the map, list, table and CSV to it, as the BCTS quarter bars do. Counts follow the search and, with **Map extent** on, the map's settled view. A selected station also shows its CAAQS 2022–2024 management level per pollutant, matched by its exact published name.
 
@@ -47,7 +54,7 @@ Run `npm test -- src/pages/dev-gov-air` and `npm run e2e -- gov-air`; the browse
 
 ## Not built
 
-- The source's 129 hand-placed station labels: names are placed by `MapPolygonLabels` from zoom 7.6, the scale the source showed them at, with collisions resolved by value order.
-- A scheduled collector and archive in bcdatamapper ([integration guide](bc-air-monitoring-integration.md)). The live parser serves the current readings and the 30-day histories; anything older needs the collector.
-- The CAAQS air-zone layer (`/data/bc/caaqs-2022-2024-air-zones.geojson`, 240 KB): station results are shown, the zone outlines are not drawn.
-- Smoke forecasts (the source links to FireSmoke Canada). ECCC's FireWork PM2.5 forecast on GeoMet would fit the weather page's radar stack.
+- **A scheduled collector and archive in bcdatamapper** ([integration guide](bc-air-monitoring-integration.md)). Every source page shows the same 30 days the live parser serves, so nothing the source had is missing; anything older needs a collector. It waits on a storage decision: bcdatamapper has no scheduled workflows, and committing hourly readings there would add to its repository and to the Pages site (589 MB of 1 GB) every hour.
+- **The source's hand-placed label positions** (129 in `labels_stations.js`, 122 drawn, with fixed offsets and angles). They were placed for the 2017 station list on an ArcGIS basemap; most of today's 98 stations differ, so names are placed from the live list instead.
+- **Two hard-coded notices**: the Quesnel Senior Secondary relocation (station `E208096`, no longer in the feed) and South Okanagan's missing AQHI (the area reports an AQHI again). Both were true when written and are not now.
+- **The northeast map's re-centring on every click**, left out on purpose: it moves the map out from under the pointer.

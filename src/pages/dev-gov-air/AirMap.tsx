@@ -11,9 +11,12 @@ import { DashboardMapTools } from '@/components/map/DashboardMapTools'
 import { type MapLayerSwitch } from '@/components/map-layers/LayerTree'
 import { readableTextColor } from '@pgmaps/geo-toolkit/scales'
 import { METRO_VANCOUVER_AQHI_AREAS } from './metroVancouverAreas'
-import { type AirRecord } from './dashboard'
+import { startFrame, type AirRecord } from './dashboard'
 import { type AirView } from './views'
 import { MapClassLegend } from './Legend'
+import { useRead } from '@/lib/state/web/hooks'
+import { airZonesAtom, idleSmoke, idleZones, smokeTimesAtom } from './state/air'
+import { SmokeControls, SmokeRaster } from './Smoke'
 
 const province: BBox = [-139.1, 48.2, -114, 60]
 const topo = ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}']
@@ -28,7 +31,31 @@ const nameZoom = 7.6
 /** The source hides AQHI area names when zoomed past 1:300,000 (about zoom 10). */
 const areaLabelMaxZoom = 10
 
-export const DEFAULT_LAYERS = { readings: true, areas: true, labels: true, legend: true }
+export const DEFAULT_LAYERS = { readings: true, areas: true, labels: true, legend: true, zones: false, smoke: false }
+
+/** A click this close to other points also lists them, as the source's "N stations selected" pager did. */
+const NEARBY_PX = 10
+
+/** The CAAQS pollutant whose air-zone management level a view colours the zones by. */
+const zonePollutant = (field: string | undefined) =>
+  field?.startsWith('PM25')
+    ? 'pm25'
+    : field?.startsWith('O3')
+      ? 'ozone'
+      : field === 'NO2'
+        ? 'no2'
+        : field === 'SO2'
+          ? 'so2'
+          : 'pm25'
+const ZONE_NAMES: Record<string, string> = { pm25: 'PM2.5', ozone: 'ozone', no2: 'NO₂', so2: 'SO₂' }
+
+/** Interior label points for the six Lower Mainland sub-areas: the mean of each ring's vertices. */
+const SUB_AREA_LABELS = METRO_VANCOUVER_AQHI_AREAS.map((area) => {
+  const ring = area.ring.slice(0, -1)
+  const lon = ring.reduce((sum, [x]) => sum + x, 0) / ring.length
+  const lat = ring.reduce((sum, [, y]) => sum + y, 0) / ring.length
+  return { id: area.id, name: area.name, anchor: [lon, lat] as [number, number] }
+})
 export type AirLayers = typeof DEFAULT_LAYERS
 type Basemap = 'map' | 'satellite' | 'topo'
 
@@ -37,6 +64,7 @@ export interface CameraTarget {
   maxZoom?: number
 }
 
+const NO_TIMES: string[] = []
 const collection = <T extends GeoJSON.Feature>(features: T[]) => ({ type: 'FeatureCollection' as const, features })
 const point = (record: Pick<AirRecord, 'id' | 'name' | 'longitude' | 'latitude'>) => ({
   type: 'Feature' as const,
@@ -82,7 +110,8 @@ export function AirMap({
   /** IDs the filters leave on the map. */
   shown: Set<string>
   selectedId: string | null
-  onSelect: (id: string | null) => void
+  /** `others` are the shown records drawn within a few pixels of the clicked one. */
+  onSelect: (id: string | null, others?: string[]) => void
   target: CameraTarget
   onBounds: (bounds: BBox) => void
   tableButton: ReactNode
@@ -132,7 +161,26 @@ export function AirMap({
       footer: aqhi ? `${record.text} · ${record.subtitle}` : record.text || record.subtitle,
     })
   }
-  const select = (id: string | number) => onSelect(String(id))
+  const select = (id: string | number) => {
+    const picked = byId.get(String(id))
+    if (!map || !picked) return onSelect(String(id))
+    const at = map.project([picked.longitude, picked.latitude])
+    const others = records
+      .filter((r) => r.id !== picked.id && shown.has(r.id))
+      .filter((r) => {
+        const p = map.project([r.longitude, r.latitude])
+        return Math.hypot(p.x - at.x, p.y - at.y) <= NEARBY_PX
+      })
+      .map((r) => r.id)
+    onSelect(picked.id, others)
+  }
+  const zones = useRead(layers.zones ? airZonesAtom : idleZones)
+  const smoke = useRead(layers.smoke ? smokeTimesAtom : idleSmoke)
+  const smokeTimes = smoke.data?.times ?? NO_TIMES
+  const [smokeFrame, setSmokeFrame] = useState<number | null>(null)
+  const [smokePlaying, setSmokePlaying] = useState(false)
+  const frame = smokeFrame ?? startFrame(smokeTimes, smoke.data?.loaded.getTime() ?? 0)
+  const pollutant = zonePollutant(view.field)
   const switches: MapLayerSwitch[] = (
     [
       [
@@ -143,16 +191,21 @@ export function AirMap({
       ['areas', 'Lower Mainland AQHI areas', 'Six sub-areas, coloured by their AQHI'],
       ['labels', 'Map labels', aqhi ? 'AQHI values and area names' : 'Station names from zoom 8'],
       ['legend', 'Legend', 'Class colours and objective'],
+      [
+        'zones',
+        'CAAQS air zones (2022–2024)',
+        `Management level for ${ZONE_NAMES[pollutant]}${zones.error ? ` · ${zones.error}` : ''}`,
+      ],
+      ['smoke', 'PM2.5 forecast (ECCC)', 'Hourly surface PM2.5, wildfire smoke included, up to 72 hours ahead'],
     ] as const
-  )
-    .filter(([key]) => aqhi || key !== 'areas')
-    .map(([key, name, description]) => ({
-      key,
-      name,
-      description,
-      visible: layers[key],
-      onVisibleChange: (visible: boolean) => setLayers((previous) => ({ ...previous, [key]: visible })),
-    }))
+  ).map(([key, name, description]) => ({
+    key,
+    name,
+    description,
+    visible: layers[key],
+    status: key === 'zones' && zones.loading ? 'Loading' : key === 'smoke' && smoke.loading ? 'Loading' : undefined,
+    onVisibleChange: (visible: boolean) => setLayers((previous) => ({ ...previous, [key]: visible })),
+  }))
 
   return (
     <div
@@ -188,9 +241,31 @@ export function AirMap({
           attribution="Tiles © Esri and the GIS User Community"
         />
         <MapScaleBar position="bottom-left" />
+        {layers.smoke && smokeTimes.length > 0 && <SmokeRaster times={smokeTimes} frame={frame} layerOrder={1} />}
+        {zones.data && (
+          <MapFillLayer
+            data={zones.data}
+            layerOrder={2}
+            visible={layers.zones}
+            idProperty="id"
+            pickPriority={-2}
+            fillColor={['coalesce', ['get', `${pollutant}_source_color`], '#94a3b8'] as never}
+            fillOpacity={0.22}
+            lineColor="#475569"
+            lineWidth={1.2}
+            lineOpacity={0.8}
+            hoverHtml={(p) =>
+              mapTooltipHtml({
+                title: `${String(p.name)} air zone`,
+                subtitle: `CAAQS 2022–2024 · ${ZONE_NAMES[pollutant]}`,
+                footer: String(p[`${pollutant}_management_level`] ?? 'No assessment'),
+              })
+            }
+          />
+        )}
         <MapFillLayer
           data={subAreas}
-          layerOrder={1}
+          layerOrder={3}
           visible={aqhi && layers.areas}
           idProperty="id"
           fillColor={paint(records, (r) => r.color ?? '#9c9c9c', '#9c9c9c') as never}
@@ -206,7 +281,7 @@ export function AirMap({
         />
         <MapCircleLayer
           data={stationPoints}
-          layerOrder={2}
+          layerOrder={4}
           visible={!aqhi && layers.readings}
           filter={filter as never}
           idProperty="id"
@@ -222,7 +297,7 @@ export function AirMap({
         />
         <MapCircleLayer
           data={areaPoints}
-          layerOrder={3}
+          layerOrder={5}
           visible={aqhi && layers.readings}
           filter={filter as never}
           idProperty="id"
@@ -259,6 +334,16 @@ export function AirMap({
           labelWidth={(label) => label.length * 6.5 + 40}
           className="translate-y-[18px]"
         />
+        {/* The source labelled the six Lower Mainland AQHI areas on every map, in grey, from 1:1.5M. */}
+        <MapPolygonLabels<(typeof SUB_AREA_LABELS)[number]>
+          visible={layers.labels}
+          items={SUB_AREA_LABELS}
+          getId={(a) => a.id}
+          getAnchor={(a) => a.anchor}
+          getLabel={(a) => a.name}
+          minZoom={nameZoom}
+          className="bg-transparent text-xs font-bold uppercase tracking-wider text-muted-foreground"
+        />
       </Map>
       <DashboardMapTools
         map={map}
@@ -282,6 +367,16 @@ export function AirMap({
       <div className="absolute right-2 top-40 z-10 rounded-md border bg-background shadow-sm lg:top-32">
         <FullscreenButton compact title="air quality map" fullscreen={fullscreen} onClick={toggle} />
       </div>
+      {layers.smoke && (
+        <SmokeControls
+          times={smokeTimes}
+          frame={frame}
+          onFrame={setSmokeFrame}
+          playing={smokePlaying}
+          onPlaying={setSmokePlaying}
+          error={smoke.error && !smoke.data ? `GeoMet's forecast hours could not be read: ${smoke.error}` : ''}
+        />
+      )}
       {layers.legend && (
         <MapClassLegend view={view} onHide={() => setLayers((previous) => ({ ...previous, legend: false }))} />
       )}

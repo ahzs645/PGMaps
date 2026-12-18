@@ -282,3 +282,10 @@ export const REGIONS: { id: string; label: string; bbox: BBox }[] = [
   { id: 'northeast', label: 'Northeast', bbox: [-122, 55, -120, 57] },
 ]
 export const regionById = (id: string | null) => REGIONS.find((r) => r.id === id) ?? REGIONS[0]
+
+/** The latest forecast hour at or before `now`; the first hour when the forecast starts later. */
+export function startFrame(times: readonly string[], now: number): number {
+  let best = 0
+  for (let i = 0; i < times.length; i++) if (Date.parse(times[i]) <= now) best = i
+  return best
+}

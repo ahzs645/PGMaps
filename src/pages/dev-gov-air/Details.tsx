@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ExternalLink as LinkIcon, LocateFixed, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -9,6 +10,8 @@ import { formatReading, stationReadings, type AirRecord, type Period } from './d
 import { classify, OBJECTIVES, VIEWS, type AirView } from './views'
 import { observedText } from './time'
 
+/** Chips shown at once when many points share a spot; the rest open on request. */
+const NEARBY_SHOWN = 8
 const GRAPH_PAGE = 'https://www.env.gov.bc.ca/epd/bcairquality/data/'
 const CAAQS_NAMES: Record<CaaqsPollutant, string> = { pm25: 'PM2.5', ozone: 'Ozone', no2: 'NO₂', so2: 'SO₂' }
 
@@ -20,6 +23,8 @@ export function Details({
   now,
   onClose,
   onZoom,
+  nearby = [],
+  onPick,
 }: {
   record: AirRecord
   view: AirView
@@ -28,7 +33,11 @@ export function Details({
   now: number
   onClose: () => void
   onZoom: () => void
+  /** Every record drawn at the clicked spot, the selected one included; empty when it stood alone. */
+  nearby?: AirRecord[]
+  onPick?: (id: string) => void
 }) {
+  const [allNearby, setAllNearby] = useState(false)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-start gap-2 border-b px-3 py-2.5">
@@ -46,6 +55,33 @@ export function Details({
           <X className="size-4" />
         </Button>
       </header>
+      {nearby.length > 1 && (
+        <nav aria-label="Also at this spot" className="flex flex-wrap items-center gap-1 border-b px-3 py-2 text-xs">
+          <span className="text-muted-foreground">{nearby.length} at this spot:</span>
+          {(allNearby ? nearby : nearby.slice(0, NEARBY_SHOWN)).map((r) => (
+            <Button
+              key={r.id}
+              size="sm"
+              variant={r.id === record.id ? 'secondary' : 'ghost'}
+              aria-current={r.id === record.id ? 'true' : undefined}
+              className="h-auto px-1.5 py-0.5 text-xs"
+              onClick={() => onPick?.(r.id)}
+            >
+              {r.name}
+            </Button>
+          ))}
+          {!allNearby && nearby.length > NEARBY_SHOWN && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-auto px-1.5 py-0.5 text-xs"
+              onClick={() => setAllNearby(true)}
+            >
+              +{nearby.length - NEARBY_SHOWN} more
+            </Button>
+          )}
+        </nav>
+      )}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3" data-map-sidebar-scroll="true">
         {record.area ? (
           <>

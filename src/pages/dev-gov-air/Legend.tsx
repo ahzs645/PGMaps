@@ -109,6 +109,17 @@ export function MapClassLegend({ view, onHide }: { view: AirView; onHide: () => 
   )
 }
 
+/** The links the source wrappers carried under each map. */
+const GOV = 'https://www2.gov.bc.ca/gov/content?id='
+const SOURCE_LINKS = [
+  ['Air quality advisories', `${GOV}92C667E752E847978060C6EC70EDD57A`],
+  ['Air quality subscription service', `${GOV}2F89F266A1BE40EC8926C45A05E28BCD`],
+  ['B.C. air data archive', `${GOV}AAC0F931795D44E794702332A37D81F5`],
+  ['Objectives and standards', `${GOV}600BAE148BE642AE9CEED16BAD6BAA45`],
+  ['Data licence and disclaimer', `${GOV}D73D2DC9D7A8445195F5ED5199350D4B`],
+  ['Western Canada smoke forecasts (FireSmoke)', 'https://firesmoke.ca/'],
+] as const
+
 /** The source's AQHI modal: categories with messages for people at risk and for everyone else. */
 export function HealthMessages({ container }: { container?: HTMLElement | null }) {
   const [open, setOpen] = useState(false)
@@ -146,6 +157,20 @@ export function HealthMessages({ container }: { container?: HTMLElement | null }
               </p>
             </section>
           ))}
+          <section className="rounded-lg border p-3">
+            <h3 className="font-semibold">An AQHI marked * (such as 3*) · adjusted for sulphur dioxide</h3>
+            <p className="mt-1.5">
+              <strong>At-risk population: </strong>
+              Elevated levels of sulphur dioxide have been reported and the AQHI has been adjusted to reflect an
+              increased health risk for both sensitive populations and the general population. Consider reducing or
+              rescheduling strenuous outdoor activities if experiencing symptoms.
+            </p>
+            <p className="mt-1">
+              <strong>General population: </strong>
+              Elevated levels of sulphur dioxide have been reported. Persons with chronic respiratory conditions such as
+              asthma should consider reducing or rescheduling strenuous outdoor activities if experiencing symptoms.
+            </p>
+          </section>
         </div>
         <p className="text-xs text-muted-foreground">
           People with heart or breathing problems are at greater risk. Follow your doctor&apos;s usual advice about
@@ -161,6 +186,19 @@ export function HealthMessages({ container }: { container?: HTMLElement | null }
           </a>
           .
         </p>
+        <nav aria-label="More from the Province" className="grid gap-1.5 border-t pt-3 text-xs sm:grid-cols-2">
+          {SOURCE_LINKS.map(([label, href]) => (
+            <a
+              key={href}
+              className="underline underline-offset-2"
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
       </div>
     </DialogShell>
   )

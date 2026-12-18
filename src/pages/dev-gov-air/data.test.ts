@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HISTORY_ID, parserUrl, recoverParserRows, SourceFormatError } from './source'
 import { areaId, pstTime, STATION_COLUMNS, toArea, toHistory, toStation } from './records'
 import { aqhiIndex, aqhiLabel, classify, viewById, VIEWS } from './views'
-import { areaRecords, classCounts, classMatches, recordsCsv, stationRecords, summarize } from './dashboard'
+import { areaRecords, classCounts, classMatches, recordsCsv, startFrame, stationRecords, summarize } from './dashboard'
 import { legendValue } from './Legend'
 
 // The parser's answer as observed on 18 December 2026: PHP notices, then the rows, then an empty row.
@@ -195,5 +195,15 @@ describe('dashboard rows', () => {
     const csv = recordsCsv(viewById('aqhi'), [tomorrow])
     expect(csv.split('\n')[1]).toContain('AQHI-CENTRAL_FRASER_VALLEY')
     expect(csv).toContain('2026-12-18 12:00')
+  })
+})
+
+describe('the PM2.5 forecast hours', () => {
+  const times = ['2026-12-18T12:00:00Z', '2026-12-18T13:00:00Z', '2026-12-18T14:00:00Z']
+  it('opens on the latest hour at or before now, or the first when the forecast starts later', () => {
+    expect(startFrame(times, Date.parse('2026-12-18T13:30:00Z'))).toBe(1)
+    expect(startFrame(times, Date.parse('2026-12-19T00:00:00Z'))).toBe(2)
+    expect(startFrame(times, Date.parse('2026-12-18T09:00:00Z'))).toBe(0)
+    expect(startFrame([], 0)).toBe(0)
   })
 })

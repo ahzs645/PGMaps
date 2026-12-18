@@ -3,7 +3,8 @@ import * as Clock from 'effect/Clock'
 import { Atom } from 'effect/reactivity'
 import { csvParse } from 'd3'
 import { toolRuntime } from '@/lib/state/runtime'
-import { readFamily } from '@/lib/state/reads'
+import { notAsked, readFamily } from '@/lib/state/reads'
+import { capabilitiesUrl, parseTimeDimension } from '@/lib/weather/geomet'
 import { DataFiles, Fetch } from '@/lib/state/services'
 import { HISTORY_ID, historySource, readSource, STREAMS, type SourceRow } from '../source'
 import {
@@ -148,3 +149,44 @@ export const caaqsAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('gov-air:caaqs'))
+
+/** The CAAQS 2022–2024 air zones, with each pollutant's management level and its published colour. */
+export const AIR_ZONES = '/data/bc/caaqs-2022-2024-air-zones.geojson'
+export const airZonesAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: (signal) => files.json<GeoJSON.FeatureCollection>(AIR_ZONES, signal),
+        catch: failure,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('gov-air:air-zones'))
+
+/**
+ * The hours of ECCC's surface PM2.5 forecast (RAQDPS, which carries the FireWork wildfire emissions),
+ * from GeoMet's capabilities for that one layer: hourly, about 72 hours from the latest run.
+ */
+export const SMOKE_LAYER = 'RAQDPS.SFC_PM2.5'
+export const smokeTimesAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const { fetch } = yield* Fetch
+      const text = yield* Effect.tryPromise({
+        try: async (signal) => {
+          const response = await fetch(capabilitiesUrl(SMOKE_LAYER), { signal })
+          if (!response.ok) throw new Error(`GeoMet answered ${response.status}.`)
+          return response.text()
+        },
+        catch: failure,
+      }).pipe(Effect.timeout('30 seconds'))
+      const dimension = parseTimeDimension(text, SMOKE_LAYER)
+      if (!dimension?.times.length) return yield* Effect.fail(new Error('GeoMet lists no forecast hours.'))
+      return { times: dimension.times, latest: dimension.latest, loaded: new Date(yield* Clock.currentTimeMillis) }
+    }),
+  )
+  .pipe(Atom.withLabel('gov-air:smoke-times'))
+
+export const idleZones = notAsked<GeoJSON.FeatureCollection, Error>('gov-air:air-zones-off')
+export const idleSmoke = notAsked<{ times: string[]; latest: string | null; loaded: Date }, Error>('gov-air:smoke-off')

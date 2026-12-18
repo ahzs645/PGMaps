@@ -116,3 +116,54 @@ test('a station shows its readings and a history with the objective line', async
   await expect(page.getByRole('img', { name: /Hourly PM2.5 \(24 h\)/ })).toBeVisible()
   await expect(page.getByText(/PM2.5 \(24 h\) objective 25/)).toBeVisible()
 })
+
+test('the layers add CAAQS air zones and an hourly PM2.5 forecast', async ({ page }) => {
+  const capabilities = `<WMS_Capabilities><Capability><Layer><Layer><Name>RAQDPS.SFC_PM2.5</Name>
+    <Dimension name="time" units="ISO8601" default="2026-12-18T21:00:00Z">2026-12-18T20:00:00Z/2026-12-18T23:00:00Z/PT1H</Dimension>
+    </Layer></Layer></Capability></WMS_Capabilities>`
+  const tiles: string[] = []
+  await page.route('https://geo.weather.gc.ca/**', (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('request') === 'GetCapabilities')
+      return route.fulfill({ contentType: 'text/xml', body: capabilities })
+    tiles.push(url.searchParams.get('TIME') ?? '')
+    return route.fulfill({ status: 204 })
+  })
+  await open(page, '/dev/gov/air?view=pm25')
+  // Registered after `open`, so it wins over its empty CAAQS answer.
+  await page.route('**/data/bc/caaqs-2022-2024-air-zones.geojson', (route) =>
+    route.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { id: 'central-interior', name: 'Central Interior', pm25_source_color: '#A50026' },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-124, 53],
+                  [-122, 53],
+                  [-122, 55],
+                  [-124, 55],
+                  [-124, 53],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  )
+  await page.getByRole('button', { name: 'Layers' }).click()
+  const zones = page.waitForResponse('**/data/bc/caaqs-2022-2024-air-zones.geojson')
+  await page.getByRole('button', { name: /^Show CAAQS air zones/ }).click()
+  await zones
+  await page.getByRole('button', { name: /^Show PM2.5 forecast/ }).click()
+  await page.keyboard.press('Escape')
+  const forecast = page.getByRole('group', { name: 'Smoke forecast hour' })
+  await expect(forecast).toBeVisible()
+  await forecast.getByRole('button', { name: 'Next frame' }).click()
+  await expect.poll(() => tiles.some((time) => time.startsWith('2026-12-18T2'))).toBe(true)
+})
