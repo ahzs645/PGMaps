@@ -18,6 +18,8 @@
 
 - Keep the BCTS schedule's point and polygon sources mounted across zoom changes. Use the same zoom boundary for the circles' `maxZoom` and the polygons' `minZoom`. Filter the map by block ID and apply the settled viewport to the results and charts. Check with `scripts/map-loading/setups/bcts-sales.mjs`.
 
+- Keep the air-quality dashboard's station and AQHI sources keyed by record ID only. A view, AQHI period or class filter changes the `match` paint and the ID filter, never the GeoJSON. Check with `scripts/map-loading/setups/gov-air.mjs`.
+
 - For route replay, keep the GeoJSON sources stable and move the marker in `MapRoutePlayback`. A number over a circle must let the map receive the click. Apply `pointer-events-none` to the outer `MapMarker` because its MapLibre wrapper can intercept clicks even when its child ignores them. The Trace browser test clicks a numbered stop to check this.
 
 - Trace uses `WorkspacePointMap` for collection stops, vehicle routes and the GeoSampa atlas. Keep the GeoToolkit map mounted when changing a filter or searching the atlas. A query-dependent React key resets the presenter's camera on every keystroke. The fixed map sheets used by the earlier standalone demo could not follow the shared basemap, scale or layer controls. Check with `scripts/map-loading/setups/trace.mjs`.
