@@ -30,6 +30,8 @@ This mode checks donor totals in map/donors.csv against map/list.csv, filters th
 
 ## Research checks
 
+For northern BC, start with [public field positions, manual crown IDs and multispectral imagery](bc-expedition.md). It includes a local interactive comparison, an optional Sentinel-2 experiment for the expanded plots and separate evaluations of species, composition and candidate identity.
+
 For the two public benchmarks, set PAIRS to the extracted 01_tree_pairs directory from [McGlade](https://doi.org/10.5281/zenodo.14903035) and TRAIN to the train directory of [IDTReeS 2020 v2](https://doi.org/10.5281/zenodo.3934932).
 
     python "$HY/../crown_identity.py" "$PAIRS" results
