@@ -297,20 +297,18 @@ export function AvastMap(props: AvastMapProps) {
           )}
         </div>
       </div>
-      <div className="absolute bottom-10 right-3 z-10">
-        <MapLegendPanel
-          title={view === 'density' ? 'AVAST volume density' : view === 'slope' ? 'Slope class' : 'Block status'}
-          defaultCollapsed="mobile"
-          collapsible
-          width="sm"
-        >
-          <div className="space-y-1">
-            {legend}
-            {vriVisible && <LegendItem color={VRI_EDGE} label="VRI fill (what-if)" swatchShape="line" />}
-            {highlight && <LegendItem color={HIGHLIGHT} label={props.highlightLabel} swatchShape="line" />}
-          </div>
-        </MapLegendPanel>
-      </div>
+      <MapLegendPanel
+        title={view === 'density' ? 'AVAST volume density' : view === 'slope' ? 'Slope class' : 'Block status'}
+        defaultCollapsed="mobile"
+        collapsible
+        width="sm"
+      >
+        <div className="space-y-1">
+          {legend}
+          {vriVisible && <LegendItem color={VRI_EDGE} label="VRI fill (what-if)" swatchShape="line" />}
+          {highlight && <LegendItem color={HIGHLIGHT} label={props.highlightLabel} swatchShape="line" />}
+        </div>
+      </MapLegendPanel>
       <MapScaleBar position="bottom-left" />
       <MapVolumeTool />
     </Map>

@@ -1339,6 +1339,15 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   mounted timeline by itself; `elevated` is deprecated and does nothing. Don't
   render a panel that only says its layers are off: drop it, unless its rows
   are the only way to turn those layers back on.
+- Run `npm run e2e -- tests/e2e/map-legends.spec.ts` to check expanded legends
+  at 320, 926 and 1280 px, plus a 240 px touch case for Sewage. Add the URL
+  that exercises a new legend or layout to the test. It compares `scrollWidth`
+  with `clientWidth` on the panel and each scrolling list. A page can fit
+  while a legend scrolls sideways.
+  The panel positions itself relative to the map. A positioned wrapper with
+  no size leaves it no room. Its scrolling body has `p-1` for focus rings, so
+  even a row with `-m-2` can cause overflow. Keep the row and its focus ring
+  inside the body and let long legends scroll vertically.
 - For an individual map in a comparison grid, `MapGradientLegendItem variant="overlay"`
   places the ramp between its two endpoint labels and lets input pass through.
   Pick `overlaySize` from the card size (`sm`, `md`, or `lg`). Place the key

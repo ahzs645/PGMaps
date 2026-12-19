@@ -824,15 +824,11 @@ export function WalkabilityLegend({ walkability }: { walkability: WalkabilitySta
     // Resolved from the grid the heatmap already loaded, so a regenerated grid
     // brings its own band colours and ranges with it.
     const bands = toWalkabilityMiLegendBands(resolveWalkabilityMiBands(walkability.gridHeatmap.data))
-    return (
-      <div className="w-full space-y-2 text-xs text-muted-foreground md:w-64">
-        <MapSteppedLegend bands={bands} />
-      </div>
-    )
+    return <MapSteppedLegend bands={bands} />
   }
 
   return (
-    <div className="w-56 space-y-2 text-xs text-muted-foreground">
+    <div className="space-y-2 text-xs text-muted-foreground">
       <div className="font-medium text-foreground">{walkability.selectedVariant?.label ?? 'Walkability score'}</div>
       <MapGradientLegendItem
         colors={['#f97316', '#fde047', '#22c55e']}

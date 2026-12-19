@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { MapImageLegend, MapLegendPanel, MapLegendSection, MapSteppedLegend } from '@/components/ui/map-panels'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { cn } from '@/lib/utils'
@@ -94,18 +94,14 @@ export function AqMonitorLegend({
       )}
 
       {visibleWms.map((layer) => (
-        <MapLegendSection
+        <WmsLegendSection
           key={layer.key}
-          title={localizeWmsLabel(layer.key, locale)}
+          layer={layer}
+          label={localizeWmsLabel(layer.key, locale)}
+          fireDangerLegendVariant={fireDangerLegendVariant}
+          locale={locale}
           className="border-t border-border pt-3"
-        >
-          <WmsLegendContent
-            layer={layer}
-            label={localizeWmsLabel(layer.key, locale)}
-            fireDangerLegendVariant={fireDangerLegendVariant}
-            locale={locale}
-          />
-        </MapLegendSection>
+        />
       ))}
 
       {visibleSmoke.map((layer) => (
@@ -152,29 +148,26 @@ function MonitorIconLegendItem({
   )
 }
 
-export function WmsLegend({
-  layer,
-  label,
-  locale,
-  className,
-  fireDangerLegendVariant = DEFAULT_FIRE_DANGER_LEGEND_VARIANT,
-}: {
+type WmsLegendProps = {
   layer: WmsLayerDefinition
   label: string
   locale: AqmapLocale
   className?: string
   fireDangerLegendVariant?: FireDangerLegendVariant
-}) {
+}
+
+export function WmsLegend(props: WmsLegendProps) {
+  const { layer, label, locale, className } = props
   if (layer.key === 'activeFires') {
     return <ActiveFiresLegend label={label} locale={locale} className={className} />
   }
 
   if (layer.legendRenderer === 'structured') {
     return (
-      <div className={cn('rounded-md border border-border bg-secondary/30 p-3 text-xs', className)}>
-        <div className="mb-2 font-medium text-foreground">{label}</div>
-        <StructuredWmsLegendContent layer={layer} fireDangerLegendVariant={fireDangerLegendVariant} locale={locale} />
-      </div>
+      <WmsLegendSection
+        {...props}
+        className={cn('rounded-md border border-border bg-secondary/30 p-3 text-xs', className)}
+      />
     )
   }
 
@@ -190,25 +183,31 @@ export function WmsLegend({
   )
 }
 
-function WmsLegendContent({
+function WmsLegendSection({
   layer,
   label,
-  fireDangerLegendVariant = DEFAULT_FIRE_DANGER_LEGEND_VARIANT,
   locale,
-}: {
-  layer: WmsLayerDefinition
-  label: string
-  fireDangerLegendVariant?: FireDangerLegendVariant
-  locale: AqmapLocale
-}) {
+  className,
+  fireDangerLegendVariant = DEFAULT_FIRE_DANGER_LEGEND_VARIANT,
+}: WmsLegendProps) {
+  if (layer.key === 'fireDanger') {
+    return <FireDangerLegendSection title={label} className={className} variant={fireDangerLegendVariant} />
+  }
+
+  return (
+    <MapLegendSection title={label} className={className}>
+      <WmsLegendContent layer={layer} locale={locale} label={label} />
+    </MapLegendSection>
+  )
+}
+
+function WmsLegendContent({ layer, locale, label }: WmsLegendProps) {
   if (layer.key === 'activeFires') {
     return <ActiveFiresLegendContent locale={locale} />
   }
 
-  if (layer.legendRenderer === 'structured') {
-    return (
-      <StructuredWmsLegendContent layer={layer} fireDangerLegendVariant={fireDangerLegendVariant} locale={locale} />
-    )
+  if (layer.key === 'modelledPm25') {
+    return <Pm25AqhiLegend locale={locale} />
   }
 
   if (layer.legendUrl) {
@@ -225,142 +224,82 @@ function WmsLegendContent({
   return <div className="h-8 rounded bg-gradient-to-r from-emerald-400 via-amber-300 to-red-600" />
 }
 
-function StructuredWmsLegendContent({
-  layer,
-  fireDangerLegendVariant = DEFAULT_FIRE_DANGER_LEGEND_VARIANT,
-  locale,
+function FireDangerLegendSection({
+  title,
+  className,
+  variant,
 }: {
-  layer: WmsLayerDefinition
-  fireDangerLegendVariant?: FireDangerLegendVariant
-  locale: AqmapLocale
+  title: string
+  className?: string
+  variant: FireDangerLegendVariant
 }) {
-  if (layer.key === 'modelledPm25') {
-    return <Pm25AqhiLegend locale={locale} />
-  }
-
-  if (layer.key === 'fireDanger') {
-    return <FireDangerLegendContent variant={fireDangerLegendVariant} />
-  }
-
-  if (layer.legendUrl) {
-    return (
-      <img
-        src={layer.legendUrl}
-        alt={`${layer.label} legend`}
-        className="max-w-full rounded bg-white object-contain"
-        style={{ maxHeight: 96 }}
-      />
-    )
-  }
-
-  return <div className="h-8 rounded bg-gradient-to-r from-emerald-400 via-amber-300 to-red-600" />
-}
-
-function FireDangerLegendContent({ variant = 'compact' }: { variant?: FireDangerLegendVariant }) {
-  if (variant === 'rows') {
-    return (
-      <div className="space-y-0.5 md:space-y-1.5">
-        {FIRE_DANGER_LEGEND_BANDS.map((band) => (
-          <div key={band.label} className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span
-              className="h-3 w-5 shrink-0 rounded-sm border border-black/20"
-              style={{ backgroundColor: band.color }}
-              aria-hidden="true"
-            />
-            <span>{band.label}</span>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  if (variant === 'full') {
-    return (
-      <MapSteppedLegend
-        variant="strip"
-        bands={FIRE_DANGER_LEGEND_BANDS}
-        labels={FIRE_DANGER_LEGEND_BANDS.map((band) => band.label)}
-      />
-    )
-  }
-
-  if (variant === 'tilted') {
-    return <FireDangerTiltedStripLegend />
-  }
-
-  return <FireDangerCompactStripLegend />
-}
-
-function FireDangerCompactStripLegend() {
-  return (
-    <FireDangerStripLegend>
-      <div className="grid grid-cols-3 gap-1 text-xs text-muted-foreground sm:text-xs">
-        <span>Low</span>
-        <span className="text-center">High</span>
-        <span className="text-right">Extreme</span>
-      </div>
-    </FireDangerStripLegend>
-  )
-}
-
-function FireDangerTiltedStripLegend() {
-  return (
-    <FireDangerStripLegend>
-      <div className="relative mt-1 min-h-14 overflow-visible text-xs leading-none text-muted-foreground sm:text-xs">
-        {FIRE_DANGER_LEGEND_BANDS.map((band, index) => (
-          <span
-            key={band.label}
-            className="absolute top-0"
-            style={{ left: `${((index + 0.5) / FIRE_DANGER_LEGEND_BANDS.length) * 100}%` }}
-          >
-            <span className="block -translate-x-full origin-top-right -rotate-45 whitespace-nowrap text-right">
-              {band.label}
-            </span>
-          </span>
-        ))}
-      </div>
-    </FireDangerStripLegend>
-  )
-}
-
-/**
- * Interactive fire-danger strip: hovering or focusing a band names it, clicking
- * pins it. `children` are the labels drawn between the strip and that name.
- */
-function FireDangerStripLegend({ children }: { children: ReactNode }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const activeIndex = hoveredIndex ?? selectedIndex
-  const activeBand = activeIndex === null ? null : FIRE_DANGER_LEGEND_BANDS[activeIndex]
+  const interactive = variant === 'compact' || variant === 'tilted'
 
   return (
-    <div className="space-y-1">
-      <div
-        className="grid overflow-hidden rounded-sm border border-border"
-        style={{ gridTemplateColumns: `repeat(${FIRE_DANGER_LEGEND_BANDS.length}, minmax(0, 1fr))` }}
-      >
-        {FIRE_DANGER_LEGEND_BANDS.map((band, index) => (
-          <button
-            key={band.label}
-            type="button"
-            title={`Fire Danger: ${band.label}`}
-            aria-label={`Fire Danger: ${band.label}`}
-            aria-pressed={selectedIndex === index}
-            className="block h-11 min-w-11 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-            style={{ backgroundColor: band.color }}
-            onMouseEnter={() => setHoveredIndex(index)}
-            onMouseLeave={() => setHoveredIndex(null)}
-            onFocus={() => setHoveredIndex(index)}
-            onBlur={() => setHoveredIndex(null)}
-            onClick={() => setSelectedIndex((current) => (current === index ? null : index))}
+    <MapLegendSection
+      title={title}
+      className={className}
+      value={
+        interactive && (
+          <span aria-live="polite">{activeIndex !== null && FIRE_DANGER_LEGEND_BANDS[activeIndex].label}</span>
+        )
+      }
+    >
+      {variant === 'rows' ? (
+        <div className="space-y-0.5 md:space-y-1.5">
+          {FIRE_DANGER_LEGEND_BANDS.map((band) => (
+            <div key={band.label} className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span
+                className="h-3 w-5 shrink-0 rounded-sm border border-black/20"
+                style={{ backgroundColor: band.color }}
+                aria-hidden="true"
+              />
+              <span>{band.label}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1">
+          {/* Let the buttons size the strip. Stretched label boxes extend past the last band when rotated. */}
+          <MapSteppedLegend
+            variant="strip"
+            data-legend-scale="fire-danger"
+            bands={FIRE_DANGER_LEGEND_BANDS}
+            labels={variant === 'compact' ? ['Low', 'High', 'Extreme'] : undefined}
+            angledLabels={variant === 'tilted'}
+            className={cn(
+              'col-start-1 row-start-1 break-normal',
+              variant === 'tilted' && '[contain:inline-size] [&_span]:self-start',
+            )}
           />
-        ))}
-      </div>
-      {children}
-      <div className="min-h-4 text-xs font-medium text-foreground" aria-live="polite">
-        {activeBand ? `Fire Danger: ${activeBand.label}` : null}
-      </div>
-    </div>
+          {/* Keep the same slim strip as AQHI+ while giving each band a full-height touch target. */}
+          {interactive && (
+            <div className="col-start-1 row-start-1 mx-px -mb-1 -mt-1.5 flex h-11">
+              {FIRE_DANGER_LEGEND_BANDS.map((band, index) => (
+                <button
+                  key={band.label}
+                  type="button"
+                  title={`${title}: ${band.label}`}
+                  aria-label={`${title}: ${band.label}`}
+                  aria-pressed={selectedIndex === index}
+                  className="group relative w-11 flex-auto cursor-pointer focus-visible:outline-none"
+                  onMouseEnter={() => setHoveredIndex(index)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                  onFocus={() => setHoveredIndex(index)}
+                  onBlur={() => setHoveredIndex(null)}
+                  onClick={() => setSelectedIndex((current) => (current === index ? null : index))}
+                >
+                  <span className="absolute inset-x-0 top-1.5 h-3.5 group-focus-visible:ring-2 group-focus-visible:ring-inset group-focus-visible:ring-ring" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </MapLegendSection>
   )
 }
 
@@ -370,6 +309,7 @@ function Pm25AqhiLegend({ locale }: { locale: AqmapLocale }) {
       <div className="text-xs text-muted-foreground">AQHI+ · PM2.5 {translate('aqhi.unit', locale)}</div>
       <MapSteppedLegend
         variant="strip"
+        data-legend-scale="aqhi"
         bands={AQHI_LEVELS.map((level) => ({
           label: level.id === '+' ? '100+' : String(level.min),
           color: level.color,

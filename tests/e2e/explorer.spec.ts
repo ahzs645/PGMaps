@@ -46,6 +46,17 @@ test.describe('Explorer Section', () => {
     for (const label of ['CSV', 'GeoJSON']) await expect(button('Export ' + label)).toHaveText(label)
   })
 
+  test('Active Layers fits without horizontal scrolling in both detail modes', async ({ page }) => {
+    await page.goto('/explorer', { waitUntil: 'domcontentloaded' })
+    const body = page.locator('[data-map-legend-panel] .overflow-y-auto')
+    const overflow = () => body.evaluate((el) => el.scrollWidth - el.clientWidth)
+    await expect(body).toContainText('Food Inspections')
+    expect(await overflow()).toBe(0)
+    await body.getByRole('button', { name: /Show all types/ }).press('Enter')
+    await expect(body).toContainText('Point')
+    expect(await overflow()).toBe(0)
+  })
+
   test('heatmap toggle button is present', async ({ page }) => {
     await page.goto('/explorer', { waitUntil: 'domcontentloaded' })
 
