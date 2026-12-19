@@ -1,11 +1,12 @@
-"""Stand the UNBC campus on its LiDAR ground: roofs, a ground grid and the floor datum.
+"""Stand the UNBC campus on its LiDAR ground: lab roofs, ground grid and floor datum.
 
 Reads PGMaps' own LiDAR analysis products (`npm run lidar:fetch-analysis`, LidarBC 13 July 2024,
-EPSG:3157, CGVD2013) and the City outlines, and writes two public files beside the page:
+EPSG:3157, CGVD2013) and the City outlines, and writes four public files beside the page:
 
-  campus-buildings.json  roof planes of City outlines 187676 and 187629, at their own elevations
+  campus-buildings.json  roof planes of the Forestry Laboratory (City outline 187629)
   campus-ground.bin      bare ground every 2 m as little-endian uint16 centimetres, 0 where unmeasured
   campus-ground.json     the grid, the inputs' digests and where Floor 1 stands
+  trail-terrain.json     ground at the Sport Centre approach and bus stop
 
 Run from PGMaps:  python3 scripts/indoor-maps/prepare-ground.py
 Requires numpy, pyproj, scipy, shapely >= 2.1, tifffile and imagecodecs.
@@ -212,13 +213,25 @@ def roofs(feature):
     return dict(feature=int(feature), center=[round(lng, 8), round(lat, 8)], parts=result)
 
 
-buildings = [roofs('187676'), roofs('187629')]
+# The main campus comes from prepare-exterior.py. Use its City polygon
+# only to mask unmeasured ground under buildings in the grid below.
+buildings = [roofs('187629')]
 (page / 'campus-buildings.json').write_text(json.dumps(buildings, separators=(',', ':')) + '\n')
 
 # --- Ground grid -----------------------------------------------------------------------------
 # A longitude and latitude grid so the page needs no projection. 2 m holds a footpath's grade; the
 # source's own cells are 1 m. Unmeasured: under a roof, or more than 3 m from a ground return.
 trails = json.loads((page / 'trails.json').read_text())
+# Approach samples can be interpolated under cover. Keep these separate from the measured grid.
+bus = [-122.81372868157538, 53.891912388582]
+samples = {}
+for node in ['n0009', 'n0010', 'n0313', 'n0079', 'n0304', 'e0236']:
+    px, py = utm.transform(*(bus if node == 'e0236' else trails['nodes'][node]['coordinate']))
+    h = float(ground[int(NORTH - py), int(px - WEST)])
+    assert 700 < h < 800
+    samples[node] = round(h, 1)
+(page / 'trail-terrain.json').write_text(json.dumps(dict(trails=trails['sourceSha256'], ground=samples), indent=2) + '\n')
+
 paths = json.loads((page / 'campus-paths.json').read_text())
 nodes = np.array(
     [n['coordinate'] for n in trails['nodes'].values()] + list(paths['coordinates'].values())

@@ -13,6 +13,10 @@ interface ColoredVertexLayerOptions {
   opacity?: () => number
   /** Translation in Mercator units without rebuilding the vertex buffer. */
   offsetZ?: () => number
+  /** Half-open vertex range where the model supplies a more precise surface than the terrain. */
+  replaceTerrain?: readonly [number, number]
+  /** Keep the mesh below this local Z opaque during a fade. Requires a ceiling shader uniform. */
+  opaqueBelowZ?: () => number | undefined
 }
 
 /** Shared GPU lifetime for the LiDAR point and roof renderers; geometry and shaders stay with each tool. */
@@ -25,11 +29,14 @@ export function coloredVertexLayer({
   primitive,
   opacity,
   offsetZ,
+  replaceTerrain,
+  opaqueBelowZ,
 }: ColoredVertexLayerOptions): CustomLayerInterface {
   let program: WebGLProgram | null = null
   let buffer: WebGLBuffer | null = null
   let vao: WebGLVertexArrayObject | null = null
   let matrixLocation: WebGLUniformLocation | null = null
+  let ceiling: WebGLUniformLocation | null = null
   const matrix = new Float32Array(16)
   const release = (gl: WebGL2RenderingContext) => {
     if (buffer) gl.deleteBuffer(buffer)
@@ -82,6 +89,7 @@ export function coloredVertexLayer({
           gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 24, offset)
         }
         matrixLocation = gl.getUniformLocation(program, 'matrix')
+        if (opaqueBelowZ) ceiling = gl.getUniformLocation(program, 'ceiling')
       } catch (error) {
         release(gl)
         throw error
@@ -93,7 +101,8 @@ export function coloredVertexLayer({
     render(context, args) {
       if (!program || !vao) return
       const alpha = opacity?.() ?? 1
-      if (alpha <= 0) return
+      const cut = alpha < 1 ? opaqueBelowZ?.() : undefined
+      if (alpha <= 0 && cut === undefined) return
       const gl = context as WebGL2RenderingContext
       const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
       if (!projection) return
@@ -110,6 +119,30 @@ export function coloredVertexLayer({
       gl.disable(gl.CULL_FACE)
       gl.bindVertexArray(vao)
       const mode = primitive === 'triangles' ? gl.TRIANGLES : gl.POINTS
+      const surfaceDepth = () => {
+        if (!replaceTerrain) return
+        // Replace coarse terrain depth only at pixels covered by these faces.
+        // The normal draw still resolves the nearest face of the entire mesh.
+        gl.colorMask(false, false, false, false)
+        gl.depthFunc(gl.ALWAYS)
+        gl.drawArrays(mode, replaceTerrain[0], replaceTerrain[1] - replaceTerrain[0])
+        gl.depthFunc(gl.LEQUAL)
+        gl.colorMask(true, true, true, true)
+      }
+      // Draw the lower part first so fading the roof reveals the same
+      // geometry that remains after the transition, using the same VAO.
+      if (cut !== undefined) {
+        gl.uniform1f(ceiling, cut)
+        surfaceDepth()
+        gl.disable(gl.BLEND)
+        gl.drawArrays(mode, 0, vertices.length / 6)
+        if (alpha <= 0) {
+          gl.bindVertexArray(null)
+          return
+        }
+      }
+      if (ceiling) gl.uniform1f(ceiling, 1e20)
+      surfaceDepth()
       if (alpha < 1) {
         // Blend only the nearest face. Otherwise every wall behind it shows through the roof.
         gl.colorMask(false, false, false, false)

@@ -37,6 +37,83 @@ async function showsInside(page: Page, storey: string) {
   await expect(cityMap(page)).toHaveAttribute('data-covered', 'true', { timeout: 25000 })
 }
 
+test('04-313 can be found and selected on the map without creating a route endpoint', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  await page.getByRole('textbox', { name: 'Find a place' }).fill('04-313')
+  await page.getByRole('button', { name: /04-313.*Map location/ }).click()
+  await showsInside(page, '3')
+  const card = page.getByText('04-313 · Floor 3')
+  await expect(card).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start here' })).toBeHidden()
+  await page.waitForTimeout(1000)
+  await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  await expect(card).toBeHidden()
+  await cityMap(page).locator('canvas.maplibregl-canvas').click()
+  await expect(card).toBeVisible()
+  await page.getByRole('button', { name: 'Directions', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Destination' }).fill('04-313')
+  await expect(page.getByRole('button', { name: /04-313/ })).toHaveCount(0)
+})
+
+test('Printing Office uses the existing Floor 1 entrance and keeps its other numbers searchable', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  const search = page.getByRole('textbox', { name: 'Find a place' })
+  await search.fill('Printing Office')
+  await expect(page.getByRole('button', { name: /07-252.*Printing Office.*Entrance/ })).toBeVisible()
+  await search.press('Enter')
+  await showsInside(page, '1')
+  await expect(page.getByText('07-252 · Floor 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  for (const number of ['07-249', '07-253']) {
+    await search.fill(number)
+    await expect(
+      page.getByRole('button', { name: new RegExp(number + '.*Printing Office.*Map location') }),
+    ).toBeVisible()
+  }
+})
+
+test('the shaded room can be selected again away from its label', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  await page.getByRole('textbox', { name: 'Find a place' }).fill('bookstore')
+  await page
+    .getByRole('button', { name: /07-240/ })
+    .first()
+    .click()
+  await showsInside(page, '1')
+  const overlay = page.getByTestId('floor-overlay')
+  // Find the actual fill away from the centred name, independent of bearing and pixel ratio.
+  await page.waitForTimeout(1000)
+  const position = await overlay.evaluate((el) => {
+    const canvas = el as HTMLCanvasElement
+    const { width, height, clientWidth } = canvas
+    const scale = width / clientWidth
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
+    const shaded = (x: number, y: number) => {
+      const i = (y * width + x) * 4
+      return pixels[i] === 0 && pixels[i + 1] === 0 && pixels[i + 2] === 0 && pixels[i + 3] >= 68 && pixels[i + 3] <= 74
+    }
+    const margin = Math.round(7 * scale)
+    for (let y = margin; y < height - margin; y += margin) {
+      for (let x = margin; x < width - margin; x += margin) {
+        if (Math.hypot(x - width / 2, y - height / 2) < 75 * scale) continue
+        if (
+          shaded(x, y) &&
+          shaded(x - margin, y) &&
+          shaded(x + margin, y) &&
+          shaded(x, y - margin) &&
+          shaded(x, y + margin)
+        )
+          return { x: x / scale, y: y / scale }
+      }
+    }
+  })
+  expect(position).toBeDefined()
+  await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  await expect(page.getByText('07-240 · Floor 1')).toBeHidden()
+  await cityMap(page).locator('canvas.maplibregl-canvas').click({ position })
+  await expect(page.getByText('07-240 · Floor 1')).toBeVisible()
+})
+
 test('UNBC draws its floors on the campus map, including cross-floor directions and the public hand-off', async ({
   page,
   request,
@@ -155,7 +232,7 @@ test('the map locates the campus, compares City geometry and saves paired points
   const map = page.getByTestId('unbc-city-map')
   await expect(map.getByText(/3333 University Way|check RMS/)).toHaveCount(0)
   await page.getByRole('button', { name: 'About this map', exact: true }).click()
-  await expect(page.getByText(/3333 University Way/)).toBeVisible()
+  await expect(page.getByText(/3333 University Way.*Revit model/)).toBeVisible()
   await expect(page.getByRole('link', { name: /Building outlines/ })).toHaveAttribute(
     'href',
     /2f515830cc0843cc857ae2dea9ad5e5b_7/,
@@ -361,7 +438,7 @@ test('guide draws both vector sheets, exports the directory and opens a matched 
   await expect(sheet.locator('[role="button"][data-guide-id]')).toHaveCount(9)
   await expect(sheet.getByText('Parking Lot C', { exact: true })).toBeVisible()
   await sheet.locator('[role="button"][data-guide-id="b14"]').click()
-  await expect(page.getByText(/LiDAR exterior/)).toBeVisible()
+  await expect(page.getByText(/CAD exterior/)).toBeVisible()
   await expect(button('Open 3D')).toBeEnabled()
   await button('Directory').click()
   const search = page.getByRole('textbox', { name: 'Search campus guide' })
@@ -688,7 +765,7 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
   await page.keyboard.press('Escape')
   await expect(map).toHaveAttribute('data-inside', 'false')
   await expect(floorMenu(page)).toHaveText('Campus')
-  await expect.poll(() => reads.length).toBe(2)
+  await expect.poll(() => reads).toEqual([expect.stringMatching(/\/campus-buildings\.json$/)])
   for (let i = 0; i < 4 && (await map.getAttribute('data-inside')) === 'false'; i++) {
     await map.getByRole('button', { name: 'Zoom in' }).click()
     await page.waitForTimeout(700)
@@ -713,13 +790,31 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
   await expect(map).toHaveAttribute('data-inside', 'false')
   await expect(map.getByRole('button', { name: /Enter building/ })).toHaveCount(8)
   await expect(page.getByTestId('floor-overlay')).toHaveCSS('opacity', '0')
-  expect(reads).toHaveLength(2)
+  expect(reads).toHaveLength(1)
   await expect(angle('3D')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Paths and slopes', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Walk from' })).toBeVisible()
   await expect(angle('Plan')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Back to campus', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Find a place' })).toBeVisible()
+})
+
+test('Agora steps keep the exterior visible up close until a floor or the campus is selected', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=agora')
+  const map = cityMap(page)
+  await expect(floorMenu(page)).toHaveText('Agora steps')
+  await map.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(map).toHaveAttribute('data-inside', 'false')
+  await pickFloor(page, 'Floor 1')
+  await showsInside(page, '1')
+  await floorMenu(page).click()
+  await page.getByRole('menuitem', { name: /Agora steps/ }).click()
+  await expect(floorMenu(page)).toHaveText('Agora steps')
+  await expect(map).toHaveAttribute('data-covered', 'false')
+  await expect(page.getByTestId('floor-overlay')).toHaveCSS('opacity', '0')
+  await pickFloor(page, 'Campus outdoors')
+  await expect(floorMenu(page)).toHaveText('Campus')
+  await expect(map).toHaveAttribute('data-inside', 'false')
 })
 
 test('the Sport Centre and the lab open in place, with their own levels', async ({ page }) => {

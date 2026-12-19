@@ -26,6 +26,7 @@ export const shellHash = '963f670ffe8f252909be638e09fb96d078785a5850b319ea1baf15
 // Orthographic projection of the public X/Z drawing. One metre occupies five pixels.
 // Positive Z is south on the image. fitTransformation already reverses image Y.
 export const pixel = (x: number, z: number): Pixel => [500 + 5 * x, 1040 + 5 * z]
+export const modelMetres = ([u, v]: Pixel): [number, number] => [(u - 500) / 5, (v - 1040) / 5]
 const corners: [number, number, number][] = [
   // Six controls spread across the outer wings [model X, model Z, City ring vertex].
   [40.095, -195.391, 0],

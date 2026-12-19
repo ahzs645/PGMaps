@@ -20,6 +20,8 @@ export type DrawingFloor = {
   id: string
   name: string
   rooms: DrawingRoom[]
+  /** Enclosed visitor plan cells, with each ring in millimetres. */
+  cells?: number[][][]
   strokes: number[]
   walls: number[]
   doors: number[]

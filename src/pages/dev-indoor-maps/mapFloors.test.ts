@@ -4,6 +4,7 @@ import campusGround from './campus-ground.json'
 import entrances from './entrances.json'
 import placement from './floor-placement.json'
 import {
+  exteriorCut,
   shellGround,
   shellVertices,
   storeyElevation,
@@ -20,6 +21,25 @@ const metres = ([a, b]: number[], [c, d]: number[]) =>
 const fit = fitCampus(original)
 
 describe('floors on the map', () => {
+  it('keeps the cut at the fitted slab of the drawn floor in each venue', () => {
+    const base = 761.26
+    for (const [floor, height] of [
+      ['1', 0],
+      ['2', 4.4],
+      ['3', 7.4],
+      ['4', 10.4],
+    ] as const) {
+      const cut = exteriorCut(floor, base)!
+      expect(cut).toBeGreaterThan(base + height)
+      expect(cut).toBeLessThan(base + height + 0.01)
+    }
+    for (const floor of ['11-2', '14-1', '14-2', '14-3'] as const) {
+      expect(exteriorCut(floor, base)).toBeCloseTo(storeyElevation(floor), 1)
+    }
+    expect(exteriorCut('B')).toBeUndefined()
+    expect(exteriorCut(undefined)).toBeUndefined()
+  })
+
   it('puts the indexed visitor shell over the same floor coordinates, preserving terraces and colours', () => {
     const frame = venueFrame('main', fit)
     const drawing = {

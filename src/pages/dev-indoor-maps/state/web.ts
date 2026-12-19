@@ -1,8 +1,10 @@
 import { readDrawing, type DrawingPacket } from '../interiorDrawing'
 import floorUrl from '../facility-floors.json?url'
+import cellsUrl from '../facility-cells.json?url'
+import { readDetails } from '../roomAreas'
+import numberUrl from '../model-numbers.json?url'
+import { modelRooms, type NumberPacket } from '../modelNumbers'
 import { readVisitorFloors, type VisitorFloors } from '../visitorFloors'
-import roofUrl from '../sport-roof.json?url'
-import type { Roof } from '../sportCentre'
 import buildingsUrl from '../campus-buildings.json?url'
 import type { LidarBuilding } from '../campusBuildings'
 import groundUrl from '../campus-ground.bin?url'
@@ -37,10 +39,11 @@ export const campusAtom = toolRuntime
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const [{ campus }, packet, paths] = await Promise.all([
+          const [{ campus }, packet, paths, numbers] = await Promise.all([
             import(/* @vite-ignore */ campusUrl()) as Promise<{ campus: Campus }>,
             files.json<TrailPacket>(trailsUrl, signal),
             files.json<CampusPaths>(pathsUrl, signal),
+            files.json<NumberPacket>(numberUrl, signal),
           ])
           if (
             campus?.version !== 2 ||
@@ -48,7 +51,11 @@ export const campusAtom = toolRuntime
             typeof campus.selectIndoorJourney !== 'function'
           )
             throw new Error('Rebuild the indoor viewer with GeoToolkit support.')
-          return { ...campus, network: createWalking(packet, paths) }
+          return {
+            ...campus,
+            network: createWalking(packet, paths),
+            modelRooms: modelRooms(numbers, visitor.sha256, campus.directory),
+          }
         },
         catch: failed,
       })
@@ -81,23 +88,38 @@ const assetsAtom = toolRuntime
   )
   .pipe(Atom.withLabel('indoor-maps:assets'))
 
+const detailUrls = import.meta.glob<string>('../floor-details-*.bin', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+})
+
 /** One floor of the main building, as drawn by the visitor. */
 export const floorAtom = Atom.family((floor: Floor) =>
   toolRuntime
     .atom((get) =>
       Effect.gen(function* () {
         const files = yield* DataFiles
-        const [assets, { manifest }] = yield* Effect.all([get.result(assetsAtom), get.result(campusAtom)])
+        const [assets, { manifest, modelRooms }] = yield* Effect.all([get.result(assetsAtom), get.result(campusAtom)])
         return yield* Effect.tryPromise({
           try: async (signal) => {
             const url = assets.floor(floor)
             const expected = manifest.floors?.find((f) => f.id === floor)?.sha256
             if (!url || !expected) throw Error('This floor is missing from the visitor.')
-            const bytes = await files.bytes(url, signal)
+            const [bytes, extra] = await Promise.all([
+              files.bytes(url, signal),
+              files.bytes(detailUrls['../floor-details-' + floor + '.bin'], signal),
+            ])
             const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
             if (Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') !== expected)
               throw Error('This floor does not match the visitor.')
-            return decodeOpenIndoorDrawing(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes)
+            const details = readDetails(
+              extra,
+              expected,
+              modelRooms.filter((room) => room.floor === floor),
+            )
+            const drawing = decodeOpenIndoorDrawing(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes)
+            return { ...drawing, details }
           },
           catch: failed,
         })
@@ -141,16 +163,7 @@ export const guideAtom = toolRuntime
   )
   .pipe(Atom.withLabel('indoor-maps:guide'))
 
-export const roofAtom = toolRuntime
-  .atom(
-    Effect.gen(function* () {
-      const files = yield* DataFiles
-      return yield* Effect.tryPromise({ try: (signal) => files.json<Roof>(roofUrl, signal), catch: failed })
-    }),
-  )
-  .pipe(Atom.withLabel('indoor-maps:roof'))
-
-/** The main building and the Forestry Laboratory, from LiDAR. */
+/** Surveyed roof planes for the standalone Forestry Laboratory. */
 export const buildingsAtom = toolRuntime
   .atom(
     Effect.gen(function* () {
@@ -205,7 +218,13 @@ function drawingAtom(review: boolean) {
           try: async (signal) => {
             if (import.meta.env.DEV && review)
               return readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal))
-            return readVisitorFloors(await files.json<VisitorFloors>(floorUrl, signal))
+            const [plans, cells] = await Promise.all([
+              files.json<VisitorFloors>(floorUrl, signal),
+              files.json<Record<string, number[][][]>>(cellsUrl, signal),
+            ])
+            const packet = readVisitorFloors(plans)
+            for (const building of packet.buildings) for (const floor of building.floors) floor.cells = cells[floor.id]
+            return packet
           },
           catch: failed,
         })

@@ -1,8 +1,6 @@
 /**
- * The main building and the Forestry Laboratory as the LiDAR saw them: one plane a roof, upright
- * walls, each at its own elevation (CGVD2013), so they stand on the terrain without being fitted to
- * it. Built by scripts/indoor-maps/prepare-ground.py. The floor drawing's own shell is a different
- * thing: even 3.5 m storeys with the courtyards filled in.
+ * The separate Forestry Laboratory has a surveyed exterior with one plane per roof
+ * and upright walls at absolute elevations (CGVD2013). Built by prepare-ground.py.
  */
 
 export interface RoofPart {

@@ -24,7 +24,7 @@ import type { JourneyFloors } from './tripShape'
 type Point = readonly [number, number]
 
 /** What a click on the overlay means. */
-export type FloorHit = { room: string; storey: Storey } | { go: Storey }
+export type FloorHit = { room: string; storey: Storey; unlisted?: boolean } | { go: Storey }
 
 export interface OverlayRoute {
   floors: JourneyFloors
@@ -44,7 +44,13 @@ export interface OverlayState {
   route?: OverlayRoute
   /** The chosen place, by room number. */
   selected?: { storey: Storey; id: string; x: number; z: number }
+  hovered?: FloorHit
+  inspected?: string
 }
+
+// Web map badges have white arrows in either appearance. Keep the
+// uncertain service badge distinct from the regular lift and the doors.
+export const liftBadge = { lift: '#773695', 'lift-unsure': drawingColours.liftUnsure }
 
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
 const names: Record<string, string> = { start: 'A', end: 'B' }
@@ -138,9 +144,9 @@ interface Fade {
   had: (key: string) => boolean
   to: (key: string, wanted: boolean) => number
 }
-/** Rooms can be picked by clicking anywhere near their middle from this many pixels to a metre. */
+/** Point-only destinations get a small target once the plan is close enough. */
 const ROOMS_FROM = 5
-/** What a click finds, in order: drawn labels first, then rooms by how close their middle is. */
+/** The screen-space targets. Room surfaces are tested in the floor's coordinates. */
 export type Hits = { box: Box; hit: FloorHit; drawn: boolean }[]
 
 function drawFloor(
@@ -206,6 +212,33 @@ function drawFloor(
     taken.push(box)
     if (hit) hits.push({ box, hit, drawn: true })
   }
+
+  const chosen = selected?.storey === storey ? selected : undefined
+  const active = state.inspected ?? chosen?.id
+  function highlight(id: string, active: boolean) {
+    const area = scene.rooms.get(id)
+    if (!area) return
+    context.beginPath()
+    for (const ring of area.rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const p = on(ring[i])
+        if (!p) return
+        if (i === 0) context.moveTo(...p)
+        else context.lineTo(...p)
+      }
+      context.closePath()
+    }
+    context.save()
+    // A neutral shade preserves the room-use tint underneath, including
+    // on the dark map. The location chip stays above the shaded surface.
+    context.fillStyle = '#000000'
+    context.globalAlpha = active ? 0.28 : 0.14
+    context.fill('evenodd')
+    context.restore()
+  }
+  const hover = state.hovered
+  if (hover && 'room' in hover && hover.storey === storey && hover.room !== active) highlight(hover.room, false)
+  if (active) highlight(active, true)
 
   if (route) {
     const { stretches, steps, start, end } = route.floors
@@ -275,11 +308,15 @@ function drawFloor(
     })
   }
 
-  const chosen = selected?.storey === storey ? selected : undefined
-  if (chosen) {
-    const at = on(frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
+  if (state.inspected) {
+    const area = scene.rooms.get(state.inspected)
+    const at = area?.anchor && on(area.anchor)
+    if (at && visible(at) && area.unlisted)
+      chip(at, area.unlisted + ' · ' + storeyName(storey), drawingColours.selection)
+  } else if (chosen) {
+    const text = scene.labels.find((l) => l.id === chosen.id)
+    const at = on(text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
-      const text = scene.labels.find((l) => l.id === chosen.id)
       const named = text && text.rank !== 'amenity' && !text.text.includes(chosen.id)
       const shown = named ? `${text.text} · ${chosen.id}` : (text?.text.replace('\n', ' · ') ?? chosen.id)
       context.beginPath()
@@ -302,7 +339,7 @@ function drawFloor(
       if (!free(box)) continue
       context.beginPath()
       context.roundRect(box.x0, box.y0, 18, 18, 4)
-      context.fillStyle = lift.uncertain ? drawingColours.liftUnsure : drawingColours.lift
+      context.fillStyle = lift.uncertain ? liftBadge['lift-unsure'] : liftBadge.lift
       context.fill()
       context.lineWidth = 1.5
       context.strokeStyle = '#ffffff'
@@ -331,7 +368,7 @@ function drawFloor(
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
-    if (scale >= ROOMS_FROM) {
+    if (scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }

@@ -63,7 +63,8 @@ export function SportPanel({
           )}
         </div>
         <p className="text-xs leading-5 text-muted-foreground">
-          The 3D view uses the July 2024 LiDAR surface and City outline 187677. Low roofs include the covered approach.
+          The exterior follows the three CAD floor plans. City outline 187677 gives the overall height and canopy
+          extent. Roof levels are approximate.
         </p>
       </SidebarSection>
       <SidebarSection title="L02 to the main level" icon={DoorOpen} className="space-y-3">

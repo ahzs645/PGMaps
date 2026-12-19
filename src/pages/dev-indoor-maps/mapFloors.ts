@@ -11,10 +11,12 @@ import ground from './campus-ground.json'
 import entrances from './entrances.json'
 import { levels, type Facility, type FacilityLevel } from './facilityRoutes'
 import { lngLat, mercator } from './mercator'
+import { printingOffice } from './modelNumbers'
 import placement from './floor-placement.json'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
+import { facilityAreas, mainAreas, type FloorDetails, type RoomAreas } from './roomAreas'
 import type { XY } from './walking'
 
 /** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
@@ -80,7 +82,11 @@ export function venueFrame(venue: Venue, fit: FittedTransformation): Frame {
     down = [s, c]
     zero = anchor as XY
   }
-  const metre = 1 / (CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180))
+  // MapLibre uses mean Earth radius for Mercator altitude. EPSG:3857's
+  // equatorial radius put the main model 85 cm below the terrain at UNBC.
+  // The other venues retain the scale of their prepared roof meshes.
+  const circumference = venue === 'main' ? 2 * Math.PI * 6371008.8 : CIRCUMFERENCE
+  const metre = 1 / (circumference * Math.cos((lat * Math.PI) / 180))
   const write = (out: Float32Array | number[], offset: number, x: number, z: number, height: number) => {
     const dx = x - zero[0]
     const dz = z - zero[1]
@@ -130,10 +136,13 @@ export interface FloorScene {
   positions: Float32Array
   colours: Uint8Array
   indices: Uint32Array
+  /** Initial indices that restore the deck's depth without drawing over outdoor paths. */
+  depth?: number
   /** Up to `common` always; then the plain floor to `plain`, or the theatre steps from `plain` on. */
   common: number
   plain: number
   labels: FloorLabel[]
+  rooms: RoomAreas
   lifts: FloorLift[]
 }
 
@@ -155,6 +164,18 @@ function tint(colours: Uint8Array, dark: boolean) {
 // basement until the map's terrain is available, including on the low side of Building 10.
 const SKIRT = 2
 const fallbackGround = { base: ground.floor1, foot: storeyElevation('B') - SKIRT }
+
+export const deckElevation = (base = ground.floor1) => base + (storeyElevation('2') - ground.floor1)
+
+/** Cut the main shell at the corresponding slab. Floor 1's drawing
+ * includes a one-metre local offset. The basement has no exterior below
+ * it in this model. Other venues already use surveyed absolute heights. */
+export function exteriorCut(storey: Storey | undefined, base = ground.floor1) {
+  if (!storey || storey === 'B') return undefined
+  const height = storey === '1' ? ground.floor1 : storeyElevation(storey)
+  // A small tolerance retains a coplanar terrace through GPU interpolation.
+  return height + (venueOf(storey) === 'main' ? base - ground.floor1 : 0) + 0.005
+}
 
 /** Without terrain the map and its camera are at sea level. Bring each building and its
  * floor labels down together until the DEM arrives. Never move a model with the camera on hills. */
@@ -189,7 +210,7 @@ export function shellGround(drawing: Outline, frame: Frame, elevation: (point: X
   return { base, foot: lowest - SKIRT }
 }
 
-/** Only the exterior uses the illustrative storey heights. Occupied floors keep their own datums. */
+/** Keep the Revit heights relative to Floor 1 and extend the wall bases into the terrain. */
 export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { base, foot } = fallbackGround) {
   const { positions, indices } = drawing
   const colours = tint(drawing.colors, dark)
@@ -207,25 +228,66 @@ export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { b
 
 export function mainFloorScene(
   floor: Floor,
-  drawing: IndoorDrawing,
+  drawing: IndoorDrawing & { details?: FloorDetails },
   directory: Campus['directory'],
   frame: Frame,
   dark: boolean,
 ): FloorScene {
   const base = storeyElevation(floor)
-  const positions = new Float32Array(drawing.positions.length)
-  for (let i = 0; i < positions.length; i += 3)
-    frame.write(positions, i, drawing.positions[i], drawing.positions[i + 2], base + drawing.positions[i + 1])
+  const { details, positions: source, colors } = drawing
+  const mesh = details?.mesh
+  const positions = new Float32Array(source.length + (mesh?.positions.length ?? 0))
+  const colours = new Uint8Array(positions.length)
+  colours.set(colors)
+  // The visitor's horizontal door faces share the exact depth of the
+  // walkway. Give the plate, walking tint and threshold distinct heights.
+  for (let i = 0; i < source.length; i += 3) {
+    const rgb = (colors[i] << 16) | (colors[i + 1] << 8) | colors[i + 2]
+    const offset = rgb === 0x9ecbf1 ? 0.018 : rgb === 0xf7f7f5 ? -0.01 : 0
+    frame.write(positions, i, source[i], source[i + 2], base + source[i + 1] + offset)
+  }
+  trimThresholds(drawing, frame, base, positions)
+  if (mesh) {
+    const p = mesh.positions
+    colours.set(mesh.colors, source.length)
+    for (let i = 0; i < p.length; i += 3)
+      frame.write(positions, source.length + i, p[i], p[i + 2], ground.floor1 + p[i + 1])
+  }
+  // Merge like ranges so flat aisles and stepped seating stay mutually
+  // exclusive. The depth-only deck remains at the start of the shared pass.
+  const count = mesh?.common ?? 0
+  const flat = (mesh?.solidEnd ?? 0) - count
+  const indices = new Uint32Array(drawing.indices.length + (mesh?.indices.length ?? 0))
+  indices.set(drawing.indices.subarray(0, drawing.solidEnd), count)
+  indices.set(drawing.indices.subarray(drawing.solidEnd), count + drawing.solidEnd + flat)
+  if (mesh) {
+    for (let i = 0; i < mesh.indices.length; i++) {
+      const offset = i < count ? 0 : i < mesh.solidEnd ? drawing.solidEnd : drawing.indices.length
+      indices[offset + i] = mesh.indices[i] + source.length / 3
+    }
+  }
+  // Suppress the visitor's duplicate flights, shared ramps and replaced wall faces.
+  for (const i of details?.overhead ?? []) {
+    const start = count + i + (i < drawing.solidEnd ? 0 : flat)
+    indices.fill(0, start, start + 3)
+  }
+  const { rooms, labels } = mainAreas(frame, base, drawing)
   return {
     storey: floor,
     frame,
     positions,
-    colours: tint(drawing.colors, dark),
-    indices: drawing.indices,
-    common: drawing.common,
-    plain: drawing.solidEnd,
-    labels: drawing.labels.map(([id, x, y, z]) => ({
-      ...roomLabel(id, directory.pick(id, floor)?.description ?? ''),
+    colours: tint(colours, dark),
+    indices,
+    depth: details?.depth,
+    common: drawing.common + count,
+    plain: drawing.solidEnd + count + flat,
+    rooms,
+    labels: labels.map(([id, x, y, z], i) => ({
+      ...(i < drawing.labels.length
+        ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
+        : id === printingOffice.label
+          ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
+          : { rank: 'number' as const, text: id }),
       id,
       at: frame.put(x / 1000, z / 1000, base + y / 1000),
     })),
@@ -234,6 +296,33 @@ export function mainFloorScene(
       uncertain: !!uncertain,
       at: frame.put(Number(x), Number(z), base + Number(y)),
     })),
+  }
+}
+
+/** The visitor encodes openings as pairs of triangles. Some span a deep
+ * recess. Preserve the opening width and draw a 16 cm threshold through it. */
+function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out: Float32Array) {
+  const { positions: p, colors, indices } = drawing
+  for (let i = 0; i + 5 < indices.length; i += 3) {
+    const a = indices[i] * 3
+    if (colors[a] !== 0x9e || colors[a + 1] !== 0xcb || colors[a + 2] !== 0xf1) continue
+    if (indices[i + 2] !== indices[i + 3] || indices[i] !== indices[i + 5]) continue
+    const b = indices[i + 1] * 3
+    const c = indices[i + 2] * 3
+    const d = indices[i + 4] * 3
+    if (p[a + 1] !== p[b + 1] || p[a + 1] !== p[c + 1] || p[a + 1] !== p[d + 1]) continue
+    const length = (j: number) => Math.hypot(p[j] - p[a], p[j + 2] - p[a + 2])
+    const across = length(b) < length(d) ? b : d
+    const depth = length(across)
+    if (depth <= 0.16) continue
+    const inset = (1 - 0.16 / depth) / 2
+    for (const j of [a, b, c, d]) {
+      const t = j === c || j === across ? -inset : inset
+      const x = p[j] + t * (p[across] - p[a])
+      const z = p[j + 2] + t * (p[across + 2] - p[a + 2])
+      frame.write(out, j, x, z, base + p[j + 1] + 0.018)
+    }
+    i += 3
   }
 }
 
@@ -275,6 +364,7 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
     indices: Uint32Array.from({ length: count }, (_, i) => i),
     common: count,
     plain: count,
+    rooms: facilityAreas(frame, floor, floor.cells ?? [], base),
     labels: floor.rooms.map((room) => ({
       ...roomLabel(room.number, room.name, true),
       id: room.number,

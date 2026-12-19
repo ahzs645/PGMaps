@@ -11,6 +11,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { textColumn, numberColumn } from '@/components/map/tableColumns'
 import { extent } from './alignment'
+import type { FittedTransformation } from '../dev-georeference/transforms'
 import { labelSpot, labelSpots, spreadNumbers, type LabelSpot } from './campusLabels'
 import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
@@ -18,6 +19,7 @@ import type { Overview } from './campusJourney'
 import type { Planner } from './TrailPlanner'
 import { STEEPEST_WALKED, type NetworkSlopes } from './campusGround'
 import { campusPalette, slopeColours } from './presentation'
+import { deckWalk } from './deckWalk'
 import { useDark } from './useDark'
 
 /** The campus map's colours (shared with the phone) and the casing that lifts a line off the basemap. */
@@ -64,22 +66,25 @@ export function ProfileSpot({ at }: { at: XY }) {
   )
 }
 
-export function createTrailData(
-  { walks, pathIds, point, onEdge, anchor, choices, originalChoices, source, pathLength, nameOf }: Walking,
-  steepest?: ReadonlyMap<string, number>,
-) {
+export function createTrailData(network: Walking, steepest?: ReadonlyMap<string, number>, fit?: FittedTransformation) {
+  const { walks, pathIds, point, onEdge, anchor, choices, originalChoices, source, pathLength, nameOf } = network
   const all = Object.values(walks.nodes).map((n) => n.coordinate)
   const originals: Lines = {
     type: 'FeatureCollection',
     features: pathIds.map((id) => line(id, walks.paths[id].coordinates)),
   }
+  // The campus model draws the upper walk. Paths and slopes, trip overviews
+  // and entrance review keep the original trace and its click targets.
+  const deck = fit && deckWalk(network, fit)
   const edges: Lines = {
     type: 'FeatureCollection',
-    features: walks.edges.map((e) => line(e.id, [point(e.from), point(e.to)])),
+    features: walks.edges.map((e) => line(e.id, deck?.segments.get(e.id) ?? [point(e.from), point(e.to)])),
   }
   const working: Lines = {
     type: 'FeatureCollection',
-    features: walks.edges.map((e) => line(e.sourceRoute ?? e.assumptionId!, [point(e.from), point(e.to)])),
+    features: walks.edges
+      .filter((e) => !deck?.segments.has(e.id))
+      .map((e) => line(e.sourceRoute ?? e.assumptionId!, [point(e.from), point(e.to)])),
   }
   const proposals: Points = {
     type: 'FeatureCollection',
@@ -147,6 +152,7 @@ export function createTrailData(
   return {
     all,
     working,
+    upperWalk: deck,
     originals,
     edges,
     proposals,
@@ -154,7 +160,7 @@ export function createTrailData(
     traces,
     revised,
     records,
-    onEdge,
+    onEdge: deck?.pick ?? onEdge,
     anchor,
   }
 }

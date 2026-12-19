@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { gunzipSync } from 'fflate'
+import { fitCampus, original } from './alignment'
+import { venueFrame, shellVertices, storeyElevation } from './mapFloors'
 import { describe, expect, it } from 'vitest'
 import { createWalking } from './walking'
-import { sportStop, sportGap, approach, sportTrail, roofVertices, type Roof } from './sportCentre'
+import { sportStop, sportGap, approach, sportTrail, SPORT_SKIRT } from './sportCentre'
 import { readRoute, routeParams } from './routeLink'
 import { searchCampus, type CampusMapData } from './campusJourney'
 
@@ -33,14 +37,22 @@ describe('Northern Sport Centre', () => {
       expect(searchCampus(campus, label)[0]).toEqual(sportStop)
     expect(searchCampus(campus, '14-304')[0]).toMatchObject({ id: '14-304', level: '14-3' })
   })
-  it('decodes the projected roof and walls into finite GPU vertices', () => {
-    const roof: Roof = JSON.parse(readFileSync(new URL('./sport-roof.json', import.meta.url), 'utf8'))
-    expect(roof.center[1]).toBeCloseTo(53.889, 4)
-    expect(roof.rim).toBeGreaterThan(100)
-    const vertices = roofVertices(roof)
-    expect(vertices.length).toBe((roof.triangles.length + roof.rim * 6) * 6)
+  it('draws the CAD shell at the same origin and heights as the three floors', () => {
+    const shell = decodeOpenIndoorDrawing(gunzipSync(readFileSync(new URL('./sport-exterior.bin', import.meta.url))))
+    const frame = venueFrame('14', fitCampus(original))
+    const base = storeyElevation('14-1')
+    const foot = base - SPORT_SKIRT
+    const vertices = shellVertices(shell, frame, false, { base, foot })
+    expect(vertices.length).toBe(shell.indices.length * 6)
     expect(vertices.every(Number.isFinite)).toBe(true)
-    expect(Math.max(...roof.vertices.filter((_, i) => i % 3 === 2)) / 100).toBeCloseTo(14.5, 1)
+    const heights = vertices.filter((_, i) => i % 6 === 2).map((h) => h / frame.metre)
+    expect(Math.min(...heights)).toBeCloseTo(foot)
+    expect(Math.max(...heights)).toBeCloseTo(766.83 + 15.09)
+    for (const level of ['14-2', '14-3'] as const)
+      expect(heights.some((h) => Math.abs(h - storeyElevation(level)) < 0.001)).toBe(true)
+    const [lng, lat] = frame.at(-15.2, 63.5)
+    expect(lng).toBeCloseTo(sportStop.coordinate[0], 5)
+    expect(lat).toBeCloseTo(sportStop.coordinate[1], 5)
   })
 })
 describe('Campus route links', () => {

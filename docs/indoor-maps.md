@@ -103,7 +103,7 @@ are independent of the City fit, current floor plans and route graph.
 [guide.ts](../src/pages/dev-indoor-maps/guide.ts) links the nine theatre
 numbers plus the Bookstore, Senate and Cashiers to floor-specific
 OpenIndoorMaps records. The Bookstore marker opens the Bookstore, without
-assuming a separate Parking Office location. Building 14 opens its LiDAR exterior.
+assuming a separate Parking Office location. Building 14 opens its CAD-based exterior.
 Unmatched services remain available on the diagram. Entrance stars and lift symbols add no
 connections to the walking network.
 
@@ -158,19 +158,26 @@ lower field house and gym, main-level squash courts, and upper 280 m
 track. The open space over the courts must stay open. An accessible
 facility designation gives no door-specific clearance, grade or opening hours.
 
-For the surface model run [prepare-sport.py](../scripts/indoor-maps/prepare-sport.py)
-in a separate staging folder containing these pinned inputs.
+Rebuild `sport-exterior.bin` with
+[`python3 scripts/indoor-maps/prepare-sport.py`](../scripts/indoor-maps/prepare-sport.py)
+after updating the visitor floors and their placement. It needs NumPy and
+Shapely 2.1 or later. The three CAD-derived public drawings in
+`facility-floors.json` supply the walls, end stair bays, rear wing and angled
+lobby. The exterior shares the floors' local axes and fitted entrance.
+Looking down through the Upper track in 3D shows the central strip of Main
+and both halls on Lower. Only the active plan has labels and picking.
 
-- [LidarBC DSM](https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/dsm/bc_093g086_4_4_4_xli1m_utm10_20240713_20240713_dsm.tif)
-  saved as `raw.tif`. Tile 093G086 4.4.4, 13 July 2024, 1 m cells.
-- [PGMaps bare-earth DTM](https://pgmaps.ahmadjalil.com/data/lidar-analysis/bc-093g086/dtm-1m.tif)
-  saved as `dtm-1m.tif`. The analysis crop has its own grid origin.
+City outline 187677 gives the covered approach and one overall height of
+15.09 m above its 766.83 m datum. The [UNBC viewbook, page 10](https://www.unbc.ca/sites/default/files/sections/admissions/undergraduate/viewbook2627international.pdf#page=10)
+shows the curved roof profile. The model approximates the two spans with
+a rise of one display storey (4 m) and uses the same spacing for the
+intermediate roofs. The source drawings establish the horizontal extents.
+Roof curves, eaves and intermediate heights remain schematic.
 
-Use EPSG 3157 for the horizontal fit. Terrain heights use CGVD2013.
-The script clips a median-filtered surface to the City polygon, samples a
-2 m grid and its outline and subtracts the City ground reference of 766.83 m.
-The rendering approximates the roof and exterior walls. The survey export
-keeps modelled terrain separate from all measured elevations. Interpolation
+Ground beneath the entrance and paths still uses the bare-earth model.
+[`prepare-ground.py`](../scripts/indoor-maps/prepare-ground.py) also writes
+the approach samples in `trail-terrain.json`. Terrain heights use CGVD2013.
+The survey export keeps modelled terrain separate from measured elevations. Interpolation
 under roofs and the resolution of the raster preclude deriving sill heights,
 grades or a step-free classification. Contains information licensed under
 the Open Government Licence – British Columbia and the Open Government
@@ -347,23 +354,206 @@ map. Walking time is the whole distance at 1.2 m a second.
   from a ground return is left out, so 86% is measured and a walk through a
   building has no height rather than an invented one. `campus-ground.json`
   describes the grid, the inputs' digests and the doors.
-- `campus-buildings.json` holds the main building (City outline 187676) and
-  the Forestry Laboratory (187629) as separate flat or pitched roofs, each at
-  its own elevation, cut to the City outline with its courtyards open. The
-  roofs sit a median 0.11 m from the surface model, 90% within 1.06 m. The web
-  map draws the Forestry Laboratory directly from this file. The main roof
-  footprints guide the courtyard cuts below.
+- `campus-buildings.json` holds only the Forestry Laboratory (187629).
+  Its three roof planes sit a median 0.09 m from the surface model, 90%
+  within 1.01 m. The main building uses the independent drawing below.
 
-Run `python3 scripts/indoor-maps/prepare-exterior.py` after rebuilding the roofs
-or changing the visitor shell or its original alignment. It writes
-`campus-exterior.bin` from the public shell in `visitor.zip` and the outlines
-of the measured roofs. The ground pass treats surfaces within 2.2 m of bare
-earth as open. The exterior pass joins the roof outlines on a 4 cm grid,
-removes narrow spurs with a 1.2 m inset and outset, then simplifies to 0.8 m.
-It opens connected gaps of at least 300 m² in the model and drops isolated
-remnants under 60 m² or too narrow to contain a 1 m radius circle. The cuts
-are approximate at the scale of the LiDAR cells. The original terraces
-and their colours determine the new roof faces and wall bands.
+### Rebuild the main campus exterior
+
+Buildings 03–10 use the 30 June 2026 final UNBC Revit model (Fixed Library)
+from the authoring master. The web app loads a prepared exterior and
+individual cutaways as their floors open.
+The offline compiler reads the Revit solids and registered wall sections
+in the same coordinates as the public floor drawings. The drawings supply
+the coloured room surfaces and the visitor package supplies destinations
+and walking routes. A cutaway can replace selected drawing faces while
+preserving those room selections and routes.
+No Revit installation, authoring files or sibling checkout are required to
+build or serve PGMaps.
+
+For an offline rebuild, install Node 24, numpy, pyproj and shapely 2.1 or
+newer. Use a local Reviter checkout at revision `41a1adab` with its
+dependencies installed. Set `UNBC_RVT` to the authorized local RVT in the
+master's `model` folder and `UNBC_MASTER_ZIP` to the matching registered
+Reviter archive. Keep both outside PGMaps and the web root. From PGMaps run
+
+```sh
+python3 scripts/indoor-maps/prepare-exterior.py "$UNBC_RVT" --master "$UNBC_MASTER_ZIP" --wall-report /tmp/room-walls.csv
+```
+
+The default reader is `../reviter/lib/reviter/convert.ts`. Pass `--reader`
+with the path to the same module in another checkout if needed. Regenerate
+after changing the model, pinned visitor, original alignment or City outline.
+Review the origin, rotation, levels, stair runs, railings and openings before
+updating the file digest in `revit-reference.mjs`. Run the campus ground
+tests and check **Campus → Agora steps** and the campus zoom journey.
+
+1. The local reader checks the RVT digest and selects native model faces.
+   Category bounding boxes can cover entire courts, so they never define
+   the shell. The reader converts project feet to visitor millimetres with
+   the same origin and rotation as the indoor drawings. It pipes selected
+   faces and opening positions to the compiler in memory. Only the
+   exterior goes into `campus-exterior.bin`.
+2. Preserve the slab tops at 4.4, 7.4, 10.4, 12.3, 13.4 and 17 m above
+   Floor 1. Add the sloping roofs, including the curved theatre roof on
+   06 and the glazed roofs on 03 and 05. The theatre roof reaches 13.85 m
+   above Floor 1. It shares the surrounding 12.3 m slab's map colour with
+   light shading on the slope. Vertical walls and supports are simplified.
+   Where the model has no roof, use the occupied visitor floor
+   below it. Close door seams at 30 cm and remove narrow drafting strokes
+   so frames and mullions do not become full-height walls.
+
+   The long glazed walk beside 04 uses the native faces of Revit roof
+   1848155, the curtain panels and their mullions. Its rectangular roof
+   reaches 7.96 m above Floor 1. Remove the visitor's drafting strokes
+   around the glazing before extruding the walls.
+
+3. The Revit Floor 2 slab includes outdoor paving. Use the occupied plan
+   below it and the slab returns around the Agora stairs to keep the
+   Bookstore and the rooms in 04 covered. The link between 04 and 08
+   has passages on Floors 2 and 3. Leave the ground beside it open.
+   Close enclosed shaft holes smaller than 40 m² and holes at least
+   80% covered by modelled roof faces with 10 cm edge tolerance. Keep
+   the native openings in the internal floor slabs for the cutaway.
+4. The 04 stair has 13 treads, a 3 m landing and seven more treads around
+   the turn to the 4.4 m walk. The curved Agora stair has 34 horizontal
+   surfaces including the 13.84 m² central landing. Select the Revit tread
+   tops at the riser intervals and cut their footprints out of the shell.
+   The twin skylights use the glazing footprints and 7.2 m ridge elevation.
+   Beside Building 05, run 1821222 climbs 32 risers of 137.5 mm to the walk.
+   Its 17th surface is the 9.43 m² landing. Keep the turn at the top
+   and select the whole-millimetre tread nearest each rise. The two
+   exposed flights on the curved 07 terrace (1728666 and 1727073) link
+   the 3 m landing and the 4.4 m deck. At 09, runs 1523100 and 1523104
+   climb from −1 m to the deck via landings 1523106 and 1523152.
+   Sixteen exterior railing assemblies supply the posts and rails around
+   the walk and stairs, including assembly 1824743 on the
+   courtyard side of 05. The curved stair has guards on
+   either side of the upper opening and no centre rail in this model.
+5. Around Agora, follow the walk slab and the low projecting bay. Project
+   the oriented bounds of Revit curtain panels, windows and doors onto
+   nearby parallel exterior walls. Clip each opening at the wall ends and
+   keep its sill and head heights. Glass colours, pane divisions, frames
+   and handles are illustrative. These details have no effect on indoor
+   routing, slope or access information.
+6. On the parking side of 03, fit glazing to each upper storey and keep
+   Revit door 293248 and the opening below lintel 2486787 on the ground
+   floor. The small projecting roof is absent from the Revit slabs.
+   Use the projecting edge of City outline 187676 and the lintel to
+   draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
+   follows the surrounding slab. The main exterior rebuild uses no
+   LiDAR roofs, footprints or height grids.
+7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
+   3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard
+   ground and the actual stair openings stay clear at every level.
+8. The smoothed terrain can hide steps, walls and low roofs. The drawing
+   places exposed surfaces between `common` and `solidEnd`. The renderer
+   replaces terrain depth at those pixels and then draws the complete
+   model. Buried wall bases remain outside that range.
+9. `floor_details.py` writes a compressed `floor-details-*.bin` per
+   public drawing, including the SHA-256 of that drawing. These files
+   contain room outlines in millimetres, stair geometry below the cut,
+   guardrails at the landing and the glass between the Building 10
+   bridge mullions. The glazing follows the 610 mm cut wall. Where an
+   upper return hides a descending flight, the floor renderer omits the
+   overlapping upper triangles after the landing. The selected floor
+   and its details load together. Changing floors retains the previous
+   drawing until its replacement is ready.
+
+   `room_walls.py` checks all five floors against the same RVT and
+   registered native regions used for number recovery. It finds numbered
+   areas where more than half of the matched footprint is flat. It uses
+   the wall and column material 0.1 ft above each local slab and retains
+   pieces reaching the 610 mm cut. Existing blocks, thresholds, measured
+   door openings and stairs stay clear. The optional local report lists
+   1, 34, 37, 18 and 13 nearby areas respectively on B and Floors 1–4.
+   Shared walls can appear in more than one row. Some regions also
+   contain corridors or stairs and remain open.
+
+   At the outer edge a few projecting walls had a detached front face.
+   Reconnect both sides at the visitor's 190 mm width only where a
+   continuous Revit section follows each side to the facing wall.
+   For straight runs, require two opposing end faces within 225 mm
+   along the same axis and one continuous Revit section through both.
+   The standard repair covered 41 projections and 95 straight joins.
+   Four joins need a different treatment because the nominal stroke
+   would cross a stair or a room.
+
+   * At the curved Agora steps, place the front of the cut wall at
+     Revit wall 309254. Take the display thickness towards the hall
+     and allow 2 mm for the independent rounding of the wall and stair
+     run 1460781. Retire the original front in both theatre modes.
+     Where the original front stood, intersect the first two Revit
+     tread tops with the space left clear by the wall and visitor steps.
+   * Along 09-334 and 09-354 on Floor 2, replace the fragmented inner
+     wall at all three joins. Check the full span between panels 1523075
+     and 1522949 against the low Revit section, including the intervening
+     piers. Finish at the adjoining pier of wall 1521704. Keep the outer
+     wall and clip the sill to the edges of the coloured rooms.
+
+   Only whole triangles of the replaced wall components on the matching
+   storey are omitted. Check continuity along the resulting wall and
+   verify that the adjacent room tops and stair treads remain visible.
+
+   On Floor 1, 07-252, 07-249 and 07-253 share one connected native
+   region. The Printing Office uses that region as a 600 mm display
+   block. Each number can select it. Preserve the partial walls, both
+   door openings and the passages between the numbers. The web search
+   uses the existing 07-252 entrance. This changes no routing data.
+
+   The visitor draws the six side ramps of 07-150, 07-152 and 07-158
+   in both theatre modes. Move those faces to **Show theatre steps**.
+   In flat mode extend the low room tops and picking rings across the
+   aisles without changing the walking network.
+
+   On Floor 2, Revit classifies the tiered seating as stair runs.
+   Omit runs fully covered by a slab. After clearing terrain depth,
+   restore the deck depth just below the floor tint without painting
+   over the walking path. The opening above 07-212 and 07-238 exposes
+   the lower floor, the 3 m gallery and its guards. The cut sides are
+   simplified along the slab edge. **Show theatre steps** controls the
+   curved rows in this opening. The connecting stairs stay visible.
+10. The same script derives enclosed areas for the other two buildings
+    from the public display walls and openings in `facility-floors.json`.
+    The viewer uses a cell in `facility-cells.json` for a destination
+    only when it contains one public place.
+
+`campusGround.test.ts` casts rays from above to check heights, exposed
+steps, sloping glazing and coverage of all labelled positions across the
+five visitor floors. Horizontal rays from Agora check visible door and
+window panels and gaps between posts.
+
+### Verify missing room numbers
+
+After rebuilding the cutaways, set `UNBC_MASTER_ZIP` to the authorized
+local `UNBC.master.reviter.zip` outside the web root and run
+
+```sh
+python3 scripts/indoor-maps/prepare-room-numbers.py "$UNBC_MASTER_ZIP" --report /tmp/room-number-audit.csv
+```
+
+The script checks the master, RVT and visitor digests. It compares the
+drawing labels on B and Floors 1–4 with the active annotations registered
+to Revit. The master attributes 370 matches to CAD drawings and one
+(10-1046) to a manual entry. Each added number must match a native region by
+room key and physical elevation on the same campus floor. The anchor
+must be inside both footprints and visible on the visitor drawing.
+For example, 04-108B is on an offset slab on Floor 1. Keep the master
+and local review report out of the deployed files.
+
+`model-numbers.json` holds the visitor digest, floor, number, display
+point in millimetres and any reviewed alias. The current drawings gain
+2, 164, 117, 53 and 35 numbers respectively. Of these, 333 lie on room
+surfaces and 38 have point targets on shared floor tints. The visitor
+directory still owns all directions. It already recognises 21 of these
+numbers. The other 350 are searchable map locations only.
+
+The report also identifies 43 stair or circulation records, two aliases,
+one retired label, two conflicting records for 07-400 and 13 records
+without a verified visible match. Review those against the next master
+before adding labels. The web map never infers a number from a neighbour.
+
+### Ground samples and path grades
 
 The 3D ground is Mapterhorn (`src/lib/geo/mapterhorn.ts`, shared with the ski
 hills). Against the LidarBC ground here it differs by a median 0.03 m or less
@@ -463,20 +653,51 @@ anchors with the distances and assumptions in the network verification file.
 
 Open `/dev/indoor-maps`. The campus is at **3333 University Way, Prince George,
 BC V2N 4Z9**. Choose a building number to enter it, or search for a room.
-The web map shows the OpenIndoorMaps visitor's 3D shell with the Agora
+The web map shows the Revit-based main campus exterior with the Agora
 Courtyard (07) and the lawn west of 08 open to the same terrain as Campus
-Ring Road. The cut walls extend down into the slope. The entire exterior
-follows the same saved alignment as the floors. The Sport Centre and Forestry
-Laboratory have visitor floor plans only, so their exteriors still use LiDAR.
+Ring Road. Outside stairs beside Buildings 04 and 05 connect the lower court
+to the walk. The 07 terrace flights and the 09 return stair also appear
+on the exterior. The 07 badge sits on the adjacent Agora roof so the stair stays
+visible. Selecting it still opens the original indoor destination.
+The cut walls extend down into the slope. The entire exterior
+follows the same saved alignment as the floors. The [Sport Centre](#evidence-for-the-exterior)
+uses its CAD plans. Only the Forestry Laboratory still uses a LiDAR exterior.
+The web map suppresses the duplicate Protomaps footprints of the main
+wings and Building 14 while the models are mounted. Terrain remains active for placement.
+The street map shows hillshade only in **Paths and slopes**.
+
+The teal line past the Rotunda is the L11 walking trace. On the campus
+map, `deckWalk.ts` draws one continuous line from n0246 on the ground
+up to the grey Floor 2 deck and along it to Building 08. The deck edge
+lies 5.85 m beyond the City outline on e0236. The displayed bend near
+08 follows the paving.
+
+Both ends of L18 around Building 07 meet the same deck. The line follows
+the grey paving north of the lecture theatre to n0252 and around the
+06 vestibule to n0248 via J25. The middle of L18 stays on the terrain.
+These bends are display estimates based on the model. Taps map back to
+the original walking edges. The route distances, restrictions and warnings
+about unconfirmed levels still apply. The trace gives no vehicle access
+information.
+
+Choose **Campus → Agora steps** or open `/dev/indoor-maps?view=agora` to
+look up the curved stair from the circle. This view holds the exterior while
+you zoom in on the glazing, doors and rails. Choose a floor to enter or
+**Campus outdoors** to return to automatic indoor zoom. The camera looks
+towards the Bookstore at a bearing
+of −164° and a pitch of 52°, at zoom 18.6 (17.9 below 600 px).
 
 For each alignment, `shellGround` reads the Mapterhorn DEM already on the map.
 At the three proposed entrances with an indoor door edge it subtracts the
 door's height in the drawing from the terrain elevation. The median gives the
 shell's zero (about 761.1 m in the default view). The Agora area stop has no
-door edge. The 3.5 m terraces stay level. The walls extend 2 m (`SKIRT`) below
+door edge. The Revit slab elevations stay fixed relative to one another. The walls extend 2 m (`SKIRT`) below
 the lowest sampled wall base so the terrain hides their buried parts on the
 slope. The first complete reading holds across zooms. Until then the shell
 uses the local estimate of 760.9 m and extends 2 m below the basement.
+The main model, its floor drawings and the walking line use MapLibre's
+Mercator altitude scale. Using the EPSG:3857 equatorial radius for altitude
+put the model about 0.85 m below the ground at the bus-loop approach.
 If the map has no elevation tiles and shows flat ground at zero, buildings,
 rooms and labels move down together. This affects only the display. The
 indoor floors and entrance review keep their original elevations.
@@ -592,6 +813,12 @@ a building number, a floor or a trip step moves the
 same map there. The main building, the Sport Centre and the Forestry Laboratory
 each remember their own floor; the menu follows the building nearest the middle.
 
+In 3D the selected floor sits on the lower part of its building. Windows,
+outside stairs, railings and terraces remain where they fall below that
+floor. Only the selected floor has room detail, names and directions.
+Floor 2 also retains the outdoor deck in plan view. Other plans and
+the basement show the selected drawing alone.
+
 | File | What it holds |
 | --- | --- |
 | `mapFloors.ts` | Turns a floor drawing's metres into map positions, names and lifts. No DOM |
@@ -604,11 +831,16 @@ each remember their own floor; the menu follows the building nearest the middle.
 | `floor-placement.json` | Heights and placements, written by `scripts/indoor-maps/place-floors.py` |
 
 - **Files.** A main floor is the visitor's own `.bin`, checked against the hash in
-  its manifest. At zoom 15.9 the map prepares the selected floors, including their
-  GPU buffers. Each building keeps its exterior and current floor loaded across
+  its manifest. The visitor already reads Floor 1 on startup. The map prepares
+  its selected floors and their GPU buffers on a change of zoom at or above
+  15.9, or immediately when a floor opens. Each building keeps its exterior and current floor loaded across
   zooms. The 220 ms fade (`FADE` in `floorLayer.ts`) reverses from its current
   opacity. A failed read keeps that building's exterior or last floor visible
   and offers **Retry**. See the [zoom measurements](map-layer-loading.md#unbc-campus).
+- **Cutaway.** Each exterior uses its own drawn floor's elevation. A shader
+  keeps the lower part opaque while the upper part fades. Both passes
+  use the same vertex buffer. The main campus uses its fitted ground and
+  slab heights. The other venues use their surveyed floor elevations.
 - **Depth.** The ground beside the building is higher than some floors. The layer
   clears the depth buffer first, so terrain never hides a floor, and sets its own
   near and far planes, because floor, tint and stairs are centimetres apart.
@@ -629,8 +861,19 @@ each remember their own floor; the menu follows the building nearest the middle.
   place against a newcomer, and labels fade in and out. While a trip shows, only
   landmarks and rooms within 9 m of it are labelled. An unknown name shows as its
   number, since it may be a person's.
-- **Selecting a room.** Click a label, or anywhere near a room's middle once washrooms
-  show; the room does not need a label.
+- **Selecting a room.** Click a name or the coloured floor inside a room.
+  Hover lightly darkens its existing colour. A click or tap applies a deeper
+  shade. The map intersects the pointer with the drawn surface at its own
+  height and respects holes in the outline. Within a shared suite, the
+  nearest label on that surface selects the room. Shared
+  circulation areas retain their individual point targets.
+  **Find a place** also accepts verified model numbers, including 04-313
+  on Floor 3. A number without a visitor directory entry opens its location
+  and has no directions. Unnumbered rooms show their use and floor.
+- **Doorways and lifts.** On the web map the walking surface, slab and blue
+  doorway strip have distinct depths. The strip spans the opening and is at
+  most 16 cm deep. Purple arrows mark lifts. The brown badge retains its
+  meaning for uncertain service.
 - **PGMaps Field** uses the same ranks on the Sport Centre and Forestry Laboratory
   floors (`FacilityDOM.tsx`) and `campusLabels.ts` for its building numbers. The pinned
   OpenIndoorMaps visitor draws its main building floors, and asks `visitorLabels` in

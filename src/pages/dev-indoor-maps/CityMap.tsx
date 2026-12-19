@@ -23,7 +23,7 @@ import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from '
 import { MatchCorners } from './MatchCorners'
 import { initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
-import type { FloorHit, OverlayRoute } from './floorOverlay'
+import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import { storeyElevation, venueFrame, venueOf, venues, type Storey, type Venue } from './mapFloors'
 import type { JourneyFloors } from './tripShape'
 import type { Entrance } from './entrances'
@@ -84,6 +84,7 @@ const NEAR = 15.9
 /** Where the page asks the map to look. A new object is a new request, even for the same place. */
 export type Aim =
   | { at: 'campus' }
+  | { at: 'agora' }
   | { at: 'sport' }
   /** Points in the floor's own metres. One point is shown close up; several are fitted. */
   | { at: 'inside'; storey: Storey; points: XY[]; zoom?: number }
@@ -167,6 +168,17 @@ function CampusCamera({
     const { clientWidth: w, clientHeight: h } = map.getContainer()
     const compact = w < 600
     const duration = first ? 0 : 700
+    if (aim.at === 'agora') {
+      // Look from the lower court towards the Bookstore, up the curved stair.
+      map.easeTo({
+        center: fit.forward(pixel(26, 76)),
+        zoom: compact ? 17.9 : 18.6,
+        bearing: -164,
+        pitch: flat ? 0 : 52,
+        duration,
+      })
+      return
+    }
     if (aim.at === 'campus' || aim.at === 'sport') {
       const sport = aim.at === 'sport'
       const bearing = sport ? -17 : w > h * 1.2 ? -67 : 0
@@ -224,14 +236,29 @@ function CampusCamera({
 }
 
 /** Reports whether the map is close enough to see inside, and which building is in the middle of it. */
-function InsideWatch({ onChange }: { onChange: (seen: { near: boolean; inside: boolean; venue: Venue }) => void }) {
+function InsideWatch({
+  aim,
+  onChange,
+}: {
+  aim: Aim
+  onChange: (seen: { near: boolean; inside: boolean; venue: Venue }) => void
+}) {
   const { map, isLoaded } = useMap()
   const report = useEffectEvent(onChange)
+  const destination = useEffectEvent(() => aim.at)
   useEffect(() => {
     if (!map || !isLoaded) return
     let last = { near: false, inside: false, venue: 'main' as Venue }
+    let courtyard = false
+    // The visitor already reads Floor 1 at startup. Wait for a change of
+    // zoom before preparing the map's own floor buffers at the campus scale.
+    const initialZoom = map.getZoom()
     const look = () => {
       const zoom = map.getZoom()
+      // Returning to the campus starts above the indoor threshold. Keep
+      // the walls visible for the whole flight back out of the courtyard.
+      const at = destination()
+      courtyard = at === 'agora' || (courtyard && at === 'campus' && zoom >= INSIDE - 0.2)
       const { lng, lat } = map.getCenter()
       // Compare squared distances once per vertex. A move fires on every frame of a zoom.
       let venue: Venue = 'main'
@@ -246,7 +273,11 @@ function InsideWatch({ onChange }: { onChange: (seen: { near: boolean; inside: b
         }
       }
       // A little slack on the way out, so the rooms do not come and go at the edge.
-      const next = { near: last.near || zoom >= NEAR, inside: zoom >= INSIDE - (last.inside ? 0.2 : 0), venue }
+      const next = {
+        near: last.near || (!courtyard && zoom >= NEAR && zoom !== initialZoom),
+        inside: !courtyard && zoom >= INSIDE - (last.inside ? 0.2 : 0),
+        venue,
+      }
       if (next.near === last.near && next.inside === last.inside && next.venue === last.venue) return
       last = next
       report(next)
@@ -275,7 +306,7 @@ function CampusTilt({ flat }: { flat: boolean }) {
 /** The trip on the map: its outdoor part, if any, and its floors. */
 export type ShownTrip = Pick<Journey, 'overview'> & { floors: JourneyFloors }
 /** Whether rooms are on show, and whose. */
-export type Seen = { inside: boolean; venue: Venue }
+export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
 
 export default function CityMap({
   campus: visitor,
@@ -330,34 +361,42 @@ export default function CityMap({
 }) {
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(initialDraft)
-  const [mode, setMode] = useState<'model' | 'outline'>('model')
+  const [outlineFor, setOutlineFor] = useState<Aim>()
+  const outline = outlineFor === aim
   const [base, setBase] = useState<ImageryBasemap>('map')
   const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
     near: false,
     inside: false,
     venue: 'main',
   })
-  const [covered, setCovered] = useState(false)
+  const [covered, setCovered] = useState<Storey>()
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const project = saved.draft?.project ?? original
   const fit = useMemo(() => fitCampus(project), [project])
-  const data = useMemo(() => createTrailData(network, planner?.slopes?.steepest), [network, planner?.slopes])
   const overview = trip?.overview
   const campus = !planner && !overview && !review
+  const deckFit = campus && !outline ? fit : undefined
+  const data = useMemo(
+    () => createTrailData(network, planner?.slopes?.steepest, deckFit),
+    [network, planner?.slopes, deckFit],
+  )
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
+  const agora = looking.at === 'agora' && campus && !trip
   const step = activeStep === undefined ? undefined : trip?.floors.steps[activeStep]
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   const inside =
-    !planner && !review && !sportFocus && mode === 'model' && (seen.inside || (!!trip && !overview) || !!step)
-  const numbered = campus && !trip && !chosen && !inside && !sportFocus && mode === 'model'
+    !planner && !review && !sportFocus && !agora && !outline && (seen.inside || (!!trip && !overview) || !!step)
+  const numbered = campus && !trip && !chosen && !inside && !sportFocus && !outline
   const numbers = useMemo<BuildingNumber[]>(
     () => [
       ...drawing.labels.map(([id, x, , z]) => ({
         id,
-        at: fit.forward(pixel(x / 1000, z / 1000)),
+        // The original 07 point sits on the outside steps. Label the Agora
+        // roof beside them, keeping the visitor's indoor camera target.
+        at: fit.forward(id === '07' ? pixel(-8, 71) : pixel(x / 1000, z / 1000)),
         label: 'Enter building ' + id,
       })),
       ...others,
@@ -367,10 +406,9 @@ export default function CityMap({
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
-    onSeen({ inside, venue })
+    onSeen({ inside, venue, agora })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's setter; only what is seen matters
-  }, [inside, venue])
-  const outline = mode === 'outline'
+  }, [inside, venue, agora])
   const dark = useDark()
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
@@ -414,17 +452,21 @@ export default function CityMap({
     route: !!trip && !overview,
     facility: venue !== 'main',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
-  const routeSwatch: Record<string, string | undefined> = { route: route?.colour, 'route-current': route?.current }
+  const floorSwatch: Record<string, string | undefined> = {
+    ...liftBadge,
+    route: route?.colour,
+    'route-current': route?.current,
+  }
   const legend = inside
     ? [
-        ...roomLegend.map((e) => (routeSwatch[e.id] ? { ...e, colour: routeSwatch[e.id]! } : e)),
+        ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
         ...campusLegend.filter((e) => onFloors.includes(e.id)),
       ]
     : campusLegend
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     setEditing(false)
-    setMode('model')
+    setOutlineFor(undefined)
     fitCampusAgain()
   }
   function fitCampusAgain() {
@@ -444,7 +486,7 @@ export default function CityMap({
       className="absolute inset-0 bg-muted"
       data-testid="unbc-city-map"
       data-inside={inside}
-      data-covered={covered}
+      data-covered={covered !== undefined}
       data-storey={storeys[venue]}
     >
       <Map
@@ -467,11 +509,13 @@ export default function CityMap({
         }
         canvasContextAttributes={{ antialias: true }}
       >
-        <CampusGround shaded={base === 'map'} dark={dark} />
+        {/* Keep relief shading in Paths and slopes. Toggling it on indoor
+            zooms also reloads elevation tiles at every floor transition. */}
+        <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
         <SatelliteImagery visible={base === 'satellite'} />
         {/* Before the views that frame a route, whose own camera move then has the last word. */}
         <CampusTilt flat={flat || outline} />
-        <InsideWatch onChange={setSeen} />
+        <InsideWatch aim={looking} onChange={setSeen} />
         <CampusCamera
           aim={looking}
           idle={campus && activeStep === undefined}
@@ -488,7 +532,7 @@ export default function CityMap({
           />
         )}
         {((campus && !outline) || (planner && !flat)) && (
-          <CampusModel fit={fit} floors={floors} dark={dark && base === 'map'} />
+          <CampusModel fit={fit} floors={floors} dark={dark && base === 'map'} upperWalk={data.upperWalk} />
         )}
         {(seen.near || inside) && (
           <FloorLayers
@@ -553,12 +597,12 @@ export default function CityMap({
         {campus && !outline && (
           <>
             <TraceLines data={data} dim />
-            <PathPicker data={data} pick={onOutdoor} covered={(at) => !!floors.current?.names(at)} />
+            <PathPicker data={data} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
             {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
             )}
-            {outdoorFrom && <Pin label="A" coordinate={outdoorFrom.coordinate} />}
-            {outdoorTo && <Pin label="B" coordinate={outdoorTo.coordinate} />}
+            {outdoorFrom && <Pin label="A" coordinate={data.upperWalk?.pin(outdoorFrom) ?? outdoorFrom.coordinate} />}
+            {outdoorTo && <Pin label="B" coordinate={data.upperWalk?.pin(outdoorTo) ?? outdoorTo.coordinate} />}
           </>
         )}
         {campus && !trip && !inside && chosen && target && (
@@ -596,7 +640,7 @@ export default function CityMap({
                   size="sm"
                   aria-pressed={outline}
                   className="shadow"
-                  onClick={() => setMode(outline ? 'model' : 'outline')}
+                  onClick={() => setOutlineFor(outline ? undefined : aim)}
                 >
                   City outline
                 </Button>

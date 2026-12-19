@@ -31,11 +31,13 @@ import { floorAtom, interiorAtom } from './state/web'
 
 export type Storeys = Record<Venue, Storey>
 
-/** Tells a path under a floor whether the click was meant for a name drawn over it. */
+/** Tells a path under a floor whether the click belongs to the floor. */
 export interface FloorPicker {
-  names: (at: [lng: number, lat: number]) => boolean
+  covers: (at: [lng: number, lat: number]) => boolean
   /** Each exterior waits for its own floor, including when another venue failed to load. */
   cover: (venue: Venue) => number
+  /** Use the drawing actually on screen while its replacement loads. */
+  storey: (venue: Venue) => Storey | undefined
 }
 
 interface DrawnFloor {
@@ -75,8 +77,8 @@ export function FloorLayers({
   route?: OverlayRoute
   selected?: OverlayState['selected']
   onHit: (hit: FloorHit) => void
-  /** Whether the floors now cover the buildings' roofs. */
-  onCover: (covered: boolean) => void
+  /** The floor covering the main building while a new selection loads. */
+  onCover: (storey: Storey | undefined) => void
   ref?: Ref<FloorPicker>
 }) {
   const { map, isLoaded } = useMap()
@@ -106,8 +108,11 @@ export function FloorLayers({
   )
   const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
+  const hovered = useRef<FloorHit | undefined>(undefined)
+  const inspected = useRef<{ scene: FloorScene; id: string } | undefined>(undefined)
+  const visibleLayers = useRef<DrawnFloor[]>([])
   const [fades] = useState(labelFades)
-  const ready = useRef(false)
+  const ready = useRef<Storey | undefined>(undefined)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
   useVenueLayer('main', shown, mainScene, steps, drawn)
@@ -116,8 +121,11 @@ export function FloorLayers({
 
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
+    visibleLayers.current = shown ? visible : []
+    if (!shown || (inspected.current && !visible.some((f) => f.scene === inspected.current?.scene)))
+      inspected.current = undefined
     const main = drawn.current.get('main')
-    const covered = shown && coverage(main) === 1
+    const covered = shown && coverage(main) === 1 ? main?.scene.storey : undefined
     if (covered !== ready.current) {
       ready.current = covered
       onCover(covered)
@@ -138,6 +146,8 @@ export function FloorLayers({
       dark,
       route,
       selected,
+      hovered: hovered.current,
+      inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
     }))
     const { hits: found, fading } = drawOverlay(context, width, height, states, fades)
     hits.current = shown ? found : []
@@ -148,14 +158,15 @@ export function FloorLayers({
   useImperativeHandle(
     ref,
     () => ({
-      names: (at) => !!map && !!pointed(hits.current, map.project(at)),
+      covers: (at) => !!map && !!pointed(hits.current, visibleLayers.current, map.project(at)),
       cover: (venue) => coverage(drawn.current.get(venue)),
+      storey: (venue) => drawn.current.get(venue)?.scene.storey,
     }),
     [map],
   )
   const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
   const leave = useEffectEvent(() => {
-    if (ready.current) onCover(false)
+    if (ready.current) onCover(undefined)
   })
   useEffect(() => () => leave(), [])
 
@@ -178,31 +189,59 @@ export function FloorLayers({
       context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
       overlay(context, width, height)
     }
-    const at = (point: { x: number; y: number }) => pointed(hits.current, point)
+    const at = (point: { x: number; y: number }) => pointed(hits.current, visibleLayers.current, point)
     let pointing = false
     const click = (e: { point: { x: number; y: number } }) => {
       const hit = at(e.point)
+      const scene =
+        hit && 'room' in hit && hit.unlisted && visibleLayers.current.find((f) => f.scene.storey === hit.storey)?.scene
+      if (scene || inspected.current) {
+        inspected.current = scene ? { scene, id: hit.room } : undefined
+        map.triggerRepaint()
+      }
       if (hit) choose(hit)
     }
-    const move = (e: { point: { x: number; y: number } }) => {
-      const over = !!at(e.point)
+    const hover = (hit?: FloorHit) => {
+      const before = hovered.current
+      if (
+        before &&
+        hit &&
+        'room' in before &&
+        'room' in hit &&
+        before.storey === hit.storey &&
+        before.room === hit.room
+      )
+        return
+      hovered.current = hit
+      if (before || hit) map.triggerRepaint()
+      const over = !!hit
       if (over === pointing) return
       pointing = over
       under.style.cursor = over ? 'pointer' : ''
     }
+    const move = (e: { point: { x: number; y: number } }) => {
+      if (!map.isMoving()) hover(at(e.point))
+    }
+    const clear = () => hover()
     map.on('render', draw)
     map.on('click', click)
     map.on('mousemove', move)
+    map.on('movestart', clear)
+    map.on('mouseout', clear)
     map.triggerRepaint()
     return () => {
       map.off('render', draw)
       map.off('click', click)
       map.off('mousemove', move)
+      map.off('movestart', clear)
+      map.off('mouseout', clear)
+      hovered.current = undefined
       if (pointing) under.style.cursor = ''
       canvas.remove()
     }
   }, [map, isLoaded])
   useEffect(() => {
+    if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
   }, [map, route, selected, shown, dark])
 
@@ -223,14 +262,20 @@ export function FloorLayers({
   return null
 }
 
-/** A drawn label under the pointer, or else the room whose middle is nearest to it. */
-function pointed(hits: Hits, { x, y }: { x: number; y: number }) {
+/** A label or route chip, then the actual room surface, then point-only destinations. */
+function pointed(hits: Hits, floors: DrawnFloor[], { x, y }: { x: number; y: number }): FloorHit | undefined {
   const found = hits.filter(({ box, drawn }) => {
     const slack = drawn ? 4 : 0
     return x >= box.x0 - slack && x <= box.x1 + slack && y >= box.y0 - slack && y <= box.y1 + slack
   })
+  const label = found.find((h) => h.drawn)
+  if (label) return label.hit
+  for (const { layer, scene } of floors) {
+    const room = layer.room(x, y)
+    if (room) return { room, storey: scene.storey, unlisted: !!scene.rooms.get(room)?.unlisted }
+  }
   const away = ({ box }: Hits[number]) => Math.hypot((box.x0 + box.x1) / 2 - x, (box.y0 + box.y1) / 2 - y)
-  return (found.find((h) => h.drawn) ?? found.sort((a, b) => away(a) - away(b))[0])?.hit
+  return found.sort((a, b) => away(a) - away(b))[0]?.hit
 }
 
 function useVenueLayer(

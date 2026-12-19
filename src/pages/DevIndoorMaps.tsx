@@ -72,6 +72,7 @@ import { TrailPanel, useTrailPlanner } from './dev-indoor-maps/TrailPlanner'
 import { indoorMap, indoorViews } from './dev-indoor-maps/presentation'
 import type { Aim, Seen } from './dev-indoor-maps/CityMap'
 import type { Storeys } from './dev-indoor-maps/FloorLayers'
+import { exactModelNumber, findModelRooms, printingOffice, type ModelRoom } from './dev-indoor-maps/modelNumbers'
 import type { FloorHit } from './dev-indoor-maps/floorOverlay'
 import { storeyBadge, storeyName, storeysOf, venueNames, venueOf, type Storey } from './dev-indoor-maps/mapFloors'
 import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
@@ -85,6 +86,7 @@ import {
   visitorLink,
   type Floor,
   type Outline,
+  type Place,
   type Profile,
   type Status,
   type Visitor,
@@ -139,40 +141,70 @@ const quickSearches = [
   { label: 'Bus', query: 'bus shelter', icon: Bus },
 ]
 
+type WebCampus = CampusMapData & { modelRooms: ModelRoom[] }
+
+function searchMapPlaces(campus: WebCampus, query: string) {
+  const name = printingOffice.name.toLowerCase()
+  const term = query.toLowerCase()
+  const entrance = term.length >= 3 && name.startsWith(term) && campus.directory.pick(printingOffice.entrance, '1')
+  // The generic directory also returns every match for "office". Keep
+  // the exact name unambiguous so Enter selects the entrance.
+  if (entrance && term === name) return [entrance]
+  const results = searchCampus(campus, query)
+  return entrance ? [entrance, ...results.filter((item) => !indoors(item) || item.key !== entrance.key)] : results
+}
+
+function placeDescription(place: ModelRoom | Place) {
+  const location = 'number' in place
+  const description = location ? 'Map location only. Directions unavailable.' : place.description
+  return place.floor === '1' && printingOffice.numbers.includes(location ? place.number : place.name)
+    ? printingOffice.name + ' · ' + description
+    : description
+}
+
 function PlaceInput({
   campus,
   label,
   placeholder,
   place,
+  onLocate,
   quick = false,
   onChange,
 }: {
-  campus: CampusMapData
+  campus: WebCampus
   label: string
   placeholder?: string
-  place?: Destination
+  place?: Destination | ModelRoom
+  onLocate?: (item: ModelRoom) => void
   /** Offer the common searches while nothing is typed. */
   quick?: boolean
   onChange: (place?: Destination) => void
 }) {
   const [query, setQuery] = useState('')
-  const results = query.trim() && !place ? searchCampus(campus, query.trim()) : []
+  const locations = onLocate && !place ? findModelRooms(campus.modelRooms, query) : []
+  const exact = locations.filter((room) => exactModelNumber(room, query))
+  const results = query.trim() && !place && !exact.length ? searchMapPlaces(campus, query.trim()) : []
+  function locate(item: ModelRoom) {
+    setQuery('')
+    onLocate?.(item)
+  }
   function choose(item?: Destination) {
     setQuery('')
     onChange(item)
   }
-  if (place)
+  if (place) {
+    const location = 'number' in place
     return (
       <div className="flex items-center gap-2 rounded-lg border bg-muted p-2">
         <MapPin className="size-4 shrink-0 text-primary" />
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-semibold">
-            {place.name} ·{' '}
-            {indoors(place) ? floorName(place.floor) : isFacility(place) ? levels[place.level] : 'Outdoors'}
+            {location ? place.number : place.name} ·{' '}
+            {location || indoors(place) ? floorName(place.floor) : isFacility(place) ? levels[place.level] : 'Outdoors'}
           </div>
           <div className="text-xs text-muted-foreground">
-            {indoors(place)
-              ? place.description
+            {location || indoors(place)
+              ? placeDescription(place)
               : isFacility(place)
                 ? buildingName(place.facility)
                 : 'UNBC walking network'}
@@ -183,6 +215,7 @@ function PlaceInput({
         </Button>
       </div>
     )
+  }
   return (
     <div>
       <SearchInput
@@ -193,7 +226,11 @@ function PlaceInput({
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery('')}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && results.length === 1) choose(results[0])
+          if (e.key === 'Enter') {
+            if (exact.length === 1) locate(exact[0])
+            else if (locations.length === 1 && !results.length) locate(locations[0])
+            if (!locations.length && results.length === 1) choose(results[0])
+          }
           if (e.key === 'Escape') setQuery('')
         }}
       />
@@ -206,13 +243,22 @@ function PlaceInput({
           ))}
         </div>
       )}
+      {locations.map((item) => (
+        <ResultRow
+          key={item.floor + '/' + item.number}
+          title={item.alias ? item.number + ' · ' + item.alias : item.number}
+          subtitle={placeDescription(item)}
+          trailing={floorName(item.floor)}
+          onClick={() => locate(item)}
+        />
+      ))}
       {results.map((item) => (
         <ResultRow
           key={indoors(item) ? item.key : item.id}
           title={item.name}
           subtitle={
             indoors(item)
-              ? item.description
+              ? placeDescription(item)
               : isFacility(item)
                 ? buildingName(item.facility)
                 : item.id === sportRoom
@@ -223,7 +269,7 @@ function PlaceInput({
           onClick={() => choose(item)}
         />
       ))}
-      {query.trim() && !results.length && (
+      {query.trim() && !locations.length && !results.length && (
         <p role="status" className="py-2 text-xs text-muted-foreground">
           No matches. Try a room number or building name.
         </p>
@@ -244,7 +290,7 @@ const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
 // Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
 const angles = indoorViews.filter((v) => v.value !== 'campus')
 
-function CampusMap({ campus }: { campus: CampusMapData }) {
+function CampusMap({ campus }: { campus: WebCampus }) {
   const view = useRef<Visitor | null>(null)
   // Each building keeps its own floor: the Sport Centre's middle level is its entrance.
   const [storeys, setStoreys] = useState<Storeys>({ main: '1', '14': '14-2', '11': '11-1' })
@@ -276,6 +322,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const [aim, setAim] = useState<Aim>(() => {
     if (saved) return { at: 'campus' }
     switch (requestedView) {
+      case 'agora':
+        return { at: 'agora' }
       case 'sport':
         return { at: 'sport' }
       case 'nsc':
@@ -299,7 +347,10 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
   const [routing, setRouting] = useState(!!saved || openDirections)
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
-  const [to, setTo] = useState<Destination | undefined>(saved?.to)
+  // Only a directory destination can be passed to the routing worker.
+  const [selection, setSelection] = useState<Destination | ModelRoom | undefined>(saved?.to)
+  const to = selection && 'name' in selection ? selection : undefined
+  const located = selection && 'number' in selection ? selection : undefined
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
     state: openDirections ? 'half' : 'collapsed',
@@ -341,6 +392,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     else setFlatModel(above)
   }
   function switchView(next: Mode) {
+    if (located) setSelection((current) => (current === located ? undefined : current))
     setInterior(undefined)
     setSport(false)
     setReview(undefined)
@@ -352,6 +404,12 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     setStoreys((all) => ({ ...all, [venueOf(next.storey)]: next.storey }))
     setAim(next)
   }
+  function locateRoom(item: ModelRoom, focus = true) {
+    switchView('map')
+    setSelection(item)
+    if (focus) look({ at: 'inside', storey: item.floor, points: [item.at], zoom: 20.6 })
+    snap('collapsed')
+  }
   function goTo(place: Destination) {
     const at = spotOf(place)
     if (at) look({ at: 'inside', storey: at.storey, points: [at.at], zoom: 19.4 })
@@ -361,7 +419,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     clearTrip()
     setRouting(false)
     setFrom(undefined)
-    setTo(undefined)
+    setSelection(undefined)
     setViaOutside(false)
     switchView('map')
     setRoom(number)
@@ -415,7 +473,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   function choose(place?: Destination, start = false) {
     clearTrip()
     if (start) setFrom(place)
-    else setTo(place)
+    else setSelection(place)
     if (place) {
       switchView('map')
       if (indoors(place)) goTo(place)
@@ -452,7 +510,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   }
   function startExample(a: Destination, b: Destination, via = false) {
     setFrom(a)
-    setTo(b)
+    setSelection(b)
     setRouting(true)
     setViaOutside(via)
     setProfile('walk')
@@ -468,7 +526,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     clearTrip()
     setRouting(true)
     setProfile('walk')
-    setTo(facilityStop)
+    setSelection(facilityStop)
     switchView('map')
     snap('half')
   }
@@ -582,6 +640,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   const tripFloors = visited(trip?.floors)
   const storey = storeys[seen.venue]
   const here = seen.inside ? storey : undefined
+  const outsideLabel = seen.agora ? 'Agora steps' : 'Campus outdoors'
   function goOutside() {
     switchView('map')
     setIndex(undefined)
@@ -591,12 +650,17 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
   }
   function showFloor(value: Storey) {
     if (mode !== 'map' || review || sport) switchView('map')
-    if (!trip && !routing && indoors(to) && to.floor !== value) setTo(undefined)
+    if (located && located.floor !== value) setSelection(undefined)
+    if (!trip && !routing && indoors(to) && to.floor !== value) setSelection(undefined)
     look({ at: 'floor', storey: value })
     snap('collapsed')
   }
   function hit(target: FloorHit) {
     if ('go' in target) return showFloor(target.go)
+    if (target.unlisted) {
+      if (!routing && !trip && selection) choose()
+      return
+    }
     if (venueOf(target.storey) !== 'main') {
       const place = facilityPlace(campus.network, target.room)
       if (!place) return
@@ -606,6 +670,10 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
     }
     const place = campus.directory.pick(target.room, target.storey as Floor)
     if (place && !trip) pick(place)
+    else if (!trip && !routing) {
+      const item = campus.modelRooms.find((r) => r.number === target.room && r.floor === target.storey)
+      if (item) locateRoom(item, false)
+    }
   }
   const floorItems: ActionMenuItem[] = [
     { type: 'label', id: 'venue', label: venueNames[seen.venue] },
@@ -624,10 +692,22 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
       id: 'campus',
       label: 'Campus outdoors',
       radio: true,
-      checked: !here,
+      checked: !here && !seen.agora,
       onSelect: goOutside,
     },
   ]
+  if (!trip && !routing)
+    floorItems.push({
+      id: 'agora',
+      label: 'Agora steps',
+      description: 'View the courtyard and building front in 3D',
+      onSelect: () => {
+        switchView('map')
+        setFlatModel(false)
+        setAim({ at: 'agora' })
+        snap('collapsed')
+      },
+    })
   const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
   const chosenSpot = spotOf(chosenPlace)
   const directionsPanel = (
@@ -665,7 +745,8 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           label={routing ? 'Destination' : 'Find a place'}
           placeholder={routing ? undefined : 'Room, name or path'}
           campus={campus}
-          place={to}
+          place={selection}
+          onLocate={routing ? undefined : locateRoom}
           quick={!routing}
           onChange={(p) => choose(p)}
         />
@@ -737,7 +818,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 onClick={() => {
                   clearTrip()
                   setFrom(to)
-                  setTo(from)
+                  setSelection(from)
                 }}
               >
                 <ArrowUpDown />
@@ -852,7 +933,13 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
         ) : (
           <>
             <div className="flex gap-2">
-              <Button className="flex-1" onClick={() => setRouting(true)}>
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  if (located) setSelection(undefined)
+                  setRouting(true)
+                }}
+              >
                 <Route /> Directions
               </Button>
               {to && (
@@ -861,7 +948,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   className="flex-1"
                   onClick={() => {
                     setFrom(to)
-                    setTo(undefined)
+                    setSelection(undefined)
                     setRouting(true)
                   }}
                 >
@@ -869,15 +956,19 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 </Button>
               )}
             </div>
-            {!to && (
+            {!selection && (
               <p className="text-xs leading-5 text-muted-foreground">
-                {(campus.directory.count + destinations.length).toLocaleString('en-CA')} rooms and places indoors. You
-                can also select a building number or a path on the campus map.
+                {(
+                  campus.directory.count +
+                  destinations.length +
+                  campus.modelRooms.filter((r) => !r.listed).length
+                ).toLocaleString('en-CA')}{' '}
+                rooms and places indoors. You can also select a building number or a path on the campus map.
               </p>
             )}
           </>
         )}
-        {!trip && !result.waiting && !from && !to && (
+        {!trip && !result.waiting && !from && !selection && (
           <div className="flex flex-col items-start gap-2">
             {bookstore && (
               <TextButton onClick={() => startExample(campus.network.anchor('P01'), bookstore)}>
@@ -926,10 +1017,11 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           contentClassName="space-y-3"
         >
           <p className="text-xs leading-5 text-muted-foreground">
-            The main campus at 3333 University Way uses the OpenIndoorMaps 3D model on Mapterhorn terrain. The Sport
-            Centre and Forestry Laboratory exteriors and path slopes come from July 2024 LiDAR. Door access and
-            step-free passage are not surveyed. Path slopes do not show stairs or curbs. Follow posted restrictions and
-            check service at amber lift markers.
+            The main campus at 3333 University Way uses UNBC’s Revit model and OpenIndoorMaps floor plans on Mapterhorn
+            terrain. The parking canopy at 03 follows the City outline. July 2024 LiDAR supplies ground elevations, path
+            slopes and the separate Sport Centre and Forestry Laboratory exteriors. Door access and step-free passage
+            are not surveyed. Path slopes do not show stairs or curbs. Follow posted restrictions and check service at
+            amber lift markers.
           </p>
           <Button size="sm" variant="outline" onClick={inspectEntrances}>
             <DoorOpen /> Review entrances{excludedEntrances.size ? ' · ' + excludedEntrances.size + ' excluded' : ''}
@@ -1062,7 +1154,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
           toggle={(e) => toggleEntrance(e.room)}
           inside={() => {
             switchView('map')
-            setTo(review.selected.door)
+            setSelection(review.selected.door)
             goTo(review.selected.door)
             snap('collapsed')
           }}
@@ -1084,7 +1176,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             onDirections={() => {
               clearTrip()
               setFrom(outdoor.from)
-              setTo(outdoor.to)
+              setSelection(outdoor.to)
               setRouting(true)
               setViaOutside(false)
               setProfile('walk')
@@ -1119,7 +1211,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   ? outdoor.title
                   : trip
                     ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
-                    : (to?.name ?? 'Find a place')
+                    : (to?.name ?? located?.number ?? 'Find a place')
       }
       mobilePeekSubtitle={
         interior
@@ -1169,7 +1261,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                 if (id === '11') return openFacility('11')
                 clearTrip()
                 setFrom(undefined)
-                setTo(undefined)
+                setSelection(undefined)
                 setRouting(false)
                 setViaOutside(false)
                 openBuilding(id)
@@ -1219,16 +1311,21 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                   choose(stop, !from)
                 }}
                 hash={campus.outlineHash}
-                chosen={chosenPlace && chosenSpot && { ...chosenSpot, id: roomOf(chosenPlace), name: chosenPlace.name }}
+                chosen={
+                  located
+                    ? { storey: located.floor, at: located.at, id: located.number, name: located.number }
+                    : chosenPlace && chosenSpot && { ...chosenSpot, id: roomOf(chosenPlace), name: chosenPlace.name }
+                }
                 onSeen={setSeen}
                 onHit={hit}
                 onEnter={openBuilding}
                 onLocate={() => {
+                  if (located) return locateRoom(located)
                   const place = review?.selected.door ?? chosenPlace
                   if (!place) return
                   if (review) {
                     switchView('map')
-                    setTo(review.selected.door)
+                    setSelection(review.selected.door)
                   }
                   goTo(place)
                   snap('collapsed')
@@ -1248,7 +1345,7 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
             >
               <div className="pointer-events-auto flex items-stretch gap-2">
                 <ActionMenu
-                  label={'Floor · ' + (here ? storeyName(here) : 'Campus outdoors')}
+                  label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
                   align="start"
                   width={224}
                   items={floorItems}
@@ -1261,7 +1358,9 @@ function CampusMap({ campus }: { campus: CampusMapData }) {
                       <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
                         {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
                       </span>
-                      <span className="truncate">{here ? storeyName(here) : 'Campus'}</span>
+                      <span className="truncate">
+                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}
+                      </span>
                       <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
                     </>
                   }

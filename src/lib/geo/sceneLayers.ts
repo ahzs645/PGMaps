@@ -8,22 +8,52 @@ export function sceneLayer(
   centre: Position,
   values: Float32Array,
   pointSize = 0,
-  { opacity, offsetMetres }: { opacity?: () => number; offsetMetres?: () => number } = {},
+  {
+    opacity,
+    offsetMetres,
+    replaceTerrain,
+    opaqueBelowMetres,
+    verticalUnit,
+  }: {
+    opacity?: () => number
+    offsetMetres?: () => number
+    replaceTerrain?: readonly [number, number]
+    opaqueBelowMetres?: () => number | undefined
+    /** Mercator units per metre when a model uses a distinct altitude scale. */
+    verticalUnit?: number
+  } = {},
 ) {
-  const { origin, unit } = localFrame(centre)
+  const { origin, unit: horizontalUnit } = localFrame(centre)
+  const unit = verticalUnit ?? horizontalUnit
   return coloredVertexLayer({
     id,
     origin: [origin.x, origin.y, 0],
     vertices: values,
     opacity,
+    replaceTerrain,
+    opaqueBelowZ:
+      opaqueBelowMetres &&
+      (() => {
+        const altitude = opaqueBelowMetres()
+        return altitude === undefined ? undefined : altitude * unit
+      }),
     offsetZ: offsetMetres && (() => offsetMetres() * unit),
     primitive: pointSize ? 'points' : 'triangles',
     vertexShader: `#version 300 es
       in vec3 position; in vec3 color; uniform mat4 matrix; out vec3 tint;
-      void main(){gl_Position=matrix*vec4(position,1.);tint=color;gl_PointSize=${((pointSize || 1) * devicePixelRatio).toFixed(2)};}`,
+      ${opaqueBelowMetres ? 'out float elevation;' : ''}
+      void main(){
+        ${opaqueBelowMetres ? 'elevation=position.z;' : ''}
+        gl_Position=matrix*vec4(position,1.);tint=color;gl_PointSize=${((pointSize || 1) * devicePixelRatio).toFixed(2)};
+      }`,
     fragmentShader: `#version 300 es
       precision highp float; in vec3 tint; out vec4 result;
-      void main(){${pointSize ? 'vec2 d=gl_PointCoord-0.5;if(dot(d,d)>.25)discard;' : ''}result=vec4(tint,1.);}`,
+      ${opaqueBelowMetres ? 'in float elevation; uniform float ceiling;' : ''}
+      void main(){
+        ${opaqueBelowMetres ? 'if(elevation>ceiling)discard;' : ''}
+        ${pointSize ? 'vec2 d=gl_PointCoord-0.5;if(dot(d,d)>.25)discard;' : ''}
+        result=vec4(tint,1.);
+      }`,
   })
 }
 

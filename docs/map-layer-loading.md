@@ -273,6 +273,120 @@ tab, taking the release screenshots only on the middle pass. All four long
 frames on that pass began 97–99 ms after the zoom ended, during capture.
 The eight zooms without release screenshots had one long frame (53 ms).
 
+The LiDAR cuts also removed parts of 04 and Agora under walkable roofs.
+Rebuilding the exterior with the public floors, both outside stairs and the
+court frontage grew the bundled drawing from 42,071 to 99,545 bytes. Before and after this change,
+the isolated check sampled 38 / 37 / 39 / 37 frames. Both runs had zero
+missing layers, empty gestures, frames over 50 ms or additional requests to
+either the local server or external hosts. A wheel reversal on the rebuilt
+model kept the same layers and drew a building or floor on all 183 renders.
+Returning from the Agora close-up at 18.6 to the campus at 15.88 kept the
+exterior visible throughout. The map waits for a zoom change to prepare
+floor buffers so the initial campus fit no longer requests Floor 1 twice.
+
+The [Revit exterior](indoor-maps.md#rebuild-the-main-campus-exterior)
+ships with the map chunk. Adding courtyard glazing, doors and railings
+grew the compressed drawing from 141,145 to 167,751 bytes. The four zooms
+sampled 38 / 37 / 40 / 37 frames before and 38 / 37 / 39 / 38 after. Both
+runs had zero missing layers, unexpected empty gestures, frames over 50 ms
+or additional local or external requests. Reversing the wheel during the
+fade kept the same layers and drew a building or floor on all 181 renders.
+In **Agora steps**, the same exterior drew on all 294 renders while zooming
+between 17.23 and 19.98. Switching to satellite and back also succeeded.
+
+The 3D floor cutaway retains lower surfaces in that same buffer. The
+interior slabs and 03 facade brought the drawing to 192,284 bytes. The
+four zooms sampled 38 / 37 / 39 / 37 frames, again with zero missing
+layers, empty gestures, frames over 50 ms or additional requests. Wheel
+reversals kept a visible building or floor on all 177 renders with no
+repeat uploads of a megabyte or more. All 284 close-up renders retained
+the exterior. The basemap round trip also passed.
+
+An earlier fit of the glazed walk beside 04 to the LidarBC surface brought the
+compressed drawing to 210,243 bytes. The four zooms sampled 38 / 36 / 39 / 37
+frames with zero missing layers, empty gestures, frames over 50 ms or
+additional requests. Wheel reversals kept a building or floor visible on
+all 180 renders without repeating large uploads. The exterior remained
+visible on all 278 close-up renders and the basemap round trip passed.
+
+The main building now uses native Revit glazing and roof geometry beside
+04 and the occupied plans at 08. The drawing is 202,180 bytes. Removing the
+unused main roof planes reduced the separate laboratory download from
+37,247 to 1,246 bytes. Toggling hillshade on floor changes triggered five
+Mapterhorn tile requests per zoom out. Keeping shading in **Paths and slopes**
+and terrain in both views brought further local and external requests back
+to zero. The four zooms sampled 38 / 37 / 39 / 38 frames with no missing
+layers, unexpected empty gestures or frames over 50 ms. The wheel reversal
+kept a building or floor visible on all 179 renders, the basemap round trip
+passed and all 281 close-up renders retained the building.
+
+The Building 05 stair and railing brought the Revit exterior to 210,824
+bytes. The L11 walking line shares a continuous strip across the ground
+and the Floor 2 deck. Both use the same Mercator altitude scale as the
+terrain. The four zooms sampled 38 / 37 / 39 / 37 frames with no missing
+layers, unexpected empty gestures, frames over 50 ms or extra local or
+external requests. Wheel reversals kept a building or floor visible on all
+180 renders with no repeated large uploads. The basemap round trip passed
+and the exterior remained on all 291 close-up renders.
+
+Both ends of L18 now join L11 on the deck around 07. The ground approaches
+draw before the exterior and the raised paths after it. The first four
+zooms sampled 36 / 37 / 40 / 37 frames with one 84 ms frame. Two repeats
+each sampled 38 / 37 / 39 / 37 frames with none over 50 ms. All three
+runs had zero missing layers, unexpected empty gestures or additional
+local or external requests. Wheel reversals retained a building or floor
+on all 180 renders without repeating large uploads. All 282 close-up
+renders retained the exterior and the basemap round trip passed.
+After the diagonal join was included in the depth test, the four zooms
+sampled 38 / 37 / 40 / 37 frames with no frames over 50 ms, blanks or
+additional requests. All 178 wheel and 291 close-up renders retained
+the building or floor.
+
+With per-floor room outlines, glazing, rails and descending stairs,
+the four campus zooms sampled 39 / 37 / 39 / 37 frames, compared with
+38 / 37 / 39 / 37 before. Neither run had missing layers, fully empty
+gesture frames, frames over 50 ms or additional requests during the zooms.
+The floor and shell stayed mounted on all 178 wheel reversal renders,
+with zero blank renders and no repeated uploads of 1 MB or more. Switching
+to satellite and back retained the campus and the floor opened again.
+
+The room-number check adds a 12,192-byte display file to the initial
+directory read. The four campus zooms sampled 37 / 35 / 39 / 37 frames
+before and 38 / 36 / 39 / 36 after. Both runs retained the layer, with
+no fully empty gesture frames or additional requests during the zooms.
+One frame took 63 ms before the change. None exceeded 50 ms afterwards.
+
+Building 07's pickup walls, gallery and deck depth pass use the existing
+floor detail downloads. The four campus zooms sampled 39 / 37 / 38 / 37
+frames before and 39 / 37 / 39 / 37 after. Both runs kept the layer
+visible with no fully empty gesture frames, frames over 50 ms or
+additional requests during the zooms.
+
+The all-floor wall repairs, Printing Office and theatre aisles add
+97,394 bytes across the five compressed floor files. Each floor still
+loads its own details. The four zooms sampled 39 / 37 / 39 / 37 frames
+before and 39 / 37 / 38 / 37 after. Neither run lost a layer, showed
+a fully empty gesture frame, exceeded 50 ms per frame or issued
+additional requests during the zooms.
+
+The Agora stair corner and Building 09 window wall add 309 bytes to
+Floor 1 and 2,022 bytes to Floor 2 in the existing downloads. The four
+campus zooms sampled 38 / 37 / 39 / 37 frames before and 39 / 37 / 38 / 37
+after. Both runs kept the layer visible without fully empty gesture
+frames, frames over 50 ms or additional requests during the zooms.
+
+### Northern Sport Centre
+
+For Building 14 on the UNBC map use the same zooms with
+`--setup scripts/map-loading/setups/indoor-sport.mjs --journey none --layer unbc-sport-roof --layer-prefix unbc-floor-14- --host 127.0.0.1 --host https://`.
+The [CAD exterior](indoor-maps.md#evidence-for-the-exterior) adds a 3,419-byte
+compressed drawing to the map module and removes the 106,396-byte surface
+JSON request. On 18 December 2026, the isolated runs sampled 40 / 37 / 40 / 37
+frames before and 39 / 37 / 40 / 36 after. Neither run lost the layer,
+produced a fully empty gesture frame, exceeded 50 ms per frame or made a
+further request during the four phases. A tilted Main-level check also
+showed the Lower floor meeting both end walls across the open halls.
+
 ### BCTS provincial sales schedule
 
 On `/dev/forestry/bcts-sales`, `scripts/map-loading/setups/bcts-sales.mjs` followed the schedule's circle and polygon layers during a drag, zoom in and zoom out. The original page recorded 375 frames and the version using GeoToolkit zoom ranges recorded 276. Both runs had zero missing-layer frames, zero unexpected fully empty frames during gestures and zero further requests to `maps.gov.bc.ca` after the initial read. Chromium used software rendering, so these runs check layer presence and requests only. The dashboard browser test separately checks the block label and polygon click after zooming to a sale.

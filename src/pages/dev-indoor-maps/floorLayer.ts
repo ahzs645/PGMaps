@@ -1,5 +1,6 @@
 import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
 import { terrainOffset, venueOf, type FloorScene } from './mapFloors'
+import { floorPoint, roomAt } from './roomAreas'
 
 const VERTEX = `#version 300 es
 in vec3 position; in vec3 colour; uniform mat4 matrix; uniform vec2 depth; out vec3 tint;
@@ -42,6 +43,7 @@ export function floorFade(now = () => performance.now()) {
 export interface FloorLayer extends CustomLayerInterface {
   /** Where a point of the scene is on screen, in CSS pixels, as of the last frame; null behind the eye. */
   project: (at: readonly number[], width: number, height: number) => [number, number] | null
+  room: (x: number, y: number) => string | undefined
   setSteps: (shown: boolean) => void
   setShown: (shown: boolean) => void
   /** The fraction on screen, from 0 to 1. */
@@ -56,7 +58,7 @@ export interface FloorLayer extends CustomLayerInterface {
  * depth buffer and hides only itself.
  */
 export function floorLayer(id: string, scene: FloorScene): FloorLayer {
-  const { positions, colours, indices, common, plain, frame } = scene
+  const { positions, colours, indices, depth = 0, common, plain, frame } = scene
   const venue = venueOf(scene.storey)
   const matrix = new Float32Array(16)
   let map: MapGL | undefined
@@ -167,7 +169,14 @@ export function floorLayer(id: string, scene: FloorScene): FloorLayer {
       const draw = (from: number, to: number) => {
         if (to > from) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4)
       }
-      draw(0, common)
+      if (depth) {
+        // Only the deck can hide lower flights. Keep the terrain clear and
+        // preserve the outdoor path already drawn on the deck.
+        gl.colorMask(false, false, false, false)
+        draw(0, depth)
+        gl.colorMask(true, true, true, true)
+      }
+      draw(depth, common)
       if (steps && indices.length > plain) draw(plain, indices.length)
       else draw(common, plain)
       gl.bindVertexArray(null)
@@ -180,6 +189,13 @@ export function floorLayer(id: string, scene: FloorScene): FloorLayer {
       gl.deleteProgram(gpu.program)
       gpu = undefined
       drawn = false
+    },
+    room(x, y) {
+      if (!drawn || !map) return
+      const { clientWidth, clientHeight } = map.getCanvas()
+      const u = (2 * x) / clientWidth - 1
+      const v = 1 - (2 * y) / clientHeight
+      return roomAt(scene.rooms, (height) => floorPoint(matrix, u, v, height))
     },
     project(at, width, height) {
       if (!drawn) return null
