@@ -242,7 +242,9 @@ describe('parseForecastProduct', () => {
 
 describe('formatForecastTime', () => {
   it('prints in the forecast timezone and falls back when the zone is not known', () => {
-    expect(formatForecastTime('2026-12-18T23:00:00Z', 'America/Vancouver')).toMatch(/Fri.*Dec 18.*3:00/)
+    // A summer instant: newer time-zone data keeps BC on UTC−7 from November 2026, so a winter one prints
+    // 3:00 or 4:00 depending on the Node version. Both agree on July.
+    expect(formatForecastTime('2026-07-17T22:00:00Z', 'America/Vancouver')).toMatch(/Fri.*Jul 17.*3:00/)
     expect(formatForecastTime('2026-12-18T23:00:00Z', 'Not/AZone')).toMatch(/Dec 1[89]/)
     expect(formatForecastTime('not a date', 'America/Vancouver')).toBe('')
     expect(formatForecastTime(null)).toBe('')
