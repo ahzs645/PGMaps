@@ -100,6 +100,7 @@ function Pair({
       {['Visible light', 'Near infrared · false colour'].map((label, i) => (
         <div key={label} className="relative min-h-0 min-w-0">
           <ComparisonMap
+            pane={i === 0 ? 'primary' : 'secondary'}
             label={label}
             centre={p.centre}
             zoom={21}
@@ -112,7 +113,7 @@ function Pair({
             liveCamera={liveCamera}
             onFeaturePick={pick}
           />
-          <span className="pointer-events-none absolute left-2 top-2 rounded bg-background/95 px-2 py-1 text-xs font-medium">
+          <span className="pointer-events-none absolute left-2 top-2 max-w-[calc(100%-4.25rem)] rounded bg-background/95 px-2 py-1 text-xs font-medium leading-tight text-balance">
             {label}
           </span>
         </div>

@@ -3,9 +3,13 @@ import { useMemo, useState } from 'react'
 import type { Feature } from 'geojson'
 import { MapSketchDraft, type MapSketchController } from '@/components/ui/map-sketch'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
+import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
+import { CheckboxField } from '@/components/ui/form-field'
+import { drainageNetwork, flowClasses, pathSample } from './drainage'
 import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { fmt } from './Results'
 import type { Basemap } from '../../basemaps'
+import type { LidarPane } from '../../LidarMap'
 import { ComparisonMap, createComparisonLink } from '../../comparisons/ComparisonMap'
 import { bounds, lonLat, type Surface, type Shape, type XY } from './grid'
 import type { Inventory } from './inventory'
@@ -34,6 +38,8 @@ function image(s: Surface, t: Terrain, mode: string, basin?: Uint8Array) {
   }
 }
 interface Props {
+  smallerPaths: boolean
+  setSmallerPaths: (show: boolean) => void
   method: Search
   basemap: Basemap
   shape: Shape
@@ -55,6 +61,8 @@ interface Props {
   openSurface: (mode: string) => void
 }
 function Pane({
+  pane,
+  smallerPaths,
   basemap,
   data,
   mode,
@@ -78,6 +86,7 @@ function Pane({
   popup,
   probe,
 }: Props & {
+  pane: LidarPane
   frame: ReturnType<typeof bounds>
   liveCamera: ReturnType<typeof createComparisonLink>
   popup?: ReviewPoint
@@ -85,9 +94,15 @@ function Pane({
 }) {
   const theme = themes[mode]
   const raster = theme.raster
+  const minimum = flowClasses[smallerPaths ? 0 : 1].min
+  const network = useMemo(
+    () => (data && terrain && raster === 'flow' ? drainageNetwork(data.s, terrain, minimum) : null),
+    [data, terrain, raster, minimum],
+  )
+  const mask = raster === 'flow' ? basin : undefined
   const layer = useMemo(
-    () => (data && raster ? image(data.s, terrain, raster, basin) : undefined),
-    [data, raster, terrain, basin],
+    () => (data && raster ? image(data.s, terrain, raster, mask) : undefined),
+    [data, raster, terrain, mask],
   )
   const drawing = sketch.state.mode === 'drawing'
   const features = useMemo(() => {
@@ -157,6 +172,7 @@ function Pane({
   return (
     <div className="relative min-h-0 min-w-0">
       <ComparisonMap
+        pane={pane}
         label={data ? theme.title : 'Property boundary'}
         centre={centre}
         bounds={frame}
@@ -168,13 +184,49 @@ function Pane({
         references={references}
         image={layer}
         overlayOpacity={mode === 'stands' ? 0 : mode === 'carbonOverlay' ? 0.58 : 0.78}
-        onMapClick={drawing ? undefined : click}
+        onMapClick={
+          drawing
+            ? undefined
+            : network && data && terrain && !locator && click
+              ? (point, map) => click(pathSample(data.s, terrain, minimum, point, (p) => map.project(p)))
+              : click
+        }
         drawing={drawing || locator}
         onFeaturePick={pick}
       >
+        {network && (
+          <>
+            <MapLineLayer
+              sourceKey="forsite-drainage"
+              data={network.lines}
+              sourceTolerance={0}
+              interactive={false}
+              color="#ffffff"
+              width={['+', ['get', 'width'], 1.6]}
+              opacity={0.9}
+            />
+            <MapLineLayer
+              sourceKey="forsite-drainage"
+              data={network.lines}
+              sourceTolerance={0}
+              interactive={false}
+              color={['get', 'colour']}
+              width={['get', 'width']}
+              opacity={1}
+            />
+            <MapCircleLayer
+              sourceKey="forsite-drainage"
+              data={network.points}
+              color={['get', 'colour']}
+              radius={['*', ['get', 'width'], 0.6]}
+              strokeWidth={0.8}
+              opacity={1}
+            />
+          </>
+        )}
         {popup && !drawing && !locator && <ReviewPopup key={popup.point.key} {...popup} clear={() => pick('')} />}
         {probe && (
-          <MapMarker longitude={probe[0]} latitude={probe[1]}>
+          <MapMarker className="pointer-events-none" longitude={probe[0]} latitude={probe[1]}>
             <MarkerContent>
               <span
                 aria-hidden
@@ -195,8 +247,11 @@ function Pane({
         )}
       </ComparisonMap>
       {data && (
-        <span className="pointer-events-none absolute top-2 left-2 max-w-[75%] rounded bg-background/95 px-2 py-1 text-xs font-medium shadow">
-          {theme.title}
+        <span
+          data-pane-title
+          className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-4.25rem)] rounded bg-background/95 px-2 py-1 text-xs font-medium leading-tight text-balance shadow"
+        >
+          {network ? `D8 drainage · ≥ ${minimum} m²` : theme.title}
         </span>
       )}
     </div>
@@ -243,15 +298,21 @@ export function PropertyMap(props: Props) {
     <>
       <div
         className={
-          'grid min-h-[190px] flex-1 gap-px bg-border ' +
-          (comparing && keys.length === 2
-            ? 'grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1'
-            : (keys.length > 1 ? 'grid-cols-2 ' : 'grid-cols-1 ') + (keys.length > 2 ? 'grid-rows-2' : 'grid-rows-1'))
+          'grid min-h-0 flex-1 gap-px bg-border ' +
+          // The desktop sidebar's 2rem edge tab straddles the two left panes.
+          (keys.length > 2
+            ? 'grid-cols-2 grid-rows-2 md:[&>:first-child_.maplibregl-ctrl-bottom-left]:translate-x-8 md:[&_[data-pane-scale=primary]]:translate-x-8 md:[&>:nth-child(3)>[data-pane-title]]:ml-8 md:[&>:nth-child(3)>[data-pane-title]]:max-w-[calc(100%-6.25rem)]'
+            : comparing && keys.length === 2
+              ? 'grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1'
+              : keys.length > 1
+                ? 'grid-cols-2 grid-rows-1'
+                : 'grid-cols-1 grid-rows-1')
         }
       >
         {keys.map((mode, paneIndex) => (
           <Pane
             key={paneIndex}
+            pane={keys.length === 1 ? 'single' : paneIndex === 0 ? 'primary' : 'secondary'}
             {...props}
             mode={mode}
             popup={
@@ -269,29 +330,43 @@ export function PropertyMap(props: Props) {
         ))}
       </div>
       {measuring && (
-        <output className="border-t bg-background px-3 py-2 text-xs tabular-nums" aria-label="Surface sample">
-          {i < 0 ? (
-            'Select a point inside the survey to compare heights.'
-          ) : (
-            <>
-              Canopy {fmt(height, 1)} m
-              {ground != null && props.terrain && (
-                <>
-                  {' · '}Ground {fmt(ground, 1)} m · Surface {fmt(ground + (height ?? NaN), 1)} m · Slope{' '}
-                  {fmt(props.terrain.slope[i], 1)}%
-                  {keys.includes('flow') && <> · Drainage {fmt(props.terrain.flow[i], 0)} m²</>}
-                </>
-              )}
-            </>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-background px-3 py-1.5 text-xs">
+          {keys.includes('flow') && (
+            <CheckboxField
+              label="Smaller paths · 50 m²"
+              checked={props.smallerPaths}
+              onCheckedChange={props.setSmallerPaths}
+            />
           )}
-        </output>
+          <output className="min-w-0 flex-1 basis-48 tabular-nums" aria-label="Surface sample">
+            {i < 0 ? (
+              keys.includes('flow') ? (
+                'Select a blue path to trace its catchment.'
+              ) : (
+                'Select a point inside the survey to compare heights.'
+              )
+            ) : (
+              <>
+                Canopy {fmt(height, 1)} m
+                {ground != null && props.terrain && (
+                  <>
+                    {' · '}Ground {fmt(ground, 1)} m · Surface {fmt(ground + (height ?? NaN), 1)} m · Slope{' '}
+                    {fmt(props.terrain.slope[i], 1)}%
+                    {keys.includes('flow') && <> · Drainage {fmt(props.terrain.flow[i], 0)} m²</>}
+                  </>
+                )}
+              </>
+            )}
+          </output>
+        </div>
       )}
     </>
   )
 }
-export function Legend({ mode }: { mode: string }) {
-  const { review, legend } = themes[mode]
-  const complete = review || mode === 'original' || legend.some(([label]) => label === 'Unknown')
+export function Legend({ mode, smallerPaths }: { mode: string; smallerPaths?: boolean }) {
+  const { review } = themes[mode]
+  const legend = mode === 'flow' && !smallerPaths ? themes[mode].legend.slice(1) : themes[mode].legend
+  const complete = review || mode === 'original' || mode === 'flow' || legend.some(([label]) => label === 'Unknown')
   return (
     <div className="flex flex-wrap gap-2 text-xs">
       {(complete ? legend : [...legend, ['Unknown', '#94a3b8']]).map(([title, c]) => (

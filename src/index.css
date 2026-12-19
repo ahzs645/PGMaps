@@ -527,6 +527,52 @@ a,
   }
 }
 
+/* Opt-in for both the folded menu and the toolkit's expanded control groups.
+   Map count determines the visible size independently of pointer type. */
+.map-pane-controls {
+  --pane-button: 2rem;
+}
+.map-pane-controls--comparison {
+  --pane-button: 1.75rem;
+}
+.maplibregl-map .map-pane-controls button {
+  /* The shared touch utility sets both dimensions with !important. */
+  width: var(--pane-button) !important;
+  height: var(--pane-button) !important;
+}
+@media (pointer: coarse) {
+  .map-pane-controls {
+    --pane-button: 2.25rem;
+    --pane-target: 2.75rem;
+  }
+  .map-pane-controls--comparison {
+    --pane-button: 2rem;
+  }
+  /* Give each zoom step its own surface so the two 44px targets never
+     overlap or get clipped by the group's overflow-hidden. */
+  .maplibregl-map div.map-pane-controls {
+    gap: calc(var(--pane-target) - var(--pane-button));
+  }
+  .maplibregl-map .map-pane-controls > div {
+    display: contents;
+  }
+  .maplibregl-map .map-pane-controls > div > button {
+    @apply rounded-md border border-border bg-background shadow-sm;
+  }
+  .map-pane-controls button {
+    position: relative;
+  }
+  .map-pane-controls button::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--pane-target);
+    height: var(--pane-target);
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* MapLibre's attribution in the page's card colours, so it follows dark mode and a theme. MapLibre
    draws a white box and a black ⓘ image; the icon is redrawn as a mask in currentColor. */
 .maplibregl-ctrl.maplibregl-ctrl-attrib {

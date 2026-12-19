@@ -129,6 +129,7 @@ export default function PropertyWorkspace({
     [width, setWidth] = useState(trial?.width ?? 6),
     [outlet, setOutlet] = useState(-1)
   const [previousTest, setPreviousTest] = useState(testing)
+  const [smallerPaths, setSmallerPaths] = useState(false)
   if (previousTest !== testing) {
     setPreviousTest(testing)
     setGroup(initialGroup)
@@ -166,6 +167,7 @@ export default function PropertyWorkspace({
   })
   const sample = examples.find((e) => e.value === source)
   function clear() {
+    setSmallerPaths(false)
     setCustom(true)
     run(Atom.Reset)
     pick('')
@@ -391,7 +393,7 @@ export default function PropertyWorkspace({
                       themes[k].legend.length > 0 && (
                         <div key={k}>
                           {maps.length > 1 && <p className="text-xs font-medium">{themes[k].title}</p>}
-                          <Legend mode={k} />
+                          <Legend mode={k} smallerPaths={smallerPaths} />
                         </div>
                       ),
                   )}
@@ -719,6 +721,8 @@ export default function PropertyWorkspace({
             finish,
             path,
             basin,
+            smallerPaths,
+            setSmallerPaths,
             locator,
           }}
           terrain={t}

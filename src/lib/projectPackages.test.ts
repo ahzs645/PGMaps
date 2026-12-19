@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { localizeStory } from '@pgmaps/geo-toolkit/stories/storyLanguage'
 import { describe, expect, it } from 'vitest'
 
 import { createInitialScoreBuilderState } from '@/maps/scorebuilder/hooks/scoreBuilderReducer'
@@ -7,6 +9,7 @@ import {
   buildProjectLabParams,
   buildProjectPackageFromShareState,
   normalizeProjectPackage,
+  projectPackageCodec,
   projectLabWeights,
   type ProjectPackage,
 } from './projectPackages'
@@ -752,5 +755,54 @@ describe('linked map workspaces', () => {
       { initial: Array.from({ length: 17 }, (_, i) => String(i)) },
     ])
       expect(parse(options)).toBeUndefined()
+  })
+})
+
+describe('multilingual story packages', () => {
+  it('keeps the author text, preserves IDs on export and resolves legacy links before translation', () => {
+    const story = storyPackage()
+    story.scenes[0].id = 'start'
+    story.scenes[0].interaction = { type: 'choices', title: 'Go', items: [{ label: 'Timber', sceneLabel: 'Volume' }] }
+    story.scenes.push({ ...story.scenes[0], id: 'timber', label: 'Volume', interaction: undefined })
+    story.defaultLocale = 'en'
+    story.translations = { fr: { 'scenes/timber/label': 'Bois', 'workspace/layers/areas/labelProperty': 'nom' } }
+    const original = projectPackageCodec.parse(story)
+    const french = localizeStory(original, 'fr-CA')
+    expect(french.scenes[1].label).toBe('Bois')
+    expect(french.scenes[0].interaction?.items[0].sceneId).toBe('timber')
+    expect(original.scenes[1].label).toBe('Volume')
+    expect(
+      projectPackageCodec.parse(JSON.parse(JSON.stringify(projectPackageCodec.prepareExport?.(original)))),
+    ).toEqual(original)
+  })
+  it('fails the whole import with a property path instead of dropping a chapter', () => {
+    const raw = storyPackage()
+    raw.scenes.push({ ...raw.scenes[0], text: { fr: 'Chapitre' } })
+    expect(() => projectPackageCodec.parse(raw)).toThrow('scenes[1].text')
+    expect(normalizeProjectPackage(raw)).toBeNull()
+    expect(() => projectPackageCodec.parse({ ...raw, title: { en: 'Title' } })).toThrow('title')
+    expect(() =>
+      projectPackageCodec.parse({
+        ...storyPackage(),
+        defaultLocale: 'en',
+        translations: { fr: { 'workspace/layers/areas/data': 'url' } },
+      }),
+    ).toThrow('translations.fr.workspace/layers/areas/data')
+  })
+  it('preserves every shipped chapter and interaction target', () => {
+    const directory = 'public/data/projects/'
+    for (const file of readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter((name) =>
+      name.endsWith('.json'),
+    )) {
+      const raw = JSON.parse(readFileSync(directory + file, 'utf8'))
+      if (raw.workspace?.type !== 'story-map') continue
+      const pkg = projectPackageCodec.parse(raw)
+      expect(pkg.scenes, file).toHaveLength(raw.scenes.length)
+      pkg.scenes.forEach((scene, index) => {
+        expect(scene.interaction?.items.length, file).toBe(raw.scenes[index].interaction?.items.length)
+        for (const target of scene.interaction?.items ?? [])
+          expect(pkg.scenes.some((chapter) => chapter.id === target.sceneId)).toBe(true)
+      })
+    }
   })
 })

@@ -1,3 +1,4 @@
+import { identifyScenes, readStoryLanguages } from '@pgmaps/geo-toolkit/stories/storyLanguage'
 import { completeLabRecipe } from '@/maps/scorebuilder/lib/recipeCatalogue'
 import type {
   ProjectKind,
@@ -176,11 +177,13 @@ function normalizeSceneInteraction(value: unknown): ProjectSceneInteractionDef |
   for (const raw of Array.isArray(block.items) ? block.items : []) {
     if (!raw || typeof raw !== 'object') continue
     const item = raw as Record<string, unknown>
-    if (typeof item.label !== 'string' || typeof item.sceneLabel !== 'string') continue
+    if (typeof item.label !== 'string' || (typeof item.sceneLabel !== 'string' && typeof item.sceneId !== 'string'))
+      continue
     if (block.type === 'bars' && (!isFiniteNumber(item.share) || item.share < 0 || item.share > 1)) continue
     items.push({
       label: item.label,
-      sceneLabel: item.sceneLabel,
+      sceneLabel: asString(item.sceneLabel),
+      sceneId: typeof item.sceneId === 'string' ? item.sceneId : undefined,
       group: typeof item.group === 'string' ? item.group : undefined,
       detail: typeof item.detail === 'string' ? item.detail : undefined,
       share: isFiniteNumber(item.share) && item.share >= 0 && item.share <= 1 ? item.share : undefined,
@@ -201,6 +204,7 @@ function normalizeSceneDef(value: unknown): ProjectSceneDef | null {
   const hasCamera = Boolean(camera && isCoordinatePair(camera.center) && isFiniteNumber(camera.zoom))
   const sceneLegend = asArray((value as { legend?: unknown }).legend, isLegendItem).map(normalizeSceneLegendItem)
   return {
+    id: value.id,
     label: value.label,
     title: value.title,
     text: value.text,
@@ -670,8 +674,46 @@ function normalizeWorkspace(value: unknown): ProjectWorkspaceDef | undefined {
 
 /** Accepts a parsed JSON value and returns a well-formed package, or null if it isn't one. */
 export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
+  try {
+    return parsePackage(raw, false)
+  } catch {
+    return null
+  }
+}
+
+function validateChapters(candidate: Record<string, unknown>, strict: boolean) {
+  if (typeof candidate.title !== 'string' || !candidate.title.trim()) throw new Error('Invalid title')
+  if (!Array.isArray(candidate.scenes)) throw new Error('Invalid scenes')
+  for (const [index, scene] of candidate.scenes.entries()) {
+    const path = 'scenes[' + index + '].'
+    for (const key of ['label', 'title', 'text', 'focus']) {
+      if (typeof scene?.[key] !== 'string') throw new Error('Invalid ' + path + key)
+    }
+    if (scene.id !== undefined && typeof scene.id !== 'string') throw new Error('Invalid ' + path + 'id')
+    if (!isSceneDef(scene)) throw new Error('Invalid ' + path + 'visibleLayerIds')
+    if (
+      strict &&
+      scene.paragraphs !== undefined &&
+      (!Array.isArray(scene.paragraphs) || scene.paragraphs.some((line) => typeof line !== 'string' || !line.trim()))
+    )
+      throw new Error('Invalid ' + path + 'paragraphs')
+    if (
+      strict &&
+      scene.interaction &&
+      normalizeSceneInteraction(scene.interaction)?.items.length !== scene.interaction.items?.length
+    )
+      throw new Error('Invalid ' + path + 'interaction.items')
+  }
+}
+
+function parsePackage(raw: unknown, importing: boolean): ProjectPackage | null {
   if (typeof raw !== 'object' || raw === null) return null
   const candidate = raw as Record<string, unknown>
+  const story = (candidate.workspace as { type?: unknown } | undefined)?.type === 'story-map'
+  // Existing single-language previews may contain incomplete optional widgets.
+  // A file being imported or a language-aware package must validate all targets.
+  const strict = importing || candidate.defaultLocale !== undefined || candidate.translations !== undefined
+  if (story) validateChapters(candidate, strict)
   const slug = asString(candidate.slug).trim()
   const title = asString(candidate.title).trim()
   if (!slug || !title) return null
@@ -706,7 +748,7 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
           (typeof layer.vectorManifest === 'string' && layer.vectorManifest.trim().length > 0)),
     )
 
-  return {
+  const pkg: ProjectPackage = {
     version: 1,
     slug,
     title,
@@ -735,6 +777,24 @@ export function normalizeProjectPackage(raw: unknown): ProjectPackage | null {
     portalMap: hasPortalMap ? portalMap : undefined,
     workspace: normalizeWorkspace(candidate.workspace),
     local: candidate.local === true,
+  }
+  if (story) {
+    try {
+      pkg.scenes = identifyScenes(pkg.scenes)
+    } catch (error) {
+      if (
+        strict ||
+        pkg.scenes.some(
+          (scene) => scene.id !== undefined || scene.interaction?.items.some((item) => item.sceneId !== undefined),
+        )
+      )
+        throw error
+      // Only unkeyed legacy previews can still use their original labels.
+    }
+  }
+  return {
+    ...pkg,
+    ...readStoryLanguages(pkg, { defaultLocale: candidate.defaultLocale, translations: candidate.translations }),
   }
 }
 
@@ -839,7 +899,7 @@ export async function loadStaticProjectPackages(): Promise<ProjectPackage[]> {
 /** Schema and legacy storage key stay host-owned; transport/storage behavior is shared. */
 export const projectPackageCodec = createProjectCodec<ProjectPackage>(
   (value) => {
-    const project = normalizeProjectPackage(value)
+    const project = parsePackage(value, true)
     if (!project) throw new Error('The file is not a PGMaps project package.')
     return project
   },
