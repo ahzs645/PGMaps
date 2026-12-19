@@ -6,6 +6,11 @@ The [source mirror and test guide](../../scripts/lidar/speed/pavics/README.md) i
 controller, Rust build inputs and comparisons. Keep the queue, licensed boundaries, receipts,
 per-tile validation files and rasters in the private workspace.
 
+See the [18–19 December exception review](lidar-pavics-recovery-2026-12-18.md)
+for the verified Stuart–Nechako results and the 14 empty areas. Both
+Academus and Muldoe have verified recoveries in a separate workspace.
+The main queue retains the original failures.
+
 The active `budget-gavfs334` release uses
 [the lower CPU limit and tested Rust settings](#dense-rust-parsing-and-canopy-trial) alongside
 [resumable downloads and smaller Rust batches](#interrupted-downloads-and-rust-batch-size)
