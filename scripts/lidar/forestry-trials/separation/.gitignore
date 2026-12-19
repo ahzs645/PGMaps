@@ -1,0 +1,6 @@
+*.npz
+*.csv
+*.png
+*.log
+gallery.json
+Tree-separation.html

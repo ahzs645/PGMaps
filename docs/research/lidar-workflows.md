@@ -58,3 +58,32 @@ In `/dev/lidar/canopy/`, open **Map → FAIB-style products**. Inspect the BC Al
 - Run `python3 -m pytest -q -rs scripts/lidar` with the [species](../../scripts/lidar/requirements-species.txt) and [compression](../../scripts/lidar/requirements-compression.txt) dependencies, pytest and CPU PyTorch. PDAL enables the COPC integration test. Original benchmark arrays and the processed native tile are separate inputs to two checks.
 - Review the [flightline results](lidar-flightline-results.json) and the [density audit](lidar-faib-regional.md). The initial screen put 7.565% of cells below eight last returns per square metre. Confirm exclusions, acquisition requirements and independent ground control before making a compliance determination.
 - Repeat 3D seam tests with retained owner and halo assignments. Validate on independently surveyed plots before using the counts as stem estimates. The current products are experimental and carry no FAIB certification.
+
+## Offline tree and volume studies
+
+The production inventory, the optional visual review of split and merged crowns, and the experiments below serve different purposes. A candidate ID is local to a run and core. A high point overlap does not establish the species or the volume. Use independent plots and compare the same utilization, dates and area before relying on a timber estimate.
+
+| Question | Method and evidence |
+| --- | --- |
+| Does a detected crown have a second leader or a split partner? | [Automatic review queue and its false alarms](lidar-crown-conflicts.md) |
+| Which crowns warrant another pass? | [Selective grid inventory](lidar-selective-inventory.md), [vertical SAM](lidar-vertical-sam.md) and [labelled BC plots](lidar-bc-crown-review.md) |
+| Do smaller voxels help? | [Voxel alternatives](lidar-voxel-inventory.md) and [the 5 cm and 25 cm comparison](lidar-whitebox-5cm.md) |
+| What might a larger run cost? | [Operating-area timing assumptions](lidar-operating-area-timing.md) |
+| Can competing 3D models separate neighbouring crowns? | [Point-level comparisons](../../scripts/lidar/forestry-trials/separation/README.md) and [external model adapters](../../scripts/lidar/forestry-trials/external/README.md) |
+| How do tree decisions affect volume? | [Trial replay](../../scripts/lidar/forestry-trials/README.md), [merchantability checks](../../scripts/lidar/forestry-trials/merchantable/README.md) and [BC measurements in Rust](../../scripts/lidar/forest-inventory-rs/README.md) |
+
+The experiment in `selective_crown_review.py` is separate from the live [crown-review workflow](../../scripts/lidar/crown-review.md). The Rust crate is a standalone research implementation for comparison with FAIBBase. The web application continues to use its existing [timber volume implementation](../forestry-timber-volume.md). The research results have no automatic effect on accepted tree boundaries, field observations or published volume estimates.
+
+### Local checks
+
+From the repository root, use a Python environment containing the [LiDAR dependencies](../../scripts/lidar/requirements.txt), scikit-learn and pytest. No model downloads or private field files are required for these checks.
+
+```sh
+python3 -m pytest -q scripts/lidar/test_crown_conflicts.py scripts/lidar/test_crown_review.py \
+  scripts/lidar/test_selective_crown_review.py scripts/lidar/test_selective_inventory.py \
+  scripts/lidar/test_section_sam.py scripts/lidar/test_operating_area.py \
+  scripts/lidar/test_voxel_inventory.py scripts/lidar/forestry-trials/merchantable/test_methods.py
+cargo test --locked --offline --manifest-path scripts/lidar/forest-inventory-rs/Cargo.toml
+```
+
+With the GDAL development library installed, repeat the Cargo command with `--features gdal`. See the [34-function crosswalk](../../scripts/lidar/forest-inventory-rs/PORT.md) for scope and numerical limitations. Full data replays use the documented study inputs. Check each external model's licence before using it. No training weights, private plot tables or Drive credentials are included in these tools.
