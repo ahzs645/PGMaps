@@ -1,10 +1,12 @@
 # BCTS LiDAR exception review, 18–19 December 2026
 
-**Both primary failures now have verified canopy mosaics.** At 02:21 UTC
-on 19 December, the primary queue counted 409 IDs with usable canopy.
-Academus and Muldoe bring the total to **411 of 433**. Of the remaining
-22, fourteen had no inside data, seven were active or queued and one
-was deferred for FAIB. Use the live queue for later counts.
+**All seven remaining areas finished on 19 December 2026.** At 12:25 UTC
+the primary queue recorded zero pending areas and 416 IDs with usable
+canopy (368 new and 48 previous). Including the separate recoveries for
+Academus (617) and Muldoe (568) brings the total to **418 of 433 IDs
+with listed point clouds**. Muldoe excludes one damaged chunk. Fourteen
+IDs had no valid cells inside their boundaries. Landslide (47) was
+deferred because FAIB already covers it.
 
 The [main queue](lidar-pavics-chm-2026-12-15.md#check-progress-or-resume)
 reports the original attempts. The separate PAVICS recovery workspace is
@@ -12,6 +14,30 @@ reports the original attempts. The separate PAVICS recovery workspace is
 `review-20261218/review.csv`
 records 44 area IDs at review time. Match by ID. Names can repeat.
 Keep the original issues visible and count a verified recovery once.
+
+## Final seven areas
+
+At 02:21 UTC the count including recoveries was 411. The following
+areas were still active or queued. Times are from each area's
+`run.json` on 19 December. Tile counts include work before 02:21.
+
+| ID | Area | Tiles | Completed (UTC) |
+| ---: | --- | ---: | --- |
+| 55 | Batnuni | 444 | 03:09:51 |
+| 504 | Kiwigana | 459 | 04:12:07 |
+| 498 | Groundbirch | 467 | 05:31:57 |
+| 13 | Valley | 513 | 06:31:02 |
+| 567 | TFL 41 OFFSHORE | 529 | 07:01:46 |
+| 506 | Liard | 734 | 08:48:08 |
+| 513 | Redwillow | 1,161 | 12:23:29 |
+
+The 19:30 UTC check found all seven `chm.tif` mosaics at their recorded
+byte sizes. Each run reported valid canopy cells inside the area. Counts
+of tile receipts and retained `*_bem_chm.tif` files matched the plan for
+each area, totalling 4,307 tiles. One tile per area was opened to confirm
+both BEM and CHM bands. The primary queue still displays `REVIEW FAILURES`
+for the original Academus and Muldoe attempts. Use the recovery records
+below when reporting coverage.
 
 ## Stuart–Nechako
 
