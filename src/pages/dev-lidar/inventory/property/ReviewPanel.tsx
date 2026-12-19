@@ -3,7 +3,6 @@ import { SelectField } from '@/components/ui/form-field'
 
 import type { Inventory } from './inventory'
 import { searches, type Search } from './recovery'
-import { reviewRow } from './reports'
 import { fmt, Readouts } from './Results'
 
 // Frozen plot replay in scripts/lidar/hybrid/check_recovery.py, 2 m / 3 m.
@@ -33,10 +32,7 @@ export function ReviewPanel({
   const dots = data.review[method]
   if (!dots)
     return <p className="text-xs">This search needs measured canopy heights. Choose a BC example or local LiDAR.</p>
-  const found = dots.find((p) => p.key === selected)
-  const cell = data.cells.find((c) => c.id === (found?.cell ?? selected) || c.trees.some((t) => t.key === selected))
-  const base = cell?.trees.find((t) => t.key === selected)
-  const row = found ? reviewRow(found, method) : null
+  const cell = data.cells.find((c) => c.id === selected)
   const original = data.cells.reduce((n, c) => n + c.trees.length, 0)
   const count = data.property?.values.stems
   const [proposed, matched, rotated, f1] = checks[method]
@@ -77,29 +73,11 @@ export function ReviewPanel({
         {cell && (
           <div className="mt-2 space-y-1 border-t pt-2">
             <div className="flex items-center justify-between">
-              <strong>
-                {selected} {selected !== cell.id && ' · ' + cell.id}
-              </strong>
+              <strong>{cell.id}</strong>
               <Button variant="ghost" size="sm" onClick={clear}>
                 Clear selection
               </Button>
             </div>
-            {found && row && (
-              <>
-                <p className="font-medium">
-                  {found.evidence} · {fmt(found.h)} m · unverified
-                </p>
-                <p>
-                  {found.evidence === 'Shoulder'
-                    ? found.support + ' lower neighbours in the 1 m canopy grid'
-                    : found.support + ' supporting half-metre pixels · ' + found.above + ' with a higher layer'}
-                </p>
-                <p>
-                  {fmt(Number(row.lat), 6)}° N, {fmt(-Number(row.lon), 6)}° W
-                </p>
-              </>
-            )}
-            {base && <p>Original crown · {fmt(base.h)} m</p>}
             <p>
               Cell · {cell.trees.length} original · {dots.filter((p) => p.cell === cell.id).length} to review ·{' '}
               {fmt(cell.summary?.values.stems, 1)} hybrid
@@ -124,7 +102,7 @@ export function ReviewPanel({
         Each cell limits new dots to the whole stems left in its hybrid estimate. Counts overlap. Review dots stay out
         of all inventory totals.
       </p>
-      <p>Click a dot to check its evidence. Imagery is for visual review and can be from a different year.</p>
+      <p>Select a dot to see its evidence on the map. Imagery is for visual review and can be from a different year.</p>
       <details className="rounded-md border p-2">
         <summary className="cursor-pointer font-medium">Field check · 43 separate BC plots</summary>
         <p className="mt-2">

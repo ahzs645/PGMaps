@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Button } from '@/components/ui/button'
 import { pixels, type Shape, type Surface } from './grid'
 import { pixelsFor } from './themes'
 import type { Terrain } from './terrain'
@@ -6,7 +7,17 @@ import { fmt } from './Results'
 
 /** Three orthographic reliefs, on the same Albers grid and with the same vertical scale.
  * Draw back to front along the grid diagonal. Never synthesize points beneath a surface. */
-export function SurfaceStack({ s, shape, t }: { s: Surface; shape: Shape; t: Terrain }) {
+export function SurfaceStack({
+  s,
+  shape,
+  t,
+  open,
+}: {
+  s: Surface
+  shape: Shape
+  t: Terrain
+  open: (mode: string) => void
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -82,7 +93,14 @@ export function SurfaceStack({ s, shape, t }: { s: Surface; shape: Shape; t: Ter
         className="min-h-0 w-full flex-1 object-contain"
         aria-label="Exploded view of the property surface, canopy height and bare earth"
       />
-      <p className="text-xs">Same footprint · height exaggerated for comparison · raster surfaces</p>
+      <p className="text-xs">Same footprint · height exaggerated for comparison</p>
+      <div className="flex flex-wrap justify-center gap-1 text-foreground" role="group" aria-label="Open a surface map">
+        {['Surface', 'Canopy', 'Ground'].map((title, index) => (
+          <Button key={title} variant="outline" size="sm" onClick={() => open(['dsm', 'chm', 'dem'][index])}>
+            {title}
+          </Button>
+        ))}
+      </div>
     </div>
   )
 }

@@ -181,6 +181,12 @@ export function resolveLidarRoute(pathname: string, search: string) {
     const q = new URLSearchParams()
     if (lesson && /^[a-z]{1,24}$/.test(lesson)) q.set('example', lesson)
     if (site && ['quesnel', 'thompson', 'omineca'].includes(site)) q.set('site', site)
+    if (q.has('example') && params.get('variant') === 'test') q.set('variant', 'test')
+    const peak = params.get('peak')
+    if (lesson === 'search' && peak && /^RP\d{1,7}$/.test(peak)) q.set('peak', peak)
+    const plot = params.get('plot')
+    if (lesson === 'drone' && plot && /^EN\d{5}_\d{2}$/.test(plot)) q.set('plot', plot)
+    if (params.get('guide') === 'hybrid') q.set('guide', 'hybrid')
     if (q.toString()) canonical += '?' + q.toString()
   }
   // A shared map view survives normalising the rest of the address.

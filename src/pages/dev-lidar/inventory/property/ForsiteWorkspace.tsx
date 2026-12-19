@@ -8,6 +8,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import type { Basemap } from '../../basemaps'
 import { examples } from './grid'
 import { deck, lessons, lessonUrl, workshop } from './lessons'
+import { HybridGuide } from './HybridGuide'
 import register from './slides.tsv?raw'
 import q from './quesnel-search.webp'
 import t from './thompson-search.webp'
@@ -39,7 +40,7 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
     [p.page, p.title, ...p.items].join(' ').toLowerCase().includes(filter.trim().toLowerCase()),
   )
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/20" aria-label="Forsite workshop">
+    <div className="h-full overflow-y-auto overscroll-contain bg-muted/20" aria-label="Forsite workshop">
       <div className="mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-8 md:pt-8">
         <ToolPageHeader
           back={
@@ -76,6 +77,9 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
               ))}
             </SelectField>
           </div>
+        </div>
+        <div className="mb-4 text-sm">
+          <HybridGuide />
         </div>
         {index ? (
           <div className="space-y-3">
@@ -216,8 +220,22 @@ export default function ForsiteWorkspace({ basemap }: { basemap: Basemap }) {
     navigate = useNavigate()
   const site = examples.find((e) => e.value === params.get('site')) ?? examples[0]
   const lesson = lessons.find((l) => l.id === params.get('example'))
+  const [revision, restart] = useState(0)
   const back = () => navigate(workshop + '?site=' + site.value)
   if (!lesson) return <Gallery site={site} />
+  const testing = params.get('variant') === 'test'
+  const scenario = {
+    lesson,
+    site,
+    testing,
+    reset: () => {
+      restart((v) => v + 1)
+      navigate(lessonUrl(lesson.id, site.value), { replace: true })
+    },
+  }
+  // Only a change of model inputs needs a new worker. A view trial keeps
+  // the current estimates, selection and any traced catchment available.
+  const key = [lesson.id, site.value, revision, testing && !!lesson.trial.settings, params.get('plot')].join('-')
   return (
     <Suspense
       fallback={
@@ -227,9 +245,9 @@ export default function ForsiteWorkspace({ basemap }: { basemap: Basemap }) {
       }
     >
       {lesson.id === 'drone' ? (
-        <DroneReview basemap={basemap} close={back} />
+        <DroneReview key={key} basemap={basemap} close={back} scenario={scenario} />
       ) : (
-        <PropertyWorkspace key={lesson.id + site.value} basemap={basemap} lesson={lesson} site={site} close={back} />
+        <PropertyWorkspace key={key} basemap={basemap} scenario={scenario} close={back} />
       )}
     </Suspense>
   )

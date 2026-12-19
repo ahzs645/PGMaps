@@ -27,10 +27,12 @@ import { PropertyMap, Legend } from './PropertyMap'
 import { panels, themes } from './themes'
 import { terrain, pixel, profile, watershed } from './terrain'
 import { ReviewPanel } from './ReviewPanel'
+import { HybridGuide } from './HybridGuide'
 import { availableSearch, type Search } from './recovery'
-import { workshopPath, type Lesson } from './lessons'
+import { workshopPath } from './lessons'
+import { ScenarioControls, type Scenario } from './ScenarioControls'
 import { archive, reviewRow, treeRow, cellRow, standRows, type Row } from './reports'
-import { Results, RouteStats, fmt, StockReadout } from './Results'
+import { Results, RouteStats, fmt, StockReadout, scenarioResult } from './Results'
 import { FilesHere, Parameters } from './Inputs'
 
 function tables(data: Inventory, method: Search) {
@@ -66,21 +68,24 @@ function tables(data: Inventory, method: Search) {
 export default function PropertyWorkspace({
   basemap,
   close,
-  lesson,
-  site = examples[0],
+  scenario,
 }: {
   basemap: Basemap
   close: () => void
-  lesson?: Lesson
-  site?: (typeof examples)[number]
+  scenario?: Scenario
 }) {
+  const { lesson, site = examples[0], testing = false } = scenario ?? {}
+  const trial = testing ? lesson?.trial : undefined
   const [runState, run] = useOwnedRun(inventoryRunAtom),
     [readState, read] = useOwnedRun(boundaryAtom)
   const { data, error } = shownRead(runState),
     boundary = shownRead(readState)
   // Each workshop link opens one named public run. The same owned worker
   // handles cancellation and file-based reruns in the property workspace.
-  const initialSettings = useMemo(() => ({ ...defaults, squares: lesson?.id === 'inventory' }), [lesson])
+  const initialSettings = useMemo(
+    () => ({ ...defaults, squares: lesson?.id === 'inventory', ...trial?.settings }),
+    [lesson, trial?.settings],
+  )
   useEffect(() => {
     if (lesson) run({ source: site.value, shape: exampleShape(site), settings: initialSettings, vri: false })
   }, [lesson, run, site, initialSettings])
@@ -99,12 +104,19 @@ export default function PropertyWorkspace({
   const preset = params.get('stock')
   const [preference, prefer] = useState<Search>('fine')
   const method = data ? availableSearch(data.review, preference) : preference
-  const [mode, setMode] = useState(lesson?.mode ?? (preset === 'carbon' ? 'carbonOverlay' : 'net')),
-    [group, setGroup] = useState(lesson?.group ?? (preset === 'biomass' ? 'stocks' : 'single')),
+  const initialMode = trial?.mode ?? lesson?.mode ?? (!lesson && preset === 'carbon' ? 'carbonOverlay' : 'net')
+  const initialGroup = trial?.mode
+    ? 'single'
+    : (trial?.group ?? lesson?.group ?? (!lesson && preset === 'biomass' ? 'stocks' : 'single'))
+  const [mode, setMode] = useState(initialMode),
+    [group, setGroup] = useState(initialGroup),
     [selected, pick] = useState('')
+  const [custom, setCustom] = useState(false)
   const [opened, setOpened] = useState(false)
   if (data && lesson && !opened) {
     setOpened(true)
+    const peak = params.get('peak')
+    if (lesson.id === 'search' && peak && data.review[method]?.some((p) => p.key === peak)) pick(peak)
     if (lesson.id === 'bucking') pick(data.cells.flatMap((c) => c.trees).find((t) => t.cut?.logs.length)?.key ?? '')
     if (lesson.id === 'hexagons') pick(data.cells.find((c) => c.ha > 0.039 && c.trees.length >= 4)?.id ?? '')
   }
@@ -114,8 +126,15 @@ export default function PropertyWorkspace({
   const [message, setMessage] = useState(''),
     [fit, setFit] = useState(0)
   const [path, setPath] = useState<XY[]>(() => (lesson?.id === 'profile' ? workshopPath(site) : [])),
-    [width, setWidth] = useState(6),
+    [width, setWidth] = useState(trial?.width ?? 6),
     [outlet, setOutlet] = useState(-1)
+  const [previousTest, setPreviousTest] = useState(testing)
+  if (previousTest !== testing) {
+    setPreviousTest(testing)
+    setGroup(initialGroup)
+    setMode(initialMode)
+    setWidth(trial?.width ?? 6)
+  }
   const t = useMemo(() => (data ? terrain(data.s) : null), [data])
   const basin = useMemo(() => (t && outlet >= 0 ? watershed(t, outlet) : undefined), [t, outlet])
   const route = useMemo(
@@ -136,13 +155,18 @@ export default function PropertyWorkspace({
   const table = useMapTable({
     sources: choices,
     selectedRowId: selected,
-    onSelectRow: (r, s) => pick(s.getRowId(r)),
+    onSelectRow: (r, s) => {
+      if ((s.id === 'review' && !reviewing) || (s.id === 'crowns' && reviewing && !maps.some((k) => themes[k].tree)))
+        reviewView('review')
+      pick(s.getRowId(r))
+    },
     url: false,
     flyOnSelect: false,
     inlineButton: true,
   })
   const sample = examples.find((e) => e.value === source)
   function clear() {
+    setCustom(true)
     run(Atom.Reset)
     pick('')
     setOutlet(-1)
@@ -199,6 +223,7 @@ export default function PropertyWorkspace({
   const candidate = data?.review[method]?.find((p) => p.key === selected)
   const detailId = candidate?.cell ?? selected
   function reviewView(key: string) {
+    if (key === 'extra' && !candidate) pick('')
     if (key === 'beforeAfter') {
       setGroup(key)
       setMode('review')
@@ -221,6 +246,12 @@ export default function PropertyWorkspace({
   )
   const dryMap = group === 'single' && ['dotMass', 'hybridMass', 'massOverlay', 'biomass'].includes(mode)
   const flow = data && t && maps.includes('flow')
+  const result = useMemo(() => {
+    if (!lesson || !data || custom) return
+    if (lesson.id === 'profile' && route && path.length)
+      return fmt(width) + ' m width · ' + fmt(route.nominalHa, 3) + ' ha nominal footprint'
+    return scenarioResult(data, lesson.id) ?? (group === 'single' ? themes[mode].title : panels[group].title)
+  }, [data, lesson, custom, route, path.length, width, group, mode])
   const title =
     fmt(area(shape) / 1e4, 3) +
     ' ha · ' +
@@ -235,9 +266,20 @@ export default function PropertyWorkspace({
       table={data ? table : undefined}
       sidebar={
         <>
-          <SidebarSection title={lesson?.title ?? 'Property inventory'} subtitle={title}>
+          <SidebarSection
+            title={lesson ? 'Workshop scenario' : 'Property inventory'}
+            subtitle={custom || !lesson ? title : undefined}
+          >
             <div className="space-y-3">
-              {lesson && <p className="text-xs">{lesson.note}</p>}
+              {scenario && !custom && <ScenarioControls scenario={scenario} ready={!!data} result={result} />}
+              {scenario && custom && (
+                <Button variant="outline" size="sm" onClick={scenario.reset}>
+                  Reset scenario
+                </Button>
+              )}
+              {testing && !custom && lesson?.trial.settings?.sigma && (
+                <p className="text-xs">Sensitivity test only. The field model was calibrated at 0.4 m smoothing.</p>
+              )}
               {data ? (
                 <>
                   <Button variant="outline" size="sm" onClick={clear}>
@@ -310,6 +352,9 @@ export default function PropertyWorkspace({
                     />
                   )}
                   {stockMap && <StockReadout data={data} id={detailId} clear={() => pick('')} />}
+                  <HybridGuide
+                    cell={data.cells.find((c) => c.id === detailId || c.trees.some((t) => t.key === selected))}
+                  />
                   <SelectField label="Comparison" value={group} onChange={(e) => setGroup(e.target.value)}>
                     {Object.entries(panels)
                       .filter(([, p]) =>
@@ -677,6 +722,10 @@ export default function PropertyWorkspace({
             locator,
           }}
           terrain={t}
+          openSurface={(key) => {
+            setMode(key)
+            setGroup('single')
+          }}
           click={locator ? locate : flow ? (p) => setOutlet(pixel(data!.s, lngLatToAlbers(...p))) : undefined}
         />
       </div>

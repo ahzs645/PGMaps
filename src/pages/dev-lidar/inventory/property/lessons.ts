@@ -1,4 +1,6 @@
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
+import { exampleSorts } from '@/lib/forestry/timberVolume/taper/bucking'
+import type { Settings } from './inventory'
 import type { Example, XY } from './grid'
 
 // Drawn paths and the map use longitude and latitude. Only the profile sampler
@@ -17,6 +19,14 @@ export interface Lesson {
   group?: string
   mode?: string
   report?: string
+  trial: {
+    label: string
+    group?: string
+    mode?: string
+    settings?: Partial<Settings>
+    width?: number
+    layer?: 'refs'
+  }
 }
 export const deck =
   'https://www.cif-ifc.org/wp-content/uploads/2021/11/Craig-Robinson-LiDARForestOpertations-FPICIF-2019_v22-compressed.pdf'
@@ -24,6 +34,7 @@ export const workshop = '/dev/lidar/forsite/'
 export const lessons: Lesson[] = [
   {
     id: 'search',
+    trial: { label: 'Review dots on canopy', mode: 'reviewHeight' },
     pages: '30–33',
     title: 'Find missing trees',
     mode: 'review',
@@ -31,19 +42,22 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'drone',
+    trial: { label: 'Reference apices', layer: 'refs' },
     pages: '22–24',
     title: 'Check with drone imagery',
     note: 'Inspect 13 northern BC plots in visible and near-infrared light. Test new peaks against 504 reviewed crowns.',
   },
   {
     id: 'surfaces',
+    trial: { label: 'Compare four surfaces', group: 'stack' },
     pages: '7',
     title: 'Ground, surface and canopy',
     group: 'exploded',
-    note: 'Separate the three elevations in the stack. Switch to Surface comparison for slope and plan views.',
+    note: 'Open any layer below the stack, or compare all four maps. Select a location to read the elevations and slope.',
   },
   {
     id: 'contours',
+    trial: { label: 'Show slope', mode: 'slope' },
     pages: '8',
     title: 'Terrain detail',
     group: 'contours',
@@ -51,6 +65,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'drainage',
+    trial: { label: 'Focus on flow paths', mode: 'flow' },
     pages: '9–10',
     title: 'Drainage and catchments',
     group: 'traces',
@@ -58,6 +73,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'canopy',
+    trial: { label: 'Show cover above 3 m', mode: 'cover' },
     pages: '11–13',
     title: 'Canopy and crown cover',
     group: 'crownLayers',
@@ -65,6 +81,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'winter',
+    trial: { label: 'Screen at 60% closure', settings: { closure: 60 } },
     pages: '14–18',
     title: 'Winter habitat screen',
     group: 'cover',
@@ -73,6 +90,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'inventory',
+    trial: { label: 'Use 400 m² hexagons', settings: { squares: false } },
     pages: '19–21',
     title: 'Area and crown inventory',
     group: 'methods',
@@ -80,6 +98,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'trees',
+    trial: { label: 'Test 0.8 m smoothing', settings: { sigma: 0.8 } },
     pages: '22–24',
     title: 'Crown segmentation and species',
     group: 'trees',
@@ -87,6 +106,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'diameter',
+    trial: { label: 'Show top height', mode: 'top' },
     pages: '25',
     title: 'Diameter and height',
     mode: 'dbh',
@@ -95,6 +115,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'bucking',
+    trial: { label: 'Cut saw and pulp only', settings: { sorts: exampleSorts.filter((s) => s.sort !== 'Long') } },
     pages: '26–27',
     title: 'Virtual tree bucking',
     mode: 'treeVolume',
@@ -102,6 +123,10 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'products',
+    trial: {
+      label: 'Raise log prices by 10%',
+      settings: { sorts: exampleSorts.map((s) => ({ ...s, cadPerM3: s.cadPerM3 * 1.1 })) },
+    },
     pages: '28–29',
     title: 'Product recovery and value',
     mode: 'gross',
@@ -110,6 +135,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'hexagons',
+    trial: { label: 'Show calibration limits', mode: 'coverage' },
     pages: '34–38',
     title: 'Hybrid hexagon record',
     mode: 'net',
@@ -117,6 +143,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'structure',
+    trial: { label: 'Show mean diameter', mode: 'dbh' },
     pages: '39',
     title: 'Basal area and composition',
     group: 'structure',
@@ -124,6 +151,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'yield',
+    trial: { label: 'Show gross volume', mode: 'gross' },
     pages: '40',
     title: 'Stocking and net yield',
     group: 'yield',
@@ -131,6 +159,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'cohorts',
+    trial: { label: 'Show suppressed stems', mode: 'suppressed' },
     pages: '41',
     title: 'Height classes and cohorts',
     mode: 'top',
@@ -139,6 +168,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'stands',
+    trial: { label: 'Limit stands to 1 ha', settings: { maxStand: 1 } },
     pages: '42–43, 50–51',
     title: 'Stand delineation',
     group: 'delineation',
@@ -146,6 +176,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'composition',
+    trial: { label: 'Show hybrid spruce', mode: 'spruce' },
     pages: '44–47',
     title: 'Species by stand',
     group: 'speciesShares',
@@ -153,6 +184,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'density',
+    trial: { label: 'Show crown peaks per ha', mode: 'itc' },
     pages: '48–49',
     title: 'Stand height and density',
     group: 'standMetrics',
@@ -160,6 +192,7 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'profile',
+    trial: { label: 'Test a 10 m road width', width: 10 },
     pages: '52–59',
     title: 'Slope and road profiles',
     mode: 'slope',
@@ -167,10 +200,12 @@ export const lessons: Lesson[] = [
   },
   {
     id: 'carbon',
+    trial: { label: 'Test 50% carbon', settings: { carbon: 0.5 } },
     pages: '20, 34–41',
     title: 'Biomass and carbon',
     group: 'stocks',
     note: 'PGMaps extension. Compare dry biomass and carbon per crown and per hybrid hectare. The estimates overlap.',
   },
 ]
-export const lessonUrl = (id: string, site: string) => workshop + '?example=' + id + '&site=' + site
+export const lessonUrl = (id: string, site: string, trial = false) =>
+  workshop + '?example=' + id + '&site=' + site + (trial ? '&variant=test' : '')

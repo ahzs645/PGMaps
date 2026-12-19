@@ -44,6 +44,19 @@ describe('focused LiDAR routes', () => {
     expect(resolveLidarRoute('/dev/lidar/forsite/', '?example=../&site=etc').canonical).toBe('/dev/lidar/forsite/')
     expect(resolveLidarRoute('/dev/lidar/trees/', '?example=search&site=quesnel').canonical).toBe('/dev/lidar/trees/')
   })
+  it('keeps repeatable workshop trials, survey plots, peak links and the hybrid guide', () => {
+    const canonical = (search: string) => resolveLidarRoute('/dev/lidar/forsite/', search).canonical
+    for (const query of [
+      '?example=search&site=quesnel&peak=RP2007',
+      '?example=carbon&site=omineca&variant=test',
+      '?example=drone&site=thompson&variant=test&plot=EN22063_05',
+      '?guide=hybrid',
+    ])
+      expect(canonical(query)).toBe('/dev/lidar/forsite/' + query)
+    expect(canonical('?example=search&variant=x&peak=../&plot=EN22063_05&guide=z')).toBe(
+      '/dev/lidar/forsite/?example=search',
+    )
+  })
   it('preserves valid comparison family links during canonical navigation', () => {
     expect(resolveLidarRoute('/dev/lidar/compare/', '?family=neural&inspect=trees').canonical).toBe(
       '/dev/lidar/compare/?family=neural&inspect=trees',

@@ -1,6 +1,42 @@
 # Property inventory in PGMaps
 
+Read [How the hybrid forest inventory works](lidar-hybrid-inventory.md) for a worked example, the reasons for combining area and crown measurements, and the limits of the BC field checks.
+
 Open [Tree inventory](/dev/lidar/inventory/?property=1). Choose one of the three 9 ha public examples and **Run inventory**. The application downloads a reduced pair of 1 m grids, a clipped rank-one VRI layer and the fitted BC model. The browser worker detects and segments the crowns, estimates the inventory, builds proposed stands and cuts logs on each run. The examples are test windows, with no assertion about ownership.
+
+## Repeat a Forsite scenario
+
+The [workshop gallery](/dev/lidar/forsite/?site=omineca) has 21 scenarios and a separate index to all 66 slides. Each scenario starts with a named baseline. Select a study area, open an example and read the current measurement or view under **Scenario controls**. The button below it runs a defined test. Use **Return to baseline** to reverse the test or **Reset** to restore the original map, selection, settings and inputs. **Previous** and **Next** start adjacent examples on the same BC property. The drone example uses its own northern BC plot selector. It retains the property choice for the return journey.
+
+Share the URL to repeat a preset. For example, compare the [carbon baseline](/dev/lidar/forsite/?example=carbon&site=omineca) with the [50% sensitivity test](/dev/lidar/forsite/?example=carbon&site=omineca&variant=test). The site, test and selected drone plot travel in the URL. A temporary selection, local files and hand-drawn geometry stay in the current session. A link can request a particular fine peak on the default search, as in [Quesnel RP2007](/dev/lidar/forsite/?example=search&site=quesnel&peak=RP2007). The ID applies only to that site, run and method.
+
+The 20 property examples use the same three 9 ha windows. The baseline uses 400 m² hexagons, except for the area and crown comparison that starts with 20 × 20 m squares. The other defaults come from the property runner. The tests below are illustrative sensitivity checks, with no claim that any changed setting improves accuracy.
+
+| Example | Starting point | Test | What to compare |
+| --- | --- | --- | --- |
+| Find missing trees | Original and review dots | Add canopy height | Select the same peak and inspect its support |
+| Drone imagery | All candidates | Reference apices | Compare locations over visible and infrared images from the same plot |
+| Ground, surface and canopy | Three stacked surfaces | Four linked maps | Click to compare elevations and slope |
+| Terrain detail | 20 m and 1 m contours | Slope | Click the same hillside to check local grade |
+| Drainage | Terrain, flow, slope and imagery | Flow only | Pick an outlet and inspect contributing area |
+| Canopy and crown cover | Imagery, height, outlines and species proxy | Area above 3 m | Compare cell cover with the visible crowns |
+| Winter habitat | 40% closure | 60% closure | Hectares passing both screens |
+| Area and crown inventory | Squares | Hexagons | Cell count, boundary effects and density |
+| Segmentation and species | 0.4 m smoothing | 0.8 m smoothing | Crown count and boundaries. The field calibration uses 0.4 m |
+| Diameter and height | Mean diameter | Top height | Compare cell values and distributions |
+| Bucking | Long, saw and pulp | Saw and pulp only | Mapped logs, cuts and gross value |
+| Products | Example prices | All prices up 10% | Gross CAD from mapped logs |
+| Hybrid record | Net volume | Calibration coverage | Check whether the cell resembles training plots |
+| Basal area and composition | Inventory comparison | Mean diameter | Look for stands with similar density and different sizes |
+| Stocking and yield | Net yield and piece size | Gross volume | Compare volume per hectare |
+| Height classes | Top height | Suppressed stems | Check class counts for each cell |
+| Stands | 2 ha maximum | 1 ha maximum | Proposed stand count and boundaries |
+| Species by stand | Four species shares | Hybrid spruce | Keep hybrid and white spruce distinct |
+| Height and density | Height and hybrid stems | Crown peaks | Check discrepancies in stems per hectare |
+| Road profile | 6 m corridor | 10 m corridor | Nominal area along the same line |
+| Biomass and carbon | 47% carbon | 50% carbon | Hybrid tonnes of carbon on modelled hectares |
+
+View changes reuse computed results. The width test recalculates the nominal corridor area. Changes to inventory settings rerun the worker. Check **Download results** for inputs and outputs of the current run. The [hybrid guide](lidar-hybrid-inventory.md) explains why the total and the dots must be read separately.
 
 ## Use another boundary
 

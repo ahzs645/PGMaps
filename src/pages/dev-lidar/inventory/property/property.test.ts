@@ -9,7 +9,7 @@ import { archive, stockTotals, treeRow, cellRow, standRows } from './reports'
 import { cellStock, treeMass, peakMass, donorStock } from './biomass'
 import { headroom, recover, availableSearch } from './recovery'
 import { panels, themes } from './themes'
-import { lessons, workshopPath } from './lessons'
+import { lessons, lessonUrl, workshopPath } from './lessons'
 import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { unzipSync, strFromU8 } from 'fflate'
 
@@ -232,8 +232,20 @@ it('samples the workshop route inside each BC terrain tile', () => {
 it('routes every workshop example to an available view and indexes the complete PDF', () => {
   const ids = lessons.map((l) => l.id)
   expect(new Set(ids).size).toBe(21)
-  for (const { group, mode } of lessons) {
+  for (const { id, group, mode, trial } of lessons) {
     for (const k of group ? panels[group].maps : [mode ?? 'net']) expect(themes[k]).toBeDefined()
+    expect(Object.keys(trial).filter((k) => k !== 'label')).toHaveLength(1)
+    if (trial.mode) expect(themes[trial.mode]).toBeDefined()
+    if (trial.group) expect(panels[trial.group]?.maps.length).toBeGreaterThan(1)
+    if (trial.layer) expect(id).toBe('drone')
+    if (trial.width) expect(id).toBe('profile')
+    if (trial.settings)
+      expect({ ...defaults, squares: id === 'inventory', ...trial.settings }).not.toEqual({
+        ...defaults,
+        squares: id === 'inventory',
+      })
+    for (const site of examples)
+      expect(lessonUrl(id, site.value, true)).toBe(lessonUrl(id, site.value) + '&variant=test')
   }
   const slides = readFileSync('src/pages/dev-lidar/inventory/property/slides.tsv', 'utf8')
     .trim()

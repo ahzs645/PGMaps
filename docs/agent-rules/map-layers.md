@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- In the Forsite property and drone comparisons, share a camera link only among panes of the same study area. Mirror movement directly while a gesture is in progress. Avoid storing per-frame positions in React or reloading the analysis on camera changes. Test the middle of a drag as well as its end with the Omineca drainage example.
+
 - Keep additional peak coordinates tied to LiDAR evidence. The hybrid count only limits their number. Keep review exports separate from stocks. Use `review-peaks.mjs` on Quesnel and `borfit.mjs` on the first covered drone plot. Reuse the analysis and the loaded image pair during camera motion.
 
 - Keep tree mass dots and hybrid stock cells in the property runner's existing analysis. Style the existing comparison sources so a change of metric or camera never re-reads the forest model. Only detected crowns have point coordinates.

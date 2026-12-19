@@ -197,6 +197,10 @@ Rules for a run:
 
 ### Local LiDAR inventory
 
+For the four Omineca panels use `/dev/lidar/forsite/?example=drainage&site=omineca` and `--setup scripts/map-loading/setups/forsite-drainage.mjs --map '[data-d8-pane]' --layer comparison-image --host .gz --host cartocdn.com --host arcgisonline.com --zoom 19 --journey drag,zoom-in,zoom-out`. The D8 layer was present in 180/180 sampled frames before and 180/180 after linking live movement. Neither run fetched another inventory input during movement. Basemap requests during the three measurement phases went from 0 to 36 in these runs. The centre and fraction of the survey in view differed, so these counts are observations, not a controlled bandwidth comparison. A long drag can cross a raster edge. Software Chromium measures presence here, not GPU frame rate.
+
+Layer presence alone missed the interaction problem. In a separate 80 × 40 pixel drag at the fitted extent, peers waited for release and fell 89.4 screen pixels behind. With the shared link the three peers received all 12 moves. The centres agreed at each of four checks during the drag and while held. The paired drone views also followed all 12 moves. See `tests/e2e/lidar-forsite.spec.ts` for the held-drag check.
+
 The additional crown search reuses the property runner’s GeoJSON points. In software Chromium at zoom 19 on Quesnel, the original stock dots were present for 214/214 frames. With `scripts/map-loading/setups/review-peaks.mjs` on `/dev/lidar/inventory/?property=1`, `comparison-output-tops` was present for 208/208 frames (25 zoom in, 35 zoom out, 148 drag). Neither run requested a .gz input during movement. The optional half-metre signal file is fetched on Run and an example link initiates that run.
 
 On `/dev/lidar/forsite/?example=drone&site=quesnel` use `scripts/map-loading/setups/borfit.mjs` and `--layer comparison-image --host .webp --zoom 21 --journey zoom-in,zoom-out,drag`. The new visible-light layer was present for 190/190 frames (22, 30, 138) with no WebP requests during movement. The paired map followed the same centre. Dragging exposed a real image edge in the screenshots. Start within the 24 m display window.
@@ -895,6 +899,8 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- The linked comparisons move the cameras together. Each MapLibre pane renders its own frame and may request new basemap tiles. The link cannot extend the source raster or guarantee simultaneous tile arrival. Live hardware frame pacing remains unmeasured.
 
 - The BC drone crops have limited coverage. Two display windows have no useful image and other windows can have gaps. Only the basemap shows through missing imagery. The continuity check uses a covered plot. It establishes neither co-registration accuracy nor the identity of an individual stem.
 

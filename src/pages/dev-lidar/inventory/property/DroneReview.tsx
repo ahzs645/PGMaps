@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { Basemap } from '../../basemaps'
 import { LidarToolLayout } from '../../LidarToolLayout'
-import { ComparisonMap, sameCamera, type ComparisonCamera } from '../../comparisons/ComparisonMap'
+import { ComparisonMap, createComparisonLink } from '../../comparisons/ComparisonMap'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
@@ -9,6 +10,7 @@ import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { ReadoutGrid } from '@/components/ui/readout-grid'
 import type { XY } from './grid'
+import { ScenarioControls, type Scenario } from './ScenarioControls'
 import raw from './drone/plots.txt?raw'
 
 type Point = [number, number, number, number]
@@ -72,7 +74,7 @@ function Pair({
   pick: (id: string) => void
   show: boolean
 }) {
-  const [camera, move] = useState<ComparisonCamera | null>(null)
+  const [liveCamera] = useState(createComparisonLink)
   const frame = useMemo(() => {
     const x = p.corners.map((k) => k[0]),
       y = p.corners.map((k) => k[1])
@@ -107,8 +109,7 @@ function Pair({
             basemap={basemap}
             image={frame.images[i]}
             features={features}
-            camera={camera}
-            onCamera={(c) => move((old) => (sameCamera(old, c) ? old : c))}
+            liveCamera={liveCamera}
             onFeaturePick={pick}
           />
           <span className="pointer-events-none absolute left-2 top-2 rounded bg-background/95 px-2 py-1 text-xs font-medium">
@@ -119,11 +120,28 @@ function Pair({
     </div>
   )
 }
-export default function DroneReview({ basemap, close }: { basemap: Basemap; close: () => void }) {
-  const [plot, setPlot] = useState(plots[0]),
-    [layer, setLayer] = useState('all'),
+export default function DroneReview({
+  basemap,
+  close,
+  scenario,
+}: {
+  basemap: Basemap
+  close: () => void
+  scenario: Scenario
+}) {
+  const initialLayer = scenario.testing ? (scenario.lesson.trial.layer ?? 'all') : 'all'
+  const [params, setParams] = useSearchParams()
+  const plot = plots.find((p) => p.id === params.get('plot')) ?? plots[0]
+  const [layer, setLayer] = useState<string>(initialLayer),
     [selected, pick] = useState(''),
     [show, toggle] = useState(true)
+  const [previousLayer, setPreviousLayer] = useState(initialLayer)
+  if (previousLayer !== initialLayer) {
+    setPreviousLayer(initialLayer)
+    setLayer(initialLayer)
+    toggle(true)
+    pick('')
+  }
   const rows = useMemo(() => rowsFor(plot, layer), [plot, layer])
   const summary = useMemo(
     () =>
@@ -163,22 +181,31 @@ export default function DroneReview({ basemap, close }: { basemap: Basemap; clos
       reserveMobileSheet
       sidebar={
         <>
-          <SidebarSection title="Check with drone imagery" subtitle="Northern BC · 2022 · 24 m window">
+          <SidebarSection title="Workshop scenario" subtitle="Northern BC · 2022 · 24 m window">
             <div className="space-y-3 text-xs">
-              <SelectField
-                label="Drone plot"
-                value={plot.id}
-                onChange={(e) => {
-                  setPlot(plots.find((t) => t.id === e.target.value)!)
-                  pick('')
-                }}
+              <ScenarioControls
+                scenario={scenario}
+                plot={plot.id}
+                ready
+                result={show ? rows.length + (layer === 'refs' ? ' reference apices' : ' candidates') : 'Dots hidden'}
               >
-                {plots.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.id} · {p.percent}% imagery
-                  </option>
-                ))}
-              </SelectField>
+                <SelectField
+                  label="Drone plot"
+                  value={plot.id}
+                  onChange={(e) => {
+                    const next = new URLSearchParams(params)
+                    next.set('plot', e.target.value)
+                    setParams(next)
+                    pick('')
+                  }}
+                >
+                  {plots.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.id} · {p.percent}% imagery
+                    </option>
+                  ))}
+                </SelectField>
+              </ScenarioControls>
               <SelectField
                 label="Crown layer"
                 value={layer}

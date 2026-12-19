@@ -15,6 +15,52 @@ import type { profile } from './terrain'
 
 export const fmt = (v: number | null | undefined, n = 2) =>
   v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-CA', { maximumFractionDigits: n })
+// Read from the same completed run as the reports and exports, including on
+// a direct link to a test. No reference totals are baked into the examples.
+export function scenarioResult({ cells, settings, stands }: Inventory, lesson: string) {
+  switch (lesson) {
+    case 'winter':
+      return (
+        fmt(settings.closure) +
+        '% closure · ' +
+        fmt(sum(cells, (c) => (c.winter === 'Both' ? c.total : 0))) +
+        ' ha pass both screens'
+      )
+    case 'inventory':
+      return fmt(cells.length, 0) + (settings.squares ? ' square' : ' hexagonal') + ' cells including edges'
+    case 'trees':
+      return (
+        fmt(settings.sigma) +
+        ' m smoothing · ' +
+        fmt(
+          sum(cells, (c) => c.trees.length),
+          0,
+        ) +
+        ' crowns'
+      )
+    case 'bucking':
+    case 'products': {
+      const cuts = cells.flatMap((c) => c.trees).filter((t) => t.cut)
+      if (!cuts.length) return 'No supported log schedule for these crowns'
+      return (
+        fmt(
+          sum(cuts, (t) => t.cut!.logs.length),
+          0,
+        ) +
+        ' mapped logs · CAD ' +
+        fmt(
+          sum(cuts, (t) => t.cut!.cad),
+          0,
+        ) +
+        ' gross'
+      )
+    }
+    case 'stands':
+      return fmt(settings.maxStand) + ' ha maximum · ' + stands.length + ' proposed stands'
+    case 'carbon':
+      return fmt(settings.carbon * 100) + '% carbon · ' + fmt(stockTotals(cells).hybrid?.carbon, 1) + ' t C hybrid'
+  }
+}
 function scheduleValue(v: Row[string]) {
   return typeof v === 'number' ? fmt(v, 3) : v || '—'
 }

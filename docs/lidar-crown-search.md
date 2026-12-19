@@ -1,5 +1,7 @@
 # Searching for additional crowns in BC
 
+[How the hybrid forest inventory works](lidar-hybrid-inventory.md) explains where the count limit comes from and how to interpret the additional dots.
+
 [Open the Forsite gallery](/dev/lidar/forsite/) and pick Quesnel, Thompson or Omineca. The 21 examples run PGMaps workflows. The slide index covers all 66 pages and lists the 220 items in the workshop review, including material with only a source link. These BC examples illustrate the methods. Forsite’s proprietary equations, original sites, run times and historical outputs remain separate. See the [property crosswalk](lidar-property-inventory.md#workshop-crosswalk) for limitations.
 
 ## Read a map

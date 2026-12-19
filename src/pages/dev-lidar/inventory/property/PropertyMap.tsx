@@ -2,15 +2,18 @@ import { SurfaceStack } from './SurfaceStack'
 import { useMemo, useState } from 'react'
 import type { Feature } from 'geojson'
 import { MapSketchDraft, type MapSketchController } from '@/components/ui/map-sketch'
-import { albersToLngLat } from '@/lib/geo/bcAlbers'
+import { MapMarker, MarkerContent } from '@/components/ui/map'
+import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
+import { fmt } from './Results'
 import type { Basemap } from '../../basemaps'
-import { ComparisonMap, sameCamera, type ComparisonCamera } from '../../comparisons/ComparisonMap'
+import { ComparisonMap, createComparisonLink } from '../../comparisons/ComparisonMap'
 import { bounds, lonLat, type Surface, type Shape, type XY } from './grid'
 import type { Inventory } from './inventory'
 import { collection, geo } from './reports'
 import type { Search } from './recovery'
 import { panels, themes, pixelsFor, reviewColour } from './themes'
-import type { Terrain } from './terrain'
+import { pixel, type Terrain } from './terrain'
+import { ReviewPopup, type ReviewPoint } from './ReviewPopup'
 
 function image(s: Surface, t: Terrain, mode: string, basin?: Uint8Array) {
   const canvas = document.createElement('canvas')
@@ -49,6 +52,7 @@ interface Props {
   basin?: Uint8Array
   path: XY[]
   locator: boolean
+  openSurface: (mode: string) => void
 }
 function Pane({
   basemap,
@@ -70,12 +74,14 @@ function Pane({
   shape,
   locator,
   frame,
-  camera,
-  move,
+  liveCamera,
+  popup,
+  probe,
 }: Props & {
   frame: ReturnType<typeof bounds>
-  camera: ComparisonCamera | null
-  move: (c: ComparisonCamera) => void
+  liveCamera: ReturnType<typeof createComparisonLink>
+  popup?: ReviewPoint
+  probe?: XY
 }) {
   const theme = themes[mode]
   const raster = theme.raster
@@ -157,8 +163,7 @@ function Pane({
         focusKey={String(fit)}
         view={tilt ? '3d' : 'top'}
         basemap={data && (mode === 'imagery' || mode === 'photos') ? 'satellite' : basemap}
-        camera={camera}
-        onCamera={group === 'single' ? undefined : move}
+        liveCamera={group === 'single' ? undefined : liveCamera}
         features={features}
         references={references}
         image={layer}
@@ -167,6 +172,17 @@ function Pane({
         drawing={drawing || locator}
         onFeaturePick={pick}
       >
+        {popup && !drawing && !locator && <ReviewPopup key={popup.point.key} {...popup} clear={() => pick('')} />}
+        {probe && (
+          <MapMarker longitude={probe[0]} latitude={probe[1]}>
+            <MarkerContent>
+              <span
+                aria-hidden
+                className="pointer-events-none block size-3 rounded-full border-2 border-white bg-rose-600 ring-1 ring-black"
+              />
+            </MarkerContent>
+          </MapMarker>
+        )}
         {drawing && (
           <MapSketchDraft
             shape={sketch.state.shape}
@@ -187,33 +203,90 @@ function Pane({
   )
 }
 export function PropertyMap(props: Props) {
-  const [camera, setCamera] = useState<ComparisonCamera | null>(null)
+  const [liveCamera] = useState(createComparisonLink)
+  const [pickedPane, setPickedPane] = useState('review')
+  const [sample, inspect] = useState<XY>()
   const frame = useMemo(() => bounds(lonLat(props.shape)), [props.shape])
+  const { data, selected, method, mode, group } = props
+  const comparing = group === 'beforeAfter'
+  const popup = useMemo(() => {
+    if (!data || !selected || !(comparing || (group === 'single' && (themes[mode].review || mode === 'original'))))
+      return
+    const dots = data.review[method] ?? []
+    const candidate = dots.find((p) => p.key === selected)
+    const cell = candidate
+      ? data.cells.find((c) => c.id === candidate.cell)
+      : data.cells.find((c) => c.trees.some((t) => t.key === selected))
+    const point = candidate ?? cell?.trees.find((t) => t.key === selected)
+    if (!cell || !point || (!comparing && !(candidate ? themes[mode].review : themes[mode].tree))) return
+    return { cell, point, count: dots.filter((p) => p.cell === cell.id).length }
+  }, [data, selected, method, mode, group, comparing])
   if (props.group === 'exploded' && props.data && props.terrain && props.sketch.state.mode !== 'drawing')
-    return <SurfaceStack s={props.data.s} shape={props.data.shape} t={props.terrain} />
+    return <SurfaceStack s={props.data.s} shape={props.data.shape} t={props.terrain} open={props.openSurface} />
   const keys =
     props.data && props.group !== 'single' && props.sketch.state.mode !== 'drawing'
       ? panels[props.group].maps
       : [props.mode]
+  const measuring =
+    data &&
+    !props.locator &&
+    props.sketch.state.mode !== 'drawing' &&
+    keys.some((key) => ['chm', 'dsm', 'dem', 'coarse', 'slope', 'flow', 'imagery', 'vri'].includes(key))
+  const i = measuring && sample ? pixel(data.s, lngLatToAlbers(...sample)) : -1
+  const ground = data?.s.ground?.[i]
+  const height = data?.s.canopy[i]
+  const measure = (point: XY) => {
+    inspect(point)
+    props.click?.(point)
+  }
   return (
-    <div
-      className={
-        'grid min-h-[190px] flex-1 gap-px bg-border ' +
-        (keys.length > 1 ? 'grid-cols-2 ' : 'grid-cols-1 ') +
-        (keys.length > 2 ? 'grid-rows-2' : 'grid-rows-1')
-      }
-    >
-      {keys.map((mode, i) => (
-        <Pane
-          key={i}
-          {...props}
-          mode={mode}
-          frame={frame}
-          camera={camera}
-          move={(next) => setCamera((prev) => (sameCamera(prev, next) ? prev : next))}
-        />
-      ))}
-    </div>
+    <>
+      <div
+        className={
+          'grid min-h-[190px] flex-1 gap-px bg-border ' +
+          (comparing && keys.length === 2
+            ? 'grid-cols-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1'
+            : (keys.length > 1 ? 'grid-cols-2 ' : 'grid-cols-1 ') + (keys.length > 2 ? 'grid-rows-2' : 'grid-rows-1'))
+        }
+      >
+        {keys.map((mode, paneIndex) => (
+          <Pane
+            key={paneIndex}
+            {...props}
+            mode={mode}
+            popup={
+              !comparing || (popup && mode === ('evidence' in popup.point ? 'review' : pickedPane)) ? popup : undefined
+            }
+            pick={(id) => {
+              if (comparing && id) setPickedPane(mode)
+              props.pick(id)
+            }}
+            click={popup ? () => props.pick('') : measuring ? measure : props.click}
+            probe={measuring && i >= 0 ? sample : undefined}
+            frame={frame}
+            liveCamera={liveCamera}
+          />
+        ))}
+      </div>
+      {measuring && (
+        <output className="border-t bg-background px-3 py-2 text-xs tabular-nums" aria-label="Surface sample">
+          {i < 0 ? (
+            'Select a point inside the survey to compare heights.'
+          ) : (
+            <>
+              Canopy {fmt(height, 1)} m
+              {ground != null && props.terrain && (
+                <>
+                  {' · '}Ground {fmt(ground, 1)} m · Surface {fmt(ground + (height ?? NaN), 1)} m · Slope{' '}
+                  {fmt(props.terrain.slope[i], 1)}%
+                  {keys.includes('flow') && <> · Drainage {fmt(props.terrain.flow[i], 0)} m²</>}
+                </>
+              )}
+            </>
+          )}
+        </output>
+      )}
+    </>
   )
 }
 export function Legend({ mode }: { mode: string }) {

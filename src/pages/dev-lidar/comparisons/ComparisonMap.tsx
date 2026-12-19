@@ -8,6 +8,7 @@ import type { TreeCrop } from '../treeIsolation'
 import { EMPTY_FEATURES } from './data'
 import { LidarMap } from '../LidarMap'
 import { Notification } from '@/components/ui/notification'
+import { createCameraLink } from '@/components/map/cameraLink'
 
 /** Relative centres let cameras stay linked even for two different crown locations. */
 export interface ComparisonCamera {
@@ -16,6 +17,17 @@ export interface ComparisonCamera {
   zoom: number
   bearing: number
   pitch: number
+}
+export const createComparisonLink = () => createCameraLink<ComparisonCamera>()
+function cameraAt(m: maplibregl.Map, centre: [number, number]): ComparisonCamera {
+  const c = m.getCenter()
+  return {
+    dx: c.lng - centre[0],
+    dy: c.lat - centre[1],
+    zoom: m.getZoom(),
+    bearing: m.getBearing(),
+    pitch: m.getPitch(),
+  }
 }
 export function sameCamera(a: ComparisonCamera | null | undefined, b: ComparisonCamera) {
   return (
@@ -42,6 +54,7 @@ interface Props {
   references?: FeatureCollection
   image?: { url: string; coordinates: [number, number][] }
   camera?: ComparisonCamera | null
+  liveCamera?: ReturnType<typeof createComparisonLink>
   onCamera?: (camera: ComparisonCamera) => void
   pointSize?: number
   pointColour?: 'height' | 'segment' | 'black'
@@ -178,15 +191,8 @@ export function ComparisonMap(props: Props) {
     instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat]))
     instance.on('moveend', () => {
       if (applying.current || !fitted.current) return
-      const p = latest.current,
-        c = instance.getCenter()
-      p.onCamera?.({
-        dx: c.lng - p.centre[0],
-        dy: c.lat - p.centre[1],
-        zoom: instance.getZoom(),
-        bearing: instance.getBearing(),
-        pitch: instance.getPitch(),
-      })
+      const p = latest.current
+      p.onCamera?.(cameraAt(instance, p.centre))
     })
     return () => {
       active = false
@@ -261,28 +267,33 @@ export function ComparisonMap(props: Props) {
     fitted.current = true
     // focusKey deliberately owns re-fitting; model/point styling updates retain the user's camera.
   }, [ready, props.focusKey, props.view, props.bounds])
+  const { centre, camera, liveCamera } = props
   useEffect(() => {
-    const m = map.current,
-      c = props.camera
-    if (!ready || !m || !c) return
-    const ll = m.getCenter(),
-      current = {
-        dx: ll.lng - props.centre[0],
-        dy: ll.lat - props.centre[1],
-        zoom: m.getZoom(),
-        bearing: m.getBearing(),
-        pitch: m.getPitch(),
+    const m = map.current
+    if (!ready || !m) return
+    const apply = (c: ComparisonCamera) => {
+      if (sameCamera(cameraAt(m, centre), c)) return
+      applying.current = true
+      try {
+        m.jumpTo({ center: [centre[0] + c.dx, centre[1] + c.dy], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch })
+      } finally {
+        applying.current = false
       }
-    if (sameCamera(current, c)) return
-    applying.current = true
-    m.jumpTo({
-      center: [props.centre[0] + c.dx, props.centre[1] + c.dy],
-      zoom: c.zoom,
-      bearing: c.bearing,
-      pitch: c.pitch,
-    })
-    applying.current = false
-  }, [ready, props.camera, props.centre])
+    }
+    if (!liveCamera) {
+      if (camera) apply(camera)
+      return
+    }
+    const peer = liveCamera.connect(apply)
+    const move = () => {
+      if (fitted.current && !applying.current) peer.move(cameraAt(m, centre))
+    }
+    m.on('move', move)
+    return () => {
+      m.off('move', move)
+      peer.disconnect()
+    }
+  }, [ready, camera, centre, liveCamera])
   return (
     <div className="relative h-full min-h-0 w-full">
       <LidarMap
