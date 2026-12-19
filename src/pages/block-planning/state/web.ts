@@ -11,15 +11,15 @@ import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import type { WorkerStarter } from '@/lib/state/worker'
 import type { Plan } from '../plan'
-import { labWorkerAtom } from './patchLab'
+import { methodWorkerAtom } from './patchMethods'
 import { planWorkerAtom } from './analysis'
 import { baselineWorkerAtom } from './baseline'
 import { boardCheckWorkerAtom } from './boardCheck'
 import { oldForestConnectionAtom, oldForestWorkerAtom, type OldForestRunState } from './oldForest'
 import { riparianWorkerAtom } from './riparian'
 
-const labWorker: WorkerStarter = {
-  start: () => new Worker(new URL('../patchLab/compare.worker.ts', import.meta.url), { type: 'module' }),
+const methodWorker: WorkerStarter = {
+  start: () => new Worker(new URL('../patchMethods/compare.worker.ts', import.meta.url), { type: 'module' }),
 }
 const planWorker: WorkerStarter = {
   start: () => new Worker(new URL('../plan.worker.ts', import.meta.url), { type: 'module' }),
@@ -40,7 +40,7 @@ const riparianWorker: WorkerStarter = {
 /** The browser's workers, as `ToolState`'s initial values. */
 export const plannerWorkers = [
   [planWorkerAtom, planWorker],
-  [labWorkerAtom, labWorker],
+  [methodWorkerAtom, methodWorker],
   [baselineWorkerAtom, baselineWorker],
   [oldForestWorkerAtom, oldForestWorker],
   [boardCheckWorkerAtom, boardCheckWorker],

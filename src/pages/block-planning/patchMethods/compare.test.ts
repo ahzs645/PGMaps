@@ -7,7 +7,7 @@ import { periodCalculator } from '../../forest-patches/analysis'
 import { exampleProject, type Footprint } from '../../forest-patches/project'
 import { samplePlan } from '../plan'
 import { scheduleProject } from '../planAnalysis'
-import { labRunAtom, labWorkerAtom } from '../state/patchLab'
+import { methodRunAtom, methodWorkerAtom } from '../state/patchMethods'
 import { compareMethods, type Trial } from './compare'
 import { presets, standard, readPresets, problem } from './methods'
 
@@ -38,7 +38,7 @@ function bridge(): Trial {
     trial: presets[2].rules,
   }
 }
-describe('Patch Lab', () => {
+describe('Patch methods', () => {
   it('matches the unchanged planner across schedules and includes a disturbance on its 20th anniversary', () => {
     const plan = samplePlan()
     for (const schedule of plan.schedules) {
@@ -61,20 +61,28 @@ describe('Patch Lab', () => {
     const { before, after, changed } = compareMethods(t)
     expect(before.trace.map((s) => s.count)).toEqual([3, 1, 1, 1, 1, 1])
     expect(before.largest).toBeCloseTo(77.47, 2)
-    expect(before.drawn?.[0].ids).toEqual(['a', 'b', 'c', 'copy'])
-    expect(after.drawn?.find((p) => p.ids.includes('b'))?.ids).toEqual(['b', 'copy'])
+    expect(before.features[0].properties.ids).toEqual(['a', 'b', 'c', 'copy'])
+    expect(after.features.find((p) => p.properties.ids.includes('b'))?.properties.ids).toEqual(['b', 'copy'])
     expect(before.total).toBeCloseTo(68)
     expect(after.number).toBe(3)
     expect(after.total).toBeCloseTo(68)
     expect(changed).toBeCloseTo(68)
+    expect(before.features[0].geometry.type).toBe('MultiPolygon')
+    expect(before.features[0].geometry.coordinates[0][0][0][0]).toBeCloseTo(-123, 0)
   })
   it('classifies a whole patch and counts changes only inside the unit', () => {
     const t = bridge()
     t.project.countWithin = block('inside', 0, 400).geometry
-    const { before, after, changed } = compareMethods(t)
+    const { before, after, changed, changes } = compareMethods(t)
     expect(before.totals[1]).toBeCloseTo(20)
     expect(after.totals[0]).toBeCloseTo(20)
     expect(changed).toBeCloseTo(20)
+    expect(changes).toHaveLength(1)
+    expect(changes[0].properties).toMatchObject({ from: 1, band: 0, ids: ['a'] })
+    const clipped = { ...t.project.features[0], geometry: changes[0].geometry }
+    const back = compareMethods({ ...t, project: { ...t.project, countWithin: undefined, features: [clipped] } })
+    expect(back.before.total).toBeCloseTo(20)
+    expect(back.changes).toEqual([])
   })
   it('joins exact point contact but excludes a positive gap from touching', () => {
     const t = bridge()
@@ -120,22 +128,25 @@ describe('Patch Lab', () => {
   })
   it('cancels a superseded calculation and surfaces a worker error', async () => {
     const workers = fakeWorkers()
-    const registry = testRegistry({ initialValues: [[labWorkerAtom, { start: workers.start }]] })
-    const release = registry.mount(labRunAtom)
-    registry.set(labRunAtom, bridge())
+    const registry = testRegistry({ initialValues: [[methodWorkerAtom, { start: workers.start }]] })
+    const release = registry.mount(methodRunAtom)
+    registry.set(methodRunAtom, bridge())
     await tick()
-    registry.set(labRunAtom, bridge())
+    registry.set(methodRunAtom, bridge())
     await tick()
     expect(workers.made[0].terminated).toBe(true)
     workers.made[1].answer({ error: 'Invalid footprint' })
     await tick()
-    expect(failureText(registry.get(labRunAtom), 'x')).toBe('Invalid footprint')
-    registry.set(labRunAtom, bridge())
+    expect(failureText(registry.get(methodRunAtom), 'x')).toBe('Invalid footprint')
+    const current = bridge()
+    registry.set(methodRunAtom, current)
     await tick()
     workers.made[2].answer({ result: compareMethods(bridge()) })
     await tick()
-    expect(settledSuccess(registry.get(labRunAtom))?.changed).toBeCloseTo(68)
-    registry.set(labRunAtom, Atom.Reset)
+    const completed = settledSuccess(registry.get(methodRunAtom))
+    expect(completed?.trial).toBe(current)
+    expect(completed?.result.changed).toBeCloseTo(68)
+    registry.set(methodRunAtom, Atom.Reset)
     release()
     registry.dispose()
   })

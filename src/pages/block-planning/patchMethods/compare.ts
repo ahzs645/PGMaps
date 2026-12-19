@@ -1,8 +1,8 @@
-import GeoJSONWriter from 'jsts/org/locationtech/jts/io/GeoJSONWriter.js'
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
-import type { Polygon, MultiPolygon } from 'geojson'
+import type { Feature, MultiPolygon } from 'geojson'
 import {
   disjointPatches,
+  mapGeometry,
   mergeStage,
   patchCounter,
   patchFootprintIds,
@@ -31,11 +31,18 @@ function bin(ha: number, r: Rules) {
   const [a, b, c] = r.breaks
   return ha < a ? 0 : ha < b ? 1 : ha <= c ? 2 : 3
 }
-const writer = new GeoJSONWriter()
-function rings(g: Geometry) {
-  const geo = writer.write(g) as Polygon | MultiPolygon
-  return geo.type === 'Polygon' ? geo.coordinates : geo.coordinates.flat()
-}
+/** The two methods and the changed pieces all feed the same planner layer, in WGS84. */
+export type MethodFeature = Feature<
+  MultiPolygon,
+  {
+    id: number
+    band: number
+    ha: number
+    whole: number
+    ids: string[]
+    from?: number
+  }
+>
 
 /** Experimental runs have no legal facts, findings or targets. The same disjoint
  * input parts on both sides let us measure actual class changes without counting
@@ -61,7 +68,8 @@ export function compareMethods({ project, kinds, year, reference, trial }: Trial
   const same = left.length === right.length && left.every((f, i) => f === right[i])
   const first = disjointPatches(left.map((f) => f.shape))
   const second = same ? first : disjointPatches(right.map((f) => f.shape))
-  const count = patchCounter(project)
+  const { count, inside } = patchCounter(project)
+  const changes: MethodFeature[] = []
   const previous = new Map<Geometry, number>()
   const comparable =
     same &&
@@ -93,42 +101,53 @@ export function compareMethods({ project, kinds, year, reference, trial }: Trial
     let total = 0,
       largest = 0,
       number = 0
-    const drawn: {
-      band: number
-      ids: string[]
-      ha: number
-      whole: number
-      outline: number[][][]
-      original: number[][][]
-    }[] = []
-    // Avoid sending a district's worth of vertices to a small diagram. All areas use full precision.
-    let points = 0
+    const features: MethodFeature[] = []
+    const young = isTrial ? right : left
     for (const p of patches) {
       const ha = count(p)
       if (!(ha > 0)) continue
       const whole = area(p, rules),
         b = bin(whole, rules)
       largest = Math.max(largest, whole)
-      for (const part of p.parts) {
-        if (!isTrial) previous.set(part, b)
-        else if (comparable && previous.get(part) !== b)
-          changed += count({ shape: part, parts: [part], youngHa: part.getArea() / 10000 })
-      }
       totals[b] += ha
       total += ha
       number++
-      if (points <= 25000) {
-        const outline = rings(p.shape),
-          original = p.parts.flatMap(rings)
-        points += [...outline, ...original].reduce((n, r) => n + r.length, 0)
-        if (points <= 25000)
-          drawn.push({ band: b, ha, whole, outline, original, ids: patchFootprintIds(p, isTrial ? right : left) })
+      features.push({
+        type: 'Feature',
+        geometry: mapGeometry(p.shape),
+        properties: { id: number, band: b, ha, whole, ids: patchFootprintIds(p, young) },
+      })
+      if (!comparable) continue
+      for (const part of p.parts) {
+        if (!isTrial) {
+          previous.set(part, b)
+          continue
+        }
+        const from = previous.get(part)
+        if (from === undefined || from === b) continue
+        // A changed piece is only the original young ground inside the reporting unit.
+        const clipped = inside(part)
+        if (!clipped || !(clipped.getArea() > 0)) continue
+        const pieceHa = clipped.getArea() / 10000
+        changed += pieceHa
+        changes.push({
+          type: 'Feature',
+          geometry: mapGeometry(clipped),
+          properties: {
+            id: changes.length + 1,
+            from,
+            band: b,
+            ha: pieceHa,
+            whole,
+            ids: patchFootprintIds({ shape: clipped, parts: [clipped], youngHa: pieceHa }, young),
+          },
+        })
       }
     }
-    return { totals, total, number, largest, trace, drawn: drawn.length === number ? drawn : null }
+    return { totals, total, number, largest, trace, features }
   }
   const before = apply(first, reference, false)
   const after = apply(second, trial, true)
-  return { before, after, changed: comparable ? changed : null, same }
+  return { before, after, changes, changed: comparable ? changed : null, same }
 }
 export type Comparison = ReturnType<typeof compareMethods>

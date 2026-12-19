@@ -1,13 +1,26 @@
 import { useContext, useEffect, useState, type ComponentProps } from 'react'
 import { SectionOpenReporterContext } from './section-open-reporter'
 import {
+  StatGrid as ToolkitStatGrid,
+  StatTile as ToolkitStatTile,
   SidebarSection as ToolkitSidebarSection,
   CollapsibleSection as ToolkitCollapsibleSection,
   MapSidebarShell as ToolkitMapSidebarShell,
   type MapSidebarShellProps as ToolkitMapSidebarShellProps,
 } from '@pgmaps/geo-toolkit/ui/map-panels'
+import { cn } from '@/lib/utils'
+import './stat-group.css'
 import { DatasetInfo, type DatasetInfoRecord } from '@/components/DatasetInfo'
 export * from '@pgmaps/geo-toolkit/ui/map-panels'
+
+// Older pages use the same tiles through the map-panel exports.
+export function StatGrid({ className, ...props }: ComponentProps<typeof ToolkitStatGrid>) {
+  return <ToolkitStatGrid {...props} className={cn('pg-stat-tiles', className)} />
+}
+export function StatTile({ className, ...props }: ComponentProps<typeof ToolkitStatTile>) {
+  return <ToolkitStatTile {...props} className={cn('pg-stat-tile', className)} />
+}
+
 type MapSidebarShellProps = ToolkitMapSidebarShellProps & { dataset?: DatasetInfoRecord }
 export function MapSidebarShell({ dataset, metadata, ...props }: MapSidebarShellProps) {
   return (

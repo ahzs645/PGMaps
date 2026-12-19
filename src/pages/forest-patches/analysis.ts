@@ -36,6 +36,16 @@ function projectGeometry(
     coordinates: polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => transform(x, y)))),
   }
 }
+/** A boundary overlay can leave line and point contacts alongside polygons. Only draw the polygons. */
+export function mapGeometry(shape: Geometry): MultiPolygon {
+  const project = (g: GeoJSON.Geometry): MultiPolygon['coordinates'] => {
+    if (g.type === 'GeometryCollection') return g.geometries.flatMap(project)
+    if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') return []
+    return projectGeometry(g, albersToLngLat).coordinates
+  }
+  return { type: 'MultiPolygon', coordinates: project(writer.write(shape) as GeoJSON.Geometry) }
+}
+
 export type Patch = { shape: Geometry; youngHa: number; parts: Geometry[] }
 export function sizeClass(hectares: number): Bin | null {
   // Suppress sub-square-centimetre projection noise at printed boundaries.
@@ -129,21 +139,25 @@ export function patchCounter(project: Project) {
   const within: Geometry | null = project.countWithin
     ? reader.read(projectGeometry(project.countWithin, lngLatToAlbers))
     : null
+  const inside = (part: Geometry) => {
+    if (!within) return part
+    return part.getEnvelopeInternal().intersects(within.getEnvelopeInternal())
+      ? OverlayOp.intersection(part, within)
+      : null
+  }
   const insideCache = new WeakMap<Patch, number>()
   const youngInside = (p: Patch) => {
     let value = insideCache.get(p)
     if (value === undefined) {
-      const box = within!.getEnvelopeInternal()
-      value = p.parts.reduce(
-        (sum, part) =>
-          part.getEnvelopeInternal().intersects(box) ? sum + ha(OverlayOp.intersection(part, within!)) : sum,
-        0,
-      )
+      value = p.parts.reduce((sum, part) => {
+        const piece = inside(part)
+        return piece ? sum + ha(piece) : sum
+      }, 0)
       insideCache.set(p, value)
     }
     return value
   }
-  return (patch: Patch) => (within ? youngInside(patch) : patch.youngHa)
+  return { count: (patch: Patch) => (within ? youngInside(patch) : patch.youngHa), inside }
 }
 
 // Each perturbation uses the same age filter, union, staged merges and area denominator as the map.
@@ -156,7 +170,7 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
   const inputs = prepareFootprints(project)
   // With a reporting unit, patches are built from every footprint (inside and beyond it) and counted inside.
   const within = project.countWithin
-  const youngInside = patchCounter(project)
+  const { count: youngInside } = patchCounter(project)
   const target = table.targets.find((t) => t.ndu === project.ndu)!.percent
   const [minAge, maxAge] = order.implementationPolicy.youngForestAgeYearsInclusive
   const cache = new Map<string, Patch[]>()
@@ -191,7 +205,7 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
         const footprintIds = patchFootprintIds(p, young)
         map.push({
           type: 'Feature',
-          geometry: projectGeometry(writer.write(p.shape) as Polygon | MultiPolygon, albersToLngLat),
+          geometry: mapGeometry(p.shape),
           properties: { id: map.length + 1, bin, sizeHa, youngHa: countedHa, footprintIds },
         })
       }

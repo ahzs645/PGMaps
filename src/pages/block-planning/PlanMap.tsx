@@ -24,6 +24,7 @@ import type { CrossingMapProperties } from './crossings/mapFeatures'
 import { CROSSING_STANDING_WORDS } from './crossings/standing'
 import { DRAWN_KINDS, DRAWN_LABELS, MAP_SIMPLIFY_METRES, type DrawnKind } from './oldForest/drawing'
 import { entryOf, shapeOf, type Plan } from './plan'
+import type { MethodMap } from './patchMethods/usePatchMethods'
 import type { OldForestMap } from './useOldForestMap'
 import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
 
@@ -235,6 +236,7 @@ export function planLayerSwitches(
   crossings: FeatureCollection | undefined,
   hidden: ReadonlySet<PlanLayerKey>,
   setShown: (key: PlanLayerKey, visible: boolean) => void,
+  methodTitle?: string,
 ): MapLayerSwitch[] {
   const rows: { key: PlanLayerKey; name: string; description: string; swatch: ReactNode; held: boolean }[] = [
     {
@@ -260,8 +262,10 @@ export function planLayerSwitches(
     },
     {
       key: 'patches',
-      name: 'Young patches by size',
-      description: 'The young-forest patches of the year shown, coloured by size class',
+      name: methodTitle ? 'Patch methods · ' + methodTitle : 'Young patches by size',
+      description: methodTitle
+        ? 'Preview for the current schedule and year. Colours follow the selected method.'
+        : 'The young-forest patches of the year shown, coloured by size class',
       swatch: <Swatch color="" shape="ramp" />,
       held: true,
     },
@@ -312,6 +316,7 @@ export interface PlanMapProps {
   schedule: string
   year: number
   patches: Feature<MultiPolygon>[] | undefined
+  methodMap?: MethodMap
   selectedBlock: string | null
   onSelectBlock: (id: string) => void
   sketch: MapSketchController
@@ -336,6 +341,7 @@ export function PlanMap({
   schedule,
   year,
   patches,
+  methodMap,
   selectedBlock,
   onSelectBlock,
   sketch,
@@ -378,16 +384,24 @@ export function PlanMap({
     }),
     [plan.baseline],
   )
+  // Keep the source and the layer switch. While a trial is pending never label
+  // the planner polygons as trial output, even for a single render.
+  const patchFeatures = methodMap ? methodMap.features : patches
   const patchLayer = useMemo<FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
-      features: (patches ?? []).map((f) => ({
-        ...f,
-        properties: { ...f.properties, bin: f.properties?.bin ?? 'none' },
-      })),
+      features: (patchFeatures ?? []).map((f) => {
+        const p = f.properties
+        if (p && 'band' in p) {
+          return { ...f, properties: { id: p.id, classColour: CLASS_COLOURS[bins[p.band]] ?? UNCLASSIFIED_COLOUR } }
+        }
+        return { ...f, properties: { ...p, bin: p?.bin ?? 'none' } }
+      }),
     }),
-    [patches],
+    [patchFeatures],
   )
+  const inspect = methodMap && !picking && !drawing ? methodMap : undefined
+  const patchLabels = methodMap?.labels ?? table.labels
   const unitOutline = useMemo<FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -397,10 +411,9 @@ export function PlanMap({
   )
   const zones = (plan.zones?.layer as FeatureCollection | undefined) ?? EMPTY
   const classColour = [
-    'match',
-    ['get', 'bin'],
-    ...bins.flatMap((bin) => [bin, CLASS_COLOURS[bin]]),
-    UNCLASSIFIED_COLOUR,
+    'coalesce',
+    ['get', 'classColour'],
+    ['match', ['get', 'bin'], ...bins.flatMap((bin) => [bin, CLASS_COLOURS[bin]]), UNCLASSIFIED_COLOUR],
   ]
   const crossingColour = [
     'match',
@@ -457,7 +470,35 @@ export function PlanMap({
           lineColor={classColour as never}
           lineWidth={1.5}
           interactive={false}
-          visible={shows('patches')}
+          visible={shows('patches') && !inspect}
+        />
+        {/* Interaction is fixed at mount. This paint shares the one patch source and
+            only takes the pointer when Compare owns it, never during sketch or identify. */}
+        <MapFillLayer
+          data={patchLayer}
+          sourceKey="planning-patches"
+          fillColor={classColour as never}
+          fillOpacity={0.4}
+          lineColor={classColour as never}
+          lineWidth={1.5}
+          selectedId={inspect?.selected?.properties.id}
+          hoverHtml={
+            inspect
+              ? (p) => {
+                  const f = inspect.features?.[Number(p.id) - 1]?.properties
+                  if (!f) return null
+                  const label =
+                    f.from === undefined ? patchLabels[f.band] : patchLabels[f.from] + ' → ' + patchLabels[f.band]
+                  return mapTooltipHtml({
+                    title: inspect.title + ' · ' + label,
+                    lines: [f.ha.toFixed(2) + ' ha counted', 'Select to see contributing blocks'],
+                  })
+                }
+              : undefined
+          }
+          onFeatureClick={inspect ? (id) => inspect.select(Number(id)) : undefined}
+          pickPriority={1}
+          visible={shows('patches') && !!inspect}
         />
         <MapFillLayer
           data={baseline}
@@ -588,10 +629,17 @@ export function PlanMap({
         </div>
         {shows('patches') && (
           <>
-            <p className="mt-2 text-2xs text-muted-foreground">Young patches by size (ha)</p>
+            <p className="mt-2 text-2xs text-muted-foreground" data-testid="planning-patch-legend">
+              {methodMap
+                ? methodMap.title + (methodMap.changedOnly ? ' · trial class (ha)' : ' · patch size (ha)')
+                : 'Young patches by size (ha)'}
+            </p>
             <MapSteppedLegend
-              bands={bins.map((bin, i) => ({ color: CLASS_COLOURS[bin], label: table.labels[i].replace(' ha', '') }))}
+              bands={bins.map((bin, i) => ({ color: CLASS_COLOURS[bin], label: patchLabels[i].replace(' ha', '') }))}
             />
+            {methodMap?.features?.some((f) => f.properties.band === 4) && (
+              <LegendItem color={UNCLASSIFIED_COLOUR} swatchShape="square" label="Unclassified" />
+            )}
           </>
         )}
         {oldForest && (

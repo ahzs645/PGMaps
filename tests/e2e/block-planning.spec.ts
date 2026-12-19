@@ -35,37 +35,126 @@ test('the sample compares every schedule over time, in every interface', async (
   await expect(page.getByTestId('block-planning-table')).toContainText('Deferred 10 years · 2036')
 })
 
-test('Patch Lab saves a trial independently of the planning results', async ({ page }) => {
-  test.setTimeout(120_000)
-  await page.setViewportSize({ width: 1440, height: 900 })
+// Read the existing map's source and check that a visible layer actually draws it.
+async function patchSource(page: Page) {
+  return page
+    .getByTestId('block-planning-map')
+    .locator('.maplibregl-map')
+    .evaluate(async (container) => {
+      const key = Object.keys(container).find((name) => name.startsWith('__reactFiber$'))!
+      type Map = import('maplibre-gl').Map
+      type Hook = { memoizedState?: { current?: Map } | Map; next?: Hook }
+      type Fiber = { memoizedState?: Hook; return?: Fiber }
+      let fiber = (container as unknown as Record<string, Fiber>)[key]
+      for (let depth = 0; fiber && depth < 200; depth++, fiber = fiber.return!) {
+        for (let hook = fiber.memoizedState, count = 0; hook && count < 40; hook = hook.next, count++) {
+          const value = hook.memoizedState
+          const map =
+            value && typeof value === 'object' && 'current' in value ? value.current : (value as Map | undefined)
+          if (map?.getContainer?.() !== container) continue
+          const id = 'fill-shared-planning-patches'
+          const source = map.getSource<import('maplibre-gl').GeoJSONSource>(id)
+          if (
+            !source ||
+            !map.getStyle().layers.some((l) => l.type === 'fill' && l.source === id && l.layout?.visibility !== 'none')
+          )
+            return null
+          const data = await source.getData()
+          if (data.type !== 'FeatureCollection') return null
+          const point = map.project([-122.7755, 53.9925])
+          return {
+            count: data.features.length,
+            trial: !!data.features[0]?.properties?.classColour,
+            point: { x: point.x, y: point.y },
+          }
+        }
+      }
+      return null
+    })
+}
+
+test('patch methods use the plan map, schedule and year and keep the planner intact', async ({ page }) => {
+  // Two complete planner starts, including a reload to check storage and the map.
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1440, height: 920 })
+  await page.route('https://basemaps.cartocdn.com/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
   await openSample(page)
   const compare = page.getByRole('tab', { name: 'Compare' })
   await compare.click()
   const published = page.getByTestId('block-planning-published')
   const initial = await published.innerText()
-  const open = button(page, 'Open Patch Lab')
+  const section = page.getByRole('group', { name: 'Compare', exact: true })
+  const open = section.getByRole('button', { name: 'Patch methods' })
   await open.click()
-  const lab = page.getByTestId('patch-lab')
-  const result = lab.getByTestId('patch-lab-result')
-  await expect(result).toBeVisible({ timeout: 30000 })
-  const trial = lab.getByRole('combobox', { name: 'Start from a preset' })
+  const editor = page.getByTestId('patch-methods')
+  const result = page.getByTestId('patch-method-results')
+  const onMap = (n: number, trial = true) => expect.poll(() => patchSource(page)).toMatchObject({ count: n, trial })
+  await expect(result).toContainText('2 → 3')
+  const tiles = result.locator('dl[aria-label="Patch comparison"]')
+  await expect(tiles).not.toContainText('Reference ·')
+  await onMap(3)
+  await editor.getByRole('button', { name: 'Reference', exact: true }).click()
+  await onMap(2)
+  const map = page.getByTestId('block-planning-map')
+  await expect(async () => {
+    await map.locator('.maplibregl-canvas').click({ position: (await patchSource(page))!.point })
+    await expect(result.getByTestId('method-selection')).toContainText('Opening A', { timeout: 1500 })
+  }).toPass({ timeout: 15000 })
+  await expect(result.getByTestId('method-selection')).toContainText('Block 1')
+  await editor.getByRole('button', { name: 'Changed class' }).click()
+  await expect(result).toContainText('Changed class on the map')
+  await onMap(2)
+  await choose(page.getByRole('combobox', { name: 'Year on the map' }), '2036')
+  await expect(result).toContainText('2 → 2')
+  await onMap(0, false)
+  await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'No further harvest')
+  await expect(result).toContainText('1 → 1')
+  await choose(page.getByRole('combobox', { name: 'Year on the map' }), '2026')
+  await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'Proposed')
+  await expect(result).toContainText('2 → 3')
+  const trial = editor.getByRole('combobox', { name: 'Trial preset' })
   await choose(trial, 'Prince George · 2005')
-  await choose(lab.getByRole('combobox', { name: 'Preview trial through' }), 'Stage 1 · 150 m')
-  await expect(lab).toContainText('Preview stops after stage 1')
-  const buffer = lab.getByRole('spinbutton', { name: 'Buffer (m)' }).first()
+  await choose(editor.getByRole('combobox', { name: 'Preview trial through' }), 'Stage 1 · 150 m')
+  await expect(editor).toContainText('Preview stops after stage 1')
+  const buffer = editor.getByRole('spinbutton', { name: 'Buffer (m)' }).first()
   await buffer.fill('45')
   await buffer.press('Tab')
   await expect(result).toContainText('90 m')
-  await lab.getByPlaceholder('Name this method').fill('90 m join')
+  await editor.getByRole('button', { name: /Save or share rules/ }).click()
+  await editor.getByPlaceholder('Name this method').fill('90 m join')
+  await section.getByRole('button', { name: 'Schedules' }).click()
+  await open.click()
+  await expect(editor.getByPlaceholder('Name this method')).toHaveValue('90 m join')
   await button(page, 'Save copy').click()
-  await expect(lab).toContainText('Saved in this browser.')
-  await page.keyboard.press('Escape')
-  await expect(lab).toBeHidden()
+  await expect(editor).toContainText('Saved in this browser.')
+  await section.getByRole('button', { name: 'Schedules' }).click()
+  await onMap(2, false)
+  await expect(page.getByTestId('block-planning-trend')).toBeVisible()
   await expect(published).toHaveText(initial, { useInnerText: true })
+  await page.reload()
   await open.click()
   await choose(trial, 'My presets · 90 m join')
   await expect(buffer).toHaveValue('45')
   await expect(result).toContainText('800 m')
+  const minAge = editor.getByRole('spinbutton', { name: 'Minimum age (yr)' })
+  // Excluding this year's block adds a reference line to just the middle tile.
+  // The values must stay aligned even when one tile has a second description.
+  await minAge.fill('1')
+  await minAge.press('Tab')
+  await expect(tiles).toContainText('Reference · 98.55 ha')
+  const tops = await tiles
+    .locator('div > dd:first-of-type')
+    .evaluateAll((values) => values.map((item) => item.getBoundingClientRect().top))
+  expect(tops).toHaveLength(3)
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1)
+  await minAge.fill('21')
+  await minAge.press('Tab')
+  await expect(editor).toContainText('Minimum age must')
+  await expect(result).toBeHidden()
+  await onMap(0, false)
+  await editor.getByRole('button', { name: /Save or share rules/ }).click()
   await button(page, 'Remove saved preset').click()
   await expect(trial).toContainText('Touching harvests')
 })

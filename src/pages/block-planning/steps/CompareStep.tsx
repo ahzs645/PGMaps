@@ -7,7 +7,9 @@ import { movementTowardTarget, table } from '../../forest-patches/project'
 import { BoardCheckSection } from '../BoardCheckSection'
 import { FieldPriorities } from '../FieldPriorities'
 import { OldForestSection } from '../OldForestSection'
-import { PatchLabButton } from '../patchLab/PatchLab'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MethodEditor } from '../patchMethods/MethodEditor'
+import type { PatchMethods } from '../patchMethods/usePatchMethods'
 import { PatchExplanation } from '../PatchExplanation'
 import { CalculationFormula, CalculationTable } from '@/components/ui/calculation-results'
 import { NumberField } from '@/components/ui/form-field'
@@ -185,7 +187,42 @@ function Movement({ before, after, target }: { before: number | null; after: num
 }
 
 /** Step 4: the schedules side by side at the year on the map, and the tools that explain a figure. */
-export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMapOn, setOldForestMapOn }: StepProps) {
+export function CompareStep({
+  methods,
+  showMethods,
+  setShowMethods,
+  inlineResults,
+  ...props
+}: StepProps & {
+  methods: PatchMethods
+  showMethods: boolean
+  setShowMethods: (on: boolean) => void
+  inlineResults: boolean
+}) {
+  return (
+    <>
+      <div className="px-3 py-2">
+        <SegmentedControl
+          label="Compare"
+          value={showMethods ? 'methods' : 'schedules'}
+          options={[
+            { value: 'schedules', label: 'Schedules' },
+            { value: 'methods', label: 'Patch methods' },
+          ]}
+          onChange={(value) => setShowMethods(value === 'methods')}
+        />
+      </div>
+      <div hidden={showMethods} className="space-y-1">
+        <CompareSchedules {...props} />
+      </div>
+      <div hidden={!showMethods}>
+        <MethodEditor methods={methods} inline={inlineResults} />
+      </div>
+    </>
+  )
+}
+
+function CompareSchedules({ plan, edit, analysis, shown, setShown, oldForestMapOn, setOldForestMapOn }: StepProps) {
   const result = shownResult(analysis)
   const years = periodYears(plan.area.startYear)
   const names = Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))
@@ -282,8 +319,6 @@ export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMa
           .
         </p>
       </ToolSection>
-
-      <PatchLabButton plan={plan} shown={shown} />
 
       {published && <PublishedFigures unit={published} plan={plan} />}
 
