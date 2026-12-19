@@ -36,6 +36,7 @@ import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
 import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
 import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
+import { BearingSection } from './features/settings/BearingSection'
 import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
 import { FieldMap, ObservationLayers, type FieldMapHandle } from './components/FieldMap'
 import { launchBackground } from './components/launch'
@@ -55,15 +56,18 @@ import {
   RoundButton,
 } from './components/MapChrome'
 import { AddSheet, LayersSheet } from './features/map/MapCommands'
-import type { MapAction, MapPreferences } from '@/lib/mapApps/controls'
+import type { MapAction } from '@/lib/mapApps/controls'
 import { AccentContext, useTheme } from './components/theme'
 import { useTracking } from './location/Tracking'
 import { useLocation } from './location/useLocation'
+import { useDeviceHeading } from './location/useDeviceHeading'
+import { BearingReferenceContext } from './location/bearingReference'
+import { bearingLabel, declinationLabel, nextFollowMode, type FollowMode } from './location/compass'
 import { exportFileName, observationsKml } from './observations/exportKml'
 import { observationsKmz } from './observations/kmz'
 import { issueBounds } from './pack/mapFeatures'
 import { basemapUri, deleteBasemap, deletePhoto, photoBytes, photoUri, writeExport } from './storage/expoStorage'
-import { withObservation, withoutObservation, withoutPack } from './storage/state'
+import { withObservation, withoutObservation, withoutPack, type FieldPreferences } from './storage/state'
 import { useMapMotion, useReduceMotion } from './components/useMapMotion'
 import { MapNavigation } from './components/native/MapNavigation'
 import { MapCreditSession } from './components/MapCredits'
@@ -117,7 +121,9 @@ function MapWorkspace() {
   }, [mode])
   return (
     <AccentContext value={store.state?.accent ?? 'blue'}>
-      <MapScreen store={store} />
+      <BearingReferenceContext value={store.state?.bearingReference ?? 'true'}>
+        <MapScreen store={store} />
+      </BearingReferenceContext>
     </AccentContext>
   )
 }
@@ -369,19 +375,36 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     setTarget({ coordinate, source: 'map', photoFirst: placing === 'photo' })
   }
 
-  const savePreferences = (patch: MapPreferences) => void tryEdit((s) => ({ ...s, ...patch }), haptic.select)
+  const savePreferences = (patch: FieldPreferences) => void tryEdit((s) => ({ ...s, ...patch }), haptic.select)
   const fixedMap = !!mapStyle.fixed
+  const bearingReference = state?.bearingReference ?? 'true'
+  const here = location.fix ? { lat: location.fix.lat, lon: location.fix.lon } : null
   const mapAppearance = (
-    <MapAppearanceSection
-      fixedMap={fixedMap || !!mapStyle.imagery}
-      value={state?.mapAppearance ?? 'system'}
-      onChange={(mapAppearance) => {
-        if (mapAppearance === (state?.mapAppearance ?? 'system')) return
-        savePreferences({ mapAppearance })
-      }}
-    />
+    <>
+      <MapAppearanceSection
+        fixedMap={fixedMap || !!mapStyle.imagery}
+        value={state?.mapAppearance ?? 'system'}
+        onChange={(mapAppearance) => {
+          if (mapAppearance === (state?.mapAppearance ?? 'system')) return
+          savePreferences({ mapAppearance })
+        }}
+      />
+      <BearingSection
+        value={bearingReference}
+        declination={here ? declinationLabel(here, Date.now()) : undefined}
+        onChange={(reference) => {
+          if (reference !== bearingReference) savePreferences({ bearingReference: reference })
+        }}
+      />
+    </>
   )
   const pages = useMapPages(workspace, tabHeight, mapAppearance, miniMaps.catalogue)
+  // The locate control: off, then follow the position, then the position and the compass heading.
+  const [follow, setFollow] = useState<FollowMode>('off')
+  const followable = !selectedMap && !indoor && !workspace.ski
+  if (follow !== 'off' && (!followable || !location.fix)) setFollow('off')
+  // The compass runs only while the live map shows the phone's position, and the app is in front.
+  const heading = useDeviceHeading({ enabled: followable && !!location.fix, place: here })
 
   if (!state) {
     const backgroundColor = notice ? theme.tableSurface : launchBackground[theme.dark ? 'dark' : 'light']
@@ -705,11 +728,30 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             />
           ) : null}
           {fix ? (
-            <RoundButton
-              symbol="centre"
-              label="Centre on me"
-              onPress={() => activeCamera.current?.centre(fix.lon, fix.lat)}
-            />
+            followable ? (
+              <RoundButton
+                symbol={follow === 'heading' ? 'heading' : 'centre'}
+                active={follow !== 'off'}
+                label={
+                  follow === 'off'
+                    ? 'Follow my position'
+                    : follow === 'position' && heading.heading !== null
+                      ? 'Follow my heading'
+                      : 'Stop following'
+                }
+                onPress={() => {
+                  const next = nextFollowMode(follow, heading.heading !== null)
+                  if (follow === 'heading' && next === 'off') map.current?.northUp()
+                  setFollow(next)
+                }}
+              />
+            ) : (
+              <RoundButton
+                symbol="centre"
+                label="Centre on me"
+                onPress={() => activeCamera.current?.centre(fix.lon, fix.lat)}
+              />
+            )
           ) : null}
         </Animated.View>
         <SafeAreaView
@@ -731,7 +773,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                         ? 'Review paused track'
                         : 'Recording GPS · ' + tracking.session.count + ' fixes') + ' · Measurements'
                     : fix
-                      ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}`
+                      ? `${tracking.endpoint ? 'GNSS' : 'You'}: ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)}${fix.accuracyM ? ` ±${Math.round(fix.accuracyM)} m` : ''}${heading.heading === null ? '' : ` · facing ${bearingLabel(heading.heading, bearingReference, here, Date.now())}`}`
                       : (location.message ??
                         (location.status === 'asking' ? 'Finding your position…' : 'Waiting for a position fix…'))
                 }
@@ -868,6 +910,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           activeIssueId={state.activeIssueId}
           {...notes}
           fix={fix}
+          heading={heading}
+          follow={follow}
+          onFollowEnd={() => setFollow('off')}
           {...measurements}
           initialBounds={fieldBounds}
           onPress={onMapPress}

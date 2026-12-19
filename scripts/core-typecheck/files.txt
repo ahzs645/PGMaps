@@ -711,6 +711,8 @@ src/lib/geo/terrainFraming.ts
 src/pages/dev-ski-hills/forest.ts
 src/pages/dev-ski-hills/skiHill.ts
 src/pages/dev-ski-hills/rideScene.ts
+src/pages/dev-ski-hills/terrainOptions.ts
+src/lib/avalancheCanada/forecast.ts
 
 # UNBC indoor map: names, colours, legend and the drawings' dark appearance, shared by the web page
 # and PGMaps Field
@@ -735,3 +737,6 @@ src/lib/engines/scenePosting.ts
 
 # Weather page: GeoMet layers and times, colour tables, radar bins, ECCC alerts
 src/lib/weather/*.ts
+
+# Map options: the typed record a map offers its reader (docs/map-options.md), shared with the phone app
+src/lib/mapOptions/mapOptions.ts

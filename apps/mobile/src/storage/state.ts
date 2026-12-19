@@ -24,6 +24,7 @@ import { categories, type PhoneObservation } from '../observations/model'
 import { scaleSettings, type ScaleSettings } from '@/lib/mapApps/scale'
 import { mapPreferences, type MapPreferences } from '@/lib/mapApps/controls'
 import { readDefaultMap, readRecentMaps, type DefaultMap, type RecentMap } from '../indoor/catalogue'
+import { readBearingReference, type BearingReference } from '../location/compass'
 
 export const STATE_VERSION = 1
 export class StateVersionError extends Error {}
@@ -41,7 +42,13 @@ export type BasemapChoice =
 
 export type { DefaultMap, RecentMap }
 
-export interface AppState extends MapPreferences {
+/** The map preferences Field keeps: the shared ones and the north its bearings are read from. */
+export interface FieldPreferences extends MapPreferences {
+  /** Which north bearings and the heading are written from; true north when unset. */
+  bearingReference?: BearingReference
+}
+
+export interface AppState extends FieldPreferences {
   scale?: ScaleSettings
   version: typeof STATE_VERSION
   packs: StoredPack[]
@@ -167,6 +174,7 @@ export function parseAppState(text: string): AppState {
   const tableLayouts = readTableLayouts(raw.tableLayouts)
   const defaultMap = readDefaultMap(raw.defaultMap, validId)
   const recentMaps = readRecentMaps(raw.recentMaps)
+  const bearingReference = readBearingReference(raw.bearingReference)
   return {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),
@@ -185,6 +193,7 @@ export function parseAppState(text: string): AppState {
     ...(sheets.length ? { sheets } : {}),
     basemap,
     ...mapPreferences(raw),
+    ...(bearingReference ? { bearingReference } : {}),
     ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),
     ...(Array.isArray(raw.saved)
       ? {

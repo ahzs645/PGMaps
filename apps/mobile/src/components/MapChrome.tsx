@@ -52,6 +52,7 @@ const SYMBOLS = {
   dining: { ios: 'fork.knife', android: 'restaurant' },
   area: { ios: 'viewfinder', android: 'center_focus_strong' },
   centre: { ios: 'location.fill', android: 'my_location' },
+  heading: { ios: 'location.north.line.fill', android: 'navigation' },
   fit: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },
 } satisfies Record<string, SymbolName>
 
@@ -161,11 +162,11 @@ export function RoundMenu({
   )
 }
 
-/** A round camera control at the map's right edge. */
-export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string; onPress(): void }) {
+/** A round camera control at the map's right edge. `active` draws its symbol in the tint (a mode that is on). */
+export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string; onPress(): void; active?: boolean }) {
   const theme = useTheme()
   const info = props.symbol === 'info'
-  const icon = <Symbol name={SYMBOLS[props.symbol]} color={theme.label} />
+  const icon = <Symbol name={SYMBOLS[props.symbol]} color={props.active ? theme.tint : theme.label} />
   return (
     <Pressable
       onPress={() => {
@@ -174,6 +175,7 @@ export function RoundButton(props: { symbol: keyof typeof SYMBOLS; label: string
       }}
       accessibilityRole="button"
       accessibilityLabel={props.label}
+      accessibilityState={props.active === undefined ? undefined : { selected: props.active }}
       hitSlop={6}
     >
       <Glass style={info ? styles.info : styles.round} interactive>

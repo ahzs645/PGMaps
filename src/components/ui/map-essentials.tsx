@@ -4,6 +4,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { MapCameraKeys, MapShortcutsDialog } from '@/components/ui/map-camera-keys'
 import { MapContextMenu, type MapMenuPoint } from '@/components/ui/map-context-menu'
 import { MapStatusBar } from '@/components/ui/map-status-bar'
+import type { BearingReference } from '@pgmaps/geo-toolkit/calculations/bearings'
 import { MapWhatsHere } from '@/components/ui/map-whats-here'
 import { DEFAULT_MAP_CONTROLS } from './map-controls'
 import { MapExtras } from './map-extras'
@@ -23,6 +24,8 @@ export interface MapEssentialsOptions {
   contextMenu?: boolean
   /** The bottom-left readout. Default on, except on phones, which have no pointer to follow. */
   statusBar?: boolean
+  /** How the status bar labels the map's bearing: true or magnetic north (`docs/map-options.md`). Left out, it prints an unlabelled bearing as before. */
+  bearingReference?: BearingReference
   /** N, U, R and ?. Default on. */
   cameraKeys?: boolean
   /** Keep the notebook mounted when the narrative temporarily covers a map. */
@@ -32,6 +35,7 @@ export interface MapEssentialsOptions {
 export function MapEssentials({
   contextMenu = true,
   statusBar = true,
+  bearingReference,
   cameraKeys = true,
   toolsHidden = false,
   controls = DEFAULT_MAP_CONTROLS,
@@ -45,7 +49,7 @@ export function MapEssentials({
   return (
     <>
       {extras?.tools(controls, toolsHidden)}
-      {statusBar && !isMobile && <MapStatusBar />}
+      {statusBar && !isMobile && <MapStatusBar bearingReference={bearingReference} />}
       {cameraKeys && <MapCameraKeys onHelp={showShortcuts} />}
       {contextMenu && <MapContextMenu onWhatsHere={setWhatsHere} onShowShortcuts={showShortcuts} />}
       {whatsHere && (

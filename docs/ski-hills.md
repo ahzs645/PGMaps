@@ -70,6 +70,36 @@ Every hill is drawn by the same layers in the same colours; only what `hills.ts`
 - Lines are picked within 8 px of a mouse and 18 px of a finger, nearest first.
 - A lift lists and highlights the runs that start within 250 m of its top.
 
+### Terrain layers and options
+
+The Layers button holds the basemap and the map's options (`MapOptionsPanel`, `docs/map-options.md`), kept in this
+browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band means nothing on another.
+
+- **Terrain**: the shared `MapTerrainAnalysis`, worked out in the browser from Mapterhorn's tiles, in a skier's
+  words (`terrainOptions.ts`): _Slope angle (avalanche terrain)_ (27–30, 30–35, 35–40, 40–45 and 45°+), _Aspect_,
+  _Elevation band (e.g. treeline)_, the custom filter named by its own values (_Steep N–E slopes_), _Low-angle
+  terrain_ and _Sun and shade_ (now, or a time of day; the ground's shadows only). It lies over the glades and the
+  groomed snow and under the slow zones, trees, lines and names (`SKI_TERRAIN_BELOW`), and is only mounted while a
+  kind is chosen. Its key is in the legend with what it is not: not an avalanche forecast, and no substitute for
+  avalanche training.
+- **The elevation band** starts at the hill's own (`terrainBand` in `hills.ts`): Revelstoke about the alpine, 1,900
+  to 2,350 m; Hart, 50 m high and far below any treeline, its whole height (700 to 775 m). Both are approximate,
+  read from the hill's heights, not surveyed. The legend names the band while it is the hill's.
+- **Contour lines** are shown and hidden in place (layout visibility), never added again; under imagery they are
+  hidden.
+- **Bearings**: true or magnetic, for the status bar's bearing (desktop only, where the status bar is). The page
+  hands the choice to the map's own status bar through `essentials={{ bearingReference }}`.
+- **Avalanche forecast** (off by default; kept per browser as `pgmaps-ski-hills-avalanche`): the Layers control's
+  overlay switch adds `SkiAvalanche.tsx`. Areas and their danger ratings come from Avalanche Canada's public forecast
+  API (`avcan-services-api.prod.avalanche.ca/forecasts/en/{areas,metadata}`), fetched when the overlay is first switched
+  on; each area is filled with its day's highest danger (`DANGER_RATING_COLOURS`) under the hill's lines and outlined.
+  The sidebar shows the forecast covering the hill (`products/point`, matched to its area name from the metadata;
+  Hart's point is outside every forecast area today, so it says so). Clicking an area opens its product
+  (`products/{id}`): danger by elevation band, highlights, avalanche problems, travel advice, confidence and
+  summaries (as plain text), with a link to the full forecast on avalanche.ca. Runs, lifts, areas and boundary signs
+  in front keep their clicks; Escape or a blank click closes the forecast. The legend carries Avalanche Canada's
+  credit and the danger scale. The forecast is a day's outlook, not a substitute for avalanche training.
+
 ## The data
 
 `python3 scripts/ski-hills/build_hills.py [hill …] [--refresh]` writes
@@ -166,6 +196,11 @@ hill needs its own package (the project's README).
 - The route planner (`routePlan.ts`, `RoutePlanner.tsx`) starts as summit to base. An end is a place on the hill
   or a point picked on the map. The route is drawn in violet and framed by the same camera. *Ride this route*
   starts there with the route drawn on the snow; from a point picked off the runs, so does the rider.
+- A route that climbs 20 m or more (`TOURING_LEAST_ASCENT_M`) also shows _On skins, without the lifts_: the Munter
+  method's time over the route's own profile (`touringEstimate`, the toolkit's `profileTravelTime`), every climb
+  skinned at 4 units an hour, lift lines included, and every descent steeper than 5 % skied at 10. The planner routes
+  by lift, so a route that only goes down shows the lift-served time alone. It counts no breaks, route finding or
+  conditions, and a resort sets its own rules for going uphill.
 - `?show=ride&item=<run>` starts at the top of a run, of its highest part for a run mapped in several. A planned
   route is not in the address.
 - Hart's ride ground is LiDARBC's, Revelstoke's NRCan's HRDEM; the trees (the map's too) and the wider ground

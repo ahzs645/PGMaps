@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type * as MapLibreGL from 'maplibre-gl'
 
+import { bearingInReference, formatBearing, type BearingReference } from '@pgmaps/geo-toolkit/calculations/bearings'
+import { magneticDeclination } from '@pgmaps/geo-toolkit/calculations/geomagnetism'
+
 import { useMap } from '@/components/ui/map'
 import { setMapCoordinateFormat, useMapCoordinateFormat } from '@/components/ui/map-coordinate-format'
 import {
@@ -31,6 +34,48 @@ const metres = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
 const formatAngle = (degrees: number) => `${Math.round(((degrees % 360) + 360) % 360)}°`
 
 /**
+ * The camera part of the readout: the zoom, then the bearing and pitch once the camera is turned or
+ * tilted. Without a `reference` the bearing is printed as it always was (`↻ 23°`); with one it is
+ * given in that reference and labelled (`↻ 023° T`, `↻ 007° M`), the magnetic one from `declination`
+ * (degrees east of true north).
+ */
+export function cameraReadout(
+  camera: { zoom: number; bearing: number; pitch: number },
+  reference?: BearingReference,
+  declination = 0,
+): string {
+  const parts = [`z ${camera.zoom.toFixed(1)}`]
+  if (Math.abs(camera.bearing) >= 0.5) {
+    const bearing = reference
+      ? formatBearing(bearingInReference(camera.bearing, reference, declination), { reference })
+      : formatAngle(camera.bearing)
+    if (bearing) parts.push(`↻ ${bearing}`)
+  }
+  if (camera.pitch >= 0.5) parts.push(`∠ ${Math.round(camera.pitch)}°`)
+  return parts.join('  ')
+}
+
+/**
+ * Follows the magnetic declination at the map's centre on today's date: once now and once at the
+ * end of each move, never per frame. Returns the unsubscribe.
+ */
+export function followDeclination(
+  map: Pick<MapLibreGL.Map, 'on' | 'off' | 'getCenter'>,
+  onChange: (declination: number) => void,
+  now: () => Date = () => new Date(),
+): () => void {
+  const update = () => {
+    const { lng, lat } = map.getCenter()
+    onChange(magneticDeclination(lat, lng, now()))
+  }
+  update()
+  map.on('moveend', update)
+  return () => {
+    map.off('moveend', update)
+  }
+}
+
+/**
  * A one-line readout in the map's bottom-left corner: the pointer's coordinate (click it for the
  * next format), the ground elevation when the map has 3D terrain, and the zoom, plus the bearing
  * and pitch once the camera is turned or tilted. It sits in MapLibre's own corner box, so chrome
@@ -39,8 +84,12 @@ const formatAngle = (degrees: number) => `${Math.round(((degrees % 360) + 360) %
  *
  * Pointer moves update the text directly once a frame rather than through React state, so the
  * readout never re-renders anything while the pointer moves.
+ *
+ * `bearingReference` labels the bearing (`T` or `M`); with `'magnetic'` it is converted with the
+ * declination at the map's centre today, worked out once per `moveend`. Left out, the bearing is
+ * true and printed as before.
  */
-export function MapStatusBar() {
+export function MapStatusBar({ bearingReference }: { bearingReference?: BearingReference } = {}) {
   const { map } = useMap()
   const format = useMapCoordinateFormat()
   const [container] = useState(() => {
@@ -56,6 +105,10 @@ export function MapStatusBar() {
   const pointerRef = useRef<{ lng: number; lat: number } | null>(null)
   const redrawRef = useRef<() => void>(() => {})
   const refitRef = useRef<() => void>(() => {})
+  const bearingRef = useRef<{ reference?: BearingReference; declination: number }>({
+    reference: bearingReference,
+    declination: 0,
+  })
 
   useEffect(() => {
     if (!map) return
@@ -113,12 +166,12 @@ export function MapStatusBar() {
       }
       const camera = cameraRef.current
       if (camera) {
-        const bearing = map.getBearing()
-        const pitch = map.getPitch()
-        const parts = [`z ${map.getZoom().toFixed(1)}`]
-        if (Math.abs(bearing) >= 0.5) parts.push(`↻ ${formatAngle(bearing)}`)
-        if (pitch >= 0.5) parts.push(`∠ ${Math.round(pitch)}°`)
-        camera.textContent = parts.join('  ')
+        const { reference, declination } = bearingRef.current
+        camera.textContent = cameraReadout(
+          { zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() },
+          reference,
+          declination,
+        )
       }
       if (!fitted) {
         fitted = true
@@ -157,6 +210,16 @@ export function MapStatusBar() {
       if (map.hasControl(control)) map.removeControl(control)
     }
   }, [map, container])
+
+  useEffect(() => {
+    bearingRef.current = { reference: bearingReference, declination: 0 }
+    redrawRef.current()
+    if (!map || bearingReference !== 'magnetic') return
+    return followDeclination(map, (declination) => {
+      bearingRef.current = { reference: bearingReference, declination }
+      redrawRef.current()
+    })
+  }, [map, bearingReference])
 
   useEffect(() => {
     formatRef.current = format

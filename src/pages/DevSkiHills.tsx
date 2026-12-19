@@ -6,7 +6,7 @@ import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { useTerrainFraming, type FramingSubject } from '@/components/map/useTerrainFraming'
-import { Map as MapView } from '@/components/ui/map'
+import { MapLayersControl, Map as MapView } from '@/components/ui/map'
 import { MapControlButton } from '@/components/ui/map-control-button'
 import { MapControls } from '@/components/ui/map-controls'
 import {
@@ -18,12 +18,8 @@ import {
   SearchInput,
   SidebarSection,
 } from '@/components/ui/map-panels'
-import {
-  IMAGERY_BASEMAPS,
-  MapBasemapControl,
-  SatelliteImagery,
-  useStoredImageryBasemap,
-} from '@/components/ui/map-satellite-imagery'
+import { MapOptionsPanel, type MapOptionsSection } from '@/components/ui/map-options-panel'
+import { IMAGERY_BASEMAPS, SatelliteImagery, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
 import { MAP_STYLES } from '@/components/ui/map-styles'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
@@ -36,6 +32,7 @@ import { useFetchData } from '@/hooks/useFetchData'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSetUrlParams } from '@/hooks/useUrlState'
 import { inertProps } from '@/lib/inertProps'
+import { useMapOptions } from '@/lib/mapOptions/useMapOptions'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { uphillView } from '@/lib/geo/terrainFraming'
@@ -77,7 +74,16 @@ import {
   type SkiRun,
 } from './dev-ski-hills/skiHill'
 import { SKI_LAYER_ANCHOR, SKI_TREES_BELOW, SkiMapLayers, type DrawnRoute } from './dev-ski-hills/SkiMapLayers'
+import {
+  AvalancheHillSummary,
+  AvalancheRegionDetail,
+  SkiAvalancheLayer,
+  SkiAvalancheLegend,
+  useAvalancheRegions,
+} from './dev-ski-hills/SkiAvalanche'
 import { SkiRelief } from './dev-ski-hills/SkiRelief'
+import { SkiTerrainAnalysis, SkiTerrainLegend } from './dev-ski-hills/SkiTerrain'
+import { SKI_TERRAIN_KINDS, skiMapDefaults, skiTerrainLabels } from './dev-ski-hills/terrainOptions'
 import { useWinterHill } from './dev-ski-hills/useWinterHill'
 import { winterStyle } from './dev-ski-hills/winterStyle'
 
@@ -102,6 +108,28 @@ const PHONE_MARGIN = { top: 72, right: 64, bottom: 52, left: 24 }
 const OPEN_LAYERS =
   '[data-floating-layer], [data-map-layers-control][data-state="open"], [role="dialog"], [role="menu"], [role="listbox"]'
 const asWinter = (json: unknown) => winterStyle(json as StyleSpecification)
+const AVALANCHE_KEY = 'pgmaps-ski-hills-avalanche'
+const readAvalancheOn = () => {
+  try {
+    return localStorage.getItem(AVALANCHE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const writeAvalancheOn = (on: boolean) => {
+  try {
+    localStorage.setItem(AVALANCHE_KEY, on ? '1' : '0')
+  } catch {
+    /* Storage is unavailable: the overlay holds for this visit. */
+  }
+}
+/**
+ * The map's options in the Layers panel. Phones have no status bar, so no bearing to read; under imagery the
+ * contours are always hidden, so their checkbox goes too.
+ */
+function optionSections(phone: boolean, satellite: boolean): readonly MapOptionsSection[] {
+  return ['terrain', ...(satellite ? [] : (['contours'] as const)), ...(phone ? [] : (['bearing'] as const))]
+}
 
 const RUN_COLUMNS = [
   textColumn<SkiRun>('name', 'Run', (run) => run.name ?? 'Unnamed run', { width: 220 }),
@@ -130,6 +158,7 @@ function SkiScene({
   subject,
   flat,
   satellite,
+  contours,
   isMobile,
   entry,
 }: {
@@ -137,6 +166,7 @@ function SkiScene({
   subject: FramingSubject | null
   flat: boolean
   satellite: boolean
+  contours: boolean
   isMobile: boolean
   entry: HillEntry
 }) {
@@ -150,6 +180,7 @@ function SkiScene({
   return (
     <SkiRelief
       terrain={terrain}
+      contours={contours}
       exaggeration={entry.exaggeration}
       shading={entry.shading}
       winter={!satellite}
@@ -232,6 +263,20 @@ function SkiHillMap({
   const [search, setSearch] = useState('')
   const [cursor, setCursor] = useState<[number, number] | null>(null)
   const [basemap, setBasemap] = useStoredImageryBasemap('pgmaps-ski-hills-basemap')
+  // Kept for each hill: its own elevation band (`terrainBand` in `hills.ts`) means nothing on another.
+  const [mapOptions, setMapOptions] = useMapOptions(
+    `pgmaps-ski-hills-map-options-${hill.id}`,
+    skiMapDefaults(entry.terrainBand),
+  )
+  const bearingReference = mapOptions.bearingReference
+  const essentials = useMemo(() => ({ bearingReference }), [bearingReference])
+  // The Avalanche Canada forecast overlay, and the region whose forecast is open over the list.
+  const [avalancheOn, setAvalancheOn] = useState(readAvalancheOn)
+  const [forecastPick, setForecastPick] = useState<string | null>(null)
+  const avalanche = useAvalancheRegions(avalancheOn)
+  const forecastRegion = forecastPick ? (avalanche.data?.regions.get(forecastPick) ?? null) : null
+  const terrainLabels = skiTerrainLabels(mapOptions)
+  const terrainKind = mapOptions.terrainAnalysis
   const flat = params.get('view') === '2d'
   const show: Show = rideable && params.get('show') === 'ride' ? 'ride' : 'map'
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
@@ -296,13 +341,28 @@ function SkiHillMap({
   const select = useCallback(
     (id: string | null) => {
       setCursor(null)
+      setForecastPick(null)
       setParams({ item: id })
     },
     [setParams],
   )
+  // A click on a forecast area closes any run, lift or area that was open; the map's own click runs first.
+  const selectRegion = useCallback(
+    (id: string) => {
+      setCursor(null)
+      setForecastPick(id)
+      setParams({ item: null })
+    },
+    [setParams],
+  )
+  const toggleAvalanche = useCallback((on: boolean) => {
+    setAvalancheOn(on)
+    writeAvalancheOn(on)
+    if (!on) setForecastPick(null)
+  }, [])
   const selectedId = selected?.id ?? null
   useEffect(() => {
-    if (!selectedId || show === 'ride') return
+    if ((!selectedId && !forecastPick) || show === 'ride') return
     // Read on the way down, before an open menu or dialog has closed itself with the same key.
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -311,7 +371,7 @@ function SkiHillMap({
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [selectedId, select, show])
+  }, [selectedId, forecastPick, select, show])
 
   const shown = useMemo(() => {
     const words = search.trim().toLowerCase()
@@ -426,7 +486,32 @@ function SkiHillMap({
           </MapSidebarShell>
         </div>
       )}
-      <MapSidebarShell title="Ski hills" hideTitleOnMobile {...inertProps(selected != null && !isMobile)}>
+      {forecastPick && !selected && !isMobile && (
+        <div className="absolute inset-0 z-20 bg-background">
+          <MapSidebarShell
+            key={forecastPick}
+            title="Avalanche forecast"
+            subtitle={forecastRegion?.owner ?? 'Avalanche Canada'}
+            back={
+              <Button size="icon" variant="ghost" aria-label="Back to the list" onClick={() => setForecastPick(null)}>
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              </Button>
+            }
+          >
+            <div className="space-y-4 p-4">
+              <AvalancheRegionDetail region={forecastRegion} />
+              <p className="text-2xs text-muted-foreground">
+                Forecast from Avalanche Canada’s public API. Not a substitute for avalanche training.
+              </p>
+            </div>
+          </MapSidebarShell>
+        </div>
+      )}
+      <MapSidebarShell
+        title="Ski hills"
+        hideTitleOnMobile
+        {...inertProps(!isMobile && (selected != null || forecastPick != null))}
+      >
         <SidebarSection>
           <div className="space-y-3">
             <StyledSelect
@@ -476,6 +561,20 @@ function SkiHillMap({
             />
           </div>
         </SidebarSection>
+        {avalancheOn && (
+          <SidebarSection title="Avalanche forecast">
+            {avalanche.error ? (
+              <div className="space-y-1.5 text-xs">
+                <p className="text-muted-foreground">Could not load Avalanche Canada’s forecast areas.</p>
+                <Button size="sm" variant="outline" onClick={avalanche.retry}>
+                  Try again
+                </Button>
+              </div>
+            ) : (
+              <AvalancheHillSummary lng={hillPlace.lng} lat={hillPlace.lat} regions={avalanche.data?.regions ?? null} />
+            )}
+          </SidebarSection>
+        )}
         {rideable && (
           <Suspense fallback={null}>
             <RoutePlanner
@@ -547,7 +646,7 @@ function SkiHillMap({
   const card = (
     <ResponsiveFeatureDetail
       card={
-        selected && (
+        selected ? (
           <MobileFeatureCard
             cardKey={selected.id}
             title={selected.title}
@@ -559,7 +658,16 @@ function SkiHillMap({
               <StepButtons onStep={step} />
             </div>
           </MobileFeatureCard>
-        )
+        ) : forecastPick ? (
+          <MobileFeatureCard
+            cardKey={`avalanche:${forecastPick}`}
+            title="Avalanche forecast"
+            subtitle={forecastRegion?.owner ?? 'Avalanche Canada'}
+            onClose={() => setForecastPick(null)}
+          >
+            <AvalancheRegionDetail region={forecastRegion} />
+          </MobileFeatureCard>
+        ) : undefined
       }
     />
   )
@@ -628,6 +736,7 @@ function SkiHillMap({
         maxPitch={70}
         maxBounds={limits}
         deferResize={table.deferResize}
+        essentials={essentials}
         controls={
           <MapControls position="top-right" showZoom={!isMobile} showCompass draggableCompass>
             <MapControlButton
@@ -637,7 +746,28 @@ function SkiHillMap({
             >
               <span className="text-xs font-semibold">{flat ? '3D' : '2D'}</span>
             </MapControlButton>
-            <MapBasemapControl choices={IMAGERY_BASEMAPS} value={basemap} onChange={setBasemap} />
+            <MapLayersControl
+              basemaps={IMAGERY_BASEMAPS}
+              basemap={basemap}
+              onBasemapChange={setBasemap}
+              overlays={[
+                {
+                  id: 'avalanche',
+                  label: 'Avalanche forecast',
+                  description: 'Avalanche Canada danger by area',
+                  checked: avalancheOn,
+                  onCheckedChange: toggleAvalanche,
+                },
+              ]}
+            >
+              <MapOptionsPanel
+                options={mapOptions}
+                onChange={setMapOptions}
+                sections={optionSections(isMobile, basemap === 'satellite')}
+                terrainKinds={SKI_TERRAIN_KINDS}
+                labels={terrainLabels}
+              />
+            </MapLayersControl>
           </MapControls>
         }
       >
@@ -647,6 +777,7 @@ function SkiHillMap({
           subject={subject}
           flat={flat}
           satellite={basemap === 'satellite'}
+          contours={mapOptions.contours}
           isMobile={isMobile}
           entry={entry}
         />
@@ -664,7 +795,15 @@ function SkiHillMap({
           onPick={plan.picking ? (at) => plan.pick(...at) : null}
         />
         <SatelliteImagery visible={basemap === 'satellite'} beforeId={SKI_LAYER_ANCHOR} />
-        {!(isMobile && selected) && (
+        <SkiTerrainAnalysis options={mapOptions} />
+        <SkiAvalancheLayer
+          data={avalanche.data?.areas ?? null}
+          visible={avalancheOn}
+          selectedId={forecastPick}
+          onSelect={selectRegion}
+          picking={plan.picking != null}
+        />
+        {!(isMobile && (selected || forecastPick)) && (
           <MapLegendPanel
             title="Legend"
             description={flat ? undefined : `Heights drawn ${exaggeration} times`}
@@ -694,6 +833,15 @@ function SkiHillMap({
             )}
             {route && <LegendItem swatchShape="line" color={ROUTE_COLOR} label="Planned route" />}
             <LegendItem swatchShape="dashed-line" color={BOUNDARY_COLOR} label="Ski area boundary" />
+            {terrainKind && (
+              <SkiTerrainLegend
+                options={mapOptions}
+                kind={terrainKind}
+                label={terrainLabels[terrainKind]}
+                band={entry.terrainBand}
+              />
+            )}
+            {avalancheOn && <SkiAvalancheLegend />}
           </MapLegendPanel>
         )}
         {plan.picking && (

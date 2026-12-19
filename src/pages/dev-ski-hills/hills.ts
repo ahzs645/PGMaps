@@ -1,5 +1,6 @@
 import { skiDestinations } from './skiDestinations'
 import type { RideForestZone } from './rideScene'
+import type { TerrainBand } from './terrainOptions'
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'
 import revelstokeReportUrl from './data/revelstoke-report.json?url'
@@ -32,6 +33,9 @@ export const HILLS = [
     shading: 0.24,
     // Its trail map tells skiers to stay in bounds; past it is backcountry.
     boundarySign: 'not-patrolled',
+    // The terrain layers' elevation band to start with: about the alpine, above the trees. Approximate, read
+    // from the hill's own heights (514 to 2,326 m) and the usual treeline of the Columbia Mountains, not surveyed.
+    terrainBand: { minElevation: 1900, maxElevation: 2350, label: 'alpine, above about 1,900 m (approximate)' },
   },
   {
     ...skiDestinations.hart,
@@ -44,8 +48,12 @@ export const HILLS = [
     exaggeration: 2.5,
     shading: 0.5,
     boundarySign: 'plain',
+    // A 50 m hill far below any treeline (712 to 760 m): the band spans the whole hill, so its rise reads as colour.
+    terrainBand: { minElevation: 700, maxElevation: 775, label: 'the whole hill, base to top' },
   },
-] as const satisfies ReadonlyArray<Record<string, unknown> & { ride: RideEntry | null }>
+] as const satisfies ReadonlyArray<
+  Record<string, unknown> & { ride: RideEntry | null; terrainBand: TerrainBand | null }
+>
 
 export type BoundarySign = (typeof HILLS)[number]['boundarySign']
 export type HillId = (typeof HILLS)[number]['id']

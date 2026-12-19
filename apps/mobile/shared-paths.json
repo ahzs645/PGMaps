@@ -18,6 +18,11 @@
     { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
     { "id": "@pgmaps/geo-toolkit/stories/storyScene", "file": "packages/geo-toolkit/src/stories/storyScene.ts" },
     { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/bearings", "file": "packages/geo-toolkit/src/calculations/bearings.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/geomagnetism",
+      "file": "packages/geo-toolkit/src/calculations/geomagnetism.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
     {
       "id": "@pgmaps/geo-toolkit/terrain",

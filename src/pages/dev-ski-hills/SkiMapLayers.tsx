@@ -37,11 +37,18 @@ import type { RunReport } from './runReport'
 export const SKI_LAYER_ANCHOR = 'ski-areas'
 /** The trees stand on the snow, the glades and the slow zones, and under the coloured lines, which no tree may hide. */
 export const SKI_TREES_BELOW = 'ski-boundary-halo'
+/**
+ * The terrain analysis lies over the glades and the groomed snow, so a run's own slope shows, and under the
+ * slow zones, the trees and every line and name.
+ */
+export const SKI_TERRAIN_BELOW = 'ski-slow'
 
 const FONT = ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular', 'Noto Sans CJK JP Regular']
 const BOLD = ['Montserrat SemiBold', 'Open Sans Bold', 'Noto Sans Regular', 'Noto Sans CJK JP Regular']
 const NOTHING: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const HIT_LAYERS = ['ski-run', 'ski-run-closed', 'ski-lift', 'ski-boundary', 'ski-areas']
+/** Layers whose feature answers a click before the avalanche forecast drawn behind the hill. */
+export const SKI_FEATURE_LAYERS: readonly string[] = [...HIT_LAYERS, 'ski-boundary-sign']
 /**
  * Run names show from this zoom (`showNames`). Their layers start sooner: a tilted map draws its
  * far side from tiles a level or two coarser, and a layer's own `minzoom` would leave the labels

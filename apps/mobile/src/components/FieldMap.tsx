@@ -24,7 +24,7 @@ import {
   type MapRef,
   type CameraRef,
 } from '@maplibre/maplibre-react-native'
-import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
 import { winterPaper } from '../ski/style'
@@ -33,6 +33,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { countStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
 import type { Fix } from '../location/useLocation'
+import type { DeviceHeading } from '../location/useDeviceHeading'
+import type { FollowMode } from '../location/compass'
 import { PositionLayer } from './PositionLayer'
 import { observationFeatures, packFeatures } from '../pack/mapFeatures'
 import type { PhoneObservation } from '../observations/model'
@@ -55,6 +57,8 @@ export interface FieldMapHandle {
   move(view: TabCamera): void
   fit(bounds: [number, number, number, number]): void
   centre(lon: number, lat: number): void
+  /** Turn the map back to north up where it stands (the locate control leaving heading mode). */
+  northUp(): void
 }
 
 interface Props {
@@ -75,6 +79,12 @@ interface Props {
   activeIssueId: string | null
   observations: readonly PhoneObservation[]
   fix: Fix | null
+  /** The phone's compass heading, drawn as a beam on the position and followed in `follow: 'heading'`. */
+  heading?: DeviceHeading
+  /** Keep the phone's position (and, in `'heading'`, its heading at the top) in view as it moves. */
+  follow?: FollowMode
+  /** A pan, zoom or turn by hand ends following. */
+  onFollowEnd?(): void
   surveys?: Survey[]
   draft?: Survey
   activeVertex?: number
@@ -96,6 +106,8 @@ const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
 const CHROME_TOP = 100
 const CHROME_BOTTOM = 200
 const CHROME_RIGHT = 72
+/** Zoom a press of the locate control flies to, unless the map is already closer. */
+const FOLLOW_ZOOM = 16
 
 export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(props, ref) {
   const reduced = useReduceMotion()
@@ -253,9 +265,47 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         fitted.current = false
         camera.current?.flyTo({ center: [lon, lat], zoom: 16, duration: 600 })
       },
+      northUp() {
+        const renderer = native.current
+        if (!renderer) return
+        // The centre the map shows now, not the last settled one, so turning does not pull it back.
+        void renderer
+          .getViewState()
+          .then(({ center }) => {
+            if (renderer === native.current) camera.current?.easeTo({ center, bearing: 0, duration: reduced ? 0 : 300 })
+          })
+          .catch(() => {})
+      },
     }),
     [padding, reduced, insets.top, frame, focusPadding, props.workspace.panel],
   )
+  // Following: the first move flies in (and turns to the heading); later fixes and headings ease the camera after
+  // it. Moves are skipped while the fly-in runs, which a fix or a heading ten times a second would cut short.
+  const followed = special ? 'off' : (props.follow ?? 'off')
+  const followFix = followed === 'off' ? null : props.fix
+  const followHeading = followed === 'heading' ? (props.heading?.heading ?? null) : null
+  const follow = useRef<{ mode: FollowMode; busyUntil: number }>({ mode: 'off', busyUntil: 0 })
+  useEffect(() => {
+    const was = follow.current.mode
+    follow.current.mode = followed
+    // Stopping moves nothing: another view taking over, a lost fix or a gesture leaves the camera where it is.
+    // Only the locate control turns the map back to north up (`northUp`).
+    if (followed === 'off' || !followFix) return
+    const center: [number, number] = [followFix.lon, followFix.lat]
+    const bearing = followHeading === null ? {} : { bearing: followHeading }
+    const now = Date.now()
+    fitted.current = false
+    if (was !== followed) {
+      const duration = reduced ? 0 : was === 'off' ? 600 : 300
+      follow.current.busyUntil = now + duration
+      const zoom = Math.max(FOLLOW_ZOOM, lastCamera.current?.zoom ?? 0)
+      if (was === 'off') camera.current?.flyTo({ center, zoom, ...bearing, duration })
+      else camera.current?.easeTo({ center, ...bearing, duration })
+      return
+    }
+    if (now < follow.current.busyUntil) return
+    camera.current?.easeTo({ center, ...bearing, duration: reduced ? 0 : 160, easing: 'linear' })
+  }, [followed, followFix, followHeading, reduced])
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
   const fieldLayers = special ? null : (
@@ -405,7 +455,14 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       onRegionWillChange={({ nativeEvent }) => {
         if (special) return
         if (props.workspace.framing) props.workspace.setFrameMoving(true)
-        if (nativeEvent.userInteraction) props.workspace.onMapInteraction()
+        if (nativeEvent.userInteraction) {
+          if (follow.current.mode !== 'off') {
+            // Ended by hand: the map stays as the reader turned it.
+            follow.current.mode = 'off'
+            props.onFollowEnd?.()
+          }
+          props.workspace.onMapInteraction()
+        }
       }}
       onRegionIsChanging={({ nativeEvent }) => {
         scale.current?.update(nativeEvent.pitch, true)
@@ -448,7 +505,14 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       {indoor
         ? campus && <CampusLayers camera={camera} view={campusView} reduced={reduced} dark={dark} overlay={campus} />
         : fieldLayers}
-      {!ski && <PositionLayer fix={props.fix} />}
+      {!ski && (
+        <PositionLayer
+          fix={props.fix}
+          heading={props.heading?.heading}
+          headingAccuracy={props.heading?.accuracy}
+          styleRevision={styleRevision}
+        />
+      )}
     </Map>
   )
   return (
