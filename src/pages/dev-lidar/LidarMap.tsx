@@ -9,7 +9,6 @@ import { useElementSize } from '@/hooks/useElementSize'
 import { useSizeFold } from '@/hooks/useSizeFold'
 import { keepAttributionFolded } from '@/components/ui/map-attribution'
 import { ActionMenu } from '@/components/ui/action-menu'
-import { MAP_CONTROL_SQUARE } from '@/components/ui/map-control-overflow'
 import {
   GalleryLayerGroup,
   galleryLayerSwitches,
@@ -189,7 +188,7 @@ function PaneTools({ label }: { label?: string }) {
     <ActionMenu
       label={'Map tools · ' + (label ?? 'LiDAR')}
       trigger={<Ellipsis className="size-4" />}
-      triggerClassName={`${MAP_CONTROL_SQUARE} flex items-center justify-center rounded-md border bg-background shadow-sm hover:bg-accent`}
+      triggerClassName="flex items-center justify-center rounded-md border bg-background shadow-sm hover:bg-accent"
       items={[
         { id: 'in', label: 'Zoom in', icon: <Plus className="size-4" />, keepOpen: true, onSelect: () => zoom(1) },
         { id: 'out', label: 'Zoom out', icon: <Minus className="size-4" />, keepOpen: true, onSelect: () => zoom(-1) },
@@ -374,6 +373,9 @@ function SaveMapImage({ overlays }: { overlays?: () => Promise<CanvasImageSource
 /** The look the map status bar has, for every chip stacked above it. */
 export const MAP_CHIP = 'rounded-md border border-border bg-background/85 shadow-sm backdrop-blur'
 
+/** A single map owns its layers. Linked maps share the primary map's Layers pane. */
+export type LidarPane = 'single' | 'primary' | 'secondary'
+
 export function LidarMap({
   basemap,
   pane,
@@ -391,7 +393,7 @@ export function LidarMap({
 }: {
   basemap: Basemap
   /** Comparison panes share a single Layers pane and already clear the outer toolbar and sheet. */
-  pane?: 'primary' | 'secondary'
+  pane?: LidarPane
   /** Draw the basemap's labels. */
   labels?: boolean
   /** Extra switches for the map's Layers pane. */
@@ -419,6 +421,7 @@ export function LidarMap({
   const { width, height } = useElementSize(container)
   const folded = useSizeFold(Math.min(width, height * 1.3), { foldBelow: 440, unfoldFrom: 465 }, true)
   const compact = !!pane && folded
+  const comparing = pane && pane !== 'single' && !fullscreen
   useEffect(() => {
     if (!container) return
     const release = keepAttributionFolded(container)
@@ -475,6 +478,7 @@ export function LidarMap({
       controls={
         <MapControls
           position="top-right"
+          className={pane && (comparing ? 'map-pane-controls map-pane-controls--comparison' : 'map-pane-controls')}
           showZoom={!compact}
           showCompass={!compact}
           draggableCompass

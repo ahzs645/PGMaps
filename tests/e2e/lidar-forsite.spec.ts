@@ -121,6 +121,7 @@ test('drainage tools, scale and initial framing adapt to each comparison pane', 
   await page.setViewportSize({ width: 1460, height: 960 })
   const zoomIn = maps.getByRole('button', { name: 'Zoom in' })
   await expect(zoomIn).toHaveCount(4)
+  await expect(zoomIn.first()).toHaveCSS('width', '28px')
   const tab = (await page.getByRole('button', { name: 'Hide sidebar' }).boundingBox())!
   for (const label of [
     maps.first().getByTestId('map-status-bar'),
@@ -134,6 +135,50 @@ test('drainage tools, scale and initial framing adapt to each comparison pane', 
   await page.setViewportSize({ width: 674, height: 880 })
   await expect(tools).toHaveCount(4)
   expect((await positions(page)).every((m) => m.zoom > initial + 1)).toBe(true)
+  await page.setViewportSize({ width: 1460, height: 960 })
+  await page.getByRole('link', { name: 'Focus on flow paths' }).click()
+  await expect(zoomIn).toHaveCount(1)
+  await expect(zoomIn).toHaveCSS('width', '32px')
+})
+
+test.describe('touch map controls', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('comparison buttons shrink while their full touch targets stay usable', async ({ page }) => {
+    const url = '/dev/lidar/forsite/?example=drainage&site=omineca'
+    await page.goto(url)
+    const maps = page.locator('.maplibregl-map')
+    const tools = maps.getByRole('button', { name: /Map tools/ })
+    await expect(tools).toHaveCount(4, { timeout: 75_000 })
+    await expect(tools.first()).toHaveCSS('width', '32px')
+    const button = (await tools.first().boundingBox())!
+    // Inside the 44px target, outside the painted button.
+    await page.touchscreen.tap(button.x - 5, button.y + button.height / 2)
+    await expect(page.getByText('Zoom in', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.setViewportSize({ width: 1460, height: 960 })
+    await expect(maps.first().getByRole('button', { name: 'Zoom in' })).toHaveCSS('width', '32px')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(url + '&variant=test')
+    await expect(page.getByText('Download results', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
+    await expect(tools).toHaveCount(1, { timeout: 60_000 })
+    await expect(tools).toHaveCSS('width', '36px')
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const zoomIn = maps.getByRole('button', { name: 'Zoom in' })
+    const zoomOut = maps.getByRole('button', { name: 'Zoom out' })
+    await expect(zoomIn).toHaveCSS('width', '36px')
+    const plus = (await zoomIn.boundingBox())!
+    const minus = (await zoomOut.boundingBox())!
+    const x = plus.x + plus.width / 2
+    const y = (plus.y + plus.height + minus.y) / 2
+    expect(minus.y - plus.y).toBeGreaterThanOrEqual(44)
+    const initial = (await positions(page))[0].zoom
+    await page.touchscreen.tap(x, y - 2)
+    await expect.poll(async () => (await positions(page))[0].zoom).toBeGreaterThan(initial + 0.95)
+    await page.touchscreen.tap(x, y + 2)
+    await expect.poll(async () => (await positions(page))[0].zoom).toBeCloseTo(initial, 1)
+  })
 })
 
 test('all Omineca drainage maps move before the drag is released', async ({ page }) => {

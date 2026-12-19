@@ -6,7 +6,7 @@ import { LABEL_ANCHOR, type Basemap } from '../basemaps'
 import { treePointLayer } from '../treePointLayer'
 import type { TreeCrop } from '../treeIsolation'
 import { EMPTY_FEATURES } from './data'
-import { LidarMap } from '../LidarMap'
+import { LidarMap, type LidarPane } from '../LidarMap'
 import { Notification } from '@/components/ui/notification'
 import { createCameraLink } from '@/components/map/cameraLink'
 
@@ -41,7 +41,7 @@ export function sameCamera(a: ComparisonCamera | null | undefined, b: Comparison
 }
 interface Props {
   children?: React.ReactNode
-  pane?: 'primary' | 'secondary'
+  pane?: LidarPane
   label: string
   centre: [number, number]
   focusKey: string

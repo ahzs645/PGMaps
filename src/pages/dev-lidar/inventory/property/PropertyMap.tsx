@@ -9,6 +9,7 @@ import { drainageNetwork, flowClasses, pathSample } from './drainage'
 import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { fmt } from './Results'
 import type { Basemap } from '../../basemaps'
+import type { LidarPane } from '../../LidarMap'
 import { ComparisonMap, createComparisonLink } from '../../comparisons/ComparisonMap'
 import { bounds, lonLat, type Surface, type Shape, type XY } from './grid'
 import type { Inventory } from './inventory'
@@ -60,7 +61,7 @@ interface Props {
   openSurface: (mode: string) => void
 }
 function Pane({
-  primary,
+  pane,
   smallerPaths,
   basemap,
   data,
@@ -85,7 +86,7 @@ function Pane({
   popup,
   probe,
 }: Props & {
-  primary: boolean
+  pane: LidarPane
   frame: ReturnType<typeof bounds>
   liveCamera: ReturnType<typeof createComparisonLink>
   popup?: ReviewPoint
@@ -171,7 +172,7 @@ function Pane({
   return (
     <div className="relative min-h-0 min-w-0">
       <ComparisonMap
-        pane={primary ? 'primary' : 'secondary'}
+        pane={pane}
         label={data ? theme.title : 'Property boundary'}
         centre={centre}
         bounds={frame}
@@ -311,7 +312,7 @@ export function PropertyMap(props: Props) {
         {keys.map((mode, paneIndex) => (
           <Pane
             key={paneIndex}
-            primary={paneIndex === 0}
+            pane={keys.length === 1 ? 'single' : paneIndex === 0 ? 'primary' : 'secondary'}
             {...props}
             mode={mode}
             popup={
