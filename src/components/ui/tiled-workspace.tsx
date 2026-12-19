@@ -241,9 +241,8 @@ export function TilePaneClose({
 }) {
   return (
     <Button
-      size="icon"
+      size="icon-field"
       variant="ghost"
-      className="size-8"
       aria-label={`Close ${label} panel`}
       disabled={disabled}
       title={title}

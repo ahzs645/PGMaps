@@ -177,7 +177,8 @@ export function WorkspacePointMap({
   const table = useMapTable({
     sources,
     inlineButton: true,
-    buttonClassName: 'h-11 min-w-11 md:h-8 md:min-w-8 md:text-xs',
+    buttonSize: 'field',
+    buttonClassName: 'max-md:min-h-11 max-md:min-w-11',
     url: false,
     selectedRowId: selected,
     flyOnSelect: selected === undefined,

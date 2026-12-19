@@ -8,7 +8,7 @@ import { Map as PgMap, MapClusterLayer, MapMarker, MapScaleBar, MarkerContent, t
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
 import { MapTableToolbar } from '@/components/ui/map-toolbar'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import type {
   ExplorerItem,
   ExplorerLineCollection,
@@ -283,8 +283,11 @@ export function ExplorerMap({
       {/* Spatial filter controls */}
       {!field && (
         <MapTableToolbar button={table.button}>
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant={drawMode ? 'default' : 'outline'}
+            touchSize="default"
             aria-pressed={drawMode}
             data-map-chrome=""
             onClick={() => {
@@ -296,17 +299,14 @@ export function ExplorerMap({
                 setDrawMode(true)
               }
             }}
-            className={cn(
-              'rounded-lg border px-2.5 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors touch:min-h-10 sm:px-3',
-              drawMode
-                ? 'border-cyan-500 bg-cyan-500 text-white'
-                : 'border-border bg-background/95 text-foreground hover:bg-accent',
-            )}
           >
             {drawMode ? 'Drawing...' : 'Draw Area'}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            size="sm"
+            variant={reportMode ? 'default' : 'outline'}
+            touchSize="default"
             aria-pressed={reportMode}
             data-map-chrome=""
             onClick={() => {
@@ -315,23 +315,20 @@ export function ExplorerMap({
               setDrawStart(null)
               setDrawCurrent(null)
             }}
-            className={cn(
-              'rounded-lg border px-2.5 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors touch:min-h-10 sm:px-3',
-              reportMode
-                ? 'border-emerald-500 bg-emerald-500 text-white'
-                : 'border-border bg-background/95 text-foreground hover:bg-accent',
-            )}
           >
             {reportMode ? 'Tap map...' : 'Report Point'}
-          </button>
+          </Button>
           {spatialFilter && (
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
+              data-map-chrome=""
+              touchSize="default"
               onClick={() => onSpatialFilterChange(null)}
-              className="rounded-lg border border-border bg-background/95 px-2.5 py-2 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur hover:text-foreground touch:min-h-10 sm:px-3"
             >
               Clear Filter
-            </button>
+            </Button>
           )}
         </MapTableToolbar>
       )}

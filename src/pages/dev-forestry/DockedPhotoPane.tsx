@@ -113,7 +113,14 @@ export function DockedPhotoPane({
         customLayers={sceneLayers}
         imageClassName="max-h-[45vh]"
         toolbar={
-          <Button type="button" variant="ghost" size="xs" className="ml-auto touch:h-10" onClick={onOpenWindow}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            touchSize="default"
+            className="ml-auto"
+            onClick={onOpenWindow}
+          >
             Open the window
           </Button>
         }

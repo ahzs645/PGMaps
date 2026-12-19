@@ -66,6 +66,45 @@ test('RP2007 opens its own details on the map and can be dismissed there', async
   await expect(card).toHaveCount(0)
 })
 
+test('inventory actions share one button size and wrap within the map pane', async ({ page }) => {
+  // Show the optional Save as action even in Chromium builds without a system picker.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'showSaveFilePicker', {
+      value: async () => {
+        throw new DOMException('Cancelled', 'AbortError')
+      },
+    })
+  })
+  await page.goto('/dev/lidar/forsite/?example=profile&site=omineca')
+  const actions = page.getByRole('group', { name: 'Inventory actions' })
+  const table = actions.getByRole('button', { name: 'Open table' })
+  const save = actions.getByRole('button', { name: 'Save as…' })
+  await expect(save).toBeVisible({ timeout: 60_000 })
+  await expect(table).toHaveText('Table')
+  for (const width of [1430, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    const sizes = await actions.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { height, fontSize, borderRadius } = getComputedStyle(button)
+        return [height, fontSize, borderRadius]
+      }),
+    )
+    expect(sizes).toHaveLength(7)
+    expect(sizes).toEqual(sizes.map(() => sizes[0]))
+    expect(await actions.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true)
+  }
+  await expect(table.locator('span')).toBeHidden()
+  const box = (await table.boundingBox())!
+  expect(box.width).toBe(box.height)
+  await save.click()
+  await expect(save).toBeEnabled()
+  await actions.getByRole('button', { name: 'Draw profile' }).click()
+  await expect(actions.getByRole('button', { name: 'Finish line' })).toBeDisabled()
+  await actions.getByRole('button', { name: 'Cancel' }).click()
+  await table.press('Enter')
+  await expect(page.getByRole('button', { name: 'Close feature card' })).toBeVisible()
+})
+
 test('the profile trial changes the same corridor, survives reload and resets on the same site', async ({ page }) => {
   await page.goto('/dev/lidar/forsite/?example=profile&site=omineca')
   const controls = page.getByRole('group', { name: 'Scenario controls' }).first()

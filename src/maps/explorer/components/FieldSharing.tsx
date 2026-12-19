@@ -232,6 +232,7 @@ export function FieldSharing() {
                 Save JSON
               </Button>
               <FileButton
+                size="xs"
                 label="Open form JSON"
                 accept=".json"
                 onFiles={(files) =>

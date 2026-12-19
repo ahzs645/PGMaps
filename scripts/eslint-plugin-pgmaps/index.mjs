@@ -64,6 +64,38 @@ function rule(message, create) {
 }
 
 const rules = {
+  'named-button-size': rule(
+    'Use size for labelled or square actions and touchSize for larger touch targets. See Control heights in docs/shared-ui.md.',
+    (context) => {
+      const actions = new Set(['Button', 'FileButton', 'SaveAsButton', 'CopyImageButton'])
+      const check = (node, text) => {
+        // Ignore descendant selectors such as [&_svg]:size-4 and flexible heights such as h-auto.
+        if (
+          !/(?:^|\s)(?:(?:touch|(?:max-)?(?:sm|md|lg|xl|2xl)):)*!?(?:h|size)-(?:\d+(?:\.\d+)?|\[\d[^\]]*\])(?=\s|$)/.test(
+            text,
+          )
+        )
+          return
+        for (let at = node.parent; at; at = at.parent) {
+          if (at.type === 'JSXElement' || at.type === 'JSXOpeningElement') return
+          if (at.type !== 'JSXAttribute') continue
+          if (propertyName(at.name) === 'className' && actions.has(propertyName(at.parent.name))) {
+            context.report({ node, messageId: 'use' })
+          }
+          return
+        }
+      }
+      return {
+        Literal(node) {
+          if (typeof node.value === 'string') check(node, node.value)
+        },
+        TemplateElement(node) {
+          check(node, node.value.raw)
+        },
+      }
+    },
+  ),
+
   'no-empty-inert': rule(
     "React 19 reads `inert` as a boolean and drops `inert: ''` with only a console warning, leaving a hidden panel focusable. Use `inertProps(on)` (src/lib/inertProps.ts) or set `node.inert`. See docs/shared-ui.md, Hidden panels are inert.",
     (context) => ({
@@ -260,6 +292,7 @@ const rules = {
 
 /** Where each rule applies, and where it never will. */
 export const SCOPES = {
+  'named-button-size': { files: ['src/**/*.tsx'], ignores: [] },
   'no-empty-inert': { files: [SRC], ignores: ['src/lib/inertProps.ts'] },
   'no-color-input': { files: ['src/**/*.tsx'], ignores: [] },
   'no-native-select': {

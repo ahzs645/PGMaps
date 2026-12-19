@@ -1020,7 +1020,8 @@ export function Sidebar({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="shrink-0 text-muted-foreground touch:h-10 touch:w-10"
+            touchSize="default"
+            className="shrink-0 text-muted-foreground"
             onClick={() => onZoomToTarget(target.id)}
             aria-label={`Zoom to ${target.name}`}
             title="Zoom to polygon"
@@ -1031,7 +1032,8 @@ export function Sidebar({
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="shrink-0 text-muted-foreground hover:text-destructive touch:h-10 touch:w-10"
+            touchSize="default"
+            className="shrink-0 text-muted-foreground hover:text-destructive"
             onClick={() => onRemoveTarget(target.id)}
             aria-label={`Remove ${target.name}`}
             title="Remove polygon"
@@ -1421,7 +1423,8 @@ export function Sidebar({
                         type="button"
                         variant="ghost"
                         size="icon-xs"
-                        className="shrink-0 text-muted-foreground touch:h-10 touch:w-10"
+                        touchSize="default"
+                        className="shrink-0 text-muted-foreground"
                         onClick={onSnapToRoad}
                         aria-label="Snap to the nearest road"
                         title="Snap to the nearest road"
@@ -1432,7 +1435,8 @@ export function Sidebar({
                         type="button"
                         variant="ghost"
                         size="icon-xs"
-                        className="shrink-0 text-muted-foreground touch:h-10 touch:w-10"
+                        touchSize="default"
+                        className="shrink-0 text-muted-foreground"
                         onClick={() => onViewpointChange({ ...viewpoint, coordinates: [] })}
                         aria-label={viewpoint.mode === 'spot' ? 'Clear the viewpoint' : 'Clear the road'}
                         title="Clear the viewpoint"
@@ -2328,8 +2332,9 @@ export function DrawnTimberPanel({
               <Button
                 type="button"
                 variant={drawMode === 'tree-free' ? 'default' : 'outline'}
-                size="sm"
-                className="h-8 w-full text-xs touch:h-10"
+                size="field"
+                touchSize="default"
+                className="w-full"
                 aria-pressed={drawMode === 'tree-free'}
                 onClick={() => onDrawModeChange(drawMode === 'tree-free' ? 'none' : 'tree-free')}
                 title="Trace an area on the plan map where the road view leaves the timber out"
@@ -2355,8 +2360,9 @@ export function DrawnTimberPanel({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive touch:h-10 touch:w-10"
+                          size="icon-2xs"
+                          touchSize="default"
+                          className="shrink-0 text-muted-foreground hover:text-destructive"
                           onClick={() => onRemoveTreeFreeArea(area.id)}
                           aria-label={`Remove ${area.name}`}
                           title="Put the timber back"

@@ -25,6 +25,7 @@ import type { WordTableOptions } from '@/lib/tableWord/layout'
 import { useWordTable } from '@/components/ui/table-word'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { Button, iconButtonSize, type ButtonProps } from '@/components/ui/button'
 import { useDismissLayer } from '@/components/ui/dismiss-layer'
 import { LayerSwatch, type LayerSwatchShape } from '@/components/ui/layer-list-item'
 import { SearchInput } from '@/components/ui/map-panels'
@@ -216,35 +217,41 @@ interface TableSort {
   direction: MapFeatureTableSortDirection
 }
 
+export type MapTableButtonSize = 'sm' | 'field' | 'xs'
+
 /** The map's "Table" button: labelled from tablet width up, an icon on phones. */
 export function MapTableButton({
   label = 'Open table',
   text = 'Table',
+  size = 'sm',
+  touchSize,
   className,
   onClick,
 }: {
   /** Accessible name. */
   label?: string
-  /** What the button shows from tablet width up. */
-  text?: string
+  /** What the button shows from tablet width up, or null for an icon at every width. */
+  text?: string | null
+  size?: MapTableButtonSize
+  touchSize?: ButtonProps['touchSize']
   className?: string
   onClick: () => void
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size={text ? size : iconButtonSize[size]}
+      touchSize={touchSize}
       aria-label={label}
       title={label}
       data-map-chrome=""
-      className={cn(
-        'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted md:px-2.5',
-        className,
-      )}
+      className={cn('shrink-0 text-foreground', text && 'max-md:aspect-square max-md:px-0', className)}
       onClick={onClick}
     >
-      <Table2 className="size-4" aria-hidden="true" />
-      <span className="hidden md:inline">{text}</span>
-    </button>
+      <Table2 aria-hidden="true" />
+      {text && <span className="hidden md:inline">{text}</span>}
+    </Button>
   )
 }
 

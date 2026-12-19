@@ -276,7 +276,8 @@ function SectionViewOptions({ inHeader, ...props }: SectionViewProps & { inHeade
       }
       align="end"
       width={208}
-      {...(inHeader ? ({ variant: 'ghost', buttonClassName: 'size-8' } as const) : { buttonClassName: 'size-6' })}
+      variant={inHeader ? 'ghost' : 'outline'}
+      buttonSize={inHeader ? 'field' : '2xs'}
     >
       {(close) => <SectionViewControls {...props} onDone={close} />}
     </ToolbarPopover>

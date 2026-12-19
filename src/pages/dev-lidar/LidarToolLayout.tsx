@@ -126,7 +126,7 @@ export function LidarToolLayout({
       scrollClassName="overscroll-contain"
       back={
         frame ? (
-          <Button variant="ghost" size="icon" className="size-8 shrink-0" asChild>
+          <Button variant="ghost" size="icon-field" asChild>
             <Link to={LIDAR_BASE} aria-label="All LiDAR tools" title="All LiDAR tools">
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>

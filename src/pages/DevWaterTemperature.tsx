@@ -319,8 +319,7 @@ function WaterStations({
             </a>
             <Button
               variant="outline"
-              size="sm"
-              className="size-8 px-0"
+              size="icon-field"
               aria-label={collapsed ? 'Show stations' : 'Hide stations'}
               title={collapsed ? 'Show stations' : 'Hide stations'}
               aria-expanded={!collapsed}
@@ -335,15 +334,15 @@ function WaterStations({
               onClick={toggleDashboardFullscreen}
               compact
             />
-            <Button asChild variant="outline" size="sm" className="size-8 px-0">
+            <Button asChild variant="outline" size="icon-field">
               <Link to="/dev" aria-label="Dev library" title="Dev library">
                 <Library className="size-4" />
               </Link>
             </Button>
             <Button
               variant="outline"
-              size="sm"
-              className="h-8 gap-1 px-2"
+              size="field"
+              className="gap-1 px-2"
               aria-label="Download daily CSV"
               title="Download daily CSV"
               onClick={exportCsv}

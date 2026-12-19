@@ -8052,7 +8052,7 @@ function DevForestryVisuals({
     // The Table button sits on the workspace header's strip or in the ribbon's View tab (`table` widget).
     inlineButton: true,
     // Quiet on the header's strip, like its other tools; the ribbon draws it as a field.
-    buttonClassName: 'h-7 border-transparent bg-transparent px-2 text-xs shadow-none',
+    buttonClassName: 'border-transparent bg-transparent shadow-none',
     targets: planTableShown ? scene.targets : NO_TARGETS,
     candidates: planTableShown && showInventory ? viewpointCandidates : NO_CANDIDATES,
     checks: reverseViewpointRows,
@@ -9568,7 +9568,6 @@ function DevForestryVisuals({
         viewpoint={scene.viewpoint}
         // A captioned button in a ribbon group; an icon on the header's strip, like its neighbours.
         caption={toolbar ? 'Simulation settings' : undefined}
-        buttonClassName={toolbar ? 'h-6 text-xs font-medium' : 'size-7 text-foreground/80 hover:text-foreground'}
       />
     ),
     interfaceSwitch: toolbar ? interfaceSwitch('lg') : interfaceSwitch('lg', phone ? 'header' : 'toolbar'),
@@ -10345,7 +10344,7 @@ function DevForestryVisuals({
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="touch:h-10"
+                                  touchSize="default"
                                   onClick={() => handleDrawModeChange('none')}
                                 >
                                   Cancel drawing
@@ -10365,8 +10364,9 @@ function DevForestryVisuals({
                               <span className="text-xs">{mapPick.hint ?? 'Click the map to pick the point'}</span>
                               <Button
                                 variant="outline"
-                                size="sm"
-                                className="h-7 px-2 text-2xs touch:h-10"
+                                size="xs"
+                                touchSize="default"
+                                className="text-2xs"
                                 onClick={() => setMapPick(null)}
                               >
                                 Cancel
@@ -10500,7 +10500,7 @@ function DevForestryVisuals({
                                           <Button
                                             variant="outline"
                                             size="xs"
-                                            className="touch:h-10"
+                                            touchSize="default"
                                             disabled={!canSaveView}
                                             aria-label="Save viewpoint"
                                             title="Save this spot, look and harvest phase; it is captioned for the planning note"
@@ -10512,7 +10512,7 @@ function DevForestryVisuals({
                                           <Button
                                             variant="outline"
                                             size="xs"
-                                            className="touch:h-10"
+                                            touchSize="default"
                                             disabled={!canSaveView}
                                             aria-label="Download image"
                                             title="Download this view as a captioned PNG"
@@ -10662,7 +10662,8 @@ function DevForestryVisuals({
                                             <Button
                                               variant="outline"
                                               size="xs"
-                                              className="text-2xs touch:h-9"
+                                              touchSize="sm"
+                                              className="text-2xs"
                                               onClick={() =>
                                                 updateDrive({
                                                   positionMeters: 600,
@@ -10677,7 +10678,8 @@ function DevForestryVisuals({
                                             <Button
                                               variant="outline"
                                               size="xs"
-                                              className="text-2xs touch:h-9"
+                                              touchSize="sm"
+                                              className="text-2xs"
                                               onClick={() =>
                                                 updateDrive({
                                                   positionMeters: 200,

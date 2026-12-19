@@ -71,12 +71,12 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
       <div className="flex items-start justify-between gap-2">
         <p className="break-all text-xs font-medium">{entry.dataset.label}</p>
         <Button
-          size="icon"
+          size="icon-xs"
           variant="ghost"
           disabled={disabled}
           aria-label={`Remove ${entry.dataset.label}`}
           onClick={() => inputs.remove(entry.dataset.id)}
-          className="h-7 w-7 shrink-0"
+          className="shrink-0"
         >
           <Trash2 className="h-4 w-4" />
         </Button>

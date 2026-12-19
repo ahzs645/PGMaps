@@ -1074,8 +1074,7 @@ export function EngineeringControls({
                   </button>
                   <Button
                     variant="ghost"
-                    size="icon"
-                    className="size-6"
+                    size="icon-2xs"
                     aria-label={`Remove template assignment ${index + 1}`}
                     onClick={() => remove('assignments', a.id)}
                   >
@@ -1368,8 +1367,7 @@ export function EngineeringControls({
                   </button>
                   <Button
                     variant="ghost"
-                    size="icon"
-                    className="size-6"
+                    size="icon-2xs"
                     aria-label={`Remove horizon ${index + 1}`}
                     onClick={() => remove('strata', s.id)}
                   >

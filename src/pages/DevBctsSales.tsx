@@ -186,7 +186,7 @@ function SalesDashboard() {
     selectedRowId: selection && 'BLOCK_ID' in selection.properties ? rowId(selection as Block) : null,
     onSelectRow: chooseBlock,
     flyOnSelect: false,
-    buttonClassName: 'h-8 min-w-8 text-xs',
+    buttonSize: 'field',
   })
   const salesMap = (
     <SalesMap
@@ -349,9 +349,8 @@ function SalesDashboard() {
             CSV
           </Button>
           <Button
-            size="sm"
+            size="icon-field"
             variant="outline"
-            className="size-8 p-0"
             aria-label={collapsed ? 'Show blocks' : 'Hide blocks'}
             aria-expanded={!collapsed}
             onClick={() => setCollapsed(!collapsed)}

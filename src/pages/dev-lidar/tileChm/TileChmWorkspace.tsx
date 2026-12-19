@@ -315,9 +315,9 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
                   </div>
                   {state?.status === 'done' && !run.folder?.writable && (
                     <Button
-                      size="icon"
+                      size="icon-xs"
                       variant="ghost"
-                      className="size-7 shrink-0"
+                      className="shrink-0"
                       aria-label={`Download ${names.tif}`}
                       title={`Download ${names.tif}`}
                       onClick={() => void download(names.tif)}

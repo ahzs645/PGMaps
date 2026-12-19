@@ -205,7 +205,7 @@ export function PhotoStrip({
                   type="button"
                   variant="outline"
                   size="xs"
-                  className="touch:h-10"
+                  touchSize="default"
                   disabled={ownStatus.loading}
                   onClick={() => void photo.openOwnRecords(closedRecords, roadView)}
                 >
@@ -242,7 +242,7 @@ export function PhotoStrip({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="touch:h-10"
+                    touchSize="default"
                     aria-label={`Open ${record.name}`}
                     disabled={ownStatus.loading}
                     onClick={() => void photo.openOwnRecord(record, roadView)}
@@ -277,18 +277,18 @@ function QueueControls({ photo, className }: { photo: FieldPhotoState; className
       </span>
       {(queue.running || queue.entries.some((entry) => entry.status === 'queued')) &&
         (queue.paused ? (
-          <Button type="button" variant="outline" size="xs" className="touch:h-10" onClick={photo.resumeQueue}>
+          <Button type="button" variant="outline" size="xs" touchSize="default" onClick={photo.resumeQueue}>
             <Play className="h-3.5 w-3.5" />
             Carry on
           </Button>
         ) : (
-          <Button type="button" variant="outline" size="xs" className="touch:h-10" onClick={photo.pauseQueue}>
+          <Button type="button" variant="outline" size="xs" touchSize="default" onClick={photo.pauseQueue}>
             <Pause className="h-3.5 w-3.5" />
             Pause
           </Button>
         ))}
       {queue.running && (
-        <Button type="button" variant="ghost" size="xs" className="touch:h-10" onClick={photo.cancelQueue}>
+        <Button type="button" variant="ghost" size="xs" touchSize="default" onClick={photo.cancelQueue}>
           <Square className="h-3.5 w-3.5" />
           Cancel
         </Button>
@@ -408,7 +408,7 @@ function ActiveFrame({
           {own.frameIndex !== null && <span className="text-muted-foreground"> · frame {own.frameIndex + 1}</span>}
           <span className="text-muted-foreground"> · {photoStripState(entry).short}</span>
         </p>
-        <Button type="button" variant="ghost" size="xs" className="touch:h-10" disabled={running} onClick={onRerun}>
+        <Button type="button" variant="ghost" size="xs" touchSize="default" disabled={running} onClick={onRerun}>
           <RotateCcw className="h-3.5 w-3.5" />
           Search again
         </Button>

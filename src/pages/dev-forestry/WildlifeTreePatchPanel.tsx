@@ -65,8 +65,9 @@ export function WildlifeTreePatchPanel({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive touch:h-10 touch:w-10"
+                  size="icon-2xs"
+                  touchSize="default"
+                  className="shrink-0 text-muted-foreground hover:text-destructive"
                   onClick={() => onRemove(patch.id)}
                   aria-label={`Remove ${patch.name}`}
                   title="Remove the patch"

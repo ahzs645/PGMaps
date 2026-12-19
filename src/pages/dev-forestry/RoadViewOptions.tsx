@@ -973,7 +973,7 @@ export function RoadViewOptionsButton(props: Parameters<typeof RoadViewOptions>[
       icon={<SlidersHorizontal className="size-3.5" aria-hidden="true" />}
       count={roadViewOptionsCount(props.drive)}
       width={344}
-      buttonClassName="touch:size-10"
+      touchSize="default"
     >
       {/* The popover adds no padding of its own; the panel pads its tabs and their content itself. */}
       <RoadViewOptions {...props} />
@@ -991,7 +991,7 @@ export function DrawnTimberButton(props: Parameters<typeof DrawnTimberPanel>[0])
       label="Drawn timber"
       icon={<Trees className="size-3.5" aria-hidden="true" />}
       width={320}
-      buttonClassName="touch:size-10"
+      touchSize="default"
     >
       <div className="p-3">
         <DrawnTimberPanel {...props} />

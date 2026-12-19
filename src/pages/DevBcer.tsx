@@ -53,7 +53,7 @@ export default function DevBcer() {
           label="BCER well explorer"
           idPrefix="bcer-explorer"
           variant="underline"
-          className="min-w-0 shrink-0"
+          className="min-w-0 max-w-full flex-wrap"
         />
         <p className="pb-2 text-xs text-muted-foreground">
           BC Energy Regulator well data{meta.data?.dataCurrentTo ? `, current to ${meta.data.dataCurrentTo}` : ''} ·{' '}

@@ -112,6 +112,7 @@ function ExplorerPage() {
     // ExplorerMap fits the selected item, which also covers a click on the map.
     flyOnSelect: false,
     inlineButton: true,
+    buttonTouchSize: 'default',
   })
 
   const showLegend = showHeatmap || (activeDatasetIds.length > 0 && geometryFilters.length > 0)

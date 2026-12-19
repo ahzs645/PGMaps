@@ -1,8 +1,38 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
-import { layoutIcons, useWorkspaceKit } from './workspaceKit'
+import { CommandButton } from './CommandButton'
+import { layoutIcons, useWorkspaceKit, type CommandState } from './workspaceKit'
 import type { AnyLayout } from './workspaceLayoutSchema'
 import './interfaces.css'
+
+/** The quiet switcher in a workspace toolbar. On phones the command moves into More. */
+export function InterfaceSwitch({
+  current,
+  state,
+  onRun,
+}: {
+  current: AnyLayout
+  state?: CommandState
+  onRun: (id: 'chooseInterface') => void
+}) {
+  const Icon = layoutIcons[current.icon as keyof typeof layoutIcons] ?? layoutIcons.panels
+  const caption = current.shortName ?? current.name
+  return (
+    <CommandButton
+      id="chooseInterface"
+      surface="toolbar"
+      state={state}
+      presentation={{
+        ariaLabel: `${caption}, switch workspace interface`,
+        title: `Switch workspace · ${current.name}`,
+        captionFrom: 'lg',
+        caption,
+        icon: <Icon className="size-4" aria-hidden="true" />,
+      }}
+      onRun={onRun}
+    />
+  )
+}
 
 /** The dialog behind "Switch workspace": one card per layout, the open one marked current. */
 export function InterfaceChooser<L extends AnyLayout>({

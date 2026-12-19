@@ -85,9 +85,8 @@ export function DashboardMapTools({
             Layers
           </Button>
           <Button
-            size="sm"
+            size="icon-field"
             variant="ghost"
-            className="size-8 p-0"
             aria-label="Map bookmarks"
             title="Map bookmarks"
             aria-pressed={panel === 'bookmarks'}
@@ -95,7 +94,7 @@ export function DashboardMapTools({
           >
             <Bookmark className="size-4" />
           </Button>
-          <Button size="sm" variant="ghost" className="size-8 p-0" aria-label={fitLabel} title={fitLabel} onClick={fit}>
+          <Button size="icon-field" variant="ghost" aria-label={fitLabel} title={fitLabel} onClick={fit}>
             <LocateFixed className="size-4" />
           </Button>
           {extra}

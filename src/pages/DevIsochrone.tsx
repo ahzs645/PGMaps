@@ -146,7 +146,7 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
     url: false,
     inlineButton: true,
     buttonLabel: 'Open walking results table',
-    buttonClassName: 'md:px-0 [&>span]:hidden',
+    buttonText: null,
     flyOnSelect: false,
     selectedRowId: selected?.id ?? null,
     onSelectRow: (place: WalkPlace) => {

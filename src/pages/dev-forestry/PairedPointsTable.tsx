@@ -48,7 +48,7 @@ export function PairedPointsTable({
           type="button"
           size="sm"
           variant={placing ? 'default' : 'outline'}
-          className="touch:h-10"
+          touchSize="default"
           disabled={!canPick}
           aria-pressed={placing}
           onClick={() => onPlacing(!placing)}
@@ -59,14 +59,14 @@ export function PairedPointsTable({
         <Button
           type="button"
           size="sm"
-          className="touch:h-10"
+          touchSize="default"
           disabled={on < photo.pairsNeeded || !!photo.toolsBusy}
           onClick={() => void photo.solveFromPoints()}
         >
           Solve from {on} point{on === 1 ? '' : 's'}
         </Button>
         {rows.length > 0 && (
-          <Button type="button" variant="ghost" size="sm" className="touch:h-10" onClick={photo.clearPairs}>
+          <Button type="button" variant="ghost" size="sm" touchSize="default" onClick={photo.clearPairs}>
             <Trash2 className="h-4 w-4" />
             Clear
           </Button>

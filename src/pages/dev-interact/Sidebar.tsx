@@ -109,8 +109,11 @@ export function DevInteractSidebar({
         <div className="mt-3 space-y-2">
           {actionRows.map(({ label, icon: Icon }) => (
             <div key={label} className="relative" ref={label === 'Measure areas' ? measurementMenuRef : undefined}>
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                touchSize="default"
                 onClick={
                   label === 'Search locations'
                     ? onOpenSearch
@@ -120,11 +123,11 @@ export function DevInteractSidebar({
                 }
                 aria-haspopup={label === 'Measure areas' ? 'menu' : undefined}
                 aria-expanded={label === 'Measure areas' ? measurementMenuOpen : undefined}
-                className="flex w-full items-center gap-3 rounded-md border border-border bg-background px-3 py-2 text-left text-sm font-medium shadow-sm transition-colors hover:bg-muted"
+                className="w-full justify-start"
               >
                 <Icon className="size-4" />
                 <span>{label}</span>
-              </button>
+              </Button>
               {label === 'Measure areas' && measurementMenuOpen && (
                 <MeasurementShapeMenu onPolygon={choosePolygonMeasurement} onCircle={chooseCircleMeasurement} />
               )}
@@ -137,16 +140,18 @@ export function DevInteractSidebar({
         title="Legend"
         actions={
           <div className="relative" ref={legendMenuRef}>
-            <button
+            <Button
               type="button"
-              className="rounded-md p-1.5 hover:bg-muted touch:p-2.5"
+              variant="ghost"
+              size="icon-xs"
+              touchSize="default"
               aria-label="More legend options"
               aria-haspopup="menu"
               aria-expanded={legendMenuOpen}
               onClick={() => setLegendMenuOpen((open) => !open)}
             >
               <MoreHorizontal className="size-4" />
-            </button>
+            </Button>
             {legendMenuOpen && <LegendOptionsMenu />}
           </div>
         }
@@ -183,14 +188,16 @@ export function DevInteractSidebar({
       <SidebarSection
         title="Measurement"
         actions={
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-xs"
+            touchSize="default"
             onClick={onClearMeasurement}
-            className="rounded-md p-1.5 hover:bg-muted touch:p-2.5"
             aria-label="Delete measurement"
           >
             <Trash2 className="size-4" />
-          </button>
+          </Button>
         }
       >
         <div className="rounded-md border border-border bg-muted/30 p-3">
@@ -216,15 +223,17 @@ export function DevInteractSidebar({
           <div className="mt-3 flex gap-2">
             <Button
               size="sm"
+              touchSize="default"
               variant={measurementMode === 'drawing' ? 'secondary' : 'default'}
               onClick={onStartMeasurement}
               className="flex-1"
             >
-              <Ruler className="mr-2 size-4" />
+              <Ruler />
               Measure
             </Button>
             <Button
               size="sm"
+              touchSize="default"
               variant="outline"
               disabled={measurementPointCount < 3 || measurementMode !== 'drawing'}
               onClick={onFinishMeasurement}

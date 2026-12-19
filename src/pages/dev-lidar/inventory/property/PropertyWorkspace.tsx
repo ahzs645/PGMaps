@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
+import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Undo2, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { calculator } from './biomass'
 import { Atom } from 'effect/reactivity'
@@ -19,6 +20,7 @@ import { parcelFile, vegetationFile } from './province'
 import { inventoryRunAtom, boundaryAtom } from '../../state/web/property'
 import { LidarToolLayout } from '../../LidarToolLayout'
 import type { Basemap } from '../../basemaps'
+import { InventoryToolbar } from '../InventoryToolbar'
 import { drawnPolygon } from '../geometry'
 import { frame, projected, examples, exampleShape, area, type Shape, type XY } from './grid'
 import { defaults, type Inventory } from './inventory'
@@ -569,6 +571,7 @@ export default function PropertyWorkspace({
                   <div className="flex flex-wrap gap-2">
                     {loading ? (
                       <Button
+                        size="sm"
                         onClick={() => {
                           if (readState.waiting) read(Atom.Reset)
                           run(Atom.Reset)
@@ -578,6 +581,7 @@ export default function PropertyWorkspace({
                       </Button>
                     ) : (
                       <Button
+                        size="sm"
                         disabled={drawing || locator || !!boundary.error}
                         onClick={() => {
                           setMessage('')
@@ -648,61 +652,79 @@ export default function PropertyWorkspace({
       }
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-1 border-b p-2 max-md:pt-14">
+        <InventoryToolbar>
           {drawing ? (
             <>
-              <Button size="sm" disabled={!sketch.canFinish} onClick={finish}>
+              <Button type="button" size="sm" disabled={!sketch.canFinish} onClick={finish}>
+                <Check aria-hidden="true" />
                 Finish {sketch.state.shape === 'line' ? 'line' : 'property'}
               </Button>
-              <Button size="sm" variant="outline" disabled={!sketch.canUndo} onClick={sketch.undo}>
+              <Button type="button" size="sm" variant="outline" disabled={!sketch.canUndo} onClick={sketch.undo}>
+                <Undo2 aria-hidden="true" />
                 Undo
               </Button>
-              <Button size="sm" variant="outline" onClick={sketch.clear}>
+              <Button type="button" size="sm" variant="outline" onClick={sketch.clear}>
+                <X aria-hidden="true" />
                 Cancel
               </Button>
             </>
           ) : (
             <>
-              <Button size="sm" variant="outline" onClick={close}>
+              {table.button}
+              <Button type="button" size="sm" variant="outline" onClick={close}>
+                <ArrowLeft aria-hidden="true" />
                 {lesson ? 'All examples' : 'Back to trees'}
               </Button>
               {!lesson && (
-                <Link to="/dev/lidar/forsite/" className="px-2 text-xs underline">
-                  Forsite examples
-                </Link>
+                <Button size="sm" variant="ghost" asChild>
+                  <Link to="/dev/lidar/forsite/">
+                    <Layers aria-hidden="true" />
+                    Forsite examples
+                  </Link>
+                </Button>
               )}
-              <Button size="sm" variant="outline" disabled={group === 'exploded'} onClick={() => setFit((v) => v + 1)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={group === 'exploded'}
+                onClick={() => setFit((v) => v + 1)}
+              >
+                <Maximize aria-hidden="true" />
                 Fit property
               </Button>
               {data && (
                 <>
-                  {table.button}
                   {t && (
-                    <Button size="sm" variant="outline" onClick={() => sketch.start('line')}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => sketch.start('line')}>
+                      <PenLine aria-hidden="true" />
                       Draw profile
                     </Button>
                   )}
                   {path.length > 0 && (
-                    <Button size="sm" variant="outline" onClick={() => setPath([])}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setPath([])}>
+                      <Eraser aria-hidden="true" />
                       Clear profile
                     </Button>
                   )}
-                  <Button size="sm" onClick={() => downloadBlob(file(), 'PGMaps-property.zip')}>
+                  <Button type="button" size="sm" onClick={() => downloadBlob(file(), 'PGMaps-property.zip')}>
+                    <Download aria-hidden="true" />
                     Download results
                   </Button>
                   <SaveAsButton
+                    size="sm"
                     suggestedName="PGMaps-property"
                     fileType={{ description: 'Property inventory', mime: 'application/zip', extension: 'zip' }}
                     content={file}
                   />
-                  <span className="text-xs">
+                  <span className="text-muted-foreground tabular-nums">
                     {data.cells.length} cells · {data.stands.length} proposed stands
                   </span>
                 </>
               )}
             </>
           )}
-        </div>
+        </InventoryToolbar>
         <PropertyMap
           key={fit + '-' + (data ? group : 'single') + '-' + String(tilt)}
           {...{

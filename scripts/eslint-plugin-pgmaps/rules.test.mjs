@@ -20,6 +20,22 @@ const run = (name, valid, invalid) =>
   })
 
 run(
+  'named-button-size',
+  [
+    '<Button size="field" touchSize="default" className="gap-1 [&_svg]:size-4" />',
+    '<Button size="icon-sm"><Icon className="size-4" /></Button>',
+    '<Button className="h-auto min-h-9" />',
+    '<div className="h-8" />',
+  ],
+  [
+    '<Button size="icon" className="size-8 shrink-0" />',
+    '<Button className={cn(compact && "touch:h-10")} />',
+    '<SaveAsButton className={`px-2 h-9`} />',
+    '<FileButton className="md:h-[30px]" />',
+  ],
+)
+
+run(
   'no-empty-inert',
   ['<div {...inertProps(hidden)} />', 'node.inert = true', '<div inert={on} />', 'const p = { inert: true }'],
   ['<div inert="" />', "<div inert={''} />", "const p = { inert: '' }"],

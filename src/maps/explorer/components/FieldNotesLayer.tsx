@@ -165,8 +165,8 @@ export function FieldNotesLayer() {
               <MarkerContent>
                 <Button
                   variant="outline"
-                  size="icon"
-                  className="size-11 overflow-hidden border-2 p-0 shadow-md"
+                  size="icon-lg"
+                  className="overflow-hidden border-2 shadow-md"
                   aria-label={'Open photo for ' + (n.title || n.caption || n.kind)}
                   onClick={(e) => {
                     e.stopPropagation()

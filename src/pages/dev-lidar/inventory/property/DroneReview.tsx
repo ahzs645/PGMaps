@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import type { Basemap } from '../../basemaps'
 import { LidarToolLayout } from '../../LidarToolLayout'
@@ -9,6 +10,7 @@ import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { ReadoutGrid } from '@/components/ui/readout-grid'
+import { InventoryToolbar } from '../InventoryToolbar'
 import type { XY } from './grid'
 import { ScenarioControls, type Scenario } from './ScenarioControls'
 import raw from './drone/plots.txt?raw'
@@ -297,13 +299,14 @@ export default function DroneReview({
         </>
       }
     >
-      <div className="flex flex-wrap items-center gap-2 border-b p-2 max-md:pt-14">
-        <Button variant="outline" size="sm" onClick={close}>
+      <InventoryToolbar>
+        {table.button}
+        <Button type="button" variant="outline" size="sm" onClick={close}>
+          <ArrowLeft aria-hidden="true" />
           All examples
         </Button>
-        {table.button}
-        <span className="text-xs">{plot.id}</span>
-      </div>
+        <span className="text-muted-foreground">{plot.id}</span>
+      </InventoryToolbar>
       <Pair key={plot.id} plot={plot} basemap={basemap} rows={rows} selected={selected} pick={pick} show={show} />
     </LidarToolLayout>
   )

@@ -127,7 +127,7 @@ export function GuidePanel({ guide: g }: { guide: Guide }) {
             <Button variant="outline" size="xs" onClick={() => downloadBlob(g.blob(), name)}>
               <Download /> SVG
             </Button>
-            <SaveAsButton suggestedName={name} fileType={svgType} content={g.blob} />
+            <SaveAsButton size="xs" suggestedName={name} fileType={svgType} content={g.blob} />
           </div>
         )}
         <p className="text-xs leading-relaxed text-muted-foreground">

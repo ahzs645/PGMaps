@@ -31,6 +31,29 @@ const TRIANGLE = [
   [0.55, 0.55],
 ] as const
 
+test.describe('phone measurement controls', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  for (const shape of ['Circle', 'Polygon']) {
+    test(`${shape} keeps center, undo and redo reachable above the sheet`, async ({ page }) => {
+      await stubBasemap(page)
+      await page.goto('/dev/interact')
+      await page.locator('[data-map-mobile-sheet-handle]').first().press('End')
+      const action = (name: string) => page.getByRole('button', { name, exact: true })
+      await action('Measure areas').tap()
+      await page.getByRole('menuitem', { name: shape }).tap()
+      const center = action('Center on measurement')
+      await expect(center).toBeDisabled()
+      await action('Add point').tap()
+      await center.tap()
+      await action('Undo').tap()
+      await expect(center).toBeDisabled()
+      await action('Redo').tap()
+      await expect(center).toBeEnabled()
+    })
+  }
+})
+
 test('/dev/interact measures a polygon that closes on its first point', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

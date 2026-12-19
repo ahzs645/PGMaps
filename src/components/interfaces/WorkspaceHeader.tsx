@@ -361,7 +361,7 @@ function PhoneHeader<C extends string, W extends string>({
           icon={<Ellipsis className="size-4" />}
           align="end"
           width={280}
-          buttonClassName="size-10"
+          buttonSize="default"
         >
           {(close) => (
             <div className="grid gap-1 p-2">

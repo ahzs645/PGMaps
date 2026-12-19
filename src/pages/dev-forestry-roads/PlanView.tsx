@@ -3809,9 +3809,9 @@ export function PlanView(input: PlanProps) {
             <>
               <div className="road-plan-fit absolute right-2 top-2 z-30 flex gap-1">
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="outline"
-                  className="size-8 bg-background shadow-sm"
+                  className="bg-background shadow-sm"
                   aria-label={investigation ? 'Fit mapped study records' : 'Fit road alignments'}
                   title={investigation ? 'Fit all mapped blocks and road records' : 'Fit all road alignments'}
                   onClick={() => fit('roads')}
@@ -3819,9 +3819,9 @@ export function PlanView(input: PlanProps) {
                   <LocateFixed className="size-4" />
                 </Button>
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="outline"
-                  className="size-8 bg-background shadow-sm"
+                  className="bg-background shadow-sm"
                   aria-label="Fit terrain coverage"
                   title="Fit the loaded DEM coverage"
                   disabled={!hasTerrainBounds}
@@ -4270,9 +4270,9 @@ export function PlanView(input: PlanProps) {
             <TerrainLayerSelect value={terrainLayer} onChange={setTerrainLayer} />
             <Button
               ref={settingsButton}
-              size="icon"
+              size="icon-field"
               variant="outline"
-              className="size-8 bg-background/95 shadow-sm"
+              className="bg-background/95 shadow-sm"
               aria-label="Map display settings"
               aria-expanded={settingsOpen}
               aria-haspopup="dialog"
@@ -4456,9 +4456,9 @@ export function PlanView(input: PlanProps) {
             )}
             {tools.toolbar}
             <Button
-              size="icon"
+              size="icon-field"
               variant="outline"
-              className={`size-8 shrink-0 shadow-sm ${notesOpen ? 'bg-accent text-accent-foreground' : 'bg-background/95'}`}
+              className={notesOpen ? 'bg-accent text-accent-foreground' : 'bg-background/95'}
               aria-label="Map notes"
               aria-pressed={notesOpen}
               title={`Map notes${notes.length ? ` · ${notes.length}` : ''}`}

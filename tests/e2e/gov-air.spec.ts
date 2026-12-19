@@ -84,6 +84,22 @@ async function open(page: Page, path = '/dev/gov/air') {
   await expect(page.getByRole('button', { name: 'Refresh readings' })).toBeEnabled()
 }
 
+test('the toolbar keeps its square buttons and wraps every forecast period on phones', async ({ page }) => {
+  await open(page)
+  const fullscreen = page.getByRole('button', { name: 'Fullscreen dashboard' })
+  const periods = page.getByRole('group', { name: 'AQHI period' })
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(fullscreen).toHaveCSS('width', '32px')
+    await expect(fullscreen).toHaveCSS('height', '32px')
+    await expect(periods.getByRole('button')).toHaveCount(5)
+    await expect.poll(() => periods.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width)
+    expect(await periods.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await periods.getByRole('button', { name: 'Max Tomorrow Night' }).click()
+  await expect(page).toHaveURL(/period=3/)
+})
+
 test('the AQHI map lists areas by value and follows the forecast period', async ({ page }) => {
   await open(page)
   const list = page.getByRole('list', { name: 'Air quality readings' })

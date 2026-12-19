@@ -88,8 +88,8 @@ export function LidarMapToolbar({
       />
       <Button
         variant={displayedSurface ? 'secondary' : 'ghost'}
-        size="icon"
-        className="size-8 touch:size-9"
+        size="icon-field"
+        touchSize="sm"
         title={displayedSurface ? 'Hide processed surface' : 'Show processed surface'}
         aria-label={displayedSurface ? 'Hide processed surface' : 'Show processed surface'}
         aria-pressed={displayedSurface}
@@ -99,8 +99,8 @@ export function LidarMapToolbar({
       </Button>
       <Button
         variant="ghost"
-        size="icon"
-        className="size-8 touch:size-9"
+        size="icon-field"
+        touchSize="sm"
         title="Fit whole tile"
         aria-label="Fit whole tile"
         onClick={() => go(-1)}
@@ -112,7 +112,8 @@ export function LidarMapToolbar({
           label="Point cloud"
           icon={<Palette className="size-4" />}
           variant="ghost"
-          buttonClassName="size-8 touch:size-9"
+          buttonSize="field"
+          touchSize="sm"
           width={288}
           open={toolsOpen}
           onOpenChange={setToolsOpen}

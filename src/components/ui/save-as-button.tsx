@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Loader2, Save } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import {
   SaveFileError,
   saveFileAs,
@@ -64,7 +65,6 @@ export function SaveAsButton({
   onError,
   environment,
   variant = 'outline',
-  size = 'xs',
   disabled,
   ...props
 }: SaveAsButtonProps) {
@@ -119,12 +119,11 @@ export function SaveAsButton({
   const pending = feedback.status === 'pending'
   const Icon = pending ? Loader2 : Save
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <Button
         {...props}
         type="button"
         variant={variant}
-        size={size}
         disabled={disabled || pending}
         aria-busy={pending}
         onClick={save}
@@ -134,9 +133,10 @@ export function SaveAsButton({
       </Button>
       <span
         aria-live="polite"
-        className={
-          feedback.status === 'failed' ? 'text-2xs text-danger' : 'text-2xs text-muted-foreground empty:hidden'
-        }
+        className={cn(
+          'text-2xs [overflow-wrap:anywhere] empty:hidden',
+          feedback.status === 'failed' ? 'text-danger' : 'text-muted-foreground',
+        )}
       >
         {feedback.status === 'failed'
           ? feedback.message

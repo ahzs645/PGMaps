@@ -119,8 +119,7 @@ export function RiggingSetPicker({
         </div>
         <Button
           variant="ghost"
-          size="icon"
-          className="size-8 shrink-0"
+          size="icon-field"
           aria-label="Save this rigging as a set"
           title="Save this rigging as a set"
           onClick={() => setEditing({ mode: 'save', name: chosen?.name ?? '' })}
@@ -129,8 +128,7 @@ export function RiggingSetPicker({
         </Button>
         <Button
           variant="ghost"
-          size="icon"
-          className="size-8 shrink-0"
+          size="icon-field"
           disabled={!chosen}
           aria-label={chosen ? `Rename rigging set ${chosen.name}` : 'Rename rigging set'}
           title="Rename the set"
@@ -140,8 +138,7 @@ export function RiggingSetPicker({
         </Button>
         <Button
           variant="ghost"
-          size="icon"
-          className="size-8 shrink-0"
+          size="icon-field"
           disabled={!chosen}
           aria-label={chosen ? `Delete rigging set ${chosen.name}` : 'Delete rigging set'}
           title="Delete the set (Undo brings it back)"

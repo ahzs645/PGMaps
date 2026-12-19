@@ -17,8 +17,8 @@ function Stepper({ label, value, onStep }: { label: string; value: string; onSte
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        className="size-8 touch:size-10"
+        size="icon-field"
+        touchSize="default"
         aria-label={`Decrease ${label.toLowerCase()}`}
         onClick={() => onStep(-1)}
       >
@@ -31,8 +31,8 @@ function Stepper({ label, value, onStep }: { label: string; value: string; onSte
       <Button
         type="button"
         variant="ghost"
-        size="icon"
-        className="size-8 touch:size-10"
+        size="icon-field"
+        touchSize="default"
         aria-label={`Increase ${label.toLowerCase()}`}
         onClick={() => onStep(1)}
       >
@@ -92,7 +92,7 @@ export function PhotoFineTune({
           type="button"
           variant="ghost"
           size="xs"
-          className="touch:h-10"
+          touchSize="default"
           onClick={() => photo.restoreCamera(own.id, start)}
         >
           <RotateCcw className="size-3.5" />

@@ -301,13 +301,12 @@ export function SimulationSettingsPanel({
 
 /**
  * The run's inputs in a popover, wherever the reviewer is in the steps: a settings icon on the workspace
- * header's strip (Guided mode) or in the ribbon's Simulate tab. `buttonClassName` sizes it for its place.
+ * header's strip (Guided mode) or in the ribbon's Simulate tab.
  */
 export function SimulationSettingsButton({
-  buttonClassName = 'size-8 touch:size-10',
   caption,
   ...props
-}: Parameters<typeof SimulationSettingsPanel>[0] & { buttonClassName?: string; caption?: string }) {
+}: Parameters<typeof SimulationSettingsPanel>[0] & { caption?: string }) {
   return (
     <ToolbarPopover
       label="Simulation settings"
@@ -315,7 +314,8 @@ export function SimulationSettingsButton({
       align="end"
       width={344}
       variant="ghost"
-      buttonClassName={buttonClassName}
+      buttonSize={caption ? '2xs' : 'xs'}
+      buttonClassName={caption ? 'text-xs' : 'text-foreground/80 hover:text-foreground'}
       caption={caption}
     >
       <div className="p-3">

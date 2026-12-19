@@ -76,7 +76,7 @@ function LayerPicker({ local, notes, toggle }: { local: boolean; notes: boolean;
                   variant="outline"
                   aria-pressed={active}
                   aria-label={label}
-                  className="h-12 justify-start px-2 aria-pressed:border-primary aria-pressed:bg-primary/10"
+                  className="min-h-12 justify-start px-2 aria-pressed:border-primary aria-pressed:bg-primary/10"
                   onClick={() => change({ baseLayer: value })}
                 >
                   <BasemapThumbnailLabel

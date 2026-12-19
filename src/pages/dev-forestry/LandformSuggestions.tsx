@@ -169,7 +169,8 @@ export function LandformSuggestions({
           <Button
             variant="outline"
             size="sm"
-            className="my-2 text-foreground touch:h-10"
+            touchSize="default"
+            className="my-2 text-foreground"
             onClick={() => setAttempt((n) => n + 1)}
           >
             Retry
@@ -222,7 +223,7 @@ export function LandformSuggestions({
                     {adopted.get(unit.id) === scene.activeLandformId ? (
                       <p className="text-2xs text-muted-foreground">Adopted: the landform assessed against.</p>
                     ) : (
-                      <Button size="sm" className="touch:h-10" onClick={() => onAdopt(unit)}>
+                      <Button size="sm" touchSize="default" onClick={() => onAdopt(unit)}>
                         {adopted.has(unit.id) ? 'Assess against it' : 'Use candidate'}
                       </Button>
                     )}
@@ -234,7 +235,7 @@ export function LandformSuggestions({
         </ul>
       )}
       {data && (
-        <Button variant="outline" size="sm" className="touch:h-10" onClick={downloadNearby}>
+        <Button variant="outline" size="sm" touchSize="default" onClick={downloadNearby}>
           Download nearby inventory (GeoJSON)
         </Button>
       )}

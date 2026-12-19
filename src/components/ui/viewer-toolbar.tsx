@@ -6,10 +6,14 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ExternalLink, Maximize, Minus, Plus } from 'lucide-react'
 
+import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-export const viewerControlClass =
-  'flex h-7 w-7 items-center justify-center rounded-sm text-foreground hover:bg-foreground/[0.08] disabled:text-muted-foreground disabled:hover:bg-transparent touch:h-10 touch:w-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+export const viewerControlClass = buttonVariants({
+  variant: 'ghost',
+  size: 'icon-xs',
+  className: 'touch:min-h-10 touch:min-w-10',
+})
 export const viewerGroupClass =
   'flex items-center rounded-md border border-border bg-background p-0.5 text-2xs shadow-sm'
 
@@ -114,17 +118,17 @@ export function useOpenInTab(): (source: Blob | string | (() => Blob | string)) 
 /** *Open in a new tab*, the same button on every preview. */
 export function OpenInTabButton({ onOpen, className }: { onOpen: () => void; className?: string }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="field"
+      touchSize="lg"
       onClick={onOpen}
-      className={cn(
-        'flex h-8 items-center gap-1 rounded-md border border-border bg-background px-2 text-2xs text-foreground shadow-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:h-11',
-        className,
-      )}
+      className={cn('gap-1 px-2 max-sm:aspect-square max-sm:px-0', className)}
       title="Open in a new tab, in the browser's own viewer, to search or print"
     >
       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
       <span className="max-sm:sr-only">Open in a new tab</span>
-    </button>
+    </Button>
   )
 }

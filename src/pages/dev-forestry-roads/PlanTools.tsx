@@ -189,9 +189,9 @@ export function PlanToolButtons({
 }) {
   const button = (value: PlanTool, label: string, title: string, Icon: typeof Footprints, disabled = false) => (
     <Button
-      size="icon"
+      size="icon-field"
       variant="outline"
-      className={`size-8 shrink-0 shadow-sm ${tool === value ? 'bg-accent text-accent-foreground' : 'bg-background/95'}`}
+      className={tool === value ? 'bg-accent text-accent-foreground' : 'bg-background/95'}
       aria-label={label}
       aria-pressed={tool === value}
       title={title}

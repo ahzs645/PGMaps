@@ -905,7 +905,8 @@ function ChartSlot({
       align="end"
       width={320}
       variant="ghost"
-      buttonClassName="size-8 text-muted-foreground"
+      buttonSize="field"
+      buttonClassName="text-muted-foreground"
     >
       {/* minmax(0, 1fr): a grid row's minimum is otherwise its label's full width, which pushed the rows past the
           panel and cut them off instead of ellipsizing. */}

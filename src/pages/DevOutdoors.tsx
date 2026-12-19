@@ -1089,8 +1089,7 @@ function DevOutdoors() {
           </span>
           <Button
             type="button"
-            size="sm"
-            className="h-6 px-2 text-2xs"
+            size="2xs"
             disabled={drawMode === 'route' ? draftVertices.length < 2 : draftVertices.length < 3}
             onClick={finishDraft}
           >
@@ -1099,7 +1098,7 @@ function DevOutdoors() {
           </Button>
         </>
       )}
-      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-2xs" onClick={cancelDraw}>
+      <Button type="button" variant="ghost" size="2xs" onClick={cancelDraw}>
         <X className="size-3" />
         Cancel
       </Button>
@@ -1244,8 +1243,7 @@ function DevOutdoors() {
             <Button
               type="button"
               variant={drawMode === 'waypoint' ? 'default' : 'outline'}
-              size="sm"
-              className="h-7 px-2"
+              size="xs"
               onClick={() => startDraw('waypoint')}
             >
               {drawMode === 'waypoint' ? <Crosshair className="size-3.5" /> : <Plus className="size-3.5" />}
@@ -1294,8 +1292,7 @@ function DevOutdoors() {
             <Button
               type="button"
               variant={drawMode === 'route' ? 'default' : 'outline'}
-              size="sm"
-              className="h-7 px-2"
+              size="xs"
               onClick={() => startDraw('route')}
             >
               <RouteIcon className="size-3.5" />
@@ -1345,8 +1342,7 @@ function DevOutdoors() {
           <Button
             type="button"
             variant={drawMode === 'area' ? 'default' : 'outline'}
-            size="sm"
-            className="h-7 px-2"
+            size="xs"
             onClick={() => startDraw('area')}
           >
             <Hexagon className="size-3.5" />

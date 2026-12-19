@@ -68,9 +68,9 @@ export function WorkspaceMapControls({ locations, fitKey, basemap, onBasemapChan
   }, [fitKey, locations, map])
   const fitButton = (
     <Button
-      size="icon"
+      size="icon-field"
       variant="outline"
-      className="size-11 bg-background shadow-sm md:size-8"
+      className="max-md:min-h-11 max-md:min-w-11"
       aria-label="Fit to data"
       title="Fit to data"
       disabled={!locations.length}

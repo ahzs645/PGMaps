@@ -127,9 +127,16 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   `planLegendModel.ts`.
 - **Type.** `text-3xs` (10 px), `text-2xs` (11 px), `text-xs`, `text-sm`; no `text-[Npx]`.
   A fixed-size SVG that needs smaller text uses its `fontSize` attribute.
-- **Control heights.** `Button` sizes `xs` (28 px) for dense tool panels, `2xs` (24 px)
-  for an action inside a row, `field` (32 px) for a button sharing a row with a dense
-  form field (`roadFieldClass`), and `icon-xs`/`icon-2xs`; no `h-*` override on a `Button`.
+- **Control heights.** Use `Button size="sm"` (36 px) for map actions, `field` (32 px)
+  beside a dense form field, `xs` (28 px) in dense tool panels and `2xs` (24 px) inside
+  a row. The matching square sizes are `icon-sm`, `icon-field`, `icon-xs` and `icon-2xs`.
+  Larger actions use `default` and `icon` (40 px) or `lg` and `icon-lg` (44 px).
+  Pick one size for a row, including `FileButton`, `SaveAsButton` and the `buttonSize`
+  of a `ToolbarPopover` or table trigger. Use `iconButtonSize[size]` when a control
+  switches between a caption and an icon. On `Button`, `touchSize="sm"`, `"default"`
+  or `"lg"` raises the minimum target to 36, 40 or 44 px on touch screens. Keep
+  fixed `h-*` and `size-*` overrides off the button. Give the main action the primary
+  variant and secondary actions `outline`. Use `Button asChild` around a navigation link.
 - **Bordered groups.** `insetBox({ padding, tone })` (`inset-box.tsx`) on any element, or
   `<InsetBox>`: one radius and padding scale for a fieldset, details block, figure or
   bordered list inside a section. Notes and warnings use `InlineAlert`. `hoverRows` highlights
@@ -521,8 +528,9 @@ downloads through `downloadBlob`, and the button hides itself by default, since 
 would only repeat Download; `showWithoutPicker` shows it anyway. The result says
 `saved` (with the name chosen), `downloaded` or `cancelled`.
 
-It is offered beside a tool's Download button, never in place of it: the end-to-end
-suites wait for the download event. Call `saveFileAs` synchronously in the click handler
+Keep Download available beside Save as. The end-to-end suites wait for its download
+event. Both actions use the standard `Button` size (40 px) when `size` is omitted.
+In a smaller row, pass the same `size` to both. Call `saveFileAs` synchronously in the click handler
 when not using the button. `rememberFolderAs` lets the dialog reopen in the folder used
 last for that kind of file.
 
@@ -737,8 +745,10 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   the page has other actions in that corner, pass `inlineButton: true` and put them
   inside `<MapTableToolbar button={table.button}>` from `@/components/ui/map-toolbar`.
   This keeps Table first and leaves room for the zoom controls and phone toolbar.
-  In a dedicated workbench toolbar, render `table.button` first and use
-  `buttonClassName` to match the control height (`h-8 min-w-8` beside 32 px controls).
+  In a dedicated workbench toolbar, render `table.button` first. It uses the shared
+  outline `Button` with size `sm`. Set `buttonSize` to `field` or `xs` in a denser row.
+  Phones show just the icon. Pass `buttonText: null` to keep the icon alone at every
+  width and use `buttonLabel` for the accessible name.
 - **Table as a view:** where the map is a small panel beside other content (the
   water temperature station browsers), pass `fill: true` and swap map and table
   with `MapTableSwitch` (`src/components/map/MapTableSwitch.tsx`): the

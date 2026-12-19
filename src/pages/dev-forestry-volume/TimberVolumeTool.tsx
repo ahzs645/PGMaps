@@ -11,9 +11,9 @@ import { strToU8, zipSync } from 'fflate'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import exampleUrl from '../dev-lidar/volume/vri.generated.json?url'
 import { takeHandedArea } from '@/components/forestry-volume/handoff'
-import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
+import type { CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
-import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
+import { InterfaceChooser, InterfaceSwitch } from '@/components/interfaces/InterfaceChooser'
 import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
@@ -23,7 +23,7 @@ import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
 import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
 import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
-import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
+import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -272,24 +272,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
     chooseInterface: { hidden: layouts.length < 2 },
     fullscreen: { label: workspaceRoot.fullscreen ? 'Exit full screen' : undefined, pressed: workspaceRoot.fullscreen },
   }
-  const InterfaceIcon = layoutIcons[active.icon]
-  const interfaceSwitch = (surface: 'header' | 'toolbar') => (
-    <CommandButton
-      id="chooseInterface"
-      surface={surface}
-      state={commandStates.chooseInterface}
-      presentation={{
-        ariaLabel: `${active.shortName ?? active.name}, switch workspace interface`,
-        title: `Switch workspace · ${active.name}`,
-        captionFrom: 'lg',
-        caption: active.shortName ?? active.name,
-        icon: (
-          <InterfaceIcon className={surface === 'toolbar' ? 'size-4' : 'size-4 lg:mr-1 lg:size-3'} aria-hidden="true" />
-        ),
-      }}
-      onRun={runCommand}
-    />
-  )
+  const interfaceSwitch = <InterfaceSwitch current={active} state={commandStates.chooseInterface} onRun={runCommand} />
   const widgets: Partial<Record<VolumeWidget, ReactNode>> = {
     projectInfo: (
       <div className="lp-project-field">
@@ -341,7 +324,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
         dialogTestId="timber-volume-layouts-dialog"
       />
     ),
-    interfaceSwitch: interfaceSwitch(toolbar ? 'toolbar' : 'header'),
+    interfaceSwitch,
   }
   const presentations: Partial<Record<VolumeCommand, CommandPresentation>> = {
     controls: {
@@ -383,7 +366,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
         switcher={
           toolbar.dock === 'top' && (
             <>
-              {interfaceSwitch('toolbar')}
+              {interfaceSwitch}
               <ThemeModeButton />
             </>
           )

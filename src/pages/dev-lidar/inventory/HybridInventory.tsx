@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
 import { FileButton } from '@/components/ui/file-button'
@@ -14,6 +15,7 @@ import { readHybridAtom } from '../state/web/hybrid'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { ComparisonMap } from '../comparisons/ComparisonMap'
 import type { Basemap } from '../basemaps'
+import { InventoryToolbar } from './InventoryToolbar'
 import { themes, colour, standSummary, type HybridData, type HybridCell } from './hybrid'
 
 const PropertyWorkspace = lazy(() => import('./property/PropertyWorkspace'))
@@ -30,7 +32,9 @@ export function useHybridImport(basemap: Basemap) {
   return {
     action: (
       <>
-        <Button onClick={() => toggle(true)}>Property inventory</Button>
+        <Button size="sm" onClick={() => toggle(true)}>
+          Property inventory
+        </Button>
         <FileButton
           label="Open PGMaps hybrid inventory JSON"
           accept=".json"
@@ -214,13 +218,14 @@ function HybridInventory({ data, basemap, close }: { data: HybridData; basemap: 
       }
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b p-2">
-          <Button size="sm" variant="outline" onClick={close}>
+        <InventoryToolbar>
+          {table.button}
+          <Button type="button" size="sm" variant="outline" onClick={close}>
+            <ArrowLeft aria-hidden="true" />
             Back to crowns
           </Button>
-          {table.button}
-          <span className="text-xs">Select a hexagon to inspect the cell and its proposed stand</span>
-        </div>
+          <span className="text-muted-foreground">Select a hexagon to inspect the cell and its proposed stand</span>
+        </InventoryToolbar>
         <div className="relative min-h-[180px] flex-1">
           <ComparisonMap
             label="Hybrid inventory hexagons"

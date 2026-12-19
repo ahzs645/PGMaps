@@ -134,13 +134,7 @@ export function PhotoSearchPanel({
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium">Places you searched</p>
             {manual.status === 'searching' && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="touch:h-10"
-                onClick={photo.cancelLocationSearch}
-              >
+              <Button type="button" variant="ghost" size="xs" touchSize="default" onClick={photo.cancelLocationSearch}>
                 Cancel
               </Button>
             )}
@@ -164,7 +158,7 @@ export function PhotoSearchPanel({
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={search.status === 'working'}
             onClick={() => void photo.findCamera()}
           >
@@ -177,7 +171,7 @@ export function PhotoSearchPanel({
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={manual?.status === 'searching'}
             onClick={() => searchArea({ lng: current.lng, lat: current.lat })}
           >
@@ -190,7 +184,7 @@ export function PhotoSearchPanel({
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={manual?.status === 'searching'}
             onClick={() =>
               startPick(([lng, lat]) => searchArea({ lng, lat }), 'Click the middle of the area the photo was taken in')
@@ -205,7 +199,7 @@ export function PhotoSearchPanel({
             type="button"
             variant={placing ? 'secondary' : 'outline'}
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             aria-pressed={placing}
             onClick={() => onPlacing(!placing)}
           >
@@ -218,7 +212,7 @@ export function PhotoSearchPanel({
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={depth.busy}
             onClick={depth.onCompare}
             title="A depth estimate of the photo can tell headings apart where the skyline cannot. The model is a 27 MB download, kept in this browser."
@@ -243,7 +237,7 @@ export function PhotoSearchPanel({
               type="button"
               variant="outline"
               size="sm"
-              className="touch:h-10"
+              touchSize="default"
               disabled={!!photo.toolsBusy}
               onClick={() => void photo.solveFromPoints()}
             >

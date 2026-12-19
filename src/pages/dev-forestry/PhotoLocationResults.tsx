@@ -107,7 +107,7 @@ export function LocationResults({
                 type="button"
                 variant="outline"
                 size="xs"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label={`Use place ${index + 1} as a starting camera`}
                 onClick={() => onUse(candidate)}
               >

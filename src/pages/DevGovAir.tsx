@@ -12,6 +12,7 @@ import { useRead } from '@/lib/state/web/hooks'
 import { MapTableBridge, useMapTable, defineTableSource } from '@/components/map/useMapTable'
 import { numberColumn, textColumn, dateColumn } from '@/components/map/tableColumns'
 import { Button } from '@/components/ui/button'
+import { FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { FullscreenButton, FullscreenPanel, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
@@ -21,6 +22,7 @@ import { ResizableSplit } from '@/components/ui/resizable-split'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { downloadText } from '@/lib/download'
+import { cn } from '@/lib/utils'
 import { areasAtom, stationsAtom } from './dev-gov-air/state/air'
 import { AirMap, type CameraTarget } from './dev-gov-air/AirMap'
 import { AqhiCard } from './dev-gov-air/AqhiCard'
@@ -231,7 +233,7 @@ function AirDashboard() {
     selectedRowId: selectedId,
     onSelectRow: (row: AirRecord) => choose(row.id),
     flyOnSelect: false,
-    buttonClassName: 'h-8 min-w-8 text-xs',
+    buttonSize: 'field',
   })
 
   const map = (
@@ -455,10 +457,15 @@ function AirDashboard() {
       <header className="shrink-0 rounded-xl border bg-card">
         <DashboardToolbar
           title="B.C. air quality"
-          className="p-2 pl-3 [&>h1]:text-lg max-sm:[&>div]:gap-1"
+          className="p-2 pl-3 [&>h1]:text-lg max-sm:[&>div]:gap-1 [&>div>button]:shrink-0"
           inlineAt={1100}
         >
-          <StyledSelect aria-label="Map" value={view.id} onValueChange={(next) => changeView(next as ViewId)}>
+          <StyledSelect
+            aria-label="Map"
+            className={cn(FORM_INPUT_CLASS, 'h-8 py-1 md:w-44 md:text-xs')}
+            value={view.id}
+            onValueChange={(next) => changeView(next as ViewId)}
+          >
             {VIEW_GROUPS.map((group) => (
               <optgroup key={group.label} label={group.label}>
                 {group.ids.map((id) => (
@@ -471,6 +478,7 @@ function AirDashboard() {
           </StyledSelect>
           <StyledSelect
             aria-label="Region"
+            className={cn(FORM_INPUT_CLASS, 'h-8 py-1 md:w-44 md:text-xs')}
             value={regionId}
             onValueChange={(next) => {
               setRegionId(next)
@@ -538,7 +546,7 @@ function AirDashboard() {
               toggle()
             }}
           />
-          <Button variant="ghost" size="icon" className="size-8 shrink-0" asChild>
+          <Button variant="ghost" size="icon-field" asChild>
             <Link to="/dev/gov" aria-label="Back to the government map catalog" title="Government map catalog">
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>
@@ -548,6 +556,7 @@ function AirDashboard() {
           <div className="border-t px-3 py-2">
             <SegmentedControl
               size="sm"
+              className="max-w-full flex-wrap"
               fullWidth={false}
               label="AQHI period"
               value={period}

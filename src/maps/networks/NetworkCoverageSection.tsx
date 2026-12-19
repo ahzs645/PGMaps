@@ -1387,7 +1387,8 @@ export function NetworkCoverageSection() {
           <Button
             type="button"
             variant="outline"
-            className="h-8 text-xs touch:h-10"
+            size="field"
+            touchSize="default"
             onClick={() => setVisibleTelusLayerIds(visibleTelusLayerIds.length ? [] : [...DEFAULT_TELUS_VISIBLE])}
           >
             {visibleTelusLayerIds.length ? 'Hide TELUS' : 'Show TELUS'}
@@ -1395,7 +1396,8 @@ export function NetworkCoverageSection() {
           <Button
             type="button"
             variant="outline"
-            className="h-8 text-xs touch:h-10"
+            size="field"
+            touchSize="default"
             onClick={() => setVisibleBellLayerIds(visibleBellLayerIds.length ? [] : [...DEFAULT_BELL_VISIBLE])}
           >
             {visibleBellLayerIds.length ? 'Hide Bell' : 'Show Bell'}
@@ -1403,7 +1405,9 @@ export function NetworkCoverageSection() {
           <Button
             type="button"
             variant="outline"
-            className="col-span-2 h-8 text-xs touch:h-10"
+            size="field"
+            touchSize="default"
+            className="col-span-2"
             onClick={() => setVisibleRogersLayerIds(visibleRogersLayerIds.length ? [] : [...DEFAULT_ROGERS_VISIBLE])}
           >
             {visibleRogersLayerIds.length ? 'Hide Rogers' : 'Show Rogers'}

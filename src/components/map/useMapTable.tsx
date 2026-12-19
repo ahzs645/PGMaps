@@ -1,6 +1,7 @@
 import type { WordTableOptions } from '@/lib/tableWord/layout'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import type { ButtonProps } from '@/components/ui/button'
 import { ColumnStatsSummary } from '@/components/ui/column-stats'
 import type { LayerSwatchShape } from '@/components/ui/layer-list-item'
 import { useMap } from '@/components/ui/map'
@@ -19,6 +20,7 @@ import {
   type MapFeatureTableColumn,
   type MapFeatureTableLabels,
   type MapFeatureTableLayer,
+  type MapTableButtonSize,
 } from './MapFeatureTable'
 import { tableColumnStats } from './mapTableModel'
 
@@ -161,14 +163,17 @@ export interface MapTableOptions {
    * page's own switch) and `layout.bottomPane` fills its container rather than docking.
    */
   fill?: boolean
-  /** Sizes an inline Table button to the toolbar it sits in, e.g. `h-8 min-w-8` beside 32 px controls. */
+  /** Match the surrounding Button size. Defaults to sm. */
+  buttonSize?: MapTableButtonSize
+  buttonTouchSize?: ButtonProps['touchSize']
+  /** Additional styling for a custom host such as a ribbon. */
   buttonClassName?: string
   /** The table's own words, for a page in another language. */
   labels?: MapFeatureTableLabels
   /** Accessible name of the Table button, for a page in another language. */
   buttonLabel?: string
-  /** What the Table button shows from tablet width up. */
-  buttonText?: string
+  /** What the Table button shows from tablet width up, or null to keep just the icon. */
+  buttonText?: string | null
 }
 
 export interface MapTableController {
@@ -214,6 +219,8 @@ export function useMapTable({
   flyOnSelect = true,
   inlineButton = false,
   fill = false,
+  buttonSize,
+  buttonTouchSize,
   buttonClassName,
   labels,
   buttonLabel,
@@ -382,7 +389,14 @@ export function useMapTable({
     deferResize: resizing,
     button:
       sources.length > 0 && !activeSource && !fill ? (
-        <MapTableButton label={buttonLabel} text={buttonText} className={buttonClassName} onClick={() => open()} />
+        <MapTableButton
+          label={buttonLabel}
+          text={buttonText}
+          size={buttonSize}
+          touchSize={buttonTouchSize}
+          className={buttonClassName}
+          onClick={() => open()}
+        />
       ) : null,
     inlineButton,
     flyTarget: fly,

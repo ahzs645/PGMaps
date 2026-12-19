@@ -932,7 +932,7 @@ function VerticalAlignment(p: SidebarProps) {
                 <Button
                   variant="ghost"
                   size="icon-2xs"
-                  className="touch:size-9"
+                  touchSize="sm"
                   aria-label={`Remove PVI ${i + 1}`}
                   onClick={() => updateAlignment((a) => ({ ...a, vertical: a.vertical.filter((x) => x.id !== v.id) }))}
                 >

@@ -563,9 +563,8 @@ export default function DevView() {
                 </div>
                 {showMapTitle ? (
                   <Button
-                    size="icon"
+                    size="icon-field"
                     variant="ghost"
-                    className="size-8"
                     aria-label="Dismiss map title"
                     onClick={() => setShowMapTitle(false)}
                   >

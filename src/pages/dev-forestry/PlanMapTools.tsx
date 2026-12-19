@@ -284,7 +284,7 @@ export function PlanMapToolCard({
             <Button
               variant="outline"
               size="sm"
-              className="touch:h-10"
+              touchSize="default"
               aria-label={compact ? 'Cancel drawing' : undefined}
               onClick={onCancel}
             >
@@ -292,7 +292,7 @@ export function PlanMapToolCard({
             </Button>
             <Button
               size="sm"
-              className="touch:h-10"
+              touchSize="default"
               aria-label={compact ? 'Finish drawing' : undefined}
               disabled={pointCount < fewestDrawPoints(drawing)}
               onClick={onFinish}

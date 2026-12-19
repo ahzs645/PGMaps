@@ -262,7 +262,6 @@ export function InventoryViews({
     url: false,
     flyOnSelect: false,
     inlineButton: true,
-    buttonClassName: 'text-xs',
   })
   if (hybrid?.viewer) return hybrid.viewer
   return (

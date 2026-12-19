@@ -103,7 +103,7 @@ function TileFiles({ tiles, name }: { tiles: readonly PickedTile[]; name: string
           {file.label}
         </Button>
       ))}
-      <SaveAsButton suggestedName={`${name}-${stamp}`} fileType={TEXT_FILE} content={files[0].content}>
+      <SaveAsButton size="sm" suggestedName={`${name}-${stamp}`} fileType={TEXT_FILE} content={files[0].content}>
         Save links as…
       </SaveAsButton>
     </div>

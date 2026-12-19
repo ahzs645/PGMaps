@@ -51,6 +51,9 @@ export default function ProjectLinkedMaps({ config, project, onBack }: Props) {
       >
         <p>Map data is unavailable.</p>
         <Button
+          type="button"
+          size="field"
+          touchSize="default"
           onClick={() => {
             setFailed(false)
             setRetry((n) => n + 1)

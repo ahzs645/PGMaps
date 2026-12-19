@@ -384,15 +384,17 @@ function ProjectCatalogMobileCard({
             Enter Project
             <ArrowRight className="h-4 w-4" />
           </Button>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onToggleExpand}
             aria-expanded={expanded}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md border bg-muted/20 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50"
+            className="min-h-11"
           >
             {expanded ? 'Hide details' : 'Details'}
             <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -624,8 +626,8 @@ function ProjectCatalogPage({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="h-11 w-11 px-0 sm:h-9"
+                  size="icon-sm"
+                  className="max-sm:min-h-11 max-sm:min-w-11"
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Import project package"
                   title="Import project package"
@@ -808,7 +810,8 @@ function ProjectCatalogPage({
                 {canToggleMoreProjects && (
                   <Button
                     variant="outline"
-                    className="h-11 flex-1 sm:h-9 sm:flex-none"
+                    size="sm"
+                    className="flex-1 max-sm:min-h-11 sm:flex-none"
                     aria-pressed={showingMoreProjects}
                     onClick={onToggleMoreProjects}
                   >
@@ -820,7 +823,8 @@ function ProjectCatalogPage({
                   <nav aria-label="Project pages" className="flex items-center gap-2">
                     <Button
                       variant="outline"
-                      className="h-11 sm:h-9"
+                      size="sm"
+                      className="max-sm:min-h-11"
                       disabled={pagination.page === 0}
                       onClick={() => changePage(pagination.page - 1)}
                     >
@@ -828,7 +832,8 @@ function ProjectCatalogPage({
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-11 sm:h-9"
+                      size="sm"
+                      className="max-sm:min-h-11"
                       disabled={pagination.page + 1 >= pagination.pageCount}
                       onClick={() => changePage(pagination.page + 1)}
                     >

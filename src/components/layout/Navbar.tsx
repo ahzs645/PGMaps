@@ -503,7 +503,7 @@ export function Navbar() {
             onClick={toggleTheme}
             aria-label="Toggle theme"
             // On phones the theme switch lives in the menu so the floating row stays to search + info.
-            className="pointer-events-auto hidden h-10 w-10 rounded-md text-muted-foreground hover:bg-accent md:inline-flex"
+            className="pointer-events-auto hidden rounded-md text-muted-foreground hover:bg-accent md:inline-flex"
           >
             {resolvedTheme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </Button>

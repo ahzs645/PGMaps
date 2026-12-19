@@ -151,7 +151,7 @@ export function PhotoCombinedPanel({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={!!progress}
             onClick={() => void run()}
           >

@@ -138,8 +138,9 @@ export function RoadOptionsRows(props: RoadOptionsRowsProps) {
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
-                      className="size-6 shrink-0 text-muted-foreground hover:text-destructive touch:size-10"
+                      size="icon-2xs"
+                      touchSize="default"
+                      className="shrink-0 text-muted-foreground hover:text-destructive"
                       onClick={() => onAddedChange(added.filter((entry) => entry.id !== road.id))}
                       aria-label={`Remove ${road.name}`}
                       title="Put the timber back"

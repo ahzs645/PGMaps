@@ -450,7 +450,8 @@ export function PhotoWithOverlays({
           type="button"
           variant="outline"
           size="xs"
-          className="absolute right-2 top-2 z-10 bg-background/90 shadow-sm backdrop-blur touch:h-10"
+          touchSize="default"
+          className="absolute right-2 top-2 z-10 bg-background/90 shadow-sm backdrop-blur"
           aria-label={`Layers on the photo, ${layersOn} on`}
           data-testid="own-photo-layers-button"
         >
@@ -749,7 +750,7 @@ function ReadingCard({
         <p className="text-muted-foreground">Terrain only, for the camera as it stands: no canopy, not the run.</p>
       )}
       {onPair && reading && (
-        <Button type="button" size="xs" variant="outline" className="w-full touch:h-10" onClick={onPair}>
+        <Button type="button" size="xs" variant="outline" touchSize="default" className="w-full" onClick={onPair}>
           Pair with the same spot on the plan
         </Button>
       )}
@@ -796,7 +797,7 @@ export function PhotoFeaturesCheck({ photo }: { photo: FieldPhotoState }) {
           type="button"
           variant="ghost"
           size="xs"
-          className="touch:h-10"
+          touchSize="default"
           disabled={features?.status === 'loading'}
           onClick={() => void photo.readFeatures()}
         >

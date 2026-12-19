@@ -178,9 +178,8 @@ export function SheetSetupLibrary({
               Apply
             </Button>
             <Button
-              size="icon"
+              size="icon-field"
               variant="ghost"
-              className="size-8"
               aria-label={`Download ${current.name}`}
               title="Download as a file"
               onClick={() =>
@@ -190,9 +189,8 @@ export function SheetSetupLibrary({
               <Download className="size-3.5" />
             </Button>
             <Button
-              size="icon"
+              size="icon-field"
               variant="ghost"
-              className="size-8"
               aria-label={`Delete ${current.name}`}
               title="Delete from this browser"
               onClick={remove}
@@ -232,7 +230,7 @@ export function SheetSetupLibrary({
         <FileButton
           label="Import a sheet setup or project file"
           accept=".json,application/json"
-          className="h-8"
+          size="field"
           onFiles={(files) => files[0] && importFile(files[0])}
         >
           <Upload className="size-3.5" />

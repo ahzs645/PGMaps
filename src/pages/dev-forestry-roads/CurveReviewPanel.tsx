@@ -129,9 +129,8 @@ export function CurveReviewPanel({
     <div className="h-full space-y-2 overflow-auto overscroll-none" data-testid="road-curve-review">
       <ScheduleToolbar>
         <Button
-          size="icon"
+          size="icon-field"
           variant="outline"
-          className="size-8 shrink-0"
           aria-label="Curve CSV"
           title="Download the fitted curves and their station review as CSV"
           disabled={!rows.length}

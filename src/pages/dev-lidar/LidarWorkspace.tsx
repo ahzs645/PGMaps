@@ -155,6 +155,8 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
     url: false,
     flyOnSelect: false,
     inlineButton: true,
+    buttonSize: 'field',
+    buttonTouchSize: 'sm',
   })
   if (!tool || !frame)
     return (

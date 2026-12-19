@@ -160,7 +160,7 @@ export function PhotoOptionsCard({
               : 'No candidate yet. The queue searches each photo in turn; Adjust holds the hand tools.'}
         </p>
         <WaterCheck work={work} current={current} />
-        <Button type="button" variant="outline" size="sm" className="touch:h-10" onClick={onAdjust}>
+        <Button type="button" variant="outline" size="sm" touchSize="default" onClick={onAdjust}>
           <SlidersHorizontal className="h-4 w-4" />
           Adjust
         </Button>
@@ -221,7 +221,8 @@ export function PhotoOptionsCard({
                         type="button"
                         variant="outline"
                         size="xs"
-                        className="h-auto w-full py-2 text-2xs whitespace-normal touch:h-10"
+                        touchSize="default"
+                        className="h-auto w-full py-2 text-2xs whitespace-normal"
                         disabled={!!photo.toolsBusy}
                         onClick={() => void photo.renderModel(drawable)}
                       >
@@ -284,7 +285,7 @@ export function PhotoOptionsCard({
                       type="button"
                       size="xs"
                       variant={inUse ? 'outline' : 'default'}
-                      className="touch:h-10"
+                      touchSize="default"
                       disabled={inUse}
                       aria-label={`${ground ? 'Search round' : 'Use'} ${option.label.toLowerCase()}`}
                       onClick={() => {
@@ -298,7 +299,7 @@ export function PhotoOptionsCard({
                       type="button"
                       size="xs"
                       variant="ghost"
-                      className="touch:h-10"
+                      touchSize="default"
                       aria-label={`Adjust ${option.label.toLowerCase()}`}
                       onClick={() => {
                         if (!inUse) photo.chooseOption(own.id, option.id)

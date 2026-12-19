@@ -347,7 +347,7 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
                 {own ? ownCameraLine(own) : (queueLine(photo.queue) ?? '')}
               </p>
               {primary.kind === 'searching' && photo.queue.running && (
-                <Button type="button" variant="ghost" size="sm" className="touch:h-10" onClick={photo.cancelQueue}>
+                <Button type="button" variant="ghost" size="sm" touchSize="default" onClick={photo.cancelQueue}>
                   <Square className="h-4 w-4" />
                   Cancel
                 </Button>
@@ -357,7 +357,7 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="touch:h-10"
+                  touchSize="default"
                   onClick={() => photo.selectOwnPhoto(nextId)}
                 >
                   Next photo
@@ -367,7 +367,7 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
               <Button
                 type="button"
                 size="sm"
-                className="touch:h-10"
+                touchSize="default"
                 disabled={primaryDisabled}
                 onClick={primaryClick}
                 data-testid="own-photo-primary"
@@ -451,7 +451,8 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
                         type="button"
                         variant="outline"
                         size="xs"
-                        className="ml-auto touch:h-10"
+                        touchSize="default"
+                        className="ml-auto"
                         disabled={own.pose.lng === null}
                         onClick={() => {
                           photo.showDrape('camera')
@@ -529,7 +530,7 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
                     type="button"
                     variant={adjust ? 'secondary' : 'outline'}
                     size="sm"
-                    className="touch:h-10"
+                    touchSize="default"
                     aria-expanded={adjust}
                     onClick={() => setAdjust((value) => !value)}
                   >

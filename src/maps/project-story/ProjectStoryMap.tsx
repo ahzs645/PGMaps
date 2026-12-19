@@ -331,7 +331,8 @@ function ScrollyStory({
       />
       <Button
         variant="outline"
-        className="absolute bottom-4 left-3 z-30 h-11 shadow-md md:hidden"
+        size="lg"
+        className="absolute bottom-4 left-3 z-30 shadow-md md:hidden px-4"
         aria-pressed={exploringMap}
         onClick={() => onExploreMap(!exploringMap)}
       >
@@ -1268,7 +1269,9 @@ function StoryMapRuntime({
           {climateStatus.status === 'error' && (
             <Button
               variant="outline"
-              className="mt-2 h-8 touch:h-11"
+              size="field"
+              touchSize="lg"
+              className="mt-2"
               onClick={() => setClimateRetry((value) => value + 1)}
             >
               Retry climate layers
@@ -1288,7 +1291,7 @@ function StoryMapRuntime({
               <p>
                 {m.failed} {failedLayers.map((layer) => layerLabels[layer.id] ?? layer.id).join(', ')}.
               </p>
-              <Button variant="outline" className="mt-2 h-8 touch:h-11" onClick={retrySources}>
+              <Button variant="outline" size="field" touchSize="lg" className="mt-2" onClick={retrySources}>
                 {m.retry}
               </Button>
             </div>

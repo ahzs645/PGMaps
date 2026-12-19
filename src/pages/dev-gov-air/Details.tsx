@@ -48,10 +48,10 @@ export function Details({
             <p className="truncate text-xs text-muted-foreground">{record.subtitle}</p>
           )}
         </div>
-        <Button size="sm" variant="ghost" className="size-8 p-0" aria-label="Zoom to selection" onClick={onZoom}>
+        <Button size="icon-field" variant="ghost" aria-label="Zoom to selection" onClick={onZoom}>
           <LocateFixed className="size-4" />
         </Button>
-        <Button size="sm" variant="ghost" className="size-8 p-0" aria-label="Close details" onClick={onClose}>
+        <Button size="icon-field" variant="ghost" aria-label="Close details" onClick={onClose}>
           <X className="size-4" />
         </Button>
       </header>

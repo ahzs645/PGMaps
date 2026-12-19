@@ -857,9 +857,8 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
                   />
                 </div>
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant={picking === 'road' ? 'default' : 'outline'}
-                  className="size-8 shrink-0"
                   disabled={full || !onPickOnPlan}
                   aria-pressed={picking === 'road'}
                   aria-label="Pick road on plan"

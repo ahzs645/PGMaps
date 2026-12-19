@@ -626,7 +626,7 @@ export default function CityMap({
           >
             <Button
               variant="outline"
-              size="icon"
+              size="icon-sm"
               aria-label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'}
               onClick={fitCampusAgain}
             >

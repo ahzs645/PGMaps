@@ -48,7 +48,8 @@ export function RoadViewStatus({
             icon={<Mountain className="size-3.5" aria-hidden="true" />}
             caption={<span className="text-2xs font-medium">Overview · 150 m up</span>}
             width={288}
-            buttonClassName="h-7 bg-background/95 shadow-sm touch:h-10"
+            touchSize="default"
+            buttonClassName="bg-background/95 shadow-sm"
           >
             <div className="space-y-1.5 p-3 text-xs leading-5">
               <p className="font-medium">Route overview · raised 150 m</p>
@@ -79,7 +80,8 @@ export function RoadViewStatus({
               ) : undefined
             }
             width={304}
-            buttonClassName="h-7 bg-background/95 shadow-sm touch:h-10"
+            touchSize="default"
+            buttonClassName="bg-background/95 shadow-sm"
           >
             <div className="space-y-1.5 p-3 text-xs leading-5" data-testid="road-view-figure">
               <p className="font-medium">
@@ -101,7 +103,8 @@ export function RoadViewStatus({
             label={`Standing at ${standing.name}`}
             icon={<MapPin className="size-3.5" aria-hidden="true" />}
             width={256}
-            buttonClassName="h-7 w-7 bg-background/95 shadow-sm touch:size-10"
+            touchSize="default"
+            buttonClassName="bg-background/95 shadow-sm"
           >
             {(close) => (
               <div className="space-y-2 p-3 text-xs">
@@ -111,7 +114,7 @@ export function RoadViewStatus({
                 <Button
                   variant="outline"
                   size="xs"
-                  className="touch:h-10"
+                  touchSize="default"
                   data-autofocus
                   onClick={() => {
                     close()

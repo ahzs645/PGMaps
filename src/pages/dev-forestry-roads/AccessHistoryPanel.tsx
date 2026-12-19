@@ -499,9 +499,8 @@ export function AccessHistoryPanel({
               <p className="min-w-0 flex-1 text-xs font-medium">{relationshipLabels[selectedPath.relationship]}</p>
               {onLocate && (
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="ghost"
-                  className="size-8"
                   aria-label="Locate historical route"
                   disabled={disabled}
                   onClick={() => {

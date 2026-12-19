@@ -82,7 +82,7 @@ export function LandformDesignPanel({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="touch:h-10"
+                    touchSize="default"
                     onClick={() => onView(block.mostVisibleStation!, block.id)}
                   >
                     View most exposed station
@@ -92,7 +92,7 @@ export function LandformDesignPanel({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="touch:h-10"
+                    touchSize="default"
                     onClick={() => onView(block.silhouetteStations[0], block.id)}
                   >
                     Review silhouette

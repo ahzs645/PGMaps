@@ -16,7 +16,7 @@ export function ForestryBackLink({ variant = 'icon', className }: { variant?: 'i
       </PageBackLink>
     )
   return (
-    <Button variant="ghost" size="icon" className="size-8 shrink-0" asChild>
+    <Button variant="ghost" size="icon-field" asChild>
       <Link to="/dev/forestry" aria-label="Back to forestry tools" title="Forestry tools">
         <ArrowLeft className="size-4" aria-hidden="true" />
       </Link>

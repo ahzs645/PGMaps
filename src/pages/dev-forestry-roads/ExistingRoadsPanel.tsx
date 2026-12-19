@@ -286,9 +286,8 @@ export function ExistingRoadsPanel({
               </div>
               {onLocateRoad && (
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="ghost"
-                  className="size-8 shrink-0"
                   aria-label="Locate selected road on plan"
                   title="Locate on plan"
                   disabled={!!w.busy}

@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
-import { Button } from '@/components/ui/button'
+import { Button, iconButtonSize, type ButtonProps } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
@@ -19,6 +19,8 @@ export function ToolbarPopover({
   align = 'start',
   width = 224,
   variant = 'outline',
+  buttonSize = 'xs',
+  touchSize,
   buttonClassName,
   caption,
   open: openProp,
@@ -31,7 +33,9 @@ export function ToolbarPopover({
   count?: number
   align?: 'start' | 'end'
   width?: number
-  /** `ghost` with `buttonClassName="size-8"` matches a panel header's icon buttons. */
+  /** Match the surrounding controls, with a square button when the caption is absent. */
+  buttonSize?: keyof typeof iconButtonSize
+  touchSize?: ButtonProps['touchSize']
   variant?: 'outline' | 'ghost'
   buttonClassName?: string
   /** Text beside the icon, where the button has room for its name (a ribbon group); icon only when absent. */
@@ -65,9 +69,10 @@ export function ToolbarPopover({
       <Button
         ref={anchor}
         type="button"
-        size="icon"
+        size={caption ? buttonSize : iconButtonSize[buttonSize]}
+        touchSize={touchSize}
         variant={variant}
-        className={cn('relative size-7 shrink-0', caption && 'w-auto gap-1.5 px-1.5', buttonClassName)}
+        className={cn('relative shrink-0', caption && 'gap-1.5 px-1.5', buttonClassName)}
         aria-label={count ? `${label}, ${count} active` : label}
         aria-haspopup="dialog"
         aria-expanded={open}

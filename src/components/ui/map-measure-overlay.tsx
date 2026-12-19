@@ -7,6 +7,7 @@
 import { Navigation, Redo, Undo, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { useMap } from '@/components/ui/map'
 import { measureHint, measureReadout } from '@/components/ui/map-measure'
 import type { MapSketchController } from '@/components/ui/map-sketch'
@@ -76,6 +77,11 @@ export function MapMeasureOverlay({ sketch }: { sketch: MapSketchController }) {
         canClose={sketch.canFinish || mode === 'complete'}
         canUndo={sketch.canUndo}
         canRedo={sketch.canRedo}
+        onCenter={() => {
+          if (!map || !points.length) return
+          if (shape === 'circle' || points.length === 1) map.easeTo({ center: points[0] })
+          else fitMapToPoints(map, points, { maxZoom: map.getZoom() })
+        }}
         onAddPoint={addCenterPoint}
         onPreviewPoint={setCursor}
         onSetCircleRadiusPoint={sketch.setRadius}
@@ -123,14 +129,16 @@ function DesktopMeasurementCard({
             {measureHint(measurementShape, measurementMode === 'drawing', pointCount)}
           </div>
         </div>
-        <button
+        <Button
+          size="icon-xs"
+          touchSize="default"
+          variant="ghost"
           type="button"
-          className="rounded-md p-1.5 hover:bg-muted touch:p-2.5"
           onClick={onClearMeasurement}
           aria-label="Clear measurement"
         >
           <X className="size-4" />
-        </button>
+        </Button>
       </div>
       <StatGroup
         variant="tiles"
@@ -210,6 +218,7 @@ function MobileMeasurementSheet({
   canClose,
   canUndo,
   canRedo,
+  onCenter,
   onAddPoint,
   onPreviewPoint,
   onSetCircleRadiusPoint,
@@ -226,6 +235,7 @@ function MobileMeasurementSheet({
   canClose: boolean
   canUndo: boolean
   canRedo: boolean
+  onCenter: () => void
   onAddPoint: () => void
   onPreviewPoint: (point: LngLat | null) => void
   onSetCircleRadiusPoint: (point: LngLat) => void
@@ -234,6 +244,20 @@ function MobileMeasurementSheet({
   onClearMeasurement: () => void
   onFinishMeasurement: () => void
 }) {
+  const centerButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="icon-lg"
+      className="pointer-events-auto"
+      onClick={onCenter}
+      disabled={!measurementPoints.length}
+      aria-label="Center on measurement"
+    >
+      <Navigation className="size-5" />
+    </Button>
+  )
+
   if (measurementShape === 'circle') {
     return (
       <>
@@ -247,53 +271,35 @@ function MobileMeasurementSheet({
             onSetCircleRadiusPoint={onSetCircleRadiusPoint}
           />
 
-          {measurementMode === 'drawing' && (
-            <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between p-4">
-              <Button
-                type="button"
-                variant="secondary"
-                className="pointer-events-auto border border-black/10 bg-white px-5 text-neutral-950 shadow-lg hover:bg-neutral-100"
-                onClick={onClearMeasurement}
-              >
-                Cancel
-              </Button>
-              <div className="flex gap-3">
-                <IconToolbarButton
-                  label="Undo"
-                  disabled={!canUndo}
-                  onClick={onUndo}
-                  className="border-black/10 bg-white text-neutral-950 backdrop-blur hover:bg-neutral-100"
+          <div
+            className="absolute inset-x-0 z-20 flex items-center justify-center gap-2"
+            style={{ bottom: CIRCLE_SHEET_HEIGHT + 8 }}
+          >
+            {measurementMode === 'drawing' && (
+              <>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="pointer-events-auto"
+                  onClick={onClearMeasurement}
                 >
+                  Cancel
+                </Button>
+                <IconToolbarButton label="Undo" disabled={!canUndo} onClick={onUndo} size="icon-lg">
                   <Undo className="size-4" />
                 </IconToolbarButton>
-                <IconToolbarButton
-                  label="Redo"
-                  disabled={!canRedo}
-                  onClick={onRedo}
-                  className="border-black/10 bg-white text-neutral-950 backdrop-blur hover:bg-neutral-100"
-                >
+                <IconToolbarButton label="Redo" disabled={!canRedo} onClick={onRedo} size="icon-lg">
                   <Redo className="size-4" />
                 </IconToolbarButton>
-              </div>
-            </div>
-          )}
-
-          <div className="absolute bottom-4 right-4 z-20">
-            <button
-              type="button"
-              className="pointer-events-auto flex size-11 items-center justify-center rounded-md border border-white/15 bg-neutral-950/80 text-white shadow-lg backdrop-blur hover:bg-neutral-900"
-              aria-label="Center on measurement"
-            >
-              <Navigation className="size-5" />
-            </button>
+              </>
+            )}
+            {centerButton}
           </div>
         </div>
 
         <MeasurementCard title="Circle measurement" height={CIRCLE_SHEET_HEIGHT} onClose={onClearMeasurement}>
-          <Button
-            className="h-12 w-full rounded-md bg-pink-500 font-semibold text-white hover:bg-pink-600"
-            onClick={measurementMode === 'drawing' ? onAddPoint : onClearMeasurement}
-          >
+          <Button className="min-h-12 w-full" onClick={measurementMode === 'drawing' ? onAddPoint : onClearMeasurement}>
             {measurementMode === 'drawing' ? 'Add point' : 'Done'}
           </Button>
         </MeasurementCard>
@@ -307,13 +313,7 @@ function MobileMeasurementSheet({
         className="pointer-events-none absolute inset-x-0 z-40 flex items-center justify-center md:hidden"
         style={{ bottom: AREA_SHEET_HEIGHT + 8 }}
       >
-        <button
-          type="button"
-          className="pointer-events-auto flex size-10 items-center justify-center rounded-md border border-border bg-background/90 text-foreground shadow-lg backdrop-blur"
-          aria-label="Center on measurement"
-        >
-          <Navigation className="size-5" />
-        </button>
+        {centerButton}
       </div>
 
       <MeasurementCard
@@ -610,27 +610,26 @@ function IconToolbarButton({
   label,
   disabled,
   onClick,
-  className,
+  size = 'icon-sm',
   children,
 }: {
   label: string
   disabled: boolean
   onClick: () => void
-  className?: string
+  size?: 'icon-lg' | 'icon-sm'
   children: ReactNode
 }) {
   return (
-    <button
+    <Button
+      variant="outline"
+      className="pointer-events-auto"
+      size={size}
       type="button"
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={cn(
-        'flex size-9 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-45',
-        className,
-      )}
     >
       {children}
-    </button>
+    </Button>
   )
 }

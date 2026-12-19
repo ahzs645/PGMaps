@@ -255,7 +255,7 @@ export function StyleLibraryPanel({
           <FileButton
             label="Import a style file"
             accept={STYLE_FILE_ACCEPT}
-            className="h-8"
+            size="field"
             disabled={reading}
             onFiles={(files) => files[0] && void importFile(files[0])}
           >
@@ -341,9 +341,8 @@ export function StyleLibraryPanel({
                   </div>
                 </div>
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="ghost"
-                  className="size-8"
                   aria-label={`Delete ${style.name}`}
                   title="Delete from this browser"
                   onClick={() => remove(style.id)}

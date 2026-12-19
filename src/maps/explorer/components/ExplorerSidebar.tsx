@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Download, NotebookPen } from 'lucide-react'
 import { FORM_INPUT_CLASS, FormField } from '@/components/ui/form-field'
@@ -13,6 +13,7 @@ import {
   ToggleChip,
 } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
+import { SIDEBAR_SCROLL_SELECTOR } from '@/components/ui/sidebar-scroll-fallback'
 import { StatGroup } from '@/components/ui/stat-group'
 import { StickyListToolbar, useRevealBelowSticky } from '@/components/ui/sticky-list-toolbar'
 import { SelectAllActions, TextButton } from '@/components/ui/text-button'
@@ -90,7 +91,23 @@ export function ExplorerSidebar({
 }: ExplorerSidebarProps) {
   const datasetSet = useMemo(() => new Set(activeDatasetIds), [activeDatasetIds])
   const toolbarRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const selectedCardRef = useRef<HTMLDivElement>(null)
+
+  // Opening search from the map can leave the field at the bottom edge of the sheet.
+  // Bring the whole toolbar and its results into the sidebar without scrolling the map.
+  function revealSearch() {
+    const toolbar = toolbarRef.current
+    if (document.activeElement !== searchRef.current) return
+    const pane = toolbar?.closest<HTMLElement>(SIDEBAR_SCROLL_SELECTOR)
+    if (!toolbar || !pane) return
+    const row = toolbar.getBoundingClientRect()
+    const viewport = pane.getBoundingClientRect()
+    if (row.bottom > viewport.bottom) pane.scrollTop += row.top - viewport.top
+  }
+
+  // Results can arrive after focus and move the field as the list mounts.
+  useLayoutEffect(revealSearch, [loading, items.length])
 
   const geometryCounts = useMemo(
     () => ({
@@ -226,7 +243,9 @@ export function ExplorerSidebar({
         ref={toolbarRef}
         search={
           <SearchInput
+            ref={searchRef}
             value={searchQuery}
+            onFocus={revealSearch}
             onChange={(event) => onSearchQueryChange(event.target.value)}
             onClear={() => onSearchQueryChange('')}
             icon
@@ -244,8 +263,9 @@ export function ExplorerSidebar({
                   key={format}
                   type="button"
                   size="field"
+                  touchSize="default"
                   variant="outline"
-                  className="gap-1 px-1.5 touch:min-h-10 [&_svg]:size-3.5"
+                  className="gap-1 px-1.5 [&_svg]:size-3.5"
                   onClick={() => onExport(format)}
                   aria-label={`Export ${label}`}
                   title={`Export ${label}`}

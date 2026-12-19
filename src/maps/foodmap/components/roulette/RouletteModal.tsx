@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { FilterChipGroup } from '@/components/ui/map-panels'
@@ -148,15 +149,18 @@ export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteM
               Spin to pick a random restaurant
             </DialogDescription>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            touchSize="default"
             onClick={handleClose}
-            className="shrink-0 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             aria-label="Close restaurant roulette"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+          </Button>
         </div>
 
         {/* The wheel stays first; every option sits behind the Filters button.
@@ -178,10 +182,7 @@ export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteM
               {eligibleRestaurants.length.toLocaleString(DEFAULT_LOCALE)} available
             </span>
             {!hasSpun && !isSpinning && wheelSize !== 0 && eligibleRestaurants.length > wheelSize && (
-              <button
-                onClick={shuffleWheel}
-                className="flex h-8 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-              >
+              <Button type="button" variant="outline" size="field" touchSize="sm" onClick={shuffleWheel}>
                 <svg className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
@@ -191,7 +192,7 @@ export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteM
                   />
                 </svg>
                 Shuffle
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -248,18 +249,19 @@ export function RouletteModal({ restaurants, onClose, onSelectOnMap }: RouletteM
                 <h3 className="text-sm font-semibold">Wheel size</h3>
                 <div className="grid grid-cols-6 gap-1">
                   {wheelSizeOptions.map((size) => (
-                    <button
+                    <Button
+                      type="button"
                       key={size}
+                      size="field"
+                      touchSize="sm"
                       onClick={() => setWheelSize(size)}
                       disabled={isSpinning}
-                      className={`h-9 min-w-0 rounded-lg px-1 text-sm font-medium transition-colors disabled:opacity-50 sm:h-8 ${
-                        wheelSize === size
-                          ? 'bg-sky-500 text-white shadow'
-                          : 'border border-input bg-background text-foreground hover:bg-accent'
-                      }`}
+                      aria-pressed={wheelSize === size}
+                      variant={wheelSize === size ? 'default' : 'outline'}
+                      className="min-w-0 px-1 max-sm:min-h-9"
                     >
                       {size === 0 ? 'All' : size}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </section>

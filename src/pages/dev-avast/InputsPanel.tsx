@@ -102,8 +102,8 @@ function EntryCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="h-7 w-7 shrink-0"
+          size="icon-xs"
+          className="shrink-0"
           aria-label={`Remove ${entry.dataset.label}`}
           onClick={onRemove}
         >

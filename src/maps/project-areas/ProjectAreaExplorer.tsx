@@ -414,7 +414,7 @@ export function ProjectAreaExplorer({
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{current.error}</p>
           <div className="mt-4 flex justify-center gap-2">
             <ProjectBackButton onBack={onBack} />
-            <Button type="button" size="sm" onClick={retry}>
+            <Button type="button" size="field" touchSize="default" onClick={retry}>
               <RotateCcw className="h-4 w-4" />
               Try again
             </Button>

@@ -133,7 +133,8 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
       type="button"
       variant={fineTune ? 'secondary' : 'outline'}
       size="sm"
-      className="ml-auto touch:h-10"
+      touchSize="default"
+      className="ml-auto"
       aria-expanded={!!fineTune}
       disabled={own.pose.lng == null || own.pose.lat == null}
       onClick={() => {
@@ -297,7 +298,7 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
               type="button"
               variant="outline"
               size="xs"
-              className="touch:h-10"
+              touchSize="default"
               onPointerDown={() => setBlink(true)}
               onPointerUp={() => setBlink(false)}
               onPointerLeave={() => setBlink(false)}

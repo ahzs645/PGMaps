@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { parsePanelWindowLayouts, type PanelWindowLayout } from '@pgmaps/geo-toolkit/ui/panel-window-layout'
 import { usePanelWindows } from '@pgmaps/geo-toolkit/ui/panel-window-workspace'
 import { LayoutDashboard, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button, iconButtonSize } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { AppSelect, compactSelectTriggerClass, workspaceSelectContentClass } from '@/components/ui/select'
 import { SEARCHABLE_FROM } from '@/components/ui/styled-select'
@@ -129,6 +129,7 @@ export function TileLayoutPicker<P extends string, L extends string>({
   const panelWindows = usePanelWindows()
   const ribbon = size === 'ribbon'
   const quiet = size === 'toolbar'
+  const buttonSize = ribbon ? '2xs' : quiet ? 'xs' : 'field'
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const current = resolveTileLayout(config, selection, saved)
@@ -216,12 +217,12 @@ export function TileLayoutPicker<P extends string, L extends string>({
         />
       </span>
       <Button
-        size={showButtonLabel ? 'sm' : 'icon'}
+        size={showButtonLabel ? buttonSize : iconButtonSize[buttonSize]}
         variant={quiet ? 'ghost' : 'outline'}
         className={cn(
-          showButtonLabel ? 'gap-1' : 'size-8',
-          ribbon && (showButtonLabel ? 'h-6 px-2 text-xs' : 'size-6'),
-          quiet && 'size-7 shrink-0 text-foreground/80 hover:text-foreground',
+          showButtonLabel && 'gap-1',
+          ribbon && showButtonLabel && 'text-xs',
+          quiet && 'shrink-0 text-foreground/80 hover:text-foreground',
         )}
         aria-label="Screen presets & panels"
         title="Screen presets & panels"
@@ -318,9 +319,8 @@ export function TileLayoutPicker<P extends string, L extends string>({
                     {s.name} <span className="text-muted-foreground">· {findPreset(config, s.base).label}</span>
                   </button>
                   <Button
-                    size="icon"
+                    size="icon-2xs"
                     variant="ghost"
-                    className="size-6"
                     aria-label={`Delete layout ${s.name}`}
                     onClick={() => remove(s)}
                   >

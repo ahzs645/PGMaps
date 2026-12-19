@@ -88,7 +88,7 @@ export function FieldPhotoPanel({
               onChange={(event) => photo.setInput(event.target.value)}
             />
           </FormField>
-          <Button type="submit" variant="outline" size="sm" className="touch:h-10" disabled={photo.status.loading}>
+          <Button type="submit" variant="outline" size="sm" touchSize="default" disabled={photo.status.loading}>
             {photo.status.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Load'}
           </Button>
         </form>
@@ -96,7 +96,8 @@ export function FieldPhotoPanel({
           type="button"
           variant="outline"
           size="sm"
-          className="w-full touch:h-10"
+          touchSize="default"
+          className="w-full"
           disabled={search.status === 'loading'}
           onClick={() => void photo.findPhotos()}
         >
@@ -194,7 +195,14 @@ export function FieldPhotoPanel({
               </InlineAlert>
             )}
             <div className="flex gap-2">
-              <Button type="button" size="sm" className="flex-1 touch:h-10" disabled={!canLineUp} onClick={onLineUp}>
+              <Button
+                type="button"
+                size="sm"
+                touchSize="default"
+                className="flex-1"
+                disabled={!canLineUp}
+                onClick={onLineUp}
+              >
                 <Camera className="h-4 w-4" />
                 Line up the road view
               </Button>
@@ -202,7 +210,7 @@ export function FieldPhotoPanel({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label="Clear photo"
                 onClick={photo.clearStreetPhoto}
               >
@@ -300,7 +308,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="ghost"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             onClick={() => photo.setMatch(null)}
             aria-label="Stop comparing"
           >
@@ -352,7 +360,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Turn left"
             onClick={() => nudge(-0.5, 0)}
           >
@@ -362,7 +370,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Turn right"
             onClick={() => nudge(0.5, 0)}
           >
@@ -372,7 +380,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Tilt up"
             onClick={() => nudge(0, 0.25)}
           >
@@ -382,7 +390,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Tilt down"
             onClick={() => nudge(0, -0.25)}
           >
@@ -394,7 +402,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
                 type="button"
                 variant="outline"
                 size="xs"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label="Narrower field of view"
                 onClick={() => photo.setOwnPose({ hfov: own.pose.hfov - 1 })}
               >
@@ -404,7 +412,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
                 type="button"
                 variant="outline"
                 size="xs"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label="Wider field of view"
                 onClick={() => photo.setOwnPose({ hfov: own.pose.hfov + 1 })}
               >
@@ -412,7 +420,14 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
               </Button>
             </>
           )}
-          <Button type="button" variant="ghost" size="xs" className="text-2xs touch:h-10" onClick={photo.resetNudge}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            touchSize="default"
+            className="text-2xs"
+            onClick={photo.resetNudge}
+          >
             Reset
           </Button>
         </div>
@@ -420,7 +435,8 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
           type="button"
           variant="outline"
           size="xs"
-          className="w-full text-2xs touch:h-10"
+          touchSize="default"
+          className="w-full text-2xs"
           disabled={!photo.skylineReady || photo.alignment.status === 'working'}
           onClick={() => void photo.autoAlign()}
         >

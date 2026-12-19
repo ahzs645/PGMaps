@@ -92,7 +92,8 @@ export function PhotoCandidatePair({
                     type="button"
                     size="xs"
                     variant="outline"
-                    className="shrink-0 touch:h-10"
+                    touchSize="default"
+                    className="shrink-0"
                     aria-label={`Use ${row.option.label.toLowerCase()}`}
                     onClick={() => photo.chooseOption(own.id, row.option.id)}
                   >

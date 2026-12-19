@@ -412,7 +412,8 @@ export function DriveCamera(props: Props) {
       ref={controlsToggleRef}
       variant="outline"
       size="xs"
-      className="pointer-events-auto shrink-0 self-end touch:h-10"
+      touchSize="default"
+      className="pointer-events-auto shrink-0 self-end"
       aria-label="Show road view controls"
       aria-controls={controlsId}
       aria-expanded={false}
@@ -521,7 +522,8 @@ export function DriveCamera(props: Props) {
               // Wherever the view is narrow, a phone or a pane beside the plan, not only below `md`; and wherever the
               // options are hidden: a choice made in a narrow pane holds through Fullscreen or a pane dragged wide, and
               // a wide view without this button left Save, Image, View options and Drawn timber out of reach.
-              className={narrowView || !optionsExpanded ? 'touch:h-10' : 'md:hidden touch:h-10'}
+              touchSize="default"
+              className={!narrowView && optionsExpanded ? 'md:hidden' : undefined}
               aria-expanded={optionsExpanded}
               onClick={() => setOptionsChoice(!optionsExpanded)}
             >
@@ -535,7 +537,7 @@ export function DriveCamera(props: Props) {
               aria-controls={controlsId}
               aria-expanded={true}
               title="Hide road view controls"
-              className="touch:h-10 touch:w-10"
+              touchSize="default"
               onClick={toggleControls}
             >
               <PanelBottomClose aria-hidden="true" />
@@ -548,8 +550,9 @@ export function DriveCamera(props: Props) {
               aria-label={offRoad ? `Back to the ${home} and reset the look. ${offRoad}` : 'Reset look'}
               title={offRoad ? `${offRoad}\nClick (or R) to go back to the ${home}.` : 'Reset look (R)'}
               data-off-road={offRoadMeters > 0 ? offRoadMeters : undefined}
+              touchSize="default"
               className={cn(
-                'relative touch:h-10 touch:w-10',
+                'relative',
                 offRoadMeters > 0 &&
                   'bg-warning-surface text-warning-foreground hover:bg-warning/15 hover:text-warning-foreground',
               )}
@@ -567,7 +570,7 @@ export function DriveCamera(props: Props) {
               size="icon-xs"
               aria-label="Return to map"
               title="Return to map (Esc)"
-              className="touch:h-10 touch:w-10"
+              touchSize="default"
               onClick={props.onExit}
             >
               <X className="h-4 w-4" />
@@ -589,9 +592,8 @@ export function DriveCamera(props: Props) {
               <Button
                 key={keyName}
                 variant="outline"
-                size="sm"
+                size="icon"
                 aria-label={label}
-                className="h-10 w-10 p-0"
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId)
                   heldRef.current.add(keyName)

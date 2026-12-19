@@ -121,11 +121,10 @@ export function CommandButton<C extends string>({
     return (
       <Button
         variant={presentation.emphasis === 'primary' ? 'default' : 'outline'}
-        size="sm"
+        size={captionFrom === 'always' ? 'field' : 'icon-field'}
         className={cn(
-          captionFrom === 'always' ? 'h-8' : 'size-8 px-0',
-          captionFrom === 'lg' && 'lg:w-auto lg:px-3',
-          captionFrom === '2xl' && '2xl:w-auto 2xl:max-w-[14rem] 2xl:px-3',
+          captionFrom === 'lg' && 'lg:aspect-auto lg:px-3',
+          captionFrom === '2xl' && '2xl:aspect-auto 2xl:max-w-[14rem] 2xl:px-3',
         )}
         data-command={id}
         data-tutorial-id={roadCommandAnchor(id)}
