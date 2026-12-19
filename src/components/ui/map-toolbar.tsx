@@ -64,7 +64,11 @@ export function MapTableToolbar({ button, children }: { button: ReactNode; child
 /** One group of a `MapToolbar`'s tools: a gap sets it apart from the next. */
 export function MapToolbarGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="pointer-events-auto flex flex-wrap items-center gap-1">
+    <div
+      role="group"
+      aria-label={label}
+      className="map-pane-controls pointer-events-auto flex flex-wrap items-center gap-1"
+    >
       {children}
     </div>
   )

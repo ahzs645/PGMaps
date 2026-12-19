@@ -408,7 +408,11 @@ export function CompareMap({
               )}
               <MapOverlay
                 position="top-right"
-                className={labelSpace + ' flex flex-col gap-1 p-1 [&>button]:size-8 [&>button]:border-0'}
+                className={
+                  labelSpace +
+                  ' map-pane-controls flex flex-col gap-1 p-1 [&>button]:border-0' +
+                  (shown.length > 1 ? ' map-pane-controls--comparison' : '')
+                }
               >
                 <MapToolbarButton
                   aria-label={plan ? '3D view' : 'Top view'}

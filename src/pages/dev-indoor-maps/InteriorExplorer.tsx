@@ -233,7 +233,7 @@ function FloorReview({
         )}
         <div
           data-map-chrome
-          className="absolute right-3 flex rounded-lg border bg-background shadow"
+          className="map-pane-controls absolute right-3 flex rounded-lg border bg-background shadow"
           style={{ bottom: 'max(0.75rem, calc(var(--map-legend-panel-visible-height, 0px) + 0.5rem))' }}
         >
           <Button

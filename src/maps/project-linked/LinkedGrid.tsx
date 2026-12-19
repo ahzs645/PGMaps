@@ -145,6 +145,7 @@ function Board({
     }),
     [show, jump],
   )
+  const controlsClass = count > 1 ? 'map-pane-controls map-pane-controls--comparison' : 'map-pane-controls'
   const places = (
     <Button
       variant="ghost"
@@ -209,7 +210,7 @@ function Board({
           {!narrow && places}
           {!narrow && table}
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className={`${controlsClass} flex items-center gap-0.5`}>
           <Button
             size="sm"
             className="px-2"
@@ -256,15 +257,16 @@ function Board({
         }}
       >
         {selected.slice(start, start + count).map((index) => (
-          <LinkedCard
-            key={index}
-            index={index}
-            Legend={LinkedLegend}
-            {...{ cam, control, scene, spot, pinned, expand }}
-            tract={area}
-            focus={single}
-            hideExpand={max === 1 || selected.length === 1 || (single && capacity > 1)}
-          />
+          <div key={index} className={controlsClass}>
+            <LinkedCard
+              index={index}
+              Legend={LinkedLegend}
+              {...{ cam, control, scene, spot, pinned, expand }}
+              tract={area}
+              focus={single}
+              hideExpand={max === 1 || selected.length === 1 || (single && capacity > 1)}
+            />
+          </div>
         ))}
         {count < rows * cols && (
           <Button

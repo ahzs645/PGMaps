@@ -63,9 +63,8 @@
   right: 20px;
   top: 22px;
 }
-.walk-demo .walk-zoom button {
-  width: 44px;
-  height: 44px;
+.walk-tools {
+  display: grid;
 }
 .walk-tools button {
   display: grid;

@@ -7,7 +7,9 @@ import { usePaneResizing } from './pane-resize'
 import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
 import { MapExtras } from './map-extras'
 import { Map as ToolkitMap, type MapProps as ToolkitMapProps, type MapRef } from '@pgmaps/geo-toolkit/map/map'
+import { appMapControls } from './map-controls'
 export * from '@pgmaps/geo-toolkit/map/map'
+export { MapControls } from './map-controls'
 export { MapScaleBar } from './map-scale-bar'
 
 export type MapProps = ToolkitMapProps & {
@@ -26,17 +28,18 @@ export const Map = forwardRef<MapRef, MapProps>(function Map({ essentials, ...pr
   const workspace = useWorkspace()
   const resizing = usePaneResizing()
   const parts = resolveMapEssentials(essentials, props.controls)
+  const controls = appMapControls(props.controls)
   const content = (
     <ToolkitMap
       {...props}
-      controls={parts && extras ? null : props.controls}
+      controls={parts && extras ? null : controls}
       styles={props.styles ?? (parts ? extras?.streetStyles : undefined)}
       deferResize={props.deferResize ?? resizing}
       theme={props.theme ?? (parts && extras ? extras.mapTheme : theme)}
       ref={ref}
     >
       {props.children}
-      {parts && <MapEssentials {...parts} controls={props.controls} />}
+      {parts && <MapEssentials {...parts} controls={controls} />}
     </ToolkitMap>
   )
   return workspace ? (

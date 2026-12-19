@@ -1206,7 +1206,7 @@ export function TerrainPreview({
           >
             Fit
           </Button>
-          <div role="toolbar" aria-label="3D camera" className="flex items-center">
+          <div role="toolbar" aria-label="3D camera" className="map-pane-controls flex flex-wrap items-center">
             <Button
               size="icon-xs"
               variant="ghost"

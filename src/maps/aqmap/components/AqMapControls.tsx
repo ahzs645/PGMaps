@@ -530,17 +530,18 @@ export function MainLayerControl({
 
   return (
     <MapFloatingPanel position="top-right" className="group top-[calc(env(safe-area-inset-top)+3.75rem)] md:top-3">
-      <Button
-        size="icon-sm"
-        touchSize="default"
-        variant="outline"
-        type="button"
-        title={translate('controls.layers', locale)}
-        aria-label={translate('controls.layers', locale)}
-        aria-haspopup="true"
-      >
-        <LayersIcon className="size-4" />
-      </Button>
+      <div className="map-pane-controls flex">
+        <Button
+          size="icon-field"
+          variant="outline"
+          type="button"
+          title={translate('controls.layers', locale)}
+          aria-label={translate('controls.layers', locale)}
+          aria-haspopup="true"
+        >
+          <LayersIcon className="size-4" />
+        </Button>
+      </div>
       <div className="pointer-events-none absolute right-0 top-0 hidden w-max min-w-44 max-w-[calc(100vw-1.5rem)] rounded border border-border bg-background/95 p-3 text-xs shadow-md backdrop-blur group-hover:pointer-events-auto group-hover:block group-focus-within:pointer-events-auto group-focus-within:block">
         <div className="max-h-[min(30rem,calc(100vh-6rem))] space-y-3 overflow-y-auto pr-1">
           <div>
@@ -765,7 +766,7 @@ export function MapUtilityControls({
 
   return (
     <MapTableToolbar button={tableButton}>
-      <div className="flex flex-col overflow-hidden rounded border border-border bg-background shadow-md">
+      <div className="map-pane-controls flex flex-col rounded border border-border bg-background shadow-md [&>button>svg]:mx-auto">
         <button type="button" aria-label="Zoom in" onClick={zoomIn} className="p-2 hover:bg-secondary">
           <Plus className="size-4" />
         </button>

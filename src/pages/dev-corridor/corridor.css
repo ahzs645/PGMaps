@@ -292,12 +292,13 @@
   border-radius: 10px;
 }
 .cw-tools .cw-glass > button {
-  height: 36px;
-  width: 36px;
   border: none;
   border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
+}
+.cw-tools .map-pane-controls {
+  display: grid;
 }
 .cw-tools .cw-glass > button + button {
   border-top: var(--hairline);
@@ -650,7 +651,7 @@
   .cw .cw-tools {
     display: flex;
     flex-direction: row;
-    gap: 5px;
+    gap: 9px;
   }
   .cw .cw-tools > .cw-glass:not(.cw-layers) {
     display: flex;

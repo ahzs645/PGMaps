@@ -3807,7 +3807,11 @@ export function PlanView(input: PlanProps) {
           deferResize={false}
           controls={
             <>
-              <div className="road-plan-fit absolute right-2 top-2 z-30 flex gap-1">
+              <MapControls
+                position="top-right"
+                showZoom={false}
+                className="road-plan-fit right-2 top-2 z-30 flex-row gap-1"
+              >
                 <Button
                   size="icon-field"
                   variant="outline"
@@ -3829,7 +3833,7 @@ export function PlanView(input: PlanProps) {
                 >
                   <Mountain className="size-4" />
                 </Button>
-              </div>
+              </MapControls>
               <MapControls position="top-right" showZoom showCompass={false} className="road-map-controls">
                 {/* The shared Map, Satellite and None. None is drawn here by covering the basemap
                   (`PLANE_BACKGROUND`), never a `styles` swap, which would drop the plan's own layers. */}

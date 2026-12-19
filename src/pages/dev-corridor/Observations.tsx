@@ -221,7 +221,7 @@ export function Observations({ mode, sidebar, compact, side, close, back }: Prop
         </span>
       </div>
       <div className="cw-tools">
-        <div className="cw-glass">
+        <div className="cw-glass map-pane-controls">
           <MapToolbarButton aria-label="Zoom in" onClick={() => map?.zoomIn()}>
             <Plus size={18} />
           </MapToolbarButton>

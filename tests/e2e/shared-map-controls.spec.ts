@@ -111,6 +111,29 @@ for (const mobile of [false, true]) {
       isMobile: mobile,
     })
 
+    test('map buttons follow the input device and leave the Layers panel at its own size', async ({ page }) => {
+      test.setTimeout(90_000)
+      await offlineMap(page)
+      const size = mobile ? '36px' : '32px'
+      await page.goto('/dev/boundaries')
+      const zoom = page.getByRole('button', { name: 'Zoom in', exact: true })
+      await expect(zoom).toHaveCSS('width', size)
+      await expect(zoom).toHaveCSS('height', size)
+      await page.goto('/foodmap')
+      const layers = page.getByRole('button', { name: 'Map layers and appearance', exact: true })
+      await expect(layers).toHaveCSS('width', size)
+      await expect(zoom).toHaveCount(1)
+      await expect(zoom).toHaveCSS('height', size)
+      if (mobile) {
+        // Tap just beyond the visible face. This also catches clipping by the group.
+        const box = (await layers.boundingBox())!
+        await page.touchscreen.tap(box.x - 3, box.y + box.height / 2)
+      } else await layers.click()
+      const satellite = page.getByRole('button', { name: 'Satellite', exact: true })
+      await expect(satellite).toBeVisible()
+      expect((await satellite.boundingBox())!.width).toBeGreaterThan(44)
+    })
+
     test('boundary source selection, numeric opacity and focus update the real layer and camera', async ({ page }) => {
       const errors = await offlineMap(page)
       await page.route('**/data/boundaries/BCER/*.geojson', (route) => route.fulfill({ json: areas }))

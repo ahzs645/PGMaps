@@ -181,9 +181,11 @@ test('drainage tools, scale and initial framing adapt to each comparison pane', 
     await tools.last().click()
     await page.getByText('Fullscreen', { exact: true }).click()
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true)
+    await expect(tools.last()).toHaveCSS('width', '32px')
     await tools.last().click()
     await page.getByText('Exit fullscreen', { exact: true }).click()
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false)
+    await expect(tools.last()).toHaveCSS('width', '28px')
   }
   await page.setViewportSize({ width: 1460, height: 960 })
   const zoomIn = maps.getByRole('button', { name: 'Zoom in' })

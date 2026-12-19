@@ -421,7 +421,6 @@ export function LidarMap({
   const { width, height } = useElementSize(container)
   const folded = useSizeFold(Math.min(width, height * 1.3), { foldBelow: 440, unfoldFrom: 465 }, true)
   const compact = !!pane && folded
-  const comparing = pane && pane !== 'single' && !fullscreen
   useEffect(() => {
     if (!container) return
     const release = keepAttributionFolded(container)
@@ -478,7 +477,6 @@ export function LidarMap({
       controls={
         <MapControls
           position="top-right"
-          className={pane && (comparing ? 'map-pane-controls map-pane-controls--comparison' : 'map-pane-controls')}
           showZoom={!compact}
           showCompass={!compact}
           draggableCompass

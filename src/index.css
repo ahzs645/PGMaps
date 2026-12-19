@@ -537,15 +537,18 @@ a,
   }
 }
 
-/* Opt-in for both the folded menu and the toolkit's expanded control groups.
-   Map count determines the visible size independently of pointer type. */
+/* MapControls, including its overflow rows and grouped toolkit buttons.
+   Custom map toolbars use the same class on the row of icon actions.
+   Exclude the settings panel nested inside a Layers control. */
 .map-pane-controls {
   --pane-button: 2rem;
+  --pane-target: var(--pane-button);
 }
 .map-pane-controls--comparison {
   --pane-button: 1.75rem;
 }
-.maplibregl-map .map-pane-controls button {
+/* Linked project panels render their expand control as a React Native Web Pressable. */
+.map-pane-controls :is(button, [role='button']):not([data-map-layers-control] [role='group'] *) {
   /* The shared touch utility sets both dimensions with !important. */
   width: var(--pane-button) !important;
   height: var(--pane-button) !important;
@@ -558,21 +561,36 @@ a,
   .map-pane-controls--comparison {
     --pane-button: 2rem;
   }
-  /* Give each zoom step its own surface so the two 44px targets never
-     overlap or get clipped by the group's overflow-hidden. */
-  .maplibregl-map div.map-pane-controls {
+  /* Leave space for the hit areas in both columns of an overflow stack. */
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-overflow], .map-pane-controls [data-map-control-item]) {
     gap: calc(var(--pane-target) - var(--pane-button));
   }
-  .maplibregl-map .map-pane-controls > div {
-    display: contents;
+  /* Keep the overflow rows and positioners intact. Only unpack the small
+     groups around buttons (including the zoom pair and tooltip triggers). */
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-item], .map-pane-controls [data-map-layers-control])
+    > .overflow-hidden {
+    gap: calc(var(--pane-target) - var(--pane-button));
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
-  .maplibregl-map .map-pane-controls > div > button {
-    @apply rounded-md border border-border bg-background shadow-sm;
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-item], .map-pane-controls [data-map-layers-control])
+    > .overflow-hidden
+    > button,
+  .map-pane-controls .overflow-hidden > .contents > button {
+    @apply rounded-md border border-border shadow-sm;
+    &:not([aria-pressed='true'], [aria-expanded='true'], .bg-accent) {
+      background-color: hsl(var(--background));
+    }
+    &:hover {
+      background-color: hsl(var(--accent));
+    }
   }
-  .map-pane-controls button {
+  .map-pane-controls button:not(:where([data-map-layers-control] [role='group'] *)) {
     position: relative;
   }
-  .map-pane-controls button::after {
+  .map-pane-controls :is(button, [role='button']):not(:where([data-map-layers-control] [role='group'] *))::after {
     content: '';
     position: absolute;
     top: 50%;

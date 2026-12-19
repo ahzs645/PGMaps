@@ -408,7 +408,7 @@ function Corridor() {
             NW {winds.get(String(step))} km/h
           </div>
           <div className="cw-tools">
-            <div className="cw-glass">
+            <div className="cw-glass map-pane-controls">
               <MapToolbarButton
                 aria-label="Zoom in"
                 title="Zoom in"
@@ -430,7 +430,7 @@ function Corridor() {
                 <Minus size={18} />
               </MapToolbarButton>
             </div>
-            <div className="cw-glass">
+            <div className="cw-glass map-pane-controls">
               <MapToolbarButton
                 aria-label="Reset view"
                 title="Reset view"
@@ -454,7 +454,7 @@ function Corridor() {
                 {tilted ? '2D' : '3D'}
               </MapToolbarButton>
             </div>
-            <div className="cw-glass">
+            <div className="cw-glass map-pane-controls">
               <MapToolbarButton
                 aria-label="Map layers"
                 aria-expanded={layersOpen}

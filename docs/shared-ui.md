@@ -1313,8 +1313,16 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   _More map tools_ menu under the same names. A control with no `menu` row (Layers) never folds;
   when even it and More do not fit, the stack takes a second column towards the map's middle.
   Its `zoom` draws the zoom pair as one of its items, so a touch screen, which pinches, can
-  fold it first. The visual-quality plan is the reference. Stack squares are 44 px under a
-  finger at every width (`touch:!size-11`), 32 px in a desktop workspace with a mouse.
+  fold it first. The visual-quality plan is the reference.
+- Map icon buttons use the app's `MapControls` from `@/components/ui/map`. With a mouse they
+  measure 32 px on a single map and 28 px in a comparison. With touch they measure 36 px and
+  32 px respectively, with separate 44 px tap targets at every screen width. Layers settings
+  and menu rows keep their own layout. The app counts each visible map with controls once,
+  even with several toolbars. Fullscreen counts only maps inside the fullscreen element.
+  Use `comparison` when a single stack drives multiple panes with their own controls off.
+  For a custom camera strip outside the map context, put `map-pane-controls` on the flex or grid
+  row of icon buttons. Add `map-pane-controls--comparison` when it drives multiple views. Keep
+  text buttons, menus and form fields outside the row and leave room for taps at its edges.
   In a desktop workspace a map with many tools can lay them along its top-left edge instead,
   as the road designer's plan does: `MapToolbar` and `MapToolbarGroup` (`map-toolbar.tsx`),
   rendered after the map in the element that holds it, wrap into rows and publish

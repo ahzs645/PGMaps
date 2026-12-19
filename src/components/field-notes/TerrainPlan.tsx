@@ -147,7 +147,7 @@ export function TerrainPlan({
           {(size / 1000).toFixed(1)} km wide
         </text>
       </svg>
-      <div style={{ position: 'absolute', right: 6, bottom: 6, display: 'flex', gap: 4 }}>
+      <div className="map-pane-controls absolute bottom-1.5 right-1.5 flex gap-1">
         {[0.5, 2].map((f) => (
           <button
             type="button"
@@ -155,8 +155,6 @@ export function TerrainPlan({
             key={f}
             disabled={zoom * f < 1 || zoom * f > 32}
             style={{
-              width: 36,
-              height: 36,
               border: 0,
               borderRadius: 8,
               fontSize: 22,

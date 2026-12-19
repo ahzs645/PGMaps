@@ -186,7 +186,7 @@ function Panel({
             styles={basemapStyles(basemap)}
             controls={
               first ? (
-                <MapControls position="top-right" showZoom showCompass>
+                <MapControls position="top-right" showZoom showCompass comparison>
                   <LidarLayersControl />
                 </MapControls>
               ) : null

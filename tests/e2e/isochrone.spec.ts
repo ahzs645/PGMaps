@@ -95,6 +95,27 @@ test('drag previews the time, release filters search, and clearing restores all 
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test('the walking tools have separate 44 px touch targets', async ({ page }) => {
+    await openDemo(page)
+    const controls = page.locator('.walk-zoom button')
+    await expect(controls).toHaveCount(6)
+    const hit = await controls.evaluateAll((buttons) =>
+      buttons.every((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect()
+        return (
+          width === 36 &&
+          height === 36 &&
+          [-21, 21].every(
+            (offset) =>
+              button.contains(document.elementFromPoint(x + width / 2, y + height / 2 + offset)) &&
+              button.contains(document.elementFromPoint(x + width / 2 + offset, y + height / 2)),
+          )
+        )
+      }),
+    )
+    expect(hit).toBe(true)
+  })
+
   test('location stays inside coverage and the dot remains usable in landscape', async ({ page, context }) => {
     test.setTimeout(90000)
     await context.grantPermissions(['geolocation'])
