@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
+import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
 import { Atom } from 'effect/reactivity'
 import { fakeWorkers, testRegistry, tick } from '@/lib/state/testing'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
-import { periodCalculator } from '../../forest-patches/analysis'
+import { mergeStage, periodCalculator } from '../../forest-patches/analysis'
 import { exampleProject, type Footprint } from '../../forest-patches/project'
 import { samplePlan } from '../plan'
 import { scheduleProject } from '../planAnalysis'
@@ -88,6 +90,26 @@ describe('Patch methods', () => {
     const t = bridge()
     t.project.features = [block('a', 0), block('b', 600, 600, 500), block('c', 1201, 600, 500)]
     expect(compareMethods(t).after.number).toBe(2)
+  })
+  it('joins a surrounded patch but keeps a patch in a hole separate until the gap is reached', () => {
+    const reader = new GeoJSONReader(new GeometryFactory())
+    const ring = (a: number, b: number) => [
+      [a, a],
+      [b, a],
+      [b, b],
+      [a, b],
+      [a, a],
+    ]
+    const patch = (...coordinates: number[][][]) => {
+      const shape = reader.read({ type: 'Polygon', coordinates })
+      return { shape, youngHa: shape.getArea() / 10000, parts: [shape] }
+    }
+    const small = patch(ring(40, 60))
+    const outer = ring(0, 100)
+    const hollow = patch(outer, ring(20, 80).reverse())
+    expect(mergeStage([patch(outer), small], 0, 0)).toHaveLength(1)
+    expect(mergeStage([hollow, small], 9.5, 19)).toHaveLength(2)
+    expect(mergeStage([hollow, small], 10, 20)).toHaveLength(1)
   })
   it('runs editable stages in sequence without mutating the source policy', () => {
     const t = bridge()

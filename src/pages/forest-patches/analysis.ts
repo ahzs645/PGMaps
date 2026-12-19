@@ -5,7 +5,7 @@ import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import RelateOp from 'jsts/org/locationtech/jts/operation/relate/RelateOp.js'
-import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp.js'
+import IndexedFacetDistance from 'jsts/org/locationtech/jts/operation/distance/IndexedFacetDistance.js'
 import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import type { Polygon, MultiPolygon, Feature } from 'geojson'
@@ -65,6 +65,7 @@ function dissolve(parts: Geometry[]): Geometry {
 // Connect transitively, including exact buffer contact. Carry original young hectares
 // separately so that a bridge across older forest never adds to the denominator.
 export function mergeStage(patches: Patch[], radius: number, joinDistance: number): Patch[] {
+  const limit = joinDistance + 1e-6
   const remaining = new Set(patches)
   const merged: Patch[] = []
   for (const seed of remaining) {
@@ -73,8 +74,13 @@ export function mergeStage(patches: Patch[], radius: number, joinDistance: numbe
     for (const member of group) {
       const bounds = member.shape.getEnvelopeInternal()
       for (const candidate of remaining) {
-        if (bounds.distance(candidate.shape.getEnvelopeInternal()) > joinDistance + 1e-6) continue
-        if (DistanceOp.distance(member.shape, candidate.shape) <= joinDistance + 1e-6) {
+        if (bounds.distance(candidate.shape.getEnvelopeInternal()) > limit) continue
+        // Compare nearby boundary segments only. A buffered patch can surround
+        // another patch without their edges touching, so check interiors too.
+        if (
+          IndexedFacetDistance.isWithinDistance(member.shape, candidate.shape, limit) ||
+          RelateOp.intersects(member.shape, candidate.shape)
+        ) {
           remaining.delete(candidate)
           group.push(candidate)
         }
@@ -139,25 +145,27 @@ export function patchCounter(project: Project) {
   const within: Geometry | null = project.countWithin
     ? reader.read(projectGeometry(project.countWithin, lngLatToAlbers))
     : null
+  // A disjoint part can contribute to both methods and the change layer.
+  // Reuse its exact intersection even when each method groups it differently.
+  const clips = new WeakMap<Geometry, Geometry | null>()
   const inside = (part: Geometry) => {
     if (!within) return part
-    return part.getEnvelopeInternal().intersects(within.getEnvelopeInternal())
+    const saved = clips.get(part)
+    if (saved !== undefined) return saved
+    const piece = part.getEnvelopeInternal().intersects(within.getEnvelopeInternal())
       ? OverlayOp.intersection(part, within)
       : null
+    clips.set(part, piece)
+    return piece
   }
-  const insideCache = new WeakMap<Patch, number>()
-  const youngInside = (p: Patch) => {
-    let value = insideCache.get(p)
-    if (value === undefined) {
-      value = p.parts.reduce((sum, part) => {
-        const piece = inside(part)
-        return piece ? sum + ha(piece) : sum
-      }, 0)
-      insideCache.set(p, value)
-    }
-    return value
-  }
-  return { count: (patch: Patch) => (within ? youngInside(patch) : patch.youngHa), inside }
+  const count = (patch: Patch) =>
+    !within
+      ? patch.youngHa
+      : patch.parts.reduce((sum, part) => {
+          const piece = inside(part)
+          return piece ? sum + ha(piece) : sum
+        }, 0)
+  return { count, inside }
 }
 
 // Each perturbation uses the same age filter, union, staged merges and area denominator as the map.
