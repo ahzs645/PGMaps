@@ -83,6 +83,9 @@ export function InventoryDetail({
             <strong>{cloud.status}</strong> ·{' '}
             {p.point_count === null ? 'Returns inside the 2D crown' : 'Assigned 3D returns'}
           </p>
+          {cloud.grouping === null && (
+            <p className="text-xs">Too few upper returns near a peak to check for splits or merges.</p>
+          )}
           {cloud.action && (
             <p className="mb-2 rounded bg-muted p-2 text-xs leading-5">
               <strong>Visual review · {cloud.action}</strong>

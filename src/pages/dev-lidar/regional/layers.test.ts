@@ -93,6 +93,29 @@ describe('regional layer assets', () => {
     checks.records[point.properties.id].returns++
     expect(() => withStructure(source, checks)).toThrow(/Invalid/)
   })
+  it('binds reciprocal split labels to the same core and method and preserves abstentions', () => {
+    const checks = JSON.parse(read('structure.grid').toString())
+    const loaded = withStructure(withRefinement(data, JSON.parse(read('refined.grid').toString())), checks)
+    const props = loaded.crowns.features.map((f) => f.properties)
+    const checked = props.flatMap((p) => p.structure?.grouping ?? [])
+    expect(checked).toHaveLength(2262)
+    expect(checked.filter((g) => g.peaks > 1)).toHaveLength(205)
+    expect(checked.reduce((n, g) => n + g.peers.length, 0)).toBe(560)
+    const first = props.find((p) => p.local_id === 'pg-balanced:7-25:39')!
+    const second = props.find((p) => p.local_id === 'pg-balanced:7-25:37101')!
+    expect(first.structure?.grouping?.peers).toEqual([{ label: 37101, own: 190, other: 301, total: 491 }])
+    expect(second.structure?.grouping?.peers).toEqual([{ label: 39, own: 301, other: 190, total: 491 }])
+    const rows = inventoryRows(loaded, 'pg-balanced', DEFAULT_RULES, {}, null)
+    const csv = inventoryCsv(rows.filter((r) => r.tree.properties.id === first.id))
+    expect(csv).toContain('dominant_peaks,peak_span_m,split_peer_labels')
+    expect(csv).toMatch(/"0","","37101"$/)
+    checks.records[first.id].grouping.peers[0].other++
+    expect(() => withStructure(loaded, checks)).toThrow(/split partner/)
+    checks.records[first.id].grouping.peers = []
+    expect(() => withStructure(loaded, checks)).toThrow(/split partner/)
+    for (const p of props) delete checks.records[p.id].grouping
+    expect(withStructure(loaded, checks).crowns.features[0].properties.structure?.grouping).toBeUndefined()
+  })
   it('retains the original apex and connects proposals to their own parent in the same core', () => {
     const splits = JSON.parse(read('refined.grid').toString())
     const checks = JSON.parse(read('structure.grid').toString())
@@ -106,6 +129,7 @@ describe('regional layer assets', () => {
     expect(family).toHaveLength(7)
     expect(family.every((p) => p.chunk === '7-25')).toBe(true)
     expect(original.structure?.returns).toBe(3930)
+    expect(original.structure?.grouping).toEqual({ peaks: 2, span_m: 4.1, peers: [] })
     expect(missingSplitReturns(family)).toEqual([])
     const boundary = extended.crowns.features.find(
       (f) => f.properties.local_id === 'faib-watershed:1-19:41',

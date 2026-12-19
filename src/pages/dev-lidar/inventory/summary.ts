@@ -318,7 +318,7 @@ const csvEscape = (v: unknown) => {
 }
 export function inventoryCsv(rows: EstimatedTree[]) {
   return [
-    'id,method,longitude,latitude,height_m,crown_area_m2,crown_diameter_m,species,species_source,dbh_cm,dbh_source,total_stem_m3,merchantable_stem_m3,review_status,note,cloud_status,cloud_flags,canopy_returns,cloud_max_m,cloud_p99_m,connected_pct,upper_long_m,upper_short_m,sat_iou,forainet_iou,model_disagreement,visual_action,visual_note,filtered_max_m,noise_returns,excluded_returns,parent_label,sheet_id,parent_sheet_id,core,label,local_id,sat_peer_label,forainet_peer_label',
+    'id,method,longitude,latitude,height_m,crown_area_m2,crown_diameter_m,species,species_source,dbh_cm,dbh_source,total_stem_m3,merchantable_stem_m3,review_status,note,cloud_status,cloud_flags,canopy_returns,cloud_max_m,cloud_p99_m,connected_pct,upper_long_m,upper_short_m,sat_iou,forainet_iou,model_disagreement,visual_action,visual_note,filtered_max_m,noise_returns,excluded_returns,parent_label,sheet_id,parent_sheet_id,core,label,local_id,sat_peer_label,forainet_peer_label,dominant_peaks,peak_span_m,split_peer_labels',
     ...rows.map((r) =>
       [
         r.tree.properties.id,
@@ -360,6 +360,9 @@ export function inventoryCsv(rows: EstimatedTree[]) {
         r.tree.properties.local_id,
         r.tree.properties.structure?.sat_id,
         r.tree.properties.structure?.forainet_id,
+        r.tree.properties.structure?.grouping?.peaks,
+        r.tree.properties.structure?.grouping?.span_m,
+        r.tree.properties.structure?.grouping?.peers.map((p) => p.label).join('|'),
       ]
         .map(csvEscape)
         .join(','),

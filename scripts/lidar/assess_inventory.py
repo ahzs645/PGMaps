@@ -16,6 +16,7 @@ from faib_sources import sha
 from scipy.spatial import cKDTree
 import shapely
 from assess_trees import APP, roof_hits
+from crown_conflicts import grouping_fields, inventory_checks
 from review_isolation import INVENTORY, UTM, get_points
 from tree_structure import assess, FLAGS
 
@@ -94,6 +95,18 @@ def assigned(f, p, index=None):
         idx = index.nearby(g.bounds)
 
     return idx[shapely.intersects_xy(g, lon[idx], lat[idx])]
+
+
+def group_methods(features, core, p):
+    index = AssignmentIndex(p)
+    methods = {}
+    for el in features:
+        v = el["properties"]
+        if v["chunk"] == core:
+            methods.setdefault(v["method"], []).append((el, assigned(el, p, index)))
+    if methods.keys() - NAMES.keys():
+        raise ValueError("Unexpected inventory method")
+    return {name: methods[name] for name in NAMES if name in methods}
 
 
 def correspondence(idx, labels, sizes):
@@ -246,20 +259,13 @@ def screened(heights, classes):
     )
 
 
-def run(products, output, source, asset=None, html=None, clouds=None, refined=None):
-    # Visual observations are specific to the exact source, method revision and candidate.
-    notes = json.loads(
-        (APP.parents[2] / "docs/research/lidar-tree-notes.json").read_bytes()
-    )
+def load_features(refined):
     data = json.loads((INVENTORY / "inventory.generated.json").read_bytes())
     extra = json.loads(
         gzip.decompress((APP / "regional/data/crowns.grid").read_bytes())
     )
     for key in ("run_id", "source_sha256"):
-        if data[key] != extra[key] or (
-            key == "source_sha256"
-            and data[key] != json.loads((products / "summary.json").read_bytes())[key]
-        ):
+        if data[key] != extra[key]:
             raise ValueError("Mismatched inventories")
     features = data["crowns"]["features"] + extra["features"]
     if refined:
@@ -269,6 +275,20 @@ def run(products, output, source, asset=None, html=None, clouds=None, refined=No
         ):
             raise ValueError("Mismatched crown refinement")
         features += variants["features"]
+    return data, extra, features
+
+
+def run(products, output, source, asset=None, html=None, clouds=None, refined=None):
+    # Visual observations are specific to the exact source, method revision and candidate.
+    notes = json.loads(
+        (APP.parents[2] / "docs/research/lidar-tree-notes.json").read_bytes()
+    )
+    data, extra, features = load_features(refined)
+    if (
+        data["source_sha256"]
+        != json.loads((products / "summary.json").read_bytes())["source_sha256"]
+    ):
+        raise ValueError("Mismatched inventories")
     cores = {
         f["properties"]["id"]: get_points(f["properties"]["id"], data)
         for f in data["support"]["features"]
@@ -302,19 +322,10 @@ def run(products, output, source, asset=None, html=None, clouds=None, refined=No
                 ]
             ),
         )
-        index = AssignmentIndex(p)
         memberships = []
         offset = 0
-        methods = {}
-        for method in NAMES:
-            subset = [
-                el
-                for el in features
-                if el["properties"]["chunk"] == core
-                and el["properties"]["method"] == method
-            ]
-            if subset:
-                methods[method] = [(el, assigned(el, p, index)) for el in subset]
+        methods = group_methods(features, core, p)
+        checks = inventory_checks(np.column_stack([xy - origin, p[:, 3]]), methods)
         sizes = {
             method: {
                 el["properties"]["label"]: int((p[idx, 3] >= 2).sum())
@@ -389,10 +400,16 @@ def run(products, output, source, asset=None, html=None, clouds=None, refined=No
                     **metrics,
                     **matches,
                     **review,
+                    **grouping_fields(checks[v["id"]]),
                 )
                 if v["id"] in records:
                     raise ValueError("Duplicate tree identity")
-                records[v["id"]] = {**metrics, **matches, **review}
+                records[v["id"]] = {
+                    **metrics,
+                    **matches,
+                    **review,
+                    "grouping": checks[v["id"]],
+                }
                 rows.append(item)
                 memberships.append(idx)
                 if clouds:

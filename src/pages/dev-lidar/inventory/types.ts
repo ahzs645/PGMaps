@@ -1,6 +1,13 @@
 import type { Feature, FeatureCollection, Point, Polygon, MultiPolygon } from 'geojson'
 export type InventoryGeometry = Point | Polygon | MultiPolygon
+export interface CrownGrouping {
+  peaks: number
+  span_m: number | null
+  peers: { label: number; own: number; other: number; total: number }[]
+}
 export interface CloudMetrics {
+  /** Null means insufficient evidence, undefined means this run predates the screen. */
+  grouping?: CrownGrouping | null
   screened_max_m: number | null
   noise_n: number
   excluded_n: number

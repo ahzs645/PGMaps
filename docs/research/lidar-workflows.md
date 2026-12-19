@@ -10,6 +10,7 @@ Use the CPU for the existing map and the buffered forestry products. Start regio
 2. Open **Points & profile** and **Compare by shared returns**. The selected 2D footprint contains 3,930 canopy returns. SegmentAnyTree #100 shares 953 of them. Use **Compare crown splits** to inspect parts proposed from the same parent.
 3. Toggle **Cross-section** and rotate or offset the strip. The 2 m east–west cut through the apex contains 605 returns. **Section CSV** preserves the original row numbers and cut settings. Keep the source hash with the row number for joins.
 4. Colour by **Point-cloud assessment** to review crown shape and disagreement flags. Save reviewer decisions separately. Multiple methods can describe the same physical tree.
+5. In **Browse**, select **Possible merges** or **Possible splits**. Inspect the peak separation or follow **Inspect partner** to see the other assignment. The [screening results and limitations](lidar-crown-conflicts.md) explain how the queues differ from saved decisions.
 
 [Candidate #52 and three more cross-sections](lidar-crown-sections.md) · [ID and overlap audit](lidar-tree-identity.md) · [Individual assessments](lidar-tree-assessments.md) · [Inventory, DBH and volume](lidar-tree-inventory.md) · [Isolation and detail layers](lidar-tree-isolation-and-detail.md)
 

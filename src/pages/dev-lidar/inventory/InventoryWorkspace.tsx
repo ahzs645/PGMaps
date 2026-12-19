@@ -252,7 +252,6 @@ export function InventoryViews({
     }
   }
   const name = data.methods.find((m) => m.id === method)!.name
-  const currentIndex = active ? rows.indexOf(active) : -1
   const tableSources = useMemo(() => inventoryTableSources(rows, name), [rows, name])
   const table = useMapTable({
     sources: tableSources,
@@ -377,7 +376,6 @@ export function InventoryViews({
           <InventorySidebar
             data={processing}
             sideTab={sideTab}
-            currentIndex={currentIndex}
             rows={rows}
             choose={choose}
             related={related}

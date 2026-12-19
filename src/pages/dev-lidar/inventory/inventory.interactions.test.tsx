@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { withStructure } from './structure'
 import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestInstance } from 'react-test-renderer'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
+import { ResultRow } from '@/components/ui/result-list'
 import { TabBar } from '@/components/ui/tab-bar'
 import { InventoryViews } from './InventoryWorkspace'
 import { downloadText } from '@/lib/download'
@@ -64,7 +67,10 @@ vi.mock('./useInventoryPoints', () => ({
   useInventoryPoints: () => ({ core: null, crop: null, error: '', retry: vi.fn() }),
   returnMetrics: () => null,
 }))
-const data: InventoryData = JSON.parse(readFileSync(new URL('./inventory.generated.json', import.meta.url), 'utf8'))
+const data: InventoryData = withStructure(
+  JSON.parse(readFileSync(new URL('./inventory.generated.json', import.meta.url), 'utf8')),
+  JSON.parse(gunzipSync(readFileSync(new URL('../regional/data/structure.grid', import.meta.url))).toString()),
+)
 /** Text inside a node, through icons and nested components. */
 const textOf = (node: ReactTestInstance | string): string =>
   typeof node === 'string' ? node : node.children.map(textOf).join('')
@@ -115,8 +121,33 @@ describe('inventory workflow interactions', () => {
       expect(root().findByProps({ 'aria-label': 'Inventory area preset' }).props.value).toBe('7-25')
       expect(root().findByProps({ 'aria-label': 'Inventory method' }).props.value).toBe('foresttools-base')
       expect(textOf(root())).toContain(jump.id)
+      await browse('sat:1-19:6')
+      await act(async () => button('Open sat · 1-19 · #6').props.onClick())
+      expect(textOf(root())).toContain('Of 412 upper returns around one peak, #6 has 263 and #11 has 93.')
+      await act(async () => button('Inspect partner #11').props.onClick())
+      expect(textOf(root())).toContain('Inspect partner #6')
+      await browse('')
+      const splits = root()
+        .findAllByType('button')
+        .find((b) => textOf(b).startsWith('Possible splits ('))!
+      await act(async () => splits.props.onClick())
+      expect(root().findByProps({ 'aria-label': 'Inventory tree search' }).props.value).toBe('possible split')
+      await act(async () =>
+        root()
+          .findAllByType(TabBar)
+          .find((n) => n.props.label === 'Inventory panel tab')!
+          .props.onChange('tree'),
+      )
+      expect(textOf(root())).toContain('Reviewing possible splits')
+      await act(async () => button('Exit queue').props.onClick())
+      expect(textOf(root())).not.toContain('Reviewing possible splits')
       await browse('sat:1-19:0')
-      await act(async () => button('Open sat · 1-19 · #0').props.onClick())
+      await act(async () =>
+        root()
+          .findAllByType(ResultRow)
+          .find((r) => r.props.title.startsWith('#0 · 1-19'))!
+          .props.onClick(),
+      )
       const before = map().props['data-features'].features.length
       const first = map().props['data-features'].features[0].properties.id
       await act(async () => map().props['data-pick'](first))
