@@ -1062,3 +1062,30 @@ source warning rather than an invented replacement. Original unavailable
 services remain unavailable; importing their definitions cannot recover missing
 imagery. The adapter's unit tests and actual source-rendering browser tests are
 separate from content integrity checks.
+
+## Multilingual scene packages
+
+Use a single `story-map-v1` package. Keep the default edition’s text as strings and give every scene a stable `id`. Use `sceneId` for interaction targets. The importer resolves older unique `sceneLabel` targets against the source language before translating and supplies `scene-1`, `scene-2` and so on for legacy chapters without IDs. Give chapters explicit IDs before reordering them.
+
+Add these top-level fields to a package with a `timber` chapter and layer.
+
+```json
+{
+  "defaultLocale": "en",
+  "translations": {
+    "fr": {
+      "title": "Ce que cache la canopée",
+      "scenes/timber/label": "Bois",
+      "scenes/timber/title": "Quel volume de bois ?",
+      "layers/timber/label": "Volume net (m³/ha)",
+      "workspace/layers/timber/labelProperty": "timberLabelFr"
+    }
+  }
+}
+```
+
+Use the toolkit’s `storyText` on the source package to list valid keys. Named collections use their IDs, anonymous arrays use zero-based indices. Keep every ID, map camera, feature, URL, numerical observation and layer definition in the shared source. A translated feature label can name a second property on the same GeoJSON feature. Check that each feature has it. Include headings, paragraphs, highlights, alternative text, legend entries, notes and source links in the translation pass. Invalid paths and invalid required chapter fields fail the entire import before saving.
+
+Open a chapter with `?lang=fr&scene=timber`. Explicit language takes priority over the saved browser choice and browser language. A regional edition falls back by field to its base language, then the authored default. Packages without language metadata use English controls. The shared reader includes English and French controls. Other languages need messages for the reader controls. These fields apply to scene-based stories. Imported editorial documents have a separate model.
+
+Before publishing, run `npm run toolkit:build` and the package builder audit. Test keyboard and touch language changes from a manually scrolled chapter with a selected feature, then reload the URL. The language and chapter should survive reload. The camera, selection and toggles should survive a language change. Download the JSON and verify the author’s edition and translation dictionaries both remain intact.

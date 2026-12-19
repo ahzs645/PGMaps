@@ -902,7 +902,10 @@ export default function Projects() {
       if (filter !== 'all' && project.kind !== filter) return false
       if (!normalizedQuery) return true
       const folder = getCollectionForProject(project.slug)
-      return `${project.slug} ${project.title} ${project.summary} ${project.lab?.presetKey ?? ''} ${folder?.title ?? ''}`
+      const translated = Object.values(project.translations ?? {})
+        .flatMap((fields) => Object.values(fields))
+        .join(' ')
+      return `${translated} ${project.slug} ${project.title} ${project.summary} ${project.lab?.presetKey ?? ''} ${folder?.title ?? ''}`
         .toLowerCase()
         .includes(normalizedQuery)
     })

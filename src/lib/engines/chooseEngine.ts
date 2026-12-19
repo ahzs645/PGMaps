@@ -1,3 +1,8 @@
+import {
+  parsePreference as parseStored,
+  rendererOrder,
+  type RendererPreference,
+} from '@pgmaps/geo-toolkit/rendererPreference'
 /**
  * Which engine draws a live scene (`docs/engine-live-scenes.md`, **Choosing**), and why not when the page draws for
  * itself.
@@ -17,7 +22,7 @@ import { rendererInfo, rendererUrl, type RendererId } from './catalogue'
 export type LiveEngineId = Exclude<RendererId, 'pgmaps'>
 
 /** What the person chose: whatever works (`auto`), the page's own picture, or one engine. */
-export type EnginePreference = 'auto' | 'own' | LiveEngineId
+export type EnginePreference = RendererPreference<LiveEngineId>
 
 /** What the browser can do, read once by the page. */
 export type EngineDevice = {
@@ -88,7 +93,7 @@ export function chooseEngine({
   env: Env
 }): EnginePlan {
   if (preference === 'own' || !engines.length) return { engine: null, label: null, url: null, reason: null }
-  const order = preference === 'auto' ? engines : [preference]
+  const order = rendererOrder(engines, preference)
   let first: string | null = null
   for (const id of order) {
     const url = engineUrl(id, env)
@@ -100,10 +105,7 @@ export function chooseEngine({
 }
 
 /** A stored choice read back: anything not one of the page's engines, `auto` or `own` is `auto`. */
-export function parsePreference(raw: unknown, engines: readonly LiveEngineId[]): EnginePreference {
-  if (raw === 'own' || raw === 'auto') return raw
-  return typeof raw === 'string' && (engines as readonly string[]).includes(raw) ? (raw as LiveEngineId) : 'auto'
-}
+export const parsePreference = parseStored<LiveEngineId>
 
 /** The capabilities in `needs` an engine's hello did not list. */
 export function missingCapabilities(accepts: unknown, needs: readonly string[]): string[] {

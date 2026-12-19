@@ -617,6 +617,18 @@ if (project.workspace?.type === 'linked-maps') {
   if (!Array.isArray(project.scenes) || project.scenes.length === 0) {
     errors.push('package.scenes must contain at least one scene')
   } else {
+    if (
+      project.defaultLocale !== undefined ||
+      project.translations !== undefined ||
+      project.scenes.some((scene) => scene?.id !== undefined)
+    ) {
+      try {
+        const { identifyScenes, readStoryLanguages } = await import('@pgmaps/geo-toolkit/stories/storyLanguage')
+        readStoryLanguages({ ...project, scenes: identifyScenes(project.scenes) }, project)
+      } catch (error) {
+        errors.push(error.message)
+      }
+    }
     project.scenes.forEach((scene, index) => {
       const scope = `package.scenes[${index}]`
       for (const key of ['label', 'title', 'text', 'focus']) requireString(scene, key, scope)
@@ -703,9 +715,13 @@ if (project.workspace?.type === 'linked-maps') {
         else
           for (const item of block.items) {
             requireString(item, 'label', `${scope}.interaction item`)
-            const targets = project.scenes.filter((s) => s.label === item?.sceneLabel)
+            const targets = project.scenes.filter((s) =>
+              item?.sceneId ? s.id === item.sceneId : s.label === item?.sceneLabel,
+            )
             if (targets.length !== 1)
-              errors.push(`${scope}.interaction target must resolve to exactly one scene: ${item?.sceneLabel}`)
+              errors.push(
+                `${scope}.interaction target must resolve to exactly one scene: ${item?.sceneId ?? item?.sceneLabel}`,
+              )
             if (block.type === 'bars' && (!Number.isFinite(item?.share) || item.share < 0 || item.share > 1))
               errors.push(`${scope}.interaction share must be between 0 and 1`)
           }
