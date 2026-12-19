@@ -1,3 +1,4 @@
+import type { StoryLanguages } from '@pgmaps/geo-toolkit/stories/storyLanguage'
 import type { ProjectStoryWorkspaceDef, ProjectSceneDef } from '@pgmaps/geo-toolkit/projects/storyTypes'
 import type { ScoreMethodSettings } from '@/maps/scorebuilder/types'
 import type { WalkabilitySurfaceModel } from '@/maps/scorebuilder/lib/walkabilitySurface'
@@ -184,7 +185,7 @@ export type ProjectWorkspaceDef =
   | ProjectStoryWorkspaceDef
   | ProjectAreaExplorerWorkspaceDef
 
-export interface ProjectPackage {
+export interface ProjectPackage extends StoryLanguages {
   version: 1
   slug: string
   title: string

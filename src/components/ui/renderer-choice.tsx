@@ -5,84 +5,18 @@
  * in this browser with `useStoredEnginePreference`.
  */
 
-import { useCallback, useState } from 'react'
-import { parsePreference, type EnginePreference, type LiveEngineId } from '@/lib/engines/chooseEngine'
+import {
+  RendererChoiceField as Choice,
+  useStoredEnginePreference as usePreference,
+} from '@pgmaps/geo-toolkit/ui/renderer-choice'
+import type { LiveEngineId } from '@/lib/engines/chooseEngine'
 import { SelectField } from './form-field'
+import type { ComponentProps } from 'react'
 
 export type RendererChoiceEngine = { id: LiveEngineId; label: string }
 
-export function RendererChoiceField({
-  label = 'Drawn by',
-  ownLabel,
-  engines,
-  value,
-  onChange,
-  note,
-  className,
-}: {
-  label?: string
-  /** The page's own picture, as the road view names its own renderer ("PGMaps"). */
-  ownLabel: string
-  /** The engines the page would use, in its order. */
-  engines: readonly RendererChoiceEngine[]
-  value: EnginePreference
-  onChange: (value: EnginePreference) => void
-  /** Why the page's own picture is drawing, in plain words, or nothing. */
-  note?: string | null
-  className?: string
-}) {
-  const automatic = `Automatic: ${[...engines.map((engine) => engine.label), ownLabel].join(', then ')}`
-  return (
-    <SelectField
-      label={label}
-      value={value}
-      onValueChange={(next) =>
-        onChange(
-          parsePreference(
-            next,
-            engines.map((engine) => engine.id),
-          ),
-        )
-      }
-      description={note ?? undefined}
-      fieldClassName={className}
-    >
-      <option value="auto">{automatic}</option>
-      {engines.map((engine) => (
-        <option key={engine.id} value={engine.id}>
-          {engine.label}
-        </option>
-      ))}
-      <option value="own">{ownLabel}</option>
-    </SelectField>
-  )
+export function RendererChoiceField(props: Omit<ComponentProps<typeof Choice<LiveEngineId>>, 'renderField'>) {
+  return <Choice<LiveEngineId> {...props} renderField={(field) => <SelectField {...field} />} />
 }
 
-/**
- * The person's choice of renderer, kept in this browser under `storageKey`. Storage that is unavailable leaves the
- * choice for this session.
- */
-export function useStoredEnginePreference(
-  storageKey: string,
-  engines: readonly LiveEngineId[],
-): [EnginePreference, (value: EnginePreference) => void] {
-  const [preference, setPreference] = useState<EnginePreference>(() => {
-    try {
-      return parsePreference(localStorage.getItem(storageKey), engines)
-    } catch {
-      return 'auto'
-    }
-  })
-  const choose = useCallback(
-    (value: EnginePreference) => {
-      setPreference(value)
-      try {
-        localStorage.setItem(storageKey, value)
-      } catch {
-        /* The choice still holds for this session. */
-      }
-    },
-    [storageKey],
-  )
-  return [preference, choose]
-}
+export const useStoredEnginePreference = usePreference<LiveEngineId>
