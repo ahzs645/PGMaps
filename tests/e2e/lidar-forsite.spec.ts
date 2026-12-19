@@ -41,7 +41,7 @@ async function positions(page: Page) {
           const point = map.project([-122.806769, 52.992694])
           const hit = map.queryRenderedFeatures(point, { layers: ['comparison-output-tops'] })[0]?.properties?.id
           const { x, y } = container.getBoundingClientRect()
-          return [{ x: x + point.x, y: y + point.y, hit, lng: map.getCenter().lng }]
+          return [{ x: x + point.x, y: y + point.y, hit, lng: map.getCenter().lng, zoom: map.getZoom() }]
         }
       return []
     })
@@ -81,6 +81,59 @@ test('the profile trial changes the same corridor, survives reload and resets on
   await expect(result).toHaveText(baseline!, { timeout: 30_000 })
   await controls.getByRole('button', { name: 'Next' }).click()
   await expect(page).toHaveURL(/example=carbon&site=omineca/)
+})
+
+test('drainage tools, scale and initial framing adapt to each comparison pane', async ({ page }) => {
+  await page.setViewportSize({ width: 674, height: 880 })
+  await page.goto('/dev/lidar/forsite/?example=drainage&site=omineca')
+  await expect.poll(async () => (await positions(page)).length, { timeout: 75_000 }).toBe(4)
+  const maps = page.locator('.maplibregl-map')
+  const tools = maps.getByRole('button', { name: /Map tools/ })
+  await expect(tools).toHaveCount(4)
+  await expect(maps.locator('.maplibregl-compact-show')).toHaveCount(0)
+  const drainage = maps.nth(1)
+  const box = (await drainage.boundingBox())!
+  const scale = (await drainage.locator('[aria-label^="Map scale"]').boundingBox())!
+  expect(box.y + box.height - scale.y - scale.height).toBeLessThan(30)
+  await tools.nth(1).click()
+  await expect(page.getByText('Zoom in', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('D8 drainage · ≥ 100 m²')).toBeVisible()
+  await page.getByText(/Smaller paths/).click()
+  await expect(page.getByText('D8 drainage · ≥ 50 m²')).toBeVisible()
+  const initial = (await positions(page))[1].zoom
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => (await positions(page)).every((m) => m.zoom < initial - 0.4)).toBe(true)
+  const imagery = maps.last()
+  const attribution = imagery.getByLabel('Toggle attribution')
+  await attribution.click()
+  await expect(imagery.locator('[data-pane-scale]')).toBeHidden()
+  await attribution.click()
+  await expect(imagery.locator('[data-pane-scale]')).toBeVisible()
+  if (await page.evaluate(() => document.fullscreenEnabled)) {
+    await tools.last().click()
+    await page.getByText('Fullscreen', { exact: true }).click()
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true)
+    await tools.last().click()
+    await page.getByText('Exit fullscreen', { exact: true }).click()
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false)
+  }
+  await page.setViewportSize({ width: 1460, height: 960 })
+  const zoomIn = maps.getByRole('button', { name: 'Zoom in' })
+  await expect(zoomIn).toHaveCount(4)
+  const tab = (await page.getByRole('button', { name: 'Hide sidebar' }).boundingBox())!
+  for (const label of [
+    maps.first().getByTestId('map-status-bar'),
+    page.getByText('Slope · %', { exact: true }).last(),
+  ]) {
+    await expect.poll(async () => (await label.boundingBox())?.x).toBeGreaterThan(tab.x + tab.width)
+  }
+  await expect.poll(async () => (await positions(page)).every((m) => m.zoom > initial + 0.2)).toBe(true)
+  await zoomIn.nth(1).click()
+  await expect.poll(async () => (await positions(page)).every((m) => m.zoom > initial + 1)).toBe(true)
+  await page.setViewportSize({ width: 674, height: 880 })
+  await expect(tools).toHaveCount(4)
+  expect((await positions(page)).every((m) => m.zoom > initial + 1)).toBe(true)
 })
 
 test('all Omineca drainage maps move before the drag is released', async ({ page }) => {

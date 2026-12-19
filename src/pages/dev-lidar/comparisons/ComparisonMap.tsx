@@ -41,6 +41,7 @@ export function sameCamera(a: ComparisonCamera | null | undefined, b: Comparison
 }
 interface Props {
   children?: React.ReactNode
+  pane?: 'primary' | 'secondary'
   label: string
   centre: [number, number]
   focusKey: string
@@ -60,13 +61,14 @@ interface Props {
   pointColour?: 'height' | 'segment' | 'black'
   overlayOpacity?: number
   onFeaturePick?: (id: string) => void
-  onMapClick?: (point: [number, number]) => void
+  onMapClick?: (point: [number, number], map: maplibregl.Map) => void
   drawing?: boolean
   onReferencePick?: (id: string) => void
 }
 export function ComparisonMap(props: Props) {
   const map = useRef<maplibregl.Map | null>(null),
     latest = useRef(props),
+    autoFrame = useRef<ComparisonCamera | null>(null),
     fitted = useRef(false),
     applying = useRef(false)
   const [ready, setReady] = useState(false),
@@ -188,7 +190,7 @@ export function ComparisonMap(props: Props) {
       })
       setReady(true)
     })
-    instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat]))
+    instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat], instance))
     instance.on('moveend', () => {
       if (applying.current || !fitted.current) return
       const p = latest.current
@@ -249,30 +251,49 @@ export function ComparisonMap(props: Props) {
       m.removeSource(id)
     }
   }, [ready, styleRevision, props.image])
+  const { bounds, view, pane } = props
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
-    applying.current = true
     const { centre, zoom } = latest.current
-    if (props.bounds)
-      m.fitBounds(props.bounds, {
-        padding: 20,
-        maxZoom: zoom ?? 19,
-        pitch: props.view === '3d' ? 50 : 0,
-        bearing: 0,
-        duration: 0,
-      })
-    else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch: props.view === '3d' ? 50 : 0, bearing: 0 })
-    applying.current = false
-    fitted.current = true
+    const fit = () => {
+      applying.current = true
+      try {
+        if (bounds) {
+          const { clientWidth, clientHeight } = m.getContainer()
+          m.fitBounds(bounds, {
+            padding: pane ? Math.min(20, Math.min(clientWidth, clientHeight) * 0.1) : 20,
+            maxZoom: zoom ?? 19,
+            pitch: view === '3d' ? 50 : 0,
+            bearing: 0,
+            duration: 0,
+          })
+        } else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch: view === '3d' ? 50 : 0, bearing: 0 })
+      } finally {
+        applying.current = false
+      }
+      fitted.current = true
+      autoFrame.current = pane && bounds ? cameraAt(m, centre) : null
+    }
+    fit()
+    if (!pane || !bounds) return
+    const resize = () => {
+      // Refit only while the user is still looking at the automatic framing.
+      if (sameCamera(autoFrame.current, cameraAt(m, centre))) fit()
+    }
+    m.on('resize', resize)
+    return () => {
+      m.off('resize', resize)
+    }
     // focusKey deliberately owns re-fitting; model/point styling updates retain the user's camera.
-  }, [ready, props.focusKey, props.view, props.bounds])
+  }, [ready, props.focusKey, view, bounds, pane])
   const { centre, camera, liveCamera } = props
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
     const apply = (c: ComparisonCamera) => {
       if (sameCamera(cameraAt(m, centre), c)) return
+      autoFrame.current = null
       applying.current = true
       try {
         m.jumpTo({ center: [centre[0] + c.dx, centre[1] + c.dy], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch })
@@ -286,7 +307,13 @@ export function ComparisonMap(props: Props) {
     }
     const peer = liveCamera.connect(apply)
     const move = () => {
-      if (fitted.current && !applying.current) peer.move(cameraAt(m, centre))
+      // MapLibre emits move before resize. Don't overwrite a sibling's new
+      // automatic fit with this pane's previous one during layout changes.
+      if (!fitted.current || applying.current) return
+      const current = cameraAt(m, centre)
+      if (sameCamera(autoFrame.current, current)) return
+      autoFrame.current = null
+      peer.move(current)
     }
     m.on('move', move)
     return () => {
@@ -295,8 +322,15 @@ export function ComparisonMap(props: Props) {
     }
   }, [ready, camera, centre, liveCamera])
   return (
-    <div className="relative h-full min-h-0 w-full">
+    <div
+      className={
+        props.pane
+          ? 'relative h-full min-h-0 w-full [--map-mobile-toolbar-height:0px] [--map-mobile-sheet-visible-height:0px] [--map-safe-bottom-offset:0px] [&:has(.maplibregl-compact-show)_[data-pane-scale]]:invisible [&:has(.maplibregl-compact-show)_.pgmaps-map-status-ctrl]:invisible'
+          : 'relative h-full min-h-0 w-full'
+      }
+    >
       <LidarMap
+        pane={props.pane}
         label={props.label}
         basemap={props.basemap}
         onStyleReady={installLayers}

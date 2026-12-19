@@ -4,4 +4,6 @@ export async function beforeMap({ page }) {
   const maps = page.locator('.maplibregl-map')
   await maps.nth(3).waitFor()
   await maps.nth(1).evaluate((el) => el.setAttribute('data-d8-pane', ''))
+  // Let the property finish fitting before the measurement applies its zoom.
+  await page.waitForFunction(() => window.__findMap('[data-d8-pane]')?.getLayer('comparison-image'))
 }

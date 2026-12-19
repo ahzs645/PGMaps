@@ -4,13 +4,14 @@ import { describe, it, expect } from 'vitest'
 import { examples, exampleShape, unpack, area, inside, rectangle, frame, type Surface } from './grid'
 import { runInventory, defaults } from './inventory'
 import type { Forest } from './model'
-import { terrain, profile, watershed } from './terrain'
+import { terrain, profile, watershed, pixel } from './terrain'
+import { drainageNetwork, pathSample } from './drainage'
 import { archive, stockTotals, treeRow, cellRow, standRows } from './reports'
 import { cellStock, treeMass, peakMass, donorStock } from './biomass'
 import { headroom, recover, availableSearch } from './recovery'
 import { panels, themes } from './themes'
 import { lessons, lessonUrl, workshopPath } from './lessons'
-import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
+import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { unzipSync, strFromU8 } from 'fflate'
 
 function read(name: string) {
@@ -140,6 +141,57 @@ it('clips missing pixels and exports the analysed area and a repeatable schedule
   expect(JSON.parse(strFromU8(zip['cells.geojson'])).features).toHaveLength(data.cells.length)
   expect(JSON.parse(strFromU8(zip['run.json'])).settings).toEqual(data.settings)
 })
+it.each([50, 100])('draws every Omineca flow link once and keeps isolated pits at %i m²', (minimum) => {
+  const s = unpack(read('omineca'))
+  const t = terrain(s)!
+  const { lines, points } = drainageNetwork(s, t, minimum)
+  const index = ([lon, lat]: number[]) => pixel(s, lngLatToAlbers(lon, lat))
+  const cells = new Set<number>(),
+    links: number[] = [],
+    expected: number[] = []
+  let visible = 0
+  t.flow.forEach((area, i) => {
+    if (area < minimum) return
+    visible++
+    if (t.next[i] >= 0) expected.push(i)
+  })
+  for (const { geometry } of lines.features) {
+    if (geometry.type !== 'MultiLineString') throw Error('Expected paths')
+    for (const path of geometry.coordinates) {
+      const indices = path.map(index)
+      for (const i of indices) cells.add(i)
+      expect(indices.slice(0, -1).map((i) => t.next[i])).toEqual(indices.slice(1))
+      links.push(...indices.slice(0, -1))
+    }
+  }
+  expect(links.sort((a, b) => a - b)).toEqual(expected)
+  expect(cells.size).toBeLessThan(visible)
+  for (const { geometry } of points.features) {
+    if (geometry.type !== 'MultiPoint') throw Error('Expected pits')
+    for (const i of geometry.coordinates.map(index)) {
+      expect(t.next[i]).toBe(-1)
+      expect(t.flow[i]).toBeGreaterThanOrEqual(minimum)
+      expect(cells.has(i)).toBe(false)
+      cells.add(i)
+    }
+  }
+  expect(cells.size).toBe(visible)
+})
+
+it('samples a nearby visible stroke but preserves precise or distant terrain clicks', () => {
+  const s = block(),
+    t = terrain(s)!
+  const point = albersToLngLat(s.x + 21.5, s.y - 60.5)
+  const projection = (scale: number) => (p: [number, number]) => {
+    const [x, y] = lngLatToAlbers(...p)
+    return { x: x * scale, y: y * scale }
+  }
+  const near = pathSample(s, t, 100, point, projection(1))
+  expect(t.flow[pixel(s, lngLatToAlbers(...near))]).toBe(100)
+  expect(pathSample(s, t, 100, point, projection(5))).toBe(point)
+  expect(pathSample(s, t, 50, point, projection(1))).toBe(point)
+})
+
 it('uses signed grades, 20 m stations and the upstream contributing cells only', () => {
   const s = block(),
     t = terrain(s)!

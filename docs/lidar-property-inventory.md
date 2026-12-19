@@ -38,6 +38,14 @@ The 20 property examples use the same three 9 ha windows. The baseline uses 400 
 
 View changes reuse computed results. The width test recalculates the nominal corridor area. Changes to inventory settings rerun the worker. Check **Download results** for inputs and outputs of the current run. The [hybrid guide](lidar-hybrid-inventory.md) explains why the total and the dots must be read separately.
 
+### Reading drainage and catchments
+
+In [Omineca drainage](/dev/lidar/forsite/?example=drainage&site=omineca), select a blue path in the upper right map. Orange marks the upstream cells that drain to the selected outlet. The readout gives the contributing area in square metres. A one-metre cell counts itself. The same point is marked in each linked view.
+
+Blue starts at 100 m² and navy at 500 m². Omineca reaches 475 m². **Smaller paths** adds teal for 50–99 m² without recalculating flow. Lines join the centres of neighbouring downhill cells. An isolated dot is a local endpoint with no incoming line at this threshold. Line widths are screen symbols. D8 routes each cell to its steepest lower neighbour, stopping at pits, flats or the edge of the available terrain. These are potential flow paths. A field visit is needed to confirm a stream or crossing.
+
+Within the drainage map, a click just beside a line can select its nearest highlighted cell within three display pixels. For an exact terrain sample, click the corresponding point in the relief map. Use **Fit property** to restore the original framing after a pan or zoom. Small maps put zoom, compass, layers and supported fullscreen actions in the **…** menu. Open the information button for map credits.
+
 ## Use another boundary
 
 1. Draw a polygon, import one WGS84 GeoJSON polygon or multipolygon, or use **Pick parcel** and click inside a ParcelMap BC feature. Review the rose boundary. A click sends the point to DataBC. Use a file or a drawing if there are stacked parcels or the service is unavailable.

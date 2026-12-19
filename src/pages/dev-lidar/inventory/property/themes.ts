@@ -1,3 +1,4 @@
+import { basinColour, flowClasses } from './drainage'
 import type { Cell, Tree } from './inventory'
 import { leader } from './model'
 import type { Surface } from './grid'
@@ -206,9 +207,8 @@ export const themes: Record<string, Theme> = {
     raster: 'flow',
     terrain: true,
     legend: [
-      ['≥ 100', '#60bddd'],
-      ['≥ 500', '#2156ad'],
-      ['Basin', '#de9b4d'],
+      ...flowClasses.map(({ min, colour }): [string, string] => ['≥ ' + min + ' m²', colour]),
+      ['Selected basin', basinColour],
     ],
   },
 }
@@ -258,8 +258,7 @@ export function pixelsFor(s: Surface, t: Terrain, mode: string, basin?: Uint8Arr
       if (mode === 'slope') colour = ramp(t.slope[i], [10, 20, 30, 40, 60], green)
       else if (mode === 'dsm')
         colour = ramp(h + z, levels, ['#163840', '#1c5e56', '#378a6c', '#78b771', '#c1d793', '#f1eedc'])
-      else if (mode === 'flow' && (basin?.[i] || t.flow[i] >= 100))
-        colour = basin?.[i] ? '#de9b4d' : t.flow[i] >= 500 ? '#2156ad' : '#60bddd'
+      else if (mode === 'flow' && basin?.[i]) colour = basinColour
       else {
         const step = mode === 'coarse' ? 20 : 1
         const contour =
@@ -267,7 +266,8 @@ export function pixelsFor(s: Surface, t: Terrain, mode: string, basin?: Uint8Arr
           [i - s.width, i - 1].some(
             (j) => Number.isFinite(s.ground![j]) && Math.floor(z / step) !== Math.floor(s.ground![j] / step),
           )
-        const v = contour ? 50 : t.shade[i] || 170
+        const shade = t.shade[i] || 170
+        const v = mode === 'flow' ? 142 + 0.44 * shade : contour ? 50 : shade
         data.set([v, v, v, 255], i * 4)
         continue
       }
