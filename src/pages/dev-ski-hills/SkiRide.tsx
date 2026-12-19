@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { SlidersHorizontal, Volume2, VolumeX, Wind } from 'lucide-react'
 import { rideAlongRoute } from '@hart-ski-hill'
 import { RideView } from '@hart-ski-hill/ride'
 import '@hart-ski-hill/ride.css'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import type { EnginePlan } from '@/lib/engines/chooseEngine'
 import { useNow } from '@/components/ui/light-conditions'
 import type { Conditions } from '@/lib/engines/conditions'
@@ -43,6 +44,15 @@ const INTERFACE = {
 
 /** How long a note of why the ride draws itself stays over it. */
 const NOTE_MS = 12_000
+const MUTE_KEY = 'pgmaps-ski-ride-muted'
+
+function rideMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 /** One line on what draws the ride: the engine starting or drawing, or why the ride's own picture does. */
 function statusLine(status: EngineRideStatus | { phase: 'own' } | null, ownReason: string | null): string | null {
@@ -90,6 +100,9 @@ export function SkiRide({
   const ride = useRef<RideView | null>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [muted, setMuted] = useState(rideMuted)
+  const [wind, setWind] = useState(true)
+  const startMuted = useRef(muted)
   // The ride's own layer: on a phone it is fixed over the page, so the settings popover goes inside it, not under it.
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   // Where the hill is, for its clock and sun.
@@ -146,10 +159,26 @@ export function SkiRide({
         view = new RideView(
           host,
           winter.hill,
-          { onOpenMap: () => close.current() },
+          {
+            onOpenMap: () => close.current(),
+            // The button, U and the pause menu all change the same setting in the game.
+            onControls: ({ sound, wind }) => {
+              setWind(wind)
+              const nextMuted = !sound
+              if (nextMuted === startMuted.current) return
+              startMuted.current = nextMuted
+              setMuted(nextMuted)
+              try {
+                localStorage.setItem(MUTE_KEY, nextMuted ? '1' : '0')
+              } catch {
+                // The choice still holds for this ride.
+              }
+            },
+          },
           { renderer, conditions: rideConditions(startConditions.current, place, new Date()) },
         )
-        // Activating draws synchronously on resize. Put the rider on the selected run first.
+        // Restore mute before start can play sound. Activating draws synchronously on resize.
+        if (startMuted.current) view.command('sound')
         view.start(options)
         view.setActive(true)
         ride.current = view
@@ -201,32 +230,60 @@ export function SkiRide({
           />
         </div>
       )}
-      {/* PGMaps' own settings for the ride, under the ride's minimap (beside it on a short screen): the ride's buttons stay the game's. */}
-      <Button
-        ref={settingsButton}
-        disabled={loading}
-        size="icon"
-        variant="outline"
-        aria-label="Ride drawn by, light and weather"
-        aria-expanded={settingsOpen}
-        title="Ride drawn by, light and weather"
-        className="absolute right-3.5 top-[7.75rem] z-[5] bg-background/90 shadow-sm md:top-[11rem] [@media(max-height:500px)]:right-[11rem] [@media(max-height:500px)]:top-3.5"
-        onClick={() => setSettingsOpen((open) => !open)}
-      >
-        <SlidersHorizontal className="size-4" aria-hidden="true" />
-      </Button>
+      {/* Follow the minimap's three sizes and keep clear of the touch and keyboard tips. */}
+      <div className="absolute right-3.5 top-36 z-[5] flex gap-2 min-[641px]:top-[11rem] [@media(pointer:coarse)_and_(max-width:460px)]:top-28 [@media(max-height:500px)_and_(min-width:501px)]:right-[11rem] [@media(max-height:500px)_and_(min-width:501px)]:top-3.5">
+        <Button
+          disabled={loading || !!error}
+          size="icon"
+          variant="outline"
+          aria-label={muted ? 'Unmute ride' : 'Mute ride'}
+          aria-keyshortcuts="U"
+          title={muted ? 'Unmute ride (U)' : 'Mute ride (U)'}
+          className="bg-background/90 shadow-sm"
+          onClick={() => ride.current?.command('sound')}
+        >
+          {muted ? (
+            <VolumeX className="size-4" aria-hidden="true" />
+          ) : (
+            <Volume2 className="size-4" aria-hidden="true" />
+          )}
+        </Button>
+        <Button
+          ref={settingsButton}
+          disabled={loading || !!error}
+          size="icon"
+          variant="outline"
+          aria-label="Ride settings"
+          aria-expanded={settingsOpen}
+          title="Ride settings"
+          className="bg-background/90 shadow-sm"
+          onClick={() => setSettingsOpen((open) => !open)}
+        >
+          <SlidersHorizontal className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
       <AnchoredPopover
         anchorRef={settingsButton}
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         role="dialog"
-        ariaLabel="Ride drawn by, light and weather"
+        ariaLabel="Ride settings"
         width={340}
         align="end"
         container={layer}
         className="max-w-[calc(100vw-2rem)] rounded-lg p-3"
       >
-        <div className="space-y-3">{settings}</div>
+        <div className="space-y-3">
+          <ToggleRow
+            label="Wind sound"
+            aria-label="Wind sound"
+            icon={Wind}
+            active={wind}
+            trailing={wind ? 'Dynamic' : 'Off'}
+            onClick={() => ride.current?.command('wind')}
+          />
+          {settings}
+        </div>
       </AnchoredPopover>
       {/* Clear of the ride's own buttons: above the credit on the right, or under the timer (and the lift button) by touch. */}
       {line && (!isNote || noteShown) && (

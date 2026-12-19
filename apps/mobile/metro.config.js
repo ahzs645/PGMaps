@@ -46,6 +46,9 @@ for (const name of [
 for (const name of ['hart.json', 'revelstoke.json'])
   addRaw(fromRepo('src/pages/dev-ski-hills/data/' + name), 'ski-' + name)
 addRaw(fromRepo('vendor/hart-ski-hill/src/ride.css'), 'ski-ride.css')
+// Match Vite's inline asset in the offline DOM ride, with no requests to the hill server.
+const powder = fromRepo('vendor/hart-ski-hill/src/game/powder.mp3')
+addModule(powder + '?inline', 'ski-powder', 'data:audio/mpeg;base64,' + fs.readFileSync(powder, 'base64'))
 for (const folder of Object.keys(require('./src/ski/packages.json').packages))
   for (const name of ['forest', 'roads', 'buildings'])
     addRaw(
@@ -54,10 +57,14 @@ for (const folder of Object.keys(require('./src/ski/packages.json').packages))
     )
 
 function addRaw(input, name) {
+  addModule(input + '?raw', name, fs.readFileSync(input, 'utf8'))
+}
+
+function addModule(request, name, value) {
   const file = path.join(directory, name + '.js')
-  const source = 'export default ' + JSON.stringify(fs.readFileSync(input, 'utf8'))
+  const source = 'export default ' + JSON.stringify(value)
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) fs.writeFileSync(file, source)
-  raw.set(input + '?raw', file)
+  raw.set(request, file)
 }
 
 config.watchFolders = [...new Set([...(config.watchFolders ?? []), ...shared.watch.map(fromRepo)])]
@@ -66,7 +73,7 @@ config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')]
 const defaultResolve = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolve = defaultResolve ?? context.resolveRequest
-  if (moduleName.endsWith('?raw')) {
+  if (moduleName.endsWith('?raw') || moduleName.endsWith('?inline')) {
     const request = moduleName.startsWith('@/')
       ? fromRepo('src/' + moduleName.slice(2))
       : path.resolve(path.dirname(context.originModulePath), moduleName)

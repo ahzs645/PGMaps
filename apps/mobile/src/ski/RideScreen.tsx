@@ -131,6 +131,7 @@ function RideSurface({
             <Sheet visible={options} title="Ride options" onClose={() => showOptions(false)}>
               <FieldGroup.Section>
                 <Switch label="Sound" value={state.sound} onValueChange={() => send('sound')} />
+                <Switch label="Wind sound" value={state.wind} onValueChange={() => send('wind')} />
                 <Switch label="Headlamp" value={state.lamp} onValueChange={() => send('lamp')} />
                 <Switch label="Falls" value={state.falls} onValueChange={() => send('falls')} />
                 <ListItem onPress={() => send('camera')} supportingText={<Supporting>{state.camera}</Supporting>}>

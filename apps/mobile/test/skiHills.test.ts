@@ -23,6 +23,7 @@ describe('Ski Hills in Field', () => {
     dispatchControl(send, 'jump', 'cancel')
     dispatchControl(send, 'boost', 'up')
     dispatchControl(send, 'wing')
+    dispatchControl(send, 'wind')
     dispatchControl(send, '__proto__')
     dispatchControl(send, 'jump')
     dispatchControl(send, 'sound', 'down')
@@ -33,6 +34,7 @@ describe('Ski Hills in Field', () => {
       ['jump', 'cancel'],
       ['boost', 'up'],
       ['wing'],
+      ['wind'],
     ])
   })
   it('searches places and remembers the hill and the recent map', () => {

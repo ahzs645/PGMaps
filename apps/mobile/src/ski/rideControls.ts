@@ -8,6 +8,7 @@ const actions = [
   'camera',
   'gear',
   'sound',
+  'wind',
   'lamp',
   'falls',
   'wing',

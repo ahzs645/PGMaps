@@ -575,8 +575,9 @@ to free space. The trail map stays available.
 
 On the trail map, **…** below the recenter button opens the hill's map credits.
 During a ride, the four buttons across the top pause or resume, return to the
-start, open the trail map and show **Ride options**. Tap **…** to change sound,
-headlamp, falls, camera or gear, or scroll to **Map credits**. Closing the
+start, open the trail map and show **Ride options**. Tap **…** to turn off
+**Wind sound** while keeping the snow and landings, or turn off **Sound** to
+mute everything. You can also change headlamp, falls, camera or gear, or scroll to **Map credits**. Closing the
 options returns to the previous play or pause state. Credit names and licences
 work offline. Tapping a source opens its website.
 

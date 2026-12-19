@@ -201,11 +201,17 @@ down to flare. A steep bank costs height. A flare trades speed for lift, so pull
 less lift for landing. Landing, pressing `G` again or switching to the faster wingsuit (`F`) folds the
 canopy and starts its ten-second cooldown.
 
-The web ride and PGMaps Field use [Cold Smoke’s MIT-licensed sound engine](../vendor/hart-ski-hill/NOTICE.md).
-The scrape comes from the outside of each turn. Packed snow creaks as the edges take the rider’s weight,
-and the scrape softens in powder. Wind follows the rider’s speed relative to the gusts. The ride and replay
-use the same edge angle, sideways slip, load and landing force. All sounds work offline. `U` mutes the
-ride. Pausing fades the sound until play resumes.
+The web ride and PGMaps Field mix [soft powder recordings](../vendor/hart-ski-hill/NOTICE.md)
+through Cold Smoke’s mixer. The glide and scrape follow speed, edge angle, sideways slip and load.
+The wind fades in between 25 and 50 km/h, eases back in turns and under braking, and swells in flight.
+Harder landings give a louder, deeper crunch. Time in the air adds to the spray on touchdown.
+A sideways landing softens the initial crunch and adds a slide that follows the speed and direction
+across the edges just before contact. Replay keeps that sound even if the rider fell.
+The sounds are bundled with the ride for offline use.
+
+In **Ride settings** or the pause menu, turn **Wind sound** off to keep hearing the snow and landings.
+On the web, tap the speaker, press `U` or use the pause menu to mute or unmute everything.
+The browser remembers the two choices separately. Pausing fades the sound until play resumes.
 
 Brushing branches and hitting a trunk sound different. The wooden knock comes from the side you hit and
 gets sharper with speed into the trunk. The ride records the impact before the rebound so the replay keeps

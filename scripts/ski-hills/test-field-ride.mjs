@@ -51,6 +51,13 @@ try {
     })
     await page.addInitScript(
       ({ id, run }) => {
+        // The native controls can work even when the ride silently falls back to synthesis.
+        const decode = AudioContext.prototype.decodeAudioData
+        AudioContext.prototype.decodeAudioData = async function (...args) {
+          const buffer = await decode.apply(this, args)
+          window.decodedSnow = buffer.numberOfChannels === 2 && buffer.duration > 0
+          return buffer
+        }
         const initialProps = {
           names: ['read', 'report', 'controls'],
           props: { id, run, active: true, nativeThumbs: true, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
@@ -206,12 +213,15 @@ try {
     await page.waitForTimeout(180)
     const timer = await page.locator('.hud-timer-value').innerText()
     const before = await page.evaluate(() => window.controls)
-    for (const action of ['gear', 'camera', 'sound', 'lamp', 'falls']) {
+    await page.keyboard.press('Tab')
+    for (const action of ['gear', 'camera', 'wind', 'sound', 'lamp', 'falls']) {
       await command(action)
       const key = action === 'gear' ? 'skis' : action
       await page.waitForFunction(({ key, value }) => window.controls[key] !== value, { key, value: before[key] })
+      if (action === 'wind') assert.equal(await page.evaluate(() => window.controls.sound), before.sound)
       await command(action)
     }
+    await page.waitForFunction(() => window.decodedSnow)
     assert.equal(await page.locator('.hud-timer-value').innerText(), timer)
     await page.evaluate(() => window.updateGame({ active: true }))
     await page.waitForTimeout(160)
@@ -253,7 +263,7 @@ try {
       id,
       name,
       seen.length,
-      'local files, full-screen canvas, safe controls, options, pause, jump, wing, fallback, map return, zero HTTP requests',
+      'local files, full-screen canvas, safe controls, offline snow, wind, options, pause, jump, wing, fallback, map return, zero HTTP requests',
     )
     await page.close()
   }
