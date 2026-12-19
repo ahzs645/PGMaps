@@ -51,7 +51,10 @@ export function MapToolbar({ label, children, className }: { label: string; chil
 export function MapTableToolbar({ button, children }: { button: ReactNode; children?: ReactNode }) {
   if (!button && !children) return null
   return (
-    <MapToolbar label="Map actions" className="top-16 z-20 md:top-2 [&>*]:pointer-events-auto">
+    <MapToolbar
+      label="Map actions"
+      className="top-[calc(env(safe-area-inset-top)+4rem)] z-20 max-md:left-[var(--pgmaps-toolbar-left)] md:top-2 [&>*]:pointer-events-auto"
+    >
       {button}
       {children}
     </MapToolbar>

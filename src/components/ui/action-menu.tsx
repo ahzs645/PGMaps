@@ -1,5 +1,5 @@
 import { Check, MoreHorizontal } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { cn } from '@/lib/utils'
 
@@ -48,6 +48,7 @@ export function ActionMenu({
   items,
   trigger,
   triggerClassName,
+  triggerTitle,
   align = 'end',
   width = 224,
   openOnContextMenu = false,
@@ -58,6 +59,7 @@ export function ActionMenu({
   items: readonly (ActionMenuItem | false | null | undefined)[]
   trigger?: ReactNode
   triggerClassName?: string
+  triggerTitle?: string
   align?: 'start' | 'end'
   width?: number
   openOnContextMenu?: boolean
@@ -93,12 +95,6 @@ export function ActionMenu({
     options[next]?.focus()
   }
 
-  useEffect(() => {
-    if (!open) return
-    const frame = requestAnimationFrame(() => focusItem('first'))
-    return () => cancelAnimationFrame(frame)
-  }, [open])
-
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowDown') focusItem(1)
     else if (event.key === 'ArrowUp') focusItem(-1)
@@ -115,7 +111,7 @@ export function ActionMenu({
         ref={triggerRef}
         type="button"
         aria-label={label}
-        title={trigger ? undefined : label}
+        title={triggerTitle ?? (trigger ? undefined : label)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -151,6 +147,7 @@ export function ActionMenu({
       <AnchoredPopover
         anchorRef={triggerRef}
         panelRef={panelRef}
+        initialFocus
         open={open}
         onClose={close}
         align={align}

@@ -137,6 +137,13 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   or `"lg"` raises the minimum target to 36, 40 or 44 px on touch screens. Keep
   fixed `h-*` and `size-*` overrides off the button. Give the main action the primary
   variant and secondary actions `outline`. Use `Button asChild` around a navigation link.
+- **Adaptive action rows.** `ResponsiveToolbar` (`responsive-toolbar.tsx`) measures the
+  available pane and the full labels. Set `iconOrder` to allow a label to collapse and
+  `menuOrder` to allow an action to move to More. Both use the same order, lowest
+  number first. Omit `menuOrder` to pin an action, as for Download results in
+  `PropertyWorkspace`. Items in More retain their original reading order. Put counts
+  and feedback in `status` so they can wrap separately. On a full-width row under the
+  mobile header, `pgmaps-toolbar-inset` shares its 12 px and safe-area padding.
 - **Bordered groups.** `insetBox({ padding, tone })` (`inset-box.tsx`) on any element, or
   `<InsetBox>`: one radius and padding scale for a fieldset, details block, figure or
   bordered list inside a section. Notes and warnings use `InlineAlert`. `hoverRows` highlights
@@ -745,7 +752,8 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   the page has other actions in that corner, pass `inlineButton: true` and put them
   inside `<MapTableToolbar button={table.button}>` from `@/components/ui/map-toolbar`.
   This keeps Table first and leaves room for the zoom controls and phone toolbar.
-  In a dedicated workbench toolbar, render `table.button` first. It uses the shared
+  In a dedicated workbench toolbar, render `table.button` first or bind the first
+  `ResponsiveToolbar` action to `table.open()` as in `InventoryToolbar`. Use the shared
   outline `Button` with size `sm`. Set `buttonSize` to `field` or `xs` in a denser row.
   Phones show just the icon. Pass `buttonText: null` to keep the icon alone at every
   width and use `buttonLabel` for the accessible name.

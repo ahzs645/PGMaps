@@ -66,11 +66,12 @@ test('RP2007 opens its own details on the map and can be dismissed there', async
   await expect(card).toHaveCount(0)
 })
 
-test('inventory actions share one button size and wrap within the map pane', async ({ page }) => {
+test('inventory actions keep one row, move into More in order and return on resize', async ({ page }) => {
   // Show the optional Save as action even in Chromium builds without a system picker.
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showSaveFilePicker', {
       value: async () => {
+        document.body.dataset.saveRequested = 'true'
         throw new DOMException('Cancelled', 'AbortError')
       },
     })
@@ -81,28 +82,55 @@ test('inventory actions share one button size and wrap within the map pane', asy
   const save = actions.getByRole('button', { name: 'Save as…' })
   await expect(save).toBeVisible({ timeout: 60_000 })
   await expect(table).toHaveText('Table')
-  for (const width of [1430, 320]) {
+  const more = actions.getByRole('button', { name: 'More inventory actions' })
+  const download = actions.getByRole('button', { name: 'Download results' })
+  await expect(actions.getByRole('button')).toHaveCount(7)
+  await expect(more).toHaveCount(0)
+  await expect(table).toHaveCSS('height', '36px')
+  for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    const sizes = await actions.getByRole('button').evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const { height, fontSize, borderRadius } = getComputedStyle(button)
-        return [height, fontSize, borderRadius]
-      }),
-    )
-    expect(sizes).toHaveLength(7)
-    expect(sizes).toEqual(sizes.map(() => sizes[0]))
+    await expect
+      .poll(() =>
+        actions.getByRole('button').evaluateAll((buttons) => {
+          const boxes = buttons.map((button) => button.getBoundingClientRect())
+          return boxes.length > 0 && boxes.every((box) => box.y === boxes[0].y && box.height === boxes[0].height)
+        }),
+      )
+      .toBe(true)
+    await expect(download).toBeVisible()
+    if (width < 768) {
+      await expect(more).toBeVisible()
+      await expect(table).toHaveCSS('width', '44px')
+      await expect(table).toHaveCSS('height', '44px')
+      const site = page.getByRole('button', { name: 'Main menu' })
+      await expect.poll(async () => (await table.boundingBox())!.x - (await site.boundingBox())!.x).toBe(0)
+    }
     expect(await actions.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true)
   }
-  await expect(table.locator('span')).toBeHidden()
-  const box = (await table.boundingBox())!
-  expect(box.width).toBe(box.height)
-  await save.click()
-  await expect(save).toBeEnabled()
+  await expect(table).toHaveText('')
+  await expect(download).toHaveText('')
+  await more.press('ArrowDown')
+  const menu = page.getByRole('menu', { name: 'More inventory actions' })
+  await expect(menu.getByRole('menuitem').first()).toBeFocused()
+  await expect(menu.getByRole('menuitem', { name: 'Clear profile' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(more).toBeFocused()
+  await more.click()
+  await menu.getByRole('menuitem', { name: 'Save as…' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-save-requested', 'true')
+  await expect(menu).toBeHidden()
   await actions.getByRole('button', { name: 'Draw profile' }).click()
   await expect(actions.getByRole('button', { name: 'Finish line' })).toBeDisabled()
   await actions.getByRole('button', { name: 'Cancel' }).click()
+  await page.setViewportSize({ width: 1430, height: 844 })
+  await expect(save).toBeEnabled()
+  await expect(table).toHaveText('Table')
+  await expect(more).toHaveCount(0)
   await table.press('Enter')
-  await expect(page.getByRole('button', { name: 'Close feature card' })).toBeVisible()
+  const pane = page.locator('[data-panel="data-table-panel"]')
+  await expect(pane.getByRole('heading', { name: 'Inventory cells' })).toBeVisible()
+  await pane.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(pane).toBeHidden()
 })
 
 test('the profile trial changes the same corridor, survives reload and resets on the same site', async ({ page }) => {
@@ -183,6 +211,29 @@ test('drainage tools, scale and initial framing adapt to each comparison pane', 
 test.describe('touch map controls', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
+  test('the crown toolbar keeps file import and export reachable on a narrow screen', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.goto('/dev/lidar/inventory/')
+    const bar = page.getByRole('group', { name: 'Inventory actions' })
+    const more = bar.getByRole('button', { name: 'More inventory actions' })
+    await expect(more).toBeVisible({ timeout: 60_000 })
+    await expect(page.locator('[aria-label="Tree inventory crown map"] .maplibregl-canvas').first()).toBeVisible()
+    const table = bar.getByRole('button', { name: 'Open table' })
+    await expect.poll(async () => (await more.boundingBox())!.y - (await table.boundingBox())!.y).toBe(0)
+    await more.tap()
+    const boundary = page.getByRole('menuitem', { name: 'Import boundary' })
+    await expect(boundary).toBeVisible()
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'), boundary.tap()])
+    expect(await picker.element().getAttribute('aria-label')).toBe('Import inventory polygon')
+    await picker.setFiles([])
+    await bar.getByRole('button', { name: 'Export', exact: true }).tap()
+    await expect(page.getByRole('menuitem', { name: 'Tree CSV' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await bar.getByRole('button', { name: 'Draw polygon' }).tap()
+    await expect(bar.getByRole('button', { name: 'Finish polygon' })).toBeDisabled()
+    await bar.getByRole('button', { name: 'Cancel drawing' }).tap()
+  })
+
   test('comparison buttons shrink while their full touch targets stay usable', async ({ page }) => {
     const url = '/dev/lidar/forsite/?example=drainage&site=omineca'
     await page.goto(url)
@@ -200,7 +251,7 @@ test.describe('touch map controls', () => {
     await expect(maps.first().getByRole('button', { name: 'Zoom in' })).toHaveCSS('width', '32px')
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(url + '&variant=test')
-    await expect(page.getByText('Download results', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByRole('button', { name: 'Download results', exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(tools).toHaveCount(1, { timeout: 60_000 })
     await expect(tools).toHaveCSS('width', '36px')
     await page.setViewportSize({ width: 1024, height: 768 })

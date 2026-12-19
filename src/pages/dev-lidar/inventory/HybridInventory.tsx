@@ -1,9 +1,8 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, FolderOpen, Trees } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
-import { FileButton } from '@/components/ui/file-button'
-import { Button } from '@/components/ui/button'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ReadoutGrid } from '@/components/ui/readout-grid'
@@ -29,23 +28,28 @@ export function useHybridImport(basemap: Basemap) {
   }
   const [result, read] = useOwnedRun(readHybridAtom)
   const { data, error } = shownRead(result)
+  const actions: ToolbarAction[] = [
+    {
+      id: 'property',
+      label: 'Property inventory',
+      icon: Trees,
+      variant: 'default',
+      iconOrder: 10,
+      menuOrder: 15,
+      onSelect: () => toggle(true),
+    },
+    {
+      id: 'hybrid',
+      label: result.waiting ? 'Reading inventory…' : 'Open hybrid inventory',
+      icon: FolderOpen,
+      menuOrder: 4,
+      disabled: result.waiting,
+      file: { label: 'Open PGMaps hybrid inventory JSON', accept: '.json', onFiles: ([f]) => read(f) },
+    },
+  ]
   return {
-    action: (
-      <>
-        <Button size="sm" onClick={() => toggle(true)}>
-          Property inventory
-        </Button>
-        <FileButton
-          label="Open PGMaps hybrid inventory JSON"
-          accept=".json"
-          onFiles={([f]) => read(f)}
-          disabled={result.waiting}
-        >
-          {result.waiting ? 'Reading inventory…' : 'Open hybrid inventory'}
-        </FileButton>
-        {error && <InlineAlert tone="error">{error}</InlineAlert>}
-      </>
-    ),
+    actions,
+    alert: error && <InlineAlert tone="error">{error}</InlineAlert>,
     viewer:
       params.get('property') === '1' ? (
         <Suspense
@@ -218,14 +222,13 @@ function HybridInventory({ data, basemap, close }: { data: HybridData; basemap: 
       }
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <InventoryToolbar>
-          {table.button}
-          <Button type="button" size="sm" variant="outline" onClick={close}>
-            <ArrowLeft aria-hidden="true" />
-            Back to crowns
-          </Button>
-          <span className="text-muted-foreground">Select a hexagon to inspect the cell and its proposed stand</span>
-        </InventoryToolbar>
+        <InventoryToolbar
+          table={table}
+          actions={[
+            { id: 'back', label: 'Back to crowns', icon: ArrowLeft, iconOrder: 2, menuOrder: 21, onSelect: close },
+          ]}
+          status="Select a hexagon to inspect the cell and its proposed stand"
+        />
         <div className="relative min-h-[180px] flex-1">
           <ComparisonMap
             label="Hybrid inventory hexagons"

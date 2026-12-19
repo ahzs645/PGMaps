@@ -1,10 +1,7 @@
-import type { ReactNode } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronDown, Download, Layers, Maximize, PenLine, Undo2, Upload, X } from 'lucide-react'
-import { ActionMenu } from '@/components/ui/action-menu'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { FileButton } from '@/components/ui/file-button'
+import { Check, Download, Eraser, Layers, Maximize, PenLine, Undo2, Upload, X } from 'lucide-react'
+import type { MapTableController } from '@/components/map/useMapTable'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { downloadText } from '@/lib/download'
 import { InventoryToolbar } from './InventoryToolbar'
 import { inventoryCsv, inventoryExport, standCsv, type EstimatedTree, type summarizeInventory } from './summary'
@@ -31,9 +28,10 @@ interface Props {
   reviews: Record<string, TreeReview>
   totals: ReturnType<typeof summarizeInventory>
   /** Map-pane tools that share the row, such as the points pane and the table. */
-  children?: ReactNode
+  table: MapTableController
+  tools: ToolbarAction[]
 }
-/** Area, import and export actions above the crown map, in groups split by a rule. */
+/** Area, import and export actions above the crown map, in display order. */
 export function InventoryActions({
   drawing,
   setDrawing,
@@ -53,124 +51,130 @@ export function InventoryActions({
   polygon,
   reviews,
   totals,
-  children,
+  table,
+  tools,
 }: Props) {
   return (
-    <InventoryToolbar>
-      {children}
-      <Button
-        size="sm"
-        variant={drawing ? 'default' : 'outline'}
-        onClick={() => {
-          setDrawing(!drawing)
-          setVertices([])
-          setMessage('')
-        }}
-      >
-        {drawing ? <X aria-hidden="true" /> : <PenLine aria-hidden="true" />}
-        {drawing ? 'Cancel drawing' : 'Draw polygon'}
-      </Button>
-      {drawing && (
-        <>
-          <span className="text-muted-foreground" role="status">
-            {vertices.length} vertices · click the map
-          </span>
-          <Button size="sm" disabled={vertices.length < 3} onClick={finish}>
-            Finish polygon
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!vertices.length}
-            onClick={() => setVertices((v) => v.slice(0, -1))}
-          >
-            <Undo2 aria-hidden="true" />
-            Undo vertex
-          </Button>
-        </>
-      )}
-      <FileButton
-        label="Import inventory polygon"
-        accept=".json,.geojson"
-        onFiles={([picked]) => void file(picked, 'polygon')}
-      >
-        <Upload aria-hidden="true" />
-        Import boundary
-      </FileButton>
-      {custom && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
+    <InventoryToolbar
+      table={table}
+      status={drawing && <span role="status">{vertices.length} vertices · click the map</span>}
+      actions={[
+        ...tools,
+        {
+          id: 'draw',
+          label: drawing ? 'Cancel drawing' : 'Draw polygon',
+          icon: drawing ? X : PenLine,
+          iconOrder: 9,
+          menuOrder: 21,
+          variant: drawing ? 'default' : 'outline',
+          onSelect: () => {
+            setDrawing(!drawing)
+            setVertices([])
+            setMessage('')
+          },
+        },
+        drawing && {
+          id: 'finish',
+          label: 'Finish polygon',
+          icon: Check,
+          variant: 'default',
+          iconOrder: 14,
+          menuOrder: 22,
+          disabled: vertices.length < 3,
+          onSelect: finish,
+        },
+        drawing && {
+          id: 'undo',
+          label: 'Undo vertex',
+          icon: Undo2,
+          iconOrder: 8,
+          menuOrder: 18,
+          disabled: !vertices.length,
+          onSelect: () => setVertices((v) => v.slice(0, -1)),
+        },
+        {
+          id: 'boundary',
+          label: 'Import boundary',
+          icon: Upload,
+          menuOrder: 5,
+          file: {
+            label: 'Import inventory polygon',
+            accept: '.json,.geojson',
+            onFiles: ([picked]) => void file(picked, 'polygon'),
+          },
+        },
+        !!custom && {
+          id: 'clear',
+          label: 'Clear polygon',
+          icon: Eraser,
+          menuOrder: 3,
+          onSelect: () => {
             setCustom(null)
             setAreaId('all')
             setSelected('')
-          }}
-        >
-          Clear polygon
-        </Button>
-      )}
-      <Button size="sm" variant="outline" onClick={fit}>
-        <Maximize aria-hidden="true" />
-        Fit area
-      </Button>
-      <Button size="sm" variant="ghost" asChild>
-        <Link to="/dev/lidar/data/">
-          <Layers aria-hidden="true" />
-          Import data layers
-        </Link>
-      </Button>
-      <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-      <ActionMenu
-        label="Export"
-        align="start"
-        triggerClassName={buttonVariants({ variant: 'outline', size: 'sm' })}
-        trigger={
-          <>
-            <Download aria-hidden="true" />
-            Export
-            <ChevronDown aria-hidden="true" />
-          </>
-        }
-        items={[
-          { type: 'label', id: 'scope', label: 'Candidates in this selection' },
-          {
-            id: 'tree-csv',
-            label: 'Tree CSV',
-            onSelect: () => downloadText(inventoryCsv(rows), 'tree-inventory.csv', 'text/csv'),
           },
-          {
-            id: 'stand-csv',
-            label: 'Stand CSV',
-            onSelect: () => downloadText(standCsv(rows, totals.covered_ha), 'inventory-stand-table.csv', 'text/csv'),
+        },
+        { id: 'fit', label: 'Fit area', icon: Maximize, iconOrder: 2, menuOrder: 11, onSelect: fit },
+        {
+          id: 'layers',
+          label: 'Import data layers',
+          icon: Layers,
+          variant: 'ghost',
+          menuOrder: 2,
+          to: '/dev/lidar/data/',
+        },
+        {
+          id: 'export',
+          label: 'Export',
+          icon: Download,
+          iconOrder: 7,
+          items: [
+            { type: 'label', id: 'scope', label: 'Candidates in this selection' },
+            {
+              id: 'tree-csv',
+              label: 'Tree CSV',
+              onSelect: () => downloadText(inventoryCsv(rows), 'tree-inventory.csv', 'text/csv'),
+            },
+            {
+              id: 'stand-csv',
+              label: 'Stand CSV',
+              onSelect: () => downloadText(standCsv(rows, totals.covered_ha), 'inventory-stand-table.csv', 'text/csv'),
+            },
+            {
+              id: 'geojson',
+              label: 'GeoJSON',
+              onSelect: () =>
+                downloadText(
+                  JSON.stringify(inventoryExport(data, rows, rules, polygon)),
+                  'tree-inventory.geojson',
+                  'application/geo+json',
+                ),
+            },
+            { type: 'separator', id: 'reviews-separator' },
+            {
+              id: 'reviews',
+              label: 'Save reviews',
+              onSelect: () =>
+                downloadText(
+                  JSON.stringify(reviewManifest(data, reviews)),
+                  'tree-inventory-reviews.json',
+                  'application/json',
+                ),
+            },
+          ],
+        },
+        {
+          id: 'reviews',
+          label: 'Import reviews',
+          icon: Upload,
+          menuOrder: 1,
+          file: {
+            label: 'Import inventory reviews',
+            accept: '.json',
+            onFiles: ([picked]) => void file(picked, 'reviews'),
           },
-          {
-            id: 'geojson',
-            label: 'GeoJSON',
-            onSelect: () =>
-              downloadText(
-                JSON.stringify(inventoryExport(data, rows, rules, polygon)),
-                'tree-inventory.geojson',
-                'application/geo+json',
-              ),
-          },
-          { type: 'separator', id: 'reviews-separator' },
-          {
-            id: 'reviews',
-            label: 'Save reviews',
-            onSelect: () =>
-              downloadText(
-                JSON.stringify(reviewManifest(data, reviews)),
-                'tree-inventory-reviews.json',
-                'application/json',
-              ),
-          },
-        ]}
-      />
-      <FileButton label="Import inventory reviews" accept=".json" onFiles={([picked]) => void file(picked, 'reviews')}>
-        <Upload aria-hidden="true" />
-        Import reviews
-      </FileButton>
-    </InventoryToolbar>
+        },
+      ]}
+    />
   )
 }

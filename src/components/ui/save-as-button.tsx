@@ -49,25 +49,19 @@ type Feedback =
   | { status: 'saved'; fileName: string }
   | { status: 'failed'; message: string }
 
-/**
- * "Save as…": the browser's save dialog, then the file built and written where the person
- * chose. An extra beside a tool's Download button, never a replacement for it.
- */
-export function SaveAsButton({
+/** Keep the picker and its feedback mounted while an action moves in and out of an overflow menu. */
+export function useSaveAs({
   suggestedName,
   fileType,
   content,
   rememberFolderAs,
-  children = 'Save as…',
-  showWithoutPicker = false,
-  icon = true,
   onResult,
   onError,
   environment,
-  variant = 'outline',
-  disabled,
-  ...props
-}: SaveAsButtonProps) {
+}: Pick<
+  SaveAsButtonProps,
+  'suggestedName' | 'fileType' | 'content' | 'rememberFolderAs' | 'onResult' | 'onError' | 'environment'
+>) {
   const [feedback, setFeedback] = useState<Feedback>({ status: 'idle' })
   const attempt = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -78,7 +72,6 @@ export function SaveAsButton({
     },
     [],
   )
-  if (!showWithoutPicker && !saveFilePickerSupported(environment)) return null
 
   const settle = (id: number, next: Feedback, resetAfterMs: number) => {
     if (attempt.current !== id) return
@@ -116,21 +109,12 @@ export function SaveAsButton({
     )
   }
 
-  const pending = feedback.status === 'pending'
-  const Icon = pending ? Loader2 : Save
-  return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-      <Button
-        {...props}
-        type="button"
-        variant={variant}
-        disabled={disabled || pending}
-        aria-busy={pending}
-        onClick={save}
-      >
-        {icon && <Icon className={pending ? 'animate-spin' : undefined} aria-hidden="true" />}
-        {pending ? 'Saving…' : feedback.status === 'saved' ? 'Saved' : children}
-      </Button>
+  return {
+    save,
+    supported: saveFilePickerSupported(environment),
+    pending: feedback.status === 'pending',
+    saved: feedback.status === 'saved',
+    message: (
       <span
         aria-live="polite"
         className={cn(
@@ -144,6 +128,54 @@ export function SaveAsButton({
             ? `Saved as ${feedback.fileName}`
             : ''}
       </span>
+    ),
+  }
+}
+
+/**
+ * "Save as…": the browser's save dialog, then the file built and written where the person
+ * chose. An extra beside a tool's Download button, never a replacement for it.
+ */
+export function SaveAsButton({
+  suggestedName,
+  fileType,
+  content,
+  rememberFolderAs,
+  children = 'Save as…',
+  showWithoutPicker = false,
+  icon = true,
+  onResult,
+  onError,
+  environment,
+  variant = 'outline',
+  disabled,
+  ...props
+}: SaveAsButtonProps) {
+  const { save, supported, pending, saved, message } = useSaveAs({
+    suggestedName,
+    fileType,
+    content,
+    rememberFolderAs,
+    onResult,
+    onError,
+    environment,
+  })
+  if (!showWithoutPicker && !supported) return null
+  const Icon = pending ? Loader2 : Save
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <Button
+        {...props}
+        type="button"
+        variant={variant}
+        disabled={disabled || pending}
+        aria-busy={pending}
+        onClick={save}
+      >
+        {icon && <Icon className={pending ? 'animate-spin' : undefined} aria-hidden="true" />}
+        {pending ? 'Saving…' : saved ? 'Saved' : children}
+      </Button>
+      {message}
     </span>
   )
 }

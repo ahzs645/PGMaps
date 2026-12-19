@@ -1,11 +1,11 @@
 import { useMemo, useState, useEffect } from 'react'
-import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Undo2, X } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Save, Undo2, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { calculator } from './biomass'
 import { Atom } from 'effect/reactivity'
 import { Button } from '@/components/ui/button'
 import { FileButton } from '@/components/ui/file-button'
-import { SaveAsButton } from '@/components/ui/save-as-button'
+import { useSaveAs } from '@/components/ui/save-as-button'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { useMapSketch } from '@/components/ui/map-sketch'
@@ -222,6 +222,11 @@ export default function PropertyWorkspace({
   }
   const loading = runState.waiting || readState.waiting
   const file = () => archive(data!, route!, path, method)
+  const saveAs = useSaveAs({
+    suggestedName: 'PGMaps-property',
+    fileType: { description: 'Property inventory', mime: 'application/zip', extension: 'zip' },
+    content: file,
+  })
   const maps = group === 'single' ? [mode] : panels[group].maps
   const reviewing = maps.some((k) => themes[k].review)
   const candidate = data?.review[method]?.find((p) => p.key === selected)
@@ -652,79 +657,102 @@ export default function PropertyWorkspace({
       }
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <InventoryToolbar>
-          {drawing ? (
-            <>
-              <Button type="button" size="sm" disabled={!sketch.canFinish} onClick={finish}>
-                <Check aria-hidden="true" />
-                Finish {sketch.state.shape === 'line' ? 'line' : 'property'}
-              </Button>
-              <Button type="button" size="sm" variant="outline" disabled={!sketch.canUndo} onClick={sketch.undo}>
-                <Undo2 aria-hidden="true" />
-                Undo
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={sketch.clear}>
-                <X aria-hidden="true" />
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <>
-              {table.button}
-              <Button type="button" size="sm" variant="outline" onClick={close}>
-                <ArrowLeft aria-hidden="true" />
-                {lesson ? 'All examples' : 'Back to trees'}
-              </Button>
-              {!lesson && (
-                <Button size="sm" variant="ghost" asChild>
-                  <Link to="/dev/lidar/forsite/">
-                    <Layers aria-hidden="true" />
-                    Forsite examples
-                  </Link>
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={group === 'exploded'}
-                onClick={() => setFit((v) => v + 1)}
-              >
-                <Maximize aria-hidden="true" />
-                Fit property
-              </Button>
-              {data && (
-                <>
-                  {t && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => sketch.start('line')}>
-                      <PenLine aria-hidden="true" />
-                      Draw profile
-                    </Button>
-                  )}
-                  {path.length > 0 && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => setPath([])}>
-                      <Eraser aria-hidden="true" />
-                      Clear profile
-                    </Button>
-                  )}
-                  <Button type="button" size="sm" onClick={() => downloadBlob(file(), 'PGMaps-property.zip')}>
-                    <Download aria-hidden="true" />
-                    Download results
-                  </Button>
-                  <SaveAsButton
-                    size="sm"
-                    suggestedName="PGMaps-property"
-                    fileType={{ description: 'Property inventory', mime: 'application/zip', extension: 'zip' }}
-                    content={file}
-                  />
-                  <span className="text-muted-foreground tabular-nums">
-                    {data.cells.length} cells · {data.stands.length} proposed stands
-                  </span>
-                </>
-              )}
-            </>
-          )}
-        </InventoryToolbar>
+        <InventoryToolbar
+          table={drawing ? undefined : table}
+          actions={
+            drawing
+              ? [
+                  {
+                    id: 'finish',
+                    label: sketch.state.shape === 'line' ? 'Finish line' : 'Finish property',
+                    icon: Check,
+                    variant: 'default',
+                    iconOrder: 3,
+                    disabled: !sketch.canFinish,
+                    onSelect: finish,
+                  },
+                  {
+                    id: 'undo',
+                    label: 'Undo',
+                    icon: Undo2,
+                    iconOrder: 1,
+                    menuOrder: 4,
+                    disabled: !sketch.canUndo,
+                    onSelect: sketch.undo,
+                  },
+                  { id: 'cancel', label: 'Cancel', icon: X, iconOrder: 2, menuOrder: 5, onSelect: sketch.clear },
+                ]
+              : [
+                  {
+                    id: 'back',
+                    label: lesson ? 'All examples' : 'Back to trees',
+                    icon: ArrowLeft,
+                    iconOrder: 2,
+                    menuOrder: 21,
+                    onSelect: close,
+                  },
+                  !lesson && {
+                    id: 'examples',
+                    label: 'Forsite examples',
+                    icon: Layers,
+                    variant: 'ghost',
+                    menuOrder: 3,
+                    to: '/dev/lidar/forsite/',
+                  },
+                  {
+                    id: 'fit',
+                    label: 'Fit property',
+                    icon: Maximize,
+                    iconOrder: 4,
+                    menuOrder: 8,
+                    disabled: group === 'exploded',
+                    onSelect: () => setFit((v) => v + 1),
+                  },
+                  !!data &&
+                    !!t && {
+                      id: 'draw',
+                      label: 'Draw profile',
+                      icon: PenLine,
+                      iconOrder: 7,
+                      menuOrder: 10,
+                      onSelect: () => sketch.start('line'),
+                    },
+                  !!data &&
+                    path.length > 0 && {
+                      id: 'clear',
+                      label: 'Clear profile',
+                      icon: Eraser,
+                      menuOrder: 6,
+                      onSelect: () => setPath([]),
+                    },
+                  !!data && {
+                    id: 'download',
+                    label: 'Download results',
+                    icon: Download,
+                    iconOrder: 9,
+                    variant: 'default',
+                    onSelect: () => downloadBlob(file(), 'PGMaps-property.zip'),
+                  },
+                  !!data &&
+                    saveAs.supported && {
+                      id: 'save',
+                      label: saveAs.pending ? 'Saving…' : saveAs.saved ? 'Saved' : 'Save as…',
+                      icon: Save,
+                      menuOrder: 5,
+                      disabled: saveAs.pending,
+                      onSelect: saveAs.save,
+                    },
+                ]
+          }
+          status={
+            !drawing &&
+            data && (
+              <>
+                {data.cells.length} cells · {data.stands.length} proposed stands {saveAs.message}
+              </>
+            )
+          }
+        />
         <PropertyMap
           key={fit + '-' + (data ? group : 'single') + '-' + String(tilt)}
           {...{

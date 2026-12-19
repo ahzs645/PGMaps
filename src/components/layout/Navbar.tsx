@@ -374,7 +374,7 @@ export function Navbar() {
     <header className="fixed inset-x-0 top-0 z-[1100] h-0 border-b border-transparent bg-transparent md:relative md:h-14 md:border-border md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/60">
       <div
         className={cn(
-          'pointer-events-none flex h-[calc(env(safe-area-inset-top)+3.5rem)] items-center justify-between gap-2 px-[calc(env(safe-area-inset-left)+0.75rem)] pb-1 pr-[calc(env(safe-area-inset-right)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.25rem)] md:pointer-events-auto md:h-full md:px-4 md:py-0',
+          'pointer-events-none flex h-[calc(env(safe-area-inset-top)+3.5rem)] items-center justify-between gap-2 pgmaps-toolbar-inset pb-1 pt-[calc(env(safe-area-inset-top)+0.25rem)] md:pointer-events-auto md:h-full md:px-4 md:py-0',
           mobileToolbarHidden && !isHomePage && 'hidden md:flex',
           mobileToolbarReturns && 'pgmaps-mobile-toolbar-return',
         )}

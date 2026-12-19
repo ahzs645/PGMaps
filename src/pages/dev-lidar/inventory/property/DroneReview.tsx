@@ -299,14 +299,11 @@ export default function DroneReview({
         </>
       }
     >
-      <InventoryToolbar>
-        {table.button}
-        <Button type="button" variant="outline" size="sm" onClick={close}>
-          <ArrowLeft aria-hidden="true" />
-          All examples
-        </Button>
-        <span className="text-muted-foreground">{plot.id}</span>
-      </InventoryToolbar>
+      <InventoryToolbar
+        table={table}
+        actions={[{ id: 'back', label: 'All examples', icon: ArrowLeft, iconOrder: 2, menuOrder: 21, onSelect: close }]}
+        status={plot.id}
+      />
       <Pair key={plot.id} plot={plot} basemap={basemap} rows={rows} selected={selected} pick={pick} show={show} />
     </LidarToolLayout>
   )

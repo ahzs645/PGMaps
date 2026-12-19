@@ -60,6 +60,8 @@ canvas,
      them. Zero on a phone, where the header is a floating button bar of no height (`Navbar.tsx`). */
   :root {
     --app-top-inset: 0px;
+    --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 0.75rem);
+    --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 0.75rem);
   }
   @media (min-width: 768px) {
     :root {
@@ -499,6 +501,14 @@ canvas,
   overflow: hidden;
 }
 
+/* Keep the phone header and the map actions below it on the same safe-area edges. */
+@layer components {
+  .pgmaps-toolbar-inset {
+    padding-left: var(--pgmaps-toolbar-left);
+    padding-right: var(--pgmaps-toolbar-right);
+  }
+}
+
 /* Mobile touch optimizations */
 button,
 a,
@@ -621,6 +631,12 @@ a,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* A popover is measured while hidden. Even a 0.01 ms visibility transition
+     leaves its children hidden when keyboard focus moves to the first item. */
+  .geo-motion-popover * {
+    transition-property: none !important;
   }
 }
 

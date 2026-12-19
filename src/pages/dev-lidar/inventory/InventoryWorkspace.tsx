@@ -7,6 +7,7 @@ import { InventoryActions } from './InventoryActions'
 import { useEffect, useMemo, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
 import { Boxes } from 'lucide-react'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useMapTable } from '@/components/map/useMapTable'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
@@ -68,7 +69,8 @@ export function InventoryWorkspace({ basemap, sourceSha }: { basemap: Basemap; s
             {error || 'Loading the completed inventory comparison…'}
           </InlineAlert>
           {error && <Button onClick={retry}>Retry inventory</Button>}
-          {hybrid.action}
+          <ResponsiveToolbar label="Inventory actions" moreLabel="More inventory actions" actions={hybrid.actions} />
+          {hybrid.alert}
         </div>
       </LidarToolLayout>
     )
@@ -428,14 +430,21 @@ export function InventoryViews({
           polygon={polygon}
           reviews={reviews}
           totals={totals}
-        >
-          {table.button}
-          {hybrid?.action}
-          <Button size="sm" variant="outline" aria-pressed={showPoints} onClick={() => setShowPoints(!showPoints)}>
-            <Boxes aria-hidden="true" />
-            Points & profile
-          </Button>
-        </InventoryActions>
+          table={table}
+          tools={[
+            ...(hybrid?.actions ?? []),
+            {
+              id: 'points',
+              label: 'Points & profile',
+              icon: Boxes,
+              iconOrder: 6,
+              menuOrder: 12,
+              pressed: showPoints,
+              onSelect: () => setShowPoints(!showPoints),
+            },
+          ]}
+        />
+        {hybrid?.alert}
         {storageBlocked && (
           <InlineAlert tone="warning">
             Saved reviews are unavailable for this version. Download new reviews to retain them.
