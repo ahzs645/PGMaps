@@ -36,7 +36,7 @@ function projectGeometry(
     coordinates: polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => transform(x, y)))),
   }
 }
-type Patch = { shape: Geometry; youngHa: number; parts: Geometry[] }
+export type Patch = { shape: Geometry; youngHa: number; parts: Geometry[] }
 export function sizeClass(hectares: number): Bin | null {
   // Suppress sub-square-centimetre projection noise at printed boundaries.
   const area = Math.round(hectares * 1e8) / 1e8
@@ -54,7 +54,7 @@ function dissolve(parts: Geometry[]): Geometry {
 }
 // Connect transitively, including exact buffer contact. Carry original young hectares
 // separately so that a bridge across older forest never adds to the denominator.
-function mergeStage(patches: Patch[], radius: number, joinDistance: number): Patch[] {
+export function mergeStage(patches: Patch[], radius: number, joinDistance: number): Patch[] {
   const remaining = new Set(patches)
   const merged: Patch[] = []
   for (const seed of remaining) {
@@ -80,13 +80,17 @@ function mergeStage(patches: Patch[], radius: number, joinDistance: number): Pat
   }
   return merged
 }
-function patchesAt(shapes: Geometry[]) {
+export function disjointPatches(shapes: Geometry[]): Patch[] {
   if (!shapes.length) return []
   const disjoint = dissolve(shapes)
-  let patches: Patch[] = Array.from({ length: disjoint.getNumGeometries() }, (_, i) => {
+  return Array.from({ length: disjoint.getNumGeometries() }, (_, i) => {
     const shape = disjoint.getGeometryN(i)
     return { shape, youngHa: ha(shape), parts: [shape] }
   })
+}
+
+function patchesAt(shapes: Geometry[]) {
+  let patches = disjointPatches(shapes)
   for (const stage of order.implementationPolicy.patchMergeStages) {
     const active: Patch[] = [],
       inactive: Patch[] = []
@@ -108,15 +112,20 @@ export function prepareFootprints(project: Project) {
     return { shape, id: f.properties.id, scenario: f.properties.scenario, year: f.properties.year }
   })
 }
-// Each perturbation uses the same age filter, union, staged merges and area denominator as the map.
-export function periodCalculator(input: Project, selectedYear: number, selectedScenario: Scenario) {
-  const project = parseProject(input)
-  if (!project.district || !project.ndu)
-    throw Error('Select a historic district and sub-unit for Prince George patch analysis.')
-  if (!periodYears(project.startYear).includes(selectedYear) || !scenarios.includes(selectedScenario))
-    throw Error('Invalid projection period or schedule.')
-  const inputs = prepareFootprints(project)
-  // With a reporting unit, patches are built from every footprint (inside and beyond it) and counted inside.
+/** Match original young interiors. Shared edges and artificial bridges add no source records. */
+export function patchFootprintIds(p: Patch, young: ReturnType<typeof prepareFootprints>) {
+  return young
+    .filter((f) =>
+      p.parts.some(
+        (part) =>
+          part.getEnvelopeInternal().intersects(f.shape.getEnvelopeInternal()) &&
+          RelateOp.relate(part, f.shape).matches('T********'),
+      ),
+    )
+    .map((f) => f.id)
+}
+/** Count each original part once, even when several stages bridge other ground. */
+export function patchCounter(project: Project) {
   const within: Geometry | null = project.countWithin
     ? reader.read(projectGeometry(project.countWithin, lngLatToAlbers))
     : null
@@ -134,6 +143,20 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
     }
     return value
   }
+  return (patch: Patch) => (within ? youngInside(patch) : patch.youngHa)
+}
+
+// Each perturbation uses the same age filter, union, staged merges and area denominator as the map.
+export function periodCalculator(input: Project, selectedYear: number, selectedScenario: Scenario) {
+  const project = parseProject(input)
+  if (!project.district || !project.ndu)
+    throw Error('Select a historic district and sub-unit for Prince George patch analysis.')
+  if (!periodYears(project.startYear).includes(selectedYear) || !scenarios.includes(selectedScenario))
+    throw Error('Invalid projection period or schedule.')
+  const inputs = prepareFootprints(project)
+  // With a reporting unit, patches are built from every footprint (inside and beyond it) and counted inside.
+  const within = project.countWithin
+  const youngInside = patchCounter(project)
   const target = table.targets.find((t) => t.ndu === project.ndu)!.percent
   const [minAge, maxAge] = order.implementationPolicy.youngForestAgeYearsInclusive
   const cache = new Map<string, Patch[]>()
@@ -158,23 +181,14 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
       const sizeHa = ha(p.shape),
         bin = sizeClass(sizeHa)
       // A patch is classed by its whole size; with a reporting unit only its young area inside counts.
-      const countedHa = within ? youngInside(p) : p.youngHa
+      const countedHa = youngInside(p)
       if (within && !(countedHa > 0)) continue
       counted++
       totalHa += countedHa
       if (bin) areaByBin[bin] += countedHa
       else unclassifiedHa += countedHa
       if (map) {
-        // Match original young interiors before buffering. Shared edges and artificial bridges add no source records.
-        const footprintIds = young
-          .filter((f) =>
-            p.parts.some(
-              (part) =>
-                part.getEnvelopeInternal().intersects(f.shape.getEnvelopeInternal()) &&
-                RelateOp.relate(part, f.shape).matches('T********'),
-            ),
-          )
-          .map((f) => f.id)
+        const footprintIds = patchFootprintIds(p, young)
         map.push({
           type: 'Feature',
           geometry: projectGeometry(writer.write(p.shape) as Polygon | MultiPolygon, albersToLngLat),

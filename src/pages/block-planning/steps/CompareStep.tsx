@@ -7,6 +7,7 @@ import { movementTowardTarget, table } from '../../forest-patches/project'
 import { BoardCheckSection } from '../BoardCheckSection'
 import { FieldPriorities } from '../FieldPriorities'
 import { OldForestSection } from '../OldForestSection'
+import { PatchLabButton } from '../patchLab/PatchLab'
 import { PatchExplanation } from '../PatchExplanation'
 import { CalculationFormula, CalculationTable } from '@/components/ui/calculation-results'
 import { NumberField } from '@/components/ui/form-field'
@@ -281,6 +282,8 @@ export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMa
           .
         </p>
       </ToolSection>
+
+      <PatchLabButton plan={plan} shown={shown} />
 
       {published && <PublishedFigures unit={published} plan={plan} />}
 
