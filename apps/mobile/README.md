@@ -77,6 +77,16 @@ The **Field** tab keeps the original review workflow.
 It never edits a pack, and nothing it records changes the design: the designer accepts or rejects
 each observation in PGMaps.
 
+**Compass and bearings.** While the live map shows the phone's position, a beam on the position dot
+points the way the phone faces, wider as the compass is less sure. The locate button cycles: follow
+the position, then follow the position with the map turned to the heading, then off (north up again).
+Panning, zooming or turning the map by hand stops following and leaves the map as it is; so does
+opening another view or losing the fix. The compass runs only while the map is
+showing a position and the app is in front (`location/useDeviceHeading.ts`). The heading is true
+north: the platform's own, or its magnetic heading plus the WMM2025 declination at the last fix.
+**Appearance → Bearings** chooses whether bearings Field writes (the heading on the position line,
+a photo's alignment) read from true or magnetic north; it does not change which way the map faces.
+
 ## Field notes on the phone and desktop
 
 **Field → Notes → Offline project** and **Explorer → Field notes → Project files** exchange a single project. A `.pgmaps.json` file carries field records, photos, markup, templates and answers, the map position, a terrain grid and up to eight photo views. Adding offline maps switches the export to a `.pgmaps.zip` that includes these records and the selected maps. Open the ZIP directly. Repacking it with a compression utility can make it unreadable.
@@ -173,6 +183,8 @@ apps/mobile/
     storage/useAppStore.ts   load once, save after every edit
     basemap/                 online style, PMTiles header and local style
     location/useLocation.ts  foreground position with accuracy (expo-location)
+    location/compass.ts      heading smoothing, throttling, true-from-magnetic and bearing labels (pure)
+    location/useDeviceHeading.ts  the compass heading while the map shows a position (expo-location)
     updates/                 updates' config, the About section and a check (pure) and expo-updates
     components/              the map, its chrome and the three sheets (see "The native look")
     components/native/       what differs by platform: X.tsx is iOS, X.android.tsx Android
@@ -328,7 +340,8 @@ Metro watches `../../src`, resolves `@/…` there, and resolves any package a sh
 from this app's `node_modules`, so the bundle never depends on the repository root being
 installed. `tsconfig.json` and `vitest.config.mts` map `@/*` the same way. Metro also watches the
 spinner source and the toolkit calculations. It resolves the pure geographic distance and terrain
-math modules directly. The app uses the same TypeScript source as the web build.
+math modules directly, and the toolkit's bearings and WMM2025 declination
+(`calculations/bearings.ts`, `calculations/geomagnetism.ts`) for the compass. The app uses the same TypeScript source as the web build.
 
 Every one of those paths is listed once, in [`shared-paths.json`](shared-paths.json): the module ids
 resolved to a single file, the `@/` prefix, the folders Metro watches and the folders whose package
@@ -1254,6 +1267,10 @@ To check on a real phone, and again in a simulator where it applies:
       show on the online basemap.
 - [ ] The location prompt shows the app's own text; position and the accuracy circle follow you;
       denying location still lets you place observations on the map.
+- [ ] The heading beam points the way the phone faces and turns smoothly through north; the locate
+      button follows the position, then turns the map with the heading, then stops (north up); a pan
+      or a turn by hand stops following; with **Bearings → Magnetic north** the position line's
+      "facing" reads the declination less than with true north.
 - [ ] Open a pack from Files (iOS) and from Downloads/Drive (Android), as `.kml` and `.kmz`; open it
       twice and see it replaced, not doubled.
 - [ ] Record here: the fix and accuracy are kept; Place: the tapped place is kept.

@@ -464,6 +464,36 @@ Again the same day with the woods, trees and groomed snow added (`ski-cover`, `s
 | Hart | 202 / 72 / 111 | 67 / 100 / 67 | 8 / 2 / 5 |
 | Revelstoke | 206 / 61 / 88 | 115 / none long / 83 | 32 / 44 / 25 |
 
+### Avalanche forecast, 18 December 2026
+
+`SkiAvalancheLayer` (the ski map's Avalanche Canada forecast areas, coloured by danger, from one GeoJSON source) on
+`/dev/ski-hills?hill=revelstoke`, zoom 12 flat, with `scripts/map-loading/setups/ski-avalanche.mjs` switching the
+overlay on through the Layers panel and the legend collapsed. New layer, so no before run. No frame missed the layer,
+none was empty, and none asked the network again; switching the overlay off and on keeps the same source and layers
+(visibility only).
+
+| Phase | Frames | Worst frame | Peak extra empty |
+| --- | --- | --- | --- |
+| drag | 203 | none over 50 ms | 0 |
+| zoom in / out | 59 / 94 | none | 0 / 0 |
+
+### Terrain analysis, 18 December 2026
+
+`MapTerrainAnalysis` (toolkit `map/layers/terrain-analysis*`: slope, aspect, elevation band, flat,
+custom and sun shading computed in a worker from Mapterhorn tiles behind `pgmaps-terrain-analysis://`) on
+`/dev/ski-hills?hill=revelstoke`, zoom 13, flat camera, with `scripts/map-loading/setups/terrain-analysis.mjs`.
+New layer, so no before run. No frame missed the layer and none was empty.
+
+| Phase | Frames | Worst frame | Peak extra empty |
+| --- | --- | --- | --- |
+| drag | 202 | none over 50 ms | 0.074 |
+| zoom in / out | 87 / 93 | none | 0.002 / 0.017 |
+| kind → slope / elevation | 8 / 6 | none | 0 / 0.323 (the clear parts of the slope picture filling) |
+| filter, opacity, kind → shade | 6 / 3 / 10 | none | 0 |
+
+The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
+rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
+
 ### Field ski maps, 17 December 2026
 
 Field had no ski map before this change. The existing 3D website provides context

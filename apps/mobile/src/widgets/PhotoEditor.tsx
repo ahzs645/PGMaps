@@ -7,6 +7,7 @@ import { Choice, Input } from '../field/Fields'
 import { photoTools, palette, type Tool } from '@/lib/fieldNotes/markup'
 import { ScenePreview } from './ScenePreview'
 import PhotoDOM from './PhotoDOM'
+import { useBearingLabel } from '../location/bearingReference'
 
 export const PhotoEditor = memo(function PhotoEditor({
   name,
@@ -40,6 +41,15 @@ export const PhotoEditor = memo(function PhotoEditor({
   const editorHeight = height + (tool === 'Edit' ? 205 : 0)
   const [image, setImage] = useState<string>()
   const [error, setError] = useState('')
+  const bearing = useBearingLabel()
+  // Declination is read where the camera stood: the scene's origin, else the photo's own position.
+  const origin = scene?.origin
+  const cameraPoint = capture?.point ?? centre
+  const at = origin
+    ? { lat: origin.lat, lon: origin.lng }
+    : cameraPoint
+      ? { lat: cameraPoint[1], lon: cameraPoint[0] }
+      : null
   useEffect(() => {
     let active = true
     void Image.getSize(photoUri(name)).then(
@@ -100,7 +110,7 @@ export const PhotoEditor = memo(function PhotoEditor({
             : 'Draw on the photo to mark it up.')}
       </Text>
       {alignment ? (
-        <Text>{'Photo alignment · ' + alignment.bearing.toFixed(1) + '° · Save the note to keep changes.'}</Text>
+        <Text>{'Photo alignment · ' + bearing(alignment.bearing, at) + ' · Save the note to keep changes.'}</Text>
       ) : null}
       {image ? (
         <ScenePreview

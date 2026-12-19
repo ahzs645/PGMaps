@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { ArrowUpDown, ChevronDown, Footprints, MapPin, Snowflake } from 'lucide-react'
+import { formatDuration, MUNTER_RATES } from '@pgmaps/geo-toolkit/calculations'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
@@ -9,7 +10,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
 import { RatingBadge } from './RatingBadge'
-import { evenHeights, type RouteEnd, type RoutePlan } from './routePlan'
+import { evenHeights, touringEstimate, type RouteEnd, type RoutePlan } from './routePlan'
 import { LIFT_COLOR, metres, RATINGS, rise, ROUTE_COLOR } from './skiHill'
 import type { WinterHill } from './winterHill'
 
@@ -46,6 +47,7 @@ export function RoutePlanner({
   const { resolvedTheme, forcedTheme } = useTheme()
   const { route } = plan
   const heights = useMemo(() => (route ? evenHeights(route.profile) : null), [route])
+  const touring = useMemo(() => (route ? touringEstimate(route.profile) : null), [route])
   const groups = useMemo(
     () =>
       (['Hill', 'Runs', 'Lifts'] as const).map((group) => ({
@@ -162,6 +164,29 @@ export function RoutePlanner({
                 color={ROUTE_COLOR}
                 onScrub={async (reading) => onCursor(reading?.fraction ?? null)}
               />
+              {touring && (
+                <section aria-labelledby="ski-route-touring" className="space-y-1.5">
+                  <h3 id="ski-route-touring" className="text-xs font-medium text-foreground">
+                    On skins, without the lifts
+                  </h3>
+                  <StatGroup
+                    variant="tiles"
+                    size="sm"
+                    columns={3}
+                    aria-label="The route on skins"
+                    items={[
+                      { label: 'Time', value: formatDuration(touring.hours), compact: true },
+                      { label: 'Up', value: rise(touring.ascentMeters) },
+                      { label: 'Down', value: rise(touring.descentMeters) },
+                    ]}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Munter method estimate: every climb skinned at {MUNTER_RATES['ski-tour']} units an hour, lift lines
+                    included, and every descent skied at {MUNTER_RATES['ski-descent']} (a unit is 1 km, 100 m up or 200
+                    m down). No breaks, route finding or conditions. A resort sets its own rules for going uphill.
+                  </p>
+                </section>
+              )}
               <ol className="-mx-4 divide-y divide-border border-y border-border">
                 {route.steps.map((step, i) => {
                   const item = step.featureId ? winter.itemOf(step.featureId) : null

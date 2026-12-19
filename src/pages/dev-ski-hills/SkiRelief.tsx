@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
@@ -46,12 +46,24 @@ function contourUrl(): Promise<string> {
   return contourTiles
 }
 
-function Contours({ beforeId }: { beforeId: string | undefined }) {
+const CONTOUR_LAYERS = [`${CONTOURS}-minor`, `${CONTOURS}-major`, `${CONTOURS}-height`]
+const showContours = (map: maplibregl.Map, visible: boolean) => {
+  for (const id of CONTOUR_LAYERS)
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+}
+
+/** Shown or hidden in place, never added again: hidden lines ask for no tiles, and showing them keeps those read. */
+function Contours({ beforeId, visible }: { beforeId: string | undefined; visible: boolean }) {
   const { map, isLoaded } = useMap()
+  const shown = useRef(visible)
+  useEffect(() => {
+    shown.current = visible
+    if (map && isLoaded && map.getStyle()) showContours(map, visible)
+  }, [map, isLoaded, visible])
   useEffect(() => {
     if (!map || !isLoaded) return
     let gone = false
-    const ids = [`${CONTOURS}-minor`, `${CONTOURS}-major`, `${CONTOURS}-height`]
+    const ids = CONTOUR_LAYERS
     void contourUrl().then((url) => {
       if (gone || !map.getStyle() || map.getSource(CONTOURS)) return
       map.addSource(CONTOURS, { type: 'vector', tiles: [url], minzoom: 11, maxzoom: 16, attribution: DEM.attribution })
@@ -90,6 +102,7 @@ function Contours({ beforeId }: { beforeId: string | undefined }) {
         },
         under,
       )
+      showContours(map, shown.current)
     })
     return () => {
       gone = true
@@ -107,6 +120,7 @@ function Contours({ beforeId }: { beforeId: string | undefined }) {
  */
 export function SkiRelief({
   terrain,
+  contours = true,
   exaggeration,
   shading,
   winter,
@@ -115,6 +129,8 @@ export function SkiRelief({
   treesBeforeId,
 }: {
   terrain: boolean
+  /** The contour lines, on the winter map only (the map's options). */
+  contours?: boolean
   /** Times the heights are drawn. */
   exaggeration: number
   /** How hard the slopes are shaded, 0 to 1. */
@@ -153,7 +169,7 @@ export function SkiRelief({
         beforeId={beforeId}
         sky={SKY}
       />
-      {winter && <Contours beforeId={beforeId} />}
+      <Contours beforeId={beforeId} visible={winter && contours} />
       <SkiForest
         coverUrl={coverUrl}
         treesUrl={treesUrl}
