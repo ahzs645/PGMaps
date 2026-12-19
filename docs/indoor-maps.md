@@ -358,28 +358,86 @@ map. Walking time is the whole distance at 1.2 m a second.
   Its three roof planes sit a median 0.09 m from the surface model, 90%
   within 1.01 m. The main building uses the independent drawing below.
 
-### Rebuild the main campus exterior
+### Rebuild the main campus from Revit
 
-Buildings 03–10 use the 30 June 2026 final UNBC Revit model (Fixed Library)
-from the authoring master. The web app loads a prepared exterior and
-individual cutaways as their floors open.
-The offline compiler reads the Revit solids and registered wall sections
-in the same coordinates as the public floor drawings. The drawings supply
-the coloured room surfaces and the visitor package supplies destinations
-and walking routes. A cutaway can replace selected drawing faces while
-preserving those room selections and routes.
-No Revit installation, authoring files or sibling checkout are required to
-build or serve PGMaps.
+The model covers the main complex (03–10). The Sport Centre and lab keep
+their separate plans. No model, authoring tool or private file is needed to
+build or serve the website. All compilation happens offline.
 
-For an offline rebuild, install Node 24, numpy, pyproj and shapely 2.1 or
-newer. Use a local Reviter checkout at revision `41a1adab` with its
-dependencies installed. Set `UNBC_RVT` to the authorized local RVT in the
-master's `model` folder and `UNBC_MASTER_ZIP` to the matching registered
-Reviter archive. Keep both outside PGMaps and the web root. From PGMaps run
+Use Node 24, Python with numpy, pyproj and shapely 2.1 or later, a local
+Reviter checkout at `41a1adab` with its dependencies installed, and a Git
+checkout of OpenIndoorMaps with the revision in `visitor.json`. Keep the
+inputs and build folders outside PGMaps and the web root.
+
+- `UNBC_VIEWER` points to the December 16 **OpenIndoorMaps 3D setup**
+  project's `UNBC.campus-viewer.zip` (digest starting `7a14cc29`). This is
+  the registered Revit dataset with the current reviewed rooms. The older
+  ZIP by the same name alongside the RVT has a different room revision.
+- `UNBC_RVT` points to the June 30 Fixed Library RVT in the registered
+  master's `model` folder. `UNBC_MASTER_ZIP` points to the matching
+  `UNBC.master.reviter.zip`. These supply the solids, physical wall
+  sections and the reviewed corrections used in the cutaways. Both
+  projects reference the same RVT. A bare RVT lacks the room reviews,
+  visitor graph and registered placement.
 
 ```sh
-python3 scripts/indoor-maps/prepare-exterior.py "$UNBC_RVT" --master "$UNBC_MASTER_ZIP" --wall-report /tmp/room-walls.csv
+WORK=$(mktemp -d)
+python3 scripts/indoor-maps/prepare-floors.py "$UNBC_VIEWER" --output "$WORK/floors"
+python3 scripts/indoor-maps/prepare-exterior.py "$UNBC_RVT" --master "$UNBC_MASTER_ZIP" \
+  --floors "$WORK/floors" --output-dir "$WORK/preview" --wall-report "$WORK/room-walls.csv"
+python3 scripts/indoor-maps/test_floor_build.py
 ```
+
+The first command exports the pinned OpenIndoorMaps source into a temporary
+folder, installs its locked dependencies there, prepares the native levels
+and regenerates the compact meshes and public drawings. Add
+`--prepared "/path/to/02 - Floors.zip"` to reuse the matching private
+**Compact 3D export** native preparation. Both paths rebuild the five
+public floors and outline, including the flat and stepped theatre variants.
+The site continues to use the visitor's search, selection and routing.
+
+The floor build compares the directory and every triangle against the
+current public release. Face positions matter for stair openings and
+theatre switches. The `finishes` entries in
+[`floor-patches.json`](../scripts/indoor-maps/floor-patches.json) identify
+reviewed exports with differences in flat surface triangulation. Only
+changed runs of horizontal room and walkway paint can borrow the approved
+triangles. A new source hash, changed labels or a changed wall, threshold
+or stair stops the build. The compiler reindexes the result and checks
+every expanded byte before using the visitor's compressed representation
+if local gzip differs. Each output folder contains a `comparison.json`.
+An identical build needs no new download or change to `visitor.zip`.
+
+#### Preview, apply and undo wall corrections
+
+The second command builds the exterior and cutaways in isolation. Omit
+`--floors` for a quick wall-only rebuild with the pinned public drawings.
+Without `--output-dir` it checks the result in a temporary directory.
+Use a separate copy of the patch file for changes.
+
+```sh
+cp scripts/indoor-maps/floor-patches.json "$WORK/changes.json"
+# Edit the copy, then generate a preview.
+python3 scripts/indoor-maps/prepare-exterior.py "$UNBC_RVT" --master "$UNBC_MASTER_ZIP" \
+  --floors "$WORK/floors" --patches "$WORK/changes.json" --output-dir "$WORK/changed"
+```
+
+Set `enabled` on a named correction to test it independently. For another
+measured wall, add a unique `id`, the visitor `floor` string, numeric native
+`level`, `kind` of `wall-section`, a single Revit element ID in `elements`
+and `enabled` set to true. Only real wall or column material above the
+local floor can appear. The compiler clips it against the floor plate and
+keeps room surfaces, walkways, treads and door openings clear. Room picking,
+unaffected floors, the exterior and facility cells must match the current map.
+
+To adopt a preview, repeat the command with `--output-dir "$WORK/applied" --apply`.
+It updates only the correction file and affected cutaways. To reverse it,
+use `--patches "$WORK/applied/previous/floor-patches.json"` with `--apply` and
+a fresh output folder. The previous packets are saved alongside that file.
+Check the named locations, floor switching, room selection and the zoom
+journey before publishing.
+
+#### Exterior and cutaway geometry
 
 The default reader is `../reviter/lib/reviter/convert.ts`. Pass `--reader`
 with the path to the same module in another checkout if needed. Regenerate

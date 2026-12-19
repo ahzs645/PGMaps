@@ -7,11 +7,6 @@ from room_master import projector
 
 
 PRINTING = {'07-249', '07-252', '07-253'}
-# Native element IDs in the pinned model. The two end panels delimit
-# the continuous sill alongside 09-334 and 09-354.
-AGORA_FRONT = 309254
-GLAZING_ENDS = (1523075, 1522949)
-GLAZING_HOST = 1521704
 
 
 def horizontal(flat, y, colours=None):
@@ -187,9 +182,9 @@ def facade_returns(wall, plate, tree, stair_front, replaced):
                 break
 
 
-def glazed_wall(reference, tree, wall, replaced):
+def glazed_wall(reference, tree, wall, replaced, elements):
     """Replace the fragmented inner stroke along the Building 09 windows."""
-    first, last = (reference[k] for k in GLAZING_ENDS)
+    first, last, host = (reference[k] for k in elements)
     span = sh.union_all([first, last]).convex_hull
     # Require the entire span, including the piers between panels, to be
     # solid at the low cut. Allow one grid unit at shared panel edges.
@@ -199,21 +194,23 @@ def glazed_wall(reference, tree, wall, replaced):
     # Only retire isolated pieces entirely within half a display stroke
     # of the sill. Keep the parallel outer stroke and both room tops.
     inner = span.buffer(95, join_style='mitre')
-    replaced.extend(part for part in sh.get_parts(wall) if inner.covers(part))
-    if not replaced:
+    retired = [part for part in sh.get_parts(wall) if inner.covers(part)]
+    if not retired:
         raise ValueError('Missing Building 09 window strokes.')
+    replaced.extend(retired)
     # Finish at the adjoining pier where the glazing changes alignment.
-    pier, = (p for p in sh.get_parts(reference[GLAZING_HOST]) if p.distance(first) < 1)
+    pier, = (p for p in sh.get_parts(host) if p.distance(first) < 1)
     return sh.union_all([span, pier], grid_size=1)
 
 
-def wall_sections(master, level, project, areas, plate, wall):
+def wall_sections(master, level, project, areas, plate, wall, patches):
     """Keep actual wall and column material bordering a flat room. A wall
     shared with an already raised room can have either face exposed."""
     # The 0.1 ft slice is above the local slab and below window sills. The
     # archive also has a 4 ft slice which can cut a different split level.
     low = level['elevationFeet']
     pieces = []
+    requested = {e for patch in patches for e in patch['elements']}
     reference = {}
     for source in ('nativeMaterialSections', 'nativeMaterialSectionSupplement'):
         for cut in master[source]['levels']:
@@ -225,8 +222,10 @@ def wall_sections(master, level, project, areas, plate, wall):
                 parts = [project({'ringsFeet': rings}) for rings in section['partsFeet']]
                 pieces.extend(parts)
                 element = section['nativeElementId']
-                if element in (AGORA_FRONT, GLAZING_HOST, *GLAZING_ENDS):
+                if element in requested:
                     reference[element] = sh.union_all(parts)
+    if requested - reference.keys():
+        raise ValueError(f'Missing Revit section on level {level["id"]}.')
     # Use the room neighbourhood only to limit the extent of long walls
     # through adjacent suites. Every emitted face needs Revit material and
     # support on this exact visitor floor.
@@ -237,14 +236,21 @@ def wall_sections(master, level, project, areas, plate, wall):
     supported = sh.intersection(polygons(sh.intersection(material, nearby, grid_size=1)), plate, grid_size=1)
     replaced = []
     additions = [polygons(supported)]
-    if level['id'] == 694:
-        additions.append(glazed_wall(reference, tree, wall, replaced))
-    stair_front = reference[AGORA_FRONT] if level['id'] == 311 else None
+    stair_front = None
+    sections = {}
+    for patch in patches:
+        elements = patch['elements']
+        if patch['kind'] == 'glazed-sill':
+            additions.append(glazed_wall(reference, tree, wall, replaced, elements))
+        elif patch['kind'] == 'stair-front':
+            stair_front = reference[elements[0]]
+        else:
+            sections[patch['id']] = reference[elements[0]]
     additions.extend(straight_joins(wall, plate, tree))
     additions.extend(facade_returns(wall, plate, tree, stair_front, replaced))
     if stair_front is not None and len(replaced) != 1:
         raise ValueError('Expected one cap at the curved Agora steps.')
-    return sh.union_all(additions, grid_size=1), replaced
+    return sh.union_all(additions, grid_size=1), replaced, stair_front, sections
 
 
 def replaced_faces(faces, local, replaced):
@@ -257,7 +263,17 @@ def replaced_faces(faces, local, replaced):
     return (3 * candidates[inside.all(axis=1)]).tolist()
 
 
-def floor_walls(master, group, faces, plain, report, omit):
+def add_section(name, section, plate, walls, protected, tint, office):
+    """Expose only omitted Revit material clear of paths, rooms, treads and doors."""
+    blocked = sh.union_all([protected, walls, tint, office], grid_size=1)
+    piece = polygons(section.intersection(plate).difference(blocked))
+    visible = [p for p in sh.get_parts(piece) if not p.buffer(-12).is_empty]
+    if not visible:
+        raise ValueError(f'{name}: no clear wall material on this floor.')
+    return sh.union_all([walls, *visible], grid_size=1)
+
+
+def floor_walls(master, group, faces, plain, report, omit, patches):
     project = projector(master['alignment'])
     # Use one plan to find the footprint. The visitor duplicates some
     # walls in the stepped theatre variant, so retire faces in both.
@@ -271,6 +287,9 @@ def floor_walls(master, group, faces, plain, report, omit):
         height = round(level['elevationFeet'] * 304.8)
         local = height - base
         plate = horizontal(flat, local + 5, [0xf7f7f5])
+        local_patches = [p for p in patches if p['level'] == lid and p['enabled']]
+        if plate.is_empty and local_patches:
+            raise ValueError(f'No exposed plate for wall patch on level {lid}.')
         if plate.is_empty:
             continue
         raised = horizontal(flat, local + 600)
@@ -286,7 +305,8 @@ def floor_walls(master, group, faces, plain, report, omit):
                      & (plan[:, :, 1].min(axis=1) <= local + 610)]
         stairs = polygons(sh.union_all(sh.polygons(steps[:, :, [0, 2]]), grid_size=1))
         wall = horizontal(flat, local + 610, [0xdeded9])
-        combined, replaced = wall_sections(master, level, project, areas, plate, wall)
+        combined, replaced, stair_front, sections = wall_sections(
+            master, level, project, areas, plate, wall, local_patches)
         if replaced:
             omit.extend(replaced_faces(faces, local, replaced))
             retired = set(replaced)
@@ -303,12 +323,14 @@ def floor_walls(master, group, faces, plain, report, omit):
             office = sh.difference(office, protected, grid_size=1)
             if office.geom_type != 'Polygon':
                 raise ValueError('The Printing Office must remain connected.')
+        for name, section in sections.items():
+            walls = add_section(name, section, plate, walls, protected, tint, office)
         for number, area in sorted(areas.items()):
             report.append((number, height, round(walls.intersection(area.buffer(400)).area / 1e6, 3)))
         # The first two visitor treads stopped at the old wall. Only the
         # newly exposed part of its footprint can take Revit tread ends.
         stair_edge = None
-        if lid == 311:
+        if stair_front is not None:
             # Round once, after intersecting the tread at its actual rise.
             stair_edge = replaced[0].difference(protected).difference(walls)
         yield height, walls, office, stair_edge

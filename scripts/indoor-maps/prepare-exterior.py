@@ -6,56 +6,53 @@ Requires Node 24, a local Reviter checkout, numpy, pyproj and shapely >= 2.1.
 import argparse
 import csv
 import gzip
-from hashlib import sha256
 import json
 from pathlib import Path
 import struct
 import subprocess
-from zipfile import ZipFile
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from pyproj import Transformer
 import shapely as sh
 
 from floor_details import write_details
+from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
+from floor_tiles import HERE, PAGE, build_tiles, public_tiles
 from room_master import read_master
 
 
-HERE = Path(__file__).resolve().parent
-PAGE = HERE.parents[1] / 'src/pages/dev-indoor-maps'
 GRID = 0.001  # visitor coordinates are integer millimetres
 # Millimetres above the Revit Floor 1 datum.
 DECK = 4400
 LANDING = 3000
 
 
-def read_reference():
+def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('rvt', type=Path, help='UNBC final RVT from the local authoring master')
     parser.add_argument('--master', type=Path, help='Registered Reviter master ZIP for wall sections')
     parser.add_argument('--wall-report', type=Path, help='Local CSV of flat room areas checked')
     parser.add_argument('--reader', type=Path, default=HERE.parents[2] / 'reviter/lib/reviter/convert.ts')
+    parser.add_argument('--floors', type=Path, help='Revit scene from prepare-floors.py. Omit to reuse shipped tiles')
+    parser.add_argument('--patches', type=Path, default=DEFAULT, help='Candidate display corrections')
+    parser.add_argument('--output-dir', type=Path, help='New directory for a local preview and comparison')
+    parser.add_argument('--apply', action='store_true', help='Apply a checked patch, keeping a backup in the preview')
     args = parser.parse_args()
+    if args.apply and (not args.output_dir or args.patches.resolve() == DEFAULT):
+        parser.error('--apply needs --output-dir and a separate candidate --patches file.')
+    if args.output_dir and args.output_dir.exists():
+        parser.error('Use a new output directory to keep previous comparisons intact.')
+    return args
+
+
+def read_reference(args):
     data = subprocess.check_output([
         'node', '--max-old-space-size=6144', HERE / 'revit-reference.mjs', args.rvt, args.reader,
     ])
     model = {key: np.array(faces, dtype=np.int64) for key, faces in json.loads(data).items()}
     _, master = read_master(args.master or Path(str(args.rvt.parent.parent) + '.zip'))
-    return model, master, args.wall_report
-
-
-def drawing(archive, key):
-    name, = (n for n in archive.namelist() if n.startswith(f'assets/{key}-') and n.endswith('.bin'))
-    data = archive.read(name)
-    if key == 'campus' and sha256(data).hexdigest() != json.loads((PAGE / 'entrances.json').read_text())['outline']:
-        raise ValueError('Check the new visitor shell against the City controls and entrances first.')
-    raw = gzip.decompress(data)
-    version, count, length, _, _ = struct.unpack_from('<5I', raw)
-    if version != 1:
-        raise ValueError('Unknown visitor drawing format')
-    vertices = np.frombuffer(raw, '<i4', count * 4, 20).reshape(4, count).T
-    indices = np.frombuffer(raw, '<i4', length, 20 + count * 16).cumsum()
-    return vertices[indices].reshape(-1, 3, 4)
+    return model, master
 
 
 def plan(faces):
@@ -544,18 +541,45 @@ def exterior(faces, plans, model):
     return gzip.compress(header + points + deltas + b'[]', mtime=0)
 
 
-if __name__ == '__main__':
-    source = HERE / 'visitor.zip'
-    if sha256(source.read_bytes()).hexdigest() != json.loads((PAGE / 'visitor.json').read_text())['sha256']:
-        raise ValueError('The visitor package does not match its pin.')
-    reference, master, report = read_reference()
-    with ZipFile(source) as archive:
-        plans = {level: plan(drawing(archive, str(level))) for level in range(1, 5)}
-        mesh = exterior(drawing(archive, 'campus'), plans, reference)
-        rows = write_details(PAGE, archive, reference, list(bridge_panels(reference)), drawing, master)
-    if report:
-        with report.open('w', newline='') as output:
-            writer = csv.writer(output)
+def build(args, output):
+    pin = json.loads((PAGE / 'visitor.json').read_bytes())
+    tiles = public_tiles(pin)
+    previous = DEFAULT.read_bytes()
+    proposed = args.patches.read_bytes()
+    reference, master = read_reference(args)
+    baseline = read_patches(DEFAULT, pin['sha256'], master)
+    patches = read_patches(args.patches, pin['sha256'], master)
+    drawings = build_tiles(args.floors, tiles)
+    plans = {level: plan(drawings[str(level)][0]) for level in range(1, 5)}
+    mesh = exterior(drawings['campus'][0], plans, reference)
+    rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'])
+    (output / 'campus-exterior.bin').write_bytes(mesh)
+    changes = changed_floors(baseline, patches)
+    details = compare(PAGE, output, changes, drawings)
+    if DEFAULT.read_bytes() != previous or args.patches.read_bytes() != proposed:
+        raise ValueError('Patch file changed while building. Run the comparison again.')
+    (output / DEFAULT.name).write_bytes(proposed)
+    summary = dict(source='revit' if args.floors else 'shipped', visitor=pin['sha256'],
+                   patches=[p['id'] for p in patches['walls'] if p['enabled']], details=details)
+    (output / 'comparison.json').write_text(json.dumps(summary, indent=2) + '\n')
+    if args.wall_report:
+        with args.wall_report.open('w', newline='') as csv_file:
+            writer = csv.writer(csv_file)
             writer.writerow(['Floor', 'Room number', 'Revit elevation (mm)', 'Nearby added wall footprint (m²)'])
             writer.writerows(rows)
-    (PAGE / 'campus-exterior.bin').write_bytes(mesh)
+    changed = [level for level, row in details.items() if row['changed']]
+    print('Changed cutaways:', ', '.join(changed) or 'none')
+    if args.apply:
+        if not changed:
+            raise ValueError('No visible wall changes to apply.')
+        apply_changes(PAGE, output, details)
+
+
+if __name__ == '__main__':
+    args = arguments()
+    if args.output_dir:
+        args.output_dir.mkdir(parents=True, mode=0o700)
+        build(args, args.output_dir)
+    else:
+        with TemporaryDirectory() as folder:
+            build(args, Path(folder))

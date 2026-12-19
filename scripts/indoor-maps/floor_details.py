@@ -2,7 +2,6 @@
 import gzip
 import json
 import struct
-from hashlib import sha256
 
 import numpy as np
 import shapely as sh
@@ -269,18 +268,14 @@ def overhead_returns(model, height, faces):
     return (3 * upper[sh.contains_xy(footprint, *xy.T)]).tolist()
 
 
-def write_details(page, archive, model, panels, drawing, master):
+def write_details(page, output, drawings, model, panels, master, patches):
     report = []
     for level, height, group in zip(FLOORS, (-2200, 1000, 4400, 7400, 10400), master['floors'], strict=True):
-        data = archive.read(next(n for n in archive.namelist() if n.startswith(f'assets/{level}-')))
-        raw = gzip.decompress(data)
-        _, vertices, indices, shared, plain = struct.unpack_from('<5I', raw)
-        labels = json.loads(raw[20 + 16 * vertices + 4 * indices:])
-        faces = drawing(archive, level)
+        faces, labels, shared, plain, tile = drawings[level]
         rooms, cells = outlines(faces[:plain // 3], labels)
         reviewed = []
         omit = overhead_returns(model, height, faces)
-        additions = list(floor_walls(master, group, faces, plain, reviewed, omit))
+        additions = list(floor_walls(master, group, faces, plain, reviewed, omit, patches))
         report.extend((level, *row) for row in reviewed)
         for y, _, office, _ in additions:
             if office is not None:
@@ -293,7 +288,7 @@ def write_details(page, archive, model, panels, drawing, master):
         points, order, common, solid_end, depth = cutaway(model, height, panels, additions, slopes, aisles)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
-        extra = dict(tile=sha256(data).hexdigest(), rooms=rooms, cells=cells, overhead=omit)
+        extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit)
         if depth:
             extra['depth'] = depth
         size = len(order)
@@ -304,6 +299,6 @@ def write_details(page, archive, model, panels, drawing, master):
                     + np.diff(order, prepend=0).astype('<i4').tobytes() + b'[]')
         packet = struct.pack('<I', len(mesh)) + mesh + json.dumps(extra, separators=(',', ':')).encode()
         print(level, len(rooms), 'room outlines,', len(cells), 'unlabelled,', len(order) // 3, 'cutaway faces')
-        (page / f'floor-details-{level}.bin').write_bytes(gzip.compress(packet, mtime=0))
-    (page / 'facility-cells.json').write_text(json.dumps(facility_outlines(page), separators=(',', ':')) + '\n')
+        (output / f'floor-details-{level}.bin').write_bytes(gzip.compress(packet, mtime=0))
+    (output / 'facility-cells.json').write_text(json.dumps(facility_outlines(page), separators=(',', ':')) + '\n')
     return report
