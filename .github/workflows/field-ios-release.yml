@@ -53,7 +53,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - name: Get shared sources and project test fixtures
-        run: git submodule update --init --depth 1 packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague
+        run: git submodule update --init --depth 1 packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague vendor/hart-ski-hill
       - name: Install the standalone app
         run: npm --prefix apps/mobile ci
       - name: Check field and project workflows

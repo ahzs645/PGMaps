@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectFrame, separateSiteUrl } from './engineChannel'
+import { startEngineSession } from './engineSession'
 
 // The frame's window and the page's `message` listeners, stubbed: messages are dispatched by hand.
 type Listener = (event: { source: unknown; origin: string; data: unknown }) => void
@@ -49,6 +50,48 @@ describe('engine channel', () => {
       { targetOrigin: 'http://127.0.0.1:8461', transfer: [buffer] },
     )
     dispose()
+  })
+})
+
+describe('starting a graphics worker', () => {
+  function start(transfer?: () => unknown) {
+    const remove = vi.fn()
+    const canvas = { style: {}, setAttribute: vi.fn(), transferControlToOffscreen: transfer, remove }
+    vi.stubGlobal('document', { createElement: () => canvas })
+    vi.stubGlobal('window', { location: { href: 'https://maps.example/' }, devicePixelRatio: 1 })
+    const box = { appendChild: vi.fn() } as unknown as HTMLElement
+    const session = startEngineSession('/engine.js', box, { label: 'Test engine' })
+    const fallback = vi.fn()
+    session.onFailure(fallback)
+    return { session, fallback, remove }
+  }
+
+  it('reports an unavailable offscreen canvas to the session before starting a worker', () => {
+    const worker = vi.fn()
+    vi.stubGlobal('Worker', worker)
+    const { session, fallback, remove } = start()
+    expect(worker).not.toHaveBeenCalled()
+    expect(fallback).toHaveBeenCalledWith(expect.stringContaining('background drawing'))
+    expect(remove).toHaveBeenCalledOnce()
+    session.dispose()
+  })
+
+  it('terminates a worker when the browser refuses to transfer the canvas', () => {
+    const terminate = vi.fn()
+    vi.stubGlobal(
+      'Worker',
+      class {
+        terminate = terminate
+        postMessage() {
+          throw new Error('DataCloneError')
+        }
+      },
+    )
+    const { session, fallback, remove } = start(() => ({}))
+    expect(fallback).toHaveBeenCalledWith(expect.stringContaining('graphics worker'))
+    session.dispose()
+    expect(terminate).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledOnce()
   })
 })
 

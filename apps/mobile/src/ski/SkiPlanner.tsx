@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useState } from 'react'
+import { FieldGroup, Picker, ListItem, Text } from '@expo/ui'
+import { createTrailCursor } from '@/components/map/useTrailCursor'
+import {
+  ENDS,
+  PICKED,
+  routeFeatures,
+  minutes,
+  slopeText,
+  touringEstimate,
+  useRoutePlan,
+} from '@/pages/dev-ski-hills/routePlan'
+import { evenProfile, metres, rise, ROUTE_COLOR, type SkiItem } from '@/pages/dev-ski-hills/skiHill'
+import { skiRouteItem } from '@/pages/dev-ski-hills/routeLibrary'
+import type { WinterHill } from '@/pages/dev-ski-hills/joinWinterHill'
+import type { RideFiles } from './storage'
+import { plannerHill } from './planner'
+import { Supporting } from '../components/native/Supporting'
+import { SkiChart } from './SkiDetails'
+import { confirmRoute } from './saveRoute'
+import type { PlannedRide } from './loadRide'
+
+export function useSkiPlanner(files: RideFiles, items: SkiItem[]) {
+  const [open, show] = useState(false)
+  const [hill, set] = useState<{ files: RideFiles; winter: WinterHill }>()
+  const [failed, fail] = useState(false)
+  const winter = hill?.files === files ? hill.winter : null
+  const plan = useRoutePlan(winter, open, show)
+  const { reset, drawnRoute } = plan
+  useEffect(() => {
+    show(false)
+    reset()
+    set(undefined)
+    fail(false)
+  }, [files, reset])
+  useEffect(() => {
+    if (!open || winter || failed) return
+    const controller = new AbortController()
+    void plannerHill(items, (name) => files.readBytes(name, 'bundled', controller.signal))
+      .then((value) => {
+        if (!controller.signal.aborted) set({ files, winter: value })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true)
+      })
+    return () => controller.abort()
+  }, [open, winter, files, items, failed])
+  const [shape, ends] = useMemo(() => routeFeatures(drawnRoute), [drawnRoute])
+  const path = useMemo(() => {
+    if (!drawnRoute || drawnRoute.line.length < 2) return
+    const { line } = drawnRoute
+    const profile = { ...evenProfile(line), line, color: ROUTE_COLOR, cursor: createTrailCursor(false) }
+    return { shape, profile }
+  }, [drawnRoute, shape])
+  return { plan, show, winter, path, ends, failed, retry: () => fail(false), pack: files.pack }
+}
+
+export function SkiPlanner({
+  state,
+  ride,
+  select,
+}: {
+  state: ReturnType<typeof useSkiPlanner>
+  ride(value: PlannedRide): void
+  select(id: string): void
+}) {
+  const { plan, winter, failed, retry, path, pack } = state
+  const { start, finish, route } = plan
+  const touring = useMemo(() => route && touringEstimate(route.profile), [route])
+  if (!winter)
+    return (
+      <FieldGroup.Section>
+        {failed ? (
+          <ListItem onPress={retry}>Could not open the hill. Try again</ListItem>
+        ) : (
+          <Text>Preparing routes…</Text>
+        )}
+      </FieldGroup.Section>
+    )
+  return (
+    <>
+      <FieldGroup.Section>
+        {ENDS.map(({ id, label }) => (
+          <Picker
+            key={id}
+            testID={'ski-route-' + id}
+            accessibilityLabel={label}
+            selectedValue={plan[id]?.place ?? 'point'}
+            onValueChange={(value: string) => {
+              if (value === PICKED) plan.setPicking(id)
+              else plan.choose(id, value)
+            }}
+          >
+            {plan[id]?.place === null && <Picker.Item value="point" label={label + ' · ' + plan[id].label} />}
+            <Picker.Item value={PICKED} label={label + ' · Pick on the map'} />
+            {winter.places.map((p) => (
+              <Picker.Item key={p.id} value={p.id} label={label + ' · ' + p.label} />
+            ))}
+          </Picker>
+        ))}
+        <ListItem testID="ski-swap" onPress={plan.swap}>
+          Swap start and finish
+        </ListItem>
+        {plan.problem && <Text>{plan.problem}</Text>}
+      </FieldGroup.Section>
+      {route && path && start && finish && (
+        <>
+          <FieldGroup.Section title={metres(route.lengthM) + ' · ' + minutes(route.timeS)}>
+            <ListItem
+              testID="ski-ride-route"
+              onPress={() => ride({ from: start.point, to: finish.point, label: start.label + ' to ' + finish.label })}
+            >
+              Ride this route
+            </ListItem>
+            <ListItem
+              testID="ski-save-route"
+              onPress={() =>
+                confirmRoute(
+                  skiRouteItem({
+                    hill: pack.name,
+                    hillId: pack.id,
+                    start: start.label,
+                    finish: finish.label,
+                    line: path.profile.line,
+                    colour: ROUTE_COLOR,
+                  }),
+                )
+              }
+            >
+              Save to Field
+            </ListItem>
+            <Text>{rise(route.descentM) + ' down · ' + rise(route.ascentM) + ' up'}</Text>
+            <SkiChart routeKey={pack.id + JSON.stringify([start.point, finish.point])} profile={path.profile} />
+            {touring && (
+              <Text>
+                {'Ski tour estimate · ' +
+                  Math.round(touring.hours * 60) +
+                  ' min if climbing under your own power. Check resort uphill rules.'}
+              </Text>
+            )}
+          </FieldGroup.Section>
+          <FieldGroup.Section title="Directions">
+            {route.steps.map((step, i) => {
+              const item = step.featureId ? winter.itemOf(step.featureId) : null
+              return (
+                <ListItem
+                  key={i}
+                  onPress={item ? () => select(item) : undefined}
+                  supportingText={
+                    <Supporting>
+                      {metres(step.lengthM) + ' · ' + slopeText(step.elevationDeltaM) + ' · ' + minutes(step.timeS)}
+                    </Supporting>
+                  }
+                >
+                  {step.name}
+                </ListItem>
+              )
+            })}
+            <FieldGroup.SectionFooter>
+              <Text>For planning only. Check conditions and posted closures.</Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+        </>
+      )}
+    </>
+  )
+}

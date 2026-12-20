@@ -9,7 +9,7 @@ export type Scrub = (reading: ProfilePoint | null) => Promise<void>
 
 // Only the markers subscribe. Dragging across a chart must not rerender
 // the sheet, send its props back across Expo's bridge, or restyle the map.
-function cursor(reversed: boolean) {
+export function createTrailCursor(reversed: boolean) {
   let reading: ProfilePoint | null = null
   const listeners = new Set<() => void>()
   return {
@@ -28,7 +28,7 @@ function cursor(reversed: boolean) {
     },
   }
 }
-export type TrailCursor = ReturnType<typeof cursor>
+export type TrailCursor = ReturnType<typeof createTrailCursor>
 type Bounds = [number, number, number, number]
 export function useTrailCursor(
   row: LocatedTrail | undefined,
@@ -46,7 +46,7 @@ export function useTrailCursor(
     () => ({ id, layer, length, lon, lat, profile, open }),
     [id, layer, length, lon, lat, profile, open],
   )
-  const controller = useMemo(() => ({ ...cursor(reversed), key }), [key, reversed])
+  const controller = useMemo(() => ({ ...createTrailCursor(reversed), key }), [key, reversed])
   const [loaded, setLoaded] = useState<{ key: typeof key; trace: TrailTrace }>()
   const onReady = useEffectEvent(frame)
   useEffect(() => {

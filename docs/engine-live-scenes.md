@@ -261,8 +261,8 @@ An environment without them draws exactly as before they existed.
 
 A page lists the engines it would use, in order, and what it needs of them. The host asks the first
 one this browser can run and falls back to the page's own picture when the browser has no WebGPU, on
-a phone or tablet where the engine cannot run (`desktopOnly` in the catalogue: SmartImposter needs BC
-texture compression), when the engine is not built, when it says no hello within 20 s, when its hello
+a phone or tablet where automatic selection skips the engine (`desktopOnly` in the catalogue),
+when the engine is not built, when it says no hello within 20 s, when its hello
 lacks what the page needs, when it has not drawn the scene within the page's wait, or when it fails;
 it gives the reason in plain words. The engine is always asked first and the page's own picture is
 the fallback, never the other way round, and never without saying why.

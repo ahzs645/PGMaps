@@ -260,20 +260,109 @@ its force and direction. Trees also catch a low-flying rider. You can fly over t
 
 ### Ski Hills in PGMaps Field
 
-**Maps → Ski Hills** opens a native trail map for Hart or Revelstoke. The installed
-app includes both hills' OpenStreetMap trails, woods, buildings and roads. Field
-draws the winter colours with MapLibre Native on a flat background. The trails stay
-available before a download and after removing one. See [Field's guide](../apps/mobile/README.md#ski-hills)
+**Maps → Ski Hills** opens a native trail map for Hart or Revelstoke. Field includes
+both hills' OpenStreetMap trails, woods, buildings and roads. See [Field's guide](../apps/mobile/README.md#ski-hills)
 for choosing a launch hill, finding a run and managing saved rides.
 
-**Download map and ride** saves the whole hill. The app checks the byte length
-and SHA-256 of each file in a temporary directory before publishing it under
-`Documents/ski-hills`. The package list pins the public game's hill data to a
-commit. Regenerate it with `node apps/mobile/scripts/ski-packages.mjs` after
-publishing new data. A new data revision needs a fresh download.
+| Feature | Website | PGMaps Field |
+| --- | --- | --- |
+| Runs, lifts, slow zones, search, profiles and connections | Available on the hill map | Included in the app and available offline |
+| Terrain and names | Relief, 3D terrain and labels | Included elevation and hillshade. Zoom in for labels, which need online fonts |
+| Ski or snowboard | Start a free ride or choose a run | Both hills included with touch controls |
+| 3D terrain and trees | GL JS and the game's standing trees | Native Metal by default on iOS. The in-app online map provides backup 3D |
+| Satellite imagery | Esri World Imagery | Native online raster layer using the same tile source, credit and maximum zoom |
+| Contours, slope filters and avalanche forecasts | Map layers | **… → Full online map** |
+| Connect runs and lifts, ride a route and save it | Route planner and map library | **… → Plan a route** uses the shared planner offline. **Save to Field** saves a copy after confirmation |
+| Renderer, light and weather | Ride settings | **… → Ride with advanced settings** opens the online game inside Field |
+| Revelstoke closure markings | Based on the dated resort report above | Open **Full online map** for the report. The native map has no live status |
+
+#### Native map and planner
+
+Field keeps the trail GeoJSON mounted through camera and layer changes. Both
+clients use `skiDestinations.ts`, `hillView`, `uphillView` and `frameOnTerrain`.
+The iOS camera binding calculates altitude with the previous pitch. Set the
+new tilt before applying the shared zoom. The native terrain module also sets
+`isCenterClampedToGround` so Hart's close-up camera stays above the hill.
+The shared forest decoder and instance layout feed a Metal layer and the GL JS
+layer. Both use the game's standing-tree atlas. Run
+`node scripts/ski-hills/field-tree-atlas.mjs` to compare Field's texture with
+the game and add `--write` to regenerate it after an artwork change.
+The tree layer is independent of SmartImposter and the playable ride.
+
+`plannerHill` reads the package metadata, elevation grid, runs, lifts and
+boundary. It calls the game's `buildHill` and the web map's `joinWinterHill`.
+React Native uses the same `useRoutePlan` hook, travel-time calculation and
+library conversion. The sheet reuses Field's local profile chart. Choosing a
+route to ride passes the two endpoints to the bundled simulator.
+
+All iOS variants request [MapLibre Native's terrain branch](https://github.com/maplibre/maplibre-native/tree/48d173f2f73c5247f4d6e4091082aa4a9694fd6a).
+The revision in `apps/mobile/app.config.ts` is part of the native fingerprint.
+At pod installation, `plugins/maplibre-ios.sh` builds and caches one Swift
+package for the phone and Apple Silicon simulator. The binding and the
+map-data module share that package. A builder that cannot prepare it logs a
+warning and uses the standard SDK. For an explicit rollback, set
+`PGMAPS_FIELD_STABLE_MAPLIBRE=1` in the build environment and do a clean
+native rebuild. Android keeps its standard SDK.
+
+Both hills draw local trails immediately. Field attempts native 3D on entry
+and respects **2D map** across hill switches. It waits up to eight seconds
+for the elevation asset and up to five seconds for the bridge to attach
+and read elevation under the centre of the map. A failure leaves the local
+map flat. **3D online** opens the in-app viewer with the current hill and
+selection. A failed explicit request for 3D goes there directly. A missing
+forest leaves the terrain in place. Reopening the hill retries native 3D.
+
+`useNativeTerrain` attaches to the existing map, keyed by source and style
+revision. Explorer also exposes **3D
+terrain** for an open area with a local elevation archive. Outdoors and forestry
+can use that same Field map when viewing an area. Their web workspaces remain
+separate. Test physical hardware, offline startup, gestures, memory and heat
+and close the gap on the online-only layers before retiring the hosted viewer.
+
+#### How Field shares the online tools
+
+`OnlineSkiMap` hosts the existing Ski Hills page in a full-screen Expo web view
+for the full online layers, advanced game and the 3D shortcut on builds without
+native terrain. The local map stays mounted underneath. For a map request
+Field waits for a visible MapLibre canvas. After 12 seconds it requests a
+fresh copy of the page once, allowing another 18 seconds before offering
+retry and return. The back button remains available throughout.
+
+`fieldMap.ts` defines the URL and messages. Field supplies the hill, optional
+selection and tool. The page only replaces site navigation with Field's header
+when both the Field flag and the native message channel are present. Closing
+the page returns the last hill and selection. The online map library and the
+device library are separate. **Save to Field library** offers a copy of the
+same route to the device. Field checks the document URL, hill, route geometry
+and bounds, then asks before saving. The online page cannot read Field's library.
+Ship the page with the app update for the planner shortcut, selection return
+and native save prompt. Earlier pages can still display the map and ride.
+
+The bundled ride uses PGMaps graphics. The online ride also offers SmartImposter
+in **Ride settings → Ride drawn by**. Auto skips SmartImposter on touch devices.
+A manual choice needs a worker with a WebGPU adapter and canvas support.
+On adapters without BC texture compression the engine unpacks tree textures
+into RGBA8 and RG8. The iPhone 17 simulator had no compatible adapter and continued
+with PGMaps. A successful desktop test does not establish physical iPhone support.
+
+#### Bundled hills and rides
+
+At Metro startup `plugins/skiAssets.js` verifies the pinned game assets. It
+resamples each game's elevation and surroundings grids into a local Terrarium
+PMTiles archive using the same writer and source definition as Field's offline
+areas. It uses the package's own UTM projection. The two elevation archives
+total about 19.5 MB before installation compression. Regenerate the manifest
+with `node apps/mobile/scripts/ski-packages.mjs` after publishing updated data.
+Restart Metro after changing inputs. The development server supplies assets
+to the simulator. A release export includes them in the application.
+
+**Free ride** and **Ride this run** read the built-in files. Field checks length
+and SHA-256 before handing bytes to the game. A failed start offers an explicit
+online retry with a 90-second timeout. Users can remove previous downloads in
+the hill menu. Field never deletes them during an upgrade.
 
 The Expo DOM component bundles the game's WebGL renderer, controls and sound. It
-reads verified files from the phone through a bridge restricted to the selected
+reads verified files through a bridge restricted to the selected
 hill's file names. It never contacts a rendering server. Both platforms use
 `skiDestinations.ts` to match hill packages and `joinWinterHill.ts` to start the
 rider on the selected run. The sun uses the hill's position and the device clock.
@@ -305,9 +394,11 @@ The test opens the exported game in offline Chrome with a simulated native file
 bridge, starts a named run on each hill, checks the toolbar clearance, switches,
 hold and cancel events, wing and return to the map. It also checks the fallback
 controls. The UIKit views themselves need an installed iOS build.
-On a device, download a hill, quit Field, turn on airplane mode, reopen the hill
-from **Saved → Downloads** and repeat those steps. Check that pausing and resuming
-Field keeps the same rider and that removing the download leaves the map usable.
+On a release device, open each hill in airplane mode without a previous
+download. Plan and ride a route, pause and resume, and return to the map.
+The export test checks both platforms' asset lists, reads the bytes by hash
+and exercises the game with HTTP disabled in Chromium. It cannot exercise
+device graphics drivers, the native asset loader or the system keyboard.
 
 ### Who draws the ride
 
@@ -371,7 +462,7 @@ behind the sliders button under the minimap; both are kept in this browser.
   crowns carry only a light frost of snow where the ride's own trees are white on every tier. Its trees
   are its own detailed species, the ride's its own stylised ones. By night both have the
   same navy sky, stars and headlamp; the engine's moon is not drawn in it, and its lamp casts no shadow.
-- **The fallback.** SmartImposter is not tried without WebGPU or on a phone or tablet. If it is not built,
+- **The fallback.** SmartImposter needs WebGPU. Automatic skips it on phones and tablets. If it is not built,
   does not answer, lacks what the ride needs, does not draw the hill within a minute or fails, the ride's
   own picture takes over where the rider is, and a line over the ride (and under the choice in the
   sidebar) says why.

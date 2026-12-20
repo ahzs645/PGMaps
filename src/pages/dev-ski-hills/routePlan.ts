@@ -1,9 +1,49 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { SkiRoute, Vec2 } from '@hart-ski-hill'
 import { ELEVATION_HYSTERESIS_METRES, routeTravelTime, type RouteTravelTime } from '@/lib/routeTools/profile'
-import type { WinterHill } from './winterHill'
+import type { GroundPoint } from '@/lib/geo/terrainFraming'
+import type { WinterHill } from './joinWinterHill'
+import { rise } from './skiHill'
+
+const NOTHING: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+/** A planned way over the hill, and its ends whether or not a way joins them. */
+export interface DrawnRoute {
+  line: GroundPoint[]
+  start: readonly [number, number] | null
+  finish: readonly [number, number] | null
+}
+
+export function routeFeatures(route: DrawnRoute | null): [GeoJSON.GeoJSON, GeoJSON.GeoJSON] {
+  if (!route) return [NOTHING, NOTHING]
+  const end = (at: readonly [number, number] | null, label: string, color: string): GeoJSON.Feature[] =>
+    at ? [{ type: 'Feature', properties: { label, color }, geometry: { type: 'Point', coordinates: [...at] } }] : []
+  return [
+    route.line.length > 1
+      ? {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: route.line.map(([lng, lat]) => [lng, lat]) },
+        }
+      : NOTHING,
+    {
+      type: 'FeatureCollection',
+      features: [...end(route.finish, 'F', '#be123c'), ...end(route.start, 'S', '#15803d')],
+    },
+  ]
+}
 
 export type RouteEnd = 'start' | 'finish'
+export const ENDS: ReadonlyArray<{ id: RouteEnd; label: string }> = [
+  { id: 'start', label: 'Start' },
+  { id: 'finish', label: 'Finish' },
+]
+export const PICKED = 'picked'
+export const minutes = (seconds: number) =>
+  seconds < 90 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`
+
+export const slopeText = (up: number) =>
+  Math.abs(up) < 0.5 ? 'level' : `${rise(Math.abs(up))} ${up > 0 ? 'up' : 'down'}`
+
 /** An end is one of the hill's places, or a point picked on the map. */
 export interface RoutePoint {
   place: string | null
@@ -58,8 +98,12 @@ export function useRoutePlan(winter: WinterHill | null, open: boolean, setOpen: 
     },
     [winter],
   )
-  const start = ends.start ?? place('hill:summit')
-  const finish = ends.finish ?? place('hill:base')
+  const start = useMemo(() => ends.start ?? place('hill:summit'), [ends.start, place])
+  const finish = useMemo(() => ends.finish ?? place('hill:base'), [ends.finish, place])
+  const reset = useCallback(() => {
+    setEnds({})
+    setPicking(null)
+  }, [])
 
   const { route, problem } = useMemo<{ route: SkiRoute | null; problem: string | null }>(() => {
     if (!open || !winter || !start || !finish) return { route: null, problem: null }
@@ -69,9 +113,20 @@ export function useRoutePlan(winter: WinterHill | null, open: boolean, setOpen: 
     return { route: found, problem: found ? null : 'No run or lift joins these. Try a point nearer to one.' }
   }, [open, winter, start, finish])
 
+  const drawnRoute = useMemo<DrawnRoute | null>(() => {
+    if (!open || !winter) return null
+    const end = (at: typeof start): [number, number] | null => {
+      if (!at) return null
+      const [lng, lat] = winter.placeOf(at.point)
+      return [lng, lat]
+    }
+    return { line: route?.geometry.map(winter.placeOf) ?? [], start: end(start), finish: end(finish) }
+  }, [open, winter, route, start, finish])
   const setEnd = useCallback((end: RouteEnd, at: RoutePoint) => setEnds((now) => ({ ...now, [end]: at })), [])
   return {
     open,
+    drawnRoute,
+    reset,
     toggle: () => {
       setOpen(!open)
       setPicking(null)

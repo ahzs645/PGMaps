@@ -32,7 +32,8 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, u
 import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
 import { winterPaper } from '../ski/style'
-import { Image, StyleSheet, useWindowDimensions } from 'react-native'
+import { useNativeTerrain } from '../maps/useNativeTerrain'
+import { Image, StyleSheet, useWindowDimensions, View as MapContainer } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { countStyle, ONLINE_LABEL_FONT } from '../basemap/styles'
@@ -132,6 +133,20 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   const [transitView] = useState(() => transitCamera(props.workspace.offline?.camera.z ?? cityView.z))
   const [campusView] = useState(campusCamera)
   const [styleRevision, setStyleRevision] = useState(0)
+  const terrain = useNativeTerrain(
+    'pack-dem',
+    styleRevision,
+    !special && props.workspace.downloads.raised && props.workspace.offline?.pack?.sources.includes('elevation')
+      ? 1
+      : 0,
+  )
+  const wasRaised = useRef(false)
+  useEffect(() => {
+    if (terrain.raised === wasRaised.current) return
+    wasRaised.current = terrain.raised
+    if (!special)
+      void camera.current?.setStop({ pitch: terrain.raised ? 50 : 0, duration: reduced ? 0 : 350, easing: 'ease' })
+  }, [terrain.raised, special, reduced])
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   // Keep the camera target above the half-height chart and below the key.
@@ -527,7 +542,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   )
   return (
     <>
-      {map}
+      <MapContainer style={StyleSheet.absoluteFill} collapsable={false} ref={terrain.container}>
+        {map}
+      </MapContainer>
       {!ski && !props.workspace.framing && !floorVisible ? (
         <MapScale
           ref={scale}

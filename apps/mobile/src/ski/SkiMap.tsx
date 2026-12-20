@@ -1,34 +1,53 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
-import { FieldGroup, Host, ListItem, Text as FormText } from '@expo/ui'
-import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/maplibre-react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Alert, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { FieldGroup, ListItem, Switch, Text as FormText } from '@expo/ui'
+import {
+  Camera,
+  GeoJSONSource,
+  Layer,
+  Map,
+  RasterDEMSource,
+  RasterSource,
+  type CameraRef,
+} from '@maplibre/maplibre-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   BOUNDARY_COLOR,
+  AREA_COLORS,
+  AREA_LABELS,
   LIFT_COLOR,
   RATINGS,
+  SLOW_COLOR,
   UNRATED_COLOR,
-  metres,
+  hillView,
   panLimits,
-  rise,
+  ROUTE_COLOR,
   type SkiItem,
 } from '@/pages/dev-ski-hills/skiHill'
 import { ActionButton, mapHeader, PackBar } from '../components/MapChrome'
 import { FullScreen } from '../components/native/FullScreen'
 import { Glass } from '../components/Glass'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
-import { Progress } from '../components/native/Progress'
+import { SATELLITE_SOURCE } from '@/lib/geo/satellite'
+import { uphillView } from '@/lib/geo/terrainFraming'
+import { canRaiseTerrain, useNativeTerrain } from '../maps/useNativeTerrain'
+import { elevationUri, standingForest } from './bundle'
 import { Supporting } from '../components/native/Supporting'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { useLiveAction } from '../components/useLiveAction'
 import { useReduceMotion } from '../components/useMapMotion'
 import { useTheme } from '../components/theme'
 import { CompactLegend } from '../maps/Legend'
+import type { SkiSelection, SkiTool } from '@/pages/dev-ski-hills/fieldMap'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { sizeLabel } from '../offline/area'
-import { hills, ridePackage, type SkiId } from './catalogue'
-import { saveRide, removeRide } from './storage'
-import { trailCamera, trailMap, winterLayers, winterPaper } from './style'
+import { hills } from './catalogue'
+import { OnlineSkiMap } from './OnlineSkiMap'
+import { openRideFiles, removeRide, type RideSource } from './storage'
+import { skiDem, skiElevation, skiRelief, trailCamera, trailMap, winterLayers, winterPaper } from './style'
+import { details, skiProfile, SkiDetails, SkiMarker } from './SkiDetails'
+import { SkiPlanner, useSkiPlanner } from './SkiPlanner'
+import type { PlannedRide } from './loadRide'
 import { RideScreen } from './RideScreen'
 import { HillCredits } from './HillCredits'
 import { RideButton } from '../components/native/RideButton'
@@ -40,12 +59,6 @@ const keyEntries = [
   { label: 'Ski area boundary', color: BOUNDARY_COLOR, dashed: true },
 ]
 
-function details(item: SkiItem) {
-  if (item.type === 'run') return [item.subtitle, metres(item.run.lengthM), rise(item.run.dropM) + ' drop'].join(' · ')
-  if (item.type === 'lift') return [item.subtitle, metres(item.lift.lengthM)].join(' · ')
-  return item.subtitle
-}
-
 type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
   hill: NonNullable<Workspace['ski']>
   close(): void
@@ -56,24 +69,106 @@ type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
 export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight, sideWidth, active }: Props) {
   const { id } = hill
   const { data, items, destination, shapes } = useMemo(() => trailMap(id), [id])
+  const legend = useMemo(
+    () => [
+      ...keyEntries,
+      ...(data.runs.some((r) => r.slow) ? [{ label: 'Slow zone', color: SLOW_COLOR }] : []),
+      ...Array.from(new Set(data.areas.map((area) => area.kind)), (kind) => ({
+        label: AREA_LABELS[kind],
+        color: AREA_COLORS[kind],
+      })),
+    ],
+    [data],
+  )
   const bounds = useMemo(() => {
     const [[west, south], [east, north]] = panLimits(data)
     return [west, south, east, north] as [number, number, number, number]
   }, [data])
-  const pack = useMemo(() => ridePackage(id), [id])
+  const files = useMemo(() => openRideFiles(id), [id])
+  const { pack } = files
+  const planner = useSkiPlanner(files, items)
+  const { plan, path } = planner
+  const planning = plan.open && !plan.picking
+  const nextRide = useRef<PlannedRide | undefined>(undefined)
   const saved = skiCopies.some((h) => h.id === id)
   const camera = useRef<CameraRef>(null)
   // The React ref can be set before the native map has attached its camera.
-  const [cameraReady, setCameraReady] = useState(false)
+  const [ready, setReady] = useState<string>()
+  const [elevation, setElevation] = useState<{ id: string; uri: string | null }>()
+  const [prefer3D, setPrefer3D] = useState(true)
+  const [failedHill, setFailedHill] = useState<string>()
+  const requested3D = useRef<string | undefined>(undefined)
+  const [satellite, showSatellite] = useState(false)
+  const [trees, showTrees] = useState(true)
+  const forest = useCallback(() => standingForest(id), [id])
+  useEffect(() => {
+    let current = true
+    setReady((previous) => (previous === id ? previous : undefined))
+    setFailedHill(undefined)
+    requested3D.current = undefined
+    // The map is immediately usable even if the asset loader never returns.
+    const timeout = setTimeout(() => finish(null), 8000)
+    function finish(uri: string | null) {
+      if (!current) return
+      clearTimeout(timeout)
+      current = false
+      setElevation({ id, uri })
+    }
+    void elevationUri(id).then(finish, () => finish(null))
+    return () => {
+      current = false
+      clearTimeout(timeout)
+    }
+  }, [id])
+  const dem = useMemo(
+    () => (elevation?.id === id ? (elevation.uri ? skiElevation(elevation.uri) : skiDem) : undefined),
+    [id, elevation],
+  )
+
+  const cameraReady = ready === id
+  // Start locally even on unsupported devices. A failed default must never
+  // open a network view over the trails without a request for 3D.
+  const native3D = canRaiseTerrain && failedHill !== id && !(elevation?.id === id && !elevation.uri)
+  const raised = prefer3D && native3D
+  const terrain = useNativeTerrain(
+    skiDem.id,
+    cameraReady && dem ? id : undefined,
+    raised ? destination.exaggeration : 0,
+    {
+      waitForGround: true,
+      loadForest: trees && !satellite ? forest : undefined,
+      onUnavailable: () => setFailedHill(id),
+    },
+  )
   const theme = useTheme()
   const reduced = useReduceMotion()
   const safe = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const [panel, show] = useState<'hills' | 'runs' | 'credits' | null>(hill.downloads ? 'hills' : null)
+  const [panel, show] = useState<'hills' | 'runs' | 'options' | 'details' | null>(hill.downloads ? 'hills' : null)
+  const [names, setNames] = useState(true)
+  const [relief, setRelief] = useState(true)
   const [selection, select] = useState<SkiItem>()
-  const [ride, start] = useState<{ id: SkiId; run: string | null }>()
-  const transfer = useRef<AbortController | null>(null)
-  const [progress, setProgress] = useState<number>()
+  const [tool, setTool] = useState<SkiTool>()
+  useEffect(() => {
+    if (requested3D.current !== id || (native3D && !terrain.raised)) return
+    requested3D.current = undefined
+    if (!native3D) setTool('map')
+  }, [id, native3D, terrain.raised])
+  function toggleTerrain() {
+    if (!native3D) return setTool('map')
+    requested3D.current = raised ? undefined : id
+    setPrefer3D(!raised)
+  }
+  const pendingTool = useRef<SkiTool | undefined>(undefined)
+  const returning = useRef<SkiSelection | undefined>(undefined)
+  const profile = useMemo(
+    () => (panel === 'details' && selection ? skiProfile(selection) : undefined),
+    [panel, selection],
+  )
+  const [sheetTop, setSheetTop] = useState<number>()
+  const moved = useRef(false)
+  const [ride, start] = useState<{ run: string | null; source: RideSource; plan?: PlannedRide }>()
+
   const [footer, setFooter] = useState(80)
   const [query, search] = useState('')
   const value = useSheetSearch('')
@@ -85,91 +180,113 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
   const left = sideWidth + safe.left + 12
   const right = safe.right + 12
   const top = safe.top + mapHeader.top
-  const layers = useMemo(() => winterLayers(selection?.id), [selection?.id])
-  const frame = (item?: SkiItem) =>
-    trailCamera(item?.points ?? data.boundary, {
-      width,
-      height,
-      insets: { top: top + 72, left: left + 18, right: right + 18, bottom: bottom + footer + 16 },
-    })
-  const initial = frame()
+  const layers = useMemo(() => winterLayers(selection?.id, names), [selection?.id, names])
+  const shading = useMemo(() => skiRelief(destination.shading, relief), [destination, relief])
+  const headerBottom = top + 72
+  const sheetInset =
+    (planning || panel === 'details') && sheetTop && sheetTop - headerBottom >= 160 ? height - sheetTop : 0
+  const frame = (item?: SkiItem, route: typeof path | null = path) =>
+    trailCamera(
+      route?.profile.line ?? item?.points ?? data.boundary,
+      {
+        width,
+        height,
+        insets: {
+          top: headerBottom,
+          left: left + 18,
+          right: right + 18,
+          bottom: Math.max(sheetInset, bottom + footer) + 16,
+        },
+      },
+      terrain.raised
+        ? {
+            ...(route ? uphillView(route.profile.line) : item ? uphillView(item.points) : hillView(data)),
+            exaggeration: destination.exaggeration,
+          }
+        : undefined,
+    )
+  const initial = frame(undefined, null)
+  const lastPitch = useRef(0)
+  function position(target: NonNullable<typeof initial>, animate = false) {
+    const view = camera.current
+    if (!cameraReady || !view) return
+    // The iOS binding derives altitude from the previous pitch before
+    // applying the next pitch. Set tilt first so the shared zoom survives.
+    if (canRaiseTerrain && target.pitch !== lastPitch.current) {
+      void view.setStop({ pitch: target.pitch, duration: 0 })
+    }
+    lastPitch.current = target.pitch
+    if (animate && !reduced) view.flyTo({ ...target, duration: 420 })
+    else view.jumpTo(target)
+  }
   function focus(item?: SkiItem) {
+    moved.current = false
     select(item)
-    const target = frame(item)
-    if (cameraReady && target) void camera.current?.flyTo({ ...target, duration: reduced ? 0 : 420 })
+    const target = frame(item, null)
+    if (target) position(target, true)
   }
   useEffect(() => {
-    return () => transfer.current?.abort()
-  }, [id])
+    moved.current = false
+  }, [terrain.raised, path])
   useEffect(() => {
-    if (!active) show(null)
-    else if (hill.downloads) show('hills')
-  }, [active, hill])
+    if (!active) {
+      show(null)
+      planner.show(false)
+    } else if (hill.downloads) show('hills')
+  }, [active, hill, planner.show])
   const resetView = useLiveAction(() => {
-    select(undefined)
+    moved.current = false
+    const fromMap = returning.current
+    returning.current = undefined
+    const item = fromMap?.hill === id ? items.find((i) => i.id === fromMap.item) : undefined
+    select(item)
     search('')
     value.set('')
-    if (cameraReady && initial) void camera.current?.jumpTo(initial)
+    lastPitch.current = 0
   })
   useEffect(resetView, [id, resetView])
   const reframe = useLiveAction(() => {
+    if (moved.current) return
     const target = frame(selection)
-    if (cameraReady && target) void camera.current?.flyTo({ ...target, duration: reduced ? 0 : 320 })
+    if (target) position(target)
   })
-  useEffect(reframe, [cameraReady, width, height, left, right, top, bottom, footer, reframe])
+  useEffect(reframe, [
+    path,
+    terrain.raised,
+    cameraReady,
+    width,
+    height,
+    left,
+    right,
+    top,
+    bottom,
+    footer,
+    sheetInset,
+    reframe,
+  ])
   function closePanel() {
     show(null)
     if (hill.downloads) openSki(id)
   }
-  const rideHere = () => start({ id, run: selection?.type === 'run' ? selection.id : null })
-  const showDownloaded = useLiveAction((downloaded: SkiId, run: string | null) => {
-    if (active && id === downloaded) start({ id, run })
-  })
-  async function download(play: boolean) {
-    if (transfer.current) return
-    const controller = new AbortController()
-    transfer.current = controller
-    setProgress(0)
-    const timeout = setTimeout(() => {
-      controller.abort()
-      Alert.alert(
-        'Download timed out',
-        'The trail map is still available. Try the ride download again with a better connection.',
-      )
-    }, 90000)
-    try {
-      await saveRide(id, controller.signal, setProgress)
-      if (controller.signal.aborted) return
-      refreshSki()
-      if (play) showDownloaded(id, selection?.type === 'run' ? selection.id : null)
-    } catch (error) {
-      if (!controller.signal.aborted)
-        Alert.alert(
-          'Download incomplete',
-          'The trail map is still available. Check your connection and storage, then try again.\n' + String(error),
-        )
-    } finally {
-      clearTimeout(timeout)
-      transfer.current = null
-      setProgress(undefined)
+  function openFromOptions(next: SkiTool) {
+    // Wait for the platform sheet to finish dismissing before presenting a modal.
+    pendingTool.current = next
+    closePanel()
+  }
+  function returnToTrails(next: SkiSelection) {
+    setTool(undefined)
+    if (next.hill !== id) {
+      returning.current = next
+      openSki(next.hill)
+    } else if (next.item !== selection?.id) {
+      focus(items.find((item) => item.id === next.item))
     }
   }
-  function confirmDownload(play: boolean) {
-    Alert.alert(
-      destination.name,
-      'Save the map and ride offline? ' +
-        sizeLabel(pack.bytes) +
-        ' includes terrain, trees, buildings, runs and lifts.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: play ? 'Download and ride' : 'Download', onPress: () => void download(play) },
-      ],
-    )
-  }
+  const rideHere = () => start({ run: selection?.type === 'run' ? selection.id : null, source: 'bundled' })
   function confirmRemove() {
     Alert.alert(
-      'Remove the ride for ' + destination.name + '?',
-      'This frees ' + sizeLabel(pack.bytes) + '. You can still use the trail map.',
+      'Remove the old download for ' + destination.name + '?',
+      'This frees ' + sizeLabel(pack.bytes) + '. The map and ride are now included in Field.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -188,49 +305,97 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
     )
   }
   const action = selection?.type === 'run' ? 'Ride this run' : 'Free ride'
+  const dimension = raised ? '2D' : '3D'
+  const terrainAction = width - left - right < 350 ? dimension : dimension + (native3D ? ' map' : ' online')
   return (
     <FullScreen onClose={panel ? closePanel : close}>
-      <Map
-        mapStyle={winterPaper}
-        onDidFinishLoadingStyle={() => setCameraReady(true)}
-        style={StyleSheet.absoluteFill}
-        logo={false}
-        compass={false}
-        attribution={false}
-        touchPitch={false}
-        touchRotate={false}
-        scaleBar={false}
-      >
-        <Camera
-          ref={camera}
-          initialViewState={initial ?? undefined}
-          maxBounds={bounds}
-          minZoom={Math.max(5, (initial?.zoom ?? 8) - 1)}
-          maxZoom={19}
-        />
-        <GeoJSONSource
-          id="ski-trails"
-          data={shapes}
-          onPress={(event) => {
-            const hit = event.nativeEvent.features.find((feature) => feature.properties?.id)
-            const item = items.find((i) => i.id === hit?.properties?.id)
-            if (item) focus(item)
+      <View collapsable={false} style={StyleSheet.absoluteFill} ref={terrain.container}>
+        <Map
+          key={id}
+          mapStyle={winterPaper}
+          onPress={({ nativeEvent }) => {
+            if (plan.picking) plan.pick(...nativeEvent.lngLat)
           }}
+          onRegionDidChange={({ nativeEvent }) => {
+            lastPitch.current = nativeEvent.pitch
+          }}
+          onRegionWillChange={({ nativeEvent }) => {
+            if (nativeEvent.userInteraction) moved.current = true
+          }}
+          onDidFinishLoadingStyle={() => setReady(id)}
+          onDidFailLoadingMap={() => setFailedHill(id)}
+          style={StyleSheet.absoluteFill}
+          logo={false}
+          compass={false}
+          attribution={false}
+          touchPitch={terrain.raised}
+          touchRotate={terrain.raised}
+          scaleBar={false}
         >
-          {layers.map((layer) => (
-            <Layer key={layer.id} {...layer} />
-          ))}
-        </GeoJSONSource>
-      </Map>
+          <Camera
+            ref={camera}
+            initialViewState={initial ?? undefined}
+            maxBounds={bounds}
+            minZoom={Math.max(5, (initial?.zoom ?? 8) - 1)}
+            maxZoom={19}
+          />
+
+          <GeoJSONSource
+            id="ski-trails"
+            data={shapes}
+            onPress={(event) => {
+              if (plan.picking) {
+                plan.pick(...event.nativeEvent.lngLat)
+                return
+              }
+              const hit = event.nativeEvent.features.find((feature) => feature.properties?.id)
+              const item = items.find((i) => i.id === hit?.properties?.id)
+              if (item) focus(item)
+            }}
+          >
+            {layers.map((layer) => (
+              <Layer key={layer.id} {...layer} />
+            ))}
+          </GeoJSONSource>
+          {dem && (
+            <RasterDEMSource {...dem}>
+              <Layer {...shading} beforeId="ski-woods" />
+            </RasterDEMSource>
+          )}
+          {satellite && (
+            <RasterSource id="ski-imagery" {...SATELLITE_SOURCE}>
+              <Layer id="ski-satellite" type="raster" beforeId="ski-area" />
+            </RasterSource>
+          )}
+          {path && (
+            <GeoJSONSource id="ski-route" data={path.shape}>
+              <Layer id="ski-route-halo" type="line" paint={{ 'line-color': 'white', 'line-width': 9 }} />
+              <Layer id="ski-route-line" type="line" paint={{ 'line-color': ROUTE_COLOR, 'line-width': 5 }} />
+            </GeoJSONSource>
+          )}
+          {plan.drawnRoute && (
+            <GeoJSONSource id="ski-route-ends" data={planner.ends}>
+              <Layer
+                id="ski-route-ends"
+                type="circle"
+                paint={{
+                  'circle-radius': 8,
+                  'circle-color': ['get', 'color'],
+                  'circle-stroke-color': '#fff',
+                  'circle-stroke-width': 2.5,
+                }}
+              />
+            </GeoJSONSource>
+          )}
+          {path && <SkiMarker profile={path.profile} />}
+          {profile && <SkiMarker profile={profile} />}
+        </Map>
+      </View>
       <View pointerEvents="box-none" style={{ position: 'absolute', left, right, top, gap: mapHeader.gap }}>
         <View style={mapHeader.row}>
           <RideButton action="cancel" label="Close ski hills" onPress={close} />
           <View style={{ flex: 1 }}>
-            <PackBar
-              title={destination.name}
-              subtitle={saved ? 'Map and ride offline' : destination.place}
-              onPress={() => show('hills')}
-            />
+            <PackBar title={destination.name} subtitle={destination.place} onPress={() => show('hills')} />
           </View>
           <RideButton action="search" label="Find runs and lifts" onPress={() => show('runs')} />
         </View>
@@ -241,12 +406,19 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           <CompactLegend
             testID="ski-legend"
             label="Ski map legend"
-            entries={keyEntries}
+            entries={legend}
             maxHeight={Math.max(64, height - bottom - top - footer - 190)}
           />
           <View style={{ gap: mapHeader.gap }}>
-            <RideButton action="area" label="Show whole hill" onPress={() => focus()} />
-            <RideButton action="options" label="Map credits and sources" onPress={() => show('credits')} />
+            <RideButton
+              action="area"
+              label="Show whole hill"
+              onPress={() => {
+                closePanel()
+                focus()
+              }}
+            />
+            <RideButton action="options" label="Map options and credits" onPress={() => show('options')} />
           </View>
         </View>
       </View>
@@ -255,65 +427,161 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         onLayout={(e) => setFooter(e.nativeEvent.layout.height)}
         style={{ position: 'absolute', bottom, left, right, gap: 8, alignItems: 'center' }}
       >
-        {selection && (
-          <Glass style={{ padding: 12, gap: 4, maxWidth: '100%', borderRadius: 18 }}>
-            <Text style={{ color: theme.label, fontSize: 17, fontWeight: '600' }} numberOfLines={2}>
-              {selection.title}
+        {satellite && (
+          <Glass style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 9 }}>
+            <Text style={{ fontSize: 11, color: theme.label, textAlign: 'center' }}>
+              {SATELLITE_SOURCE.attribution}
             </Text>
-            <Text style={{ color: theme.secondaryLabel, fontSize: 14 }}>{details(selection)}</Text>
           </Glass>
         )}
-        {progress !== undefined ? (
-          <Glass style={{ width: '100%', padding: 12, borderRadius: 18, gap: 6 }}>
-            <Host matchContents={{ vertical: true }}>
-              <Progress value={progress} />
-            </Host>
-            <ActionButton
-              symbol="cancel"
-              label={'Cancel download · ' + Math.floor(progress * 100) + '%'}
-              onPress={() => transfer.current?.abort()}
-            />
+        {plan.picking ? (
+          <Glass style={{ padding: 10, borderRadius: 18 }}>
+            <Text style={{ color: theme.label }}>Tap the map to set the {plan.picking}</Text>
           </Glass>
+        ) : (
+          selection && (
+            <Pressable
+              testID="ski-details"
+              accessibilityRole="button"
+              accessibilityLabel={selection.title + ', ' + details(selection) + ', show details'}
+              onPress={() => show('details')}
+              style={{ maxWidth: '100%' }}
+            >
+              <Glass
+                interactive
+                style={{ padding: 12, gap: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center' }}
+              >
+                <View style={{ flexShrink: 1, gap: 4 }}>
+                  <Text style={{ color: theme.label, fontSize: 17, fontWeight: '600' }} numberOfLines={2}>
+                    {selection.title}
+                  </Text>
+                  <Text style={{ color: theme.secondaryLabel, fontSize: 14 }}>{details(selection)}</Text>
+                </View>
+                <RowIcon name={selection.type === 'area' ? ROW_ICONS.forward : ROW_ICONS.chart} />
+              </Glass>
+            </Pressable>
+          )
+        )}
+        {plan.picking ? (
+          <ActionButton symbol="cancel" label="Back to route" onPress={() => plan.setPicking(null)} />
         ) : (
           <View style={mapHeader.row}>
             <ActionButton symbol="list" label="Trails" onPress={() => show('runs')} />
-            <ActionButton
-              primary
-              testID="ski-ride"
-              symbol="ski"
-              label={saved ? action : 'Download & ride'}
-              onPress={() => (saved ? rideHere() : confirmDownload(true))}
-            />
+            <ActionButton symbol="terrain" testID="ski-3d" label={terrainAction} onPress={toggleTerrain} />
+            <ActionButton primary testID="ski-ride" symbol="ski" label={action} onPress={rideHere} />
           </View>
         )}
       </View>
-      <Sheet visible={panel === 'credits'} title={destination.name} onClose={closePanel}>
-        <HillCredits id={id} />
+      <Sheet
+        visible={planning}
+        title="Plan a route"
+        compactHeight={400}
+        onRest={setSheetTop}
+        onClose={() => planner.show(false)}
+        onDismiss={() => {
+          const planned = nextRide.current
+          nextRide.current = undefined
+          if (planned) start({ run: null, source: 'bundled', plan: planned })
+        }}
+      >
+        <SkiPlanner
+          state={planner}
+          ride={(value) => {
+            nextRide.current = value
+            planner.show(false)
+          }}
+          select={(item) => {
+            planner.show(false)
+            focus(items.find((i) => i.id === item))
+          }}
+        />
       </Sheet>
       <Sheet
-        visible={panel === 'hills'}
-        title="Ski Hills"
+        visible={panel === 'details' && !!selection}
+        title={selection?.title ?? 'Trail details'}
         onClose={closePanel}
-        action={
-          progress === undefined ? undefined : { label: 'Cancel download', onPress: () => transfer.current?.abort() }
-        }
+        onRest={setSheetTop}
+        containerColor={theme.card}
+        compactHeight={370}
       >
+        {selection && <SkiDetails item={selection} items={items} hill={data} profile={profile} select={focus} />}
+      </Sheet>
+      <Sheet
+        visible={panel === 'options'}
+        title="Map options"
+        onClose={closePanel}
+        onDismiss={() => {
+          if (pendingTool.current === 'plan') {
+            select(undefined)
+            planner.show(true)
+          } else if (pendingTool.current) setTool(pendingTool.current)
+          pendingTool.current = undefined
+        }}
+      >
+        <FieldGroup.Section title={destination.name}>
+          <Switch testID="ski-satellite" label="Satellite imagery" value={satellite} onValueChange={showSatellite} />
+          <ListItem
+            leading={<RowIcon name={ROW_ICONS.online} />}
+            supportingText={<Supporting>Contours, slope filters and avalanche forecasts</Supporting>}
+            onPress={() => openFromOptions('map')}
+          >
+            Full online map
+          </ListItem>
+          <ListItem
+            testID="ski-plan"
+            onPress={() => openFromOptions('plan')}
+            supportingText={<Supporting>Connect runs and lifts, see the profile and ride your route</Supporting>}
+          >
+            Plan a route
+          </ListItem>
+          <ListItem
+            testID="ski-online-ride"
+            onPress={() => openFromOptions('ride')}
+            supportingText={<Supporting>Change the renderer, light and weather in Ride settings</Supporting>}
+          >
+            Ride with advanced settings
+          </ListItem>
+          {native3D && !satellite && <Switch label="Standing trees in 3D" value={trees} onValueChange={showTrees} />}
+          <Switch label="Terrain shading" value={relief} onValueChange={setRelief} />
+          <Switch label="Run and lift names" value={names} onValueChange={setNames} />
+          <FieldGroup.SectionFooter>
+            <FormText>
+              Satellite imagery, labels, the full online map and advanced ride settings use the internet. Zoom in for
+              names.
+            </FormText>
+          </FieldGroup.SectionFooter>
+        </FieldGroup.Section>
+        <FieldGroup.Section title="Online layers">
+          <ListItem
+            onPress={() =>
+              void Linking.openURL('https://mapterhorn.com/attribution').catch(() =>
+                Alert.alert('Could not open the source'),
+              )
+            }
+          >
+            Terrain © Mapterhorn
+          </ListItem>
+          <ListItem
+            onPress={() =>
+              void Linking.openURL('https://openfreemap.org/').catch(() => Alert.alert('Could not open the source'))
+            }
+          >
+            Fonts from OpenFreeMap
+          </ListItem>
+        </FieldGroup.Section>
+        <HillCredits id={id} />
+      </Sheet>
+      <Sheet visible={panel === 'hills'} title="Ski Hills" onClose={closePanel}>
         <FieldGroup.Section title="Choose a hill">
           {hills.map((h) => (
             <ListItem
               key={h.id}
               testID={'ski-hill-' + h.id}
               leading={<RowIcon name={h.id === id ? ROW_ICONS.selected : ROW_ICONS.trail} />}
-              supportingText={
-                <Supporting>
-                  {h.place + (skiCopies.some((copy) => copy.id === h.id) ? ' · Offline ride' : '')}
-                </Supporting>
-              }
+              supportingText={<Supporting>{h.place + ' · Included'}</Supporting>}
               onPress={() => {
-                if (!transfer.current) {
-                  if (!hill.downloads) show(null)
-                  openSki(h.id, hill.downloads)
-                }
+                if (!hill.downloads) show(null)
+                openSki(h.id, hill.downloads)
               }}
             >
               {h.name}
@@ -322,21 +590,19 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
         </FieldGroup.Section>
         <FieldGroup.Section title={destination.name}>
           <FormText>{data.runs.length + ' runs · ' + data.lifts.length + ' lifts'}</FormText>
-          {progress !== undefined ? (
-            <Progress value={progress} />
-          ) : (
+          {saved && (
             <ListItem
-              testID="ski-save"
+              testID="ski-remove"
               leading={<RowIcon name={ROW_ICONS.offline} />}
-              onPress={() => (saved ? confirmRemove() : confirmDownload(false))}
-              supportingText={<Supporting>{sizeLabel(pack.bytes) + ' · Includes terrain, trees and lifts'}</Supporting>}
+              onPress={confirmRemove}
+              supportingText={<Supporting>{sizeLabel(pack.bytes) + ' · Already included in Field'}</Supporting>}
             >
-              {saved ? 'Remove downloaded ride' : 'Download map and ride'}
+              Remove old download
             </ListItem>
           )}
           <FieldGroup.SectionFooter>
             <FormText>
-              {'The trail map is included with Field. A ride needs one download per hill. OpenStreetMap contributors (ODbL) · ' +
+              {'The trail map, terrain and ride are included. OpenStreetMap contributors (ODbL) · ' +
                 data.osmDate +
                 '. Terrain and trees © NRCan. Check local signs for closures.'}
             </FormText>
@@ -366,7 +632,8 @@ export function SkiMap({ hill, skiCopies, refreshSki, openSki, close, tabHeight,
           ))}
         </FieldGroup.Section>
       </Sheet>
-      {ride && <RideScreen id={ride.id} run={ride.run} close={() => start(undefined)} />}
+      {tool && <OnlineSkiMap initial={{ hill: id, item: selection?.id }} tool={tool} close={returnToTrails} />}
+      {ride && <RideScreen {...ride} files={files} close={() => start(undefined)} />}
     </FullScreen>
   )
 }

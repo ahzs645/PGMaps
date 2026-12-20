@@ -9,7 +9,7 @@ projects first. The development and preview apps keep their own identifiers.
 From the repository root on macOS with Node 22 or later, npm and Xcode installed, run
 
 ```sh
-git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague
+git submodule update --init packages/geo-toolkit vendor/spinnerwheel vendor/bcdatamapper vendor/pgmaps-story-prague vendor/hart-ski-hill
 npm --prefix apps/mobile ci
 npm --prefix apps/mobile run testflight:check
 ```
@@ -100,6 +100,14 @@ Pushing to a branch never initiates either operation. This workflow never publis
 invites testers or sends an app for App Store review.
 
 ## Suggested tester notes
+
+### New in 1.2.0
+
+Open **Maps → Ski Hills** to explore Hart and Revelstoke in native 3D.
+Both hills include terrain, trails and rides. Switch between 2D and 3D,
+plan a route and try a ride without a separate download. If 3D is unavailable,
+the local trails remain usable and you can open the online view inside Field.
+Try both hills offline, then reconnect to test satellite imagery and map labels.
 
 ### New in 0.6.0
 

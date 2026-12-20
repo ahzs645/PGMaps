@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { TERRAIN_OVERLAYS, terrainLegend, type TerrainOverlay } from '@/lib/offlinePacks/terrain'
 import { TERRAIN_CREDIT } from '@/lib/offlinePacks/model'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
+import { canRaiseTerrain } from '../maps/useNativeTerrain'
 import { useTheme } from '../components/theme'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { folder } from './files'
@@ -32,6 +33,14 @@ export function PackLayers({ w }: { w: Pick<Workspace, 'downloads'> }) {
     setTerrain({ ...terrain, overlay: terrain.overlay === overlay ? 'none' : overlay })
   return (
     <FieldGroup.Section title="Terrain">
+      {canRaiseTerrain && (
+        <Switch
+          testID="terrain-3d"
+          label="3D terrain"
+          value={w.downloads.raised}
+          onValueChange={w.downloads.raiseTerrain}
+        />
+      )}
       <Switch
         testID="terrain-hillshade"
         label="Hillshade"

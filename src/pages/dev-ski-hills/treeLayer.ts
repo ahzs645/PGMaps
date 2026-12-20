@@ -1,15 +1,20 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from 'maplibre-gl'
 import { standingTrees } from '@hart-ski-hill'
-import { farToNear, mercatorX, mercatorY, shareShown, type Forest } from './forest'
+import {
+  farToNear,
+  fillTreeInstances,
+  TREE_FLOATS as FLOATS,
+  mercatorX,
+  mercatorY,
+  shareShown,
+  type Forest,
+} from './forest'
 
 const RAD = Math.PI / 180
 const EARTH_CIRCUMFERENCE = 40_075_016.7
-/** A tree's drawn height for its real one, as the drawn trail map has it. */
-const DRAWN_HEIGHT = 0.85
 const LEAST_PIXELS = 7.5
 /** How far the map turns before the trees are put in order again. */
 const RESORT_DEGREES = 3
-const FLOATS = 7
 
 const VERTEX = `#version 300 es
 precision highp float;
@@ -80,22 +85,7 @@ export function treeLayer(id: string, forest: Forest): CustomLayerInterface {
 
   const sort = (gl: WebGL2RenderingContext, count: number, bearing: number) => {
     const order = farToNear(forest, count, bearing)
-    for (let i = 0; i < count; i++) {
-      const tree = order[i]
-      const tall = forest.height[tree] * DRAWN_HEIGHT
-      instances.set(
-        [
-          forest.x[tree],
-          forest.y[tree],
-          forest.foot[tree],
-          tall,
-          Math.max(forest.crown[tree] * 2.5, tall * 0.5),
-          tree % 3,
-          tree / forest.count,
-        ],
-        i * FLOATS,
-      )
-    }
+    fillTreeInstances(forest, instances, order)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1])
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instances, 0, count * FLOATS)
     sorted = { count, bearing }

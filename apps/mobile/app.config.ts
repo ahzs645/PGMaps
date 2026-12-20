@@ -41,6 +41,9 @@ const PHOTOS =
 export default function config({ config: given }: ConfigContext): ExpoConfig {
   const variantName = appVariant(process.env.APP_VARIANT)
   const variant = VARIANTS[variantName]
+  // Keep the native revision (or an explicit rollback) in the Expo fingerprint.
+  const terrainRevision =
+    process.env.PGMAPS_FIELD_STABLE_MAPLIBRE === '1' ? null : '48d173f2f73c5247f4d6e4091082aa4a9694fd6a'
   const testflight = process.env.PGMAPS_FIELD_TESTFLIGHT === '1'
   const registeredId = process.env.PGMAPS_FIELD_IOS_BUNDLE_ID?.trim() || IOS_BUNDLE_ID
   const bundleIdentifier = variantName === 'production' ? registeredId : variant.id
@@ -116,6 +119,8 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
           dark: { backgroundColor: launchBackground.dark },
         },
       ],
+      // Podfile mods run in reverse order. Extend the binding's own post-install hook.
+      ['./plugins/withNativeTerrain.js', { revision: terrainRevision }],
       '@maplibre/maplibre-react-native',
       [
         'expo-location',

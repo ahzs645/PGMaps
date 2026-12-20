@@ -1,5 +1,7 @@
 import { ReactNode } from 'react'
-import { useMatch } from 'react-router-dom'
+import { useMatch, useSearchParams } from 'react-router-dom'
+import { fieldMapHost, SKI_PATH } from '@/pages/dev-ski-hills/fieldMap'
+import { cn } from '@/lib/utils'
 import { NotificationProvider } from '@/components/ui/notification'
 import { AppUpdateNotice } from '@/updates/AppUpdateNotice'
 import { Navbar } from './Navbar'
@@ -11,10 +13,12 @@ interface ShellProps {
 
 export function Shell({ children }: ShellProps) {
   const corridor = useMatch('/dev/corridor')
+  const [params] = useSearchParams()
+  const inField = useMatch(SKI_PATH) && fieldMapHost(params)
   // One notification stack for the whole app, so notices from different pages stack instead of overlapping.
   return (
     <NotificationProvider>
-      <div className="flex h-full flex-col overflow-hidden">
+      <div className={cn('flex h-full flex-col overflow-hidden', inField && '[--pgmaps-toolbar-top:0.75rem]')}>
         <a
           href="#main-content"
           onClick={() => document.getElementById('main-content')?.focus()}
@@ -22,7 +26,7 @@ export function Shell({ children }: ShellProps) {
         >
           Skip to main content
         </a>
-        {!corridor && <Navbar />}
+        {!corridor && !inField && <Navbar />}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
           {children}
         </main>

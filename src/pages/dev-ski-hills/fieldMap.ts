@@ -1,0 +1,27 @@
+import type { SkiId } from './skiDestinations'
+import type { LibraryItemInput } from '@/lib/library/model'
+
+/** The hosted map and Field use the same URL. The phone owns its header and back action. */
+export const SKI_PATH = '/dev/ski-hills'
+export type SkiTool = 'map' | 'plan' | 'ride'
+export type SkiSelection = { hill: SkiId; item?: string }
+export type FieldSkiMessage =
+  | ({ type: 'ski-selection' } & SkiSelection)
+  | { type: 'ski-save-route'; hill: SkiId; route: LibraryItemInput }
+
+export function skiMapPath({ hill, item }: SkiSelection, tool: SkiTool = 'map') {
+  const selection = item && tool !== 'plan' ? '&item=' + encodeURIComponent(item) : ''
+  const action = tool === 'plan' ? '&plan=1' : tool === 'ride' ? '&show=ride' : ''
+  return SKI_PATH + '/?field=1&hill=' + hill + selection + action
+}
+
+/** A regular browser following a copied link should still have all site navigation. */
+export function fieldMapHost(params: { get(key: string): string | null }) {
+  if (params.get('field') !== '1') return
+  const host = (globalThis as { ReactNativeWebView?: { postMessage(data: string): void } }).ReactNativeWebView
+  if (typeof host?.postMessage === 'function') return host
+}
+
+export function postToField(host: NonNullable<ReturnType<typeof fieldMapHost>>, message: FieldSkiMessage) {
+  host.postMessage(JSON.stringify(message))
+}

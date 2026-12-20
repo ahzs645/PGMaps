@@ -80,6 +80,11 @@ export const LIFT_COLOR = '#d81e28'
 export const BOUNDARY_COLOR = '#e8850c'
 export const SLOW_COLOR = '#f2dc3c'
 export const ROUTE_COLOR = '#7c3aed'
+/** The native trail map and the 3D scene reveal the same names at the same scales. */
+export const LABEL_ZOOM = 12.7
+export const NUMBER_ZOOM = 15
+export const SLOW_OPACITY = 0.7
+export const AREA_OPACITY = 0.2
 export const AREA_COLORS: Record<AreaKind, string> = { glade: '#8b6fd1', park: '#e0559a', slope: '#64748b' }
 
 export const ratingColor = (rating: Rating | null) => RATINGS.find((r) => r.id === rating)?.color ?? UNRATED_COLOR
@@ -179,6 +184,24 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
     })),
     { type: 'boundary', id: 'boundary', title: name, subtitle: 'Ski area boundary', points: hill.boundary },
   ]
+}
+
+/** Keep the chart, the scrub marker and the printed statistics on the same path. */
+export function itemProfile(item: SkiItem) {
+  if (item.type !== 'lift' && item.type !== 'run') return
+  const line = item.type === 'lift' ? item.lift.line : (item.run.profile ?? item.run.parts[0].line)
+  const color = item.type === 'lift' ? LIFT_COLOR : ratingColor(hardestRating(item.run))
+  return { ...evenProfile(line), line, color }
+}
+
+export function connections(item: SkiItem, hill: SkiHill, byId: ReadonlyMap<string, SkiItem>) {
+  const ids =
+    item.type === 'lift'
+      ? item.lift.runs
+      : item.type === 'run'
+        ? hill.lifts.filter((lift) => lift.runs.includes(item.id)).map((lift) => lift.id)
+        : []
+  return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
 /** The whole hill faces up its lifts, the long ones counting most; a boundary's own low corner can be off to a side. */

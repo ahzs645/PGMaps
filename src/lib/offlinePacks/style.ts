@@ -31,18 +31,22 @@ type Style = { sources: Record<string, unknown>; layers: Layer[] } & Record<stri
 
 export const PACK_TERRAIN_ATTRIBUTION = 'Terrain Tiles (AWS Open Data)'
 
+export function localTerrainSource(uri: string, attribution: string) {
+  return {
+    type: 'raster-dem' as const,
+    url: 'pmtiles://' + uri,
+    encoding: 'terrarium' as const,
+    tileSize: 256,
+    attribution,
+  }
+}
+
 /** Sources and layers for the chosen view; nothing for an overlay the pack does not hold. */
 export function packTerrainLayers(files: PackTerrainFiles, view: TerrainView, dark = false) {
   const sources: Record<string, unknown> = {}
   const layers: Layer[] = []
   if (files.elevation) {
-    sources['pack-dem'] = {
-      type: 'raster-dem',
-      url: 'pmtiles://' + files.elevation,
-      encoding: 'terrarium',
-      tileSize: 256,
-      attribution: PACK_TERRAIN_ATTRIBUTION,
-    }
+    sources['pack-dem'] = localTerrainSource(files.elevation, PACK_TERRAIN_ATTRIBUTION)
     if (view.overlay === 'elevation')
       layers.push({
         id: 'pack-elevation',

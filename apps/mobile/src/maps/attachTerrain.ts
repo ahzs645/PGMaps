@@ -1,0 +1,46 @@
+import type { MapData } from '../../modules/map-data'
+
+/** Fabric can mount the source after the style callback. Once attached, wait
+ * for real elevation on a hill before moving the camera or inserting trees.
+ * A general offline area may have its centre outside the saved tiles. */
+export function attachTerrain(
+  bridge: Pick<MapData, 'setTerrain' | 'hasTerrainElevation'>,
+  tag: number,
+  source: string,
+  exaggeration: number,
+  waitForGround: boolean,
+  complete: (ready: boolean) => void,
+) {
+  let stopped = false
+  let attached = false
+  let retry: ReturnType<typeof setTimeout>
+  const deadline = setTimeout(() => finish(false), 5000)
+  function stop() {
+    clearTimeout(deadline)
+    clearTimeout(retry)
+    if (stopped) return
+    stopped = true
+    void bridge.setTerrain?.(tag, source, 0).catch(() => {})
+  }
+  function finish(ready: boolean) {
+    if (stopped) return
+    clearTimeout(deadline)
+    if (!ready) stop()
+    complete(ready)
+  }
+  async function check(attempt: number) {
+    if (stopped) return
+    try {
+      if (!attached) attached = !!(await bridge.setTerrain?.(tag, source, exaggeration))
+      if (stopped) return
+      if (attached && (!waitForGround || !bridge.hasTerrainElevation || (await bridge.hasTerrainElevation(tag))))
+        return finish(true)
+      if (!attached && attempt >= 10) return finish(false)
+      if (!stopped) retry = setTimeout(() => void check(attempt + 1), 100)
+    } catch {
+      finish(false)
+    }
+  }
+  void check(0)
+  return stop
+}

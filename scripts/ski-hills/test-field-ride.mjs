@@ -8,12 +8,38 @@ import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
 
 const root = resolve(import.meta.dirname, '../..')
-const bundle = resolve(process.argv[2] ?? 'apps/mobile/dist', 'www.bundle')
+const output = resolve(process.argv[2] ?? 'apps/mobile/dist')
+const bundle = join(output, 'www.bundle')
 const files = readdirSync(bundle)
 const script = files.find((f) => f.endsWith('.js') && readFileSync(join(bundle, f), 'utf8').includes('ride-canvas'))
 const pageFile = files.find((f) => f.endsWith('.html') && readFileSync(join(bundle, f), 'utf8').includes(script))
 assert(script && pageFile, 'Missing exported ski ride')
 const pin = JSON.parse(readFileSync(join(root, 'apps/mobile/src/ski/packages.json'), 'utf8'))
+// Read the bytes from the release export so a missing Metro require or
+// an unshipped binary fails even when a developer has the vendor checkout.
+const { fileMetadata } = JSON.parse(readFileSync(join(output, 'metadata.json'), 'utf8'))
+const shipped = new Map()
+for (const [platform, { assets }] of Object.entries(fileMetadata)) {
+  if (!['ios', 'android'].includes(platform)) continue
+  const elevation = assets.filter((a) => a.ext === 'pmtiles')
+  assert.equal(elevation.length, 2, platform + ' requires both elevation archives')
+  for (const asset of elevation)
+    assert.equal(readFileSync(join(output, asset.path)).subarray(0, 7).toString(), 'PMTiles')
+  const files = new Map(
+    assets
+      .filter((a) => a.ext === 'ski')
+      .map((a) => {
+        const bytes = readFileSync(join(output, a.path))
+        return [createHash('sha256').update(bytes).digest('hex'), bytes]
+      }),
+  )
+  for (const data of Object.values(pin.packages))
+    for (const [name, file] of Object.entries(data)) {
+      assert(files.has(file.sha256), platform + ' lacks verified ' + name)
+      shipped.set(file.sha256, files.get(file.sha256))
+    }
+}
+assert(shipped.size, 'No hill packages in export')
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
@@ -44,7 +70,7 @@ try {
     await page.exposeFunction('readLocal', (name) => {
       const file = pin.packages[folder][name]
       assert(file && file.sha256)
-      const bytes = readFileSync(join(process.argv[3] ?? join(root, 'vendor/hart-ski-hill/public/hills'), folder, name))
+      const bytes = process.argv[3] ? readFileSync(join(process.argv[3], folder, name)) : shipped.get(file.sha256)
       assert.equal(createHash('sha256').update(bytes).digest('hex'), file.sha256)
       seen.push(name)
       return bytes.toString('base64')

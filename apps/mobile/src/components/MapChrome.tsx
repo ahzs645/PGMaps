@@ -33,6 +33,7 @@ const SYMBOLS = {
   pause: { ios: 'pause.fill', android: 'pause' },
   play: { ios: 'play.fill', android: 'play_arrow' },
   ski: { ios: 'figure.skiing.downhill', android: 'downhill_skiing' },
+  terrain: { ios: 'mountain.2', android: 'terrain' },
   search: { ios: 'magnifyingglass', android: 'search' },
   info: { ios: 'info.circle', android: 'info' },
   loop: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },

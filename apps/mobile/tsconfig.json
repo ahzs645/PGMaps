@@ -6,9 +6,11 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@hart-ski-hill": ["../../vendor/hart-ski-hill/src/index.ts"],
+      "@hart-ski-hill/loader": ["../../vendor/hart-ski-hill/src/hill/loadHill.ts"],
       "@hart-ski-hill/ride": ["../../vendor/hart-ski-hill/src/game/rideView.ts"],
       "@pgmaps/geo-toolkit/indoor": ["../../packages/geo-toolkit/src/indoor/outdoor.ts"],
       "@pgmaps/geo-toolkit/local-scene": ["../../packages/geo-toolkit/src/local-scene.ts"],
+      "@pgmaps/geo-toolkit/rendererPreference": ["../../packages/geo-toolkit/src/rendererPreference.ts"],
       "@pgmaps/atlas/model": ["../../standalone/atlas/src/model.ts"],
       "@pgmaps/geo-toolkit/projects": ["../../packages/geo-toolkit/src/projects/index.ts"],
       "@/components/map/TrailProfile": ["../../src/components/map/TrailProfile.tsx"],

@@ -537,6 +537,85 @@ New layer, so no before run. No frame missed the layer and none was empty.
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
 
+### Field native ski terrain and offline elevation, 20 December 2026
+
+In Field Dev on the **iPhone 17 simulator**, both hills rendered local PMTiles
+terrain, standing trees and the trail overlay on the same MapLibre Native view.
+The camera follows the ground. Without this setting Hart went blank at close
+zoom. An 85° turn with a half-level zoom over three seconds gave the following
+results. A temporary probe combined the binding's partial and fully rendered
+frame callbacks and measured intervals at receipt. It is removed from the app.
+
+| Hill | Flat callbacks | Raised with trees | Largest gap in 3D |
+| --- | ---: | ---: | ---: |
+| Hart | 179 | 178 | 30 ms |
+| Revelstoke | 180 | 178 | 38 ms |
+
+This measures event delivery on one development simulator sweep. Check frame
+pacing, memory, battery and sustained temperature on physical iPhones before
+choosing a release renderer. On another offline Explorer area, the same bridge
+raised the downloaded terrain. The edge of the limited hillshade coverage
+was visible when tilting beyond the area.
+
+Revelstoke's first planner run took 11.8 s from opening to route state on the
+simulator. The game now looks up nearby traverse nodes in grid cells and finds
+the boundary intersections once per grid row. A follow-up with assets cached
+took 0.63 s. The two hill graphs matched in node and edge order for connection
+distances of 0, 17, 45 and 80 m. Summit and base coordinates also matched.
+
+**Browser comparison.** Generate Field's assets by starting Metro or running
+an Expo export. Use the same 390 × 844 setup and layers as below. The current
+`scripts/map-loading/setups/field-ski.mjs` serves the local elevation tiles
+from the generated PMTiles files. Pass `SKI_HILL=hart` or `SKI_HILL=revelstoke`.
+Add `SKI_3D=1` for the shared camera and GL JS trees. For imagery add
+`SKI_SATELLITE=1 --layer ski-satellite --host services.arcgisonline.com`
+with the environment variable before the measurement command.
+
+Time to idle after drag, zoom in and zoom out, in milliseconds, in GL JS
+on the MacBook. The baseline used the previous online DEM.
+
+| Hill | Online flat | Bundled flat | Bundled 3D | 3D with satellite |
+| --- | --- | --- | --- | --- |
+| Hart | 65 / 112 / 197 | 33 / 153 / 127 | 261 / 376 / 307 | 168 / 379 / 315 |
+| Revelstoke | 27 / 293 / 181 | 114 / 421 / 212 | 131 / 337 / 267 | 190 / 297 / 266 |
+
+All runs retained a measured layer in every sampled frame with no page
+errors. The mid-drag and zoom-out screenshots show the trails and the edge
+of local relief when the camera moves outside the archive. No external DEM
+or game package was requested during the new runs. Hart's satellite zoom-out
+had one 87 ms long frame. Local coverage removes the network dependency for
+elevation, though some gestures took longer to settle.
+
+After making native 3D the iOS default, the same GL JS comparison kept the
+measured layers visible in all 378 frames at Hart and 365 at Revelstoke.
+Time to idle was 243 / 374 / 324 ms and 133 / 318 / 267 ms respectively.
+Both runs made zero Mapterhorn requests during those gestures. These numbers
+cover the shared style and assets. The iOS startup check separately requires
+an elevation reading before tilting the camera, so an unreadable archive can
+fall back to the local trail map.
+
+### Field ski maps with online relief and names, 19 December 2026
+
+Frozen Explorer in Chrome at 390 × 844, with the `field-ski.mjs` setup below.
+For the new style also pass `--layer ski-hillshade --layer ski-names --layer ski-numbers --host tiles.openfreemap.org`.
+Request counts in the last two columns include first load.
+
+| Field style | Hill | Frames (drag / zoom in / zoom out) | Missing layer / all empty | Mapterhorn | OpenFreeMap |
+| --- | --- | --- | --- | --- | --- |
+| Local trails | Hart | 188 / 60 / 81 | 0 / 0 | 0 | 0 |
+| With relief and names | Hart | 189 / 60 / 78 | 0 / 0 | 15 | 1 |
+| Local trails | Revelstoke | 190 / 67 / 95 | 0 / 0 | 0 | 0 |
+| With relief and names | Revelstoke | 188 / 76 / 79 | 0 / 0 | 23 | 1 |
+
+During the three gestures Hart made 0 / 0 / 9 requests and Revelstoke made
+5 / 7 / 6. Neither map requested ride files from GitHub. The mid-drag and
+settled screenshots showed trails over relief. With both tile hosts blocked,
+the local runs, lifts and selection remained visible through layer toggles
+and camera moves. On the iPhone 17 simulator, checked switching hills, labels,
+shading, selection, profiles and online and saved rides. The simulator also
+opened the shared 3D map inside Field, returned a selected run to the native
+map and reloaded Revelstoke after a simulated connection failure.
+
 ### Field ski maps, 17 December 2026
 
 Field had no ski map before this change. The existing 3D website provides context
@@ -968,6 +1047,11 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Field's saved ski ride includes simulator terrain. The trail map still needs
+  connectivity for uncached hillshade and label fonts. Chrome measurements
+  cover the shared style. Native frame times and cold offline launches on a
+  physical phone remain unmeasured.
 
 - The stream explorer reads a capped bounding box from Hillcrest. Fast jumps can outrun the buffer and dense windows can omit reaches. It warns about partial coverage and retains the last loaded network on errors. There is no complete province-wide stream cache.
 

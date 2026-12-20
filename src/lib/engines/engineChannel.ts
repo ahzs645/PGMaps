@@ -104,12 +104,26 @@ export function startEngineWorker(
     height: Math.max(1, Math.round(box.clientHeight)),
     pixelRatio: window.devicePixelRatio || 1,
   })
-  const worker = new Worker(url, { type: 'module', name: label })
-  const offscreen = canvas.transferControlToOffscreen()
-  worker.postMessage({ type: 'pgmaps-worker-init', canvas: offscreen, viewport: viewport() }, [offscreen])
-
   const out = listeners()
   const emit = out.emit
+  let worker: Worker | undefined
+  try {
+    const offscreen = canvas.transferControlToOffscreen()
+    worker = new Worker(url, { type: 'module', name: label })
+    worker.postMessage({ type: 'pgmaps-worker-init', canvas: offscreen, viewport: viewport() }, [offscreen])
+  } catch {
+    // A web view can expose WebGPU yet refuse an offscreen canvas or a worker.
+    // Queue the failure for the session so the usual fallback can take over.
+    worker?.terminate()
+    canvas.remove()
+    const message =
+      typeof canvas.transferControlToOffscreen === 'function'
+        ? 'the browser could not start the graphics worker.'
+        : 'this browser does not support background drawing.'
+    emit({ type: 'pgmaps-engine-error', fatal: true, message })
+    return { canvas, channel: { listen: out.listen, post: () => undefined }, dispose: out.clear }
+  }
+
   worker.addEventListener('message', (event: MessageEvent) => {
     const data = event.data as { type?: unknown; left?: unknown; top?: unknown; width?: unknown; height?: unknown }
     if (data?.type === 'pgmaps-engine-viewport') {
@@ -121,8 +135,7 @@ export function startEngineWorker(
     emit(event.data)
   })
   worker.addEventListener('error', (event: ErrorEvent) => {
-    // A module that never loaded carries no message: most likely it was never built here.
-    const message = event.message || `its script did not load (${url.split('?')[0]}). Run npm run engines:build.`
+    const message = event.message || 'the graphics module could not load.'
     emit({ type: 'pgmaps-engine-error', message })
   })
   worker.addEventListener('messageerror', () =>

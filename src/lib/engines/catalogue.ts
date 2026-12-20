@@ -21,8 +21,8 @@ export type RendererInfo = {
   licence: string
   needsWebGpu: boolean
   /**
-   * Needs what only a desktop GPU offers (SmartImposter's BC texture compression): a page choosing for itself does
-   * not try it on a phone or tablet (`src/lib/engines/chooseEngine.ts`).
+   * Automatic selection skips this engine on touch devices. A manual choice
+   * still tries the worker when WebGPU is available.
    */
   desktopOnly?: boolean
   /**
@@ -66,7 +66,7 @@ export const RENDERERS: readonly RendererInfo[] = [
     id: 'smartimposter',
     label: 'SmartImposter',
     summary:
-      'WebGPU road preview with PGMaps tree meshes, depth impostors, and traced tree shadows. Needs BC texture compression.',
+      'WebGPU road preview with PGMaps tree meshes, depth impostors, and traced tree shadows. Supports uncompressed textures.',
     licence: 'MIT',
     needsWebGpu: true,
     desktopOnly: true,

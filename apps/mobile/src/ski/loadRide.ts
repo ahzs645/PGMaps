@@ -1,15 +1,18 @@
 import { toByteArray } from 'base64-js'
-import { loadHill } from '@hart-ski-hill'
+import { loadHill, rideAlongRoute, type Vec2 } from '@hart-ski-hill'
 import { joinWinterHill, rideStart } from '@/pages/dev-ski-hills/joinWinterHill'
 import { ridePackage, type SkiId } from './catalogue'
 import { trails } from './trails'
 
-/** Only verified, device-local bytes reach the game. No network fallback or remote scripts. */
+export type PlannedRide = { from: Vec2; to: Vec2; label: string }
+
+/** Native code verifies all sources. The game only opens local blobs, never remote scripts. */
 export async function loadRide(
   id: SkiId,
   run: string | null,
   read: (name: string) => Promise<string>,
   signal: AbortSignal,
+  plan?: PlannedRide,
 ) {
   const links = new Map<string, string>()
   try {
@@ -24,7 +27,9 @@ export async function loadRide(
       return url
     })
     const winter = joinWinterHill(hill, trails(id).items)
-    const start = rideStart(winter, run)
+    const route = plan && winter.plan(plan.from, plan.to)
+    if (plan && !route) throw Error('This route is no longer available.')
+    const start = plan && route ? rideAlongRoute(route, plan.label) : rideStart(winter, run)
     if (run && !winter.drawn(run).length) throw Error('This run has no simulator data.')
     return { hill, start }
   } finally {

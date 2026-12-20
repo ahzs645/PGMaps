@@ -2,12 +2,19 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { joinWinterHill, rideStart } from '@/pages/dev-ski-hills/joinWinterHill'
+import { fieldMapHost, postToField, skiMapPath } from '@/pages/dev-ski-hills/fieldMap'
+import { skiRouteItem } from '@/pages/dev-ski-hills/routeLibrary'
+import { connections, itemProfile, LABEL_ZOOM, NUMBER_ZOOM } from '@/pages/dev-ski-hills/skiHill'
+import { readSkiMessage } from '../src/ski/online'
 import { readDefaultMap, shownRecents, withRecent } from '../src/indoor/catalogue'
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 import { hillCredits, hills, matchingHills, rideFile, ridePackage, skiEntry, transferRide } from '../src/ski/catalogue'
 import { dispatchControl } from '../src/ski/rideControls'
 import { loadRide } from '../src/ski/loadRide'
-import { trailMap, trailCamera, winterLayers, winterPaper } from '../src/ski/style'
+import { hillView } from '@/pages/dev-ski-hills/skiHill'
+import { plannerHill } from '../src/ski/planner'
+import { fillTreeInstances, readForest, TREE_FLOATS } from '@/pages/dev-ski-hills/forest'
+import { skiElevation, skiDem, skiRelief, trailMap, trailCamera, winterLayers, winterPaper } from '../src/ski/style'
 
 const sha = async (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const read = (folder: string, name: string) =>
@@ -16,6 +23,49 @@ const read = (folder: string, name: string) =>
   )
 
 describe('Ski Hills in Field', () => {
+  it('opens the full map on the same hill and keeps the selected feature', () => {
+    const target = { hill: 'revelstoke', item: 'critical-path' } as const
+    expect(skiMapPath({ hill: 'hart' })).toBe('/dev/ski-hills/?field=1&hill=hart')
+    expect(skiMapPath(target)).toBe('/dev/ski-hills/?field=1&hill=revelstoke&item=critical-path')
+    expect(skiMapPath(target, 'plan')).toBe('/dev/ski-hills/?field=1&hill=revelstoke&plan=1')
+    expect(skiMapPath(target, 'ride')).toBe(skiMapPath(target) + '&show=ride')
+    expect(skiMapPath({ ...target, item: 'abc&hill=hart' })).toContain('item=abc%26hill%3Dhart')
+    expect(fieldMapHost(new URLSearchParams('field=1'))).toBeUndefined()
+  })
+  it('only accepts selections and route previews from the configured Ski Hills document', () => {
+    const site = 'https://example.org/app'
+    const url = site + skiMapPath({ hill: 'hart' })
+    const messages: string[] = []
+    const host = { postMessage: (data: string) => messages.push(data) }
+    const selection = { hill: 'hart', item: 'lift-12' } as const
+    postToField(host, { type: 'ski-selection', ...selection })
+    const read = (data: string, source = url) => readSkiMessage(site, { url: source, data })
+    expect(read(messages[0])).toEqual({ type: 'selection', selection })
+    expect(read(messages[0], url.replace('example.org', 'example.org.invalid'))).toBeUndefined()
+    expect(read(messages[0], url.replace('ski-hills', 'other'))).toBeUndefined()
+    expect(read(messages[0].replace('hart', 'constructor'))).toBeUndefined()
+    expect(read('')).toBeUndefined()
+    expect(read('x'.repeat(600_000))).toBeUndefined()
+    const { data, destination } = trailMap('hart')
+    const line = data.lifts[0].line
+    const route = skiRouteItem({ hill: destination.name, hillId: 'hart', start: 'Base', finish: 'Summit', line })
+    postToField(host, { type: 'ski-save-route', hill: 'hart', route })
+    expect(read(messages[1])).toMatchObject({ type: 'route', route: { title: route.title, kind: 'route' } })
+    for (const geometry of [
+      { type: 'Point', coordinates: line[0] },
+      {
+        type: 'LineString',
+        coordinates: [
+          [1, 1],
+          [2, 2],
+        ],
+      },
+    ]) {
+      expect(
+        read(JSON.stringify({ type: 'ski-save-route', hill: 'hart', route: { ...route, geometry } })),
+      ).toBeUndefined()
+    }
+  })
   it('keeps simultaneous holds separate and rejects incomplete or unknown commands', () => {
     const send = vi.fn()
     dispatchControl(send, 'jump', 'down')
@@ -62,19 +112,70 @@ describe('Ski Hills in Field', () => {
         expect(new URL(source.url).protocol).toBe('https:')
       }
     })
-    it('draws ' + hill.name + ' with local map data and no online style', () => {
+    it('keeps ' + hill.name + ' local beneath optional lettering and above bundled relief', () => {
       const { shapes, items, data } = trailMap(hill.id)
       expect(data.id).toBe(hill.id)
       const ids = new Set(shapes.features.map((f) => f.properties?.id))
       for (const item of items) if (item.type !== 'boundary') expect(ids.has(item.id), item.title).toBe(true)
       expect(new Set(winterLayers().map((layer) => layer.id)).size).toBe(winterLayers().length)
-      expect(JSON.stringify(winterPaper)).not.toMatch(/https?:/)
+      expect(winterPaper.sources).toEqual({})
+      expect(winterPaper.layers[0].type).toBe('background')
+      expect(skiRelief(hill.shading, false)).toMatchObject({ source: skiDem.id, layout: { visibility: 'none' } })
+      const lines = shapes.features.filter((f) => ['lift', 'run'].includes(f.properties?.kind))
+      expect(lines.every((f) => !!f.properties?.label)).toBe(true)
+      expect(new Set(lines.filter((f) => f.properties?.slow).map((f) => f.properties?.id))).toEqual(
+        new Set(data.runs.filter((r) => r.slow).map((r) => r.id)),
+      )
+      const withoutNames = winterLayers(undefined, false)
+      expect(withoutNames.filter((layer) => layer.type === 'symbol').map((layer) => layer.minzoom)).toEqual([
+        LABEL_ZOOM,
+        NUMBER_ZOOM,
+      ])
+      const byId = new Map(items.map((item) => [item.id, item]))
+      for (const item of items) {
+        const profile = itemProfile(item)
+        if (item.type === 'run' || item.type === 'lift') {
+          expect(profile!.distance).toBeGreaterThan(0)
+          for (const other of connections(item, data, byId)) expect(connections(other, data, byId)).toContain(item)
+        } else expect(profile).toBeUndefined()
+      }
+      expect(
+        withoutNames.filter((layer) => layer.type === 'symbol').every((layer) => layer.layout?.visibility === 'none'),
+      ).toBe(true)
+      expect(withoutNames.filter((layer) => layer.type !== 'symbol')).toEqual(
+        winterLayers().filter((layer) => layer.type !== 'symbol'),
+      )
       const view = trailCamera(data.boundary, {
         width: 390,
         height: 844,
         insets: { top: 92, left: 24, right: 24, bottom: 160 },
       })
       expect(view?.zoom).toBeGreaterThan(9)
+      const direction = hillView(data)
+      const raised = trailCamera(
+        data.boundary,
+        { width: 390, height: 844, insets: { top: 140, left: 30, right: 30, bottom: 160 } },
+        { ...direction, exaggeration: hill.exaggeration },
+      )
+      expect(raised).toMatchObject(direction)
+      expect(raised!.pitch).toBeGreaterThan(0)
+      expect(skiElevation('file:///hill.pmtiles')).toMatchObject({
+        url: 'pmtiles://file:///hill.pmtiles',
+        encoding: 'terrarium',
+        tileSize: 256,
+        id: 'ski-dem',
+      })
+      const trees = readForest(
+        new Uint8Array(
+          readFileSync(new URL('../../../src/pages/dev-ski-hills/data/' + hill.id + '-trees.bin', import.meta.url)),
+        ).buffer,
+      )
+      const native = new Float32Array(trees.count * TREE_FLOATS)
+      fillTreeInstances(trees, native)
+      const web = new Float32Array(TREE_FLOATS)
+      fillTreeInstances(trees, web, new Uint32Array([trees.count - 1]))
+      expect(native.slice(-TREE_FLOATS)).toEqual(web)
+      expect(native.every(Number.isFinite)).toBe(true)
     })
     it('downloads every required file for ' + hill.name + ' and starts every run using local bytes', async () => {
       const pack = ridePackage(hill.id)
@@ -112,6 +213,25 @@ describe('Ski Hills in Field', () => {
         expect(result.hill.meta.id).toBe(hill.ride.package)
         expect(result.start.label).toBe(runs[0].title)
         const winter = joinWinterHill(result.hill, items)
+        const files: string[] = []
+        const local = await plannerHill(items, async (name) => {
+          files.push(name)
+          return read(hill.ride.package, name)
+        })
+        expect(files).toHaveLength(5)
+        expect(local.places).toEqual(winter.places)
+        const point = (id: string) => local.places.find((p) => p.id === id)!.point
+        const from = point('hill:summit'),
+          to = point('hill:base')
+        const route = local.plan(from, to)
+        expect(route).toBeTruthy()
+        expect(route).toEqual(winter.plan(from, to))
+        const planned = await loadRide(hill.id, null, async (name) => saved.get(name)!, controller.signal, {
+          from,
+          to,
+          label: 'Summit to base',
+        })
+        expect(planned.start.label).toBe('Summit to base')
         for (const run of runs) {
           const leg = rideStart(winter, run.id)
           expect(leg.label, run.id).toBe(run.title)

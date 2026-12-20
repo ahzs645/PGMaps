@@ -43,7 +43,7 @@ export function rideFile(pack: RidePackage, name: string) {
 
 export async function verifyBytes(file: SkiFile, bytes: Uint8Array, sha: (data: Uint8Array) => Promise<string>) {
   if (bytes.byteLength !== file.bytes || (await sha(bytes)) !== file.sha256)
-    throw Error('Invalid ' + file.name + '. Download the hill again.')
+    throw Error('Invalid hill data in ' + file.name + '.')
 }
 
 /** The caller publishes the staging directory only after all files have passed verification. */

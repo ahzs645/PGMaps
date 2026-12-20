@@ -34,35 +34,61 @@ export function removeRide(id: SkiId) {
   if (dir.exists) dir.delete()
 }
 
-export async function readRideFile(id: SkiId, name: string) {
-  const pack = ridePackage(id)
-  const file = rideFile(pack, name)
-  const bytes = await new File(folder(pack), file.name).bytes()
-  await verifyBytes(file, bytes, sha256)
-  return fromByteArray(bytes)
+async function fetchHillData(url: string, signal: AbortSignal): Promise<Uint8Array> {
+  const response = await fetch(withBase(url), { signal })
+  if (!response.ok) throw Error('Could not load hill data (' + response.status + ').')
+  return new Uint8Array(await response.arrayBuffer())
 }
 
-export async function saveRide(id: SkiId, signal: AbortSignal, progress: (fraction: number) => void) {
+export type RideSource = 'bundled' | 'online' | 'saved'
+
+/** One open hill. Repeat rides and an optional save reuse only verified files.
+ * Changing hills or closing the map releases them without creating a download. */
+export function openRideFiles(id: SkiId) {
   const pack = ridePackage(id)
+  const online = new Map<string, Uint8Array>()
+  async function readBytes(name: string, source: RideSource, signal: AbortSignal) {
+    const file = rideFile(pack, name)
+    if (signal.aborted) throw Error('Cancelled')
+    const url = pack.base + file.name
+    const cached = source === 'online' && online.get(url)
+    if (cached) return cached
+    const bytes =
+      source === 'bundled'
+        ? await (await import('./bundle')).hillBytes(id, file.name)
+        : source === 'saved'
+          ? await new File(folder(pack), file.name).bytes()
+          : await fetchHillData(url, signal)
+    await verifyBytes(file, bytes, sha256)
+    if (signal.aborted) throw Error('Cancelled')
+    if (source === 'online') online.set(url, bytes)
+    return bytes
+  }
+  async function read(name: string, source: RideSource, signal: AbortSignal) {
+    return fromByteArray(await readBytes(name, source, signal))
+  }
+  async function save(signal: AbortSignal, progress: (fraction: number) => void) {
+    await saveRide(pack, signal, progress, async (url, signal) => online.get(url) ?? fetchHillData(url, signal))
+    if (!signal.aborted) online.clear()
+  }
+  return { pack, read, readBytes, save }
+}
+export type RideFiles = ReturnType<typeof openRideFiles>
+
+async function saveRide(
+  pack: RidePackage,
+  signal: AbortSignal,
+  progress: (fraction: number) => void,
+  read: typeof fetchHillData,
+) {
   const staging = new Directory(Paths.cache, 'ski-' + randomUUID())
   staging.create()
   let published = false
   try {
-    await transferRide(
-      pack,
-      signal,
-      async (url, signal) => {
-        const response = await fetch(withBase(url), { signal })
-        if (!response.ok) throw Error('Could not download hill data (' + response.status + ').')
-        return new Uint8Array(await response.arrayBuffer())
-      },
-      sha256,
-      (name, bytes) => new File(staging, name).write(bytes),
-      progress,
-    )
+    await transferRide(pack, signal, read, sha256, (name, bytes) => new File(staging, name).write(bytes), progress)
     if (signal.aborted) return
     root().create({ idempotent: true, intermediates: true })
-    removeRide(id)
+    removeRide(pack.id)
     await staging.move(folder(pack))
     published = true
   } finally {

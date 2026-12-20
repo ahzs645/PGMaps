@@ -1,5 +1,8 @@
 import type { LayerSpecification, StyleSpecification } from '@maplibre/maplibre-react-native'
+import { localTerrainSource } from '@/lib/offlinePacks/style'
 import { frameOnTerrain, type FramingView, type GroundPoint } from '@/lib/geo/terrainFraming'
+import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
+import { ONLINE_LABEL_FONT } from '@/lib/fieldNotes/streetStyle'
 import {
   areaFeatures,
   boundaryFeature,
@@ -10,7 +13,12 @@ import {
   BOUNDARY_COLOR,
   LIFT_COLOR,
   ROUTE_COLOR,
+  SLOW_COLOR,
   AREA_COLORS,
+  AREA_OPACITY,
+  LABEL_ZOOM,
+  NUMBER_ZOOM,
+  SLOW_OPACITY,
 } from '@/pages/dev-ski-hills/skiHill'
 import { WINTER } from '@/pages/dev-ski-hills/winterStyle'
 import hartForest from '../../../../vendor/hart-ski-hill/public/hills/hart-highlands/forest.geojson?raw'
@@ -43,7 +51,15 @@ export function trailMap(id: SkiId) {
       features.push({
         type: 'Feature',
         geometry: feature.geometry,
-        properties: { kind, color, id: selectable ? props?.id : undefined },
+        properties: {
+          kind,
+          color,
+          id: selectable ? props?.id : undefined,
+          label: kind === 'run' ? props?.label : kind === 'lift' ? props?.name : undefined,
+          named: props?.named,
+          slow: props?.slow,
+          boards: props?.boards,
+        },
       })
     }
   }
@@ -60,15 +76,45 @@ export function trailMap(id: SkiId) {
   return { data, items, destination, shapes }
 }
 
-// The hill is a complete local source. No glyphs, sprites, tile hosts or camera-dependent reads.
+// Keep the base style and every trail local. Only lettering and fallback relief use online resources.
 export const winterPaper: StyleSpecification = {
   version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {},
   layers: [{ id: 'snow', type: 'background', paint: { 'background-color': WINTER.snow } }],
 }
+export const skiDem = {
+  id: 'ski-dem',
+  tiles: MAPTERHORN_DEM.tiles,
+  encoding: MAPTERHORN_DEM.encoding,
+  tileSize: MAPTERHORN_DEM.tileSize,
+  maxzoom: MAPTERHORN_DEM.maxZoom,
+  attribution: MAPTERHORN_DEM.attribution,
+}
+
+export function skiElevation(uri: string) {
+  const { url, encoding, tileSize, attribution } = localTerrainSource(uri, '© NRCan')
+  return { id: skiDem.id, url, encoding, tileSize, attribution }
+}
+
+export function skiRelief(shading: number, visible = true): LayerSpecification {
+  return {
+    id: 'ski-hillshade',
+    type: 'hillshade',
+    source: skiDem.id,
+    layout: { visibility: visible ? 'visible' : 'none' },
+    paint: {
+      'hillshade-exaggeration': shading,
+      'hillshade-shadow-color': WINTER.shadow,
+      'hillshade-highlight-color': WINTER.highlight,
+      'hillshade-accent-color': WINTER.steep,
+    },
+  }
+}
+
 const kind = (name: string): ['==', ['get', string], string] => ['==', ['get', 'kind'], name]
 const source = 'ski-trails'
-export function winterLayers(selected?: string): LayerSpecification[] {
+export function winterLayers(selected?: string, names = true): LayerSpecification[] {
   return [
     { id: 'ski-woods', source, type: 'fill', filter: kind('forest'), paint: { 'fill-color': WINTER.forest } },
     {
@@ -90,7 +136,7 @@ export function winterLayers(selected?: string): LayerSpecification[] {
       source,
       type: 'fill',
       filter: kind('area'),
-      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.24 },
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': AREA_OPACITY },
     },
     {
       id: 'ski-boundary',
@@ -107,10 +153,18 @@ export function winterLayers(selected?: string): LayerSpecification[] {
       paint: { 'line-color': WINTER.groomed, 'line-width': 6 },
     },
     {
+      id: 'ski-slow',
+      source,
+      type: 'line',
+      filter: ['==', ['get', 'slow'], true],
+      paint: { 'line-color': SLOW_COLOR, 'line-width': 10, 'line-opacity': SLOW_OPACITY },
+    },
+    {
       id: 'ski-selection',
       source,
       type: 'line',
-      filter: ['==', ['get', 'id'], selected ?? ''],
+      // Stations share their lift's id but a point is invalid in a native line layer.
+      filter: ['all', ['!=', ['get', 'kind'], 'station'], ['==', ['get', 'id'], selected ?? '']],
       paint: { 'line-color': ROUTE_COLOR, 'line-width': 10, 'line-opacity': 0.6 },
     },
     {
@@ -135,14 +189,46 @@ export function winterLayers(selected?: string): LayerSpecification[] {
       filter: kind('station'),
       paint: {
         'circle-radius': 4,
-        'circle-color': LIFT_COLOR,
-        'circle-stroke-color': WINTER.snow,
-        'circle-stroke-width': 1,
+        'circle-color': ['case', ['==', ['get', 'boards'], true], LIFT_COLOR, WINTER.snow],
+        'circle-stroke-color': LIFT_COLOR,
+        'circle-stroke-width': 1.5,
       },
     },
+    // As on the web, keep generated numbers for the closer view. Native layer filters
+    // cannot query the zoom, so each set of names has its own minimum zoom.
+    ...[true, false].map(
+      (named): LayerSpecification => ({
+        id: named ? 'ski-names' : 'ski-numbers',
+        source,
+        type: 'symbol',
+        filter: ['==', ['get', 'named'], named],
+        minzoom: named ? LABEL_ZOOM : NUMBER_ZOOM,
+        layout: {
+          visibility: names ? 'visible' : 'none',
+          'symbol-placement': 'line-center',
+          'text-field': ['get', 'label'],
+          'text-font': ONLINE_LABEL_FONT,
+          'text-size': 12,
+          'text-max-angle': 38,
+        },
+        paint: {
+          'text-color': ['case', kind('lift'), LIFT_COLOR, ['get', 'color']],
+          'text-halo-color': WINTER.groomed,
+          'text-halo-width': 2,
+        },
+      }),
+    ),
   ]
 }
 
-export function trailCamera(points: readonly GroundPoint[], view: Pick<FramingView, 'width' | 'height' | 'insets'>) {
-  return frameOnTerrain(points, { bearing: 0, pitch: 0 }, { ...view, minZoom: 5, maxZoom: 19, exaggeration: 0 })
+export function trailCamera(
+  points: readonly GroundPoint[],
+  view: Pick<FramingView, 'width' | 'height' | 'insets'>,
+  terrain?: { bearing: number | null; pitch: number; exaggeration: number },
+) {
+  return frameOnTerrain(
+    points,
+    { bearing: terrain?.bearing ?? 0, pitch: terrain?.pitch ?? 0 },
+    { ...view, minZoom: 5, maxZoom: 19, exaggeration: terrain?.exaggeration ?? 0 },
+  )
 }

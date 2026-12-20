@@ -246,9 +246,9 @@ const MapCard = memo(function MapCard({
         actions={[
           { id: 'open', label: 'Open map', icon: 'open', onPress: open },
           {
-            id: 'download',
-            label: saved ? 'Manage ski downloads' : 'Download map and ride',
-            icon: 'download',
+            id: 'hills',
+            label: 'Choose a hill',
+            icon: 'open',
             onPress: () => w.openSki(id, true),
           },
           ...w.skiCopies.map((hill) => ({

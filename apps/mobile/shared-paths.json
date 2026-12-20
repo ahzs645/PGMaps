@@ -2,9 +2,11 @@
   "about": "What PGMaps Field takes from outside apps/mobile, as paths from the repository root. metro.config.js and vitest.config.mts read this file; tsconfig.json's paths and the repository's .easignore cannot, so scripts/check-shared-paths.mjs (npm run paths:check, and test/sharedPaths.test.ts) holds them to it. README, Shared code.",
   "modules": [
     { "id": "@hart-ski-hill", "file": "vendor/hart-ski-hill/src/index.ts" },
+    { "id": "@hart-ski-hill/loader", "file": "vendor/hart-ski-hill/src/hill/loadHill.ts" },
     { "id": "@hart-ski-hill/ride", "file": "vendor/hart-ski-hill/src/game/rideView.ts" },
     { "id": "@pgmaps/geo-toolkit/indoor", "file": "packages/geo-toolkit/src/indoor/outdoor.ts" },
     { "id": "@pgmaps/geo-toolkit/local-scene", "file": "packages/geo-toolkit/src/local-scene.ts" },
+    { "id": "@pgmaps/geo-toolkit/rendererPreference", "file": "packages/geo-toolkit/src/rendererPreference.ts" },
     { "id": "@pgmaps/atlas/model", "file": "standalone/atlas/src/model.ts" },
     { "id": "@pgmaps/geo-toolkit/projects", "file": "packages/geo-toolkit/src/projects/index.ts" },
     { "id": "@/components/map/TrailProfile", "file": "src/components/map/TrailProfile.tsx" },

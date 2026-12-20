@@ -90,6 +90,12 @@ describe('reasons after the engine answers', () => {
       'This build of SmartImposter cannot draw a live scene (it lacks live-frames-v1 and scene-meshes-v1).',
     )
     expect(failedReason('SmartImposter', 'WebGPU device lost.')).toBe('SmartImposter stopped: WebGPU device lost.')
+    expect(
+      failedReason(
+        'SmartImposter',
+        'No suitable graphics adapter found; metal support not compiled in, webgpu found no adapters.',
+      ),
+    ).toBe('SmartImposter couldn’t find a compatible graphics adapter on this device.')
     expect(failedReason('SmartImposter', '')).toBe('SmartImposter stopped.')
   })
 })

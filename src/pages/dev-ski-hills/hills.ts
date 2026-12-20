@@ -27,10 +27,6 @@ export const HILLS = [
     reportUrl: revelstokeReportUrl,
     // The map's tree file holds 48,000 of the 268,498 found (`build_forest.py` prints both): the footnote says so.
     treesShown: 'about one in six of them',
-    // Times the heights are drawn. A small hill needs more for its slopes to read as slopes.
-    exaggeration: 1.5,
-    // How hard its slopes are shaded, 0 to 1: less where they are steep, or a mountain goes slate grey.
-    shading: 0.24,
     // Its trail map tells skiers to stay in bounds; past it is backcountry.
     boundarySign: 'not-patrolled',
     // The terrain layers' elevation band to start with: about the alpine, above the trees. Approximate, read
@@ -45,8 +41,6 @@ export const HILLS = [
     reportUrl: null,
     // Every tree found is in its file.
     treesShown: null,
-    exaggeration: 2.5,
-    shading: 0.5,
     boundarySign: 'plain',
     // A 50 m hill far below any treeline (712 to 760 m): the band spans the whole hill, so its rise reads as colour.
     terrainBand: { minElevation: 700, maxElevation: 775, label: 'the whole hill, base to top' },

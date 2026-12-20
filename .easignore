@@ -77,9 +77,9 @@
 /vendor/hart-ski-hill/public/*
 !/vendor/hart-ski-hill/public/hills
 /vendor/hart-ski-hill/public/hills/*/*
-!/vendor/hart-ski-hill/public/hills/*/forest.geojson
-!/vendor/hart-ski-hill/public/hills/*/roads.geojson
-!/vendor/hart-ski-hill/public/hills/*/buildings.geojson
+!/vendor/hart-ski-hill/public/hills/*/*.geojson
+!/vendor/hart-ski-hill/public/hills/*/*.bin
+!/vendor/hart-ski-hill/public/hills/*/*.json
 /vendor/hart-ski-hill/src/**/*.test.*
 !/src
 /src/*
@@ -101,6 +101,7 @@
 /src/pages/dev-ski-hills/data/*
 !/src/pages/dev-ski-hills/data/hart.json
 !/src/pages/dev-ski-hills/data/revelstoke.json
+!/src/pages/dev-ski-hills/data/*-trees.bin
 /src/pages/dev-indoor-maps/guide.json
 !/src/components
 /src/components/*

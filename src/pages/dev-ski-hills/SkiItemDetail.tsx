@@ -12,13 +12,12 @@ import { reportDate, reportedState, runClosed, type RunReport } from './runRepor
 import {
   areaHectares,
   AREA_LABELS,
-  evenProfile,
+  itemProfile,
+  connections,
   hardestRating,
-  LIFT_COLOR,
   liftLabel,
   mostlyInside,
   pointAlong,
-  ratingColor,
   ratingLabel,
   ringHectares,
   rise,
@@ -87,9 +86,7 @@ export function SkiItemDetail({
   onRide?: () => void
 }) {
   const { resolvedTheme, forcedTheme } = useTheme()
-  const line =
-    item.type === 'run' ? (item.run.profile ?? item.run.parts[0].line) : item.type === 'lift' ? item.points : null
-  const profile = useMemo(() => (line ? evenProfile(line) : null), [line])
+  const profile = useMemo(() => itemProfile(item), [item])
 
   let stats: StatItem[]
   let rows: Array<{ label: string; value: ReactNode }> = []
@@ -115,13 +112,7 @@ export function SkiItemDetail({
       ...(run.groomed === false ? [{ label: 'Grooming', value: 'Not groomed' }] : []),
       ...(run.groomed ? [{ label: 'Grooming', value: 'Groomed' }] : []),
     ]
-    links = (
-      <Links
-        label="Lifts that reach it"
-        items={hill.lifts.filter((l) => l.runs.includes(run.id)).flatMap((l) => byId.get(l.id) ?? [])}
-        onSelect={onSelect}
-      />
-    )
+    links = <Links label="Lifts that reach it" items={connections(item, hill, byId)} onSelect={onSelect} />
   } else if (item.type === 'lift') {
     const { lift } = item
     stats = [
@@ -133,12 +124,7 @@ export function SkiItemDetail({
       { label: 'Elevation', value: heights(lift.bottomM, lift.topM) },
     ]
     links = (
-      <Links
-        label="Runs from the top"
-        items={lift.runs.flatMap((id) => byId.get(id) ?? [])}
-        report={report}
-        onSelect={onSelect}
-      />
+      <Links label="Runs from the top" items={connections(item, hill, byId)} report={report} onSelect={onSelect} />
     )
   } else {
     const { low, high } = extent(item.points)
@@ -166,16 +152,14 @@ export function SkiItemDetail({
   return (
     <div className="space-y-3">
       <StatGroup items={stats} variant="tiles" size="sm" columns={stats.length === 4 ? 4 : 2} aria-label="Figures" />
-      {profile && line && (
+      {profile && (
         <TrailProfile
           key={item.id}
           samples={profile.samples}
           distance={profile.distance}
           dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-          color={
-            item.type === 'lift' ? LIFT_COLOR : item.type === 'run' ? ratingColor(hardestRating(item.run)) : undefined
-          }
-          onScrub={async (reading) => onCursor(reading ? pointAlong(line, reading.fraction) : null)}
+          color={profile.color}
+          onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
         />
       )}
       <KeyValueRows rows={rows} />

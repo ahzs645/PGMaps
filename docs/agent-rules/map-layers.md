@@ -24,6 +24,7 @@
 - Regenerate the UNBC web exterior with [the pinned Revit reference](../indoor-maps.md#rebuild-the-main-campus-exterior) when the model, visitor, original fit or City outline changes. Keep the RVT outside the checkout and web root. Use the original visitor shell for matching corners. Drawing it directly covers Agora Courtyard and the lawn beside 08. Keep LiDAR out of the main building geometry. Survey infill distorted the 04–08 link and obscured rooms under the walk. Preserve the Revit slabs over stairwells. Keep the exposed surfaces in the terrain replacement range and the buried skirt outside it, or the DEM clips the curved treads.
 
 - Keep Field's ski trails and surroundings in one local GeoJSON source per hill. Changing the selection updates the highlight filter. Panning, zooming and searching must still work offline before downloading a ride. Check both hills with `scripts/map-loading/setups/field-ski.mjs`.
+- Field's ski relief and lettering can fail independently of the local trails. Toggle their visibility in place and never wait for tiles, fonts or a saved ride before showing the hill. A failed network request must leave the map and profiles usable.
 
 - Keep the BCTS schedule's point and polygon sources mounted across zoom changes. Use the same zoom boundary for the circles' `maxZoom` and the polygons' `minZoom`. Filter the map by block ID and apply the settled viewport to the results and charts. Check with `scripts/map-loading/setups/bcts-sales.mjs`.
 

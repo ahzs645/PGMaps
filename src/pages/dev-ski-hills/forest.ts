@@ -62,6 +62,31 @@ export function readForest(buffer: ArrayBuffer): Forest {
   return forest
 }
 
+export const TREE_FLOATS = 7
+const DRAWN_HEIGHT = 0.85
+
+/** One layout for the web vertex buffer and the native Metal buffer. With
+ * depth writes enabled Metal can draw in the file's density order. */
+export function fillTreeInstances(forest: Forest, instances: Float32Array, order?: Uint32Array) {
+  const count = order?.length ?? forest.count
+  for (let i = 0; i < count; i++) {
+    const tree = order?.[i] ?? i
+    const tall = forest.height[tree] * DRAWN_HEIGHT
+    instances.set(
+      [
+        forest.x[tree],
+        forest.y[tree],
+        forest.foot[tree],
+        tall,
+        Math.max(forest.crown[tree] * 2.5, tall * 0.5),
+        tree % 3,
+        tree / forest.count,
+      ],
+      i * TREE_FLOATS,
+    )
+  }
+}
+
 const BUCKETS = 4096
 
 /** The first `count` trees from the far side of the view to the near, so a nearer one is drawn over those behind it. */
@@ -86,7 +111,7 @@ export function farToNear({ x, y }: Pick<Forest, 'x' | 'y'>, count: number, bear
 }
 
 /** Square pixels of map to a tree, so a whole mountain's forest reads as trees and not as a dark sheet. */
-const ROOM_PER_TREE = 60
+export const ROOM_PER_TREE = 60
 
 /** The share of the trees to draw: all of them close up, fewer as the ground shrinks. */
 export function shareShown(forest: Pick<Forest, 'perSquareMetre'>, metresPerPixel: number, pitch: number): number {

@@ -40,6 +40,7 @@ import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { uphillView } from '@/lib/geo/terrainFraming'
 import { hillById, HILLS } from './dev-ski-hills/hills'
+import { fieldMapHost, postToField } from './dev-ski-hills/fieldMap'
 import { RideLoading } from './dev-ski-hills/RideLoading'
 import { RatingBadge } from './dev-ski-hills/RatingBadge'
 import {
@@ -76,7 +77,7 @@ import {
   type SkiLift,
   type SkiRun,
 } from './dev-ski-hills/skiHill'
-import { SKI_LAYER_ANCHOR, SKI_TREES_BELOW, SkiMapLayers, type DrawnRoute } from './dev-ski-hills/SkiMapLayers'
+import { SKI_LAYER_ANCHOR, SKI_TREES_BELOW, SkiMapLayers } from './dev-ski-hills/SkiMapLayers'
 import {
   AvalancheHillSummary,
   AvalancheRegionDetail,
@@ -285,7 +286,8 @@ function SkiHillMap({
   const show: Show = rideable && params.get('show') === 'ride' ? 'ride' : 'map'
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
-  const [planning, setPlanning] = useState(false)
+  const field = fieldMapHost(params)
+  const [planning, setPlanning] = useState(() => !!field && params.get('plan') === '1')
   // The personal library (docs/library-and-sharing.md): read once opened; what it shows stays on the map.
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryShown, setLibraryShown] = useState<readonly MapLibraryItem[] | null>(null)
@@ -369,6 +371,9 @@ function SkiHillMap({
   }, [])
   const selectedId = selected?.id ?? null
   useEffect(() => {
+    if (field) postToField(field, { type: 'ski-selection', hill: entry.id, item: selectedId ?? undefined })
+  }, [field, entry.id, selectedId])
+  useEffect(() => {
     if ((!selectedId && !forecastPick) || show === 'ride') return
     // Read on the way down, before an open menu or dialog has closed itself with the same key.
     const onKey = (event: KeyboardEvent) => {
@@ -401,16 +406,7 @@ function SkiHillMap({
   }
 
   const home = useMemo<FramingSubject>(() => ({ key: hill.id, points: hill.boundary, ...hillView(hill) }), [hill])
-  const { route, start, finish } = plan
-  const drawnRoute = useMemo<DrawnRoute | null>(() => {
-    if (!planning || !winter) return null
-    const end = (at: typeof start): [number, number] | null => {
-      if (!at) return null
-      const [lng, lat] = winter.placeOf(at.point)
-      return [lng, lat]
-    }
-    return { line: route?.geometry.map(winter.placeOf) ?? [], start: end(start), finish: end(finish) }
-  }, [planning, winter, route, start, finish])
+  const { route, drawnRoute } = plan
   const subject = useMemo<FramingSubject | null>(() => {
     if (!selected) {
       const line = drawnRoute?.line ?? []
@@ -480,6 +476,23 @@ function SkiHillMap({
   )
   const counts = (rating: Rating) => hill.runs.filter((run) => run.parts.some((part) => part.rating === rating)).length
 
+  const planner = rideable && (
+    <Suspense fallback={null}>
+      <RoutePlanner
+        hill={{ name, id: hill.id }}
+        winter={winter}
+        error={winterError}
+        onRetry={retryWinter}
+        plan={plan}
+        onSelect={select}
+        onCursor={setRouteCursor}
+        onRide={() => go('ride', true)}
+        onSaveToField={
+          field ? (route) => postToField(field, { type: 'ski-save-route', hill: entry.id, route }) : undefined
+        }
+      />
+    </Suspense>
+  )
   const sidebar = (
     <div className="relative h-full">
       {selected && !isMobile && (
@@ -528,6 +541,7 @@ function SkiHillMap({
         hideTitleOnMobile
         {...inertProps(!isMobile && (selected != null || forecastPick != null))}
       >
+        {field && planner}
         <SidebarSection>
           <div className="space-y-3">
             <StyledSelect
@@ -591,20 +605,7 @@ function SkiHillMap({
             )}
           </SidebarSection>
         )}
-        {rideable && (
-          <Suspense fallback={null}>
-            <RoutePlanner
-              hill={{ name, id: hill.id }}
-              winter={winter}
-              error={winterError}
-              onRetry={retryWinter}
-              plan={plan}
-              onSelect={select}
-              onCursor={setRouteCursor}
-              onRide={() => go('ride', true)}
-            />
-          </Suspense>
-        )}
+        {!field && planner}
         <SidebarSection
           title="Library"
           actions={
@@ -766,7 +767,7 @@ function SkiHillMap({
       sidebar={sidebar}
       desktopSidebarWidth={360}
       // Picking a point needs the map the sheet is over.
-      mobileSnapTo={plan.picking ? 'collapsed' : undefined}
+      mobileSnapTo={plan.picking ? 'collapsed' : field && planning && params.get('plan') === '1' ? 'half' : undefined}
       mobileSnapKey={plan.picking ?? undefined}
       mobilePeekTitle={name}
       mobilePeekSubtitle={`${hill.runs.length} runs, ${hill.lifts.length} lifts`}

@@ -11,19 +11,9 @@ import { webLibrary } from '@/lib/library/web/indexedDbBackend'
 import { cn } from '@/lib/utils'
 import { RatingBadge } from './RatingBadge'
 import { skiRouteItem } from './routeLibrary'
-import { routeToolsProfile, touringEstimate, type RouteEnd, type RoutePlan } from './routePlan'
+import { ENDS, PICKED, minutes, slopeText, routeToolsProfile, touringEstimate, type RoutePlan } from './routePlan'
 import { LIFT_COLOR, metres, RATINGS, rise, ROUTE_COLOR } from './skiHill'
 import type { WinterHill } from './winterHill'
-
-const ENDS: ReadonlyArray<{ id: RouteEnd; label: string }> = [
-  { id: 'start', label: 'Start' },
-  { id: 'finish', label: 'Finish' },
-]
-const PICKED = 'picked'
-const minutes = (seconds: number) =>
-  seconds < 90 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`
-
-const slopeText = (up: number) => (Math.abs(up) < 0.5 ? 'level' : `${rise(Math.abs(up))} ${up > 0 ? 'up' : 'down'}`)
 
 /** The way from one place on the hill to another by run and lift, and a ride along it. */
 export function RoutePlanner({
@@ -35,6 +25,7 @@ export function RoutePlanner({
   onSelect,
   onCursor,
   onRide,
+  onSaveToField,
 }: {
   /** The hill's name and id, for a route saved to the library. */
   hill: { name: string; id: string }
@@ -47,13 +38,14 @@ export function RoutePlanner({
   /** Share of the way along the route a finger is at in the profile. */
   onCursor: (share: number | null) => void
   onRide: () => void
+  onSaveToField?: (route: ReturnType<typeof skiRouteItem>) => void
 }) {
   const { route } = plan
   const profile = useMemo(() => (route ? routeToolsProfile(route.profile, route.lengthM) : null), [route])
   const touring = useMemo(() => (route ? touringEstimate(route.profile) : null), [route])
   // What saving said, for the route it was said of.
   const [saved, setSaved] = useState<{ route: typeof route; text: string } | null>(null)
-  const save = async () => {
+  const save = async (toField = false) => {
     if (!route || !winter) return
     try {
       const item = skiRouteItem({
@@ -64,6 +56,7 @@ export function RoutePlanner({
         line: route.geometry.map(winter.placeOf),
         colour: ROUTE_COLOR,
       })
+      if (toField && onSaveToField) return onSaveToField(item)
       const [result] = await webLibrary().save([item], { dedupe: true })
       setSaved({ route, text: result.existing ? 'Already in your library.' : 'Saved to your library.' })
     } catch (error) {
@@ -232,16 +225,22 @@ export function RoutePlanner({
                   )
                 })}
               </ol>
-              <div className="flex gap-2">
-                <Button size="sm" className="flex-1" onClick={onRide}>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="flex-auto" onClick={onRide}>
                   <Snowflake className="size-4" aria-hidden="true" />
                   Ride this route
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => void save()}>
+                <Button size="sm" variant="outline" className="grow" onClick={() => void save()}>
                   <BookmarkPlus className="size-4" aria-hidden="true" />
-                  Save to library
+                  {onSaveToField ? 'Save to map library' : 'Save to library'}
                 </Button>
               </div>
+              {onSaveToField && (
+                <Button size="sm" variant="outline" className="w-full" onClick={() => void save(true)}>
+                  <BookmarkPlus className="size-4" aria-hidden="true" />
+                  Save to Field library
+                </Button>
+              )}
               {saved?.route === route && (
                 <p role="status" className="text-xs text-muted-foreground">
                   {saved.text}

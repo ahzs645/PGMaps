@@ -3,11 +3,16 @@ import type * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
+import { routeFeatures, type DrawnRoute } from './routePlan'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { BADGE_PATHS, NO_GO } from './RatingBadge'
 import { WINTER } from './winterStyle'
 import {
   AREA_COLORS,
+  AREA_OPACITY,
+  LABEL_ZOOM,
+  NUMBER_ZOOM,
+  SLOW_OPACITY,
   areaFeatures,
   BOUNDARY_COLOR,
   boundaryFeature,
@@ -54,16 +59,11 @@ export const SKI_FEATURE_LAYERS: readonly string[] = [...HIT_LAYERS, 'ski-bounda
  * far side from tiles a level or two coarser, and a layer's own `minzoom` would leave the labels
  * out of those.
  */
-const LABEL_ZOOM = 12.7
 const LABEL_TILES = 11
-/** Runs and lifts without a name of their own show their number from this zoom. */
-const NUMBER_ZOOM = 15
 /** How near a line a press has to be: a fingertip, or a mouse. */
 const TOUCH_REACH = 18
 const MOUSE_REACH = 8
 const IMAGE_RATIO = 3
-const AREA_OPACITY = 0.2
-const SLOW_OPACITY = 0.7
 /** Dark enough to read on the areas' own fill. */
 const AREA_NAME_COLOR = '#4b3596'
 
@@ -685,32 +685,6 @@ function endFeatures(item: SkiItem | null): GeoJSON.FeatureCollection {
     geometry: { type: 'Point', coordinates: [point[0], point[1]] },
   })
   return { type: 'FeatureCollection', features: [end(line[0]), end(line[line.length - 1])] }
-}
-
-/** A planned way over the hill, and its ends whether or not a way joins them. */
-export interface DrawnRoute {
-  line: readonly GroundPoint[]
-  start: readonly [number, number] | null
-  finish: readonly [number, number] | null
-}
-
-function routeFeatures(route: DrawnRoute | null): [GeoJSON.GeoJSON, GeoJSON.GeoJSON] {
-  if (!route) return [NOTHING, NOTHING]
-  const end = (at: readonly [number, number] | null, label: string, color: string): GeoJSON.Feature[] =>
-    at ? [{ type: 'Feature', properties: { label, color }, geometry: { type: 'Point', coordinates: [...at] } }] : []
-  return [
-    route.line.length > 1
-      ? {
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'LineString', coordinates: route.line.map(([lng, lat]) => [lng, lat]) },
-        }
-      : NOTHING,
-    {
-      type: 'FeatureCollection',
-      features: [...end(route.finish, 'F', '#be123c'), ...end(route.start, 'S', '#15803d')],
-    },
-  ]
 }
 
 export function SkiMapLayers({

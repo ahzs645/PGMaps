@@ -621,7 +621,11 @@ export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: Reac
         }
         setShowSearch(!showSearch)
       }}
-      search={showSearch ? { value: mapSearch, hasText: !!query, prompt: 'Find a map', onChange: setQuery } : undefined}
+      search={
+        browser && showSearch
+          ? { value: mapSearch, hasText: !!query, prompt: 'Find a map', onChange: setQuery }
+          : undefined
+      }
       menu={{
         label: 'Map options',
         items: [

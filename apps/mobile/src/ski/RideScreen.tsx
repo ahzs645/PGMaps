@@ -9,10 +9,10 @@ import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { useLiveAction } from '../components/useLiveAction'
 import { useTheme } from '../components/theme'
-import { readRideFile } from './storage'
+import type { RideFiles, RideSource } from './storage'
 import { HillCredits } from './HillCredits'
-import type { SkiId } from './catalogue'
 import SkiRide from './SkiRide'
+import type { PlannedRide } from './loadRide'
 import type { FieldCommand, RideControlState, RideHandle, SendCommand, ThumbPhase } from './rideControls'
 
 // Changes to charge and boost should only redraw the controls, never send props back to the game.
@@ -24,14 +24,15 @@ const dom = {
   contentInsetAdjustmentBehavior: 'never' as const,
   unstable_useExpoModulesBridge: false,
 }
-type Props = { id: SkiId; run: string | null; close(): void }
+type Props = { files: RideFiles; plan?: PlannedRide; run: string | null; source: RideSource; close(): void }
 
 export function RideScreen(props: Props) {
   const [options, showOptions] = useState(false)
+  const [attempt, retry] = useState(0)
   return (
     <Modal
       visible
-      presentationStyle="fullScreen"
+      presentationStyle="overFullScreen"
       supportedOrientations={['portrait', 'landscape']}
       statusBarTranslucent
       navigationBarTranslucent
@@ -39,19 +40,29 @@ export function RideScreen(props: Props) {
     >
       {/* The map below a full-screen modal can keep its old insets when the phone rotates. */}
       <SafeAreaProvider>
-        <RideSurface {...props} options={options} showOptions={showOptions} />
+        <RideSurface
+          key={attempt}
+          {...props}
+          source={attempt ? 'online' : props.source}
+          retry={() => retry(attempt + 1)}
+          options={options}
+          showOptions={showOptions}
+        />
       </SafeAreaProvider>
     </Modal>
   )
 }
 
 function RideSurface({
-  id,
+  files,
   run,
+  plan,
+  source,
+  retry,
   close,
   options,
   showOptions,
-}: Props & { options: boolean; showOptions(value: boolean): void }) {
+}: Props & { retry(): void; options: boolean; showOptions(value: boolean): void }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const game = useRef<RideHandle>(null)
@@ -61,7 +72,14 @@ function RideSurface({
   const [active, setActive] = useState(AppState.currentState === 'active')
   const [paused, pause] = useState(false)
   const playing = active && !paused && !options
-  const read = useLiveAction((name: string) => readRideFile(id, name))
+  const transfer = useRef<AbortController | null>(null)
+  const [loaded, setLoaded] = useState(0)
+  const read = useLiveAction(async (name: string) => {
+    const controller = (transfer.current ??= new AbortController())
+    const bytes = await files.read(name, source, controller.signal)
+    if (source === 'online') setLoaded((count) => count + 1)
+    return bytes
+  })
   const controls = useLiveAction(async (next: RideControlState) => setState(next))
   const report = useLiveAction(async (status: 'close' | 'ready' | 'failed', message?: string) => {
     if (status === 'close') close()
@@ -78,12 +96,14 @@ function RideSurface({
   }, [])
   useEffect(() => {
     if (ready || error) return
-    const timer = setTimeout(
-      () => setError('The simulator took too long to start. Return to the map and try again.'),
-      60000,
-    )
-    return () => clearTimeout(timer)
+    const timer = setTimeout(() => setError('The simulator took too long to start.'), 90000)
+    return () => {
+      clearTimeout(timer)
+      transfer.current?.abort()
+    }
   }, [ready, error])
+  const { id } = files.pack
+  const fileCount = files.pack.files.length
   return (
     <>
       {/* iOS captures the previous status bar as the modal opens. Hide it once play starts. */}
@@ -95,6 +115,7 @@ function RideSurface({
               ref={game}
               id={id}
               run={run}
+              plan={plan}
               nativeThumbs={nativeThumbs}
               insets={insets}
               active={playing}
@@ -157,7 +178,22 @@ function RideSurface({
         {!ready || error ? (
           <View style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: theme.tableSurface }]}>
             {!error && <ActivityIndicator color={theme.tint} />}
-            <Text style={{ color: theme.label, textAlign: 'center' }}>{error || 'Preparing the ride…'}</Text>
+            <Text style={{ color: theme.label, textAlign: 'center' }}>
+              {error ||
+                (source === 'online' && loaded < fileCount
+                  ? `Loading hill online… ${loaded} of ${fileCount}`
+                  : 'Preparing the ride…')}
+            </Text>
+            {!!error && (
+              <>
+                <Text style={{ color: theme.secondaryLabel, textAlign: 'center' }}>
+                  {source === 'online'
+                    ? 'Check your connection and try again. The trail map still works offline.'
+                    : 'Try loading this hill online.'}
+                </Text>
+                <ActionButton symbol="retry" label={source === 'online' ? 'Try again' : 'Try online'} onPress={retry} />
+              </>
+            )}
             <ActionButton symbol="pack" label="Back to trail map" onPress={close} />
           </View>
         ) : null}

@@ -31,6 +31,8 @@ const config = getDefaultConfig(projectRoot)
 const indoor = fromRepo('src/pages/dev-indoor-maps')
 const directory = path.join(projectRoot, '.expo/indoor')
 fs.mkdirSync(directory, { recursive: true })
+const skiAssets = require('./plugins/skiAssets')(directory)
+config.resolver.assetExts.push('ski', 'pmtiles')
 const raw = new Map()
 for (const name of [
   'unbc-187676.geojson',
@@ -73,6 +75,7 @@ config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')]
 
 const defaultResolve = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'pgmaps-ski-assets') return { type: 'sourceFile', filePath: skiAssets }
   const resolve = defaultResolve ?? context.resolveRequest
   if (moduleName.endsWith('?raw') || moduleName.endsWith('?inline')) {
     const request = moduleName.startsWith('@/')

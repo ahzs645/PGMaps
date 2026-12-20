@@ -73,7 +73,7 @@ function unavailable(id: LiveEngineId, url: string | null, device: EngineDevice,
   if (!url) return `${label} is not set up on this site.`
   if (needsWebGpu && !device.webGpu) return `${label} needs WebGPU, which this browser does not offer.`
   if (desktopOnly && device.coarsePointer && !chosen)
-    return `${label} needs a desktop graphics card; it is not tried on a phone or tablet.`
+    return `Automatic skips ${label} on a phone or tablet. You can select it manually to try it here.`
   return null
 }
 
@@ -126,5 +126,9 @@ export function silentReason(label: string, waitedMs: number): string {
 /** Why an engine that failed is not used, from its own message. */
 export function failedReason(label: string, message: string | null | undefined): string {
   const said = (message ?? '').trim().replace(/\.$/, '')
+  // Some WebViews expose WebGPU but cannot supply an adapter. The graphics
+  // library's list of backends for other operating systems is not actionable.
+  if (/no suitable graphics adapter found|webgpu found no adapters/i.test(said))
+    return `${label} couldn’t find a compatible graphics adapter on this device.`
   return said ? `${label} stopped: ${said}.` : `${label} stopped.`
 }

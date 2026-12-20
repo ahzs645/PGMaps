@@ -199,10 +199,12 @@ apps/mobile/
   test/                      Vitest, in Node
 ```
 
-Versions include Expo SDK 58 (`expo` 58.1.3, React Native 0.88.2, React 19.3.0).
+Versions include Expo SDK 58 (`expo` 58.1.4, React Native 0.88.2, React 19.3.0).
 SDK 58 runs on the New Architecture only, so
-there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 (MapLibre Native iOS
-6.31.0, Android 13.6.1), which needs a development build, not Expo Go. Expo's own modules do the
+there is no switch for it. The map is `@maplibre/maplibre-react-native` 11.5.2 with
+[the pinned terrain SDK](../../docs/ski-hills.md#native-map-and-planner) on iOS
+(standard fallback 6.31.0) and Android 13.6.1. It needs a development build.
+Expo's own modules do the
 rest: `expo-location`, `expo-document-picker`, `expo-file-system`, `expo-sharing`,
 `expo-image-picker`, `expo-crypto` (observation ids), `expo-dev-client`, and `expo-updates` with
 `expo-constants` for over-the-air updates and the version the About section shows; the look is
@@ -578,21 +580,31 @@ legend to return to the default. The map shows individual points while a point c
 
 Open **Maps → Ski Hills** or search for **Hart** or **Revelstoke**. Tap the hill name
 to switch hills. To start Field on that hill, long-press the current map in **Maps**
-and choose **Make default**. Both trail maps come with the app. Tap a run or lift
-for details, or open **Trails** to find one by name or difficulty. Check signs at
-the hill for current closures.
+and choose **Make default**. Both trail maps come with the app. Tap a run or lift,
+or open **Trails** to find one by name or difficulty. Tap the selection at the
+bottom to see the elevation profile and connecting runs or lifts. Drag along the
+profile to find that spot on the map. Check signs at the hill for current closures.
 
-Before leaving coverage, tap the hill name and choose **Download map and ride**.
-Hart Ski Hill takes about 1.0 MB and Revelstoke Mountain Resort about 6.8 MB.
-The first **Download & ride** also saves the whole hill. You can cancel a download
-and retry it later. Wait for **Map and ride offline** before disconnecting.
+Tap **Free ride** or select a run and tap **Ride this run**. Both hills include
+the simulator data, terrain and trees. No separate download is needed. If you
+previously downloaded a hill, tap its name and choose **Remove old download**
+to recover that space. This keeps the built-in ride.
 
-Reopen a hill from **Saved → Downloads**. Select a run and tap **Ride this run**
-or show the whole hill and choose **Free ride**. The map button in the simulator
-returns to your trail map. Tap the hill name and choose **Remove downloaded ride**
-to free space. The trail map stays available.
+Open **… → Plan a route**. Choose the start and finish from the lists or pick
+points on the map. Swap them to plan the return journey. The route, directions,
+profile and ride work with the included data. **Save to Field** asks before
+adding the route to your personal library.
 
-On the trail map, **…** below the recenter button opens the hill's map credits.
+On iOS the hill opens in native 3D with standing trees. Drag with two fingers
+to tilt it, rotate to look around, and tap **2D map** to flatten it.
+**3D map** raises the terrain again. If native 3D is unavailable, the trails
+stay usable in 2D. Tap **3D online** (**3D** on smaller screens) to open
+the online map inside Field. Use **… → Full online map** for contours, slope
+filters and avalanche forecasts. **Ride with advanced settings** opens the online
+game. Those two tools, satellite imagery and the font for map labels need a
+connection. Zoom in for names. Switches for imagery, shading and names are in
+**…**. Check current conditions at the hill before setting out.
+
 During a ride, the four buttons across the top pause or resume, return to the
 start, open the trail map and show **Ride options**. Tap **…** to turn off
 **Wind sound** while keeping the snow and landings, or turn off **Sound** to
@@ -608,7 +620,7 @@ shared map buttons across the top and the game's own thumb controls.
 
 Test cold launches offline with an installed release build. A development client
 still needs Metro for its JavaScript. The game and stylesheet ship with the app,
-and the phone downloads only the hill files listed in `src/ski/packages.json`.
+and the simulator loads only the hill files listed in `src/ski/packages.json`.
 After publishing new hill data, run `node apps/mobile/scripts/ski-packages.mjs`
 from the repository root. See [the ski guide](../../docs/ski-hills.md#ski-hills-in-pgmaps-field)
 for the offline export test.

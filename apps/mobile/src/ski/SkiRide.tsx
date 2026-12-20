@@ -7,7 +7,7 @@ import { RideView } from '@hart-ski-hill/ride'
 import { rideConditions } from '@/pages/dev-ski-hills/engineRide'
 import { RIDE_DEFAULT_CONDITIONS } from '@/pages/dev-ski-hills/rideEngines'
 import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
-import { loadRide } from './loadRide'
+import { loadRide, type PlannedRide } from './loadRide'
 import type { SkiId } from './catalogue'
 import { dispatchControl, type RideControlState, type RideHandle } from './rideControls'
 
@@ -15,6 +15,7 @@ type Props = {
   ref?: Ref<RideHandle>
   id: SkiId
   run: string | null
+  plan?: PlannedRide
   nativeThumbs: boolean
   insets: EdgeInsets
   controls(state: RideControlState): Promise<void>
@@ -51,7 +52,7 @@ export default function SkiRide(props: Props) {
     const send = (status: 'ready' | 'close' | 'failed', message?: string) => {
       if (!stop.signal.aborted) void latest.current.report(status, message)
     }
-    void loadRide(id, run, (name) => latest.current.read(name), stop.signal)
+    void loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
       .then(({ hill, start }) => {
         if (stop.signal.aborted) return
         const { lon, lat } = hill.meta.center
@@ -72,7 +73,9 @@ export default function SkiRide(props: Props) {
         rider.current = view
         view.start(start)
         view.setActive(latest.current.active)
-        send('ready')
+        // setActive schedules the first draw. Keep the native loading view until
+        // WebKit has had a chance to present it, including the first shader compile.
+        requestAnimationFrame(() => requestAnimationFrame(() => send('ready')))
       })
       .catch((error: unknown) =>
         send('failed', error instanceof Error ? error.message : 'Could not start the simulator.'),
