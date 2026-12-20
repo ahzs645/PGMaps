@@ -272,7 +272,7 @@ export function prepareAtlas(snapshot: AtlasData) {
   return { ...snapshot, tracts, findTract, project, locationText, startPoint, makeScene, defaults, selection: defaults }
 }
 export type Tract = AtlasModel['tracts'][number]
-export type Scene = ReturnType<AtlasModel['makeScene']>
+export type Scene = ReturnType<AtlasModel['makeScene']> & { light?: boolean }
 export function fills(scene: Scene, index: number) {
   const m = scene.metrics[index],
     groups = new Map<number, string>()

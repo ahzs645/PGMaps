@@ -53,7 +53,7 @@ export const LIDAR_TOOLS: LidarTool[] = [
   },
   {
     id: 'forsite',
-    title: 'Forsite examples',
+    title: 'Forest inventory',
     description: 'Explore the LiDAR workshop with live BC examples and the full slide index.',
     outputs: 'Tree search · inventory · terrain · planning',
     modes: [],

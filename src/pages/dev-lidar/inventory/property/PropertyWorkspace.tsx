@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from 'react'
 import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Save, Undo2, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import { MapKey, LegendPlacementField, type LegendPlacement } from '@/components/ui/map-key'
 import { calculator } from './biomass'
 import { Atom } from 'effect/reactivity'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ import { drawnPolygon } from '../geometry'
 import { frame, projected, examples, exampleShape, area, type Shape, type XY } from './grid'
 import { defaults, type Inventory } from './inventory'
 import type { Source } from './sources'
-import { PropertyMap, Legend } from './PropertyMap'
+import { PropertyMap, propertyLegend } from './PropertyMap'
 import { panels, themes } from './themes'
 import { terrain, pixel, profile, watershed } from './terrain'
 import { ReviewPanel } from './ReviewPanel'
@@ -131,6 +132,7 @@ export default function PropertyWorkspace({
     [width, setWidth] = useState(trial?.width ?? 6),
     [outlet, setOutlet] = useState(-1)
   const [previousTest, setPreviousTest] = useState(testing)
+  const [legendPlacement, setLegendPlacement] = useState<LegendPlacement>('map')
   const [smallerPaths, setSmallerPaths] = useState(false)
   if (previousTest !== testing) {
     setPreviousTest(testing)
@@ -228,6 +230,7 @@ export default function PropertyWorkspace({
     content: file,
   })
   const maps = group === 'single' ? [mode] : panels[group].maps
+  const legends = maps.filter((k) => themes[k].legend.length > 0)
   const reviewing = maps.some((k) => themes[k].review)
   const candidate = data?.review[method]?.find((p) => p.key === selected)
   const detailId = candidate?.cell ?? selected
@@ -255,6 +258,7 @@ export default function PropertyWorkspace({
   )
   const dryMap = group === 'single' && ['dotMass', 'hybridMass', 'massOverlay', 'biomass'].includes(mode)
   const flow = data && t && maps.includes('flow')
+  const peakFlow = useMemo(() => (flow ? t.flow.reduce((max, area) => Math.max(max, area), 0) : 0), [flow, t])
   const result = useMemo(() => {
     if (!lesson || !data || custom) return
     if (lesson.id === 'profile' && route && path.length)
@@ -361,9 +365,6 @@ export default function PropertyWorkspace({
                     />
                   )}
                   {stockMap && <StockReadout data={data} id={detailId} clear={() => pick('')} />}
-                  <HybridGuide
-                    cell={data.cells.find((c) => c.id === detailId || c.trees.some((t) => t.key === selected))}
-                  />
                   <SelectField label="Comparison" value={group} onChange={(e) => setGroup(e.target.value)}>
                     {Object.entries(panels)
                       .filter(([, p]) =>
@@ -395,15 +396,16 @@ export default function PropertyWorkspace({
                       Hybrid cells include estimated live stems over 10 m. Compare the totals separately.
                     </p>
                   )}
-                  {maps.map(
-                    (k) =>
-                      themes[k].legend.length > 0 && (
-                        <div key={k}>
-                          {maps.length > 1 && <p className="text-xs font-medium">{themes[k].title}</p>}
-                          <Legend mode={k} smallerPaths={smallerPaths} />
-                        </div>
-                      ),
+                  {legends.length > 0 && group !== 'exploded' && (
+                    <LegendPlacementField value={legendPlacement} onChange={setLegendPlacement} />
                   )}
+                  {(legendPlacement === 'sidebar' || (group === 'exploded' && legendPlacement !== 'hidden')) &&
+                    legends.map((k) => (
+                      <div key={k} className="space-y-1.5">
+                        <p className="text-xs font-medium">{themes[k].title}</p>
+                        <MapKey legend={propertyLegend(k, smallerPaths)} />
+                      </div>
+                    ))}
                   {maps.some((k) => themes[k].cell) && (
                     <CheckboxField
                       label="Cyan proposed stand boundaries"
@@ -424,9 +426,11 @@ export default function PropertyWorkspace({
                   </p>
                   {flow && (
                     <p className="text-xs">
-                      Click an outlet to trace uphill.{' '}
-                      {outlet >= 0 && fmt(t.flow[outlet], 0) + ' m² in the input window.'} D8 stops at pits and raster
-                      edges.
+                      The largest contributing area in this grid is {fmt(peakFlow, 0)} m².{' '}
+                      {outlet >= 0
+                        ? fmt(t.flow[outlet], 0) + ' m² drains to this outlet.'
+                        : 'Click an outlet to trace uphill.'}{' '}
+                      D8 stops at pits and raster edges.
                     </p>
                   )}
                   {data.s.estimated && (
@@ -653,6 +657,9 @@ export default function PropertyWorkspace({
               ))}
             </div>
           </SidebarSection>
+          {data && (
+            <HybridGuide cell={data.cells.find((c) => c.id === detailId || c.trees.some((t) => t.key === selected))} />
+          )}
         </>
       }
     >
@@ -693,7 +700,7 @@ export default function PropertyWorkspace({
                   },
                   !lesson && {
                     id: 'examples',
-                    label: 'Forsite examples',
+                    label: 'Forest inventory',
                     icon: Layers,
                     variant: 'ghost',
                     menuOrder: 3,
@@ -754,7 +761,7 @@ export default function PropertyWorkspace({
           }
         />
         <PropertyMap
-          key={fit + '-' + (data ? group : 'single') + '-' + String(tilt)}
+          key={data ? group : 'single'}
           {...{
             basemap,
             data,
@@ -775,6 +782,7 @@ export default function PropertyWorkspace({
             setSmallerPaths,
             locator,
           }}
+          onMapLegends={legendPlacement === 'map'}
           terrain={t}
           openSurface={(key) => {
             setMode(key)

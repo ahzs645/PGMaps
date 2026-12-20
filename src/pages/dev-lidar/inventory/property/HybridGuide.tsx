@@ -6,9 +6,11 @@ export function HybridGuide({ cell }: { cell?: Cell }) {
   const [params] = useSearchParams()
   const estimate = cell?.summary?.values.stems
   return (
-    <details open={params.get('guide') === 'hybrid' || undefined} className="rounded-md border bg-background p-3">
-      <summary className="cursor-pointer font-medium">How the hybrid inventory works</summary>
-      <div className="mt-3 max-w-prose space-y-3 leading-relaxed">
+    <details open={params.get('guide') === 'hybrid' || undefined} className="border-t px-3 py-2 text-xs">
+      <summary className="cursor-pointer py-1.5 text-muted-foreground hover:text-foreground">
+        How the hybrid inventory works
+      </summary>
+      <div className="mt-2 max-w-prose space-y-3 pb-2 leading-relaxed">
         <p>
           A tall crown can hide several smaller trees. One broad crown can also have several peaks. Counting dots alone
           can miss stems or count branches twice.

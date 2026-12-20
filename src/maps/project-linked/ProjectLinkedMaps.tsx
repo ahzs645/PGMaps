@@ -23,6 +23,10 @@ import {
 import { DatasetDialog } from './DatasetDialog'
 import { LinkedGrid, type GridHandle } from './LinkedGrid'
 import { createAreaCursor } from './linkedAreas'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { MapKey, LegendPlacementField, type LegendPlacement } from '@/components/ui/map-key'
+import { legendProps } from '../../../standalone/atlas/src/drawing'
+import { lightAtlas } from './atlasTheme'
 
 type ProjectInfo = Pick<ProjectPackage, 'title' | 'region' | 'links'> & { backLabel?: string }
 type Props = { config: ProjectLinkedMapsWorkspaceDef; project: ProjectInfo; onBack: () => void }
@@ -87,7 +91,7 @@ function AreaReadout({
 }
 
 export function LinkedMaps({
-  model,
+  model: source,
   project,
   onBack,
 }: {
@@ -95,6 +99,9 @@ export function LinkedMaps({
   project: ProjectInfo
   onBack: () => void
 }) {
+  const { resolvedTheme } = useTheme()
+  const model = useMemo(() => (resolvedTheme === 'light' ? lightAtlas(source) : source), [resolvedTheme, source])
+  const [placement, setPlacement] = useState<LegendPlacement>('map')
   const [params, setParams] = useSearchParams()
   const query = params.get('datasets')
   const selected = useMemo(() => {
@@ -181,27 +188,36 @@ export function LinkedMaps({
           <SlidersHorizontal />
           Edit datasets ({selected.length} of {model.metrics.length})
         </Button>
+        <div className="mt-3">
+          <LegendPlacementField value={placement} onChange={setPlacement} />
+        </div>
       </SidebarSection>
       <SidebarSection title={location} icon={Crosshair} subtitle="Choose a measure to expand its map.">
         <div className="space-y-0.5">
           {selected.map((index) => {
             const m = model.metrics[index]
             return (
-              <Button
-                key={m.id}
-                size="field"
-                variant="ghost"
-                title={m.detail}
-                aria-label={'Focus ' + m.title}
-                className="w-full justify-start gap-2 px-1.5 text-left"
-                onClick={() => grid.current?.focus(index)}
-              >
-                <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: m.ramp[15] }} />
-                <span className="min-w-0 flex-1 truncate">{m.title}</span>
-                <span className="font-semibold tabular-nums">
-                  <AreaReadout model={model} cursor={cursor} index={index} />
-                </span>
-              </Button>
+              <div key={m.id}>
+                <Button
+                  size="field"
+                  variant="ghost"
+                  title={m.detail}
+                  aria-label={'Focus ' + m.title}
+                  className="w-full justify-start gap-2 px-1.5 text-left"
+                  onClick={() => grid.current?.focus(index)}
+                >
+                  <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: m.ramp[15] }} />
+                  <span className="min-w-0 flex-1 truncate">{m.title}</span>
+                  <span className="font-semibold tabular-nums">
+                    <AreaReadout model={model} cursor={cursor} index={index} />
+                  </span>
+                </Button>
+                {placement === 'sidebar' && (
+                  <div className="px-1.5 pb-2">
+                    <MapKey legend={{ title: m.title, items: [], scale: legendProps(m, false, false) }} />
+                  </div>
+                )}
+              </div>
             )
           })}
         </div>
@@ -238,6 +254,7 @@ export function LinkedMaps({
         <div className="flex h-full min-h-0 flex-col bg-background pb-[calc(68px+env(safe-area-inset-bottom))] pt-[var(--pgmaps-toolbar-top)] md:py-0">
           <LinkedGrid
             ref={grid}
+            showLegends={placement === 'map'}
             model={model}
             selected={selected}
             choose={choose}

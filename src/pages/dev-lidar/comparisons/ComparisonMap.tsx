@@ -17,6 +17,17 @@ export interface ComparisonCamera {
   zoom: number
   bearing: number
   pitch: number
+  automatic?: boolean
+}
+// Flat bounds don't account for the perspective magnification at the near
+// edge. Leave enough room to keep that edge in view as the camera tilts.
+function paneFrame(m: maplibregl.Map, bounds: NonNullable<Props['bounds']>, pitch: number, maxZoom = 19) {
+  const { clientWidth, clientHeight } = m.getContainer()
+  const padding = Math.min(20, Math.min(clientWidth, clientHeight) * 0.1)
+  const frame = m.cameraForBounds(bounds, { padding, maxZoom, bearing: 0 })
+  if (!frame || frame.zoom == null) return { pitch }
+  const nearEdge = Math.sin((pitch * Math.PI) / 180) * Math.tan((m.getVerticalFieldOfView() * Math.PI) / 360)
+  return { ...frame, pitch, zoom: frame.zoom - Math.log2(1 + nearEdge) }
 }
 export const createComparisonLink = () => createCameraLink<ComparisonCamera>()
 function cameraAt(m: maplibregl.Map, centre: [number, number]): ComparisonCamera {
@@ -252,23 +263,25 @@ export function ComparisonMap(props: Props) {
     }
   }, [ready, styleRevision, props.image])
   const { bounds, view, pane } = props
+  const fitView = pane ? undefined : view
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
     const { centre, zoom } = latest.current
     const fit = () => {
+      const pitch = latest.current.view === '3d' ? 50 : 0
       applying.current = true
       try {
-        if (bounds) {
-          const { clientWidth, clientHeight } = m.getContainer()
+        if (bounds && pane) m.jumpTo(paneFrame(m, bounds, pitch, zoom))
+        else if (bounds) {
           m.fitBounds(bounds, {
-            padding: pane ? Math.min(20, Math.min(clientWidth, clientHeight) * 0.1) : 20,
+            padding: 20,
             maxZoom: zoom ?? 19,
-            pitch: view === '3d' ? 50 : 0,
+            pitch,
             bearing: 0,
             duration: 0,
           })
-        } else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch: view === '3d' ? 50 : 0, bearing: 0 })
+        } else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch, bearing: 0 })
       } finally {
         applying.current = false
       }
@@ -286,14 +299,14 @@ export function ComparisonMap(props: Props) {
       m.off('resize', resize)
     }
     // focusKey deliberately owns re-fitting; model/point styling updates retain the user's camera.
-  }, [ready, props.focusKey, view, bounds, pane])
+  }, [ready, props.focusKey, fitView, bounds, pane])
   const { centre, camera, liveCamera } = props
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
     const apply = (c: ComparisonCamera) => {
       if (sameCamera(cameraAt(m, centre), c)) return
-      autoFrame.current = null
+      autoFrame.current = c.automatic ? c : null
       applying.current = true
       try {
         m.jumpTo({ center: [centre[0] + c.dx, centre[1] + c.dy], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch })
@@ -303,29 +316,44 @@ export function ComparisonMap(props: Props) {
     }
     if (!liveCamera) {
       if (camera) apply(camera)
-      return
+      if (!pane) return
     }
-    const peer = liveCamera.connect(apply)
-    const move = () => {
+    const peer = liveCamera?.connect(apply)
+    const move = (event: maplibregl.MapLibreEvent) => {
       // MapLibre emits move before resize. Don't overwrite a sibling's new
       // automatic fit with this pane's previous one during layout changes.
       if (!fitted.current || applying.current) return
       const current = cameraAt(m, centre)
       if (sameCamera(autoFrame.current, current)) return
-      autoFrame.current = null
-      peer.move(current)
+      current.automatic = 'autoFit' in event && event.autoFit === true
+      autoFrame.current = current.automatic ? current : null
+      peer?.move(current)
     }
     m.on('move', move)
     return () => {
       m.off('move', move)
-      peer.disconnect()
+      peer?.disconnect()
     }
-  }, [ready, camera, centre, liveCamera])
+  }, [ready, camera, centre, liveCamera, pane])
+  // Only the driving pane animates. The link mirrors each intermediate camera
+  // immediately, so peers never interrupt one another with competing eases.
+  const previousView = useRef(view)
+  useEffect(() => {
+    const changed = previousView.current !== view
+    previousView.current = view
+    const m = map.current
+    if (!changed || !pane || !ready || !m || (pane === 'secondary' && liveCamera)) return
+    const pitch = view === '3d' ? 50 : 0
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650
+    if (bounds && sameCamera(autoFrame.current, cameraAt(m, centre))) {
+      m.easeTo({ ...paneFrame(m, bounds, pitch, latest.current.zoom), duration }, { autoFit: true })
+    } else m.easeTo({ pitch, duration })
+  }, [ready, pane, view, centre, bounds, liveCamera])
   return (
     <div
       className={
         props.pane
-          ? 'relative h-full min-h-0 w-full [--map-mobile-toolbar-height:0px] [--map-mobile-sheet-visible-height:0px] [--map-safe-bottom-offset:0px] [&:has(.maplibregl-compact-show)_[data-pane-scale]]:invisible [&:has(.maplibregl-compact-show)_.pgmaps-map-status-ctrl]:invisible'
+          ? 'relative h-full min-h-0 w-full [--map-mobile-toolbar-height:0px] [--map-mobile-sheet-visible-height:0px] [--map-safe-bottom-offset:0px] [&:has(.maplibregl-compact-show)_[data-pane-scale]]:invisible [&:has(.maplibregl-compact-show)_[data-map-legend-panel]]:invisible [&:has(.maplibregl-compact-show)_.pgmaps-map-status-ctrl]:invisible'
           : 'relative h-full min-h-0 w-full'
       }
     >

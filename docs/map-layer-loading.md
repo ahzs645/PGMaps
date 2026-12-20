@@ -208,6 +208,15 @@ The mid-drag screenshots show the same tributaries and colours over the original
 
 ### Local LiDAR inventory
 
+For tilt use the four-panel Omineca URL and map selector below. Replace the setup with `--setup scripts/map-loading/setups/inventory-tilt.mjs`, omit the zoom override and use `--journey none` to run the tilt action alone. The setup checks that all four canvases survive. The layer check isolates the D8 relief, so inspect the blue vector paths separately in the ordinary view.
+
+| Tilt | Map canvases replaced | D8 relief | CARTO styles / tiles | Esri tiles | Inventory inputs |
+| --- | --- | --- | --- | --- | --- |
+| Before, browser recording | 4 | Absent in eight successive screenshots | 4 / 32 | 6 | 0 |
+| Linked camera, Chromium software renderer at 1400 × 900 | 0 | Present in all four sampled frames | 0 / 0 | 10 | 0 |
+
+The original local replay also failed the canvas identity check, which invalidates its render listener. The recording and the replay used different renderers, viewports and cache states. The counts establish continuity in the replay. They cannot predict frame rate or bandwidth on a device. Widening the view while tilting can still request tiles for newly visible ground.
+
 For the drainage contrast check use the Omineca setup below at `--width 1100 --height 780 --zoom 19 --journey zoom-in,zoom-out,drag`. The terrain image was present in 205/205 frames before the change and 190/190 after it. Neither run requested another input or basemap tile during these phases. The image now carries relief and the selected basin. A separate vector layer follows the existing D8 links so their strokes survive downsampling.
 
 Check the strokes and isolated low points separately. Replace `--layer comparison-image --zoom 19` with `--layer-prefix line-layer- --layer-prefix circle-layer- --center -124.6138471,55.4438051 --zoom 17`. The vector sources stayed present in 195/195 sampled frames with no new survey requests. The linked imagery map requested 13 Esri tiles. The centre is on a 198 m² flow cell. Zooming into the property centre instead can show no paths, since most cells have less than the displayed 100 m² of contributing area. Verify the isolated screenshots and the links against the terrain grid in `property.test.ts`. Presence alone cannot establish contrast or positional accuracy.

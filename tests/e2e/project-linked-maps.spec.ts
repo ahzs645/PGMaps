@@ -1,8 +1,51 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { choose } from './styled-select'
 
 const route = '/projects/prince-george-census'
 const title = 'Prince George Census Atlas'
+
+test('Atlanta switches the map and its one scale together without losing the pinned tract', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/dev/atlas')
+  const grid = page.locator('[data-testid^="card-"]')
+  const scales = page.getByRole('img', { name: /colour scale from/ })
+  await expect(scales).toHaveCount(16)
+  const card = grid.first()
+  const ramp = () =>
+    scales
+      .first()
+      .locator('[style*="linear-gradient"]')
+      .last()
+      .evaluate((el) => (el as HTMLElement).style.backgroundImage)
+  const pixels = () =>
+    card
+      .locator('canvas')
+      .first()
+      .evaluate((el) => (el as HTMLCanvasElement).toDataURL().slice(0, 512))
+  const lightRamp = await ramp()
+  const lightMap = await pixels()
+  await card.click()
+  await expect(page.getByRole('button', { name: 'Unpin selection' })).toBeVisible()
+  const location = page.getByTestId('location')
+  const pinned = await location.innerText()
+  const labels = await scales.first().getAttribute('aria-label')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect.poll(ramp).not.toBe(lightRamp)
+  await expect.poll(pixels).not.toBe(lightMap)
+  await expect(scales.first()).toHaveAttribute('aria-label', labels!)
+  await expect(location).toHaveText(pinned)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(ramp).toBe(lightRamp)
+  await expect.poll(pixels).toBe(lightMap)
+  await choose(page.locator('[data-select-trigger][data-value="map"]'), 'sidebar')
+  await expect(grid.getByRole('img', { name: /colour scale from/ })).toHaveCount(0)
+  await expect(scales).toHaveCount(16)
+  await choose(page.locator('[data-select-trigger][data-value="sidebar"]'), 'hidden')
+  await expect(scales).toHaveCount(0)
+  await expect(location).toHaveText(pinned)
+})
 
 for (const mobile of [false, true]) {
   test.describe(mobile ? 'phone' : 'desktop', () => {
@@ -94,6 +137,11 @@ for (const mobile of [false, true]) {
         expect(csv.split('\n')[0]).not.toContain('Public transit')
       }
       const area = mobile ? '59530018' : '59530050'
+      if (mobile) {
+        // The virtual table may open scrolled to the current selection.
+        await button('Search table').click()
+        await page.getByRole('textbox', { name: 'Search table' }).fill(area)
+      }
       await page.getByText(area, { exact: true }).first().click()
       await expect(button('Unpin selection')).toBeAttached()
       await page

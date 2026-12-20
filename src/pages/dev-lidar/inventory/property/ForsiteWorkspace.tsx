@@ -40,7 +40,7 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
     [p.page, p.title, ...p.items].join(' ').toLowerCase().includes(filter.trim().toLowerCase()),
   )
   return (
-    <div className="h-full overflow-y-auto overscroll-contain bg-muted/20" aria-label="Forsite workshop">
+    <div className="h-full overflow-y-auto overscroll-contain bg-muted/20" aria-label="Forest inventory">
       <div className="mx-auto max-w-6xl pgmaps-toolbar-inset pb-16 pt-[var(--pgmaps-toolbar-top)] md:pt-8">
         <ToolPageHeader
           back={
@@ -49,10 +49,10 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
               LiDAR tools
             </Link>
           }
-          title="Forsite examples"
+          title="Forest inventory"
           eyebrow="LiDAR workshop"
           eyebrowIcon={BookOpen}
-          description="Explore the 2019 workshop with BC data. Select a study area, then open an example to run it in PGMaps."
+          description="Choose a BC study area to compare terrain, tree crowns, timber and carbon estimates."
         />
         <div className="my-5 flex flex-wrap items-end justify-between gap-3">
           <div className="flex gap-1">
@@ -77,9 +77,6 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
               ))}
             </SelectField>
           </div>
-        </div>
-        <div className="mb-4 text-sm">
-          <HybridGuide />
         </div>
         {index ? (
           <div className="space-y-3">
@@ -203,13 +200,15 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
           </>
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Independent research examples. Published formulas, sites and coverage differ. Contains information licensed
-          under the Open Government Licence – British Columbia. Drone imagery adapted from Kruse et al. (2026),{' '}
+          Based on Craig Robinson’s 2019 Forsite workshop. Published formulas, sites and coverage differ. Contains
+          information licensed under the Open Government Licence – British Columbia. Drone imagery adapted from Kruse et
+          al. (2026),{' '}
           <a className="underline" href="https://doi.org/10.1594/PANGAEA.995738">
             PANGAEA
           </a>
           , CC BY 4.0.
         </p>
+        <HybridGuide />
       </div>
     </div>
   )

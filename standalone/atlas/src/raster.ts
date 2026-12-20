@@ -60,10 +60,10 @@ function overlay(scene: Scene, w: number, h: number) {
   g.textBaseline = 'middle'
   for (const { name, x, y, big } of scene.labels) {
     g.font = big ? '600 12px Arial' : '500 10px Arial'
-    g.strokeStyle = 'rgba(8,15,34,0.56)'
+    g.strokeStyle = scene.light ? 'rgba(255,255,255,0.9)' : 'rgba(8,15,34,0.56)'
     g.lineWidth = big ? 2.6 : 2
     g.strokeText(name, x, y)
-    g.fillStyle = big ? '#fff' : 'rgba(255,255,255,0.93)'
+    g.fillStyle = scene.light ? '#162f40' : big ? '#fff' : 'rgba(255,255,255,0.93)'
     g.fillText(name, x, y)
   }
   return plate
@@ -71,12 +71,12 @@ function overlay(scene: Scene, w: number, h: number) {
 const pixel = (color: string) =>
   new Uint32Array(Uint8Array.from([0, 2, 4, 6], (i) => parseInt((color.slice(1) + 'ff').slice(i, i + 2), 16)).buffer)[0]
 
-const missing = pixel('#485261')
 function rasterize(scene: Scene) {
   const ratio = Math.min(2.5, Math.max(1.5, devicePixelRatio), Math.sqrt(8e6 / (scene.width * scene.height)))
   const w = Math.ceil(scene.width * ratio),
     h = Math.ceil(scene.height * ratio)
   return {
+    missing: pixel(scene.light ? '#e3e8ee' : '#485261'),
     ramps: scene.metrics.map((m) => m.ramp.map(pixel)),
     w,
     h,
@@ -92,7 +92,7 @@ export function paint(scene: Scene, index: number, canvas: HTMLCanvasElement) {
     layer = rasterize(scene)
     cache.set(scene, layer)
   }
-  const { w, h, image, areas, base, ramps } = layer
+  const { w, h, image, areas, base, ramps, missing } = layer
   if (canvas.width !== w) canvas.width = w
   if (canvas.height !== h) canvas.height = h
   const pixels = new Uint32Array(image.data.buffer)

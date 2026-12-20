@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
-import { MapGradientLegendItem } from '@/components/ui/map-panels'
+import { MapKey } from '@/components/ui/map-key'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -26,8 +26,12 @@ import { type AtlasModel, type Point, type Tract } from '../../../standalone/atl
 import { useAtlas } from '../../../standalone/atlas/src/useAtlas'
 import { areaPoint } from './linkedAreas'
 
-function LinkedLegend({ description, ...scale }: LegendProps) {
-  return <MapGradientLegendItem variant="overlay" role="img" aria-label={description} {...scale} />
+function LinkedLegend({ overlaySize, ...scale }: LegendProps) {
+  return <MapKey legend={{ title: scale.description, items: [], scale }} overlaySize={overlaySize} />
+}
+
+function NoLegend() {
+  return null
 }
 
 export interface GridHandle {
@@ -38,6 +42,7 @@ export interface GridHandle {
 
 interface Props {
   model: AtlasModel
+  showLegends: boolean
   selected: number[]
   onArea: (area?: Tract) => void
   table: ReactNode
@@ -57,6 +62,7 @@ export function LinkedGrid(props: Props) {
 
 function Board({
   model,
+  showLegends,
   selected,
   choose,
   table,
@@ -244,7 +250,7 @@ function Board({
           <div key={index} className={controlsClass}>
             <LinkedCard
               index={index}
-              Legend={LinkedLegend}
+              Legend={showLegends ? LinkedLegend : NoLegend}
               {...{ cam, control, scene, spot, pinned, expand }}
               tract={area}
               focus={single}

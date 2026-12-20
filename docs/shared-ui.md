@@ -1383,6 +1383,13 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   no size leaves it no room. Its scrolling body has `p-1` for focus rings, so
   even a row with `-m-2` can cause overflow. Keep the row and its focus ring
   inside the body and let long legends scroll vertically.
+- For a grid with movable legends, use `LegendPlacementField` and `MapKey` from
+  `src/components/ui/map-key.tsx`. Keep one placement for the grid. Use the same
+  legend data on the map and in the sidebar and omit maps with no key. Supply
+  `items` for discrete classes, including unknown values. `MapPaneLegend` places
+  these inside a MapLibre map and collapses them on small panes. For a single
+  continuous measure, pass the scale and `overlaySize` to `MapKey` inside the
+  card. The linked atlases use this compact form with no extra panel title.
 - For an individual map in a comparison grid, `MapGradientLegendItem variant="overlay"`
   places the ramp between its two endpoint labels and lets input pass through.
   Pick `overlaySize` from the card size (`sm`, `md`, or `lg`). Place the key

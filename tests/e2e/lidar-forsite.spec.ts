@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
 
 test.use({
   serviceWorkers: 'block',
@@ -9,7 +10,7 @@ test.setTimeout(120_000)
 
 test('a wheel over the Omineca gallery reaches the last example and the last slide', async ({ page }) => {
   await page.goto('/dev/lidar/forsite/?site=omineca')
-  const gallery = page.locator('[aria-label="Forsite workshop"]')
+  const gallery = page.locator('[aria-label="Forest inventory"]')
   await expect(gallery).toBeVisible({ timeout: 60_000 })
   await page.mouse.move(500, 420)
   await page.mouse.wheel(0, 7000)
@@ -41,7 +42,16 @@ async function positions(page: Page) {
           const point = map.project([-122.806769, 52.992694])
           const hit = map.queryRenderedFeatures(point, { layers: ['comparison-output-tops'] })[0]?.properties?.id
           const { x, y } = container.getBoundingClientRect()
-          return [{ x: x + point.x, y: y + point.y, hit, lng: map.getCenter().lng, zoom: map.getZoom() }]
+          return [
+            {
+              x: x + point.x,
+              y: y + point.y,
+              hit,
+              lng: map.getCenter().lng,
+              zoom: map.getZoom(),
+              pitch: map.getPitch(),
+            },
+          ]
         }
       return []
     })
@@ -150,6 +160,54 @@ test('the profile trial changes the same corridor, survives reload and resets on
   await expect(page).toHaveURL(/example=carbon&site=omineca/)
 })
 
+test('inventory keys follow the visible layers and can move together to the sidebar', async ({ page }) => {
+  await page.goto('/dev/lidar/forsite/?example=drainage&site=omineca')
+  const panels = page.locator('[data-map-legend-panel]')
+  await expect(panels).toHaveCount(2, { timeout: 75_000 })
+  const drainage = panels.first()
+  await expect(drainage).toContainText('≥ 100 m²')
+  await expect(drainage).toContainText('Selected basin')
+  await expect(page.getByText(/largest contributing area in this grid is 475 m²/)).toBeAttached()
+  await expect(drainage).not.toContainText('≥ 50 m²')
+  await expect(panels.last()).toContainText('Unknown')
+  await page.getByText(/Smaller paths/).click()
+  await expect(drainage).toContainText('≥ 50 m²')
+  const placement = page.locator('[data-select-trigger][data-value="map"]')
+  await choose(placement, 'sidebar')
+  await expect(panels).toHaveCount(0)
+  await expect(page.getByRole('list', { name: /D8 drainage/ })).toContainText('≥ 50 m²')
+  await expect(page.getByRole('list', { name: /Slope/ })).toContainText('> 60')
+  await choose(page.locator('[data-select-trigger][data-value="sidebar"]'), 'hidden')
+  await expect(page.getByText('Selected basin', { exact: true })).toHaveCount(0)
+  await choose(page.locator('[data-select-trigger][data-value="hidden"]'), 'map')
+  await expect(panels).toHaveCount(2)
+})
+
+test.describe('linked tilt', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } })
+  test('tilt keeps all four maps mounted, fits the near edge and preserves manual zoom', async ({ page }) => {
+    await page.goto('/dev/lidar/forsite/?example=drainage&site=omineca')
+    await expect.poll(async () => (await positions(page)).length, { timeout: 75_000 }).toBe(4)
+    const original = await page.locator('.maplibregl-canvas').elementHandles()
+    const initial = (await positions(page))[0].zoom
+    const toggle = page.getByText('Tilt map', { exact: true })
+    const pitch = (degrees: number) =>
+      expect.poll(async () => (await positions(page)).filter((m) => Math.abs(m.pitch - degrees) < 0.01).length).toBe(4)
+    await toggle.click()
+    await pitch(50)
+    expect((await positions(page))[0].zoom).toBeLessThan(initial)
+    await toggle.click()
+    await pitch(0)
+    expect((await positions(page))[0].zoom).toBeCloseTo(initial, 2)
+    await page.locator('.maplibregl-map').nth(1).getByRole('button', { name: 'Zoom in' }).click()
+    await expect.poll(async () => (await positions(page))[0].zoom).toBeCloseTo(initial + 1, 2)
+    await toggle.click()
+    await pitch(50)
+    for (const pos of await positions(page)) expect(pos.zoom).toBeCloseTo(initial + 1, 2)
+    for (const el of original) expect(await el.evaluate((canvas) => canvas.isConnected)).toBe(true)
+  })
+})
+
 test('drainage tools, scale and initial framing adapt to each comparison pane', async ({ page }) => {
   await page.setViewportSize({ width: 674, height: 880 })
   await page.goto('/dev/lidar/forsite/?example=drainage&site=omineca')
@@ -171,6 +229,14 @@ test('drainage tools, scale and initial framing adapt to each comparison pane', 
   const initial = (await positions(page))[1].zoom
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(async () => (await positions(page)).every((m) => m.zoom < initial - 0.4)).toBe(true)
+  const legend = drainage.locator('[data-map-legend-panel]')
+  await legend.getByRole('button', { name: 'Expand legend' }).click()
+  await expect(legend).toContainText('≥ 50 m²')
+  await drainage.getByLabel('Toggle attribution').click()
+  await expect(legend).toBeHidden()
+  await drainage.getByLabel('Toggle attribution').click()
+  await expect(legend).toBeVisible()
+  await legend.getByRole('button', { name: 'Collapse legend' }).click()
   const imagery = maps.last()
   const attribution = imagery.getByLabel('Toggle attribution')
   await attribution.click()

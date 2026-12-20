@@ -1,3 +1,4 @@
+import { MapPaneLegend, type MapKeyData } from '@/components/ui/map-key'
 import { SurfaceStack } from './SurfaceStack'
 import { useMemo, useState } from 'react'
 import type { Feature } from 'geojson'
@@ -38,6 +39,7 @@ function image(s: Surface, t: Terrain, mode: string, basin?: Uint8Array) {
   }
 }
 interface Props {
+  onMapLegends: boolean
   smallerPaths: boolean
   setSmallerPaths: (show: boolean) => void
   method: Search
@@ -61,6 +63,7 @@ interface Props {
   openSurface: (mode: string) => void
 }
 function Pane({
+  onMapLegends,
   pane,
   smallerPaths,
   basemap,
@@ -194,6 +197,9 @@ function Pane({
         drawing={drawing || locator}
         onFeaturePick={pick}
       >
+        {data && onMapLegends && !drawing && theme.legend.length > 0 && (
+          <MapPaneLegend key={mode} legend={propertyLegend(mode, smallerPaths)} />
+        )}
         {network && (
           <>
             <MapLineLayer
@@ -363,25 +369,30 @@ export function PropertyMap(props: Props) {
     </>
   )
 }
-export function Legend({ mode, smallerPaths }: { mode: string; smallerPaths?: boolean }) {
-  const { review } = themes[mode]
-  const legend = mode === 'flow' && !smallerPaths ? themes[mode].legend.slice(1) : themes[mode].legend
-  const complete = review || mode === 'original' || mode === 'flow' || legend.some(([label]) => label === 'Unknown')
-  return (
-    <div className="flex flex-wrap gap-2 text-xs">
-      {(complete ? legend : [...legend, ['Unknown', '#94a3b8']]).map(([title, c]) => (
-        <span className="flex items-center gap-1" key={title}>
-          <span
-            className={
-              (themes[mode].radius || themes[mode].review) && !themes[mode].cell
-                ? 'size-3 rounded-full'
-                : 'size-3 rounded-sm'
-            }
-            style={{ backgroundColor: c }}
-          />
-          {title}
-        </span>
-      ))}
-    </div>
-  )
+export function propertyLegend(mode: string, smallerPaths: boolean): MapKeyData {
+  const theme = themes[mode]
+  const entries = mode === 'flow' && !smallerPaths ? theme.legend.slice(1) : theme.legend
+  const dot = (theme.tree || theme.review) && !theme.cell
+  const items: MapKeyData['items'] = entries.map(([label, color]) => ({
+    label,
+    color,
+    shape: mode === 'flow' && label.startsWith('≥') ? 'line' : dot ? 'dot' : 'square',
+  }))
+  if (theme.tree && theme.cell) {
+    items.push({
+      label: mode === 'carbonOverlay' ? 'kg C per crown' : 'Dry kg per crown',
+      color: '#122024',
+      shape: 'dot',
+    })
+  }
+  if (
+    items.length &&
+    !theme.review &&
+    mode !== 'original' &&
+    mode !== 'flow' &&
+    !entries.some(([label]) => label === 'Unknown')
+  ) {
+    items.push({ label: 'Unknown', color: '#94a3b8', shape: dot ? 'dot' : 'square' })
+  }
+  return { title: theme.title, items }
 }

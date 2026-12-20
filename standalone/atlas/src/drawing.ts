@@ -22,6 +22,14 @@ export function legendProps(m: Metric, focus: boolean, small: boolean): LegendPr
 }
 
 export function strokes(scene: Scene) {
+  if (scene.light)
+    return [
+      { path: scene.outline, color: '#253950', width: 0.6, opacity: 0.42 },
+      { path: scene.paths[0], color: '#3b5068', width: 1.25, opacity: 0.23 },
+      { path: scene.paths[0], color: '#fff', width: 0.65, opacity: 0.74 },
+      { path: scene.paths[1], color: '#41546a', width: 2.35, opacity: 0.45 },
+      { path: scene.paths[1], color: '#fff', width: 1.18, opacity: 0.92 },
+    ]
   return [
     { path: scene.outline, color: '#effaff', width: 0.55, opacity: 0.58 },
     { path: scene.paths[0], color: '#132037', width: 1.25, opacity: 0.16 },

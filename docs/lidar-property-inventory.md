@@ -4,7 +4,13 @@ Read [How the hybrid forest inventory works](lidar-hybrid-inventory.md) for a wo
 
 Open [Tree inventory](/dev/lidar/inventory/?property=1). Choose one of the three 9 ha public examples and **Run inventory**. The application downloads a reduced pair of 1 m grids, a clipped rank-one VRI layer and the fitted BC model. The browser worker detects and segments the crowns, estimates the inventory, builds proposed stands and cuts logs on each run. The examples are test windows, with no assertion about ownership.
 
-## Repeat a Forsite scenario
+## Repeat a forest inventory scenario
+
+The gallery and tool are called **Forest inventory**. Saved `/dev/lidar/forsite/` links still work. Open **How the hybrid inventory works** at the bottom of the gallery or the property sidebar to review the method and the selected cell.
+
+**Legends** starts at **On each map**. Only maps with a key get one. Open the colour strip on a small pane to read the full classes. Choose **Together in sidebar** to read all the keys without covering the survey, or **Hidden** to clear them. On the slope map each limit is the upper bound in percent. For example, the band labelled ≤ 20 covers slopes above 10% through 20%. Grey means unknown.
+
+**Tilt map** moves the linked cameras between 0° and 50° over 650 ms, or immediately with reduced motion. Automatic framing leaves room for the nearer edge. After zooming or panning, tilt keeps your view centred at the same zoom. **Fit property** returns to automatic framing.
 
 The [workshop gallery](/dev/lidar/forsite/?site=omineca) has 21 scenarios and a separate index to all 66 slides. Each scenario starts with a named baseline. Select a study area, open an example and read the current measurement or view under **Scenario controls**. The button below it runs a defined test. Use **Return to baseline** to reverse the test or **Reset** to restore the original map, selection, settings and inputs. **Previous** and **Next** start adjacent examples on the same BC property. The drone example uses its own northern BC plot selector. It retains the property choice for the return journey.
 
@@ -57,7 +63,7 @@ Within the drainage map, a click just beside a line can select its nearest highl
 
 ## Tree dots and hybrid biomass
 
-See [Searching for additional crowns](lidar-crown-search.md) for the **Find more trees** review layer and [Forsite examples](/dev/lidar/forsite/) for the slide index and live property views. The three example runs also request a compact set of peaks extracted from LidarBC returns. A failed peak download leaves the canopy shoulder search available.
+See [Searching for additional crowns](lidar-crown-search.md) for the **Find more trees** review layer and [Forest inventory](/dev/lidar/forsite/) for the slide index and live property views. The three example runs also request a compact set of peaks extracted from LidarBC returns. A failed peak download leaves the canopy shoulder search available.
 
 Open the [four maps](https://pgmaps.ahmadjalil.com/dev/lidar/inventory/?property=1&stock=biomass) or the [carbon overlay](https://pgmaps.ahmadjalil.com/dev/lidar/inventory/?property=1&stock=carbon), then **Run inventory**. In an existing run choose **Biomass and carbon**. The left column shows individual crown candidates in kg and the right shows hybrid cell estimates in tonnes per modelled hectare. The green row is aboveground dry biomass and the blue row is elemental carbon. **Tree dots**, **Hybrid** and **Overlay** open single maps. Choose a biomass or carbon layer in **Map attribute**. Choose **Hybrid and VRI** in **Comparison** to compare the two cell surfaces with the same breaks. Click a dot to see the tree and its cell, or a cell for the stock report. **Clear selection** returns to the property.
 

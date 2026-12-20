@@ -1,4 +1,11 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
+import {
+  MapKey,
+  MapPaneLegend,
+  LegendPlacementField,
+  type MapKeyData,
+  type LegendPlacement,
+} from '@/components/ui/map-key'
 import { ArrowLeft, FolderOpen, Trees } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
@@ -107,6 +114,20 @@ function HybridInventory({ data, basemap, close }: { data: HybridData; basemap: 
   const [outlines, setOutlines] = useState(true)
   const standLayer = useMemo(() => ({ type: 'FeatureCollection' as const, features: data.stands }), [data.stands])
   const theme = themes.find((x) => x.key === key) ?? themes[0]
+  const [placement, setPlacement] = useState<LegendPlacement>('map')
+  const legend: MapKeyData = {
+    title: theme.title,
+    items: theme.palette.map((color, i) => ({
+      color,
+      label:
+        key === 'outside'
+          ? ['Within', 'Outside'][i]
+          : i < theme.breaks.length
+            ? '≤ ' + theme.breaks[i]
+            : '> ' + theme.breaks.at(-1),
+    })),
+  }
+  if (key !== 'outside') legend.items.push({ label: 'Unknown', color: '#94a3b8' })
   const { bounds } = data
   const features = useMemo(
     () =>
@@ -162,19 +183,8 @@ function HybridInventory({ data, basemap, close }: { data: HybridData; basemap: 
                 </option>
               ))}
             </SelectField>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              {theme.palette.map((c, i) => (
-                <span key={c} className="flex items-center gap-1">
-                  <span className="size-3" style={{ backgroundColor: c }} />
-                  {key === 'outside'
-                    ? ['Within', 'Outside'][i]
-                    : i < theme.breaks.length
-                      ? '≤ ' + theme.breaks[i]
-                      : '> ' + theme.breaks.at(-1)}
-                </span>
-              ))}
-              {key !== 'outside' && <span>Grey · undefined</span>}
-            </div>
+            <LegendPlacementField value={placement} onChange={setPlacement} />
+            {placement === 'sidebar' && <MapKey legend={legend} />}
             <CheckboxField label="Show proposed stands" checked={outlines} onCheckedChange={setOutlines} />
             <p className="text-xs text-muted-foreground">
               Cyan lines group adjoining cells by species mix, density and top height. These are proposed forest stands.
@@ -241,7 +251,9 @@ function HybridInventory({ data, basemap, close }: { data: HybridData; basemap: 
             references={outlines ? standLayer : undefined}
             onFeaturePick={select}
             overlayOpacity={0.78}
-          />
+          >
+            {placement === 'map' && <MapPaneLegend legend={legend} />}
+          </ComparisonMap>
         </div>
       </div>
     </LidarToolLayout>

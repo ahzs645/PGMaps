@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' })
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } })
 test.setTimeout(90_000)
 
 // Start with a narrow map and expand the legend before resizing. The desktop pass
@@ -11,6 +11,7 @@ const routes = [
   '/misc?tab=walkability&walkabilityMode=community',
   '/dev/aqmap?wms=fireDanger&fireDangerLegend=tilted',
   '/dev/forestry/avast-volume',
+  '/dev/lidar/forsite/?example=drainage&site=omineca&variant=test',
   '/monitoring',
   '/airquality',
   '/foodmap',

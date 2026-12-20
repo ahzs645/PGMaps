@@ -1,4 +1,11 @@
 import { useMemo, useState } from 'react'
+import {
+  MapKey,
+  MapPaneLegend,
+  LegendPlacementField,
+  type MapKeyData,
+  type LegendPlacement,
+} from '@/components/ui/map-key'
 import { ArrowLeft } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import type { Basemap } from '../../basemaps'
@@ -63,6 +70,7 @@ function rowsFor(p: Plot, layer: string) {
 type DisplayRow = ReturnType<typeof rowsFor>[number]
 function Pair({
   plot: p,
+  mapLegend,
   basemap,
   rows,
   selected,
@@ -70,6 +78,7 @@ function Pair({
   show,
 }: {
   plot: Plot
+  mapLegend?: MapKeyData
   basemap: Basemap
   rows: DisplayRow[]
   selected: string
@@ -114,7 +123,9 @@ function Pair({
             features={features}
             liveCamera={liveCamera}
             onFeaturePick={pick}
-          />
+          >
+            {mapLegend && <MapPaneLegend legend={mapLegend} />}
+          </ComparisonMap>
           <span className="pointer-events-none absolute left-2 top-2 max-w-[calc(100%-4.25rem)] rounded bg-background/95 px-2 py-1 text-xs font-medium leading-tight text-balance">
             {label}
           </span>
@@ -146,6 +157,14 @@ export default function DroneReview({
     pick('')
   }
   const rows = useMemo(() => rowsFor(plot, layer), [plot, layer])
+  const [placement, setPlacement] = useState<LegendPlacement>('map')
+  const keyData: MapKeyData = {
+    title: 'Drone tree detections',
+    items: legend
+      .filter((_, g) => rows.some((r) => r.group === g))
+      .map(([label, color]) => ({ label, color, shape: 'dot' })),
+  }
+  const hasKey = show && keyData.items.length > 0
   const summary = useMemo(
     () =>
       defineTableSource<DisplayRow>({
@@ -228,16 +247,8 @@ export default function DroneReview({
                   Drone pixels cover {plot.percent}% of this display window. Gaps show the basemap.
                 </InlineAlert>
               )}
-              <div className="flex flex-wrap gap-2">
-                {legend
-                  .filter((_, g) => rows.some((r) => r.group === g))
-                  .map(([label, c]) => (
-                    <span key={label} className="flex items-center gap-1">
-                      <span className="size-3 rounded-full" style={{ backgroundColor: c }} />
-                      {label}
-                    </span>
-                  ))}
-              </div>
+              {hasKey && <LegendPlacementField value={placement} onChange={setPlacement} />}
+              {hasKey && placement === 'sidebar' && <MapKey legend={keyData} />}
               <ReadoutGrid
                 items={[
                   { label: 'Original', value: plot.first.length },
@@ -304,7 +315,16 @@ export default function DroneReview({
         actions={[{ id: 'back', label: 'All examples', icon: ArrowLeft, iconOrder: 2, menuOrder: 21, onSelect: close }]}
         status={plot.id}
       />
-      <Pair key={plot.id} plot={plot} basemap={basemap} rows={rows} selected={selected} pick={pick} show={show} />
+      <Pair
+        mapLegend={hasKey && placement === 'map' ? keyData : undefined}
+        key={plot.id}
+        plot={plot}
+        basemap={basemap}
+        rows={rows}
+        selected={selected}
+        pick={pick}
+        show={show}
+      />
     </LidarToolLayout>
   )
 }

@@ -22,6 +22,7 @@ type CardProps = {
 }
 
 const textShadow = { textShadowOffset: { width: 0, height: 1 }, textShadowColor: '#080f1b', textShadowRadius: 5 }
+const lightText = { color: '#11283b', textShadowColor: '#ffffff' }
 const styles = StyleSheet.create({
   card: { overflow: 'hidden', backgroundColor: '#1a2033', borderRadius: 11 },
   title: { ...textShadow, fontSize: 14, fontWeight: '600', letterSpacing: -0.18, color: '#f8f9ff' },
@@ -127,12 +128,14 @@ function StandaloneLegend({ colors, minLabel, maxLabel, description, overlaySize
 }
 const Chrome = memo(function Chrome({
   Legend = StandaloneLegend,
+  light,
   m,
   focus,
   small,
   short,
 }: {
   Legend?: ComponentType<LegendProps>
+  light?: boolean
   m: Metric
   focus: boolean
   small: boolean
@@ -141,10 +144,20 @@ const Chrome = memo(function Chrome({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: focus ? 132 : short ? 82 : 104 }}>
-        <Shade vertical colors={['#080f1bf2', '#080f1bd2', '#080f1b80', '#080f1b20', '#080f1b00']} />
+        <Shade
+          vertical
+          colors={
+            light
+              ? ['#fffffff7', '#ffffffeb', '#ffffffad', '#ffffff35', '#ffffff00']
+              : ['#080f1bf2', '#080f1bd2', '#080f1b80', '#080f1b20', '#080f1b00']
+          }
+        />
       </View>
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: short ? 39 : 64 }}>
-        <Shade vertical colors={['#080f1b00', '#080f1b22', '#070c1888']} />
+        <Shade
+          vertical
+          colors={light ? ['#ffffff00', '#ffffff22', '#ffffff77'] : ['#080f1b00', '#080f1b22', '#070c1888']}
+        />
       </View>
       <View
         style={{
@@ -157,17 +170,19 @@ const Chrome = memo(function Chrome({
       >
         <Legend {...legendProps(m, focus, small)} />
       </View>
-      <View style={styles.edge} />
+      <View style={[styles.edge, light && { borderColor: '#223d552e' }]} />
     </View>
   )
 })
 const Expand = memo(function Expand({
+  light,
   index,
   m,
   focus,
   expand,
   small,
 }: {
+  light?: boolean
   index: number
   m: Metric
   focus: boolean
@@ -179,19 +194,27 @@ const Expand = memo(function Expand({
       icon={focus ? 'collapse' : 'expand'}
       iconSize={focus ? 20 : small ? 15 : 16}
       size={focus ? 42 : small ? 32 : 30}
-      style={{ ...styles.toggle, top: small ? 6 : 10, right: small ? 6 : 10 }}
+      color={light ? '#153244' : undefined}
+      style={{
+        ...styles.toggle,
+        ...(light && { backgroundColor: '#ffffffbd', borderColor: '#223d5533' }),
+        top: small ? 6 : 10,
+        right: small ? 6 : 10,
+      }}
       label={focus ? 'Return to grid' : 'Expand ' + m.title}
       action={() => expand(index)}
     />
   )
 })
 const Readout = memo(function Readout({
+  light,
   m,
   small,
   short,
   value,
   focus,
 }: {
+  light?: boolean
   m: Metric
   small: boolean
   short: boolean
@@ -208,12 +231,16 @@ const Readout = memo(function Readout({
         right: focus ? 60 : small ? 37 : 46,
       }}
     >
-      <Label lines={small ? 2 : 1} style={{ ...styles.title, fontSize: focus ? 20 : small ? 12 : 14 }}>
+      <Label
+        lines={small ? 2 : 1}
+        style={{ ...styles.title, ...(light && lightText), fontSize: focus ? 20 : small ? 12 : 14 }}
+      >
         {m.title}
       </Label>
       <Label
         style={{
           ...styles.value,
+          ...(light && lightText),
           fontSize: focus ? 33 : small ? (value.length > 10 ? 13 : 18) : short ? 19 : 22,
           marginTop: short ? 1 : 3,
           marginRight: small ? -27 : 0,
@@ -243,10 +270,13 @@ export default function Card({
   const m = scene.metrics[index],
     value = format(m, tract?.values[index] ?? null)
   return (
-    <View testID={'card-' + index} style={[styles.card, { width: w, height: h }]}>
+    <View
+      testID={'card-' + index}
+      style={[styles.card, scene.light && { backgroundColor: '#e3e8ee' }, { width: w, height: h }]}
+    >
       <Background control={control} scene={scene} cam={cam} index={index} />
-      <Chrome Legend={Legend} m={m} focus={focus} small={small} short={short} />
-      <Readout m={m} small={small} short={short} value={value} focus={focus} />
+      <Chrome light={scene.light} Legend={Legend} m={m} focus={focus} small={small} short={short} />
+      <Readout light={scene.light} m={m} small={small} short={short} value={value} focus={focus} />
       <View
         pointerEvents="none"
         testID="laser"
@@ -257,7 +287,7 @@ export default function Card({
         </View>
       </View>
       <Input control={control} label={m.title} />
-      {!hideExpand && <Expand m={m} index={index} focus={focus} expand={expand} small={small} />}
+      {!hideExpand && <Expand light={scene.light} m={m} index={index} focus={focus} expand={expand} small={small} />}
     </View>
   )
 }
