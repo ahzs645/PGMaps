@@ -10455,7 +10455,7 @@
     },
     {
       "file": "ddcnorth-from-map-to-decision.json",
-      "revision": "eeb01712ffa1",
+      "revision": "a3d9dfae05d1",
       "catalog": {
         "defaultLocale": "en",
         "slug": "ddcnorth-from-map-to-decision",
@@ -10466,7 +10466,7 @@
         "updated": "2026-12-20",
         "region": "Prince George, British Columbia, Canada · Austin area, Texas, USA",
         "status": "Worked example",
-        "summary": "A crew needs a road. A neighbourhood needs a store. A recycling centre needs to plan its next shift. Which numbers would you trust before committing money or time?",
+        "summary": "Follow a crew’s route from a wooded plateau into town. See who could reach a new store in eight minutes, then compare two days of deliveries at a recycling centre.",
         "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Valhalla estimates driving areas using OpenStreetMap roads. The delivery example uses 102 public Austin Resource Recovery records for May 28–29, 2020. Only the reporting day, receiving centre and weight in pounds are used. We round after converting to metric units. The map shows approximate locations and the 2020 city boundary. The records give no truck routes.",
         "details": [
           "Bring a route, a possible site or a few weeks of records. We can test which assumptions would change your decision and what to check in the field."
@@ -10517,7 +10517,7 @@
           "fr": {
             "title": "De la carte à la décision",
             "region": "Prince George, Colombie-Britannique, Canada · Région d’Austin, Texas, États-Unis",
-            "summary": "Une équipe a besoin d’une route. Un quartier pourrait accueillir un magasin. Un centre de tri doit planifier son prochain quart. Sur quels chiffres vous appuieriez-vous avant d’engager du temps ou de l’argent?",
+            "summary": "Suivez le trajet d’une équipe depuis un plateau boisé jusqu’en ville. Voyez qui pourrait rejoindre un nouveau magasin en huit minutes, puis comparez deux journées de livraison dans un centre de tri.",
             "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet à partir des routes d’OpenStreetMap. L’exemple des livraisons repose sur 102 relevés publics d’Austin Resource Recovery des 28 et 29 mai 2020. Nous retenons seulement le jour, le centre de tri et le poids en livres. Les valeurs sont arrondies après conversion en unités métriques. La carte montre les emplacements approximatifs et la limite municipale de 2020. Les relevés ne précisent pas les itinéraires des camions.",
             "status": "Exemple pratique",
             "catalogMetrics/0/label": "Route proposée",

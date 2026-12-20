@@ -5,7 +5,7 @@
   "kind": "map-story",
   "title": "From a map to a decision",
   "region": "Prince George, British Columbia, Canada · Austin area, Texas, USA",
-  "summary": "A crew needs a road. A neighbourhood needs a store. A recycling centre needs to plan its next shift. Which numbers would you trust before committing money or time?",
+  "summary": "Follow a crew’s route from a wooded plateau into town. See who could reach a new store in eight minutes, then compare two days of deliveries at a recycling centre.",
   "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Valhalla estimates driving areas using OpenStreetMap roads. The delivery example uses 102 public Austin Resource Recovery records for May 28–29, 2020. Only the reporting day, receiving centre and weight in pounds are used. We round after converting to metric units. The map shows approximate locations and the 2020 city boundary. The records give no truck routes.",
   "owner": "DDC North Inc.",
   "updated": "2026-12-20",
@@ -111,10 +111,10 @@
       "id": "land",
       "label": "Land",
       "title": "A climb hidden by the trees",
-      "text": "A crew needs a route from an existing track to a wooded plateau 34 metres higher. The treetops hide the slope a truck would have to climb.",
+      "text": "A crew needs to get a truck from an existing track to a wooded plateau 34 metres above it. How steep would the climb be?",
       "paragraphs": [
-        "The planner measures the slope over 40 m at a time to smooth out small bumps. The steepest section of this 569 m route reaches a 9.3% grade, below the 12% limit in the design.",
-        "Walk this route to check soil and drainage. Where would the crew have to dig or bring in fill?"
+        "The proposed route is 569 metres long. The steepest 40-metre stretch has a grade of 9.3%, below the 12% limit for this road.",
+        "The next step is to walk the route, check the soil and look for places where water collects."
       ],
       "visibleLayerIds": [
         "road"
@@ -133,11 +133,11 @@
     {
       "id": "profile",
       "label": "Road",
-      "title": "Where the ground needs work",
-      "text": "At 290 m from the track, the proposed road sits 49 cm below the ground. The crew would dig here. At 400 m, the road sits 88 cm above the ground. Here they would add fill.",
+      "title": "Where to dig and where to fill",
+      "text": "At 290 metres from the track, the crew would cut 49 centimetres into the hillside. At the 400-metre mark, they would need 88 centimetres of fill.",
       "paragraphs": [
-        "Across 81 cross sections, the design calls for about 393 m³ of excavation and 937 m³ of fill. The largest expense is the surface. At $40 per cubic metre, it accounts for $34,117 of the $52,684 estimate.",
-        "Get a local quote for the surface. Before approving the cost, check how many households the crew could reach in 20 minutes."
+        "The crew would need to dig out about 393 m³ of soil and place 937 m³ of fill. Surfacing is the largest cost. At $40 per cubic metre, it accounts for $34,117 of the $52,684 estimate.",
+        "Before approving the road, the planner needs a local price for surfacing and a clear picture of who the road would serve."
       ],
       "visibleLayerIds": [
         "road",
@@ -157,11 +157,11 @@
     {
       "id": "reach",
       "label": "Reach",
-      "title": "Five extra minutes",
-      "text": "Suppose the road is built. Allow two minutes to drive down to the track, then follow the road network. In 15 minutes from the plateau, the model puts 9,845 households within reach.",
+      "title": "Who could the crew reach?",
+      "text": "From the plateau, the crew could reach an estimated 9,845 households in 15 minutes. That includes 2 minutes on the proposed road down to the junction.",
       "paragraphs": [
-        "With two minutes on the new road, 20 minutes puts 24,200 households within reach. That’s a gain of 14,355. Extending the trip to 25 minutes adds just 3,330.",
-        "Time the drive at rush hour before promising a response time. Now consider the trip in reverse. How far do residents have to drive for a service?"
+        "In 20 minutes, the crew could reach 24,200 households, a gain of 14,355. Extending the drive to 25 minutes adds another 3,330.",
+        "A rush-hour drive would help the crew check these estimates. Travel time also matters to residents choosing where to shop."
       ],
       "visibleLayerIds": [
         "districts",
@@ -183,10 +183,10 @@
       "id": "market",
       "label": "Stores",
       "title": "Where a new store would help",
-      "text": "In the same city, 9,285 households live more than an eight-minute drive from all five listed electronics stores. Where could one more store make the biggest difference?",
+      "text": "For 9,285 households, even the closest of the five electronics stores is more than eight minutes away by car. Where would a sixth store help the most?",
       "paragraphs": [
-        "We tested a store at the centre of each of 135 census areas. The strongest candidate would bring 4,280 more households within eight minutes, leaving 5,005 outside.",
-        "Check the store list and ask residents what they would use before signing a lease. Once a site is running, how do you know how much work to plan for?"
+        "We compared 135 possible sites, one at the centre of each census area. The best location would bring 4,280 more households within an eight-minute drive. That leaves 5,005 farther away.",
+        "This site is worth a visit. Before signing a lease, a retailer would still need to know how many nearby households would shop there."
       ],
       "visibleLayerIds": [
         "districts",
@@ -208,11 +208,11 @@
     {
       "id": "trace",
       "label": "Delivery",
-      "title": "Thirteen loads on both days",
-      "text": "Two recycling centres offer a way to test that question. On May 28 and 29, 2020, the city recorded 13 deliveries of mixed recyclables each day at the southern centre. Would you plan the same shift for both days?",
+      "title": "Two days, 13 loads each",
+      "text": "At the southern recycling centre, trucks delivered 13 loads on May 28, 2020, and another 13 the next day. Did the sorting crew have the same amount of work both days?",
       "paragraphs": [
-        "The southern centre received 66.65 tonnes on May 28 and 51.07 tonnes the next day. That’s 15.58 fewer tonnes to sort, even with the same number of arrivals. One load on the second day weighed just 145 kg.",
-        "Use arrivals to plan unloading and tonnes to plan sorting. Check several weeks of weights before setting a regular shift.",
+        "The centre received 66.65 tonnes on May 28 and 51.07 tonnes on May 29. The lightest load on the second day weighed just 145 kg.",
+        "On May 29, the crew handled the same number of deliveries but had 15.58 fewer tonnes to sort. A supervisor could use several weeks of counts and weights to plan staffing for each job.",
         "Bring a route, a possible site or a few weeks of records. We can test which assumptions would change your decision and what to check in the field."
       ],
       "visibleLayerIds": [
@@ -377,7 +377,7 @@
     "fr": {
       "title": "De la carte à la décision",
       "region": "Prince George, Colombie-Britannique, Canada · Région d’Austin, Texas, États-Unis",
-      "summary": "Une équipe a besoin d’une route. Un quartier pourrait accueillir un magasin. Un centre de tri doit planifier son prochain quart. Sur quels chiffres vous appuieriez-vous avant d’engager du temps ou de l’argent?",
+      "summary": "Suivez le trajet d’une équipe depuis un plateau boisé jusqu’en ville. Voyez qui pourrait rejoindre un nouveau magasin en huit minutes, puis comparez deux journées de livraison dans un centre de tri.",
       "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet à partir des routes d’OpenStreetMap. L’exemple des livraisons repose sur 102 relevés publics d’Austin Resource Recovery des 28 et 29 mai 2020. Nous retenons seulement le jour, le centre de tri et le poids en livres. Les valeurs sont arrondies après conversion en unités métriques. La carte montre les emplacements approximatifs et la limite municipale de 2020. Les relevés ne précisent pas les itinéraires des camions.",
       "status": "Exemple pratique",
       "catalogMetrics/0/label": "Route proposée",
@@ -400,37 +400,37 @@
       "layers/work/label": "Déblai et remblai",
       "scenes/land/label": "Terrain",
       "scenes/land/title": "Une montée sous les arbres",
-      "scenes/land/text": "Une équipe doit rejoindre un plateau boisé, 34 mètres au-dessus de la piste actuelle. La cime des arbres cache la pente que le camion devra gravir.",
-      "scenes/land/paragraphs/0": "Le calcul de la pente sur des tronçons de 40 m atténue les petites bosses. Sur les 569 m du tracé, la pente maximale atteint 9,3 %, sous la limite de 12 % fixée pour ce projet.",
-      "scenes/land/paragraphs/1": "Parcourez le tracé pour vérifier le sol et le drainage. Où faudra-t-il creuser ou ajouter du remblai?",
+      "scenes/land/text": "Une équipe doit amener un camion sur un plateau boisé qui surplombe la piste de 34 mètres. Quelle pente le camion devra-t-il gravir?",
+      "scenes/land/paragraphs/0": "Le tracé proposé s’étend sur 569 mètres à flanc de colline. Sur des tronçons de 40 mètres, la pente la plus forte atteint 9,3 %. La limite prévue est de 12 %.",
+      "scenes/land/paragraphs/1": "La pente respecte la limite prévue. Sur place, l’équipe pourra examiner le sol et repérer les endroits où l’eau s’accumule.",
       "scenes/land/kicker": "01 · Terrain",
       "scenes/land/focus": "Terrain",
       "scenes/profile/label": "Route",
-      "scenes/profile/title": "Où déplacer la terre",
-      "scenes/profile/text": "À 290 m du début du tracé, la chaussée prévue passe 49 cm sous le sol. Il faudrait creuser. À 400 m, elle passe 88 cm au-dessus du sol. Il faudrait remblayer.",
-      "scenes/profile/paragraphs/0": "D’après les 81 profils en travers, il faudrait excaver environ 393 m³ de terre et ajouter 937 m³ de remblai. Le revêtement coûte le plus cher. À 40 $ le mètre cube, il représente 34 117 $ sur un total estimé de 52 684 $.",
-      "scenes/profile/paragraphs/1": "Demandez un prix local pour le revêtement. Avant d’approuver la dépense, vérifiez combien de ménages l’équipe pourrait rejoindre en 20 minutes.",
+      "scenes/profile/title": "Où creuser et où remblayer",
+      "scenes/profile/text": "À 290 mètres de la piste, l’équipe devrait creuser sur 49 centimètres. À 400 mètres, il faudrait ajouter 88 centimètres de remblai.",
+      "scenes/profile/paragraphs/0": "D’après les 81 profils en travers, il faudrait excaver 393 m³ de terre et ajouter 937 m³ de remblai. Le revêtement coûte le plus cher. À 40 $ le mètre cube, il représente 34 117 $ sur un total estimé de 52 684 $.",
+      "scenes/profile/paragraphs/1": "Avant d’approuver le projet, il reste à obtenir un devis local pour le revêtement et à déterminer qui la route desservirait.",
       "scenes/profile/kicker": "02 · Route",
       "scenes/profile/focus": "Route",
       "scenes/reach/label": "Trajet",
-      "scenes/reach/title": "Cinq minutes de plus",
-      "scenes/reach/text": "Supposons que la route soit construite. Prévoyons deux minutes pour descendre jusqu’à la piste, puis suivons le réseau routier. En 15 minutes au départ du plateau, on pourrait rejoindre 9 845 ménages selon le modèle.",
-      "scenes/reach/paragraphs/0": "En comptant deux minutes sur la nouvelle route, on peut rejoindre 24 200 ménages en 20 minutes. C’est un gain de 14 355 ménages. En portant le trajet à 25 minutes, on en ajoute seulement 3 330.",
-      "scenes/reach/paragraphs/1": "Chronométrez le trajet à l’heure de pointe avant de promettre un délai d’intervention. Et si on se plaçait du côté des résidents? Combien de temps doivent-ils rouler pour obtenir un service?",
+      "scenes/reach/title": "Combien de ménages peut-on rejoindre?",
+      "scenes/reach/text": "Depuis le plateau, l’équipe pourrait rejoindre environ 9 845 ménages en 15 minutes. Ce trajet comprend 2 minutes sur la route proposée pour descendre jusqu’au carrefour.",
+      "scenes/reach/paragraphs/0": "En 20 minutes, l’équipe pourrait rejoindre 24 200 ménages, soit 14 355 de plus. En prolongeant le trajet à 25 minutes, elle en rejoindrait 3 330 de plus.",
+      "scenes/reach/paragraphs/1": "Un trajet à l’heure de pointe permettrait de vérifier ces estimations. Le temps de trajet compte aussi pour les résidents qui choisissent où faire leurs achats.",
       "scenes/reach/kicker": "03 · Trajet",
       "scenes/reach/focus": "Trajet",
       "scenes/market/label": "Magasins",
       "scenes/market/title": "Où ouvrir un commerce",
-      "scenes/market/text": "Dans la même ville, 9 285 ménages sont à plus de huit minutes en voiture des cinq magasins d’électronique répertoriés. Où un magasin de plus aurait-il le plus d’effet?",
-      "scenes/market/paragraphs/0": "Nous avons testé un emplacement au centre de chacun des 135 secteurs de recensement. Le meilleur choix rapprocherait 4 280 ménages du service. Il en resterait 5 005 à plus de huit minutes.",
-      "scenes/market/paragraphs/1": "Vérifiez la liste des commerces et consultez les résidents avant de signer un bail. Une fois le site en activité, comment prévoir la charge de travail?",
+      "scenes/market/text": "Pour 9 285 ménages, le plus proche des cinq magasins d’électronique se trouve à plus de huit minutes en voiture. Où un sixième magasin serait-il le plus utile?",
+      "scenes/market/paragraphs/0": "Nous avons comparé 135 emplacements, un au centre de chaque secteur de recensement. Le mieux situé mettrait 4 280 ménages de plus à huit minutes ou moins en voiture. Il en resterait 5 005 au-delà de cette limite.",
+      "scenes/market/paragraphs/1": "Cet emplacement mérite une visite. Avant de signer un bail, le détaillant devrait encore estimer combien de ménages du quartier feraient leurs achats sur place.",
       "scenes/market/kicker": "04 · Magasins",
       "scenes/market/focus": "Magasins",
       "scenes/trace/label": "Livraison",
-      "scenes/trace/title": "Treize chargements chaque jour",
-      "scenes/trace/text": "Prenons le cas de deux centres de tri. Les 28 et 29 mai 2020, la ville a enregistré chaque jour 13 livraisons de matières recyclables mélangées au centre sud. Prévoiriez-vous le même quart de travail les deux jours?",
-      "scenes/trace/paragraphs/0": "Le centre sud a reçu 66,65 tonnes le 28 mai et 51,07 tonnes le lendemain. Cela fait 15,58 tonnes de moins à trier pour autant de livraisons. Le deuxième jour, l’un des chargements pesait à peine 145 kg.",
-      "scenes/trace/paragraphs/1": "Planifiez le déchargement selon le nombre de livraisons et le tri selon le tonnage. Consultez plusieurs semaines de pesées avant de fixer l’horaire habituel.",
+      "scenes/trace/title": "Treize livraisons par jour",
+      "scenes/trace/text": "Au centre de tri du sud, les camions ont livré 13 chargements le 28 mai 2020 et autant le lendemain. L’équipe avait-elle autant de matières à trier les deux jours?",
+      "scenes/trace/paragraphs/0": "Le centre a reçu 66,65 tonnes le 28 mai et 51,07 tonnes le 29 mai. Le deuxième jour, le chargement le plus léger pesait à peine 145 kg.",
+      "scenes/trace/paragraphs/1": "Le 29 mai, l’équipe a effectué autant de déchargements, avec 15,58 tonnes de moins à trier. Plusieurs semaines de relevés permettraient de prévoir les effectifs à affecter à chaque tâche.",
       "scenes/trace/paragraphs/2": "Apportez un tracé, un emplacement possible ou quelques semaines de relevés. Nous pourrons vérifier quelles hypothèses changeraient votre décision et quoi valider sur le terrain.",
       "scenes/trace/kicker": "05 · Livraison",
       "scenes/trace/focus": "Livraison",
