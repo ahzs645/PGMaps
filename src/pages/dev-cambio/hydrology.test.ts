@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { settled, testRegistry } from '@/lib/state/testing'
 import { lastRead } from '@/lib/state/results'
 import { fromFwa, fromRfc, periodClass, stale, readLocalFile } from './hydrology'
-import { intersectsView, basinUrl, parseStreams, parseStations, streamUrl } from './sources'
+import { intersectsView, basinUrl, outletMeasure, parseBasin, parseStreams, parseStations, streamUrl } from './sources'
 import { stationsAtom, basinAtom } from './state/reads'
+import { createStreamRead } from './state/streamRead'
+import type { ViewWindow } from '@pgmaps/geo-toolkit/map/view-window'
 
 const line: GeoJSON.Feature<GeoJSON.LineString, Record<string, unknown>> = {
   type: 'Feature',
@@ -42,6 +44,22 @@ describe('B.C. stream explorer', () => {
     expect(stream.properties.upstreamKm2).toBeCloseTo(110.346374)
     expect(basinUrl(stream.properties)).toContain('blue_line_key=4&downstream_route_measure=0')
     expect(readLocalFile({ ...collection, features: [stream] }).streams).toEqual([stream])
+  })
+  it('samples just inside route mouths without changing the source or moving nonzero outlets', () => {
+    const props = { ...fromFwa(line)!.properties, routeId: '356249834', lengthM: 178.72 }
+    expect(new URL(basinUrl(props)!).searchParams.get('downstream_route_measure')).toBe('0.01')
+    expect(props.downstreamMeasureM).toBe(0)
+    expect(outletMeasure({ ...props, lengthM: 0.008 })).toBe(0.004)
+    expect(outletMeasure({ ...props, downstreamMeasureM: 362.9944 })).toBe(362.9944)
+    expect(basinUrl({ ...props, routeId: null })).toBeNull()
+    expect(basinUrl({ ...props, downstreamMeasureM: null })).toBeNull()
+    expect(basinUrl({ ...props, upstreamKm2: 0 })).toBeNull()
+    expect(
+      parseBasin({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [] } }],
+      }),
+    ).toBeNull()
   })
   it('includes crossings and excludes reaches entirely in the pan buffer', () => {
     const segment = fromFwa(line)!
@@ -92,9 +110,34 @@ describe('B.C. stream explorer', () => {
     try {
       const gauges = lastRead(await settled(registry, stationsAtom('gauges')))
       expect(gauges.data?.gauges[0].properties.id).toBe('08TEST')
-      expect(lastRead(await settled(registry, basinAtom('outlet'))).error).toContain('No catchment')
+      expect(lastRead(await settled(registry, basinAtom('outlet')))).toMatchObject({ error: '', data: null })
     } finally {
       registry.dispose()
     }
+  })
+  it('reuses complete containing FWA windows only at compatible order thresholds', async () => {
+    const view = (level: number, size: number): ViewWindow => {
+      const bounds: ViewWindow['bounds'] = [-122 - size, 52 - size, -122 + size, 52 + size]
+      return { level, bounds, view: bounds, key: String(level) }
+    }
+    const signal = new AbortController().signal
+    let requests = 0
+    const read = createStreamRead(async () => {
+      requests++
+      return collection
+    })
+    const first = await read(view(11, 1), signal)
+    expect(await read(view(12, 0.5), signal)).toBe(first)
+    expect(requests).toBe(1)
+    await read(view(10, 0.5), signal)
+    await read(view(11, 1.2), signal)
+    expect(requests).toBe(3)
+    const dense = createStreamRead(async () => {
+      requests++
+      return { ...collection, features: Array.from({ length: 2001 }, () => line) }
+    })
+    await dense(view(11, 1), signal)
+    await dense(view(12, 0.5), signal)
+    expect(requests).toBe(5)
   })
 })

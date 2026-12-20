@@ -29,9 +29,9 @@ export function Guide() {
           upstream network. When two equal orders meet, the order increases by one.
         </p>
         <p>
-          Try the upstream boundary at a crossing to see what land drains toward it. This outline is computed at the
-          downstream end of the selected segment. The segment estimate includes whole watershed units, so the two areas
-          can differ.
+          Choose Find upstream boundary to check the downstream end of a segment. At a route mouth the lookup is up to 1
+          cm inside the reach. An area estimate can exist even when the service has no outline for that outlet.
+          Estimates include whole watershed units, so the two areas can differ.
         </p>
       </section>
       <section className="space-y-1">

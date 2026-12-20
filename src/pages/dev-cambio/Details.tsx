@@ -13,7 +13,7 @@ import { downloadText } from '@/lib/download'
 import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
 import { isStream, itemKey, gaugeColor, stale, type Gauge, type Item, type Stream } from './hydrology'
 import { useState } from 'react'
-import { basinUrl } from './sources'
+import { basinUrl, outletMeasure } from './sources'
 
 export const measure = (value: number | null, unit: string, digits = 2) =>
   value === null ? 'Unavailable' : formatNumber(value, { maximumFractionDigits: digits }) + unit
@@ -24,29 +24,39 @@ export const updateTime = (date: string | null) =>
     : 'Time unavailable'
 
 function StreamDetails({ stream, local }: { stream: Stream; local: boolean }) {
-  const [show, setShow] = useState(false)
+  const [requested, setRequested] = useState(false)
   const p = stream.properties
   const url = local ? null : basinUrl(p)
-  const basin = useRead(basinAtom(show ? url : null))
-  const props = basin.data?.features[0].properties
+  const basin = useRead(basinAtom(requested ? url : null))
+  const boundary = requested && url ? basin.data : null
+  const props = boundary?.features[0].properties
+  const measureM = outletMeasure(p)
+  const shifted = measureM !== p.downstreamMeasureM
   return (
     <>
       <HydrologyReadings feature={stream} />
-      {url && (
-        <TextButton aria-pressed={show} onClick={() => setShow(!show)}>
-          {show ? 'Hide' : 'Show'} upstream boundary
-        </TextButton>
-      )}
-      {show && basin.loading && <InlineAlert loading>Tracing upstream…</InlineAlert>}
-      {basin.error && (
-        <InlineAlert tone="warning">
-          Boundary unavailable. <TextButton onClick={basin.retry}>Retry</TextButton>
-        </InlineAlert>
-      )}
-      {basin.data && (
+      {url && !requested && <TextButton onClick={() => setRequested(true)}>Find upstream boundary</TextButton>}
+      {url &&
+        requested &&
+        !boundary &&
+        (basin.loading ? (
+          <InlineAlert loading>
+            Tracing upstream… <TextButton onClick={() => setRequested(false)}>Cancel</TextButton>
+          </InlineAlert>
+        ) : basin.error ? (
+          <InlineAlert tone="warning">
+            The boundary request failed. <TextButton onClick={basin.retry}>Try again</TextButton>
+          </InlineAlert>
+        ) : (
+          <p className="text-muted-foreground" role="status">
+            The Freshwater Atlas returned no boundary for this outlet.
+          </p>
+        ))}
+      {boundary && (
         <>
+          <TextButton onClick={() => setRequested(false)}>Hide upstream boundary</TextButton>
           <MapFillLayer
-            data={basin.data}
+            data={boundary}
             layerOrder={0}
             fillColor="#0f9cab"
             fillOpacity={0.18}
@@ -61,7 +71,12 @@ function StreamDetails({ stream, local }: { stream: Stream; local: boolean }) {
             <TextButton
               onClick={() =>
                 downloadText(
-                  JSON.stringify({ ...basin.data, source: 'BC Freshwater Atlas via Hillcrest fwapg · OGL-BC' }),
+                  JSON.stringify({
+                    ...boundary,
+                    source: 'BC Freshwater Atlas via Hillcrest fwapg · OGL-BC',
+                    routeId: p.routeId,
+                    downstreamMeasureM: measureM,
+                  }),
                   `catchment-${p.id}.geojson`,
                   'application/geo+json',
                 )
@@ -70,6 +85,9 @@ function StreamDetails({ stream, local }: { stream: Stream; local: boolean }) {
               Save boundary
             </TextButton>
           </div>
+          {shifted && (
+            <p className="text-muted-foreground">Traced just inside the reach, up to 1 cm upstream of its mouth.</p>
+          )}
         </>
       )}
     </>

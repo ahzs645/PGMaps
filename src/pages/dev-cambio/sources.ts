@@ -30,12 +30,24 @@ export function streamUrl(view: { bounds: Region; zoom: number }) {
   return STREAMS + '/items?' + params
 }
 
-export function basinUrl({ routeId, downstreamMeasureM }: Stream['properties']) {
-  if (routeId == null || downstreamMeasureM == null) return null
-  return (
-    FWA +
-    `/functions/postgisftw.fwa_watershedatmeasure/items?blue_line_key=${encodeURIComponent(routeId)}&downstream_route_measure=${downstreamMeasureM}&precision=6`
-  )
+// At exactly zero some route mouths fail in FWA_WatershedAtMeasure (e.g.
+// 356249834). Locate those outlets just inside the selected reach. Retain
+// the provider's original measure in the stream attributes and exports.
+export function outletMeasure({ downstreamMeasureM, lengthM }: Stream['properties']) {
+  if (downstreamMeasureM !== 0 || !lengthM) return downstreamMeasureM
+  return Math.min(0.01, lengthM / 2)
+}
+
+export function basinUrl(properties: Stream['properties']) {
+  const { routeId, upstreamKm2 } = properties
+  const measure = outletMeasure(properties)
+  if (!routeId || routeId === '0' || measure == null || upstreamKm2 === 0) return null
+  const params = new URLSearchParams({
+    precision: '6',
+    blue_line_key: routeId,
+    downstream_route_measure: String(measure),
+  })
+  return FWA + '/functions/postgisftw.fwa_watershedatmeasure/items?' + params
 }
 
 export function parseStreams(json: GeoJSON.FeatureCollection<GeoJSON.LineString, Record<string, unknown>>) {
@@ -61,8 +73,17 @@ export function parseStations(json: {
 export function parseBasin(
   json: GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, { area_ha?: number; refine_method?: string }>,
 ) {
-  const polygon = json.features?.[0]
-  if (!polygon || !['Polygon', 'MultiPolygon'].includes(polygon.geometry?.type)) throw new Error('No catchment polygon')
+  if (!Array.isArray(json?.features)) throw new Error('Invalid catchment response')
+  const geometry = json.features[0]?.geometry
+  if (!geometry) return null
+  const shell =
+    geometry.type === 'Polygon'
+      ? geometry.coordinates?.[0]
+      : geometry.type === 'MultiPolygon'
+        ? geometry.coordinates?.[0]?.[0]
+        : null
+  if (!shell || shell.length < 4 || !shell.every((point) => Number.isFinite(point?.[0]) && Number.isFinite(point?.[1])))
+    return null
   return json
 }
 
