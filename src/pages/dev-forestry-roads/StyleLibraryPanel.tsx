@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash2, Upload } from 'lucide-react'
+import { Palette, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { FileButton } from '@/components/ui/file-button'
@@ -8,11 +8,12 @@ import { insetBox } from '@/components/ui/inset-box'
 import { SheetSymbolSwatch } from '@/components/ui/sheet-symbol-swatch'
 import { loadSqlJs } from '@/lib/browserSqlite'
 import type { SheetSymbol } from '@/lib/mapSheet/symbols'
-import type { ExchangeDiagnostic, ExchangeFormat } from '@/lib/styleExchange/model'
 import { STYLE_FILE_ACCEPT } from '@/lib/styleExchange/fileTypes'
 import type { StyleFileRead } from '@/lib/styleExchange/readStyleFile'
 import { cn } from '@/lib/utils'
 import { RoadSelect } from './Controls'
+import { assignGqRoles, fetchGqRegistry, GQ_REGISTRY_FILE, gqMatchedNames } from './gqStyles'
+import { importCandidates, noteText, type Candidate } from './styleImportCandidates'
 import {
   addStyles,
   assignRole,
@@ -24,6 +25,8 @@ import {
   type RoadStyleLibrary,
   type StyleRole,
 } from './styleLibrary'
+
+type Notice = { text: string; error?: boolean; undo?: () => void; action?: { label: string; run: () => void } }
 
 export const STYLE_LIBRARY_STORAGE_KEY = 'pgmaps.forestryRoads.styleLibrary'
 /** Sent on `window` after the library is stored, so the plan can redraw with it. */
@@ -48,52 +51,6 @@ export function readStoredStyleLibrary(storage: LibraryStorage | null = browserS
   }
 }
 
-/** One symbol found in an imported file, offered for saving. */
-interface Candidate {
-  key: string
-  name: string
-  fileName: string
-  format: ExchangeFormat
-  symbol: SheetSymbol
-  notes: string[]
-}
-
-const noteText = (d: ExchangeDiagnostic) => `${d.subject ? `${d.subject}: ` : ''}${d.message}`
-
-/** Every symbol a read found, from its styled layers' rules and its library, with the notes about it. */
-export function importCandidates(reads: readonly StyleFileRead[]): Candidate[] {
-  const out: Candidate[] = []
-  for (const read of reads) {
-    const result = read.result
-    if (!result) continue
-    const fileName = read.fileName.split('/').pop() ?? read.fileName
-    const notesFor = (...subjects: string[]) =>
-      result.diagnostics
-        .filter((d) => d.severity !== 'info' && (!d.subject || subjects.includes(d.subject)))
-        .map(noteText)
-    for (const layer of result.layers)
-      for (const rule of layer.rules)
-        out.push({
-          key: `${read.fileName}#${layer.id}#${out.length}`,
-          name: layer.rules.length > 1 ? `${layer.name}: ${rule.label}` : layer.name,
-          fileName,
-          format: result.format,
-          symbol: rule.symbol,
-          notes: notesFor(layer.name, layer.id, rule.label),
-        })
-    for (const entry of result.symbols)
-      out.push({
-        key: `${read.fileName}#${entry.id}#${out.length}`,
-        name: entry.name,
-        fileName,
-        format: result.format,
-        symbol: entry.symbol,
-        notes: notesFor(entry.name, entry.id),
-      })
-  }
-  return out
-}
-
 const heading = 'text-3xs font-semibold uppercase tracking-wide text-muted-foreground'
 const KIND_LABEL: Record<SheetSymbol['kind'], string> = { line: 'line', area: 'area', point: 'point', class: 'class' }
 
@@ -115,7 +72,9 @@ export function StyleLibraryPanel({
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const [problems, setProblems] = useState<string[]>([])
   const [reading, setReading] = useState(false)
-  const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: () => void } | null>(null)
+  const [message, setMessage] = useState<Notice | null>(null)
+  /** Which feature each New Graph symbol on offer draws, while the offer came from gq. */
+  const [gqMatches, setGqMatches] = useState<Map<StyleRole, string> | null>(null)
 
   const keep = (next: RoadStyleLibrary) => {
     try {
@@ -140,32 +99,54 @@ export function StyleLibraryPanel({
     }
   }
 
+  /** Offers every symbol the reads found, and lists what they could not read. */
+  const offer = (reads: StyleFileRead[], name: string) => {
+    const found = importCandidates(reads)
+    const fileProblems = reads.flatMap((read) => {
+      if (read.error) return [`${read.fileName}: ${read.error}`]
+      const unreadable = (read.result?.diagnostics ?? []).filter((d) => d.severity === 'error')
+      return unreadable.map((d) => `${read.fileName.split('/').pop()}: ${noteText(d)}`)
+    })
+    setCandidates(found)
+    setChosen(new Set(found.map((candidate) => candidate.key)))
+    setProblems(fileProblems)
+    if (!found.length)
+      setMessage({ text: `No symbol in “${name}” could be read. The list below says why.`, error: true })
+  }
+
   const importFile = async (file: File) => {
     setReading(true)
     setMessage(null)
+    setGqMatches(null)
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       const lower = file.name.toLowerCase()
       const SQL =
         lower.endsWith('.stylx') || lower.endsWith('.zip') ? await loadSqlJs().catch(() => undefined) : undefined
       const { readStyleFile } = await import('@/lib/styleExchange/readStyleFile')
-      const reads = readStyleFile(file.name, bytes, { SQL })
-      const found = importCandidates(reads)
-      const fileProblems = reads.flatMap((read) => {
-        if (read.error) return [`${read.fileName}: ${read.error}`]
-        const unreadable = (read.result?.diagnostics ?? []).filter((d) => d.severity === 'error')
-        return unreadable.map((d) => `${read.fileName.split('/').pop()}: ${noteText(d)}`)
-      })
-      setCandidates(found)
-      setChosen(new Set(found.map((candidate) => candidate.key)))
-      setProblems(fileProblems)
-      if (!found.length)
-        setMessage({ text: `No symbol in “${file.name}” could be read. The list below says why.`, error: true })
+      offer(readStyleFile(file.name, bytes, { SQL }), file.name)
     } catch (error) {
       setMessage({
         text: `“${file.name}” was not read: ${error instanceof Error ? error.message : 'unknown error'}`,
         error: true,
       })
+    } finally {
+      setReading(false)
+    }
+  }
+
+  /** New Graph Environment's field-project styles (gq), fetched from GitHub at a pinned commit. */
+  const loadGq = async () => {
+    setReading(true)
+    setMessage(null)
+    try {
+      const bytes = await fetchGqRegistry()
+      const { readStyleFile } = await import('@/lib/styleExchange/readStyleFile')
+      const reads = readStyleFile('reg_main.json', bytes).map((read) => ({ ...read, fileName: GQ_REGISTRY_FILE }))
+      offer(reads, GQ_REGISTRY_FILE)
+      setGqMatches(reads[0]?.result ? gqMatchedNames(reads[0].result) : null)
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : 'The New Graph styles were not read.', error: true })
     } finally {
       setReading(false)
     }
@@ -189,7 +170,29 @@ export function StyleLibraryPanel({
       if (!keep(next)) return
       setCandidates([])
       setProblems([])
-      setMessage({ text: `Saved ${picked.length} style${picked.length === 1 ? '' : 's'} in this browser.` })
+      const text = `Saved ${picked.length} style${picked.length === 1 ? '' : 's'} in this browser.`
+      const added = new Set(next.styles.slice(library.styles.length).map((style) => style.id))
+      const matches = gqMatches
+      setGqMatches(null)
+      // Offered only when a New Graph symbol for a stream or road was among those saved.
+      const draw = () => {
+        const current = readStoredStyleLibrary(storage)
+        const matched = assignGqRoles(
+          current,
+          current.styles.filter((s) => added.has(s.id)),
+          matches!,
+        )
+        if (matched.roles.length && keep(matched.library))
+          setMessage({ text: 'Streams and roads now draw with the New Graph field-project styles.' })
+      }
+      const offerDraw =
+        matches &&
+        assignGqRoles(
+          next,
+          next.styles.filter((s) => added.has(s.id)),
+          matches,
+        ).roles.length
+      setMessage({ text, ...(offerDraw ? { action: { label: 'Draw streams and roads with them', run: draw } } : {}) })
     })
 
   const remove = (id: string) => {
@@ -250,8 +253,18 @@ export function StyleLibraryPanel({
       </div>
 
       <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <h5 className={heading}>Import a style file</h5>
+        <div className="flex items-center gap-2">
+          <h5 className={`${heading} mr-auto`}>Import a style file</h5>
+          <Button
+            size="field"
+            variant="ghost"
+            disabled={reading}
+            onClick={() => void loadGq()}
+            title="New Graph Environment's QGIS field-project styles (gq), read from GitHub"
+          >
+            <Palette className="size-3.5" />
+            New Graph styles
+          </Button>
           <FileButton
             label="Import a style file"
             accept={STYLE_FILE_ACCEPT}
@@ -368,6 +381,14 @@ export function StyleLibraryPanel({
               {' '}
               <button type="button" className="underline underline-offset-2" onClick={message.undo}>
                 Undo
+              </button>
+            </>
+          )}
+          {message.action && (
+            <>
+              {' '}
+              <button type="button" className="underline underline-offset-2" onClick={message.action.run}>
+                {message.action.label}
               </button>
             </>
           )}

@@ -551,6 +551,7 @@ src/lib/mapSheet/textMetrics.ts
 src/lib/model3d/*.ts
 src/lib/styleExchange/*.ts
 src/lib/styleExchange/arcgis/*.ts
+src/lib/styleExchange/gq/*.ts
 src/lib/styleExchange/kml/kmlStyle.ts
 src/lib/styleExchange/qgis/*.ts
 src/lib/styleExchange/web/*.ts

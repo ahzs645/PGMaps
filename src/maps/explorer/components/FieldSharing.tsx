@@ -8,7 +8,7 @@ import { SidebarSection } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { failureText, settledSuccess } from '@/lib/state/results'
-import { addForm, formKey, library, saveForm, type FieldForm } from '@/lib/fieldNotes/forms'
+import { addForm, formKey, library, saveForm, toRows, type FieldForm } from '@/lib/fieldNotes/forms'
 import { fieldLink, readFieldLink, previewShare, type FieldShare } from '@/lib/fieldNotes/links'
 import { mergeNotes } from '@/lib/fieldNotes/notebook'
 import {
@@ -21,6 +21,7 @@ import {
   unsavedAtom,
 } from '../state/fieldNotes'
 import { designForm, type FormDraft } from '@/lib/fieldNotes/designer'
+import { formFromQgisQml } from '@/lib/fieldNotes/qgisForm'
 import { FormDesigner } from '@/components/field-notes/FormDesigner'
 import { field } from '@/components/field-notes/FieldEditors'
 
@@ -106,6 +107,26 @@ export function FieldSharing() {
       }
       clear()
       setPaste('')
+    })
+  }
+  /** A QField or Mergin Maps attribute form opened in the designer, to check before keeping it. */
+  async function openQgisForm(file: File) {
+    const text = await file.text()
+    attempt(() => {
+      const name = file.name.replace(/\.qml$/i, '')
+      const id =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9_]+/g, '_')
+          .replace(/^[^a-z]+/, '')
+          .slice(0, 40) || 'qgis_form'
+      const { form, notes } = formFromQgisQml(text, {
+        id,
+        title: name.replace(/[_|]+/g, ' ').trim().slice(0, 100) || id,
+      })
+      toggle(true)
+      design({ title: form.title, id: form.id, version: '1', rows: toRows(form) })
+      notify(['Check the questions read from ' + file.name + ', then save.', ...notes].join(' '))
     })
   }
   const problem = error || failureText(read, 'Check the form JSON file.')
@@ -240,6 +261,14 @@ export function FieldSharing() {
                 }
               >
                 Load JSON
+              </FileButton>
+              <FileButton
+                size="xs"
+                label="Open a QGIS form (.qml)"
+                accept=".qml"
+                onFiles={(files) => files[0] && void openQgisForm(files[0])}
+              >
+                Load QGIS form
               </FileButton>
             </div>
             {edit && <FormDesigner initial={edit} close={() => design(undefined)} save={keep} />}
