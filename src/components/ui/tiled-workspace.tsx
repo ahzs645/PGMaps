@@ -152,6 +152,39 @@ export function useTilePanels<P extends string, L extends string>(
   ] as const
 }
 
+/** The view selected in a tile's heading. Keep it with the layout's pane sizes so
+ * a named layout inherits the current choice and can change it independently. */
+export function useTileView<V extends string>(
+  namespace: string,
+  storageId: string,
+  pane: string,
+  options: readonly { value: V }[],
+  fallback: V,
+) {
+  const key = (id: string) => tilePaneKey(namespace, id, `view:${pane}`)
+  const read = () => {
+    try {
+      const stored = localStorage.getItem(key(storageId))
+      return options.find((option) => option.value === stored)?.value ?? fallback
+    } catch {
+      return fallback
+    }
+  }
+  const [state, setState] = useState(() => ({ storageId, value: read() }))
+  if (storageId !== state.storageId) setState({ storageId, value: read() })
+  function choose(value: string, id = storageId) {
+    const option = options.find((item) => item.value === value)
+    if (!option) return
+    setState({ storageId: id, value: option.value })
+    try {
+      localStorage.setItem(key(id), option.value)
+    } catch {
+      /* Keep the selection for this session. */
+    }
+  }
+  return [state.value, choose] as const
+}
+
 /**
  * Columns of panes, every boundary draggable and keyboard-operable, each layout remembering its own
  * sizes. The tree has the same shape in every layout, so switching layouts, hiding a pane or focusing
@@ -291,6 +324,7 @@ export function TilePaneClose({
  */
 export function TilePane({
   title,
+  heading,
   actions,
   cornerKey,
   cornerLabel,
@@ -299,6 +333,8 @@ export function TilePane({
   children,
 }: {
   title: string
+  /** A view picker can replace the visible title. The title still names the panel. */
+  heading?: ReactNode
   actions?: ReactNode
   cornerKey?: string
   cornerLabel?: string
@@ -310,6 +346,7 @@ export function TilePane({
     <FullscreenPanel
       resizeHandle={cornerKey ? <PanelCorner storageKey={cornerKey} label={cornerLabel ?? title} /> : undefined}
       title={title}
+      heading={heading}
       detachable={!!separate}
       detachNote={separate?.note}
       detachUnavailable={separate?.unavailable}

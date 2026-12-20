@@ -122,3 +122,61 @@ test('stand curves move between the sidebar, saved workspace and phone without d
   await page.getByRole('tab', { name: 'Map', exact: true }).click()
   await expect(tile).toHaveCount(0)
 })
+
+test('choose stand sections independently and save a graph or table workspace', async ({ page }) => {
+  test.setTimeout(360_000)
+  await page.setViewportSize({ width: 1440, height: 950 })
+  await page.route('https://basemaps.cartocdn.com/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await page.goto('/dev/forestry/block-planning?interface=guided', { waitUntil: 'commit' })
+  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await page.getByTestId('block-planning-trend').waitFor({ timeout: 150_000 })
+  const layout = page.getByRole('combobox', { name: 'Block planning layout' })
+  const view = page.getByRole('combobox', { name: 'Stand view', exact: true })
+  const tile = page.getByTestId('block-planning-stand')
+  const workspace = page.getByTestId('block-planning-workspace')
+  const map = page.getByTestId('block-planning-map')
+  await choose(layout, 'graphs')
+  await expectSelected(view, 'graph')
+  await expect(map).toBeHidden()
+  await expect(workspace.getByRole('table')).toHaveCount(0)
+  await expect(workspace.getByTestId('xy-plot').filter({ visible: true })).toHaveCount(5)
+  await tile.getByRole('button', { name: 'Age (years)', exact: true }).click()
+  await choose(layout, 'tables')
+  await expectSelected(view, 'tables')
+  await expect(map).toBeHidden()
+  await expect(workspace.getByTestId('xy-plot').filter({ visible: true })).toHaveCount(0)
+  await expect(page.getByTestId('block-planning-table')).toBeVisible()
+  const growth = tile.getByRole('table', { name: 'Stand age by year and schedule' })
+  await expect(growth.locator('tbody tr')).toHaveCount(51)
+  await expect(growth.locator('tbody tr').first().locator('td')).toHaveText(['70', '0', '70'])
+  await expect(tile.getByRole('table')).toHaveCount(4)
+
+  for (const [value, label] of [
+    ['growth', 'Stand age by year and schedule'],
+    ['timing', 'Treatment timing by year'],
+    ['activities', 'Proposed activities'],
+    ['history', 'Stand history'],
+  ]) {
+    await choose(view, value)
+    await expect(tile.getByRole('table')).toHaveCount(1)
+    await expect(tile.getByRole('table', { name: label })).toBeVisible()
+  }
+  await expect(layout).toContainText('edited')
+  await page.getByRole('button', { name: 'Screen presets & panels' }).click()
+  const name = page.getByTestId('block-planning-layouts-dialog').getByRole('textbox')
+  await name.fill('History review')
+  await name.press('Enter')
+  await expect(layout).toContainText('History review')
+  await choose(layout, 'tables')
+  await expectSelected(view, 'tables')
+  await choose(layout, { label: /History review/ })
+  await expectSelected(view, 'history')
+  await choose(layout, 'map-stand')
+  await expectSelected(view, 'overview')
+  await expect(map).toBeVisible()
+  await choose(view, 'graph')
+  await expect(tile.getByRole('table')).toHaveCount(0)
+  await expect(map).toBeVisible()
+})

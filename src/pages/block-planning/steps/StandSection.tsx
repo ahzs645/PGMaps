@@ -16,18 +16,27 @@ import { scheduleColour } from '../colors'
 import { requestedEntry, standWindow, periodYears, type Block } from '../plan'
 import { standAt } from '../standDynamics'
 import { standTrace } from '../standReports'
+import type { StandView } from '../workspace'
 import { StandEditor } from './StandEditor'
 import { TreatmentEditor } from './TreatmentEditor'
 import type { StepProps } from './types'
 
-export type StandPlacement = { slot: string; tiled: boolean; toggle: () => void }
+export type StandPlacement = { slot: string; tiled: boolean; view: StandView; toggle: () => void }
 
 type ProjectionProps = Pick<StepProps, 'plan' | 'shown' | 'setShown'> & { block: Block }
 const volumeLabel = (v: number | null) => (v === null ? '—' : v.toFixed(1))
 
 /** Only the results move. The editors stay in Schedules even with the tile open. */
-function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
+function StandProjection({ plan, block, shown, setShown, tileView }: ProjectionProps & { tileView: StandView }) {
   const tiled = useProjected()
+  // A tile's saved view never hides controls or results in the Schedules sidebar.
+  const view = tiled ? tileView : 'overview'
+  const overview = view === 'overview'
+  const showGraph = overview || view === 'graph'
+  const growthTable = view === 'tables' || view === 'growth'
+  const showTiming = overview || view === 'tables' || view === 'timing'
+  const showActivities = overview || view === 'tables' || view === 'activities'
+  const showHistory = overview || view === 'tables' || view === 'history'
   const [metric, setMetric] = useState<'age' | 'volume'>('volume')
   const { resolvedTheme } = useTheme()
   const { stand } = block
@@ -36,12 +45,13 @@ function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
   const forecasts = plan.schedules.map((schedule, i) => {
     const entry = requestedEntry(plan, schedule.id, block.id)
     const run = standTrace(plan, block, entry)
-    const points = stand
-      ? Array.from({ length: last - first + 1 }, (_, index) => {
-          const year = first + index
-          return { x: year, y: standAt(stand, year, run)[choice] }
-        })
-      : []
+    const points =
+      stand && (showGraph || growthTable)
+        ? Array.from({ length: last - first + 1 }, (_, index) => {
+            const year = first + index
+            return { x: year, y: standAt(stand, year, run)[choice] }
+          })
+        : []
     return {
       schedule,
       run,
@@ -63,27 +73,27 @@ function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
   const current = stand && standAt(stand, shown.year, active.run)
   return (
     <div className="space-y-3">
-      {!stand && tiled && (
+      {!stand && tiled && (showGraph || growthTable) && (
         <p className="text-xs text-muted-foreground">
-          Add inventory in Schedules → Stand dynamics to plot growth for {block.name}.
+          Add inventory in Schedules → Stand dynamics to project growth for {block.name}.
         </p>
       )}
-      {active.run?.reason && (
+      {view !== 'history' && active.run?.reason && (
         <InlineAlert tone="warning" title="All activities deferred">
           {active.run.reason}
         </InlineAlert>
       )}
       <div
         className={
-          tiled && stand
+          tiled && stand && overview
             ? 'grid gap-3 [@container(min-width:55rem)]:grid-cols-[minmax(0,1.4fr)_minmax(24rem,1fr)] [@container(min-width:55rem)]:gap-6'
             : 'space-y-3'
         }
       >
-        {stand && current && (
+        {stand && current && (showGraph || growthTable) && (
           <ToolSubsection
             className="min-w-0"
-            title={`${active.schedule.name} · ${shown.year}`}
+            title={growthTable ? 'Growth by year' : `${active.schedule.name} · ${shown.year}`}
             help={
               <>
                 <span className="mb-1 block break-words font-medium">Inventory · {stand.source}</span>
@@ -93,16 +103,18 @@ function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
               </>
             }
           >
-            <StatGroup
-              variant="tiles"
-              size="sm"
-              columns={2}
-              items={[
-                { label: 'Stand age (yr)', value: current.age ?? '—' },
-                { label: 'Standing m³/ha', value: volumeLabel(current.volume) },
-              ]}
-            />
-            {stand.curve.length > 0 && (
+            {overview && (
+              <StatGroup
+                variant="tiles"
+                size="sm"
+                columns={2}
+                items={[
+                  { label: 'Stand age (yr)', value: current.age ?? '—' },
+                  { label: 'Standing m³/ha', value: volumeLabel(current.volume) },
+                ]}
+              />
+            )}
+            {stand.curve.length > 0 ? (
               <SegmentedControl
                 size="sm"
                 label="Growth curve measure"
@@ -113,8 +125,10 @@ function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
                   { value: 'age', label: 'Age (years)' },
                 ]}
               />
+            ) : (
+              !overview && <p className="text-xs text-muted-foreground">Stand age (years)</p>
             )}
-            {tiled && values.length > 0 && (
+            {tiled && showGraph && values.length > 0 && (
               <div className="flex flex-wrap gap-x-3 gap-y-1" role="group" aria-label="Growth schedules">
                 {series.map((line) => (
                   <button
@@ -132,12 +146,16 @@ function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
             )}
             {values.length === 0 ? (
               <p className="text-xs text-muted-foreground">No observations cover these years.</p>
+            ) : growthTable ? (
+              <GrowthTable series={series} metric={choice} year={shown.year} compact={view === 'tables'} />
             ) : (
               <ChartViewport
                 className={
-                  tiled
-                    ? 'h-[clamp(190px,37cqh,460px)] [@container(min-width:55rem)]:h-[clamp(240px,calc(100cqh-11rem),600px)]'
-                    : 'h-40'
+                  view === 'graph'
+                    ? 'h-[clamp(145px,calc(100cqh-6.5rem),850px)]'
+                    : tiled
+                      ? 'h-[clamp(190px,37cqh,460px)] [@container(min-width:55rem)]:h-[clamp(240px,calc(100cqh-11rem),600px)]'
+                      : 'h-40'
                 }
                 initialHeight={160}
               >
@@ -171,120 +189,182 @@ function StandProjection({ plan, block, shown, setShown }: ProjectionProps) {
             )}
           </ToolSubsection>
         )}
-        <div className="min-w-0 space-y-3 border-t border-border/60 pt-2.5 first:border-t-0 first:pt-0 [@container(min-width:55rem)]:border-t-0 [@container(min-width:55rem)]:pt-0">
-          <ToolSubsection
-            title="Treatment timing"
-            help="Choose a schedule in the table to show it on the map. A cell shows the requested share of standing volume to remove. A dash means no treatment. Crossed-out percentages are deferred and contribute no cut in any year."
-          >
-            {dates.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No activities scheduled for this block.</p>
-            ) : (
-              <TableFrame label="Treatment timing by year" maxHeight="max-h-56">
-                <EngineeringTable compact rowHeaders selectedTone="primary" aria-label="Treatment timing by year">
-                  <thead>
-                    <tr>
-                      <ColumnHeader label="Schedule" />
-                      {dates.map((y) => (
-                        <ColumnHeader key={y} label={String(y)} />
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {forecasts.map(({ schedule, run, series }) => (
-                      <tr key={schedule.id} aria-selected={schedule.id === shown.schedule}>
-                        <th scope="row">
-                          <TextButton
-                            className="inline-flex items-center gap-1 text-2xs"
-                            aria-pressed={schedule.id === shown.schedule}
-                            onClick={() => setShown({ schedule: schedule.id })}
-                          >
-                            <span className="h-0.5 w-3 shrink-0" style={{ background: series.color }} />
-                            {schedule.name}
-                          </TextButton>
-                        </th>
-                        {dates.map((y) => {
-                          const step = run?.steps.find((s) => s.year === y)
-                          return (
-                            <td key={y} title={run?.reason ?? step?.name}>
-                              {step ? (
-                                run?.reason ? (
-                                  <span className="text-warning line-through">
-                                    <span className="sr-only">Deferred </span>
-                                    {step.removePercent}%
-                                  </span>
-                                ) : (
-                                  <span
-                                    className={
-                                      step.removePercent === 100 ? 'font-semibold text-primary' : 'text-info-foreground'
-                                    }
-                                  >
-                                    {step.removePercent}%
-                                  </span>
-                                )
-                              ) : (
-                                '—'
-                              )}
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </EngineeringTable>
-              </TableFrame>
+        {(showTiming || showActivities || showHistory) && (
+          <div className="min-w-0 space-y-3 border-t border-border/60 pt-2.5 first:border-t-0 first:pt-0 [@container(min-width:55rem)]:border-t-0 [@container(min-width:55rem)]:pt-0">
+            {showTiming && (
+              <ToolSubsection
+                title="Treatment timing"
+                help="Choose a schedule in the table to show it on the map. A cell shows the requested share of standing volume to remove. A dash means no treatment. Crossed-out percentages are deferred and contribute no cut in any year."
+              >
+                {dates.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No activities scheduled for this block.</p>
+                ) : (
+                  <TableFrame
+                    label="Treatment timing by year"
+                    maxHeight={view === 'timing' ? 'max-h-[calc(100cqh-2rem)]' : 'max-h-56'}
+                  >
+                    <EngineeringTable compact rowHeaders selectedTone="primary" aria-label="Treatment timing by year">
+                      <thead>
+                        <tr>
+                          <ColumnHeader label="Schedule" />
+                          {dates.map((y) => (
+                            <ColumnHeader key={y} label={String(y)} />
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {forecasts.map(({ schedule, run, series }) => (
+                          <tr key={schedule.id} aria-selected={schedule.id === shown.schedule}>
+                            <th scope="row">
+                              <TextButton
+                                className="inline-flex items-center gap-1 text-2xs"
+                                aria-pressed={schedule.id === shown.schedule}
+                                onClick={() => setShown({ schedule: schedule.id })}
+                              >
+                                <span className="h-0.5 w-3 shrink-0" style={{ background: series.color }} />
+                                {schedule.name}
+                              </TextButton>
+                            </th>
+                            {dates.map((y) => {
+                              const step = run?.steps.find((s) => s.year === y)
+                              return (
+                                <td key={y} title={run?.reason ?? step?.name}>
+                                  {step ? (
+                                    run?.reason ? (
+                                      <span className="text-warning line-through">
+                                        <span className="sr-only">Deferred </span>
+                                        {step.removePercent}%
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={
+                                          step.removePercent === 100
+                                            ? 'font-semibold text-primary'
+                                            : 'text-info-foreground'
+                                        }
+                                      >
+                                        {step.removePercent}%
+                                      </span>
+                                    )
+                                  ) : (
+                                    '—'
+                                  )}
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </EngineeringTable>
+                  </TableFrame>
+                )}
+              </ToolSubsection>
             )}
-            {active.run && !active.run.reason && (
-              <TableFrame label={active.schedule.name + ' activities'}>
-                <EngineeringTable compact rowHeaders>
-                  <thead>
-                    <tr>
-                      <ColumnHeader label="Activity" />
-                      <ColumnHeader label="Year" />
-                      <ColumnHeader label="Age" />
-                      <ColumnHeader label="Removed" unit="m³/ha" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {active.run.steps.map((s) => (
-                      <tr key={s.year}>
-                        <th scope="row">{s.name}</th>
-                        <td>{s.year}</td>
-                        <td>{s.age ?? '—'}</td>
-                        <td>{volumeLabel(s.removed)}</td>
+            {showActivities && active.run && !active.run.reason && (
+              <ToolSubsection title={`${active.schedule.name} · Activities`}>
+                <TableFrame label={active.schedule.name + ' activities'}>
+                  <EngineeringTable compact rowHeaders aria-label={active.schedule.name + ' activities'}>
+                    <thead>
+                      <tr>
+                        <ColumnHeader label="Activity" />
+                        <ColumnHeader label="Year" />
+                        <ColumnHeader label="Age" />
+                        <ColumnHeader label="Removed" unit="m³/ha" />
                       </tr>
-                    ))}
-                  </tbody>
-                </EngineeringTable>
-              </TableFrame>
-            )}
-          </ToolSubsection>
-          {stand && stand.history.length > 0 && (
-            <ToolSubsection title="Stand history">
-              <TableFrame label="Recorded events" maxHeight="max-h-40">
-                <EngineeringTable compact rowHeaders variant="text">
-                  <thead>
-                    <tr>
-                      <ColumnHeader label="Year" />
-                      <ColumnHeader label="Event" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...stand.history]
-                      .sort((a, b) => a.year - b.year)
-                      .map((e, i) => (
-                        <tr key={i}>
-                          <th scope="row">{e.year}</th>
-                          <td>{e.note}</td>
+                    </thead>
+                    <tbody>
+                      {active.run.steps.map((s) => (
+                        <tr key={s.year}>
+                          <th scope="row">{s.name}</th>
+                          <td>{s.year}</td>
+                          <td>{s.age ?? '—'}</td>
+                          <td>{volumeLabel(s.removed)}</td>
                         </tr>
                       ))}
-                  </tbody>
-                </EngineeringTable>
-              </TableFrame>
-            </ToolSubsection>
-          )}
-        </div>
+                    </tbody>
+                  </EngineeringTable>
+                </TableFrame>
+              </ToolSubsection>
+            )}
+            {view === 'activities' && !active.run && (
+              <p className="text-xs text-muted-foreground">
+                No activities scheduled for {block.name} under {active.schedule.name}.
+              </p>
+            )}
+            {showHistory && stand && stand.history.length > 0 && (
+              <ToolSubsection title="Stand history">
+                <TableFrame
+                  label="Recorded events"
+                  maxHeight={view === 'history' ? 'max-h-[calc(100cqh-2rem)]' : 'max-h-40'}
+                >
+                  <EngineeringTable compact rowHeaders variant="text" aria-label="Stand history">
+                    <thead>
+                      <tr>
+                        <ColumnHeader label="Year" />
+                        <ColumnHeader label="Event" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...stand.history]
+                        .sort((a, b) => a.year - b.year)
+                        .map((e, i) => (
+                          <tr key={i}>
+                            <th scope="row">{e.year}</th>
+                            <td>{e.note}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </EngineeringTable>
+                </TableFrame>
+              </ToolSubsection>
+            )}
+            {view === 'history' && !stand?.history.length && (
+              <p className="text-xs text-muted-foreground">No stand history recorded for {block.name}.</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
+  )
+}
+
+/** One row for each year in the plotted series, including gaps outside inventory coverage. */
+function GrowthTable({
+  series,
+  year,
+  metric,
+  compact,
+}: {
+  series: { id: string; label: string; points: { x: number; y: number | null }[] }[]
+  year: number
+  metric: 'volume' | 'age'
+  compact: boolean
+}) {
+  const label = metric === 'age' ? 'Stand age by year and schedule' : 'Standing volume by year and schedule'
+  return (
+    <TableFrame label={label} maxHeight={compact ? 'max-h-[clamp(10rem,32cqh,18rem)]' : 'max-h-[calc(100cqh-5rem)]'}>
+      <EngineeringTable compact rowHeaders selectedTone="primary" aria-label={label}>
+        <thead>
+          <tr>
+            <ColumnHeader label="Year" />
+            {series.map((line) => (
+              <ColumnHeader key={line.id} label={line.label} unit={metric === 'age' ? 'years' : 'm³/ha'} />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {series[0].points.map(({ x }, i) => (
+            <tr key={x} aria-selected={x === year}>
+              <th scope="row">{x}</th>
+              {series.map((line) => {
+                const value = line.points[i].y
+                return <td key={line.id}>{metric === 'age' ? (value ?? '—') : volumeLabel(value)}</td>
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </EngineeringTable>
+    </TableFrame>
   )
 }
 
@@ -313,7 +393,7 @@ function Alternatives({
         </Button>
       </div>
       <Projectable id={placement.slot}>
-        <StandProjection plan={plan} block={block} shown={shown} setShown={setShown} />
+        <StandProjection tileView={placement.view} plan={plan} block={block} shown={shown} setShown={setShown} />
       </Projectable>
       {dialog === 'stand' && <StandEditor block={block} first={standWindow(plan).first} edit={edit} close={close} />}
       {dialog === 'treatments' && (

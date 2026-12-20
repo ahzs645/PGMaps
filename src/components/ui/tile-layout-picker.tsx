@@ -98,6 +98,7 @@ export function TileLayoutPicker<P extends string, L extends string>({
   portalContainer,
   hiddenPanels,
   onHiddenPanels,
+  viewsEdited = false,
   compact = false,
   showButtonLabel = false,
   size = 'default',
@@ -108,6 +109,8 @@ export function TileLayoutPicker<P extends string, L extends string>({
   config: TiledWorkspaceConfig<P, L>
   selection: string
   hiddenPanels: P[]
+  /** A pane's content differs from the view promised by the preset. */
+  viewsEdited?: boolean
   compact?: boolean
   showButtonLabel?: boolean
   /**
@@ -135,7 +138,7 @@ export function TileLayoutPicker<P extends string, L extends string>({
   const [name, setName] = useState('')
   const current = resolveTileLayout(config, selection, saved)
   const isPreset = !current.selection.startsWith('saved:')
-  const edited = isPreset && tilePanelsEdited(config, current.base, hiddenPanels)
+  const edited = isPreset && (viewsEdited || tilePanelsEdited(config, current.base, hiddenPanels))
   const presetLabel = findPreset(config, current.base).label
   const available = presetPanes(config, current.base)
   const windowLayoutKey = `${config.namespace}:${current.selection}`

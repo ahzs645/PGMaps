@@ -1,5 +1,5 @@
 import { useTheme } from '@/lib/theme/ThemeProvider'
-import { LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
+import { ChartViewport, LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { bins, table } from '../forest-patches/project'
@@ -63,7 +63,10 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
   })
   const overflow = plan.schedules.length > MAX_COLOURED_SCHEDULES
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2" data-testid="block-planning-trend">
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2 [container-type:inline-size]"
+      data-testid="block-planning-trend"
+    >
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-foreground" aria-label="Schedules">
         {plan.schedules.map((s, i) => (
           <li key={s.id} className="flex items-center gap-1.5">
@@ -96,36 +99,43 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
           Schedules past the eighth are drawn in grey. Compare them in the period table.
         </InlineAlert>
       )}
-      <div className="grid shrink-0 gap-3 sm:grid-cols-2">
+      <div className="grid grow shrink-0 auto-rows-fr gap-3 [@container(min-width:28rem)]:grid-cols-2">
         {panels.map((panel) => (
-          <figure key={panel.bin} className="min-w-0">
+          <figure key={panel.bin} className="flex min-w-0 flex-col">
             <figcaption className="text-xs font-medium text-foreground">
               Patches {panel.label}
               <span className="font-normal text-muted-foreground">
                 {panel.target === null ? ' · no target' : ` · target ${percent(panel.target)}`}
               </span>
             </figcaption>
-            <LineBandChart<Point>
-              series={panel.series}
-              height={150}
-              extent={panel.extent}
-              label={`Share of young forest in patches ${panel.label}, ${plan.area.ndu}, ${years[0]}–${years.at(-1)}, by schedule`}
-              xAxis={{
-                format: (v) => String(Math.round(v)),
-                ticks: [...(published ? [published.observations[0].year] : []), ...years.filter((_, i) => i % 2 === 0)],
-              }}
-              yAxis={{ width: 56, format: (v) => `${Math.round(v)}%` }}
-              highlightOnHover
-              renderTooltip={(point, series) => (
-                <>
-                  <div className="font-medium">
-                    {series.label} · {point.x}
-                    {point.x === year ? ' (on the map)' : ''}
-                  </div>
-                  <div>{point.y === null ? 'No young forest' : percent(point.y)}</div>
-                </>
+            <ChartViewport className="min-h-[150px] flex-1 [contain:size]" minHeight={150} initialHeight={150}>
+              {(height) => (
+                <LineBandChart<Point>
+                  series={panel.series}
+                  height={height}
+                  extent={panel.extent}
+                  label={`Share of young forest in patches ${panel.label}, ${plan.area.ndu}, ${years[0]}–${years.at(-1)}, by schedule`}
+                  xAxis={{
+                    format: (v) => String(Math.round(v)),
+                    ticks: [
+                      ...(published ? [published.observations[0].year] : []),
+                      ...years.filter((_, i) => i % 2 === 0),
+                    ],
+                  }}
+                  yAxis={{ width: 56, format: (v) => `${Math.round(v)}%` }}
+                  highlightOnHover
+                  renderTooltip={(point, series) => (
+                    <>
+                      <div className="font-medium">
+                        {series.label} · {point.x}
+                        {point.x === year ? ' (on the map)' : ''}
+                      </div>
+                      <div>{point.y === null ? 'No young forest' : percent(point.y)}</div>
+                    </>
+                  )}
+                />
               )}
-            />
+            </ChartViewport>
           </figure>
         ))}
       </div>
