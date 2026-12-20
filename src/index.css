@@ -376,6 +376,16 @@ canvas,
   min-height: max-content;
 }
 
+/* With the sheet fully open only the site header remains above it. Otherwise the
+   sheet offset lifts the legend and scale into the menu and search buttons. */
+@media (max-width: 767px) {
+  .geo-map-layout-left:not(.hidden):has([data-map-mobile-sheet-handle][aria-valuenow='2'])
+    ~ [data-map-content]
+    :is([data-map-legend-panel], [data-map-scale]) {
+    visibility: hidden;
+  }
+}
+
 /* A map's side panel (and the tab that folds it) is a card under a theme too. Its shell and
    sections paint `bg-background`, which is right for the built-in theme, where page and card
    are both white; under a theme with a page colour of its own the whole panel took that tint

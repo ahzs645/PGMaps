@@ -115,3 +115,51 @@ test.describe('touch toolbars', () => {
     }
   })
 })
+
+test.describe('floating mobile header', () => {
+  test.use({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true })
+
+  test('map design keeps selection available while secondary panels open from More', async ({ page }) => {
+    await page.goto('/dev/design')
+    const bar = page.getByRole('group', { name: 'Map design tools' })
+    const select = bar.getByRole('button', { name: 'Select / move' })
+    await expectSingleRow(bar)
+    const menu = (await page.getByRole('button', { name: 'Main menu' }).boundingBox())!
+    const first = (await select.boundingBox())!
+    expect(first.y).toBeGreaterThanOrEqual(menu.y + menu.height)
+    expect(first.x).toBe(menu.x)
+    await bar.getByRole('button', { name: 'More design tools' }).tap()
+    await page.getByRole('menuitemcheckbox', { name: 'Settings' }).tap()
+    const clear = page.getByRole('button', { name: 'Clear all', exact: true })
+    await expect(clear).toBeVisible()
+    await clear.scrollIntoViewIfNeeded()
+    await expect(clear).toBeInViewport()
+    await select.tap()
+    await expect(clear).toHaveCount(0)
+    await page.setViewportSize({ width: 1366, height: 900 })
+    await expectSingleRow(bar)
+    await expect(bar.getByRole('button', { name: 'Settings' })).toBeVisible()
+  })
+
+  test('comparison and alignment back links and AVAST views clear the main menu', async ({ page }) => {
+    for (const [path, name] of [
+      ['/dev/boundaries/bcer', 'Dev library'],
+      ['/dev/georeference', 'Back to map library'],
+      ['/dev/forestry/avast-volume', 'm³/ha'],
+    ]) {
+      await page.goto(path)
+      const control = page.locator('main').getByRole(path.includes('avast') ? 'button' : 'link', { name, exact: true })
+      await expect(control).toBeInViewport()
+      const menu = (await page.getByRole('button', { name: 'Main menu' }).boundingBox())!
+      expect((await control.boundingBox())!.y).toBeGreaterThanOrEqual(menu.y + menu.height)
+      await control.tap({ trial: true })
+    }
+    const sheet = page.locator('[data-map-mobile-sheet-handle]')
+    const legend = page.locator('[data-map-legend-panel]')
+    await expect(legend).toBeVisible()
+    await sheet.press('End')
+    await expect(legend).toBeHidden()
+    await sheet.press('Home')
+    await expect(legend).toBeVisible()
+  })
+})

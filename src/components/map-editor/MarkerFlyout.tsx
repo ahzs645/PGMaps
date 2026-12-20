@@ -49,7 +49,7 @@ export function MarkerFlyout({ editor, swatches }: { editor: MapEditorController
   const [tab, setTab] = useState<'icon' | 'image'>('icon')
 
   return (
-    <div className="relative flex flex-col gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       <MapSubToolButton
         icon={<Plus />}
         label="New marker"
@@ -78,7 +78,7 @@ export function MarkerFlyout({ editor, swatches }: { editor: MapEditorController
       ))}
 
       {markerEditorOpen ? (
-        <div className="absolute left-full top-0 ml-3">
+        <div className="max-w-full">
           <MapEditorPanel className="w-[300px]">
             <div className="flex items-start justify-between gap-3">
               <div className="grid grid-cols-3 gap-2">

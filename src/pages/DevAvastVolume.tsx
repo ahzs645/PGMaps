@@ -415,6 +415,7 @@ function AvastVolumePage() {
   // Picking a row reads like picking from the results list: it zooms to the block.
   const table = useMapTable({
     sources: tableSources,
+    inlineButton: true,
     selectedRowId: selectedKey,
     onSelectRow: (row: CandidateSummary) => {
       setSelectedKey(row.key)

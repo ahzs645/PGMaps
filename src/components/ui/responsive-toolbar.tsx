@@ -165,7 +165,7 @@ export function ResponsiveToolbar({
             title={action.title ?? (compact ? ariaLabel : undefined)}
             aria-expanded={action.expanded}
             aria-controls={action.controls}
-            className={target}
+            className={cn(target, variant === 'outline' && 'aria-pressed:border-primary aria-pressed:bg-accent')}
             {...(link
               ? { asChild: true }
               : {

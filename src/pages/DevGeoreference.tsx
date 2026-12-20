@@ -765,7 +765,7 @@ export default function DevGeoreference() {
     <fieldset
       disabled={Boolean(busy)}
       aria-busy={Boolean(busy)}
-      className="mx-auto min-h-full min-w-0 max-w-[1700px] border-0 bg-background pgmaps-toolbar-inset pb-12 pt-5 sm:pt-7"
+      className="mx-auto min-h-full min-w-0 max-w-[1700px] border-0 bg-background pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-7"
     >
       <ToolPageHeader
         title="Georeference a map"

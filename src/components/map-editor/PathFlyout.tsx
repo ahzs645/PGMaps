@@ -15,9 +15,9 @@ export function PathFlyout({ editor, swatches }: { editor: MapEditorController; 
   const { pathDraft, updatePathDraft, activePathId, finishPath, enterTool } = editor
 
   return (
-    <div className="relative flex flex-col gap-3">
+    <div className="flex flex-wrap items-start gap-3">
       <MapSubToolButton icon={<Plus />} label="Add path" active onClick={() => enterTool('path')} />
-      <div className="absolute left-full top-0 ml-3">
+      <div className="max-w-full">
         <MapEditorPanel className="w-[252px]">
           <div className="grid grid-cols-4 gap-2">
             {PATH_TYPE_OPTIONS.map((option) => (
