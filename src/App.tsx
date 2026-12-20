@@ -33,6 +33,7 @@ const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
 const DevNechakoPortal = lazy(() => import('@/pages/DevNechakoPortal'))
+const DevFloodplains = lazy(() => import('@/pages/DevFloodplains'))
 const DevColorPalettes = lazy(() => import('@/pages/DevColorPalettes'))
 const DevIllustratedMap = lazy(() => import('@/pages/DevIllustratedMap'))
 const DevBoundaries = lazy(() => import('@/pages/DevBoundaries'))
@@ -191,6 +192,7 @@ function Application() {
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
+            <Route path="/dev/floodplains" element={<DevFloodplains />} />
             <Route path="/dev/interface" element={<DevInterface />} />
             <Route path="/dev/color-palettes" element={<DevColorPalettes />} />
             <Route path="/dev/illustrated-map" element={<DevIllustratedMap />} />
