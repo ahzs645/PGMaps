@@ -1,6 +1,7 @@
 import { surveyLinks } from './dev-lidar/change/demos'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import {
+  Camera,
   Droplets,
   Eye,
   Fish,
@@ -47,6 +48,15 @@ const forestryTools: DevEntry[] = [
     label: '/dev/forestry/fresh',
     icon: Trees,
     color: 'bg-teal-700',
+  },
+  {
+    title: 'Historic air photos',
+    description:
+      'BC’s historic air photo frames over a point, the best of each year, laid on the map on their estimated footprints, for dating a road, a crossing or a clearing.',
+    href: '/dev/forestry/airphotos',
+    label: '/dev/forestry/airphotos',
+    icon: Camera,
+    color: 'bg-stone-700',
   },
   {
     title: 'Castor forest scenarios',
