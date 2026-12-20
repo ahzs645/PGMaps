@@ -7,7 +7,7 @@
  * and WASM.
  */
 import { PhysicalType } from './parquetMeta'
-import { readThriftStruct, tNumber, tStruct, type ThriftStruct } from './thriftCompact'
+import { readThriftStruct, tNumber, tStruct, utf8, type ThriftStruct } from './thriftCompact'
 
 export type ParquetValue = number | string | boolean | null
 export type Decompress = (codec: number, input: Uint8Array, uncompressedSize: number) => Promise<Uint8Array>
@@ -116,10 +116,9 @@ export function readPlain(
       for (let i = 0; i < count; i++, pos += 8) values[i] = view.getFloat64(pos, true)
       break
     case PhysicalType.BYTE_ARRAY: {
-      const decoder = new TextDecoder()
       for (let i = 0; i < count; i++) {
         const length = view.getInt32(pos, true)
-        values[i] = decoder.decode(bytes.subarray(pos + 4, pos + 4 + length))
+        values[i] = utf8(bytes.subarray(pos + 4, pos + 4 + length))
         pos += 4 + length
       }
       break

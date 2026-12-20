@@ -158,5 +158,48 @@ export const tBytes = (s: ThriftStruct, id: number): Uint8Array | undefined => {
 }
 export const tString = (s: ThriftStruct, id: number): string | undefined => {
   const v = tBytes(s, id)
-  return v ? new TextDecoder().decode(v) : undefined
+  return v ? utf8(v) : undefined
+}
+
+/**
+ * UTF-8 bytes to a string, as the WHATWG decoder does it (one U+FFFD per maximal invalid subpart).
+ * Written out so the reader needs no `TextDecoder`, which the core type check leaves out for phones.
+ */
+export function utf8(bytes: Uint8Array): string {
+  let out = ''
+  let code = 0,
+    needed = 0,
+    seen = 0,
+    lower = 0x80,
+    upper = 0xbf
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i]
+    if (needed === 0) {
+      if (b <= 0x7f) out += String.fromCharCode(b)
+      else if (b >= 0xc2 && b <= 0xdf) [needed, code] = [1, b & 0x1f]
+      else if (b >= 0xe0 && b <= 0xef) {
+        if (b === 0xe0) lower = 0xa0
+        if (b === 0xed) upper = 0x9f
+        ;[needed, code] = [2, b & 0x0f]
+      } else if (b >= 0xf0 && b <= 0xf4) {
+        if (b === 0xf0) lower = 0x90
+        if (b === 0xf4) upper = 0x8f
+        ;[needed, code] = [3, b & 0x07]
+      } else out += '\ufffd'
+      continue
+    }
+    if (b < lower || b > upper) {
+      ;[code, needed, seen, lower, upper] = [0, 0, 0, 0x80, 0xbf]
+      out += '\ufffd'
+      i-- // the byte starts again
+      continue
+    }
+    ;[lower, upper] = [0x80, 0xbf]
+    code = (code << 6) | (b & 0x3f)
+    if (++seen === needed) {
+      out += String.fromCodePoint(code)
+      ;[code, needed, seen] = [0, 0, 0]
+    }
+  }
+  return needed ? out + '\ufffd' : out
 }

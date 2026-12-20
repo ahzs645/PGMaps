@@ -5,7 +5,7 @@
  * from the Parquet format specification (https://github.com/apache/parquet-format, Apache-2.0,
  * `parquet.thrift` field numbers). Pure: no DOM or network access.
  */
-import { readThriftStruct, tBytes, tList, tNumber, tString, tStruct, type ThriftStruct } from './thriftCompact'
+import { readThriftStruct, tBytes, tList, tNumber, tString, tStruct, utf8, type ThriftStruct } from './thriftCompact'
 
 /** Parquet's physical types (parquet.thrift `Type`). */
 export const PhysicalType = {
@@ -83,7 +83,7 @@ export function footerLength(tail8: Uint8Array): number {
 function columnChunk(chunk: ThriftStruct): ColumnChunkMeta {
   const meta = tStruct(chunk, 3)
   if (!meta) throw Error('A Parquet column chunk has no metadata (an external file is not supported).')
-  const path = tList(meta, 3).map((p) => new TextDecoder().decode(p as Uint8Array))
+  const path = tList(meta, 3).map((p) => utf8(p as Uint8Array))
   const stats = tStruct(meta, 12)
   const offsetIndexOffset = tNumber(chunk, 4)
   const offsetIndexLength = tNumber(chunk, 5)
@@ -167,7 +167,7 @@ export function statValue(bytes: Uint8Array, type: number): number | string {
     case PhysicalType.DOUBLE:
       return view.getFloat64(0, true)
     case PhysicalType.BYTE_ARRAY:
-      return new TextDecoder().decode(bytes)
+      return utf8(bytes)
     default:
       throw Error(`No statistic reader for Parquet type ${type}.`)
   }

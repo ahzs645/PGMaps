@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ZSTDDecoder } from 'zstddec'
-import { readThriftStruct, ThriftReader } from './thriftCompact'
+import { readThriftStruct, ThriftReader, utf8 } from './thriftCompact'
 import { footerLength, PhysicalType, statValue } from './parquetMeta'
 import { readHybrid, readPlain, type Decompress } from './parquetPages'
 import { findRows, openParquet, pageLocations, readRows, rowGroupsHolding } from './parquetRanges'
@@ -23,7 +23,7 @@ describe('Thrift compact protocol', () => {
     const { struct, end } = readThriftStruct(bytes)
     expect(end).toBe(bytes.length)
     expect(struct.get(1)).toBe(7)
-    expect(new TextDecoder().decode(struct.get(2) as Uint8Array)).toBe('ab')
+    expect(utf8(struct.get(2) as Uint8Array)).toBe('ab')
     expect(struct.get(20)).toBe(1)
     expect(struct.get(21)).toBe(true)
     expect(struct.get(22)).toEqual([1, 2])
@@ -31,6 +31,16 @@ describe('Thrift compact protocol', () => {
 
   it('refuses data that ends early', () => {
     expect(() => readThriftStruct(new Uint8Array([0x15]))).toThrow(/ended early/)
+  })
+})
+
+describe('UTF-8', () => {
+  it('decodes as TextDecoder does, invalid sequences included', () => {
+    const encoder = new TextEncoder()
+    for (const text of ['BULK', 'Rivière à la Pêche', 'Ts’msyen', '温度', '🐟 Q₁₀₀', ''])
+      expect(utf8(encoder.encode(text))).toBe(text)
+    for (const bytes of [[0xff], [0xc3], [0xe2, 0x82], [0xc0, 0x80], [0xed, 0xa0, 0x80], [0x41, 0x80, 0x42]])
+      expect(utf8(new Uint8Array(bytes))).toBe(new TextDecoder().decode(new Uint8Array(bytes)))
   })
 })
 
