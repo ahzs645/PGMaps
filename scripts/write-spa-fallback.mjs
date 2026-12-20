@@ -65,6 +65,7 @@ const spaRoutes = [
     'timber-volume',
     'patches',
     'road-design',
+    'streams',
     'roads',
     'visual-quality',
     'cciss-suitability',
