@@ -249,7 +249,7 @@ describe('changing the date of a case', () => {
       },
     }
     expect(carryAnswers(checked, from, to).sets[releaseKey(to)].claims).toEqual([claim])
-    expect(checked.sets[releaseKey(from)].claims[0].reviewedFor).toBe(checked.date)
+    expect(checked.sets[releaseKey(from)].claims).toEqual([{ ...claim, reviewedFor: checked.date }])
     for (const field of ['label', 'provision', 'kind', 'decidedBy', 'scope', 'parameter'] as const) {
       const changed = structuredClone(to)
       const rule = changed.rules.find((r) => r.id === claim.rule)!
