@@ -48,11 +48,18 @@ describe('focused LiDAR routes', () => {
     const canonical = (search: string) => resolveLidarRoute('/dev/lidar/forsite/', search).canonical
     for (const query of [
       '?example=search&site=quesnel&peak=RP2007',
+      '?example=search&site=quesnel&crown=1213815.5%2C892014.5',
       '?example=carbon&site=omineca&variant=test',
       '?example=drone&site=thompson&variant=test&plot=EN22063_05',
       '?guide=hybrid',
     ])
       expect(canonical(query)).toBe('/dev/lidar/forsite/' + query)
+    expect(canonical('?example=search&site=quesnel&crown=invalid')).toBe(
+      '/dev/lidar/forsite/?example=search&site=quesnel',
+    )
+    expect(canonical('?example=search&site=omineca&crown=1213815.5,892014.5')).toBe(
+      '/dev/lidar/forsite/?example=search&site=omineca',
+    )
     expect(canonical('?example=search&variant=x&peak=../&plot=EN22063_05&guide=z')).toBe(
       '/dev/lidar/forsite/?example=search',
     )

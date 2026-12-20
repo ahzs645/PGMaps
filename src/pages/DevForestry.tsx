@@ -27,6 +27,15 @@ const forestryTools: DevEntry[] = [
     color: 'bg-slate-700',
   },
   {
+    title: 'FRESH harvest lab',
+    description:
+      'Replay individual tree harvests in Quesnel and Prince George. Compare landings, crew schedules, mill allocations and historical forest layers.',
+    href: '/dev/forestry/fresh',
+    label: '/dev/forestry/fresh',
+    icon: Trees,
+    color: 'bg-teal-700',
+  },
+  {
     title: 'Castor forest scenarios',
     description:
       'Explore harvest flows, forest growth and management constraints. Run local landscape scenarios, compare outcomes, and export harvest maps, reports and candidate landings.',
