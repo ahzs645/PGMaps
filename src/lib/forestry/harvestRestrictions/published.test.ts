@@ -46,7 +46,15 @@ describe.runIf(!!zip && existsSync(zip))('the published Forest Harvesting Restri
   it(
     'matches the port class by class',
     async () => {
-      const { default: initGdalJs } = await import('gdal3.js/node.js')
+      // gdal3.js ships no types for its Node entry: import it by a variable name so tsc -b leaves it untyped.
+      const gdalNode = 'gdal3.js/node.js'
+      const { default: initGdalJs } = (await import(/* @vite-ignore */ gdalNode)) as {
+        default: (options: { path: string; useWorker: boolean }) => Promise<{
+          open: (path: string) => Promise<{ datasets: unknown[] }>
+          ogr2ogr: (dataset: unknown, options: string[], outputName?: string) => Promise<unknown>
+          getFileBytes: (file: unknown) => Promise<Uint8Array>
+        }>
+      }
       const Gdal = await initGdalJs({ path: 'node_modules/gdal3.js/dist/package', useWorker: false })
       const ds = (await Gdal.open(zip!)).datasets[0]
       const fetcher: Fetch = (url, init) => fetch(url, init as RequestInit) as never

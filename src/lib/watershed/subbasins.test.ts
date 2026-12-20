@@ -52,4 +52,18 @@ describe('sub-basins between break points (fresh frs_watershed_split)', () => {
     expect(first.areaM2 + second.areaM2).toBeCloseTo(area(mouth.outline), -2)
     expect([first.outline, second.outline].filter((o) => o === null)).toHaveLength(1)
   })
+  it('does not count a neighbour that only shares a border as upstream', () => {
+    // Touching squares whose shared edge is digitized a hair apart, as neighbouring FWA watersheds are.
+    const left = { point: { name: 'left' }, outline: square(0, 0, 0.05) }
+    const right = { point: { name: 'right' }, outline: square(0.05 - 1e-7, 0, 0.04) }
+    const nested = { point: { name: 'nested' }, outline: square(0.01, 0.01, 0.02) }
+    const split = splitWatersheds([left, right, nested])
+    expect(split.map((s) => [s.point.name, s.upstream])).toEqual([
+      ['left', 1],
+      ['right', 0],
+      ['nested', 0],
+    ])
+    // The sliver is still taken out, so the pieces never overlap.
+    expect(split[0].areaM2).toBeLessThan(area(left.outline) - area(nested.outline))
+  })
 })

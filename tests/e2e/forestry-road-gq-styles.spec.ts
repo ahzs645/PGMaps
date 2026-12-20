@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { openWorkbench } from './road-workbench'
 import { chooseExport } from './road-files'
+import { withFillerLayers } from '../../src/lib/styleExchange/gq/testdata/largeRegistry'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(180_000)
@@ -47,7 +48,8 @@ test('New Graph field-project styles load from gq and draw streams and roads', a
   await expect(panel.getByText('Parts not read')).toBeVisible()
   if (shots) await panel.screenshot({ path: `${shots}/gq-offer.png` })
 
-  await panel.getByRole('button', { name: /^Save \d+ to library$/ }).click()
+  // Only the symbols that draw streams and roads are ticked: the whole registry is over the library's 200.
+  await panel.getByRole('button', { name: 'Save 3 to library', exact: true }).click()
   await panel.getByRole('button', { name: 'Draw streams and roads with them' }).click()
   await expect(panel.getByText('Streams and roads now draw with the New Graph field-project styles.')).toBeVisible()
   for (const [feature, style] of [
@@ -71,5 +73,31 @@ test('an unreachable GitHub is reported and the library is left as it was', asyn
   await panel.getByRole('button', { name: 'New Graph styles' }).click()
   await expect(panel.getByRole('alert')).toContainText('GitHub could not be reached')
   await expect(panel.getByText('No styles saved yet.')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a registry as large as the live one saves its stream and road styles and draws with them', async ({ page }) => {
+  // 215 layers, over 200 symbols: the live registry's size, which the library could not hold whole.
+  const large = withFillerLayers(registry.toString('utf8'), 200)
+  await page.route(GQ, (route) =>
+    route.fulfill({ body: large, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' } }),
+  )
+  const { panel, errors } = await openStyles(page)
+  await panel.getByRole('button', { name: 'New Graph styles' }).click()
+  const found = panel.getByRole('list', { name: 'Symbols found in the file', exact: true })
+  await expect(found.getByRole('checkbox')).not.toHaveCount(0)
+  expect(await found.getByRole('checkbox').count()).toBeGreaterThan(200)
+  await expect(found.getByRole('checkbox', { checked: true })).toHaveCount(3)
+  // The panel fits its column: a long list does not widen it.
+  const fits = await panel.evaluate((el) => el.parentElement!.scrollWidth <= el.parentElement!.clientWidth + 1)
+  expect(fits).toBe(true)
+  await panel.getByRole('button', { name: 'Save 3 to library', exact: true }).click()
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Draw streams and roads with them' }).click()
+  await expect(panel.getByText('Streams and roads now draw with the New Graph field-project styles.')).toBeVisible()
+  await expect(panel.getByRole('combobox', { name: 'Style for Streams', exact: true })).toContainText(
+    'Streams all: Stream',
+  )
+  if (shots) await page.screenshot({ path: `${shots}/13-gq-fixed.png` })
   expect(errors).toEqual([])
 })
