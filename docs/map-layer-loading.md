@@ -195,6 +195,17 @@ Rules for a run:
 
 ## What was measured
 
+### Stream explorer
+
+On `/dev/cambio`, run `scripts/map-loading/measure.mjs` with `--setup scripts/map-loading/setups/cambio.mjs --host features.hillcrestgeo.ca --host services6.arcgis.com --host cartocdn.com --host amazonaws.com`. The target is the coloured stream stroke. At 1400 × 900 over Marguerite, compare the prototype's 250 ms delay after movement with the shared view window. Chromium used software rendering. These runs measure presence and requests. The frame counts cannot establish GPU performance.
+
+| Read | Drag / zoom in / zoom out frames | Frames without strokes layer | Entirely empty during gestures | Stream requests in the three phases | Peak extra empty share during drag |
+| --- | --- | --- | --- | --- | --- |
+| Settled view | 156 / 29 / 40 | 0 | 0 | 1 / 1 / 1 | 3.8% |
+| View window | 133 / 26 / 36 | 0 | 0 | 4 / 2 / 6 | 0.3% |
+
+The mid-drag screenshots show the same tributaries and colours over the original area. The new window also fills the entering edge. Total Hillcrest requests including startup rose from 4 to 13. Both runs recorded 1 RFC request, 6 CARTO requests and 24 terrain requests. The camera never reloads gauges. See [the stream guide](cambio.md) for the request limits and the difference between an upstream area and a delineation.
+
 ### Local LiDAR inventory
 
 For the drainage contrast check use the Omineca setup below at `--width 1100 --height 780 --zoom 19 --journey zoom-in,zoom-out,drag`. The terrain image was present in 205/205 frames before the change and 190/190 after it. Neither run requested another input or basemap tile during these phases. The image now carries relief and the selected basin. A separate vector layer follows the existing D8 links so their strokes survive downsampling.
@@ -939,6 +950,8 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- The stream explorer reads a capped bounding box from Hillcrest. Fast jumps can outrun the buffer and dense windows can omit reaches. It warns about partial coverage and retains the last loaded network on errors. There is no complete province-wide stream cache.
 
 - The linked comparisons move the cameras together. Each MapLibre pane renders its own frame and may request new basemap tiles. The link cannot extend the source raster or guarantee simultaneous tile arrival. Live hardware frame pacing remains unmeasured.
 
