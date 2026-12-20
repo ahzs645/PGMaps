@@ -6,7 +6,7 @@ import { trails } from './trails'
 
 export type PlannedRide = { from: Vec2; to: Vec2; label: string }
 
-/** Native code verifies all sources. The game only opens local blobs, never remote scripts. */
+/** Native code verifies all sources. Only the local blobs below can supply hill files. */
 export async function loadRide(
   id: SkiId,
   run: string | null,

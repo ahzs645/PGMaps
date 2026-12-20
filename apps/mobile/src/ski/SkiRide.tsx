@@ -4,12 +4,14 @@ import { useEffect, useRef, type Ref } from 'react'
 import { useDOMImperativeHandle, type DOMProps } from 'expo/dom'
 import type { EdgeInsets } from 'react-native-safe-area-context'
 import { RideView } from '@hart-ski-hill/ride'
-import { rideConditions } from '@/pages/dev-ski-hills/engineRide'
+import { engineRideRenderer, rideConditions } from '@/pages/dev-ski-hills/engineRide'
 import { RIDE_DEFAULT_CONDITIONS } from '@/pages/dev-ski-hills/rideEngines'
+import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
 import { loadRide, type PlannedRide } from './loadRide'
 import type { SkiId } from './catalogue'
-import { dispatchControl, type RideControlState, type RideHandle } from './rideControls'
+import { dispatchControl, type RideControlState, type RideHandle, type RidePause } from './rideControls'
+import { fieldRidePlan, localWorkerEntry, type RideDisplay } from './rideEngine'
 
 type Props = {
   ref?: Ref<RideHandle>
@@ -17,15 +19,18 @@ type Props = {
   run: string | null
   plan?: PlannedRide
   nativeThumbs: boolean
+  preferEngine: boolean
   insets: EdgeInsets
   controls(state: RideControlState): Promise<void>
+  pause(snapshot: RidePause | null): Promise<void>
+  display(next: RideDisplay): Promise<void>
   read(name: string): Promise<string>
-  report(status: 'ready' | 'close' | 'failed', message?: string): Promise<void>
+  report(status: 'ready' | 'close' | 'failed' | 'loading', message?: string): Promise<void>
   active: boolean
   dom?: DOMProps
 }
 
-/** This is bundled into the application. Only verified hill data crosses the native bridge. */
+/** The game and Three.js ship with Field. The optional renderer runs in a separate worker. */
 export default function SkiRide(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const rider = useRef<RideView | null>(null)
@@ -35,6 +40,9 @@ export default function SkiRide(props: Props) {
     () => ({
       command(action, phase) {
         dispatchControl((name, press) => rider.current?.command(name, press), action, phase)
+      },
+      startRun(runId) {
+        if (typeof runId === 'string' && runId) rider.current?.start({ runId })
       },
     }),
     [],
@@ -49,33 +57,60 @@ export default function SkiRide(props: Props) {
   useEffect(() => {
     const target = host.current!
     const stop = new AbortController()
-    const send = (status: 'ready' | 'close' | 'failed', message?: string) => {
+    const send = (status: Parameters<Props['report']>[0], message?: string) => {
       if (!stop.signal.aborted) void latest.current.report(status, message)
+    }
+    let shown = ''
+    let progress = ''
+    const present = (next: RideDisplay) => {
+      if (stop.signal.aborted || next.label === shown) return
+      void latest.current.display(next)
+      // Wait for the first picture, including an in-place switch to Three.js.
+      if (!shown) requestAnimationFrame(() => requestAnimationFrame(() => send('ready')))
+      shown = next.label
     }
     void loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
       .then(({ hill, start }) => {
         if (stop.signal.aborted) return
         const { lon, lat } = hill.meta.center
-        const conditions = rideConditions(RIDE_DEFAULT_CONDITIONS, { lng: lon, lat }, new Date())
+        const today = new Date()
+        const conditions = rideConditions(RIDE_DEFAULT_CONDITIONS, { lng: lon, lat }, today)
+        const plan = localWorkerEntry(
+          fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false),
+          stop.signal,
+        )
+        const renderer = engineRideRenderer(plan, {
+          forest: skiDestinations[id].ride.forest,
+          today,
+          onStatus(next) {
+            if (next.phase === 'starting') {
+              if (progress !== next.message) send('loading', next.message)
+              progress = next.message
+            } else if (next.phase === 'drawing') present({ label: next.label })
+            else present({ label: 'Three.js', reason: next.reason })
+          },
+        })
         const view = new RideView(
           target,
           hill,
           {
             onOpenMap: () => send('close'),
+            onPause(snapshot) {
+              target.classList.toggle('field-paused', !!snapshot)
+              if (!stop.signal.aborted) void latest.current.pause(snapshot)
+            },
             onControls(state) {
               if (stop.signal.aborted) return
               target.classList.toggle('field-toolbar', state.visible)
               void latest.current.controls(state)
             },
           },
-          { conditions, mobile: true },
+          { renderer, conditions, mobile: true },
         )
         rider.current = view
         view.start(start)
         view.setActive(latest.current.active)
-        // setActive schedules the first draw. Keep the native loading view until
-        // WebKit has had a chance to present it, including the first shader compile.
-        requestAnimationFrame(() => requestAnimationFrame(() => send('ready')))
+        if (!renderer) present({ label: 'Three.js', reason: plan.reason ?? undefined })
       })
       .catch((error: unknown) =>
         send('failed', error instanceof Error ? error.message : 'Could not start the simulator.'),
@@ -114,6 +149,8 @@ html, body { margin:0; overflow:hidden; touch-action:none }
    The renderer measures the full host, so its canvas must fill that viewport too. */
 .ride-root { position:absolute; inset:var(--ride-safe-area); width:auto; height:auto; overflow:visible; background:transparent }
 .ride-root .ride-canvas { position:fixed; inset:0 }
+.ride-root > [data-engine] { position:fixed !important }
+.field-paused .ride-root > :not(.ride-canvas, [data-engine]) { visibility:hidden }
 .ride-root.is-touch { --inset-x:14px; --inset-bottom:14px }
 .ride-root .ride-hud-attribution,
 .field-toolbar .ride-hud-run button,

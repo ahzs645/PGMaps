@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { searchCampus } from '@/pages/dev-indoor-maps/campusJourney'
@@ -27,6 +28,27 @@ import {
 } from '../src/indoor/catalogue'
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 import { visitorModule } from '../src/indoor/visitor'
+
+it('keeps the UNBC worker scripts local and all six verified drawings readable on a Release file origin', () => {
+  const archive = readFileSync(new URL('../../../scripts/indoor-maps/visitor.zip', import.meta.url))
+  const scripts: string[] = []
+  const { source } = visitorModule(
+    archive,
+    (_, mime) => {
+      scripts.push(mime)
+      return 'blob:local/' + scripts.length
+    },
+    'file:',
+  )
+  expect(scripts).toEqual(['text/javascript', 'text/javascript'])
+  const drawings = [...source.matchAll(/data:application\/octet-stream;base64,([\w+/=]+)/g)]
+  expect(drawings).toHaveLength(6)
+  const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
+  const files = Object.entries(unzipSync(archive)).filter(([name]) => name.endsWith('.bin'))
+  expect(drawings.map(([, bytes]) => hash(Buffer.from(bytes, 'base64'))).sort()).toEqual(
+    files.map(([, data]) => hash(data)).sort(),
+  )
+})
 
 describe('the floor popover', () => {
   const names = (view: Parameters<typeof floorGroups>[0]) =>

@@ -137,24 +137,17 @@ export function SkiRide({
     let view: RideView | undefined
     // Let the loader paint and skip a mount abandoned before the next frame.
     const frame = requestAnimationFrame(() => {
-      const { engine, label, url } = engines
-      const renderer =
-        engine && label && url
-          ? engineRideRenderer({
-              engine,
-              label,
-              url,
-              forest,
-              today: new Date(),
-              onStatus: (next) => {
-                setStatus(next)
-                if (next.phase === 'fallback') {
-                  setNoteShown(true)
-                  told.current(next.reason)
-                } else if (next.phase === 'drawing') told.current(null)
-              },
-            })
-          : undefined
+      const renderer = engineRideRenderer(engines, {
+        forest,
+        today: new Date(),
+        onStatus: (next) => {
+          setStatus(next)
+          if (next.phase === 'fallback') {
+            setNoteShown(true)
+            told.current(next.reason)
+          } else if (next.phase === 'drawing') told.current(null)
+        },
+      })
       try {
         view = new RideView(
           host,

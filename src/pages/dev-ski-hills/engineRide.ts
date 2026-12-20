@@ -49,7 +49,7 @@ import {
   type EngineSession,
   type LiveMesh,
 } from '@/lib/engines/engineSession'
-import type { LiveEngineId } from '@/lib/engines/chooseEngine'
+import type { EnginePlan, LiveEngineId } from '@/lib/engines/chooseEngine'
 import { conditionsEnvironment, moonFor, resolveLight, type Conditions, type PageLight } from '@/lib/engines/conditions'
 import {
   buildLiveScene,
@@ -191,8 +191,12 @@ export function rideEnvironment(
 }
 
 /** The ride's renderer, drawn by `options.engine`, with the ride's own picture as its fallback. */
-export function engineRideRenderer(options: EngineRideOptions): RideRendererFactory {
-  return (setup) => new EngineRide(setup, options)
+export function engineRideRenderer(
+  plan: EnginePlan,
+  options: Pick<EngineRideOptions, 'forest' | 'today' | 'onStatus'>,
+): RideRendererFactory | undefined {
+  if (!plan.engine) return undefined
+  return (setup) => new EngineRide(setup, { ...plan, ...options })
 }
 
 class EngineRide implements RideRenderer {

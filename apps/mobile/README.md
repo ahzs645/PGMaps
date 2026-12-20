@@ -605,8 +605,15 @@ game. Those two tools, satellite imagery and the font for map labels need a
 connection. Zoom in for names. Switches for imagery, shading and names are in
 **…**. Check current conditions at the hill before setting out.
 
-During a ride, the four buttons across the top pause or resume, return to the
-start, open the trail map and show **Ride options**. Tap **…** to turn off
+On iOS, **Free ride** tries the same SmartImposter worker as the web game.
+It needs WebGPU and a connection to start. The built-in Three.js renderer takes
+over offline or if the worker fails. In **Ride options**, scroll to **Renderer**
+to see which one is drawing and why a switch happened.
+
+During a ride, the four buttons across the top pause, return to the start,
+open the trail map and show **Ride options**. Pause opens a native sheet with
+**Resume ride**, **Replay**, **Photo mode**, **Best times**, **Tuner** and
+**How to ride**. Tap **…** to turn off
 **Wind sound** while keeping the snow and landings, or turn off **Sound** to
 mute everything. You can also change headlamp, falls, camera or gear, or scroll to **Map credits**. Closing the
 options returns to the previous play or pause state. Credit names and licences
@@ -965,7 +972,10 @@ map when the visit ends, or to Explorer's own view when it was opened from Field
 Expo DOM components draw the main campus and the separate Sport Centre and lab floors edge to
 edge. Native glass, pickers, sheets and step controls float above them. The Expo modules bridge
 stays off. Field verifies the bundled public visitor archive against the web viewer's SHA-256 pin
-before loading its workers and drawings. The map uses the shared directory, walking graph and
+before loading its workers and drawings. In an installed iOS build the page opens from a
+`file:` URL. Its scene worker reads the six drawings as data URLs because it cannot fetch the
+page's blob URLs on that origin. Field still uses the visitor for the main building, while the
+website draws floor layers directly on its campus map. Both use the shared directory, walking graph and
 routing rules. The basemap follows Field's existing online or offline selection.
 
 Restart Metro after changing the public drawings. Its config prepares the

@@ -1,8 +1,14 @@
-import type { RideCommand, RideControlState, ThumbPhase } from '@hart-ski-hill/ride'
-export type { RideControlState, ThumbPhase }
+import type { RideCommand, RideControlState, RidePause, ThumbPhase } from '@hart-ski-hill/ride'
+export type { RideControlState, RidePause, ThumbPhase }
+
+export const preferRideEngine = process.env.EXPO_OS === 'ios'
 
 const actions = [
   'pause',
+  'resume',
+  'photo',
+  'replay',
+  'tuner',
   'respawn',
   'map',
   'camera',
@@ -16,7 +22,7 @@ const actions = [
 ] as const satisfies readonly RideCommand[]
 type Tap = (typeof actions)[number]
 export type FieldCommand = Tap | 'jump' | 'boost' | 'grab'
-export type RideHandle = { command(action: unknown, phase?: unknown): void }
+export type RideHandle = { command(action: unknown, phase?: unknown): void; startRun(id: unknown): void }
 export type SendCommand = (action: FieldCommand, phase?: ThumbPhase) => void
 
 function isTap(value: unknown): value is Tap {

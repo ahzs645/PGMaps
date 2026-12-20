@@ -1,19 +1,26 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Modal, StyleSheet, Text, View } from 'react-native'
-import { FieldGroup, ListItem, Switch } from '@expo/ui'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ActionButton } from '../components/MapChrome'
 import { RideButton, nativeThumbs } from '../components/native/RideButton'
-import { Sheet } from '../components/native/Sheet'
-import { Supporting } from '../components/native/Supporting'
+import { Glass } from '../components/Glass'
 import { useLiveAction } from '../components/useLiveAction'
 import { useTheme } from '../components/theme'
 import type { RideFiles, RideSource } from './storage'
-import { HillCredits } from './HillCredits'
+import { RideMenu } from './RideMenu'
+import {
+  preferRideEngine,
+  type RidePause,
+  type FieldCommand,
+  type RideControlState,
+  type RideHandle,
+  type SendCommand,
+  type ThumbPhase,
+} from './rideControls'
+import type { RideDisplay } from './rideEngine'
 import SkiRide from './SkiRide'
 import type { PlannedRide } from './loadRide'
-import type { FieldCommand, RideControlState, RideHandle, SendCommand, ThumbPhase } from './rideControls'
 
 // Changes to charge and boost should only redraw the controls, never send props back to the game.
 const Game = memo(SkiRide)
@@ -70,7 +77,21 @@ function RideSurface({
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [active, setActive] = useState(AppState.currentState === 'active')
-  const [paused, pause] = useState(false)
+  const [paused, setPaused] = useState<RidePause | null>(null)
+  const [display, setDisplay] = useState<RideDisplay>()
+  const [notice, setNotice] = useState(false)
+  const [loading, setLoading] = useState('')
+  const pause = useLiveAction(async (snapshot: RidePause | null) => {
+    showOptions(false)
+    setPaused(snapshot)
+  })
+  const renderer = useLiveAction(async (next: RideDisplay) => setDisplay(next))
+  useEffect(() => {
+    if (!ready || !display?.reason) return
+    setNotice(true)
+    const timer = setTimeout(() => setNotice(false), 5500)
+    return () => clearTimeout(timer)
+  }, [ready, display])
   const playing = active && !paused && !options
   const transfer = useRef<AbortController | null>(null)
   const [loaded, setLoaded] = useState(0)
@@ -81,8 +102,9 @@ function RideSurface({
     return bytes
   })
   const controls = useLiveAction(async (next: RideControlState) => setState(next))
-  const report = useLiveAction(async (status: 'close' | 'ready' | 'failed', message?: string) => {
+  const report = useLiveAction(async (status: 'close' | 'ready' | 'failed' | 'loading', message?: string) => {
     if (status === 'close') close()
+    else if (status === 'loading') setLoading(message ?? '')
     else if (status === 'ready') setReady(true)
     else setError(message || 'Could not load this hill.')
   })
@@ -96,11 +118,12 @@ function RideSurface({
   }, [])
   useEffect(() => {
     if (ready || error) return
+    // Give the worker its full startup and fallback window after reading the hill.
     const timer = setTimeout(() => setError('The simulator took too long to start.'), 90000)
-    return () => {
-      clearTimeout(timer)
-      transfer.current?.abort()
-    }
+    return () => clearTimeout(timer)
+  }, [ready, error, loading])
+  useEffect(() => {
+    if (!ready && !error) return () => transfer.current?.abort()
   }, [ready, error])
   const { id } = files.pack
   const fileCount = files.pack.files.length
@@ -117,6 +140,9 @@ function RideSurface({
               run={run}
               plan={plan}
               nativeThumbs={nativeThumbs}
+              preferEngine={preferRideEngine}
+              display={renderer}
+              pause={pause}
               insets={insets}
               active={playing}
               dom={dom}
@@ -126,53 +152,39 @@ function RideSurface({
             />
           </View>
         )}
-        {ready && !error && state && (state.visible || paused || options) && (
+        {ready && !error && state && (
           <>
-            <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, insets]}>
-              <View style={styles.toolbar}>
-                <RideButton
-                  action={paused ? 'play' : 'pause'}
-                  label={paused ? 'Resume ride' : 'Pause ride'}
-                  prominent={paused}
-                  onPress={() => pause(!paused)}
-                />
-                <RideButton
-                  action="retry"
-                  label="Return to start"
-                  onPress={() => {
-                    send('respawn')
-                    pause(false)
-                  }}
-                />
-                <RideButton action="pack" label="Back to trail map" onPress={close} />
-                <RideButton action="options" label="Ride options and map credits" onPress={() => showOptions(true)} />
+            {playing && state.visible && (
+              <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, insets]}>
+                <View style={styles.toolbar}>
+                  <RideButton action="pause" label="Pause ride" onPress={() => send('pause')} />
+                  <RideButton action="retry" label="Return to start" onPress={() => send('respawn')} />
+                  <RideButton action="pack" label="Back to trail map" onPress={close} />
+                  <RideButton action="options" label="Ride options and map credits" onPress={() => showOptions(true)} />
+                </View>
+                {nativeThumbs && <Thumbs state={state} send={send} />}
               </View>
-              {playing && nativeThumbs && <Thumbs state={state} send={send} />}
-            </View>
-            <Sheet visible={options} title="Ride options" onClose={() => showOptions(false)}>
-              <FieldGroup.Section>
-                <Switch label="Sound" value={state.sound} onValueChange={() => send('sound')} />
-                <Switch label="Wind sound" value={state.wind} onValueChange={() => send('wind')} />
-                <Switch label="Headlamp" value={state.lamp} onValueChange={() => send('lamp')} />
-                <Switch label="Falls" value={state.falls} onValueChange={() => send('falls')} />
-                <ListItem onPress={() => send('camera')} supportingText={<Supporting>{state.camera}</Supporting>}>
-                  Change camera
-                </ListItem>
-                <ListItem onPress={() => send('gear')}>
-                  {state.skis ? 'Switch to snowboard' : 'Switch to skis'}
-                </ListItem>
-                <ListItem
-                  onPress={() => {
-                    showOptions(false)
-                    pause(false)
-                    send('pause')
-                  }}
-                >
-                  Controls, replay and best times
-                </ListItem>
-              </FieldGroup.Section>
-              <HillCredits id={id} />
-            </Sheet>
+            )}
+            <RideMenu
+              id={id}
+              state={state}
+              paused={paused}
+              display={display}
+              options={options}
+              send={send}
+              closeOptions={() => showOptions(false)}
+              leave={close}
+              startRun={(runId) => game.current?.startRun?.(runId)}
+            />
+            {notice && playing && state.visible && display?.reason && (
+              <View pointerEvents="none" style={[styles.notice, { top: insets.top + 180 }]}>
+                <Glass style={styles.reason}>
+                  <Text style={{ color: theme.label, textAlign: 'center' }}>
+                    {display.reason} Using {display.label}.
+                  </Text>
+                </Glass>
+              </View>
+            )}
           </>
         )}
         {!ready || error ? (
@@ -182,7 +194,7 @@ function RideSurface({
               {error ||
                 (source === 'online' && loaded < fileCount
                   ? `Loading hill online… ${loaded} of ${fileCount}`
-                  : 'Preparing the ride…')}
+                  : loading || 'Preparing the ride…')}
             </Text>
             {!!error && (
               <>
@@ -244,6 +256,8 @@ function Thumbs({ state, send }: { state: RideControlState; send: SendCommand })
   )
 }
 const styles = StyleSheet.create({
+  notice: { position: 'absolute', left: 22, right: 22, alignItems: 'center' },
+  reason: { padding: 12, borderRadius: 18 },
   loading: { alignItems: 'center', justifyContent: 'center', gap: 18, padding: 32 },
   toolbar: { position: 'absolute', top: 8, left: 10, flexDirection: 'row', gap: 4 },
   thumbs: { position: 'absolute', right: 12, bottom: 14, gap: 12 },

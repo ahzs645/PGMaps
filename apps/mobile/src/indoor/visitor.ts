@@ -1,10 +1,10 @@
 import { strFromU8, unzipSync } from 'fflate'
-import { toByteArray } from 'base64-js'
+import { fromByteArray, toByteArray } from 'base64-js'
 import type { Campus } from '@/pages/dev-indoor-maps/campus'
 
 // The public module resolves two workers and six drawings against import.meta.url.
 // Give each an absolute URL owned by this document, including on a file: origin.
-export function visitorModule(bytes: Uint8Array, makeUrl: (bytes: Uint8Array, mime: string) => string) {
+export function visitorModule(bytes: Uint8Array, makeUrl: (bytes: Uint8Array, mime: string) => string, protocol = '') {
   const files = unzipSync(bytes)
   let source = strFromU8(files['campus.js'])
   const required = new Set(['scene', 'route', 'campus', 'B', '1', '2', '3', '4'])
@@ -13,10 +13,14 @@ export function visitorModule(bytes: Uint8Array, makeUrl: (bytes: Uint8Array, mi
     const match = /^assets\/(?:(scene|route)\.worker-[\w-]+\.js|(campus|[1-4B])-[\w-]+\.bin)$/.exec(name)
     if (!match || !required.delete(match[1] || match[2]) || !data.length || !source.includes(name))
       throw Error('Unexpected campus asset.')
-    source = source.replaceAll(
-      name,
-      makeUrl(data, name.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'),
-    )
+    // On a file origin the scene worker's same-origin fetch cannot read a
+    // drawing blob created by the page. Keep both workers as module URLs.
+    const asset = name.endsWith('.js')
+      ? makeUrl(data, 'text/javascript')
+      : protocol === 'file:'
+        ? 'data:application/octet-stream;base64,' + fromByteArray(data)
+        : makeUrl(data, 'application/octet-stream')
+    source = source.replaceAll(name, asset)
   }
   if (required.size || !files['NOTICE.txt']?.length) throw Error('Missing campus asset.')
   return { source, notices: strFromU8(files['NOTICE.txt']) }
@@ -39,7 +43,11 @@ export async function openVisitor(data: string, signal: AbortSignal) {
     },
     { once: true },
   )
-  const { source, notices } = visitorModule(toByteArray(data), (bytes, type) => url(new Uint8Array(bytes), type))
+  const { source, notices } = visitorModule(
+    toByteArray(data),
+    (bytes, type) => url(new Uint8Array(bytes), type),
+    location.protocol,
+  )
   // A script module preserves the visitor's import.meta.url and worker semantics.
   // Metro would try to resolve a dynamic import at build time.
   const target = script as HTMLScriptElement & { campus?: Campus }

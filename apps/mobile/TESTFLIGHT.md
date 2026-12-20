@@ -101,6 +101,14 @@ invites testers or sends an app for App Store review.
 
 ## Suggested tester notes
 
+### New in 1.2.1
+
+Try **Free ride** on Hart and Revelstoke on an iPhone. Check **Ride options → Renderer**
+for SmartImposter online, then start a new ride offline and check for Three.js.
+Pause and try **Resume ride**, **Best times** and **Back to trail map**.
+In **Maps → UNBC campus**, open Floor 1, switch between 2D and 3D and try each floor
+from the basement to Floor 4.
+
 ### New in 1.2.0
 
 Open **Maps → Ski Hills** to explore Hart and Revelstoke in native 3D.
