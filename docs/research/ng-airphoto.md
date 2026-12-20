@@ -122,7 +122,13 @@ Tests: unit tests in `src/lib/airphotos/*.test.ts` and `airphotoSighting.test.ts
 (`reads.live.test.ts`, `AIRPHOTO_LIVE=1`); the Playwright spec `tests/e2e/dev-airphotos.spec.ts`
 (stubbed centroids and thumbnails: years listed, the best frame, the picture loaded, the drape's
 corners equal to the footprint's within 0.5 m, a 1:15840 frame 3,621 m a side, the marker on the point,
-a quarter turn, the digital pair's 1,731 × 1,131 m).
+a quarter turn, the digital pair's 1,731 × 1,131 m; and in block planning, a designer crossing whose
+frames are read only on *Read air photos* and whose *Not there* becomes the reviewer's sighting). A
+live run in Chromium (20 December 2026): at Prince George the nine years above in 2.3 s, the 1979
+thumbnail (1250 px) draped at rotation 0 on its estimated footprint; on the Bulkley (−126.533, 54.455)
+14 years 1968–2019, every best frame placed by fly, the 1968 COG draped where fly put it (wider than
+the flat-ground estimate drawn beside it, as fly's DEM sizing says it should be, its highway and river
+meeting the basemap's).
 
 ## Ideas not built, best first
 

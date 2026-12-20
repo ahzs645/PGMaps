@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ShownAirphoto } from '@/components/airphotos/AirphotoYears'
+import type { ShownAirphoto } from '@/lib/airphotos/shown'
 import { footprints } from '@/lib/airphotos/footprint'
 import { frame } from '@/lib/airphotos/testFrames'
 import { airphotoReference, airphotoSighting } from './airphotoSighting'
@@ -26,7 +26,7 @@ describe('a marked air photo as a crossing sighting', () => {
     })
     expect(s.by).toBeUndefined()
     expect(s.note).toContain('1:15840')
-    expect(s.note).toContain('turned by the reviewer')
+    expect(s.note).toContain('the reviewer’s turn of 90°')
     expect(airphotoReference(shown())).toBe(s.reference)
   })
 

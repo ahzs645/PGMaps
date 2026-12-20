@@ -11,7 +11,6 @@ import { footprints, imageCornersLngLat } from '../../src/lib/airphotos/footprin
  * frame 6 km off that must not be listed.
  */
 const POINT: [number, number] = [-122.905, 54.2957]
-const [px, py] = lngLatToAlbers(POINT[0], POINT[1])
 
 type Spec = { id: number; tag: string; date: string; scale: string; media: string; dx: number; dy: number }
 const SPECS: Spec[] = [
@@ -24,30 +23,36 @@ const SPECS: Spec[] = [
 ]
 const thumb = (tag: string) => `https://openmaps.gov.bc.ca/thumbs/stub/${tag}_thumb.jpg`
 
-const FEATURES = SPECS.map((s) => {
-  const [roll, frame] = s.tag.split('_')
-  const digital = s.media.startsWith('Digital')
-  return {
-    type: 'Feature',
-    geometry: { type: 'Point', coordinates: albersToLngLat(px + s.dx, py + s.dy) },
-    properties: {
-      AIRP_ID: s.id,
-      PHOTO_TAG: s.tag,
-      PHOTO_DATE: `${s.date}Z`,
-      PHOTO_YEAR: Number(s.date.slice(0, 4)),
-      SCALE: s.scale,
-      MEDIA: s.media,
-      FILM_ROLL: roll,
-      FRAME_NUMBER: Number(frame),
-      FOCAL_LENGTH: digital ? 100 : 153,
-      FLYING_HEIGHT: 3000,
-      GROUND_SAMPLE_DISTANCE: digital ? 10 : null,
-      THUMBNAIL_IMAGE_URL: thumb(s.tag),
-      FLIGHT_LOG_URL: null,
-      CAMERA_CALIBRATION_URL: digital ? 'https://openmaps.gov.bc.ca/calibration/40112365_2015.zip' : null,
-    },
-  }
-})
+/** The frames, placed round a point. */
+const featuresAt = (at: readonly [number, number]) => {
+  const [px, py] = lngLatToAlbers(at[0], at[1])
+  return SPECS.map((s) => {
+    const [roll, frame] = s.tag.split('_')
+    const digital = s.media.startsWith('Digital')
+    return {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: albersToLngLat(px + s.dx, py + s.dy) },
+      properties: {
+        AIRP_ID: s.id,
+        PHOTO_TAG: s.tag,
+        PHOTO_DATE: `${s.date}Z`,
+        PHOTO_YEAR: Number(s.date.slice(0, 4)),
+        SCALE: s.scale,
+        MEDIA: s.media,
+        FILM_ROLL: roll,
+        FRAME_NUMBER: Number(frame),
+        FOCAL_LENGTH: digital ? 100 : 153,
+        FLYING_HEIGHT: 3000,
+        GROUND_SAMPLE_DISTANCE: digital ? 10 : null,
+        THUMBNAIL_IMAGE_URL: thumb(s.tag),
+        FLIGHT_LOG_URL: null,
+        CAMERA_CALIBRATION_URL: digital ? 'https://openmaps.gov.bc.ca/calibration/40112365_2015.zip' : null,
+      },
+    }
+  })
+}
+const FEATURES = featuresAt(POINT)
+const [px, py] = lngLatToAlbers(POINT[0], POINT[1])
 
 /** A 96 x 64 PNG, dark at its top-left, so a misplaced or mis-turned picture is visible. */
 function png(): Buffer {
@@ -82,16 +87,16 @@ function png(): Buffer {
   ])
 }
 
-async function stub(page: Page) {
+async function stub(page: Page, features = FEATURES) {
   const asked: string[] = []
   await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs*', async (route) => {
     const body = new URLSearchParams(route.request().postData() ?? '')
     asked.push(body.get('typeNames') ?? '')
-    const features =
-      body.get('typeNames')?.includes('AIMG_PHOTO_CENTROIDS_SP') && !Number(body.get('startIndex')) ? FEATURES : []
+    const answer =
+      body.get('typeNames')?.includes('AIMG_PHOTO_CENTROIDS_SP') && !Number(body.get('startIndex')) ? features : []
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ type: 'FeatureCollection', features }),
+      body: JSON.stringify({ type: 'FeatureCollection', features: answer }),
     })
   })
   await page.route('https://openmaps.gov.bc.ca/thumbs/**', (route) =>
@@ -207,4 +212,64 @@ test('air photos over a point: listed by year, pictured, and laid on the map at 
   const sides = [0, 1, 2, 3].map((i) => metres(digital[i], digital[(i + 1) % 4])).sort((a, b) => a - b)
   expect(Math.abs(sides[0] - 1131)).toBeLessThan(2)
   expect(Math.abs(sides[3] - 1731)).toBeLessThan(2)
+})
+
+/** The road designer's export with one crossing, inside the sample's Block 1. */
+const CROSSING: [number, number] = [-122.76502, 53.99251]
+const designerExport = JSON.stringify({
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: {
+        kind: 'crossing-review',
+        register_format: 'pgmaps-designer-crossing/v1',
+        register_id: 'mapped:c1',
+        alignment_id: 'road-1',
+        road: 'Spur 3',
+        chainage_m: 240,
+        station: '0+240.0',
+        register_source: 'both',
+        stream: 'Tributary',
+        structure_kind: 'culvert',
+      },
+      geometry: { type: 'Point', coordinates: CROSSING },
+    },
+  ],
+})
+
+test('a crossing’s air photos are read on a click and the reviewer’s mark dates it', async ({ page }) => {
+  test.setTimeout(300_000)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const asked = await stub(page, featuresAt(CROSSING))
+  await page.goto('/dev/forestry/block-planning?interface=guided')
+  await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
+  await page.getByRole('tab', { name: 'Review' }).click()
+  const crossings = page.getByTestId('block-planning-crossings')
+  await crossings.getByLabel('Read the road designer’s GeoJSON export').setInputFiles({
+    name: 'spur3.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(designerExport),
+  })
+  await crossings.getByTestId('crossing-read-designer').getByRole('button', { name: 'Add', exact: true }).click()
+  const record = page.getByTestId('crossing-crossing-1')
+  const photos = record.getByTestId('crossing-airphotos')
+
+  // Nothing is read until the reviewer asks.
+  await expect(photos).toBeVisible()
+  expect(asked.filter((t) => t.includes('AIMG_PHOTO_CENTROIDS_SP'))).toHaveLength(0)
+  await photos.getByRole('button', { name: 'Read air photos' }).click()
+  const years = photos.getByTestId('airphoto-years')
+  await expect(years.locator('li')).toHaveCount(2)
+  await years.locator('li[data-year="1979"]').getByRole('button').first().click()
+  await expect(photos.getByTestId('airphoto-picture').locator('img')).toHaveJSProperty('complete', true)
+
+  // The mark is the reviewer's sighting, and it dates the crossing.
+  const marks = photos.getByRole('group', { name: 'The crossing in this picture' })
+  await marks.getByRole('button', { name: 'Not there' }).click()
+  await expect(marks.getByRole('button', { name: 'Not there' })).toHaveAttribute('aria-pressed', 'true')
+  const dating = record.getByTestId('crossing-dating')
+  await expect(dating).toContainText('1979-07-12 · Air photo · absent · bc79189_125 (AIRP_ID 102)')
+  await expect(dating).not.toContainText('· read')
+  await page.screenshot({ path: 'test-results/block-planning-crossing-airphotos.png' })
 })

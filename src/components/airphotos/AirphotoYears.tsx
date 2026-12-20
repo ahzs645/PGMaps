@@ -7,18 +7,11 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { knownRotation } from '@/lib/airphotos/footprint'
 import type { QuarterTurn } from '@/lib/airphotos/flyTables'
 import type { PlacedThumbnail } from '@/lib/airphotos/reads'
-import type { FrameOverPoint, YearChoice } from '@/lib/airphotos/selection'
+import type { YearChoice } from '@/lib/airphotos/selection'
+import type { ShownAirphoto } from '@/lib/airphotos/shown'
 import { AirphotoPicture } from './AirphotoPicture'
 
-export interface ShownAirphoto {
-  hit: FrameOverPoint
-  rotation: QuarterTurn
-  /** Where the rotation came from: fly's measurement, or the reviewer's turn. */
-  rotationSource: 'digital' | 'roll' | 'chosen'
-  /** The thumbnail's ground pixel, metres, once loaded. */
-  pixelM: number | null
-  placed: PlacedThumbnail | null
-}
+export type { ShownAirphoto }
 
 const ROTATION_NOTE: Record<ShownAirphoto['rotationSource'], string> = {
   digital: 'Turned by fly’s measured mapping for digital frames.',
