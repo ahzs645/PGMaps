@@ -4,7 +4,9 @@
 (https://github.com/NewGraphEnvironment/cd), reviewed on 20 December 2026: `cd_variables()`,
 `cd_baseline()`, `cd_anomaly()`, `cd_trend()` and `cd_compare()` (method `mean_diff`, Welch's t).
 cd calls R's `Kendall::MannKendall`, `zyp::zyp.sen` and `stats::t.test`; those are written from their
-published definitions, not from those packages' code. `distributions.ts` is PGMaps' own.
+published definitions, not from those packages' code. `cdRaster.ts` ports the area read of
+`cd_extract()` and `cd_crop()` (cells whose centres fall inside the area, unweighted mean, 4 places)
+for geotiff.js. `distributions.ts` is PGMaps' own.
 
 cd is released under the MIT licence:
 
