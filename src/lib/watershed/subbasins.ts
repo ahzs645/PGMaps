@@ -13,6 +13,9 @@ import clipping, { type MultiPolygon as ClipMultiPolygon } from 'polygon-clippin
 
 export type Outline = GeoJSON.Polygon | GeoJSON.MultiPolygon
 
+/** The share of a smaller watershed that must come out of a larger one for it to count as upstream. */
+export const UPSTREAM_SHARE = 0.01
+
 export interface BreakWatershed<T = unknown> {
   /** The break point's own record (its name, blue line, measure …), carried through. */
   point: T
@@ -66,8 +69,10 @@ export function splitWatersheds<T>(watersheds: readonly BreakWatershed<T>[]): Su
     for (const above of sized.slice(i + 1)) {
       if (!boxesMeet(w.outline, above.outline)) continue
       const next = clipping.difference(piece, asClip(above.outline))
-      // Count only a watershed that took something away (fresh tests that the two intersect).
-      if (Math.abs(geodesicM2(multi(next)) - geodesicM2(multi(piece))) > 1) upstream++
+      // Count only a watershed that took a real share of itself away (fresh tests that the two intersect):
+      // neighbours that only share a border overlap by slivers of float noise, often more than 1 m².
+      const taken = geodesicM2(multi(piece)) - geodesicM2(multi(next))
+      if (taken > UPSTREAM_SHARE * above.m2) upstream++
       piece = next
     }
     const outline = multi(piece)

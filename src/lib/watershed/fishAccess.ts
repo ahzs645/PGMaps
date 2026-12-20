@@ -270,6 +270,19 @@ export function provincialReading(
 }
 
 /**
+ * Where a stream with no road crossing is read: its middle vertex, or, on a line of two vertices, the
+ * middle of its one segment. A two-vertex line's "middle vertex" is its upstream end, where the FWA
+ * finds nothing upstream on a short reach.
+ */
+export function streamReadPoint(line: readonly Coordinate[]): Coordinate | undefined {
+  if (line.length === 2) {
+    const [a, b] = line
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  }
+  return line[Math.floor(line.length / 2)]
+}
+
+/**
  * The route measure of `point` on an FWA segment: the segment's downstream measure plus the distance
  * along its line, which the FWA digitizes from its downstream end, to the point's nearest place on it.
  * Distances are on the sphere; the route measure is in BC Albers, within a few parts per thousand.

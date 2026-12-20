@@ -91,5 +91,13 @@ type check), `src/components/watershed/UpstreamHabitatTable.tsx` (shared by both
 - fwapg may return the watershed of the whole FWA segment above the point rather than one cut at it: on South Yuzkli
   Creek the polygon's outlet is the segment's top, ~700 m above the click, so its area leaves out that stretch's
   catchment. The page frames both; the network and habitat are cut at the point.
+- Near a confluence the watershed may also take in the neighbouring stem's basin (not checked further). On the
+  Willow River crossing 126158 (December 2026 screenshots), a break point 70 m up tributary blue line 356315458 got a
+  745 ha watershed holding only 1.58 km of stream, which leaves the crossing's own sub-basin at 132 ha of 10.4 km².
+  Is that fwapg's fundamental watershed at the mouth, or a refine step? It needs a look at `fwa_watershedatmeasure`
+  near confluences before sub-basin areas there are trusted.
+- Fixed since: a neighbour that only shares a border with a watershed no longer counts as "above" it (a sliver of
+  float noise had to clear 1 m², now 1 % of the smaller watershed), and the road designer reads a two-vertex stream at
+  its segment's middle rather than its upstream end (where the trace found nothing).
 - Which bcfishpass model version the API serves is not reported with the answer; the fixtures pin what it served on
   20 December 2026 (the report's parquet is model version 122).

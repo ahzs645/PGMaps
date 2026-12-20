@@ -20,6 +20,7 @@ import { FieldWidthsPanel } from './FieldWidthsPanel'
 import { CrossingContextPanel } from './CrossingContextPanel'
 import { formatStationLabel } from './roadStationing'
 import { FishAccessPanel } from './FishAccessPanel'
+import { streamReadPoint } from './fishAccess'
 import { UpstreamHabitatPanel } from './UpstreamHabitatPanel'
 import { crossingForCulvert } from './culverts/naturalChannel'
 import type { ConstraintPolicy } from './constraints'
@@ -320,8 +321,8 @@ function CrossingEvidence({
 }) {
   if (stream.geometry.type !== 'LineString') return null
   const line = stream.geometry.coordinates as Coordinate[]
-  // An uncrossed stream uses the middle vertex, as before.
-  const point = site?.crossing.coordinate ?? line[Math.floor(line.length / 2)]
+  // An uncrossed stream uses its middle vertex (a two-vertex line, its segment's middle).
+  const point = site?.crossing.coordinate ?? streamReadPoint(line)
   if (!point) return null
   const location = site?.station ?? 'Stream line'
   return (
