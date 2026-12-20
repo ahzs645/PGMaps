@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import {
   findPreset,
   presetPanes,
+  serializeTilePanels,
   tilePaneKey,
   tilePanelsKey,
   tilePanelsEdited,
@@ -166,7 +167,10 @@ export function TileLayoutPicker<P extends string, L extends string>({
         if (value !== null)
           localStorage.setItem(tilePaneKey(config.namespace, `saved-${layout.id}`, key.slice(prefix.length)), value)
       }
-      localStorage.setItem(tilePanelsKey(config.namespace, `saved-${layout.id}`), JSON.stringify(hiddenPanels))
+      localStorage.setItem(
+        tilePanelsKey(config.namespace, `saved-${layout.id}`),
+        serializeTilePanels(config, hiddenPanels),
+      )
     } catch {
       /* Sizes fall back to the defaults. */
     }
