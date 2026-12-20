@@ -25,3 +25,12 @@ See the [method, limits and results](../../../docs/forestry-road-design/stream-s
 - The input services can change. See `sites.csv`, `sections.csv`, `comparison.csv`, `psc-pipes.csv` and `passage.csv` for the denominators, exclusions and raw discrepancies. The script uses no fish detections to assign absence.
 
 Contains information from BCFISHPASS, which is made available here under the Open Database License (ODbL). Contains information licensed under the Open Government Licence – British Columbia.
+
+## Time the candidate stream extraction
+
+After `prepare.py`, use its cached 1 m UTM zone 10 GeoTIFFs. The script reports per-tile times for one process. It never starts a cloud job. See the [BC workload and assumptions](../../../docs/research/stream-lidar-runtime.md) and the [measured timings](throughput.csv).
+
+```bash
+node --import tsx "$tools/throughput.ts" "$work" 1 > "$out/one-threshold.json"
+node --import tsx "$tools/throughput.ts" "$work" 0.5 1 2 5 > "$out/four-thresholds.json"
+```

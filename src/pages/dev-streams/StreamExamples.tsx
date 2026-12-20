@@ -1,27 +1,40 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Download, Layers, Library, MountainSnow, ScanLine } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Download, Droplets, FileText, Library, MountainSnow, ScanLine } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { StyledSelect } from '@/components/ui/styled-select'
+import { CheckboxField } from '@/components/ui/form-field'
+import { ListState } from '@/components/ui/result-list'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { StatGroup } from '@/components/ui/stat-group'
+import { TabBar } from '@/components/ui/tab-bar'
+import { TextButton, ExternalLink } from '@/components/ui/text-button'
 import { EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import overlapReport from './reports/Stream-overlap.pdf?url'
-import planReport from './reports/DK045-riparian.pdf?url'
-import passageReport from './reports/Watershed-screening.pdf?url'
-import grahamReport from './reports/graham-road-review.pdf?url'
-import atlasReport from './reports/watershed-review.pdf?url'
-import fieldData from './reports/Stream-evidence.zip?url'
 import { downloadText } from '@/lib/download'
 import { type Graphics, useAsset, planUrl, roadUrl } from './data'
 import { LidarMap, PlanMap, type View } from './EvidenceMap'
 import type { ExampleName } from '../dev-forestry-roads/roadExample'
 import graphics from './data/graphics.json.gz?url'
-import catalogue from './data/references.json.gz?url'
-import './streams.css'
+import { Catalogue, Reports } from './StreamLibrary'
 
+const views = [
+  { value: 'dk045', label: 'DK045', icon: ScanLine },
+  { value: 'marvin', label: 'Marvin Creek', icon: MountainSnow },
+  { value: 'index', label: 'Reference index', icon: Library },
+  { value: 'reports', label: 'Reports and GIS', icon: FileText },
+] as const
+type Site = (typeof views)[number]['value']
+const layout = 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_25rem]'
+const mapCard = 'min-w-0 overflow-hidden rounded-lg border bg-card'
+const sidebar = 'min-w-0 space-y-4 rounded-lg border bg-card p-4 text-sm'
+const toolbar = 'flex flex-wrap items-center justify-between gap-2 border-b p-3'
+const notes = 'mt-4 grid gap-3 md:grid-cols-3'
+const note = 'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-4 text-sm leading-5 text-muted-foreground'
+const noteTitle = 'font-semibold text-foreground'
 function Choice<T extends string>({
   items,
   value,
@@ -34,26 +47,29 @@ function Choice<T extends string>({
   label: string
 }) {
   return (
-    <div role="group" aria-label={label} className="choices">
-      {items.map((k) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => change(k)}>
-          {k}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label={label}
+      value={value}
+      onChange={change}
+      options={items.map((k) => ({ value: k, label: k }))}
+      fullWidth={false}
+      className="max-w-full flex-wrap"
+    />
   )
 }
 function OpenRoad({ name, road, threshold = 1 }: { name: ExampleName; road: string; threshold?: number }) {
   const [error, setError] = useState(false)
+  const trial = name === 'prince' || name === 'graham'
   return (
-    <div className="mt-4">
+    <div className={trial ? 'mt-auto pt-3' : 'space-y-2 border-t pt-3'}>
       <div className="flex gap-2">
-        <Button className="flex-1 bg-teal-900 text-white hover:bg-teal-800" asChild>
+        <Button variant={trial ? 'outline' : 'default'} className="flex-1" asChild>
           <Link to={roadUrl(name, road, threshold)}>
             Open in road design <ArrowUpRight size={16} />
           </Link>
         </Button>
         <Button
+          size="icon"
           variant="outline"
           aria-label="Download editable project"
           title="Download editable project"
@@ -73,14 +89,18 @@ function OpenRoad({ name, road, threshold = 1 }: { name: ExampleName; road: stri
         </Button>
       </div>
       {error && <p role="alert">Could not download this project.</p>}
-      <p className="mt-2 text-xs text-muted-foreground">
-        Opens a temporary project. Use Terrain → Crossing checks to visit each station.
-      </p>
+      {!trial && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          {name === 'dk045' ? 'Opens the revised trace with 30 m terrain. ' : ''}Find crossings under Terrain in the
+          temporary project.
+        </p>
+      )}
     </div>
   )
 }
 const fmt = (n: number) => n.toFixed(1) + '%'
 function Dk045({ g }: { g: Graphics }) {
+  const plan = useRef<HTMLElement>(null)
   const [mode, setMode] = useState<View>('Swipe')
   const [focus, setFocus] = useState<'DK1' | 'DK2' | 'Bend' | 'Block'>('DK1')
   const [original, setOriginal] = useState(false)
@@ -92,15 +112,29 @@ function Dk045({ g }: { g: Graphics }) {
   const alignment = focus === 'DK2' ? 'DK2' : 'DK1'
   const coverage = original ? g.originalCoverage : g.revisedCoverage
   const isPublic = mode === 'Public streams'
+  function inspect(target: 'Bend' | 'DK1' | 'Block') {
+    const pocket = target === 'DK1'
+    setFocus(target)
+    setMode(pocket ? 'Difference' : 'Swipe')
+    setGreen(pocket)
+    setOriginal(pocket)
+    plan.current?.focus({ preventScroll: true })
+    plan.current?.scrollIntoView({ block: 'start' })
+  }
   const show = (v: View) => {
     setMode(v)
     if (v === 'Difference' && focus === 'DK2') setFocus('DK1')
   }
   return (
     <>
-      <div className="evidence-grid">
-        <article className="stream-card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
+      <div className={layout}>
+        <article
+          ref={plan}
+          tabIndex={-1}
+          aria-label="DK045 plan comparison"
+          className={mapCard + ' scroll-mt-16 focus-visible:outline-ring md:scroll-mt-3'}
+        >
+          <div className={toolbar}>
             <Choice items={['Swipe', 'Difference', 'Public streams']} change={show} value={mode} label="Comparison" />
             <Choice
               items={mode === 'Difference' ? ['DK1', 'Bend', 'Block'] : ['DK1', 'DK2', 'Bend', 'Block']}
@@ -111,25 +145,22 @@ function Dk045({ g }: { g: Graphics }) {
           </div>
           <PlanMap g={g} mode={mode} original={original} focus={focus} green={green} />
           <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={original} onChange={(e) => setOriginal(e.target.checked)} />
-              Use first trace
-            </label>
+            <CheckboxField label="Use first trace" checked={original} onCheckedChange={setOriginal} />
             {mode === 'Swipe'
               ? 'Drag the divider or use the arrow keys.'
               : mode === 'Difference'
                 ? 'Red and blue lines show the traced stream groups.'
                 : 'Sites in teal come from public lines.'}
-            <a className="underline" target="_blank" rel="noreferrer" href={planUrl}>
-              Forsite plan, 2010 ↗
-            </a>
+            <ExternalLink href={planUrl}>Forsite plan, 2010</ExternalLink>
           </div>
         </article>
-        <aside className="stream-card space-y-4 p-5">
+        <aside className={sidebar}>
           {isPublic ? (
             <>
-              <p className="eyebrow">Freshwater Atlas comparison</p>
-              <h2>Public lines miss both DK1 crossings</h2>
+              <div>
+                <p className="text-xs leading-5 text-muted-foreground">Freshwater Atlas (FWA)</p>
+                <h2 className="mt-1 text-lg font-semibold tracking-tight">Public lines miss both DK1 crossings</h2>
+              </div>
               <p>
                 {coverage.near15}% of {coverage.length.toLocaleString('en-CA')} m of classified streams lies within 15 m
                 of a public line. At 25 m the share rises to {coverage.near25}%.
@@ -145,7 +176,7 @@ function Dk045({ g }: { g: Graphics }) {
                   </thead>
                   <tbody>
                     {['DK1', 'DK2'].map((id) => (
-                      <tr key={id}>
+                      <tr key={id} aria-selected={id === alignment}>
                         <th scope="row">{id}</th>
                         {['dk045', 'public'].map((key) => (
                           <td key={key}>
@@ -169,18 +200,25 @@ function Dk045({ g }: { g: Graphics }) {
             </>
           ) : (
             <>
-              <div>
-                <p className="eyebrow">
-                  {original ? 'First' : 'Revised'} trace · {green ? 'green fill' : 'riparian zones'}
-                </p>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <strong className="metric">{fmt(a.iou)}</strong>
-                  <span>overlap</span>
+              <div aria-live="polite">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold">{green ? 'Green fill' : 'Riparian'} overlap</h2>
+                  <Badge>{original ? 'First' : 'Revised'} trace</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Shared area divided by the union of the printed and traced areas.
+                <p className="my-1 text-3xl font-semibold tracking-tight tabular-nums">{fmt(a.iou)}</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Shared area as a percentage of the area covered by either outline.
                 </p>
               </div>
+              <StatGroup
+                className="rounded-md bg-muted/50 py-3"
+                aria-label="Area by match"
+                items={[
+                  { label: 'Shared', value: a.bothHa.toFixed(2) + ' ha' },
+                  { label: 'Missing', value: a.missHa.toFixed(2) + ' ha' },
+                  { label: 'Extra', value: a.extraHa.toFixed(2) + ' ha' },
+                ]}
+              />
               <TableFrame label="Overlap by zone">
                 <EngineeringTable compact rowHeaders selectedTone="primary">
                   <thead>
@@ -216,14 +254,10 @@ function Dk045({ g }: { g: Graphics }) {
                   if (k === 'Green fill') setFocus('DK1')
                 }}
               />
-              <p>
-                <b>{a.bothHa.toFixed(2)} ha</b> shared · {a.missHa.toFixed(2)} ha missing · {a.extraHa.toFixed(2)} ha
-                extra.
-              </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs leading-5 text-muted-foreground">
                 {green
-                  ? 'The shaded footprint and printed 2.8 ha WTRA disagree. Retain the discrepancy for field review.'
-                  : 'The printed stipple is approximate. Varying the gap closure from 4 to 6 m gives ' +
+                  ? 'The shaded area differs from the 2.8 ha in the plan table. Verify the retention boundary in the field.'
+                  : 'Joining printed dots across gaps of 4 to 6 m gives ' +
                     fmt(version.areas[0].combined.iou) +
                     ' to ' +
                     fmt(version.areas[2].combined.iou) +
@@ -232,61 +266,38 @@ function Dk045({ g }: { g: Graphics }) {
             </>
           )}
           <OpenRoad name={isPublic ? 'public' : 'dk045'} road={alignment} />
-          {!isPublic && (
-            <div className="text-xs text-muted-foreground">
-              Road design uses the revised centreline and 30 m elevation context.
-            </div>
-          )}
         </aside>
       </div>
-      <div className="notes">
-        <article>
-          <h3>01 · The bend below DK1</h3>
+      <div className={notes}>
+        <article className={note}>
+          <h3 className={noteTitle}>The bend below DK1</h3>
           <p>
             The first trace straightened part of S6 reach 2-R2. After tracing the bend, {g.after.ink['S5–S6'].within5}%
             of the visible blue stream ink falls within 5 m, up from {g.before.ink['S5–S6'].within5}%.
           </p>
-          <button
-            onClick={() => {
-              setFocus('Bend')
-              setMode('Swipe')
-              setOriginal(false)
-            }}
-          >
-            Inspect the bend →
-          </button>
+          <TextButton className="mt-auto self-start" onClick={() => inspect('Bend')}>
+            Inspect the bend <ArrowRight className="size-3.5" aria-hidden="true" />
+          </TextButton>
         </article>
-        <article>
-          <h3>02 · A pocket of green fill</h3>
+        <article className={note}>
+          <h3 className={noteTitle}>A pocket of green fill</h3>
           <p>
             The first outline cut across a 0.30 ha pocket. Following the visible orange line moves the trace to 3.80 ha.
             The printed table gives 2.8 ha. Verify which areas count toward retention.
           </p>
-          <button
-            onClick={() => {
-              setGreen(true)
-              setOriginal(true)
-              setMode('Difference')
-              setFocus('DK1')
-            }}
-          >
-            Show the missing pocket →
-          </button>
+          <TextButton className="mt-auto self-start" onClick={() => inspect('DK1')}>
+            Show the missing pocket <ArrowRight className="size-3.5" aria-hidden="true" />
+          </TextButton>
         </article>
-        <article>
-          <h3>03 · Symbols still missing</h3>
+        <article className={note}>
+          <h3 className={noteTitle}>Details on the original plan</h3>
           <p>
             Road control points, ribbon instructions, block corners, contour labels, the WHA boundary and the small
             northern waterbody remain on the original sheet. The road model uses the public FSR and approximate traces.
           </p>
-          <button
-            onClick={() => {
-              setMode('Swipe')
-              setFocus('Block')
-            }}
-          >
-            Inspect the full block →
-          </button>
+          <TextButton className="mt-auto self-start" onClick={() => inspect('Block')}>
+            Inspect the full block <ArrowRight className="size-3.5" aria-hidden="true" />
+          </TextButton>
         </article>
       </div>
     </>
@@ -299,9 +310,9 @@ function Marvin({ g }: { g: Graphics }) {
   const run = rows.find((x) => x.road === road)!
   return (
     <>
-      <div className="evidence-grid">
-        <article className="stream-card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
+      <div className={layout}>
+        <article className={mapCard}>
+          <div className={toolbar}>
             <Choice items={['North', 'Central', 'South']} label="Trial alignment" value={road} change={select} />
             <div className="flex items-center gap-2">
               <span className="text-xs">Upstream ha</span>
@@ -310,13 +321,17 @@ function Marvin({ g }: { g: Graphics }) {
           </div>
           <LidarMap g={g} run={run} />
         </article>
-        <aside className="stream-card space-y-4 p-5">
-          <p className="eyebrow">TFL52 · 7M · Block 5</p>
-          <h2>Marvin Creek</h2>
-          <p>
-            {g.meta.areaHa.toFixed(2)} ha in the tenure record. All {g.meta.validBlockCells.toLocaleString('en-CA')}{' '}
-            block cell centres have 1 m ground elevations. The 2024 LiDAR follows the 2007 harvest.
-          </p>
+        <aside className={sidebar}>
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Marvin Creek</h2>
+              <Badge>TFL52 · 7M · Block 5</Badge>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {g.meta.areaHa.toFixed(2)} ha in the tenure record. All {g.meta.validBlockCells.toLocaleString('en-CA')}{' '}
+              block cell centres have 1 m ground elevations. The 2024 LiDAR follows the 2007 harvest.
+            </p>
+          </div>
           <TableFrame label="Crossings and grade by trial">
             <EngineeringTable compact rowHeaders selectedTone="primary">
               <thead>
@@ -343,25 +358,27 @@ function Marvin({ g }: { g: Graphics }) {
               </tbody>
             </EngineeringTable>
           </TableFrame>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs leading-5 text-muted-foreground">
             Fast uses a {run.corridor.cellM.toFixed(2)} m corridor grid. Crop and Tile count contacts on the 1 m project
             grid and entire LiDAR tile. All three trial grades exceed the 12% design setting.
           </p>
-          <div>
-            <h3>
-              {road} · {Math.round(run.length)} m
+          <div aria-live="polite">
+            <h3 className={noteTitle}>
+              {road} alignment · {Math.round(run.length)} m
             </h3>
             <p className="mt-2">
-              FWA at {run.mapped[0].chainage.toFixed(1)} m. Fast screen at{' '}
+              FWA at {run.mapped[0].chainage.toFixed(1)} m. Fast screen{' '}
               {run.corridor.contacts.length
-                ? run.corridor.contacts.map((c) => c.chainage.toFixed(1)).join(' and ') + ' m'
-                : 'no stations'}
+                ? 'at ' + run.corridor.contacts.map((c) => c.chainage.toFixed(1)).join(' and ') + ' m'
+                : 'found no crossings'}
               .
             </p>
             <p className="mt-2 text-xs">
-              Full tile · {run.tile.map((t) => t.chainage.toFixed(1) + ' m').join(' / ')}. Project crop below.
+              Full tile · {run.tile.map((t) => t.chainage.toFixed(1) + ' m').join(' / ') || 'No crossings'}.
             </p>
-            <ul className="mt-3 divide-y text-xs">
+            <h4 className="mt-3 text-xs font-medium text-muted-foreground">Project crop</h4>
+            {!run.native.length && <p className="mt-1 text-xs">No crossings at this threshold.</p>}
+            <ul className="divide-y text-xs">
               {run.native.map((h, i) => (
                 <li key={i} className="flex justify-between gap-2 py-2">
                   <b>{h.chainage.toFixed(1)} m</b>
@@ -376,266 +393,134 @@ function Marvin({ g }: { g: Graphics }) {
           <OpenRoad name="marvin" road={road} threshold={Number(threshold)} />
         </aside>
       </div>
-      <div className="notes">
-        <article>
-          <h3>One mapped stream</h3>
+      <div className={notes}>
+        <article className={note}>
+          <h3 className={noteTitle}>One mapped stream</h3>
           <p>
             FWA 700847951 crosses each option. The area and rainfall estimate is {run.mapped[0].widthM?.toFixed(2)} m.
             The field-filled FWA width was withheld. Neither a flow line nor width alone establishes fish status.
           </p>
         </article>
-        <article>
-          <h3>Two independent site records</h3>
+        <article className={note}>
+          <h3 className={noteTitle}>Two independent site records</h3>
           <p>
             FISS site 37910 measured 0.66 m in 1998. Site 47805 measured 0.78 m in 1999. These are historical
             observations. Check current banks and fish access before adopting a class.
           </p>
         </article>
-        <article>
-          <h3>Review the candidate channels</h3>
+        <article className={note}>
+          <h3 className={noteTitle}>Review the candidate channels</h3>
           <p>
             At 172.8 m on South, the area rises from 2.42 ha on the crop to 5.10 ha on the tile. Both meet the grid
             edge. In Road design, use Check full terrain grid to run the crop. Verify channels in the field before
             pricing.
           </p>
-          <a href={g.meta.source}>LiDARBC source tile ↗</a>
+          <ExternalLink className="mt-auto" href={g.meta.source}>
+            LiDARBC source tile
+          </ExternalLink>
         </article>
       </div>
     </>
   )
 }
-const references = [
-  ['Forsite · DK045', 'Page 2 · class and width table', planUrl + '#page=2'],
-  [
-    'Chartwell · HM50',
-    'Page 7 · community watershed',
-    'https://www.sccf.ca/_files/ugd/5b0e15_ae828ec0be914c07a44d6c7ad9af2a33.pdf#page=7',
-  ],
-  [
-    'Chartwell · AN03',
-    'Page 45 · S5, S6 and NCD',
-    'https://www.sccf.ca/_files/ugd/5b0e15_5fe47cb134de471c8575977fd301d12f.pdf?index=true#page=45',
-  ],
-  [
-    'Huu-ay-aht',
-    'Page 36 · class transfer and verification',
-    'https://huuayaht.org/wp-content/uploads/2020/11/Watershed-Renewal-Floodplains_2019.pdf#page=36',
-  ],
-]
-function Catalogue() {
-  const { data, error } = useAsset<string[][]>(catalogue)
-  const [search, setSearch] = useState(''),
-    [type, setType] = useState(''),
-    [limit, show] = useState(20)
-  const rows =
-    data?.filter((r) => (!type || r[1] === type) && r.join(' ').toLowerCase().includes(search.trim().toLowerCase())) ??
-    []
+
+function Comparison({ site }: { site: 'dk045' | 'marvin' }) {
+  const { data, error } = useAsset<Graphics>(graphics)
+  if (!data)
+    return (
+      <ListState
+        loading={!error}
+        loadingLabel="Loading map evidence…"
+        error={error ? 'Could not load example layers. Reload to try again.' : null}
+      />
+    )
+  return site === 'marvin' ? <Marvin g={data} /> : <Dk045 g={data} />
+}
+const otherRoads = [
+  {
+    name: 'prince',
+    title: 'Prince George · Pipe comparison',
+    description:
+      'Compare 1.2 m and 2.4 m pipes with an unresolved crossing on the same public stream, using 1 m terrain.',
+  },
+  {
+    name: 'graham',
+    title: 'Graham Lake · Road drainage',
+    description:
+      'Trace water across a proposed road embankment with and without a culvert. The editable project includes terrain.',
+  },
+] as const
+
+function RoadTrials() {
   return (
-    <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {references.map(([title, desc, url]) => (
-          <a className="stream-card p-4 hover:underline" href={url} target="_blank" rel="noreferrer" key={title}>
-            <h3>{title} ↗</h3>
-            <p>{desc}</p>
-          </a>
-        ))}
-      </div>
-      <article className="stream-card mt-4 p-5">
-        <h2>Map reference index</h2>
-        <p className="my-2">
-          1,240 source entries across 15 map types. Methods describe the report as a whole. Each link opens the original
-          source where available.
-        </p>
-        <div className="my-4 flex flex-wrap items-center gap-3">
-          <input
-            type="search"
-            className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2"
-            aria-label="Search references"
-            placeholder="Search consultants, places or methods"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              show(20)
-            }}
-          />
-          <div>
-            <StyledSelect
-              aria-label="Map type"
-              value={type}
-              onChange={(e) => {
-                setType(e.target.value)
-                show(20)
-              }}
-            >
-              <option value="">All map types</option>
-              {[...new Set(data?.map((r) => r[1]))].sort().map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </StyledSelect>
-          </div>
-          <strong>{data ? rows.length + ' results' : error ? 'Index unavailable' : 'Loading…'}</strong>
-        </div>
-        {rows.slice(0, limit).map(([id, kind, subject, area, author, year, title, page, url, input, method]) => (
-          <article key={id} className="border-t py-4">
-            <div className="eyebrow">
-              {kind} · {year}
-            </div>
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 block font-semibold underline underline-offset-2"
-            >
-              {subject || title} ↗
-            </a>
-            <p>
-              {author} · {area} {page && '· p. ' + page}
-            </p>
-            <details className="mt-1 text-xs text-muted-foreground">
-              <summary className="cursor-pointer">{input || 'Source details'}</summary>
-              <p>
-                {title} · {method || 'Processing evidence unavailable.'}
-              </p>
-            </details>
+    <section className="mt-6" aria-labelledby="road-trials">
+      <h2 id="road-trials" className="text-base font-semibold">
+        More road trials
+      </h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        These alignments are hypothetical. Download the project to keep an editable copy.
+      </p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        {otherRoads.map(({ name, title, description }) => (
+          <article className="flex min-w-0 flex-col rounded-lg border bg-card p-4" key={name}>
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">{description}</p>
+            <OpenRoad name={name} road="" />
           </article>
         ))}
-        {limit < rows.length && (
-          <Button variant="outline" onClick={() => show(limit + 20)}>
-            Show 20 more
-          </Button>
-        )}
-      </article>
-    </>
+      </div>
+    </section>
   )
 }
-const downloads = [
-  [
-    'DK045 and Marvin Creek',
-    'Read the overlap audit and compare crossings on three LiDAR road trials.',
-    overlapReport,
-    'PDF',
-  ],
-  ['BC watershed atlas', 'Review 15 map types and 173 checks against published results.', atlasReport, 'PDF'],
-  [
-    'DK045 riparian classes',
-    'Inspect the first trace, reach classes, zone widths and public stream comparison.',
-    planReport,
-    'PDF',
-  ],
-  [
-    'Fish passage near Prince George',
-    'Compare trial pipes, field evidence and modelled channel widths.',
-    passageReport,
-    'PDF',
-  ],
-  ['Graham Lake drainage', 'Compare ground, road fill and a culvert on the same catchment.', grahamReport, 'PDF'],
-  [
-    'QGIS projects and tables',
-    'Extract both projects, terrain, trial results and the full reference index together.',
-    fieldData,
-    'ZIP',
-  ],
-] as const
-function Reports() {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {downloads.map(([title, desc, url, format]) => (
-        <a
-          key={title}
-          className="stream-card space-y-2 p-5 hover:underline"
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          download={format === 'ZIP' ? 'Stream-evidence.zip' : undefined}
-        >
-          <p className="eyebrow">{format} ↗</p>
-          <h2>{title}</h2>
-          <p>{desc}</p>
-        </a>
-      ))}
-    </div>
-  )
-}
+
 export default function StreamExamples() {
   useDocumentTitle('Stream evidence · PGMaps')
   const [params, navigate] = useSearchParams()
-  const site = params.get('site')
-  const { data, error } = useAsset<Graphics>(graphics)
+  const site = views.find((v) => v.value === params.get('site'))?.value ?? 'dk045'
   return (
-    <main className="stream-examples">
-      <div className="mx-auto max-w-[1420px] px-4 py-6 lg:px-9">
+    <main className="stream-examples min-h-full bg-gradient-to-b from-background to-muted/25">
+      <div className="mx-auto max-w-7xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
           back={<ForestryBackLink variant="text" />}
+          className="theme-tint-emerald"
+          eyebrow="Watershed analysis"
+          eyebrowIcon={Droplets}
+          eyebrowClassName="text-emerald-700 dark:text-emerald-400"
           title="Stream evidence"
-          description="Compare harvest plans, public streams and terrain before selecting a road."
+          description="Compare harvest plans, public streams and LiDAR to find crossings before choosing a road alignment."
+          aside={
+            <Badge tone="warning" size="sm" variant="outline">
+              Screening only
+            </Badge>
+          }
         />
-        <nav aria-label="Stream examples" className="flex flex-wrap gap-2">
-          {(
-            [
-              ['dk045', 'DK045', ScanLine],
-              ['marvin', 'Marvin Creek', MountainSnow],
-              ['index', 'Reference index', Library],
-              ['reports', 'Reports and GIS', Download],
-            ] as const
-          ).map(([k, title, Icon]) => (
-            <Button
-              key={k}
-              variant={(site ?? 'dk045') === k ? 'default' : 'outline'}
-              onClick={() => navigate({ site: k })}
-            >
-              <Icon size={16} />
-              {title}
-            </Button>
-          ))}
-        </nav>
-        <div className="mt-5">
-          {site === 'reports' ? (
-            <Reports />
-          ) : site === 'index' ? (
-            <Catalogue />
-          ) : data ? (
-            site === 'marvin' ? (
-              <Marvin g={data} />
-            ) : (
-              <Dk045 g={data} />
-            )
-          ) : (
-            <p role="status">{error ? 'Could not load example layers. Reload to retry.' : 'Loading map evidence…'}</p>
-          )}
-        </div>
-        <div className="stream-card mt-5 grid gap-5 p-5 md:grid-cols-[1fr_auto]">
-          <div>
-            <h3 className="flex items-center gap-2">
-              <Layers size={17} />
-              Prince George · pipe comparison
-            </h3>
-            <p className="mt-2">
-              Try 1.2 m and 2.4 m pipes and an unresolved structure over the same public reach on 1 m terrain. The three
-              alignments are hypothetical.
-            </p>
+        <TabBar<Site>
+          value={site}
+          options={views}
+          onChange={(site) => navigate({ site })}
+          label="Stream examples"
+          idPrefix="streams"
+          stretch
+          className="mb-4 grid grid-cols-2 sm:flex sm:max-w-2xl"
+        />
+        {views.map(({ value }) => (
+          <div
+            role="tabpanel"
+            key={value}
+            hidden={site !== value}
+            id={'streams-panel-' + value}
+            aria-labelledby={'streams-tab-' + value}
+          >
+            {site === value &&
+              (site === 'index' ? <Catalogue /> : site === 'reports' ? <Reports /> : <Comparison site={site} />)}
           </div>
-          <OpenRoad name="prince" road="" />
-        </div>
-        <div className="stream-card mt-3 grid gap-5 p-5 md:grid-cols-[1fr_auto]">
-          <div>
-            <h3 className="flex items-center gap-2">
-              <Layers size={17} />
-              Graham Lake · road drainage
-            </h3>
-            <p className="mt-2">
-              Compare an illustrative road embankment with and without a culvert. The download includes the terrain.
-            </p>
-          </div>
-          <OpenRoad name="graham" road="" />
-        </div>
-        <p className="mt-5 text-xs text-muted-foreground">
-          Screening only. Horizontal centreline buffers require field verification. Sources include Forsite for BCTS,
-          DataBC, FISS and LiDARBC under applicable terms. Contains information from BCFISHPASS under the{' '}
-          <a className="underline" href="https://opendatacommons.org/licenses/odbl/1-0/">
-            Open Database License
-          </a>
-          .
-        </p>
+        ))}
+        <RoadTrials />
+        <footer className="mt-5 border-t pt-4 text-xs leading-5 text-muted-foreground">
+          Verify stream classes and horizontal centreline buffers in the field. Sources include Forsite for BCTS,
+          DataBC, FISS and LiDARBC. Contains information from BCFISHPASS under the{' '}
+          <ExternalLink href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License</ExternalLink>.
+        </footer>
       </div>
     </main>
   )
