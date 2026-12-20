@@ -199,8 +199,39 @@ export function upstreamPieces(trace: readonly TracedStream[], segments: readonl
     if (s.upstreamMeasureM <= from + 0.01) return []
     if (s.measureM >= from - 0.01) return [s]
     const share = (s.upstreamMeasureM - from) / (s.upstreamMeasureM - s.measureM)
-    return [{ ...s, measureM: from, lengthM: s.lengthM * share }]
+    return [{ ...s, measureM: from, lengthM: s.lengthM * share, geometry: lineAbove(s.geometry, 1 - share) }]
   })
+}
+
+/**
+ * The part of an FWA line above `fraction` of its length from its downstream end (the FWA digitizes
+ * lines from downstream up), so a piece cut at the point is drawn from the point. Lengths on the local
+ * plane: within a fraction of a percent over a piece's few hundred metres.
+ */
+export function lineAbove(
+  geometry: HabitatSegment['geometry'],
+  fraction: number,
+): GeoJSON.LineString | GeoJSON.MultiLineString | null {
+  if (!geometry) return null
+  const line = geometry.type === 'LineString' ? geometry.coordinates : geometry.coordinates.flat()
+  if (line.length < 2 || !(fraction > 0)) return geometry
+  const kx = Math.cos((line[0][1] * Math.PI) / 180)
+  const step = (a: GeoJSON.Position, b: GeoJSON.Position) => Math.hypot((b[0] - a[0]) * kx, b[1] - a[1])
+  let total = 0
+  for (let i = 1; i < line.length; i++) total += step(line[i - 1], line[i])
+  let left = total * Math.min(fraction, 1)
+  for (let i = 1; i < line.length; i++) {
+    const d = step(line[i - 1], line[i])
+    if (d > 0 && left <= d) {
+      const t = left / d
+      const a = line[i - 1],
+        b = line[i]
+      const cut = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+      return { type: 'LineString', coordinates: [cut, ...line.slice(i).map((c) => [c[0], c[1]])] }
+    }
+    left -= d
+  }
+  return { type: 'LineString', coordinates: line.slice(-2).map((c) => [c[0], c[1]]) }
 }
 
 export interface SpeciesHabitat {

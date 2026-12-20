@@ -20,6 +20,7 @@ import { FieldWidthsPanel } from './FieldWidthsPanel'
 import { CrossingContextPanel } from './CrossingContextPanel'
 import { formatStationLabel } from './roadStationing'
 import { FishAccessPanel } from './FishAccessPanel'
+import { UpstreamHabitatPanel } from './UpstreamHabitatPanel'
 import { crossingForCulvert } from './culverts/naturalChannel'
 import type { ConstraintPolicy } from './constraints'
 import { riparianArea } from './riparian'
@@ -365,6 +366,7 @@ function CrossingEvidence({
             recordedWidthM={recordedWidthM}
             onUseWidth={onUseWidth}
           />
+          <UpstreamHabitatPanel stream={stream} point={point} />
         </>
       )}
     </div>

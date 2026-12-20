@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   HABITAT_SEGMENT_PROPERTIES,
   habitatOf,
+  lineAbove,
   parseHabitatSegments,
   parseUpstreamTrace,
   summarizeUpstream,
@@ -147,5 +148,34 @@ describe('the pieces above a point', () => {
   it('refuses an answer with no feature list', () => {
     expect(() => parseUpstreamTrace({})).toThrow(/no feature list/)
     expect(() => parseHabitatSegments(null)).toThrow(/no feature list/)
+  })
+})
+
+describe('lineAbove', () => {
+  it('keeps the part of a line above a share of its length from its downstream end', () => {
+    const line: GeoJSON.LineString = {
+      type: 'LineString',
+      coordinates: [
+        [0, 0],
+        [0, 1],
+        [0, 3],
+      ],
+    }
+    expect(lineAbove(line, 0.5)).toEqual({
+      type: 'LineString',
+      coordinates: [
+        [0, 1.5],
+        [0, 3],
+      ],
+    })
+    expect(lineAbove(line, 0.25)).toEqual({
+      type: 'LineString',
+      coordinates: [
+        [0, 0.75],
+        [0, 1],
+        [0, 3],
+      ],
+    })
+    expect(lineAbove(line, 0)).toBe(line)
   })
 })
