@@ -791,6 +791,7 @@ src/lib/photoMatching/skylineFit.ts
 
 # Floodplain change and valley confinement (research/ng-floodplain): the DOM-free calculations
 src/lib/floodplain/grid.ts
+src/lib/floodplain/burn.ts
 src/lib/floodplain/vca.ts
 src/lib/floodplain/transition.ts
 src/lib/floodplain/cogSummary.ts
