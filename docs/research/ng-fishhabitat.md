@@ -82,7 +82,14 @@ type check), `src/components/watershed/UpstreamHabitatTable.tsx` (shared by both
 
 - The public FWA API is a volunteer-run service; the page bounds every read (45 s, 24 MB, 6,000 features) and names
   its failures, but a large river is out of reach (choose a point further up).
-- `fwa_watershedatmeasure` once answered without its CORS header (an error page); the page then shows the network
-  and says the watershed failed. Worth watching.
+- **The API's cache drops the CORS header.** `fwa_watershedatmeasure` answered a browser with no
+  `Access-Control-Allow-Origin` for a URL first fetched without an `Origin` (by curl, during this research): nginx
+  served the cached copy (`X-Proxy-Cache: HIT`) without the header, so the browser read failed ("Failed to fetch")
+  while curl got a 200. The page then shows the network and says the watershed failed. Any non-browser client
+  fetching the same URL (with `client=pgmaps`) can do this to PGMaps' users for the cache's lifetime; scripts should
+  use another `client` value, and the API's maintainer could add `Vary: Origin` or always send the header.
+- fwapg may return the watershed of the whole FWA segment above the point rather than one cut at it: on South Yuzkli
+  Creek the polygon's outlet is the segment's top, ~700 m above the click, so its area leaves out that stretch's
+  catchment. The page frames both; the network and habitat are cut at the point.
 - Which bcfishpass model version the API serves is not reported with the answer; the fixtures pin what it served on
   20 December 2026 (the report's parquet is model version 122).

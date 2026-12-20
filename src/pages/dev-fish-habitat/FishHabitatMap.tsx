@@ -25,12 +25,24 @@ function ClickToRead({ onSelect }: { onSelect: (point: Coordinate) => void }) {
   return null
 }
 
-/** Frames the watershed once, when a new one arrives. */
-function FitTo({ outline }: { outline: GeoJSON.Polygon | GeoJSON.MultiPolygon | null }) {
+/**
+ * Frames the watershed and the point once, when a new watershed arrives: fwapg may return the watershed
+ * of the whole FWA segment above the point rather than one cut at it, which leaves the point outside.
+ */
+function FitTo({
+  outline,
+  point,
+}: {
+  outline: GeoJSON.Polygon | GeoJSON.MultiPolygon | null
+  point: Coordinate | null
+}) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded || !outline) return
-    const rings = outline.type === 'Polygon' ? outline.coordinates : outline.coordinates.flat()
+    const rings = [
+      ...(outline.type === 'Polygon' ? outline.coordinates : outline.coordinates.flat()),
+      point ? [point] : [],
+    ]
     let w = Infinity,
       s = Infinity,
       e = -Infinity,
@@ -43,6 +55,8 @@ function FitTo({ outline }: { outline: GeoJSON.Polygon | GeoJSON.MultiPolygon | 
         n = Math.max(n, y)
       }
     if (Number.isFinite(w)) map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 14, duration: 600 })
+    // The point follows the watershed: a new one comes with every new point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, isLoaded, outline])
   return null
 }
@@ -101,7 +115,7 @@ export function FishHabitatMap({
   return (
     <Map center={camera.center} zoom={camera.zoom} controls={WORKSPACE_MAP_CONTROLS}>
       <ClickToRead onSelect={onPoint} />
-      <FitTo outline={watershed} />
+      <FitTo outline={watershed} point={point} />
       <MapFillLayer
         data={shed}
         interactive={false}
