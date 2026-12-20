@@ -69,6 +69,53 @@ class FloorBuild(unittest.TestCase):
                 self.assertEqual(sum(sh.Polygon(np.reshape(shape[0], (-1, 2))).contains(point)
                                      for _, y, _, _, shape in details['cells'] if y == 1600), 1)
 
+    def test_reviewed_joins_share_one_display_face_and_update_every_pick_ring(self):
+        # Both ends of each approved chord, measured on the prior display.
+        # Test the shipped packets without requiring private review files.
+        chords = {
+            '1': [
+                ('07-507', (67699, 103917), (67583, 103518)),
+                ('07-213', (-5370, 52857), (-5508, 52382)),
+                ('07-172', (-11163, -39368), (-10937, -38592)),
+                ('07-172', (-9767, -34571), (-9544, -33806)),
+                ('07-249 07-252 07-253', (28079, 103696), (28188, 103317)),
+                ('cell-157', (-5577, -20177), (-5354, -19411)),
+                ('10-1506', (24462, -176174), (24250, -176895)),
+                ('10-1524', (33864, -193161), (34621, -193381)),
+                ('10-1532', (36419, -186680), (36630, -185957)),
+                ('10-1504', (18048, -177545), (17911, -178017)),
+                ('10-1008', (4374, -177948), (4260, -177547)),
+            ],
+            '2': [
+                ('09-330 09-340', (70753, -75086), (70369, -74975)),
+                ('09-330 09-340', (64518, -73272), (64135, -73161)),
+            ],
+            '4': [
+                ('10-4574', (43110, -163693), (43326, -162950)),
+                ('cell-34', (54780, -2520), (54936, -3074)),
+            ],
+        }
+        for floor, rows in chords.items():
+            faces, data = self.cutaway(floor)
+            base = {'1': -1000, '2': 4400, '4': 10400}[floor]
+            for names, a, b in rows:
+                with self.subTest(floor=floor, names=names, start=a):
+                    for name in names.split():
+                        if name.startswith('cell-'):
+                            _, y, _, _, rings = data['cells'][int(name[5:])]
+                        else:
+                            y, rings = data['rooms'][name][:2]
+                        ring = sh.LinearRing(np.reshape(rings[0], (-1, 2)))
+                        self.assertTrue(ring.covers(sh.LineString([a, b])))
+                    # The top boundary has one triangle and its side has one
+                    # quad, even for a suite with several selectable numbers.
+                    same = faces[:, :, 1].max(axis=1) == y + base
+                    xy = faces[same][:, :, [0, 2]]
+                    edge = (xy == a).all(2).any(1) & (xy == b).all(2).any(1)
+                    edges = faces[same][edge]
+                    self.assertEqual(len(edges), 3)
+                    self.assertEqual(np.sum(np.ptp(edges[:, :, 1], axis=1) == 0), 1)
+
     def test_shipped_tiles_match_all_cutaways(self):
         tiles = public_tiles(self.pin)
         drawings = build_tiles(None, tiles)

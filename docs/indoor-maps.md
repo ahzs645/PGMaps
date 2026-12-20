@@ -590,7 +590,15 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    incomplete slab keeps the recess in review. Only the display finish
    and matching pick outline change. The column remains in the model.
    Reviewed exceptions live in `room_partitions.py`, `room_corners.py`
-   and `wall_joins.py`. Blue and red circulation finishes extend to a
+   and `wall_joins.py`. The 15 joins from review `dac2af1e4331978b`
+   live in `reviewed_joins.py` (11 on Floor 1, two on Floor 2 and two
+   on Floor 4). Rebuilds check the original recess shape and room keys.
+   The Printing Office and 09-330/340 keep one surface each and all
+   selection keys. The 05-484 finish spans the existing glazing post.
+   These display changes leave the structural model, floor support,
+   openings and navigation graph intact.
+
+   Blue and red circulation finishes extend to a
    matching room front across exposed slab strips up to 220 mm wide.
    **Floor → Wall doors only** hides room threshold markers, preserving
    the doorway geometry, actual wall openings and between-room spacing.

@@ -2,6 +2,7 @@
 import numpy as np
 import shapely as sh
 
+from reviewed_joins import APPROVED, reviewed_partition
 from room_recesses import room_faces, scan_level
 
 
@@ -47,15 +48,25 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
     base = -1000 if level == '1' else height
     findings = scan_level(faces, rooms, cells, omit, walls, base, master, drawing_xy)
     supports = [(x, z, r, n, None, None) for x, z, r, n in SUPPORTS[level]]
+    pending = dict(APPROVED.get(level, {}))
+    reviewed = []
     for item, owners, reason in findings:
+        if item.corner in pending:
+            reviewed_partition(item, owners, reason, pending.pop(item.corner))
+            reviewed.append((*item.corner, item.radius, len(owners), owners, item.patch))
+            continue
         if reason or any(np.linalg.norm(np.subtract(item.corner, s[:2])) <= 15 for s in SUPPORTS[level]):
             continue
         supports.append((*item.corner, item.radius, len(owners), owners, item.patch if len(owners) == 1 else None))
     automatic = supports[len(SUPPORTS[level]):]
     print(level, sum(s[3] == 2 for s in automatic), 'automatic partition joins,',
           sum(s[3] == 1 for s in automatic), 'embedded columns,',
-          len(SUPPORTS[level]), 'reviewed supports')
+          len(SUPPORTS[level]), 'reviewed supports,', len(reviewed), 'approved partition joins')
+    if pending:
+        raise ValueError(f'Approved joins missing on floor {level}: {list(pending)}')
+    supports.extend(reviewed)
     counts = [0] * len(supports)
+    shared = None
     blocks = []
     elevations = faces[:, :, 1].max(axis=1)
     for name, y, rings in entries:
@@ -89,7 +100,20 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
         if not changed:
             continue
 
+        # 09-330 and 09-340 have separate pick keys on the same top.
+        # Retire and redraw that block once, keeping both pick rings.
+        if name in ('09-330', '09-340'):
+            if shared is not None:
+                if shared != (old, new):
+                    raise ValueError('The shared Building 09 partition changed.')
+                rings[0] = points.ravel().tolist()
+                continue
+            shared = old, new
         ids = room_faces(faces, elevations, y, old)
+        if name == '07-507':
+            # Four sides of the adjacent grey room lie within the 13 mm
+            # pick tolerance. Preserve them, including the opposite face.
+            ids = ids[np.isin(faces[ids, 0, 3], [0xdcd7ed, 0xbcb7ca])]
         block = faces[ids]
         (top, high), (side, low) = sorted(set(zip(block[:, 0, 3], block[:, :, 1].min(1))),
                                         key=lambda item: -item[1])

@@ -207,15 +207,20 @@ describe('Building 07 cutaways', () => {
   it('connects the three Building 09 sill breaks without intruding into the room tops', () => {
     const { permanent, retainedSurface } = cutaway('2')
     const surface = retainedSurface()
+    // The approved joins redraw the shared 09-330/340 block in the cutaway.
+    // Its top is 600 mm above the 4.4 m datum, 10 mm below the wall.
     for (const [x, z, roomX, roomZ] of [
       [72.685, -75.528, 72.443, -75.612],
       [76.105, -76.523, 75.863, -76.607],
-      [78.954, -77.353, 78.712, -77.437],
     ]) {
       expect(permanent(x, z)).toBeCloseTo(5.01)
-      expect(surface(roomX, roomZ)).toBeCloseTo(0.6)
-      expect(permanent(roomX, roomZ)).toBeUndefined()
+      expect(surface(roomX, roomZ)).toBeCloseTo(0.025, 3)
+      expect(permanent(roomX, roomZ)).toBeCloseTo(5)
     }
+    // The third sill borders 09-354, still in the original visitor tile.
+    expect(permanent(78.954, -77.353)).toBeCloseTo(5.01)
+    expect(surface(78.712, -77.437)).toBeCloseTo(0.6)
+    expect(permanent(78.712, -77.437)).toBeUndefined()
   })
 
   it('follows local Revit elevations in the basement and on split floors', () => {

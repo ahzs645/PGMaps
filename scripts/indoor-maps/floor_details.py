@@ -8,6 +8,7 @@ import shapely as sh
 
 from corridor_finishes import corridor_finishes
 from facility_rooms import facility_outlines
+from reviewed_joins import printing_join
 from room_corners import room_corners
 from room_partitions import room_partitions
 from wall_joins import wall_joins
@@ -429,10 +430,17 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         omit = overhead_returns(model, height, faces)
         additions = list(floor_walls(master, group, faces, plain, reviewed, omit, patches))
         report.extend((level, *row) for row in reviewed)
-        for y, _, office, _ in additions:
+        office_count = sum(office is not None for _, _, office, _ in additions)
+        if office_count != int(level == '1'):
+            raise ValueError('Recheck the Printing Office location.')
+        for index, (y, walls, office, stair_edge) in enumerate(additions):
             if office is not None:
+                if y != 0:
+                    raise ValueError('Recheck the Printing Office floor.')
+                office, selection = printing_join(office, rings(office))
+                additions[index] = (y, walls, office, stair_edge)
                 for number in sorted(PRINTING):
-                    rooms[number] = [y - round(group['elevationFeet'] * 304.8) + 600, rings(office)]
+                    rooms[number] = [y - round(group['elevationFeet'] * 304.8) + 600, selection.copy()]
         slopes, aisles = [], []
         if level == '1':
             offsets, slopes, aisles = theatre_aisles(faces[:shared // 3], rooms)
