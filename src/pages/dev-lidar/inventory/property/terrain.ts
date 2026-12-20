@@ -32,15 +32,18 @@ export function terrain(s: Surface) {
     }
   }
   const queue: number[] = []
+  let peakFlow = 0
   for (let i = 0; i < z.length; i++) if (flow[i] && !inflow[i]) queue.push(i)
   while (queue.length) {
     const i = queue.pop()!,
       j = next[i]
+    // All incoming paths have already contributed when a cell leaves the queue.
+    peakFlow = Math.max(peakFlow, flow[i])
     if (j < 0) continue
     flow[j] += flow[i]
     if (!--inflow[j]) queue.push(j)
   }
-  return { flow, slope, shade, next }
+  return { flow, slope, shade, next, peakFlow }
 }
 export type Terrain = ReturnType<typeof terrain>
 export function watershed(t: NonNullable<Terrain>, outlet: number) {

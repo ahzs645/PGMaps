@@ -197,6 +197,7 @@ it('uses signed grades, 20 m stations and the upstream contributing cells only',
     t = terrain(s)!
   const i = 60 * 120 + 20
   expect(t.flow[i]).toBe(100)
+  expect(t.peakFlow).toBe(t.flow.reduce((max, area) => Math.max(max, area), 0))
   expect(watershed(t, i).reduce((a, b) => a + b, 0)).toBe(t.flow[i])
   const line = profile(
     s,

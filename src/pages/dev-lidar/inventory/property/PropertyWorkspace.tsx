@@ -258,7 +258,6 @@ export default function PropertyWorkspace({
   )
   const dryMap = group === 'single' && ['dotMass', 'hybridMass', 'massOverlay', 'biomass'].includes(mode)
   const flow = data && t && maps.includes('flow')
-  const peakFlow = useMemo(() => (flow ? t.flow.reduce((max, area) => Math.max(max, area), 0) : 0), [flow, t])
   const result = useMemo(() => {
     if (!lesson || !data || custom) return
     if (lesson.id === 'profile' && route && path.length)
@@ -426,7 +425,7 @@ export default function PropertyWorkspace({
                   </p>
                   {flow && (
                     <p className="text-xs">
-                      The largest contributing area in this grid is {fmt(peakFlow, 0)} m².{' '}
+                      The largest contributing area in this grid is {fmt(t.peakFlow, 0)} m².{' '}
                       {outlet >= 0
                         ? fmt(t.flow[outlet], 0) + ' m² drains to this outlet.'
                         : 'Click an outlet to trace uphill.'}{' '}
