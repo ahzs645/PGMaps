@@ -798,3 +798,13 @@ src/lib/forestry/fuelTyping/rules.ts
 src/lib/forestry/fuelTyping/fuelType.ts
 src/lib/forestry/fuelTyping/fbpFuelTypes.ts
 src/lib/forestry/fuelTyping/tree/*.ts
+
+# Floodplain change and valley confinement (research/ng-floodplain): the DOM-free calculations
+src/lib/floodplain/grid.ts
+src/lib/floodplain/burn.ts
+src/lib/floodplain/vca.ts
+src/lib/floodplain/transition.ts
+src/lib/floodplain/cogSummary.ts
+src/lib/floodplain/stac.ts
+src/lib/floodplain/tiles.ts
+src/lib/floodplain/vcaRun.ts

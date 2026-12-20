@@ -109,6 +109,7 @@ const spaRoutes = [
   'dev/projects',
   'dev/nechako',
   'dev/nechako/portal',
+  'dev/floodplains',
   'dev/aqmap',
   'dev/aqmap/main',
   'dev/aqmap/ring',
