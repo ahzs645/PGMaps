@@ -18,7 +18,7 @@ import {
   type NewSchedule,
 } from '../edits'
 import { entryIsOwn, entryOf, requestedEntry, YEAR_RANGE, type Plan, type Schedule } from '../plan'
-import { StandSection } from './StandSection'
+import { StandSection, type StandPlacement } from './StandSection'
 import type { StepProps } from './types'
 
 function ScheduleSettings({ plan, schedule, edit }: { plan: Plan; schedule: Schedule; edit: StepProps['edit'] }) {
@@ -228,7 +228,7 @@ function TimingCell({
 }
 
 /** Step 3: the schedules, and the year each one cuts each block. */
-export function SchedulesStep(props: StepProps) {
+export function SchedulesStep(props: StepProps & { placement: StandPlacement }) {
   const { plan, edit, shown, setShown } = props
   return (
     <>

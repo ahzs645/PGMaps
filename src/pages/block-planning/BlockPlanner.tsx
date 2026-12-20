@@ -1,5 +1,5 @@
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
@@ -22,10 +22,18 @@ import { PanelCorner } from '@/components/ui/panel-corner'
 import { StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { useMapSketch } from '@/components/ui/map-sketch'
+import { ProjectionSlot } from '@/components/ui/movable-content'
 import { PlaybackControls } from '@/components/ui/playback-controls'
 import { StepMarker } from '@/components/ui/step-section'
 import { TabBar } from '@/components/ui/tab-bar'
-import { TilePane, TiledWorkspace, tilePaneKey, useTilePanels } from '@/components/ui/tiled-workspace'
+import {
+  TilePane,
+  TilePaneClose,
+  TiledWorkspace,
+  tilePaneKey,
+  useTilePanels,
+  useTileView,
+} from '@/components/ui/tiled-workspace'
 import { TileLayoutPicker, readSavedTileLayouts, resolveTileLayout } from '@/components/ui/tile-layout-picker'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
@@ -76,7 +84,7 @@ import type { Drawing, ImportKind, StepProps } from './steps/types'
 import { TrendChart } from './TrendChart'
 import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
-import { PLANNING_COLUMNS, PLANNING_WORKSPACE, type PlanningPane } from './workspace'
+import { PLANNING_WORKSPACE, STAND_VIEWS, planningColumns, presetStandView, type PlanningPane } from './workspace'
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file could not be read.')
 
@@ -184,6 +192,7 @@ function BlockPlannerPage({
     if (kind === 'shape' && !selectedBlock) return
     setDrawing(kind)
     setPhonePane('map')
+    setSheetRequest({ key: 0, collapsed: false })
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -314,10 +323,42 @@ function BlockPlannerPage({
     workspaceLayout.base,
   )
   const [phonePane, setPhonePane] = useState<PlanningPane>('map')
+  const requestedStandView = presetStandView(workspaceLayout.base)
+  const [standView, chooseStandView] = useTileView(
+    PLANNING_WORKSPACE.namespace,
+    workspaceLayout.storageId,
+    'stand',
+    STAND_VIEWS,
+    requestedStandView ?? 'overview',
+  )
+  // A graph-only layout keeps the trend chart visible. Method comparisons can require a table.
+  const methodsInTrend = methodsActive && (singleView || workspaceLayout.base !== 'graphs')
+  const standSlot = useId()
+  const standTiled = singleView ? phonePane === 'stand' : !hiddenPanes.includes('stand')
+  const standBlock = plan.blocks.find((block) => block.id === selectedBlock) ?? plan.blocks[0]
+  // A sidebar action snaps the mobile sheet. Switching view tabs preserves the user's sheet height.
+  const [sheetRequest, setSheetRequest] = useState({ key: 0, collapsed: false })
+  const toggleStand = () => {
+    if (singleView) {
+      setPhonePane(standTiled ? 'map' : 'stand')
+      setSheetRequest((previous) => ({ key: previous.key + 1, collapsed: !standTiled }))
+      return
+    }
+    if (!standTiled) setHiddenPanes(hiddenPanes.filter((id) => id !== 'stand'))
+    else {
+      // A custom layout may have just the stand. Keep the map available when closing its last pane.
+      const onlyStand = hiddenPanes.length === PLANNING_WORKSPACE.panes.length - 1
+      setHiddenPanes([...hiddenPanes.filter((id) => !onlyStand || id !== 'map'), 'stand'])
+    }
+  }
   const selectLayout = (value: string, saved = savedLayouts) => {
     const next = resolveTileLayout(PLANNING_WORKSPACE, value, saved)
     setLayoutSelection(value)
-    if (!value.startsWith('saved:')) restorePreset(next.base)
+    if (!value.startsWith('saved:')) {
+      restorePreset(next.base)
+      const view = presetStandView(next.base)
+      if (view) chooseStandView(view, next.storageId)
+    }
   }
 
   // Playback steps through the periods; it stops at the last.
@@ -482,6 +523,7 @@ function BlockPlannerPage({
         onSaved={setSavedLayouts}
         hiddenPanels={hiddenPanes}
         onHiddenPanels={setHiddenPanes}
+        viewsEdited={!!requestedStandView && requestedStandView !== standView}
         size={toolbar ? 'ribbon' : 'toolbar'}
         showButtonLabel={!!toolbar}
         selectLabel="Block planning layout"
@@ -672,14 +714,19 @@ function BlockPlannerPage({
         <section key={s.id} hidden={step !== s.id} aria-label={s.title} data-planning-step={s.id} className="space-y-1">
           {s.id === 'area' && <AreaStep {...stepProps} />}
           {s.id === 'blocks' && <BlocksStep {...stepProps} />}
-          {s.id === 'schedules' && <SchedulesStep {...stepProps} />}
+          {s.id === 'schedules' && (
+            <SchedulesStep
+              {...stepProps}
+              placement={{ slot: standSlot, tiled: standTiled, toggle: toggleStand, view: standView }}
+            />
+          )}
           {s.id === 'compare' && (
             <CompareStep
               {...stepProps}
               methods={methods}
               comparison={comparison}
               setComparison={setComparison}
-              inlineResults={!singleView && hiddenPanes.includes('trend')}
+              inlineResults={!singleView && (hiddenPanes.includes('trend') || !methodsInTrend)}
             />
           )}
           {s.id === 'review' && <ReviewStep {...stepProps} />}
@@ -740,10 +787,53 @@ function BlockPlannerPage({
         )}
       </TilePane>
     ),
+    stand: standTiled && (
+      <TilePane
+        title="Stand dynamics"
+        heading={
+          <StyledSelect
+            aria-label="Stand view"
+            className="h-8 w-40 min-w-0 text-xs font-medium"
+            options={STAND_VIEWS}
+            value={standView}
+            onValueChange={chooseStandView}
+          />
+        }
+        actions={
+          <>
+            {standBlock && (
+              <StyledSelect
+                aria-label="Block in stand tile"
+                className="h-8 w-24 text-xs"
+                value={standBlock.id}
+                onValueChange={setSelectedBlock}
+                options={plan.blocks.map((block) => ({ value: block.id, label: block.name }))}
+              />
+            )}
+            {!singleView && (
+              <TilePaneClose label="stand dynamics" title="Return stand dynamics to Schedules" onClose={toggleStand} />
+            )}
+          </>
+        }
+      >
+        {() => (
+          <div
+            className="min-h-0 flex-1 overflow-auto p-2 [container-type:size] max-md:pb-[calc(0.5rem_+_var(--map-mobile-sheet-visible-height,0px))]"
+            data-testid="block-planning-stand"
+          >
+            {standBlock ? (
+              <ProjectionSlot id={standSlot} />
+            ) : (
+              <InlineAlert tone="info">Draw or import a block to view stand dynamics.</InlineAlert>
+            )}
+          </div>
+        )}
+      </TilePane>
+    ),
     trend: (
-      <TilePane title={methodsActive ? comparisonTitle : 'Patch classes over time'}>
+      <TilePane title={methodsInTrend ? comparisonTitle : 'Patch classes over time'}>
         {() =>
-          methodsActive ? (
+          methodsInTrend ? (
             <div className="min-h-0 flex-1 overflow-auto p-3">
               {(singleView || !hiddenPanes.includes('trend')) && <MethodResults methods={methods} />}
             </div>
@@ -769,7 +859,13 @@ function BlockPlannerPage({
   }
   const phoneOptions = PLANNING_WORKSPACE.panes.map((p) => ({
     value: p.id,
-    label: methodsActive && p.id === 'trend' ? methodTitle : p.label,
+    label: {
+      map: 'Map',
+      trend: methodsActive ? (methods.impact ? 'Impact' : 'Methods') : 'Classes',
+      table: 'Periods',
+      stand: 'Stand',
+    }[p.id],
+    ariaLabel: methodsActive && p.id === 'trend' ? methodTitle : p.label,
   }))
   const body = (
     <MapSectionLayout
@@ -780,8 +876,8 @@ function BlockPlannerPage({
       onToggleDesktopSidebar={() => setCollapsed(!collapsed)}
       desktopSidebarWidth={400}
       mobileInitialSheetState="full"
-      mobileSnapTo={drawing ? 'collapsed' : 'full'}
-      mobileSnapKey={drawing ? 'drawing' : 'steps'}
+      mobileSnapTo={drawing || sheetRequest.collapsed ? 'collapsed' : 'full'}
+      mobileSnapKey={drawing ? 'drawing' : sheetRequest.key}
       mobilePeekTitle="Block planning"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="block-planning-workspace">
@@ -796,7 +892,7 @@ function BlockPlannerPage({
         )}
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
-            columns={PLANNING_COLUMNS}
+            columns={planningColumns(!singleView && standTiled && hiddenPanes.includes('map'))}
             hidden={singleView ? [] : hiddenPanes}
             focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(PLANNING_WORKSPACE.namespace, workspaceLayout.storageId, split)}

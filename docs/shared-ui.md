@@ -1039,7 +1039,10 @@ border-spacing-0`), never `border-collapse`: a collapsed border belongs to the t
   (`tile-layout-picker.tsx`) is the preset dropdown with its `· edited` entry and the Screen presets
   & panels dialog (panel checklist, saved layouts). Frame a pane with `TilePane` (the
   `FullscreenPanel` title bar, optional `PanelCorner` grip) and `TilePaneClose` (pass `title` when
-  closing does something else, such as leaving a mode). The road designer
+  closing does something else, such as leaving a mode). Pass a view picker as the tile's `heading`
+  and keep `title` as its accessible name. `useTileView` stores the selected option with that
+  layout's pane sizes. Pass `viewsEdited` to the layout picker when a view no longer matches its
+  preset and restore the preset's view on selection, as in Block Planning. The road designer
   (`RoadPaneLayout.tsx`, `LayoutPicker.tsx`) and the visual-quality tool (`visualsWorkspace.ts`) are
   the references.
 - Headline measurements beside a workspace: `MetricSummary` (`metric-summary.tsx`) is a titled stack

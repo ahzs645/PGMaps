@@ -50,7 +50,12 @@ export interface TiledWorkspaceConfig<P extends string = string, L extends strin
   /** Browser storage names: `pgmaps-<namespace>-panes`, `-panels` and `-saved-layouts`. */
   namespace: string
   /** The panel checklist, in order. */
-  panes: readonly { id: P; label: string }[]
+  panes: readonly {
+    id: P
+    label: string
+    /** Keep a new pane out of layouts saved before it existed. */
+    optIn?: boolean
+  }[]
   presets: readonly TilePreset<P, L>[]
   defaultPreset: L
 }
@@ -79,6 +84,35 @@ export function tilePanelsEdited<P extends string, L extends string>(
   return current.length !== expected.length || expected.some((id) => !current.includes(id))
 }
 
+/** Older layouts list hidden panes. Once a workspace has optional additions, record
+ * the visible set so a later addition cannot silently rearrange an existing layout. */
+export function serializeTilePanels<P extends string, L extends string>(
+  config: TiledWorkspaceConfig<P, L>,
+  hidden: readonly P[],
+) {
+  if (!config.panes.some((p) => p.optIn)) return JSON.stringify(hidden)
+  return JSON.stringify({ visible: config.panes.map((p) => p.id).filter((id) => !hidden.includes(id)) })
+}
+
+export function parseTilePanels<P extends string, L extends string>(
+  config: TiledWorkspaceConfig<P, L>,
+  preset: L,
+  stored: unknown,
+): P[] {
+  const visible = stored && typeof stored === 'object' && 'visible' in stored ? stored.visible : null
+  const hidden = config.panes
+    .filter((pane) => {
+      if (Array.isArray(visible)) return !visible.includes(pane.id)
+      if (Array.isArray(stored)) return pane.optIn || stored.includes(pane.id)
+      return true
+    })
+    .map((pane) => pane.id)
+  // Retain at least one usable view even if browser storage is edited.
+  return presetPanes(config, preset).some((id) => !hidden.includes(id))
+    ? hidden
+    : [...findPreset(config, preset).hidden]
+}
+
 function readPanels<P extends string, L extends string>(
   config: TiledWorkspaceConfig<P, L>,
   storageId: string,
@@ -86,11 +120,7 @@ function readPanels<P extends string, L extends string>(
 ): P[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(tilePanelsKey(config.namespace, storageId)) ?? 'null')
-    if (Array.isArray(stored)) {
-      const hidden = config.panes.filter((option) => stored.includes(option.id)).map((option) => option.id)
-      // Retain at least one usable view even if browser storage is edited.
-      if (presetPanes(config, preset).some((id) => !hidden.includes(id))) return hidden
-    }
+    return parseTilePanels(config, preset, stored)
   } catch {
     /* Use the preset. */
   }
@@ -110,16 +140,49 @@ export function useTilePanels<P extends string, L extends string>(
   if (state.key !== storageId) setState({ key: storageId, hidden: readPanels(config, storageId, preset) })
   useEffect(() => {
     try {
-      localStorage.setItem(tilePanelsKey(config.namespace, state.key), JSON.stringify(state.hidden))
+      localStorage.setItem(tilePanelsKey(config.namespace, state.key), serializeTilePanels(config, state.hidden))
     } catch {
       /* Optional device preference. */
     }
-  }, [config.namespace, state])
+  }, [config, state])
   return [
     state.hidden,
     (hidden: P[]) => setState({ key: storageId, hidden }),
     (next: L) => setState({ key: next, hidden: [...findPreset(config, next).hidden] }),
   ] as const
+}
+
+/** The view selected in a tile's heading. Keep it with the layout's pane sizes so
+ * a named layout inherits the current choice and can change it independently. */
+export function useTileView<V extends string>(
+  namespace: string,
+  storageId: string,
+  pane: string,
+  options: readonly { value: V }[],
+  fallback: V,
+) {
+  const key = (id: string) => tilePaneKey(namespace, id, `view:${pane}`)
+  const read = () => {
+    try {
+      const stored = localStorage.getItem(key(storageId))
+      return options.find((option) => option.value === stored)?.value ?? fallback
+    } catch {
+      return fallback
+    }
+  }
+  const [state, setState] = useState(() => ({ storageId, value: read() }))
+  if (storageId !== state.storageId) setState({ storageId, value: read() })
+  function choose(value: string, id = storageId) {
+    const option = options.find((item) => item.value === value)
+    if (!option) return
+    setState({ storageId: id, value: option.value })
+    try {
+      localStorage.setItem(key(id), option.value)
+    } catch {
+      /* Keep the selection for this session. */
+    }
+  }
+  return [state.value, choose] as const
 }
 
 /**
@@ -261,6 +324,7 @@ export function TilePaneClose({
  */
 export function TilePane({
   title,
+  heading,
   actions,
   cornerKey,
   cornerLabel,
@@ -269,6 +333,8 @@ export function TilePane({
   children,
 }: {
   title: string
+  /** A view picker can replace the visible title. The title still names the panel. */
+  heading?: ReactNode
   actions?: ReactNode
   cornerKey?: string
   cornerLabel?: string
@@ -280,6 +346,7 @@ export function TilePane({
     <FullscreenPanel
       resizeHandle={cornerKey ? <PanelCorner storageKey={cornerKey} label={cornerLabel ?? title} /> : undefined}
       title={title}
+      heading={heading}
       detachable={!!separate}
       detachNote={separate?.note}
       detachUnavailable={separate?.unavailable}
