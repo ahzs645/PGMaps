@@ -5,7 +5,7 @@ import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import RelateOp from 'jsts/org/locationtech/jts/operation/relate/RelateOp.js'
-import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp.js'
+import IndexedFacetDistance from 'jsts/org/locationtech/jts/operation/distance/IndexedFacetDistance.js'
 import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import type { Polygon, MultiPolygon, Feature } from 'geojson'
@@ -36,7 +36,17 @@ function projectGeometry(
     coordinates: polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => transform(x, y)))),
   }
 }
-type Patch = { shape: Geometry; youngHa: number; parts: Geometry[] }
+/** A boundary overlay can leave line and point contacts alongside polygons. Only draw the polygons. */
+export function mapGeometry(shape: Geometry): MultiPolygon {
+  const project = (g: GeoJSON.Geometry): MultiPolygon['coordinates'] => {
+    if (g.type === 'GeometryCollection') return g.geometries.flatMap(project)
+    if (g.type !== 'Polygon' && g.type !== 'MultiPolygon') return []
+    return projectGeometry(g, albersToLngLat).coordinates
+  }
+  return { type: 'MultiPolygon', coordinates: project(writer.write(shape) as GeoJSON.Geometry) }
+}
+
+export type Patch = { shape: Geometry; youngHa: number; parts: Geometry[] }
 export function sizeClass(hectares: number): Bin | null {
   // Suppress sub-square-centimetre projection noise at printed boundaries.
   const area = Math.round(hectares * 1e8) / 1e8
@@ -54,18 +64,38 @@ function dissolve(parts: Geometry[]): Geometry {
 }
 // Connect transitively, including exact buffer contact. Carry original young hectares
 // separately so that a bridge across older forest never adds to the denominator.
-function mergeStage(patches: Patch[], radius: number, joinDistance: number): Patch[] {
+export type MergeEvent = {
+  group: Patch[]
+  edges: [Patch, Patch][]
+  expanded: Geometry
+  result: Patch
+}
+
+export function mergeStage(
+  patches: Patch[],
+  radius: number,
+  joinDistance: number,
+  observe?: (event: MergeEvent) => void,
+): Patch[] {
+  const limit = joinDistance + 1e-6
   const remaining = new Set(patches)
   const merged: Patch[] = []
   for (const seed of remaining) {
     remaining.delete(seed)
     const group = [seed]
+    const edges: [Patch, Patch][] = []
     for (const member of group) {
       const bounds = member.shape.getEnvelopeInternal()
       for (const candidate of remaining) {
-        if (bounds.distance(candidate.shape.getEnvelopeInternal()) > joinDistance + 1e-6) continue
-        if (DistanceOp.distance(member.shape, candidate.shape) <= joinDistance + 1e-6) {
+        if (bounds.distance(candidate.shape.getEnvelopeInternal()) > limit) continue
+        // Compare nearby boundary segments only. A buffered patch can surround
+        // another patch without their edges touching, so check interiors too.
+        if (
+          IndexedFacetDistance.isWithinDistance(member.shape, candidate.shape, limit) ||
+          RelateOp.intersects(member.shape, candidate.shape)
+        ) {
           remaining.delete(candidate)
+          if (observe) edges.push([member, candidate])
           group.push(candidate)
         }
       }
@@ -75,18 +105,24 @@ function mergeStage(patches: Patch[], radius: number, joinDistance: number): Pat
       const expanded = dissolve(group.map((p) => BufferOp.bufferOp(p.shape, radius)))
       const shape = BufferOp.bufferOp(expanded, -radius)
       if (!(shape.getArea() > 0)) throw new Error('A patch disappeared during buffering. Review the input geometry.')
-      merged.push({ shape, parts: group.flatMap((p) => p.parts), youngHa: group.reduce((n, p) => n + p.youngHa, 0) })
+      const result = { shape, parts: group.flatMap((p) => p.parts), youngHa: group.reduce((n, p) => n + p.youngHa, 0) }
+      merged.push(result)
+      observe?.({ group, edges, expanded, result })
     }
   }
   return merged
 }
-function patchesAt(shapes: Geometry[]) {
+export function disjointPatches(shapes: Geometry[]): Patch[] {
   if (!shapes.length) return []
   const disjoint = dissolve(shapes)
-  let patches: Patch[] = Array.from({ length: disjoint.getNumGeometries() }, (_, i) => {
+  return Array.from({ length: disjoint.getNumGeometries() }, (_, i) => {
     const shape = disjoint.getGeometryN(i)
     return { shape, youngHa: ha(shape), parts: [shape] }
   })
+}
+
+function patchesAt(shapes: Geometry[]) {
+  let patches = disjointPatches(shapes)
   for (const stage of order.implementationPolicy.patchMergeStages) {
     const active: Patch[] = [],
       inactive: Patch[] = []
@@ -108,6 +144,46 @@ export function prepareFootprints(project: Project) {
     return { shape, id: f.properties.id, scenario: f.properties.scenario, year: f.properties.year }
   })
 }
+/** Match original young interiors. Shared edges and artificial bridges add no source records. */
+export function patchFootprintIds(p: Patch, young: ReturnType<typeof prepareFootprints>) {
+  return young
+    .filter((f) =>
+      p.parts.some(
+        (part) =>
+          part.getEnvelopeInternal().intersects(f.shape.getEnvelopeInternal()) &&
+          RelateOp.relate(part, f.shape).matches('T********'),
+      ),
+    )
+    .map((f) => f.id)
+}
+/** Count each original part once, even when several stages bridge other ground. */
+export function patchCounter(project: Project) {
+  const within: Geometry | null = project.countWithin
+    ? reader.read(projectGeometry(project.countWithin, lngLatToAlbers))
+    : null
+  // A disjoint part can contribute to both methods and the change layer.
+  // Reuse its exact intersection even when each method groups it differently.
+  const clips = new WeakMap<Geometry, Geometry | null>()
+  const inside = (part: Geometry) => {
+    if (!within) return part
+    const saved = clips.get(part)
+    if (saved !== undefined) return saved
+    const piece = part.getEnvelopeInternal().intersects(within.getEnvelopeInternal())
+      ? OverlayOp.intersection(part, within)
+      : null
+    clips.set(part, piece)
+    return piece
+  }
+  const count = (patch: Patch) =>
+    !within
+      ? patch.youngHa
+      : patch.parts.reduce((sum, part) => {
+          const piece = inside(part)
+          return piece ? sum + ha(piece) : sum
+        }, 0)
+  return { count, inside }
+}
+
 // Each perturbation uses the same age filter, union, staged merges and area denominator as the map.
 export function periodCalculator(input: Project, selectedYear: number, selectedScenario: Scenario) {
   const project = parseProject(input)
@@ -117,23 +193,8 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
     throw Error('Invalid projection period or schedule.')
   const inputs = prepareFootprints(project)
   // With a reporting unit, patches are built from every footprint (inside and beyond it) and counted inside.
-  const within: Geometry | null = project.countWithin
-    ? reader.read(projectGeometry(project.countWithin, lngLatToAlbers))
-    : null
-  const insideCache = new WeakMap<Patch, number>()
-  const youngInside = (p: Patch) => {
-    let value = insideCache.get(p)
-    if (value === undefined) {
-      const box = within!.getEnvelopeInternal()
-      value = p.parts.reduce(
-        (sum, part) =>
-          part.getEnvelopeInternal().intersects(box) ? sum + ha(OverlayOp.intersection(part, within!)) : sum,
-        0,
-      )
-      insideCache.set(p, value)
-    }
-    return value
-  }
+  const within = project.countWithin
+  const { count: youngInside } = patchCounter(project)
   const target = table.targets.find((t) => t.ndu === project.ndu)!.percent
   const [minAge, maxAge] = order.implementationPolicy.youngForestAgeYearsInclusive
   const cache = new Map<string, Patch[]>()
@@ -158,26 +219,17 @@ export function periodCalculator(input: Project, selectedYear: number, selectedS
       const sizeHa = ha(p.shape),
         bin = sizeClass(sizeHa)
       // A patch is classed by its whole size; with a reporting unit only its young area inside counts.
-      const countedHa = within ? youngInside(p) : p.youngHa
+      const countedHa = youngInside(p)
       if (within && !(countedHa > 0)) continue
       counted++
       totalHa += countedHa
       if (bin) areaByBin[bin] += countedHa
       else unclassifiedHa += countedHa
       if (map) {
-        // Match original young interiors before buffering. Shared edges and artificial bridges add no source records.
-        const footprintIds = young
-          .filter((f) =>
-            p.parts.some(
-              (part) =>
-                part.getEnvelopeInternal().intersects(f.shape.getEnvelopeInternal()) &&
-                RelateOp.relate(part, f.shape).matches('T********'),
-            ),
-          )
-          .map((f) => f.id)
+        const footprintIds = patchFootprintIds(p, young)
         map.push({
           type: 'Feature',
-          geometry: projectGeometry(writer.write(p.shape) as Polygon | MultiPolygon, albersToLngLat),
+          geometry: mapGeometry(p.shape),
           properties: { id: map.length + 1, bin, sizeHa, youngHa: countedHa, footprintIds },
         })
       }

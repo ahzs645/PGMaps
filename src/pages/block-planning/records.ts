@@ -15,7 +15,7 @@ export interface BoardCheckRecord {
   key: string
   /** Fires left out of the check (harvests only, as the Board's figures were built). */
   firesLeftOut?: number
-  years: { year: number; shares: (number | null)[]; totalHa: number }[]
+  years: { year: number; shares: (number | null)[]; totalHa: number; unclassifiedHa?: number }[]
 }
 
 export interface OldForestYear {

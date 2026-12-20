@@ -45,6 +45,8 @@ import {
   type PlanningWidget,
 } from './interface/layouts'
 import { openPlanFile } from './migrate'
+import { MethodResults } from './patchMethods/Results'
+import { usePatchMethods, type CompareMode } from './patchMethods/usePatchMethods'
 import { PeriodTable } from './PeriodTable'
 import { emptyPlan, periodYears, samplePlan, type Plan } from './plan'
 import { crossingMapFeatures } from './crossings/mapFeatures'
@@ -129,6 +131,7 @@ function BlockPlannerPage({
     [setShownState],
   )
   const [fitKey, setFitKey] = useState(0)
+  const [comparison, setComparison] = useState<CompareMode>('schedules')
   const [playing, setPlaying] = useState(false)
   const analysis = usePlanAnalysis()
   // The old forest layer is the session's: never written to the plan or its record.
@@ -158,6 +161,7 @@ function BlockPlannerPage({
 
   const replacePlan = (next: Plan, nextNotes: string[] = []) => {
     setPlan(next)
+    setComparison('schedules')
     setNotes(nextNotes)
     setSaving(true)
     setSelectedBlock(next.blocks[0]?.id ?? null)
@@ -295,6 +299,10 @@ function BlockPlannerPage({
     editorHost,
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialPlan.blocks.length ? 'compare' : 'area') as PlanningEditor)
+  const methodsActive = comparison !== 'schedules' && step === 'compare'
+  const methods = usePatchMethods(methodsActive ? comparison : 'schedules', selectedBlock)
+  const methodTitle = methods.impact ? 'Block impact' : 'Patch methods'
+  const methodMap = methodsActive ? methods.map : undefined
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
   const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
   const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
@@ -350,11 +358,16 @@ function BlockPlannerPage({
       case 'export':
         setExportStart(undefined)
         return setExportOpen(true)
+      case 'patchMethods':
+        setComparison('methods')
+        setCollapsed(false)
+        return selectWorkflow('compare')
       case 'area':
       case 'blocks':
       case 'schedules':
       case 'compare':
       case 'review':
+        if (id === 'compare') setComparison('schedules')
         setCollapsed(false)
         return selectWorkflow(id)
       case 'drawBlock':
@@ -398,7 +411,8 @@ function BlockPlannerPage({
     area: { pressed: step === 'area' },
     blocks: { pressed: step === 'blocks' },
     schedules: { pressed: step === 'schedules' },
-    compare: { pressed: step === 'compare' },
+    compare: { pressed: step === 'compare' && comparison === 'schedules' },
+    patchMethods: { pressed: methodsActive && comparison === 'methods' },
     review: { pressed: step === 'review' },
     drawBlock: {
       pressed: drawing === 'block',
@@ -659,7 +673,15 @@ function BlockPlannerPage({
           {s.id === 'area' && <AreaStep {...stepProps} />}
           {s.id === 'blocks' && <BlocksStep {...stepProps} />}
           {s.id === 'schedules' && <SchedulesStep {...stepProps} />}
-          {s.id === 'compare' && <CompareStep {...stepProps} />}
+          {s.id === 'compare' && (
+            <CompareStep
+              {...stepProps}
+              methods={methods}
+              comparison={comparison}
+              setComparison={setComparison}
+              inlineResults={!singleView && hiddenPanes.includes('trend')}
+            />
+          )}
           {s.id === 'review' && <ReviewStep {...stepProps} />}
         </section>
       ))}
@@ -675,9 +697,10 @@ function BlockPlannerPage({
     ) : (
       <InlineAlert loading>Calculating the young-forest patches…</InlineAlert>
     )
+  const comparisonTitle = methodTitle + ' · ' + scheduleName + ' · ' + shown.year
   const panes = {
     map: (
-      <TilePane title={`Map · ${scheduleName} · ${shown.year}`}>
+      <TilePane title={`${methodMap ? methodMap.title : 'Map'} · ${scheduleName} · ${shown.year}`}>
         {() => (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
@@ -686,6 +709,7 @@ function BlockPlannerPage({
                 schedule={shown.schedule}
                 year={shown.year}
                 patches={patches}
+                methodMap={methodMap}
                 selectedBlock={selectedBlock}
                 onSelectBlock={setSelectedBlock}
                 sketch={sketch}
@@ -717,9 +741,13 @@ function BlockPlannerPage({
       </TilePane>
     ),
     trend: (
-      <TilePane title="Patch classes over time">
+      <TilePane title={methodsActive ? comparisonTitle : 'Patch classes over time'}>
         {() =>
-          result ? (
+          methodsActive ? (
+            <div className="min-h-0 flex-1 overflow-auto p-3">
+              {(singleView || !hiddenPanes.includes('trend')) && <MethodResults methods={methods} />}
+            </div>
+          ) : result ? (
             <TrendChart plan={plan} result={result} year={shown.year} />
           ) : (
             <div className="p-2">{resultsPlaceholder}</div>
@@ -728,7 +756,7 @@ function BlockPlannerPage({
       </TilePane>
     ),
     table: (
-      <TilePane title="Periods and schedules">
+      <TilePane title={methodsActive ? 'Planner · periods and schedules' : 'Periods and schedules'}>
         {() =>
           result ? (
             <PeriodTable plan={plan} result={result} year={shown.year} />
@@ -739,7 +767,10 @@ function BlockPlannerPage({
       </TilePane>
     ),
   }
-  const phoneOptions = PLANNING_WORKSPACE.panes.map((p) => ({ value: p.id, label: p.label }))
+  const phoneOptions = PLANNING_WORKSPACE.panes.map((p) => ({
+    value: p.id,
+    label: methodsActive && p.id === 'trend' ? methodTitle : p.label,
+  }))
   const body = (
     <MapSectionLayout
       className="bg-transparent"
@@ -776,14 +807,19 @@ function BlockPlannerPage({
     </MapSectionLayout>
   )
 
-  const planLayers = planLayerSwitches(plan, crossingMap, hiddenLayers, (key, visible) =>
-    setHiddenLayers((current) => {
-      if (current.has(key) === !visible) return current
-      const next = new Set(current)
-      if (visible) next.delete(key)
-      else next.add(key)
-      return next
-    }),
+  const planLayers = planLayerSwitches(
+    plan,
+    crossingMap,
+    hiddenLayers,
+    (key, visible) =>
+      setHiddenLayers((current) => {
+        if (current.has(key) === !visible) return current
+        const next = new Set(current)
+        if (visible) next.delete(key)
+        else next.add(key)
+        return next
+      }),
+    methodMap?.title,
   )
   const basemapChoice: BasemapChoice = {
     value: basemap,

@@ -129,12 +129,13 @@
         {
           "label": "Compare",
           "editor": "compare",
-          "editorTitle": "Step 4 \u00b7 Compare schedules",
+          "editorTitle": "Step 4 \u00b7 Compare schedules and methods",
           "sections": [
             {
               "label": "Results",
               "primary": "compare",
-              "items": ["compare"]
+              "rows": 2,
+              "items": ["compare", "patchMethods"]
             },
             {
               "label": "Year",
@@ -216,7 +217,7 @@
           "label": "Timing",
           "icon": "ruler",
           "hint": "Say when each schedule cuts each block, then compare the patch classes over time.",
-          "commands": ["schedules", "compare", "review"]
+          "commands": ["schedules", "compare", "patchMethods", "review"]
         },
         {
           "label": "View",

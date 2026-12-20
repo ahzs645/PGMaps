@@ -11,6 +11,7 @@ import {
   entryOf,
   nextId,
   type Area,
+  type BlockShape,
   type Disturbance,
   type Plan,
   type RangeReview,
@@ -141,13 +142,28 @@ export function renameBlock(plan: Plan, id: string, name: string): Plan {
   return { ...plan, blocks: plan.blocks.map((b) => (b.id === id ? { ...b, name: name.trim() } : b)) }
 }
 
-export function setShapeGeometry(plan: Plan, blockId: string, shapeId: string, geometry: Shape): Plan {
+function editShape(plan: Plan, blockId: string, shapeId: string, update: (s: BlockShape) => BlockShape): Plan {
   return {
     ...plan,
     blocks: plan.blocks.map((b) =>
-      b.id === blockId ? { ...b, shapes: b.shapes.map((s) => (s.id === shapeId ? { ...s, geometry } : s)) } : b,
+      b.id === blockId ? { ...b, shapes: b.shapes.map((s) => (s.id === shapeId ? update(s) : s)) } : b,
     ),
   }
+}
+
+export function setCanopyNote(plan: Plan, blockId: string, shapeId: string, note: string): Plan {
+  return editShape(plan, blockId, shapeId, (s) => ({ ...s, canopyNote: note.trim() || undefined }))
+}
+
+export function setShapeGeometry(plan: Plan, blockId: string, shapeId: string, geometry: Shape): Plan {
+  return editShape(plan, blockId, shapeId, (s) => ({
+    ...s,
+    geometry,
+    canopyNote:
+      s.canopyNote && !s.canopyNote.startsWith('Earlier geometry · ')
+        ? 'Earlier geometry · ' + s.canopyNote
+        : s.canopyNote,
+  }))
 }
 
 /** Adds a reconfigured version of a block. Schedules keep the shape they had until told otherwise. */

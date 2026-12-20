@@ -29,6 +29,7 @@ export const boardCheckRecord = (check: BoardCheck, key: string, ranOn: string):
     year: y.year,
     shares: y.modelled.classes.map((c) => c.percent),
     totalHa: y.modelled.totalHa,
+    unclassifiedHa: y.modelled.unclassifiedHa,
   })),
 })
 

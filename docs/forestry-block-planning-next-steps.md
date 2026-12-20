@@ -166,7 +166,8 @@ The next thing to try is the LLOWG's own records; do not change the method befor
 3. The land base: the VRI vintage and the date its ages were projected to, the CFLB and its netdowns (private land, parks, TFLs, woodlots, community forests), and the NDU and mBEC boundaries as used.
 4. The patch method as run: the young window and the date it was measured from; the join and buffer distances at each stage (the 2005 policy's for 2015, the 2017 guidance's for 2018); whether patches were cut at the NDU, district or TSA boundary; any minimum patch or record size.
 5. The software and settings (tool, version, model or script), and the output patch layer with each patch's size class.
-6. The September 2017 chief forester's guidance itself, _Omineca Region Guidance – Stand and Landscape-Level Retention for Harvesting in Response to Spruce Beetle Outbreaks_, which was not found online.
+
+The [September 2017 Omineca guidance, Appendix 4, p. 18](https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/forest-health/bark-beetles/retentionguidance_spruce_beetle_20sept2017.pdf#page=18) gives the same five size tests and buffers as the 2005 implementation policy. Item 4 still matters because the published steps leave the working group's inputs, timing and implementation settings open. [Patch methods](forestry-patch-scenarios.md#patch-methods) can test those assumptions separately.
 
 **Who holds it.** The LLOWG is a group of licensees, not a public body: reach it through its members. The Ministry of Forests holds the reports it received (Omineca Region; Prince George and Stuart Nechako natural resource districts). BC Timber Sales Prince George is a licensee in the group (FPB/IRC/235 footnote 8). The Forest Practices Board holds what it was given for complaint investigation 18042.
 
