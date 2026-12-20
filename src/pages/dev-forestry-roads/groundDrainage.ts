@@ -28,14 +28,12 @@ import {
 import { parseDepressionPolicy, parseSnapPolicy, type DepressionPolicy, type SnapPolicy } from './drainagePolicies'
 import { MAX_DRAINAGE_ROUTED_CELLS } from './drainageRun'
 import {
-  conditionDrainageSurface,
-  downstreamCells,
+  routeSurface,
   extractStreams,
-  flowAccumulation,
   MISSING,
   type ConditioningDiagnostics,
   type StreamCollection,
-} from './hydrology'
+} from '../../lib/watershed/flow'
 import {
   absentCellKind,
   cellCentre,
@@ -667,9 +665,7 @@ export function routeAreaGrid(
 ): AreaRouting {
   const { grid, zone } = area
   if (zone.length !== grid.values.length) throw Error('The area zones do not match the drainage grid.')
-  const { directions, diagnostics } = conditionDrainageSurface(grid, settings.depressionPolicy)
-  const next = downstreamCells(directions, grid)
-  const accumulation = flowAccumulation(directions, grid, next)
+  const { directions, diagnostics, next, accumulation } = routeSurface(grid, settings.depressionPolicy)
   const streams = extractStreams(accumulation, directions, grid, toLonLat, {
     thresholdM2: settings.streamThresholdHa * 10_000,
     idPrefix: 'ground-stream',

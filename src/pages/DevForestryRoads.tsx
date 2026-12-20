@@ -1,3 +1,4 @@
+import { screeningSummary } from '../lib/watershed/corridorScreen'
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
 import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
 import { DLineSheetLayoutFields } from './dev-forestry-roads/DLineSheetLayoutFields'
@@ -1017,6 +1018,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           ? 'point-cloud crop area'
           : 'avoidance area'
   const [routePreviewState, setRoutePreviewState] = useState<{
+    drainageSettings?: NonNullable<RoadProject['drainage']>['settings']
+    resolutionM: number
     guide: Alignment
     source: TerrainSource
     settings: RoadProject['settings']
@@ -1034,6 +1037,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       }
       const inputs = {
         guide: alignment,
+        drainageSettings: project.drainage?.settings,
+        resolutionM: project.terrain.resolutionM,
         source,
         settings: project.settings,
         standards: project.standards,
@@ -1053,6 +1058,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
             alternatives: 1,
             groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
           },
+          { resolutionM: inputs.resolutionM, settings: inputs.drainageSettings },
         )
         setRoutePreviewState({ ...inputs, route: result.routes[0] })
       } catch (cause) {
@@ -1067,6 +1073,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       project.context,
       project.routeSearch,
       project.terrain.resolutionM,
+      project.drainage?.settings,
     ],
   )
   const routePreview =
@@ -1075,6 +1082,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     routePreviewState.settings === project.settings &&
     routePreviewState.standards === project.standards &&
     routePreviewState.context === project.context &&
+    routePreviewState.drainageSettings === project.drainage?.settings &&
+    routePreviewState.resolutionM === project.terrain.resolutionM &&
     routePreviewState.options === project.routeSearch
       ? routePreviewState
       : null
@@ -1505,6 +1514,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     const result = safeAnalyzeRoad(displayedAlignment, source, project.settings, project.context, {
       referenceSurfaces: w.referenceSurfaces,
       verticalReference: project.terrain.verticalReference,
+      watershed: { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
       sharedCrossingCosts: project.sharedCrossingCosts,
       gradeStandards: project.standards,
     })
@@ -1551,6 +1561,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     project.settings,
     project.context,
     project.terrain.verticalReference,
+    project.terrain.resolutionM,
+    project.drainage?.settings,
     project.sharedCrossingCosts,
     project.standards,
     terrainProfile,
@@ -5695,6 +5707,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           alternatives: Math.min(options.alternatives, 20 - project.alignments.length + replaceable),
           groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
         },
+        { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
       )
       const found = terrainCostAlternatives({
         source: alignment,
@@ -8004,7 +8017,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
                           <span>
                             {routePreview.error
                               ? `Live route preview: ${routePreview.error}`
-                              : `Live route preview · ${number(routePreview.route?.lengthM)} m · search score $${number(routePreview.route?.cost, 0)} · dashed pink on plan. Use Suggest to save an alternative; profile and quantities show the active road.`}
+                              : `Live route preview · ${number(routePreview.route?.lengthM)} m · search score $${number(routePreview.route?.cost, 0)} · dashed pink on plan. ${routePreview.route?.streamScreen ? screeningSummary(routePreview.route.streamScreen) : 'Screening unavailable'}. Use Suggest to save an alternative. Profile and quantities show the active road.`}
                           </span>
                         </div>
                       )}

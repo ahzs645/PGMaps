@@ -1,4 +1,5 @@
 /** Bounded horizontal alternatives, priced on checked new connectors and a real road graph. */
+import { screeningSummary } from '../../lib/watershed/corridorScreen'
 import { alignmentLength, analyzeRoad, distance, effectiveWidths, positionAt, surfaceLayersAt } from './engine'
 import { createEngineeringDesign } from './engineeringTypes'
 import { hasCompleteCoverage } from './analysisResult'
@@ -545,7 +546,11 @@ export function compareFullCostCandidates(
       status: 'infeasible',
       totalCost: null,
       blockers: [],
-      warnings: [],
+      warnings: input.analysis.streamScreen
+        ? [
+            `Watershed review · ${screeningSummary(input.analysis.streamScreen)}. Review passage and structure allowances before selection.`,
+          ]
+        : [],
       ledger: null,
       allocations: [],
       accessPath: null,

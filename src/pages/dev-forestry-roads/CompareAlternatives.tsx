@@ -1,3 +1,4 @@
+import { StreamScreen } from '../../components/watershed/StreamScreen'
 import { useAtomValue } from '@effect/atom-react'
 import { compareCrossings } from './crossingComparison'
 import { structureReadsAtom, type InspectCrossing } from './state/crossingContext'
@@ -106,6 +107,9 @@ export function CompareAlternatives({
       data-testid="road-compare"
       data-tutorial-id={ROAD_TOUR_ANCHORS.compareTable}
     >
+      <StreamScreen
+        rows={alignments.map((a) => ({ id: a.id, name: a.name, report: analyses.get(a.id)?.streamScreen }))}
+      />
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <label className="flex min-w-0 items-center gap-2">
           Compared with

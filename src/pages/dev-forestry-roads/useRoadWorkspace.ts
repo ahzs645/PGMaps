@@ -320,6 +320,21 @@ export function useRoadWorkspace() {
       try {
         // ?example=training is a deliberate, network-free teaching/testing mode.
         if (trainingRef.current) {
+          const params = new URLSearchParams(location.search)
+          if (params.has('watershed')) {
+            const { openRoadExample } = await import('./roadExample')
+            const example = await openRoadExample(params, controller.signal)
+            if (controller.signal.aborted || !trainingRef.current) return
+            await restore(example, controller.signal, null, { training: true })
+            if (!controller.signal.aborted) setCanPersist(true)
+            if (!controller.signal.aborted)
+              setNotice(
+                'Watershed example · ' +
+                  example.name +
+                  ' · open Terrain for crossing checks. Download to keep changes.',
+              )
+            return
+          }
           setCanPersist(true)
           return
         }
@@ -506,6 +521,8 @@ export function useRoadWorkspace() {
       source,
       referenceSurfaces,
       project.terrain.verticalReference,
+      project.terrain.resolutionM,
+      project.drainage?.settings,
       project.sharedCrossingCosts,
       project.standards,
     ]
@@ -520,6 +537,7 @@ export function useRoadWorkspace() {
             {
               referenceSurfaces,
               verticalReference: project.terrain.verticalReference,
+              watershed: { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
               sharedCrossingCosts: project.sharedCrossingCosts,
               gradeStandards: project.standards,
             },
@@ -539,6 +557,8 @@ export function useRoadWorkspace() {
     source,
     referenceSurfaces,
     project.terrain.verticalReference,
+    project.terrain.resolutionM,
+    project.drainage?.settings,
     project.sharedCrossingCosts,
     project.standards,
   ])

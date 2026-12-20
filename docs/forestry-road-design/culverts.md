@@ -261,10 +261,10 @@ The editor and the report print the same figures on one **Hydraulics** line
 
 Stream culverts only, and only where a channel is known: the culvert schedule, report, CSV and Review read the stream width ratio from the crossing stream's recorded **Channel width**; the 3 × area screen needs a section read from the terrain, so it prints under that reading in the stream's panel ([Streams and constraints](streams-and-constraints.md#channel-read-from-the-terrain)) and not in the schedule (`culvertChannels.ts`).
 
-| Check                       | Rule                                                                                                           | Source                                                    | State when it cannot be made                                                                                                                                        |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3 × bankfull area (stream)  | Opening (every barrel) at least 3 × the candidate bankfull area. A note on a major culvert                     | Engineering Manual (rev. 2018) s. 3.6.7, p. 79, Fig. 3-4  | Not assessed: no usable channel reading (from 1 m LiDAR none is: see [Streams and constraints](streams-and-constraints.md#channel-read-from-the-terrain)); embedded |
-| Stream width ratio (stream) | Channel width ÷ culvert width (barrels add): under 1.0 low (0 points), 1.0-1.3 moderate (3), over 1.3 high (6) | BC MoE (2011) closed-bottom fish passage field assessment | Not assessed: no width; a note on an open-bottom arch                                                                                                               |
+| Check                       | Rule                                                                                                                | Source                                                    | State when it cannot be made                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3 × bankfull area (stream)  | Opening (every barrel) at least 3 × the candidate bankfull area. A note on a major culvert                          | Engineering Manual (rev. 2018) s. 3.6.7, p. 79, Fig. 3-4  | Not assessed: no usable channel reading (from 1 m LiDAR none is: see [Streams and constraints](streams-and-constraints.md#channel-read-from-the-terrain)); embedded |
+| Stream width ratio (stream) | Channel width ÷ culvert width (barrels add): under 1.0 low (0 points), 1.0 to below 1.3 moderate (3), ≥1.3 high (6) | BC MoE (2011) closed-bottom fish passage field assessment | Not assessed: no width; a note on an open-bottom arch                                                                                                               |
 
 - **The area check is the manual's high-water estimation method,** which takes the high-water
   (mean annual flood, Q2) cross-section as A = (W1 + W2)/2 × D and the Q100 opening as 3 × A, for
@@ -280,7 +280,7 @@ Stream culverts only, and only where a channel is known: the culvert schedule, r
 - **Where the bands came from.** The ratio's definition (channel width ÷ culvert width) and the
   example "1.2 scores 3" are from the Ministry of Environment's own paper on the method (Thompson,
   "Assessing Fish Passage at Culverts"); the band edges 1.0 and 1.3 are from a secondary listing of
-  the 2011 protocol's table. Confirm them against the protocol before relying on a score.
+  the 2011 protocol's table. The six round structures with ratio exactly 1.30 in the Prince George PSCIS sample all scored 6. The high band includes 1.30 on that evidence. Verify the current field protocol before relying on a score.
 - **The Engineering Manual edition.** The section numbers are from the 1 August 2018 revision
   (s. 3.6.7). The checks above cite a later revision's numbering (s. 3.5.5); find the method's
   section in that edition before printing both together.

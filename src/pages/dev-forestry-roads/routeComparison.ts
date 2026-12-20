@@ -6,6 +6,7 @@
  *
  * Takes terrain and projections as arguments and touches neither the DOM nor the network.
  */
+import { screeningSummary } from '../../lib/watershed/corridorScreen'
 import { safeAnalyzeRoad } from './analysisResult'
 import { alternativeCostStatus } from './alternativeCosts'
 import { yieldToHost } from './cooperative'
@@ -648,7 +649,10 @@ export async function compareRoutes(
   const analyse = (alignment: Alignment) => {
     const known = analyses.get(alignment)
     if (known) return known
-    const analysis = safeAnalyzeRoad(alignment, terrain, settings, context, input.analysisOptions)
+    const analysis = safeAnalyzeRoad(alignment, terrain, settings, context, {
+      ...input.analysisOptions,
+      watershed: { resolutionM, settings: options.drainage },
+    })
     analyses.set(alignment, analysis)
     return analysis
   }
@@ -1260,6 +1264,11 @@ export async function compareRoutes(
     try {
       const analysis = row.goal === 'current' ? baseAnalysis : analyse(row.alignment)
       await breathe()
+      const report = analysis.streamScreen ?? analyse(row.alignment).streamScreen
+      if (report)
+        row.notes.push(
+          `Watershed review · ${screeningSummary(report)}. Confirm fish passage and allowances before selection.`,
+        )
       row.drainage = screen(row.alignment, analysis)
       row.totalCost = row.constructionCost! + row.drainage.allowance
       if (row.drainage.crossings && options.crossingCost === 0) {

@@ -11,6 +11,7 @@
 
 # Road designer: the engine (the AGENTS.md rule on engine.ts … pointCloudCrop.ts)
 src/pages/dev-forestry-roads/engine.ts
+src/lib/watershed/*.ts
 src/pages/dev-forestry-roads/surfaceGrid.ts
 src/pages/dev-forestry-roads/designSurface.ts
 src/pages/dev-forestry-roads/hydrology.ts

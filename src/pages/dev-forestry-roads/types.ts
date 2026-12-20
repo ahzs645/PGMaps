@@ -479,6 +479,8 @@ export interface ContextFeature {
   crossingCost?: number
   /** A named price group for route search. Not a riparian class: that is on `streamAssessment`. */
   crossingGroup?: string
+  streamReach?: import('../../lib/watershed/reachClass').StreamReach
+  reachHydrology?: import('../../lib/watershed/streamScreen').ReachHydrology
   /** Evidence and class for a stream reach. Absent means unassessed, never a class. */
   streamAssessment?: StreamAssessment
   /** Raw provincial identity and retrieval scope; never substitutes for the stream assessment. */
@@ -715,6 +717,7 @@ export interface RoadProject {
   provincialStreamData?: ProvincialStreamData
   /** Charged once in each alternative's estimate, never once per stream. */
   sharedCrossingCosts?: CrossingCostItem[]
+  streamObservations?: import('../../lib/watershed/evidence').StreamObservation[]
   context: ContextFeature[]
   cables: CableLine[]
   /** Named rope, carriage and load sets shared by D-lines and the extraction reach's cable yarder. */
@@ -819,6 +822,7 @@ export interface Crossing {
   coordinate: Coordinate
 }
 export interface RoadAnalysis {
+  streamScreen?: import('../../lib/watershed/corridorScreen').CorridorScreen
   stations: RoadStation[]
   /**
    * The road's start station and equations when it has any (`Alignment.stationing`), so a writer

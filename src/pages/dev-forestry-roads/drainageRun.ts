@@ -18,7 +18,7 @@ import {
   type DrainageGrid,
   type PourPoint,
   type CatchmentProperties,
-} from './drainageCatchments'
+} from '../../lib/watershed/catchments'
 
 export interface DrainageSettings {
   /** Design storm intensity, mm/h. */
@@ -222,6 +222,7 @@ export function runDrainage({
         toGrid,
         toLonLat,
         pourPoint.surface === 'existing' ? existing.values : burned.surface.values,
+        pourPoint.surface === 'existing' ? result.design.directions : result.existing.directions,
       )
     : undefined
   const watersheds =
@@ -235,6 +236,12 @@ export function runDrainage({
     result.warnings.push(
       'The selected catchment touches the sampled grid edge or missing terrain. Its area may be truncated; expand terrain/buffer and compare.',
     )
+  if (catchment && !catchment.change)
+    result.warnings.push('The other surface has no ground at this outlet. Catchment change is unavailable.')
+  else if (catchment?.change?.comparisonTruncated && !catchment.feature.properties.truncated)
+    result.warnings.push(
+      'The comparison catchment touches a sampled edge or a terrain gap. Its contributing area may be truncated.',
+    )
   const features: GeoJSON.Feature[] = [
     ...(watersheds?.features ?? []),
     ...(catchment
@@ -245,6 +252,7 @@ export function runDrainage({
             geometry: { type: 'Point' as const, coordinates: catchment.snappedCoordinate },
             properties: {
               role: 'pour-point',
+              ...catchment.change,
               areaHa: catchment.feature.properties.areaHa,
               snapPolicy: catchment.snapPolicy,
               snappedDistanceM: catchment.snappedDistanceM,

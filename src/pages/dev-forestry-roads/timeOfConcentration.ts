@@ -27,6 +27,7 @@
  *
  * Pure: no DOM or network access.
  */
+import type { PathProfile } from '../../lib/watershed/flow'
 import { groundWindowFor } from './groundTrend'
 import { idfIntensity, idfLabel, parseIdfCurve, type IdfCurve, type IdfFlag } from './idfCurve'
 
@@ -92,11 +93,7 @@ export interface CulvertTiming {
   flags: TimingFlag[]
 }
 
-/** Distances from the outlet (0) up the path, and the elevation at each. */
-export interface PathProfile {
-  distanceM: number[]
-  elevationM: number[]
-}
+export type { PathProfile } from '../../lib/watershed/flow'
 
 export const kirpichTcMin = (lengthM: number, slope: number) => KIRPICH_K_METRIC * lengthM ** 0.77 * slope ** -0.385
 

@@ -1,3 +1,5 @@
+import { readStreamReach } from '../../lib/watershed/reachClass'
+import { readReachHydrology } from '../../lib/watershed/streamScreen'
 import { parseHarvestPlanning } from './harvestPlanning'
 /** Versioned, bounded project and interchange formats; no network or DOM access. */
 import { parseRoadLegal } from './legal/roadLegalRecord'
@@ -841,6 +843,10 @@ function parseContext(raw: unknown): ContextFeature {
     ...(r.kind === 'stream' && r.crossingCost !== undefined
       ? { crossingCost: number(r.crossingCost, 'Stream crossing cost', 0, 1e9) }
       : {}),
+    ...(r.kind === 'stream' && r.streamReach !== undefined ? { streamReach: readStreamReach(r.streamReach) } : {}),
+    ...(r.kind === 'stream' && r.reachHydrology !== undefined
+      ? { reachHydrology: readReachHydrology(r.reachHydrology) }
+      : {}),
     ...(r.kind === 'stream' && r.crossingGroup !== undefined
       ? { crossingGroup: text(r.crossingGroup, 'Stream crossing group', 100) }
       : {}),
@@ -979,6 +985,19 @@ export function parseProject(raw: unknown): RoadProject {
     throw Error('A cutblock layer can have one buffer.')
   const referenceStyles =
     r.referenceStyles === undefined ? [] : keepReferenceStyles(parseReferenceStyles(r.referenceStyles), reference ?? [])
+  const streamObservations =
+    r.streamObservations === undefined
+      ? undefined
+      : list(r.streamObservations, 'Stream survey points', 500).map((value) => {
+          const item = object(value, 'Stream survey point')
+          return {
+            id: id(item.id, 'Stream site ID'),
+            coordinate: coordinate(item.coordinate, 'Stream site location'),
+            date: text(item.date, 'Survey date', 32),
+            channelWidthM: number(item.channelWidthM, 'Survey channel width', 0.001, 100000),
+          }
+        })
+  if (streamObservations) unique(streamObservations, 'Stream survey points')
   const cables = list(r.cables, 'D-lines', 100).map(parseCable)
   unique(cables, 'D-lines')
   const profiles =
@@ -1067,6 +1086,7 @@ export function parseProject(raw: unknown): RoadProject {
       ? {}
       : { provincialStreamData: parseProvincialStreamData(r.provincialStreamData) }),
     context,
+    ...(streamObservations ? { streamObservations } : {}),
     cables,
     ...(r.riggingSets === undefined ? {} : { riggingSets: parseRiggingSets(r.riggingSets) }),
     ...(profiles ? { profiles } : {}),
@@ -1365,14 +1385,21 @@ export function importContextGeoJson(raw: unknown): ContextFeature[] {
           constraint: f.properties.constraint,
           riparianPolicy: f.properties.riparianPolicy,
           crossingCost: f.properties.crossingCost,
+          streamReach:
+            isLine && (f.properties.kind ?? 'stream') === 'stream'
+              ? readStreamReach(f.properties.streamReach ?? f.properties)
+              : undefined,
+          reachHydrology: readReachHydrology(f.properties.reachHydrology ?? f.properties),
           crossingGroup: f.properties.crossingGroup,
           streamSource: f.properties.streamSource,
-          // Only this explicit field carries a riparian class: a column called `class` could mean anything.
+          // An explicit riparian class or the Sarita stream class. Never infer one from a generic class.
           streamAssessment:
             f.properties.streamAssessment ??
             (typeof f.properties.riparianClass === 'string'
               ? { importedClass: f.properties.riparianClass }
-              : undefined),
+              : typeof f.properties.Stream_Cla === 'string'
+                ? { importedClass: f.properties.Stream_Cla }
+                : undefined),
           referenceVerticalDatum: f.properties.referenceVerticalDatum,
           geometry: { type: isLine ? 'LineString' : 'Polygon', coordinates: part },
         }),
@@ -1426,6 +1453,7 @@ export function projectGeoJson(
         template: a.template,
         widening: a.overrides,
         engineering: a.engineering ?? null,
+        ...(analysis?.streamScreen ? { watershed_screen: { ...analysis.streamScreen, preliminary: true } } : {}),
         covered_construction_estimate_cad: analysis?.estimatedCost ?? null,
         ...(savedCost
           ? {
@@ -1526,6 +1554,12 @@ export function projectGeoJson(
       })
     }
   }
+  for (const { coordinate, ...site } of project.streamObservations ?? [])
+    output.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: coordinate },
+      properties: { ...site, kind: 'stream-survey' },
+    })
   for (const f of project.context)
     output.push({
       type: 'Feature',
@@ -1541,6 +1575,8 @@ export function projectGeoJson(
         ...(f.constraint !== undefined ? { constraint: f.constraint } : {}),
         ...(f.riparianPolicy !== undefined ? { riparianPolicy: f.riparianPolicy } : {}),
         ...(f.crossingCost !== undefined ? { crossingCost: f.crossingCost } : {}),
+        ...(f.streamReach !== undefined ? { streamReach: f.streamReach } : {}),
+        ...(f.reachHydrology !== undefined ? { reachHydrology: f.reachHydrology } : {}),
         ...(f.crossingGroup !== undefined ? { crossingGroup: f.crossingGroup } : {}),
         ...(f.streamAssessment !== undefined ? { streamAssessment: f.streamAssessment } : {}),
         ...(f.streamSource !== undefined ? { streamSource: f.streamSource } : {}),

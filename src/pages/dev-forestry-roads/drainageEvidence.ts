@@ -1,3 +1,4 @@
+import { catchmentChangeFromFeatures } from '../../lib/watershed/catchments'
 /** Portable drainage settings and compact evidence. Full flow grids remain recomputable, never hidden in JSON. */
 import { DEFAULT_DRAINAGE_SETTINGS, type DrainageRun, type DrainageSettings } from './drainageRun'
 import type { PourPoint } from './drainageCatchments'
@@ -711,6 +712,7 @@ export function drainageReportHtml(
     record.fingerprint !== currentFingerprint ||
     record.algorithmVersion !== DRAINAGE_ALGORITHM_VERSION ||
     (!record.terrain.immutable && !hasLiveRun)
+  const change = catchmentChangeFromFeatures(record.features.features)
   const features = (role: string) => record.features.features.filter((f) => f.properties?.role === role)
   const table = (headings: string[], rows: string[][]) =>
     rows.length
@@ -728,7 +730,7 @@ export function drainageReportHtml(
 ${record.pourPoint ? `<p>Requested pour point ${record.pourPoint.coordinate.map((c) => fmt(c, 6)).join(', ')}; ${escape(record.pourPoint.surface)} surface; snap radius ${fmt(record.pourPoint.snapRadiusM)} m; policy ${escape(record.pourPoint.snapPolicy ?? 'max-accumulation')}.</p>` : ''}
 ${record.selectedCatchment ? `<p>Selected outlet ${record.selectedCatchment.snappedCoordinate.map((c) => fmt(c, 6)).join(', ')}; cell ${fmt(record.selectedCatchment.outletCell, 0)}; snap distance ${fmt(record.selectedCatchment.snappedDistanceM)} m; contributing area ${fmt(record.selectedCatchment.areaHa)} ha (${fmt(record.selectedCatchment.cells, 0)} cells).</p>` : ''}
 <p>${fmt(record.summary.crossings, 0)} stream crossings; ${fmt(record.summary.redirected, 0)} redirected without a passing culvert; ${fmt(record.summary.lowPoints, 0)} cross-drain candidates without a culvert${record.grid.cellM > DITCH_DETAIL_CELL_M ? ` (screening on ${fmt(record.grid.cellM)} m cells)` : ''}; ${fmt(record.summary.pondingAreaM2)} m² new ponding; ${fmt(record.summary.undersized, 0)} of ${fmt(record.summary.culverts, 0)} culverts below modeled capacity.</p>
-<h3>Catchments and watersheds</h3>${table(
+<h3>Catchments and watersheds</h3>${change ? `<p>At the same outlet, existing ground drains ${fmt(change.existingAreaHa, 4)} ha and the design drains ${fmt(change.designAreaHa, 4)} ha. Gained ${fmt(change.gainedHa, 4)} ha, lost ${fmt(change.lostHa, 4)} ha. Catchment overlap ${fmt(100 * change.overlapFraction, 1)}%.${change.comparisonTruncated ? ' Either catchment may extend beyond sampled ground.' : ''}</p>` : ''}${table(
     ['ID', 'Surface', 'Area (ha)', 'Boundary contact'],
     [...features('catchment'), ...features('watershed')].map((f) => {
       const p = f.properties!

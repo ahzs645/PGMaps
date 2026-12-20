@@ -63,6 +63,15 @@ const forestryTools: DevEntry[] = [
     label: '/dev/forestry/thlb-impact',
   },
   {
+    title: 'Stream evidence',
+    description:
+      'Overlay the DK045 harvest plan, test real Marvin Creek LiDAR and inspect road crossings. Search 1,240 map references.',
+    href: '/dev/forestry/streams',
+    icon: Droplets,
+    color: 'bg-teal-700',
+    label: '/dev/forestry/streams',
+  },
+  {
     title: 'Forest road design',
     description:
       'Peg road alternatives on LiDAR terrain. Link plan, profile, cross-section and 3D views; design grades, landings and turnouts, compare earthworks and export a road project.',

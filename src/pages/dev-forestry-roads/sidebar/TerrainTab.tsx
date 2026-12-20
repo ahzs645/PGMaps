@@ -1,3 +1,5 @@
+import { RoadCrossingChecks } from '../RoadCrossingChecks'
+import { ReachRegister } from '../../../components/watershed/ReachRegister'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { ROAD_TOUR_ANCHORS } from '../tours/roadTour'
 import type { WorkspaceCommand } from '@/pages/dev-forestry-roads/interface/workspaceCommands'
@@ -252,6 +254,19 @@ export function TerrainTab({ existingRoads, ...p }: SidebarProps & { existingRoa
         verticalReference={p.verticalReference}
         pointCloud={p.pointCloud}
         onAskTerrain={p.onAskTerrain}
+      />
+      <RoadCrossingChecks
+        raster={project.terrain.raster}
+        line={p.workspace.analysis.centerline}
+        report={p.workspace.analysis.streamScreen}
+        observations={project.streamObservations}
+        onStation={p.workspace.setStation}
+      />
+      <ReachRegister
+        features={project.context}
+        onEdit={(id, change) =>
+          p.workspace.update((x) => ({ ...x, context: x.context.map((c) => (c.id === id ? { ...c, ...change } : c)) }))
+        }
       />
       {existingRoads}
     </>

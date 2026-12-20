@@ -73,6 +73,7 @@ const DevForestryBlockSheets = lazy(() => import('@/pages/DevForestryBlockSheets
 const DevTrace = lazy(() => import('@/pages/DevTrace'))
 const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
+const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
@@ -225,6 +226,7 @@ function Application() {
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />
             <Route path="/dev/trace" element={<DevTrace />} />
+            <Route path="/dev/forestry/streams" element={<StreamExamples />} />
             <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
             <Route path="/help" element={<Help />} />

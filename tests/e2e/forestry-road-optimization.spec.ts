@@ -89,6 +89,7 @@ async function optimize(page: Page) {
   await page.getByRole('button', { name: 'Optimize sketched corridor', exact: true }).click()
   const review = page.getByTestId('road-optimization-review')
   await expect(review).toBeVisible({ timeout: 100000 })
+  await expect(review.getByTestId('road-stream-screen')).toContainText('terrain contact')
   return review
 }
 async function actualMap(page: Page) {

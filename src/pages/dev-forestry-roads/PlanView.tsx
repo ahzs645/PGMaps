@@ -1,3 +1,5 @@
+import { riparianOverlay } from '../../lib/watershed/riparianPlan'
+import { drawRiparian, RIPARIAN_LAYER_IDS } from '../../components/watershed/riparianLayers'
 import { TerrainLayerSelect, type TerrainLayer } from './TerrainLayerSelect'
 import { useShownSection } from './roadStation'
 import { PdfClassInspector } from './PdfClassInspector'
@@ -684,6 +686,7 @@ function Layers(
     showEarthwork: boolean
     /** Draw the context with the block sheet's symbols (`planSheetSymbols.ts`). */
     sheetSymbols: boolean
+    useSavedSymbols: boolean
     /** The sheet layers to draw: PGMaps' symbols, or this browser's saved styles over them. */
     sheetLayerSet: PlanSheetLayerSet
     hiddenContextKinds: ContextFeature['kind'][]
@@ -1338,6 +1341,10 @@ function Layers(
       }
     return dashes
   }, [corridor, roadEdges, ditches, displayShapes, allLines])
+  const riparian = useMemo(
+    () => riparianOverlay(props.useSavedSymbols ? [] : props.visibleContext),
+    [props.visibleContext, props.useSavedSymbols],
+  )
   const context = useMemo(
     () =>
       fc([
@@ -1353,11 +1360,13 @@ function Layers(
             ...feature,
             geometry: undefined,
             ...contextHistoryProperties(feature, props.project.harvestHistoryYear ?? new Date().getFullYear()),
-            ...sheetProperties(feature),
+            ...(feature.kind === 'stream' && riparian.features.length
+              ? { riparianRendered: true }
+              : sheetProperties(feature)),
           },
         })),
       ]),
-    [props.visibleContext, props.project.harvestHistoryYear],
+    [props.visibleContext, props.project.harvestHistoryYear, riparian],
   )
   const cable = useMemo(
     () =>
@@ -1660,6 +1669,7 @@ function Layers(
     const add = (layer: Parameters<typeof map.addLayer>[0]) => {
       if (!map.getLayer(layer.id)) map.addLayer(layer)
     }
+    drawRiparian(map, riparian, props.showLabels)
     add({
       id: 'road-contours',
       type: 'line',
@@ -1727,7 +1737,7 @@ function Layers(
       id: 'road-context-line',
       type: 'line',
       source: 'road-context',
-      filter: ['!=', ['get', 'kind'], 'existing-road'],
+      filter: ['all', ['!=', ['get', 'kind'], 'existing-road'], ['!=', ['get', 'riparianRendered'], true]],
       paint: {
         'line-color': [
           'match',
@@ -2368,6 +2378,7 @@ function Layers(
       'road-context-line',
       ...ROAD_HISTORY_LAYER_IDS,
       ...sheetSet.ids,
+      ...RIPARIAN_LAYER_IDS,
       // Ground drainage is evidence under the roads, so pegging over it keeps the road on top.
       'road-ground-drainage-watershed-fill',
       'road-ground-drainage-watershed-line',
@@ -2434,6 +2445,8 @@ function Layers(
     roadEdges,
     ditches,
     context,
+    riparian,
+    props.showLabels,
     cable,
     structures,
     draft,
@@ -3090,6 +3103,21 @@ function Layers(
             </MarkerContent>
           </MapMarker>
         ))}
+      {props.showLabels &&
+        !props.hiddenContextKinds.includes('stream') &&
+        props.project.streamObservations?.map((site) => (
+          <MapMarker key={'survey-' + site.id} longitude={site.coordinate[0]} latitude={site.coordinate[1]}>
+            <MarkerContent>
+              <span
+                data-testid="stream-survey"
+                className="block -translate-x-4 -translate-y-4 rounded-sm bg-teal-900 px-1 py-0.5 text-3xs text-white shadow-sm"
+                title={'Site ' + site.id + ' · ' + site.date + ' · field width'}
+              >
+                ◆ {site.channelWidthM} m
+              </span>
+            </MarkerContent>
+          </MapMarker>
+        ))}
       <span data-testid="road-map-ready" data-ready={isLoaded} className="sr-only">
         {isLoaded ? 'Road map ready' : 'Loading road map'}
       </span>
@@ -3155,6 +3183,7 @@ function Layers(
             sources: {
               roads: roadLines,
               context,
+              riparian,
               corridor,
               formation,
               edges: roadEdges,
@@ -4060,6 +4089,7 @@ export function PlanView(input: PlanProps) {
             showLabels={showLabels}
             showEarthwork={showEarthwork}
             sheetSymbols={sheetSymbols}
+            useSavedSymbols={symbolStyle === 'saved-styles'}
             sheetLayerSet={sheetLayerSet}
             hiddenContextKinds={hiddenContextKinds}
             visibleContext={visibleContext}
