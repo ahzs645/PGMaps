@@ -75,6 +75,18 @@ constraint as required; photo fields, other widgets, and questions past PGMaps' 
 whole FHAP form (`data/qgis/form_fhap.qml`, 60 fields) reads as 40 questions with 5 notes (4 photo
 fields, 15 questions past the limit); a trimmed copy is the committed fixture (CC0).
 
+### Checks
+
+- Unit tests (vitest): gq registry 9, gq road roles 4, QGIS form 5 (one gated on `DFF_FORM_QML`), the
+  layer gallery's 28 (the new source passes its schema checks); `check:changed` ran 236 tests in 35
+  files, all passing but one suite that cannot load `document-kit` in this worktree (an unbuilt
+  submodule, not these changes).
+- Playwright: `tests/e2e/forestry-road-gq-styles.spec.ts` (registry served from the committed
+  excerpt; `GQ_LIVE=1` fetches GitHub) and `tests/e2e/field-forms-qgis.spec.ts` pass. On a heavily
+  loaded machine the first, cold run of each timed out waiting for the page; the warm runs passed.
+- Core type check: no errors in the new or changed files (the remaining errors are the same unbuilt
+  submodules).
+
 ## Triage
 
 Client-side: could it run in the browser (TypeScript, a worker, WASM only if the licence allows), and
