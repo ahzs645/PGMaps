@@ -6,6 +6,7 @@ import type { OverlapRequest } from '../campusOverlap'
 import { readCameraFile } from '@/lib/photoMatching/matchedCamera'
 import { readDrawing, type DrawingPacket } from '../interiorDrawing'
 import floorUrl from '../facility-floors.json?url'
+import buildingUrl from '../building-plans.bin?url'
 import cellsUrl from '../facility-cells.json?url'
 import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
 import numberUrl from '../model-numbers.json?url'
@@ -225,6 +226,27 @@ function drawingAtom(review: boolean) {
 }
 export const interiorAtom = drawingAtom(false)
 export const reviewAtom = import.meta.env.DEV ? drawingAtom(true) : interiorAtom
+
+function plansAtom(detailed: boolean) {
+  return toolRuntime
+    .atom(
+      Effect.gen(function* () {
+        const files = yield* DataFiles
+        return yield* Effect.tryPromise({
+          try: async (signal) => {
+            if (import.meta.env.DEV && detailed)
+              return readDrawing(await files.json<DrawingPacket>('/__indoor/building-details.json', signal))
+            const bytes = await files.bytes(buildingUrl, signal)
+            return readDrawing(JSON.parse(new TextDecoder().decode(gunzipSync(bytes))))
+          },
+          catch: failed,
+        })
+      }),
+    )
+    .pipe(Atom.withLabel(detailed ? 'indoor-maps:building-details' : 'indoor-maps:building-plans'))
+}
+export const buildingPlansAtom = plansAtom(false)
+export const buildingDetailsAtom = import.meta.env.DEV ? plansAtom(true) : buildingPlansAtom
 
 // One local read per file. No image or location goes into the visitor data or the URL.
 export const campusPhotoAtom = requestAtoms((file: File) =>

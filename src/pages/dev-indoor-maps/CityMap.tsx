@@ -24,7 +24,7 @@ import { MatchCorners } from './MatchCorners'
 import { initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
-import { storeyElevation, venueFrame, venueOf, venues, washroomColour, type Storey, type Venue } from './mapFloors'
+import { storeyElevation, venueFrame, venueOf, venues, type Storey, type Venue } from './mapFloors'
 import type { JourneyFloors } from './tripShape'
 import type { Entrance } from './entrances'
 import type { Walking, Stop, XY } from './walking'
@@ -41,9 +41,10 @@ import {
   type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
+import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
-import { campusPalette, drawingColours, drawnColour, indoorLegend } from './presentation'
+import { campusPalette, drawingColours, indoorLegend } from './presentation'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
@@ -316,6 +317,7 @@ export default function CityMap({
   aim,
   storeys,
   steps,
+  wallDoorsOnly,
   planner,
   trip,
   review,
@@ -341,6 +343,7 @@ export default function CityMap({
   storeys: Storeys
   /** The lecture theatres' steps instead of a flat floor. */
   steps: boolean
+  wallDoorsOnly: boolean
   planner?: Planner
   trip?: ShownTrip
   review?: Entrance
@@ -452,23 +455,7 @@ export default function CityMap({
     route: !!trip && !overview,
     facility: venue !== 'main',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
-  // The web CAD cutaways also carry room-use colours. Show just the
-  // categories present on this level, with the same tints as the drawing.
-  if (venue !== 'main') {
-    const level = storeys[venue]
-    const uses =
-      level === '11-1'
-        ? ['room-lab', 'room-other']
-        : level === '11-2'
-          ? ['room-office']
-          : level === '14-3'
-            ? []
-            : ['room-other']
-    const entries = indoorLegend('3d', { dark, route: false }).filter((entry) => uses.includes(entry.id))
-    if (venue === '11')
-      entries.push({ id: 'washroom', label: 'Washrooms', symbol: 'area', colour: drawnColour(washroomColour, dark) })
-    roomLegend.splice(1, 0, ...entries)
-  }
+  if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark))
   const floorSwatch: Record<string, string | undefined> = {
     ...liftBadge,
     route: route?.colour,
@@ -560,6 +547,7 @@ export default function CityMap({
             storeys={storeys}
             shown={inside}
             steps={steps}
+            wallDoorsOnly={wallDoorsOnly}
             route={route}
             selected={chosen && { storey: chosen.storey, id: chosen.id, x: chosen.at[0], z: chosen.at[1] }}
             onHit={onHit}
@@ -618,8 +606,15 @@ export default function CityMap({
             {outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
               <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
             )}
-            {outdoorFrom && <Pin label="A" coordinate={data.upperWalk?.pin(outdoorFrom) ?? outdoorFrom.coordinate} />}
-            {outdoorTo && <Pin label="B" coordinate={data.upperWalk?.pin(outdoorTo) ?? outdoorTo.coordinate} />}
+            {/* A trip within a facility has no outdoor overview. Both stops
+                share the entrance on the trail graph, but the floor draws
+                its own pins at the actual ends of the corridor route. */}
+            {outdoorFrom && !(inside && trip?.floors.start) && (
+              <Pin label="A" coordinate={data.upperWalk?.pin(outdoorFrom) ?? outdoorFrom.coordinate} />
+            )}
+            {outdoorTo && !(inside && trip?.floors.end) && (
+              <Pin label="B" coordinate={data.upperWalk?.pin(outdoorTo) ?? outdoorTo.coordinate} />
+            )}
           </>
         )}
         {campus && !trip && !inside && chosen && target && (

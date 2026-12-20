@@ -61,6 +61,7 @@ export function FloorLayers({
   storeys,
   shown,
   steps,
+  wallDoorsOnly,
   route,
   selected,
   onHit,
@@ -74,6 +75,7 @@ export function FloorLayers({
   shown: boolean
   /** The theatres' steps instead of a flat floor. */
   steps: boolean
+  wallDoorsOnly: boolean
   route?: OverlayRoute
   selected?: OverlayState['selected']
   onHit: (hit: FloorHit) => void
@@ -86,8 +88,10 @@ export function FloorLayers({
   const others = useRead(interiorAtom)
   const frames = useMemo(() => new Map(venues.map((v) => [v, venueFrame(v, fit)])), [fit])
   const mainScene = useMemo(
-    () => main.data && mainFloorScene(storeys.main as Floor, main.data, campus.directory, frames.get('main')!, dark),
-    [main.data, storeys.main, campus, frames, dark],
+    () =>
+      main.data &&
+      mainFloorScene(storeys.main as Floor, main.data, campus.directory, frames.get('main')!, dark, wallDoorsOnly),
+    [main.data, storeys.main, campus, frames, dark, wallDoorsOnly],
   )
   const floors = others.data?.buildings.flatMap((b) => b.floors)
   const scene = (venue: '14' | '11') => {

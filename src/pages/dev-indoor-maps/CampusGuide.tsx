@@ -14,6 +14,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { downloadBlob } from '@/lib/download'
 import { useRead } from '@/lib/state/web/hooks'
 import type { Campus, Place } from './campus'
+import { placeDescription } from './modelNumbers'
 import { entryName, entryType, findEntries, guidePlace, type GuideEntry, type GuidePacket } from './guide'
 import { guideAtom, guideIdle } from './state/web'
 
@@ -294,7 +295,7 @@ export function GuideDrawing({
             </strong>
             <div className="text-xs text-muted-foreground">
               {place
-                ? place.name + ' · Floor ' + place.floor + ' · ' + place.description
+                ? place.name + ' · Floor ' + place.floor + ' · ' + placeDescription(place)
                 : matched
                   ? building === '14'
                     ? 'CAD exterior · West entrance'

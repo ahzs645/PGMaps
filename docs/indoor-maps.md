@@ -25,8 +25,8 @@ floor.
   stop on the corridor side. The entrance is on the east edge
   of City outline 187629, about 5.7 m from L16. No elevator is confirmed.
 
-The 24 destinations, entrance walks and ten floor connections were placed from
-drawings, not surveyed. Do not use them as evidence of step-free access. The strict profile rejects
+The 32 destinations, entrance walks and ten floor connections come from
+drawings and still need field verification. Do not use them as evidence of step-free access. The strict profile rejects
 these routes. Avoiding stairs across floors works only inside the Sport Centre.
 LiDAR slopes outdoors are estimates (**Ground and slopes** below). The two buildings are endpoints only.
 
@@ -46,9 +46,19 @@ five office labels and washroom sit inside their own boundaries. Directions
 still use the corridor-side stops. Unlisted spaces can be inspected by
 use without adding names or destinations to the public directory.
 
-In the Sport Centre the two halls and squash courts use the main campus
-room palette. Their surfaces stay low enough for routes across the halls.
-The shared viewing aisle, reception and track retain their point targets.
+The July 2024 Northern Sport Centre brochure shows all three plans on PDF
+page 2. Match its Ground plan to Main. The Lower, Main and Upper levels
+have 15, 29 and 6 selectable surfaces respectively. Eight additional
+stops use descriptive keys for the workout studio, weights and circuit
+training, weight room, offices, physiotherapy, two washrooms and change
+rooms. These keys identify approaches to areas. They are not assigned
+room numbers. For example, try [the walk to the studio](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=14-200&to=14-STUDIO).
+
+Run `python3 scripts/indoor-maps/prepare-sport.py` after
+`facility_rooms.py` to keep the markings on the lower slab in sync.
+`sport_markings.py` supplies the schematic field, court and track lines.
+The muted courts visible through the Main and Upper openings stay on
+the lower slab. They do not add walkable space or selectable rooms above it.
 
 ## Publish or restore the visitor
 
@@ -154,7 +164,8 @@ a multi-layout building drawing. Buildings 03 through 10 already have
 visitor scenes. Building 14 is the ninth building in the main guide. The
 drawings also cover 02 Physical Plant, 11 Enhanced Forestry Laboratory,
 12 Maintenance and 19 Bioenergy. Building 11 has a visitor preview.
-Buildings 02, 12 and 19 have no visitor interiors in this integration.
+Buildings 02, 12 and 19 have [separate floor plans](#separate-building-plans).
+Their placement and exterior links need field controls.
 
 The footprint of the distinctive wing and main roof in the site drawing
 matches unnamed City of Prince George Building Outlines feature 187677,
@@ -486,6 +497,15 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    reaches 7.96 m above Floor 1. Remove the visitor's drafting strokes
    around the glazing before extruding the walls.
 
+   In `prepare-exterior.py`, `VISIBLE_FROM` maps each retained structure
+   to the first visitor floor that shows it whole. The 04 walk and the
+   two Agora skylights start on Floor 2. The 06 Conference Centre roof
+   starts on Floor 4, above its occupied floors. Add a named span of
+   exterior faces and an entry in this table to keep another structure.
+   The compiler copies those faces, at their original heights, into the
+   shared pass of each applicable floor. This avoids a separate request
+   and keeps the roof visible in either theatre mode.
+
 3. The Revit Floor 2 slab includes outdoor paving. Use the occupied plan
    below it and the slab returns around the Agora stairs to keep the
    Bookstore and the rooms in 04 covered. The link between 04 and 08
@@ -547,6 +567,38 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    overlapping upper triangles after the landing. The selected floor
    and its details load together. Changing floors retains the previous
    drawing until its replacement is ready.
+
+   The 10 atrium links use the visitor projection for their continuous
+   glass cuts. Retire opaque wall triangles wholly inside the glass and
+   frame band. Preserve the ground-floor returns and doorways. At
+   10-1572 three native basement walls reach the split-level slab. The
+   ascending stair by 05-126 uses landing 1305763 and a closing riser.
+
+   On Floor 1 the unnamed finish north of 07-751 shares the staff tint.
+   `EMBEDDED_COLUMNS` lists the four reviewed partitions in that wing.
+   Replace only the adjoining room blocks, retaining jambs and updating
+   the picking rings. Leave columns in open space and the route graph
+   alone. The renderer skips retired triangles when assembling each
+   index range, including the flat and stepped variants.
+
+   The display build also checks for corresponding round recesses on
+   opposing room faces. It requires a supporting plate, a 90–205 mm
+   partition and a clear footprint. For a single recess the registered
+   low cut must show one column covering the indentation with walls
+   meeting both ends and no nearby door. The room mesh must separate
+   cleanly from its neighbours. An adjoining room, stair, corridor or
+   incomplete slab keeps the recess in review. Only the display finish
+   and matching pick outline change. The column remains in the model.
+   Reviewed exceptions live in `room_partitions.py`, `room_corners.py`
+   and `wall_joins.py`. Blue and red circulation finishes extend to a
+   matching room front across exposed slab strips up to 220 mm wide.
+   **Floor → Wall doors only** hides room threshold markers, preserving
+   the doorway geometry, actual wall openings and between-room spacing.
+
+   The wall cavity at 07-100 is closed and its display anchor moves
+   inside the vestibule. Both 07-100 and 08-156 can be found by searching
+   for outdoor access. Their indoor routing keys are unchanged. A new
+   exterior route would still need a checked link to the trail network.
 
    `room_walls.py` checks all five floors against the same RVT and
    registered native regions used for number recovery. It finds numbered
@@ -1202,6 +1254,110 @@ visitor shell is simplified and includes site geometry from other sources.
 EFL and the Sport Centre use their own shells for perspective and depth.
 They have no main-campus Revit edge layer. The browser needs neither
 the private Revit file nor an upload of the photograph.
+
+## Separate building plans
+
+Choose **Explore → 02, 12, 19 · Building plans** or open
+`/dev/indoor-maps?view=buildings&building=12`. Each building has two
+levels in plan and schematic 3D. Physical Plant uses levels 0 and 1.
+Maintenance uses Main and Second. Bioenergy uses Lower and Upper. Its
+upper sheet includes both 100 and 200 numbers and a separate drawing
+of 19-110. Its orientation relative to Lower remains uncertain.
+These drawings have local axes and no surveyed elevations, geographic
+stops or directions. The 2.7 m walls and 2.1 m door panels are illustrative.
+
+**Simplified** opens the derived display. The loopback development
+server also offers **Detailed** with the full drawing strokes, original
+label descriptions and unmodified anchors. The exact extraction and
+interpretation stay in `../UNBC-private`. The development middleware
+only serves its rendering packet to same-origin, loopback requests.
+
+Run from PGMaps with Python, numpy and shapely 2.1 or later. Use the
+two original drawings and their matching Reviter CAD analysis. The
+first pass checks the drawing, intake and geometry hashes, then freezes
+the complete geometry before producing the private and display copies.
+
+```sh
+python3 scripts/indoor-maps/building_plans.py --drawings "$DWG_FOLDER" --analysis "$CAD_ANALYSIS"
+python3 scripts/indoor-maps/building_plans.py
+```
+
+The second command reads the saved geometry and `building-features.json`.
+It can run without the DWGs or recognition software. After changing
+recognition rules, use `--recognize` to refresh the interpretation.
+A different previous interpretation is backed up by content hash.
+
+The interpretation keeps the source handles of accepted swing arcs,
+leaves, jambs, the opening they define and ambiguous symbols. The display
+uses just the opening span and whether two labelled regions flank it.
+It preserves jamb extensions when removing a swing. Ambiguous arcs and
+symbols crossing continuous walls remain visible unless the original
+opening is confirmed. The confirmed 12-102 door trims the two crossing
+wall lines and the solid only between its jambs. The door toggle
+changes marker visibility without reinterpreting the plan. A matching
+run of stair lines takes precedence over wall pairs at one or two
+tread spacings. Corner repairs need two wall ends and two drawn faces.
+Only the display copy gets simplified wall outlines and centimetre
+rounding. A shared region can have multiple labels. A point without a
+defensible boundary remains selectable by number. The private ledger
+records which door thresholds, stair outlines or other drawing features
+separate the display fills. A seam between fills cannot create a wall.
+
+### Coverage and review
+
+Use a new private output directory for each run. The DWG comparison
+uses LibreDWG's `dwgread` and the installed web dependencies.
+
+```sh
+REVIEW=$(mktemp -d)
+python3 scripts/indoor-maps/audit_floors.py --drawings "$DWG_FOLDER" --plans \
+  --master "$UNBC_MASTER_ZIP" \
+  --output "$REVIEW/coverage.json" --decisions "$REVIEW/decisions.csv"
+python3 -B -m unittest discover -s scripts/indoor-maps -p 'test_*.py'
+```
+
+Omit `--drawings` for the geometry scan alone. Omit `--plans` without
+the private feature records. The audit deduplicates byte-identical
+drawings, associates block attributes and counts distinct drawing IDs
+against visitor labels, aliases and separate plans. An unmatched number
+can indicate renumbering, a private room or a missing map feature.
+Check the sheet, record a decision and add a tested rule or reviewed
+exception. The CSV never changes wall locations or grants access.
+
+### Local review map
+
+Keep the full scan from before a change as `$PREVIOUS_COVERAGE`.
+After rebuilding the display and repeating the scan, compare the two
+reports against the same drawings, visitor release and registered model.
+
+```sh
+python3 scripts/indoor-maps/review_map.py --previous "$PREVIOUS_COVERAGE" \
+  --report "$REVIEW/coverage.json" --analysis "$CAD_ANALYSIS" \
+  --drawings "$DWG_FOLDER" --master "$UNBC_MASTER_ZIP"
+```
+
+This writes `../UNBC-private/floor-review.bin` for the loopback development
+server. Open `/dev/indoor-maps?view=review` or choose **Review map decisions**.
+Use **Needs input** for unresolved labels, shared spaces and uncertain
+recesses. **Proposed** includes display-only separations and private
+proposals for outlines or levels. **Fixed** shows verified display repairs.
+**Matched** includes private links to existing rooms and stair footprints.
+The mixed layouts use the drawing titles and connected linework to
+distinguish the panels. Their local axes cannot supply geographic stops.
+
+The ring marks the selected pin. Click a blue dot, jump by label or
+step through the queue. Where there is a display version, switch between
+it and the source at the same position. Choices and notes stay in the
+browser for the exact review revision. Use **Export** before changing
+server origin or regenerating the review. The exported JSON records the
+pin, sheet, local coordinates and decision for a later checked correction.
+It does not write to the original drawing or the routing graph.
+
+The Northern Sport Centre uses the two lower stair bays and the return
+geometry from the upper plan. `sport_stairs.py` keeps wall runs on both
+sides of the doors, draws both flights and their landings, and leaves
+the exits separate from navigation. These depictions do not establish
+an emergency route.
 
 ## Local Reviter interior review
 

@@ -62,7 +62,6 @@ import {
   forestryStop,
   initialDraft,
   indoors,
-  searchCampus,
   type CampusMapData,
   type Destination,
 } from './dev-indoor-maps/campusJourney'
@@ -73,7 +72,8 @@ import { TrailPanel, useTrailPlanner } from './dev-indoor-maps/TrailPlanner'
 import { indoorMap, indoorViews } from './dev-indoor-maps/presentation'
 import type { Aim, Seen } from './dev-indoor-maps/CityMap'
 import type { Storeys } from './dev-indoor-maps/FloorLayers'
-import { exactModelNumber, findModelRooms, printingOffice, type ModelRoom } from './dev-indoor-maps/modelNumbers'
+import { searchMapPlaces } from './dev-indoor-maps/placeSearch'
+import { exactModelNumber, findModelRooms, placeDescription, type ModelRoom } from './dev-indoor-maps/modelNumbers'
 import type { FloorHit } from './dev-indoor-maps/floorOverlay'
 import { storeyBadge, storeyName, storeysOf, venueNames, venueOf, type Storey } from './dev-indoor-maps/mapFloors'
 import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
@@ -87,13 +87,14 @@ import {
   visitorLink,
   type Floor,
   type Outline,
-  type Place,
   type Profile,
   type Status,
   type Visitor,
 } from './dev-indoor-maps/campus'
 
 const InteriorExplorer = lazy(() => import('./dev-indoor-maps/InteriorExplorer'))
+const BuildingPlans = lazy(() => import('./dev-indoor-maps/BuildingPlans'))
+const FloorReviewMap = lazy(() => import('./dev-indoor-maps/FloorReviewMap'))
 const CityMap = lazy(() => import('./dev-indoor-maps/CityMap'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
@@ -107,6 +108,18 @@ export default function DevIndoorMaps() {
 
 function IndoorMaps() {
   const [params] = useSearchParams()
+  if (import.meta.env.DEV && params.get('view') === 'review')
+    return (
+      <Suspense fallback={<p role="status">Opening review map…</p>}>
+        <FloorReviewMap />
+      </Suspense>
+    )
+  if (params.get('view') === 'buildings')
+    return (
+      <Suspense fallback={<p role="status">Opening building plans…</p>}>
+        <BuildingPlans />
+      </Suspense>
+    )
   if (params.get('view') === 'photo')
     return (
       <Suspense fallback={<p role="status">Opening photo tools…</p>}>
@@ -155,25 +168,6 @@ const quickSearches = [
 ]
 
 type WebCampus = CampusMapData & { modelRooms: ModelRoom[] }
-
-function searchMapPlaces(campus: WebCampus, query: string) {
-  const name = printingOffice.name.toLowerCase()
-  const term = query.toLowerCase()
-  const entrance = term.length >= 3 && name.startsWith(term) && campus.directory.pick(printingOffice.entrance, '1')
-  // The generic directory also returns every match for "office". Keep
-  // the exact name unambiguous so Enter selects the entrance.
-  if (entrance && term === name) return [entrance]
-  const results = searchCampus(campus, query)
-  return entrance ? [entrance, ...results.filter((item) => !indoors(item) || item.key !== entrance.key)] : results
-}
-
-function placeDescription(place: ModelRoom | Place) {
-  const location = 'number' in place
-  const description = location ? 'Map location only. Directions unavailable.' : place.description
-  return place.floor === '1' && printingOffice.numbers.includes(location ? place.number : place.name)
-    ? printingOffice.name + ' · ' + description
-    : description
-}
 
 function PlaceInput({
   campus,
@@ -357,6 +351,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const guiding = mode === 'guide'
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
+  const [wallDoorsOnly, setWallDoorsOnly] = useState(false)
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
   const [routing, setRouting] = useState(!!saved || openDirections)
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
@@ -723,6 +718,17 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         snap('collapsed')
       },
     })
+  if (here && seen.venue === 'main')
+    floorItems.push(
+      { type: 'separator', id: 'doors-rule' },
+      {
+        id: 'wall-doors',
+        label: 'Wall doors only',
+        description: 'Hide markers on room edges',
+        checked: wallDoorsOnly,
+        onSelect: () => setWallDoorsOnly((only) => !only),
+      },
+    )
   const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
   const chosenSpot = spotOf(chosenPlace)
   const directionsPanel = (
@@ -1017,6 +1023,16 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         <Button size="sm" variant="outline" onClick={() => openFacility('11')}>
           <Building2 /> 11 · Enhanced Forestry Laboratory
         </Button>
+        <Button size="sm" variant="outline" asChild>
+          <Link to="?view=buildings">
+            <Building2 /> 02, 12, 19 · Building plans
+          </Link>
+        </Button>
+        {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to="?view=review">Review map decisions</Link>
+          </Button>
+        )}
         {import.meta.env.DEV && (
           <Button size="sm" variant="outline" onClick={() => switchView('guide')}>
             <BookOpen /> Campus guide
@@ -1317,6 +1333,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 aim={aim}
                 storeys={storeys}
                 steps={steps}
+                wallDoorsOnly={wallDoorsOnly}
                 drawing={drawing}
                 network={campus.network}
                 planner={trails ? outdoor : undefined}

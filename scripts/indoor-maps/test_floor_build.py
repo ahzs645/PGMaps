@@ -10,6 +10,7 @@ import numpy as np
 import shapely as sh
 
 from facility_rooms import facility_outlines
+from floor_details import EMBEDDED_COLUMNS, slab_top
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, payload, read_patches
 from floor_tiles import HEADER, PAGE, build_tiles, decode, digest, encode, public_tiles, reconcile
 from room_master import FLOORS
@@ -30,6 +31,44 @@ class FloorBuild(unittest.TestCase):
         self.model = dict(floors=[dict(levelIds=[n]) for n in (2295121, 311, 694, 400176, 402367)])
         self.patches = read_patches(DEFAULT, self.pin['sha256'], self.model)
 
+    def cutaway(self, floor):
+        data = gzip.decompress((PAGE / f'floor-details-{floor}.bin').read_bytes())
+        length = int.from_bytes(data[:4], 'little')
+        faces, _ = decode(data[4:4 + length])
+        return faces[:HEADER.unpack_from(data, 4)[3] // 3], payload(data)
+
+    def test_structures_follow_their_first_visible_floor(self):
+        for level in FLOORS:
+            faces, _ = self.cutaway(level)
+            walk = faces[(faces[:, 0, 3] == 0xb6cfd9) & (faces[:, :, 2].max(axis=1) < 35000)]
+            glass = faces[faces[:, 0, 3] == 0x60959e]
+            if level in ('B', '1'):
+                self.assertFalse(len(walk) or len(glass))
+            else:
+                self.assertEqual(walk[:, :, 1].max(), 7962)
+                for light in (glass[glass[:, 0, 0] < 23000], glass[glass[:, 0, 0] > 23000]):
+                    self.assertEqual(set(light[:, :, 1].flat), {4400, 7200})
+                frame = slab_top(faces[faces[:, 0, 3] == 0x557e8c], {'2': 5010, '3': 8010, '4': 11010}[level])
+                self.assertEqual(len(sh.get_parts(frame)), 2)
+            self.assertEqual(slab_top(faces, 12300).covers(sh.Point(-50000, 120000)), level == '4')
+
+    def test_first_floor_landings_hall_and_partitions(self):
+        faces, details = self.cutaway('1')
+        hall = slab_top(faces[faces[:, 0, 3] == 0xdfb6bd], 25)
+        self.assertAlmostEqual(hall.area / 1e6, 14.401, places=3)
+        self.assertTrue(hall.contains(sh.Point(22200, 1000)))
+        landing = slab_top(faces, 2779)
+        self.assertTrue(landing.covers(sh.Point(54500, -42500)))
+        self.assertTrue(slab_top(faces, 610).covers(sh.Point(34176, -40112)))
+        tops = slab_top(faces[np.isin(faces[:, 0, 3], [0xc9b9ed, 0xffdb95])], 600)
+        for x, z in EMBEDDED_COLUMNS:
+            self.assertFalse(tops.contains(sh.Point(x, z)))
+            for dx in (-200, 200):
+                point = sh.Point(x + dx, z)
+                self.assertTrue(tops.contains(point))
+                self.assertEqual(sum(sh.Polygon(np.reshape(shape[0], (-1, 2))).contains(point)
+                                     for _, y, _, _, shape in details['cells'] if y == 1600), 1)
+
     def test_shipped_tiles_match_all_cutaways(self):
         tiles = public_tiles(self.pin)
         drawings = build_tiles(None, tiles)
@@ -46,16 +85,20 @@ class FloorBuild(unittest.TestCase):
         for plan in json.loads((PAGE / 'facility-floors.json').read_bytes())['floors']:
             level = plan['id']
             patch = details[level]
-            walls = sh.union_all(sh.polygons(np.reshape(plan['walls'] + patch['walls'], (-1, 4, 2)) * 100))
+            source = np.reshape(plan['walls'], (-1, 8))
+            keep = np.delete(source, np.asarray(patch.get('omitWalls', []), dtype=int), axis=0)
+            walls = sh.union_all(sh.polygons(np.reshape(keep.ravel().tolist() + patch['walls'], (-1, 4, 2)) * 100))
             doors = sh.linestrings(np.reshape(plan['doors'] + patch['doors'], (-1, 2, 2)) * 100)
-            stairs = sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100)
+            stairs = sh.polygons(np.reshape(patch.get('stairs', plan['stairs']), (-1, 3, 2)) * 100)
+            steps = [sh.box(a*100, b*100, c*100, d*100) for a, b, c, d, _ in patch.get('flights', [])]
+            stair_area = sh.union_all([*stairs, *steps])
             if level.startswith('11-'):
                 self.assertLessEqual(sh.length(sh.intersection(doors, walls)).max(), 100, level)
             for cell in patch['cells']:
                 outer, *holes = [np.reshape(r, (-1, 2)) for r in cell['rings']]
                 top = sh.Polygon(outer, holes)
                 self.assertEqual(top.intersection(walls).area, 0, level)
-                self.assertEqual(top.intersection(sh.union_all(stairs)).area, 0, level)
+                self.assertEqual(top.intersection(stair_area).area, 0, level)
                 self.assertEqual(top.intersection(sh.union_all(doors)).length, 0, level)
 
     def test_only_reviewed_horizontal_finishes_can_be_adjusted(self):

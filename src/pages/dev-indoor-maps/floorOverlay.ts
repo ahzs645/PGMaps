@@ -11,6 +11,7 @@ import {
 import { drawingColours, drawnColour } from './presentation'
 import {
   chooseLabels,
+  selectedRoomLabel,
   distanceTo,
   LIFTS_FROM,
   NEAR_ROUTE,
@@ -317,8 +318,7 @@ function drawFloor(
     const text = scene.labels.find((l) => l.id === chosen.id)
     const at = on(text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
-      const named = text && text.rank !== 'amenity' && !text.text.includes(chosen.id)
-      const shown = named ? `${text.text} · ${chosen.id}` : (text?.text.replace('\n', ' · ') ?? chosen.id)
+      const shown = selectedRoomLabel(chosen.id, text)
       context.beginPath()
       context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
       context.fillStyle = drawingColours.selection

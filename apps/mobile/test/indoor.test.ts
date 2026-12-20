@@ -117,7 +117,7 @@ describe('UNBC visitor in Field', () => {
       colors: new Uint8Array(),
       labels: [],
     })
-    expect(data.count).toBe(1508)
+    expect(data.count).toBe(1516)
     expect(data.examples.flat().every((p) => p.coordinate.every(Number.isFinite))).toBe(true)
     const bookstore = located(searchCampus(campus, 'Bookstore')[0])
     expect(bookstore).toMatchObject({ name: '07-240', floor: '1' })

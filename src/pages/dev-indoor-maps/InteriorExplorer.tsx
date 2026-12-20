@@ -87,15 +87,19 @@ export default function InteriorExplorer({ code, back, room }: { code: Facility;
 }
 
 const boundary = { assumed: 'Assumed outline', single: 'Drawing outline', shared: 'Shared area', point: 'Label only' }
-function FloorReview({
+export function FloorReview({
   floor,
   plan,
   arrival,
   floors,
   go,
   room,
+  onRoom,
+  wallDoorsOnly,
 }: {
   room?: string
+  onRoom?: (number?: string) => void
+  wallDoorsOnly?: boolean
   floor: DrawingFloor
   plan: boolean
   arrival: string
@@ -109,6 +113,7 @@ function FloorReview({
   const select = (index: number) => {
     setLink('')
     setSelection(index)
+    onRoom?.(floor.rooms[index]?.number)
   }
   const stop = floor.connections?.find((c) => c.id === link)
   const target = (id: string) => floors.find((f) => f.id === id)?.name.split(' and ')[0]
@@ -134,6 +139,9 @@ function FloorReview({
       scene.current = null
     }
   }, [floor, plan])
+  useEffect(() => {
+    scene.current?.showRoomDoors(!wallDoorsOnly)
+  }, [floor, plan, wallDoorsOnly])
   useEffect(() => {
     scene.current?.focus(selection, sketch, link)
   }, [selection, sketch, plan, link, floor])
@@ -229,7 +237,14 @@ function FloorReview({
           </div>
         )}
         {!unavailable && (
-          <IndoorLegend entries={indoorLegend(plan ? 'plan' : '3d', { dark, route: sketch, facility: true })} />
+          <IndoorLegend
+            entries={indoorLegend(plan ? 'plan' : '3d', {
+              dark,
+              route: sketch,
+              facility: true,
+              thresholds: floor.openings?.some((d) => !wallDoorsOnly || !d.betweenRooms),
+            })}
+          />
         )}
         <div
           data-map-chrome

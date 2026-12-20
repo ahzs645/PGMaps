@@ -10,7 +10,8 @@ import json
 import numpy as np
 import shapely as sh
 
-from facility_mesh import Shell, envelope, page, placement
+from facility_mesh import Shell, envelope, page, placement, plans
+from facility_rooms import room_cells
 
 fit = placement['facilities']['14']
 city_bytes = (page / 'unbc-187677.geojson').read_bytes()
@@ -85,7 +86,22 @@ def curved_roof(rect):
 
 # The open track looks down onto Lower and the central part of Main.
 # Keep these unlabelled slabs just below the corresponding active plan.
-mesh.horizontal(lower, -0.12, 0xadc4ce)
+# Paint the two halls into the Lower slab itself. These muted patches
+# give context through Main and Upper without creating a pickable floor
+# across the void or stacking coplanar triangles over one another.
+slab = lower
+for cell in room_cells(plans['14-1'])['cells']:
+    if 'markings' not in cell:
+        continue
+    outer, *holes = [np.reshape(r, (-1, 2)) / 1000 for r in cell['rings']]
+    surface = sh.Polygon(outer, holes).intersection(slab)
+    lines = sh.linestrings(np.reshape(cell['markings'], (-1, 2, 3))[:, :, [0, 2]])
+    paint = sh.union_all(sh.buffer(lines, .11, cap_style='square'), grid_size=.001).simplify(.025)
+    assert surface.covers(paint)
+    mesh.horizontal(surface.difference(paint), -.12, 0x8eb9ad if cell['use'] == 'field' else 0xcdbd9b)
+    mesh.horizontal(paint, -.12, 0xeaf2f1)
+    slab = slab.difference(surface)
+mesh.horizontal(slab, -0.12, 0xadc4ce)
 mesh.horizontal(lobby, entry - 0.12, 0xbdd1d8)
 
 # A zero wall base is extended into the terrain by shellVertices.

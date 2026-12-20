@@ -1,5 +1,6 @@
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 import { sportRoom, sportStop } from './sportCentre'
+import { isSportArea } from './roomLabels'
 import type { DrawingConnection } from './interiorDrawing'
 import type { Profile } from './campus'
 import { distanceText, type XY, type Stop, type Walking } from './walking'
@@ -73,6 +74,17 @@ const main = level('14-2')
 main(sportRoom, -15.2, 63.5)
 main('14-204', -5.9, 59.8, 'Entrance lobby')
 main('14-206', -1.9, 55.8, 'Reception and ticket desk')
+// July 2024 NSC brochure, Ground Level. These keys identify public
+// areas, without assigning room numbers to individual offices or bays.
+main('junction', 3.7, 49.5)
+main('14-STUDIO', 5.1, 52.5, 'Workout studio')
+main('14-CIRCUIT', 7.5, 44.1, 'Weights and circuit training')
+main('officeJunction', 22.4, 53.4)
+main('14-OFFICES', 19.8, 63.5, 'Offices')
+main('14-PHYSIO', 27, 54, 'Physiotherapy and sport medicine')
+main('14-WEIGHTS', 5.5, 31.4, 'Weight room')
+main('14-WC-EAST', 7.7, -14, 'Washroom · Gymnasium side')
+main('14-WC-WEST', -7.1, -14, 'Washroom · Field house side')
 main('hall', 5.7, 39)
 main('central', 0.4, 38.6)
 main('lift', 7.5, 38.7)
@@ -83,18 +95,33 @@ main('14-270', 3.8, 1.3, 'Squash court')
 main('14-268', -2.7, 1.3, 'Squash court')
 main('north', -3.1, -24.7)
 main('northHigh', 0.3, -24.7)
+main('weightDoor', 8.5, 31.4)
+main('eastAisle', 8.4, -14)
+main('westAisle', -7.8, -14)
 walk(sportRoom, '14-204', [-11.8, 64.4], [-10.8, 64.7])
 walk('14-204', '14-206')
-walk('14-206', 'hall', [1, 55.5], [3.7, 49.5], [4.4, 44])
+walk('14-206', 'junction', [1, 56.2])
+walk('junction', 'hall', [4.4, 44])
+walk('junction', '14-STUDIO', [4.6, 51])
+walk('junction', '14-CIRCUIT', [5.7, 48.3], [7.3, 47.4])
+walk('junction', 'officeJunction', [5.3, 49.4], [7.2, 49.4], [20, 52.8])
+walk('officeJunction', '14-OFFICES')
+walk('officeJunction', '14-PHYSIO')
 walk('hall', 'central', [2.8, 39.5])
 walk('hall', 'lift')
 walk('hall', 'east', [6, 35])
 walk('hall', 'west', [5, 35], [-7, 35], [-7.3, 38], [-10, 38])
-walk('east', 'squash')
+walk('east', 'weightDoor')
+walk('weightDoor', '14-WEIGHTS')
+walk('weightDoor', 'squash')
 walk('squash', '14-270')
 walk('14-270', '14-268')
-walk('squash', 'northHigh', [8.4, -18.8], [4.8, -18.8], [4.8, -24.7])
-walk('14-268', 'north', [-7.8, 1.3], [-7.8, -24.7])
+walk('squash', 'eastAisle')
+walk('eastAisle', '14-WC-EAST')
+walk('eastAisle', 'northHigh', [8.4, -18.8], [4.8, -18.8], [4.8, -24.7])
+walk('14-268', 'westAisle', [-7.8, 1.3])
+walk('westAisle', '14-WC-WEST')
+walk('westAisle', 'north', [-7.8, -24.7])
 
 const lower = level('14-1')
 lower('westLow', -11.9, 36.5)
@@ -103,6 +130,8 @@ lower('northLow', -3.1, -24.7)
 lower('liftLow', 7.5, 38.7)
 lower('14-142', 5.5, 38.8, 'Elevator lobby')
 lower('cross', 2.2, 34)
+lower('courtAisle', 2.2, 19.8)
+lower('14-CHANGE', 2.2, 4.5, 'Change rooms')
 lower('14-102', 10.5, 19.8, 'Gymnasium')
 lower('14-104', -8, 34, 'Field house')
 lower('westCourt', -70, 4.8)
@@ -110,7 +139,9 @@ lower('eastCourt', 45.1, 4.8)
 walk('centralLow', '14-142', [2.4, 38.8])
 walk('liftLow', '14-142')
 walk('14-142', 'cross', [2.2, 37.2])
-walk('cross', '14-102', [2.2, 19.8])
+walk('cross', 'courtAisle')
+walk('courtAisle', '14-102')
+walk('courtAisle', '14-CHANGE')
 walk('cross', '14-104', [2.2, 36], [-6.8, 36])
 walk('14-104', 'westLow', [-11.9, 34])
 walk('14-104', 'northLow', [-8, -23], [-8, -24.7])
@@ -123,8 +154,8 @@ upper('northTop', 0.3, -24.7)
 upper('liftHigh', 7.5, 38.7)
 upper('14-302', 5, 39.7, 'Elevator lobby')
 upper('14-304', -1.8, 34, 'Training track')
-upper('14-306', -59.7, 33, 'Multipurpose gym')
-upper('14-308', 38.7, 33, 'Multipurpose gym')
+upper('14-306', -59.7, 33, 'Cardio equipment · Field house end')
+upper('14-308', 38.7, 33, 'Cardio equipment · Gymnasium end')
 upper('14-310', 40.4, -12.5, 'Multipurpose gym')
 upper('14-312', -65, -12.4, 'Multipurpose gym')
 upper('westTop', -70, 9)
@@ -191,7 +222,7 @@ export function facilityPlace(network: Walking, id: string): FacilityStop | unde
   return {
     ...(facility === '14' ? sportStop : forestryStop(network)),
     id: item.id,
-    name: item.id + ' · ' + item.name,
+    name: isSportArea(item.id) ? item.name : item.id + ' · ' + item.name,
     facility,
     level: item.level,
   }
@@ -253,7 +284,11 @@ export function facilityJourney(code: Facility, from: string, to: string, profil
     if (next === '14-206' && from !== sportRoom && to === sportRoom) flush('Pass reception')
     else if (next === '14-206') flush('Check in at reception · 14-206')
   }
-  flush(to === entranceKey(code) ? 'Exit to the campus path' : 'Continue to ' + nodes.get(to)!.name + ' · ' + to)
+  flush(
+    to === entranceKey(code)
+      ? 'Exit to the campus path'
+      : 'Continue to ' + nodes.get(to)!.name + (isSportArea(to) ? '' : ' · ' + to),
+  )
   if (code === '11' && from === 'entry') steps[0].message = 'Enter only with permission · ' + steps[0].message
   return {
     metres: result.metres,

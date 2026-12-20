@@ -13,6 +13,17 @@ export interface RoomLabel {
   text: string
 }
 
+/** Descriptive route keys for the brochure's unnumbered public areas. */
+export const isSportArea = (id: string) => /^14-[A-Z]/.test(id)
+
+export function selectedRoomLabel(id: string, label?: RoomLabel) {
+  if (!label) return id
+  if (isSportArea(id)) return label.text.replace('\n', ' ')
+  return label.rank !== 'amenity' && !label.text.includes(id)
+    ? label.text + ' · ' + id
+    : label.text.replace('\n', ' · ')
+}
+
 // Passages and plant. Their numbers are for the search, not for the map.
 const never =
   /corridor|circulation|hallway|stair|ves[t]?ibule|janitor|utilidor|alcove|\bcomm\b|comm closet|elevator|unnamed|^open |native ramp|catwalk|bridge|^link$|elect\b|electrical|mech\b|\bmech\b|mech room|sprinkler|fire |server|closet|entrance$|hopper/i
@@ -37,7 +48,7 @@ const landmarks: [RegExp, string | undefined][] = [
   [/^nurse office$/i, 'Nurse'],
   // The Northern Sport Centre.
   [/^reception and ticket desk$/i, 'Reception'],
-  [/^(gymnasium|field house|training track|squash court|multipurpose gym)$/i, undefined],
+  [/^(gymnasium|field house|training track|squash court|multipurpose gym|cardio equipment)$/i, undefined],
 ]
 /** Alike rooms, which people tell apart by number; their colour already says what they are. */
 const numbered = /^(tiered )?classroom|^seminar$|^multi ?purpose seminar$|^(large |research )?meeting/i
@@ -56,6 +67,10 @@ const tidy = (raw: string) => {
 export function roomLabel(number: string, description: string, visitor = false): RoomLabel {
   const name = description.split(' · ')[0].trim()
   if (/washroom|all gender|^w, ?c$/i.test(name)) return { rank: 'amenity', text: 'WC' }
+  if (visitor && isSportArea(number)) {
+    const text = name.replace(' and ', ' and\n')
+    return { rank: 'landmark', text }
+  }
   if (/^lecture theatre$/i.test(name)) return { rank: 'landmark', text: 'Lecture theatre\n' + number }
   const landmark = landmarks.find(([match]) => match.test(name))
   if (landmark) return { rank: 'landmark', text: landmark[1] ?? tidy(name) }

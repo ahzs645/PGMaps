@@ -12,7 +12,7 @@ import {
 import { readVisitorFloors, type VisitorFloors } from './visitorFloors'
 import { createWalking } from './walking'
 import { readRoute, routeParams } from './routeLink'
-import { campusJourney, type CampusMapData } from './campusJourney'
+import { campusJourney, searchCampus, type CampusMapData } from './campusJourney'
 import type { Visitor } from './campus'
 import { shellHash } from './alignment'
 
@@ -29,13 +29,36 @@ describe('UNBC visitor floors', () => {
     }
     const floors = readVisitorFloors(packet).buildings.flatMap((b) => b.floors)
     expect(floors).toHaveLength(5)
-    expect(floors.flatMap((f) => f.rooms)).toHaveLength(24)
+    expect(floors.flatMap((f) => f.rooms)).toHaveLength(32)
     for (const f of floors) {
       expect(f.walls.length).toBeGreaterThan(0)
       expect(f.walls.length % 9).toBe(0)
       expect(f.strokes.length % 6).toBe(0)
     }
     expect(() => readVisitorFloors({ ...packet, floors: packet.floors.slice(1) })).toThrow()
+  })
+  it('finds the brochure areas by name and routes to their public side without inventing room numbers', () => {
+    const data = { ...campus, directory: { search: () => [] } } as unknown as CampusMapData
+    for (const [id, term] of [
+      ['14-STUDIO', 'workout studio'],
+      ['14-CIRCUIT', 'circuit training'],
+      ['14-WEIGHTS', 'weight room'],
+      ['14-PHYSIO', 'sport medicine'],
+      ['14-OFFICES', 'offices'],
+      ['14-CHANGE', 'change rooms'],
+      ['14-WC-WEST', 'washroom'],
+      ['14-WC-EAST', 'washroom'],
+    ]) {
+      const found = facilityPlace(network, id)!
+      expect(searchCampus(data, term)).toContainEqual(found)
+      expect(found.name).not.toContain(id)
+      const trip = readRoute(campus, '?from=14-200&to=' + id)!
+      expect(readRoute(campus, routeParams('', trip).toString())?.to).toEqual(found)
+      const steps = facilityJourney('14', '14-200', id, 'walk', false).steps
+      expect(steps.at(-1)?.message.toLowerCase()).toContain(term)
+      expect(steps.at(-1)?.message).not.toContain(id)
+      expect(steps.at(-1)?.facility.points.at(-1)).toEqual(destinations.find((d) => d.id === id)?.at)
+    }
   })
   it('pairs all eight stair spans and two spans of the same elevator', () => {
     const all = (Object.keys(levels) as FacilityLevel[]).flatMap((level) =>

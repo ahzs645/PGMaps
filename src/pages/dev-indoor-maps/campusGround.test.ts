@@ -146,7 +146,7 @@ describe('Building 07 cutaways', () => {
     expect(permanent(41.25, 103.6)).toBeCloseTo(0.61)
     expect(permanent(36.54, 104.62)).toBeCloseTo(0.61)
     expect(permanent(28.17, 103.49)).toBeCloseTo(0.61)
-    expect(permanent(42.69, 103.04)).toBeUndefined() // 07-252 side door
+    expect(permanent(42.69, 103.04)).toBeCloseTo(0.026, 4) // blue floor beneath the 07-252 side door
     expect(permanent(28.19, 109.95)).toBeUndefined() // 07-253 double door
     expect(permanent(40.1, 102.2)).toBeCloseTo(0.6) // 07-252 to 07-249
     expect(permanent(37.835, 106.05)).toBeCloseTo(0.6) // 07-249 to 07-253
@@ -694,6 +694,22 @@ describe('Northern Sport Centre CAD exterior', () => {
         expect(hit(x, 7, 'above', false, storeyElevation(level) - base)?.distance).toBeCloseTo(-0.12)
     }
     expect(hit(0, 7, 'above', false, storeyElevation('14-3') - base)?.distance).toBeCloseTo(3.88)
+  })
+
+  it('shows the muted court markings on Lower through both upper cutaways', () => {
+    for (const level of ['14-2', '14-3'] as const) {
+      const cut = storeyElevation(level) - base
+      for (const [x, z, color] of [
+        [-40, 7, 0xeaf2f1],
+        [-40, 9, 0x8eb9ad],
+        [27, 7, 0xeaf2f1],
+        [25, 9, 0xcdbd9b],
+      ]) {
+        const floor = hit(x, z, 'above', false, cut)
+        expect(floor?.distance).toBeCloseTo(-0.12)
+        expect(floor?.color).toBe(color)
+      }
+    }
   })
 
   it('gives the Sport Centre walls that reach the ground round it', () => {

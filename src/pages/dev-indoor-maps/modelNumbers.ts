@@ -1,4 +1,4 @@
-import type { Campus, Floor } from './campus'
+import type { Campus, Floor, Place } from './campus'
 import type { XY } from './walking'
 
 // One connected office on the web cutaway. Only its existing entrance
@@ -9,6 +9,11 @@ export const printingOffice = {
   label: '07-253',
   numbers: ['07-249', '07-252', '07-253'],
 }
+
+// Exterior vestibules are searchable indoor places. An outdoor route needs
+// its own checked trail connection in entrances.json.
+export const exteriorVestibules = ['07-100', '08-156']
+export const vestibuleDescription = 'Vestibule · Exterior entrance and exit'
 
 /** Display anchors on the visitor's own drawing, in millimetres. No routing keys. */
 export type NumberPacket = {
@@ -49,4 +54,13 @@ export function findModelRooms(rooms: ModelRoom[], query: string) {
   if (!/^\d{2}[A-Z\d]/.test(key)) return []
   const matches = (number: string) => normalized(number).startsWith(key)
   return rooms.filter((r) => !r.listed && (matches(r.number) || (r.alias && matches(r.alias)))).slice(0, 8)
+}
+
+export function placeDescription(place: ModelRoom | Place) {
+  const location = 'number' in place
+  if (!location && place.floor === '1' && exteriorVestibules.includes(place.name)) return vestibuleDescription
+  const description = location ? 'Map location only. Directions unavailable.' : place.description
+  return place.floor === '1' && printingOffice.numbers.includes(location ? place.number : place.name)
+    ? printingOffice.name + ' · ' + description
+    : description
 }

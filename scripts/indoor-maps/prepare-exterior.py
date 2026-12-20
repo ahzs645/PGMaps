@@ -20,7 +20,7 @@ from floor_details import write_details
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
 from photo_edges import photo_edges
-from room_master import read_master
+from room_master import FLOORS, read_master
 
 
 GRID = 0.001  # visitor coordinates are integer millimetres
@@ -30,6 +30,15 @@ LANDING = 3000
 # Level guards also present in the Floor 2 drawing. Keep the original
 # groups separate from the stair guards used to cut the Agora below.
 TERRACE_GUARDS = ('rail-1856525', 'rail-2487911', 'rail-2487297', 'rail-1896481')
+
+# First occupied floor that shows each structure whole. A cut through the
+# active floor should still expose the rooms below these roofs on lower levels.
+VISIBLE_FROM = {
+    '04-glazed-walk': '2',
+    'agora-west-skylight': '2',
+    'agora-east-skylight': '2',
+    '06-conference-centre-roof': '4',
+}
 
 
 def arguments():
@@ -347,6 +356,35 @@ def facade_openings(model, footprint, bottom, top, draw):
         print(count, kind, 'on the facades below', top, 'mm')
 
 
+def retained(vertices, indices, common, spans, conference):
+    """Carry named parts of the shell into the floor pass at their real height."""
+    points = np.array(list(vertices), dtype=np.int64)
+
+    def faces(span):
+        return points[np.asarray(indices[common + span.start:common + span.stop]).reshape(-1, 3)]
+
+    structures = {name: faces(span) for name, span in spans.items()}
+    # The Conference Centre has its own 12.3 m slab and curved roof.
+    # Exclude the lower floors and the other wings sharing the slab height.
+    shell = points[np.asarray(indices).reshape(-1, 3)]
+    bounds = np.rint(np.array(conference.bounds) / GRID).astype(int)
+    centre = shell[:, :, [0, 2]].mean(axis=1)
+    above = (shell[:, :, 1].max(axis=1) > 10400)
+    building = shell[above & (centre >= bounds[:2]).all(axis=1) & (centre <= bounds[2:]).all(axis=1)]
+    if not len(building) or building[:, :, 1].max() != 13848:
+        raise ValueError('Recheck the Conference Centre roof against the Floor 4 cut.')
+    # The lower part of the theatre support is already in the shell.
+    building[:, :, 1] = np.maximum(building[:, :, 1], 10400)
+    structures['06-conference-centre-roof'] = building
+    if structures.keys() != VISIBLE_FROM.keys() or any(not len(group) for group in structures.values()):
+        raise ValueError('Check the named exterior structures and their first visible floors.')
+    floors = {level: [] for level in FLOORS}
+    for name, start in VISIBLE_FROM.items():
+        for level in FLOORS[FLOORS.index(start):]:
+            floors[level].append(structures[name])
+    return {level: np.concatenate(groups) for level, groups in floors.items() if groups}
+
+
 def exterior(faces, plans, model):
     low = faces[:, :, 1].min(axis=1)
     high = faces[:, :, 1].max(axis=1)
@@ -430,7 +468,9 @@ def exterior(faces, plans, model):
     lower = sh.union_all([plans[1].difference(court), deck.intersection(court)], grid_size=GRID)
     guards = sh.union_all([section(model[k], DECK + 1100) for k in TERRACE_GUARDS], grid_size=GRID)
     lower = complete_deck(lower, deck, guards)
+    start = len(surfaces)
     walk = glazed_walk(model, point, surfaces)
+    structures = {'04-glazed-walk': slice(start, len(surfaces))}
     cover = sh.union_all([part for part, _, _, _ in pitches]).buffer(0.1)
     bands = {
         17000: [section(slabs, 17000)],
@@ -505,8 +545,10 @@ def exterior(faces, plans, model):
             tint = colour + round((17 if theatre else 35) * light) * 0x010101
             surfaces.extend(point((x * GRID, z * GRID), h, tint) for x, h, z in face)
 
-    for frame, ridge in frames:
+    for name, (frame, ridge) in zip(('agora-west-skylight', 'agora-east-skylight'), frames, strict=True):
+        start = len(surfaces)
         glazing(frame, ridge, point, surfaces)
+        structures[name] = slice(start, len(surfaces))
 
     emit(landing, sh.Polygon(), LANDING, 0, 0xd5dedf, 0x617e91)
     for start, end, steps in [(0, LANDING, straight), (LANDING, DECK, turn), (0, DECK, circular),
@@ -562,7 +604,8 @@ def exterior(faces, plans, model):
     points = np.array(list(vertices), dtype='<i4').T.tobytes()
     deltas = np.diff(indices, prepend=0).astype('<i4').tobytes()
     print(f'{len(vertices)} vertices, {n // 3} faces')
-    return gzip.compress(header + points + deltas + b'[]', mtime=0), wall_bands
+    roofs = retained(vertices, indices, common, structures, bands[12300][0])
+    return gzip.compress(header + points + deltas + b'[]', mtime=0), wall_bands, roofs
 
 
 def build(args, output):
@@ -575,9 +618,9 @@ def build(args, output):
     patches = read_patches(args.patches, pin['sha256'], master)
     drawings = build_tiles(args.floors, tiles)
     plans = {level: plan(drawings[str(level)][0]) for level in range(1, 5)}
-    mesh, walls = exterior(drawings['campus'][0], plans, reference)
+    mesh, walls, roofs = exterior(drawings['campus'][0], plans, reference)
     (output / 'campusPhotoEdges.bin').write_bytes(photo_edges(mesh, walls, native))
-    rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'])
+    rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'], roofs)
     (output / 'campus-exterior.bin').write_bytes(mesh)
     changes = changed_floors(baseline, patches)
     details = compare(PAGE, output, changes, drawings)

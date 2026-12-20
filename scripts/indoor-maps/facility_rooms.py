@@ -1,4 +1,4 @@
-"""Web-only room surfaces and missing display strokes on the visitor CAD grid.
+"""Room surfaces and missing display strokes on the visitor CAD grid.
 
 The reviewed floor atlas shows partitions which the solid-wall export misses
 (single lines, glass, and short returns). End the display walls at each jamb.
@@ -9,6 +9,8 @@ from hashlib import sha256
 
 import numpy as np
 import shapely as sh
+from sport_markings import sport_markings
+from sport_stairs import EXTERIOR_DOORS, STAIR_WALLS, court_steps, doorway_walls
 
 
 # Local decimetres, measured on the combined EFL sheet and its Level 2 inset.
@@ -18,7 +20,28 @@ OFFICE = [
     (-3, -107, -2, -106), (13, -103, 15, -99),
 ]
 OFFICE_DOORS = [(-2, -119, -2, -110), (-2, -106, -2, -97), (15, -112, 15, -103), (15, -99, 15, -89)]
+# The hall posts leave matching 500 mm breaks in the wall strokes and
+# floor paint. Only continue these reviewed runs, never bridge a door.
+FIELD_POSTS = (-671, -589, -507, -425, -344, -262, -180)
+GYM_POSTS = (182, 264, 346, 428)
 WALLS = {
+    '14-1': STAIR_WALLS + [
+        # Gym end wall, including the narrow returns between door pairs.
+        *[(442, z, 445, z + 5) for z in (-162, -86, 67, 143, 219, 295)],
+        (445, -49, 447, -48), (445, -31, 447, -29), (442, -12, 447, -2),
+        (445, 15, 447, 17), (442, 34, 447, 42), (442, 42, 445, 43),
+        (442, 53, 445, 54), (445, 54, 446, 69),
+        # Field house end, on either side of the stair bay.
+        *[(-693, lo, -691, hi) for lo, hi in [
+            (-110, -109), (-92, -91), (-10, -5), (17, 18), (35, 43),
+            (53, 54), (67, 72), (97, 103), (121, 122), (138, 148),
+            (163, 204), (229, 230), (247, 248), (295, 300),
+        ]],
+        *[(x, 370, x + 5, 373) for x in FIELD_POSTS + GYM_POSTS],
+        *[(x, -235, x + 5, -233) for x in FIELD_POSTS + GYM_POSTS],
+        (433, 370, 445, 373), (433, -235, 445, -233), (-98, 371, -93, 373),
+    ],
+    '14-3': [(x, 371, x + 5, 373) for x in (-671, -589, 346, 428)],
     '11-2': OFFICE + [
         (13, -136, 15, -133),
         (13, -89, 15, -69), (-11, -88, 3, -87), (-3, -97, -2, -88), (12, -88, 15, -87),
@@ -47,8 +70,24 @@ WALLS = {
     ],
 }
 DOORS = {
+    '14-1': EXTERIOR_DOORS,
     '11-2': OFFICE_DOORS[:2],
     '11-1': OFFICE_DOORS + [(1, -167, 10, -167), (-8, -154, -8, -145), (3, -50, 19, -50)],
+}
+
+# Partial cutouts in the CAD floor mesh at the same posts. Continue the
+# room finish up to the wall's inside edge before cutting out solids, door
+# thresholds and steps. Retain the remaining perimeter and all open aisles.
+POST_FILLS = {
+    '14-1': [
+        *[(x, 364, x + 5, 370) for x in FIELD_POSTS + GYM_POSTS],
+        *[(x, -233, x + 5, -223) for x in FIELD_POSTS + GYM_POSTS],
+        *[(433, z, 442, z + 5) for z in (-162, -86, -10, 67, 143, 219, 295)],
+        *[(-691, z, -681, z + 5) for z in (-10, 67, 143, 295)],
+        (-98, 364, -93, 371),
+    ],
+    '14-3': [(x, 361, x + 5, 371) for x in (-671, -589, 346, 428)],
+    '11-1': [(-43, z, -39, z + 3) for z in (8, 81)] + [(94, z, 96, z + 3) for z in (8, 81)],
 }
 
 
@@ -58,7 +97,8 @@ def free_space(plan):
     doors = [v for line in DOORS.get(level, ()) for v in line]
     solids = sh.polygons(np.reshape(plan['walls'] + walls, (-1, 4, 2)) * 100)
     gaps = sh.linestrings(np.reshape(plan['doors'] + doors, (-1, 2, 2)) * 100)
-    plate = sh.union_all(sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100))
+    fills = [sh.box(*(v * 100 for v in rect)) for rect in POST_FILLS.get(level, ())]
+    plate = sh.union_all([*sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100), *fills])
     steps = sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100)
     # Open shared thresholds on the plan split picking only, with no
     # invented wall or door across the aisle or the loading area.
@@ -75,6 +115,10 @@ def free_space(plan):
 
 def room_cells(plan):
     level = plan['id']
+    omitted = doorway_walls(plan) if level == '14-1' else []
+    if omitted:
+        kept = np.delete(np.reshape(plan['walls'], (-1, 8)), omitted, axis=0)
+        plan = dict(plan, walls=kept.ravel().tolist())
     walls, doors, parts = free_space(plan)
     cells = []
     used = []
@@ -84,9 +128,9 @@ def room_cells(plan):
         # Each interior witness on the checked plan must belong to exactly
         # one bounded piece. Stops on the public graph stay at the doors.
         area, = [piece for part in parts for piece in sh.get_parts(part) if piece.contains(point)]
-        if clip:
-            box = sh.box(*(v * 1000 for v in clip))
-            area, = [p for p in sh.get_parts(area.intersection(box)) if p.contains(point)]
+        if clip is not None:
+            mask = sh.box(*(v * 1000 for v in clip)) if isinstance(clip, tuple) else clip
+            area, = [p for p in sh.get_parts(area.intersection(mask)) if p.contains(point)]
         area = sh.set_precision(area.simplify(12), 1)
         if (not area.is_valid or area.geom_type != 'Polygon' or not area.contains(point)
                 or any(area.intersection(previous).area > 0 for previous in used)):
@@ -101,6 +145,8 @@ def room_cells(plan):
         cell = dict(at=[x, z], use=use, rings=[r.ravel().tolist() for r in rings], faces=faces)
         if number:
             cell['number'] = number
+        if markings := sport_markings(level, use):
+            cell['markings'] = markings
         cells.append(cell)
 
     if level == '11-1':
@@ -120,20 +166,64 @@ def room_cells(plan):
                              ('11-206', -2.6, -9), ('11-207', -2.3, -12.6)]:
             add(x, z, 'office', number)
         add(0, -7.8, 'washroom', '11-205')
+    # Northern Sport Centre, July 2024 facilities brochure, Floor Plans.
+    # Ground on the brochure is Main here. Use the CAD jambs for geometry
+    # and the brochure for functions. Named keys are not CAD room numbers.
     elif level == '14-1':
-        # The CAD includes open connections to the centre spine. Stop
-        # at the hall jambs, leaving the through corridor at floor height.
-        add(26, 7, 'other', '14-102', (10.3, -24, 45, 37.2))
-        add(-39, 7, 'other', '14-104', (-70, -24, -6, 37.2))
+        add(26, 7, 'gym', '14-102', (10.3, -24, 45, 37.2))
+        add(-39, 7, 'field', '14-104', (-70, -24, -6, 37.2))
         add(5.5, 38.8, 'walkway', '14-142')
+        # Open entries to the changing bays share the public corridor.
+        # Keep both cross aisles and the route to the lift free.
+        for x, start, end in [(-3, -5.8, .8), (6.5, 3.6, 10.2)]:
+            for z, lo, hi in [(27.6, 21.2, 34.8), (16, 14.3, 18.4), (9, 4.6, 14.1),
+                              (-.3, -5, 4.5), (-12.9, -17.3, -7.8), (-20, -23.3, -17.5)]:
+                add(x, z, 'change', clip=(start, lo, end, hi))
     elif level == '14-2':
+        # Cut the angled studio at the glass entry. The clinic shares a
+        # threshold with the passage between the two office rows.
+        add(-1.4, 47.3, 'desk', '14-206')
+        add(9.6, 59.5, 'fitness', '14-STUDIO',
+            sh.Polygon([(2100, 66400), (6500, 50100), (17100, 53000), (12700, 69200)]))
+        add(19, 44, 'fitness', '14-CIRCUIT')
+        add(33, 65, 'clinic', '14-PHYSIO',
+            sh.Polygon([(23100, 75000), (29000, 50100), (43000, 51000), (43000, 77000)]))
+        # Stop at the door return where the two CAD floor faces overlap.
+        add(25.6, 70, 'clinic', clip=(23, 68.6, 28, 73))
+        for p in [(28.4, 62.7), (34.1, 56.1), (38.7, 57.6)]:
+            add(*p, 'clinic')
+        for p in [(14.8, 69.8), (15.6, 66.8), (16.4, 63.9), (17.2, 61), (18, 58.1),
+                  (21.3, 71.4), (22, 68.9), (22.8, 65.8), (23.5, 63.1), (24.3, 60.2)]:
+            add(*p, 'office')
+        add(18.6, 55.9, 'washroom')
+        add(19, 54.3, 'washroom')
+        add(25.1, 57, 'washroom')
+        add(.4, 26, 'fitness', '14-WEIGHTS')
+        add(.4, 16, 'fitness')
         # The courts share a viewing aisle. Do not close it with a wall.
-        add(-2.7, 6, 'other', '14-268', (-6.1, 1.5, .3, 11.4))
-        add(3.8, 6, 'other', '14-270', (.5, 1.5, 6.9, 11.4))
+        add(-2.7, 6, 'court', '14-268', (-6.1, 1.5, .3, 11.4))
+        add(3.8, 6, 'court', '14-270', (.5, 1.5, 6.9, 11.4))
+        add(-4.8, -12.5, 'washroom', '14-WC-WEST')
+        add(5.5, -12.5, 'washroom', '14-WC-EAST')
+        add(.4, -13, 'washroom')
+        add(.4, -7.8, 'washroom')
     elif level == '14-3':
-        # The track is continuous, with multiple public points on it.
+        # Follow the actual opening over the two halls. The three-lane
+        # loop and wider straightaway meet without a seam. Widths and
+        # corner extents are schematic, clipped to the actual floor.
+        deck = max((p for part in parts for p in sh.get_parts(part)), key=lambda p: p.area)
+        opening = max(map(sh.Polygon, deck.interiors), key=lambda p: p.area)
+        track = opening.buffer(3700).union(sh.box(-52500, -22200, 27500, -15700))
+        add(-1.8, 34, 'track', '14-304', track)
+        corners = track.buffer(40)
+        for x, z, number in [(-60, 33, '14-306'), (38.7, 33, '14-308'),
+                             (40, -12.5, '14-310'), (-65, -12.4, '14-312')]:
+            lo, hi = (-69500, -53000) if x < 0 else (28000, 44500)
+            start, end = (22200, 37100) if z > 0 else (-22200, -5700)
+            add(x, z, 'fitness' if z > 0 else 'gym', number, sh.box(lo, start, hi, end).difference(corners))
         add(5, 39.7, 'walkway', '14-302')
-    return dict(walls=walls, doors=doors, cells=cells)
+    stairs = dict(omitWalls=omitted, **court_steps(plan)) if level == '14-1' else {}
+    return dict(walls=walls, doors=doors, cells=cells, **stairs)
 
 
 def facility_outlines(page):

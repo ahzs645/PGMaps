@@ -55,6 +55,18 @@ test('04-313 can be found and selected on the map without creating a route endpo
   await expect(page.getByRole('button', { name: /04-313/ })).toHaveCount(0)
 })
 
+test('both Floor 1 vestibules are searchable exterior entrances', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  const search = page.getByRole('textbox', { name: 'Find a place' })
+  for (const number of ['07-100', '08-156']) {
+    await search.fill('outdoor access')
+    await page.getByRole('button', { name: new RegExp(number + '.*Vestibule.*Exterior entrance and exit') }).click()
+    await showsInside(page, '1')
+    await expect(page.getByText(number + ' · Floor 1')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear Find a place' }).click()
+  }
+})
+
 test('Printing Office uses the existing Floor 1 entrance and keeps its other numbers searchable', async ({ page }) => {
   await page.goto('/dev/indoor-maps?view=plan')
   const search = page.getByRole('textbox', { name: 'Find a place' })
@@ -798,6 +810,23 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
   await expect(page.getByRole('textbox', { name: 'Find a place' })).toBeVisible()
 })
 
+test('Wall doors only stays selected across floors and can be turned off', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  await showsInside(page, '1')
+  const doors = page.getByRole('menuitemcheckbox', { name: 'Wall doors only' })
+  await floorMenu(page).click()
+  await expect(doors).not.toBeChecked()
+  await doors.click()
+  await showsInside(page, '1')
+  await pickFloor(page, 'Floor 4')
+  await showsInside(page, '4')
+  await floorMenu(page).click()
+  await expect(doors).toBeChecked()
+  await doors.click()
+  await floorMenu(page).click()
+  await expect(doors).not.toBeChecked()
+})
+
 test('Agora steps keep the exterior visible up close until a floor or the campus is selected', async ({ page }) => {
   await page.goto('/dev/indoor-maps?view=agora')
   const map = cityMap(page)
@@ -834,6 +863,14 @@ test('EFL office fills select the public entrance and clear when changing floors
   await pickFloor(page, 'Level 1')
   await showsInside(page, '11-1')
   await expect(page.getByText('11-207 · Research office entrance', { exact: true })).toBeHidden()
+})
+
+test('the studio route checks in at reception and leaves the endpoints to the floor drawing', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?from=14-200&to=14-STUDIO')
+  await showsInside(page, '14-2')
+  await expect(page.getByText(/Check in at reception · 14-206/)).toBeVisible()
+  await expect(page.getByText(/Continue to Workout studio/)).toBeVisible()
+  await expect(cityMap(page).locator('span[aria-label="Start"], span[aria-label="End"]')).toHaveCount(0)
 })
 
 test('the Sport Centre and the lab open in place, with their own levels', async ({ page }) => {
@@ -993,4 +1030,80 @@ test('campus photo controls restore estimates by name after reordering photos', 
   await expect(estimated).toHaveText(location!)
   await page.getByRole('link', { name: 'Back to campus map' }).click()
   await expect(page.getByRole('link', { name: 'Match a campus photo' })).toBeVisible()
+})
+
+test('building plans default to interpreted doors and keep room selection across detail levels', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/__indoor/building-details.json')) requests.push(r.url())
+  })
+  await page.goto('/dev/indoor-maps?view=buildings&building=12')
+  await expect(page.locator('[data-room]')).toHaveCount(4)
+  await expect(page.getByText('All 4 labels')).toBeVisible()
+  const wallDoors = page.getByRole('button', { name: 'Wall doors only' })
+  await wallDoors.click()
+  await expect(wallDoors).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-room="12-101"]').click()
+  await expect(page.getByText(/12-101 · Workshop · Drawing outline/)).toBeVisible()
+  expect(requests).toHaveLength(0)
+  if (existsSync(resolve('../UNBC-private/building-details.json'))) {
+    await page.getByText('Detailed', { exact: true }).click()
+    await expect(page.getByText(/12-101 · Workshop · Shared area/)).toBeVisible()
+    await page.getByText('Simplified', { exact: true }).click()
+    await expect(wallDoors).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('[data-room="12-101"]')).toHaveAttribute('aria-pressed', 'true')
+  }
+  await page.getByText('Second floor', { exact: true }).click()
+  await expect(page.locator('[data-room]')).toHaveCount(5)
+  await page.getByText('3D', { exact: true }).click()
+  await expect(page.locator('canvas').last()).toBeVisible()
+  await choose(page.getByRole('combobox', { name: 'Building', exact: true }), '19')
+  await expect(page.locator('[data-room]')).toHaveCount(6)
+  await page.getByText('Upper floor', { exact: true }).click()
+  await expect(page.locator('[data-room]')).toHaveCount(18)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await choose(page.getByRole('combobox', { name: 'Building', exact: true }), '02')
+  await expect(page.locator('[data-room]')).toHaveCount(19)
+  await page.getByText('Level 1', { exact: true }).click()
+  await expect(page.locator('[data-room]')).toHaveCount(30)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  expect((await page.request.get('/__indoor/building-details.json')).status()).toBe(404)
+})
+
+test('review map shows the original door and saves private decisions independently of the display', async ({
+  page,
+}) => {
+  test.skip(!existsSync(resolve('../UNBC-private/floor-review.bin')), 'Requires a local floor review')
+  expect((await page.request.get('/__indoor/floor-review.bin')).status()).toBe(404)
+  await page.goto('/dev/indoor-maps?view=review&item=door-A468D')
+  const plan = page.locator('svg[aria-label^="Floor plan around"]')
+  await expect(page.getByRole('heading', { name: '12-102 · Confirmed door' })).toBeVisible({ timeout: 20000 })
+  const frame = await plan.getAttribute('viewBox')
+  await page.getByText('Original DWG', { exact: true }).click()
+  await expect(plan).toHaveAttribute('viewBox', frame!)
+  await page.getByText('Simplified', { exact: true }).click()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(plan).not.toHaveAttribute('viewBox', frame!)
+  await page.getByRole('button', { name: 'Centre on pin' }).click()
+  await expect(plan).toHaveAttribute('viewBox', frame!)
+  await choose(page.getByRole('combobox', { name: 'Status', exact: true }), 'review')
+  await expect(page.getByRole('heading', { name: '10-1042' })).toBeVisible()
+  await page.getByRole('button', { name: 'Keep 10-1042' }).click()
+  await page.getByLabel('Your notes').fill('Check the two signs')
+  await page.getByRole('button', { name: 'Next unanswered' }).click()
+  await expect(page.getByRole('heading', { name: '14-208' })).toBeVisible()
+  await page.getByRole('button', { name: 'Previous pin' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Keep 10-1042' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Your notes')).toHaveValue('Check the two signs')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const button = page.getByRole('button', { name: 'Export (1)' })
+  const waiting = page.waitForEvent('download')
+  await button.click()
+  const file = await waiting
+  const data = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(data.decisions).toEqual([
+    expect.objectContaining({ id: 'id-10-1042', answer: 'Keep 10-1042', note: 'Check the two signs' }),
+  ])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })

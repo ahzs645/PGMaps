@@ -50,12 +50,55 @@ describe('room surfaces on the public floor drawings', () => {
     expect(() => readDetails(read('floor-details-B.bin'), 'other')).toThrow(/Rebuild/)
   })
 
+  it('hides complete room thresholds on every floor while retaining wall doors and room picking', () => {
+    for (const floor of ['B', '1', '2', '3', '4'] as const) {
+      const drawing = load(floor)
+      const { roomDoors = [], overhead } = drawing.details
+      const retired = new Set(overhead)
+      const plates = new Set(roomDoors)
+      expect(plates.size).toBeGreaterThan(0)
+      expect(plates.size % 12).toBe(0)
+      expect(
+        roomDoors.every((i) => {
+          const j = drawing.indices[i] * 3
+          const colour = (drawing.colors[j] << 16) | (drawing.colors[j + 1] << 8) | drawing.colors[j + 2]
+          return i % 3 === 0 && i < drawing.common && !retired.has(i) && (colour === 0x9ecbf1 || colour === 0x84abcb)
+        }),
+      ).toBe(true)
+      const full = mainFloorScene(floor, drawing, directory, frame, false)
+      const walls = mainFloorScene(floor, drawing, directory, frame, false, true)
+      expect(full.common - walls.common).toBe(plates.size * 3)
+      expect(full.plain - walls.plain).toBe(plates.size * 3)
+      expect(full.indices.length - walls.indices.length).toBe(plates.size * 3)
+      expect(walls.depth).toBe(full.depth)
+      expect(walls.rooms).toEqual(full.rooms)
+      expect(walls.labels).toEqual(full.labels)
+      expect(
+        walls.indices.some((index) => {
+          const i = 3 * index
+          return walls.colours[i] === 158 && walls.colours[i + 1] === 203 && walls.colours[i + 2] === 241
+        }),
+      ).toBe(true)
+    }
+  })
+
   it('selects both sides of the Bookstore across the mesh seam and stops at the wall', () => {
     const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
     expect(pick(rooms, 13.5, 101)).toBe('07-240')
     expect(pick(rooms, 35, 95)).toBe('07-240')
     expect(pick(rooms, -2, 90)).toBe('07-238')
     expect(pick(rooms, 200, 200)).toBeUndefined()
+  })
+
+  it('keeps the exterior vestibules selectable and the 07-100 label out of the wall cavity', () => {
+    const { rooms, labels } = mainFloorScene('1', load('1'), directory, frame, false)
+    expect(pick(rooms, 34.176, -40.112)).toBeUndefined()
+    expect(pick(rooms, 36.2, -37.45)).toBe('07-100')
+    for (const id of ['07-100', '08-156']) {
+      const label = labels.find((item) => item.id === id)!
+      expect(label.text).toBe('Entrance / exit')
+      expect(roomAt(rooms, () => [label.at[0], label.at[1]])).toBe(id)
+    }
   })
 
   it('recovers the prep room without assigning its destination to the lab next door', () => {
@@ -148,9 +191,11 @@ describe('room surfaces on the public floor drawings', () => {
     expect(scene.depth).toBeGreaterThan(0)
     expect(scene.depth).toBeLessThan(mesh.common)
     expect(mesh.common).toBe(mesh.solidEnd)
-    expect(scene.common).toBe(mesh.common + drawing.common)
-    expect(scene.plain).toBe(mesh.common + drawing.solidEnd)
-    const seating = scene.indices.subarray(mesh.common + drawing.indices.length)
+    const retained = (end: number) => end - 3 * drawing.details.overhead.filter((i) => i < end).length
+    expect(scene.common).toBe(mesh.common + retained(drawing.common))
+    expect(scene.plain).toBe(mesh.common + retained(drawing.solidEnd))
+    const seating = scene.indices.subarray(mesh.common + retained(drawing.indices.length))
+    expect(seating.length).toBe(mesh.indices.length - mesh.solidEnd)
     expect(seating.length).toBeGreaterThan(0)
     expect(seating.every((index, i) => index === mesh.indices[mesh.solidEnd + i] + drawing.positions.length / 3)).toBe(
       true,

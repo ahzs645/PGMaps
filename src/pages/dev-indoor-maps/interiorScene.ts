@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createLocalScene } from '@pgmaps/geo-toolkit/local-scene'
-import type { DrawingFloor } from './interiorDrawing'
+import { openingFaces, type DrawingFloor } from './interiorDrawing'
 import { drawingColours as colours } from './presentation'
 import { chooseLabels, distanceTo, NEAR_ROUTE, type RoomLabel } from './roomLabels'
 
@@ -29,7 +29,7 @@ export interface StepCards {
 function fill(name: string) {
   if (/stair/i.test(name)) return colours.stairs
   if (/wash|shower|w,c|gender/i.test(name)) return tints.washroom
-  if (/lobby|foyer|corridor|vestibule/i.test(name)) return colours.walkway
+  if (/lobby|foyer|corridor|vestibule|circulation|hallway|entry/i.test(name)) return colours.walkway
   if (/office/i.test(name)) return colours.rooms.office
   return colours.rooms.other
 }
@@ -94,7 +94,11 @@ export function interiorScene(
   const walls = twoTone(floor.walls, colours.wallTop, colours.wallSide)
   walls.scale.y = plan ? 0.003 : 1
   if (!plan) faces(floor.doors, colours.opening)
+  if (floor.openings) faces(openingFaces(floor, plan, false), colours.opening)
+  const roomDoors = floor.openings && faces(openingFaces(floor, plan, true), colours.opening)
   const strokes = geometry(floor.strokes)
+  // Small buildings can have walls taller on screen than the fit padding.
+  const boundsGeometry = plan ? strokes : geometry(floor.strokes.concat(floor.walls))
   scene.add(new THREE.LineSegments(strokes, new THREE.LineBasicMaterial({ color: colours.wallSide })))
   scene.add(new THREE.LineSegments(geometry(floor.treads), new THREE.LineBasicMaterial({ color: tints.treads })))
   const markers = (floor.connections ?? []).map((c) => {
@@ -235,7 +239,7 @@ export function interiorScene(
     view.resize(width, height, Math.min(devicePixelRatio, 2))
     const offset = plan ? new THREE.Vector3(0, 260, 0.01) : new THREE.Vector3(85, 220, 140)
     view.setPlan(plan)
-    fit = view.frame(strokes, { width: width * 0.91, height: height * 0.85, offset })
+    fit = view.frame(boundsGeometry, { width: width * 0.91, height: height * 0.85, offset })
     controls.minZoom = fit * 0.45
     controls.maxZoom = Math.max(180, fit * 8)
     if (stop) {
@@ -268,7 +272,7 @@ export function interiorScene(
       // of the projected strokes on an asymmetric floor.
       const projected = new THREE.Box3()
       const point = new THREE.Vector3()
-      const vertices = strokes.getAttribute('position')
+      const vertices = boundsGeometry.getAttribute('position')
       for (let i = 0; i < vertices.count; i++)
         projected.expandByPoint(point.fromBufferAttribute(vertices, i).applyMatrix4(camera.matrixWorldInverse))
       const centre = projected.getCenter(point)
@@ -281,8 +285,15 @@ export function interiorScene(
   return {
     focus,
     zoom,
+    showRoomDoors(visible: boolean) {
+      if (roomDoors) {
+        roomDoors.visible = visible
+        schedule()
+      }
+    },
     dispose() {
       observer.disconnect()
+      if (boundsGeometry !== strokes) boundsGeometry.dispose()
       cancelAnimationFrame(frame)
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {

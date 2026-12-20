@@ -3,29 +3,32 @@ import { gunzipSync } from 'fflate'
 import type { ModelRoom } from './modelNumbers'
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
-import type { DrawingCell } from './interiorDrawing'
+import type { DrawingCell, DrawingFloor } from './interiorDrawing'
 import { readVisitorFloors, type VisitorFloors } from './visitorFloors'
 import type { XY } from './walking'
 
 /** Visitor room tops and cutaway details in millimetres, prepared by floor_details.py. */
 export interface FloorDetails {
   numbers: ModelRoom[]
-  rooms: Record<string, [height: number, rings: number[][]]>
+  rooms: Record<string, [height: number, rings: number[][], anchor?: XY]>
   cells: [x: number, height: number, z: number, tint: number, rings: number[][]][]
   mesh?: IndoorDrawing
   depth?: number
   overhead: number[]
+  /** Triangle offsets for threshold plates on raised room edges. */
+  roomDoors?: number[]
 }
 
 export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelRoom[] = []): FloorDetails {
   const raw = gunzipSync(bytes)
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
-  const { tile, rooms, cells, overhead, depth } = JSON.parse(new TextDecoder().decode(raw.subarray(end)))
+  const { tile, rooms, cells, overhead, roomDoors, depth } = JSON.parse(new TextDecoder().decode(raw.subarray(end)))
   if (tile !== expected) throw Error('Rebuild the cutaway for this visitor floor.')
   return {
     rooms,
     cells,
     overhead,
+    roomDoors,
     depth,
     numbers,
     mesh: end > 4 ? decodeOpenIndoorDrawing(raw.subarray(4, end)) : undefined,
@@ -89,10 +92,13 @@ for (const [key, name] of Object.entries(roomUses))
 export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & { details?: FloorDetails }) {
   const labels = [...drawing.labels]
   const rooms: RoomAreas = new Map()
-  for (const [id, x, , z] of labels) {
+  for (const [index, [id, originalX, y, originalZ]] of labels.entries()) {
     const surface = drawing.details?.rooms[id]
     if (!surface) continue
-    const [height, shape] = surface
+    // A cutaway can put the visitor label outside its corrected display ring.
+    const [height, shape, anchor] = surface
+    const [x, z] = anchor ?? [originalX, originalZ]
+    if (anchor) labels[index] = [id, x, y, z]
     const at = base + height / 1000
     rooms.set(id, { ...roomArea(frame, shape, at), anchor: frame.put(x / 1000, z / 1000, at) })
   }
@@ -125,19 +131,68 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
   return { rooms, labels }
 }
 
-export type FacilityDetails = Record<string, { walls: number[]; doors: number[]; cells: DrawingCell[] }>
+// A CAD tread or landing in plan decimetres, with its cutaway rise in mm.
+type StairBlock = [x0: number, z0: number, x1: number, z1: number, top: number]
+export type FacilityDetails = Record<
+  string,
+  {
+    walls: number[]
+    doors: number[]
+    cells: DrawingCell[]
+    stairs?: number[]
+    treads?: number[]
+    flights?: StairBlock[]
+    /** Indices of source wall quads replaced by corrected jambs. */
+    omitWalls?: number[]
+  }
+>
+
+function addFlight(floor: DrawingFloor, blocks: StairBlock[]) {
+  for (const [x0, z0, x1, z1, height] of blocks) {
+    const h = height / 1000
+    const a = [x0 / 10, h, z0 / 10],
+      b = [x1 / 10, h, z0 / 10]
+    const c = [x1 / 10, h, z1 / 10],
+      d = [x0 / 10, h, z1 / 10]
+    floor.stairs.push(...a, ...b, ...c, ...c, ...d, ...a)
+    for (const [u, v] of [
+      [a, b],
+      [b, c],
+      [c, d],
+      [d, a],
+    ]) {
+      const low = [u[0], 0, u[2]],
+        end = [v[0], 0, v[2]]
+      floor.stairs.push(...low, ...end, ...u, ...u, ...end, ...v)
+    }
+    // Draw transverse tread edges only. Leave the broad landings clear.
+    if (Math.min(x1 - x0, z1 - z0) <= 5) {
+      const edge = x1 - x0 > z1 - z0 ? b : d
+      floor.treads.push(a[0], h + 0.03, a[2], edge[0], h + 0.03, edge[2])
+    }
+  }
+}
 
 /** Expand the visitor drawings with the same grid corrections used to
  * polygonize the rooms. Keep route endpoints independent of room anchors. */
 export function readFacilityFloors(data: VisitorFloors, details: FacilityDetails) {
   const floors = data.floors.map((plan) => {
-    const { walls, doors } = details[plan.id]
-    return { ...plan, walls: plan.walls.concat(walls), doors: plan.doors.concat(doors) }
+    const { walls, doors, stairs, treads, omitWalls } = details[plan.id]
+    const omit = new Set(omitWalls)
+    const kept = omit.size ? plan.walls.filter((_, i) => !omit.has(Math.floor(i / 8))) : plan.walls
+    return {
+      ...plan,
+      walls: kept.concat(walls),
+      doors: plan.doors.concat(doors),
+      stairs: stairs ?? plan.stairs,
+      treads: treads ?? plan.treads,
+    }
   })
   const packet = readVisitorFloors({ ...data, floors })
   for (const { floors } of packet.buildings) {
     for (const floor of floors) {
       floor.cells = details[floor.id].cells
+      addFlight(floor, details[floor.id].flights ?? [])
       if (floor.cells.some((cell) => cell.number && !floor.rooms.some((room) => room.number === cell.number)))
         throw Error('Recheck the facility room against the visitor directory.')
     }

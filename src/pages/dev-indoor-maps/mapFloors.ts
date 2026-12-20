@@ -9,9 +9,10 @@ import { pixel } from './alignment'
 import { floorName, type Campus, type Floor, type Outline } from './campus'
 import ground from './campus-ground.json'
 import entrances from './entrances.json'
+import { facilityUses } from './facilityPalette'
 import { levels, type Facility, type FacilityLevel } from './facilityRoutes'
 import { lngLat, mercator } from './mercator'
-import { printingOffice } from './modelNumbers'
+import { exteriorVestibules, printingOffice } from './modelNumbers'
 import placement from './floor-placement.json'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
@@ -232,6 +233,7 @@ export function mainFloorScene(
   directory: Campus['directory'],
   frame: Frame,
   dark: boolean,
+  wallDoorsOnly = false,
 ): FloorScene {
   const base = storeyElevation(floor)
   const { details, positions: source, colors } = drawing
@@ -255,22 +257,39 @@ export function mainFloorScene(
   }
   // Merge like ranges so flat aisles and stepped seating stay mutually
   // exclusive. The depth-only deck remains at the start of the shared pass.
-  const count = mesh?.common ?? 0
-  const flat = (mesh?.solidEnd ?? 0) - count
-  const indices = new Uint32Array(drawing.indices.length + (mesh?.indices.length ?? 0))
-  indices.set(drawing.indices.subarray(0, drawing.solidEnd), count)
-  indices.set(drawing.indices.subarray(drawing.solidEnd), count + drawing.solidEnd + flat)
-  if (mesh) {
-    for (let i = 0; i < mesh.indices.length; i++) {
-      const offset = i < count ? 0 : i < mesh.solidEnd ? drawing.solidEnd : drawing.indices.length
-      indices[offset + i] = mesh.indices[i] + source.length / 3
+  // Copy runs between retired triangles. The GPU and the native contour
+  // builder can then skip the old room edges, stairs and walls entirely.
+  const hidden = new Set(details?.overhead)
+  if (wallDoorsOnly) for (const offset of details?.roomDoors ?? []) hidden.add(offset)
+  const omit = [...hidden].sort((a, b) => a - b)
+  const indices = new Uint32Array(drawing.indices.length + (mesh?.indices.length ?? 0) - 3 * omit.length)
+  let write = 0
+  let next = 0
+  let skip = 0
+  const copyTo = (end: number) => {
+    if (end > next) indices.set(drawing.indices.subarray(next, end), write)
+    write += end - next
+    next = end
+  }
+  const visitorRange = (end: number) => {
+    while (skip < omit.length && omit[skip] < end) {
+      copyTo(omit[skip++])
+      next += 3
     }
+    copyTo(end)
   }
-  // Suppress the visitor's duplicate flights, shared ramps and replaced wall faces.
-  for (const i of details?.overhead ?? []) {
-    const start = count + i + (i < drawing.solidEnd ? 0 : flat)
-    indices.fill(0, start, start + 3)
+  const extraRange = (start: number, end: number) => {
+    if (!mesh) return
+    for (let i = start; i < end; i++) indices[write++] = mesh.indices[i] + source.length / 3
   }
+  extraRange(0, mesh?.common ?? 0)
+  visitorRange(drawing.common)
+  const common = write
+  visitorRange(drawing.solidEnd)
+  extraRange(mesh?.common ?? 0, mesh?.solidEnd ?? 0)
+  const plain = write
+  visitorRange(drawing.indices.length)
+  extraRange(mesh?.solidEnd ?? 0, mesh?.indices.length ?? 0)
   const { rooms, labels } = mainAreas(frame, base, drawing)
   return {
     storey: floor,
@@ -279,15 +298,17 @@ export function mainFloorScene(
     colours: tint(colours, dark),
     indices,
     depth: details?.depth,
-    common: drawing.common + count,
-    plain: drawing.solidEnd + count + flat,
+    common,
+    plain,
     rooms,
     labels: labels.map(([id, x, y, z], i) => ({
-      ...(i < drawing.labels.length
-        ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
-        : id === printingOffice.label
-          ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
-          : { rank: 'number' as const, text: id }),
+      ...(floor === '1' && exteriorVestibules.includes(id)
+        ? { rank: 'detail' as const, text: 'Entrance / exit' }
+        : i < drawing.labels.length
+          ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
+          : id === printingOffice.label
+            ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
+            : { rank: 'number' as const, text: id }),
       id,
       at: frame.put(x / 1000, z / 1000, base + y / 1000),
     })),
@@ -326,10 +347,7 @@ function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out:
   }
 }
 
-// Same washroom top as the visitor drawing. Only the enclosed offices,
-// lab spaces and service rooms rise to the wall cut. The gym floors carry
-// walking routes, and the track and lift landings stay open.
-export const washroomColour = '#bce7f1'
+export { washroomColour } from './facilityPalette'
 
 /** A Sport Centre or Forestry Laboratory level, in the colours the main building's drawing uses. */
 export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, frame: Frame, dark: boolean): FloorScene {
@@ -352,42 +370,54 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
     drawingColours.wallSide,
   ].map(channels)
   for (const region of floor.regions) add(region.positions, () => walkway)
-  add(floor.stairs, () => stairs, 0.02)
+  const riser = stairs.map((c) => Math.round(c * 0.84))
+  add(
+    floor.stairs,
+    (t) => {
+      const i = t * 9
+      return floor.stairs[i + 1] === floor.stairs[i + 4] && floor.stairs[i + 1] === floor.stairs[i + 7] ? stairs : riser
+    },
+    0.02,
+  )
   const { walls } = floor
   // Cut at waist height like the main building's, so rooms show over the near wall.
   const low = walls.map((v, i) => (i % 3 === 1 ? Math.min(v, WALL) : v))
   add(low, (t) => (walls[t * 9 + 1] === walls[t * 9 + 4] && walls[t * 9 + 1] === walls[t * 9 + 7] ? top : side))
   // A vertical door panel disappears in plan. Draw the threshold between
   // its two jambs, above the walking surface, like the main floor drawing.
-  function strip(segments: number[], stride: number, halfWidth: number, at: number, colour: number[]) {
+  function strip(segments: number[], stride: number, halfWidth: number, at: number | undefined, colour: number[]) {
     for (let i = 0; i < segments.length; i += stride) {
-      const [x, , z, u, , v] = segments.slice(i, i + 6)
+      const [x, y, z, u, , v] = segments.slice(i, i + 6)
+      const h = at ?? y + 0.01
       const length = Math.hypot(u - x, v - z)
       if (!length) continue
       const dx = (halfWidth * (v - z)) / length
       const dz = (halfWidth * (x - u)) / length
-      const a = [x - dx, at, z - dz],
-        b = [u - dx, at, v - dz]
-      const c = [x + dx, at, z + dz],
-        d = [u + dx, at, v + dz]
+      const a = [x - dx, h, z - dz],
+        b = [u - dx, h, v - dz]
+      const c = [x + dx, h, z + dz],
+        d = [u + dx, h, v + dz]
       add([...a, ...b, ...c, ...c, ...b, ...d], () => colour)
     }
   }
-  strip(floor.doors, 18, 0.07, 0.04, opening)
-  strip(floor.treads, 6, 0.035, 0.06, treads)
+  // Match the 95 mm CAD reveal plus its 10 mm grid clearance. Keep the
+  // marker above the entrance landing and below the first raised tread.
+  strip(floor.doors, 18, 0.105, 0.045, opening)
+  strip(floor.treads, 6, 0.035, undefined, treads)
   const rooms: RoomAreas = new Map()
   const raised = level.startsWith('11-')
-  for (const { rings, number, use, faces, at } of floor.cells ?? []) {
+  for (const { rings, number, use, faces, at, markings } of floor.cells ?? []) {
     const height = base + (raised ? WALL : 0.015)
     const area = roomArea(frame, rings, height)
     const anchor = frame.put(...at, height)
     rooms.set(number ?? 'cell-' + rooms.size, {
       ...area,
       anchor,
-      unlisted: number ? undefined : use === 'lab' ? 'Lab' : 'Room',
+      unlisted: number || use === 'walkway' ? undefined : facilityUses[use][1],
     })
     if (use === 'walkway') continue
-    const rgb = channels(use === 'washroom' ? washroomColour : drawingColours.rooms[use])
+    if (markings) strip(markings, 6, 0.08, 0.035, channels(drawingColours.label))
+    const rgb = channels(facilityUses[use][0])
     const vertices = area.rings.flat()
     for (const index of faces) {
       positions.push(...vertices[index])

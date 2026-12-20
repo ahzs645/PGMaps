@@ -6,9 +6,13 @@ import struct
 import numpy as np
 import shapely as sh
 
+from corridor_finishes import corridor_finishes
 from facility_rooms import facility_outlines
-from room_master import FLOORS
-from room_walls import PRINTING, floor_walls
+from room_corners import room_corners
+from room_partitions import room_partitions
+from wall_joins import wall_joins
+from room_master import FLOORS, projector
+from room_walls import PRINTING, floor_walls, horizontal
 
 
 def outlines(faces, labels):
@@ -109,7 +113,140 @@ def theatre_aisles(shared, rooms):
     return (offsets * 3).tolist(), slopes, aisles
 
 
-def cutaway(model, height, panels, additions, slopes, aisles):
+def drawing_xy(xz, alignment):
+    """Revit millimetres to the visitor's local MapLibre metres, rounded to mm.
+    The visitor goes through geographic coordinates. Omitting that step puts
+    the bridge glass about 17 cm away from its mullions in Building 10.
+    """
+    lat = np.deg2rad(alignment['originGeographic'][1])
+    ref = np.deg2rad(alignment['projectionLatitude'])
+    x, z = xz.T / 6378137000
+    north = np.arcsinh(np.tan(lat)) - np.arcsinh(np.tan(lat - z))
+    return np.rint(np.column_stack([x / np.cos(ref), north]) * (6371008800 * np.cos(lat))).astype(int)
+
+
+# Reviewed partitions only. A column in open space or at an entrance remains
+# a separate obstruction. The last pair meets the south hall at a right angle.
+EMBEDDED_COLUMNS = ((15573, -5108), (16974, -306), (18368, 4484), (19757, 9255))
+
+
+def straighten_partitions(faces, cells, omit):
+    """Redraw both room tops at each reviewed 07 column, including picking."""
+    sides = {0xc9b9ed: 0xab9eca, 0xffdb95: 0xdabb7e}
+    candidates = np.flatnonzero(np.isin(faces[:, 0, 3], [*sides, *sides.values()]))
+    xy = faces[candidates][:, :, [0, 2]].mean(axis=1)
+    result = []
+    for centre in EMBEDDED_COLUMNS:
+        replacements = []
+        for cell in cells:
+            x, y, z, tint, shape = cell
+            if y != 1600 or tint not in sides or len(shape) != 1:
+                continue
+            points = np.reshape(shape[0], (-1, 2))
+            near = np.linalg.norm(points - centre, axis=1) < 330
+            if near.sum() < 3:
+                continue
+            # Roll the ring so the arc lies between the last and first
+            # straight sections. Preserve every other corner and jamb.
+            start, = np.flatnonzero(~near & np.roll(near, 1))
+            ring = np.roll(points, -start, axis=0)
+            a, b = ring[-near.sum()], ring[-1]
+            straight = ring[:-near.sum()]
+            u, v = a - straight[-1], b - straight[0]
+            # At 07-766 the column occupies a corner rather than a half circle.
+            if abs(u @ v) < 0.1 * np.linalg.norm(u) * np.linalg.norm(v):
+                t, _ = np.linalg.solve(np.column_stack([u, -v]), b - a)
+                straight = np.vstack([straight, np.rint(a + t * u)])
+            old, top = sh.Polygon(points), sh.Polygon(straight)
+            if (not top.is_valid or not top.covers(sh.Point(x, z))
+                    or not 10000 < top.area - old.area < 160000
+                    or not top.buffer(12).covers(old)
+                    or not sh.Point(centre).buffer(350).covers(top.difference(old.buffer(12)))):
+                raise ValueError('Recheck the wall and threshold at a Building 07 column.')
+            # Visitor tops and opaque sides are independent of the floor
+            # paint, doors and stairs. Retire just those two materials.
+            band = old.buffer(16)
+            ids = candidates[sh.contains_xy(band, *xy.T)]
+            if (set(faces[ids, 0, 3]) != {tint, sides[tint]}
+                    or not sh.contains_xy(band, faces[ids, :, 0], faces[ids, :, 2]).all()):
+                raise ValueError('A room no longer has an independent display block.')
+            omit.extend((3 * ids).tolist())
+            cell[4] = rings(top)
+            replacements.append(top)
+            result.append((top, tint, sides[tint]))
+        if len(replacements) != 2 or not 90 < replacements[0].distance(replacements[1]) < 210:
+            raise ValueError('The Building 07 partition must still separate its two rooms.')
+    return result
+
+
+def first_floor(master, faces, rooms, cells, omit):
+    # The unnamed area between 07-751 and 07-752 is already an independent
+    # floor finish. Keep its exact jambs and both end partitions.
+    flat = faces[(faces[:, :, 1] == 1025).all(axis=1)]
+    blank = horizontal(flat, 1025, [0xf7f7f5])
+    hall, = (p for p in sh.get_parts(blank) if p.contains(sh.Point(22200, 1000)))
+    if not 14.39e6 < hall.area < 14.42e6:
+        raise ValueError('Check the unlabelled hall north of 07-751.')
+
+    # At 07-100 the visitor block extends into the 175 mm cavity between
+    # walls 338156 and 752192. Close just its mouth at the return of 337947.
+    height, (outline,) = rooms['07-100']
+    vestibule = sh.Polygon(np.reshape(outline, (-1, 2)))
+    end, corner = np.array([33411, -43291]), np.array([34735, -38742])
+    across = np.array([33243, -43242]) - end
+    strip = sh.Polygon([end, corner, corner + across, end + across])
+    kept = sh.difference(vestibule, strip.buffer(1, join_style='mitre'), grid_size=1)
+    if height != 1600 or kept.geom_type != 'Polygon' or not 5.67e6 < kept.area < 5.73e6:
+        raise ValueError('Check both doors and the wall return at 07-100.')
+    rooms['07-100'] = [height, rings(kept), [round(kept.centroid.x), round(kept.centroid.y)]]
+
+    # The 10-1572 stair is on the +1 m split level. The exterior stops at
+    # zero and the floor pass clears its depth. Restore the three outside
+    # basement walls up to the slab, leaving the open well and entry intact.
+    project = projector(master['alignment'])
+    sides = []
+    for level in master['nativeMaterialSections']['levels']:
+        if level['levelId'] != 2295121 or abs(level['cutElevationFeet'] * 304.8 + 2170) > 1:
+            continue
+        for section in level['sections']:
+            if section['nativeElementId'] in (2296538, 2296539, 2296564):
+                for part in section['partsFeet']:
+                    sides.append(sh.transform(project({'ringsFeet': part}),
+                                              lambda xy: drawing_xy(xy, master['alignment'])))
+    surround = sh.union_all(sides, grid_size=1)
+    if len(sides) != 3 or surround.geom_type != 'Polygon' or surround.interiors:
+        raise ValueError('Check the three basement walls around the Building 10 stair.')
+    return hall, strip, surround, straighten_partitions(faces, cells, omit)
+
+
+def bridge_glass(panels, height, alignment, faces, omit):
+    """Replace the visitor's short opaque wall segments along both 10 links.
+    Use only wall triangles entirely within the native glass and frame band.
+    """
+    heads = []
+    for panel in panels:
+        low, high = panel[:, :, 1].min(), panel[:, :, 1].max()
+        if height <= low < height + 100 and high >= height + 610:
+            xy = drawing_xy(panel.reshape(-1, 3)[:, [0, 2]], alignment)
+            heads.append(sh.multipoints(xy).convex_hull)
+    if not heads:
+        return None
+    # Span the gaps at the mullions, then allow for the projecting frame.
+    glass = sh.union_all(sh.buffer(heads, 75, join_style='mitre'), grid_size=1).simplify(2)
+    if height == 1000:
+        # Ground-floor bays include opaque returns and doors, not links.
+        return glass
+    if len(sh.get_parts(glass)) != 2:
+        raise ValueError('Check both Building 10 bridge outlines.')
+    frame = glass.buffer(225, join_style='mitre')
+    sh.prepare(frame)
+    walls = np.flatnonzero(np.isin(faces[:, 0, 3], [0xdeded9, 0xa3a3a0]))
+    inside = sh.contains_xy(frame, faces[walls, :, 0], faces[walls, :, 2]).all(axis=1)
+    omit.extend((3 * walls[inside]).tolist())
+    return glass
+
+
+def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, roofs, blocks, finishes):
     """Native cut walls, stair treads, guards and optional theatre details."""
     points, indices = {}, []
 
@@ -122,11 +259,15 @@ def cutaway(model, height, panels, additions, slopes, aisles):
         for face in sh.get_parts(sh.constrained_delaunay_triangles(footprint)):
             add([(round(x), y, round(z)) for x, z in face.exterior.coords[:-1]], colour)
 
+    def side(a, b, base, top, colour):
+        (x, z), (u, v) = a, b
+        add([(x, base, z), (u, base, v), (x, top, z)], colour)
+        add([(x, top, z), (u, base, v), (u, top, v)], colour)
+
     def edge(footprint, base, top, colour):
         for ring in sh.get_rings(sh.get_parts(footprint)):
-            for (x, z), (u, v) in zip(ring.coords, ring.coords[1:]):
-                add([(x, base, z), (u, base, v), (x, top, z)], colour)
-                add([(x, top, z), (u, base, v), (u, top, v)], colour)
+            for a, b in zip(ring.coords, ring.coords[1:]):
+                side(a, b, base, top, colour)
 
     # The floor layer starts with fresh depth. A solid slab in the exterior
     # cannot occlude a lower run once it has been added to this drawing.
@@ -155,7 +296,45 @@ def cutaway(model, height, panels, additions, slopes, aisles):
         cap(landing, 3000, 0xc6d8de)
         edge(landing, 2800, 3000, 0x7895a5)
 
+    for face in roofs:
+        add(face[:, :3], int(face[0, 3]))
+
+    if first is not None:
+        hall, strip, surround, partitions = first
+        cap(hall, 25, 0xdfb6bd)
+        for top, tint, side_colour in partitions:
+            cap(top, 600, tint)
+            edge(top, 0, 600, side_colour)
+        cap(strip, 610, 0xdeded9)
+        edge(strip, 600, 610, 0xa3a3a0)
+        edge(surround, -2200, 1000, 0x7895a5)
+        cap(surround, 1000, 0xdeded9)
+        # 05-126: the two ascending visitor runs omit their intermediate
+        # platform. Include the actual landing solid, with its angled ends.
+        landing = model['flight-1305763'].copy()
+        if set(landing[:, :, 1].flat) != {2729, 2779}:
+            raise ValueError('Recheck the 05-126 landing between runs 1305306 and 1305425.')
+        landing[:, :, [0, 2]] = drawing_xy(landing[:, :, [0, 2]].reshape(-1, 2), alignment).reshape(-1, 3, 2)
+        for tri in landing:
+            add(tri, 0xc8ded2 if np.all(tri[:, 1] == 2779) else 0xa8bbb1)
+        # The visitor draws solid steps. Close the last riser between its
+        # eleventh tread and the underside of the 50 mm landing.
+        a, b = (54612, -41712), (56103, -41291)
+        front = sh.LineString([a, b])
+        if not slab_top(landing, 2779).boundary.buffer(1).covers(front):
+            raise ValueError('Recheck the top riser at 05-126.')
+        side(a, b, 2547, 2729, 0xa8bbb1)
+
+    for shape, top, bottom, colour, shade in blocks:
+        cap(shape, top, colour)
+        edge(shape, bottom, top, shade)
+    for shape, y, colour in finishes:
+        cap(shape, y, colour)
+
     for y, walls, office, stair_edge in additions:
+        if glass is not None and height >= 4400:
+            # Do not reinsert a short wall section inside the curtain wall.
+            walls = sh.difference(walls, glass.buffer(225, join_style='mitre'), grid_size=1)
         cap(walls, y + 610, 0xdeded9)
         edge(walls, y, y + 610, 0xa3a3a0)
         if stair_edge is not None:
@@ -203,20 +382,9 @@ def cutaway(model, height, panels, additions, slopes, aisles):
                     colour = 0x90b6ae if rise % 2 else 0xbcd7d0
                 add(tri, colour)
 
-    heads = []
-    for panel in panels:
-        low, high = panel[:, :, 1].min(), panel[:, :, 1].max()
-        if not height <= low < height + 100 or high < height + 610:
-            continue
-        # The public wall cut is 610 mm high. Retain the line of glass
-        # between its mullions at the same height.
-        heads.append(sh.multipoints(panel.reshape(-1, 3)[:, [0, 2]]).convex_hull)
-        for tri in panel.copy():
-            tri[:, 1] = np.where(tri[:, 1] == low, height, height + 610)
-            add(tri, 0x8bbac7)
-    if heads:
-        # Bridge the mullions with a continuous cut edge.
-        cap(sh.union_all(sh.buffer(heads, 75, join_style='mitre')), height + 615, 0x557e8c)
+    if glass is not None:
+        edge(glass, height, height + 610, 0x8bbac7)
+        cap(glass, height + 610, 0x557e8c)
     # Floor 1 starts a metre below the Revit datum. In flat mode extend
     # each yellow top through the aisles. Keep the real slopes with the
     # stepped seating. The connecting stairs are independent of this mode.
@@ -252,7 +420,7 @@ def overhead_returns(model, height, faces):
     return (3 * upper[sh.contains_xy(footprint, *xy.T)]).tolist()
 
 
-def write_details(page, output, drawings, model, panels, master, patches):
+def write_details(page, output, drawings, model, panels, master, patches, roofs):
     report = []
     for level, height, group in zip(FLOORS, (-2200, 1000, 4400, 7400, 10400), master['floors'], strict=True):
         faces, labels, shared, plain, tile = drawings[level]
@@ -269,10 +437,23 @@ def write_details(page, output, drawings, model, panels, master, patches):
         if level == '1':
             offsets, slopes, aisles = theatre_aisles(faces[:shared // 3], rooms)
             omit.extend(offsets)
-        points, order, common, solid_end, depth = cutaway(model, height, panels, additions, slopes, aisles)
+        first = first_floor(master, faces[:plain // 3], rooms, cells, omit) if level == '1' else None
+        common_faces = faces[:shared // 3]
+        blocks, finishes = wall_joins(common_faces, rooms, cells, omit, height, additions)
+        corners, paint = room_corners(common_faces, rooms, cells, omit, height)
+        blocks.extend(corners)
+        finishes.extend(paint)
+        walls = [(y, shape) for y, shape, _, _ in additions]
+        blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy))
+        strips, doors = corridor_finishes(common_faces, rooms, cells, omit, height, walls, first[0] if first else None)
+        finishes.extend(strips)
+        glass = bridge_glass(panels, height, master['alignment'], faces, omit)
+        points, order, common, solid_end, depth = cutaway(
+            model, height, glass, additions, slopes, aisles, master['alignment'], first, roofs.get(level, ()),
+            blocks, finishes)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
-        extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit)
+        extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors)
         if depth:
             extra['depth'] = depth
         size = len(order)

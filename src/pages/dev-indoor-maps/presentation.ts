@@ -78,6 +78,7 @@ export const drawingColours = {
   floor: '#f7f7f5',
   /** Corridors, lobbies and other walking areas. */
   walkway: '#dcebf2',
+  staff: '#dfb6bd',
   wallTop: '#deded9',
   wallSide: '#a3a3a0',
   /** Openings in a wall. */
@@ -205,7 +206,7 @@ const campusRooms: [keyof typeof drawingColours.rooms, string][] = [
  */
 export function indoorLegend(
   view: IndoorView,
-  options: { dark: boolean; route: boolean; facility?: boolean },
+  options: { dark: boolean; route: boolean; facility?: boolean; thresholds?: boolean },
 ): IndoorLegendEntry[] {
   const { dark, route } = options
   const palette = campusPalette(dark)
@@ -231,12 +232,14 @@ export function indoorLegend(
       { id: 'floor', label: 'Floor', colour: drawn(c.walkway), symbol: 'area' },
       { id: 'stairs', label: 'Stairs', colour: drawn(c.stairs), symbol: 'area' },
     )
-    if (view === '3d') entries.push({ id: 'doorway', label: 'Doorways', colour: drawn(c.opening), symbol: 'area' })
+    if (options.thresholds ?? view === '3d')
+      entries.push({ id: 'doorway', label: 'Doorways', colour: drawn(c.opening), symbol: 'area' })
     if (route) entries.push({ id: 'route', label: 'Route', colour: drawn(c.route), symbol: 'line' })
     return entries
   }
   entries.push(
     { id: 'walkway', label: 'Walking areas', colour: drawn(c.walkway), symbol: 'area' },
+    { id: 'staff', label: 'Staff areas', colour: drawn(c.staff), symbol: 'area' },
     ...campusRooms.map(
       ([id, label]): IndoorLegendEntry => ({
         id: 'room-' + id,
