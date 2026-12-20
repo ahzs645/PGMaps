@@ -25,6 +25,7 @@ import {
 import { areaText, percentText, type FwaGradient } from './fwaCrossing'
 import { structureReadKey } from './crossingComparison'
 import { crossingContextReadAtom, structureReadsAtom } from './state/crossingContext'
+import { WetFlowSection } from './WetFlowSection'
 import type { ContextFeature, Coordinate } from './types'
 
 const noRead = notAsked<CrossingContextResult, { readonly message: string }>('road-design:crossing-context:none')
@@ -202,6 +203,7 @@ function CrossingContextView({ result: r }: { result: CrossingContextResult }) {
       {r.watershedError && <p className="text-warning">Watershed unavailable.</p>}
       {r.gradient && <Gradient gradient={r.gradient} />}
       {r.gradientError && <p className="text-warning">Gradient unavailable.</p>}
+      {r.indexed && <WetFlowSection at={r.indexed} />}
       <DisclosureRow
         title="Crossing details"
         summary={r.recordedRead ? 'BCFISHPASS (ODbL)' : 'Sources & rules'}

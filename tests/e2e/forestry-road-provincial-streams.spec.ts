@@ -707,3 +707,85 @@ test.describe('phone stream assessment', () => {
     await page.screenshot({ path: test.info().outputPath('narrow-phone.png') })
   })
 })
+
+test("wet's modelled monthly flow is read at a crossing on request, by byte ranges", async ({ page }) => {
+  // Real rows of wet's published discharge round the Bulkley River at Quick (scripts/wet/make-wet-fixture.py).
+  const parts = {
+    wet_balance: fs.readFileSync('src/lib/watershed/fixtures/wet-balance-400-subset.parquet'),
+    pcic_routed: fs.readFileSync('src/lib/watershed/fixtures/wet-routed-400-subset.parquet'),
+  }
+  const base = 'https://fresh-bc.s3.us-west-2.amazonaws.com/discharge/fwa/v1'
+  const part = (source: keyof typeof parts, forcing: string) => ({
+    key: `segment_monthly/scenario=historical/forcing=${forcing}/source=${source}/part-400.parquet`,
+    dataset: 'discharge/fwa/v1/segment_monthly',
+    scenario: 'historical',
+    source,
+    code: '400',
+    drainage: 'Skeena River',
+    bytes: parts[source].length,
+  })
+  await open(page)
+  await routeCrossingContext(page)
+  const segmentAsks: string[] = []
+  await page.route(
+    'https://features.hillcrestgeo.ca/fwa/collections/whse_basemapping.fwa_stream_networks_sp/**',
+    (route) => {
+      segmentAsks.push(route.request().url())
+      return route.fulfill({
+        json: {
+          features: [
+            {
+              properties: {
+                linear_feature_id: 17057325,
+                watershed_group_code: 'BULK',
+                fwa_watershed_code: '400-431358-000000',
+              },
+            },
+          ],
+        },
+      })
+    },
+  )
+  await page.route(`${base}/manifest.json`, (route) =>
+    route.fulfill({
+      json: {
+        built: '2026-12-05T01:46:19Z',
+        parts: [part('wet_balance', 'climr'), part('pcic_routed', 'PNWNAmet')],
+        sources: [],
+      },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  const ranges: string[] = []
+  await page.route(`${base}/segment_monthly/**`, (route) => {
+    const range = route.request().headers().range
+    ranges.push(range)
+    const bytes = route.request().url().includes('wet_balance') ? parts.wet_balance : parts.pcic_routed
+    const [, s, e] = /bytes=(\d+)-(\d+)/.exec(range)!
+    return route.fulfill({
+      status: 206,
+      body: bytes.subarray(Number(s), Number(e) + 1),
+      headers: { 'access-control-allow-origin': '*', 'content-range': `bytes ${s}-${e}/${bytes.length}` },
+    })
+  })
+  await page.getByRole('button', { name: 'Load BC streams & evidence', exact: true }).click()
+  await page.locator('[data-stream-row="bc-fwa-42-0"]').click()
+  const panel = page.getByTestId('road-stream-crossing-context')
+  await panel.getByRole('button', { name: 'Read at the crossing', exact: true }).click()
+  const flow = panel.getByTestId('road-stream-wet-flow')
+  await expect(flow).toBeVisible()
+  // Nothing is read until asked.
+  expect(segmentAsks).toEqual([])
+  await flow.getByRole('button', { name: 'Read modelled flow' }).click()
+  // wet's README: routed is the default on this segment, 118 m³/s mean annual; June the high month.
+  await expect(flow.getByTestId('road-stream-wet-flow-summary')).toHaveAttribute('data-mean-annual', '117.7')
+  await expect(flow.getByText('PCIC routed (VIC-GL), wet’s default here')).toBeVisible()
+  const table = flow.getByTestId('road-stream-wet-flow-table')
+  await expect(table.locator('tbody tr').nth(6).locator('td')).toHaveText(['299', '334'])
+  await expect(flow.getByText(/not a design flood/)).toBeVisible()
+  expect(segmentAsks[0]).toContain('client=pgmaps')
+  expect(ranges.length).toBeGreaterThan(2)
+  expect(ranges.every((r) => /^bytes=\d+-\d+$/.test(r))).toBe(true)
+  await flow.scrollIntoViewIfNeeded()
+  await flow.screenshot({ path: test.info().outputPath('wet-flow-section.png') })
+})
