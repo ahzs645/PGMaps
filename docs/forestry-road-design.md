@@ -18,6 +18,10 @@ NDVI change between two scenes under the plan, as evidence only: never a constra
 route-search input, never proof of a road. See [Sentinel-2 imagery on the plan](forestry-road-design/sentinel-imagery.md)
 for its sources, limits and the "first seen between" interval.
 
+For preliminary stream classes, start with [the data checklist and worked examples](research/stream-planning/connected-drainage.md#what-we-have-and-what-a-new-road-needs).
+See [stream screening before road selection](forestry-road-design/stream-screening.md) for input fields and limits.
+The [printable guide](../src/pages/dev-streams/reports/Stream-screening-guide.pdf) is also in **Stream evidence → Reports and GIS**.
+
 **Terrain → Access history** reconstructs dated block-to-road-to-crossing candidates
 from explicit entrances, source records and physical events. It preserves reviewed
 assertions in project files separately from present road reuse. See the

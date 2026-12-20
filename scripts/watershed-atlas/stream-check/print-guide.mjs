@@ -15,6 +15,8 @@ const topics = [
   'Fieldwork',
   'Road design',
   'Validation',
+  'Preliminary estimates',
+  'Project inputs',
   'Rollout',
 ]
 if (chapters.length !== topics.length) throw Error('Review print layout after changing chapters')

@@ -1,6 +1,6 @@
 # Stream screening before road selection
 
-See [Stream screening for BC forestry roads](../research/stream-planning/connected-drainage.md) for the tile boundary experiment, fish-stream evidence, field log and provincial pilot.
+Start with [the preliminary class and LiDAR checklist](../research/stream-planning/connected-drainage.md#what-we-have-and-what-a-new-road-needs) for the two worked estimates and project setup. The [full guide](../research/stream-planning/connected-drainage.md) also covers the tile boundary experiment, fish-stream evidence, field log and provincial pilot.
 
 In **Road design**, load fixed terrain and import the mapped stream lines as context. **Compare** lists one review per alignment. Expand a road to read the station, conditional class, width source, potential passage problems and terrain contacts. The **Covered estimate** shows the active road's review. The live route preview and individual full-cost results carry summaries. An alignment's exported GeoJSON properties include `watershed_screen` when the analysis has one.
 

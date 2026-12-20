@@ -21,7 +21,7 @@ At **DK045**, the consultant plan showed two S6 crossings on DK1. The public lin
 
 ### What is available
 
-Open **Forestry → Stream evidence** at `/dev/forestry/streams`. DK045 and Marvin Creek open worked road projects. The reference index covers 1,240 entries across 15 map types. Reports and GIS contains the guide, field log, test results and QGIS archive. Only five examples have road projects. The catalogue is a reference library.
+Open **Forestry → Stream evidence** at `/dev/forestry/streams`. DK045 and Marvin Creek open worked road projects. The reference index covers 1,240 entries across 15 map types. Reports and GIS contains the guide, field log, test results and QGIS archive. Five examples include road projects. See [pages 10–11](#what-we-have-and-what-a-new-road-needs) for the inputs a new road needs.
 
 ## How to connect drainage across tiles
 
@@ -183,6 +183,49 @@ A [Prince George trial](../../forestry-road-design/stream-screening.md) paired 1
 | Assign every site S4 | 86 / 136 | 50 / 50 |
 
 **114 of 136** terrain catchments touched an edge or gap. Keep FWA as the initial area estimate here. Flag widths within a factor of 1.5 of a class threshold for field measurement. The score measures conditional width bands only. Fish status and the final class need their own review.
+
+## What we have and what a new road needs
+
+**A preliminary width estimate can start without LiDAR.** Begin with a mapped reach and its width or the two inputs below. Terrain adds a separate check for missing channels. A drainage contact without a matched reach stays unclassified.
+
+| Decision | Already available in PGMaps | Supply or check for this project |
+| --- | --- | --- |
+| Locate crossings | The road screen intersects loaded stream lines with each proposed alignment. | Load the alignment and local [Freshwater Atlas](https://catalogue.data.gov.bc.ca/dataset/freshwater-atlas-stream-network) or consultant lines. Split at changes in evidence. Keep reach IDs, dates and geometry sources. |
+| Estimate channel width | The screen uses an assessment width first, then a reach width, then a model. | Enter a bankfull width and basis. If unavailable, provide a positive upstream area in hectares and upstream mean annual precipitation in mm for the same reach. |
+| Estimate class | The shared rules return one candidate or two conditional classes. | Check fish-stream status and the designated community watershed separately. Check 1 km average channel or floodplain widths where relevant. |
+| Find unmapped drainage | LiDAR examples, corridor routing, full raster checks and edge warnings are available. | Check bare-earth coverage upstream and verify ditches, lake outlets, missing terrain and culverts. |
+| Resolve a crossing | Project files preserve source labels, reviewed decisions and field width points. | Link dated surveys, fish and habitat evidence, structure details and any site-specific riparian requirements. Assign unresolved items for follow-up. |
+
+### Two examples from the road projects
+
+| Freshwater Atlas reach | Area | Annual precipitation | Width estimate | Possible classes |
+| --- | ---: | ---: | ---: | --- |
+| Marvin Creek 700847951 | 118.24 ha | 599 mm | 1.17 m | S4 or S6 |
+| Prince George 700824445 | 339.64 ha | 838 mm | 2.22 m | S3 or S6 |
+
+Both examples leave fish and watershed status unresolved. The first class applies if either protective condition holds. S6 requires assessed non-fish status and a confirmed location outside a designated community watershed. Both width estimates are close enough to 1.5 m to warrant measurement. The areas come from the mapped reaches, independently of the LiDAR contacts.
+
+## Preparing stream and LiDAR inputs
+
+### 1. Bring the reaches into Road design
+
+Use **Terrain → Streams → Import**. For GeoJSON, supply one LineString per reach with a distinct `name` and `kind` set to `stream`. Keep plan and public inventories separate to avoid double counting. The [stream import guide](../../forestry-road-design/stream-screening.md) lists the full assessment fields.
+
+| Input | Where it goes |
+| --- | --- |
+| Assessed bankfull width | `streamAssessment.channelWidthM` and `widthBasis` within the assessment. Use `field` only for measurements. |
+| Published reach width | `channel_width` in metres and `channel_width_source` |
+| Model inputs if width is missing | `upstream_area_ha` and `map_upstream`. Storm rainfall intensity cannot substitute for annual precipitation. |
+
+At a selected crossing, **Read at the crossing** requests watershed context. On an FWA reach, **Read fish access** retrieves species and barrier evidence when available. **Use estimate** explicitly saves a modelled width. Automatic screening uses loaded project data. A failed lookup leaves the question open.
+
+### 2. Choose and check the ground
+
+- **Public terrain.** Check survey dates with **Projects → Find BC cutblocks → Check LiDAR**. Use **Load 1 m DEM** for available CanElevation terrain or obtain [LiDARBC](https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer) bare earth. Marvin Creek and Prince George include 1 m ground. DK045 uses a 30 m regional surface for context.
+- **Existing canopy work.** The [PAVICS review](../lidar-pavics-recovery-2026-12-18.md) recorded usable canopy for 418 of 433 listed BCTS area IDs. Check retained `*_bem_chm.tif` tiles by area ID. Extract the bare-earth model (BEM) band and verify valid ground separately. Canopy coverage cannot establish terrain coverage.
+- **Desktop preparation.** For full-grid screening, use a north-up, single-band GeoTIFF with square cells in a supported local metric projection. Record the vertical datum and preserve missing values. [Direct import](../../forestry-road-design.md#imported-geotiff) accepts up to 64 MB and 4,194,304 cells. For larger basins, resolve drainage before clipping results for the road workspace.
+
+> The app can screen a loaded project today. Province-wide work still needs a verified ground inventory, connected processing across jobs and a way to distribute reviewed outputs with their sources and uncertainty.
 
 ## A province-wide run and the next pilot
 
