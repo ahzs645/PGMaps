@@ -808,3 +808,7 @@ src/lib/floodplain/cogSummary.ts
 src/lib/floodplain/stac.ts
 src/lib/floodplain/tiles.ts
 src/lib/floodplain/vcaRun.ts
+
+src/lib/cloudburst/current.ts
+src/lib/cloudburst/model.ts
+src/lib/cloudburst/runoff.ts

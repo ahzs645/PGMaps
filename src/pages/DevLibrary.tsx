@@ -7,6 +7,7 @@ import {
   Beaker,
   Building2,
   CircleDollarSign,
+  CloudRain,
   CloudSun,
   CircleDot,
   Clock3,
@@ -32,6 +33,14 @@ import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './f
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Cloudburst',
+    description: 'Make it rain on a 3D relief map and follow runoff downhill in Prince George or around the world.',
+    href: '/dev/cloudburst',
+    label: '/dev/cloudburst',
+    icon: CloudRain,
+    color: 'bg-teal-700',
+  },
   {
     title: 'UNBC indoor map',
     description:

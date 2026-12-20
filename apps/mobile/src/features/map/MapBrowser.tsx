@@ -21,7 +21,9 @@ export function MapBrowser({
   list,
   clear,
   layer,
+  openCloudburst,
 }: {
+  openCloudburst?(): void
   layer?: [string | undefined, (next: string | undefined) => void]
   w: Pick<
     Workspace,
@@ -53,6 +55,7 @@ export function MapBrowser({
     () => matchingMiniMaps(entries.actions.library.maps, search),
     [entries.actions.library.maps, search],
   )
+  const cloudburst = !searchingPlaces && openCloudburst && 'cloudburst rain terrain runoff water 3d'.includes(term)
   const maps =
     !searchingPlaces &&
     (browse ||
@@ -78,6 +81,18 @@ export function MapBrowser({
         </FieldGroup.Section>
       ) : null}
       {catalogue}
+      {cloudburst ? (
+        <FieldGroup.Section title="Experiments">
+          <ListItem
+            testID="open-cloudburst"
+            leading={<RowIcon name={{ ios: 'cloud.rain.fill', android: 'water_drop' }} />}
+            supportingText={<Supporting>Rain on 3D terrain · Online</Supporting>}
+            onPress={openCloudburst}
+          >
+            Cloudburst
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       {!browse ? (
         <>
           {within ? (
@@ -141,7 +156,7 @@ export function MapBrowser({
             </FieldGroup.Section>
           ) : null}
           <DownloadResults areas={saved} w={entries.actions} />
-          {!matches.length && !layers.length && !saved.length && !maps ? (
+          {!matches.length && !layers.length && !saved.length && !maps && !cloudburst ? (
             <FieldGroup.Section>
               <Text>
                 {w.pending

@@ -4,6 +4,9 @@
 
 ## Map layer loading
 
+- Keep Cloudburst's previous relief until the replacement elevation grid is complete. A missing street tile can hide labels without invalidating the ground. Check the centre of the cutaway with `scripts/map-loading/setups/cloudburst.mjs` because the canvas margins are intentionally transparent.
+- Keep Cloudburst's mapped water separate from the simulated rain. Drain and the volume meter apply only to added water. The web page and Field share the same terrain, GeoToolkit drainage grid and renderer.
+
 - Keep the stream explorer's FWA reads on `useViewWindowRead` at each whole zoom. Clearing the network on move end loses tributaries at the entering edge. Filter the buffered results by reach bounds for counts and exports, keep the station read independent of the camera, and check the strokes with `scripts/map-loading/setups/cambio.mjs`.
 - Reuse a stream window only if complete, covering the full new buffer and matching the server order filter. Reusing a capped or coarser answer can hide tributaries on zoom-in. Keep the display hillshade resolution independent of watershed analysis.
 

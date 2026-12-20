@@ -1,4 +1,28 @@
-# Transit layers in OpenPeach
+# PGMaps Field in OpenPeach
+
+## Cloudburst
+
+Use the pinned checkout and `OP` variable below and run
+`bun apps/mobile/scripts/openpeach/cloudburst.mjs` from the PGMaps root.
+This check needs the mobile dependencies and no transit data. It mounts the
+actual Cloudburst screen and Field's action buttons, dispatches presses and
+checks the commands received by the terrain view. It checks the rain buttons
+and Drain for a minimum 44-point target and tests the available map height on
+the iPhone 17 Pro and Pixel 9 presets.
+
+With the pinned revision, the three rain controls and Drain measured 81–90
+points wide and 50 high on both presets. The check also exercises each switch
+including Animate water, zoom, north, a gallery selection, the coordinate
+search callback, a simulated position, Retry and return to Maps.
+
+The adapters replace Expo widgets and symbols, system surfaces, haptics, the
+theme and the embedded DOM view. The pinned simulator returns a scene node
+directly for Modal, so the adapter uses a View. Sizes exclude OS insets and
+symbol artwork. The browser test in [Cloudburst](../../../../docs/cloudburst.md)
+covers the WebGL content separately. Check real gesture arbitration, location
+permission, safe areas and native sheets on a device.
+
+## Transit layers
 
 [View the downtown comparison and the north and south previews](../../../../docs/assets/pgmaps-field/transit-openpeach.pdf).
 

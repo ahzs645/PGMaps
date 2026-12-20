@@ -79,6 +79,7 @@ import { useMapWorkspace } from './maps/useMapWorkspace'
 import { areaStyle } from './offline/files'
 import { StoryMapKey } from './projects/StoryLegend'
 import { MapKey } from './maps/Legend'
+import { Cloudburst } from './cloudburst/Cloudburst'
 import { MapPanels, useMapPages } from './maps/MapPanels'
 import { MiniApps } from './miniapps/MiniApps'
 import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
@@ -441,7 +442,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       />
     </>
   )
-  const pages = useMapPages(workspace, tabHeight, mapAppearance, miniMaps.catalogue)
+  const [cloudburst, showCloudburst] = useState(false)
+  const pages = useMapPages(workspace, tabHeight, mapAppearance, miniMaps.catalogue, () => showCloudburst(true))
   // The locate control: off, then follow the position, then the position and the compass heading.
   const [follow, setFollow] = useState<FollowMode>('off')
   const followable = !selectedMap && !indoor && !workspace.ski
@@ -1205,6 +1207,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       <MapCreditSession ready={phone.status !== 'asking'} reduced={reduced}>
         {main}
       </MapCreditSession>
+      {cloudburst ? <Cloudburst close={() => showCloudburst(false)} fix={phone.fix} /> : null}
       {miniApps ? (
         <MiniApps
           url={miniApps.url}

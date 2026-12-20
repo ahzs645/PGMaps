@@ -108,6 +108,7 @@
 !/src/components/field-notes
 !/src/components/map
 /src/components/map/*
+!/src/components/map/cloudburst
 !/src/components/map/TrailProfile.tsx
 !/src/components/map/TrackGraph.tsx
 !/src/components/map/WeatherChart.tsx

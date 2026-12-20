@@ -29,6 +29,9 @@ export const mapHeader = {
 } as const
 
 const SYMBOLS = {
+  burst: { ios: 'cloud.rain', android: 'cloud' },
+  pour: { ios: 'drop', android: 'water_drop' },
+  soak: { ios: 'cloud.heavyrain', android: 'waves' },
   options: { ios: 'ellipsis', android: 'more_horiz' },
   pause: { ios: 'pause.fill', android: 'pause' },
   play: { ios: 'play.fill', android: 'play_arrow' },

@@ -17,6 +17,15 @@ unsigned Release build, signing, upload and the first tester's checklist.
 
 ## What this version does
 
+**Maps → Experiments → Cloudburst** opens a 3D relief map. Search Maps for
+“Cloudburst” to go straight to the entry. Hold and release a cloud, pour along
+a path or soak the whole area. Pinch, twist or pan with two fingers. **Drain**
+clears added rain. **Map settings → Animate water** pauses river motion.
+Search the gallery by name, enter coordinates, paste a Cloudburst link or
+choose **My location**, which uses Field's foreground fix. The terrain and
+street tiles require a connection. [Cloudburst](../../docs/cloudburst.md) explains
+what the water represents and how to run the browser and OpenPeach checks.
+
 In **Maps**, tap the magnifier to reveal the search field and filter maps and downloads in place.
 Close search to clear it. On the live map, the magnifier opens a sheet for places and layers
 in that map. Tap the map title for the current results and tools. Tap a cluster to zoom in or a record to inspect its details. Save a favourite, share a web

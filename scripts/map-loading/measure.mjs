@@ -16,6 +16,8 @@
 //                          `setup` may return `{ layers: [ids] }` to follow ids only known once the
 //                          layer is on (the toolkit's generated `fill-layer-…` ids).
 //                          For a transparent 2D overlay, return `{ canvas: cssSelector }` instead.
+//                          A standalone WebGL scene supplies webglCanvas, settle and its own
+//                          setup sampler (window.__samples and window.__mark) instead of a MapLibre layer.
 //   --center <lon,lat>     Jump here first.          --zoom <z>   …at this zoom.
 //   --host <text>          Count requests whose URL contains this. Repeat for several.
 //   --journey <list>       Phases to run, default `drag,zoom-in,zoom-out`. `none` runs only actions.
@@ -120,8 +122,9 @@ const findMap = async () => {
   )
 }
 
-const settle = (timeout = 40_000) =>
-  page.evaluate(
+const settle = steps.webglCanvas ? () => steps.settle({ page }) : settleMap
+function settleMap(timeout = 40_000) {
+  return page.evaluate(
     (timeout) =>
       new Promise((resolve) => {
         const map = window.__m
@@ -138,11 +141,13 @@ const settle = (timeout = 40_000) =>
       }),
     timeout,
   )
+}
 
 await page.goto(url)
 await steps.beforeMap?.({ page })
-await findMap()
-if (center || zoom !== undefined)
+if (steps.webglCanvas) await page.locator(steps.webglCanvas).waitFor()
+else await findMap()
+if (!steps.webglCanvas && (center || zoom !== undefined))
   await page.evaluate(
     ({ center, zoom }) =>
       window.__m.jumpTo({ ...(center ? { center } : {}), ...(zoom === undefined ? {} : { zoom }), bearing: 0, pitch: 0 }),
@@ -152,7 +157,7 @@ if (center || zoom !== undefined)
 const found = steps.setup ? await steps.setup({ page, findMap }) : undefined
 if (Array.isArray(found?.layers)) layers.push(...found.layers)
 
-const target = { layers, prefixes, overlay: found?.canvas }
+const target = { layers, prefixes, overlay: steps.webglCanvas ?? found?.canvas }
 const targets = target.overlay ? [target.overlay] : [...layers, ...prefixes.map((prefix) => `${prefix}*`)]
 await page
   .waitForFunction(
@@ -167,7 +172,8 @@ await page
     console.error(`No layer matching ${targets.join(', ')} appeared within 90 s.`)
     console.error('Layers on the map:', '(see below)')
   })
-console.error('layers on the map:', (await page.evaluate(() => window.__m.getLayersOrder())).join(' '))
+if (!steps.webglCanvas)
+  console.error('layers on the map:', (await page.evaluate(() => window.__m.getLayersOrder())).join(' '))
 const firstSettle = await settle()
 await page.waitForTimeout(1000)
 await settle()
@@ -176,7 +182,8 @@ await page.screenshot({ path: path.join(out, `${label}-start.png`) })
 // The sampler. Each rendered frame: are the layers and their sources there, and (isolated) how much
 // of the view is the magenta laid under them. Read inside `render`, the only time the canvas is readable.
 await page.evaluate(
-  ({ layers, prefixes, overlay, isolate }) => {
+  ({ layers, prefixes, overlay, isolate, standalone }) => {
+    if (standalone) return // This setup installs its own sampler.
     const map = window.__m
     const followed = (id) => layers.includes(id) || prefixes.some((prefix) => id.startsWith(prefix))
     if (isolate) {
@@ -253,12 +260,12 @@ await page.evaluate(
       samples.push(sample)
     })
   },
-  { ...target, isolate },
+  { ...target, isolate, standalone: !!steps.webglCanvas },
 )
 await settle()
 await page.waitForTimeout(500)
 
-const box = await page.locator(`${mapSelector} .maplibregl-canvas`).first().boundingBox()
+const box = await page.locator(steps.webglCanvas ?? `${mapSelector} .maplibregl-canvas`).first().boundingBox()
 const cx = box.x + box.width / 2
 const cy = box.y + box.height / 2
 const mark = (name) => page.evaluate((name) => window.__mark(name), name)
@@ -376,7 +383,12 @@ const rows = phases.map(({ name, settled }) => {
   return row
 })
 
-const failed = rows.filter((row) => row.framesWithoutLayer > 0 || (row.framesAllEmptyDuringGesture ?? 0) > 0)
+const failed = rows.filter(
+  (row) =>
+    (steps.webglCanvas && (!row.frames || row.finalEmptyShare === 1)) ||
+    row.framesWithoutLayer > 0 ||
+    (row.framesAllEmptyDuringGesture ?? 0) > 0,
+)
 const result = {
   label,
   url,
