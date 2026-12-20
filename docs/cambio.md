@@ -2,6 +2,8 @@
 
 Open [the map](https://pgmaps.ahmadjalil.com/dev/cambio) or choose **Stream explorer** in the development library. The book button opens the field guide.
 
+Choose **Watershed analysis** for the [drainage, annual peak, infrastructure and steady-flow workflow](hydrology-analysis.md). Its calculations are independent of the B.C. layers described below.
+
 ## Follow a tributary
 
 1. Start at Marguerite in the Cariboo. The arrows point downstream. Follow the yellow Tingley Creek line into the Fraser. Compare its order with the main river. In Strahler ordering two branches of equal order make a branch one order higher. When unequal orders meet, the larger order continues. Colour describes network structure, independent of today's flow.

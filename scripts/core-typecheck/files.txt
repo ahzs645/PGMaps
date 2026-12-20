@@ -762,6 +762,7 @@ src/lib/mapOptions/mapOptions.ts
 
 # Stream explorer
 src/pages/dev-cambio/state/*.ts
+src/pages/dev-cambio/analysis/model.ts
 
 # Shared photo geometry and camera search for terrain and buildings
 src/lib/photoMatching/buildingFit.ts

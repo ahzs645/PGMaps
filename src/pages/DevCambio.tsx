@@ -8,8 +8,9 @@ import { floodEndpoints } from '@/maps/pgdata/floodData'
 import { MapTableBridge, useMapTable, useMapTableState } from '@/components/map/useMapTable'
 import { tables } from './dev-cambio/tables'
 import { ToolState } from '@/lib/state/web/ToolState'
-import { useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import {
+  ChartSpline,
   ArrowDownRight,
   Check,
   Database,
@@ -57,6 +58,8 @@ import {
 import { HydrologyLayer } from '@/components/ui/map-layers'
 import { SOURCE_CREDIT, intersectsView, minOrder, MIN_ZOOM, parseStreams, streamUrl } from './dev-cambio/sources'
 
+import { DialogShell } from '@/components/ui/dialog-shell'
+const Analysis = lazy(() => import('./dev-cambio/analysis/Analysis'))
 const CURRENT_STATIONS_URL = floodEndpoints(BC_RFC_ARCGIS_ROOT).current
 const PLACES: { name: string; center: [number, number]; zoom: number }[] = [
   { name: 'Marguerite · Fraser River', center: [-122.441, 52.505], zoom: 11.9 },
@@ -92,6 +95,7 @@ function StreamExplorer() {
   const [map, setMap] = useState<MapRef | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<MapViewState>()
+  const [analysis, setAnalysis] = useState(() => new URLSearchParams(window.location.search).get('analysis') === '1')
   const [panel, setPanel] = useState(!mobile)
   const [tab, setTab] = useState<'layers' | 'data'>('layers')
   const [showStreams, setStreams] = useState(true)
@@ -264,6 +268,19 @@ function StreamExplorer() {
 
   return (
     <div className="relative flex h-full min-h-0 overflow-hidden">
+      <DialogShell
+        size="xl"
+        open={analysis}
+        onOpenChange={setAnalysis}
+        title="Watershed analysis"
+        eyebrow="Stream explorer · Screening only"
+      >
+        {analysis && (
+          <Suspense fallback={<InlineAlert loading>Preparing analysis…</InlineAlert>}>
+            <Analysis center={view?.center ?? PLACES[0].center} />
+          </Suspense>
+        )}
+      </DialogShell>
       <aside
         className={cn(
           'absolute inset-y-0 left-0 z-30 w-full pt-[calc(env(safe-area-inset-top)+3.5rem)] md:relative md:w-[322px] md:shrink-0 md:pt-0',
@@ -332,7 +349,11 @@ function StreamExplorer() {
             />
           ) : (
             <>
-              <SidebarSection className="pt-0">
+              <SidebarSection className="space-y-2 pt-0">
+                <Button variant="outline" size="sm" className="w-full" onClick={() => setAnalysis(true)}>
+                  <ChartSpline className="size-4" />
+                  Watershed analysis
+                </Button>
                 {local ? (
                   <div className="space-y-1">
                     <p className="truncate text-sm font-medium">{local.name}</p>
