@@ -10455,7 +10455,7 @@
     },
     {
       "file": "ddcnorth-from-map-to-decision.json",
-      "revision": "d43ebebe40a0",
+      "revision": "eeb01712ffa1",
       "catalog": {
         "defaultLocale": "en",
         "slug": "ddcnorth-from-map-to-decision",
@@ -10464,12 +10464,12 @@
         "theme": "emerald",
         "owner": "DDC North Inc.",
         "updated": "2026-12-20",
-        "region": "Prince George, British Columbia, Canada · Porto Alegre, Brazil",
+        "region": "Prince George, British Columbia, Canada · Austin area, Texas, USA",
         "status": "Worked example",
-        "summary": "A road through the woods, a store across town and a truckload of glass. Follow the numbers to see which decisions you can make from a map and which ones need a closer look.",
-        "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Driving areas are estimates using Valhalla and road routes use OSRM. Map data © OpenStreetMap contributors, ODbL. The glass shipment and weights are fictional.",
+        "summary": "A crew needs a road. A neighbourhood needs a store. A recycling centre needs to plan its next shift. Which numbers would you trust before committing money or time?",
+        "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Valhalla estimates driving areas using OpenStreetMap roads. The delivery example uses 102 public Austin Resource Recovery records for May 28–29, 2020. Only the reporting day, receiving centre and weight in pounds are used. We round after converting to metric units. The map shows approximate locations and the 2020 city boundary. The records give no truck routes.",
         "details": [
-          "Start with the number that matters most to your plan. Price the road surface, time the drive or find the missing ticket. Each check can change what you do next."
+          "Bring a route, a possible site or a few weeks of records. We can test which assumptions would change your decision and what to check in the field."
         ],
         "links": [
           {
@@ -10487,6 +10487,14 @@
           {
             "label": "OpenStreetMap contributors and licence",
             "href": "https://www.openstreetmap.org/copyright"
+          },
+          {
+            "label": "City of Austin · Daily recycling records",
+            "href": "https://data.austintexas.gov/d/mbnu-4wq9"
+          },
+          {
+            "label": "U.S. Census Bureau · 2020 city boundaries",
+            "href": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/25"
           }
         ],
         "catalogMetrics": [
@@ -10508,9 +10516,9 @@
         "translations": {
           "fr": {
             "title": "De la carte à la décision",
-            "region": "Prince George, Colombie-Britannique, Canada · Porto Alegre, Brésil",
-            "summary": "Une route en forêt, un commerce en ville et un chargement de verre. Suivez les chiffres pour voir quelles décisions vous pouvez prendre à partir d’une carte et ce qui reste à vérifier.",
-            "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet et OSRM calcule les itinéraires. Données cartographiques © les contributeurs d’OpenStreetMap, ODbL. Le chargement de verre et les poids sont fictifs.",
+            "region": "Prince George, Colombie-Britannique, Canada · Région d’Austin, Texas, États-Unis",
+            "summary": "Une équipe a besoin d’une route. Un quartier pourrait accueillir un magasin. Un centre de tri doit planifier son prochain quart. Sur quels chiffres vous appuieriez-vous avant d’engager du temps ou de l’argent?",
+            "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet à partir des routes d’OpenStreetMap. L’exemple des livraisons repose sur 102 relevés publics d’Austin Resource Recovery des 28 et 29 mai 2020. Nous retenons seulement le jour, le centre de tri et le poids en livres. Les valeurs sont arrondies après conversion en unités métriques. La carte montre les emplacements approximatifs et la limite municipale de 2020. Les relevés ne précisent pas les itinéraires des camions.",
             "status": "Exemple pratique",
             "catalogMetrics/0/label": "Route proposée",
             "catalogMetrics/1/label": "Secteurs de recensement",
@@ -10518,7 +10526,9 @@
             "links/1/label": "Statistique Canada · Recensement de la population",
             "links/2/label": "Données ouvertes municipales",
             "links/3/label": "Contributeurs et licence OpenStreetMap",
-            "details/0": "Commencez par le chiffre qui compte le plus pour votre projet. Vérifiez le prix du revêtement, chronométrez le trajet ou retrouvez le billet manquant. Chacune de ces vérifications peut changer la suite.",
+            "links/4/label": "Ville d’Austin · Registre quotidien des livraisons",
+            "links/5/label": "Bureau du recensement des États-Unis · Limites municipales de 2020",
+            "details/0": "Apportez un tracé, un emplacement possible ou quelques semaines de relevés. Nous pourrons vérifier quelles hypothèses changeraient votre décision et quoi valider sur le terrain.",
             "files/0/label": "De la carte à la décision"
           }
         },
