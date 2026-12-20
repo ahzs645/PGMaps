@@ -30,7 +30,7 @@ as evidence that the dependency is unavailable.
 | [growingStockCastor](https://github.com/bcgov/growingStockCastor/tree/8ea945a91b4ec71d0ddd28714641b6dcae229c5c) | `8ea945a91b4ec71d0ddd28714641b6dcae229c5c` | Yield interpolation, aging and stock reporting |
 | [dataCastor](https://github.com/bcgov/dataCastor/tree/884ce9d726942b3d2eae7b88120bd1b7ad863a19) | `884ce9d726942b3d2eae7b88120bd1b7ad863a19` | PostgreSQL/raster preparation and SQLite schema/sample |
 | [blockingCastor](https://github.com/bcgov/blockingCastor/tree/98743da76a69fbf30ec46c60228a1d38c9a2a2f7) | `98743da76a69fbf30ec46c60228a1d38c9a2a2f7` | Generates blocks, adjacency and landing associations |
-| [disturbanceCastor](https://github.com/bcgov/disturbanceCastor/tree/d3201b5f95477b443885eaa39ae10e1feb58f270) | `d3201b5f95477b443885eaa39ae10e1feb58f270` | Distance and cumulative disturbance updates |
+| [disturbanceCastor](https://github.com/bcgov/disturbanceCastor/tree/d3201b5f95477b443885eaa39ae10e1feb58f270) | `d3201b5f95477b443885eaa39ae10e1feb58f270` | Distance and cumulative disturbance updates; `distAnalysis` ported as a report (`disturbance.ts`) |
 | [roadCastor](https://github.com/bcgov/roadCastor/tree/a5a7a316304f96a4b9a93f52ba9d36f9c44094b2) | `a5a7a316304f96a4b9a93f52ba9d36f9c44094b2` | Road simulation from landings and cost surfaces |
 
 Source files and the SQLite sample are Apache-2.0 with Province of British
