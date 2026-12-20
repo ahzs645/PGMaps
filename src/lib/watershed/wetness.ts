@@ -7,9 +7,14 @@
  * more into a random forest trained on mapped wetlands; this is only the plain TWI, written from
  * the formula, not from SAGA (GPL) or wetlandmapR code. See docs/research/bcgov-castor-wetland.md.
  *
- * TWI depends on the cell size, so the screen scores a road by where its cells rank among the
- * grid's own TWI values (a percentile), not by a fixed number.
+ * TWI depends on the cell size, so the screen scores a road by a percentile of the grid's own
+ * values, not by a fixed number. A station's score is the wettest cell within the buffer, so it is
+ * ranked among the same statistic taken round every cell centre (`bufferedReference`): ranked among
+ * single cells, the maximum of the ~45 cells in a 15 m buffer at 4 m almost always cleared the
+ * single-cell 90th percentile (71 of 129 stations on the 2024 LiDAR test road, every station on
+ * noise). See docs/research/bcgov-castor-wetland.md.
  */
+import { discMaxFilter, discRowHalfWidths } from './discMax'
 import { MISSING, routeSurface } from './flow'
 import { cellIndexAt, type Coordinate, type SurfaceGrid } from './surfaceGrid'
 
@@ -87,7 +92,8 @@ export interface WetnessScreenOptions {
   stepM?: number
   /** Cells within this distance of a station count towards it, m. */
   bufferM?: number
-  /** A station is flagged when its wettest cell ranks at or above this share of the grid. */
+  /** A station is flagged when its wettest cell ranks at or above this share of the grid's
+   * buffered maxima (the wettest cell within `bufferM` of each cell centre). */
   percentile?: number
 }
 export interface WetnessStation {
@@ -95,7 +101,8 @@ export interface WetnessStation {
   coordinate: Coordinate
   /** Wettest cell within the buffer, or null when the buffer holds no surface. */
   maxTwi: number | null
-  /** Share of the grid's cells with a lower TWI than `maxTwi`. */
+  /** Share of the grid's buffered maxima (the same disc round each cell centre, see
+   * `bufferedReference`) lower than `maxTwi`. */
   rank: number | null
   flagged: boolean
 }
@@ -106,6 +113,38 @@ export interface WetStretch {
   rank: number
 }
 
+/**
+ * The distribution a station's score is ranked in, sorted: the wettest finite TWI within `bufferM`
+ * of each cell centre (`discMaxFilter`, the station's own disc test), taken at the cells with a
+ * finite TWI whose whole disc lies inside the grid. A disc cut by the grid's edge holds fewer
+ * cells and so a lower maximum; leaving those cells out keeps the reference a full-disc statistic.
+ * A station near the edge still takes its cut disc and so ranks a little low (it errs towards not
+ * flagging). Missing cells inside the grid (open water, no ground returns) are left out of every
+ * disc, the station's included. A grid too small for any whole disc falls back to every finite cell.
+ */
+export function bufferedReference(wet: WetnessGrid, bufferM: number): Float64Array {
+  const { grid, twi } = wet
+  const { width: w, height: h, cellM } = grid
+  const filtered = discMaxFilter(twi, w, h, cellM, bufferM)
+  const rows = discRowHalfWidths(cellM, bufferM)
+  const reachR = (rows.length - 1) / 2,
+    reachC = Math.max(...rows)
+  const pick = (whole: boolean) => {
+    const out: number[] = []
+    for (let r = 0; r < h; r++)
+      for (let c = 0; c < w; c++) {
+        const i = r * w + c
+        if (!Number.isFinite(twi[i])) continue
+        if (whole && (r < reachR || r >= h - reachR || c < reachC || c >= w - reachC)) continue
+        out.push(filtered[i])
+      }
+    return out
+  }
+  let values = pick(true)
+  if (!values.length) values = pick(false)
+  return Float64Array.from(values).sort()
+}
+
 /** Scores stations along `line` (projected metres, the grid's CRS) and joins flagged runs. */
 export function screenWetness(
   wet: WetnessGrid,
@@ -114,7 +153,7 @@ export function screenWetness(
 ) {
   if (!(stepM > 0 && bufferM >= 0 && percentile > 0 && percentile < 1)) throw Error('Invalid screen options.')
   const { grid, twi } = wet
-  const sorted = Float64Array.from(twi.filter(Number.isFinite)).sort()
+  const sorted = bufferedReference(wet, bufferM)
   const rankOf = (v: number) => {
     let lo = 0,
       hi = sorted.length

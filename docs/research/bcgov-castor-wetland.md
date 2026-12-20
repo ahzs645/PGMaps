@@ -70,8 +70,9 @@ Client side:
 
 - Feasible now, built: **TWI** = ln(SCA / tan β) on a LidarBC or CDEM grid with the shared D8
   routing (`src/lib/watershed/wetness.ts`, `wetnessIndex`), and a **scored screen along a road**
-  (`screenWetness`): stations every 10 m, the wettest cell within 15 m, ranked against the grid's
-  own TWI, stations in the top 10% flagged and joined into stretches. Tests: exact TWI on a plane
+  (`screenWetness`): stations every 10 m, the wettest cell within 15 m, ranked against the same
+  15 m maximum round every cell of the grid (see "Ranking fix" below), stations in the top 10%
+  flagged and joined into stretches. Tests: exact TWI on a plane
   (ln((r + 1) cell / s)), exact Horn slope with edges, a contour road crossing a V valley flags one
   stretch round the thalweg and a ridge road none. Not wired into the UI yet.
 - Feasible, not built: slope/aspect/curvatures/TPI (3 x 3 kernels, cheap), SAGA's modified
@@ -86,6 +87,34 @@ in `src/lib/watershed/corridorScreen.ts` over a dense corridor grid (`terrainScr
 `terrainNetwork` routes the same `routeSurface`). `screenWetness` takes that grid and the road's
 projected line, so it can run beside `drainageContacts` and list "possible wet ground" stretches
 next to the drainage contacts, as screening evidence, not mapped wetlands.
+
+### Ranking fix (December 2026)
+
+The first screen ranked each station's buffered maximum against single cells. The maximum of the
+~45 cells within 15 m (4 m cells) nearly always clears the single-cell 90th percentile: on the test
+road (LidarBC 2024 tiles `bc_093g097_3_2_2` and `_4_1_1` averaged to 4 m, 829 x 358 cells; a
+1277 m road, 129 stations) 71 stations flagged in 12 stretches, and on i.i.d. noise every station
+did (expected 1 - 0.9^177 at 2 m). It now ranks like against like: `discMaxFilter`
+(`src/lib/watershed/discMax.ts`) takes the same disc maximum round every cell centre (cell centres
+within the buffer, the station's own test; rows of the disc grown as running maxima, about 3R
+passes over the grid, equal to brute force in `discMax.test.ts`), and `bufferedReference` ranks
+against it at finite cells whose whole disc lies inside the grid. A disc cut by the grid edge
+has a lower maximum, so those cells are left out of the reference; a station near the edge keeps
+its cut disc and errs towards not flagging; a grid with no whole disc falls back to every finite
+cell. Timing (Node, this machine): 18 ms for the 4 m test grid (brute force 167 ms); 9 ms for a
+256 x 256 grid at 1 m with a 15 m radius (brute force 293 ms). Results:
+
+- Noise TWI (`wetness.test.ts`, 450 independent stations): 100% flagged before, within 5-15% now.
+- Test road: 71 / 129 stations (12 stretches) before, 11 / 129 (2 stretches) now: 150-220 m
+  (TWI 15.2, rank 0.969) and 1100-1120 m (14.6, 0.950). The single-cell 90th percentile was TWI
+  9.10; the buffered one is 13.52. Stations 80-120 m (13.1-13.3, rank 0.87-0.89) now fall just
+  short.
+- Against mapped data (FWA, WFS, December 2026): no `FWA_WETLANDS_POLY` polygon lies within 956 m
+  of the road or touches the grid, so the road cannot validate the flags against mapped wetlands.
+  For context only, against `FWA_STREAM_NETWORKS_SP`: 3 of the 11 flagged stations are within 50
+  m of a mapped stream (11 of the 71 before), 37 of the 118 unflagged (29 of 58 before); the road
+  follows a first-order stream for ~400 m, which TWI need not flag. A real check needs a road
+  past mapped wetlands.
 
 ## Ideas not built, ranked
 
