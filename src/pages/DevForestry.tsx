@@ -1,6 +1,6 @@
 import { surveyLinks } from './dev-lidar/change/demos'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { Droplets, Eye, FileText, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
+import { Droplets, Eye, FileText, Flame, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -115,6 +115,15 @@ const forestryTools: DevEntry[] = [
     icon: Eye,
     color: 'bg-emerald-700',
     label: '/dev/forestry/visual-quality',
+  },
+  {
+    title: 'Fuel types from VRI',
+    description:
+      'Canadian FBP fuel types for the inventory stands in view, by the BC Wildfire Service fuel typing, for the growing or dormant season, with hectares by type.',
+    href: '/dev/forestry/fuel-types',
+    icon: Flame,
+    color: 'bg-orange-700',
+    label: '/dev/forestry/fuel-types',
   },
   {
     title: 'CCISS suitability',
