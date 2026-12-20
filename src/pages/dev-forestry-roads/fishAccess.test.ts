@@ -7,6 +7,7 @@ import {
   parseBcfishpassSegment,
   parseFishAccessGroup,
   provincialReading,
+  streamReadPoint,
 } from './fishAccess'
 import { LIVE_SEGMENT } from './fishAccessFixture'
 import type { Coordinate } from './types'
@@ -102,5 +103,27 @@ describe('a point’s route measure', () => {
     expect(measureAlong(line, 100, [0.0045, 0.0001])).toBeCloseTo(600, -1)
     expect(measureAlong(line, 100, [0.009, 0.0045])).toBeCloseTo(1600, -1)
     expect(measureAlong(line, 100, [-0.001, 0])).toBe(100)
+  })
+})
+
+describe('streamReadPoint', () => {
+  it('reads a two-vertex line at its middle, not at its upstream end', () => {
+    expect(
+      streamReadPoint([
+        [-122.7, 53.9],
+        [-122.6, 54.1],
+      ]),
+    ).toEqual([-122.65, 54])
+  })
+  it('keeps the middle vertex of a longer line', () => {
+    const line: Coordinate[] = [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]
+    expect(streamReadPoint(line)).toEqual([2, 2])
+    expect(streamReadPoint([[0, 0]])).toEqual([0, 0])
+    expect(streamReadPoint([])).toBeUndefined()
   })
 })
