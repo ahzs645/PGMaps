@@ -24,7 +24,7 @@ import { MatchCorners } from './MatchCorners'
 import { initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
-import { storeyElevation, venueFrame, venueOf, venues, type Storey, type Venue } from './mapFloors'
+import { storeyElevation, venueFrame, venueOf, venues, washroomColour, type Storey, type Venue } from './mapFloors'
 import type { JourneyFloors } from './tripShape'
 import type { Entrance } from './entrances'
 import type { Walking, Stop, XY } from './walking'
@@ -43,7 +43,7 @@ import {
 import type { Planner } from './TrailPlanner'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
-import { campusPalette, drawingColours, indoorLegend } from './presentation'
+import { campusPalette, drawingColours, drawnColour, indoorLegend } from './presentation'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
@@ -452,6 +452,23 @@ export default function CityMap({
     route: !!trip && !overview,
     facility: venue !== 'main',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
+  // The web CAD cutaways also carry room-use colours. Show just the
+  // categories present on this level, with the same tints as the drawing.
+  if (venue !== 'main') {
+    const level = storeys[venue]
+    const uses =
+      level === '11-1'
+        ? ['room-lab', 'room-other']
+        : level === '11-2'
+          ? ['room-office']
+          : level === '14-3'
+            ? []
+            : ['room-other']
+    const entries = indoorLegend('3d', { dark, route: false }).filter((entry) => uses.includes(entry.id))
+    if (venue === '11')
+      entries.push({ id: 'washroom', label: 'Washrooms', symbol: 'area', colour: drawnColour(washroomColour, dark) })
+    roomLegend.splice(1, 0, ...entries)
+  }
   const floorSwatch: Record<string, string | undefined> = {
     ...liftBadge,
     route: route?.colour,

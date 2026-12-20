@@ -28,6 +28,27 @@ const oy = model.origin.y + projectY
 const mm = (ft) => Math.round(ft * 304.8)
 const groups = new Map()
 const reference = { doors: [], windows: [], parkingGlass: [] }
+// The offline photo compiler needs instance ids to group several lines
+// into one observation. Only openings on the public shell survive its cut.
+// Building 03 loading bay. The two T-shaped openings have narrower visible
+// stems than the continuous curtain panels in the RVT. These are approximate
+// exposed spans in project mm, not changes to the underlying wall or rooms.
+// Keep the transoms aligned and preserve the original spans for comparison.
+const exposedGlass = new Map([
+  [2406552, [131400, 640, 4700]],
+  [2406564, [131400, 640]],
+  [2344728, [131400, 1400]],
+  [2344756, [131400, 1400]],
+  [2406690, [129100, 640, 4700]],
+  [2406694, [129100, 640]],
+  // The upper opening has a 50 mm centre mullion.
+  [2404644, [128737.5, 675]],
+  [2404650, [128737.5, 675]],
+  [2404648, [129462.5, 675]],
+  [2404651, [129462.5, 675]],
+])
+const photo = { openings: [], revit: [], railings: {}, roofs: {} }
+const terraceGuards = new Set(process.argv.slice(4))
 // Building 07. The tiered seating uses the same Revit category as stairs.
 const seating = new Set([1801503, 1808234])
 const floorParts = new Map([
@@ -61,12 +82,24 @@ for (const { elementId, categoryName, orientedBox } of model.elementBounds) {
   if (orientedBox && ['Curtain Panels', 'Windows', 'Doors'].includes(categoryName)) {
     // Instance corners are in project feet, unlike the recentered mesh.
     // Keep the orientation of the opening. Axis-aligned bounds lose it.
-    const corners = orientedBox.map(([u, v, h]) => {
+    let corners = orientedBox.map(([u, v, h]) => {
       const x = u + projectX
       const y = v + projectY
       return [mm(x * c - y * s), mm(h), mm(-x * s - y * c)]
     })
+    const span = exposedGlass.get(elementId)
+    if (span) {
+      const [centre, width, sill] = span
+      const along = corners.map(([x, , z]) => x * s + z * c)
+      const mid = (Math.min(...along) + Math.max(...along)) / 2
+      photo.revit.push([elementId, 'window', corners])
+      corners = corners.map(([x, h, z], i) => {
+        const shift = centre + (Math.sign(along[i] - mid) * width) / 2 - along[i]
+        return [Math.round(x + s * shift), Math.max(h, sill ?? h), Math.round(z + c * shift)]
+      })
+    }
     const [x, y, z] = corners[0]
+    photo.openings.push([elementId, categoryName === 'Doors' ? 'door' : 'window', corners])
     if (x > 1000 && x < 53000 && z > 28000 && z < 87000 && y <= 4400) {
       const openings = categoryName === 'Doors' ? reference.doors : reference.windows
       openings.push(corners)
@@ -94,6 +127,8 @@ for (const { elementId, categoryName, orientedBox } of model.elementBounds) {
     groups.set(elementId, seating.has(elementId) ? 'theatre-rows' : (outdoor.get(elementId) ?? 'flight-' + elementId))
 }
 
+if (photo.revit.length !== exposedGlass.size) throw Error('Recheck the loading bay curtain panels.')
+
 for (const { source, elementIds, indices, positions } of model.meshes) {
   // Category boxes also span courtyards, stairwells and atria.
   if (source !== 'native-brep') continue
@@ -109,6 +144,8 @@ for (const { source, elementIds, indices, positions } of model.meshes) {
       triangle.push([mm(x * c - y * s), mm(positions[k + 2] + model.origin.z), mm(-x * s - y * c)])
     }
     const [[x, h, z], [bx, bh, bz], [cx, ch, cz]] = triangle
+    if (group === 'guards' || terraceGuards.has(group)) (photo.railings[elementIds[i]] ??= []).push(triangle)
+    if (group === 'roofs' || group === 'walkRoof') (photo.roofs[elementIds[i]] ??= []).push(triangle)
     if (group === 'slabs' && (h < 4400 || h !== bh || h !== ch)) continue
     if (group === 'theatreFloor' && (h !== 0 || bh !== 0 || ch !== 0)) continue
     if (group === 'glass' && Math.min(h, bh, ch) < 13000 && !(x > 15000 && x < 31000 && z > 89000 && z < 98000))
@@ -126,4 +163,4 @@ for (const { source, elementIds, indices, positions } of model.meshes) {
   }
 }
 if (guards.size) throw Error(`Missing exterior railing geometry for ${[...guards].join(', ')}`)
-process.stdout.write(JSON.stringify(reference))
+process.stdout.write(JSON.stringify({ ...reference, photo }))

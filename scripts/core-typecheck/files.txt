@@ -526,6 +526,7 @@ src/lib/mapSheet/greatForest.ts
 src/lib/mapSheet/icons.ts
 src/lib/mapSheet/layout.ts
 src/lib/mapSheet/mapSymbols.ts
+src/lib/mapSheet/maskRings.ts
 src/lib/mapSheet/panelFit.ts
 src/lib/mapSheet/png.ts
 src/lib/mapSheet/qmlStyle.ts
@@ -736,8 +737,8 @@ src/lib/avalancheCanada/forecast.ts
 # and PGMaps Field
 src/pages/dev-indoor-maps/presentation.ts
 src/pages/dev-indoor-maps/campusGround.ts
-src/pages/dev-indoor-maps/campusBuildings.ts
 src/pages/dev-indoor-maps/campusLabels.ts
+src/pages/dev-indoor-maps/campusPhoto.ts
 src/pages/dev-indoor-maps/roomLabels.ts
 src/pages/dev-indoor-maps/stepCamera.ts
 
@@ -761,3 +762,22 @@ src/lib/mapOptions/mapOptions.ts
 
 # Stream explorer
 src/pages/dev-cambio/state/*.ts
+
+# Shared photo geometry and camera search for terrain and buildings
+src/lib/photoMatching/buildingFit.ts
+src/lib/photoMatching/buildingProfile.ts
+src/lib/photoMatching/controlPose.ts
+src/lib/photoMatching/curvature.ts
+src/lib/photoMatching/edgeReview.ts
+src/lib/photoMatching/exifPose.ts
+src/lib/photoMatching/matchedCamera.ts
+src/lib/photoMatching/facade.ts
+src/lib/photoMatching/photoFeatureGeometry.ts
+src/lib/photoMatching/photoMatchers.ts
+src/lib/photoMatching/photoOverlap.ts
+src/lib/photoMatching/surfaceProjection.ts
+src/lib/photoMatching/windowComparison.ts
+src/lib/photoMatching/photoPose.ts
+src/lib/photoMatching/refineAngles.ts
+src/lib/photoMatching/skylineAlign.ts
+src/lib/photoMatching/skylineFit.ts

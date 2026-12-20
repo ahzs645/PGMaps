@@ -13,7 +13,7 @@
  * Free of DOM and network access: the horizon profile and the photo's skyline are passed in.
  */
 import { cameraAxes, type PhotoPose } from './photoPose'
-import { fitSkyline, type ProfilePoint, type SkylineFit } from './skylineFit'
+import { fitSkyline, MIN_SKYLINE_COLUMNS, skylineRank, type ProfilePoint, type SkylineFit } from './skylineFit'
 
 const RAD = Math.PI / 180
 /** Horizon table spacing, degrees of azimuth. */
@@ -28,8 +28,7 @@ const HEADING_SLOTS = HEADING_STEP / HORIZON_STEP
 export const AMBIGUOUS_LOSS_GAP = 0.1
 /** A runner-up must be at least this far round to count as a different heading. */
 export const RUNNER_UP_MIN_DEGREES = 15
-/** The fewest skyline columns worth searching with. */
-export const MIN_SKYLINE_COLUMNS = 12
+export { MIN_SKYLINE_COLUMNS }
 
 export type Range = readonly [number, number]
 
@@ -90,8 +89,7 @@ export interface WideSearchResult extends SkylineCandidate {
  * How well a search's result fits, to choose between the results of two skyline readers: a fit `fitSkyline` trusts
  * before one it does not, then the more agreeing columns at the higher agreement (the bench's rule, `orient.ts`).
  */
-export const searchRank = (result: Pick<WideSearchResult, 'fit'>): number =>
-  (result.fit.trustworthy ? 1e6 : 0) + result.fit.agreeing * result.fit.agreement
+export const searchRank = (result: Pick<WideSearchResult, 'fit'>): number => skylineRank(result.fit)
 
 /** A fit this good by one reader needs no other reader tried. */
 export const READER_SETTLED_AGREEMENT = 0.95

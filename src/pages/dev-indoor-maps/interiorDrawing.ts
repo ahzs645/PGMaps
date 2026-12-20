@@ -15,13 +15,21 @@ export type DrawingConnection = {
   reason: string
   to: string
 }
+export type DrawingCell = {
+  at: DrawingPoint
+  number?: string
+  use: 'office' | 'lab' | 'other' | 'washroom' | 'walkway'
+  /** Local millimetres. Triangle indices address the concatenated rings. */
+  rings: number[][]
+  faces: number[]
+}
 export type DrawingFloor = {
   connections?: DrawingConnection[]
   id: string
   name: string
   rooms: DrawingRoom[]
   /** Enclosed visitor plan cells, with each ring in millimetres. */
-  cells?: number[][][]
+  cells?: DrawingCell[]
   strokes: number[]
   walls: number[]
   doors: number[]

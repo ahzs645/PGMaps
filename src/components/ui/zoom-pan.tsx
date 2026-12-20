@@ -176,7 +176,12 @@ export function ZoomPan({
   }
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!enabled || event.button !== 0) return
-    if ((event.target as Element).closest('[data-zoom-pan-ignore], button, a, input, [role="dialog"]')) return
+    const target = event.target as Element
+    if (target.closest('[data-zoom-pan-ignore], button, a, input')) return
+    // Ignore a nested or portalled dialog. A dialog hosting the picture
+    // itself must still allow panning and pinching within that picture.
+    const dialog = target.closest('[role="dialog"]')
+    if (dialog && !dialog.contains(event.currentTarget)) return
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const middle = middleOf()
     press.current = { ...middle, view: live, moved: false, spread: spreadOf() }

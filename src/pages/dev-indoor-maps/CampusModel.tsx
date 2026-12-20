@@ -7,10 +7,9 @@ import { MapTerrain } from '@/components/ui/map-layers'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { sceneLayer } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
-import { useRead } from '@/lib/state/web/hooks'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import exteriorUrl from './campus-exterior.bin?url&inline'
-import { buildingVertices } from './campusBuildings'
+import labUrl from './lab-exterior.bin?url&inline'
 import type { FloorPicker } from './FloorLayers'
 import {
   exteriorCut,
@@ -22,11 +21,9 @@ import {
   type Frame,
   type Venue,
 } from './mapFloors'
-import { drawnRgb } from './presentation'
 import { lngLat } from './mercator'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
-import { buildingsAtom } from './state/web'
 import { deckLayers, type DeckWalk } from './deckWalk'
 
 /**
@@ -46,23 +43,21 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
   )
 }
 
-// The Forestry Laboratory retains its surveyed roof and walls.
-const ROOF = [196, 219, 227]
-const WALL = [132, 160, 171]
-
-// prepare-exterior.py and prepare-sport.py use the same compact drawing.
+// The Revit and CAD shells use the same compact drawing.
 // Decode once with the map chunk to avoid a second request when zooming out.
 const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
 const exterior = decodeShell(exteriorUrl)
 const sport = decodeShell(sportUrl)
+const forestry = decodeShell(labUrl)
+export const campusShells = { main: exterior, '11': forestry, '14': sport }
 
-// Protomaps draws separate buildings for 03, 05, 06, 04, 08, 09, 10 and 14.
+// Protomaps draws separate buildings for 03, 05, 06, 04, 08, 09, 10, 11 and 14.
 // They protrude past the aligned walls and show through missing storeys
 // (notably Floor 1 at 06). Keep neighbouring buildings on the basemap.
 const modelFootprints = [
   35184413387655, 35184413387654, 35184413387659, 35184413387660, 35184413387661, 35184413387662, 35184413387664,
-  35184413387643,
+  35184413387652, 35184413387643,
 ]
 function useModelFootprints() {
   const { map, isLoaded } = useMap()
@@ -111,21 +106,19 @@ function useShellGround(frame: Frame) {
 function useExterior(
   id: string,
   venue: Venue,
-  mesh:
-    | {
-        center: [number, number]
-        vertices: Float32Array
-        base?: number
-        shell?: typeof exterior
-        frame?: Frame
-        walk?: { upperWalk: DeckWalk; dark: boolean }
-      }
-    | undefined,
+  mesh: {
+    center: [number, number]
+    vertices: Float32Array
+    base?: number
+    shell: typeof exterior
+    frame: Frame
+    walk?: { upperWalk: DeckWalk; dark: boolean }
+  },
   floors: ReadonlyRef<FloorPicker>,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
-    if (!map || !isLoaded || !mesh) return
+    if (!map || !isLoaded) return
     const opacity = () => 1 - (floors.current?.cover(venue) ?? 0) ** 2
     const offsetMetres = () => terrainOffset(venue, map.getCenterElevation())
     const cut = () => {
@@ -136,15 +129,14 @@ function useExterior(
       opacity,
       offsetMetres,
       opaqueBelowMetres: cut,
-      verticalUnit: mesh.frame?.metre,
+      verticalUnit: mesh.frame.metre,
       // The DEM can run through the walk, steps and lower roofs. Keep the
       // buried wall bases outside this range so the ground still cuts them.
-      replaceTerrain: mesh.shell && [mesh.shell.common, mesh.shell.solidEnd],
+      replaceTerrain: [mesh.shell.common, mesh.shell.solidEnd],
     })
     const before = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
     const walk =
       mesh.walk &&
-      mesh.frame &&
       deckLayers(
         mesh.frame,
         mesh.walk.upperWalk,
@@ -165,7 +157,14 @@ function useExterior(
   }, [map, isLoaded, id, venue, mesh, floors])
 }
 
-/** The main campus uses Revit, the Sport Centre uses CAD plans, and the lab uses surveyed roofs. */
+function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean) {
+  const frame = venueFrame(venue, fit)
+  const base = storeyElevation(`${venue}-1`)
+  const shell = campusShells[venue]
+  const foot = base - (venue === '11' ? 2 : SPORT_SKIRT)
+  return { center: lngLat(frame.origin), frame, shell, vertices: shellVertices(shell, frame, dark, { base, foot }) }
+}
+
 export function CampusModel({
   fit,
   dark,
@@ -178,7 +177,6 @@ export function CampusModel({
   upperWalk?: DeckWalk
 }) {
   useModelFootprints()
-  const buildings = useRead(buildingsAtom)
   const frame = useMemo(() => venueFrame('main', fit), [fit])
   const ground = useShellGround(frame)
   const main = useMemo(
@@ -192,31 +190,10 @@ export function CampusModel({
     }),
     [frame, dark, ground, upperWalk],
   )
-  const lab = useMemo(() => {
-    const building = buildings.data?.find((b) => b.feature === 187629)
-    return (
-      building && {
-        center: building.center,
-        vertices: buildingVertices(building, drawnRgb(ROOF, dark), drawnRgb(WALL, dark)),
-      }
-    )
-  }, [buildings.data, dark])
-  const centre = useMemo(() => {
-    const frame = venueFrame('14', fit)
-    const base = storeyElevation('14-1')
-    return {
-      center: lngLat(frame.origin),
-      frame,
-      shell: sport,
-      vertices: shellVertices(sport, frame, dark, { base, foot: base - SPORT_SKIRT }),
-    }
-  }, [fit, dark])
+  const lab = useMemo(() => facilityShell('11', fit, dark), [fit, dark])
+  const centre = useMemo(() => facilityShell('14', fit, dark), [fit, dark])
   useExterior('unbc-building-187676', 'main', main, floors)
   useExterior('unbc-building-187629', '11', lab, floors)
   useExterior('unbc-sport-roof', '14', centre, floors)
-  return buildings.error || (buildings.data && !lab) ? (
-    <div role="status" className="absolute left-3 top-32 rounded-lg border bg-background p-2 text-xs shadow">
-      Forestry Laboratory could not be drawn
-    </div>
-  ) : null
+  return null
 }

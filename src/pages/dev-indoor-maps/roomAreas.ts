@@ -3,7 +3,8 @@ import { gunzipSync } from 'fflate'
 import type { ModelRoom } from './modelNumbers'
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
-import type { DrawingFloor } from './interiorDrawing'
+import type { DrawingCell } from './interiorDrawing'
+import { readVisitorFloors, type VisitorFloors } from './visitorFloors'
 import type { XY } from './walking'
 
 /** Visitor room tops and cutaway details in millimetres, prepared by floor_details.py. */
@@ -124,14 +125,24 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
   return { rooms, labels }
 }
 
-export function facilityAreas(frame: Frame, floor: DrawingFloor, cells: number[][][], base: number) {
-  const rooms: RoomAreas = new Map()
-  for (const shape of cells) {
-    const rings = shape.map(pairs)
-    const owners = floor.rooms.filter((r) => contains(rings, ...r.at))
-    if (owners.length === 1) rooms.set(owners[0].number, roomArea(frame, shape, base))
+export type FacilityDetails = Record<string, { walls: number[]; doors: number[]; cells: DrawingCell[] }>
+
+/** Expand the visitor drawings with the same grid corrections used to
+ * polygonize the rooms. Keep route endpoints independent of room anchors. */
+export function readFacilityFloors(data: VisitorFloors, details: FacilityDetails) {
+  const floors = data.floors.map((plan) => {
+    const { walls, doors } = details[plan.id]
+    return { ...plan, walls: plan.walls.concat(walls), doors: plan.doors.concat(doors) }
+  })
+  const packet = readVisitorFloors({ ...data, floors })
+  for (const { floors } of packet.buildings) {
+    for (const floor of floors) {
+      floor.cells = details[floor.id].cells
+      if (floor.cells.some((cell) => cell.number && !floor.rooms.some((room) => room.number === cell.number)))
+        throw Error('Recheck the facility room against the visitor directory.')
+    }
   }
-  return rooms
+  return packet
 }
 
 /** Intersect the pointer with each distinct height once. A single floor can

@@ -8,14 +8,18 @@ import type { FeatureFrame, FeatureReply, FeatureRequest } from './photoFeatureC
 import { overlapStrength, verifyFeatureOverlap, type FeatureOverlap } from './photoFeatureGeometry'
 import {
   LEARNED_DESCRIPTOR_LENGTH,
-  LEARNED_LONG_EDGE,
+  hasPhotoContrast,
+  learnedInputSize,
+  XFEAT_FRAME,
+  xfeatKeypoints,
+  xfeatPlacement,
   LEARNED_MATCH_FILES,
   lightGlueKeypoints,
   selectRows,
   strongestKeypoints,
 } from './photoMatchers'
 import type { ImageMatch } from './photoOverlap'
-import type { Rgba } from './photoViews'
+import type { Pixels } from './skylineFit'
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
 ort.env.wasm.numThreads = 1
@@ -53,32 +57,37 @@ const learnedModels = () =>
 type Features = { count: number; keypoints: Float32Array; descriptors: ort.Tensor }
 /** Keypoints in the photo's pixels and as LightGlue reads them, strongest first, with their descriptors row by row. */
 type LearnedFeatures = { count: number; keypoints: Float32Array; normalized: Float32Array; descriptors: Float32Array }
-type Frame = { pixels: Rgba; scales: Map<number, Features>; learned?: LearnedFeatures }
+type Frame = { pixels: Pixels; scales: Map<number, Features>; learned?: LearnedFeatures }
 const frames = new Map<string, Frame>()
-const mainWidth = 832
+const mainWidth = XFEAT_FRAME.width
 const altWidth = 560
 
 function frameFor({ key, pixels }: FeatureFrame): Frame {
   const existing = frames.get(key)
   if (existing) return existing
-  if (!pixels) throw Error('The flight matcher needs the photo pixels.')
+  if (!pixels) throw Error('The photo matcher needs the photo pixels.')
   const entry = { pixels, scales: new Map<number, Features>() }
   frames.set(key, entry)
   return entry
 }
 
-function toTensor(photo: Rgba, resolution: number) {
-  const scale = Math.min(1, resolution / Math.max(photo.width, photo.height))
-  const width = Math.max(32, Math.round((photo.width * scale) / 32) * 32)
-  const height = Math.max(32, Math.round((photo.height * scale) / 32) * 32)
+function toTensor(
+  photo: Pixels,
+  { width, height }: { width: number; height: number },
+  box = { x: 0, y: 0, width, height },
+) {
   const source = new OffscreenCanvas(photo.width, photo.height).getContext('2d')
   const canvas = new OffscreenCanvas(width, height).getContext('2d')
-  if (!source || !canvas) throw Error('This browser could not resize the flight photo.')
+  if (!source || !canvas) throw Error('This browser could not resize the photo.')
   const image = source.createImageData(photo.width, photo.height)
   image.data.set(photo.data)
   source.putImageData(image, 0, 0)
   canvas.imageSmoothingQuality = 'high'
-  canvas.drawImage(source.canvas, 0, 0, width, height)
+  if (box.width !== width || box.height !== height) {
+    canvas.fillStyle = '#808080'
+    canvas.fillRect(0, 0, width, height)
+  }
+  canvas.drawImage(source.canvas, box.x, box.y, box.width, box.height)
   const rgba = canvas.getImageData(0, 0, width, height).data
   const plane = width * height
   const rgb = new Float32Array(plane * 3)
@@ -91,12 +100,22 @@ async function describe(frame: Frame, resolution: number): Promise<Features> {
   const existing = frame.scales.get(resolution)
   if (existing) return existing
   const [extract] = await models()
-  const { image, width, height } = toTensor(frame.pixels, resolution)
+  const box = xfeatPlacement(frame.pixels, resolution)
+  const { image } = toTensor(frame.pixels, XFEAT_FRAME, box)
   const { keypoints, descriptors } = await extract.run({ images: image })
-  const points = Float32Array.from(keypoints.data as Float32Array, (value, i) =>
-    i % 2 === 0 ? (value * frame.pixels.width) / width : (value * frame.pixels.height) / height,
-  )
-  const features = { count: points.length / 2, keypoints: points, descriptors }
+  const { rows, keypoints: points } = xfeatKeypoints(keypoints.data as Float32Array, frame.pixels, box)
+  const columns = descriptors.dims[1]
+  const features = {
+    count: rows.length,
+    keypoints: points,
+    descriptors:
+      rows.length === descriptors.dims[0]
+        ? descriptors
+        : new ort.Tensor('float32', selectRows(descriptors.data as Float32Array, rows, columns), [
+            rows.length,
+            columns,
+          ]),
+  }
   frame.scales.set(resolution, features)
   return features
 }
@@ -130,7 +149,7 @@ async function reciprocal(a: Features, b: Features): Promise<ImageMatch[]> {
 async function describeLearned(frame: Frame): Promise<LearnedFeatures> {
   if (frame.learned) return frame.learned
   const [detect] = await learnedModels()
-  const { image, width, height } = toTensor(frame.pixels, LEARNED_LONG_EDGE)
+  const { image, width, height } = toTensor(frame.pixels, learnedInputSize(frame.pixels.width, frame.pixels.height))
   const outputs = Object.values(await detect.run({ [detect.inputNames[0]]: image }))
   // The exports name their outputs differently; their shapes do not differ.
   const points = outputs.find(({ dims }) => dims.length === 3 && dims[2] === 2)
@@ -192,6 +211,7 @@ async function overlap({
 }: FeatureRequest): Promise<FeatureOverlap> {
   const a = frameFor(reference)
   const b = frameFor(target)
+  if (!hasPhotoContrast(a.pixels) || !hasPhotoContrast(b.pixels)) return { matches: [], reciprocal: 0, hullShare: 0 }
   // LightGlue is trained across scale and viewpoint, so one look at each photo is enough.
   if (matcher === 'aliked-lightglue')
     return verifyFeatureOverlap(

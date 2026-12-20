@@ -37,6 +37,19 @@ the visitor labels and explicit links for GeoToolkit. To update the plans,
 regenerate the display file in the private workspace, check the corridor lines
 against the walls and review the public destination list separately.
 
+For the web cutaways, run `python3 scripts/indoor-maps/facility_rooms.py`
+after checking the registered floor atlas. This regenerates `facility-cells.json`
+with missing wall and doorway strokes, triangulated room tops and picking
+rings. The drawing and hit test share the same outlines. The 23 Level 1
+spaces include the four separate greenhouse compartments. On Level 2 the
+five office labels and washroom sit inside their own boundaries. Directions
+still use the corridor-side stops. Unlisted spaces can be inspected by
+use without adding names or destinations to the public directory.
+
+In the Sport Centre the two halls and squash courts use the main campus
+room palette. Their surfaces stay low enough for routes across the halls.
+The shared viewing aisle, reception and track retain their point targets.
+
 ## Publish or restore the visitor
 
 PGMaps builds from the pinned `scripts/indoor-maps/visitor.zip`. No sibling
@@ -173,6 +186,14 @@ shows the curved roof profile. The model approximates the two spans with
 a rise of one display storey (4 m) and uses the same spacing for the
 intermediate roofs. The source drawings establish the horizontal extents.
 Roof curves, eaves and intermediate heights remain schematic.
+
+Rebuild `lab-exterior.bin` with `python3 scripts/indoor-maps/prepare-lab.py`.
+The two plans define the EFL office block, laboratory and greenhouse wings.
+City outline 187629 gives a height of 7.12 m above its 775.42 m datum.
+[UNBC's greenhouse photograph](https://www.unbc.ca/office-research-and-innovation/unbc-building-names)
+provides a visual reference. The glazing, roof pitch and intermediate heights
+are illustrative. Both facilities use the same compact format and blue-grey
+roof and wall colours as the main campus.
 
 Ground beneath the entrance and paths still uses the bare-earth model.
 [`prepare-ground.py`](../scripts/indoor-maps/prepare-ground.py) also writes
@@ -347,16 +368,15 @@ map. Walking time is the whole distance at 1.2 m a second.
 
 `scripts/indoor-maps/prepare-ground.py` builds three files from LidarBC tile
 093G086 4.4.4 (13 July 2024, 1 m cells, EPSG:3157, CGVD2013), read from
-`public/data/lidar-analysis/bc-093g086`. It needs `numpy`, `scipy`, `shapely`,
+`public/data/lidar-analysis/bc-093g086`. It needs `numpy`, `shapely`,
 `pyproj`, `tifffile` and `imagecodecs`.
 
 - `campus-ground.bin` holds bare ground every 2 m. A cell under a roof or far
   from a ground return is left out, so 86% is measured and a walk through a
   building has no height rather than an invented one. `campus-ground.json`
   describes the grid, the inputs' digests and the doors.
-- `campus-buildings.json` holds only the Forestry Laboratory (187629).
-  Its three roof planes sit a median 0.09 m from the surface model, 90%
-  within 1.01 m. The main building uses the independent drawing below.
+- `trail-terrain.json` holds approach samples. The surface model masks
+  covered ground under the three City outlines. It generates no buildings.
 
 ### Rebuild the main campus from Revit
 
@@ -470,6 +490,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    below it and the slab returns around the Agora stairs to keep the
    Bookstore and the rooms in 04 covered. The link between 04 and 08
    has passages on Floors 2 and 3. Leave the ground beside it open.
+   At the courtyard edges, recover missing pieces under 20 m² where the
+   native slab meets a terrace guard. This includes the notch beside 08.
+   Keep the 60 mm clearance around the 09 flights outside the slab so the
+   top landing touches the walk. Cut the actual stair footprints as before.
    Close enclosed shaft holes smaller than 40 m² and holes at least
    80% covered by modelled roof faces with 10 cm edge tolerance. Keep
    the native openings in the internal floor slabs for the cutaway.
@@ -488,6 +512,12 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    the walk and stairs, including assembly 1824743 on the
    courtyard side of 05. The curved stair has guards on
    either side of the upper opening and no centre rail in this model.
+   Three more assemblies (1856525, 2487911 and 2487297) follow the
+   courtyard perimeter and walkway between 08 and 09. Assembly 1896481
+   guards the terrace at 05. Draw them in both the exterior and Floor 2,
+   keeping the native gaps beside the stairs.
+   See the [Research Laboratory photograph](https://commons.wikimedia.org/wiki/File:UNBC_Research_Laboratory.JPG)
+   for context. The rail positions come from the registered Revit model.
 5. Around Agora, follow the walk slab and the low projecting bay. Project
    the oriented bounds of Revit curtain panels, windows and doors onto
    nearby parallel exterior walls. Clip each opening at the wall ends and
@@ -571,10 +601,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    the lower floor, the 3 m gallery and its guards. The cut sides are
    simplified along the slab edge. **Show theatre steps** controls the
    curved rows in this opening. The connecting stairs stay visible.
-10. The same script derives enclosed areas for the other two buildings
-    from the public display walls and openings in `facility-floors.json`.
-    The viewer uses a cell in `facility-cells.json` for a destination
-    only when it contains one public place.
+10. The same script rebuilds the facility rooms with `facility_rooms.py`.
+    Each reviewed interior point must fall inside exactly one piece of
+    floor after accounting for walls, openings and stairs. A revised
+    floor drawing requires a new review before the placement pin changes.
 
 `campusGround.test.ts` casts rays from above to check heights, exposed
 steps, sloping glazing and coverage of all labelled positions across the
@@ -719,9 +749,9 @@ on the exterior. The 07 badge sits on the adjacent Agora roof so the stair stays
 visible. Selecting it still opens the original indoor destination.
 The cut walls extend down into the slope. The entire exterior
 follows the same saved alignment as the floors. The [Sport Centre](#evidence-for-the-exterior)
-uses its CAD plans. Only the Forestry Laboratory still uses a LiDAR exterior.
+and Forestry Laboratory use their CAD plans.
 The web map suppresses the duplicate Protomaps footprints of the main
-wings and Building 14 while the models are mounted. Terrain remains active for placement.
+wings and Buildings 11 and 14 while the models are mounted. Terrain remains active for placement.
 The street map shows hillshade only in **Paths and slopes**.
 
 The teal line past the Rotunda is the L11 walking trace. On the campus
@@ -1023,6 +1053,155 @@ for the public drawings, graph and campus policy. The downloadable atlas has
 its own planner. Keep it separate until its review modes have parity tests.
 The owner accepted the entrances and trail links as placed (18 December 2026), so
 trips no longer mark them. Neither establishes step-free access.
+
+## Match campus photos locally
+
+Open **Explore → Match a campus photo** on the development map, or go
+directly to `/dev/indoor-maps?view=photo`. Choose the main campus, EFL or
+Sport Centre and open one or more original photos. Photos and their
+camera estimates stay in this tab until you save them. Keep photos,
+camera files and other location metadata outside the repository.
+
+1. Each photo with a nearby GPS fix starts 1.6 m above mapped ground.
+   A photo without GPS starts a coarse search around the selected model
+   if there is enough skyline. Inspect the suggestions before choosing
+   one. Unlocated photos have no pin until you choose a view or click
+   near the camera on the model. A click on a deck
+   places the eye 1.6 m above the deck. The search considers nearby
+   positions, using the recorded heading and lens when available.
+2. Select a thumbnail, then check the suggested views. **Swipe** moves
+   the divider. **Blink** shows the model while you hold B. In **Blend**
+   or **Model**, drag to turn the camera. When zoomed in, drag to pan
+   and fit the picture again to turn. Click the plan to move the
+   camera, then **Search here** to try the adjusted location and lens.
+   In **Blend**, **Buildings only** keeps the photograph visible outside
+   the projected campus surfaces. **Outlines** traces the model silhouette,
+   roof edges and long wall corners at their projected positions. Adjust
+   **Model opacity** to compare the two, or turn off **Buildings only** to
+   blend the full scene. **Walls only** leaves photographed roofs and
+   decks clear in the building overlay. The nearest triangle still
+   blocks everything behind it. This filter does not remove a storey
+   or estimate the height of a roof. The main campus photo model uses the existing
+   ground grid to extend full walls downhill where grade falls more than
+   0.5 m below Floor 1. Sparse samples leave the base unchanged. Short
+   returns, steps and openings keep their drawing elevations.
+   Trees and vehicles in the photo can hide surfaces
+   the model shows.
+3. Inspect the sides of the building, roof steps and entrances. The
+   reported pixel difference measures the roofline only. Trees, a
+   cropped roof, repeated facades and simplified geometry can give a
+   convincing match at the wrong location.
+4. For a closer check choose **Match landmarks**. Pair at least six
+   distinct corners in the photo and on the model, spread across the
+   frame at different distances and heights. **Compare view** reports
+   the fit in pixels and leaves out one point at a time to estimate
+   the largest miss at landmark depth. Check that point before choosing
+   **Use camera**. These checks measure agreement with the model and
+   do not establish absolute camera accuracy.
+   For distant views, choose **Terrain** to check the camera against
+   the same terrain profile used by Visual Quality. This needs a network
+   connection. The solid amber line shows bare ground, the dashed line
+   assumes 25 m trees and teal lines show visible model roof edges.
+   Use **Show buildings** for the same overlay and opacity control here.
+   Drag to turn the camera. The count measures agreement with the
+   skyline at the current angle. Similar ridges can give the same score,
+   so check landmarks as well. Opening a saved camera also works for
+   aerials aimed at campus within 1.6 km of the model centre.
+5. On the main campus use **Edges** to inspect visible rooflines, corners,
+   glazing, doors or rails. Green traces have a nearby image edge. Dashed
+   amber lines lack a close match. Dotted magenta lines are strong image
+   edges on a visible surface with no nearby reference. The category comes
+   from the model. A line alone cannot identify a missing door, glass panel
+   or handrail. **Refine with edges** appears only when the small change of
+   heading and pitch improves agreement on withheld elements too.
+   The preliminary camera search gives less weight to the roofline
+   than before. Roof edges are excluded from angular refinement and
+   the alignment count. The edge review keeps repeated roof flags
+   separately under `roofContext`. The main photo overlay may include
+   approximations from floor slabs even where detail is absent in Revit.
+   Dotted grey frames are too narrow or clipped to assess. At preview
+   resolution, an opening needs two visible jambs at least eight pixels
+   apart and a visible cross edge. Each of these edges must span at least
+   eight pixels. The review saves excluded IDs in each frame's
+   `unresolved` list and leaves them out of repeated discrepancies.
+   At the Building 03 loading bay, **Compare Revit glazing** overlays the
+   original projected spans in dashed blue. Two T-shaped openings use
+   estimated exposed glass in the visitor shell. Their review source is
+   `display`. Neither these adjustments nor unresolved openings can drive
+   automatic camera refinement.
+
+   **Compare windows** checks every main campus photograph with a
+   camera estimate in one local worker. Find a Revit ID to see the same
+   window across photos. Blue dashes show original panel sides projected
+   onto the registered wall, gold shows the display adjustment and green
+   dots show detected sides. The worker looks for opposing edges around
+   dark or cool glass independently of any display adjustment. Reflections,
+   shadows and multiple panels in one opening can confuse this test.
+   A measured width estimates visible glass at the registered wall scale.
+   It cannot establish the full panel width behind cladding.
+
+   Two cameras more than a metre apart must support a comparison.
+   Widths that vary by more than 20% from the median are inconclusive.
+   A consistent width miss above 25% flags a span for inspection.
+   A common displacement across three separated, unadjusted openings
+   suggests checking the camera. A patch only wins when the widths and
+   side positions agree and the projected sides improve by more than
+   one preview pixel in every contributing view. **Save comparisons**
+   exports the findings by photo number and element ID. This comparison
+   never accepts a camera, changes the model or enables wall projection.
+
+6. **All cameras** frames the estimates together. Choose a numbered pin to
+   switch photos. In **Find photos** click a point on the 3D model to list
+   cameras with an unobstructed view of that point. The model can account
+   for a nearer wall. It cannot see a parked vehicle or tree in the photo.
+7. Review the alignment of one reference photo and select **I checked
+   the alignment**. **Match overlapping photos** checks the remaining
+   photos against that reference. Choose which estimates to apply.
+   The median and 90th percentile are in preview pixels, at most 480 px
+   on the long side. These are relative reprojection errors in regions
+   withheld during fitting. A wrong reference camera can carry its error
+   to other photos. A change of camera clears its review and projection.
+8. **Project onto walls** previews the checked photo on the visible, nearly
+   vertical faces of the model. Orbit to inspect the texture. This leaves
+   the campus model unchanged. **Save edge review** lists unresolved
+   segments by photo number and repeated discrepancies across checked
+   viewpoints more than a metre apart. Positive element IDs refer to
+   Revit. Negative IDs refer to derived shell lines. These are leads to
+   investigate. Shadows, material changes and camera offsets can all
+   produce repeated discrepancies.
+9. **Save cameras** writes a local JSON file. To resume, select the
+   JSON and original photos together in **Choose photos**. With photos
+   already open, use **Open cameras**. Use unique photo names.
+   **Copy estimate** exports a single case compatible with Visual
+   Quality's **Use a matched camera**. Saved views are review candidates.
+
+### Shared matching code
+
+`src/lib/photoMatching` supplies the EXIF reader, lens and pose maths,
+skyline readers, angular refinement, landmark solver, comparison
+gestures, XFeat detector, geometric verification, held-out transfer checks
+and camera file format for Visual Quality and indoor maps. The surface
+lookup in `photoOverlap.ts` accepts a terrain ray intersection or the
+nearest mesh hit in the source camera. Close-range views fit translation
+and rotation jointly. The terrain workflow retains its GPS and rotation
+checks. The bundled detector has a fixed descriptor grid. Keep the
+800 × 600 input, discard padded detections and map the retained points
+back to the original frame before verification.
+Terrain scoring allows for canopy. Building scoring projects the roof
+and closest facade from a 25 cm search grid, and checks the image for
+wall edges. Each search runs in a worker, with at most two photos in
+progress. The picker and the live engine use the full exterior mesh.
+SmartImposter uses the skiing and Visual Quality scene host, with a
+local WebGL fallback. Procedural vegetation and ground are excluded
+from the comparison.
+
+The existing `prepare-exterior.py` rebuild also writes `campusPhotoEdges.bin`.
+It retains exposed openings and selected railings from the pinned Revit
+export, then adds corners and eaves from the combined exterior. The
+visitor shell is simplified and includes site geometry from other sources.
+EFL and the Sport Centre use their own shells for perspective and depth.
+They have no main-campus Revit edge layer. The browser needs neither
+the private Revit file nor an upload of the photograph.
 
 ## Local Reviter interior review
 

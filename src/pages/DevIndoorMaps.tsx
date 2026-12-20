@@ -18,6 +18,7 @@ import {
   BookOpen,
   Building2,
   Bus,
+  Camera,
   Car,
   ChevronDown,
   Coffee,
@@ -94,6 +95,7 @@ import {
 
 const InteriorExplorer = lazy(() => import('./dev-indoor-maps/InteriorExplorer'))
 const CityMap = lazy(() => import('./dev-indoor-maps/CityMap'))
+const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
 export default function DevIndoorMaps() {
   return (
@@ -104,6 +106,17 @@ export default function DevIndoorMaps() {
 }
 
 function IndoorMaps() {
+  const [params] = useSearchParams()
+  if (params.get('view') === 'photo')
+    return (
+      <Suspense fallback={<p role="status">Opening photo tools…</p>}>
+        <CampusPhoto />
+      </Suspense>
+    )
+  return <VisitorMap />
+}
+
+function VisitorMap() {
   const { data, error, retry } = useRead(campusAtom)
   if (data) return <CampusMap campus={data} />
   return (
@@ -415,7 +428,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (at) look({ at: 'inside', storey: at.storey, points: [at.at], zoom: 19.4 })
   }
   const openSport = () => openFacility()
-  function openFacility(code?: '14' | '11', number?: string) {
+  function openFacility(code?: '14' | '11', number?: string, focus = true) {
     clearTrip()
     setRouting(false)
     setFrom(undefined)
@@ -426,8 +439,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (code) {
       setInterior(code)
       const place = number ? facilityPlace(campus.network, number) : undefined
-      if (place) goTo(place)
-      else look({ at: 'floor', storey: storeys[code] })
+      if (!place) look({ at: 'floor', storey: storeys[code] })
+      else if (focus) goTo(place)
     } else {
       setSport('exterior')
       setAim({ at: 'sport' })
@@ -651,6 +664,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   function showFloor(value: Storey) {
     if (mode !== 'map' || review || sport) switchView('map')
     if (located && located.floor !== value) setSelection(undefined)
+    if (room && destinations.find((d) => d.id === room)?.level !== value) setRoom(undefined)
     if (!trip && !routing && indoors(to) && to.floor !== value) setSelection(undefined)
     look({ at: 'floor', storey: value })
     snap('collapsed')
@@ -658,6 +672,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   function hit(target: FloorHit) {
     if ('go' in target) return showFloor(target.go)
     if (target.unlisted) {
+      if (room) setRoom(undefined)
       if (!routing && !trip && selection) choose()
       return
     }
@@ -665,7 +680,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       const place = facilityPlace(campus.network, target.room)
       if (!place) return
       if (routing) pick(place)
-      else openFacility(place.facility, place.id)
+      else openFacility(place.facility, place.id, false)
       return
     }
     const place = campus.directory.pick(target.room, target.storey as Floor)
@@ -1007,6 +1022,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             <BookOpen /> Campus guide
           </Button>
         )}
+        <Button size="sm" variant="outline" asChild>
+          <Link to="?view=photo">
+            <Camera /> Match a campus photo
+          </Link>
+        </Button>
       </SidebarSection>
       <SidebarSection>
         <DisclosureRow
@@ -1018,10 +1038,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         >
           <p className="text-xs leading-5 text-muted-foreground">
             The main campus at 3333 University Way uses UNBC’s Revit model and OpenIndoorMaps floor plans on Mapterhorn
-            terrain. The parking canopy at 03 follows the City outline. July 2024 LiDAR supplies ground elevations, path
-            slopes and the separate Sport Centre and Forestry Laboratory exteriors. Door access and step-free passage
-            are not surveyed. Path slopes do not show stairs or curbs. Follow posted restrictions and check service at
-            amber lift markers.
+            terrain. The parking canopy at 03 follows the City outline. July 2024 LiDAR supplies ground elevations and
+            path slopes. The Sport Centre and Forestry Laboratory exteriors use CAD plans. Door access and step-free
+            passage are not surveyed. Path slopes do not show stairs or curbs. Follow posted restrictions and check
+            service at amber lift markers.
           </p>
           <Button size="sm" variant="outline" onClick={inspectEntrances}>
             <DoorOpen /> Review entrances{excludedEntrances.size ? ' · ' + excludedEntrances.size + ' excluded' : ''}
@@ -1113,7 +1133,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             )}
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            Choose a level from the floor menu on the map. Select a destination's name for directions.
+            {room && !reviewDrawing
+              ? facilityStop.name
+              : 'Select a room or label on the map. Directions are available for listed destinations.'}
           </p>
           <ExternalLink
             href={

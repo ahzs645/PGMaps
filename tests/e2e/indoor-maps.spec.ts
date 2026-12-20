@@ -765,7 +765,6 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
   await page.keyboard.press('Escape')
   await expect(map).toHaveAttribute('data-inside', 'false')
   await expect(floorMenu(page)).toHaveText('Campus')
-  await expect.poll(() => reads).toEqual([expect.stringMatching(/\/campus-buildings\.json$/)])
   for (let i = 0; i < 4 && (await map.getAttribute('data-inside')) === 'false'; i++) {
     await map.getByRole('button', { name: 'Zoom in' }).click()
     await page.waitForTimeout(700)
@@ -790,7 +789,7 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
   await expect(map).toHaveAttribute('data-inside', 'false')
   await expect(map.getByRole('button', { name: /Enter building/ })).toHaveCount(8)
   await expect(page.getByTestId('floor-overlay')).toHaveCSS('opacity', '0')
-  expect(reads).toHaveLength(1)
+  expect(reads).toHaveLength(0)
   await expect(angle('3D')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Paths and slopes', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Walk from' })).toBeVisible()
@@ -817,6 +816,26 @@ test('Agora steps keep the exterior visible up close until a floor or the campus
   await expect(map).toHaveAttribute('data-inside', 'false')
 })
 
+test('EFL office fills select the public entrance and clear when changing floors', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await page.goto('/dev/indoor-maps?view=efl')
+  await showsInside(page, '11-1')
+  await pickFloor(page, 'Level 2')
+  await showsInside(page, '11-2')
+  await expect(cityMap(page).getByText('Offices', { exact: true })).toBeVisible()
+  await page.getByRole('group', { name: 'Map view' }).getByRole('button', { name: 'Plan' }).click()
+  // Plan tilts for 500 ms. A click while the camera is moving stops it.
+  await expect(cityMap(page).getByText(/^z 19\.6$/)).toBeVisible()
+  // In the north-up plan this is 25 CSS pixels below the centre of
+  // 11-207, away from both the text and the corridor entrance.
+  const canvas = cityMap(page).locator('canvas.maplibregl-canvas')
+  await canvas.click({ position: { x: 250, y: 376 } })
+  await expect(page.getByText('11-207 · Research office entrance', { exact: true })).toBeVisible()
+  await pickFloor(page, 'Level 1')
+  await showsInside(page, '11-1')
+  await expect(page.getByText('11-207 · Research office entrance', { exact: true })).toBeHidden()
+})
+
 test('the Sport Centre and the lab open in place, with their own levels', async ({ page }) => {
   await page.goto('/dev/indoor-maps')
   await page.getByRole('button', { name: 'Explore Building 14' }).click()
@@ -838,4 +857,140 @@ test('the Sport Centre and the lab open in place, with their own levels', async 
   await showsInside(page, '14-3')
   await page.getByRole('button', { name: 'Finish directions' }).click()
   await expect(page.getByRole('group', { name: 'Journey steps' })).toHaveCount(0)
+})
+
+test('campus photo landmarks pair a pixel with a model hit and stay local to the current photo', async ({ page }) => {
+  await page.setViewportSize({ width: 1410, height: 920 })
+  await page.goto('/dev/indoor-maps')
+  await page.getByRole('link', { name: 'Match a campus photo' }).click()
+  const dialog = page.getByRole('dialog')
+  // Exercise the local image reader with a disposable PNG, without recording any real photos or locations.
+  const image = {
+    name: 'example.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 250, height: 179 } }),
+  }
+  const input = page.getByLabel('Open campus photos')
+  await input.setInputFiles([image, { ...image, name: 'second.png' }])
+  await page.getByRole('button', { name: 'Match landmarks' }).click()
+  const canvas = dialog.locator('canvas[aria-label="Campus landmarks"]')
+  const photo = dialog.getByAltText('Campus reference')
+  await canvas.click({ position: { x: 241, y: 205 } })
+  await dialog.getByRole('button', { name: 'Zoom in on the campus photo' }).click()
+  const zoomed = (await photo.boundingBox())!
+  const cx = zoomed.x + zoomed.width / 2
+  const cy = zoomed.y + zoomed.height / 2
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx - 33, cy, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await photo.boundingBox())!.x).toBeLessThan(zoomed.x - 20)
+  await expect(dialog.getByText(/Now pick the same corner/)).toBeHidden()
+  await dialog.getByRole('button', { name: 'Fit the campus photo' }).click()
+  await photo.click()
+  await expect(dialog.getByText(/Now pick the same corner/)).toBeVisible()
+  await canvas.click({ position: { x: 5, y: 5 } })
+  await expect(dialog.getByText(/Pick a visible surface/)).toBeVisible()
+  await canvas.click({ position: { x: 230, y: 120 } })
+  await expect(dialog.getByText('1 of 6 pairs needed')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Compare view' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Undo' }).click()
+  await expect(dialog.getByText('0 of 6 pairs needed')).toBeVisible()
+
+  // Screen points from a synthetic north-facing camera. A roll transform
+  // must keep the centre of the engine canvas on the centre of the image.
+  const scale = (await photo.boundingBox())!.width / 250
+  for (const [u, v, x, y] of [
+    [98, 81, 203, 68],
+    [133, 79, 254, 43],
+    [106, 71, 229, 142],
+    [13, 62, 187, 153],
+    [192, 84, 298, 121],
+    [209, 84, 311, 122],
+    [91, 73, 210, 112],
+    [92, 71, 216, 127],
+  ]) {
+    await photo.click({ position: { x: u * scale, y: v * scale } })
+    await canvas.click({ position: { x, y } })
+  }
+  await dialog.getByRole('button', { name: 'Compare view' }).click()
+  await expect(dialog.getByText(/Estimated camera/)).toBeVisible()
+  const overlay = dialog.locator('canvas:not([aria-label="Campus landmarks"])')
+  await expect(overlay).toBeVisible()
+  const frame = (await overlay.boundingBox())!
+  const reference = (await photo.boundingBox())!
+  expect(Math.abs(frame.x + frame.width / 2 - reference.x - reference.width / 2)).toBeLessThan(2)
+  expect(Math.abs(frame.y + frame.height / 2 - reference.y - reference.height / 2)).toBeLessThan(2)
+  await dialog.getByRole('button', { name: /Remove point/ }).click()
+  await expect(dialog.getByText('7 pairs')).toBeVisible()
+  await expect(overlay).toHaveCount(0)
+  await photo.click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Photo 2' }).click()
+  await page.getByRole('button', { name: 'Match landmarks' }).click()
+  await expect(dialog.getByText(/Click the approximate camera location/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Move camera' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})
+
+test('campus photo controls restore estimates by name after reordering photos', async ({ page }) => {
+  await page.setViewportSize({ width: 1420, height: 860 })
+  await page.goto('/dev/indoor-maps?view=photo')
+  const input = page.getByLabel('Open campus photos')
+  await expect(input).toBeAttached()
+  // Too small for automatic matching. Exercise picking and reloading without a private fixture.
+  const a = {
+    name: 'first.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 24, height: 18 } }),
+  }
+  const b = { ...a, name: 'second.png' }
+  await input.setInputFiles([a, b])
+  const plan = page.getByLabel('Campus landmarks')
+  await expect(page.getByText(/Choose a starting point/)).toBeVisible()
+  await plan.click({ position: { x: 20, y: 20 } })
+  await expect(page.getByText(/No reliable outline/)).toBeVisible()
+  const divider = page.getByRole('slider', { name: /Divider between/ })
+  await divider.press('ArrowLeft')
+  await expect(divider).toHaveAttribute('aria-valuenow', '45')
+  await page.getByText('Blend', { exact: true }).click()
+  const image = (await page.getByAltText('Campus reference').boundingBox())!
+  const drag = async () => {
+    await page.mouse.move(image.x + image.width * 0.5, image.y + image.height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(image.x + image.width * 0.55, image.y + image.height * 0.45, { steps: 5 })
+    await page.mouse.up()
+  }
+  const estimated = page.getByText(/Estimated position/)
+  const location = await estimated.textContent()
+  await drag()
+  await expect(page.getByText('Camera adjusted by hand.')).toBeVisible()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save cameras' }).click(),
+  ])
+  const file = await download.path()
+  const first = JSON.parse(await readFile(file, 'utf8'))
+  expect(first.photo).toBe(a.name)
+  expect(first.pose.pitch).not.toBe(0)
+  await input.setInputFiles([b, a])
+  await expect(page.getByRole('button', { name: 'Open cameras' })).toBeEnabled()
+  await page.getByLabel('Load camera estimates').setInputFiles(file)
+  await page.getByRole('button', { name: 'Photo 2' }).click()
+  await expect(page.getByText(/Saved camera\. Check/)).toBeVisible()
+  await expect(estimated).toHaveText(location!)
+  await page.getByRole('button', { name: 'Photo 1' }).click()
+  await expect(estimated).toHaveCount(0)
+  // A mixed pick resumes the batch directly, without running a new camera search.
+  await input.setInputFiles([
+    a,
+    b,
+    { name: 'cameras.json', mimeType: 'application/json', buffer: await readFile(file) },
+  ])
+  await expect(page.getByText(/Saved camera. Check/)).toBeVisible()
+  await expect(estimated).toHaveText(location!)
+  await page.getByRole('link', { name: 'Back to campus map' }).click()
+  await expect(page.getByRole('link', { name: 'Match a campus photo' })).toBeVisible()
 })

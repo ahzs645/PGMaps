@@ -19,6 +19,7 @@ import shapely as sh
 from floor_details import write_details
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_patches
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
+from photo_edges import photo_edges
 from room_master import read_master
 
 
@@ -26,6 +27,9 @@ GRID = 0.001  # visitor coordinates are integer millimetres
 # Millimetres above the Revit Floor 1 datum.
 DECK = 4400
 LANDING = 3000
+# Level guards also present in the Floor 2 drawing. Keep the original
+# groups separate from the stair guards used to cut the Agora below.
+TERRACE_GUARDS = ('rail-1856525', 'rail-2487911', 'rail-2487297', 'rail-1896481')
 
 
 def arguments():
@@ -48,11 +52,13 @@ def arguments():
 
 def read_reference(args):
     data = subprocess.check_output([
-        'node', '--max-old-space-size=6144', HERE / 'revit-reference.mjs', args.rvt, args.reader,
+        'node', '--max-old-space-size=6144', HERE / 'revit-reference.mjs', args.rvt, args.reader, *TERRACE_GUARDS,
     ])
-    model = {key: np.array(faces, dtype=np.int64) for key, faces in json.loads(data).items()}
+    groups = json.loads(data)
+    native = groups.pop('photo')
+    model = {key: np.array(faces, dtype=np.int64) for key, faces in groups.items()}
     _, master = read_master(args.master or Path(str(args.rvt.parent.parent) + '.zip'))
-    return model, master
+    return model, master, native
 
 
 def plan(faces):
@@ -193,6 +199,20 @@ def close_roof_gaps(band, cover):
             if hole.area < 40 or hole.intersection(cover).area >= 0.8 * hole.area:
                 patches.append(hole)
     return sh.union_all([band, *patches], grid_size=GRID)
+
+
+def complete_deck(lower, deck, guards):
+    """Recover small slab sections omitted by the rooms below the walk."""
+    # An open notch at the end of a guard (08) is not a hole in the
+    # footprint. Follow connected pieces of *native* paving to the edge,
+    # including the narrow strips beneath the courtyard posts. Do not
+    # grow a railing buffer into open air or include the lawn and apron.
+    missing = sh.difference(deck, lower, grid_size=GRID)
+    returns = [p for p in sh.get_parts(missing) if 0 < p.area < 20 and p.intersects(guards)]
+    holes = [sh.Polygon(r) for p in sh.get_parts(lower) if p.area > 0 for r in p.interiors
+             if sh.Polygon(r).area < 20]
+    patches = sh.get_parts(sh.intersection(deck, sh.union_all(holes), grid_size=GRID))
+    return sh.union_all([lower, *returns, *(p for p in patches if p.area > 0)], grid_size=GRID)
 
 
 def roof_surfaces(model):
@@ -389,7 +409,10 @@ def exterior(faces, plans, model):
     # Clear the projecting edge at the foot of the stairs. Stop at the
     # Revit slab so both returns supporting the guards remain intact.
     apron = sh.union_all(circular[:2]).buffer(0.9).difference(deck)
-    opening = sh.union_all([stairs, apron, return_outline.buffer(0.06)], grid_size=GRID)
+    # The clearance around 09's free-standing flights must stop where
+    # the top landing meets the deck. Keep the flight footprints clear.
+    clearance = return_outline.buffer(0.06).difference(deck)
+    opening = sh.union_all([stairs, apron, return_outline, clearance], grid_size=GRID)
     # The walk follows the Revit slab all around the court. The glass bay
     # facing the west side of the circle roofs over at the landing elevation.
     low_bay = section(model['bay'], LANDING)
@@ -405,12 +428,8 @@ def exterior(faces, plans, model):
     # The same Revit floor also covers outdoor paving and the lawn west
     # of 08. Keep the deck over rooms and the native returns around Agora.
     lower = sh.union_all([plans[1].difference(court), deck.intersection(court)], grid_size=GRID)
-    # Use the slab to bridge enclosed gaps at ramps, without extending
-    # the deck into the courtyard or onto the lawn west of 08.
-    gaps = [sh.Polygon(r) for p in sh.get_parts(lower) if p.area > 0 for r in p.interiors
-            if sh.Polygon(r).area < 20]
-    patches = sh.get_parts(sh.intersection(deck, sh.union_all(gaps), grid_size=GRID))
-    lower = sh.union_all([lower, *(p for p in patches if p.area > 0)], grid_size=GRID)
+    guards = sh.union_all([section(model[k], DECK + 1100) for k in TERRACE_GUARDS], grid_size=GRID)
+    lower = complete_deck(lower, deck, guards)
     walk = glazed_walk(model, point, surfaces)
     cover = sh.union_all([part for part, _, _, _ in pitches]).buffer(0.1)
     bands = {
@@ -438,7 +457,7 @@ def exterior(faces, plans, model):
     # The 12.3 m slab belongs to 06. Building 03 has one uninterrupted
     # storey between the 10.4 m and 13.4 m slabs.
     parking_storeys = {7400: DECK, 10400: 7400, 13400: 10400}
-    facades = []
+    facades, wall_bands = [], []
     heights = sorted(bands, reverse=True)
     for height, bottom in zip(heights, heights[1:] + [0]):
         roof = sh.union_all(bands[height], grid_size=GRID)
@@ -453,6 +472,7 @@ def exterior(faces, plans, model):
         if height > DECK:
             band = close_roof_gaps(band, cover)
         emit(band, above, height, bottom, top_colour, side_colour)
+        wall_bands.append((band, above, bottom, height))
         # A cutaway also exposes slabs inside the shell. Preserve the native
         # atrium voids and clip out open ground and stair runs with the same
         # footprint as the exterior. No lower room drawings are needed.
@@ -466,8 +486,11 @@ def exterior(faces, plans, model):
     print(f'{above.area + stairs.area:.0f} m² of building and exterior steps')
 
     footprint = above.union(low_bay)
+    wall_bands.append((low_bay, above, 0, LANDING))
     emit(low_bay, above, LANDING, 0, 0xd5dedf, 0x7895a5)
-    emit(parking_canopy(model), footprint, DECK, DECK - 200, 0xd5dedf, 0x7895a5)
+    canopy = parking_canopy(model)
+    wall_bands.append((canopy, footprint, DECK - 200, DECK))
+    emit(canopy, footprint, DECK, DECK - 200, 0xd5dedf, 0x7895a5)
 
     for _, base, tiles, colour in pitches:
         # Give the 06 theatre the map colour of its surrounding slab.
@@ -525,9 +548,10 @@ def exterior(faces, plans, model):
 
     for walls, bottom, top in [*facades, (footprint, 0, DECK)]:
         facade_openings(model, walls, bottom, top, opening_face)
-    for face in model['guards']:
-        colour = 0x274654 if np.ptp(face[:, 1]) < 280 else 0x406576
-        surfaces.extend(point((x * GRID, z * GRID), y, colour) for x, y, z in face)
+    for key in ('guards', *TERRACE_GUARDS):
+        for face in model[key]:
+            colour = 0x274654 if np.ptp(face[:, 1]) < 280 else 0x406576
+            surfaces.extend(point((x * GRID, z * GRID), y, colour) for x, y, z in face)
 
     # Same indexed format as decodeOpenIndoorDrawing. Rooms, labels and
     # picking still use the original visitor drawings.
@@ -538,7 +562,7 @@ def exterior(faces, plans, model):
     points = np.array(list(vertices), dtype='<i4').T.tobytes()
     deltas = np.diff(indices, prepend=0).astype('<i4').tobytes()
     print(f'{len(vertices)} vertices, {n // 3} faces')
-    return gzip.compress(header + points + deltas + b'[]', mtime=0)
+    return gzip.compress(header + points + deltas + b'[]', mtime=0), wall_bands
 
 
 def build(args, output):
@@ -546,12 +570,13 @@ def build(args, output):
     tiles = public_tiles(pin)
     previous = DEFAULT.read_bytes()
     proposed = args.patches.read_bytes()
-    reference, master = read_reference(args)
+    reference, master, native = read_reference(args)
     baseline = read_patches(DEFAULT, pin['sha256'], master)
     patches = read_patches(args.patches, pin['sha256'], master)
     drawings = build_tiles(args.floors, tiles)
     plans = {level: plan(drawings[str(level)][0]) for level in range(1, 5)}
-    mesh = exterior(drawings['campus'][0], plans, reference)
+    mesh, walls = exterior(drawings['campus'][0], plans, reference)
+    (output / 'campusPhotoEdges.bin').write_bytes(photo_edges(mesh, walls, native))
     rows = write_details(PAGE, output, drawings, reference, list(bridge_panels(reference)), master, patches['walls'])
     (output / 'campus-exterior.bin').write_bytes(mesh)
     changes = changed_floors(baseline, patches)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import type { FieldRecord, PhotoJob } from './assessmentTools'
 import { HeicDecodeError } from '@/lib/heic/heicDecode'
+import { readPhotoTags } from '@/lib/photoMatching/readPhotoTags'
 import { heicDecodeConcurrency, showablePhoto } from '@/lib/heic/heicDecodeClient'
 import { loadElevationGrid } from '@/lib/forestry/terrain/demLoader'
 import { MAX_WALK_METERS, nearestStation } from './driveMath'
@@ -3003,16 +3004,7 @@ export function useFieldPhoto({
       // A HEIC photo is shown by Safari and decoded here everywhere else; its tags are read from the file itself.
       const shown = await showablePhoto(file, { onDecoding })
       src = URL.createObjectURL(shown.blob)
-      let tags: Record<string, unknown> | null = null
-      try {
-        const exifr = await import('exifr')
-        tags =
-          ((await exifr.parse(file, { translateValues: false, makerNote: true })) as
-            | Record<string, unknown>
-            | undefined) ?? null
-      } catch {
-        /* No readable EXIF: every value starts from the road view. */
-      }
+      const tags = await readPhotoTags(file)
       const size = await decodeImage(src)
       const exif = readExif(tags, size)
       const lens = tags ? lensCheck({ exif: tags, decodedWidth: size.width, decodedHeight: size.height }) : null

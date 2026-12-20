@@ -16,7 +16,7 @@ import placement from './floor-placement.json'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
-import { facilityAreas, mainAreas, type FloorDetails, type RoomAreas } from './roomAreas'
+import { roomArea, mainAreas, type FloorDetails, type RoomAreas } from './roomAreas'
 import type { XY } from './walking'
 
 /** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
@@ -326,6 +326,11 @@ function trimThresholds(drawing: IndoorDrawing, frame: Frame, base: number, out:
   }
 }
 
+// Same washroom top as the visitor drawing. Only the enclosed offices,
+// lab spaces and service rooms rise to the wall cut. The gym floors carry
+// walking routes, and the track and lift landings stay open.
+export const washroomColour = '#bce7f1'
+
 /** A Sport Centre or Forestry Laboratory level, in the colours the main building's drawing uses. */
 export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, frame: Frame, dark: boolean): FloorScene {
   const base = storeyElevation(level)
@@ -338,9 +343,10 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
       colours.push(...colour(Math.floor(i / 9)))
     }
   }
-  const [walkway, stairs, opening, top, side] = [
+  const [walkway, stairs, treads, opening, top, side] = [
     drawingColours.walkway,
     drawingColours.stairs,
+    drawingColours.treads,
     drawingColours.opening,
     drawingColours.wallTop,
     drawingColours.wallSide,
@@ -351,10 +357,54 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
   // Cut at waist height like the main building's, so rooms show over the near wall.
   const low = walls.map((v, i) => (i % 3 === 1 ? Math.min(v, WALL) : v))
   add(low, (t) => (walls[t * 9 + 1] === walls[t * 9 + 4] && walls[t * 9 + 1] === walls[t * 9 + 7] ? top : side))
-  add(
-    floor.doors.map((v, i) => (i % 3 === 1 ? Math.min(v, 0.04) : v)),
-    () => opening,
-  )
+  // A vertical door panel disappears in plan. Draw the threshold between
+  // its two jambs, above the walking surface, like the main floor drawing.
+  function strip(segments: number[], stride: number, halfWidth: number, at: number, colour: number[]) {
+    for (let i = 0; i < segments.length; i += stride) {
+      const [x, , z, u, , v] = segments.slice(i, i + 6)
+      const length = Math.hypot(u - x, v - z)
+      if (!length) continue
+      const dx = (halfWidth * (v - z)) / length
+      const dz = (halfWidth * (x - u)) / length
+      const a = [x - dx, at, z - dz],
+        b = [u - dx, at, v - dz]
+      const c = [x + dx, at, z + dz],
+        d = [u + dx, at, v + dz]
+      add([...a, ...b, ...c, ...c, ...b, ...d], () => colour)
+    }
+  }
+  strip(floor.doors, 18, 0.07, 0.04, opening)
+  strip(floor.treads, 6, 0.035, 0.06, treads)
+  const rooms: RoomAreas = new Map()
+  const raised = level.startsWith('11-')
+  for (const { rings, number, use, faces, at } of floor.cells ?? []) {
+    const height = base + (raised ? WALL : 0.015)
+    const area = roomArea(frame, rings, height)
+    const anchor = frame.put(...at, height)
+    rooms.set(number ?? 'cell-' + rooms.size, {
+      ...area,
+      anchor,
+      unlisted: number ? undefined : use === 'lab' ? 'Lab' : 'Room',
+    })
+    if (use === 'walkway') continue
+    const rgb = channels(use === 'washroom' ? washroomColour : drawingColours.rooms[use])
+    const vertices = area.rings.flat()
+    for (const index of faces) {
+      positions.push(...vertices[index])
+      colours.push(...rgb)
+    }
+    if (!raised) continue
+    const shade = rgb.map((c) => Math.round(c * 0.85))
+    for (const ring of area.rings) {
+      let a = ring[ring.length - 1]
+      const foot = base * frame.metre
+      for (const b of ring) {
+        positions.push(...a, ...b, a[0], a[1], foot, a[0], a[1], foot, ...b, b[0], b[1], foot)
+        for (let j = 0; j < 6; j++) colours.push(...shade)
+        a = b
+      }
+    }
+  }
   const count = positions.length / 3
   return {
     storey: level,
@@ -364,11 +414,11 @@ export function facilityFloorScene(level: FacilityLevel, floor: DrawingFloor, fr
     indices: Uint32Array.from({ length: count }, (_, i) => i),
     common: count,
     plain: count,
-    rooms: facilityAreas(frame, floor, floor.cells ?? [], base),
+    rooms,
     labels: floor.rooms.map((room) => ({
       ...roomLabel(room.number, room.name, true),
       id: room.number,
-      at: frame.put(room.at[0], room.at[1], base + 0.1),
+      at: rooms.get(room.number)?.anchor ?? frame.put(...room.at, base + 0.1),
     })),
     lifts: (floor.connections ?? [])
       .filter((c) => c.kind === 'elevator')

@@ -9,6 +9,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
+from facility_rooms import facility_outlines
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, payload, read_patches
 from floor_tiles import HEADER, PAGE, build_tiles, decode, digest, encode, public_tiles, reconcile
 from room_master import FLOORS
@@ -38,6 +39,24 @@ class FloorBuild(unittest.TestCase):
             self.assertEqual(payload(data)['tile'], drawings[level][-1])
             raw = gzip.decompress(tiles[level])
             self.assertEqual(encode(*decode(raw), *HEADER.unpack_from(raw)[3:]), raw)
+
+    def test_facility_tops_respect_openings_and_stairs(self):
+        details = facility_outlines(PAGE)
+        self.assertEqual(details, json.loads((PAGE / 'facility-cells.json').read_bytes()))
+        for plan in json.loads((PAGE / 'facility-floors.json').read_bytes())['floors']:
+            level = plan['id']
+            patch = details[level]
+            walls = sh.union_all(sh.polygons(np.reshape(plan['walls'] + patch['walls'], (-1, 4, 2)) * 100))
+            doors = sh.linestrings(np.reshape(plan['doors'] + patch['doors'], (-1, 2, 2)) * 100)
+            stairs = sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100)
+            if level.startswith('11-'):
+                self.assertLessEqual(sh.length(sh.intersection(doors, walls)).max(), 100, level)
+            for cell in patch['cells']:
+                outer, *holes = [np.reshape(r, (-1, 2)) for r in cell['rings']]
+                top = sh.Polygon(outer, holes)
+                self.assertEqual(top.intersection(walls).area, 0, level)
+                self.assertEqual(top.intersection(sh.union_all(stairs)).area, 0, level)
+                self.assertEqual(top.intersection(sh.union_all(doors)).length, 0, level)
 
     def test_only_reviewed_horizontal_finishes_can_be_adjusted(self):
         source, expected = triangle(), triangle(0xf7f7f5)

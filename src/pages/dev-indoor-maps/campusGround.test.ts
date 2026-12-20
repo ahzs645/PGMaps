@@ -5,8 +5,8 @@ import { gunzipSync, unzipSync } from 'fflate'
 import * as maplibregl from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original, pixel } from './alignment'
-import { buildingVertices, type LidarBuilding } from './campusBuildings'
 import grid from './campus-ground.json'
+import { photoWallBases } from './campusPhoto'
 import placement from './floor-placement.json'
 import { deckWalk, walkStrip } from './deckWalk'
 import { destinations } from './facilityRoutes'
@@ -33,7 +33,6 @@ const json = (name: string) => JSON.parse(read(name).toString('utf8'))
 const bytes = new Uint8Array(read('campus-ground.bin'))
 const heightAt = groundReader(grid, bytes)
 const network = createWalking(json('trails.json'), json('campus-paths.json'))
-const buildings: LidarBuilding[] = json('campus-buildings.json')
 
 const metre = 1 / 111_320
 /** A straight walk north with a point every 10 m. */
@@ -267,6 +266,42 @@ describe('Building 07 cutaways', () => {
 
 describe('Revit campus exterior', () => {
   const { drawing, hit } = exteriorHits('campus-exterior.bin')
+
+  it('keeps the courtyard, 08–09 walk and Library terrace guards in the exterior', () => {
+    // Inside the top rails of 1856525, 2487911, 2487297 and 1896481.
+    for (const [x, z] of [
+      [28.882, -45.409],
+      [19.129, -60.878],
+      [35.708, -58.17],
+      [85.945, -4.31],
+    ]) {
+      expect(hit(x, z, 'above', true)).toMatchObject({ distance: 5.5, color: 0x274654 })
+    }
+    expect(hit(22, -56, 'above')?.distance).toBeCloseTo(4.4)
+  })
+
+  it('carries the native deck to the 08 wall, court posts and 09 landing without capping the stairs', () => {
+    for (const [x, z] of [
+      [11.7, -60.5],
+      [12.91, -59.59],
+      [13.75, -58.64],
+      [14.5, -58.9],
+      [29.0915, -42.745],
+      [24.9256, -41.982],
+      [-1.5007, -36.5975],
+      [-0.1035, -31.797],
+      [1.294, -26.996],
+      [36.5973, -38.5265],
+      [36.5725, -55.1195],
+    ]) {
+      const slab = hit(x, z, 'above', true, 4.405)
+      expect(slab?.distance, String([x, z])).toBeCloseTo(4.4)
+      expect(slab?.color).toBe(0xd5dedf)
+    }
+    expect(hit(11.55, 38.75, 'above', true, 4.405)?.distance).toBeCloseTo(3)
+    expect(hit(39, -52, 'above', true, 4.405)?.distance).toBeCloseTo(3.32)
+  })
+
   const { indices, common, solidEnd, positions } = drawing
   const roofAt = (x: number, z: number, detailsOnly = false) => hit(x, z, 'above', detailsOnly)?.distance
 
@@ -604,41 +639,33 @@ describe('slope of a walk', () => {
   })
 })
 
-describe('Forestry Laboratory LiDAR exterior', () => {
-  it('ships only the lab roof planes and keeps the walls in the ground', () => {
-    expect(buildings.map((b) => b.feature)).toEqual([187629])
-    for (const { center, parts } of buildings) {
-      const east = metre / Math.cos((center[1] * Math.PI) / 180)
-      let beside = 0
-      for (const { foot, vertices, rings } of parts)
-        for (const i of rings.flat()) {
-          const [x, y, top] = vertices.slice(i * 3, i * 3 + 3).map((v) => v / 100)
-          expect(top).toBeGreaterThan(foot / 100)
-          const ground = heightAt([center[0] + x * east, center[1] + y * metre])
-          if (ground === null) continue
-          beside++
-          expect(foot / 100).toBeLessThan(ground)
-        }
-      expect(beside).toBeGreaterThan(0)
+describe('Forestry Laboratory CAD exterior', () => {
+  const { drawing, hit } = exteriorHits('lab-exterior.bin')
+
+  it('covers both floor plans, including every visitor stop, and steps down beyond the offices', () => {
+    const base = storeyElevation('11-1')
+    for (const { at, level, id } of destinations.filter((d) => d.level.startsWith('11-'))) {
+      expect(hit(...at, 'above')?.distance, id).toBeGreaterThan(storeyElevation(level) - base)
     }
-  })
-  it('become finite vertices at their own elevation', () => {
-    for (const building of buildings) {
-      const vertices = buildingVertices(building, [196, 219, 227], [132, 160, 171])
-      expect(vertices.length % 18).toBe(0)
-      expect(vertices.every(Number.isFinite)).toBe(true)
-      const unit = 1 / (40075016.68557849 * Math.cos((building.center[1] * Math.PI) / 180))
-      const heights = vertices.filter((_, i) => i % 6 === 2).map((z) => z / unit)
-      expect(heights.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(745)
-      expect(heights.reduce((a, b) => Math.max(a, b))).toBeLessThan(810)
-      expect(vertices.filter((_, i) => i % 6 > 2).every((c) => c >= 0 && c <= 1)).toBe(true)
-    }
+    expect(hit(2, -12, 'above')?.distance).toBeCloseTo(7.09)
+    expect(hit(2, 5, 'above')?.distance).toBeCloseTo(3.88)
+    expect(hit(2, -12, 'above')?.color).toBe(0xc6dbe1)
+    expect(hit(2, 5, 'above')?.color).toBe(0xb6cfd9)
+    expect(hit(-9, -15, 'above')).toBeUndefined()
+    expect(hit(-10, 5, 'above')!.distance).toBeGreaterThan(hit(-14, 5, 'above')!.distance)
+    expect(hit(-10, 5, 'above', false, 4)?.distance).toBeCloseTo(3.88)
+    expect(drawing.indices.subarray(drawing.common).some((i) => drawing.positions[i * 3 + 1] === 0)).toBe(false)
   })
 })
 
 describe('Northern Sport Centre CAD exterior', () => {
   const { drawing, hit } = exteriorHits('sport-exterior.bin')
   const base = storeyElevation('14-1')
+
+  it('uses the campus roof palette on the central spine and curved hall crowns', () => {
+    expect(hit(0, 7, 'above')?.color).toBe(0xc6dbe1)
+    for (const x of [-40, 25]) expect(hit(x, 7, 'above')?.color).toBe(0xb6cfd9)
+  })
 
   it('covers the named stops on each floor and both projecting stair bays', () => {
     const stops = destinations.filter((stop) => stop.level.startsWith('14-'))
@@ -675,4 +702,29 @@ describe('Northern Sport Centre CAD exterior', () => {
     expect(ground.length).toBeGreaterThan(10)
     expect(Math.min(...ground)).toBeGreaterThan(base - SPORT_SKIRT)
   })
+})
+
+it('follows measured downhill grade only at the feet of full campus walls in the photo model', () => {
+  const shell = decodeOpenIndoorDrawing(gunzipSync(read('campus-exterior.bin')))
+  const { positions, indices, common } = shell
+  const frame = venueFrame('main', fitCampus(original))
+  const grades = (ground: GroundHeight) => photoWallBases(shell, frame.at, ground, grid.floor1, storeyElevation('2'))
+  expect(grades(() => null).size).toBe(0)
+  expect(grades(() => grid.floor1 + 1).size).toBe(0)
+  const low = grades(heightAt)
+  const exterior = new Set(indices.subarray(0, common))
+  let front = 0
+  for (const [index, height] of low) {
+    const i = index * 3
+    expect(exterior.has(index)).toBe(true)
+    expect(positions[i + 1]).toBe(0)
+    expect(height).toBeLessThan(grid.floor1)
+    if (positions[i + 2] < -70 && positions[i] > 35 && height < grid.floor1 - 2) front++
+  }
+  expect(front).toBeGreaterThan(0)
+  const all = grades(() => grid.floor1 - 2)
+  for (let i = 0; i < common; i += 3) {
+    const face = indices.subarray(i, i + 3)
+    if (face.every((index) => positions[index * 3 + 1] < 1)) expect(face.some((index) => all.has(index))).toBe(false)
+  }
 })

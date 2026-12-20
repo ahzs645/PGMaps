@@ -6,6 +6,7 @@ import struct
 import numpy as np
 import shapely as sh
 
+from facility_rooms import facility_outlines
 from room_master import FLOORS
 from room_walls import PRINTING, floor_walls
 
@@ -77,23 +78,6 @@ def rings(poly):
     # Drop tessellation noise, but preserve concavities and holes.
     return [np.rint(np.array(r.coords[:-1])).astype(int).ravel().tolist()
             for r in sh.get_rings(poly.simplify(12))]
-
-
-def facility_outlines(page):
-    """Public Sport Centre and lab destinations have no individual colour fills.
-    Return enclosed cells only. The viewer pairs them with public destination points."""
-    data = json.loads((page / 'facility-floors.json').read_bytes())
-    result = {}
-    for floor in data['floors']:
-        walls = sh.polygons(np.array(floor['walls']).reshape(-1, 4, 2) * 100)
-        doors = sh.linestrings(np.array(floor['doors']).reshape(-1, 2, 2) * 100)
-        plate = sh.union_all(sh.polygons(np.array(floor['fill']).reshape(-1, 3, 2) * 100))
-        barriers = sh.union_all([*walls, *sh.buffer(doors, 110)])
-        # Close drafting gaps smaller than the decimetre grid at either end.
-        cells = plate.difference(barriers.buffer(100, join_style='mitre'))
-        result[floor['id']] = [rings(p.buffer(90, join_style='mitre')) for p in sh.get_parts(cells)
-                               if p.area > 1000000]
-    return result
 
 
 def slab_top(faces, height):

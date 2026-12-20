@@ -1,26 +1,32 @@
+import type { WindowRequest, WindowComparison } from '@/lib/photoMatching/windowComparison'
+import type { ProfilePoint } from '@/lib/photoMatching/skylineFit'
+import type { checkHorizon, HorizonCheck, FacadeRequest, FacadeResult, WallRequest } from '@/lib/photoMatching/facade'
+import type { WorkerFailure } from '@/lib/state/worker'
+import type { OverlapRequest } from '../campusOverlap'
+import { readCameraFile } from '@/lib/photoMatching/matchedCamera'
 import { readDrawing, type DrawingPacket } from '../interiorDrawing'
 import floorUrl from '../facility-floors.json?url'
 import cellsUrl from '../facility-cells.json?url'
-import { readDetails } from '../roomAreas'
+import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
 import numberUrl from '../model-numbers.json?url'
 import { modelRooms, type NumberPacket } from '../modelNumbers'
-import { readVisitorFloors, type VisitorFloors } from '../visitorFloors'
-import buildingsUrl from '../campus-buildings.json?url'
-import type { LidarBuilding } from '../campusBuildings'
+import type { VisitorFloors } from '../visitorFloors'
 import groundUrl from '../campus-ground.bin?url'
 import groundGrid from '../campus-ground.json'
 import { groundReader, type GroundHeight } from '../campusGround'
-import { notAsked } from '@/lib/state/reads'
+import { notAsked, requestAtoms } from '@/lib/state/reads'
 import visitor from '../visitor.json'
 import type { GuidePacket } from '../guide'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import { withBase } from '@/lib/dataUrl'
-import { DataFiles } from '@/lib/state/services'
+import { DataFiles, LocalFiles } from '@/lib/state/services'
 import pathsUrl from '../campus-paths.json?url'
 import type { CampusPaths } from '../campusPaths'
 import trailsUrl from '../trails.json?url'
 import { createWalking, type TrailPacket } from '../walking'
+import { workerCall, type WorkerStarter } from '@/lib/state/worker'
+import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
 import { toolRuntime } from '@/lib/state/runtime'
 import type { Campus, Floor } from '../campus'
 import { journeyFloors } from '../tripShape'
@@ -163,19 +169,6 @@ export const guideAtom = toolRuntime
   )
   .pipe(Atom.withLabel('indoor-maps:guide'))
 
-/** Surveyed roof planes for the standalone Forestry Laboratory. */
-export const buildingsAtom = toolRuntime
-  .atom(
-    Effect.gen(function* () {
-      const files = yield* DataFiles
-      return yield* Effect.tryPromise({
-        try: (signal) => files.json<LidarBuilding[]>(buildingsUrl, signal),
-        catch: failed,
-      })
-    }),
-  )
-  .pipe(Atom.withLabel('indoor-maps:buildings'))
-
 export const groundIdle = notAsked<GroundHeight, Error>('indoor-maps:ground-idle')
 /** Reads the ground's height at a place, for slopes. Asked for only once a walk is shown. */
 export const groundAtom = toolRuntime
@@ -220,11 +213,9 @@ function drawingAtom(review: boolean) {
               return readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal))
             const [plans, cells] = await Promise.all([
               files.json<VisitorFloors>(floorUrl, signal),
-              files.json<Record<string, number[][][]>>(cellsUrl, signal),
+              files.json<FacilityDetails>(cellsUrl, signal),
             ])
-            const packet = readVisitorFloors(plans)
-            for (const building of packet.buildings) for (const floor of building.floors) floor.cells = cells[floor.id]
-            return packet
+            return readFacilityFloors(plans, cells)
           },
           catch: failed,
         })
@@ -234,3 +225,132 @@ function drawingAtom(review: boolean) {
 }
 export const interiorAtom = drawingAtom(false)
 export const reviewAtom = import.meta.env.DEV ? drawingAtom(true) : interiorAtom
+
+// One local read per file. No image or location goes into the visitor data or the URL.
+export const campusPhotoAtom = requestAtoms((file: File) =>
+  toolRuntime
+    .atom(
+      Effect.gen(function* () {
+        if (file.size > 25_000_000) return yield* Effect.fail(new Error('Choose a photo smaller than 25 MB.'))
+        const files = yield* LocalFiles
+        const bytes = yield* files.bytes(file)
+        return yield* Effect.tryPromise({
+          try: async (signal) => {
+            const [{ showablePhoto }, { readPhotoTags }, { readExif }] = await Promise.all([
+              import('@/lib/heic/heicDecodeClient'),
+              import('@/lib/photoMatching/readPhotoTags'),
+              import('@/lib/photoMatching/exifPose'),
+            ])
+            const tags = await readPhotoTags(bytes)
+            const { blob } = await showablePhoto(file, { signal })
+            const bitmap = await createImageBitmap(blob)
+            const { width, height } = bitmap
+            try {
+              const canvas = document.createElement('canvas')
+              const scale = Math.min(1, 480 / Math.max(width, height))
+              canvas.width = Math.max(1, Math.round(width * scale))
+              canvas.height = Math.max(1, Math.round(height * scale))
+              const context = canvas.getContext('2d', { willReadFrequently: true })
+              if (!context) throw Error('Photo pixels are unavailable.')
+              context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+              const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
+              return { blob, width, height, pixels, exif: readExif(tags, { width, height }) }
+            } finally {
+              bitmap.close()
+            }
+          },
+          catch: failed,
+        })
+      }),
+    )
+    .pipe(Atom.withLabel('indoor-maps:campus-photo')),
+)
+
+const matchWorkerAtom = Atom.make<WorkerStarter>({
+  start: () => new Worker(new URL('@/lib/photoMatching/buildingFit.worker.ts', import.meta.url), { type: 'module' }),
+}).pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:match-worker'))
+
+export const buildingSearchAtom = requestAtoms((request: BuildingSearch) =>
+  toolRuntime
+    .atom((get) => workerCall<BuildingView[]>(get(matchWorkerAtom).start, request))
+    .pipe(Atom.withLabel('indoor-maps:match-buildings')),
+)
+
+export const savedCamerasAtom = requestAtoms((file: File) =>
+  toolRuntime
+    .atom(
+      Effect.gen(function* () {
+        if (file.size > 2_000_000) return yield* Effect.fail(new Error('Choose a camera file smaller than 2 MB.'))
+        const files = yield* LocalFiles
+        const bytes = yield* files.bytes(file)
+        return yield* Effect.try({ try: () => readCameraFile(new TextDecoder().decode(bytes)), catch: failed })
+      }),
+    )
+    .pipe(Atom.withLabel('indoor-maps:read-cameras')),
+)
+
+const facadeWorkerAtom = Atom.make<WorkerStarter>({
+  start: () => new Worker(new URL('@/lib/photoMatching/facade.worker.ts', import.meta.url), { type: 'module' }),
+}).pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:facade-worker'))
+
+export const facadeAtom = requestAtoms((request: FacadeRequest) =>
+  toolRuntime
+    .atom((get) => workerCall<FacadeResult>(get(facadeWorkerAtom).start, request).pipe(Effect.delay(150)))
+    .pipe(Atom.withLabel('indoor-maps:facade')),
+)
+export const facadeIdle = notAsked<FacadeResult, WorkerFailure>('indoor-maps:facade-idle')
+export const windowComparisonAtom = requestAtoms((request: WindowRequest) =>
+  toolRuntime
+    .atom((get) => workerCall<WindowComparison>(get(facadeWorkerAtom).start, request))
+    .pipe(Atom.withLabel('indoor-maps:window-comparison')),
+)
+export const wallAtom = requestAtoms((request: WallRequest) =>
+  toolRuntime
+    .atom((get) => workerCall<number[]>(get(facadeWorkerAtom).start, request))
+    .pipe(Atom.withLabel('indoor-maps:wall-photos')),
+)
+export const wallIdle = notAsked<number[], WorkerFailure>('indoor-maps:wall-idle')
+
+export const neighboursAtom = requestAtoms((request: OverlapRequest) =>
+  toolRuntime
+    .atom(
+      Effect.tryPromise({
+        try: async (signal) => (await import('../campusOverlap')).matchNeighbours(request, signal),
+        catch: failed,
+      }),
+    )
+    .pipe(Atom.withLabel('indoor-maps:photo-overlap')),
+)
+
+// Load the same terrain rings and run the same horizon worker as Visual
+// Quality. A drag changes the projection without moving the observer.
+export const horizonAtom = requestAtoms((eye: { lng: number; lat: number; altitudeMeters: number }) =>
+  toolRuntime
+    .atom(
+      Effect.tryPromise({
+        try: async (signal) => {
+          const [{ photoHorizon }, { photoTerrainSpec }, { PHOTO_TERRAIN_RINGS, WIDE_RADIUS_METERS }] =
+            await Promise.all([
+              import('@/pages/dev-forestry/photoWorkClient'),
+              import('@/pages/dev-forestry/photoWork'),
+              import('@/pages/dev-forestry/photoQueue'),
+            ])
+          const terrain = photoTerrainSpec(eye.lng, eye.lat, PHOTO_TERRAIN_RINGS)
+          const profile = await photoHorizon({ eye, terrain, maxDistanceMeters: WIDE_RADIUS_METERS * 0.95 }, signal)
+          if (profile.length < 2) throw Error('No terrain coverage at this position.')
+          return profile
+        },
+        catch: failed,
+      }).pipe(Effect.delay(150)),
+    )
+    .pipe(Atom.withLabel('indoor-maps:terrain-profile')),
+)
+export const horizonIdle = notAsked<ProfilePoint[], Error>('indoor-maps:no-profile')
+export const horizonCheckAtom = requestAtoms((request: HorizonCheck) =>
+  toolRuntime
+    .atom((get) =>
+      workerCall<ReturnType<typeof checkHorizon>>(get(facadeWorkerAtom).start, request).pipe(Effect.delay(100)),
+    )
+    .pipe(Atom.withLabel('indoor-maps:compare-terrain')),
+)
+export const horizonCheckIdle = notAsked<ReturnType<typeof checkHorizon>, WorkerFailure>('indoor-maps:no-terrain-check')
