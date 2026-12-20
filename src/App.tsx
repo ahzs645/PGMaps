@@ -65,6 +65,7 @@ const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
+const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
 const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
@@ -241,6 +242,7 @@ function Application() {
             <Route path="/dev/forestry/avast-volume" element={<DevAvastVolume />} />
             <Route path="/dev/forestry/thlb-impact" element={<DevThlbImpact />} />
             <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
+            <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/health/msp" element={<DevHealthMsp />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />

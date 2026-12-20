@@ -77,6 +77,7 @@ const spaRoutes = [
     'thlb-impact',
     'fresh',
     'fuel-types',
+    'fish-habitat',
     'castor',
     'block-sheets',
   ].map((tool) => `dev/forestry/${tool}`),
