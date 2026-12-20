@@ -75,6 +75,7 @@ const spaRoutes = [
     'drought-risk',
     'road-restoration',
     'thlb-impact',
+    'fuel-types',
     'castor',
     'block-sheets',
   ].map((tool) => `dev/forestry/${tool}`),
