@@ -5,6 +5,8 @@ import { stationPath } from '../tools/stationData'
 import { withBase } from '../maps/source'
 import type { Area } from './area'
 import { basemapVersion, planet, publicPath, sourceVersion, validRevision, type Version } from './versions'
+import { PACK_SOURCES, type Pack } from '@/lib/offlinePacks/model'
+import { packUpdates } from '@/lib/offlinePacks/jobs'
 
 type Result = 'changed' | 'same' | 'unknown' | 'failed'
 export type Check = {
@@ -46,10 +48,12 @@ function compare(before: Version, after: Version, savedAt: string): Result {
 }
 
 // One batch per open manager. Use GET for version manifests only, never for raw data or map tiles.
+// `manifest` reads a download's terrain-and-conditions pack (offline/packFiles.ts), checked without the network.
 export function updateBatch(
   signal: AbortSignal,
   read: (area: Area) => Promise<{ places: Place[] }>,
   request: typeof fetch = fetch,
+  manifest?: (area: Area) => Pack | undefined,
 ) {
   const requests = new Map<string, Promise<Version>>()
   let revisions: Promise<Record<string, unknown> | undefined> | undefined
@@ -156,6 +160,34 @@ export function updateBatch(
       if (status === 'same') details.push('Basemap version matches.')
       if (status === 'changed') details.push('A different basemap edition is available.')
       checks.push(status)
+    }
+    if (a.pack && manifest) {
+      // `packUpdates`: terrain is a fixed edition; a forecast past its stale time has a newer one by definition.
+      let pack: Pack | undefined
+      try {
+        pack = manifest(a)
+      } catch {
+        pack = undefined
+      }
+      if (!pack) {
+        checks.push('failed')
+        details.push('The terrain pack could not be read; open the download to repair it.')
+      } else {
+        // The street edition is the basemap check's, above.
+        const updates = packUpdates(pack, new Date()).filter((u) => u.source !== 'streets')
+        const old = updates.filter((u) => u.status === 'changed').map((u) => PACK_SOURCES[u.source].label)
+        if (old.length) {
+          checks.push('changed')
+          details.push(
+            'Newer conditions than the kept ' +
+              old.join(' and ').toLowerCase() +
+              ': refresh conditions on the download’s page.',
+          )
+        } else if (updates.length) {
+          checks.push('same')
+          details.push('Terrain and conditions are current.')
+        }
+      }
     }
     const changed = checks.includes('changed'),
       failed = checks.includes('failed'),

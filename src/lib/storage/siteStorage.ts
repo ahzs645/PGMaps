@@ -81,6 +81,16 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     caches: ['pgmaps-inventory-copies-v1'],
   },
   {
+    // docs/offline-packs.md, The web: tiles under their own addresses in the cache, one record per pack.
+    id: 'offline-packs',
+    label: 'Offline map packs',
+    detail: 'Elevation tiles and dated forecasts kept for the areas you downloaded.',
+    role: 'download',
+    note: 'Downloaded again from each area’s page. Until then those areas have no terrain offline.',
+    caches: ['pgmaps-packs-v1'],
+    databases: [{ name: 'pgmaps-packs-v1', stores: ['packs'] }],
+  },
+  {
     id: 'mini-apps',
     label: 'Mini maps',
     detail: 'Map packages you opened from a ZIP file or link.',
@@ -199,6 +209,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     note: 'Managed in the Labs.',
     databases: [{ name: 'pgmaps-index-lab' }],
     href: '/labs',
+  },
+  {
+    id: 'library',
+    label: 'Library',
+    detail: 'Routes, tracks, areas, waypoints and notes you saved, with your folders and lists.',
+    role: 'work',
+    note: 'Rename, move or delete items in the Library.',
+    databases: [{ name: 'pgmaps-library-v1' }],
+    href: '/library',
   },
 ]
 

@@ -12,6 +12,7 @@ import { firstZoom, offlineBasemap, sizeLabel, type Area } from './area'
 import { DownloadAction, TransferStatus, type DownloadActionProps } from './DownloadPanels'
 import { availableSpace, downloadFiles, readArea } from './files'
 import { useUpdateChecks } from './useUpdateChecks'
+import { PackDetail } from './PackDetail'
 import { dataDate, freshness, inventory, type DataDate, type InventoryOrder } from './inventory'
 
 export type DownloadsLinkProps = DownloadActionProps &
@@ -208,6 +209,7 @@ export function useDownloadPages(w: Workspace) {
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
         )}
+        <PackDetail area={a} downloads={w.downloads} now={now} />
         <FieldGroup.Section title={a.records ? 'Data freshness' : 'Basemap updates'}>
           {batch && !offline ? (
             <>
@@ -245,6 +247,7 @@ export function useDownloadPages(w: Workspace) {
         <FieldGroup.Section title="Storage">
           {files?.records ? <Text>{'Data · ' + sizeLabel(files.records)}</Text> : null}
           {files?.basemap ? <Text>{'Basemap and labels · ' + sizeLabel(files.basemap)}</Text> : null}
+          {files?.pack ? <Text>{'Terrain and conditions · ' + sizeLabel(files.pack)}</Text> : null}
           <ListItem testID="remove-download" onPress={() => confirm(a)}>
             Remove download…
           </ListItem>

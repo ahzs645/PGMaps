@@ -694,7 +694,17 @@ src/lib/arcgisQueryParts.ts
 packages/map-apps/src/*.ts
 packages/map-apps/src/food-safety/*.ts
 src/lib/mapApps/*.ts
+# Route tools (docs/route-tools.md): profile, editing, snapping, fly-along; ./web/ is browser-only
+src/lib/routeTools/*.ts
 src/lib/fieldNotes/*.ts
+src/lib/offlinePacks/*.ts
+# Activity recording (docs/activity-recording.md): track statistics, fix policy, personal Munter rates
+src/lib/activity/*.ts
+src/lib/activity/fixtures/*.ts
+# Personal library and the share envelope (docs/library-and-sharing.md); ./web/ is browser-only
+src/lib/siteConfig.ts
+src/lib/library/*.ts
+src/lib/share/*.ts
 src/maps/explorer/state/fieldNotes.ts
 src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
@@ -712,6 +722,7 @@ src/pages/dev-ski-hills/forest.ts
 src/pages/dev-ski-hills/skiHill.ts
 src/pages/dev-ski-hills/rideScene.ts
 src/pages/dev-ski-hills/terrainOptions.ts
+src/pages/dev-ski-hills/routeLibrary.ts
 src/lib/avalancheCanada/forecast.ts
 
 # UNBC indoor map: names, colours, legend and the drawings' dark appearance, shared by the web page

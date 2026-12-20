@@ -25,6 +25,9 @@ import { scaleSettings, type ScaleSettings } from '@/lib/mapApps/scale'
 import { mapPreferences, type MapPreferences } from '@/lib/mapApps/controls'
 import { readDefaultMap, readRecentMaps, type DefaultMap, type RecentMap } from '../indoor/catalogue'
 import { readBearingReference, type BearingReference } from '../location/compass'
+import { readActivitySettings, type ActivitySettings } from '@/lib/activity/settings'
+import { readTemperatureDisplay, type TemperatureDisplay } from '@/lib/weather/forecastUnits'
+import { readStoredForecast, type StoredForecast } from '../weather/forecastChoice'
 
 export const STATE_VERSION = 1
 export class StateVersionError extends Error {}
@@ -46,10 +49,16 @@ export type { DefaultMap, RecentMap }
 export interface FieldPreferences extends MapPreferences {
   /** Which north bearings and the heading are written from; true north when unset. */
   bearingReference?: BearingReference
+  /** Whether weather leads with the air or the feels-like temperature; the air's when unset. */
+  temperatureDisplay?: TemperatureDisplay
 }
 
 export interface AppState extends FieldPreferences {
   scale?: ScaleSettings
+  /** Activity recording: the activity picked, fix policy, auto-pause and accepted personal Munter rates. */
+  activity?: ActivitySettings
+  /** The forecast layer's field, model and opacities (weather/forecastChoice.ts); not whether it is on, nor the hour. */
+  forecast?: StoredForecast
   version: typeof STATE_VERSION
   packs: StoredPack[]
   /** The pack new observations are recorded under. */
@@ -175,6 +184,9 @@ export function parseAppState(text: string): AppState {
   const defaultMap = readDefaultMap(raw.defaultMap, validId)
   const recentMaps = readRecentMaps(raw.recentMaps)
   const bearingReference = readBearingReference(raw.bearingReference)
+  const activity = readActivitySettings(raw.activity)
+  const temperatureDisplay = readTemperatureDisplay(raw.temperatureDisplay)
+  const forecast = readStoredForecast(raw.forecast)
   return {
     version: STATE_VERSION,
     ...(areas.length ? { areas } : {}),
@@ -194,6 +206,9 @@ export function parseAppState(text: string): AppState {
     basemap,
     ...mapPreferences(raw),
     ...(bearingReference ? { bearingReference } : {}),
+    ...(activity ? { activity } : {}),
+    ...(temperatureDisplay ? { temperatureDisplay } : {}),
+    ...(forecast ? { forecast } : {}),
     ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),
     ...(Array.isArray(raw.saved)
       ? {

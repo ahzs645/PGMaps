@@ -1,0 +1,99 @@
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it, vi } from 'vitest'
+import { createLibraryStore } from '@/lib/library/store'
+import { LIBRARY_SCHEMA_VERSION, sqliteBackend, type LibraryDatabase } from '../src/library/sqliteBackend'
+import { incomingLink } from '../src/navigation/inbox'
+import { SITE } from '@/lib/mapApps/links'
+import { shareLink, phoneShareLink } from '@/lib/share/envelope'
+
+vi.mock('expo-constants', () => ({ default: {} }))
+
+function database(sqlite = new DatabaseSync(':memory:')) {
+  const db: LibraryDatabase = {
+    execAsync: async (sql) => sqlite.exec(sql),
+    runAsync: async (sql, ...args) => sqlite.prepare(sql).run(...args),
+    getAllAsync: async <T>(sql: string, ...args: (string | number | null)[]) => sqlite.prepare(sql).all(...args) as T[],
+    getFirstAsync: async <T>(sql: string) => (sqlite.prepare(sql).get() as T | undefined) ?? null,
+  }
+  return { sqlite, db }
+}
+
+function library(sqlite: DatabaseSync) {
+  let t = Date.parse('2026-12-19T12:00:00Z')
+  let i = 0
+  return createLibraryStore(
+    sqliteBackend(async () => database(sqlite).db),
+    { now: () => new Date((t += 1000)).toISOString(), newId: () => 'r' + ++i },
+  )
+}
+
+describe('the library in SQLite', () => {
+  it('keeps items, folders, lists in order and tombstones across a reopen', async () => {
+    const sqlite = new DatabaseSync(':memory:')
+    const a = library(sqlite)
+    const folder = await a.createFolder('Trips')
+    const saved = await a.save(
+      [
+        { kind: 'waypoint', title: 'Gate', geometry: { type: 'Point', coordinates: [-122.5, 54] } },
+        {
+          kind: 'track',
+          title: 'Walk',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [-122.5, 54, 700],
+              [-122.49, 54.01, 720],
+            ],
+          },
+        },
+        { kind: 'note', title: 'Idea', geometry: null },
+      ],
+      { folderId: folder.id },
+    )
+    const list = await a.createList('Day one', { itemIds: saved.map((s) => s.item.id) })
+    await a.moveInList(list.id, saved[2].item.id, 0)
+    await a.delete([saved[0].item.id])
+    const b = library(sqlite)
+    const records = await b.records()
+    expect(records.items.map((i) => i.title).sort()).toEqual(['Idea', 'Walk'])
+    expect(records.lists[0].itemIds).toEqual([saved[2].item.id, saved[1].item.id])
+    expect(records.items.find((i) => i.kind === 'track')?.geometry).toEqual({
+      type: 'LineString',
+      coordinates: [
+        [-122.5, 54, 700],
+        [-122.49, 54.01, 720],
+      ],
+    })
+    expect(sqlite.prepare('SELECT deleted FROM items WHERE id = ?').get(saved[0].item.id)).toEqual({ deleted: 1 })
+    expect(sqlite.prepare('PRAGMA user_version').get()).toEqual({ user_version: LIBRARY_SCHEMA_VERSION })
+  })
+
+  it('refuses a newer schema and leaves out a row that fails its check', async () => {
+    const newer = database()
+    newer.sqlite.exec('PRAGMA user_version = 99')
+    await expect(
+      createLibraryStore(
+        sqliteBackend(async () => newer.db),
+        { now: () => '' },
+      ).records(),
+    ).rejects.toThrow(/Update PGMaps/)
+    const sqlite = new DatabaseSync(':memory:')
+    const a = library(sqlite)
+    await a.save([{ kind: 'waypoint', title: 'Ok', geometry: { type: 'Point', coordinates: [1, 1] } }])
+    sqlite.exec(`INSERT INTO items VALUES ('bad', 'x', 0, 'h', NULL, '{"id":"../bad"}')`)
+    expect((await library(sqlite).records()).items.map((i) => i.title)).toEqual(['Ok'])
+  })
+})
+
+describe('share links in the inbox', () => {
+  const envelope = { v: 1 as const, kind: 'library-list' as const, data: { id: 'abc', name: 'L', items: [] } }
+  it('takes the site link and every Field scheme, and nothing else', () => {
+    const link = shareLink(envelope)
+    expect(link.startsWith(SITE + '/s#share=v1.')).toBe(true)
+    expect(incomingLink(link)).toEqual({ kind: 'library', url: link })
+    for (const scheme of ['pgmaps-field', 'pgmaps-field-dev', 'pgmaps-field-preview'] as const)
+      expect(incomingLink(phoneShareLink(link, scheme))?.kind).toBe('library')
+    expect(incomingLink('https://evil.example/s#share=v1.abc')).toBeUndefined()
+    expect(incomingLink(SITE + '/s#share=v1.' + 'a'.repeat(9000))).toBeUndefined()
+  })
+})

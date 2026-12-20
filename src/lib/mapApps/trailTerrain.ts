@@ -1,4 +1,5 @@
 import { haversineKm } from '../geo'
+import { openMeteoElevations, openMeteoElevationUrl, OPEN_METEO_MAX_POINTS } from '../routeTools/openMeteo'
 import { hikingRating, type TrailDetails } from './trailDetails'
 import type { HikingGroups, MiniMapRow } from './miniMapIndex'
 
@@ -107,22 +108,13 @@ export function terrainSamples(target: TrailTarget, features: readonly GeoJSON.F
   const best = trailTrace(target, features)
   if (!best) return
   const { total } = best
-  // Open-Meteo uses Copernicus GLO-90 and accepts up to 100 points per call.
-  // https://open-meteo.com/en/docs/elevation-api
-  const intervals = Math.min(99, Math.max(1, Math.round(total / 90)))
+  // Open-Meteo uses Copernicus GLO-90 and accepts up to 100 points per call (`routeTools/openMeteo.ts`).
+  const intervals = Math.min(OPEN_METEO_MAX_POINTS - 1, Math.max(1, Math.round(total / 90)))
   return Array.from({ length: intervals + 1 }, (_, i) => tracePoint(best, i / intervals))
 }
 
 export function terrainProfile(target: TrailTarget, response: unknown, count: number): TerrainEstimate {
-  const heights = (response as { elevation?: unknown } | null)?.elevation
-  if (
-    !Array.isArray(heights) ||
-    heights.length !== count ||
-    count < 2 ||
-    !heights.every((z) => Number.isFinite(z) && z >= -500 && z <= 9000)
-  )
-    throw Error('Incomplete elevation data.')
-  const profile: number[] = heights.map((z) => Math.round(z * 10) / 10)
+  const profile: number[] = openMeteoElevations(response, count).map((z) => Math.round(z * 10) / 10)
   let climb = 0,
     descent = 0
   for (let i = 1; i < profile.length; i++) {
@@ -155,8 +147,7 @@ export async function lookupTerrain(
     const points = terrainSamples(request, await request.lines(step, signal))
     if (!points) continue
     if (signal.aborted) throw Error('Cancelled')
-    const axis = (index: number) => points.map((p) => p[index].toFixed(4)).join(',')
-    const data = await read('https://api.open-meteo.com/v1/elevation?latitude=' + axis(1) + '&longitude=' + axis(0))
+    const data = await read(openMeteoElevationUrl(points))
     return terrainProfile(request, data, points.length)
   }
   throw Error('The map does not contain a complete trail line in this view.')

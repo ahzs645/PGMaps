@@ -57,6 +57,17 @@ describe('MapOptionsPanel', () => {
     act(() => renderer.unmount())
   })
 
+  it('offers the temperature choice only to a page that asks for the weather group', () => {
+    const { root, onChange, renderer } = render({ sections: ['units', 'weather'] })
+    expect(button(root, 'Air').props['aria-pressed']).toBe(true)
+    act(() => button(root, 'Feels like').props.onClick())
+    expect(onChange.mock.calls).toEqual([[{ temperatureDisplay: 'feels-like' }]])
+    act(() => renderer.unmount())
+    const plain = render()
+    expect(plain.root.findAll((node) => node.type === 'button' && text(node) === 'Feels like')).toHaveLength(0)
+    act(() => plain.renderer.unmount())
+  })
+
   it('reports each choice as a patch', () => {
     const { root, onChange, renderer } = render()
     act(() => button(root, 'Imperial').props.onClick())

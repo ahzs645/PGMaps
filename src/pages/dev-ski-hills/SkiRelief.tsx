@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
+import { pageDem } from '@/lib/offlinePacks/web/pageDem'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
 import { SkiForest } from './SkiForest'
 import { reliefPlace, WINTER } from './winterStyle'
 
-const DEM: MapTerrainProps['dem'] = MAPTERHORN_DEM
+// Mapterhorn's tiles, or a downloaded area's when the page opened with no network (docs/offline-packs.md, The web).
+const SKI_DEM = pageDem(MAPTERHORN_DEM)
+const DEM: MapTerrainProps['dem'] = SKI_DEM
 const [TILES] = DEM.tiles
-const MAX_ZOOM = MAPTERHORN_DEM.maxZoom
+// The contours read two zooms short of Mapterhorn's 512-pixel tiles; a pack's 256-pixel tiles stop at 12 already.
+const CONTOUR_DEM_ZOOM = SKI_DEM.tileSize === 512 ? SKI_DEM.maxZoom - 2 : SKI_DEM.maxZoom
 const SKY: maplibregl.SkySpecification = {
   'sky-color': '#a8cbe4',
   'horizon-color': '#f3f8fb',
@@ -36,7 +40,7 @@ function contourUrl(): Promise<string> {
     const source = new mlcontour.DemSource({
       url: TILES,
       encoding: 'terrarium',
-      maxzoom: MAX_ZOOM - 2,
+      maxzoom: CONTOUR_DEM_ZOOM,
       worker: true,
       id: 'ski-hill-dem',
     })

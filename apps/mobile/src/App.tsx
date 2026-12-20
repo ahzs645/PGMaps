@@ -37,6 +37,7 @@ import { cableLayoutNative } from '../modules/cable-layout'
 import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
 import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
 import { BearingSection } from './features/settings/BearingSection'
+import { WeatherSection } from './features/settings/WeatherSection'
 import { cableLayoutSelfCheck } from './cableLayout/selfCheck'
 import { FieldMap, ObservationLayers, type FieldMapHandle } from './components/FieldMap'
 import { launchBackground } from './components/launch'
@@ -62,6 +63,9 @@ import { useTracking } from './location/Tracking'
 import { useLocation } from './location/useLocation'
 import { useDeviceHeading } from './location/useDeviceHeading'
 import { BearingReferenceContext } from './location/bearingReference'
+import { TemperatureDisplayContext } from './weather/temperatureDisplay'
+import { usePersistedForecast } from './weather/useForecast'
+import { personalRateOptions } from '@/lib/activity/munterProfiles'
 import { bearingLabel, declinationLabel, nextFollowMode, type FollowMode } from './location/compass'
 import { exportFileName, observationsKml } from './observations/exportKml'
 import { observationsKmz } from './observations/kmz'
@@ -84,6 +88,10 @@ import { isIndoorDefault } from './indoor/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
+import { LibrarySheet } from './library/LibrarySheet'
+import { readLibraryLink, type PendingImport } from './library/actions'
+import type { LibraryMapData } from './library/mapData'
+import { saveToLibrary } from './library/save'
 
 export default function App() {
   useCableLayoutSelfCheck()
@@ -122,7 +130,9 @@ function MapWorkspace() {
   return (
     <AccentContext value={store.state?.accent ?? 'blue'}>
       <BearingReferenceContext value={store.state?.bearingReference ?? 'true'}>
-        <MapScreen store={store} />
+        <TemperatureDisplayContext value={store.state?.temperatureDisplay ?? 'air'}>
+          <MapScreen store={store} />
+        </TemperatureDisplayContext>
       </BearingReferenceContext>
     </AccentContext>
   )
@@ -160,6 +170,20 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const [busy, setBusy] = useState(false)
   const [miniApps, setMiniApps] = useState<MiniMapRequest>()
   const [miniMapIdle, setMiniMapIdle] = useState(false)
+  // A library list on the map, and a shared list from a link waiting for its preview.
+  const [libraryShown, setLibraryShown] = useState<LibraryMapData | null>(null)
+  const [libraryPending, setLibraryPending] = useState<PendingImport | null>(null)
+  // "Save to library" from Notes and from the record sheet (library/save.ts).
+  const keepInLibrary = (item: Parameters<typeof saveToLibrary>[0]) =>
+    void saveToLibrary(item)
+      .then((message) => {
+        haptic.done()
+        setNotice(message)
+      })
+      .catch((error: Error) => {
+        haptic.refused()
+        setNotice(error.message)
+      })
   const theme = useTheme()
   const dark = usesDarkMap(state?.mapAppearance, theme.dark)
 
@@ -180,10 +204,10 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const workspace = useMapWorkspace({
     map,
     drawingArea: !!areaSketch,
-    drawArea: (done) => {
+    drawArea: (done, kind = 'polygon') => {
       if (draft || placing) return
       setAreaSketch({ done })
-      tools.start('polygon')
+      tools.start(kind)
     },
     state,
     update,
@@ -240,6 +264,11 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       if (item.kind === 'mini-app') return setMiniApps({ url: item.url, packageId: item.packageId })
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination)
+      if (item.kind === 'library') {
+        setLibraryPending(readLibraryLink(item.url))
+        setSheet('library')
+        return
+      }
       if (item.kind !== 'notes') return reviewField(item, update, showShared)
       const notes = await openNotes(item, state, update)
       if (!notes) return
@@ -266,7 +295,8 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     if (projectMap) return { ...projectMapStyle(projectMap, dark), fixed: projectMap.kind === 'pdf' }
     if (workspace.offline) {
       const base = workspace.downloads.basemap
-      return { style: areaStyle(base ?? workspace.offline, dark), labels: !!base }
+      const terrain = { area: workspace.offline, view: workspace.downloads.terrain }
+      return { style: areaStyle(base ?? workspace.offline, dark, terrain), labels: !!base }
     }
     if (inField && library.style) return { style: library.style, labels: false, fixed: true }
     if (state?.basemap.kind === 'pmtiles') {
@@ -292,6 +322,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     state?.basemaps,
     workspace.offline,
     workspace.downloads.basemap,
+    workspace.downloads.terrain,
     dark,
     inField,
     library.style,
@@ -375,7 +406,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     setTarget({ coordinate, source: 'map', photoFirst: placing === 'photo' })
   }
 
+  // Accepted personal Munter rates (Measurements), for the library's travel times.
+  const libraryRate = useMemo(() => {
+    const rates = personalRateOptions(state?.activity?.munter)
+    return Object.keys(rates).length ? rates : undefined
+  }, [state?.activity?.munter])
   const savePreferences = (patch: FieldPreferences) => void tryEdit((s) => ({ ...s, ...patch }), haptic.select)
+  usePersistedForecast(!!state, state?.forecast, (forecast) => void tryEdit((s) => ({ ...s, forecast })))
   const fixedMap = !!mapStyle.fixed
   const bearingReference = state?.bearingReference ?? 'true'
   const here = location.fix ? { lat: location.fix.lat, lon: location.fix.lon } : null
@@ -394,6 +431,12 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         declination={here ? declinationLabel(here, Date.now()) : undefined}
         onChange={(reference) => {
           if (reference !== bearingReference) savePreferences({ bearingReference: reference })
+        }}
+      />
+      <WeatherSection
+        value={state?.temperatureDisplay ?? 'air'}
+        onChange={(temperatureDisplay) => {
+          if (temperatureDisplay !== (state?.temperatureDisplay ?? 'air')) savePreferences({ temperatureDisplay })
         }}
       />
     </>
@@ -505,7 +548,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         <ActionButton
           symbol="save"
           primary
-          label={areaSketch ? 'Use area' : 'Next'}
+          label={areaSketch ? (draft.kind === 'line' ? 'Use line' : 'Use area') : 'Next'}
           testID="save-survey"
           disabled={!validSurvey(draft) || !!tools.error}
           onPress={() => {
@@ -534,7 +577,10 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
               onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
             />
           </>
-        ) : null}
+        ) : (
+          // The track's statistics card lives in Measurements, whose menu is hidden while a track records.
+          <ActionButton symbol="measure" label="Stats" testID="track-stats-open" onPress={() => setSheet('measure')} />
+        )}
         <RoundButton
           symbol="cancel"
           label="Cancel"
@@ -667,6 +713,12 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         ) : null}
         {!inField && workspace.error && !workspace.previous ? <Notice text={workspace.error} /> : null}
         {notice ? <Notice text={notice} onDismiss={() => setNotice(null)} /> : null}
+        {libraryShown && !notice ? (
+          <Notice
+            text={'Showing ' + libraryShown.title + '. Close to clear.'}
+            onDismiss={() => setLibraryShown(null)}
+          />
+        ) : null}
         {placing ? (
           <Notice text={placing === 'photo' ? 'Tap the map to place your photo.' : 'Tap the map to place a point.'} />
         ) : null}
@@ -916,6 +968,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           {...measurements}
           initialBounds={fieldBounds}
           onPress={onMapPress}
+          library={libraryShown}
         />
         {!miniViewer && !indoor && mapControls}
         <AddSheet
@@ -992,6 +1045,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             setTarget(null)
           }}
           discardPhoto={deletePhoto}
+          onSaveToLibrary={keepInLibrary}
           onCancel={() => setTarget(null)}
           onSave={async (o) => {
             await update((s) =>
@@ -1081,6 +1135,25 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             activeCamera.current?.centre(o.coordinate[0], o.coordinate[1])
           }}
           onClose={() => navigation.closeSheet('observations')}
+          onLibrary={() => setSheet('library')}
+          onSaveToLibrary={keepInLibrary}
+        />
+        <LibrarySheet
+          visible={sheet === 'library'}
+          rate={libraryRate}
+          onClose={() => navigation.closeSheet('library')}
+          near={fix ? [fix.lon, fix.lat] : undefined}
+          pending={libraryPending}
+          onPendingDone={() => setLibraryPending(null)}
+          notify={setNotice}
+          onShow={(shown) => {
+            setLibraryShown(shown)
+            setSheet(null)
+            const b = shown.bounds
+            if (!b) return
+            if (b[0] === b[2] && b[1] === b[3]) activeCamera.current?.centre(b[0], b[1])
+            else activeCamera.current?.fit(b)
+          }}
         />
         <PacksSheet
           mapAppearance={mapAppearance}

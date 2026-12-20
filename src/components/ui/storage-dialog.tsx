@@ -3,8 +3,10 @@ import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { insetBox } from '@/components/ui/inset-box'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { StorageOfflinePacks } from '@/components/ui/storage-offline-packs'
 import { formatBytes } from '@/lib/format'
 import { inventoryCopiesEnabled, setInventoryCopies } from '@/lib/offline/inventoryCopies'
+import { announcePacksChanged } from '@/lib/offlinePacks/web/packIndex'
 import {
   forgetOfflineTool,
   keepToolOffline,
@@ -164,7 +166,11 @@ export function StorageDialog({ open, onOpenChange, trigger }: StorageDialogProp
   }
 
   const clear = (entry: StoreEntry) =>
-    act(entry.id, () => clearEntry(entry, present ?? { caches: [], databases: null }))
+    act(entry.id, async () => {
+      await clearEntry(entry, present ?? { caches: [], databases: null })
+      // An open page's offline-area list reads again (docs/offline-packs.md, The web).
+      if (entry.id === 'offline-packs') announcePacksChanged()
+    })
 
   const setTool = (tool: OfflineToolId, keep: boolean) =>
     act(`tool:${tool}`, async () => {
@@ -367,22 +373,27 @@ export function StorageDialog({ open, onOpenChange, trigger }: StorageDialogProp
                   </Button>
                 }
                 below={
-                  confirming === entry.id && (
-                    <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-warning-border bg-warning-surface px-2.5 py-2 text-xs text-warning-foreground">
-                      <p>
-                        {entry.note}
-                        {!isOnline && ' You are offline now, so it cannot be fetched again until you are back.'}
-                      </p>
-                      <div className="flex shrink-0 gap-1.5">
-                        <Button size="xs" variant="ghost" onClick={() => setConfirming(null)}>
-                          Keep
-                        </Button>
-                        <Button size="xs" variant="destructive" onClick={() => void clear(entry)}>
-                          Clear {sizes[entry.id]?.bytes ? formatBytes(sizes[entry.id].bytes) : ''}
-                        </Button>
+                  <>
+                    {entry.id === 'offline-packs' && (
+                      <StorageOfflinePacks version={present} onChange={() => void refresh()} />
+                    )}
+                    {confirming === entry.id && (
+                      <div className="mt-2 flex items-center justify-between gap-3 rounded-md border border-warning-border bg-warning-surface px-2.5 py-2 text-xs text-warning-foreground">
+                        <p>
+                          {entry.note}
+                          {!isOnline && ' You are offline now, so it cannot be fetched again until you are back.'}
+                        </p>
+                        <div className="flex shrink-0 gap-1.5">
+                          <Button size="xs" variant="ghost" onClick={() => setConfirming(null)}>
+                            Keep
+                          </Button>
+                          <Button size="xs" variant="destructive" onClick={() => void clear(entry)}>
+                            Clear {sizes[entry.id]?.bytes ? formatBytes(sizes[entry.id].bytes) : ''}
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  )
+                    )}
+                  </>
                 }
               />
             ))}

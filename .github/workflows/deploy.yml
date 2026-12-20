@@ -264,6 +264,8 @@ jobs:
             echo "::warning::The site is $((bytes / 1000000)) MB compressed, close to the 1 GB Pages limit."
           fi
 
+      # v3 packs dot-folders; v4 excludes ".[^/]*", which would drop the build's
+      # .well-known/apple-app-site-association (iOS universal links, docs/library-and-sharing.md).
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

@@ -15,13 +15,22 @@ import {
   type AspectSector,
   type TerrainAnalysisKind,
 } from '@pgmaps/geo-toolkit/terrain/analysis'
+import {
+  DEFAULT_TEMPERATURE_DISPLAY,
+  isTemperatureDisplay,
+  TEMPERATURE_DISPLAYS,
+  type TemperatureDisplay,
+  type UnitSystem,
+} from '../weather/forecastUnits'
 
 // The toolkit's own types, so a page hands these options to its bearings and terrain analysis as they are.
 // Imported from the modules, not the `/terrain` entry, whose DEM tile loader needs a browser.
 export type { AspectSector, BearingReference, TerrainAnalysisKind }
 export { ASPECT_SECTORS }
-
-export type UnitSystem = 'metric' | 'imperial'
+// The temperature choice and the unit system are defined beside the weather maths, which PGMaps Field
+// reads without the toolkit; the record holds them like any other option.
+export type { TemperatureDisplay, UnitSystem }
+export { TEMPERATURE_DISPLAYS }
 
 export interface MapOptions {
   units: UnitSystem
@@ -45,6 +54,8 @@ export interface MapOptions {
    * the sun of the day it was chosen.
    */
   shadeMinutes: number | null
+  /** Whether weather readouts lead with the air temperature or the apparent ("feels like") one. */
+  temperatureDisplay: TemperatureDisplay
 }
 
 export const UNIT_SYSTEMS: readonly UnitSystem[] = ['metric', 'imperial']
@@ -83,6 +94,7 @@ export const DEFAULT_MAP_OPTIONS: Readonly<MapOptions> = Object.freeze<MapOption
   maxSlope: FILTER.maxSlope,
   aspects: [...FILTER.aspects],
   shadeMinutes: null,
+  temperatureDisplay: DEFAULT_TEMPERATURE_DISPLAY,
 })
 
 const oneOf =
@@ -167,6 +179,9 @@ export function parseMapOptions(value: unknown, defaults: Readonly<MapOptions> =
         : finite(record.shadeMinutes)
           ? clamp(Math.round(record.shadeMinutes), 0, MINUTES_PER_DAY - 1)
           : base.shadeMinutes,
+    temperatureDisplay: isTemperatureDisplay(record.temperatureDisplay)
+      ? record.temperatureDisplay
+      : base.temperatureDisplay,
   }
 }
 

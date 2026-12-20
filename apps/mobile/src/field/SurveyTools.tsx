@@ -2,7 +2,7 @@ import { geometryError } from '@/lib/fieldNotes/geometry'
 import { cycleVertex, placeVertex } from '@/lib/fieldNotes/drawing'
 import { removeSketchVertex } from '@/lib/geo/mapSketch'
 import { randomUUID } from 'expo-crypto'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, AppState as Life } from 'react-native'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import * as Sharing from 'expo-sharing'
@@ -16,6 +16,19 @@ import { Tracking } from '../location/Tracking'
 import type { Fix } from '../location/useLocation'
 import { boundsOf } from './sheets'
 import { acceptsFix, surveyId, description, labels, pointLimit, surveyData, type Kind, type Survey } from './survey'
+import { gpx } from '@/lib/fieldNotes/interchange'
+import { fixPolicy } from '@/lib/activity/fixPolicy'
+import { formatClock } from '@/lib/activity/format'
+import { withActivitySettings, type ActivitySettings } from '@/lib/activity/settings'
+import { activityStats, samplesFromFixes, type DistanceUnits } from '@/lib/activity/trackStats'
+import {
+  ActivityStatsSection,
+  MunterRatesSection,
+  RecordingSettings,
+  savedTrackStats,
+  useActivityStats,
+  useNow,
+} from '../location/ActivityPanel'
 
 export function useSurvey(
   fix: Fix | null,
@@ -26,6 +39,8 @@ export function useSurvey(
   const [vertex, select] = useState<number>()
   const [draft, set] = useState<Survey>()
   const [stopped, stop] = useState(false)
+  // A recording keeps the fix policy it started with.
+  const policy = useRef(fixPolicy(state?.activity?.fixPolicy))
 
   const recording = draft?.kind === 'track' && !stopped
   useEffect(() => {
@@ -39,7 +54,7 @@ export function useSurvey(
     if (!recording || !fix) return
     const time = Date.now()
     set((d) =>
-      d && acceptsFix(d.points, fix, time)
+      d && acceptsFix(d.points, fix, time, policy.current)
         ? {
             ...d,
             points: [...d.points, [fix.lon, fix.lat]],
@@ -58,7 +73,14 @@ export function useSurvey(
   function start(kind: Kind) {
     stop(false)
     select(undefined)
-    set({ id: randomUUID(), kind, at: new Date().toISOString(), points: [] })
+    policy.current = fixPolicy(state?.activity?.fixPolicy)
+    set({
+      id: randomUUID(),
+      kind,
+      at: new Date().toISOString(),
+      points: [],
+      ...(kind === 'track' ? { activity: state?.activity?.activity ?? 'hike' } : {}),
+    })
   }
   function add(p: [number, number]) {
     if (!draft) return
@@ -89,6 +111,12 @@ export function useSurvey(
   return {
     draft,
     recording,
+    settings: state?.activity,
+    units: (state?.scale?.unit === 'imperial' ? 'imperial' : 'metric') as DistanceUnits,
+    saveSettings: (patch: Partial<ActivitySettings>) =>
+      void update((s) => ({ ...s, activity: withActivitySettings(s.activity, patch) })).catch((e) =>
+        Alert.alert('Could not save the setting', String(e)),
+      ),
 
     start,
     vertex,
@@ -123,13 +151,24 @@ export function useSurvey(
 }
 export function surveyHint(s: Survey, tracking: boolean) {
   if (s.points.length >= pointLimit) return 'Point limit reached · Save or discard'
-  if (s.kind === 'track')
-    return tracking
-      ? 'Recording · ' +
-          s.points.length +
-          ' fixes · ' +
-          (s.points.length > 1 ? description(s) : 'Waiting for GPS within 25 m')
-      : 'Track stopped · Save or discard'
+  if (s.kind === 'track') {
+    if (!tracking) return 'Track stopped · Save or discard'
+    const read = samplesFromFixes(s.points, s.fixes)
+    const moving = read
+      ? activityStats(read.samples, [{ started: read.spans[0].started, ended: null }], {
+          activity: s.activity,
+          now: Date.now(),
+          seriesCount: 0,
+        }).movingMs
+      : 0
+    return (
+      'Recording · ' +
+      s.points.length +
+      ' fixes · ' +
+      (s.points.length > 1 ? description(s) : 'Waiting for GPS') +
+      (moving >= 60_000 ? ' · ' + formatClock(moving) + ' moving' : '')
+    )
+  }
   return s.points.length < 2
     ? 'Tap the map to add points · ' + labels[s.kind]
     : description(s, 'drawing') + ' · ' + s.points.length + ' points'
@@ -191,6 +230,44 @@ export function SurveyTools({
     tools.start(k)
     close()
   }
+  const [shown, show] = useState<string>()
+  const selected = items.find((s) => surveyId(s) === shown && s.kind === 'track')
+  const selectedStats = useMemo(
+    () => (selected ? savedTrackStats(selected, tools.units) : null),
+    [selected, tools.units],
+  )
+  const draft = tools.draft?.kind === 'track' ? tools.draft : undefined
+  const now = useNow(visible && tools.recording)
+  const live = useMemo(() => {
+    const read = draft ? samplesFromFixes(draft.points, draft.fixes) : null
+    if (!draft || !read) return null
+    const started = Math.min(Date.parse(draft.at), read.samples[0].t)
+    return { samples: read.samples, spans: [{ started, ended: tools.recording ? null : read.samples.at(-1)!.t }] }
+  }, [draft, tools.recording])
+  const liveStats = useActivityStats(live, draft?.activity, tools.units, tools.settings?.fixPolicy, now)
+  async function shareTrack(s: Survey) {
+    try {
+      if (!(await Sharing.isAvailableAsync())) throw Error('Sharing unavailable.')
+      const name = (s.title || 'Track').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 60)
+      const file = await writeExport(
+        name + '-' + Date.now() + '.gpx',
+        gpx([
+          {
+            id: surveyId(s),
+            at: s.at,
+            kind: 'track',
+            points: s.points,
+            fixes: s.fixes,
+            note: s.note ?? '',
+            title: s.title,
+          },
+        ]),
+      )
+      await Sharing.shareAsync(file, { mimeType: 'application/gpx+xml', dialogTitle: 'Share track as GPX' })
+    } catch (e) {
+      Alert.alert('Could not share', String(e))
+    }
+  }
   async function share() {
     try {
       if (!(await Sharing.isAvailableAsync())) throw Error('Sharing unavailable.')
@@ -215,16 +292,54 @@ export function SurveyTools({
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
-      <Tracking tracking={tracking} />
+      {draft && liveStats && liveStats.fixes > 0 ? (
+        <ActivityStatsSection
+          id="track-stats"
+          title="This track"
+          stats={liveStats}
+          autoPause={!!tools.settings?.autoPause}
+        />
+      ) : null}
+      <RecordingSettings
+        settings={tools.settings}
+        save={tools.saveSettings}
+        locked={!!draft || (!!tracking.session && !tracking.session.stopped)}
+      />
+      <Tracking tracking={tracking} settings={tools.settings} units={tools.units} />
+      {selected && selectedStats ? (
+        <>
+          <ActivityStatsSection
+            id="saved-track-stats"
+            title={(selected.title || 'Saved track') + ' · ' + new Date(selected.at).toLocaleDateString()}
+            stats={selectedStats}
+            autoPause={!!tools.settings?.autoPause}
+          />
+          <FieldGroup.Section>
+            <ListItem testID="share-track-gpx" onPress={() => void shareTrack(selected)}>
+              Share track as GPX…
+            </ListItem>
+            <ListItem testID="close-track-stats" onPress={() => show(undefined)}>
+              Close statistics
+            </ListItem>
+            <FieldGroup.SectionFooter>
+              <Text>GPX keeps each fix's position, time and GPS altitude.</Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+        </>
+      ) : null}
       {items.length ? (
         <FieldGroup.Section title="Saved on device">
           <ListItem onPress={() => void share()}>Share geometry as GeoJSON…</ListItem>
           {items.map((s) => (
             <ListItem
               key={surveyId(s)}
+              testID={'saved-' + surveyId(s)}
               supportingText={<Supporting>{labels[s.kind] + ' · ' + new Date(s.at).toLocaleString()}</Supporting>}
               onPress={() =>
                 Alert.alert(description(s), 'Choose an action.', [
+                  ...(s.kind === 'track' && s.fixes?.some((f) => f.time)
+                    ? [{ text: 'Statistics and graph', onPress: () => show(surveyId(s)) }]
+                    : []),
                   {
                     text: 'Show on map',
                     onPress: () => {
@@ -241,6 +356,9 @@ export function SurveyTools({
             </ListItem>
           ))}
         </FieldGroup.Section>
+      ) : null}
+      {items.some((s) => s.kind === 'track' && s.activity) || tools.settings?.munter ? (
+        <MunterRatesSection surveys={items} settings={tools.settings} save={tools.saveSettings} />
       ) : null}
     </Sheet>
   )

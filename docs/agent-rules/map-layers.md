@@ -26,6 +26,12 @@
 
 - Keep the air-quality dashboard's station and AQHI sources keyed by record ID only. A view, AQHI period or class filter changes the `match` paint and the ID filter, never the GeoJSON. Check with `scripts/map-loading/setups/gov-air.mjs` The PM2.5 forecast steps its hours through the shared raster hand-off; check it with `gov-air-smoke.mjs`.
 
+- Keep `MapLibraryLayer`'s shapes and clustered points sources mounted; a change of what is shown repaints them with `setData`, never a remount. Check with `scripts/map-loading/setups/library.mjs`.
+
+- The weather forecast raster goes through the shared hand-off, keyed by field, model, hour and run (`forecastRequestKey`), and keeps the last hour on show while a new field's or model's hours are read; never remount it or clear it on a change of choice. Tiles name their run with `DIM_REFERENCE_TIME`, so a new run swaps like a new hour. Check with `scripts/map-loading/setups/weather-forecast.mjs`.
+
+- A forecast field or model is offered only where GeoMet's capabilities list the layer; never fill a missing model or field from a neighbour. The checked names live in `src/lib/weather/forecastLayers.test.ts` (`docs/weather-forecast-layers.md`).
+
 - For route replay, keep the GeoJSON sources stable and move the marker in `MapRoutePlayback`. A number over a circle must let the map receive the click. Apply `pointer-events-none` to the outer `MapMarker` because its MapLibre wrapper can intercept clicks even when its child ignores them. The Trace browser test clicks a numbered stop to check this.
 
 - Trace uses `WorkspacePointMap` for collection stops, vehicle routes and the GeoSampa atlas. Keep the GeoToolkit map mounted when changing a filter or searching the atlas. A query-dependent React key resets the presenter's camera on every keystroke. The fixed map sheets used by the earlier standalone demo could not follow the shared basemap, scale or layer controls. Check with `scripts/map-loading/setups/trace.mjs`.

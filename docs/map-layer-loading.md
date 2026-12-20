@@ -405,6 +405,12 @@ On `/dev/gov/air?view=pm25`, `scripts/map-loading/setups/gov-air.mjs` followed t
 
 The PM2.5 forecast layer (`gov-air-smoke.mjs`, `--layer gov-air-smoke --layer gov-air-smoke-handoff --host geo.weather.gc.ca`), same browser and day: zero frames without the layer and zero fully empty frames in the drag (200 frames, 14 GeoMet requests, 2 during the gesture), zoom in (59, 12 requests, 8 during) and zoom out (95, 25 requests, 17 during, filled 154 ms after release), and in three hour steps (5 frames each, idle within 14 ms, no requests during the step: the hand-off showed the warmed hour). No long frames.
 
+### Library, 19 December 2026
+
+On `/s` with a share link (the GPX walk from the library tests: a track and three waypoints), `scripts/map-loading/setups/library.mjs` saved the list and followed every layer of `MapLibraryLayer` (the shapes source and the clustered points source) through a drag, a zoom in and a zoom out, then through three choices of what to show (one item, the whole list, another item). Installed Chrome on the GPU (Apple Metal). Every phase had zero frames without the layer, zero fully empty frames during a gesture, no requests and no long frames: drag 190 frames over 2,976 ms, zoom in 60 over 826 ms, zoom out 95 over 1,339 ms, and each choice idle within 881 ms of the click (the camera fits the new items). The items are GeoJSON the page already holds: both sources stay mounted, a new choice repaints them with `setData`, so nothing is fetched or re-added.
+
+On `/dev/ski-hills?hill=hart` (its Library section, 19 December 2026), `scripts/map-loading/setups/ski-library.mjs` saved the planner's route both ways, showed one and followed `MapLibraryLayer`'s shape layers over the 3D hill. Installed Chrome on the GPU (Apple Metal). Zero frames without the layer and zero fully empty frames: drag 199 frames over 3,173 ms, zoom in 75 over 971 ms, zoom out 111 over 1,345 ms; showing the other route and then the first again each repainted within 3 frames (one 58 ms frame on the first), with no requests. The ski map's camera does not move when an item is shown.
+
 ### Trace collection map
 
 The previous view showed two WebP sheets and 12 fixed markers. It made zero CARTO requests and had no MapLibre map to sample. The new view uses the shared PGMaps map. The collection points and connections are GeoJSON from the project already in memory.
@@ -855,6 +861,36 @@ same two setups). No frame was without the radar or the NEXRAD scan, and no gest
 empty. The map was idle 13–17 ms after each previous-frame step, so `tileBbox3857` still writes the
 URL MapLibre 6 asks for. One long frame (172 ms) came with the first wxtools palette. CC's 5.3% of
 newly empty view lasted 71 ms.
+
+### Weather forecast rasters (`/dev/weather`), 19 December 2026
+
+A new layer, so there is no before. Real Chrome on the GPU, MapLibre 6, live MSC GeoMet, BC at zoom 4.6, with
+`scripts/map-loading/setups/weather-forecast.mjs` and
+`--layer weather-forecast --layer weather-forecast-handoff --host geo.weather.gc.ca`. The Forecast group's
+field is one GeoMet model raster (`src/lib/weather/forecastLayers.ts`, `docs/weather-forecast-layers.md`) through
+the shared hand-off (`MapRasterHandoff`, keyed by field, model and hour), with the next hour warmed by
+`useTilePrefetch` once the map is still. A change of field or model keeps the last hour on show while the new
+layer's hours are read from its capabilities, then hands off.
+
+| Interaction | Frames | Requests (during) | Map idle after, ms | Peak extra empty share | Filled after gesture, ms |
+| --- | --- | --- | --- | --- | --- |
+| Drag | 1 | 0 | 4 | 0% | 0 |
+| Zoom in | 75 | 28 (9) | 1,191 | 0.4% | 0 |
+| Zoom out | 100 | 30 (11) | 783 | 16.8% | 770 |
+| Next hour (×2) | 6 | 18 (9) each | 11, 13 | 0% | 0 |
+| HRDPS → RDPS | 11 | 20 (2) | 1,356 | 14.9% | 1,460 |
+| RDPS → GDPS | 13 | 16 (2) | 20 | 0% | 0 |
+| Temperature → wind speed (GDPS) | 14 | 20 (2) | 5 | 0% | 0 |
+
+No frame was without the layer and no gesture frame was wholly empty. Zooming out ends with 14.9% of
+the view empty: the HRDPS grid's edge (2.5 km, continental domain), whose tiles are transparent beyond
+it. The ground the zoom revealed inside the domain (up to 16.8% more) filled 770 ms after release. The
+14.9% under the change to RDPS is the same edge, there until RDPS, whose domain covers the view, hands
+off: the model's coverage, not a blank. Each hour step found its tiles warm (idle in 11–13 ms); its 18 requests are the hour after, warmed
+in turn. Three frames of 51–55 ms, one in a step, one in a change of model and one in a change of
+field. The drag phase measured one frame, as on the radar. A second run gave the same: no frame
+without the layer, steps idle in 7–17 ms with no request during them, the change to RDPS filled in
+1,544 ms.
 
 ### Earlier measurements
 

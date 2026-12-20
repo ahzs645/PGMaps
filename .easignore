@@ -108,6 +108,8 @@
 !/src/components/map
 /src/components/map/*
 !/src/components/map/TrailProfile.tsx
+!/src/components/map/TrackGraph.tsx
+!/src/components/map/WeatherChart.tsx
 !/src/components/map/useTrailCursor.ts
 !/src/components/map/useLoopPlanner.ts
 !/src/components/map/mini-apps

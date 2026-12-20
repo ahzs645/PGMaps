@@ -150,13 +150,20 @@ export function readForecast(data: unknown) {
 }
 
 export type LocalForecast = ReturnType<typeof readForecast>
-export function weatherLines(w: LocalForecast) {
+/**
+ * The readout's lines. `display` (the reader's setting, `TemperatureDisplay`) picks the large number: the air
+ * temperature, or the apparent one; `other` is then the line beside it with the one not led with.
+ */
+export function weatherLines(w: LocalForecast, display: 'air' | 'feels-like' = 'air') {
   const today = w.days[0]
+  const feelsLead = display === 'feels-like' && w.feels !== '—'
   return {
-    temperature: w.temperature + 'C',
+    temperature: (feelsLead ? w.feels : w.temperature) + 'C',
     condition: w.condition,
     icon: w.icon,
     feels: 'Feels ' + w.feels,
+    other: feelsLead ? 'Air ' + w.temperature + 'C' : 'Feels ' + w.feels,
+    lead: feelsLead ? ('feels-like' as const) : ('air' as const),
     high: today.high,
     low: today.low,
     humidity: 'Humidity ' + w.humidity,

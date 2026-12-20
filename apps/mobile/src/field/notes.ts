@@ -106,7 +106,11 @@ export function applyNotes(state: AppState, incoming: FieldNote[], photos: Map<s
         checkId: old?.checkId ?? null,
       }
       observations.push(point)
-    } else shapes.push({ ...details, points, at, kind, fixes: n.fixes })
+    } else {
+      // Field-note files do not carry a track's activity yet; keep the one this phone recorded.
+      const activity = kind === 'track' ? state.surveys?.find((s) => surveyId(s) === id)?.activity : undefined
+      shapes.push({ ...details, points, at, kind, fixes: n.fixes, ...(activity ? { activity } : {}) })
+    }
   }
   if (observations.length > FIELD_REVIEW_LIMITS.observations)
     throw Error('Too many points. Export and clear some first.')

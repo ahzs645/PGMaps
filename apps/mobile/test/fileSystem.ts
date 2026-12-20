@@ -1,6 +1,8 @@
 import {
   mkdtempSync,
-  appendFileSync,
+  openSync,
+  writeSync,
+  closeSync,
   readFileSync,
   readdirSync,
   mkdirSync,
@@ -69,12 +71,22 @@ export class File extends Entry {
     return {
       offset: 0,
       async readBytes(length: number) {
+        return this.readBytesSync(length)
+      },
+      readBytesSync(length: number) {
         const start = this.offset
         this.offset += length
-        return readFileSync(path).subarray(start, this.offset)
+        return new Uint8Array(readFileSync(path).subarray(start, this.offset))
       },
+      // Writes at the handle's offset, as expo-file-system does: sequential writes append.
       async writeBytes(chunk: Uint8Array) {
-        appendFileSync(path, chunk)
+        const fd = openSync(path, 'r+')
+        try {
+          writeSync(fd, chunk, 0, chunk.length, this.offset)
+        } finally {
+          closeSync(fd)
+        }
+        this.offset += chunk.length
       },
       close() {},
     }

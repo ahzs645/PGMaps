@@ -66,7 +66,16 @@ describe('parseMapOptions', () => {
       maxSlope: 45,
       aspects: ['N', 'NE', 'E'],
       shadeMinutes: null,
+      temperatureDisplay: 'air',
     })
+  })
+
+  it('reads the temperature display, keeping the default for anything else', () => {
+    expect(parseMapOptions({ temperatureDisplay: 'feels-like' }).temperatureDisplay).toBe('feels-like')
+    expect(parseMapOptions({ temperatureDisplay: 'wind chill' }).temperatureDisplay).toBe('air')
+    expect(parseMapOptions({}, { ...DEFAULT_MAP_OPTIONS, temperatureDisplay: 'feels-like' }).temperatureDisplay).toBe(
+      'feels-like',
+    )
   })
 
   it('keeps valid fields and drops each bad one to its default', () => {
@@ -82,6 +91,7 @@ describe('parseMapOptions', () => {
       maxSlope: 30,
       aspects: ['S'],
       shadeMinutes: 870,
+      temperatureDisplay: 'feels-like',
     })
     expect(parsed).toEqual({
       units: 'imperial',
@@ -95,6 +105,7 @@ describe('parseMapOptions', () => {
       maxSlope: 30,
       aspects: ['S'],
       shadeMinutes: 870,
+      temperatureDisplay: 'feels-like',
     })
     expect(
       parseMapOptions({

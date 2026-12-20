@@ -1,6 +1,15 @@
 import { haversineKm } from '../geo'
 
-export type TrackSample = { t: number; lon: number; lat: number; accuracy: number; altitude: number | null }
+export type TrackSample = {
+  t: number
+  lon: number
+  lat: number
+  accuracy: number
+  altitude: number | null
+  /** Vertical accuracy and the receiver's speed, where the journal has them (`docs/activity-recording.md`). */
+  altitudeAccuracy?: number | null
+  speed?: number | null
+}
 export type RecordingSpan = { started: number; ended: number | null }
 
 /** A paused journey is several track lines. Don't invent a straight line across the gap. */

@@ -4,15 +4,20 @@ import { randomUUID } from 'expo-crypto'
 import { Directory, File, Paths } from 'expo-file-system'
 import { fetch } from 'expo/fetch'
 import type { Place } from '@/lib/mapApps/places'
+import { SITE } from '@/lib/mapApps/links'
 import { MAX_BYTES, validId, type Area } from './area'
 import { transfer, type Download, type Progress } from './transfer'
 import { localStyle } from './localStyle'
 import { withBase } from '../maps/source'
 import { observationFiles } from '../projects/archive'
 import { observationArchive } from '@/lib/mapApps/observationTiles'
+import { withPackTerrain } from '@/lib/offlinePacks/style'
+import type { TerrainView } from '@/lib/offlinePacks/terrain'
+import { readManifest, summaryOf, terrainFiles, writePack } from './packFiles'
+import { wantsPack } from './packRequest'
 
 const root = () => new Directory(Paths.document, 'map-areas')
-function folder(id: string) {
+export function folder(id: string) {
   if (!validId(id)) throw Error('Invalid offline area.')
   return new Directory(root(), id)
 }
@@ -44,8 +49,10 @@ export function downloadFiles(area: Area) {
         if (file instanceof File && /^observations-\d+\.pmtiles$/.test(file.name)) records += file.size
     }
     const tiles = area.tiles ? archive(dir).size : 0
+    const pack = area.pack ? area.pack.bytes : 0
     if ((area.records && !records) || (area.tiles && !tiles)) return
-    return { records, basemap: area.bytes - records }
+    if (area.pack && !new File(dir, 'pack.json').exists) return
+    return { records, basemap: area.bytes - records - pack, pack }
   } catch {
     return
   }
@@ -84,29 +91,32 @@ export async function writeArea(
       file.create()
       handle = file.open()
     }
-    const stats = await transfer(
-      request,
-      {
-        checkpoint: resumeId ? await checkpoint(resumeId, request) : undefined,
-        async get(url) {
-          const response = await fetch(url, {
-            signal,
-            headers: { 'User-Agent': 'PGMaps-Field/0.1 (https://pgmaps.ahmadjalil.com)' },
-          })
-          if (response.status !== 200 && response.status !== 204)
-            throw Error('Basemap download failed (' + response.status + '). Check the connection and try again.')
-          return new Uint8Array(await response.arrayBuffer())
-        },
-        write: (file, body) => new File(dir, file).write(body),
-        append: (body) => handle!.writeBytes(body),
-        async finish(prefix) {
-          handle!.offset = 0
-          await handle!.writeBytes(prefix)
-        },
-      },
-      signal,
-      progress,
-    )
+    const streets = !!request.zoom || request.includeData
+    const stats = streets
+      ? await transfer(
+          request,
+          {
+            checkpoint: resumeId ? await checkpoint(resumeId, request) : undefined,
+            async get(url) {
+              const response = await fetch(url, {
+                signal,
+                headers: { 'User-Agent': 'PGMaps-Field/0.1 (' + SITE + ')' },
+              })
+              if (response.status !== 200 && response.status !== 204)
+                throw Error('Basemap download failed (' + response.status + '). Check the connection and try again.')
+              return new Uint8Array(await response.arrayBuffer())
+            },
+            write: (file, body) => new File(dir, file).write(body),
+            append: (body) => handle!.writeBytes(body),
+            async finish(prefix) {
+              handle!.offset = 0
+              await handle!.writeBytes(prefix)
+            },
+          },
+          signal,
+          progress,
+        )
+      : { bytes: 0, basemapVersion: undefined, tiles: 0, records: 0 }
     handle?.close()
     handle = undefined
     if (request.includeData && selection.mode === 'projects') {
@@ -125,6 +135,22 @@ export async function writeArea(
         progress({ done: stats.tiles, total: stats.tiles, bytes: stats.bytes })
       }
     }
+    let pack: Area['pack']
+    if (wantsPack(request.pack)) {
+      const before = stats.bytes
+      const written = await writePack(
+        dir,
+        id,
+        name,
+        selection,
+        request.pack!,
+        signal,
+        (p) => progress({ done: stats.tiles + p.done, total: stats.tiles + p.total, bytes: before + p.bytes }),
+        resumeId ? await checkpoint(resumeId, request) : undefined,
+      )
+      pack = summaryOf(written)
+      stats.bytes += pack.bytes
+    }
     if (signal.aborted) throw Error('Cancelled')
     await dir.move(folder(id))
     return {
@@ -139,6 +165,7 @@ export async function writeArea(
       dataDate: request.includeData ? dataDate(selection.places) : undefined,
       note: request.includeData ? selection.note : undefined,
       savedAt: new Date().toISOString(),
+      pack,
       ...stats,
     }
   } catch (e) {
@@ -172,7 +199,20 @@ export async function readArea(area: Area) {
     .join(' ')
   return { places, note }
 }
-export function areaStyle(area: Area, dark: boolean) {
+/**
+ * The offline map: the street archive of `area` (or a plain background), with the terrain of
+ * `terrain` (the open download, when it holds a pack) drawn under its roads and labels.
+ */
+export function areaStyle(area: Area, dark: boolean, terrain?: { area: Area; view: TerrainView }) {
   const dir = folder(area.id)
-  return localStyle(area.tiles ? archive(dir).uri : undefined, dir.uri, dark)
+  const style = localStyle(area.tiles ? archive(dir).uri : undefined, dir.uri, dark)
+  if (!terrain?.area.pack) return style
+  try {
+    const packDir = folder(terrain.area.id)
+    const pack = readManifest(packDir)
+    return pack ? withPackTerrain(style, terrainFiles(packDir, pack), terrain.view, dark) : style
+  } catch {
+    // An unreadable manifest leaves the streets; the download's page offers a repair.
+    return style
+  }
 }

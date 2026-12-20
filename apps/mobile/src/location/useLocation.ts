@@ -11,6 +11,7 @@ export interface Fix {
   /** Horizontal accuracy radius, metres (68% confidence on both platforms). */
   accuracyM: number | null
   at: number
+  /** Height, metres; left out when the system marks it invalid (a negative vertical accuracy). */
   altitudeM?: number
 }
 
@@ -40,7 +41,7 @@ export function useLocation(): { status: LocationStatus; fix: Fix | null; messag
               lon: p.coords.longitude,
               lat: p.coords.latitude,
               accuracyM: p.coords.accuracy ?? null,
-              altitudeM: p.coords.altitude ?? undefined,
+              altitudeM: validAltitude(p.coords.altitude, p.coords.altitudeAccuracy),
               at: p.timestamp,
             }),
         )
@@ -72,4 +73,12 @@ export function accuracyRing(lon: number, lat: number, radiusM: number, steps = 
     ring.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)])
   }
   return ring
+}
+
+/**
+ * An altitude the system stands behind. Core Location gives a negative vertical accuracy, with an altitude of
+ * 0, when it has no height (indoors, no vertical fix, the simulator); kept, that 0 m reads as a real height.
+ */
+export function validAltitude(altitude: number | null | undefined, accuracy: number | null | undefined) {
+  return altitude != null && Number.isFinite(altitude) && !(accuracy != null && accuracy < 0) ? altitude : undefined
 }

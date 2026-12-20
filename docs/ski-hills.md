@@ -197,10 +197,16 @@ hill needs its own package (the project's README).
   or a point picked on the map. The route is drawn in violet and framed by the same camera. *Ride this route*
   starts there with the route drawn on the snow; from a point picked off the runs, so does the rider.
 - A route that climbs 20 m or more (`TOURING_LEAST_ASCENT_M`) also shows _On skins, without the lifts_: the Munter
-  method's time over the route's own profile (`touringEstimate`, the toolkit's `profileTravelTime`), every climb
-  skinned at 4 units an hour, lift lines included, and every descent steeper than 5 % skied at 10. The planner routes
-  by lift, so a route that only goes down shows the lift-served time alone. It counts no breaks, route finding or
-  conditions, and a resort sets its own rules for going uphill.
+  method's time over the route's own profile (`touringEstimate`, the shared route tools' `routeTravelTime(profile,
+  'ski-tour')`, `docs/route-tools.md`), every climb skinned at 4 units an hour, lift lines included, and every
+  descent steeper than 5 % skied at 10. The planner routes by lift, so a route that only goes down shows the
+  lift-served time alone. It counts no breaks, route finding or conditions, and a resort sets its own rules for
+  going uphill. The profile chart is the route tools' `RouteProfileChart`.
+- *Save to library* keeps the planned route in the personal library (`routeLibrary.ts`,
+  `docs/library-and-sharing.md`) as a route named for the hill and its two ends, tagged `ski` and the hill's id;
+  saving it again finds the one already kept. The sidebar's **Library** section is the shared `LibraryPanel`, read
+  only once opened; what it shows is drawn by `MapLibraryLayer`, which stays mounted from then on. Showing an item
+  never moves the camera (The camera), so an item far from the hill is listed but out of view.
 - `?show=ride&item=<run>` starts at the top of a run, of its highest part for a run mapped in several. A planned
   route is not in the address.
 - Hart's ride ground is LiDARBC's, Revelstoke's NRCan's HRDEM; the trees (the map's too) and the wider ground

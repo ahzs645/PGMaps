@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
-import { ArrowLeft, Mountain, Snowflake } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Mountain, Snowflake } from 'lucide-react'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -20,8 +20,10 @@ import {
 } from '@/components/ui/map-panels'
 import { MapOptionsPanel, type MapOptionsSection } from '@/components/ui/map-options-panel'
 import { IMAGERY_BASEMAPS, SatelliteImagery, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
+import { MapLibraryLayer, type MapLibraryItem } from '@/components/ui/map-library-layer'
 import { MAP_STYLES } from '@/components/ui/map-styles'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
+import { OfflinePacksMapLayer, OfflinePacksPanel, useOfflinePacks } from '@/components/ui/offline-packs'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
 import { ConditionsFields, useStoredConditions } from '@/components/ui/light-conditions'
 import { RendererChoiceField, useStoredEnginePreference } from '@/components/ui/renderer-choice'
@@ -32,6 +34,7 @@ import { useFetchData } from '@/hooks/useFetchData'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSetUrlParams } from '@/hooks/useUrlState'
 import { inertProps } from '@/lib/inertProps'
+import { cn } from '@/lib/utils'
 import { useMapOptions } from '@/lib/mapOptions/useMapOptions'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
@@ -88,6 +91,7 @@ import { useWinterHill } from './dev-ski-hills/useWinterHill'
 import { winterStyle } from './dev-ski-hills/winterStyle'
 
 const RoutePlanner = lazy(() => import('./dev-ski-hills/RoutePlanner').then((m) => ({ default: m.RoutePlanner })))
+const LibraryPanel = lazy(() => import('@/components/ui/library-panel').then((m) => ({ default: m.LibraryPanel })))
 const loadRide = () => import('./dev-ski-hills/SkiRide').then((m) => ({ default: m.SkiRide }))
 const SkiRide = lazy(loadRide)
 
@@ -282,6 +286,9 @@ function SkiHillMap({
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
   const [planning, setPlanning] = useState(false)
+  // The personal library (docs/library-and-sharing.md): read once opened; what it shows stays on the map.
+  const [libraryOpen, setLibraryOpen] = useState(false)
+  const [libraryShown, setLibraryShown] = useState<readonly MapLibraryItem[] | null>(null)
   // What draws the ride: an engine first, then the ride's own picture (`docs/engine-live-scenes.md`, Choosing).
   const [renderer, setRenderer] = useStoredEnginePreference(RIDE_RENDERER_KEY, RIDE_ENGINES)
   const [rideFellBack, setRideFellBack] = useState<string | null>(null)
@@ -417,6 +424,15 @@ function SkiHillMap({
   const marked = routeCursor != null && drawnRoute?.line.length ? pointAlong(drawnRoute.line, routeCursor) : cursor
 
   const limits = useMemo(() => panLimits(hill), [hill])
+  // Download area for offline (docs/offline-packs.md, The web): the planned route is offered as a corridor.
+  const offlinePacks = useOfflinePacks()
+  const offlineRoutes = useMemo(
+    () =>
+      drawnRoute && drawnRoute.line.length > 1
+        ? [{ id: `ski-route:${hill.id}`, name: `Planned route, ${name}`, line: drawnRoute.line }]
+        : [],
+    [drawnRoute, hill.id, name],
+  )
   const styles = useMemo(() => (style ? { light: style, dark: style } : undefined), [style])
 
   const tableSources = useMemo(
@@ -578,6 +594,7 @@ function SkiHillMap({
         {rideable && (
           <Suspense fallback={null}>
             <RoutePlanner
+              hill={{ name, id: hill.id }}
               winter={winter}
               error={winterError}
               onRetry={retryWinter}
@@ -588,6 +605,34 @@ function SkiHillMap({
             />
           </Suspense>
         )}
+        <SidebarSection
+          title="Library"
+          actions={
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-expanded={libraryOpen}
+              aria-label={libraryOpen ? 'Close the library' : 'Open the library'}
+              onClick={() => setLibraryOpen(!libraryOpen)}
+            >
+              {libraryOpen ? 'Close' : 'Open'}
+              <ChevronDown
+                className={cn('size-4 transition-transform', libraryOpen && 'rotate-180')}
+                aria-hidden="true"
+              />
+            </Button>
+          }
+          className={libraryOpen ? undefined : 'py-2 [&>div]:mb-0'}
+        >
+          {libraryOpen && (
+            <Suspense fallback={<p className="text-xs text-muted-foreground">Opening your library…</p>}>
+              <LibraryPanel near={[hillPlace.lng, hillPlace.lat]} onShow={(items) => setLibraryShown(items)} />
+            </Suspense>
+          )}
+        </SidebarSection>
+        <SidebarSection title="Offline area">
+          <OfflinePacksPanel packs={offlinePacks} routes={offlineRoutes} snapshots={['weather', 'avalanche']} />
+        </SidebarSection>
         <ListHeader count={shown.length} noun={['run, lift or area', 'runs, lifts and areas']} aside="Drop or climb" />
         <ListState
           empty={!shown.length}
@@ -795,7 +840,10 @@ function SkiHillMap({
           onPick={plan.picking ? (at) => plan.pick(...at) : null}
         />
         <SatelliteImagery visible={basemap === 'satellite'} beforeId={SKI_LAYER_ANCHOR} />
+        {/* Mounted from the first show on, so showing another list repaints rather than remounts. */}
+        {libraryShown && <MapLibraryLayer items={libraryShown} />}
         <SkiTerrainAnalysis options={mapOptions} />
+        <OfflinePacksMapLayer packs={offlinePacks} />
         <SkiAvalancheLayer
           data={avalanche.data?.areas ?? null}
           visible={avalancheOn}

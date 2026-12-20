@@ -11,7 +11,7 @@ import { storeImage } from '../storage/expoStorage'
 import { gridLabel, positionFromInput, type CoordinateInput } from '../field/coordinates'
 import { categories, type Category } from '../observations/model'
 import * as ImagePicker from 'expo-image-picker'
-import { FieldGroup, ListItem, Picker, Text, TextInput, useNativeState } from '@expo/ui'
+import { FieldGroup, ListItem, Picker, Switch, Text, TextInput, useNativeState } from '@expo/ui'
 import { useEffect, useMemo, useState } from 'react'
 import { Alert } from 'react-native'
 import type { Coordinate } from '@/pages/dev-forestry-roads/types'
@@ -55,6 +55,8 @@ interface Props {
   /** Deletes a photo the sheet kept and will not save. */
   discardPhoto(name: string): void
   onSave(observation: PhoneObservation): Promise<void>
+  /** Also keeps the saved point, line, area or track in the library (library/save.ts); optional, off by default. */
+  onSaveToLibrary?(item: PhoneObservation | Survey): void
   onCancel(): void
 }
 
@@ -83,6 +85,7 @@ export function RecordSheet(props: Props) {
   const selected = pictures[index]
   const photo = pictures[0]?.photo
   const [saving, setSaving] = useState(false)
+  const [toLibrary, keepInLibrary] = useState(false)
   const [id, setId] = useState(props.newId)
   const [checkId, setCheckId] = useState<string | null>(null)
   const [category, setCategory] = useState<Category>()
@@ -99,10 +102,14 @@ export function RecordSheet(props: Props) {
   }
   const issueId = shape ? null : original ? original.issueId : props.activeIssueId
   const issue = props.issues.find((i) => i.id === issueId) ?? null
+  // "Save to library" at the moment of saving: a new pin, or a drawn shape or finished track.
+  // An edited point is saved to the library from Notes instead.
+  const libraryChoice = !!props.onSaveToLibrary && !!target && (!!shape || !original)
 
   useEffect(() => {
     setInput(undefined)
     expand(false)
+    keepInLibrary(false)
     if (!props.target) {
       setPictures([])
     } else {
@@ -306,15 +313,18 @@ export function RecordSheet(props: Props) {
               arrow,
               submission,
             }
-            if (shape) await props.onSaveShape({ ...shape, ...details, id })
-            else
-              await props.onSave({
-                ...makeObservation(draft, id, new Date()),
-                siteKey: original?.siteKey ?? target?.site?.key,
-                ...details,
-                ...(original ? { recordedAt: original.recordedAt } : {}),
-                ...(original && !moved ? { coordinate: original.coordinate, accuracyM: original.accuracyM } : {}),
-              })
+            const saved = shape
+              ? { ...shape, ...details, id }
+              : {
+                  ...makeObservation(draft, id, new Date()),
+                  siteKey: original?.siteKey ?? target?.site?.key,
+                  ...details,
+                  ...(original ? { recordedAt: original.recordedAt } : {}),
+                  ...(original && !moved ? { coordinate: original.coordinate, accuracyM: original.accuracyM } : {}),
+                }
+            if ('kind' in saved) await props.onSaveShape(saved)
+            else await props.onSave(saved)
+            if (toLibrary && libraryChoice) props.onSaveToLibrary?.(saved)
             for (const p of originals) if (!pictures.some((v) => v.photo === p.photo)) props.discardPhoto(p.photo)
           } catch (e) {
             setError((e as Error).message)
@@ -502,6 +512,16 @@ export function RecordSheet(props: Props) {
           />
         ) : null}
       </FieldGroup.Section>
+      {libraryChoice ? (
+        <FieldGroup.Section title="Library">
+          <Switch
+            testID={shape ? (shape.kind === 'track' ? 'library-save-track' : 'library-save-shape') : 'library-save-pin'}
+            label="Also save to library"
+            value={toLibrary}
+            onValueChange={keepInLibrary}
+          />
+        </FieldGroup.Section>
+      ) : null}
       {target ? <Fields key={id} forms={props.forms} s={submission} change={respond} /> : null}
       {target?.photoFirst ? null : photoSection}
     </Sheet>

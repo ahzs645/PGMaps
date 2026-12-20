@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_MAP_OPTIONS, parseMapOptions } from '@/lib/mapOptions/mapOptions'
 import { HILLS } from './hills'
-import { touringActivity, touringEstimate } from './routePlan'
+import { touringActivity } from '@/lib/routeTools/profile'
+import { touringEstimate } from './routePlan'
 import type { SkiHill } from './skiHill'
 import {
   aspectText,

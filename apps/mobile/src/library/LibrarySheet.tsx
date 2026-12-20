@@ -1,0 +1,910 @@
+import { FieldGroup, ListItem, Picker, RNHostView, Text } from '@expo/ui'
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, View as NativeView } from 'react-native'
+import { formatDuration } from '@pgmaps/geo-toolkit/calculations/travel-time'
+import { describeImport, planListImport } from '@/lib/library/share'
+import { estimatedStats, itemLine, itemStats, type ItemStats } from '@/lib/library/stats'
+import { openMeteoSampler, sampleLineElevation, type SampledLine } from '@/lib/routeTools/elevation'
+import { evenElevations, type PersonalRates } from '@/lib/routeTools/profile'
+import {
+  LIBRARY_KINDS,
+  LIBRARY_KIND_LABELS,
+  itemLabel,
+  listItems,
+  normaliseContent,
+  type LibraryContent,
+  type LibraryItem,
+  type LibraryKind,
+  type LibraryList,
+  type LibraryRecords,
+} from '@/lib/library/model'
+import { LIBRARY_SORT_LABELS, queryItems, type LibrarySort } from '@/lib/library/query'
+import type { LibraryStore } from '@/lib/library/store'
+import { Input } from '../field/Fields'
+import { haptic } from '../components/haptics'
+import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
+import { Sheet, useSheetSearch } from '../components/native/Sheet'
+import { Supporting } from '../components/native/Supporting'
+import { pickLibraryFile, shareLibraryFile, shareLibraryList, type PendingImport } from './actions'
+import { libraryMapData, type LibraryMapData } from './mapData'
+import { useLibrary } from './useLibrary'
+import { ProfileTouch } from '../location/ActivityPanel'
+import { useTheme } from '../components/theme'
+import TrailProfileDOM from '../widgets/TrailProfileDOM'
+
+type View = { screen: 'home' } | { screen: 'item'; id: string } | { screen: 'list'; id: string } | { screen: 'import' }
+
+interface Props {
+  visible: boolean
+  onClose(): void
+  /** `[lng, lat]` of the phone, for the Nearest sort. */
+  near?: [number, number]
+  /** A shared list from the inbox, waiting for its preview. */
+  pending: PendingImport | null
+  onPendingDone(): void
+  onShow(data: LibraryMapData): void
+  notify(text: string): void
+  /** Personal Munter rates the person accepted (`personalRateOptions`), for every travel time shown. */
+  rate?: PersonalRates
+}
+
+const ALL = '*'
+const TOP = '-'
+
+export function describeItem(item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags'>, rate?: PersonalRates): string {
+  const parts: string[] = [LIBRARY_KIND_LABELS[item.kind]]
+  const stats = itemStats(item, 'hike', { rate })
+  if (stats) {
+    parts.push((stats.lengthMetres / 1000).toFixed(stats.lengthMetres < 10_000 ? 2 : 1) + ' km')
+    if (stats.gainMetres !== null) parts.push('↑ ' + Math.round(stats.gainMetres) + ' m')
+    const time = formatDuration(stats.hours)
+    if (time) parts.push(time + (stats.heights === 'none' ? ' on the flat' : ''))
+  }
+  if (item.tags.length) parts.push(item.tags.join(', '))
+  return parts.join(' · ')
+}
+
+/**
+ * The library on the phone (README, "Library"): folders, lists, search, kind filter and sort;
+ * an item's and a list's own page; sharing a list as a copy; and the preview of a list that came
+ * in. Nothing here is a gate: an incoming list can be shown on the map without saving it.
+ */
+export function LibrarySheet(props: Props) {
+  const { store, records, error } = useLibrary(props.visible)
+  const [view, setView] = useState<View>({ screen: 'home' })
+  const [picked, setPicked] = useState<PendingImport | null>(null)
+  const incoming = picked ?? props.pending
+  // A list that comes in opens its preview (adjusting state while rendering, not in an effect).
+  const [seenPending, setSeenPending] = useState(props.pending)
+  if (props.pending !== seenPending) {
+    setSeenPending(props.pending)
+    if (props.pending) setView({ screen: 'import' })
+  }
+  const run = async (job: () => Promise<string | void>) => {
+    try {
+      const message = await job()
+      if (message) props.notify(message)
+    } catch (e) {
+      haptic.refused()
+      Alert.alert('Library', (e as Error).message)
+    }
+  }
+  const back = () => setView({ screen: 'home' })
+  const show = (items: readonly LibraryContent[], title: string) => {
+    props.onShow(libraryMapData(items, title))
+  }
+  const close = () => {
+    if (view.screen === 'import') finishImport()
+    setView({ screen: 'home' })
+    props.onClose()
+  }
+  function finishImport() {
+    setPicked(null)
+    props.onPendingDone()
+  }
+
+  const search = useSheetSearch('')
+  const [text, setText] = useState('')
+  const title =
+    view.screen === 'import'
+      ? 'Shared list'
+      : view.screen === 'item'
+        ? 'Library item'
+        : view.screen === 'list'
+          ? 'List'
+          : 'Library'
+  return (
+    <Sheet
+      visible={props.visible}
+      title={title}
+      full
+      onClose={close}
+      {...(view.screen === 'home'
+        ? { search: { value: search, prompt: 'Search the library', hasText: !!text, onChange: setText } }
+        : {})}
+    >
+      {error ? (
+        <FieldGroup.Section>
+          <Text>{error}</Text>
+        </FieldGroup.Section>
+      ) : !records ? (
+        <FieldGroup.Section>
+          <Text>Opening the library…</Text>
+        </FieldGroup.Section>
+      ) : view.screen === 'import' && incoming ? (
+        <ImportView
+          store={store}
+          records={records}
+          incoming={incoming}
+          run={run}
+          show={show}
+          done={(listId) => {
+            finishImport()
+            setView(listId ? { screen: 'list', id: listId } : { screen: 'home' })
+          }}
+        />
+      ) : view.screen === 'item' ? (
+        <ItemView
+          rate={props.rate}
+          key={view.id}
+          store={store}
+          records={records}
+          id={view.id}
+          run={run}
+          show={show}
+          back={back}
+          openList={(id) => setView({ screen: 'list', id })}
+        />
+      ) : view.screen === 'list' ? (
+        <ListView
+          rate={props.rate}
+          key={view.id}
+          store={store}
+          records={records}
+          id={view.id}
+          run={run}
+          show={show}
+          back={back}
+          openItem={(id) => setView({ screen: 'item', id })}
+        />
+      ) : (
+        <HomeView
+          rate={props.rate}
+          store={store}
+          records={records}
+          text={text}
+          near={props.near}
+          run={run}
+          openItem={(id) => setView({ screen: 'item', id })}
+          openList={(id) => setView({ screen: 'list', id })}
+          importFile={() =>
+            void run(async () => {
+              const file = await pickLibraryFile()
+              if (!file) return
+              setPicked(file)
+              setView({ screen: 'import' })
+            })
+          }
+        />
+      )}
+    </Sheet>
+  )
+}
+
+type Run = (job: () => Promise<string | void>) => Promise<void>
+
+function HomeView(props: {
+  store: LibraryStore
+  rate?: PersonalRates
+  records: LibraryRecords
+  text: string
+  near?: [number, number]
+  run: Run
+  openItem(id: string): void
+  openList(id: string): void
+  importFile(): void
+}) {
+  const { store, records, run } = props
+  const [kind, setKind] = useState<LibraryKind | typeof ALL>(ALL)
+  const [folder, setFolder] = useState<string>(ALL)
+  const [sort, setSort] = useState<LibrarySort>('updated')
+  const [newFolder, setNewFolder] = useState('')
+  const [newList, setNewList] = useState('')
+  const folderId = folder === ALL ? undefined : folder === TOP ? null : folder
+  const nearest = sort === 'distance' && !props.near ? 'updated' : sort
+  const items = useMemo(
+    () =>
+      queryItems(records.items, {
+        text: props.text,
+        kinds: kind === ALL ? undefined : [kind],
+        folderId,
+        sort: nearest,
+        near: props.near,
+      }),
+    [records.items, props.text, kind, folderId, nearest, props.near],
+  )
+  const lists = records.lists.filter(
+    (list) =>
+      (folderId === undefined || list.folderId === folderId) &&
+      (!props.text.trim() || list.name.toLowerCase().includes(props.text.trim().toLowerCase())),
+  )
+  const chosenFolder = records.folders.find((f) => f.id === folder)
+  return (
+    <>
+      <FieldGroup.Section title="Show">
+        <Picker
+          testID="library-kind"
+          accessibilityLabel="Kind"
+          selectedValue={kind}
+          onValueChange={(value: string) => setKind(value as LibraryKind | typeof ALL)}
+        >
+          <Picker.Item label="Every kind" value={ALL} />
+          {LIBRARY_KINDS.map((k) => (
+            <Picker.Item key={k} label={LIBRARY_KIND_LABELS[k] + 's'} value={k} />
+          ))}
+        </Picker>
+        <Picker
+          testID="library-folder"
+          accessibilityLabel="Folder"
+          selectedValue={folder}
+          onValueChange={(value: string) => setFolder(value)}
+        >
+          <Picker.Item label="Every folder" value={ALL} />
+          <Picker.Item label="Not in a folder" value={TOP} />
+          {records.folders.map((f) => (
+            <Picker.Item key={f.id} label={f.name} value={f.id} />
+          ))}
+        </Picker>
+        <Picker
+          testID="library-sort"
+          accessibilityLabel="Sort"
+          selectedValue={sort}
+          onValueChange={(value: string) => setSort(value as LibrarySort)}
+        >
+          {(['updated', 'name', 'distance', 'kind', 'created'] as const).map((s) => (
+            <Picker.Item key={s} label={LIBRARY_SORT_LABELS[s]} value={s} />
+          ))}
+        </Picker>
+        {sort === 'distance' && !props.near ? (
+          <FieldGroup.SectionFooter>
+            <Text>Nearest needs your position. Showing recently changed instead.</Text>
+          </FieldGroup.SectionFooter>
+        ) : null}
+      </FieldGroup.Section>
+
+      <FieldGroup.Section title={`Lists (${lists.length})`}>
+        {lists.map((list, i) => (
+          <ListItem
+            key={list.id}
+            testID={'library-list-' + i}
+            leading={<RowIcon name={ROW_ICONS.story} />}
+            trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+            supportingText={<Supporting>{listSummary(list, records)}</Supporting>}
+            onPress={() => props.openList(list.id)}
+          >
+            {list.name}
+          </ListItem>
+        ))}
+        <Input label="New list name" initial="" change={setNewList} max={120} id="library-new-list-name" />
+        <ListItem
+          testID="library-new-list"
+          leading={<RowIcon name={ROW_ICONS.add} />}
+          onPress={() =>
+            void run(async () => {
+              const list = await store.createList(newList || 'New list', { folderId: folderId ?? null })
+              haptic.done()
+              props.openList(list.id)
+            })
+          }
+        >
+          New list
+        </ListItem>
+      </FieldGroup.Section>
+
+      <FieldGroup.Section title={`Items (${items.length})`}>
+        {!records.items.length ? (
+          <Text>
+            Save a note, a drawn line or area, or a GPS track from Notes with “Save to library”, or import a file below.
+          </Text>
+        ) : !items.length ? (
+          <Text>Nothing matches.</Text>
+        ) : null}
+        {items.slice(0, 200).map((item, i) => (
+          <ListItem
+            key={item.id}
+            testID={'library-item-' + i}
+            trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+            supportingText={<Supporting>{describeItem(item, props.rate)}</Supporting>}
+            onPress={() => props.openItem(item.id)}
+          >
+            {itemLabel(item)}
+          </ListItem>
+        ))}
+        {items.length > 200 ? (
+          <FieldGroup.SectionFooter>
+            <Text>{`Showing 200 of ${items.length}. Search or filter to find the rest.`}</Text>
+          </FieldGroup.SectionFooter>
+        ) : null}
+      </FieldGroup.Section>
+
+      <FieldGroup.Section title="Folders">
+        <Input label="New folder name" initial="" change={setNewFolder} max={80} id="library-new-folder-name" />
+        <ListItem
+          testID="library-new-folder"
+          leading={<RowIcon name={ROW_ICONS.open} />}
+          onPress={() =>
+            void run(async () => {
+              const created = await store.createFolder(newFolder || 'New folder')
+              setFolder(created.id)
+              haptic.done()
+            })
+          }
+        >
+          New folder
+        </ListItem>
+        {chosenFolder ? (
+          <ListItem
+            testID="library-delete-folder"
+            onPress={() =>
+              Alert.alert(
+                'Delete folder “' + chosenFolder.name + '”?',
+                'Its items and lists stay in the library, outside any folder.',
+                [
+                  { text: 'Keep', style: 'cancel' },
+                  {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: () =>
+                      void run(async () => {
+                        await store.deleteFolder(chosenFolder.id)
+                        setFolder(ALL)
+                        haptic.warn()
+                      }),
+                  },
+                ],
+              )
+            }
+          >
+            Delete this folder…
+          </ListItem>
+        ) : null}
+      </FieldGroup.Section>
+
+      <FieldGroup.Section title="Import">
+        <ListItem testID="library-import-file" leading={<RowIcon name={ROW_ICONS.open} />} onPress={props.importFile}>
+          Open a shared list or a GPX, KML or GeoJSON file…
+        </ListItem>
+        <FieldGroup.SectionFooter>
+          <Text>
+            A shared list is a copy. Items already in your library are matched by their content, and a newer copy of a
+            list you imported replaces it.
+          </Text>
+        </FieldGroup.SectionFooter>
+      </FieldGroup.Section>
+    </>
+  )
+}
+
+function listSummary(list: LibraryList, records: LibraryRecords) {
+  const count = listItems(list, records.items).length
+  const folder = records.folders.find((f) => f.id === list.folderId)?.name
+  return [`${count} ${count === 1 ? 'item' : 'items'}`, folder, list.shareId ? 'shared' : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function FolderPicker(props: {
+  records: LibraryRecords
+  value: string | null
+  testID: string
+  onChange(folderId: string | null): void
+}) {
+  return (
+    <Picker
+      testID={props.testID}
+      accessibilityLabel="Folder"
+      selectedValue={props.value ?? TOP}
+      onValueChange={(value: string) => props.onChange(value === TOP ? null : value)}
+    >
+      <Picker.Item label="Not in a folder" value={TOP} />
+      {props.records.folders.map((f) => (
+        <Picker.Item key={f.id} label={f.name} value={f.id} />
+      ))}
+    </Picker>
+  )
+}
+
+function ItemView(props: {
+  store: LibraryStore
+  rate?: PersonalRates
+  records: LibraryRecords
+  id: string
+  run: Run
+  show(items: readonly LibraryContent[], title: string): void
+  back(): void
+  openList(id: string): void
+}) {
+  const { store, records, run } = props
+  const item = records.items.find((i) => i.id === props.id)
+  const [title, setTitle] = useState(item?.title ?? '')
+  const [notes, setNotes] = useState(item?.notes ?? '')
+  const [listId, setListId] = useState(records.lists[0]?.id ?? '')
+  if (!item)
+    return (
+      <FieldGroup.Section>
+        <Text>This item is no longer in the library.</Text>
+        <ListItem testID="library-back" onPress={props.back}>
+          Back to the library
+        </ListItem>
+      </FieldGroup.Section>
+    )
+  const stats = itemStats(item, 'hike', { rate: props.rate })
+  const inLists = records.lists.filter((l) => l.itemIds.includes(item.id))
+  const dirty = title !== item.title || notes !== item.notes
+  return (
+    <>
+      <FieldGroup.Section>
+        <ListItem testID="library-back" onPress={props.back}>
+          Back to the library
+        </ListItem>
+      </FieldGroup.Section>
+      <FieldGroup.Section title={LIBRARY_KIND_LABELS[item.kind]}>
+        <Input label="Name" initial={item.title} change={setTitle} max={120} id="library-item-title" />
+        <Input label="Notes" initial={item.notes} change={setNotes} max={2000} lines={4} id="library-item-notes" />
+        {dirty ? (
+          <ListItem
+            testID="library-item-save"
+            leading={<RowIcon name={ROW_ICONS.selected} />}
+            onPress={() =>
+              void run(async () => {
+                await store.update(item.id, { title, notes })
+                haptic.done()
+                return 'Saved.'
+              })
+            }
+          >
+            Save changes
+          </ListItem>
+        ) : null}
+        <FolderPicker
+          records={records}
+          value={item.folderId}
+          testID="library-item-folder"
+          onChange={(folderId) => void run(async () => void (await store.move([item.id], folderId)))}
+        />
+        {item.source?.name || item.source?.attribution ? (
+          <FieldGroup.SectionFooter>
+            <Text>{[item.source.name, item.source.attribution].filter(Boolean).join(' · ')}</Text>
+          </FieldGroup.SectionFooter>
+        ) : null}
+      </FieldGroup.Section>
+      {stats ? <ItemStatsSection item={item} stats={stats} rate={props.rate} /> : null}
+      <FieldGroup.Section title="Lists">
+        {inLists.map((l, i) => (
+          <ListItem key={l.id} testID={'library-item-in-list-' + i} onPress={() => props.openList(l.id)}>
+            {l.name}
+          </ListItem>
+        ))}
+        {records.lists.length ? (
+          <>
+            <Picker
+              testID="library-item-list-choice"
+              accessibilityLabel="List"
+              selectedValue={listId}
+              onValueChange={(value: string) => setListId(value)}
+            >
+              {records.lists.map((l) => (
+                <Picker.Item key={l.id} label={l.name} value={l.id} />
+              ))}
+            </Picker>
+            <ListItem
+              testID="library-item-add-to-list"
+              leading={<RowIcon name={ROW_ICONS.add} />}
+              onPress={() =>
+                void run(async () => {
+                  const list = await store.addToList(listId, [item.id])
+                  haptic.done()
+                  return 'Added to ' + list.name + '.'
+                })
+              }
+            >
+              Add to this list
+            </ListItem>
+          </>
+        ) : null}
+        <ListItem
+          testID="library-item-new-list"
+          leading={<RowIcon name={ROW_ICONS.add} />}
+          onPress={() =>
+            void run(async () => {
+              const list = await store.createList(itemLabel(item), { itemIds: [item.id], folderId: item.folderId })
+              props.openList(list.id)
+            })
+          }
+        >
+          New list with this item
+        </ListItem>
+      </FieldGroup.Section>
+      <FieldGroup.Section>
+        {item.geometry ? (
+          <ListItem
+            testID="library-item-show"
+            leading={<RowIcon name={ROW_ICONS.place} />}
+            onPress={() => props.show([item], itemLabel(item))}
+          >
+            Show on map
+          </ListItem>
+        ) : null}
+        <ListItem
+          testID="library-item-delete"
+          onPress={() =>
+            Alert.alert('Delete “' + itemLabel(item) + '”?', 'It is removed from the library and from every list.', [
+              { text: 'Keep', style: 'cancel' },
+              {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: () =>
+                  void run(async () => {
+                    await store.delete([item.id])
+                    haptic.warn()
+                    props.back()
+                  }),
+              },
+            ])
+          }
+        >
+          Delete…
+        </ListItem>
+      </FieldGroup.Section>
+    </>
+  )
+}
+
+function ListView(props: {
+  store: LibraryStore
+  rate?: PersonalRates
+  records: LibraryRecords
+  id: string
+  run: Run
+  show(items: readonly LibraryContent[], title: string): void
+  back(): void
+  openItem(id: string): void
+}) {
+  const { store, records, run } = props
+  const list = records.lists.find((l) => l.id === props.id)
+  const [name, setName] = useState(list?.name ?? '')
+  const [selected, setSelected] = useState<string | null>(null)
+  if (!list)
+    return (
+      <FieldGroup.Section>
+        <Text>This list is no longer in the library.</Text>
+        <ListItem testID="library-back" onPress={props.back}>
+          Back to the library
+        </ListItem>
+      </FieldGroup.Section>
+    )
+  const items = listItems(list, records.items)
+  const index = items.findIndex((i) => i.id === selected)
+  const move = (to: number) => void run(async () => void (await store.moveInList(list.id, selected!, to)))
+  return (
+    <>
+      <FieldGroup.Section>
+        <ListItem testID="library-back" onPress={props.back}>
+          Back to the library
+        </ListItem>
+      </FieldGroup.Section>
+      <FieldGroup.Section title="List">
+        <Input label="List name" initial={list.name} change={setName} max={120} id="library-list-name" />
+        {name !== list.name ? (
+          <ListItem
+            testID="library-list-save"
+            leading={<RowIcon name={ROW_ICONS.selected} />}
+            onPress={() => void run(async () => void (await store.updateList(list.id, { name })))}
+          >
+            Save name
+          </ListItem>
+        ) : null}
+        <FolderPicker
+          records={records}
+          value={list.folderId}
+          testID="library-list-folder"
+          onChange={(folderId) => void run(async () => void (await store.updateList(list.id, { folderId })))}
+        />
+      </FieldGroup.Section>
+      <FieldGroup.Section title={`Items in order (${items.length})`}>
+        {!items.length ? <Text>Add items from an item’s page.</Text> : null}
+        {items.map((item, i) => (
+          <ListItem
+            key={item.id}
+            testID={'library-list-item-' + i}
+            leading={item.id === selected ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
+            supportingText={<Supporting>{describeItem(item, props.rate)}</Supporting>}
+            onPress={() => setSelected(item.id === selected ? null : item.id)}
+          >
+            {i + 1 + '. ' + itemLabel(item)}
+          </ListItem>
+        ))}
+        {index >= 0 ? (
+          <>
+            <ListItem testID="library-list-up" onPress={index > 0 ? () => move(index - 1) : undefined}>
+              Move up
+            </ListItem>
+            <ListItem testID="library-list-down" onPress={index < items.length - 1 ? () => move(index + 1) : undefined}>
+              Move down
+            </ListItem>
+            <ListItem testID="library-list-open" onPress={() => props.openItem(selected!)}>
+              Open item
+            </ListItem>
+            <ListItem
+              testID="library-list-remove"
+              onPress={() =>
+                void run(async () => {
+                  await store.removeFromList(list.id, [selected!])
+                  setSelected(null)
+                  return 'Removed from the list. The item stays in your library.'
+                })
+              }
+            >
+              Remove from list
+            </ListItem>
+          </>
+        ) : items.length > 1 ? (
+          <FieldGroup.SectionFooter>
+            <Text>Tap an item to move it, open it or take it out of the list.</Text>
+          </FieldGroup.SectionFooter>
+        ) : null}
+      </FieldGroup.Section>
+      <FieldGroup.Section title="Share">
+        {items.length ? (
+          <ListItem
+            testID="library-list-show"
+            leading={<RowIcon name={ROW_ICONS.place} />}
+            onPress={() => props.show(items, list.name)}
+          >
+            Show on map
+          </ListItem>
+        ) : null}
+        <ListItem
+          testID="library-list-share"
+          leading={<RowIcon name={ROW_ICONS.share} />}
+          onPress={() => void run(() => shareLibraryList(store, list))}
+        >
+          Share list link…
+        </ListItem>
+        <ListItem
+          testID="library-list-share-file"
+          leading={<RowIcon name={ROW_ICONS.share} />}
+          onPress={() => void run(() => shareLibraryFile(store, list))}
+        >
+          Share as a file…
+        </ListItem>
+        <FieldGroup.SectionFooter>
+          <Text>
+            A share is a copy: names, notes and exact places, nothing that links back to this phone. A long list goes as
+            a file, and a link may simplify lines to fit.
+          </Text>
+        </FieldGroup.SectionFooter>
+      </FieldGroup.Section>
+      <FieldGroup.Section>
+        <ListItem
+          testID="library-list-delete"
+          onPress={() =>
+            Alert.alert('Delete list “' + list.name + '”?', 'Its items stay in the library.', [
+              { text: 'Keep', style: 'cancel' },
+              {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: () =>
+                  void run(async () => {
+                    await store.deleteList(list.id)
+                    haptic.warn()
+                    props.back()
+                  }),
+              },
+            ])
+          }
+        >
+          Delete list…
+        </ListItem>
+      </FieldGroup.Section>
+    </>
+  )
+}
+
+function ImportView(props: {
+  store: LibraryStore
+  records: LibraryRecords
+  incoming: PendingImport
+  run: Run
+  show(items: readonly LibraryContent[], title: string): void
+  done(listId?: string): void
+}) {
+  const { store, records, incoming, run } = props
+  const plan = useMemo(
+    () => (incoming.kind === 'share' ? planListImport(records, incoming.read) : null),
+    [incoming, records],
+  )
+  const name = incoming.kind === 'share' ? incoming.read.list.name : incoming.name.replace(/\.[^.]+$/, '')
+  const items = useMemo<readonly LibraryContent[]>(
+    () =>
+      incoming.kind === 'share'
+        ? incoming.read.list.items
+        : incoming.read.items.map((input) => normaliseContent(input)).filter((c): c is LibraryContent => !!c),
+    [incoming],
+  )
+  const summary = plan
+    ? describeImport(plan)
+    : incoming.kind === 'share'
+      ? ''
+      : `${incoming.read.items.length} items` + (incoming.read.skipped ? ` · ${incoming.read.skipped} skipped` : '')
+  return (
+    <>
+      <FieldGroup.Section title={name}>
+        <Text>{summary}</Text>
+        {items.slice(0, 8).map((item, i) => (
+          <ListItem
+            key={i}
+            testID={'library-import-item-' + i}
+            supportingText={<Supporting>{LIBRARY_KIND_LABELS[item.kind]}</Supporting>}
+          >
+            {itemLabel(item)}
+          </ListItem>
+        ))}
+        {items.length > 8 ? (
+          <FieldGroup.SectionFooter>
+            <Text>{`+ ${items.length - 8} more`}</Text>
+          </FieldGroup.SectionFooter>
+        ) : null}
+      </FieldGroup.Section>
+      <FieldGroup.Section>
+        <ListItem
+          testID="library-import-show"
+          leading={<RowIcon name={ROW_ICONS.place} />}
+          onPress={() => props.show(items, name)}
+        >
+          Show on map
+        </ListItem>
+        <ListItem
+          testID="library-import-save"
+          leading={<RowIcon name={ROW_ICONS.add} />}
+          onPress={() =>
+            void run(async () => {
+              if (plan) {
+                const list = await store.importList(plan)
+                haptic.done()
+                props.done(list.id)
+                return plan.replaces ? 'Replaced your copy of ' + list.name + '.' : 'Saved ' + list.name + '.'
+              }
+              if (incoming.kind !== 'file') return
+              const saved = await store.save(incoming.read.items, { dedupe: true })
+              const list = await store.createList(name, { itemIds: saved.map((s) => s.item.id) })
+              haptic.done()
+              props.done(list.id)
+              return 'Saved ' + list.name + '.'
+            })
+          }
+        >
+          {plan?.replaces ? 'Replace my copy' : 'Save to library'}
+        </ListItem>
+        <ListItem testID="library-import-cancel" onPress={() => props.done()}>
+          Not now
+        </ListItem>
+        <FieldGroup.SectionFooter>
+          <Text>
+            Saving is optional: Show on map draws the list without keeping it. A shared list is a copy; nothing is sent
+            back to whoever shared it.
+          </Text>
+        </FieldGroup.SectionFooter>
+      </FieldGroup.Section>
+    </>
+  )
+}
+
+/** Heights sampled for lines without their own, by content: an item opened again is not asked for twice. */
+const sampledHeights = new Map<string, SampledLine>()
+const noScrub = async () => {}
+
+/**
+ * A line without heights is sampled once from Open-Meteo's terrain heights when its page opens, as the trail
+ * sheet estimates its profile; nothing is fetched for the lists. Null while sampling, or when it failed.
+ */
+function useEstimate(item: LibraryItem, own: ItemStats) {
+  const key = item.contentHash
+  const wanted = own.heights === 'none'
+  const [state, setState] = useState<{ key: string; error?: string }>()
+  useEffect(() => {
+    if (!wanted || sampledHeights.has(key)) return
+    const line = itemLine(item)
+    if (!line) return
+    const controller = new AbortController()
+    sampleLineElevation(line.points, openMeteoSampler({ fetch }), { signal: controller.signal })
+      .then((sampled) => {
+        sampledHeights.set(key, sampled)
+        setState({ key })
+      })
+      .catch((e: Error) => {
+        if (!controller.signal.aborted) setState({ key, error: e.message })
+      })
+    return () => controller.abort()
+  }, [wanted, key, item])
+  const sampled = wanted ? sampledHeights.get(key) : undefined
+  return {
+    sampled,
+    estimating: wanted && !sampled && state?.key !== key,
+    error: state?.key === key ? state.error : undefined,
+  }
+}
+
+function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats: ItemStats; rate?: PersonalRates }) {
+  const theme = useTheme()
+  const { sampled, estimating, error } = useEstimate(item, own)
+  const stats = sampled ? estimatedStats(sampled, own.activity, { rate }) : own
+  const samples = stats.heights === 'none' ? null : evenElevations(stats.profile, 80)
+  return (
+    <FieldGroup.Section title="Distance and time">
+      <ListItem testID="library-item-distance" supportingText={<Supporting>Distance</Supporting>}>
+        {(stats.lengthMetres / 1000).toFixed(2) + ' km'}
+      </ListItem>
+      {stats.gainMetres !== null && stats.lossMetres !== null ? (
+        <ListItem
+          testID="library-item-climb"
+          supportingText={
+            <Supporting>
+              {stats.heights === 'estimated' ? 'Climb and descent, estimated' : 'Climb and descent'}
+            </Supporting>
+          }
+        >
+          {'↑ ' + Math.round(stats.gainMetres) + ' m · ↓ ' + Math.round(stats.lossMetres) + ' m'}
+        </ListItem>
+      ) : null}
+      <ListItem
+        testID="library-item-time"
+        supportingText={
+          <Supporting>{stats.personal ? 'Hiking time, your Munter rate' : 'Hiking time, Munter method'}</Supporting>
+        }
+      >
+        {formatDuration(stats.hours) || '—'}
+      </ListItem>
+      {samples ? (
+        <RNHostView matchContents={{ vertical: true }}>
+          <ProfileTouch style={{ height: 146 }} collapsable={false} testID="library-item-profile">
+            <NativeView style={{ height: 146 }}>
+              <TrailProfileDOM
+                routeKey={item.id}
+                samples={samples}
+                onScrub={noScrub}
+                reversed={false}
+                distance={stats.lengthMetres}
+                relative={false}
+                dark={theme.dark}
+                dom={{
+                  style: { height: 146, width: '100%', backgroundColor: 'transparent' },
+                  scrollEnabled: false,
+                  nestedScrollEnabled: true,
+                  bounces: false,
+                  unstable_useExpoModulesBridge: false,
+                }}
+              />
+            </NativeView>
+          </ProfileTouch>
+        </RNHostView>
+      ) : null}
+      <FieldGroup.SectionFooter>
+        <Text>
+          {(estimating
+            ? 'Estimating the climb from terrain heights…'
+            : stats.heights === 'recorded'
+              ? 'Climb from the heights recorded with the line. An estimate without breaks or conditions.'
+              : stats.heights === 'estimated'
+                ? 'Climb estimated from terrain heights: ' +
+                  stats.profile.credit +
+                  '. An estimate without breaks or conditions.'
+                : 'This line has no heights' +
+                  (error ? ' and none could be read (' + error + ')' : '') +
+                  ', so the time is on the flat.') +
+            (stats.personal ? ' Your accepted Munter rate is used (Measurements, Personal Munter rates).' : '')}
+        </Text>
+      </FieldGroup.SectionFooter>
+    </FieldGroup.Section>
+  )
+}

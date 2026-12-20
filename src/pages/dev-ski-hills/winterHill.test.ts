@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadHill, type Hill } from '@hart-ski-hill'
-import { evenHeights } from './routePlan'
 import { hillItems, type SkiHill } from './skiHill'
 import { joinWinterHill, loadWinterHill, packageFile, readRidePackage } from './winterHill'
 
@@ -78,23 +77,6 @@ describe('how a lift runs', () => {
     expect(nearest).toBeLessThan(40)
     // A lift mapped with no building is left to what is usual for its kind.
     expect(lifts.find((lift) => lift.name === 'Stellar')?.stations).toEqual({ bottom: undefined, top: undefined })
-  })
-})
-
-describe('evenHeights', () => {
-  it('reads heights at equal steps between uneven points', () => {
-    const profile = [
-      { distanceM: 0, elevation: 100 },
-      { distanceM: 10, elevation: 90 },
-      { distanceM: 100, elevation: 0 },
-    ]
-    expect(evenHeights(profile, 4)).toEqual([100, 75, 50, 25, 0])
-  })
-
-  it('copes with a route of one point or no length', () => {
-    const at = (distanceM: number, elevation: number) => ({ distanceM, elevation })
-    expect(evenHeights([at(0, 5)])).toEqual([5])
-    expect(evenHeights([at(0, 5), at(0, 6)], 1).every(Number.isFinite)).toBe(true)
   })
 })
 

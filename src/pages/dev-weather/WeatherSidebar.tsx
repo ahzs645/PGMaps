@@ -40,7 +40,13 @@ export interface AlertGroup {
 }
 
 export interface WeatherSidebarProps {
-  layers: { radar: MapLayerSwitch[]; us: MapLayerSwitch[]; ground: MapLayerSwitch[]; context: MapLayerSwitch[] }
+  layers: {
+    radar: MapLayerSwitch[]
+    us: MapLayerSwitch[]
+    ground: MapLayerSwitch[]
+    context: MapLayerSwitch[]
+    forecast?: MapLayerSwitch[]
+  }
   radarKind: RadarLayerKey
   onRadarKind: (kind: RadarLayerKey) => void
   satelliteKind: SatelliteKey
@@ -65,6 +71,8 @@ export interface WeatherSidebarProps {
   }
   /** The per-site radar, station and forecast sections, shown for the sources that are on. */
   sources?: ReactNode
+  /** The forecast rasters' and the point weather chart's sections. */
+  forecast?: ReactNode
   alerts: {
     shown: boolean
     groups: AlertGroup[]
@@ -203,6 +211,7 @@ export function WeatherSidebar({
   timeline,
   colours,
   sources,
+  forecast,
   alerts,
 }: WeatherSidebarProps) {
   return (
@@ -240,6 +249,7 @@ export function WeatherSidebar({
             <LayerSwitchGroup name="Radar sites and US radar" icon={null} layers={layers.us} />
             <LayerSwitchGroup name="Observations and forecasts" icon={null} layers={layers.ground} />
             <LayerSwitchGroup name="Lightning, satellite and alerts" icon={null} layers={layers.context} />
+            {layers.forecast && <LayerSwitchGroup name="Forecast" icon={null} layers={layers.forecast} />}
           </ul>
           <Field label="Radar shows">
             <AppSelect
@@ -269,6 +279,8 @@ export function WeatherSidebar({
         </div>
       </SidebarSection>
 
+      {forecast}
+
       <ColoursSection colours={colours} radarKind={radarKind} />
 
       {sources}
@@ -280,6 +292,7 @@ export function WeatherSidebar({
           {GEOMET_CREDIT}. Alerts, surface observations (SWOB) and city forecasts from ECCC’s api.weather.gc.ca; radar
           site images from {DATAMART_CREDIT}. {NEXRAD_CREDIT}; {MOSAIC_CREDIT}, from opengeo.ncep.noaa.gov. Colour
           tables are read from wxtools.org when chosen and credited to their authors; none is copied into PG Maps.
+          Forecast rasters are ECCC’s models from GeoMet; the weather chart for a point is from Open-Meteo.
         </p>
       </SidebarSection>
     </MapSidebarShell>

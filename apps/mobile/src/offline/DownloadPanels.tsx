@@ -13,6 +13,7 @@ import { Supporting } from '../components/native/Supporting'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { useDownloadArea } from './BasemapArea'
 import { sizePreview } from './estimate'
+import { usePackOptions } from './PackOptions'
 import {
   MAX_BYTES,
   MAX_TILES,
@@ -161,6 +162,11 @@ export function useDownloadForm(w: Workspace) {
       setLabel('')
     }
   }, [selection, name])
+  // Terrain and conditions go with a basemap: never with data alone or a tool's snapshot.
+  const packs = usePackOptions(
+    coverage.selection ?? selection,
+    !!selection && kind !== 'data' && !selection.toolName && !coverage.incomplete,
+  )
   if (request && !selection)
     return {
       action: undefined,
@@ -219,6 +225,7 @@ export function useDownloadForm(w: Workspace) {
         name: (label.trim() || defaultName(selected)).slice(0, 100),
         includeData: kind !== 'map',
         zoom: detail,
+        pack: detail ? packs.request : undefined,
       })
     )
       w.setPanel('downloads')
@@ -242,6 +249,7 @@ export function useDownloadForm(w: Workspace) {
         coverage.incomplete ||
         (size?.records ?? 0) > MAX_BYTES ||
         count > MAX_TILES ||
+        !!packs.plan?.problem ||
         (kind !== 'map' && (!records || !!s.reason)),
     },
     content: (
@@ -384,6 +392,7 @@ export function useDownloadForm(w: Workspace) {
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
         ) : null}
+        {count ? packs.content : null}
         {count > MAX_TILES ? (
           <FieldGroup.Section>
             <Text>{'Choose less detail or a smaller area to stay within ' + MAX_TILES + ' tiles.'}</Text>

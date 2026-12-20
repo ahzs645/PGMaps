@@ -149,3 +149,29 @@ it('falls back to HEAD when a site lacks content revisions', async () => {
   expect(result.label).toBe('Checked versions match')
   expect(request).toHaveBeenCalledTimes(2)
 })
+it('reads a terrain pack without the network: a stale forecast is an update, terrain never is', async () => {
+  const resource = (source: 'elevation' | 'weather', extra: object = {}) => ({
+    source,
+    kind: source === 'weather' ? ('snapshot' as const) : ('tiles' as const),
+    file: source + '.g1.' + (source === 'weather' ? 'json' : 'pmtiles'),
+    bytes: 10,
+    fetchedAt: '2026-12-01T00:00:00Z',
+    credit: 'x',
+    ...extra,
+  })
+  const pack = (weather: object) => ({ resources: [resource('elevation'), resource('weather', weather)] }) as never
+  const area: Area = {
+    ...saved,
+    records: 0,
+    pack: { generation: 1 } as never,
+  }
+  const request = vi.fn(async () => new Response(null))
+  const stale = await updateBatch(signal(), none, request, () => pack({ staleAt: '2026-12-01T03:00:00Z' }))(area)
+  expect(stale.changed).toBe(true)
+  expect(stale.detail).toContain('weather')
+  const current = await updateBatch(signal(), none, request, () => pack({ staleAt: '2999-01-01T00:00:00Z' }))(area)
+  expect(current.changed).toBe(false)
+  expect(current.label).toBe('Checked versions match')
+  expect((await updateBatch(signal(), none, request, () => undefined)(area)).failed).toBe(true)
+  expect(request).not.toHaveBeenCalled()
+})

@@ -6,6 +6,7 @@ import { ArrowLeft, Camera, Download, FolderOpen, MapPin, NotebookPen, Pentagon,
 import { PhotoEditor, AnswerForm, field } from '@/components/field-notes/FieldEditors'
 import { TeamFiles } from '@/components/field-notes/TeamFiles'
 import { ScenePreview } from '@/components/field-notes/ScenePreview'
+import { TrackStatsDetails } from '@/components/field-notes/TrackStatsDetails'
 import { webMatch } from '@/components/field-notes/webMatch'
 import { OfflineProject } from './OfflineProject'
 import { cameraAtom, photoPointAtom, projectAtom, jumpAtom } from '../state/fieldNotes'
@@ -241,6 +242,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
             <div className="space-y-2 rounded-md bg-muted p-3">
               <p>{describe(item, draft.drawing)}</p>
               {issue && <p className="text-danger">{issue}</p>}
+              {item.kind === 'track' && <TrackStatsDetails note={item} />}
               {item.kind !== 'track' && (
                 <>
                   <Button

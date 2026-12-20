@@ -18,10 +18,15 @@ import {
   type TerrainAnalysisKind,
   type UnitSystem,
 } from '@/lib/mapOptions/mapOptions'
+import { TEMPERATURE_DISPLAY_LABELS, TEMPERATURE_DISPLAYS, type TemperatureDisplay } from '@/lib/weather/forecastUnits'
 import { cn } from '@/lib/utils'
 
-export type MapOptionsSection = 'units' | 'bearing' | 'contours' | 'terrain'
+export type MapOptionsSection = 'units' | 'bearing' | 'contours' | 'terrain' | 'weather'
 
+/**
+ * The groups shown when a page names none. _Weather_ (air or feels-like temperature) is left out: a page
+ * that shows temperatures asks for it, so a map without weather never offers it.
+ */
 export const MAP_OPTIONS_SECTIONS: readonly MapOptionsSection[] = ['units', 'bearing', 'contours', 'terrain']
 
 /** The general names of the terrain kinds; a page renames one through `labels`. */
@@ -50,6 +55,11 @@ const BEARING_OPTIONS = [
   { value: 'magnetic', label: 'Magnetic' },
 ] as const satisfies ReadonlyArray<{ value: BearingReference; label: string }>
 
+const TEMPERATURE_OPTIONS = TEMPERATURE_DISPLAYS.map((value) => ({
+  value,
+  label: TEMPERATURE_DISPLAY_LABELS[value],
+})) satisfies ReadonlyArray<{ value: TemperatureDisplay; label: string }>
+
 const OFF = 'off'
 /** Elevation sliders run to at least this, in metres, or past the band when it is higher. */
 const ELEVATION_SLIDER_TOP = 4000
@@ -67,7 +77,7 @@ export interface MapOptionsPanelProps {
   options: MapOptions
   /** Called with the fields that change. */
   onChange: (patch: Partial<MapOptions>) => void
-  /** Which groups to show, in this order (default all). */
+  /** Which groups to show, in this order (default `MAP_OPTIONS_SECTIONS`: all but _Weather_). */
   sections?: readonly MapOptionsSection[]
   /** The terrain kinds offered, in this order (default all). */
   terrainKinds?: readonly TerrainAnalysisKind[]
@@ -118,6 +128,18 @@ export function MapOptionsPanel({
                 checked={options.contours}
                 onCheckedChange={(contours) => onChange({ contours })}
               />
+            )
+          case 'weather':
+            return (
+              <Group key={section} title="Weather">
+                <SegmentedControl
+                  label="Temperature shown"
+                  size="sm"
+                  value={options.temperatureDisplay}
+                  options={TEMPERATURE_OPTIONS}
+                  onChange={(temperatureDisplay) => onChange({ temperatureDisplay })}
+                />
+              </Group>
             )
           case 'terrain':
             return (

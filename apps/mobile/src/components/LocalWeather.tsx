@@ -16,6 +16,8 @@ import { InfoPopover } from './native/InfoPopover'
 import { useTheme } from './theme'
 import type { Reader } from '../maps/source'
 import { useRead } from '../tools/controls'
+import { useTemperatureDisplay } from '../weather/temperatureDisplay'
+import { PointForecastChart } from '../weather/PointForecastChart'
 
 const read = createForecastReader()
 async function forecast(reader: Reader, url: string) {
@@ -49,87 +51,97 @@ const links = [
 export function LocalWeather(props: LocalWeatherProps) {
   const location = weatherLocation(props)
   const theme = useTheme()
+  const display = useTemperatureDisplay()
   const { value, status } = useRead(forecastUrl(props.at), forecast)
-  const info = value && weatherLines(value)
+  const info = value && weatherLines(value, display)
   if (!info) return status
   const colors = weatherColors(theme.dark)
   const muted = { fontSize: 12, color: theme.secondaryLabel }
   const small = { fontSize: 12, color: theme.label }
   const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 }
   return (
-    <FieldGroup.Section>
-      <RNHostView matchContents={{ vertical: true }}>
-        <View style={{ gap: 10, paddingBottom: 2 }}>
-          <View style={{ ...row, marginTop: -4, marginRight: -10 }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text accessibilityRole="header" style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>
-                Local weather
+    <>
+      <FieldGroup.Section>
+        <RNHostView matchContents={{ vertical: true }}>
+          <View style={{ gap: 10, paddingBottom: 2 }}>
+            <View style={{ ...row, marginTop: -4, marginRight: -10 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text accessibilityRole="header" style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>
+                  Local weather
+                </Text>
+                <Text style={muted}>{location}</Text>
+              </View>
+              <InfoPopover label="Weather information" description={weatherCredit.note} links={links} />
+            </View>
+            <View style={{ ...row, flexWrap: 'wrap', gap: 11 }}>
+              <SymbolView name={symbols[info.icon]} size={40} tintColor={colors.icons[info.icon]} />
+              <Text
+                testID="local-weather-temperature"
+                accessibilityLabel={
+                  (info.lead === 'feels-like' ? 'Feels like ' : 'Air temperature ') + info.temperature
+                }
+                style={{ fontSize: 34, color: theme.label, fontWeight: '600', letterSpacing: -1 }}
+              >
+                {info.temperature}
               </Text>
-              <Text style={muted}>{location}</Text>
+              <View style={{ flexShrink: 1, gap: 2 }}>
+                <Text style={{ color: theme.label, fontSize: 16, fontWeight: '600' }}>{info.condition}</Text>
+                <Text style={{ color: theme.secondaryLabel, fontSize: 13 }}>{info.other}</Text>
+              </View>
             </View>
-            <InfoPopover label="Weather information" description={weatherCredit.note} links={links} />
-          </View>
-          <View style={{ ...row, flexWrap: 'wrap', gap: 11 }}>
-            <SymbolView name={symbols[info.icon]} size={40} tintColor={colors.icons[info.icon]} />
-            <Text style={{ fontSize: 34, color: theme.label, fontWeight: '600', letterSpacing: -1 }}>
-              {info.temperature}
-            </Text>
-            <View style={{ flexShrink: 1, gap: 2 }}>
-              <Text style={{ color: theme.label, fontSize: 16, fontWeight: '600' }}>{info.condition}</Text>
-              <Text style={{ color: theme.secondaryLabel, fontSize: 13 }}>{info.feels}</Text>
+            <View style={{ ...row, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+              <Text
+                accessibilityLabel={'High ' + info.high + ', low ' + info.low}
+                style={{ ...small, fontWeight: '600' }}
+              >
+                <Text style={{ color: colors.high }}>H {info.high}</Text>
+                {'  '}
+                <Text style={{ color: colors.low }}>L {info.low}</Text>
+              </Text>
+              <View style={row}>
+                <SymbolView name={{ ios: 'drop.fill', android: 'water_drop' }} size={13} tintColor={colors.water} />
+                <Text style={small}>{info.humidity}</Text>
+              </View>
+              <View style={row}>
+                <SymbolView name={{ ios: 'sunset.fill', android: 'wb_twilight' }} size={15} tintColor={colors.sunset} />
+                <Text style={small}>{info.sunset}</Text>
+              </View>
             </View>
-          </View>
-          <View style={{ ...row, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-            <Text
-              accessibilityLabel={'High ' + info.high + ', low ' + info.low}
-              style={{ ...small, fontWeight: '600' }}
-            >
-              <Text style={{ color: colors.high }}>H {info.high}</Text>
-              {'  '}
-              <Text style={{ color: colors.low }}>L {info.low}</Text>
-            </Text>
-            <View style={row}>
-              <SymbolView name={{ ios: 'drop.fill', android: 'water_drop' }} size={13} tintColor={colors.water} />
-              <Text style={small}>{info.humidity}</Text>
-            </View>
-            <View style={row}>
-              <SymbolView name={{ ios: 'sunset.fill', android: 'wb_twilight' }} size={15} tintColor={colors.sunset} />
-              <Text style={small}>{info.sunset}</Text>
-            </View>
-          </View>
-          {info.days.length ? (
-            <View style={{ flexDirection: 'row', paddingTop: 10, borderTopWidth: 0.5, borderColor: theme.outline }}>
-              {info.days.map((day, i) => (
-                <View
-                  key={day.date}
-                  style={{
-                    flex: 1,
-                    gap: 4,
-                    alignItems: 'center',
-                    paddingHorizontal: 4,
-                    borderLeftWidth: i ? 0.5 : 0,
-                    borderColor: theme.outline,
-                  }}
-                >
-                  <Text style={{ ...small, fontWeight: '600' }}>{day.day}</Text>
-                  <SymbolView name={symbols[day.icon]} size={22} tintColor={colors.icons[day.icon]} />
-                  <Text style={{ ...small, flexGrow: 1, textAlign: 'center' }}>{day.condition}</Text>
-                  <Text
-                    accessibilityLabel={'High ' + day.high + ', low ' + day.low}
-                    style={{ fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], textAlign: 'center' }}
+            {info.days.length ? (
+              <View style={{ flexDirection: 'row', paddingTop: 10, borderTopWidth: 0.5, borderColor: theme.outline }}>
+                {info.days.map((day, i) => (
+                  <View
+                    key={day.date}
+                    style={{
+                      flex: 1,
+                      gap: 4,
+                      alignItems: 'center',
+                      paddingHorizontal: 4,
+                      borderLeftWidth: i ? 0.5 : 0,
+                      borderColor: theme.outline,
+                    }}
                   >
-                    <Text style={{ color: colors.high }}>{day.high}</Text>
-                    {'  '}
-                    <Text style={{ color: colors.low }}>{day.low}</Text>
-                  </Text>
-                  <Text style={muted}>{day.precip}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          <Text style={{ ...muted, textAlign: 'center' }}>{info.time}</Text>
-        </View>
-      </RNHostView>
-    </FieldGroup.Section>
+                    <Text style={{ ...small, fontWeight: '600' }}>{day.day}</Text>
+                    <SymbolView name={symbols[day.icon]} size={22} tintColor={colors.icons[day.icon]} />
+                    <Text style={{ ...small, flexGrow: 1, textAlign: 'center' }}>{day.condition}</Text>
+                    <Text
+                      accessibilityLabel={'High ' + day.high + ', low ' + day.low}
+                      style={{ fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], textAlign: 'center' }}
+                    >
+                      <Text style={{ color: colors.high }}>{day.high}</Text>
+                      {'  '}
+                      <Text style={{ color: colors.low }}>{day.low}</Text>
+                    </Text>
+                    <Text style={muted}>{day.precip}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Text style={{ ...muted, textAlign: 'center' }}>{info.time}</Text>
+          </View>
+        </RNHostView>
+      </FieldGroup.Section>
+      <PointForecastChart at={props.at} />
+    </>
   )
 }
