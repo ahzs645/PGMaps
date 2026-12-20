@@ -17,11 +17,16 @@ export function createCogReader({
   timeoutMs = SENTINEL_REQUEST_TIMEOUT_MS,
   openFile = openRemote,
   concurrency = SENTINEL_READ_CONCURRENCY,
+  what = 'A Sentinel-2 image',
+  host = 'the AWS archive',
 }: {
   timeoutMs?: number
   openFile?: (href: string, signal: AbortSignal) => Promise<GeoTIFF>
   /** Simultaneous reads (`SENTINEL_READ_CONCURRENCY` unless given). */
   concurrency?: number
+  /** What a failure names: the image and where it is kept (UAV imagery's reader names its own). */
+  what?: string
+  host?: string
 } = {}): RasterReader {
   const files = new Map<string, Promise<GeoTIFF>>()
   const queued = createReadQueue(concurrency)
@@ -69,8 +74,8 @@ export function createCogReader({
           throw new SentinelError(
             'read',
             timed.timedOut()
-              ? `A Sentinel-2 image read took longer than ${Math.round(timeoutMs / 1000)} s.`
-              : 'A Sentinel-2 image could not be read from the AWS archive.',
+              ? `${what} read took longer than ${Math.round(timeoutMs / 1000)} s.`
+              : `${what} could not be read from ${host}.`,
           )
         } finally {
           timed.done()

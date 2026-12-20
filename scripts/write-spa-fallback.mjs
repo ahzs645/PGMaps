@@ -52,6 +52,7 @@ const spaRoutes = [
     'inventory',
     'forsite',
     'data',
+    'catalogue',
     'change',
     'restoration',
   ].map((tool) => `dev/lidar/${tool}`),

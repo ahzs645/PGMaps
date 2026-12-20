@@ -10,6 +10,7 @@ import { LIDAR_TOOLS, toolPath, type LidarToolId } from './workspaceTools'
 /** Each tool's tile colour: data and coverage slate, forest emerald, terrain cyan, buildings amber. */
 const TOOL_COLORS: Record<LidarToolId, string> = {
   coverage: 'bg-slate-700',
+  catalogue: 'bg-slate-700',
   data: 'bg-slate-700',
   inventory: 'bg-emerald-700',
   forsite: 'bg-teal-700',
