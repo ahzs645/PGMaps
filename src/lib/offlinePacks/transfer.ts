@@ -1,6 +1,7 @@
 /**
  * Downloads a pack's terrain and conditions into its folder: Terrarium tiles streamed in tile-id
- * order into one PMTiles archive, slope and aspect tiles computed from them into one archive each,
+ * order into one PMTiles archive, slope, aspect and (optionally) baked hillshade tiles computed from
+ * them into one archive each,
  * then the avalanche and weather snapshots as JSON. Every file carries the pack's generation in its
  * name, so the caller commits the pack by writing its manifest last (`generation.ts`).
  *
@@ -35,7 +36,8 @@ import {
   weatherSnapshotUrl,
   weatherStaleAt,
 } from './snapshots'
-import { DEM_TILE, deriveTile, elevationRange, terrariumElevations, type DecodePng, type DerivedKind } from './terrain'
+import { AVALANCHE_AREAS_URL, AVALANCHE_PRODUCTS_URL, readAvalancheRegions, regionPoints } from './avalancheOffer'
+import { DEM_TILE, deriveTile, elevationRange, isDerivedKind, terrariumElevations, type DecodePng } from './terrain'
 
 /** Checkpoint version for elevation tiles: the AWS Terrarium set does not change between downloads. */
 export const DEM_CHECKPOINT_VERSION = 'dem_terrarium_v1'
@@ -87,13 +89,13 @@ export async function transferPack(
   if (plan.problem) throw Error(plan.problem)
   const wanted = (s: ExtraSourceId) => !download.only || download.only.includes(s)
   const sources = plan.sources.filter((s) => wanted(s.source))
-  const derivedKinds = sources.map((s) => s.source).filter((s): s is DerivedKind => s === 'slope' || s === 'aspect')
+  const derivedKinds = sources.map((s) => s.source).filter(isDerivedKind)
   const elevationPlan = plan.sources.find((s) => s.source === 'elevation')
   // Derived layers need the elevation tiles even when only they are being repaired.
   const needElevation = !!elevationPlan && (wanted('elevation') || derivedKinds.length > 0)
   const total =
     (needElevation ? elevationPlan.count : 0) +
-    sources.reduce((n, s) => n + (s.source === 'slope' || s.source === 'aspect' ? s.count : 0), 0) +
+    sources.reduce((n, s) => n + (isDerivedKind(s.source) ? s.count : 0), 0) +
     sources.filter((s) => PACK_SOURCES[s.source].kind === 'snapshot').length
   let done = 0,
     bytes = 0
@@ -111,7 +113,7 @@ export async function transferPack(
   }
   const resources: PackResource[] = []
   const derivedMin = Math.min(...derivedKinds.map((k) => PACK_SOURCES[k].minZoom!), PACK_SOURCES.slope.minZoom!)
-  /** Raw elevation PNGs at the derived zooms, kept to draw slope and aspect after the archive is written. */
+  /** Raw elevation PNGs at the derived zooms, kept to draw the derived layers after the archive is written. */
   const kept = new Map<number, Uint8Array>()
   report()
 
@@ -188,7 +190,7 @@ export async function transferPack(
     }
   }
 
-  // Slope and aspect from the kept elevation tiles, decoded on demand with a small cache: tile-id
+  // Derived layers from the kept elevation tiles, decoded on demand with a small cache: tile-id
   // order walks the Hilbert curve, so neighbours are usually still decoded.
   const decoded = new Map<number, Float32Array | null>()
   const elevations = (z: number, x: number, y: number) => {
@@ -274,7 +276,18 @@ export async function transferPack(
   if (sources.some((s) => s.source === 'avalanche')) {
     const info = PACK_SOURCES.avalanche
     const payloads: unknown[] = []
-    for (const point of avalancheSamplePoints(bounds)) {
+    // A point inside each region the area overlaps (the offer's own test), then the centre and corners as before
+    // in case the region list cannot be read; avalancheSnapshot keeps one payload per forecast.
+    let inRegions: LngLat[] = []
+    try {
+      inRegions = regionPoints(
+        readAvalancheRegions(await io.getJson(AVALANCHE_AREAS_URL), await io.getJson(AVALANCHE_PRODUCTS_URL)),
+        selector,
+      )
+    } catch {
+      inRegions = []
+    }
+    for (const point of [...inRegions, ...avalancheSamplePoints(bounds)]) {
       check()
       payloads.push(await io.getJson(avalanchePointUrl(point)))
     }

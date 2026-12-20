@@ -4,7 +4,8 @@
  * download time with the toolkit's own `terrainAnalysisRgba`, since MapLibre draws neither. Each
  * derived tile reads its elevation tile and a one-pixel border from the eight around it, so tiles
  * meet without a seam; at the pack's edge the border is missing and the maths falls back to
- * one-sided differences. Decoding a PNG is passed in (`fast-png` on the phone).
+ * one-sided differences. An optional baked hillshade is drawn the same way (`hillshadeRgba`), for
+ * packs where MapLibre Native's own hillshade shows tile seams (`docs/offline-packs.md`). Decoding a PNG is passed in (`fast-png` on the phone).
  *
  * Pure: no DOM, React Native or network access.
  */
@@ -19,8 +20,11 @@ import { encodePng } from './png'
 
 export const DEM_TILE = 256
 
-export type DerivedKind = 'slope' | 'aspect'
-export const DERIVED_KINDS: readonly DerivedKind[] = ['slope', 'aspect']
+/** Raster tiles drawn from the elevation tiles at download time. `hillshade` is the optional baked relief. */
+export type DerivedKind = 'slope' | 'aspect' | 'hillshade'
+export const DERIVED_KINDS: readonly DerivedKind[] = ['slope', 'aspect', 'hillshade']
+export const isDerivedKind = (value: string): value is DerivedKind =>
+  (DERIVED_KINDS as readonly string[]).includes(value)
 
 /** What a PNG decoder hands back (fast-png's `decode` shape); an indexed image carries its palette. */
 export interface DecodedPng {
@@ -103,6 +107,62 @@ export function borderedElevations(
   return out
 }
 
+/** Baked hillshade colours: the shadow and highlight `style.ts` gives MapLibre's own hillshade. */
+const SHADOW = [0x3d, 0x45, 0x50] as const
+/** Alpha steps per side: fewer steps keep the PNG small (about 30 KB a tile) with no visible banding. */
+const SHADE_LEVELS = 32
+const SHADOW_ALPHA = 0.72
+const HIGHLIGHT_ALPHA = 0.45
+
+/**
+ * Hillshade for the inside of a bordered grid (`(size + 2)²`, row 0 north) as RGBA: Horn's gradient,
+ * light from the north-west 45° above the horizon, faces turned from the light drawn as a translucent
+ * shadow and faces turned toward it as a translucent highlight, flat ground clear. Every cell reads
+ * its eight neighbours, so a tile's edge uses the next tile's pixels and tiles meet without a seam;
+ * a missing neighbour (the pack's edge) counts as level with the cell.
+ */
+export function hillshadeRgba(
+  elevations: ArrayLike<number>,
+  cellSizeMeters: number,
+  size = DEM_TILE,
+): Uint8ClampedArray {
+  const w = size + 2
+  const out = new Uint8ClampedArray(size * size * 4)
+  const flat = Math.SQRT1_2
+  for (let row = 0; row < size; row++)
+    for (let col = 0; col < size; col++) {
+      const i = (row + 1) * w + col + 1
+      const z0 = elevations[i]
+      if (!Number.isFinite(z0)) continue
+      const at = (j: number) => (Number.isFinite(elevations[j]) ? elevations[j] : z0)
+      const nw = at(i - w - 1),
+        n = at(i - w),
+        ne = at(i - w + 1),
+        west = at(i - 1),
+        east = at(i + 1),
+        sw = at(i + w - 1),
+        s = at(i + w),
+        se = at(i + w + 1)
+      const dzdx = (ne + 2 * east + se - (nw + 2 * west + sw)) / (8 * cellSizeMeters)
+      const dzdy = (sw + 2 * s + se - (nw + 2 * n + ne)) / (8 * cellSizeMeters)
+      // The surface normal (east, north, up) against light from the north-west at 45°.
+      const light = (dzdx * 0.5 + dzdy * 0.5 + Math.SQRT1_2) / Math.hypot(dzdx, dzdy, 1)
+      const o = (row * size + col) * 4
+      if (light < flat) {
+        const q = Math.round(Math.min(1, (flat - light) / flat) * SHADE_LEVELS) / SHADE_LEVELS
+        out[o] = SHADOW[0]
+        out[o + 1] = SHADOW[1]
+        out[o + 2] = SHADOW[2]
+        out[o + 3] = Math.round(q * 255 * SHADOW_ALPHA)
+      } else {
+        const q = Math.round(Math.min(1, (light - flat) / (1 - flat)) * SHADE_LEVELS) / SHADE_LEVELS
+        out[o] = out[o + 1] = out[o + 2] = 255
+        out[o + 3] = Math.round(q * 255 * HIGHLIGHT_ALPHA)
+      }
+    }
+  return out
+}
+
 /**
  * One derived tile as PNG bytes, or null when nothing in it is coloured (MapLibre draws a missing
  * tile as clear). `tile(dx, dy)` reads the elevation tile at `x + dx, y + dy` of zoom `z`.
@@ -116,11 +176,17 @@ export function deriveTile(
   const size = DEM_TILE,
     w = size + 2
   const elevations = borderedElevations(tile, size)
+  const cellSizeMeters = tileCellSizeMeters(z, y, size)
+  if (kind === 'hillshade') {
+    const shade = hillshadeRgba(elevations, cellSizeMeters, size)
+    for (let i = 3; i < shade.length; i += 4) if (shade[i]) return encodePng(shade, size, size)
+    return null
+  }
   const rgba = terrainAnalysisRgba(kind, {
     width: w,
     height: w,
     elevations,
-    cellSizeMeters: tileCellSizeMeters(z, y, size),
+    cellSizeMeters,
   })
   const out = new Uint8ClampedArray(size * size * 4)
   let drawn = false
@@ -141,7 +207,11 @@ export interface TerrainView {
 }
 export const DEFAULT_TERRAIN_VIEW: TerrainView = { hillshade: true, overlay: 'none' }
 
-export const TERRAIN_OVERLAYS: readonly { value: TerrainOverlay; label: string; needs: 'elevation' | DerivedKind }[] = [
+export const TERRAIN_OVERLAYS: readonly {
+  value: TerrainOverlay
+  label: string
+  needs: 'elevation' | 'slope' | 'aspect'
+}[] = [
   { value: 'elevation', label: 'Elevation bands', needs: 'elevation' },
   { value: 'slope', label: 'Slope angle', needs: 'slope' },
   { value: 'aspect', label: 'Aspect', needs: 'aspect' },

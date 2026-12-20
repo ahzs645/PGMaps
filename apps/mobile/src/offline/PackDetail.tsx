@@ -145,7 +145,7 @@ export function PackDetail({ area, downloads, now }: { area: Area; downloads: Do
         <FieldGroup.SectionFooter>
           <Text>
             {elevation
-              ? 'Hillshade and elevation bands are drawn from the kept elevation tiles; slope and aspect were computed on this phone. ' +
+              ? 'Hillshade and elevation bands are drawn from the kept elevation tiles; slope, aspect and any baked hillshade were computed on this phone. ' +
                 'Choose them in Map layers while this download is open. ' +
                 elevation.credit
               : 'No terrain in this download.'}

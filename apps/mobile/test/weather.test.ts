@@ -12,6 +12,9 @@ import {
   stepTime,
 } from '../src/weather/forecastChoice'
 import { mapRendered, onMapRendered } from '../src/weather/mapRendered'
+import { clearLabelAnchors, fetchLabelAnchor, labelAnchor } from '../src/maps/labelAnchor'
+import { localStyle } from '@/lib/fieldNotes/streetStyle'
+import { onlineStyle } from '../src/basemap/styles'
 
 const times = ['2026-12-20T00:00:00Z', '2026-12-20T01:00:00Z', '2026-12-20T02:00:00Z', '2026-12-20T03:00:00Z']
 
@@ -51,11 +54,12 @@ describe('the forecast choice', () => {
     expect(choiceModel(chooseLayer(smoke, 'temperature'))).toBe('GDPS')
   })
 
-  it('keeps an opacity per field, defaulting to the catalogue’s, at most 75% on the map', () => {
-    expect(choiceOpacity(chooseLayer(INITIAL_FORECAST_CHOICE, 'snowDepth'))).toBe(0.75)
+  it('keeps an opacity per field, defaulting to the catalogue’s', () => {
+    expect(choiceOpacity(INITIAL_FORECAST_CHOICE)).toBe(1)
+    expect(choiceOpacity(chooseLayer(INITIAL_FORECAST_CHOICE, 'snowDepth'))).toBe(0.8)
     const faded = chooseOpacity(INITIAL_FORECAST_CHOICE, 0.456)
     expect(choiceOpacity(faded)).toBe(0.46)
-    expect(choiceOpacity(chooseLayer(faded, 'cloud'))).toBe(0.75)
+    expect(choiceOpacity(chooseLayer(faded, 'cloud'))).toBe(1)
     expect(choiceOpacity(chooseOpacity(faded, 3))).toBe(1)
   })
 
@@ -80,5 +84,39 @@ describe('the forecast choice', () => {
     stop()
     mapRendered()
     expect(listener).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the forecast under the basemap labels', () => {
+  it('finds the first label layer of a local style, the hybrid places raster, or none', () => {
+    const local = localStyle('file:///map.pmtiles', 'file:///area/', false) as {
+      layers: { id: string; type: string }[]
+    }
+    const anchor = labelAnchor(local)
+    expect(local.layers.find((l) => l.id === anchor)?.type).toBe('symbol')
+    expect(local.layers.findIndex((l) => l.id === anchor)).toBe(local.layers.findIndex((l) => l.type === 'symbol'))
+    expect(labelAnchor(onlineStyle('hybrid'))).toBe('reference')
+    expect(labelAnchor(onlineStyle('satellite'))).toBeUndefined()
+    expect(labelAnchor('https://example.com/style.json')).toBeUndefined()
+  })
+
+  it('reads a URL style once, and a failed read is not kept', async () => {
+    clearLabelAnchors()
+    const style = {
+      layers: [
+        { id: 'bg', type: 'background' },
+        { id: 'roads', type: 'line' },
+        { id: 'water_name', type: 'symbol' },
+      ],
+    }
+    const ok = vi.fn(async () => new Response(JSON.stringify(style)))
+    expect(await fetchLabelAnchor('https://a/style', ok as typeof fetch)).toBe('water_name')
+    expect(await fetchLabelAnchor('https://a/style', ok as typeof fetch)).toBe('water_name')
+    expect(ok).toHaveBeenCalledTimes(1)
+    const down = vi.fn(async () => {
+      throw Error('offline')
+    })
+    expect(await fetchLabelAnchor('https://b/style', down as typeof fetch)).toBeNull()
+    expect(await fetchLabelAnchor('https://b/style', ok as typeof fetch)).toBe('water_name')
   })
 })

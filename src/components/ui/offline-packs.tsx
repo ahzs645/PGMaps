@@ -24,6 +24,13 @@ import { ToggleRow } from '@/components/ui/toggle-row'
 import { formatBytes } from '@/lib/format'
 import { webLibrary } from '@/lib/library/web/indexedDbBackend'
 import { useLibraryRecords } from '@/lib/library/web/useLibrary'
+import {
+  avalancheOffer,
+  loadAvalancheRegions,
+  offersAvalanche,
+  withAvalancheDefault,
+  type AvalancheRegion,
+} from '@/lib/offlinePacks/avalancheOffer'
 import { selectorShape } from '@/lib/offlinePacks/coverage'
 import { CORRIDOR_BUFFERS, PACK_SOURCES, WEATHER_CREDIT } from '@/lib/offlinePacks/model'
 import { avalancheView, validAvalancheSnapshot, validWeatherSnapshot, weatherView } from '@/lib/offlinePacks/snapshots'
@@ -66,6 +73,29 @@ function useMinute() {
     return () => clearInterval(timer)
   }, [])
   return now
+}
+
+async function getJson(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(String(response.status))
+  return (await response.json()) as unknown
+}
+
+/**
+ * Avalanche Canada's forecast regions with their valid-until, read once when the panel opens on a page that
+ * offers the avalanche forecast: undefined while reading, null when they could not be read (which hides it).
+ */
+function useAvalancheRegions(wanted: boolean) {
+  const [regions, setRegions] = useState<AvalancheRegion[] | null | undefined>()
+  useEffect(() => {
+    if (!wanted) return
+    const controller = new AbortController()
+    void loadAvalancheRegions(getJson, controller.signal).then((read) => {
+      if (!controller.signal.aborted) setRegions(read)
+    })
+    return () => controller.abort()
+  }, [wanted])
+  return regions
 }
 
 function useOnline() {
@@ -598,14 +628,27 @@ export function OfflinePacksPanel({ packs, routes = [], snapshots = ['weather'],
   const form = useForm(packs)
   const state = usePacks()
   const selector = useSelection(form)
+  // The avalanche forecast is offered only where the area overlaps a region with a current forecast, and is then
+  // on unless turned off; elsewhere, or when the regions cannot be read, it is hidden and left out.
+  const regions = useAvalancheRegions(snapshots.includes('avalanche'))
+  const offer = useMemo(() => {
+    if (!regions || !selector) return null
+    try {
+      return avalancheOffer(regions, selector, now)
+    } catch {
+      return null
+    }
+  }, [regions, selector, now])
+  const offered = offersAvalanche(offer)
+  const settled = useMemo(() => withAvalancheDefault(contents, offer), [contents, offer])
   const plan = useMemo(() => {
     if (!selector) return null
     try {
-      return planWebPack(selector, contents)
+      return planWebPack(selector, settled)
     } catch (cause) {
       return { problem: cause instanceof Error ? cause.message : String(cause) } as ReturnType<typeof planWebPack>
     }
-  }, [selector, contents])
+  }, [selector, settled])
   const records = state.records
   const chooseMode = (mode: AreaMode) => packs.set({ mode, drawing: false })
   const start = async () => {
@@ -614,7 +657,7 @@ export function OfflinePacksPanel({ packs, routes = [], snapshots = ['weather'],
     setError('')
     try {
       const name = defaultPackName(selector)
-      await manager.start(selector, contents, name)
+      await manager.start(selector, settled, name)
       if (form.mode === 'draw') packs.set({ points: [] })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -648,20 +691,22 @@ export function OfflinePacksPanel({ packs, routes = [], snapshots = ['weather'],
           label="Elevation"
           description="Relief, slope, aspect and the other terrain layers are worked out from it."
         />
-        {snapshots.map((source) => {
-          const row = SNAPSHOT_ROWS[source]
-          return (
-            <ToggleRow
-              key={source}
-              active={!!contents[source]}
-              tone="teal"
-              icon={row.icon}
-              label={row.label}
-              description={row.description}
-              onClick={() => setContents((c) => ({ ...c, [source]: !c[source] }))}
-            />
-          )
-        })}
+        {snapshots
+          .filter((source) => source !== 'avalanche' || offered)
+          .map((source) => {
+            const row = SNAPSHOT_ROWS[source]
+            return (
+              <ToggleRow
+                key={source}
+                active={!!settled[source]}
+                tone="teal"
+                icon={row.icon}
+                label={row.label}
+                description={row.description}
+                onClick={() => setContents((c) => ({ ...c, [source]: !settled[source] }))}
+              />
+            )
+          })}
         <p className="text-2xs text-muted-foreground">
           The basemap is not downloaded: it draws offline only where you have viewed it, since its host’s terms do not
           cover downloading an area ahead.

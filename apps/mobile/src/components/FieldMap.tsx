@@ -324,7 +324,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         labels={props.labels}
         drawing={props.drawing}
       />
-      <ForecastLayer />
+      <ForecastLayer basemap={props.mapStyle} />
       {props.workspace.framing?.polygon ? (
         <GeoJSONSource
           id="download-preview"

@@ -20,7 +20,14 @@ import {
   weatherView,
 } from './snapshots'
 import { withPackTerrain } from './style'
-import { borderedElevations, deriveTile, elevationRange, terrariumElevations, terrainLegend } from './terrain'
+import {
+  borderedElevations,
+  deriveTile,
+  elevationRange,
+  hillshadeRgba,
+  terrariumElevations,
+  terrainLegend,
+} from './terrain'
 import { DEM_CHECKPOINT_VERSION, transferPack, type PackIO } from './transfer'
 
 const PG: PackSelector = { kind: 'bounds', bounds: [-122.8, 53.88, -122.7, 53.94] }
@@ -189,6 +196,68 @@ describe('terrain', () => {
     expect(grid[1 * 6 + 5]).toBe(2)
     expect(Number.isNaN(grid[0])).toBe(true)
     expect(grid[1 * 6 + 1]).toBe(1)
+  })
+
+  it('bakes hillshade that meets its neighbours without a seam, and no tile for flat ground', () => {
+    // Rolling ground across two tiles side by side, in the tiles' own pixels.
+    const size = 64
+    const ground = (x: number, y: number) => 400 + 60 * Math.sin(x / 23) + 40 * Math.cos(y / 17)
+    const tileAt = (tx: number, ty: number) => {
+      const t = new Float32Array(size * size)
+      for (let row = 0; row < size; row++)
+        for (let col = 0; col < size; col++) t[row * size + col] = ground(tx * size + col, ty * size + row)
+      return t
+    }
+    const shade = (tx: number, neighbours: boolean) =>
+      hillshadeRgba(
+        borderedElevations(
+          (dx, dy) => (dx === 0 && dy === 0 ? tileAt(tx, 0) : neighbours ? tileAt(tx + dx, dy) : null),
+          size,
+        ),
+        20,
+        size,
+      )
+    /** The largest jump in alpha between two columns next to each other, with `edge` the step across the tile edge. */
+    const jumps = (west: Uint8ClampedArray, east: Uint8ClampedArray) => {
+      let inside = 0,
+        edge = 0
+      for (let row = 0; row < size; row++) {
+        const a = (col: number) =>
+          col < size
+            ? west[(row * size + col) * 4 + 3] * (west[(row * size + col) * 4] === 255 ? 1 : -1)
+            : east[(row * size + col - size) * 4 + 3] * (east[(row * size + col - size) * 4] === 255 ? 1 : -1)
+        for (let col = size - 8; col < size + 7; col++) {
+          const step = Math.abs(a(col + 1) - a(col))
+          if (col === size - 1) edge = Math.max(edge, step)
+          else inside = Math.max(inside, step)
+        }
+      }
+      return { inside, edge }
+    }
+    const seamless = jumps(shade(0, true), shade(1, true))
+    expect(seamless.edge).toBeLessThanOrEqual(seamless.inside)
+    // Without the neighbours' border the edge column falls back to one-sided differences (the seam
+    // MapLibre Native shows); the inside of the tile is the same either way.
+    const alone = shade(0, false),
+      joined = shade(0, true)
+    const differs = (col: number) => {
+      let n = 0
+      for (let row = 1; row < size - 1; row++)
+        if (alone[(row * size + col) * 4 + 3] !== joined[(row * size + col) * 4 + 3]) n++
+      return n
+    }
+    expect(differs(size - 1)).toBeGreaterThan(size / 4)
+    expect(differs(size - 2)).toBe(0)
+    expect(deriveTile('hillshade', 12, 1316, () => new Float32Array(256 * 256).fill(800))).toBeNull()
+    // Ground rising to the east faces west, toward the light: a white highlight.
+    const west = decode(
+      deriveTile('hillshade', 12, 1316, () => terrariumElevations(decodePng(terrariumTile(600, 14))))!,
+    )
+    const px = west.palette
+      ? west.palette[west.data[128 * 256 + 128]]
+      : Array.from(west.data.slice((128 * 256 + 128) * 4, (128 * 256 + 128) * 4 + 4))
+    expect(px.slice(0, 3)).toEqual([255, 255, 255])
+    expect(px[3]).toBeGreaterThan(0)
   })
 
   it('rounds the elevation range out to 50 m and lists legends', () => {
@@ -394,6 +463,44 @@ describe('style', () => {
     )
     expect(relief.layers[2]).toMatchObject({ id: 'pack-elevation', type: 'color-relief' })
     expect(withPackTerrain(style, {}, { hillshade: true, overlay: 'slope' })).toBe(style)
+    // A pack without baked hillshade (every pack written before it existed) keeps the native layer at every zoom.
+    expect(out.layers.find((l) => l.id === 'pack-hillshade')).not.toHaveProperty('maxzoom')
+  })
+
+  it('draws baked hillshade at its own zooms and the native layer only below them', () => {
+    const style = {
+      version: 8,
+      sources: {} as Record<string, unknown>,
+      layers: [{ id: 'background', type: 'background' }],
+    }
+    const files = {
+      elevation: 'file:///e.pmtiles',
+      hillshade: 'file:///h.pmtiles',
+      derivedMinZoom: 10,
+      derivedMaxZoom: 12,
+    }
+    const out = withPackTerrain(style, files, { hillshade: true, overlay: 'none' })
+    expect(out.layers.slice(1)).toMatchObject([
+      { id: 'pack-hillshade', type: 'hillshade', maxzoom: 10 },
+      { id: 'pack-baked-hillshade', type: 'raster', source: 'pack-baked-hillshade', minzoom: 10 },
+    ])
+    expect(out.sources['pack-baked-hillshade']).toMatchObject({ type: 'raster', url: 'pmtiles://file:///h.pmtiles' })
+    expect(withPackTerrain(style, files, { hillshade: false, overlay: 'none' })).toBe(style)
+  })
+
+  it('still reads a pack written before baked hillshade, and one that holds it', () => {
+    // A manifest as the app wrote it before the hillshade source existed.
+    const before = JSON.stringify(
+      pack([resource('elevation', { minZoom: 8, maxZoom: 12 }), resource('slope', { minZoom: 10, maxZoom: 12 })]),
+    )
+    expect(readPack(before).resources.map((r) => r.source)).toEqual(['elevation', 'slope'])
+    const withShade = pack([resource('elevation'), resource('hillshade', { minZoom: 10, maxZoom: 12 })])
+    expect(validPack(withShade)).toBe(true)
+    // A broken elevation archive takes the baked hillshade with it on repair.
+    expect(repairSources(withShade, { ok: false, broken: ['elevation'], orphans: [] })).toEqual([
+      'elevation',
+      'hillshade',
+    ])
   })
 })
 
@@ -469,6 +576,44 @@ describe('transfer', () => {
       () => {},
     )
     expect(requested.filter((u) => u.endsWith('.png')).length).toBe(before)
+  })
+
+  it('bakes hillshade from the kept elevation tiles when asked, keeping elevation for the native layer', async () => {
+    const files = new Map<string, Uint8Array>()
+    const dem = terrariumTile(700, 18)
+    const io: PackIO = {
+      get: async () => dem,
+      getJson: async () => ({}),
+      async archive(file) {
+        const parts: Uint8Array[] = []
+        return {
+          append: async (b) => void parts.push(b),
+          finish: async (prefix) => {
+            const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+            let at = 0
+            for (const p of parts) {
+              all.set(p, at)
+              at += p.length
+            }
+            all.set(prefix)
+            files.set(file, all)
+          },
+        }
+      },
+      write: async (file, body) => void files.set(file, body),
+      decodePng,
+      now: () => new Date('2026-12-19T18:00:00Z'),
+    }
+    const resources = await transferPack(
+      { selector: PG, request: { hillshade: true }, generation: 1 },
+      io,
+      new AbortController().signal,
+      () => {},
+    )
+    expect(resources.map((r) => r.source)).toEqual(['elevation', 'hillshade'])
+    expect(resources[1]).toMatchObject({ minZoom: 10, maxZoom: 12, file: 'hillshade.g1.pmtiles' })
+    const header = await new PMTiles(memorySource(files.get('hillshade.g1.pmtiles')!)).getHeader()
+    expect([header.minZoom, header.maxZoom]).toEqual([10, 12])
   })
 
   it('stops on cancel', async () => {

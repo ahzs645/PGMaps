@@ -12,17 +12,18 @@ export const PACK_FORMAT = 1
 export const PACK_MANIFEST = 'pack.json'
 
 /** What a pack can hold. `streets` is the existing OpenFreeMap street archive (`map.pmtiles`). */
-export type PackSourceId = 'streets' | 'elevation' | 'slope' | 'aspect' | 'avalanche' | 'weather'
+export type PackSourceId = 'streets' | 'elevation' | 'slope' | 'aspect' | 'hillshade' | 'avalanche' | 'weather'
 export const PACK_SOURCE_IDS: readonly PackSourceId[] = [
   'streets',
   'elevation',
   'slope',
   'aspect',
+  'hillshade',
   'avalanche',
   'weather',
 ]
 /** The sources this model adds beside the street basemap, in download order. */
-export const EXTRA_SOURCES = ['elevation', 'slope', 'aspect', 'avalanche', 'weather'] as const
+export const EXTRA_SOURCES = ['elevation', 'slope', 'aspect', 'hillshade', 'avalanche', 'weather'] as const
 export type ExtraSourceId = (typeof EXTRA_SOURCES)[number]
 
 export type LngLat = [number, number]
@@ -152,6 +153,18 @@ export const PACK_SOURCES: Readonly<Record<PackSourceId, PackSourceInfo>> = {
     minZoom: 10,
     maxZoom: 12,
     bytesPerTile: 18_000,
+    from: 'elevation',
+  },
+  hillshade: {
+    id: 'hillshade',
+    label: 'Baked hillshade',
+    kind: 'tiles',
+    credit: TERRAIN_CREDIT,
+    terms: 'Computed on the phone from the kept elevation tiles.',
+    minZoom: 10,
+    maxZoom: 12,
+    // Measured near Prince George and Rogers Pass: indexed PNGs of 32 alpha steps (docs/offline-packs.md).
+    bytesPerTile: 30_000,
     from: 'elevation',
   },
   avalanche: {

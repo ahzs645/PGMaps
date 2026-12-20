@@ -11,9 +11,10 @@ The model lives in `src/lib/offlinePacks/`. It is pure TypeScript with no DOM, R
 | `model.ts` | The manifest (`Pack`, `PackResource`), selectors, the sources and their terms (`PACK_SOURCES`), the size cap, and validators for everything read back from disk |
 | `coverage.ts` | Selector to tiles: `corridorPolygon`, `selectorTiles`, `planPack` (tiles per source, size estimate, the first limit an area breaks) |
 | `pmtiles.ts` | PMTiles v3 header and root directory (`pmtilesPrefix`, `pmtilesTileId`), shared with the street basemap writer in `src/lib/fieldNotes/streetTiles.ts` |
-| `terrain.ts` | Terrarium decoding, bordered elevation grids, `deriveTile` (slope and aspect PNGs), the terrain legends |
+| `terrain.ts` | Terrarium decoding, bordered elevation grids, `deriveTile` (slope, aspect and baked hillshade PNGs), `hillshadeRgba`, the terrain legends |
 | `png.ts` | A small PNG encoder. It writes indexed colour when a tile has 256 colours or fewer, otherwise RGBA (fflate deflate) |
 | `snapshots.ts` | The avalanche and weather snapshots: URLs, readers, expiry, and the views that grey or mark old data |
+| `avalancheOffer.ts` | Whether to offer the avalanche snapshot: Avalanche Canada's regions joined to their forecasts' valid-until, and the overlap test against the pack's area |
 | `expiry.ts` | Freshness (`permanent`, `current`, `stale`, `expired`) per resource and per pack |
 | `generation.ts` | Generation-named files and the swap that never leaves half a map |
 | `jobs.ts` | The job state machine, validation, repair plans, update checks |
@@ -58,12 +59,14 @@ Every file name carries the generation that wrote it. A repair or refresh writes
 | Source | From | Keep-tiles terms | Credit shown |
 | --- | --- | --- | --- |
 | Elevation | AWS Terrain Tiles (terrarium PNG), `s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` | Open data on the AWS Registry of Open Data, with no limit on keeping tiles. The sources ask for attribution ([joerd attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)). In Canada the data is CDEM under the Open Government Licence – Canada, with SRTM and GMTED2010 from the USGS. | The full Canadian line, in the layer footer, the download detail and the style attribution |
-| Slope, aspect | Computed on the phone from the kept elevation tiles | Derived from the above | Same as elevation |
+| Slope, aspect, baked hillshade | Computed on the phone from the kept elevation tiles | Derived from the above | Same as elevation |
 | Avalanche forecast | Avalanche Canada public API, `avcan-services-api.prod.avalanche.ca/forecasts/en/products/point` | **Open owner question.** The [terms of use](https://www.avalanche.ca/en/terms-of-use) say "The material on this site may not be reproduced or copied without prior written consent". They say nothing about apps that keep the API's forecasts. The [data sharing policy](https://avalanche.ca/data-sharing-policy) points general users to the public API. The [API documentation page](https://avalanche.ca/api-docs) has no terms. | "Avalanche Canada", plus "a copy for this phone only: check avalanche.ca for the current forecast" |
 | Weather | Open-Meteo, the same `forecastUrl` and `readForecast` as the web (`src/lib/mapApps/localWeather.ts`) | Non-commercial use, CC BY 4.0 with credit ([terms](https://open-meteo.com/en/terms)). Owner decision: allowed with a linked credit. | "Weather by Open-Meteo (CC BY 4.0)" |
 | Streets | OpenFreeMap, unchanged | Up to 50 MB per download; the app keeps 40 MB | Unchanged |
 
-Until Avalanche Canada answers, the avalanche snapshot is personal and never leaves the phone. It is not exported, shared or put in a field review package. It is labelled as a copy, with its issue time, and is greyed once it expires. The option stays off by default. To ask, write to info@avalanche.ca (research@avalanche.ca for data).
+Until Avalanche Canada answers, the avalanche snapshot is personal and never leaves the phone. It is not exported, shared or put in a field review package. It is labelled as a copy, with its issue time, and is greyed once it expires. To ask, write to info@avalanche.ca (research@avalanche.ca for data).
+
+The option is offered only where it is useful (owner decision, 19 December 2026). When the options open, Field and the web read Avalanche Canada's regions (`/forecasts/en/areas`, about 54 KB gzipped) and products (`/forecasts/en/products`, about 28 KB gzipped) with an 8-second limit (`loadAvalancheRegions`). If the area overlaps a region whose forecast is valid past now (`avalancheOffer`: point in polygon both ways, then edge crossings, and `regionPoint` finds a point strictly inside both), the option is shown and on by default, still labelled as a copy for this phone only. Otherwise it is hidden and left out of the request. A failed or slow read hides it silently. Turning it off is kept. The download asks Avalanche Canada at that same point for each region the area overlaps (`regionPoints`), then at the centre and corners as before in case the region list cannot be read, so an area that only grazes a region keeps that region's forecast (checked against the live API on 19 December 2026: Rogers Pass, Hart Highlands and Prince George each kept the one region they were offered).
 
 Requests send `User-Agent: PGMaps-Field/0.1 (<site>)`. The site origin comes from `SITE` in `src/lib/mapApps/links.ts`, the one place it is set.
 
@@ -72,6 +75,7 @@ Requests send `User-Agent: PGMaps-Field/0.1 (<site>)`. The site origin comes fro
 | Layer | Drawn by | When |
 | --- | --- | --- |
 | Hillshade | MapLibre Native `hillshade` from the `raster-dem` source | On the phone, live |
+| Baked hillshade (option, off by default) | `hillshadeRgba`: Horn's gradient, light from the north-west at 45°, the native layer's shadow `#3d4550` and white highlight as translucent pixels in 32 steps | At download time, z10–12, as PNG tiles. The native layer then draws only below zoom 10 |
 | Elevation bands | MapLibre Native `color-relief` with the `['elevation']` ramp (toolkit `ELEVATION_RAMP`), spread over the pack's own range rounded to 50 m | On the phone, live |
 | Slope angle | `terrainAnalysisRgba('slope')` from the toolkit, with the avalanche slope classes (27° and over) | At download time, as indexed PNG tiles |
 | Aspect | `terrainAnalysisRgba('aspect')`, the eight-sector Okabe–Ito wheel | At download time, as indexed PNG tiles |
@@ -153,7 +157,12 @@ Decision:
 - **Faint seams in the native hillshade.** MapLibre Native draws a one-pixel line along some tile edges, seen at zoom 10–13 in both a rectangle pack and a corridor pack. The DEM tiles are continuous across those edges, so the line comes from how the renderer fills each tile's border from its neighbours.
   - An explicit `maxzoom` on the source did not change it.
   - The computed slope and aspect tiles have no seam of their own. Where they look seamed, it is the hillshade line showing through them.
-  - If the seam matters, the fallback is to compute hillshade at download time like slope (about 100 ms a tile, sizes not measured).
+  - Investigated on 19 December 2026 (simulator, Rogers Pass and 54.0°N, −121.53°):
+    - The seams lie exactly on the edges of the covering zoom's tiles, on some edges and part of their length. They appear whenever the DEM tiles load fast: from a pack, and also online from MapLibre's ambient cache on a second load. The first network load online showed none. They stay after panning away and back. Clearing the ambient cache and an explicit `minzoom`/`maxzoom` changed nothing. The likely cause is MapLibre Native's border backfill between neighbouring DEM tiles (`RasterDEMTile::backfillBorder`), which nothing in the style can reach.
+    - The strong horizontal line at 54°N is not a rendering seam. It is in the AWS Terrarium data itself (a CDEM sheet edge: the elevation's second difference across that row is 9–12 m against a median of 1 m), shows online too, and stays with every fix below.
+    - 512-pixel DEM tiles (four tiles stitched, `tileSize: 512`) remove the seams on the old z12 edges, but the z11 edges still seam. For one area: 3.2 MB for 20 tiles against 1.85 MB for 47 tiles at 256 (+73%), and 45 s against 27 s to build on a Mac. On the phone each would also cost four PNG decodes and a 512-pixel RGBA encode. Not adopted.
+    - Baking hillshade at download time from the bordered elevations (as slope) leaves no tile seam. Measured: in Node, 12.5 ms of maths and 2.2 ms of encoding per tile; on the simulator's Hermes (dev build), 13 tiles in 2.7 s, about 210 ms a tile with decoding and pauses. About 30 KB a tile (13 tiles 410 KB). For a 500-tile area that is about 15 MB and 1.5–2 minutes on the phone. It is offered as **Hillshade without seams**, off by default; native hillshade stays the default. The baked look is close to the native layer but not the same: tune `SHADOW_ALPHA` and `HIGHLIGHT_ALPHA` in `terrain.ts` if it matters.
+  - Packs written before baked hillshade have no `hillshade` resource and draw the native layer at every zoom, as before. An app bundle older than the option drops a pack that holds one (`validPackSource` rejects an unknown source), so ship the option with or after every bundle that reads packs.
 - **Speckled aspect on flat ground.** The toolkit gives every cell steeper than 0.5° an aspect, so valley floors show speckled colours. The web overlay does the same. A minimum slope for the aspect overlay (5° would suit) would need a toolkit option, and it would also make aspect tiles smaller.
 
 ## The web
@@ -163,7 +172,7 @@ Decision:
 ### What a web pack holds
 
 - **Elevation**: the AWS Terrarium tiles at the model's zooms (8–12), the same `planPack` tiles as on the phone.
-- **Weather** (on by default) and, where the page shows avalanche forecasts (the ski hills), the **avalanche forecast** (off by default). Both are fetched through the shared `transferPack` and shown through `weatherView` and `avalancheView`, so they expire, grey and read as on the phone. The avalanche copy stays in this browser for the person's own use, as on the phone: it is never exported or shared.
+- **Weather** (on by default) and, where the page shows avalanche forecasts (the ski hills), the **avalanche forecast**, offered and on by default only where the area overlaps a region with a current forecast (as on the phone, **Sources and their terms**). Both are fetched through the shared `transferPack` and shown through `weatherView` and `avalancheView`, so they expire, grey and read as on the phone. The avalanche copy stays in this browser for the person's own use, as on the phone: it is never exported or shared.
 - **No slope or aspect tiles.** The web's terrain analysis (the toolkit's `MapTerrainAnalysis`) works slope, aspect, shade and the other layers out in the browser from the elevation tiles, offline too, so keeping them would only duplicate the work.
 - **No basemap.** The web's basemap is CARTO's, kept by the service worker only as it is viewed (`docs/app-updates-and-caching.md`, **Third-party tiles**). Its terms have not been checked for downloading an area ahead, so a pack does not hold it; the panel says the basemap draws offline only where it was viewed. Esri imagery never.
 

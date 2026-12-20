@@ -7,6 +7,9 @@
  * new tiles, or after `LAYER_HANDOFF_TIME_LIMIT_MS`. While the next field's times are still being read, the last
  * request stays on show. Turning the forecast off hides the layer in place and opacity changes its paint, so
  * neither drops a tile.
+ *
+ * Both slots go under the basemap's first label layer (`useLabelAnchor`), as on the web, so place names stay
+ * readable over a field drawn at 100%. A new basemap moves the slots under its own labels; they stay mounted.
  */
 import { Layer, RasterSource } from '@maplibre/maplibre-react-native'
 import { useEffect, useState } from 'react'
@@ -27,7 +30,7 @@ import {
   forecastSource,
   type ForecastRequest,
 } from '@/lib/weather/forecastLayers'
-import { above } from '../maps/layerOrder'
+import { useLabelAnchor } from '../maps/labelAnchor'
 import { choiceModel, choiceOpacity, shownTime } from './forecastChoice'
 import { onMapRendered } from './mapRendered'
 import { useForecastChoice, useForecastTimes, useMinuteClock } from './useForecast'
@@ -42,7 +45,9 @@ const LOADING_OPACITY = 0.01
 /** A "fully rendered" report sooner than this after the incoming layer mounted can be from before its tiles. */
 const MIN_LOADING_MS = 250
 
-export function ForecastLayer() {
+/** `basemap`: the map's style (a URL or an object), whose labels the forecast goes under. */
+export function ForecastLayer({ basemap }: { basemap: string | object }) {
+  const beforeId = useLabelAnchor(basemap)
   const choice = useForecastChoice()
   const model = choiceModel(choice)
   const source = forecastSource(choice.layer, model)
@@ -97,7 +102,7 @@ export function ForecastLayer() {
             <Layer
               id={id + '-raster'}
               type="raster"
-              beforeId={above.shapes}
+              beforeId={beforeId}
               layout={{ visibility }}
               paint={{
                 'raster-opacity': entry.role === 'shown' ? opacity : LOADING_OPACITY,

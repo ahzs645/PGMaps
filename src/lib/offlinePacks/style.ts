@@ -3,6 +3,10 @@
  * are MapLibre Native's own `hillshade` and `color-relief` layers over the kept Terrarium tiles;
  * slope and aspect are the raster tiles derived at download time. Spike on MapLibre React Native
  * 11.5.2 (MapLibre Native iOS 6.31): all four draw from `pmtiles://file://…` (`docs/offline-packs.md`).
+ * A pack that also holds baked hillshade draws it as a raster at the zooms it covers, with the native
+ * hillshade only below them: MapLibre Native's own hillshade shows tile seams once DEM tiles load
+ * fast (`docs/offline-packs.md`, Known issues). A pack without it (every pack written before) keeps
+ * the native layer at every zoom.
  *
  * Pure: no DOM, React Native or network access.
  */
@@ -13,6 +17,8 @@ export interface PackTerrainFiles {
   elevation?: string
   slope?: string
   aspect?: string
+  /** Baked hillshade, when the pack holds it. */
+  hillshade?: string
   /** The elevation range the bands are spread across. */
   range?: [number, number]
   /** Zooms the derived archives hold, so the layers hide where they have no tiles. */
@@ -52,12 +58,30 @@ export function packTerrainLayers(files: PackTerrainFiles, view: TerrainView, da
         id: 'pack-hillshade',
         type: 'hillshade',
         source: 'pack-dem',
+        // Below the baked tiles' first zoom when the pack holds them.
+        ...(files.hillshade ? { maxzoom: files.derivedMinZoom ?? 10 } : {}),
         paint: {
           'hillshade-exaggeration': 0.45,
           'hillshade-shadow-color': dark ? '#000000' : '#3d4550',
           'hillshade-highlight-color': dark ? '#5b6670' : '#ffffff',
         },
       })
+  }
+  if (files.hillshade && view.hillshade) {
+    sources['pack-baked-hillshade'] = {
+      type: 'raster',
+      url: 'pmtiles://' + files.hillshade,
+      tileSize: 256,
+      attribution: PACK_TERRAIN_ATTRIBUTION,
+    }
+    layers.push({
+      id: 'pack-baked-hillshade',
+      type: 'raster',
+      source: 'pack-baked-hillshade',
+      minzoom: files.derivedMinZoom ?? 10,
+      // The tiles hold light shadows and white highlights; a dark map dims the highlights.
+      paint: dark ? { 'raster-brightness-max': 0.4 } : {},
+    })
   }
   for (const kind of ['slope', 'aspect'] as const) {
     const uri = files[kind]

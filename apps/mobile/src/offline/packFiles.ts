@@ -133,11 +133,12 @@ export function terrainFiles(dir: Directory, pack: Pack): PackTerrainFiles {
     return r ? new File(dir, r.file).uri : undefined
   }
   const elevation = pack.resources.find((r) => r.source === 'elevation')
-  const derived = pack.resources.find((r) => r.source === 'slope' || r.source === 'aspect')
+  const derived = pack.resources.find((r) => r.source === 'slope' || r.source === 'aspect' || r.source === 'hillshade')
   return {
     elevation: uri('elevation'),
     slope: uri('slope'),
     aspect: uri('aspect'),
+    hillshade: uri('hillshade'),
     range: elevation?.range,
     derivedMinZoom: derived?.minZoom,
     derivedMaxZoom: derived?.maxZoom,

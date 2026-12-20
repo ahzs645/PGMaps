@@ -36,15 +36,9 @@ export const INITIAL_FORECAST_CHOICE: ForecastChoice = {
 /** The model the map draws for the choice. */
 export const choiceModel = (choice: ForecastChoice) => modelFor(choice.layer, choice.model)
 
-/**
- * Field draws the forecast above the basemap's labels (its layers sit in the app's own bands, `maps/layerOrder.ts`),
- * so a field the catalogue shows at 100% would hide the map and every place name: a field not set starts at most
- * this opaque. The reader's slider still goes to 100%.
- */
-export const FIELD_DEFAULT_OPACITY = 0.75
-
+/** The opacity the map draws the field at: the reader's, or the catalogue's default (under the labels, as on the web). */
 export const choiceOpacity = (choice: ForecastChoice) =>
-  choice.opacity[choice.layer] ?? Math.min(FIELD_DEFAULT_OPACITY, FORECAST_LAYERS[choice.layer].opacity)
+  choice.opacity[choice.layer] ?? FORECAST_LAYERS[choice.layer].opacity
 
 /** The valid time to draw: the one picked when the run still has it, else the nearest the present (or the pick). */
 export function shownTime(times: readonly string[], choice: ForecastChoice, now: number): string | null {
