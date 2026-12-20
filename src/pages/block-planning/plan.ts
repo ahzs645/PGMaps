@@ -113,6 +113,7 @@ export interface Disturbance {
 }
 
 export interface BlockShape {
+  canopyNote?: string
   id: string
   name: string
   geometry: Shape
@@ -730,6 +731,7 @@ function parseChecks(value: unknown): PlanChecks {
             shares: list(o.shares, `checks.board year ${i + 1} shares`, 10).map((s) =>
               numOrNull(s, `checks.board year ${i + 1} share`, 0, 100),
             ),
+            unclassifiedHa: optional(o, 'unclassifiedHa', (v) => num(v, 'Unclassified hectares')),
             totalHa: num(o.totalHa, `checks.board year ${i + 1} totalHa`),
           }
         }),
@@ -860,6 +862,7 @@ function parseBlock(value: unknown, i: number): Block {
         return {
           id: text(shape.id, `${label} shape ${j + 1} id`),
           name: text(shape.name, `${label} shape ${j + 1} name`),
+          canopyNote: optionalText(shape, 'canopyNote', label + ' canopy note'),
           geometry: parseShape(shape.geometry, `${label} shape ${j + 1} geometry`),
         }
       }),

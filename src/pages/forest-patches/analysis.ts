@@ -64,13 +64,26 @@ function dissolve(parts: Geometry[]): Geometry {
 }
 // Connect transitively, including exact buffer contact. Carry original young hectares
 // separately so that a bridge across older forest never adds to the denominator.
-export function mergeStage(patches: Patch[], radius: number, joinDistance: number): Patch[] {
+export type MergeEvent = {
+  group: Patch[]
+  edges: [Patch, Patch][]
+  expanded: Geometry
+  result: Patch
+}
+
+export function mergeStage(
+  patches: Patch[],
+  radius: number,
+  joinDistance: number,
+  observe?: (event: MergeEvent) => void,
+): Patch[] {
   const limit = joinDistance + 1e-6
   const remaining = new Set(patches)
   const merged: Patch[] = []
   for (const seed of remaining) {
     remaining.delete(seed)
     const group = [seed]
+    const edges: [Patch, Patch][] = []
     for (const member of group) {
       const bounds = member.shape.getEnvelopeInternal()
       for (const candidate of remaining) {
@@ -82,6 +95,7 @@ export function mergeStage(patches: Patch[], radius: number, joinDistance: numbe
           RelateOp.intersects(member.shape, candidate.shape)
         ) {
           remaining.delete(candidate)
+          if (observe) edges.push([member, candidate])
           group.push(candidate)
         }
       }
@@ -91,7 +105,9 @@ export function mergeStage(patches: Patch[], radius: number, joinDistance: numbe
       const expanded = dissolve(group.map((p) => BufferOp.bufferOp(p.shape, radius)))
       const shape = BufferOp.bufferOp(expanded, -radius)
       if (!(shape.getArea() > 0)) throw new Error('A patch disappeared during buffering. Review the input geometry.')
-      merged.push({ shape, parts: group.flatMap((p) => p.parts), youngHa: group.reduce((n, p) => n + p.youngHa, 0) })
+      const result = { shape, parts: group.flatMap((p) => p.parts), youngHa: group.reduce((n, p) => n + p.youngHa, 0) }
+      merged.push(result)
+      observe?.({ group, edges, expanded, result })
     }
   }
   return merged

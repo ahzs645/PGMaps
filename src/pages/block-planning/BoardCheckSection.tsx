@@ -84,13 +84,22 @@ export function BoardCheckSection({ plan }: { plan: Plan }) {
           {gap && <InlineAlert tone="warning">{gap}</InlineAlert>}
           <CalculationTable
             caption={`Share of young forest by patch size · modelled (Board, difference in points) · run ${record!.ranOn}`}
-            rows={table.labels.map((label, b) => ({ label, b }))}
+            rows={[...table.labels, 'Unclassified'].map((label, b) => ({ label, b }))}
             rowKey={(r) => r.label}
             columns={[
               { label: 'Patch size', render: (r) => r.label },
               ...years.map((y) => ({
                 label: String(y.year),
                 render: (r: { b: number }) => {
+                  if (r.b === table.labels.length)
+                    return y.unclassifiedHa === undefined
+                      ? 'Rerun to measure'
+                      : y.totalHa
+                        ? y.unclassifiedHa.toFixed(2) +
+                          ' ha · ' +
+                          ((100 * y.unclassifiedHa) / y.totalHa).toFixed(2) +
+                          '%'
+                        : '—'
                   const modelled = y.shares[r.b]
                   return modelled === null
                     ? `— (${pct.format(y.board[r.b])}%)`
@@ -100,7 +109,8 @@ export function BoardCheckSection({ plan }: { plan: Plan }) {
             ]}
           />
           <p className="text-2xs text-muted-foreground">
-            Young forest modelled from harvests: {years.map((y) => `${y.year} ${pct.format(y.totalHa)} ha`).join(' · ')}
+            The printed gaps (50 to below 51 ha and above 100 to below 101 ha) stay in the denominator. Young forest
+            modelled from harvests · {years.map((y) => `${y.year} ${pct.format(y.totalHa)} ha`).join(' · ')}
             {record?.firesLeftOut ? ` (${record.firesLeftOut.toLocaleString()} fires left out)` : ''}
             {diffs.length > 0 && ` · largest class difference ${pct.format(Math.max(...diffs))} points`}. A close match
             supports the inputs and method together; a wide one is a question to answer before relying on the

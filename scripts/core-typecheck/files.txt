@@ -407,6 +407,7 @@ src/pages/dev-forestry/vqo.ts
 # Block planning
 src/pages/block-planning/acquire/*.ts
 src/pages/block-planning/baselineImport.ts
+src/pages/block-planning/archive.ts
 src/pages/block-planning/boardCheck.ts
 src/pages/block-planning/crossings/*.ts
 src/pages/block-planning/edits.ts
@@ -430,8 +431,11 @@ src/pages/block-planning/oldForest/representation.ts
 src/pages/block-planning/oldForest/units.ts
 src/pages/block-planning/oldForest/youngerStands.ts
 src/pages/block-planning/orderUnits.ts
+src/pages/block-planning/patchMethods/canopy.ts
 src/pages/block-planning/patchMethods/compare.ts
+src/pages/block-planning/patchMethods/impact.ts
 src/pages/block-planning/patchMethods/methods.ts
+src/pages/block-planning/patchMethods/window.ts
 src/pages/block-planning/plan.ts
 src/pages/block-planning/planAnalysis.ts
 src/pages/block-planning/planningIndex.ts

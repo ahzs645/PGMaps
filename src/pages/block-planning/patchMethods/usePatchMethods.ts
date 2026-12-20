@@ -3,11 +3,13 @@ import { useAtomValue } from '@effect/atom-react'
 import { Atom, AsyncResult } from 'effect/reactivity'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { failureText, settledSuccess } from '@/lib/state/results'
-import { baselineFootprintId } from '../plan'
+import { studyWindow } from './window'
+import { baselineFootprintId, blockFootprintId, entryOf, shapeOf } from '../plan'
 import { scheduleProject } from '../planAnalysis'
 import { calculationInputAtom } from '../state/analysis'
 import { methodRunAtom } from '../state/patchMethods'
 import { bandsFor, presets, readPresets, problem, type Rules, type Preset } from './methods'
+import type { CanopyResult } from './canopy'
 import type { MethodFeature } from './compare'
 
 const storage = 'pgmaps-block-planning-patch-methods-v1'
@@ -20,30 +22,51 @@ function load() {
 }
 
 type View = 'reference' | 'trial' | 'changes'
+export type CompareMode = 'schedules' | 'methods' | 'impact'
+export type Illustration = 'final' | 'buffers' | 'ground' | 'openings'
 
 /** One calculation and selection shared by Compare, the map and the results pane.
  * Leave the draft in the workspace when editing a block. Stop the comparison worker
  * outside Compare and never let an old result describe a new schedule or new rules. */
-export function usePatchMethods(active: boolean) {
+export function usePatchMethods(mode: CompareMode, selectedBlock: string | null) {
   const {
     input: { plan, shown },
   } = useAtomValue(calculationInputAtom)
+  const active = mode !== 'schedules'
+  const impact = mode === 'impact'
+  const block = impact ? (plan.blocks.find((b) => b.id === selectedBlock) ?? plan.blocks[0]) : undefined
+  const entry = block ? entryOf(plan, shown.schedule, block.id) : undefined
+  const shape = block && entry ? shapeOf(block, entry) : undefined
+  const [impactBase, setImpactBase] = useState(0)
+  const [impactView, setImpactView] = useState<View>('trial')
+  const [swipe, setSwipe] = useState(false)
+  const [illustration, setIllustration] = useState<Illustration>('final')
+  const [join, setJoin] = useState(0)
+  const [edge, setEdge] = useState(60)
+  const [canopy, setCanopy] = useState<CanopyResult>()
+  const [focus, setFocus] = useState(0)
   const [saved, setSaved] = useState(load)
-  const [base, setBase] = useState(0)
+  const [methodBase, setMethodBase] = useState(0)
   const [choice, setChoice] = useState(2)
   const [draft, setDraft] = useState<Rules | null>(null)
   const [through, setThrough] = useState<number | null>(null)
-  const [view, setView] = useState<View>('trial')
+  const [methodView, setMethodView] = useState<View>('trial')
   const [picked, pick] = useState<MethodFeature>()
   const options = [...presets, ...saved]
+  const base = impact ? impactBase : methodBase
+  const setBase = impact ? setImpactBase : setMethodBase
+  const view = impact ? impactView : methodView
+  const setView = impact ? setImpactView : setMethodView
   const reference = options[base].rules
-  const trial = draft ?? options[choice].rules
-  const stage = trial.method === 'staged' && through !== null && through < trial.stages.length ? through : null
+  const trial = impact ? reference : (draft ?? options[choice].rules)
+  const stage =
+    !impact && trial.method === 'staged' && through !== null && through < trial.stages.length ? through : null
   const preview = useMemo(
     () => (stage === null ? trial : { ...trial, stages: trial.stages.slice(0, stage) }),
     [trial, stage],
   )
-  const error = problem(trial)
+  const error = impact && !block ? 'Add a block in step 2 to measure its impact.' : problem(trial)
+  const groundEdge = impact && illustration === 'ground' ? edge : null
   const [run, calculate] = useOwnedRun(methodRunAtom)
   const input = useMemo(
     () =>
@@ -54,9 +77,16 @@ export function usePatchMethods(active: boolean) {
             year: shown.year,
             reference,
             trial: preview,
+            impact: block
+              ? {
+                  id: blockFootprintId(block.id),
+                  edge: groundEdge ?? 0,
+                  window: groundEdge !== null ? studyWindow(block.shapes, 500) : undefined,
+                }
+              : undefined,
           }
         : null,
-    [active, error, plan, shown, reference, preview],
+    [active, error, plan, shown, reference, preview, block, groundEdge],
   )
   const finished = settledSuccess(run)
   const running = !!input && AsyncResult.isWaiting(run)
@@ -95,25 +125,53 @@ export function usePatchMethods(active: boolean) {
   function remove() {
     if (choice < presets.length) return
     store(saved.filter((_, i) => i + presets.length !== choice))
-    setBase(base === choice ? 0 : base > choice ? base - 1 : base)
+    const shift = (i: number) => (i === choice ? 0 : i > choice ? i - 1 : i)
+    setMethodBase(shift)
+    setImpactBase(shift)
     choose(2)
   }
 
   const canShowChanges = answer?.changed != null
-  const side = view === 'changes' && !canShowChanges ? 'trial' : view
+  const split = impact && swipe
+  const side = split ? 'trial' : view === 'changes' && !canShowChanges ? 'trial' : view
   const features =
     side === 'changes' ? answer?.changes : side === 'reference' ? answer?.before.features : answer?.after.features
   const labels = bandsFor(side === 'reference' ? reference : trial)
   const selected = picked && features?.includes(picked) ? picked : undefined
-  const title =
-    side === 'reference'
+  const title = impact
+    ? split
+      ? 'Block impact'
+      : side === 'reference'
+        ? 'Without block'
+        : side === 'changes'
+          ? 'Changed class'
+          : 'With block'
+    : side === 'reference'
       ? 'Reference'
       : side === 'changes'
         ? 'Changed class'
         : stage
           ? `Trial · stage ${stage}`
           : 'Trial'
+  const detail = answer?.detail
+  const link = detail?.links[join] ?? detail?.links[0]
+  const graphic = impact
+    ? {
+        canopy,
+        illustration,
+        link,
+        detail,
+        ground: answer?.ground,
+        blockId: block?.id,
+        shape,
+        focus,
+        side,
+        split,
+        before: answer?.before.features,
+      }
+    : undefined
   const map = {
+    graphic,
     changedOnly: side === 'changes',
     features,
     labels,
@@ -125,6 +183,22 @@ export function usePatchMethods(active: boolean) {
   }
   return {
     plan,
+    canopy,
+    setCanopy,
+    impact,
+    block,
+    entry,
+    shape,
+    split,
+    setSwipe,
+    illustration,
+    setIllustration,
+    link,
+    join,
+    setJoin,
+    edge,
+    setEdge,
+    focusBlock: () => setFocus((n) => n + 1),
     shown,
     options,
     base,

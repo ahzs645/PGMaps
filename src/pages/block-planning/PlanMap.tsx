@@ -3,7 +3,9 @@ import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon, Position
 import type { StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { Layers3 } from 'lucide-react'
-import { Map, MapControls, useMap } from '@/components/ui/map'
+import { MapSwipe } from '@/components/ui/map-swipe'
+import { ImpactLayers } from './patchMethods/ImpactLayers'
+import { Map, MapControls, useMap, type MapRef } from '@/components/ui/map'
 import { MapControlButton } from '@/components/ui/map-control-button'
 import type { MapLayerSwitch } from '@/components/map-layers/LayerTree'
 import { SatelliteImagery, type ImageryBasemap } from '@/components/ui/map-satellite-imagery'
@@ -336,7 +338,75 @@ export interface PlanMapProps {
  * cut later, or not cut in this schedule), the young-forest patches of that year coloured by size
  * class, and riparian zones. Clicking a block selects it.
  */
-export function PlanMap({
+export function PlanMap(props: PlanMapProps) {
+  const master = useRef<MapRef | null>(null)
+  const split = props.methodMap?.graphic?.split && !props.drawing && !props.layers?.identify.active
+  return (
+    <div className="relative size-full isolate overflow-hidden" data-testid="block-planning-map">
+      <PlanSurface
+        {...props}
+        without={!!split || props.methodMap?.graphic?.side === 'reference'}
+        onCreate={(map) => {
+          master.current = map
+        }}
+        split={!!split}
+      />
+      {split && (
+        <>
+          <div className="pointer-events-none absolute inset-0 [&_[role=slider]]:pointer-events-auto">
+            <MapSwipe
+              left={null}
+              right={
+                <div inert className="size-full" aria-hidden>
+                  <PlanSurface
+                    {...props}
+                    without={false}
+                    split
+                    follower
+                    onCreate={(map) => {
+                      const source = master.current
+                      if (!source) return
+                      const sync = () =>
+                        map.jumpTo({
+                          center: source.getCenter(),
+                          zoom: source.getZoom(),
+                          pitch: source.getPitch(),
+                          bearing: source.getBearing(),
+                          roll: source.getRoll(),
+                        })
+                      sync()
+                      source.on('move', sync)
+                      return () => {
+                        source.off('move', sync)
+                      }
+                    }}
+                  />
+                </div>
+              }
+              leftLabel="Without block"
+              rightLabel="With block"
+              testId="block-impact-swipe"
+            />
+          </div>
+          {['Without block', 'With block'].map((name, i) => (
+            <span
+              key={name}
+              className={`pointer-events-none absolute top-2 z-[2] rounded-md bg-background/95 px-2 py-1 text-xs font-semibold shadow ${i ? 'right-2' : 'left-2'}`}
+            >
+              {name}
+            </span>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+
+function PlanSurface({
+  without,
+  split,
+  follower,
+  onCreate,
   plan,
   schedule,
   year,
@@ -350,10 +420,17 @@ export function PlanMap({
   oldForest = null,
   crossings,
   layers,
-}: PlanMapProps) {
+}: PlanMapProps & {
+  without: boolean
+  split: boolean
+  follower?: boolean
+  onCreate: (map: MapRef) => void | (() => void)
+}) {
   const shows = (key: PlanLayerKey) => !layers?.hidden.has(key)
   // While *What's here?* holds the map's clicks, the blocks and crossings take none.
-  const picking = !!layers?.identify.active
+  const picking = split || !!layers?.identify.active
+  const graphic = methodMap?.graphic
+  const omit = without ? graphic?.blockId : undefined
   const selectBlock = picking ? undefined : (id: string | number) => onSelectBlock(String(id))
   const selectCrossing = picking
     ? undefined
@@ -361,17 +438,19 @@ export function PlanMap({
   const blocks = useMemo<FeatureCollection<Polygon | MultiPolygon>>(
     () => ({
       type: 'FeatureCollection',
-      features: plan.blocks.map((block) => {
-        const entry = entryOf(plan, schedule, block.id)
-        const state: BlockState = entry.year === null ? 'uncut' : entry.year <= year ? 'cut' : 'later'
-        return {
-          type: 'Feature',
-          geometry: shapeOf(block, entry).geometry,
-          properties: { id: block.id, name: block.name, state, year: entry.year },
-        }
-      }),
+      features: plan.blocks
+        .filter((b) => b.id !== omit)
+        .map((block) => {
+          const entry = entryOf(plan, schedule, block.id)
+          const state: BlockState = entry.year === null ? 'uncut' : entry.year <= year ? 'cut' : 'later'
+          return {
+            type: 'Feature',
+            geometry: shapeOf(block, entry).geometry,
+            properties: { id: block.id, name: block.name, state, year: entry.year },
+          }
+        }),
     }),
-    [plan, schedule, year],
+    [plan, schedule, year, omit],
   )
   const baseline = useMemo<FeatureCollection>(
     () => ({
@@ -386,7 +465,14 @@ export function PlanMap({
   )
   // Keep the source and the layer switch. While a trial is pending never label
   // the planner polygons as trial output, even for a single render.
-  const patchFeatures = methodMap ? methodMap.features : patches
+  const patchFeatures =
+    graphic && graphic.illustration !== 'final' && graphic.side !== 'changes'
+      ? undefined
+      : without
+        ? graphic?.before
+        : methodMap
+          ? methodMap.features
+          : patches
   const patchLayer = useMemo<FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -428,14 +514,15 @@ export function PlanMap({
   const sketchColour = drawing === 'disturbance' ? MAP_COLOURS.disturbance : MAP_COLOURS.block
   const later = (state: BlockState) => ['==', ['get', 'state'], state]
   return (
-    <div className="relative h-full min-h-0 w-full" data-testid="block-planning-map">
+    <div className="relative h-full min-h-0 w-full" data-testid={follower ? 'impact-follower' : 'planning-surface'}>
       <Map
+        onMapCreate={onCreate}
         center={PRINCE_GEORGE}
         zoom={9}
         fallbackStyles={OFFLINE_STYLES}
         styleTimeoutMs={4000}
         controls={
-          layers ? (
+          split ? null : layers ? (
             <MapControls position="top-right" showZoom showCompass showFullscreen>
               <MapControlButton
                 label="Layers"
@@ -588,67 +675,87 @@ export function PlanMap({
           hoverHtml={(p) => mapTooltipHtml({ title: String(p.label), lines: [String(p.detail)] })}
           onFeatureClick={selectCrossing}
         />
-        <MapSketch sketch={sketch} color={sketchColour} testId="block-planning-sketch" />
-        <FitToPlan plan={plan} fitKey={fitKey} />
-        <MapVolumeTool />
-      </Map>
-      <MapLegendPanel title={`Map · ${year}`} collapsible defaultCollapsed="mobile" width="md">
-        <div className="space-y-1">
-          {/* The legend lists what is drawn: a layer hidden from Layers leaves it. */}
-          {shows('blocks-cut') && (
-            <LegendItem color={MAP_COLOURS.block} swatchShape="square" label="Block cut by this year" />
-          )}
-          {shows('blocks-later') && (
-            <LegendItem color={MAP_COLOURS.blockLater} swatchShape="line" label="Block cut later" />
-          )}
-          {shows('blocks-uncut') && (
-            <LegendItem color={MAP_COLOURS.blockUncut} swatchShape="line" label="Not cut in this schedule" />
-          )}
-          {shows('baseline') && (
-            <LegendItem color={MAP_COLOURS.disturbance} swatchShape="square" label="Past disturbance" />
-          )}
-          {plan.zones && shows('zones') && (
-            <LegendItem color={MAP_COLOURS.zone} swatchShape="square" label="Mapped riparian zone" />
-          )}
-          {plan.area.unit && shows('unit') && (
-            <LegendItem color={MAP_COLOURS.unit} swatchShape="dashed-line" label="Reporting unit" />
-          )}
-          {(Object.keys(CROSSING_STANDING_WORDS) as (keyof typeof CROSSING_STANDING_WORDS)[])
-            .filter((k) => shows('crossings') && crossingStates.has(k))
-            .map((k) => (
-              <LegendItem
-                key={k}
-                color={CROSSING_COLOURS[k]}
-                swatchShape="circle"
-                label={`Crossing: ${CROSSING_STANDING_WORDS[k].toLowerCase()}`}
-              />
-            ))}
-          {shows('crossings') && crossingStates.has('candidate') && (
-            <LegendItem color={CROSSING_COLOURS.candidate} swatchShape="circle" label="Crossing read, not added" />
-          )}
-        </div>
-        {shows('patches') && (
+        {graphic && <ImpactLayers graphic={graphic} without={without} />}
+        {!follower && (
           <>
-            <p className="mt-2 text-2xs text-muted-foreground" data-testid="planning-patch-legend">
-              {methodMap
-                ? methodMap.title + (methodMap.changedOnly ? ' · trial class (ha)' : ' · patch size (ha)')
-                : 'Young patches by size (ha)'}
-            </p>
-            <MapSteppedLegend
-              bands={bins.map((bin, i) => ({ color: CLASS_COLOURS[bin], label: patchLabels[i].replace(' ha', '') }))}
-            />
-            {methodMap?.features?.some((f) => f.properties.band === 4) && (
-              <LegendItem color={UNCLASSIFIED_COLOUR} swatchShape="square" label="Unclassified" />
-            )}
+            <MapSketch sketch={sketch} color={sketchColour} testId="block-planning-sketch" />
+            <FitToPlan plan={plan} fitKey={fitKey} />
+            {!split && <MapVolumeTool />}
           </>
         )}
-        {oldForest && (
-          <OldForestLegend
-            oldForest={oldForest}
-            schedules={Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))}
-          />
-        )}
-      </MapLegendPanel>
+      </Map>
+      {!split && (
+        <MapLegendPanel title={`Map · ${year}`} collapsible defaultCollapsed="mobile" width="md">
+          <div className="space-y-1">
+            {/* The legend lists what is drawn: a layer hidden from Layers leaves it. */}
+            {shows('blocks-cut') && (
+              <LegendItem color={MAP_COLOURS.block} swatchShape="square" label="Block cut by this year" />
+            )}
+            {shows('blocks-later') && (
+              <LegendItem color={MAP_COLOURS.blockLater} swatchShape="line" label="Block cut later" />
+            )}
+            {shows('blocks-uncut') && (
+              <LegendItem color={MAP_COLOURS.blockUncut} swatchShape="line" label="Not cut in this schedule" />
+            )}
+            {shows('baseline') && (
+              <LegendItem color={MAP_COLOURS.disturbance} swatchShape="square" label="Past disturbance" />
+            )}
+            {plan.zones && shows('zones') && (
+              <LegendItem color={MAP_COLOURS.zone} swatchShape="square" label="Mapped riparian zone" />
+            )}
+            {plan.area.unit && shows('unit') && (
+              <LegendItem color={MAP_COLOURS.unit} swatchShape="dashed-line" label="Reporting unit" />
+            )}
+            {(Object.keys(CROSSING_STANDING_WORDS) as (keyof typeof CROSSING_STANDING_WORDS)[])
+              .filter((k) => shows('crossings') && crossingStates.has(k))
+              .map((k) => (
+                <LegendItem
+                  key={k}
+                  color={CROSSING_COLOURS[k]}
+                  swatchShape="circle"
+                  label={`Crossing: ${CROSSING_STANDING_WORDS[k].toLowerCase()}`}
+                />
+              ))}
+            {shows('crossings') && crossingStates.has('candidate') && (
+              <LegendItem color={CROSSING_COLOURS.candidate} swatchShape="circle" label="Crossing read, not added" />
+            )}
+          </div>
+          {graphic && graphic.illustration === 'ground' && (
+            <LegendItem color="#15835e" swatchShape="square" label="Beyond the edge distance" />
+          )}
+          {graphic && graphic.side === 'trial' && graphic.illustration !== 'ground' && graphic.detail && (
+            <>
+              {graphic.illustration === 'buffers' && graphic.link && (
+                <LegendItem color="#2486C1" swatchShape="square" label={graphic.link.radius + ' m buffers'} />
+              )}
+              {(graphic.link || graphic.detail.nearest) && (
+                <LegendItem color="#9c370c" swatchShape="line" label={graphic.link ? 'Merge links' : 'Nearest gap'} />
+              )}
+            </>
+          )}
+          {shows('patches') && (!graphic || graphic.illustration === 'final' || graphic.side === 'changes') && (
+            <>
+              <p className="mt-2 text-2xs text-muted-foreground" data-testid="planning-patch-legend">
+                {methodMap
+                  ? methodMap.title + (methodMap.changedOnly ? ' · trial class (ha)' : ' · patch size (ha)')
+                  : 'Young patches by size (ha)'}
+              </p>
+              <MapSteppedLegend
+                bands={bins.map((bin, i) => ({ color: CLASS_COLOURS[bin], label: patchLabels[i].replace(' ha', '') }))}
+              />
+              {methodMap?.features?.some((f) => f.properties.band === 4) && (
+                <LegendItem color={UNCLASSIFIED_COLOUR} swatchShape="square" label="Unclassified" />
+              )}
+            </>
+          )}
+          {oldForest && (
+            <OldForestLegend
+              oldForest={oldForest}
+              schedules={Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))}
+            />
+          )}
+        </MapLegendPanel>
+      )}
     </div>
   )
 }

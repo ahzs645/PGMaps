@@ -30,6 +30,8 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
     )
   }
   const { before, after, changed } = result
+  const beforeName = m.impact ? 'Without' : 'Reference'
+  const afterName = m.impact ? 'With' : 'Trial'
   const left = bandsFor(reference),
     right = bandsFor(trial)
   const equal = left.join() === right.join()
@@ -50,14 +52,18 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
         items={[
           { label: 'Patches', valueClassName, value: before.number + ' → ' + after.number },
           {
-            label: 'Young forest',
-            value: ha(after.total),
+            label: m.impact ? 'Young area added' : 'Young forest',
+            value: ha(result.added ?? after.total),
             valueClassName,
             wrapLabel: true,
-            note: ha(after.total) === ha(before.total) ? undefined : `Reference · ${ha(before.total)}`,
+            note: m.impact
+              ? undefined
+              : ha(after.total) === ha(before.total)
+                ? undefined
+                : `Reference · ${ha(before.total)}`,
           },
           {
-            label: 'Changed class',
+            label: m.impact ? 'Existing area reclassified' : 'Changed class',
             valueClassName,
             value: changed === null ? '—' : ha(changed),
             tone: 'primary',
@@ -65,16 +71,30 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
           },
         ]}
       />
+      {m.impact && (
+        <div className="space-y-1" data-testid="impact-totals">
+          <p className="font-medium">
+            Young forest · {ha(before.total)} → {ha(after.total)}
+          </p>
+          {rows
+            .filter((r) => r.b > 0 && Math.abs(r.b - r.a) > 0.00001)
+            .map((r) => (
+              <p key={r.i}>
+                {r.label} · {ha(r.b)} ÷ {ha(after.total)} = {((100 * r.b) / after.total).toFixed(1)}%
+              </p>
+            ))}
+        </div>
+      )}
       {changed === null && (
         <p>
           The {result.same ? 'class definitions' : 'eligible footprints'} differ. Compare each distribution separately.
         </p>
       )}
       {[
-        { label: 'Reference', name: m.options[m.base].name, data: before, labels: left, rules: reference },
+        { label: beforeName, name: m.options[m.base].name, data: before, labels: left, rules: reference },
         {
-          label: stage ? 'Trial · stage ' + stage : 'Trial',
-          name: m.draft ? 'Custom draft' : m.options[m.choice].name,
+          label: stage ? 'Trial · stage ' + stage : afterName,
+          name: m.impact ? m.options[m.base].name : m.draft ? 'Custom draft' : m.options[m.choice].name,
           data: after,
           labels: right,
           rules: stage ? { ...trial, stages: trial.stages.slice(0, stage) } : trial,
@@ -118,9 +138,9 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
               </span>
             ),
           },
-          { label: 'Reference', render: (r) => areaShare(r.a, before.total) },
+          { label: beforeName, render: (r) => areaShare(r.a, before.total) },
           ...(equal ? [] : [{ label: 'Trial size', render: (r: (typeof rows)[number]) => r.label }]),
-          { label: 'Trial', render: (r) => areaShare(r.b, after.total) },
+          { label: afterName, render: (r) => areaShare(r.b, after.total) },
           ...(equal
             ? [
                 {
@@ -131,6 +151,26 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
             : []),
         ]}
       />
+      {m.impact && result.changes.length > 0 && (
+        <CalculationTable
+          caption="Existing young ground reassigned"
+          rows={rows.flatMap((from) =>
+            rows.flatMap((to) => {
+              const ha = result.changes.reduce(
+                (sum, p) => sum + (p.properties.from === from.i && p.properties.band === to.i ? p.properties.ha : 0),
+                0,
+              )
+              return ha ? [{ from: from.label, to: to.label, ha }] : []
+            }),
+          )}
+          rowKey={(r) => r.from + '-' + r.to}
+          columns={[
+            { label: 'From', render: (r) => r.from },
+            { label: 'To', render: (r) => r.to },
+            { label: 'Area', render: (r) => ha(r.ha) },
+          ]}
+        />
+      )}
       <ToolSubsection title={map.title + ' on the map'}>
         {map.features?.length ? (
           <>
@@ -150,7 +190,8 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
               <div className="space-y-1" data-testid="method-selection">
                 <p className="font-medium">
                   {selected.from !== undefined ? left[selected.from] + ' → ' : ''}
-                  {map.labels[selected.band]} · {ha(selected.ha)} counted · {ha(selected.whole)} for size
+                  {map.labels[selected.band]} · {ha(selected.ha)} counted{' '}
+                  {m.impact && selected.from !== undefined ? null : <> · {ha(selected.whole)} for size</>}
                 </p>
                 <p className="max-h-20 overflow-auto break-words text-muted-foreground">
                   {selected.ids.map((id) => footprintName(plan, id)).join(' · ')}
@@ -162,8 +203,11 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
           <p>{m.side === 'changes' ? 'No young forest changed class.' : 'No patches in this period.'}</p>
         )}
       </ToolSubsection>
+      <p className="text-2xs text-muted-foreground">
+        {plan.area.source} {plan.area.snapshotDate} · {plan.area.unit?.source ?? 'No reporting boundary'}
+      </p>
       <div className="space-y-1.5 rounded-md bg-muted/50 p-3 text-xs">
-        <h4 className="font-semibold">Trial merge sequence</h4>
+        <h4 className="font-semibold">{afterName} merge sequence</h4>
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {after.trace.map((step, i) => (
             <div key={i}>
@@ -176,7 +220,7 @@ export function MethodResults({ methods: m }: { methods: PatchMethods }) {
           {countingUnit(plan)
             ? 'Stage counts include outside neighbours. Totals count only young area inside the reporting unit.'
             : 'Totals count all supplied young area.'}{' '}
-          Gaps never add young hectares. Largest trial patch · {after.number ? ha(after.largest) : '—'}.
+          Gaps never add young hectares. Largest patch · {after.number ? ha(after.largest) : '—'}.
         </p>
       </div>
     </div>

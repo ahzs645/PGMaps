@@ -46,7 +46,7 @@ import {
 } from './interface/layouts'
 import { openPlanFile } from './migrate'
 import { MethodResults } from './patchMethods/Results'
-import { usePatchMethods } from './patchMethods/usePatchMethods'
+import { usePatchMethods, type CompareMode } from './patchMethods/usePatchMethods'
 import { PeriodTable } from './PeriodTable'
 import { emptyPlan, periodYears, samplePlan, type Plan } from './plan'
 import { crossingMapFeatures } from './crossings/mapFeatures'
@@ -131,7 +131,7 @@ function BlockPlannerPage({
     [setShownState],
   )
   const [fitKey, setFitKey] = useState(0)
-  const [showMethods, setShowMethods] = useState(false)
+  const [comparison, setComparison] = useState<CompareMode>('schedules')
   const [playing, setPlaying] = useState(false)
   const analysis = usePlanAnalysis()
   // The old forest layer is the session's: never written to the plan or its record.
@@ -161,7 +161,7 @@ function BlockPlannerPage({
 
   const replacePlan = (next: Plan, nextNotes: string[] = []) => {
     setPlan(next)
-    setShowMethods(false)
+    setComparison('schedules')
     setNotes(nextNotes)
     setSaving(true)
     setSelectedBlock(next.blocks[0]?.id ?? null)
@@ -299,8 +299,9 @@ function BlockPlannerPage({
     editorHost,
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialPlan.blocks.length ? 'compare' : 'area') as PlanningEditor)
-  const methodsActive = showMethods && step === 'compare'
-  const methods = usePatchMethods(methodsActive)
+  const methodsActive = comparison !== 'schedules' && step === 'compare'
+  const methods = usePatchMethods(methodsActive ? comparison : 'schedules', selectedBlock)
+  const methodTitle = methods.impact ? 'Block impact' : 'Patch methods'
   const methodMap = methodsActive ? methods.map : undefined
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
   const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
@@ -358,7 +359,7 @@ function BlockPlannerPage({
         setExportStart(undefined)
         return setExportOpen(true)
       case 'patchMethods':
-        setShowMethods(true)
+        setComparison('methods')
         setCollapsed(false)
         return selectWorkflow('compare')
       case 'area':
@@ -366,7 +367,7 @@ function BlockPlannerPage({
       case 'schedules':
       case 'compare':
       case 'review':
-        if (id === 'compare') setShowMethods(false)
+        if (id === 'compare') setComparison('schedules')
         setCollapsed(false)
         return selectWorkflow(id)
       case 'drawBlock':
@@ -410,8 +411,8 @@ function BlockPlannerPage({
     area: { pressed: step === 'area' },
     blocks: { pressed: step === 'blocks' },
     schedules: { pressed: step === 'schedules' },
-    compare: { pressed: step === 'compare' && !showMethods },
-    patchMethods: { pressed: methodsActive },
+    compare: { pressed: step === 'compare' && comparison === 'schedules' },
+    patchMethods: { pressed: methodsActive && comparison === 'methods' },
     review: { pressed: step === 'review' },
     drawBlock: {
       pressed: drawing === 'block',
@@ -685,8 +686,8 @@ function BlockPlannerPage({
             <CompareStep
               {...stepProps}
               methods={methods}
-              showMethods={showMethods}
-              setShowMethods={setShowMethods}
+              comparison={comparison}
+              setComparison={setComparison}
               inlineResults={!singleView && hiddenPanes.includes('trend')}
             />
           )}
@@ -705,7 +706,7 @@ function BlockPlannerPage({
     ) : (
       <InlineAlert loading>Calculating the young-forest patches…</InlineAlert>
     )
-  const comparisonTitle = 'Patch methods · ' + scheduleName + ' · ' + shown.year
+  const comparisonTitle = methodTitle + ' · ' + scheduleName + ' · ' + shown.year
   const panes = {
     map: (
       <TilePane title={`${methodMap ? methodMap.title : 'Map'} · ${scheduleName} · ${shown.year}`}>
@@ -777,7 +778,7 @@ function BlockPlannerPage({
   }
   const phoneOptions = PLANNING_WORKSPACE.panes.map((p) => ({
     value: p.id,
-    label: methodsActive && p.id === 'trend' ? 'Patch methods' : p.label,
+    label: methodsActive && p.id === 'trend' ? methodTitle : p.label,
   }))
   const body = (
     <MapSectionLayout

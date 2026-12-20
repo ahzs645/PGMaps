@@ -1,15 +1,18 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SelectField } from '@/components/ui/form-field'
 import { ToolSection, ToolDisclosure } from '@/components/ui/tool-section'
 import { explainPatches } from '../../forest-patches/explanation'
 import { movementTowardTarget, table } from '../../forest-patches/project'
+import { ArchivedChecks } from '../ArchivedChecks'
 import { BoardCheckSection } from '../BoardCheckSection'
 import { FieldPriorities } from '../FieldPriorities'
 import { OldForestSection } from '../OldForestSection'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { MethodEditor } from '../patchMethods/MethodEditor'
-import type { PatchMethods } from '../patchMethods/usePatchMethods'
+import { ImpactEditor } from '../patchMethods/ImpactEditor'
+import type { PatchMethods, CompareMode } from '../patchMethods/usePatchMethods'
 import { PatchExplanation } from '../PatchExplanation'
 import { CalculationFormula, CalculationTable } from '@/components/ui/calculation-results'
 import { NumberField } from '@/components/ui/form-field'
@@ -150,6 +153,7 @@ function PublishedFigures({ unit, plan }: { unit: PublishedUnit; plan: StepProps
       <a className="text-2xs underline" href={unit.source.url} target="_blank" rel="noreferrer">
         {unit.source.label}
       </a>
+      <ArchivedChecks key={unit.district + unit.ndu} unit={unit} />
       <ToolDisclosure label="Check the method against these figures">
         <BoardCheckSection plan={plan} />
       </ToolDisclosure>
@@ -189,14 +193,14 @@ function Movement({ before, after, target }: { before: number | null; after: num
 /** Step 4: the schedules side by side at the year on the map, and the tools that explain a figure. */
 export function CompareStep({
   methods,
-  showMethods,
-  setShowMethods,
+  comparison,
+  setComparison,
   inlineResults,
   ...props
 }: StepProps & {
   methods: PatchMethods
-  showMethods: boolean
-  setShowMethods: (on: boolean) => void
+  comparison: CompareMode
+  setComparison: (mode: CompareMode) => void
   inlineResults: boolean
 }) {
   return (
@@ -204,25 +208,39 @@ export function CompareStep({
       <div className="px-3 py-2">
         <SegmentedControl
           label="Compare"
-          value={showMethods ? 'methods' : 'schedules'}
+          value={comparison}
+          size="sm"
           options={[
             { value: 'schedules', label: 'Schedules' },
+            { value: 'impact', label: 'Block impact' },
             { value: 'methods', label: 'Patch methods' },
           ]}
-          onChange={(value) => setShowMethods(value === 'methods')}
+          onChange={setComparison}
         />
       </div>
-      <div hidden={showMethods} className="space-y-1">
-        <CompareSchedules {...props} />
+      <div hidden={comparison !== 'schedules'} className="space-y-1">
+        <CompareSchedules {...props} onImpact={() => setComparison('impact')} />
       </div>
-      <div hidden={!showMethods}>
-        <MethodEditor methods={methods} inline={inlineResults} />
+      {comparison === 'impact' && methods.impact && (
+        <ImpactEditor methods={methods} inline={inlineResults} {...props} />
+      )}
+      <div hidden={comparison !== 'methods'}>
+        {!methods.impact && <MethodEditor methods={methods} inline={inlineResults} />}
       </div>
     </>
   )
 }
 
-function CompareSchedules({ plan, edit, analysis, shown, setShown, oldForestMapOn, setOldForestMapOn }: StepProps) {
+function CompareSchedules({
+  onImpact,
+  plan,
+  edit,
+  analysis,
+  shown,
+  setShown,
+  oldForestMapOn,
+  setOldForestMapOn,
+}: StepProps & { onImpact: () => void }) {
   const result = shownResult(analysis)
   const years = periodYears(plan.area.startYear)
   const names = Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))
@@ -289,6 +307,19 @@ function CompareSchedules({ plan, edit, analysis, shown, setShown, oldForestMapO
               })}
               <tr className="border-t">
                 <th scope="row" className="py-1 pr-2 text-left font-normal">
+                  Unclassified
+                </th>
+                <td>—</td>
+                {result.runs.map(({ schedule, periods }) => (
+                  <td key={schedule} className="py-1 pr-2">
+                    {periods[index].totalHa
+                      ? ((100 * periods[index].unclassifiedHa) / periods[index].totalHa).toFixed(2) + '%'
+                      : '—'}
+                  </td>
+                ))}
+              </tr>
+              <tr className="border-t">
+                <th scope="row" className="py-1 pr-2 text-left font-normal">
                   Young forest
                 </th>
                 <td />
@@ -348,6 +379,9 @@ function CompareSchedules({ plan, edit, analysis, shown, setShown, oldForestMapO
             </option>
           ))}
         </SelectField>
+        <Button size="sm" variant="outline" onClick={onImpact}>
+          Compare with and without one block
+        </Button>
         {explanation ? (
           <>
             <PatchExplanation
