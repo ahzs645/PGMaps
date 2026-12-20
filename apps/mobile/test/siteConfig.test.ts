@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import config, { APPLE_TEAM_ID, IOS_BUNDLE_ID } from '../../apps/mobile/app.config'
-import { appleAppSiteAssociation } from './share/appLinks'
-import { SITE_CONFIG, siteHost } from './siteConfig'
+import config, { APPLE_TEAM_ID, IOS_BUNDLE_ID } from '../app.config'
+import { appleAppSiteAssociation } from '@/lib/share/appLinks'
+import { SITE_CONFIG, siteHost } from '@/lib/siteConfig'
 
 const variant = process.env.APP_VARIANT
 afterEach(() => {

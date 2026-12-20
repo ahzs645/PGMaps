@@ -105,7 +105,7 @@ The rule that holds until then: **a share is a copy**. A link or file never carr
 - `src/lib/library/library.test.ts`: model, hash snapshot, store, query, stats and files.
 - `src/lib/library/share.test.ts`: envelopes, budgets, matching and replacing.
 - `src/lib/share/share.test.ts`: link and file forms, refusals and the three older tokens.
-- `src/lib/siteConfig.test.ts`: site config, association file and the phone's associated domains.
+- `apps/mobile/test/siteConfig.test.ts`: site config, association file and the phone's associated domains.
 - `src/maps/outdoors/planLibrary.test.ts`: planner features to items and back.
 - `src/pages/dev-ski-hills/routeLibrary.test.ts`: a planned ski route saved once as a route.
 - `apps/mobile/test/library.test.ts`: the SQLite backend on `node:sqlite`, inbox routing and saves.
