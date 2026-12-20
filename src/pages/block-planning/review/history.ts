@@ -1,4 +1,5 @@
 /** One isolated case per event. Nothing from a later review is a fact about an earlier one. */
+import type { GroundRead } from '../ground/record'
 import type { FspText } from '@/lib/legal/fspText'
 import { z } from 'zod'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
@@ -65,7 +66,7 @@ export const historySchema = z.object({
   note: z.string().max(20000).optional(),
   snapshot: snapshotSchema.optional(),
 })
-export type HistoryEntry = z.infer<typeof historySchema> & { review: ReviewCase }
+export type HistoryEntry = z.infer<typeof historySchema> & { review: ReviewCase; ground?: GroundRead }
 
 export function historyContext(plan: Plan, block: Block, schedule = plan.reviewSchedule) {
   const entry = entryOf(plan, schedule, block.id)

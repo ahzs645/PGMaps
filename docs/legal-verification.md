@@ -121,3 +121,11 @@ See [reproduction commands](research/forestry-rule-checks.md#reproduce) for Data
 The [Forest Practices Board report](https://www.bcfpb.ca/wp-content/uploads/2021/05/IRC235-PG-TSA-Biodiversity.pdf) provides an independent check of old forest calculations. The tests compare unit results and district shortfalls with published values. The disagreement between the Vanderhoof land base in Table 1 and the Appendix 1 sum is documented in the baseline study.
 
 After the update, `npm run legal:solver -- --changes` ran 8,573 queries across 101 releases. It reproduced 46 changes on shared valid inputs in 52 comparisons. The evaluator agreed on 13,871 complete examples and 5,275 with an answer withheld. This checks the implementation against its formulas. Professional review of the formulas and the cases remains essential.
+
+## Dated block instruments
+
+The forestry profile includes additional dated releases for land status, woodlot practices, mineral tenures and forest operations plans. The relevant interval is the intersection of the windows for the provisions cited by each release. A gap stays unassessed even if a map identifies an overlap. The pre-April 2024 operations plan release contains no rules for the later regime.
+
+The December 2024 woodlot regulation uses a section reconciliation. Run `python3 -B scripts/legal-rules/reconcile_wlppr_2024.py` to reproduce it from the stored transcriptions. The BC Laws archive was unavailable for a fresh XML download. Sections 10, 39 and 60 come from the December 2022 text and the other sections from the November 2026 text. Each of the 109 printed section bodies matches the fingerprint previously recorded for collection loo110. The original XML digest and retrieval timestamp refer to that history record. The comparison covers printed bodies only. Check headings and formatting against the official text when material. The release uses the earlier recreation exception and the amended wildlife exemption.
+
+Run `node scripts/legal-rules/build-packs.mjs --check` and the law versions, rule quotes and release history tests to verify the files, cited sections, quotations, boundaries and non-overlap.

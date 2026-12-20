@@ -727,6 +727,20 @@
         "from": "2017-12-31",
         "through": "2023-06-25"
       }
+    },
+    {
+      "key": "bc.wlppr.2024-04-01_2025-10-26",
+      "sourceId": "bc.wlppr",
+      "url": "https://www.bclaws.gov.bc.ca/civix/document/id/loo110/loo110/21_2004",
+      "consolidation": {
+        "collection": "loo110",
+        "title": "December 31, 2024",
+        "date": "2024-12-31"
+      },
+      "inForce": {
+        "from": "2024-04-01",
+        "through": "2025-10-26"
+      }
     }
   ]
 }

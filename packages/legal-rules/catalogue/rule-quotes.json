@@ -6039,6 +6039,45 @@
           "quote": "section 64 (1) ; Managing and conserving landscape level biodiversity"
         }
       ]
+    },
+    "bc.land-status@1.1.20230901": {
+      "woodlot-exclusive": [
+        {
+          "source": "bc.forest-act",
+          "provision": "45",
+          "quote": "subject to the provisions of this Act, give to its holder the exclusive right to harvest timber on the Crown land referred to in paragraph (b), for its term,"
+        }
+      ],
+      "woodlot-exclusive#other-provision": [
+        {
+          "source": "bc.forest-act",
+          "provision": "45",
+          "quote": "subject to the provisions of this Act, give to its holder the exclusive right to harvest timber"
+        }
+      ],
+      "tfl-exclusive": [
+        {
+          "source": "bc.forest-act",
+          "provision": "35",
+          "quote": "subject to this Act and the licence, grant to its holder the exclusive right to harvest from the tree farm licence area during the term of the tree farm licence one or both of the following:"
+        }
+      ],
+      "tfl-exclusive#other-provision": [
+        {
+          "source": "bc.forest-act",
+          "provision": "35",
+          "quote": "subject to this Act and the licence, grant to its holder the exclusive right to harvest"
+        }
+      ]
+    },
+    "bc.woodlot-practices@1.0.20230626": {
+      "reserve-zone-trees#recreation": [
+        {
+          "source": "bc.wlppr",
+          "provision": "39",
+          "quote": "felling or modifying a tree for the purpose of establishing or maintaining an interpretive forest site, recreation site, recreation facility or recreation trail"
+        }
+      ]
     }
   }
 }

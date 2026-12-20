@@ -12,7 +12,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { HistoryEvidence } from './HistoryEvidence'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -21,8 +21,7 @@ import { CaseReview } from '@/components/legal/CaseReview'
 import { scopeInstruments } from '@/lib/legal/review/scopes'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { cn } from '@/lib/utils'
-import { releaseKey, type Pack } from '../../../../packages/legal-rules/src/contract'
-import { covers } from '@/lib/legal/review/releaseHistory'
+import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import { type Block, type Plan, entryOf, shapeOf } from '../plan'
 import { saveHistory } from '../edits'
 import { recordIdsOf } from '../acquire/record'
@@ -88,11 +87,6 @@ export function HistoryDialog({ onHistoryOpenChange, plan, block, library, edit 
   const warnings = chronology(events)
   const ids = recordIdsOf(plan, block.id)
   const save = (item: HistoryEntry) => edit((p) => saveHistory(p, item))
-  const issues =
-    entry?.review.selected.flatMap((key) => {
-      const release = library.find((p) => releaseKey(p) === key)
-      return release && covers(release, entry.review.date) ? [] : [release?.title ?? key]
-    }) ?? []
   return (
     <DialogShell
       title="Historical review"
@@ -213,24 +207,14 @@ export function HistoryDialog({ onHistoryOpenChange, plan, block, library, edit 
                   </p>
                   {entry.note && <p className="whitespace-pre-wrap break-words text-foreground">{entry.note}</p>}
                   <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-                    {issues.length ? (
-                      <details>
-                        <summary className="cursor-pointer text-warning-foreground">
-                          <Badge tone="warning">
-                            {issues.length} {issues.length === 1 ? 'instrument' : 'instruments'} without date coverage
-                          </Badge>
-                        </summary>
-                        <ul className="list-disc pl-4 py-2">
-                          {issues.map((label) => (
-                            <li key={label}>{label}</li>
-                          ))}
-                        </ul>
-                      </details>
-                    ) : (
-                      <Badge tone="info">
-                        {entry.review.selected.length ? 'Selected releases cover this date' : 'No releases selected'}
-                      </Badge>
-                    )}
+                    <HistoryEvidence
+                      key={phase + entry.review.date + context}
+                      plan={plan}
+                      block={block}
+                      entry={entry}
+                      library={library}
+                      save={save}
+                    />
                     <span className="text-foreground/75">{prompts[phase]}</span>
                   </div>
                 </div>

@@ -3,6 +3,41 @@ import { expect, test } from '@playwright/test'
 test('history keeps the events separate and withholds a later inventory', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1440, height: 1000 })
+  const asked = new Set<string>()
+  await page.route('https://openmaps.gov.bc.ca/geo/pub/wfs*', async (route) => {
+    const body = new URLSearchParams(route.request().postData() ?? new URL(route.request().url()).search)
+    const layer = body.get('typeNames') ?? ''
+    asked.add(layer)
+    const features =
+      layer.includes('PMBC_PARCEL_FABRIC') && !Number(body.get('startIndex'))
+        ? ['2022-01-01', '2025-01-01'].map((date, i) => ({
+            type: 'Feature',
+            properties: {
+              PARCEL_FABRIC_POLY_ID: i + 1,
+              PID_FORMATTED: 'Test-' + i,
+              PARCEL_START_DATE: date,
+              OWNER_TYPE: 'Private',
+              PARCEL_STATUS: 'Active',
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-122.78, 53.985],
+                  [-122.75, 53.985],
+                  [-122.75, 54],
+                  [-122.78, 54],
+                  [-122.78, 53.985],
+                ],
+              ],
+            },
+          }))
+        : []
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ type: 'FeatureCollection', features }),
+    })
+  })
   await page.goto('/dev/forestry/block-planning?interface=guided')
   await page.getByTestId('block-planning-start').getByRole('button', { name: 'Open the sample' }).click()
   await page.getByRole('tab', { name: 'Review', exact: true }).click()
@@ -15,6 +50,16 @@ test('history keeps the events separate and withholds a later inventory', async 
   await dialog.getByLabel('Record reference').fill('Test decision')
   await button('Add event').click()
   await expect(button('Cutblock size')).toBeVisible()
+  await expect(dialog).toContainText('Selected releases cover this date')
+  const map = dialog.locator('summary').filter({ hasText: 'Map evidence' }).first()
+  await map.click()
+  await button('Read map evidence').click()
+  const results = dialog.getByTestId('history-map-results')
+  await expect(results).toContainText('Records starting after this date excluded · 1')
+  await expect(results).toContainText('Test-0')
+  await expect(results).not.toContainText('Test-1')
+  expect([...asked].some((layer) => layer.includes('MTA_ACQUIRED_TENURE'))).toBe(true)
+  await map.click()
   await button('Landscape').click()
   await button('Add snapshot').click()
   await dialog.getByLabel('Observed on').fill('2024-05-01')
@@ -27,11 +72,14 @@ test('history keeps the events separate and withholds a later inventory', async 
   await event('application').click()
   await dialog.getByLabel('Application date').fill('2024-05-09')
   await button('Add event').click()
+  await expect(results).toHaveCount(0)
+  await expect(dialog).toContainText('gaps in dated law')
   await expect(dialog).toContainText('later snapshot')
   await expect(dialog).not.toContainText('Example patch analysis')
   await button('Pathways').click()
   await expect(dialog).toContainText('No selected FPPR release')
   await event('approval').click()
+  await expect(results).toContainText('Test-0')
   await expect(dialog).toContainText('Test decision')
   await button('PG order').click()
   await expect(dialog).toContainText('D.5(a)')

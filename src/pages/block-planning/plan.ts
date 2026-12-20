@@ -35,7 +35,7 @@ import {
 } from './oldForest/representation'
 import type { FactSet } from '../../../packages/legal-rules/src/contract'
 import { districts, table } from '../forest-patches/project'
-import { parseGroundReads, type GroundRead } from './ground/record'
+import { groundReadServes, parseGroundRead, parseGroundReads, type GroundRead } from './ground/record'
 import { parseCrossings, type CrossingRecord } from './crossings/record'
 import { parseCrossingReads, type CrossingRead } from './crossings/candidates'
 import { parseAcquisition, type Acquisition } from './acquire/record'
@@ -1066,6 +1066,16 @@ export function parsePlan(value: unknown): Plan {
         if (seen.has(id) || !blocks.some((b) => b.id === row.block) || !schedules.some((s) => s.id === row.schedule))
           throw Error('Duplicate or orphaned history event.')
         seen.add(id)
+        const value = object(item, 'history').ground
+        if (value !== undefined) {
+          try {
+            const ground = parseGroundRead(value)
+            if (ground.block === row.block && ground.schedule === row.schedule && groundReadServes(ground, review.date))
+              return { ...row, review, ground }
+          } catch {
+            // As for ordinary block reads, discard a malformed map response, keeping the review.
+          }
+        }
         return { ...row, review }
       })
     }),
