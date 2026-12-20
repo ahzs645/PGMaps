@@ -28,7 +28,7 @@ test('compare the traces and carry a LiDAR trial into road design', async ({ pag
     'href',
     /watershed=public.*alignment=DK2/,
   )
-  await click('Marvin Creek')
+  await example.getByRole('tab', { name: 'Marvin Creek' }).click()
   await click('South')
   await click('2')
   await example.getByRole('link', { name: 'Open in road design' }).first().click()
@@ -74,7 +74,7 @@ test('mobile reference search filters the full catalogue', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/dev/forestry/streams?site=index')
   const index = page.locator('.stream-examples')
-  await expect(index).toContainText('1240 results', { timeout: 20000 })
+  await expect(index).toContainText(/1,?240 results/, { timeout: 20000 })
   await choose(index.getByLabel('Map type', { exact: true }), 'Streams and reaches')
   await expect(index).toContainText('70 results')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -93,17 +93,55 @@ test('the forestry directory leads to downloadable reports, GIS data and the Gra
     .first()
     .click()
   const example = page.locator('.stream-examples')
-  await example.getByRole('button', { name: 'Reports and GIS' }).click()
-  const reports = example.locator('a.stream-card')
-  await expect(reports).toHaveCount(6)
-  await expect(reports.filter({ hasText: 'PDF' })).toHaveCount(5)
+  await example.getByRole('tab', { name: 'Reports and GIS' }).click()
+  const reports = example.getByRole('region', { name: 'Reports and GIS files' }).getByRole('link')
+  await expect(reports).toHaveCount(9)
+  await expect(reports.filter({ hasText: 'CSV' })).toHaveCount(2)
+  await expect(reports.filter({ hasText: 'PDF' })).toHaveCount(6)
   for (const link of await reports.all()) {
     const response = await page.request.get(await link.evaluate((a: HTMLAnchorElement) => a.href))
     expect(response.ok()).toBe(true)
-    const prefix = (await link.getAttribute('download')) ? 'PK' : '%PDF'
+    const filename = await link.getAttribute('download')
+    if (filename?.endsWith('.csv')) {
+      const rows = (await response.text()).trim().split(/\r?\n/)
+      if (filename === 'Stream-field-log.csv') {
+        expect(rows).toHaveLength(1)
+        expect(rows[0]).toContain('fish_stream_finding,fish_finding_basis')
+      } else {
+        expect(filename).toBe('Stream-boundary-tests.csv')
+        expect(rows).toHaveLength(16)
+        expect(rows[0]).toContain('sheet_a,sheet_b,padding_m')
+      }
+      continue
+    }
+    const prefix = filename ? 'PK' : '%PDF'
     expect((await response.body()).subarray(0, prefix.length).toString()).toBe(prefix)
   }
   await example.locator('a[href*="watershed=graham"]').click()
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true', { timeout: 45000 })
   await expect(page.getByLabel('Active road', { exact: true })).toContainText('97.22 m', { timeout: 30000 })
+})
+
+test('phone comparison keeps the map and keyboard tabs reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/dev/forestry/streams')
+  const main = page.locator('.stream-examples')
+  const tab = main.getByRole('tab', { name: 'DK045' })
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+  await main.getByRole('button', { name: 'Show the missing pocket' }).click()
+  await expect(main.getByRole('img', { name: 'DK045 DK1 · Difference' })).toBeInViewport()
+  await expect(main.getByLabel('Use first trace')).toBeChecked()
+  await main.getByRole('button', { name: 'Inspect the bend' }).click()
+  await expect(main.getByRole('img', { name: 'DK045 Bend · Swipe' })).toBeInViewport()
+  await expect(main.getByLabel('Use first trace')).not.toBeChecked()
+  await tab.press('ArrowRight')
+  const marvin = main.getByRole('tab', { name: 'Marvin Creek' })
+  await expect(marvin).toBeFocused()
+  await expect(main.getByRole('tabpanel', { name: 'Marvin Creek' })).toBeVisible()
+  await main.getByLabel('1 m channels').uncheck()
+  await expect(main.getByLabel('1 m channels')).not.toBeChecked()
+  expect(await main.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(360)
+  await marvin.press('ArrowLeft')
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
 })
