@@ -1,7 +1,6 @@
 import type { ComponentProps } from 'react'
 import { StatGroup as ToolkitStatGroup } from '@pgmaps/geo-toolkit/ui/stat-group'
 import { cn } from '@/lib/utils'
-import './stat-group.css'
 
 export * from '@pgmaps/geo-toolkit/ui/stat-group'
 

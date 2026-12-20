@@ -9,7 +9,6 @@ import {
   type MapSidebarShellProps as ToolkitMapSidebarShellProps,
 } from '@pgmaps/geo-toolkit/ui/map-panels'
 import { cn } from '@/lib/utils'
-import './stat-group.css'
 import { DatasetInfo, type DatasetInfoRecord } from '@/components/DatasetInfo'
 export * from '@pgmaps/geo-toolkit/ui/map-panels'
 
