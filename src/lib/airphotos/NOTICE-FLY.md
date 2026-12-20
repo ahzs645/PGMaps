@@ -14,6 +14,10 @@
 | `fly_select(mode = "minimal")` (greedy set cover to a target share of the area) | `selectMinimal` |
 | `inst/extdata/camera_formats.csv`, the withheld calibrations, `film_rotations.csv` | `CAMERA_FORMATS`, `WITHHELD_CALIBRATIONS`, `ROLL_ROTATIONS` |
 
+`coverageBy` and `selectMinimal` keep fly's definitions but count the ground on a grid of cells
+(`coverageGrid.ts`, PGMaps' own, with its error bound) rather than by exact polygon unions, and the
+minimal selection also stops at a frame adding under 0.5% of the area (`minGain`, PGMaps' addition).
+
 Not ported: the elevation-model sizing, the thumbnail download and warping, and fly's other modes. The
 tests check the port against the numbers fly's README publishes for its bundled example (with
 `PGMAPS_FLY_TESTDATA` pointing at the example's centroids and area, extracted outside the repo; no
