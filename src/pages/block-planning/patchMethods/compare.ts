@@ -112,6 +112,7 @@ export function compareMethods({ project, kinds, year, reference, trial: request
     }
     if (impact && isTrial) detail = explainImpact(impact.id, right, initial, patches, history, count)
     const totals = [0, 0, 0, 0, 0]
+    const counts = totals.map(() => 0)
     let total = 0,
       largest = 0,
       number = 0
@@ -124,6 +125,7 @@ export function compareMethods({ project, kinds, year, reference, trial: request
         b = bin(whole, rules)
       largest = Math.max(largest, whole)
       totals[b] += ha
+      counts[b]++
       total += ha
       number++
       features.push({
@@ -162,7 +164,7 @@ export function compareMethods({ project, kinds, year, reference, trial: request
         })
       }
     }
-    return { totals, total, number, largest, trace, features }
+    return { totals, counts, total, number, largest, trace, features }
   }
   const before = apply(first, reference, false)
   const after = apply(second, trial, true)

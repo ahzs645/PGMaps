@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { PatchClassChart } from './PatchClassChart'
 import { CalculationTable } from '@/components/ui/calculation-results'
 import { SelectField } from '@/components/ui/form-field'
 import { ToolDisclosure } from '@/components/ui/tool-section'
@@ -11,6 +13,7 @@ const data = archive.map((a) => {
   const published = publishedUnit(a.district, a.ndu)!
   return {
     ...a,
+    target: published.target,
     years: published.observations.map((o) => ({
       year: o.year,
       rows: o.shares.map((board, i) => ({
@@ -32,18 +35,21 @@ export function ArchivedChecks({ unit }: { unit: PublishedUnit }) {
       ),
     ),
   )
+  const [view, setView] = useState<'chart' | 'table'>('chart')
   const [band, setBand] = useState(0)
   const [year, setYear] = useState('2018')
-  const row = data[Number(choice)].years.find((y) => String(y.year) === year)!
+  const selected = data[Number(choice)]
+  const caption = selected.district + ' · ' + selected.ndu + ' · ' + year
+  const row = selected.years.find((y) => String(y.year) === year)!
   const higher = data.filter((d) => d.years.every((y) => y.rows[band].delta > 0)).length
   const lower = data.filter((d) => d.years.every((y) => y.rows[band].delta < 0)).length
   return (
-    <ToolDisclosure label="Explore 12 historical comparisons">
+    <ToolDisclosure
+      label="Explore 12 historical comparisons"
+      help="The 24 November 2026 reconstruction uses harvests only, whole patches and a 5 km margin. The Board used different records. The rounded archive cannot tell us exact unclassified hectares. Run the baseline check for measured areas."
+    >
       <div className="space-y-2 text-xs" data-testid="historical-checks">
-        <p>
-          Harvest-only reconstruction · 24 November 2026. Whole patches with a 5 km margin. These runs used different
-          records from the Board.
-        </p>
+        <p>Harvest-only reconstruction · 2018 used revised 2017 guidance.</p>
         <SelectField label="Historical patch class" value={String(band)} onValueChange={(v) => setBand(Number(v))}>
           {table.labels.map((label, i) => (
             <option key={label} value={String(i)}>
@@ -85,21 +91,43 @@ export function ArchivedChecks({ unit }: { unit: PublishedUnit }) {
           <option value="2015">2015</option>
           <option value="2018">2018</option>
         </SelectField>
-        <CalculationTable
-          caption={data[Number(choice)].district + ' · ' + data[Number(choice)].ndu + ' · ' + year}
-          rows={row.rows}
-          rowKey={(r) => r.label}
-          columns={[
-            { label: 'Size', render: (r) => r.label },
-            { label: 'Board', render: (r) => r.board + '%' },
-            { label: 'PGMaps', render: (r) => r.model + '%' },
-            { label: 'Points', render: (r) => signed.format(r.delta) },
+        <SegmentedControl<'chart' | 'table'>
+          label="Historical comparison view"
+          size="sm"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'chart', label: 'Chart' },
+            { value: 'table', label: 'Table' },
           ]}
         />
-        <p>
-          Unclassified hectares were not recorded in the rounded tables. The model counts gaps between printed classes
-          in its total. Run the baseline check for measured hectares.
-        </p>
+        {view === 'chart' ? (
+          <>
+            <p className="font-medium">{caption}</p>
+            <PatchClassChart
+              label="Historical shares and Table 7 target"
+              labels={table.labels}
+              metric="share"
+              series={[
+                { name: 'Board', values: row.rows.map((r) => r.board) },
+                { name: 'PGMaps', values: row.rows.map((r) => r.model) },
+                { name: 'Target', values: selected.target },
+              ]}
+            />
+          </>
+        ) : (
+          <CalculationTable
+            caption={caption}
+            rows={row.rows}
+            rowKey={(r) => r.label}
+            columns={[
+              { label: 'Size', render: (r) => r.label },
+              { label: 'Board', render: (r) => r.board + '%' },
+              { label: 'PGMaps', render: (r) => r.model + '%' },
+              { label: 'Points', render: (r) => signed.format(r.delta) },
+            ]}
+          />
+        )}
       </div>
     </ToolDisclosure>
   )

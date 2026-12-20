@@ -221,6 +221,16 @@ These settings are for preview only. Switch Compare back to **Schedules** to see
 - Edit the inclusive ages, disturbance filter, join type, ordered size tests and buffers, area used for sizing and class breaks. Each stage groups qualifying neighbours transitively up to twice its buffer distance. Each new stage uses the size after the previous merges. **Preview trial through** stops the trial at an intermediate stage. **Save copy** and **Copy rules** always use the full sequence. Saved copies live in this browser. **Paste rules** accepts a versioned JSON copy, including its source or rationale.
 - Hectares are disjoint original young area inside the reporting boundary. The size test uses the whole patch, either the merged shape or the original young area across the boundary. **Changed class** counts each piece that moved once and is available only with the same eligible footprints and class definitions. Counts in the merge sequence include outside neighbours. The changed-class layer shows only that original young area inside the boundary, coloured by its trial class.
 
+### Reading a comparison
+
+Both **Block impact** and **Patch methods** use the same results pane. The information button beside the young-forest total opens the inventory source, date, boundary, active rules and limitations. It also works in layouts with results in the sidebar. Changing the display leaves the run and the map selection intact.
+
+- **Share** uses each side’s own total young hectares, including unclassified hectares. Each bar runs from 0 to 100%. A dash means there was no young forest to divide by.
+- **Area** shows counted young hectares. **Count** shows the number of final patches contributing positive area, grouped by the same size classes. Both sides use one scale for the selected measure. A patch can contribute a small area inside the reporting boundary while its full size puts it in a large class.
+- **Table** shows hectares, shares and the change in hectares. If the class definitions differ, the table shows the two sets of labels separately and omits the difference. Paired bars require matching classes.
+
+These are scenario comparisons. Regional targets belong with their reporting units. Under **Schedules**, the trend legend’s information button explains PGMaps’ measure. The [Forest Practices Board’s discussion of trend](https://www.bcfpb.ca/wp-content/uploads/2021/05/IRC235-PG-TSA-Biodiversity.pdf#page=13) explains why the analysis also needs professional judgement about shape, location and retention.
+
 ## Block impact
 
 Open **Compare → Block impact**, choose one block and set **Schedule on the map** and **Year on the map**. The schedule supplies the shape and harvest year. **Without** removes only the selected proposed footprint. **With** keeps the full schedule. Both sides share the same preset, baseline, other cuts and reporting extent. Use a saved method from **Patch methods** to repeat the experiment with different assumptions. The planner's assessment is unchanged.
@@ -244,6 +254,8 @@ A pre-harvest flight can help locate possible retention. A later flight can incl
 ### Historical comparisons in the sidebar
 
 Under **Compare → Schedules → Published 2015 and 2018**, open **Explore 12 historical comparisons** for the archived harvest-only comparisons below. Select a class, a unit row and a year. The difference is model minus published in percentage points. The separate baseline check uses the open plan and records measured unclassified hectares. Rerun older checks to obtain that field. The rounded archive cannot supply an exact unclassified remainder.
+
+The historical **Chart** compares the Board’s published percentage, the PGMaps reconstruction and the Table 7 target for the selected district, sub-unit and year. **Table** gives the difference between the two estimates in percentage points. The design follows the grouped comparison in the [Prince George working group background report, Figure 12](https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/natural-resource-use/land-water-use/crown-land/land-use-plans-and-objectives/omineca-region/princegeorge-biodiversity-order/lowg_backgrounder_5_dec05.pdf#page=33). Its original reference was natural variability. The chart in PGMaps uses the published Table 7 targets.
 
 ## Checking the method against the Board
 

@@ -1,5 +1,6 @@
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { bins, table } from '../forest-patches/project'
 import { MAX_COLOURED_SCHEDULES, scheduleColour } from './colors'
@@ -76,11 +77,17 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-px w-4" style={{ background: TARGET_COLOUR }} />
           <span>Order target</span>
+          <InfoTip label="About patch trends">
+            Each chart shows the share of young forest (ages 0–20) in one patch class. PGMaps compares all four shares
+            with Table 7 by summing their absolute differences in percentage points. The order does not prescribe a
+            numerical trend test. Method pg-2005-buffer-v1.
+            {published && ' The Board used different inventories. Its figures are separate from the projection.'}
+          </InfoTip>
         </li>
         {published && (
           <li className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-4 rounded" style={{ background: observedColour }} />
-            <span>Published 2015 and 2018 (Forest Practices Board)</span>
+            <span>Published 2015 and 2018 (Forest Practices Board) · 2018 used revised 2017 guidance</span>
           </li>
         )}
       </ul>
@@ -122,12 +129,6 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
           </figure>
         ))}
       </div>
-      <p className="shrink-0 text-2xs text-muted-foreground">
-        Share of young forest (0–20 years) in each patch size class, method pg-2005-buffer-v1. The order’s test is the
-        trend of the four together toward Table 7 (their summed distance, in the review); each chart shows one class.
-        {published &&
-          ` The published 2015 and 2018 shares are the Board’s, from other inventories; 2018 used the revised 2017 guidance, so the two years and this projection are not one series.`}
-      </p>
     </div>
   )
 }

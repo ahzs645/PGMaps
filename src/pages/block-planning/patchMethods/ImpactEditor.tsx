@@ -97,13 +97,13 @@ export function ImpactEditor({
             if (v === 'changes' || (v !== 'trial' && m.illustration !== 'ground')) m.setIllustration('final')
           }}
         />
-        <p className="text-2xs text-muted-foreground">
-          {m.split
-            ? 'Drag the divider to compare the same location.'
-            : m.side === 'changes'
-              ? 'Only previously young ground that changed class is coloured.'
-              : 'The selected preset applies to this preview only.'}
-        </p>
+        {(m.split || m.side === 'changes') && (
+          <p className="text-2xs text-muted-foreground">
+            {m.split
+              ? 'Drag the divider to compare the same location.'
+              : 'Only previously young ground that changed class is coloured.'}
+          </p>
+        )}
         {m.failed && <InlineAlert tone="error">{m.failed}</InlineAlert>}
         {!answer && (
           <Button size="sm" onClick={m.runNow}>

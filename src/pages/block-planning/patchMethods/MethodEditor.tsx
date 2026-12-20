@@ -81,7 +81,7 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
       >
         <div className="space-y-2">
           <p className="font-medium">
-            {plan.schedules.find((s) => s.id === shown.schedule)?.name} · {shown.year} · Preview only
+            {plan.schedules.find((s) => s.id === shown.schedule)?.name} · {shown.year}
           </p>
           <SelectField label="Reference preset" value={String(base)} onValueChange={(v) => m.setBase(Number(v))}>
             {items}

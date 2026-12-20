@@ -51,6 +51,7 @@ describe('Patch methods', () => {
         const expected = run(year, 'proposed')
         expect(actual.before.totals).toEqual([...expected.classes.map((c) => c.ha), expected.unclassifiedHa])
         expect(actual.before.number).toBe(expected.patches)
+        expect(actual.before.counts.reduce((n, v) => n + v, 0)).toBe(expected.patches)
         expect(actual.changed).toBe(0)
       }
     }
@@ -65,6 +66,8 @@ describe('Patch methods', () => {
     expect(before.largest).toBeCloseTo(77.47, 2)
     expect(before.features[0].properties.ids).toEqual(['a', 'b', 'c', 'copy'])
     expect(after.features.find((p) => p.properties.ids.includes('b'))?.properties.ids).toEqual(['b', 'copy'])
+    expect(before.counts).toEqual([0, 1, 0, 0, 0])
+    expect(after.counts).toEqual([3, 0, 0, 0, 0])
     expect(before.total).toBeCloseTo(68)
     expect(after.number).toBe(3)
     expect(after.total).toBeCloseTo(68)
@@ -76,6 +79,8 @@ describe('Patch methods', () => {
     const t = bridge()
     t.project.countWithin = block('inside', 0, 400).geometry
     const { before, after, changed, changes } = compareMethods(t)
+    expect(before.counts).toEqual([0, 1, 0, 0, 0])
+    expect(after.counts).toEqual([1, 0, 0, 0, 0])
     expect(before.totals[1]).toBeCloseTo(20)
     expect(after.totals[0]).toBeCloseTo(20)
     expect(changed).toBeCloseTo(20)
@@ -135,6 +140,8 @@ describe('Patch methods', () => {
     t.project.features = [block('a', 0, 1000)]
     t.trial = { ...standard, bands: 'custom' }
     const c = compareMethods(t)
+    expect(c.before.counts).toEqual([0, 0, 0, 0, 1])
+    expect(c.after.counts).toEqual([0, 1, 0, 0, 0])
     expect(c.before.totals[4]).toBeCloseTo(50)
     expect(c.after.totals[1]).toBeCloseTo(50)
     expect(c.changed).toBeNull()
