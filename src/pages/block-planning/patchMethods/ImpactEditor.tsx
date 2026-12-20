@@ -26,6 +26,7 @@ export function ImpactEditor({
     return <InlineAlert tone="info">Add a block in step 2 to measure its impact.</InlineAlert>
   const name = (id: string) => footprintName(plan, id)
   const warning = scopeNotice(m.options[m.base].scope, plan.area.district, shown.year)
+  // Keep the fold mounted between worker results so importing habitat preserves the open controls.
   const detail = answer?.detail
   const age = entry.year === null ? null : shown.year - entry.year
   const active = age !== null && age >= reference.minAge && age <= reference.maxAge
@@ -125,9 +126,7 @@ export function ImpactEditor({
         title="How the patch forms"
         defaultOpen
         summary={
-          detail
-            ? String(detail.links.length) + (detail.links.length === 1 ? ' merge group' : ' merge groups')
-            : undefined
+          detail ? String(detail.links.length) + (detail.links.length === 1 ? ' merge group' : ' merge groups') : null
         }
       >
         <SegmentedControl

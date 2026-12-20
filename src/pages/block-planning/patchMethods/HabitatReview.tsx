@@ -40,7 +40,7 @@ export function HabitatReview({ methods: m }: { methods: PatchMethods }) {
       <ToolDisclosure
         label="Habitat and retention"
         summary={habitat?.name ?? 'Whole window'}
-        help="Use WGS84 GeoJSON polygons for a local habitat screen or reuse plan retention areas. Polygons overlap only once. Inputs to this screen stay separate from the plan, its old forest review and its patch assessment."
+        help="Use WGS84 GeoJSON polygons for a local habitat screen or reuse plan retention areas. Overlapping polygons count once. The window extends 500 m around all block shapes. Amber marks the edge zone and green the interior. Verify habitat and retained trees in the field. This comparison leaves the plan and its assessments unchanged."
       >
         <div className="flex flex-wrap gap-1">
           <input
@@ -140,10 +140,6 @@ export function HabitatReview({ methods: m }: { methods: PatchMethods }) {
           <p className="font-medium">Interior loss · {hectares(Math.max(0, ground.before.ha - ground.after.ha))}</p>
         </div>
       )}
-      <p className="text-2xs text-muted-foreground">
-        Amber marks the edge zone, green the interior. The window extends 500 m around all block shapes. Verify habitat
-        and retained trees in the field.
-      </p>
     </>
   )
 }
