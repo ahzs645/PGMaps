@@ -788,3 +788,7 @@ src/lib/photoMatching/photoPose.ts
 src/lib/photoMatching/refineAngles.ts
 src/lib/photoMatching/skylineAlign.ts
 src/lib/photoMatching/skylineFit.ts
+src/lib/forestry/fuelTyping/rules.ts
+src/lib/forestry/fuelTyping/fuelType.ts
+src/lib/forestry/fuelTyping/fbpFuelTypes.ts
+src/lib/forestry/fuelTyping/tree/*.ts
