@@ -22,7 +22,6 @@
       "src/pages/dev-forestry-roads/RegionalContourLayer.tsx"
     ],
     "no-native-scrollbar-styles": [
-      "src/components/layout/Navbar.tsx",
       "src/components/layout/SectionTabsBar.tsx",
       "src/maps/scorebuilder/components/RecipesDialog.tsx"
     ],
