@@ -71,6 +71,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   [INDOOR_PATH]: 'UNBC campus map',
   '/dev/lidar/change': 'LiDAR change',
   '/dev/lidar/change/': 'LiDAR change',
+  '/dev/cambio': 'Stream explorer',
   '/dev/nechako': 'Nechako Portal',
   '/dev/nechako/portal': 'Nechako Portal',
   '/dev/boundaries': 'Boundaries',

@@ -25,7 +25,7 @@ interface ArcGisResponse<T> {
   }
 }
 
-interface CurrentStationAttributes {
+export interface CurrentStationAttributes {
   Station_ID?: string
   Station_Name?: string
   LATITUDE?: number

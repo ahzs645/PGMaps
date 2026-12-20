@@ -751,3 +751,6 @@ src/lib/weather/*.ts
 
 # Map options: the typed record a map offers its reader (docs/map-options.md), shared with the phone app
 src/lib/mapOptions/mapOptions.ts
+
+# Stream explorer
+src/pages/dev-cambio/state/*.ts

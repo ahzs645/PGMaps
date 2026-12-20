@@ -1,6 +1,7 @@
 import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Waves,
   RadioTower,
   Recycle,
   Beaker,
@@ -139,6 +140,15 @@ const devEntries: DevEntry[] = [
       { label: 'Research map', href: '/dev/nechako?view=research-map' },
       { label: 'Comparison', href: '/dev/nechako?view=compare' },
     ],
+  },
+  {
+    title: 'Stream explorer',
+    description:
+      'Follow streams, trace drainage areas and inspect flow gauges in this Cambio-inspired map. Open GeoJSON for other regions.',
+    href: '/dev/cambio',
+    icon: Waves,
+    color: 'bg-teal-700',
+    label: '/dev/cambio',
   },
   {
     title: 'Nechako water, weather and streamflow',

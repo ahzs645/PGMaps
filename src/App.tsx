@@ -83,6 +83,7 @@ const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
+const DevCambio = lazy(() => import('@/pages/DevCambio'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevWeather = lazy(() => import('@/pages/DevWeather'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
@@ -245,6 +246,7 @@ function Application() {
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />
             <Route path="/dev/outdoors" element={<DevOutdoors />} />
             <Route path="/dev/ski-hills" element={<DevSkiHills />} />
+            <Route path="/dev/cambio" element={<DevCambio />} />
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />
             <Route path="/dev/weather" element={<DevWeather />} />
             <Route path="/dev/bcer" element={<DevBcer />} />
