@@ -9,6 +9,7 @@ import { downloadText } from '@/lib/download'
 import { castorReportCsv } from '@/features/forestry-castor/outputs'
 import type { CastorResult } from '@/features/forestry-castor/types'
 import { number, ResultTable, Section } from './common'
+import { DisturbancePanel } from './DisturbancePanel'
 
 const REPORTS = [
   { value: 'harvest', label: 'Harvest flow and shortfall', key: 'harvestReport' },
@@ -247,6 +248,7 @@ export function ResultsPanel({
           </p>
         )}
       </Section>
+      <DisturbancePanel result={result} />
       <Section
         title="Model reports"
         description="Every report row is available in the table and CSV. The complete download includes all report tables and the scenario inputs."
