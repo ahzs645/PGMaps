@@ -10,9 +10,91 @@ export const FLOODPLAIN_STAC_API = 'https://images.a11s.one'
 export const FLOODPLAIN_COLLECTION = 'stac-floodplains-bc'
 /** Only COGs from the catalogue's own bucket are read. */
 export const FLOODPLAIN_ASSET_PREFIX = 'https://stac-floodplains-bc.s3.us-west-2.amazonaws.com/'
-export const FLOODPLAIN_CREDIT =
-  'Floodplain change: New Graph Environment stac-floodplains-bc (CC BY 4.0); IO LULC (CC BY 4.0, modified); MRDEM-30 (OGL-Canada); FWA (OGL-BC)'
 export const FLOODPLAIN_CATALOGUE_PAGE = 'https://www.newgraphenvironment.com/stac_floodplains_bc/'
+
+/** A source of the page's data and its licence: `name (licence)` on the map, in full in the sidebar. */
+export interface FloodplainSource {
+  /** The short name the map's credit uses. */
+  name: string
+  /** What it is and who publishes it, for the sidebar. */
+  title: string
+  href: string
+  /** The licence's short name (the map's credit) and full name (the sidebar). */
+  licence: string
+  licenceName: string
+  licenceHref: string
+  /** Changes made to it, as the licence asks (CC BY 4.0's "modified"). */
+  note?: string
+  /** Credited on the floodplain tiles; otherwise only the valley floors use it. */
+  onTiles: boolean
+}
+
+const CC_BY = {
+  licence: 'CC BY 4.0',
+  licenceName: 'Creative Commons Attribution 4.0',
+  licenceHref: 'https://creativecommons.org/licenses/by/4.0/',
+}
+const OGL_CANADA = {
+  licence: 'OGL-Canada',
+  licenceName: 'Open Government Licence – Canada',
+  licenceHref: 'https://open.canada.ca/en/open-government-licence-canada',
+}
+const OGL_BC = {
+  licence: 'OGL-BC',
+  licenceName: 'Open Government Licence – British Columbia',
+  licenceHref: 'https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc',
+}
+
+/** Every source the page draws or counts, as stac-floodplains-bc's `ATTRIBUTION.md` lists them, and the valley run's. */
+export const FLOODPLAIN_SOURCES: readonly FloodplainSource[] = [
+  {
+    name: 'stac-floodplains-bc',
+    title: 'stac-floodplains-bc catalogue, New Graph Environment',
+    href: FLOODPLAIN_CATALOGUE_PAGE,
+    ...CC_BY,
+    onTiles: true,
+  },
+  {
+    name: 'IO LULC',
+    title: 'Impact Observatory / Esri 10 m annual land cover (IO LULC)',
+    href: 'https://www.impactobservatory.com/',
+    ...CC_BY,
+    note: 'modified',
+    onTiles: true,
+  },
+  {
+    name: 'MRDEM-30',
+    title: 'MRDEM-30 elevation, Natural Resources Canada',
+    href: 'https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da',
+    ...OGL_CANADA,
+    onTiles: true,
+  },
+  {
+    name: 'FWA',
+    title: 'BC Freshwater Atlas streams, Province of British Columbia (via fwapg)',
+    href: 'https://www2.gov.bc.ca/gov/content/data/geographic-data-services/topographic-data/freshwater',
+    ...OGL_BC,
+    onTiles: true,
+  },
+  {
+    name: 'bcfishpass',
+    title: 'Channel width from bcfishpass (valley floors)',
+    href: 'https://github.com/smnorris/bcfishpass',
+    licence: 'ODbL',
+    licenceName: 'Open Database License',
+    licenceHref: 'https://opendatacommons.org/licenses/odbl/1-0/',
+    onTiles: false,
+  },
+]
+
+/**
+ * The floodplain tiles' credit in the map's ⓘ: each source by name and its licence's short name.
+ * The sidebar's Sources section lists them in full; the four licences at length filled a sixth of a
+ * phone's map.
+ */
+export const FLOODPLAIN_CREDIT = FLOODPLAIN_SOURCES.filter((s) => s.onTiles)
+  .map((s) => `${s.name} (${s.licence})`)
+  .join(' · ')
 
 /** The fields the page reads; the items' footprint geometries alone are several megabytes each. */
 const SEARCH_FIELDS = [

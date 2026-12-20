@@ -1,7 +1,7 @@
 import { choose } from './styled-select'
 import { openWorkbench } from './road-workbench'
 import fs from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createDemoProject } from '../../src/pages/dev-forestry-roads/terrain'
 import { chooseExport } from './road-files'
 
@@ -140,9 +140,19 @@ async function open(
   }
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  if (page.viewportSize()!.width < 768)
-    await page.getByRole('button', { name: 'Show road controls', exact: true }).click()
-  await page.getByRole('tab', { name: 'Terrain', exact: true }).click()
+  // Narrower screens show the plan first: the controls open from the header, on a phone from its More.
+  const terrain = page.getByRole('tab', { name: 'Terrain', exact: true })
+  const show = page.getByRole('button', { name: 'Show road controls', exact: true })
+  const more = page.getByRole('button', { name: 'More workspace commands', exact: true })
+  await expect
+    .poll(async () => {
+      if (await terrain.isVisible()) return true
+      if (await show.isVisible()) await show.click()
+      else if (await more.isVisible()) await more.click()
+      return terrain.isVisible()
+    })
+    .toBe(true)
+  await terrain.click()
 }
 
 async function mapEvidenceCounts(page: Page) {
@@ -708,8 +718,17 @@ test.describe('phone stream assessment', () => {
   })
 })
 
-test("wet's modelled monthly flow is read at a crossing on request, by byte ranges", async ({ page }) => {
-  // Real rows of wet's published discharge round the Bulkley River at Quick (scripts/wet/make-wet-fixture.py).
+/** The FWA segment the crossing's stream is answered as: the Bulkley River at Quick, or a small KISP creek. */
+const wetSegments = {
+  bulkley: { linear_feature_id: 17057325, watershed_group_code: 'BULK', fwa_watershed_code: '400-431358-000000' },
+  creek: { linear_feature_id: 82000010, watershed_group_code: 'KISP', fwa_watershed_code: '400-000000-000000' },
+}
+
+/**
+ * Serves wet's published discharge (real rows round the Bulkley River at Quick and a few KISP creeks,
+ * scripts/wet/make-wet-fixture.py) and opens the crossing's modelled flow, read.
+ */
+async function readWetFlow(page: Page, segment: keyof typeof wetSegments, { narrowest = false } = {}) {
   const parts = {
     wet_balance: fs.readFileSync('src/lib/watershed/fixtures/wet-balance-400-subset.parquet'),
     pcic_routed: fs.readFileSync('src/lib/watershed/fixtures/wet-routed-400-subset.parquet'),
@@ -725,25 +744,21 @@ test("wet's modelled monthly flow is read at a crossing on request, by byte rang
     bytes: parts[source].length,
   })
   await open(page)
+  if (narrowest) {
+    // The road controls at their minimum width (240 px), from the keyboard.
+    const grip = page.getByRole('separator', { name: /^Resize road controls and / })
+    for (let i = 0; i < 12; i++) await grip.press('Shift+ArrowLeft')
+    await expect
+      .poll(async () => (await page.getByRole('tablist', { name: 'Road workflow' }).boundingBox())!.width)
+      .toBeLessThan(250)
+  }
   await routeCrossingContext(page)
   const segmentAsks: string[] = []
   await page.route(
     'https://features.hillcrestgeo.ca/fwa/collections/whse_basemapping.fwa_stream_networks_sp/**',
     (route) => {
       segmentAsks.push(route.request().url())
-      return route.fulfill({
-        json: {
-          features: [
-            {
-              properties: {
-                linear_feature_id: 17057325,
-                watershed_group_code: 'BULK',
-                fwa_watershed_code: '400-431358-000000',
-              },
-            },
-          ],
-        },
-      })
+      return route.fulfill({ json: { features: [{ properties: wetSegments[segment] }] } })
     },
   )
   await page.route(`${base}/manifest.json`, (route) =>
@@ -777,15 +792,63 @@ test("wet's modelled monthly flow is read at a crossing on request, by byte rang
   // Nothing is read until asked.
   expect(segmentAsks).toEqual([])
   await flow.getByRole('button', { name: 'Read modelled flow' }).click()
+  await expect(flow.getByTestId('road-stream-wet-flow-table')).toBeVisible()
+  return { flow, segmentAsks, ranges }
+}
+
+/** The flow table never scrolls sideways in the panel: every column is in view. */
+async function expectWetTableFits(flow: Locator) {
+  const table = flow.getByTestId('road-stream-wet-flow-table')
+  const fit = await table.evaluate((el) => {
+    const frame = el.closest('[data-table-frame]')!
+    const section = el.closest('[data-testid="road-stream-wet-flow"]')!.getBoundingClientRect()
+    const last = el.querySelector('thead th:last-child')!.getBoundingClientRect()
+    return { scroll: frame.scrollWidth, client: frame.clientWidth, lastRight: last.right, panelRight: section.right }
+  })
+  expect(fit.scroll, 'the table is no wider than its frame').toBeLessThanOrEqual(fit.client)
+  expect(fit.lastRight, 'the last column ends inside the section').toBeLessThanOrEqual(fit.panelRight + 0.5)
+}
+
+test("wet's modelled monthly flow is read at a crossing on request, by byte ranges", async ({ page }) => {
+  const { flow, segmentAsks, ranges } = await readWetFlow(page, 'bulkley', { narrowest: true })
   // wet's README: routed is the default on this segment, 118 m³/s mean annual; June the high month.
   await expect(flow.getByTestId('road-stream-wet-flow-summary')).toHaveAttribute('data-mean-annual', '117.7')
   await expect(flow.getByText('PCIC routed (VIC-GL), wet’s default here')).toBeVisible()
+  await flow.scrollIntoViewIfNeeded()
+  await flow.screenshot({ path: test.info().outputPath('wet-flow-section.png') })
+  await expectWetTableFits(flow)
   const table = flow.getByTestId('road-stream-wet-flow-table')
+  // A river's flow stays in m³/s, as the summary gives it.
+  await expect(table.locator('thead th')).toHaveText(['Month', 'Routed *m³/s', 'Balancem³/s'])
   await expect(table.locator('tbody tr').nth(6).locator('td')).toHaveText(['299', '334'])
+  await expect(flow.getByTestId('road-stream-wet-flow-legend')).toHaveText(
+    '* wet’s default here. Routed: PCIC routed (VIC-GL). Balance: wet water balance.',
+  )
   await expect(flow.getByText(/not a design flood/)).toBeVisible()
   expect(segmentAsks[0]).toContain('client=pgmaps')
   expect(ranges.length).toBeGreaterThan(2)
   expect(ranges.every((r) => /^bytes=\d+-\d+$/.test(r))).toBe(true)
-  await flow.scrollIntoViewIfNeeded()
-  await flow.screenshot({ path: test.info().outputPath('wet-flow-section.png') })
 })
+
+for (const [device, viewport, narrowest] of [
+  ['desktop', { width: 1512, height: 982 }, false],
+  ['desktop, controls at their narrowest', { width: 1512, height: 982 }, true],
+  ['phone', { width: 390, height: 844 }, false],
+] as const)
+  test.describe(`wet flow on a ${device}`, () => {
+    const phone = viewport.width < 768
+    test.use({ viewport, isMobile: phone, hasTouch: phone })
+    test("a creek's flow table is in L/s, like its summary, and fits the side panel", async ({ page }) => {
+      const { flow } = await readWetFlow(page, 'creek', { narrowest })
+      const shot = device.replace(/\W+/g, '-')
+      await flow.scrollIntoViewIfNeeded()
+      await flow.screenshot({ path: test.info().outputPath(`wet-flow-creek-${shot}.png`) })
+      await expectWetTableFits(flow)
+      // The balance read with pyarrow from the same file (wetFlow.test.ts): 5.90 L/s a year, 14.7 L/s in July.
+      await expect(flow.getByTestId('road-stream-wet-flow-summary')).toContainText('L/s')
+      const table = flow.getByTestId('road-stream-wet-flow-table')
+      await expect(table.locator('thead th').nth(1)).toContainText('L/s')
+      await expect(table.locator('tbody tr').nth(0).locator('td').nth(1)).toHaveText('5.9')
+      await expect(table.locator('tbody tr').nth(7).locator('td').nth(1)).toHaveText('14.7')
+    })
+  })

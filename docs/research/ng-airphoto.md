@@ -49,14 +49,19 @@ took (`src/lib/airphotos/NOTICE-FLY.md` lists it function by function):
   measured film rolls (`film_rotations.csv`); for every other roll it is unknown, so PGMaps lets the
   reviewer turn the picture until it matches the map and says the mark is only right once it does.
 - **Coverage and selection** (`fly_coverage`, `fly_select(mode = "minimal")`): ported as `coverageBy`
-  and `selectMinimal` (greedy set cover to a share of an area). Not yet in a UI (below).
+  and `selectMinimal` (greedy set cover to a share of an area). Not yet in a UI (below). They count
+  the ground on a grid (`coverageGrid.ts`: about 1M cells inside the area, 1 m cells up to 1 km², 4 m
+  over 16 km²) rather than by exact polygon unions: polygon-clipping threw on 6 of 22 real years over
+  the sample plan's Block 1 (a roll's rectangles share nearly collinear edges). `selectMinimal` also
+  stops at a frame adding under 0.5% of the area (`minGain`): 1989 over a 4 km square took 32 frames
+  for 17.1%, now 9 for 16.5%.
 - fly has **no cloud field**: the centroids carry none, and neither does the port.
 
 Tested against fly's own published numbers (`selection.test.ts`, with `PGMAPS_FLY_TESTDATA` pointing
 at fly's bundled example, extracted outside the repo): coverage 1:12000 10 frames 14.8 km² 59.5%,
 1:31680 10 frames 24.8 km² 100%; minimal selection to 80% → bc5306_089, bc5306_060, bc5306_023,
-cumulative 41, 66.5, 81.6% — the README's figures exactly. Without that data the suite runs on
-synthetic frames (`testFrames.ts`).
+cumulative 41, 66.5, 81.6% — the README's figures exactly, on the grid as with exact unions. Without
+that data the suite runs on synthetic frames (`testFrames.ts`).
 
 ### NewGraphEnvironment/diggs (R/Shiny, MIT)
 

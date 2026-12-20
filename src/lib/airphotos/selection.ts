@@ -5,17 +5,19 @@
  *
  * The area half ports the fly R package's `fly_coverage()` (covered area and share by a grouping) and
  * `fly_select(mode = "minimal")` (greedy set cover: add the frame that covers the most still-uncovered
- * ground until the target share is reached), MIT, © 2026 New Graph Environment Ltd. (`NOTICE-FLY.md`),
- * on polygon-clipping in BC Albers. The point half and the "best of a year" ranking are PGMaps' own:
+ * ground until the target share is reached), MIT, © 2026 New Graph Environment Ltd. (`NOTICE-FLY.md`).
+ * The arithmetic is PGMaps' own: the ground is counted on a grid of cells in BC Albers
+ * (`coverageGrid.ts`, with its error bound), not by exact polygon unions, which threw on real rolls;
+ * and the minimal selection also stops at a frame that adds less than `minGain` of the area. The point half and the "best of a year" ranking are PGMaps' own:
  * fly selects for an area, not a point. fly has no cloud field, and neither has the catalogue, so a
  * cloudy frame is the reviewer's to mark unclear.
  *
  * DOM- and network-free.
  */
-import polygonClipping, { type MultiPolygon as PcMultiPolygon, type Polygon as PcPolygon } from 'polygon-clipping'
 import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import type { AirphotoFrame } from './frames'
-import { footprints, isSized, placeInFootprint, type Footprint, type XY } from './footprint'
+import { footprints, isSized, placeInFootprint, type Footprint } from './footprint'
+import { areaGrid, cellRuns, countOpen, cover, type AreaGrid, type CoverageGridOptions } from './coverageGrid'
 
 /**
  * Within this share of the half width from the centre a point is safely inside the estimated frame.
@@ -93,32 +95,11 @@ export function bestPerYear(hits: readonly FrameOverPoint[]): YearChoice[] {
 
 // ---- Areas (fly_coverage, fly_select minimal) ----
 
-type Ring = [number, number][]
+/** Each frame's cells on the grid, or null when it has no footprint. */
+const frameRuns = (grid: AreaGrid, frames: readonly AirphotoFrame[]) =>
+  footprints(frames).map((fp) => (isSized(fp) ? cellRuns(grid, [fp.ring]) : null))
 
-/** A WGS84 Polygon or MultiPolygon in BC Albers, as polygon-clipping's multipolygon. */
-export function areaToAlbers(shape: GeoJSON.Polygon | GeoJSON.MultiPolygon): PcMultiPolygon {
-  const polys = shape.type === 'Polygon' ? [shape.coordinates] : shape.coordinates
-  const projected = polys.map((p) => p.map((ring) => ring.map(([x, y]) => lngLatToAlbers(x, y)) as Ring))
-  // A union of the parts, as fly unions and validates its area before measuring.
-  return projected.length
-    ? polygonClipping.union(projected[0] as PcPolygon, ...(projected.slice(1) as PcPolygon[]))
-    : []
-}
-
-const ringArea = (r: Ring) => {
-  let s = 0
-  for (let i = 0, n = r.length; i < n; i++) {
-    const [x1, y1] = r[i]
-    const [x2, y2] = r[(i + 1) % n]
-    s += x1 * y2 - x2 * y1
-  }
-  return Math.abs(s) / 2
-}
-/** Square metres of a polygon-clipping multipolygon (outer ring less its holes). */
-export const multiArea = (m: PcMultiPolygon) =>
-  m.reduce((sum, poly) => sum + poly.reduce((s, ring, i) => s + (i === 0 ? 1 : -1) * ringArea(ring as Ring), 0), 0)
-
-const closed = (ring: XY[]): Ring => [...ring, ring[0]] as Ring
+const pctOf = (cells: number, grid: AreaGrid) => (grid.areaCells ? Math.round((cells / grid.areaCells) * 1000) / 10 : 0)
 
 export interface GroupCoverage {
   group: string
@@ -129,30 +110,33 @@ export interface GroupCoverage {
   unsized: number
 }
 
-/** How much of the area each group's frames cover together (fly's `fly_coverage()`), groups sorted. */
+/**
+ * How much of the area each group's frames cover together (fly's `fly_coverage()`), groups sorted.
+ * Counted on a grid (`coverageGrid.ts`; `options` sets its cell budget).
+ */
 export function coverageBy(
   frames: readonly AirphotoFrame[],
   area: GeoJSON.Polygon | GeoJSON.MultiPolygon,
   groupOf: (frame: AirphotoFrame) => string = (f) => String(f.year),
+  options: CoverageGridOptions = {},
 ): GroupCoverage[] {
-  const aoi = areaToAlbers(area)
-  const aoiArea = multiArea(aoi)
-  const fps = footprints(frames)
+  const grid = areaGrid(area, options)
+  const runs = frameRuns(grid, frames)
   const groups = new Map<string, number[]>()
   frames.forEach((f, i) => groups.set(groupOf(f), [...(groups.get(groupOf(f)) ?? []), i]))
+  const open = new Uint8Array(grid.inArea.length)
   return [...groups.keys()].sort().map((group) => {
     const idx = groups.get(group)!
-    const rings = idx.filter((i) => isSized(fps[i])).map((i) => [closed(fps[i].ring)] as PcPolygon)
-    const covered = rings.length
-      ? polygonClipping.intersection(polygonClipping.union(rings[0], ...rings.slice(1)), aoi)
-      : []
-    const m2 = multiArea(covered)
+    const sized = idx.filter((i) => runs[i])
+    open.set(grid.inArea)
+    const cells = sized.reduce((n, i) => n + cover(open, runs[i]!), 0)
+    const m2 = cells * grid.cellM * grid.cellM
     return {
       group,
       frames: idx.length,
       coveredKm2: Math.round(m2 / 1e5) / 10,
-      coveragePct: aoiArea ? Math.round((m2 / aoiArea) * 1000) / 10 : 0,
-      unsized: idx.length - rings.length,
+      coveragePct: pctOf(cells, grid),
+      unsized: idx.length - sized.length,
     }
   })
 }
@@ -166,42 +150,53 @@ export interface MinimalSelection {
   unsized: number
 }
 
+/** A frame that adds less than this share of the area ends the minimal selection. */
+export const MIN_GAIN = 0.005
+
+export interface MinimalOptions extends CoverageGridOptions {
+  /** The least share of the area (0–1) a frame must add to be taken; default `MIN_GAIN` (0.5%). 0: any gain. */
+  minGain?: number
+}
+
 /**
  * The fewest frames, greedily, that cover `target` (0–1) of the area (fly's
- * `fly_select(mode = "minimal")`): each step adds the frame covering the most still-uncovered ground,
- * the first in input order on a tie, and stops at the target or when no frame adds anything.
+ * `fly_select(mode = "minimal")`): each step adds the frame covering the most still-uncovered
+ * ground, the first in input order on a tie, and stops at the target or when the best frame adds
+ * less than `minGain` of the area (or nothing). Without that floor a year of scattered frames
+ * took 32 frames for 17.1% of a 4 km square, the last 23 adding 0.3% or less each.
  */
 export function selectMinimal(
   frames: readonly AirphotoFrame[],
   area: GeoJSON.Polygon | GeoJSON.MultiPolygon,
   target = 0.95,
+  { minGain = MIN_GAIN, ...gridOptions }: MinimalOptions = {},
 ): MinimalSelection {
-  const aoi = areaToAlbers(area)
-  const aoiArea = multiArea(aoi)
-  const fps = footprints(frames)
-  const polys = fps.map((fp) => (isSized(fp) ? ([closed(fp.ring)] as PcPolygon) : null))
-  let uncovered: PcMultiPolygon = aoi
-  let covered: PcMultiPolygon = []
+  const grid = areaGrid(area, gridOptions)
+  const runs = frameRuns(grid, frames)
+  const open = grid.inArea.slice()
+  const least = Math.max(1, Math.ceil(minGain * grid.areaCells - 1e-9))
+  // Gains only shrink as cells are covered, so a frame's last count bounds its gain now (lazy greedy).
+  const bound = runs.map((r) => (r ? countOpen(open, r) : -1))
   const chosen: number[] = []
   const cumulativePct: number[] = []
-  let pct = 0
-  while (pct < target && aoiArea > 0) {
+  let cells = 0
+  while (grid.areaCells > 0 && cells < target * grid.areaCells) {
     let best = -1
-    let bestGain = 0
-    polys.forEach((poly, i) => {
-      if (!poly || chosen.includes(i)) return
-      const gain = multiArea(polygonClipping.intersection(poly, uncovered))
-      if (gain > bestGain) {
-        best = i
-        bestGain = gain
-      }
-    })
-    if (best < 0) break
+    for (;;) {
+      best = -1
+      bound.forEach((b, i) => {
+        if (b >= 0 && (best < 0 || b > bound[best])) best = i
+      })
+      if (best < 0 || bound[best] < least) break
+      const gain = countOpen(open, runs[best]!)
+      if (gain === bound[best]) break
+      bound[best] = gain
+    }
+    if (best < 0 || bound[best] < least) break
+    cells += cover(open, runs[best]!)
+    bound[best] = -1
     chosen.push(best)
-    covered = polygonClipping.union(covered, polys[best]!)
-    uncovered = polygonClipping.difference(aoi, covered)
-    pct = multiArea(polygonClipping.intersection(covered, aoi)) / aoiArea
-    cumulativePct.push(Math.round(pct * 1000) / 10)
+    cumulativePct.push(pctOf(cells, grid))
   }
-  return { chosen: chosen.map((i) => frames[i]), cumulativePct, unsized: polys.filter((p) => !p).length }
+  return { chosen: chosen.map((i) => frames[i]), cumulativePct, unsized: runs.filter((r) => !r).length }
 }
