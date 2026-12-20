@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
-import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Save, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Save, Trees, Undo2, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { MapKey, LegendPlacementField, type LegendPlacement } from '@/components/ui/map-key'
 import { calculator } from './biomass'
@@ -33,6 +33,7 @@ import { ReviewPanel } from './ReviewPanel'
 import { HybridGuide } from './HybridGuide'
 import { availableSearch, type Search } from './recovery'
 import { workshopPath } from './lessons'
+import { quesnelCrownKey, quesnelReplayCentre, quesnelReplayUrl } from './quesnelLink'
 import { ScenarioControls, type Scenario } from './ScenarioControls'
 import { archive, reviewRow, treeRow, cellRow, standRows, type Row } from './reports'
 import { Results, RouteStats, fmt, StockReadout, scenarioResult } from './Results'
@@ -119,7 +120,11 @@ export default function PropertyWorkspace({
   if (data && lesson && !opened) {
     setOpened(true)
     const peak = params.get('peak')
-    if (lesson.id === 'search' && peak && data.review[method]?.some((p) => p.key === peak)) pick(peak)
+    if (lesson.id === 'search') {
+      const centre = params.get('crown')
+      if (site.value === 'quesnel' && centre) pick(quesnelCrownKey(data.cells, centre) ?? '')
+      else if (peak && data.review[method]?.some((p) => p.key === peak)) pick(peak)
+    }
     if (lesson.id === 'bucking') pick(data.cells.flatMap((c) => c.trees).find((t) => t.cut?.logs.length)?.key ?? '')
     if (lesson.id === 'hexagons') pick(data.cells.find((c) => c.ha > 0.039 && c.trees.length >= 4)?.id ?? '')
   }
@@ -157,8 +162,11 @@ export default function PropertyWorkspace({
   const sketch = useMapSketch()
   const drawing = sketch.state.mode === 'drawing'
   const choices = useMemo(() => (data ? tables(data, method) : []), [data, method])
+  const showReplay = !!data && lesson?.id === 'search' && site.value === 'quesnel' && !custom
+  const replayCentre = showReplay ? quesnelReplayCentre(data.cells, selected) : undefined
   const table = useMapTable({
     sources: choices,
+    defaultSourceId: replayCentre ? 'crowns' : undefined,
     selectedRowId: selected,
     onSelectRow: (r, s) => {
       if ((s.id === 'review' && !reviewing) || (s.id === 'crowns' && reviewing && !maps.some((k) => themes[k].tree)))
@@ -283,7 +291,9 @@ export default function PropertyWorkspace({
             subtitle={custom || !lesson ? title : undefined}
           >
             <div className="space-y-3">
-              {scenario && !custom && <ScenarioControls scenario={scenario} ready={!!data} result={result} />}
+              {scenario && !custom && (
+                <ScenarioControls scenario={scenario} ready={!!data} result={result} replayCentre={replayCentre} />
+              )}
               {scenario && custom && (
                 <Button variant="outline" size="sm" onClick={scenario.reset}>
                   Reset scenario
@@ -696,6 +706,13 @@ export default function PropertyWorkspace({
                     iconOrder: 2,
                     menuOrder: 21,
                     onSelect: close,
+                  },
+                  showReplay && {
+                    id: 'harvest-replay',
+                    label: replayCentre ? 'Replay selected crown' : 'Quesnel harvest replay',
+                    icon: Trees,
+                    menuOrder: 2,
+                    to: quesnelReplayUrl(replayCentre),
                   },
                   !lesson && {
                     id: 'examples',

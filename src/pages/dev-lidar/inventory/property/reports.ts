@@ -3,6 +3,7 @@ import { strToU8, zipSync } from 'fflate'
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
 import { META_CHM_CREDIT } from '@/lib/forestry/canopy/metaChm'
 import { area, lonLat, type Shape } from './grid'
+import { fhopsFiles } from './pgmaps-fhops'
 import { speciesLabel, type Summary } from './model'
 import type { Cell, Tree, Inventory } from './inventory'
 import { beyondMassFit, calculator, massModel, sumMass, type Mass } from './biomass'
@@ -400,5 +401,6 @@ export function archive(
       'VRI uses component sums with majority coverage. Cover screen thresholds are assumptions.',
     ],
   })
+  Object.assign(files, fhopsFiles(data))
   return new Blob([new Uint8Array(zipSync(files, { level: 3 }))], { type: 'application/zip' })
 }
