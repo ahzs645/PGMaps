@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { MoreHorizontal, type LucideIcon } from 'lucide-react'
 import { useElementSize } from '@/hooks/useElementSize'
 import { cn } from '@/lib/utils'
 import { ActionMenu, type ActionMenuItem } from './action-menu'
-import { Button, buttonVariants, type ButtonProps } from './button'
+import { Button, buttonVariants, iconButtonSize, type ButtonProps } from './button'
 import type { FileButtonProps } from './file-button'
 import { takeInputFiles } from './picked-files'
 import { toolbarLayout, type ToolbarLayout, type ToolbarPriority } from './toolbarLayout'
@@ -12,20 +12,26 @@ import { toolbarLayout, type ToolbarLayout, type ToolbarPriority } from './toolb
 export type ToolbarAction = ToolbarPriority & {
   label: string
   ariaLabel?: string
+  testId?: string
   icon: LucideIcon
+  title?: string
+  /** Use a square even at full width, e.g. Undo. */
+  iconOnly?: boolean
+  expanded?: boolean
+  controls?: string
   variant?: ButtonProps['variant']
   disabled?: boolean
   pressed?: boolean
 } & (
     | { onSelect: () => void }
-    | { to: string }
+    | { to: string; current?: boolean }
     | { file: Pick<FileButtonProps, 'label' | 'accept' | 'onFiles'> }
     | { items: ActionMenuItem[]; menuOrder?: never }
   )
 
-const target = 'max-md:min-h-11 max-md:min-w-11 touch:min-h-11 touch:min-w-11'
+const touchTarget = 'touch:min-h-11 touch:min-w-11'
 const square = 'aspect-square shrink-0 p-0'
-const gap = 'gap-x-2'
+export type ToolbarActions = readonly (ToolbarAction | false | null | undefined)[]
 
 /** Measure unabridged labels independently of which actions are currently in More. */
 export function ResponsiveToolbar({
@@ -34,18 +40,24 @@ export function ResponsiveToolbar({
   actions,
   status,
   className,
+  size = 'sm',
+  tight = false,
+  ...attributes
 }: {
   label: string
   moreLabel: string
-  actions: readonly (ToolbarAction | false | null | undefined)[]
+  actions: ToolbarActions
   status?: ReactNode
   className?: string
+  size?: 'field' | 'sm' | 'default'
+  tight?: boolean
 }) {
+  const target = cn(touchTarget, size !== 'field' && 'max-md:min-h-11 max-md:min-w-11')
+  const gap = tight ? 'gap-x-1' : 'gap-x-2'
   const row = useRef<HTMLDivElement>(null)
   const samples = useRef<HTMLDivElement>(null)
   const inputs = useRef(new Map<string, HTMLInputElement>())
-  const navigate = useNavigate()
-  const available = useElementSize(row, { box: 'content' }).width
+  const available = useElementSize(row).width
   const measured = useElementSize(samples)
   const [layout, setLayout] = useState<ToolbarLayout>({})
   const visible = actions.filter((a): a is ToolbarAction => Boolean(a))
@@ -67,16 +79,17 @@ export function ResponsiveToolbar({
 
   function run(action: ToolbarAction) {
     if ('file' in action) inputs.current.get(action.id)?.click()
-    else if ('to' in action) void navigate(action.to)
     else if ('onSelect' in action) action.onSelect()
   }
 
   const overflow = visible.filter(({ id }) => layout[id] === 'menu')
-  const more = cn(buttonVariants({ variant: 'outline', size: 'sm' }), square, target)
+  const more = cn(buttonVariants({ variant: 'outline', size }), square, target)
 
   return (
     <div
+      {...attributes}
       ref={row}
+      data-responsive-toolbar=""
       role="group"
       aria-label={label}
       className={cn('relative flex flex-wrap items-center gap-y-1', gap, className)}
@@ -88,9 +101,9 @@ export function ResponsiveToolbar({
               key={action.id}
               data-label={action.label}
               className={cn(
-                buttonVariants({ variant: action.variant ?? 'outline', size: 'sm' }),
+                buttonVariants({ variant: action.variant ?? 'outline', size }),
                 target,
-                'after:content-[attr(data-label)]',
+                action.iconOnly ? square : 'after:content-[attr(data-label)]',
               )}
             >
               <span className="size-4" />
@@ -123,7 +136,7 @@ export function ResponsiveToolbar({
       {visible.map((action) => {
         const { id, label: caption, ariaLabel = caption, icon: Icon, variant = 'outline' } = action
         if (layout[id] === 'menu') return null
-        const compact = layout[id] === 'icon'
+        const compact = action.iconOnly || layout[id] === 'icon'
         const content = (
           <>
             <Icon className="size-4" aria-hidden="true" />
@@ -138,18 +151,22 @@ export function ResponsiveToolbar({
               items={action.items}
               trigger={content}
               triggerTitle={compact ? ariaLabel : undefined}
-              triggerClassName={cn(buttonVariants({ variant, size: 'sm' }), target, compact && square)}
+              triggerClassName={cn(buttonVariants({ variant, size }), target, compact && square)}
             />
           )
+        const link = 'to' in action && !action.disabled
         return (
           <Button
             key={id}
             variant={variant}
-            size={compact ? 'icon-sm' : 'sm'}
+            size={compact ? iconButtonSize[size] : size}
             aria-label={ariaLabel}
-            title={compact ? ariaLabel : undefined}
+            data-testid={action.testId}
+            title={action.title ?? (compact ? ariaLabel : undefined)}
+            aria-expanded={action.expanded}
+            aria-controls={action.controls}
             className={target}
-            {...('to' in action
+            {...(link
               ? { asChild: true }
               : {
                   type: 'button',
@@ -158,7 +175,13 @@ export function ResponsiveToolbar({
                   onClick: () => run(action),
                 })}
           >
-            {'to' in action ? <Link to={action.to}>{content}</Link> : content}
+            {link ? (
+              <Link to={action.to} aria-current={action.current ? 'page' : undefined}>
+                {content}
+              </Link>
+            ) : (
+              content
+            )}
           </Button>
         )
       })}
@@ -173,6 +196,7 @@ export function ResponsiveToolbar({
             label: action.label,
             ariaLabel: action.ariaLabel,
             icon: <action.icon aria-hidden="true" />,
+            to: 'to' in action ? action.to : undefined,
             checked: action.pressed,
             disabled: action.disabled,
             onSelect: () => run(action),

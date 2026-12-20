@@ -14,6 +14,7 @@ interface BcEnviroScreenMapControlsProps {
   colorBins: number
   onColorBinsChange: (bins: number) => void
   isDesktop: boolean
+  inline?: boolean
 }
 
 /** Shiny-compatible map variable and colour-bin controls for the BC EnviroScreen lens. */
@@ -23,13 +24,20 @@ export function BcEnviroScreenMapControls({
   colorBins,
   onColorBinsChange,
   isDesktop,
+  inline = false,
 }: BcEnviroScreenMapControlsProps) {
   return (
     <section
       className={cn(
-        'absolute z-20 w-[min(18rem,calc(100%-1rem))] rounded-lg border border-violet-200 bg-background/95 p-3 shadow-xl backdrop-blur dark:border-violet-900/70',
-        // On desktop the Table button holds the corner itself.
-        isDesktop ? 'left-3 top-14' : 'left-2 top-[calc(env(safe-area-inset-top)+7.1rem)]',
+        'rounded-lg border border-violet-200 bg-background/95 p-3 shadow-xl backdrop-blur dark:border-violet-900/70',
+        inline
+          ? 'w-full'
+          : cn(
+              'absolute z-20 w-[min(18rem,calc(100%-4rem))]',
+              isDesktop
+                ? 'left-3 top-14'
+                : 'left-[var(--pgmaps-toolbar-left)] top-[calc(env(safe-area-inset-top)+7.1rem)]',
+            ),
       )}
       aria-label="BC EnviroScreen map controls"
       data-bc-enviro-screen-map-controls="true"

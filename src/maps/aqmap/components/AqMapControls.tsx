@@ -40,6 +40,7 @@ import type {
 } from '../lib/aqMapTypes'
 import { REVEAL_CLUSTER_BOUNDS, REVEAL_CLUSTER_DEFAULTS } from '../lib/aqMapConstants'
 import { CANADA_CENTER, DEFAULT_ZOOM } from '../lib/urlState'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import type { FireDangerLegendVariant } from './AqMapLegends'
 
@@ -529,7 +530,10 @@ export function MainLayerControl({
   const sourceLinks = getAqmapSourceLinks()
 
   return (
-    <MapFloatingPanel position="top-right" className="group top-[calc(env(safe-area-inset-top)+3.75rem)] md:top-3">
+    <MapFloatingPanel
+      position="top-right"
+      className="group top-[var(--pgmaps-toolbar-top)] max-md:right-[var(--pgmaps-toolbar-right)] md:top-2"
+    >
       <div className="map-pane-controls flex">
         <Button
           size="icon-field"
@@ -707,11 +711,11 @@ function getAqmapSourceLinks() {
 export function MapUtilityControls({
   onReset,
   locale,
-  tableButton,
+  tableAction,
 }: {
   onReset: () => void
   locale: AqmapLocale
-  tableButton?: ReactNode
+  tableAction?: ToolbarAction
 }) {
   const { map } = useMap()
   const [waitingForLocation, setWaitingForLocation] = useState(false)
@@ -764,49 +768,55 @@ export function MapUtilityControls({
     }
   }
 
+  const mobile = useIsMobile()
   return (
-    <MapTableToolbar button={tableButton}>
-      <div className="map-pane-controls flex flex-col rounded border border-border bg-background shadow-md [&>button>svg]:mx-auto">
-        <button type="button" aria-label="Zoom in" onClick={zoomIn} className="p-2 hover:bg-secondary">
-          <Plus className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={zoomOut}
-          className="border-t border-border p-2 hover:bg-secondary"
-        >
-          <Minus className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={translate('controls.zoomToLocation', locale)}
-          title={translate('controls.zoomToLocation', locale)}
-          onClick={locate}
-          disabled={!geolocationAvailable || waitingForLocation}
-          className="border-t border-border p-2 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {waitingForLocation ? <Loader2 className="size-4 animate-spin" /> : <Crosshair className="size-4" />}
-        </button>
-        <button
-          type="button"
-          aria-label={translate('controls.resetView', locale)}
-          title={translate('controls.resetView', locale)}
-          onClick={reset}
-          className="border-t border-border p-2 hover:bg-secondary"
-        >
-          <RotateCcw className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="Toggle fullscreen"
-          onClick={toggleFullscreen}
-          className="hidden border-t border-border p-2 hover:bg-secondary md:block"
-        >
-          <Maximize className="size-4" />
-        </button>
-      </div>
-    </MapTableToolbar>
+    <MapTableToolbar
+      table={tableAction}
+      moreLabel={translate('controls.more', locale)}
+      actions={[
+        {
+          id: 'zoom-in',
+          icon: Plus,
+          iconOnly: true,
+          label: translate('controls.zoomIn', locale),
+          onSelect: zoomIn,
+          menuOrder: 6,
+        },
+        {
+          id: 'zoom-out',
+          icon: Minus,
+          iconOnly: true,
+          label: translate('controls.zoomOut', locale),
+          onSelect: zoomOut,
+          menuOrder: 5,
+        },
+        {
+          id: 'locate',
+          icon: waitingForLocation ? Loader2 : Crosshair,
+          iconOnly: true,
+          label: translate('controls.zoomToLocation', locale),
+          disabled: !geolocationAvailable || waitingForLocation,
+          onSelect: locate,
+          menuOrder: 3,
+        },
+        {
+          id: 'reset',
+          icon: RotateCcw,
+          iconOnly: true,
+          label: translate('controls.resetView', locale),
+          onSelect: reset,
+          menuOrder: 2,
+        },
+        !mobile && {
+          id: 'fullscreen',
+          icon: Maximize,
+          iconOnly: true,
+          label: translate('controls.fullscreen', locale),
+          onSelect: toggleFullscreen,
+          menuOrder: 1,
+        },
+      ]}
+    />
   )
 }
 

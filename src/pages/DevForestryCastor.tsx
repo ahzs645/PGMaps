@@ -283,7 +283,7 @@ function CastorPage({ standalone = false }: { standalone?: boolean }) {
 
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/25">
-      <div className="mx-auto max-w-[1500px] px-4 pb-8 pt-20 sm:px-6 md:pt-6">
+      <div className="mx-auto max-w-[1500px] pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
           back={
             standalone ? (

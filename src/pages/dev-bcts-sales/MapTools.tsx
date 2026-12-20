@@ -1,4 +1,5 @@
-import { useState, type ReactNode, type Dispatch, type SetStateAction } from 'react'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import { X } from 'lucide-react'
 import { type MapRef } from '@/components/ui/map'
 import { type MapLayerSwitch } from '@/components/map-layers/LayerTree'
@@ -11,7 +12,7 @@ type Visibility = typeof defaults
 export type Basemap = 'map' | 'topo' | 'satellite'
 
 export function MapTools({
-  tableButton,
+  tableAction,
   offices,
   areaCount,
   map,
@@ -21,7 +22,7 @@ export function MapTools({
   basemap,
   setBasemap,
 }: {
-  tableButton: ReactNode
+  tableAction?: ToolbarAction
   offices: Office[]
   areaCount: number
   map: MapRef | null
@@ -52,7 +53,7 @@ export function MapTools({
     <>
       <DashboardMapTools
         map={map}
-        tableButton={tableButton}
+        tableAction={tableAction}
         eyebrow="Ministry of Forests · BCTS"
         groupName="BC Timber Sales"
         layers={layers}

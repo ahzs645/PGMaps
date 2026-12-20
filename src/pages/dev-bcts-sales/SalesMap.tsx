@@ -1,3 +1,4 @@
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { type StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -58,7 +59,7 @@ export interface CameraTarget {
   items: Framed[]
 }
 interface Props {
-  tableButton: ReactNode
+  tableAction?: ToolbarAction
   tableBridge: ReactNode
   deferResize: boolean
   blocks: Block[]
@@ -74,7 +75,7 @@ interface Props {
 }
 
 export function SalesMap({
-  tableButton,
+  tableAction,
   tableBridge,
   deferResize,
   blocks,
@@ -245,7 +246,7 @@ export function SalesMap({
         />
       </Map>
       <MapTools
-        tableButton={fullscreen ? null : tableButton}
+        tableAction={fullscreen ? undefined : tableAction}
         offices={offices}
         areaCount={areas.length}
         map={map}

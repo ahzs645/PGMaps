@@ -1,6 +1,7 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Download, LayoutGrid, List, RefreshCw, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, Info, Download, LayoutGrid, List, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { DashboardToolbar } from '@pgmaps/geo-toolkit/ui'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
 import { SelectableBarChart } from '@pgmaps/geo-toolkit/visualizations/react'
@@ -95,6 +96,7 @@ function AirDashboard() {
 
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
   const desktop = useMediaQuery(desktopQuery)
+  const [infoOpen, setInfoOpen] = useState(false)
   const [container, setContainer] = useState<HTMLElement | null>(null)
   const stations = useLoaded<Station, ReturnType<typeof useStations>>(useStations())
   const areas = useLoaded<AqhiArea, ReturnType<typeof useAreas>>(useAreas())
@@ -245,7 +247,7 @@ function AirDashboard() {
       onSelect={choose}
       target={target}
       onBounds={setBounds}
-      tableButton={table.button}
+      tableAction={table.action}
       tableBridge={<MapTableBridge table={table} />}
       deferResize={table.deferResize}
       periodLabel={period === 'now' ? 'Observed' : `Maximum ${forecastLabels[Number(period)] ?? 'forecast'}`}
@@ -452,12 +454,12 @@ function AirDashboard() {
     <div
       ref={ref}
       data-fullscreen={fullscreen || undefined}
-      className="flex min-h-full flex-col gap-3 bg-muted/40 px-3 pb-3 pt-20 md:pt-3 lg:h-full lg:min-h-[660px] [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:min-h-0 [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:bg-background [&[data-fullscreen]]:pt-3"
+      className="flex min-h-full flex-col gap-3 bg-muted/40 pgmaps-toolbar-inset pb-3 pt-[var(--pgmaps-toolbar-top)] md:pt-3 lg:h-full lg:min-h-[660px] [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-[1400] [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:min-h-0 [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:bg-background [&[data-fullscreen]]:pt-3"
     >
       <header className="shrink-0 rounded-xl border bg-card">
         <DashboardToolbar
           title="B.C. air quality"
-          className="p-2 pl-3 [&>h1]:text-lg max-sm:[&>div]:gap-1 [&>div>button]:shrink-0"
+          className="p-2 pl-3 [&>h1]:text-lg [&>div]:min-w-0 [&[data-inline=false]>div]:w-full [&[data-inline=true]>div]:w-[77%] max-sm:[&>div]:gap-1 [&>div>button]:shrink-0"
           inlineAt={1100}
         >
           <StyledSelect
@@ -503,55 +505,71 @@ function AirDashboard() {
               <X className="size-3" />
             </Button>
           )}
-          <Button
-            size="field"
-            variant="ghost"
-            className="gap-1.5 text-xs text-muted-foreground"
-            disabled={source.loading}
-            title={fetched ? `Read ${localHour(fetched.loaded.getTime())}. Refreshes every 10 minutes.` : 'Refresh'}
-            aria-label="Refresh readings"
-            onClick={refresh}
-          >
-            <RefreshCw className={source.loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
-            {source.loading
-              ? 'Reading…'
-              : fetched
-                ? `${fetched.via === 'live' ? 'Live' : 'Snapshot'} · ${fetched.loaded.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}`
-                : 'Retry'}
-          </Button>
-          <Button variant="outline" size="field" className="gap-1.5" onClick={reset}>
-            <RotateCcw className="size-3.5" />
-            Reset
-          </Button>
-          <HealthMessages container={container} />
-          <Button
-            variant="outline"
-            size="field"
-            className="gap-1.5"
-            disabled={!shownRecords.length}
-            title="Download the rows in view"
-            onClick={() =>
-              downloadText(recordsCsv(view, shownRecords), `bc-air-${view.id}.csv`, 'text/csv;charset=utf-8')
-            }
-          >
-            <Download className="size-4" />
-            CSV
-          </Button>
-          <FullscreenButton
-            compact
-            title="dashboard"
-            fullscreen={fullscreen}
-            onClick={() => {
-              setContainer(fullscreen ? null : ref.current)
-              toggle()
-            }}
-          />
-          <Button variant="ghost" size="icon-field" asChild>
-            <Link to="/dev/gov" aria-label="Back to the government map catalog" title="Government map catalog">
-              <ArrowLeft className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
+          <div className="flex min-w-0 flex-1 basis-80 items-center gap-1 [&>button]:touch:size-11 [&>a]:touch:size-11">
+            <ResponsiveToolbar
+              label="Dashboard actions"
+              moreLabel="More dashboard actions"
+              size="field"
+              tight
+              className="min-w-0 flex-1 justify-end"
+              actions={[
+                {
+                  id: 'refresh',
+                  label: source.loading
+                    ? 'Reading…'
+                    : fetched
+                      ? `${fetched.via === 'live' ? 'Live' : 'Snapshot'} · ${fetched.loaded.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}`
+                      : 'Retry',
+                  icon: RefreshCw,
+                  variant: 'ghost',
+                  iconOrder: 2,
+                  menuOrder: 6,
+                  disabled: source.loading,
+                  title: fetched
+                    ? `Read ${localHour(fetched.loaded.getTime())}. Refreshes every 10 minutes.`
+                    : 'Refresh',
+                  ariaLabel: 'Refresh readings',
+                  onSelect: refresh,
+                },
+                { id: 'reset', label: 'Reset', icon: RotateCcw, iconOrder: 4, menuOrder: 8, onSelect: reset },
+                {
+                  id: 'info',
+                  label: 'Health messages',
+                  icon: Info,
+                  iconOrder: 1,
+                  menuOrder: 5,
+                  onSelect: () => setInfoOpen(true),
+                },
+                {
+                  id: 'csv',
+                  label: 'CSV',
+                  icon: Download,
+                  iconOrder: 3,
+                  menuOrder: 7,
+                  disabled: !shownRecords.length,
+                  title: 'Download the rows in view',
+                  onSelect: () =>
+                    downloadText(recordsCsv(view, shownRecords), `bc-air-${view.id}.csv`, 'text/csv;charset=utf-8'),
+                },
+              ]}
+            />
+            <FullscreenButton
+              compact
+              title="dashboard"
+              fullscreen={fullscreen}
+              onClick={() => {
+                setContainer(fullscreen ? null : ref.current)
+                toggle()
+              }}
+            />
+            <Button variant="ghost" size="icon-field" asChild>
+              <Link to="/dev/gov" aria-label="Back to the government map catalog" title="Government map catalog">
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
         </DashboardToolbar>
+        <HealthMessages container={container} open={infoOpen} onOpenChange={setInfoOpen} />
         {view.kind === 'aqhi' && (
           <div className="border-t px-3 py-2">
             <SegmentedControl

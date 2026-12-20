@@ -1,3 +1,4 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -298,46 +299,52 @@ function Corridor() {
             <option value="fire">Fire history</option>
           </StyledSelect>
         </div>
-        <button
-          className="cw-icon-btn cw-data"
-          aria-label="Data sources and gaps"
-          title="Data sources and gaps"
-          onClick={showData}
-        >
-          <Database size={16} />
-        </button>
-        {!mode && (
-          <button
-            className="cw-btn cw-tour"
-            aria-label={tour ? 'Stop tour' : 'Start tour'}
-            onClick={() => {
-              if (tour) {
+        <ResponsiveToolbar
+          label="Corridor actions"
+          moreLabel="More corridor actions"
+          size="field"
+          tight
+          className="min-w-0 flex-1 justify-end max-w-60 [&>button]:text-white [&>button]:bg-background [&>button:hover]:bg-accent"
+          actions={[
+            {
+              id: 'data',
+              label: 'Data sources and gaps',
+              icon: Database,
+              iconOnly: true,
+              menuOrder: 2,
+              onSelect: showData,
+            },
+            !mode && {
+              id: 'tour',
+              label: tour ? 'Stop tour' : 'Start tour',
+              icon: tour ? Square : Route,
+              iconOrder: 1,
+              menuOrder: tour ? undefined : 3,
+              onSelect: () => {
+                if (tour) {
+                  stopTour()
+                  map?.stop()
+                  return
+                }
+                select(conditions[0])
+                setTilted(true)
+                setTour(true)
+              },
+            },
+            {
+              id: 'sidebar',
+              label: 'Toggle sidebar',
+              icon: PanelRight,
+              iconOnly: true,
+              expanded: side,
+              onSelect: () => {
                 stopTour()
-                map?.stop()
-                return
-              }
-              select(conditions[0])
-              setTilted(true)
-              setTour(true)
-            }}
-          >
-            {tour ? <Square size={13} fill="currentColor" /> : <Route size={15} />}
-            <span>{tour ? 'Stop tour' : 'Start tour'}</span>
-          </button>
-        )}
-        <button
-          className="cw-icon-btn"
-          aria-label="Toggle sidebar"
-          title="Toggle sidebar"
-          aria-expanded={side}
-          onClick={() => {
-            stopTour()
-            setSide(!side)
-            setHighlight(null)
-          }}
-        >
-          <PanelRight size={18} />
-        </button>
+                setSide(!side)
+                setHighlight(null)
+              },
+            },
+          ]}
+        />
       </header>
       {mode ? (
         <Observations

@@ -313,7 +313,7 @@ function DevBcerBoundaries() {
 
   return (
     <div className="min-h-full overflow-auto bg-gradient-to-b from-muted/40 via-background to-background">
-      <div className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1600px] pgmaps-toolbar-inset py-5 lg:px-8">
         <ToolPageHeader
           back={<DevLibraryBackLink />}
           eyebrow="Boundary geometry comparison"

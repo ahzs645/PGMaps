@@ -94,7 +94,7 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
     </div>
   )
   return (
-    <section className="mx-auto max-w-2xl px-4 pb-12 pt-[calc(env(safe-area-inset-top)+5rem)] md:pt-12">
+    <section className="mx-auto max-w-2xl pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-12">
       <div className="mb-6 flex items-center gap-3">
         <div className="rounded-xl bg-primary/10 p-3 text-primary">
           <PackageOpen aria-hidden />

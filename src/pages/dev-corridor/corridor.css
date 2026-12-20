@@ -43,7 +43,7 @@
   position: relative;
   z-index: 5;
   height: 58px;
-  padding: 0 18px 0 22px;
+  padding: 0 var(--pgmaps-toolbar-right) 0 var(--pgmaps-toolbar-left);
   gap: 16px;
   background: #101113;
   border-bottom: var(--hairline);
@@ -570,7 +570,6 @@
   }
   .cw header {
     height: 52px;
-    padding: 0 12px;
     gap: 10px;
   }
   .cw aside {
@@ -619,8 +618,7 @@
     padding: 5px 9px;
     font-size: 11px;
   }
-  .cw-marker b,
-  .cw .cw-tour span {
+  .cw-marker b {
     display: none;
   }
   .cw .cw-marker {
@@ -744,7 +742,6 @@
 
 @media (max-width: 360px) {
   .cw header {
-    padding: 0 8px;
     gap: 6px;
   }
   .cw .cw-card {
@@ -1035,9 +1032,6 @@
     font-size: 0;
     gap: 0;
   }
-  .cw header .cw-data {
-    width: 25px;
-  }
   .cw-view .cw-view-trigger {
     padding-inline: 7px 20px;
   }
@@ -1047,7 +1041,6 @@
 }
 @media (max-width: 350px) {
   .cw header {
-    padding-inline: 5px;
     gap: 3px;
   }
 }
@@ -1117,6 +1110,5 @@
   }
   .cw header {
     gap: 2px;
-    padding-inline: 5px;
   }
 }

@@ -566,7 +566,7 @@ function ProjectCatalogPage({
         <section className="flex min-h-0 min-w-0 flex-col bg-card md:rounded-lg md:border md:shadow-sm">
           <header
             ref={headerRef}
-            className="sticky top-0 z-20 shrink-0 border-b bg-background p-3 pt-[calc(env(safe-area-inset-top)+4rem)] sm:p-4 sm:pt-[calc(env(safe-area-inset-top)+4rem)] md:rounded-t-lg md:pt-4 xl:static"
+            className="sticky top-0 z-20 shrink-0 border-b bg-background pgmaps-toolbar-inset pb-3 pt-[var(--pgmaps-toolbar-top)] md:rounded-t-lg md:p-4 xl:static"
           >
             {(collection || unknownCollection) && (
               <nav aria-label="Project breadcrumb" className="mb-3 flex flex-wrap items-center gap-2 text-sm">

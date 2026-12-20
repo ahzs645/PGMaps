@@ -62,7 +62,7 @@ export default function DevInterface() {
   useDocumentTitle('Interface · PGMaps')
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
-      <div className="container mx-auto px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <ToolPageHeader
           size="lg"
           className="mb-8 sm:mb-10"

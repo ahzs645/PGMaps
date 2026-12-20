@@ -1166,7 +1166,7 @@ function AqMapPage({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' })
             fireDangerLegendVariant={fireDangerLegendVariant}
             locale={locale}
           />
-          <MapUtilityControls onReset={resetView} locale={locale} tableButton={table.button} />
+          <MapUtilityControls onReset={resetView} locale={locale} tableAction={table.action} />
           <MapStatusBar latestDate={latestDate} locale={locale} />
         </PgMap>
       </div>

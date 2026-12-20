@@ -968,7 +968,7 @@ export function CoverageWorkspace({ basemap }: { basemap: Basemap }) {
           />
           <MapTableBridge table={table} />
         </Map>
-        <MapTableToolbar button={table.button} />
+        <MapTableToolbar table={table.action} />
         {coverage.error && (
           <div className="absolute inset-x-2 top-14 z-20 md:left-2 md:right-auto md:max-w-sm">
             <InlineAlert tone="error" title="Could not load BC's LiDAR coverage">

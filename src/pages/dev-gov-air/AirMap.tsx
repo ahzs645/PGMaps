@@ -1,3 +1,4 @@
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { type StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -99,7 +100,7 @@ export function AirMap({
   onSelect,
   target,
   onBounds,
-  tableButton,
+  tableAction,
   tableBridge,
   deferResize,
   periodLabel,
@@ -114,7 +115,7 @@ export function AirMap({
   onSelect: (id: string | null, others?: string[]) => void
   target: CameraTarget
   onBounds: (bounds: BBox) => void
-  tableButton: ReactNode
+  tableAction?: ToolbarAction
   tableBridge: ReactNode
   deferResize: boolean
   periodLabel?: string
@@ -347,7 +348,7 @@ export function AirMap({
       </Map>
       <DashboardMapTools
         map={map}
-        tableButton={fullscreen ? null : tableButton}
+        tableAction={fullscreen ? undefined : tableAction}
         eyebrow="Ministry of Environment and Parks"
         groupName={view.tab}
         layers={switches}

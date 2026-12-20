@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { Table2 } from 'lucide-react'
 import type { MapTableController } from '@/components/map/useMapTable'
 import { ResponsiveToolbar, type ToolbarAction } from '@/components/ui/responsive-toolbar'
 
@@ -21,20 +20,7 @@ export function InventoryToolbar({
       <ResponsiveToolbar
         label="Inventory actions"
         moreLabel="More inventory actions"
-        actions={[
-          table?.button
-            ? {
-                id: 'table',
-                label: 'Table',
-                ariaLabel: 'Open table',
-                icon: Table2,
-                iconOrder: 1,
-                menuOrder: 20,
-                onSelect: () => table.open(),
-              }
-            : null,
-          ...actions,
-        ]}
+        actions={[table?.action && { ...table.action, iconOrder: 1, menuOrder: 20 }, ...actions]}
         status={status}
       />
     </div>

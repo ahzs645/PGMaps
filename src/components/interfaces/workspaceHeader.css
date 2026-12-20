@@ -139,16 +139,20 @@
   min-width: 0;
   flex-wrap: nowrap;
   gap: 0.25rem;
+  padding-left: var(--pgmaps-toolbar-left);
+  padding-right: var(--pgmaps-toolbar-right);
 }
 
 .road-workspace-header[data-one-line] .road-workspace-header-tools {
-  flex-shrink: 0;
-  gap: 0.125rem;
-  margin-inline-start: auto;
+  min-width: 0;
+  flex: 1 1 0%;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .road-workspace-header[data-one-line] .road-workspace-header-tools > button {
-  width: 2.5rem;
-  height: 2.5rem;
+  flex: none;
+  width: 44px;
+  height: 44px;
   padding: 0;
 }

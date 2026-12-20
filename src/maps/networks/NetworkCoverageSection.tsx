@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MVTLayer, TileLayer } from '@deck.gl/geo-layers'
 import { BitmapLayer, GeoJsonLayer } from '@deck.gl/layers'
 import type { Layer } from '@deck.gl/core'
@@ -11,6 +11,8 @@ import { Map as AppMap, useMap } from '@/components/ui/map'
 import { useDeckOverlay } from '@/components/ui/map-deck'
 import { Button } from '@/components/ui/button'
 import { MapFillLayer, MapLineLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
+import { MapPin } from 'lucide-react'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import {
   MapLegendPanel,
@@ -718,17 +720,27 @@ function CellSitePieLayer({
   )
 }
 
-function NetworkGridNavigation({ sourceLevel, tableButton }: { sourceLevel: string; tableButton: ReactNode }) {
+function NetworkGridNavigation({ sourceLevel, table }: { sourceLevel: string; table?: ToolbarAction }) {
   const { map } = useMap()
   return (
-    <MapTableToolbar button={tableButton}>
-      <Button variant="outline" size="sm" onClick={() => map?.flyTo({ center: [-122.75, 53.915], zoom: 13 })}>
-        Inspect Prince George
-      </Button>
-      <p className="max-w-xs rounded-md border border-border bg-background p-2 text-xs">
-        {sourceLevel === 'auto' ? 'Grid follows each saved source level.' : `Comparing saved level z${sourceLevel}.`}
-      </p>
-    </MapTableToolbar>
+    <MapTableToolbar
+      table={table}
+      actions={[
+        {
+          id: 'inspect',
+          icon: MapPin,
+          label: 'Inspect Prince George',
+          iconOrder: 1,
+          menuOrder: 2,
+          onSelect: () => map?.flyTo({ center: [-122.75, 53.915], zoom: 13 }),
+        },
+      ]}
+      status={
+        <span className="block max-w-xs rounded-md border border-border bg-background p-2 text-xs">
+          {sourceLevel === 'auto' ? 'Grid follows each saved source level.' : `Comparing saved level z${sourceLevel}.`}
+        </span>
+      }
+    />
   )
 }
 
@@ -1548,7 +1560,7 @@ export function NetworkCoverageSection() {
             )}
           </MapLegendPanel>
         )}
-        {rasterView === 'grid' && <NetworkGridNavigation sourceLevel={sourceLevel} tableButton={table.button} />}
+        {rasterView === 'grid' && <NetworkGridNavigation sourceLevel={sourceLevel} table={table.action} />}
       </AppMap>
     </MapSectionLayout>
   )

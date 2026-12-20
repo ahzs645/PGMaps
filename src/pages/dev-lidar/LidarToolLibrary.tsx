@@ -57,7 +57,7 @@ export function LidarToolLibrary({ valid = true }: { valid?: boolean }) {
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-background to-muted/30"
       aria-label="LiDAR tool library"
     >
-      <div className="container mx-auto px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <ToolPageHeader
           size="lg"
           className="mb-8 sm:mb-10"

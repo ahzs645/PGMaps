@@ -235,7 +235,7 @@ export function LinkedMaps({
           </>
         }
       >
-        <div className="flex h-full min-h-0 flex-col bg-background pb-[calc(68px+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))] md:py-0">
+        <div className="flex h-full min-h-0 flex-col bg-background pb-[calc(68px+env(safe-area-inset-bottom))] pt-[var(--pgmaps-toolbar-top)] md:py-0">
           <LinkedGrid
             ref={grid}
             model={model}

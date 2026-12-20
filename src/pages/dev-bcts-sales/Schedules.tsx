@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ExternalLink, FileText } from 'lucide-react'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Button } from '@/components/ui/button'
@@ -34,22 +33,23 @@ const links = [
   ['Sales schedule · BCTS', 'https://catalogue.data.gov.bc.ca/dataset/307fbe58-79ea-466e-a994-347dfd2e83aa'],
 ]
 
-export function Schedules({ container }: { container: HTMLElement | null }) {
-  const [open, setOpen] = useState(false)
+export function Schedules({
+  container,
+  open,
+  onOpenChange,
+}: {
+  container: HTMLElement | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   return (
     <DialogShell
       portalContainer={container}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       title="BC Timber Sales"
       subtitle="Ministry of Forests · Provincial sales schedule"
       size="md"
-      trigger={
-        <Button variant="outline" size="field" className="gap-1.5">
-          <FileText className="size-4" />
-          Schedules & info
-        </Button>
-      }
     >
       <div className="space-y-4 text-sm">
         <p>

@@ -19,7 +19,6 @@ interface RelativeLensControlProps {
   commuteStatus?: 'loading' | 'missing' | 'ready'
   activeName: string | null
   pinned: boolean
-  isDesktop: boolean
 }
 
 /**
@@ -35,17 +34,13 @@ export function RelativeLensControl({
   commuteStatus = 'ready',
   activeName,
   pinned,
-  isDesktop,
 }: RelativeLensControlProps) {
   const description = RELATIVE_LENS_MODES.find((entry) => entry.value === mode)?.description
   const modes = RELATIVE_LENS_MODES.filter((entry) => commuteAvailable || !entry.commuting)
   const commute = isCommuteMode(mode)
   return (
     <section
-      className={cn(
-        'absolute z-20 w-[min(17rem,calc(100%-1rem))] rounded-lg border border-border bg-background/95 p-2 text-xs shadow-xl backdrop-blur',
-        isDesktop ? 'left-3 top-[3.75rem]' : 'right-2 top-[calc(env(safe-area-inset-top)+7.1rem)]',
-      )}
+      className="w-full rounded-lg border border-border bg-background/95 p-2 text-xs shadow-xl backdrop-blur"
       aria-label="Compare regions"
       data-relative-lens="true"
     >

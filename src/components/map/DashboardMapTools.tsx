@@ -1,3 +1,4 @@
+import { ResponsiveToolbar, type ToolbarAction } from '@/components/ui/responsive-toolbar'
 import { useRef, useState, type ReactNode } from 'react'
 import { Bookmark, Layers, LocateFixed, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,7 +28,7 @@ type BookmarkView = { center: [number, number]; zoom: number; name: string }
  */
 export function DashboardMapTools({
   map,
-  tableButton,
+  tableAction,
   eyebrow,
   groupName,
   groupIcon = <Layers className="size-4" />,
@@ -38,11 +39,10 @@ export function DashboardMapTools({
   fit,
   fitLabel,
   layersFooter,
-  extra,
   onPanelChange,
 }: {
   map: MapRef | null
-  tableButton?: ReactNode
+  tableAction?: ToolbarAction
   /** Small heading over the Layers card, such as the publisher. */
   eyebrow?: string
   groupName: string
@@ -54,8 +54,6 @@ export function DashboardMapTools({
   fit: () => void
   fitLabel: string
   layersFooter?: ReactNode
-  /** More buttons for the bar, after the fit button. */
-  extra?: ReactNode
   /** Told when the Layers or Bookmarks card opens or closes, so a page can hide a legend under it. */
   onPanelChange?: (open: boolean) => void
 }) {
@@ -72,33 +70,36 @@ export function DashboardMapTools({
   const shown = layers.some((layer) => layer.visible)
   return (
     <>
-      <MapFloatingPanel position="top-left">
-        <div ref={toolbar} className="flex gap-1 rounded-lg border bg-background p-0.5 shadow-sm">
-          <Button
+      <MapFloatingPanel position="top-left" className="pointer-events-none w-[min(21rem,calc(100%-4rem))]">
+        <div ref={toolbar}>
+          <ResponsiveToolbar
+            label="Dashboard map actions"
+            moreLabel="More map actions"
             size="field"
-            variant="ghost"
-            className="gap-1 px-2"
-            aria-pressed={panel === 'layers'}
-            onClick={() => setPanel(panel === 'layers' ? null : 'layers')}
-          >
-            <Layers className="size-4" />
-            Layers
-          </Button>
-          <Button
-            size="icon-field"
-            variant="ghost"
-            aria-label="Map bookmarks"
-            title="Map bookmarks"
-            aria-pressed={panel === 'bookmarks'}
-            onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')}
-          >
-            <Bookmark className="size-4" />
-          </Button>
-          <Button size="icon-field" variant="ghost" aria-label={fitLabel} title={fitLabel} onClick={fit}>
-            <LocateFixed className="size-4" />
-          </Button>
-          {extra}
-          {tableButton}
+            tight
+            className="[&>button]:pointer-events-auto"
+            actions={[
+              tableAction,
+              {
+                id: 'layers',
+                label: 'Layers',
+                icon: Layers,
+                pressed: panel === 'layers',
+                iconOrder: 3,
+                onSelect: () => setPanel(panel === 'layers' ? null : 'layers'),
+              },
+              {
+                id: 'bookmarks',
+                label: 'Map bookmarks',
+                icon: Bookmark,
+                pressed: panel === 'bookmarks',
+                iconOrder: 1,
+                menuOrder: 4,
+                onSelect: () => setPanel(panel === 'bookmarks' ? null : 'bookmarks'),
+              },
+              { id: 'fit', label: fitLabel, icon: LocateFixed, iconOrder: 2, menuOrder: 5, onSelect: fit },
+            ]}
+          />
         </div>
       </MapFloatingPanel>
       {panel && (

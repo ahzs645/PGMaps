@@ -1,16 +1,11 @@
+import { MapPin, Building2 } from 'lucide-react'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { parcels } from '@/lib/mapApps/legend'
 import { useEffect, useState } from 'react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Map, MapPopup, useMap } from '@/components/ui/map'
 import { MapPmtilesFillLayer } from '@/components/ui/map-layers'
-import {
-  InlineAlert,
-  KeyValueRows,
-  LegendItem,
-  MapLegendPanel,
-  MapOverlay,
-  MapSidebarShell,
-} from '@/components/ui/map-panels'
+import { InlineAlert, KeyValueRows, LegendItem, MapLegendPanel, MapSidebarShell } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -98,26 +93,31 @@ function ParcelMap({
           })
         }
       />
-      <MapOverlay position="top-left" className="top-16 flex gap-2 p-2 md:top-3">
-        <button
-          className={BUTTON}
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-122.75, 53.915], zoom: 10 })
-          }}
-        >
-          Prince George
-        </button>
-        <button
-          className={BUTTON}
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-123.12, 49.28], zoom: 10 })
-          }}
-        >
-          Vancouver
-        </button>
-      </MapOverlay>
+      <MapTableToolbar
+        actions={[
+          {
+            id: 'pg',
+            label: 'Prince George',
+            icon: MapPin,
+            iconOrder: 2,
+            onSelect: () => {
+              onSelect(null)
+              map?.flyTo({ center: [-122.75, 53.915], zoom: 10 })
+            },
+          },
+          {
+            id: 'vancouver',
+            label: 'Vancouver',
+            icon: Building2,
+            iconOrder: 1,
+            menuOrder: 3,
+            onSelect: () => {
+              onSelect(null)
+              map?.flyTo({ center: [-123.12, 49.28], zoom: 10 })
+            },
+          },
+        ]}
+      />
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">
           <LegendItem color={parcels.candidate.color} label={parcels.candidate.label} active />

@@ -32,7 +32,7 @@ export function MapSectionLayout({
     >
       <ToolkitMapSectionLayout {...props} {...table?.layout}>
         {children}
-        {table && !table.inlineButton && <MapTableToolbar button={table.button} />}
+        {table && !table.inlineButton && <MapTableToolbar table={table.action} />}
       </ToolkitMapSectionLayout>
     </WorkspaceProvider>
   )

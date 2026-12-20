@@ -17,11 +17,20 @@ export function MapControls({ className, comparison, ...props }: ControlsProps) 
   const { map } = useMap()
   const multipleVisible = useComparisonLayout(map?.getContainer() ?? null)
   const comparing = comparison ?? multipleVisible
+  const side = props.mobilePosition ?? props.position ?? 'bottom-right'
   return (
     <MapControlLayout value={comparing}>
       <ToolkitControls
         {...props}
-        className={cn('map-pane-controls', comparing && 'map-pane-controls--comparison', className)}
+        className={cn(
+          'map-pane-controls',
+          comparing && 'map-pane-controls--comparison',
+          !comparing &&
+            (side.endsWith('left')
+              ? 'max-md:left-[var(--pgmaps-toolbar-left)]'
+              : 'max-md:right-[var(--pgmaps-toolbar-right)]'),
+          className,
+        )}
       />
     </MapControlLayout>
   )

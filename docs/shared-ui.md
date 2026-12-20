@@ -142,8 +142,16 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   `menuOrder` to allow an action to move to More. Both use the same order, lowest
   number first. Omit `menuOrder` to pin an action, as for Download results in
   `PropertyWorkspace`. Items in More retain their original reading order. Put counts
-  and feedback in `status` so they can wrap separately. On a full-width row under the
-  mobile header, `pgmaps-toolbar-inset` shares its 12 px and safe-area padding.
+  and feedback in `status` so they can wrap separately. Use `to` for a destination
+  so the menu also renders a link. Use `iconOnly` for a permanent square and `pressed`
+  for a toggle. An action with its own `items` stays on the row. The parent supplies
+  the horizontal padding and gives the measured row a definite width or `min-w-0 flex-1`.
+  Use `pgmaps-toolbar-inset` on that parent to share the site header's 12 px mobile
+  and 16 px desktop edges plus safe-area padding. Below the floating phone header,
+  `pt-[var(--pgmaps-toolbar-top)]` clears the bar on scrolling pages. Embedded panes
+  use their own top clearance. Keep form fields and segmented choices outside More.
+  A one-line workspace header reserves its last square for More and keeps tools in
+  `phoneHeaderTools` order for as many squares as the measured space allows.
 - **Bordered groups.** `insetBox({ padding, tone })` (`inset-box.tsx`) on any element, or
   `<InsetBox>`: one radius and padding scale for a fieldset, details block, figure or
   bordered list inside a section. Notes and warnings use `InlineAlert`. `hoverRows` highlights
@@ -750,13 +758,14 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   See **Word table exports** below.
 - **Button:** `MapSectionLayout table={…}` puts it in the map's top-left corner. If
   the page has other actions in that corner, pass `inlineButton: true` and put them
-  inside `<MapTableToolbar button={table.button}>` from `@/components/ui/map-toolbar`.
+  in `<MapTableToolbar table={table.action} actions={actions} />` from
+  `@/components/ui/map-toolbar`.
   This keeps Table first and leaves room for the zoom controls and phone toolbar.
-  In a dedicated workbench toolbar, render `table.button` first or bind the first
-  `ResponsiveToolbar` action to `table.open()` as in `InventoryToolbar`. Use the shared
-  outline `Button` with size `sm`. Set `buttonSize` to `field` or `xs` in a denser row.
-  Phones show just the icon. Pass `buttonText: null` to keep the icon alone at every
-  width and use `buttonLabel` for the accessible name.
+  In a dedicated workbench toolbar, use `table.action` as the first `ResponsiveToolbar`
+  action as in `InventoryToolbar`. It follows the row's size and drops its caption when
+  space is tight. Standalone `table.button` uses size `sm` and shows an icon on phones.
+  Set `buttonSize` to `field` or `xs` in a denser row. Pass `buttonText: null` for an
+  icon at every width and use `buttonLabel` for the accessible name.
 - **Table as a view:** where the map is a small panel beside other content (the
   water temperature station browsers), pass `fill: true` and swap map and table
   with `MapTableSwitch` (`src/components/map/MapTableSwitch.tsx`): the

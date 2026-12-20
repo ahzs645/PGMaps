@@ -202,7 +202,7 @@ export function MapLibrary({
     <section
       aria-label="Map library"
       // The phone's floating navigation sits over this band, so the scroller starts below it.
-      className="flex h-full min-h-0 flex-col bg-background pt-[calc(env(safe-area-inset-top)+3.75rem)] md:pt-0"
+      className="flex h-full min-h-0 flex-col bg-background pt-[var(--pgmaps-toolbar-top)] md:pt-0"
     >
       <div
         ref={scroll}
@@ -210,15 +210,18 @@ export function MapLibrary({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         onScroll={(event) => onScroll(event.currentTarget.scrollTop)}
       >
-        <header className="flex items-center gap-2 bg-card px-4 pb-1 pt-1 sm:px-6 md:pt-4">
+        <header className="flex items-center gap-2 bg-card pgmaps-toolbar-inset pb-1 pt-1 md:pt-4">
           <h1 className="line-clamp-2 min-w-0 flex-1 text-xl font-semibold leading-tight tracking-tight">{title}</h1>
           {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
         </header>
-        {notice && <div className="bg-card px-4 pb-2 sm:px-6">{notice}</div>}
+        {notice && <div className="bg-card pgmaps-toolbar-inset pb-2">{notice}</div>}
         {/* The title and toolbar are a card band over the page colour, so their fields read as fields under a theme.
             On a phone the scope switch scrolls out from under the search, which is the row that stays. */}
         <div
-          className={cn('sticky z-10 border-b bg-card px-4 py-2 sm:top-0 sm:px-6', tabs ? 'top-[-3.5rem]' : 'top-0')}
+          className={cn(
+            'sticky z-10 border-b bg-card pgmaps-toolbar-inset py-2 sm:top-0',
+            tabs ? 'top-[-3.5rem]' : 'top-0',
+          )}
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
             {tabs}
@@ -229,7 +232,7 @@ export function MapLibrary({
           </div>
           <FilterRow className="mt-2 hidden lg:flex" {...filters} />
         </div>
-        <div className="px-4 pb-[calc(env(safe-area-inset-bottom)+2rem)] sm:px-6">
+        <div className="pgmaps-toolbar-inset pb-[calc(env(safe-area-inset-bottom)+2rem)]">
           <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
             <p role="status" className="shrink-0 text-xs text-muted-foreground">
               {countLabel}

@@ -8,7 +8,7 @@ import { Map as PgMap, MapClusterLayer, MapMarker, MapScaleBar, MarkerContent, t
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
 import { MapTableToolbar } from '@/components/ui/map-toolbar'
-import { Button } from '@/components/ui/button'
+import { MapPinPlus, SquareDashed, Eraser } from 'lucide-react'
 import type {
   ExplorerItem,
   ExplorerLineCollection,
@@ -282,55 +282,49 @@ export function ExplorerMap({
 
       {/* Spatial filter controls */}
       {!field && (
-        <MapTableToolbar button={table.button}>
-          <Button
-            type="button"
-            size="sm"
-            variant={drawMode ? 'default' : 'outline'}
-            touchSize="default"
-            aria-pressed={drawMode}
-            data-map-chrome=""
-            onClick={() => {
-              if (drawMode) {
+        <MapTableToolbar
+          table={table.action}
+          actions={[
+            {
+              id: 'draw',
+              label: drawMode ? 'Drawing...' : 'Draw Area',
+              icon: SquareDashed,
+              iconOrder: 3,
+              menuOrder: drawMode ? undefined : 6,
+              variant: drawMode ? 'default' : 'outline',
+              pressed: drawMode,
+              onSelect: () => {
+                if (drawMode) {
+                  setDrawMode(false)
+                  setDrawStart(null)
+                  setDrawCurrent(null)
+                } else setDrawMode(true)
+              },
+            },
+            {
+              id: 'report',
+              label: reportMode ? 'Tap map...' : 'Report Point',
+              icon: MapPinPlus,
+              iconOrder: 2,
+              menuOrder: reportMode ? undefined : 5,
+              variant: reportMode ? 'default' : 'outline',
+              pressed: reportMode,
+              onSelect: () => {
+                setReportMode((current) => !current)
                 setDrawMode(false)
                 setDrawStart(null)
                 setDrawCurrent(null)
-              } else {
-                setDrawMode(true)
-              }
-            }}
-          >
-            {drawMode ? 'Drawing...' : 'Draw Area'}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={reportMode ? 'default' : 'outline'}
-            touchSize="default"
-            aria-pressed={reportMode}
-            data-map-chrome=""
-            onClick={() => {
-              setReportMode((current) => !current)
-              setDrawMode(false)
-              setDrawStart(null)
-              setDrawCurrent(null)
-            }}
-          >
-            {reportMode ? 'Tap map...' : 'Report Point'}
-          </Button>
-          {spatialFilter && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              data-map-chrome=""
-              touchSize="default"
-              onClick={() => onSpatialFilterChange(null)}
-            >
-              Clear Filter
-            </Button>
-          )}
-        </MapTableToolbar>
+              },
+            },
+            !!spatialFilter && {
+              id: 'clear',
+              label: 'Clear Filter',
+              icon: Eraser,
+              menuOrder: 1,
+              onSelect: () => onSpatialFilterChange(null),
+            },
+          ]}
+        />
       )}
     </div>
   )

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Redo2, Undo2 } from 'lucide-react'
+import { LABS_HOME_PATH } from './lib/labs'
+import { ChevronLeft, Redo2, Undo2 } from 'lucide-react'
 import {
   DESKTOP_SIDEBAR_MAX_WIDTH,
   DESKTOP_SIDEBAR_MIN_WIDTH,
@@ -12,7 +13,7 @@ import { Notification } from '@/components/ui/notification'
 import { COLOR_SCALES } from '@/components/ui/map-styles'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { ScoreBuilderBuildView } from './components/ScoreBuilderBuildView'
-import { IndexLabHeader, LabsBackLink } from './components/IndexLabHeader'
+import { IndexLabHeader } from './components/IndexLabHeader'
 import { ScoreBuilderEquationBar } from './components/ScoreBuilderEquationBar'
 import { RecipesDialog } from './components/RecipesDialog'
 import { SCORE_PRESETS } from './constants'
@@ -21,7 +22,7 @@ import { LensLabSidebar } from './components/LensLabSidebar'
 import { ScoreBuilderLeftPanel } from './components/ScoreBuilderLeftPanel'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
 import { ScoreBuilderCoverageNotice } from './components/ScoreBuilderCoverageNotice'
-import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import { BELOW_MAP_TOOLBAR, MapTableToolbar } from '@/components/ui/map-toolbar'
 import { ScoreBuilderMapLegend } from './components/ScoreBuilderMapLegend'
 import { ScoreBuilderMobileRegionCard } from './components/ScoreBuilderMobileRegionCard'
 import { ScoreBuilderRegionInsightDialog } from './components/ScoreBuilderRegionInsightDialog'
@@ -971,9 +972,6 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     />
   )
 
-  const mobileIconButtonClass =
-    'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-sm backdrop-blur transition-colors disabled:opacity-40'
-
   return (
     <>
       {viewMode === 'build' && buildView}
@@ -1054,41 +1052,46 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                     onRegionHover={relativeLens ? lens.onRegionHover : undefined}
                   />
 
-                  {relativeLensAvailable && (
-                    <RelativeLensControl
-                      mode={effectiveLensMode}
-                      onModeChange={setRelativeLensMode}
-                      classes={lens.classes}
-                      commuteAvailable={commuteAvailable}
-                      commuteFocus={lens.commuteFocus}
-                      commuteStatus={commuting.loading ? 'loading' : commuting.missing ? 'missing' : 'ready'}
-                      activeName={lens.activeRegion?.region.name ?? null}
-                      pinned={lens.pinned}
-                      isDesktop={isDesktop}
-                    />
-                  )}
+                  {isDesktop && <MapTableToolbar table={table.action} />}
 
-                  {isDesktop && <MapTableToolbar button={table.button} />}
+                  {/* Keep cards below the measured actions and out of the zoom column. */}
+                  <div
+                    className={`pointer-events-none absolute left-2 z-20 flex max-h-[calc(100%_-_var(--map-toolbar-bottom,0px)_-_1rem)] w-[min(18rem,calc(100%_-_4rem))] flex-col gap-2 overflow-y-auto empty:hidden max-md:left-[var(--pgmaps-toolbar-left)] max-md:max-w-[calc(100%_-_var(--pgmaps-toolbar-left)_-_var(--pgmaps-toolbar-right)_-_3rem)] [&>*]:pointer-events-auto [&>*]:shrink-0 ${BELOW_MAP_TOOLBAR}`}
+                  >
+                    {showCoverageNotice && (
+                      <ScoreBuilderCoverageNotice
+                        excludedCount={lowCoverageCount}
+                        rankedCount={rankedCount}
+                        onShowAnyway={() => sb.toggleScoreFilter('requireCoverage')}
+                        onDismiss={rankedCount > 0 ? () => setDismissedCoverageNotice(studyAreaKey) : undefined}
+                        className="static w-full translate-x-0"
+                      />
+                    )}
 
-                  {bcEnviroScreenMapActive && !spatial.clusterShown && (
-                    <BcEnviroScreenMapControls
-                      variable={bcEnviroScreenMapVariable}
-                      onVariableChange={setBcEnviroScreenMapVariable}
-                      colorBins={bcEnviroScreenColorBins}
-                      onColorBinsChange={setBcEnviroScreenColorBins}
-                      isDesktop={isDesktop}
-                    />
-                  )}
+                    {bcEnviroScreenMapActive && !spatial.clusterShown && (
+                      <BcEnviroScreenMapControls
+                        variable={bcEnviroScreenMapVariable}
+                        onVariableChange={setBcEnviroScreenMapVariable}
+                        colorBins={bcEnviroScreenColorBins}
+                        onColorBinsChange={setBcEnviroScreenColorBins}
+                        isDesktop={isDesktop}
+                        inline
+                      />
+                    )}
 
-                  {showCoverageNotice && (
-                    <ScoreBuilderCoverageNotice
-                      excludedCount={lowCoverageCount}
-                      rankedCount={rankedCount}
-                      onShowAnyway={() => sb.toggleScoreFilter('requireCoverage')}
-                      onDismiss={rankedCount > 0 ? () => setDismissedCoverageNotice(studyAreaKey) : undefined}
-                      className="max-md:top-[calc(env(safe-area-inset-top)+7rem)]"
-                    />
-                  )}
+                    {relativeLensAvailable && (
+                      <RelativeLensControl
+                        mode={effectiveLensMode}
+                        onModeChange={setRelativeLensMode}
+                        classes={lens.classes}
+                        commuteAvailable={commuteAvailable}
+                        commuteFocus={lens.commuteFocus}
+                        commuteStatus={commuting.loading ? 'loading' : commuting.missing ? 'missing' : 'ready'}
+                        activeName={lens.activeRegion?.region.name ?? null}
+                        pinned={lens.pinned}
+                      />
+                    )}
+                  </div>
 
                   {exportError && (
                     <Notification
@@ -1112,33 +1115,39 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
 
                   {/* Phone strip: back to Labs, plus undo/redo in the Index Lab. Build, Recipes, and Settings live in the sheet. */}
                   {!isDesktop && (
-                    <MapTableToolbar button={table.button}>
-                      <div data-score-builder-mobile-actions="true" className="flex items-center gap-1.5">
-                        <LabsBackLink size="lg" />
-                        {isIndexLab && (
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={sb.undo}
-                              disabled={!sb.canUndo}
-                              aria-label="Undo"
-                              className={mobileIconButtonClass}
-                            >
-                              <Undo2 className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={sb.redo}
-                              disabled={!sb.canRedo}
-                              aria-label="Redo"
-                              className={mobileIconButtonClass}
-                            >
-                              <Redo2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </MapTableToolbar>
+                    <MapTableToolbar
+                      table={table.action}
+                      data-score-builder-mobile-actions="true"
+                      actions={[
+                        {
+                          id: 'labs',
+                          label: 'Labs',
+                          ariaLabel: 'Back to Labs',
+                          icon: ChevronLeft,
+                          to: LABS_HOME_PATH,
+                          iconOrder: 3,
+                          menuOrder: 6,
+                        },
+                        isIndexLab && {
+                          id: 'undo',
+                          label: 'Undo',
+                          icon: Undo2,
+                          iconOrder: 2,
+                          menuOrder: 5,
+                          disabled: !sb.canUndo,
+                          onSelect: sb.undo,
+                        },
+                        isIndexLab && {
+                          id: 'redo',
+                          label: 'Redo',
+                          icon: Redo2,
+                          iconOrder: 1,
+                          menuOrder: 4,
+                          disabled: !sb.canRedo,
+                          onSelect: sb.redo,
+                        },
+                      ]}
+                    />
                   )}
 
                   {!isDesktop && isIndexLab && results.selectedRegion && (

@@ -60,12 +60,15 @@ canvas,
      them. Zero on a phone, where the header is a floating button bar of no height (`Navbar.tsx`). */
   :root {
     --app-top-inset: 0px;
+    --pgmaps-toolbar-top: calc(env(safe-area-inset-top) + 4rem);
     --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 0.75rem);
     --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 0.75rem);
   }
   @media (min-width: 768px) {
     :root {
       --app-top-inset: 56px;
+      --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 1rem);
+      --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 1rem);
     }
   }
 
@@ -506,6 +509,11 @@ canvas,
   .pgmaps-toolbar-inset {
     padding-left: var(--pgmaps-toolbar-left);
     padding-right: var(--pgmaps-toolbar-right);
+  }
+  @media (max-width: 767px) {
+    .container.pgmaps-toolbar-inset {
+      max-width: none;
+    }
   }
 }
 

@@ -34,6 +34,10 @@ const EN: StringMap = {
 
   'controls.basemaps': 'Basemaps',
   'controls.layers': 'Layers',
+  'controls.more': 'More map actions',
+  'controls.zoomIn': 'Zoom in',
+  'controls.zoomOut': 'Zoom out',
+  'controls.fullscreen': 'Toggle fullscreen',
   'controls.zoomToLocation': 'Zoom to your location',
   'controls.resetView': 'Reset map view',
 
@@ -272,6 +276,10 @@ const FR: StringMap = {
 
   'controls.basemaps': 'Thèmes',
   'controls.layers': 'Couches',
+  'controls.more': 'Autres actions de la carte',
+  'controls.zoomIn': 'Zoom avant',
+  'controls.zoomOut': 'Zoom arrière',
+  'controls.fullscreen': 'Plein écran',
   'controls.zoomToLocation': 'Zoomer sur votre position',
   'controls.resetView': 'Réinitialiser la vue',
 

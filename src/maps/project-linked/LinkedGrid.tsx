@@ -1,3 +1,4 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import {
   ChevronDown,
@@ -176,73 +177,56 @@ function Board({
   return (
     <div data-testid="atlas" className="flex h-full flex-col bg-muted/40 text-foreground">
       <div
-        className="flex shrink-0 items-center justify-between gap-1 border-b bg-background px-2"
+        className="flex shrink-0 items-center justify-between gap-1 border-b bg-background pgmaps-toolbar-inset"
         style={{ height: top }}
       >
-        <div className="flex min-w-0 items-center gap-1">
-          <Button
-            size="sm"
-            data-testid="datasets"
-            aria-label="Choose datasets"
-            onClick={choose}
-            className="gap-1.5 px-2"
-          >
-            <SlidersHorizontal />
-            {width >= 360 ? 'Datasets ' : ''}
-            {selected.length}
-          </Button>
-          {max > 1 && (
-            <Button
-              size="sm"
-              aria-label="Change grid"
-              variant="outline"
-              className="gap-1.5 px-2"
-              onClick={() => setDialog('layout')}
-            >
-              <Grid2x2 />
-              {width >= 480 && (
-                <span>
-                  {cols} × {rows}
-                </span>
-              )}
-            </Button>
-          )}
-          {!narrow && places}
-          {!narrow && table}
-        </div>
+        <ResponsiveToolbar
+          label="Linked map actions"
+          moreLabel="More linked map actions"
+          tight
+          className="min-w-0 flex-1"
+          actions={[
+            {
+              id: 'datasets',
+              testId: 'datasets',
+              label: 'Datasets ' + selected.length,
+              ariaLabel: 'Choose datasets',
+              icon: SlidersHorizontal,
+              variant: 'default',
+              iconOrder: 2,
+              onSelect: choose,
+            },
+            max > 1 && {
+              id: 'grid',
+              label: cols + ' × ' + rows,
+              ariaLabel: 'Change grid',
+              icon: Grid2x2,
+              iconOrder: 1,
+              menuOrder: 3,
+              onSelect: () => setDialog('layout'),
+            },
+            {
+              id: 'help',
+              label: 'How to use and data sources',
+              icon: CircleHelp,
+              iconOnly: true,
+              menuOrder: 2,
+              onSelect: () => setDialog('help'),
+            },
+          ]}
+        />
+        {!narrow && places}
+        {!narrow && table}
         <div className={`${controlsClass} flex items-center gap-0.5`}>
-          <Button
-            size="sm"
-            className="px-2"
-            variant="ghost"
-            aria-label="Zoom out"
-            disabled={!zoom.canZoomOut}
-            onClick={zoom.out}
-          >
+          <Button size="icon-sm" variant="ghost" aria-label="Zoom out" disabled={!zoom.canZoomOut} onClick={zoom.out}>
             <Minus />
           </Button>
           <span className={width < 410 ? 'sr-only' : 'min-w-10 text-center text-xs tabular-nums'}>{zoom.label}</span>
-          <Button
-            size="sm"
-            className="px-2"
-            variant="ghost"
-            aria-label="Zoom in"
-            disabled={!zoom.canZoomIn}
-            onClick={zoom.in}
-          >
+          <Button size="icon-sm" variant="ghost" aria-label="Zoom in" disabled={!zoom.canZoomIn} onClick={zoom.in}>
             <Plus />
           </Button>
-          <Button size="sm" className="px-2" variant="ghost" aria-label="Reset view" onClick={control.reset}>
+          <Button size="icon-sm" variant="ghost" aria-label="Reset view" onClick={control.reset}>
             <RotateCcw />
-          </Button>
-          <Button
-            size="sm"
-            className="px-2"
-            variant="ghost"
-            aria-label="How to use and data sources"
-            onClick={() => setDialog('help')}
-          >
-            <CircleHelp />
           </Button>
         </div>
       </div>
@@ -289,7 +273,7 @@ function Board({
           </p>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 items-center justify-between gap-1 px-2 text-xs text-muted-foreground">
+      <div className="flex min-h-0 flex-1 items-center justify-between gap-1 pgmaps-toolbar-inset text-xs text-muted-foreground">
         {pinned ? unpin : narrow ? places : <span className="pl-1">Hover to inspect · Click to pin · Drag to pan</span>}
         {narrow && table}
         {pages > 1 ? (

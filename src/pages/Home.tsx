@@ -217,7 +217,7 @@ export default function Home() {
 
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
-      <div className="container mx-auto px-4 pb-8 pt-20 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         {/* Hero Section */}
         <div className="mb-6 text-center sm:mb-12">
           <h1 className="mb-3 text-3xl font-bold tracking-tight sm:mb-4 sm:text-5xl md:text-6xl">

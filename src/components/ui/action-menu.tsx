@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { Slot } from '@radix-ui/react-slot'
 import { Check, MoreHorizontal } from 'lucide-react'
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
@@ -25,6 +27,8 @@ export type ActionMenuItem =
       keyShortcuts?: string
       /** Two consecutive half-width actions share a row. */
       width?: 'half'
+      /** Keep browser link actions (new tabs, copy link) available in overflow. */
+      to?: string
       onSelect: () => void
       disabled?: boolean
       tone?: 'default' | 'danger'
@@ -68,11 +72,13 @@ export function ActionMenu({
   const menuId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const [container, setContainer] = useState<Element | null>(null)
   const [open, setOpenState] = useState(false)
   const visibleItems = items.filter((item): item is ActionMenuItem => Boolean(item))
 
   const setOpen = useCallback(
     (next: boolean) => {
+      if (next) setContainer(triggerRef.current?.closest('[data-fullscreen="true"]') ?? null)
       setOpenState(next)
       onOpenChange?.(next)
     },
@@ -81,11 +87,9 @@ export function ActionMenu({
   const close = useCallback(() => setOpen(false), [setOpen])
 
   const focusItem = (direction: 1 | -1 | 'first' | 'last') => {
-    const options = [
-      ...(panelRef.current?.querySelectorAll<HTMLButtonElement>('[data-menu-item]:not(:disabled)') ?? []),
-    ]
+    const options = [...(panelRef.current?.querySelectorAll<HTMLElement>('[data-menu-item]:not(:disabled)') ?? [])]
     if (options.length === 0) return
-    const current = options.indexOf(panelRef.current?.ownerDocument.activeElement as HTMLButtonElement)
+    const current = options.indexOf(panelRef.current?.ownerDocument.activeElement as HTMLElement)
     const next =
       direction === 'first'
         ? 0
@@ -100,6 +104,7 @@ export function ActionMenu({
     else if (event.key === 'ArrowUp') focusItem(-1)
     else if (event.key === 'Home') focusItem('first')
     else if (event.key === 'End') focusItem('last')
+    else if (event.key === ' ' && event.target instanceof HTMLAnchorElement) event.target.click()
     else if (event.key === 'Tab') close()
     else return
     event.preventDefault()
@@ -145,6 +150,7 @@ export function ActionMenu({
         {trigger ?? <MoreHorizontal className="size-4" aria-hidden="true" />}
       </button>
       <AnchoredPopover
+        container={container}
         anchorRef={triggerRef}
         panelRef={panelRef}
         initialFocus
@@ -186,31 +192,10 @@ export function ActionMenu({
                 {item.shortcut}
               </kbd>
             ) : null
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-menu-item=""
-                role={checkable ? (item.radio ? 'menuitemradio' : 'menuitemcheckbox') : 'menuitem'}
-                aria-label={item.ariaLabel}
-                aria-keyshortcuts={item.keyShortcuts ?? item.shortcut}
-                aria-checked={checkable ? item.checked : undefined}
-                aria-describedby={item.description ? `${menuId}-${item.id}-description` : undefined}
-                disabled={item.disabled}
-                className={cn(
-                  'flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-50 touch:py-3',
-                  item.width === 'half' ? 'gap-2' : 'col-span-2',
-                  item.tone === 'danger' && 'text-destructive',
-                )}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  item.onSelect()
-                  if (!item.keepOpen) {
-                    close()
-                    triggerRef.current?.focus()
-                  }
-                }}
-              >
+            const link = !item.disabled && item.to
+            const Item = link ? Slot : 'button'
+            const content = (
+              <>
                 {checkable ? (
                   <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
                     {item.checked && <Check className="size-4" />}
@@ -236,7 +221,35 @@ export function ActionMenu({
                 )}
                 {!iconAtEnd && shortcut}
                 {iconAtEnd && menuIcon}
-              </button>
+              </>
+            )
+            return (
+              <Item
+                key={item.id}
+                type={link ? undefined : 'button'}
+                data-menu-item=""
+                role={checkable ? (item.radio ? 'menuitemradio' : 'menuitemcheckbox') : 'menuitem'}
+                aria-label={item.ariaLabel}
+                aria-keyshortcuts={item.keyShortcuts ?? item.shortcut}
+                aria-checked={checkable ? item.checked : undefined}
+                aria-describedby={item.description ? `${menuId}-${item.id}-description` : undefined}
+                disabled={item.disabled}
+                className={cn(
+                  'flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted disabled:cursor-not-allowed disabled:opacity-50 touch:py-3',
+                  item.width === 'half' ? 'gap-2' : 'col-span-2',
+                  item.tone === 'danger' && 'text-destructive',
+                )}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  item.onSelect()
+                  if (!item.keepOpen) {
+                    close()
+                    triggerRef.current?.focus()
+                  }
+                }}
+              >
+                {link ? <Link to={link}>{content}</Link> : content}
+              </Item>
             )
           })}
         </div>

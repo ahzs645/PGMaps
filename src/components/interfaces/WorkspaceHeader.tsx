@@ -10,6 +10,8 @@ import {
 } from './workspaceKit'
 import { ChevronRight, Ellipsis } from 'lucide-react'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
+import { controlSlots } from '@/components/ui/mapControlOverflow'
+import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { WorkspaceNoticeCard, WorkspaceNoticeLine, type WorkspaceNoticeValue } from './WorkspaceNotice'
 import './workspaceHeader.css'
@@ -263,7 +265,7 @@ function useClearOfSiteToolbar(header: RefObject<HTMLElement | null>) {
   return insets
 }
 
-/** One icon row: the brand or the road switcher, four buttons, and More for everything else. */
+/** One icon row: the brand or the road switcher, the buttons that fit, and More for everything else. */
 function PhoneHeader<C extends string, W extends string>({
   title,
   back,
@@ -287,7 +289,16 @@ function PhoneHeader<C extends string, W extends string>({
   const isWorkspaceCommand = (tool: T): tool is C => isCommandIn(kit.commands, tool)
   const widgetOf = (tool: T) => widgets[tool as W]
   const phoneTools = kit.phoneHeaderTools ?? PHONE_HEADER_TOOLS
-  const onLine = phoneTools.filter((tool) => tools.includes(tool as T)) as T[]
+  const row = useRef<HTMLDivElement>(null)
+  const { width } = useElementSize(row)
+  // A workspace always has More for project information and help. Keep the kit's
+  // order and reserve that last square even when the site menu shares this row.
+  const preferred = phoneTools.filter(
+    (tool): tool is T =>
+      tools.includes(tool as T) &&
+      (isWorkspaceCommand(tool as T) ? !states[tool as C]?.hidden : Boolean(widgetOf(tool as T))),
+  )
+  const onLine = width ? preferred.slice(0, controlSlots(width, 44, 4) - 1) : preferred
   // The interface switch widget becomes its registry command in the More panel's list.
   const asCommand = (tool: T): T => (tool === 'interfaceSwitch' ? ('chooseInterface' as T) : tool)
   const headerRef = useRef<HTMLElement>(null)
@@ -338,7 +349,7 @@ function PhoneHeader<C extends string, W extends string>({
       {status && !titled && <div className="hidden">{status}</div>}
       {/* The header's line has no room for it, so the notice joins the notification stack. */}
       {notice && <WorkspaceNoticeCard notice={notice} testId={noticeTestId} />}
-      <div className="road-workspace-header-tools flex items-center gap-1">
+      <div ref={row} className="road-workspace-header-tools flex items-center gap-1">
         {onLine.map((tool) =>
           isWorkspaceCommand(tool) ? (
             <CommandButton
@@ -367,7 +378,7 @@ function PhoneHeader<C extends string, W extends string>({
             <div className="grid gap-1 p-2">
               {info && <div className="min-w-0 border-b pb-2">{info}</div>}
               {tools
-                .filter((tool) => !phoneTools.includes(tool) && !(info && tool === 'saveState'))
+                .filter((tool) => !onLine.includes(tool) && !(info && tool === 'saveState'))
                 .map((tool) => {
                   const command = asCommand(tool)
                   const name = presentations[command as C]?.ariaLabel

@@ -1,3 +1,5 @@
+import { Table2 } from 'lucide-react'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
 import type { WordTableOptions } from '@/lib/tableWord/layout'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -188,6 +190,8 @@ export interface MapTableController {
   /** Pass to `Map` so a drag does not reallocate the canvas every frame. */
   deferResize: boolean
   button: ReactNode
+  /** Same visibility, wording and handler as button, for an adaptive row. */
+  action?: Extract<ToolbarAction, { onSelect: () => void }>
   inlineButton: boolean
   flyTarget: { center: [number, number] | null; zoom: number; nonce: number }
 }
@@ -375,6 +379,7 @@ export function useMapTable({
     />
   ) : null
 
+  const showButton = sources.length > 0 && !activeSource && !fill
   return {
     state,
     activeSource,
@@ -387,17 +392,27 @@ export function useMapTable({
       bottomPaneResizing: resizing,
     },
     deferResize: resizing,
-    button:
-      sources.length > 0 && !activeSource && !fill ? (
-        <MapTableButton
-          label={buttonLabel}
-          text={buttonText}
-          size={buttonSize}
-          touchSize={buttonTouchSize}
-          className={buttonClassName}
-          onClick={() => open()}
-        />
-      ) : null,
+    action: showButton
+      ? {
+          id: 'table',
+          label: buttonText ?? 'Table',
+          ariaLabel: buttonLabel ?? 'Open table',
+          icon: Table2,
+          iconOrder: 0,
+          iconOnly: buttonText === null,
+          onSelect: () => open(),
+        }
+      : undefined,
+    button: showButton ? (
+      <MapTableButton
+        label={buttonLabel}
+        text={buttonText}
+        size={buttonSize}
+        touchSize={buttonTouchSize}
+        className={buttonClassName}
+        onClick={() => open()}
+      />
+    ) : null,
     inlineButton,
     flyTarget: fly,
   }

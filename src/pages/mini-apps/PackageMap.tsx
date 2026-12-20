@@ -710,9 +710,9 @@ export function PackageMap({
     <section
       data-mini-map-viewer
       aria-label="Mini map"
-      className="flex h-full min-h-0 flex-col pt-[calc(env(safe-area-inset-top)+3.5rem)] md:pt-0"
+      className="flex h-full min-h-0 flex-col pt-[var(--pgmaps-toolbar-top)] md:pt-0"
     >
-      <div className="flex items-center gap-1 border-b px-2 py-1 md:px-4">
+      <div className="flex items-center gap-1 border-b pgmaps-toolbar-inset pb-1 md:pt-1">
         <Button variant="ghost" size="icon" aria-label="Back to Mini maps" title="Back to Mini maps" onClick={close}>
           <ArrowLeft />
         </Button>

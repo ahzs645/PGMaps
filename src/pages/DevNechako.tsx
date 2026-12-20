@@ -258,7 +258,7 @@ function DevNechakoPage() {
     showView('layers')
   }
   return (
-    <div className="container mx-auto space-y-6 px-4 pb-10 pt-24 sm:px-6 md:pt-10">
+    <div className="container mx-auto space-y-6 pgmaps-toolbar-inset pb-10 pt-[var(--pgmaps-toolbar-top)] md:pt-10">
       <ToolPageHeader
         className="mb-0"
         back={

@@ -215,7 +215,7 @@ function Flights({
         )}
       <section
         aria-label="Route viewer"
-        className="flex h-full min-h-0 flex-col bg-muted/40 px-3 pb-24 pt-[calc(env(safe-area-inset-top)+4rem)] md:py-4"
+        className="flex h-full min-h-0 flex-col bg-muted/40 pgmaps-toolbar-inset pb-24 pt-[var(--pgmaps-toolbar-top)] md:py-4"
       >
         <div className="flex items-center justify-end gap-2">
           <Button

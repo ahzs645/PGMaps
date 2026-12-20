@@ -1,8 +1,7 @@
 import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
 import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useHorizontalWheel } from '@/components/ui/horizontal-scroll'
-import { useScrollEdges } from '@/hooks/useScrollEdges'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useMatch } from 'react-router-dom'
 import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
@@ -121,8 +120,6 @@ export function Navbar() {
   const [mobileToolbarReturns, setMobileToolbarReturns] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const primaryNavRef = useRef<HTMLElement>(null)
-  // The desktop nav scrolls sideways between md and xl; these fades say so.
   const locationParams = new URLSearchParams(location.search)
   const isProjectPage =
     location.pathname.startsWith('/projects/') || (location.pathname === '/projects' && locationParams.has('project'))
@@ -211,9 +208,6 @@ export function Navbar() {
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [closeMobileMenu, mobileMenuOpen])
-
-  const navOverflow = useScrollEdges(primaryNavRef)
-  useHorizontalWheel(primaryNavRef)
 
   useEffect(() => {
     const handleToolbarVisibility = (event: Event) => {
@@ -423,47 +417,31 @@ export function Navbar() {
             <ChevronDown className={cn('size-3.5 shrink-0 transition-transform', mobileMenuOpen && 'rotate-180')} />
           </button>
 
-          <div className="relative hidden min-w-0 flex-1 md:block">
-            {navOverflow.previous && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-background to-transparent"
-              />
-            )}
-            {navOverflow.next && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-12 items-center justify-end bg-gradient-to-l from-background via-background/80 to-transparent pr-0.5"
-              >
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </div>
-            )}
-            <nav
-              ref={primaryNavRef}
-              className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              aria-label="Primary navigation"
-            >
-              {navLinks.map(({ path, label, icon: Icon }) => (
-                <Link
-                  key={path}
-                  to={path}
-                  aria-label={label}
-                  aria-current={isNavActive(path) ? 'page' : undefined}
-                  title={label}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    'flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors xl:px-3',
-                    isNavActive(path)
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{label}</span>
-                </Link>
-              ))}
-            </nav>
-          </div>
+          <nav className="hidden min-w-0 flex-1 md:block" aria-label="Primary navigation">
+            <ResponsiveToolbar
+              label="Destinations"
+              moreLabel="More destinations"
+              tight
+              size="default"
+              actions={navLinks.map(({ path, label, icon }, index) => {
+                const current = isNavActive(path)
+                // Keep the main three captions while less common destinations fold into More.
+                // The current destination always stays on the bar.
+                const order = navLinks.length - index
+                return {
+                  id: path,
+                  label,
+                  icon,
+                  to: path,
+                  current,
+                  title: label,
+                  variant: current ? 'secondary' : 'ghost',
+                  iconOrder: current ? 3 * navLinks.length : index < 3 ? 2 * navLinks.length + order : order,
+                  menuOrder: current ? undefined : navLinks.length + order,
+                }
+              })}
+            />
+          </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 md:gap-1">

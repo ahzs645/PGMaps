@@ -1,3 +1,4 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
 import { StepSection } from '@/components/ui/step-section'
@@ -5,7 +6,7 @@ import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { useEffect, useRef, useState } from 'react'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { Link } from 'react-router-dom'
-import { Download, Sprout } from 'lucide-react'
+import { Download, Sprout, FileArchive, FileJson, Grid2x2 } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
 import { NumberField, SelectField } from '@/components/ui/form-field'
@@ -271,21 +272,48 @@ export default function DevLidarRestoration() {
             status="todo"
             contentClassName="px-3 pb-3"
           >
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={exporting} onClick={() => void exportResult('tif')}>
-                <Download className="mr-1 size-4" />
-                Selected GeoTIFF
-              </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportResult('zip')}>
-                All rasters + methods ZIP
-              </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportResult('polygons')}>
-                Mean-height cells GeoJSON
-              </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportResult('manifest')}>
-                Run manifest
-              </Button>
-            </div>
+            <ResponsiveToolbar
+              label="GIS exports"
+              moreLabel="More GIS exports"
+              actions={[
+                {
+                  id: 'tif',
+                  label: 'Selected GeoTIFF',
+                  icon: Download,
+                  variant: 'default',
+                  iconOrder: 4,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('tif'),
+                },
+                {
+                  id: 'zip',
+                  label: 'All rasters + methods ZIP',
+                  icon: FileArchive,
+                  iconOrder: 3,
+                  menuOrder: 7,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('zip'),
+                },
+                {
+                  id: 'polygons',
+                  label: 'Mean-height cells GeoJSON',
+                  icon: Grid2x2,
+                  iconOrder: 2,
+                  menuOrder: 6,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('polygons'),
+                },
+                {
+                  id: 'manifest',
+                  label: 'Run manifest',
+                  icon: FileJson,
+                  iconOrder: 1,
+                  menuOrder: 5,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('manifest'),
+                },
+              ]}
+            />
             <p className="mt-3 text-xs text-muted-foreground">
               GeoTIFFs retain the source CRS, grid size and NoData. Import the ground-elevation GeoTIFF into{' '}
               <Link to="/dev/forestry/road-design" className="underline">

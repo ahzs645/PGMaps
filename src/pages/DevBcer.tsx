@@ -44,8 +44,8 @@ export default function DevBcer() {
   })
 
   return (
-    <div className="flex min-h-full flex-col bg-background pt-20 md:pt-3">
-      <div className="mx-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <div className="flex min-h-full flex-col bg-background pt-[var(--pgmaps-toolbar-top)] md:pt-3">
+      <div className="pgmaps-toolbar-inset flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <TabBar
           value={view}
           options={VIEWS}

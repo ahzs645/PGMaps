@@ -178,7 +178,7 @@ export function WorkspacePointMap({
     sources,
     inlineButton: true,
     buttonSize: 'field',
-    buttonClassName: 'max-md:min-h-11 max-md:min-w-11',
+    buttonText: null,
     url: false,
     selectedRowId: selected,
     flyOnSelect: selected === undefined,

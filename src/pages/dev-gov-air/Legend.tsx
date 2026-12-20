@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Info, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { createScaleLegend, type ResolvedScaleLegend } from '@pgmaps/geo-toolkit/scales'
 import { ScaleLegend } from '@pgmaps/geo-toolkit/ui'
 import { DialogShell } from '@/components/ui/dialog-shell'
-import { Button } from '@/components/ui/button'
 import { AQHI_CATEGORIES, AQHI_COLORS, AQHI_MISSING, aqhiCategory, aqhiLabel, type AirView } from './views'
 
 /**
@@ -121,22 +120,23 @@ const SOURCE_LINKS = [
 ] as const
 
 /** The source's AQHI modal: categories with messages for people at risk and for everyone else. */
-export function HealthMessages({ container }: { container?: HTMLElement | null }) {
-  const [open, setOpen] = useState(false)
+export function HealthMessages({
+  container,
+  open,
+  onOpenChange,
+}: {
+  container: HTMLElement | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   return (
     <DialogShell
       portalContainer={container ?? undefined}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       title="AQHI health messages"
       subtitle="Air Quality Health Index categories · Environment and Climate Change Canada"
       size="md"
-      trigger={
-        <Button variant="outline" size="field" className="gap-1.5">
-          <Info className="size-4" />
-          Health messages
-        </Button>
-      }
     >
       <div className="space-y-3 text-sm">
         <p>The AQHI uses a scale to show the health risk associated with the air pollution we breathe.</p>

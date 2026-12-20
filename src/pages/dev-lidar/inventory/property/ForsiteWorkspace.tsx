@@ -41,7 +41,7 @@ function Gallery({ site }: { site: (typeof examples)[number] }) {
   )
   return (
     <div className="h-full overflow-y-auto overscroll-contain bg-muted/20" aria-label="Forsite workshop">
-      <div className="mx-auto max-w-6xl px-4 pb-16 pt-20 sm:px-8 md:pt-8">
+      <div className="mx-auto max-w-6xl pgmaps-toolbar-inset pb-16 pt-[var(--pgmaps-toolbar-top)] md:pt-8">
         <ToolPageHeader
           back={
             <Link className="inline-flex items-center gap-1 text-sm" to="/dev/lidar/">

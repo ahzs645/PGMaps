@@ -1,10 +1,10 @@
 import { remediationSite } from '@/lib/mapApps/legend'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Map, MapClusterLayer, MapPopup, MapScaleBar, useMap } from '@/components/ui/map'
+import { Map, MapClusterLayer, MapPopup, MapScaleBar } from '@/components/ui/map'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable, type MapTableController } from '@/components/map/useMapTable'
-import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import { RegionMapToolbar } from '@/components/map/RegionMapToolbar'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows, LegendItem, MapLegendPanel, MapSidebarShell, SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
@@ -71,7 +71,6 @@ function SiteMap({
   table: MapTableController
   onSelect: (site: Site | null) => void
 }) {
-  const { map } = useMap()
   useFlyToSelection(
     selected ? { longitude: selected.geometry.coordinates[0], latitude: selected.geometry.coordinates[1] } : null,
     { zoom: 15 },
@@ -86,34 +85,7 @@ function SiteMap({
         clusterThresholds={[50, 500]}
         onPointClick={onSelect}
       />
-      <MapTableToolbar button={table.button}>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onSelect(null)
-            map?.fitBounds(
-              [
-                [-139.1, 48.2],
-                [-114, 60.1],
-              ],
-              { padding: 45, duration: 700 },
-            )
-          }}
-        >
-          All BC
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-122.75, 53.915], zoom: 11 })
-          }}
-        >
-          Prince George
-        </Button>
-      </MapTableToolbar>
+      <RegionMapToolbar table={table.action} onClear={() => onSelect(null)} cityZoom={11} />
       <MapScaleBar position="bottom-left" />
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">
