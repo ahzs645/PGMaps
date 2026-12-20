@@ -104,6 +104,7 @@ export type ExchangeFormat =
   | 'pagx'
   | 'stylx'
   | 'kml'
+  | 'gq'
 
 export interface ExchangeDiagnostic {
   severity: 'info' | 'warning' | 'error'
