@@ -7,7 +7,7 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { downloadText } from '@/lib/download'
 import { castorReportCsv } from '@/features/forestry-castor/outputs'
-import type { CastorResult } from '@/features/forestry-castor/types'
+import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
 import { number, ResultTable, Section } from './common'
 import { DisturbancePanel } from './DisturbancePanel'
 
@@ -81,11 +81,14 @@ function periodSeries(result: CastorResult) {
 
 export function ResultsPanel({
   result,
+  project,
   baseline,
   onKeepBaseline,
   onClearBaseline,
 }: {
   result: CastorResult
+  /** The run's inputs: yield curves and pre-harvest curves for the fire-escape summary. */
+  project?: CastorProject | null
   baseline: CastorResult | null
   onKeepBaseline: () => void
   onClearBaseline: () => void
@@ -248,7 +251,7 @@ export function ResultsPanel({
           </p>
         )}
       </Section>
-      <DisturbancePanel result={result} />
+      <DisturbancePanel result={result} project={project} />
       <Section
         title="Model reports"
         description="Every report row is available in the table and CSV. The complete download includes all report tables and the scenario inputs."

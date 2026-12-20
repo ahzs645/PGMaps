@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import initSqlJs from 'sql.js'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_DISTURBANCE_REPORT_OPTIONS, castorDisturbanceReport } from './disturbanceReport'
+import { DEFAULT_DISTURBANCE_REPORT_OPTIONS, castorDisturbanceReport, disturbanceRun } from './disturbanceReport'
 import { runCastor } from './engine'
 import { castorConfig, importCastorSqlite } from './inputs'
 
@@ -29,12 +29,14 @@ describe('disturbance indicators on the upstream dataCastor sample', () => {
       type: 'live' as const,
     }))
     const result = runCastor(project, castorConfig(project, { periods: 4, stepYears: 10 }))
-    const report = castorDisturbanceReport(result, {
+    const report = castorDisturbanceReport(disturbanceRun(result, project), {
       ...DEFAULT_DISTURBANCE_REPORT_OPTIONS,
       habitatZone: 'zone1',
       recoveryYears: 30,
     })
-    expect(report.notes).toEqual([])
+    // After the road recovers no road is left, and fireCastor's escape model has no road distance.
+    expect(report.notes).toHaveLength(1)
+    expect(report.notes[0]).toMatch(/escape probability needs a distance/)
     const byPeriod = new Map(report.rows.map((row) => [row.period, row]))
     expect(byPeriod.size).toBe(5)
     for (const row of byPeriod.values()) {
@@ -52,5 +54,22 @@ describe('disturbance indicators on the upstream dataCastor sample', () => {
     expect(byPeriod.get(0)!.cut80).toBe(0)
     expect(byPeriod.get(4)!.cut80).toBe(harvestedCells)
     expect(byPeriod.get(4)!.c40r500).toBeGreaterThanOrEqual(byPeriod.get(4)!.cut40)
-  })
+    expect(byPeriod.get(0)!.meanEscape).toBeGreaterThan(0)
+    expect(byPeriod.get(4)!.meanEscape).toBeNull()
+
+    // A permanent road (roadtype 0): harvest turns stands into young, open vegetation (class 4),
+    // which the escape model scores higher than the stocked conifer it replaces.
+    for (const pixel of project.pixels)
+      if (pixel.attributes?.roadtype === 1) pixel.attributes = { ...pixel.attributes, roadtype: 0 }
+    const escapeAt = (flows: typeof project.harvestFlows) => {
+      const run = runCastor({ ...project, harvestFlows: flows }, castorConfig(project, { periods: 4, stepYears: 10 }))
+      const rows = castorDisturbanceReport(disturbanceRun(run, project), DEFAULT_DISTURBANCE_REPORT_OPTIONS).rows
+      return rows.find((row) => row.period === 4)!.meanEscape!
+    }
+    const harvested = escapeAt(project.harvestFlows)
+    const unharvested = escapeAt([])
+    expect(harvested).toBeGreaterThan(unharvested)
+    expect(unharvested).toBeGreaterThan(0.05)
+    expect(harvested).toBeLessThan(0.95)
+  }, 60_000)
 })

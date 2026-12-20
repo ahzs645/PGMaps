@@ -7,7 +7,7 @@ import {
   isRoad,
   type DisturbanceCell,
 } from './disturbance'
-import { castorDisturbanceReport } from './disturbanceReport'
+import { DEFAULT_DISTURBANCE_REPORT_OPTIONS, castorDisturbanceReport, disturbanceRun } from './disturbanceReport'
 import { runCastor } from './engine'
 import { castorConfig, createExampleProject } from './inputs'
 import { NearestSet } from './nearest'
@@ -150,8 +150,8 @@ describe('disturbanceCastor distAnalysis', () => {
     const project = createExampleProject()
     const config = castorConfig(project, { periods: 4 })
     const result = runCastor(project, config)
-    const report = castorDisturbanceReport(result, {
-      ...DEFAULT_DISTURBANCE_OPTIONS,
+    const report = castorDisturbanceReport(disturbanceRun(result, project), {
+      ...DEFAULT_DISTURBANCE_REPORT_OPTIONS,
       habitatZone: 'watershed',
       cutblockBasis: 'harvested',
     })

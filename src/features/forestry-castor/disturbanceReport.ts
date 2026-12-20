@@ -11,16 +11,24 @@ import {
   type DisturbanceMetric,
   type DisturbanceOptions,
 } from './disturbance'
-import type { CastorPixel, CastorResult, CastorSnapshot } from './types'
+import {
+  DEFAULT_FIRE_EXPOSURE_OPTIONS,
+  escapeByCell,
+  type FireExposureInputs,
+  type FireExposureOptions,
+} from './fireExposure'
+import type { CastorPixel, CastorProject, CastorResult, CastorSnapshot } from './types'
 
 export interface DisturbanceReportOptions extends DisturbanceOptions {
   /** Pixel zone holding the critical-habitat value; null reports one 'all' unit (upstream default). */
   habitatZone: string | null
+  fire: FireExposureOptions
 }
 
 export const DEFAULT_DISTURBANCE_REPORT_OPTIONS: DisturbanceReportOptions = {
   ...DEFAULT_DISTURBANCE_OPTIONS,
   habitatZone: null,
+  fire: DEFAULT_FIRE_EXPOSURE_OPTIONS,
 }
 
 export type DisturbanceReportRow = {
@@ -34,25 +42,37 @@ export type DisturbanceReportRow = {
   /** Upstream `total_area`: treed cells. */
   totalArea: number
   totalAreaHa: number
+  /** fireCastor's mean ignition-escape probability over cells with a stand age; null without roads. */
+  meanEscape: number | null
+  /** Cells the mean covers. */
+  escapeCells: number
 } & Record<DisturbanceMetric, number> &
   Record<`${DisturbanceMetric}Ha`, number>
 
 /** What the report reads from a run: small enough to send to a worker. */
 export type DisturbanceRun = Pick<CastorResult, 'scenario' | 'finalPixels'> & {
-  snapshots: ReadonlyArray<Pick<CastorSnapshot, 'period' | 'year' | 'elapsedYears' | 'age' | 'harvestedYear'>>
+  snapshots: ReadonlyArray<
+    Pick<CastorSnapshot, 'period' | 'year' | 'elapsedYears' | 'age' | 'height' | 'harvestedYear'>
+  >
+  /** The project's curves and pre-harvest curve ids; without them escape uses each pixel's own fields. */
+  fire?: FireExposureInputs
 }
 
-export function disturbanceRun(result: CastorResult): DisturbanceRun {
+export function disturbanceRun(result: CastorResult, project?: CastorProject): DisturbanceRun {
   return {
     scenario: result.scenario,
     finalPixels: result.finalPixels,
-    snapshots: result.snapshots.map(({ period, year, elapsedYears, age, harvestedYear }) => ({
+    snapshots: result.snapshots.map(({ period, year, elapsedYears, age, height, harvestedYear }) => ({
       period,
       year,
       elapsedYears,
       age,
+      height,
       harvestedYear,
     })),
+    fire: project
+      ? { curves: project.yieldCurves, initialCurveIds: project.pixels.map((pixel) => pixel.curveId) }
+      : undefined,
   }
 }
 
@@ -112,17 +132,33 @@ export function castorDisturbanceReport(
 ): DisturbanceReport {
   const { cells, notes } = disturbanceCells(result.finalPixels, options.habitatZone)
   const rows: DisturbanceReportRow[] = []
+  const fireInputs = result.fire ?? { curves: [], initialCurveIds: [] }
+  let roadless = false
   for (const snapshot of result.snapshots) {
+    const harvested = snapshot.harvestedYear.map((year) => year !== null)
     const analysis = analyseDisturbance(
       cells,
-      {
-        elapsedYears: snapshot.elapsedYears,
-        age: snapshot.age,
-        harvested: snapshot.harvestedYear.map((year) => year !== null),
-      },
+      { elapsedYears: snapshot.elapsedYears, age: snapshot.age, harvested },
       options,
     )
+    if (!analysis.roadDistance.some(Number.isFinite)) roadless = true
+    const escape = escapeByCell(
+      result.finalPixels,
+      fireInputs,
+      { age: snapshot.age, height: snapshot.height, harvested, roadDistance: analysis.roadDistance },
+      options.fire,
+    )
+    const escapeSums = new Map<string, { sum: number; cells: number }>()
+    escape.forEach((value, i) => {
+      if (value === null || cells[i].habitat === null) return
+      const key = `${cells[i].compartment}\u0000${cells[i].habitat}`
+      const sums = escapeSums.get(key) ?? { sum: 0, cells: 0 }
+      sums.sum += value
+      sums.cells++
+      escapeSums.set(key, sums)
+    })
     for (const group of analysis.groups) {
+      const sums = escapeSums.get(`${group.compartment}\u0000${group.habitat}`)
       const row = {
         scenario: result.scenario,
         period: snapshot.period,
@@ -132,6 +168,8 @@ export function castorDisturbanceReport(
         criticalHabitat: group.habitat,
         totalArea: group.totalCells,
         totalAreaHa: group.totalHa,
+        meanEscape: sums ? sums.sum / sums.cells : null,
+        escapeCells: sums?.cells ?? 0,
       } as DisturbanceReportRow
       for (const metric of DISTURBANCE_METRICS) {
         row[metric] = group.cells[metric]
@@ -140,5 +178,9 @@ export function castorDisturbanceReport(
       rows.push(row)
     }
   }
+  if (roadless)
+    notes.push(
+      'Ignition-escape probability needs a distance to the nearest road; with no unrecovered road cell it is left blank, as fireCastor cannot compute it either.',
+    )
   return { rows, notes }
 }

@@ -13,7 +13,8 @@ import {
   type DisturbanceReportRow,
 } from '@/features/forestry-castor/disturbanceReport'
 import { castorCsvCell } from '@/features/forestry-castor/outputs'
-import type { CastorResult } from '@/features/forestry-castor/types'
+import { FIRE_REGIME_TYPES, type FireRegimeType } from '@/features/forestry-castor/fireEscape'
+import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
 import { number, ResultTable, Section } from './common'
 import type { DisturbanceRequest, DisturbanceResponse } from './disturbance.worker'
 
@@ -43,7 +44,10 @@ function csv(rows: readonly DisturbanceReportRow[]) {
 
 /** Sums the rows of one period (or one group) into hectares and percent of treed area. */
 type Headline = (typeof HEADLINES)[number]['key']
-type Point = { period: number; year: number; total: number } & Record<Headline | `${Headline}Pct`, number>
+type Point = { period: number; year: number; total: number; escapeSum: number; escapeCells: number } & Record<
+  Headline | `${Headline}Pct`,
+  number
+>
 
 function series(rows: readonly DisturbanceReportRow[], group: string): Point[] {
   const periods = new Map<number, Point>()
@@ -51,11 +55,15 @@ function series(rows: readonly DisturbanceReportRow[], group: string): Point[] {
     if (group !== ALL && `${row.compartment}\u0000${row.criticalHabitat}` !== group) continue
     let point = periods.get(row.period)
     if (!point) {
-      point = { period: row.period, year: row.year, total: 0 } as Point
+      point = { period: row.period, year: row.year, total: 0, escapeSum: 0, escapeCells: 0 } as Point
       for (const { key } of HEADLINES) point[key] = 0
       periods.set(row.period, point)
     }
     point.total += row.totalAreaHa
+    if (row.meanEscape !== null) {
+      point.escapeSum += row.meanEscape * row.escapeCells
+      point.escapeCells += row.escapeCells
+    }
     for (const { key } of HEADLINES) point[key] += row[`${key}Ha`]
   }
   const points = [...periods.values()].sort((a, b) => a.period - b.period)
@@ -64,7 +72,9 @@ function series(rows: readonly DisturbanceReportRow[], group: string): Point[] {
   return points
 }
 
-export function DisturbancePanel({ result }: { result: CastorResult }) {
+const escape = (point: Point) => (point.escapeCells ? point.escapeSum / point.escapeCells : null)
+
+export function DisturbancePanel({ result, project }: { result: CastorResult; project?: CastorProject | null }) {
   const [options, setOptions] = useState<DisturbanceReportOptions>(DEFAULT_DISTURBANCE_REPORT_OPTIONS)
   // A state belongs to the run it was calculated for; a new run reads as idle.
   const [held, setState] = useState<Status & { source?: CastorResult }>({ status: 'idle' })
@@ -103,7 +113,11 @@ export function DisturbancePanel({ result }: { result: CastorResult }) {
     }
     started.onerror = () =>
       setState({ status: 'error', message: 'The disturbance worker failed to start.', source: result })
-    started.postMessage({ id: 1, run: disturbanceRun(result), options } satisfies DisturbanceRequest)
+    started.postMessage({
+      id: 1,
+      run: disturbanceRun(result, project ?? undefined),
+      options,
+    } satisfies DisturbanceRequest)
   }
 
   const report = state.status === 'complete' ? state.report : null
@@ -169,6 +183,18 @@ export function DisturbancePanel({ result }: { result: CastorResult }) {
         >
           <option value="upstream">As upstream (c20r uses &lt;)</option>
           <option value="consistent">Every buffer uses ≤</option>
+        </SelectField>
+        <SelectField
+          label="Fire regime type"
+          hint="For cells without an frt column"
+          value={String(options.fire.frt)}
+          onChange={(event) => patch({ fire: { ...options.fire, frt: Number(event.target.value) as FireRegimeType } })}
+        >
+          {FIRE_REGIME_TYPES.map((frt) => (
+            <option key={frt} value={frt}>
+              FRT {frt}
+            </option>
+          ))}
         </SelectField>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -239,6 +265,8 @@ export function DisturbancePanel({ result }: { result: CastorResult }) {
             <p className="text-xs text-muted-foreground" data-testid="castor-disturbance-final">
               Final period ({last.year}): {number(last.c40r500Pct, 1)}% of {number(last.total, 1)} treed ha within 500 m
               of a road or a cutblock up to 40 years old.
+              {escape(last) !== null &&
+                ` Mean fireCastor ignition-escape probability ${number(escape(last)! * 100, 1)}% (FRT ${options.fire.frt}, climate at the model's training means).`}
             </p>
           )}
           <ResultTable
@@ -253,6 +281,15 @@ export function DisturbancePanel({ result }: { result: CastorResult }) {
                 unit: '%',
                 value: (row: Point) => number(row[`${key}Pct`], 1),
               })),
+              {
+                key: 'escape',
+                label: 'Ignition escape',
+                unit: '%',
+                value: (row: Point) => {
+                  const value = escape(row)
+                  return value === null ? '—' : number(value * 100, 1)
+                },
+              },
             ]}
           />
         </div>
