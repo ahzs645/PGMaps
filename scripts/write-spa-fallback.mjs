@@ -77,6 +77,7 @@ const spaRoutes = [
     'thlb-impact',
     'castor',
     'block-sheets',
+    'airphotos',
   ].map((tool) => `dev/forestry/${tool}`),
   'dev/gov',
   'dev/gov/air',

@@ -1,6 +1,6 @@
 import { surveyLinks } from './dev-lidar/change/demos'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { Droplets, Eye, FileText, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
+import { Camera, Droplets, Eye, FileText, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -25,6 +25,15 @@ const forestryTools: DevEntry[] = [
     label: '/dev/forestry/legal-review',
     icon: Scale,
     color: 'bg-slate-700',
+  },
+  {
+    title: 'Historic air photos',
+    description:
+      'BC’s historic air photo frames over a point, the best of each year, laid on the map on their estimated footprints, for dating a road, a crossing or a clearing.',
+    href: '/dev/forestry/airphotos',
+    label: '/dev/forestry/airphotos',
+    icon: Camera,
+    color: 'bg-stone-700',
   },
   {
     title: 'Castor forest scenarios',
