@@ -1731,6 +1731,12 @@ sparse stations can miss small ditches, scarps or sharp cut/fill transitions.
 
 ## Exports and restoration
 
+**Save & export → Report → Designer** uses the [shared planning report controls](forestry-report-designer.md) on the active design.
+The selected report sections supply the available engineering tables. The optional
+[transport plan](forestry-road-design/exports-and-project-files.md#report-designer-and-transport-plan)
+adds annual costs, road lengths and capacity-constrained deliveries across scheduled project roads.
+The plan travels with the project file. The custom report definitions stay in the browser.
+
 The header's **Save** button opens the **Save & export** dialog. It only saves:
 the project file (with the project's name, edited on that row) and every data and
 document export. Opening a project file is under **Projects**, and road lines,

@@ -36,11 +36,11 @@ test('the sample compares every schedule over time, in every interface', async (
 })
 
 // Read the existing map's source and check that a visible layer actually draws it.
-async function patchSource(page: Page) {
+async function patchSource(page: Page, sourceId = 'fill-shared-planning-patches') {
   return page
     .getByTestId('block-planning-map')
     .locator('.maplibregl-map')
-    .evaluate(async (container) => {
+    .evaluate(async (container, id) => {
       const key = Object.keys(container).find((name) => name.startsWith('__reactFiber$'))!
       type Map = import('maplibre-gl').Map
       type Hook = { memoizedState?: { current?: Map } | Map; next?: Hook }
@@ -52,7 +52,6 @@ async function patchSource(page: Page) {
           const map =
             value && typeof value === 'object' && 'current' in value ? value.current : (value as Map | undefined)
           if (map?.getContainer?.() !== container) continue
-          const id = 'fill-shared-planning-patches'
           const source = map.getSource<import('maplibre-gl').GeoJSONSource>(id)
           if (
             !source ||
@@ -70,7 +69,7 @@ async function patchSource(page: Page) {
         }
       }
       return null
-    })
+    }, sourceId)
 }
 
 test('patch methods use the plan map, schedule and year and keep the planner intact', async ({ page }) => {
@@ -469,4 +468,64 @@ test('block impact isolates the selected cut, visualises joins and keeps the his
   await expect(history.getByRole('figure')).toHaveCount(0)
   await expect(history).toContainText('45.3%')
   await expect(page.getByTestId('block-planning-compare')).toContainText('Unclassified')
+})
+
+test('annual eligibility follows the block and a retained island changes only the local edge screen', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1460, height: 935 })
+  await page.route('https://basemaps.cartocdn.com/**', (r) =>
+    r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await openSample(page)
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  await page.getByRole('group', { name: 'Compare', exact: true }).getByRole('button', { name: 'Block impact' }).click()
+  const evolution = page.getByTestId('patch-evolution')
+  await evolution.getByRole('button', { name: /^Patch evolution/ }).click()
+  await button(page, 'Calculate annual changes').click()
+  await expect(evolution).toContainText('Lost connections · Opening A', { timeout: 30000 })
+  await expect(evolution).toContainText('Aged out · Opening A')
+  await expect(evolution.getByRole('button', { name: '2032', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Map 2031').click()
+  await expect(page.getByTestId('block-impact')).toContainText('Viewing 2031')
+  await expect(evolution).toContainText('Lost connections · Opening A')
+  await button(page, 'Edges').click()
+  const results = page.getByTestId('ground-results')
+  await expect(results).toContainText('165.03 ha', { timeout: 30000 })
+  await expect.poll(() => patchSource(page, 'fill-shared-impact-fringe')).toMatchObject({ count: 1 })
+  await button(page, /^Habitat and retention/).click()
+  const island = {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-122.7689, 53.991],
+          [-122.7629, 53.991],
+          [-122.7629, 53.994],
+          [-122.7689, 53.994],
+          [-122.7689, 53.991],
+        ],
+      ],
+    },
+  }
+  await page.locator('input[aria-label="Habitat GeoJSON"]').setInputFiles({
+    name: 'Island.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(JSON.stringify(island)),
+  })
+  await expect(results).toContainText('Inside block')
+  await expect(results).toContainText('With · 0.00 ha')
+  const retain = page.getByRole('checkbox', { name: 'Retain mapped areas inside this block' })
+  await expect(retain).toBeVisible()
+  await retain.check()
+  await expect(results).toContainText('With · 5.85 ha')
+  await expect(retain).toBeChecked()
+  await expect.poll(() => patchSource(page, 'fill-shared-impact-interior')).toMatchObject({ count: 1 })
+  await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha')
+  await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'Deferred 10 years')
+  await expect(evolution).toContainText('Calculate annual changes')
+  await expect(page.getByTestId('evolution-detail')).toHaveCount(0)
 })

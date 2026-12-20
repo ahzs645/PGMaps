@@ -12,8 +12,9 @@ import {
   type MergeEvent,
 } from '../../forest-patches/analysis'
 import { bins, type Project } from '../../forest-patches/project'
-import { explainImpact, impactChanges, remainingGround } from './impact'
-import { problem, type Rules } from './methods'
+import { explainImpact, impactChanges } from './impact'
+import { habitatComparison, type Habitat } from './habitat'
+import { matchesSource, problem, type Rules } from './methods'
 
 export interface Trial {
   project: Project
@@ -22,7 +23,7 @@ export interface Trial {
   reference: Rules
   trial: Rules
   /** Compare one schedule twice with identical rules. Omit just this proposed footprint on the left. */
-  impact?: { id: string; window?: [number, number, number, number]; edge: number }
+  impact?: { id: string; window?: [number, number, number, number]; edge: number; habitat?: Habitat }
 }
 
 const area = (p: Patch, r: Rules) =>
@@ -51,29 +52,42 @@ export type MethodFeature = Feature<
 /** Experimental runs have no legal facts, findings or targets. The same disjoint
  * input parts on both sides let us measure actual class changes without counting
  * connecting strips or double-counting shared ground. */
-export function compareMethods({ project, kinds, year, reference, trial: requested, impact }: Trial) {
+export function compareMethods(trial: Trial) {
+  return prepareComparison(trial.project).calculate(trial)
+}
+
+/** Reuse the projected shapes and boundary counter for annual event dates. */
+export function prepareComparison(project: Project) {
+  const inputs = prepareFootprints(project)
+  const counter = patchCounter(project)
+  return {
+    inputs,
+    count: counter.count,
+    calculate: (trial: Omit<Trial, 'project'>) => calculate(trial, inputs, counter),
+  }
+}
+
+function calculate(
+  { kinds, year, reference, trial: requested, impact }: Omit<Trial, 'project'>,
+  inputs: ReturnType<typeof prepareFootprints>,
+  { count, inside }: ReturnType<typeof patchCounter>,
+) {
   const trial = impact ? reference : requested
   for (const r of [reference, trial]) {
     const error = problem(r)
     if (error) throw Error(error)
   }
-  const inputs = prepareFootprints(project)
   const selected = (r: Rules) =>
     inputs.filter((f) => {
       const age = year - f.year
       const kind = f.scenario === 'reference' ? kinds[f.id] : 'harvest'
-      return (
-        age >= r.minAge &&
-        age <= r.maxAge &&
-        (r.inputs === 'all' || (r.inputs === 'harvest' ? kind === 'harvest' : kind !== 'fire'))
-      )
+      return age >= r.minAge && age <= r.maxAge && matchesSource(kind, r)
     })
   const left = selected(reference).filter((f) => !impact || f.scenario !== 'proposed' || f.id !== impact.id),
     right = selected(trial)
   const same = left.length === right.length && left.every((f, i) => f === right[i])
   const first = disjointPatches(left.map((f) => f.shape))
   const second = same ? first : disjointPatches(right.map((f) => f.shape))
-  const { count, inside } = patchCounter(project)
   const changes: MethodFeature[] = []
   const previous = new Map<Geometry, number>()
   const final = new Map<Geometry, number>()
@@ -174,12 +188,22 @@ export function compareMethods({ project, kinds, year, reference, trial: request
       changed += piece.properties.ha
     }
   }
-  const ground = impact?.window
-    ? {
-        before: remainingGround(impact.window, impact.edge, first),
-        after: remainingGround(impact.window, impact.edge, second),
-      }
-    : undefined
+  let ground: ReturnType<typeof habitatComparison> | undefined
+  let groundError: string | undefined
+  if (impact?.window) {
+    try {
+      ground = habitatComparison(
+        impact.window,
+        impact.edge,
+        first,
+        second,
+        right.find((f) => f.id === impact.id)?.shape,
+        impact.habitat,
+      )
+    } catch (e) {
+      groundError = e instanceof Error ? e.message : 'The edge measurement failed. Check the habitat polygons.'
+    }
+  }
   return {
     before,
     after,
@@ -188,6 +212,7 @@ export function compareMethods({ project, kinds, year, reference, trial: request
     same,
     detail: detail as ReturnType<typeof explainImpact>,
     ground,
+    groundError,
     added: impact ? Math.max(0, after.total - before.total) : null,
   }
 }

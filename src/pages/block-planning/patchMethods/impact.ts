@@ -1,10 +1,6 @@
-import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import IndexedFacetDistance from 'jsts/org/locationtech/jts/operation/distance/IndexedFacetDistance.js'
 import RelateOp from 'jsts/org/locationtech/jts/operation/relate/RelateOp.js'
-import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
-import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
-import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
 import {
   mapGeometry,
@@ -116,35 +112,5 @@ export function explainImpact(
       outlineHa: p.shape.getArea() / 10000,
       youngHa: p.youngHa,
     })),
-  }
-}
-
-/** An explicit, fixed local window for a geometry sensitivity check. No cover
- * data are inferred. The same rectangle surrounds every alternative shape. */
-export function remainingGround(box: [number, number, number, number], edge: number, parts: Patch[]) {
-  const [x, y, X, Y] = box
-  const window = new GeoJSONReader(new GeometryFactory()).read({
-    type: 'Polygon',
-    coordinates: [
-      [
-        [x, y],
-        [X, y],
-        [X, Y],
-        [x, Y],
-        [x, y],
-      ],
-    ],
-  })
-  let ground: Geometry = window
-  for (const p of parts) {
-    if (!ground.getArea()) break
-    if (window.getEnvelopeInternal().distance(p.shape.getEnvelopeInternal()) > edge) continue
-    ground = OverlayOp.difference(ground, edge ? BufferOp.bufferOp(p.shape, edge, 16) : p.shape)
-  }
-  return {
-    ha: ground.getArea() / 10000,
-    pieces: !ground.getArea() ? 0 : ground.getNumGeometries(),
-    geometry: mapGeometry(ground),
-    window: mapGeometry(window),
   }
 }

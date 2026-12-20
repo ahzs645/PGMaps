@@ -1,13 +1,16 @@
 import { LocateFixed } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { NumberField, SelectField } from '@/components/ui/form-field'
+import { SelectField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToolSection } from '@/components/ui/tool-section'
 import { blockFootprintId, footprintName } from '../plan'
 import type { StepProps } from '../steps/types'
 import type { PatchMethods } from './usePatchMethods'
+import { scopeNotice } from './methods'
 import { MethodResults } from './Results'
+import { PatchEvolution } from './PatchEvolution'
+import { HabitatReview } from './HabitatReview'
 import { CanopyReview } from './CanopyReview'
 
 export function ImpactEditor({
@@ -15,16 +18,18 @@ export function ImpactEditor({
   inline,
   plan,
   selectBlock,
+  setShown,
   edit,
 }: StepProps & { methods: PatchMethods; inline: boolean }) {
   const { block, shown, entry, shape, link, answer, reference } = m
   if (!block || !shape || !entry)
     return <InlineAlert tone="info">Add a block in step 2 to measure its impact.</InlineAlert>
   const name = (id: string) => footprintName(plan, id)
+  const warning = scopeNotice(m.options[m.base].scope, plan.area.district, shown.year)
+  // Keep the fold mounted between worker results so importing habitat preserves the open controls.
   const detail = answer?.detail
   const age = entry.year === null ? null : shown.year - entry.year
   const active = age !== null && age >= reference.minAge && age <= reference.maxAge
-  const ground = answer?.ground
   const id = blockFootprintId(block.id)
   return (
     <div data-testid="block-impact" className="min-w-0 text-xs">
@@ -80,6 +85,7 @@ export function ImpactEditor({
             </option>
           ))}
         </SelectField>
+        {warning && <InlineAlert tone="warning">{warning}</InlineAlert>}
         <SegmentedControl
           className="mt-2"
           label="Block impact map"
@@ -120,9 +126,7 @@ export function ImpactEditor({
         title="How the patch forms"
         defaultOpen
         summary={
-          detail
-            ? String(detail.links.length) + (detail.links.length === 1 ? ' merge group' : ' merge groups')
-            : undefined
+          detail ? String(detail.links.length) + (detail.links.length === 1 ? ' merge group' : ' merge groups') : null
         }
       >
         <SegmentedControl
@@ -144,32 +148,7 @@ export function ImpactEditor({
           }}
         />
         {m.illustration === 'ground' ? (
-          <>
-            <NumberField
-              label="Distance from openings (m)"
-              min={0}
-              max={500}
-              value={m.edge}
-              updateOn="commit"
-              onValueChange={(v) => m.setEdge(Math.max(0, Math.min(500, v)))}
-            />
-            {ground && (
-              <div className="rounded-md bg-muted/50 p-2 tabular-nums" data-testid="ground-results">
-                <p>
-                  Without · {ground.before.ha.toFixed(2)} ha in {ground.before.pieces}{' '}
-                  {ground.before.pieces === 1 ? 'piece' : 'pieces'}
-                </p>
-                <p>
-                  With · {ground.after.ha.toFixed(2)} ha in {ground.after.pieces}{' '}
-                  {ground.after.pieces === 1 ? 'piece' : 'pieces'}
-                </p>
-              </div>
-            )}
-            <p>
-              Green shows land beyond this distance from young openings. The window extends 500 m around all alternative
-              shapes. Its boundary has no edge penalty. Actual forest cover and wildlife movement are unknown.
-            </p>
-          </>
+          <HabitatReview methods={m} />
         ) : (
           detail && (
             <>
@@ -242,6 +221,7 @@ export function ImpactEditor({
           )
         )}
       </ToolSection>
+      <PatchEvolution methods={m} setShown={setShown} />
       <CanopyReview
         key={[block.id, shape.id, shown.schedule, entry.year, shown.year].join('/')}
         {...{ plan, edit, methods: m }}

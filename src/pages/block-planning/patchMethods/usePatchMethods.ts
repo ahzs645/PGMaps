@@ -7,7 +7,9 @@ import { studyWindow } from './window'
 import { baselineFootprintId, blockFootprintId, entryOf, shapeOf } from '../plan'
 import { scheduleProject } from '../planAnalysis'
 import { calculationInputAtom } from '../state/analysis'
-import { methodRunAtom } from '../state/patchMethods'
+import { evolutionRunAtom, evolutionSourceAtom, methodRunAtom } from '../state/patchMethods'
+import { planAtom } from '../state/plan'
+import type { Habitat } from './habitat'
 import { bandsFor, presets, readPresets, problem, type Rules, type Preset } from './methods'
 import type { CanopyResult } from './canopy'
 import type { MethodFeature } from './compare'
@@ -67,13 +69,46 @@ export function usePatchMethods(mode: CompareMode, selectedBlock: string | null)
   )
   const error = impact && !block ? 'Add a block in step 2 to measure its impact.' : problem(trial)
   const groundEdge = impact && illustration === 'ground' ? edge : null
+  const retention = useAtomValue(planAtom).oldForest?.retentionAreas
+  const [source, setSource] = useState<{ owner: typeof plan.area; habitat: Habitat | 'plan'; protect: boolean }>()
+  const habitat = useMemo<Habitat | undefined>(() => {
+    if (!source || source.owner !== plan.area) return
+    const { habitat, protect } = source
+    if (habitat === 'plan')
+      return retention?.length
+        ? { name: 'Plan retention and recruitment areas', areas: retention.map((r) => r.geometry), protect }
+        : undefined
+    return { ...habitat, protect }
+  }, [plan.area, source, retention])
+  const mask = groundEdge === null ? undefined : habitat
+  const timeline = useAtomValue(evolutionSourceAtom)
+  const annualInput = useMemo(
+    () =>
+      block
+        ? {
+            id: blockFootprintId(block.id),
+            reference,
+            project: scheduleProject(timeline.plan, timeline.shown.schedule),
+            kinds: Object.fromEntries(timeline.plan.baseline.map((d) => [baselineFootprintId(d.id), d.kind])),
+          }
+        : null,
+    [block, timeline, reference],
+  )
+  const [annualRun, calculateAnnual] = useOwnedRun(evolutionRunAtom)
+  useEffect(() => {
+    calculateAnnual(Atom.Reset)
+  }, [annualInput, calculateAnnual])
+  const completed = settledSuccess(annualRun)
+  const annual = completed?.input === annualInput ? completed?.result : undefined
+  const annualRunning = !!annualInput && AsyncResult.isWaiting(annualRun)
   const [run, calculate] = useOwnedRun(methodRunAtom)
   const input = useMemo(
     () =>
       active && !error
         ? {
-            project: scheduleProject(plan, shown.schedule),
-            kinds: Object.fromEntries(plan.baseline.map((d) => [baselineFootprintId(d.id), d.kind])),
+            project: annualInput?.project ?? scheduleProject(plan, shown.schedule),
+            kinds:
+              annualInput?.kinds ?? Object.fromEntries(plan.baseline.map((d) => [baselineFootprintId(d.id), d.kind])),
             year: shown.year,
             reference,
             trial: preview,
@@ -81,12 +116,13 @@ export function usePatchMethods(mode: CompareMode, selectedBlock: string | null)
               ? {
                   id: blockFootprintId(block.id),
                   edge: groundEdge ?? 0,
+                  habitat: mask,
                   window: groundEdge !== null ? studyWindow(block.shapes, 500) : undefined,
                 }
               : undefined,
           }
         : null,
-    [active, error, plan, shown, reference, preview, block, groundEdge],
+    [active, error, plan, shown, reference, preview, block, groundEdge, annualInput, mask],
   )
   const finished = settledSuccess(run)
   const running = !!input && AsyncResult.isWaiting(run)
@@ -198,6 +234,16 @@ export function usePatchMethods(mode: CompareMode, selectedBlock: string | null)
     setJoin,
     edge,
     setEdge,
+    retention,
+    habitat,
+    usePlanHabitat: !!habitat && source?.habitat === 'plan',
+    setHabitat: (value: Habitat | 'plan' | undefined) =>
+      setSource(value ? { owner: plan.area, habitat: value, protect: false } : undefined),
+    setProtect: (protect: boolean) => setSource((prev) => (prev ? { ...prev, protect } : undefined)),
+    annual,
+    annualRunning,
+    annualError: failureText(annualRun, 'The annual calculation failed.'),
+    runAnnual: () => calculateAnnual(annualRunning || !annualInput ? Atom.Reset : annualInput),
     focusBlock: () => setFocus((n) => n + 1),
     shown,
     options,

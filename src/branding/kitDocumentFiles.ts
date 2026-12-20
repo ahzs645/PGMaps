@@ -97,9 +97,16 @@ export async function kitDocumentHtml(document: Document): Promise<string> {
 }
 
 /** The document as a Word file. `day` (YYYY-MM-DD) pins the file's dates, so the same document writes the same bytes. */
-export async function kitDocumentDocx(document: Document, day: string): Promise<Uint8Array> {
+export async function kitDocumentDocx(
+  document: Document,
+  day: string,
+  embeddedWorkbook?: { bytes: Uint8Array; name: string },
+): Promise<Uint8Array> {
   const { document: ready, docx, embedding } = await dressed(document, { paged: true })
-  return docx.writeDocx({ ...ready, metadata: { ...ready.metadata, created: `${day}T00:00:00Z` } }, { ...embedding })
+  return docx.writeDocx(
+    { ...ready, metadata: { ...ready.metadata, created: `${day}T00:00:00Z` } },
+    { ...embedding, embeddedWorkbook },
+  )
 }
 
 /**
@@ -107,10 +114,7 @@ export async function kitDocumentDocx(document: Document, day: string): Promise<
  * the layout could not draw as the Word file has it.
  */
 export async function kitDocumentPdf(document: Document, day: string): Promise<{ bytes: Uint8Array; notes?: string }> {
-  // The kit's layout with the faces this build serves; the one loader of them is the VIA report's Word side.
-  const [bytes, { viaReportWordPdf }] = await Promise.all([
-    kitDocumentDocx(document, day),
-    import('@/pages/dev-forestry/viaReportWord'),
-  ])
-  return viaReportWordPdf(bytes)
+  // The kit's layout with the same bundled faces used by the VIA report.
+  const [bytes, { wordPdf }] = await Promise.all([kitDocumentDocx(document, day), import('./wordLayout')])
+  return wordPdf(bytes)
 }

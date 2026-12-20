@@ -66,7 +66,8 @@ generated.set(
       type: 'module',
       description: 'The forestry road designer, exported from PGMaps.',
       scripts: {
-        prepare: 'npm run toolkit:build && node scripts/ensure-tourkit.mjs && npm run legalkit:build',
+        prepare:
+          'npm run toolkit:build && node scripts/ensure-tourkit.mjs && node scripts/ensure-document-kit.mjs && npm run legalkit:build',
         dev: 'vite --config vite.road-design.config.ts',
         build:
           'vite build --config vite.road-design.config.ts && node standalone/forestry-road-design/verify-build.mjs',
@@ -310,7 +311,7 @@ npm run deploy
 
 **From Cloudflare's dashboard** (Workers & Pages → Create → Import a repository): build command
 \`npm run build\`, deploy command \`npx wrangler deploy\`. The build needs the submodules
-(\`packages/geo-toolkit\`, \`vendor/brandkit\`, and \`vendor/legalkit\`); if the dashboard build cannot find them, use
+(\`packages/geo-toolkit\`, \`vendor/brandkit\`, \`vendor/legalkit\` and \`vendor/document-kit\`); if the dashboard build cannot find them, use
 GitHub Actions instead. Set the variables above under the Worker's build variables to change them.
 
 Set \`ROAD_DESIGN_DEPLOY_PAGES\` to \`true\` to deploy to GitHub Pages from \`main\` as well.
@@ -334,7 +335,7 @@ writeExport({
   files,
   generated,
   pins,
-  lockSubmodules: ['packages/geo-toolkit', 'vendor/legalkit'],
+  lockSubmodules: ['packages/geo-toolkit', 'vendor/legalkit', 'vendor/document-kit'],
   sharedTests,
   packageCount: Object.keys(runtime).length,
   message: 'Export the road designer from PGMaps',

@@ -41,6 +41,16 @@ export function projectFileRows(project: RoadProject): { label: string; value: s
       .filter(Boolean)
       .join(' · '),
   })
+  const plan = project.transportPlan
+  if (plan)
+    rows.push({
+      label: 'Transport plan',
+      value: [
+        count(plan.roads.length, 'road'),
+        count(plan.mills.length, 'mill'),
+        count(plan.lots.length, 'delivery', 'deliveries'),
+      ].join(' · '),
+    })
   const optional: [string, number, string, string?][] = [
     ['Reference surfaces', terrain.referenceSurfaces?.length ?? 0, 'surface'],
     ['Map context', project.context.length, 'feature'],

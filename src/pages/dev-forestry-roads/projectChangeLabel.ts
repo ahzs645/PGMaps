@@ -43,6 +43,7 @@ const PROJECT_FIELDS: Partial<Record<keyof RoadProject, string>> = {
   reportSettings: 'Sheet setup',
   routeSearch: 'Route search settings',
   haulDestination: 'Haul destination',
+  transportPlan: 'Transport schedule',
   networkPlanning: 'Network planning',
   totalCostPlanning: 'Complete-access inputs',
   drainage: 'Drainage inputs',

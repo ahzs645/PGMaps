@@ -24,6 +24,7 @@ import { parseRateEvidence } from './costEvidence/rateAdoption'
 import { costAssumptionRowsHtml, projectBudgetReportHtml } from './costReportHtml'
 import { parseRateBuildUps } from './costEvidence/rateBuildUps'
 import { parseProjectCostLocation } from './costPlaces/projectLocation'
+import { parseTransportPlan } from './transportPlan'
 import { parseCostSchedule } from './costSchedule'
 import { parseCostScenarios } from './costScenarios'
 import { surfacingSupplyCost } from './gravel'
@@ -1037,6 +1038,7 @@ export function parseProject(raw: unknown): RoadProject {
       ? {}
       : { sharedCrossingCosts: parseCrossingCostItems(r.sharedCrossingCosts) }),
     ...(r.routeSearch !== undefined ? { routeSearch: parseRouteSearchOptions(r.routeSearch) } : {}),
+    ...(r.transportPlan === undefined ? {} : { transportPlan: parseTransportPlan(r.transportPlan) }),
     ...(r.haulDestination === undefined ? {} : { haulDestination: parseHaulSettings(r.haulDestination) }),
     ...(r.networkPlanning === undefined ? {} : { networkPlanning: parseNetworkPlanning(r.networkPlanning) }),
     ...(r.harvestPlanning === undefined ? {} : { harvestPlanning: parseHarvestPlanning(r.harvestPlanning) }),

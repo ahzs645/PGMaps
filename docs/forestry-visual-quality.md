@@ -6040,7 +6040,7 @@ the engine.
 **PDF from the Word layout** is that same Word file laid out to a PDF by the
 kit (`docxToPdf`), so it paginates as the Word file does. The layout draws
 Arial in Arimo, the kit's open stand-in, served by this build
-(`viaReportWordFonts.ts`) and fetched only when this format or the Word file's
+(`src/branding/wordLayoutFonts.ts`) and fetched only when this format or the Word file's
 preview is asked for. The layout fills the contents' page numbers and centres
 the cover on its page, as Word does; anything it could not draw is said in the
 file's note. The PDF stays the

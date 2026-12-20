@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Download } from 'lucide-react'
 import { BrandRow } from '@/branding/BrandRow'
 import { brandedHtml } from '@/branding/presentation'
@@ -26,6 +26,10 @@ import {
 import type { Plan } from './plan'
 import type { PlanAnalysis } from './planAnalysis'
 
+import type { PatchMethods } from './patchMethods/usePatchMethods'
+
+const BlockReportDesigner = lazy(() => import('./BlockReportDesigner'))
+
 const PREVIEW_CHARS = 30_000
 
 /** A JSON file shown in the shared page viewer, so every preview has the same bar and gestures. */
@@ -47,6 +51,8 @@ export function SaveExportDialog({
   library,
   onTitle,
   startAt,
+  methods,
+  onShow,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -58,12 +64,16 @@ export function SaveExportDialog({
   onTitle: (title: string | undefined) => void
   /** The output to show when the dialog opens, when it was opened for one. */
   startAt?: BlockPlanningExport
+  methods?: PatchMethods
+  onShow?: (schedule: string, year: number) => void
 }) {
+  const [designer, setDesigner] = useState(false)
   const [chosen, setChosen] = useState<BlockPlanningExport>(startAt ?? 'plan')
   // Opened for an output: show it, once per opening.
   const [openedAt, setOpenedAt] = useState<BlockPlanningExport | undefined>()
   if (open && startAt && openedAt !== startAt) {
     setOpenedAt(startAt)
+    setDesigner(false)
     setChosen(startAt)
   } else if (!open && openedAt) setOpenedAt(undefined)
   const output = BLOCK_PLANNING_EXPORTS.find((o) => o.id === chosen)!
@@ -75,7 +85,7 @@ export function SaveExportDialog({
   const branding = useBranding()
   const branded = (text: string) =>
     chosen === 'summary' ? brandedHtml(text, exportBrand(branding), branding.logo) : text
-  if (open && !waiting) {
+  if (open && !waiting && !designer) {
     try {
       file = branded(buildExport(chosen, plan, result, library, today))
     } catch (e) {
@@ -86,7 +96,10 @@ export function SaveExportDialog({
   const fileName = exportFileName(chosen, plan)
   return (
     <PanelDialog open={open} onOpenChange={onOpenChange} title="Save & export" size="xl" bodyClassName="p-0">
-      <div className="grid min-h-[60vh] gap-3 p-3 md:grid-cols-[15rem_1fr]" data-testid="block-planning-export">
+      <div
+        className="grid min-h-[60vh] gap-3 p-3 md:grid-cols-[13rem_minmax(0,1fr)]"
+        data-testid="block-planning-export"
+      >
         <div className="space-y-2">
           <BrandRow />
           <ul className="space-y-1" aria-label="Outputs">
@@ -94,69 +107,117 @@ export function SaveExportDialog({
               <li key={o.id}>
                 <button
                   type="button"
-                  aria-pressed={o.id === chosen}
-                  onClick={() => setChosen(o.id)}
+                  aria-pressed={!designer && o.id === chosen}
+                  onClick={() => {
+                    setDesigner(false)
+                    setChosen(o.id)
+                  }}
                   className={cn(
                     'w-full rounded-md border px-2 py-1.5 text-left text-sm hover:bg-accent',
-                    o.id === chosen && 'border-primary bg-accent font-medium',
+                    !designer && o.id === chosen && 'border-primary bg-accent font-medium',
                   )}
                 >
                   {o.label}
                 </button>
               </li>
             ))}
+            <li>
+              <button
+                type="button"
+                aria-pressed={designer}
+                className={cn(
+                  'w-full rounded-md border px-2 py-1.5 text-left text-sm hover:bg-accent',
+                  designer && 'border-primary bg-accent font-medium',
+                )}
+                onClick={() => setDesigner(true)}
+              >
+                Report designer
+              </button>
+            </li>
           </ul>
         </div>
-        <section className="flex min-h-0 min-w-0 flex-col gap-2" aria-label={output.label}>
-          <div className="flex items-center gap-1">
-            <h3 className="text-sm font-semibold">{output.label}</h3>
-            <InfoTip label={`About ${output.label}`}>{output.description}</InfoTip>
-          </div>
-          {chosen === 'summary' && (
-            <DocumentTitleField
-              value={plan.title}
-              follows={SUMMARY_HEADING}
-              followsLabel="the summary's own heading"
-              onChange={onTitle}
-              printedOn="It is the summary's heading and names its file. Saved with the plan."
-            />
-          )}
-          {waiting ? (
-            <InlineAlert tone="info" loading={running}>
-              {running
-                ? 'Waiting for the patch calculation to finish.'
-                : 'This file reads the patch calculation: set the reporting unit in step 1.'}
-            </InlineAlert>
-          ) : problem ? (
-            <InlineAlert tone="error">{problem}</InlineAlert>
-          ) : (
-            file !== null && (
-              <FramePages
-                className="min-h-[50vh] flex-1"
-                title={output.label}
-                html={chosen === 'summary' ? file : textPage(file)}
-                page={chosen === 'summary' ? 'document' : 'screen'}
-                resetKey={chosen}
+        <section
+          className="flex min-h-0 min-w-0 flex-col gap-2"
+          aria-label={designer ? 'Report designer' : output.label}
+        >
+          {designer ? (
+            <>
+              <h3 className="text-sm font-semibold">Report designer</h3>
+              <DocumentTitleField
+                value={plan.title}
+                follows={SUMMARY_HEADING}
+                followsLabel="the assessment title"
+                onChange={onTitle}
+                printedOn="Shared with the assessment summary and saved with this plan."
               />
-            )
+              {running && (
+                <InlineAlert tone="info" loading>
+                  Calculating schedule tables…
+                </InlineAlert>
+              )}
+              <Suspense
+                fallback={
+                  <InlineAlert tone="info" loading>
+                    Loading designer…
+                  </InlineAlert>
+                }
+              >
+                {open && <BlockReportDesigner plan={plan} result={result} methods={methods} onShow={onShow} />}
+              </Suspense>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-1">
+                <h3 className="text-sm font-semibold">{output.label}</h3>
+                <InfoTip label={`About ${output.label}`}>{output.description}</InfoTip>
+              </div>
+              {chosen === 'summary' && (
+                <DocumentTitleField
+                  value={plan.title}
+                  follows={SUMMARY_HEADING}
+                  followsLabel="the summary's own heading"
+                  onChange={onTitle}
+                  printedOn="It is the summary's heading and names its file. Saved with the plan."
+                />
+              )}
+              {waiting ? (
+                <InlineAlert tone="info" loading={running}>
+                  {running
+                    ? 'Waiting for the patch calculation to finish.'
+                    : 'This file reads the patch calculation: set the reporting unit in step 1.'}
+                </InlineAlert>
+              ) : problem ? (
+                <InlineAlert tone="error">{problem}</InlineAlert>
+              ) : (
+                file !== null && (
+                  <FramePages
+                    className="min-h-[50vh] flex-1"
+                    title={output.label}
+                    html={chosen === 'summary' ? file : textPage(file)}
+                    page={chosen === 'summary' ? 'document' : 'screen'}
+                    resetKey={chosen}
+                  />
+                )
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={file === null}
+                  onClick={() => file !== null && downloadText(file, fileName, output.type.mime)}
+                >
+                  <Download className="size-4" />
+                  Download
+                </Button>
+                <SaveAsButton
+                  variant="outline"
+                  disabled={file === null}
+                  suggestedName={fileName}
+                  fileType={output.type}
+                  content={build}
+                  rememberFolderAs="block-planning"
+                />
+              </div>
+            </>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={file === null}
-              onClick={() => file !== null && downloadText(file, fileName, output.type.mime)}
-            >
-              <Download className="size-4" />
-              Download
-            </Button>
-            <SaveAsButton
-              variant="outline"
-              disabled={file === null}
-              suggestedName={fileName}
-              fileType={output.type}
-              content={build}
-              rememberFolderAs="block-planning"
-            />
-          </div>
         </section>
       </div>
     </PanelDialog>

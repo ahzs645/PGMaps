@@ -860,6 +860,13 @@ function BlockPlannerPage({
           running={analysis.status === 'running'}
           library={library}
           onTitle={(title) => edit((p) => setTitle(p, title))}
+          methods={methodsActive ? methods : undefined}
+          onShow={(schedule, year) => {
+            setPlaying(false)
+            setComparison('schedules')
+            setShown({ schedule, year })
+            setExportOpen(false)
+          }}
           startAt={exportStart}
         />
         {choosingInterface && (

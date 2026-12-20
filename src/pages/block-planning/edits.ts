@@ -8,9 +8,10 @@
 import { historyCurrent, type HistoryEntry } from './review/history'
 import { withDocumentTitle } from '@/lib/documentTitle'
 import {
-  entryOf,
+  requestedEntry,
   nextId,
   type Area,
+  type Block,
   type BlockShape,
   type Disturbance,
   type Plan,
@@ -137,6 +138,10 @@ export function addBlock(plan: Plan, name: string, geometry: Shape): { plan: Pla
   return { plan: { ...plan, blocks: [...plan.blocks, block], schedules }, id }
 }
 
+export function setStand(plan: Plan, id: string, stand: Block['stand']): Plan {
+  return { ...plan, blocks: plan.blocks.map((b) => (b.id === id ? { ...b, stand } : b)) }
+}
+
 export function renameBlock(plan: Plan, id: string, name: string): Plan {
   if (!name.trim()) return plan
   return { ...plan, blocks: plan.blocks.map((b) => (b.id === id ? { ...b, name: name.trim() } : b)) }
@@ -191,7 +196,9 @@ export function removeShape(plan: Plan, blockId: string, shapeId: string): Plan 
     schedules: plan.schedules.map((s) => {
       const entry = s.entries[blockId]
       if (entry?.shape !== shapeId) return s
-      return { ...s, entries: { ...s.entries, [blockId]: { year: entry.year } } }
+      const fallback = { ...entry }
+      delete fallback.shape
+      return { ...s, entries: { ...s.entries, [blockId]: fallback } }
     }),
   }
 }
@@ -262,7 +269,7 @@ export function setEntry(plan: Plan, scheduleId: string, blockId: string, entry:
     schedules: plan.schedules.map((s) => {
       if (s.id !== scheduleId) return s
       const entries = { ...s.entries }
-      if (entry) entries[blockId] = entry.shape ? entry : { year: entry.year }
+      if (entry) entries[blockId] = entry.shape || entry.treatments ? entry : { year: entry.year }
       else delete entries[blockId]
       return { ...s, entries }
     }),
@@ -287,7 +294,9 @@ export function addSchedule(plan: Plan, spec: NewSchedule): { plan: Plan; id: st
       id,
       name,
       entries: Object.fromEntries(
-        plan.blocks.map((b) => [b.id, entryOf(plan, spec.from, b.id)] as const).filter(([, e]) => e.year !== null),
+        plan.blocks
+          .map((b) => [b.id, requestedEntry(plan, spec.from, b.id)] as const)
+          .filter(([, e]) => e.year !== null),
       ),
     }
   else schedule = { id, name, entries: {} }
@@ -323,7 +332,7 @@ export function removeSchedule(plan: Plan, id: string): Plan {
       if (s.follows?.schedule !== id) return s
       const entries: Schedule['entries'] = {}
       for (const block of plan.blocks) {
-        const entry = entryOf(plan, s.id, block.id)
+        const entry = requestedEntry(plan, s.id, block.id)
         if (entry.year !== null || s.entries[block.id]) entries[block.id] = entry
       }
       const kept = { ...s, entries }
