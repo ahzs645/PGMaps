@@ -127,6 +127,7 @@ const FORMAT_NAMES: Record<ExchangeDiagnostic['format'], string> = {
   pagx: 'ArcGIS Pro layout (.pagx)',
   stylx: 'ArcGIS Pro style (.stylx)',
   kml: 'KML',
+  gq: 'New Graph style registry (gq)',
 }
 
 /** The bundle's README: how to open it, then every approximation grouped by format. */
