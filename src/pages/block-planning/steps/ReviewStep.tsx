@@ -42,6 +42,8 @@ import { fspSignals } from '@/lib/legal/ground/fspSignals'
 import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
 import { currentTenureRead, TenureRecords } from '../review/TenureRecords'
 import { keptTenureReadAtom } from '../state/tenure'
+import { currentHarvestRestrictions, HarvestRestrictions } from '../review/HarvestRestrictions'
+import { keptHarvestRestrictionsAtom } from '../state/harvestRestrictions'
 
 /** The Prince George order is reviewed once for the landscape; every other instrument per block. */
 export const ORDER_INSTRUMENT = 'bc.pgtsa.biodiversity'
@@ -68,6 +70,8 @@ export function ReviewStep({
   // The block's tenure records, read on the reviewer's click and kept for the session only.
   const tenure = useAtomValue(keptTenureReadAtom)
   const tenureRead = block ? currentTenureRead(plan, block, plan.reviewSchedule, tenure) : null
+  const restrictions = useAtomValue(keptHarvestRestrictionsAtom)
+  const restrictionsRead = block ? currentHarvestRestrictions(plan, block, plan.reviewSchedule, restrictions) : null
   // The plans the block's current ground read maps, whose text a §12.4 or §12.5 claim may cite.
   const groundRead = block
     ? currentBlockRead({ plan, block: block.id, schedule: plan.reviewSchedule, review: blockCase(plan, block.id) })
@@ -259,6 +263,20 @@ export function ReviewStep({
           help="The harvesting authorities, cut blocks and RESULTS openings on the block's ground, and what they record about a catastrophic or salvage harvest, a permit's issue date or a site plan exemption. Each is offered beside the exception it bears on; none answers a question or claims one."
         >
           <TenureRecords plan={plan} block={block} schedule={plan.reviewSchedule} />
+        </ToolSection>
+      )}
+      {block && (
+        <ToolSection
+          key={JSON.stringify(['harvest-restrictions', block.id, plan.reviewSchedule])}
+          title="Harvest restrictions"
+          summary={
+            restrictionsRead
+              ? `${area.format(restrictionsRead.summary.footprintHa - restrictionsRead.summary.byClass[5].ha)} ha under a designation`
+              : 'Not read'
+          }
+          help="The province's Generalized Forest Harvesting Restrictions method run on the block from DataBC's live layers: each hectare in the class of its highest-ranked designation, every overlap kept. A strategic screen, never a legal determination."
+        >
+          <HarvestRestrictions plan={plan} block={block} schedule={plan.reviewSchedule} />
         </ToolSection>
       )}
       {block && (
