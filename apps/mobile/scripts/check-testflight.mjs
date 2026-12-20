@@ -75,6 +75,9 @@ function checkApp(info, updates) {
 
 function compile() {
   run('pod', 'install', '--project-directory=ios')
+  // Xcode collects framework signatures only when archiving. An ordinary
+  // Release build can succeed with duplicate MapLibre signatures.
+  const archive = join(work, 'PGMapsField.xcarchive')
   run(
     'xcodebuild',
     '-quiet',
@@ -88,18 +91,20 @@ function compile() {
     'generic/platform=iOS',
     '-derivedDataPath',
     join(work, 'DerivedData'),
+    '-archivePath',
+    archive,
     'CODE_SIGNING_ALLOWED=NO',
     'COMPILER_INDEX_STORE_ENABLE=NO',
-    'build',
+    'archive',
   )
-  const app = join(work, 'DerivedData/Build/Products/Release-iphoneos/PGMapsField.app')
+  const app = join(archive, 'Products/Applications/PGMapsField.app')
   const info = plist(join(app, 'Info.plist'))
   checkApp(info, plist(join(app, 'Expo.plist')))
   assert.equal(info.CFBundleIdentifier, 'com.ahmadjalil.pgmaps')
   assert.equal(info.DTPlatformName, 'iphoneos')
   assert(statSync(join(app, 'main.jsbundle')).size > 0)
   assert(plist(join(app, 'PrivacyInfo.xcprivacy')).NSPrivacyAccessedAPITypes?.length)
-  console.log('Unsigned iPhone Release build passed.')
+  console.log('Unsigned iPhone Release archive passed.')
 }
 
 try {

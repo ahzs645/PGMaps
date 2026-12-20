@@ -12,6 +12,14 @@ const podfile = '  post_install do |installer|\n    $MLRN.post_install(installer
 describe('MapLibre on the iOS builder', () => {
   afterEach(() => vi.unstubAllEnvs())
 
+  it('builds the bridge against the binding’s framework without archiving another MapLibre signature', () => {
+    const native = terrainPodfile(podfile, 'a'.repeat(40))
+    expect(native).toContain("t.name == 'MapLibreReactNative'")
+    expect(native).toContain('target.add_dependency(binding_target)')
+    expect(native).toContain('$(PODS_CONFIGURATION_BUILD_DIR)/MapLibreReactNative')
+    expect(native).not.toContain('_add_spm_to_target')
+  })
+
   it.each(['development', 'preview', 'production'])('enables native terrain for %s, including EAS', (variant) => {
     vi.stubEnv('APP_VARIANT', variant)
     vi.stubEnv('PGMAPS_FIELD_TESTFLIGHT', variant === 'production' ? '1' : undefined)

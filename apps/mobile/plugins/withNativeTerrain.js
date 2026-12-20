@@ -21,8 +21,12 @@ function terrainPodfile(contents, revision) {
         url: "file://#{terrain_sdk}", requirement: { kind: "exactVersion", version: "7.1.0" }, product_name: "MapLibre"
       }
       target = installer.pods_project.targets.find { |t| t.name == 'PGMapsMapData' }
-      $MLRN._add_spm_to_target(installer.pods_project, target, $MLRN_SPM_SPEC[:url], $MLRN_SPM_SPEC[:requirement], 'MapLibre')
+      # Reuse the binding's processed framework. A second pod with the SPM
+      # product creates a duplicate MapLibre signature when Xcode archives.
+      binding_target = installer.pods_project.targets.find { |t| t.name == 'MapLibreReactNative' }
+      target.add_dependency(binding_target)
       target.build_configurations.each do |build|
+        build.build_settings['FRAMEWORK_SEARCH_PATHS'] = ['$(inherited)', '"$(PODS_CONFIGURATION_BUILD_DIR)/MapLibreReactNative"']
         build.build_settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = '$(inherited) PGMAPS_NATIVE_TERRAIN'
       end
     else

@@ -25,18 +25,18 @@ Signing is a separate step.
 With CocoaPods and space for a fresh build, run `npm --prefix apps/mobile run testflight:native`.
 Alternatively, select **Actions → Field iOS release → Run workflow → check** on the candidate
 branch once that workflow is on the default branch. The workflow has read-only repository
-access. It runs the mobile tests and builds for a generic iOS device with signing disabled,
-then inspects the compiled app. Neither check uploads a binary or changes the local development
+access. It runs the mobile tests and creates an unsigned iOS archive for a generic device,
+then inspects the app inside it. Neither check uploads a binary or changes the local development
 project. The temporary app is removed at the end.
 
 ## Apple and Expo setup
 
-| Setting | PGMaps Field |
-| --- | --- |
-| Apple team | `6347A46LMY` |
-| iOS bundle | `com.ahmadjalil.pgmaps` |
+| Setting           | PGMaps Field                                                               |
+| ----------------- | -------------------------------------------------------------------------- |
+| Apple team        | `6347A46LMY`                                                               |
+| iOS bundle        | `com.ahmadjalil.pgmaps`                                                    |
 | App Store Connect | [6846574919](https://appstoreconnect.apple.com/apps/6846574919/testflight) |
-| Expo | [@firstform/pgmaps](https://expo.dev/accounts/firstform/projects/pgmaps) |
+| Expo              | [@firstform/pgmaps](https://expo.dev/accounts/firstform/projects/pgmaps)   |
 
 1. Run `npx eas-cli@28.3.1 project:info` in `apps/mobile` and confirm the project above.
    Use a build-capable Expo login. The TestFlight profile checks the bundle and Expo project IDs
