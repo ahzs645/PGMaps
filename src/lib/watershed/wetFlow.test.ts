@@ -4,6 +4,8 @@ import { ZSTDDecoder } from 'zstddec'
 import type { Decompress } from '@/lib/parquet/parquetPages'
 import {
   drainageCode,
+  flowInUnit,
+  flowTableUnit,
   flowText,
   parseSegment,
   parseWetManifest,
@@ -176,5 +178,19 @@ describe('FWA segment lookup and formatting', () => {
     expect(flowText(0.0059025)).toBe('5.9 L/s')
     expect(flowText(118.807)).toBe('119 m³/s')
     expect(flowText(null)).toBe('—')
+  })
+
+  it("gives a stream's flow table one unit: L/s below 10 m³/s, m³/s for a river", () => {
+    const flow = (q: (number | null)[]) => ({ source: 'wet_balance' as const, q, pick: false })
+    // A creek's months, and one whose freshet passes 1 m³/s: still L/s, four figures at most.
+    expect(flowTableUnit([flow([0.0059, 0.0003, null]), flow([0.0147])])).toBe('L/s')
+    expect(flowTableUnit([flow([0.5, 9.99])])).toBe('L/s')
+    expect(flowTableUnit([flow([118.8, 334])])).toBe('m³/s')
+    expect(flowTableUnit([flow([null])])).toBe('L/s')
+    expect(flowInUnit(0.0059025, 'L/s')).toBe('5.9')
+    expect(flowInUnit(0.000221, 'L/s')).toBe('0.221')
+    expect(flowInUnit(9.987, 'L/s')).toBe('9990')
+    expect(flowInUnit(334.04, 'm³/s')).toBe('334')
+    expect(flowInUnit(null, 'L/s')).toBe('—')
   })
 })

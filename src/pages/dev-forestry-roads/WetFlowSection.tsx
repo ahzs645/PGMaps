@@ -8,10 +8,13 @@ import { TableFrame } from '@/components/ui/table-frame'
 import { notAsked } from '@/lib/state/reads'
 import { useRead } from '@/lib/state/web/hooks'
 import {
+  flowInUnit,
+  flowTableUnit,
   flowText,
   summariseFlow,
   WET_CAVEATS,
   WET_SOURCE_LABEL,
+  WET_SOURCE_SHORT,
   type WetFlowRequest,
   type WetSegmentFlow,
 } from '@/lib/watershed/wetFlow'
@@ -74,6 +77,8 @@ function WetFlowView({ flow }: { flow: WetSegmentFlow }) {
     { label: `High · ${s.highMonth ? MONTHS[s.highMonth - 1] : '—'}`, value: flowText(s.high) },
     { label: `Low · ${s.lowMonth ? MONTHS[s.lowMonth - 1] : '—'}`, value: flowText(s.low) },
   ]
+  // Short source names and one unit keep the table inside the narrowest panel; the legend names them in full.
+  const unit = flowTableUnit(flow.flows)
   return (
     <>
       <p className="text-xs">
@@ -90,7 +95,7 @@ function WetFlowView({ flow }: { flow: WetSegmentFlow }) {
             <tr>
               <ColumnHeader label="Month" className="text-left" />
               {flow.flows.map((f) => (
-                <ColumnHeader key={f.source} label={WET_SOURCE_LABEL[f.source] + (f.pick ? ' *' : '')} unit="m³/s" />
+                <ColumnHeader key={f.source} label={WET_SOURCE_SHORT[f.source] + (f.pick ? ' *' : '')} unit={unit} />
               ))}
             </tr>
           </thead>
@@ -99,13 +104,17 @@ function WetFlowView({ flow }: { flow: WetSegmentFlow }) {
               <tr key={label}>
                 <th scope="row">{label}</th>
                 {flow.flows.map((f) => (
-                  <td key={f.source}>{f.q[m] === null ? '—' : Number(f.q[m]!.toPrecision(3))}</td>
+                  <td key={f.source}>{flowInUnit(f.q[m] ?? null, unit)}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </EngineeringTable>
       </TableFrame>
+      <p className="text-muted-foreground" data-testid="road-stream-wet-flow-legend">
+        {flow.flows.some((f) => f.pick) && '* wet’s default here. '}
+        {flow.flows.map((f) => `${WET_SOURCE_SHORT[f.source]}: ${WET_SOURCE_LABEL[f.source]}.`).join(' ')}
+      </p>
       {WET_CAVEATS.map((c) => (
         <p key={c} className="text-muted-foreground">
           {c}

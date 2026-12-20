@@ -25,6 +25,11 @@ export const WET_SOURCE_LABEL: Record<WetSource, string> = {
   pcic_routed: 'PCIC routed (VIC-GL)',
   wet_balance: 'wet water balance',
 }
+/** A source's name as a column of the narrow flow table; `WET_SOURCE_LABEL` names it in full beneath. */
+export const WET_SOURCE_SHORT: Record<WetSource, string> = {
+  pcic_routed: 'Routed',
+  wet_balance: 'Balance',
+}
 /** What wet's own gauge comparison says about each source at small basins (`research/monthly_error.md`, 2026-12-15). */
 export const WET_CAVEATS = [
   'Long-term monthly means for 1981–2010 from models, not gauged flow and not a design flood: size a culvert from a peak-flow method.',
@@ -234,6 +239,23 @@ export function flowText(q: number | null): string {
   if (q === null) return '—'
   if (q < 1) return `${Number((q * 1000).toPrecision(3))} L/s`
   return `${Number(q.toPrecision(3))} m³/s`
+}
+
+export type FlowTableUnit = 'L/s' | 'm³/s'
+
+/**
+ * One unit for a table of flows: L/s, as `flowText` gives a small stream, unless the largest flow
+ * reaches 10 m³/s (five figures in L/s), where m³/s keeps a river's numbers as short as its summary's.
+ */
+export function flowTableUnit(flows: readonly WetSourceFlow[]): FlowTableUnit {
+  const largest = Math.max(0, ...flows.flatMap((f) => f.q.filter((v): v is number => v !== null)))
+  return largest < 10 ? 'L/s' : 'm³/s'
+}
+
+/** A flow in a table's unit, to three significant figures, without the unit. */
+export function flowInUnit(q: number | null, unit: FlowTableUnit): string {
+  if (q === null) return '—'
+  return String(Number((unit === 'L/s' ? q * 1000 : q).toPrecision(3)))
 }
 
 /** A point on the FWA network: a blue line and a route measure, m. */
