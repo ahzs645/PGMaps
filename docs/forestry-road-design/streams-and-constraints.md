@@ -138,6 +138,12 @@ a modelled flow or places a structure, and it is not saved in the project.
   (the federal railway network's structure lines, `GBA_RAILWAY_STRUCTURE_LINES_SP`, OGL-Canada).
   bcfishpass's manual fixes, crossings its maintainers retyped by hand, are not rules and are not
   read here.
+- **Modelled monthly flow (estimate).** On request (**Read modelled flow**, `WetFlowSection.tsx`,
+  `src/lib/watershed/wetFlow.ts`): the FWA stream segment at the indexed point (its
+  `linear_feature_id`), then that segment's 1981–2010 mean flow by month from NewGraphEnvironment's
+  `wet` (MIT; public S3 Parquet, read by byte ranges, ~1–2 MB a read): PCIC's routed VIC-GL flow and
+  wet's own water balance, with wet's default marked. Long-term means, not gauged flow and not a design
+  peak: the panel says so and gives wet's own small-basin error. Notes: `docs/research/ng-hydro.md`.
 - **Ponds are left out of the lake rule** (added here, not bcfishpass's). When the edge type is one of
   those, the panel reads the line's waterbody from DataBC's WFS with no geometry: the stream segment
   holding the crossing's measure (`FWA_STREAM_NETWORKS_SP`, `WATERBODY_KEY`), then that key's polygons in

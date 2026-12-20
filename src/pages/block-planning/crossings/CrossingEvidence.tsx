@@ -17,6 +17,7 @@ import {
   type SightingState,
 } from './dating'
 import { CROSSING_ALIAS_LABELS } from './key'
+import { CrossingAirphotos } from './CrossingAirphotos'
 import type { CrossingRecord } from './record'
 
 const metres = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
@@ -261,6 +262,7 @@ export function CrossingEvidencePanel({
         )}
       </div>
       <Offers plan={plan} record={record} library={library} edit={edit} keepPacks={keepPacks} />
+      <CrossingAirphotos record={record} edit={edit} />
       <Dating record={record} edit={edit} />
     </div>
   )

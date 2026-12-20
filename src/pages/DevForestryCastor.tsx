@@ -620,6 +620,7 @@ function CastorPage({ standalone = false }: { standalone?: boolean }) {
               {result && (
                 <ResultsPanel
                   result={result}
+                  project={project}
                   baseline={baseline}
                   onKeepBaseline={() => setBaseline(result)}
                   onClearBaseline={() => setBaseline(null)}

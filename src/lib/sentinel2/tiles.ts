@@ -27,9 +27,16 @@ export type TileRead = RasterRequest & { epsg: number; pixelM: number }
 
 /**
  * The UTM box a tile covers, padded by a pixel and snapped to the read's pixel grid, read at the
- * coarsest power-of-two multiple of 10 m no larger than the tile's own ground pixel.
+ * coarsest power-of-two multiple of the image's own pixel (10 m for Sentinel-2; a UAV orthophoto's
+ * few centimetres, `src/lib/uavImagery/uavTiles.ts`) no larger than the tile's own ground pixel.
  */
-export function tileReadWindow(z: number, x: number, y: number, epsg: number): TileRead {
+export function tileReadWindow(
+  z: number,
+  x: number,
+  y: number,
+  epsg: number,
+  nativePixelM = SENTINEL_NATIVE_PIXEL_M,
+): TileRead {
   const projection = utm(epsg)
   const xs: number[] = []
   const ys: number[] = []
@@ -49,7 +56,7 @@ export function tileReadWindow(z: number, x: number, y: number, epsg: number): T
   }
   const [, centreLat] = tilePointLonLat(z, x, y, SENTINEL_TILE_SIZE / 2, SENTINEL_TILE_SIZE / 2)
   const groundPixelM = (EARTH_CIRCUMFERENCE_M * Math.cos((centreLat * Math.PI) / 180)) / (SENTINEL_TILE_SIZE * 2 ** z)
-  let pixelM = SENTINEL_NATIVE_PIXEL_M
+  let pixelM = nativePixelM
   while (pixelM * 2 <= groundPixelM) pixelM *= 2
   const minX = Math.floor(Math.min(...xs) / pixelM - 1) * pixelM
   const minY = Math.floor(Math.min(...ys) / pixelM - 1) * pixelM
@@ -68,8 +75,17 @@ export function tileReadWindow(z: number, x: number, y: number, epsg: number): T
  * The read's three true-colour bands on the tile's pixels. Each tile pixel's centre is placed in UTM
  * by interpolating a projected `WARP_GRID` grid (the projection is smooth across one tile, and
  * projecting every pixel cost about 65,000 transforms a tile), then takes the nearest read pixel.
+ * A fourth band is an alpha mask (an OpenDroneMap orthophoto's): 0 is clear. Pixels are drawn over
+ * `out`, so several images can share one tile.
  */
-export function warpTile(read: TileRead, bands: RasterBands, z: number, x: number, y: number): Uint8ClampedArray {
+export function warpTile(
+  read: TileRead,
+  bands: RasterBands,
+  z: number,
+  x: number,
+  y: number,
+  out = new Uint8ClampedArray(SENTINEL_TILE_SIZE * SENTINEL_TILE_SIZE * 4),
+): Uint8ClampedArray {
   const projection = utm(read.epsg)
   const cell = SENTINEL_TILE_SIZE / WARP_GRID
   const grid: Array<[number, number]> = []
@@ -77,8 +93,7 @@ export function warpTile(read: TileRead, bands: RasterBands, z: number, x: numbe
     for (let gx = 0; gx <= WARP_GRID; gx++)
       grid.push(projection.forward(tilePointLonLat(z, x, y, gx * cell, gy * cell)) as [number, number])
   const [minX, , , maxY] = read.bbox
-  const [r, g, b] = bands.bands
-  const out = new Uint8ClampedArray(SENTINEL_TILE_SIZE * SENTINEL_TILE_SIZE * 4)
+  const [r, g, b, alpha] = bands.bands
   for (let py = 0; py < SENTINEL_TILE_SIZE; py++) {
     const fy = (py + 0.5) / cell
     const gy = Math.min(WARP_GRID - 1, Math.floor(fy))
@@ -100,7 +115,7 @@ export function warpTile(read: TileRead, bands: RasterBands, z: number, x: numbe
       const red = r[i]
       const green = g[i]
       const blue = b[i]
-      if (!red && !green && !blue) continue
+      if (alpha ? !alpha[i] : !red && !green && !blue) continue
       const o = (py * SENTINEL_TILE_SIZE + px) * 4
       out[o] = red
       out[o + 1] = green

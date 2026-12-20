@@ -7,6 +7,7 @@
 import { unzipSync } from 'fflate'
 import type { SqlJsStatic } from 'sql.js'
 import { readArcgisFile } from './arcgis/read'
+import { isGqRegistry, readGqRegistry } from './gq/registry'
 import type { ReadResult } from './model'
 import { readQgisFile } from './qgis/read'
 import { readGeolibreFile } from './web/geolibre'
@@ -45,7 +46,7 @@ function xmlKind(text: string): 'qgis' | 'sld' | null {
 }
 
 /** What a `.json` file is, from its top-level keys. */
-function jsonKind(text: string): 'maplibre' | 'arcgis' | 'geolibre' | null {
+function jsonKind(text: string): 'maplibre' | 'arcgis' | 'geolibre' | 'gq' | null {
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -59,6 +60,7 @@ function jsonKind(text: string): 'maplibre' | 'arcgis' | 'geolibre' | null {
   if (typeof raw.version === 'string' && Array.isArray(raw.layers) && raw.styles && typeof raw.styles === 'object')
     return 'geolibre'
   if (Array.isArray(raw.entries) || Array.isArray(value)) return 'geolibre'
+  if (isGqRegistry(value)) return 'gq'
   return null
 }
 
@@ -99,7 +101,8 @@ export function readOneStyleFile(
       if (kind === 'maplibre') return readMaplibreStyle(text)
       if (kind === 'arcgis') return readArcgisFile(fileName, text, options)
       if (kind === 'geolibre') return readGeolibreFile(fileName, text)
-      throw Error(`${fileName} is not a MapLibre style, a GeoLibre file or ArcGIS CIM JSON.`)
+      if (kind === 'gq') return readGqRegistry(text)
+      throw Error(`${fileName} is not a MapLibre style, a GeoLibre file, a gq registry or ArcGIS CIM JSON.`)
     }
     default:
       throw Error(`${fileName} is not a style file this tool reads.`)

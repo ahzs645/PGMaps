@@ -18,6 +18,7 @@ import {
 import { MapLayerSection } from './cciss/MapLayerSection'
 import { ccissPreparedMapProduct, ccissSourceOptions, type CcissRenderSource } from './cciss/mapSources'
 import { RasterFilesSection } from './cciss/RasterFilesSection'
+import { SeedlotSection } from './cciss/SeedlotSection'
 import { useCcissWorkspace, usePublishedTiles } from './cciss/useCcissWorkspace'
 import { useComparisonSnapshots } from './cciss/useComparisonSnapshots'
 import { useRasterSample, useRasterSource } from './cciss/useRasterSource'
@@ -138,6 +139,7 @@ function CcissPage() {
         bgc={bgc}
         pick={pick}
       />
+      <SeedlotSection point={point} ccissSpecies={selection.species} />
       <RasterFilesSection
         bgcFile={bgcFile}
         suitabilityFile={suitabilityFile}

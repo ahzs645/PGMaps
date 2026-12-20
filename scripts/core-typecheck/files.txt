@@ -551,6 +551,7 @@ src/lib/mapSheet/textMetrics.ts
 src/lib/model3d/*.ts
 src/lib/styleExchange/*.ts
 src/lib/styleExchange/arcgis/*.ts
+src/lib/styleExchange/gq/*.ts
 src/lib/styleExchange/kml/kmlStyle.ts
 src/lib/styleExchange/qgis/*.ts
 src/lib/styleExchange/web/*.ts
@@ -583,6 +584,10 @@ src/lib/lidar/lidarBcFootprints.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
 src/lib/lidar/coverageLink.ts
+src/lib/lidar/stacCatalogue.ts
+src/lib/stac/search.ts
+src/lib/uavImagery/uavCatalogue.ts
+src/lib/uavImagery/uavTiles.ts
 
 # Area explorer projects (`docs/project-area-explorer.md`).
 src/lib/projectAreaExplorer.ts
@@ -616,6 +621,7 @@ src/maps/outdoors/railways.ts
 
 # LiDAR tools: the portable state modules (docs/state-atoms.md), leaving out their web bindings
 # (`src/pages/dev-lidar/state/web.ts`, `state/web/`).
+src/pages/dev-lidar/state/catalogue.ts
 src/pages/dev-lidar/state/frame.ts
 src/pages/dev-lidar/state/products.ts
 src/pages/dev-lidar/state/reads.ts
@@ -788,3 +794,17 @@ src/lib/photoMatching/photoPose.ts
 src/lib/photoMatching/refineAngles.ts
 src/lib/photoMatching/skylineAlign.ts
 src/lib/photoMatching/skylineFit.ts
+src/lib/forestry/fuelTyping/rules.ts
+src/lib/forestry/fuelTyping/fuelType.ts
+src/lib/forestry/fuelTyping/fbpFuelTypes.ts
+src/lib/forestry/fuelTyping/tree/*.ts
+
+# Floodplain change and valley confinement (research/ng-floodplain): the DOM-free calculations
+src/lib/floodplain/grid.ts
+src/lib/floodplain/burn.ts
+src/lib/floodplain/vca.ts
+src/lib/floodplain/transition.ts
+src/lib/floodplain/cogSummary.ts
+src/lib/floodplain/stac.ts
+src/lib/floodplain/tiles.ts
+src/lib/floodplain/vcaRun.ts

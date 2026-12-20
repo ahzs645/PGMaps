@@ -30,9 +30,11 @@ const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
 const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
+const DevAirphotos = lazy(() => import('@/pages/DevAirphotos'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
 const DevNechakoPortal = lazy(() => import('@/pages/DevNechakoPortal'))
+const DevFloodplains = lazy(() => import('@/pages/DevFloodplains'))
 const DevColorPalettes = lazy(() => import('@/pages/DevColorPalettes'))
 const DevIllustratedMap = lazy(() => import('@/pages/DevIllustratedMap'))
 const DevBoundaries = lazy(() => import('@/pages/DevBoundaries'))
@@ -64,6 +66,8 @@ const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
 const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
+const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
+const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
 const DevTimberSales = lazy(() => import('@/pages/DevTimberSales'))
@@ -192,6 +196,7 @@ function Application() {
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
+            <Route path="/dev/floodplains" element={<DevFloodplains />} />
             <Route path="/dev/interface" element={<DevInterface />} />
             <Route path="/dev/color-palettes" element={<DevColorPalettes />} />
             <Route path="/dev/illustrated-map" element={<DevIllustratedMap />} />
@@ -221,6 +226,7 @@ function Application() {
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/forestry/fresh" element={<DevForestryFresh />} />
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
+            <Route path="/dev/forestry/airphotos" element={<DevAirphotos />} />
             <Route path="/dev/forestry/block-planning" element={<BlockPlanning />} />
             <Route path="/dev/forestry/legal-review" element={<LegalReview />} />
             <Route path="/dev/forestry/timber-volume" element={<TimberVolume />} />
@@ -239,6 +245,8 @@ function Application() {
             <Route path="/dev/forestry/cciss-suitability" element={<DevCcissSuitability />} />
             <Route path="/dev/forestry/avast-volume" element={<DevAvastVolume />} />
             <Route path="/dev/forestry/thlb-impact" element={<DevThlbImpact />} />
+            <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
+            <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/health/msp" element={<DevHealthMsp />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />

@@ -1,6 +1,20 @@
 import { surveyLinks } from './dev-lidar/change/demos'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { Droplets, Eye, FileText, Layers, MapPinned, Route, Scale, Sprout, TreePine, Trees } from 'lucide-react'
+import {
+  Camera,
+  Droplets,
+  Eye,
+  Fish,
+  FileText,
+  Flame,
+  Layers,
+  MapPinned,
+  Route,
+  Scale,
+  Sprout,
+  TreePine,
+  Trees,
+} from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -34,6 +48,15 @@ const forestryTools: DevEntry[] = [
     label: '/dev/forestry/fresh',
     icon: Trees,
     color: 'bg-teal-700',
+  },
+  {
+    title: 'Historic air photos',
+    description:
+      'BC’s historic air photo frames over a point, the best of each year, laid on the map on their estimated footprints, for dating a road, a crossing or a clearing.',
+    href: '/dev/forestry/airphotos',
+    label: '/dev/forestry/airphotos',
+    icon: Camera,
+    color: 'bg-stone-700',
   },
   {
     title: 'Castor forest scenarios',
@@ -70,6 +93,15 @@ const forestryTools: DevEntry[] = [
     icon: TreePine,
     color: 'bg-emerald-700',
     label: '/dev/forestry/thlb-impact',
+  },
+  {
+    title: 'Upstream fish habitat',
+    description:
+      'Click a stream to read the network above it, bcfishpass habitat by species, barriers upstream and sub-basins. Score a culvert with the PSCIS fish passage protocol.',
+    href: '/dev/forestry/fish-habitat',
+    icon: Fish,
+    color: 'bg-sky-700',
+    label: '/dev/forestry/fish-habitat',
   },
   {
     title: 'Stream evidence',
@@ -115,6 +147,15 @@ const forestryTools: DevEntry[] = [
     icon: Eye,
     color: 'bg-emerald-700',
     label: '/dev/forestry/visual-quality',
+  },
+  {
+    title: 'Fuel types from VRI',
+    description:
+      'Canadian FBP fuel types for the inventory stands in view, by the BC Wildfire Service fuel typing, for the growing or dormant season, with hectares by type.',
+    href: '/dev/forestry/fuel-types',
+    icon: Flame,
+    color: 'bg-orange-700',
+    label: '/dev/forestry/fuel-types',
   },
   {
     title: 'CCISS suitability',

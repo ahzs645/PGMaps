@@ -1,0 +1,42 @@
+{
+  "id": "species-at-risk-occurrences",
+  "label": "Species and ecosystems at risk, public occurrences (CDC)",
+  "theme": "wildlife",
+  "detail": "Where the BC Conservation Data Centre has mapped a species or ecological community at risk, for the occurrences it publishes. Secured occurrences, such as those of species susceptible to persecution, are not shown: an empty area is not evidence of absence.",
+  "page": "https://catalogue.data.gov.bc.ca/dataset/species-and-ecosystems-at-risk-publicly-available-occurrences-cdc",
+  "credit": "Species and Ecosystems at Risk – Publicly Available Occurrences, BC Conservation Data Centre, Province of British Columbia. Contains information licensed under the Open Government Licence – British Columbia.",
+  "licence": "Open Government Licence – British Columbia",
+  "checked": "2026-12-20",
+  "keywords": [
+    "CDC",
+    "species at risk",
+    "red list",
+    "blue list",
+    "SARA",
+    "COSEWIC",
+    "rare plants",
+    "ecological communities",
+    "eflora"
+  ],
+  "opacity": 0.6,
+  "access": {
+    "kind": "wms",
+    "layer": "WHSE_TERRESTRIAL_ECOLOGY.BIOT_OCCR_NON_SENS_AREA_SVW",
+    "styles": [
+      { "id": "767", "label": "By kind" },
+      { "id": "4753", "label": "Outlines only" }
+    ],
+    "minZoom": 7,
+    "identify": [
+      { "field": "ENG_NAME", "label": "Common name" },
+      { "field": "SCI_NAME", "label": "Scientific name" },
+      { "field": "EL_TYPE", "label": "Kind" },
+      { "field": "BC_LIST", "label": "BC list" },
+      { "field": "PROV_RANK", "label": "Provincial rank" },
+      { "field": "COSEWIC", "label": "COSEWIC" },
+      { "field": "SARA_SCHED", "label": "SARA schedule" },
+      { "field": "LAST_OBS", "label": "Last observed" },
+      { "field": "OCCR_ID", "label": "Occurrence" }
+    ]
+  }
+}
