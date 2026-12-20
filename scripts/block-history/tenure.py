@@ -11,7 +11,8 @@ import rasterio
 from rasterio.features import rasterize
 
 from grid import H, W, TRANSFORM
-from sources import SOURCES
+from sources import SOURCES, PARCELS
+from disturbance import SEVERITY, expanded, high_burn, raster, read_events
 
 # Ordered by cutoff. Each three-bit class is stored alongside the six-bit order unit.
 # The first two reconstruct agreement records. The third replaces them with a
@@ -141,14 +142,33 @@ def make_masks():
             f.write(np.column_stack((end, packed[end - 1])).astype("<u2").tobytes())
 
 
-def masks_for(year):
-    """Pair vintages only when their availability intervals intersect."""
+def windows_for(year):
+    """A new release changes only the evidence available from that day on."""
     dates = {y: day for y, day, _ in SOURCES}
-    end = min((v for v in dates.values() if v > dates[year]), default="9999-12-31")
-    for i, meta in enumerate(MASKS):
-        until = MASKS[i + 1]["available"] if i + 1 < len(MASKS) else "9999-12-31"
-        if meta["available"] < end and dates[year] < until:
-            yield meta
+    start = dates[year]
+    end = min((d for d in dates.values() if d > start), default="9999-12-31")
+    changes = {m["available"] for m in MASKS + PARCELS + SEVERITY}
+    for day in sorted({start} | {d for d in changes if start < d < end}):
+
+        def known(records):
+            return [m for m in records if max(m["observed"], m["available"]) <= day]
+
+        tenure = known(MASKS)[-1]
+        yield dict(
+            since=day,
+            tenure=tenure,
+            parcels=known(PARCELS)[-1] if tenure["source"] == "agreements" else None,
+            severity=known(SEVERITY),
+        )
+
+
+def land_mask(window):
+    mask = np.load(f"mask{window['tenure']['shift']}.npy", mmap_mode="r")
+    parcel = window["parcels"]
+    if not parcel:
+        return mask
+    # Precedence prevents a double deduction at tenure boundaries.
+    return np.where(raster(f"p{parcel['observed'][:4]}.tif") == 1, np.uint8(1), mask)
 
 
 def net_stock(stock, h, inside):
@@ -175,76 +195,140 @@ def net_stock(stock, h, inside):
     )
 
 
-def screen(year):
+def tally(grid, zones, n, mask, bins, original=None, events=None):
+    """Accumulate hectares after whole-patch classification, in row-major order."""
+    hist = np.zeros((n, 6, 128), dtype="int64")
+    patches = np.zeros((n, 6, 5), dtype="int64")
+    added = np.zeros((n, 3), dtype="int64")
+    pos = 0
+    for j in range(0, H, 250):
+        s = slice(j, j + 250)
+        idx = zones[s].astype("int32") * 6 + mask[s]
+        hist += np.bincount((idx * 128 + grid[s]).ravel(), minlength=hist.size).reshape(
+            hist.shape
+        )
+        young = (grid[s] & 64) > 0
+        source = idx[young]
+        stop = pos + len(source)
+        patches += np.bincount(
+            source * 5 + bins[pos:stop], minlength=patches.size
+        ).reshape(patches.shape)
+        pos = stop
+        if original is not None:
+            extra = (
+                young & ((original[s] & 64) == 0) & ((mask[s] == 0) | (mask[s] == 5))
+            )
+            signal = events[s][extra]
+            # Credit age-supported VRI events before adding any severe burn.
+            reason = np.where(signal == 1, 0, np.where(signal == 2, 1, 2))
+            added += np.bincount(
+                zones[s][extra] * 3 + reason, minlength=added.size
+            ).reshape(added.shape)
+    assert pos == len(bins)
+    return hist, patches, added
+
+
+def cores(grid, zones, n, mask):
     from summarise import interior
 
+    inside = np.zeros((n, 6, 2), dtype="int64")
+    for i, bit in enumerate([8, 16]):
+        cells = interior(grid, bit)
+        region = zones[cells].astype("int32") * 6
+        inside[:, :, i] = np.bincount(region + mask[cells], minlength=n * 6).reshape(
+            n, 6
+        )
+        del cells, region
+    return inside
+
+
+def distribution(patches):
+    by_class = patches / 16
+    young = by_class.sum(axis=1)
+    return dict(
+        patches=(by_class[0] + by_class[5]).tolist(),
+        excluded=young[1:5].tolist(),
+        unresolved=young[5],
+    )
+
+
+def measure(year, window):
     keys = json.loads(Path("zones.json").read_text())
     raw = json.loads(Path(f"stats{year}.json").read_text())
     zones = np.load("zones.npy", mmap_mode="r")
     vri = np.load(f"vri{year}.npy", mmap_mode="r")
-    bins = np.load(f"classes{year}.npy", mmap_mode="r")
-    output = []
     n = len(keys) + 1
-    for meta in masks_for(year):
-        mask = np.load(f"mask{meta['shift']}.npy", mmap_mode="r")
-        # Axes: order map code, land category, inventory flags or patch class.
-        hist = np.zeros((n, 6, 128), dtype="int64")
-        patches = np.zeros((n, 6, 5), dtype="int64")
-        pos = 0
-        for j in range(0, H, 250):
-            s = slice(j, j + 250)
-            idx = zones[s].astype("int32") * 6 + mask[s]
-            hist += np.bincount(
-                (idx * 128 + vri[s]).ravel(), minlength=hist.size
-            ).reshape(hist.shape)
-            source = idx[(vri[s] & 64) > 0]
-            stop = pos + len(source)
-            patches += np.bincount(
-                source * 5 + bins[pos:stop], minlength=patches.size
-            ).reshape(patches.shape)
-            pos = stop
-        assert pos == len(bins)
-        output.append((meta, mask, hist, patches, np.zeros((n, 6, 2), dtype="int64")))
-    assert output
-    for i, bit in enumerate([8, 16]):
-        # Exclusions change the accounting area. Do not grow artificial edges.
-        cells = interior(vri, bit)
-        region = zones[cells].astype("int32") * 6
-        for _, mask, _, _, inside in output:
-            inside[:, :, i] = np.bincount(
-                region + mask[cells], minlength=n * 6
-            ).reshape(n, 6)
-        del cells, region
-    result = []
-    for meta, _, hist, patches, inside in output:
-        rows = []
-        for i, (d, u, k) in enumerate(keys):
-            a = [
-                j
-                for j, (district, unit, _) in enumerate(keys, 1)
-                if (district, unit) == (d, u)
-            ]
-            b = [
-                j
-                for j, (district, _, ndu) in enumerate(keys, 1)
-                if (district, ndu) == (d, k)
-            ]
-            stock = raw[i]["stock"]
-            if stock:
-                stock = net_stock(stock, hist[a].sum(axis=0), inside[a].sum(axis=0))
-            by_class = patches[b].sum(axis=0) / 16
-            assert np.array_equal(by_class.sum(axis=0), raw[i]["patches"])
-            young = by_class.sum(axis=1)
-            rows.append(
-                dict(
-                    raw[i],
-                    stock=stock,
-                    patches=(by_class[0] + by_class[5]).tolist(),
-                    excluded=young[1:5].tolist(),
-                    unresolved=young[5],
-                )
+    last = window["severity"][-1]["year"] - 2000 if window["severity"] else 0
+    mask = land_mask(window)
+    hist, patches, _ = tally(
+        vri, zones, n, mask, np.load(f"classes{year}.npy", mmap_mode="r")
+    )
+    inside = cores(vri, zones, n, mask)
+    events = read_events(year)
+    scenario = expanded(vri, events, high_burn(last))
+    adjusted, bins, added = tally(
+        scenario,
+        zones,
+        n,
+        mask,
+        np.load(f"newclasses{year}-{last}.npy", mmap_mode="r"),
+        vri,
+        events,
+    )
+    del events
+    # A young stand confirmed by age was already an edge. Only severe burns
+    # can change the age-based interior. Re-test the cores before clipping.
+    changed = cores(scenario, zones, n, mask) if last else inside
+    rows = []
+    for i, (d, u, k) in enumerate(keys):
+        a = [
+            j
+            for j, (district, unit, _) in enumerate(keys, 1)
+            if (district, unit) == (d, u)
+        ]
+        b = [
+            j
+            for j, (district, _, ndu) in enumerate(keys, 1)
+            if (district, ndu) == (d, k)
+        ]
+        stock = raw[i]["stock"]
+        alternate = None
+        if stock:
+            stock = net_stock(stock, hist[a].sum(axis=0), inside[a].sum(axis=0))
+            bit = 8 if stock["age"] == 121 else 16
+            flags = np.arange(128)
+            old = (
+                adjusted[a].sum(axis=0)[:, (flags & (bit + 2)) == bit + 2].sum(axis=1)
+                / 16
             )
-        result.append(dict(tenure=meta, rows=rows))
+            core = changed[a].sum(axis=0)[:, 0 if bit == 8 else 1] / 16
+            alternate = dict(
+                old=old[0] + old[5],
+                interior=core[0] + core[5],
+                removedOld=old[1:5].sum(),
+                removedInterior=core[1:5].sum(),
+            )
+            assert (
+                alternate["interior"] <= stock["interior"]
+                and alternate["old"] <= stock["old"]
+            )
+        gross = patches[b].sum(axis=0)
+        assert np.array_equal(gross.sum(axis=0) / 16, raw[i]["patches"])
+        baseline = distribution(gross)
+        effects = dict(
+            **distribution(bins[b].sum(axis=0)),
+            added=(added[b].sum(axis=0) / 16).tolist(),
+            stock=alternate,
+        )
+        assert sum(effects["patches"]) == sum(baseline["patches"]) + sum(
+            effects["added"]
+        )
+        rows.append(dict(raw[i], stock=stock, **baseline, effects=effects))
+    return dict(**window, rows=rows)
+
+
+def screen(year):
+    result = [measure(year, w) for w in windows_for(year)]
     Path(f"scoped{year}.json").write_text(json.dumps(result))
 
 

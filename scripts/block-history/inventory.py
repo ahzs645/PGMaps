@@ -2,6 +2,7 @@
 Run with the Python interpreter that provides GDAL. No network or current VRI is used.
 """
 
+import gzip
 import sys
 import numpy as np
 from osgeo import gdal, ogr
@@ -29,7 +30,10 @@ forest = "FOR_MGMT_LAND_BASE_IND = 'Y'"
 treed = "BCLCS_LEVEL_2 = 'T'"
 age = f"(PROJ_AGE_1 + {year} - {stamp})"
 edge = "CASE WHEN SPECIES_CD_1 IS NULL OR length(trim(SPECIES_CD_1)) = 0 OR instr('BCFHJLSTY',substr(SPECIES_CD_1,1,1))>0 THEN 80 ELSE 60 END"
-sql = f"""SELECT {layer.GetGeometryColumn() or 'geometry'},
+geometry = layer.GetGeometryColumn() or "geometry"
+eligible = f"""FROM "{name}" WHERE ({stamp} IS NULL OR {stamp} BETWEEN 1900 AND {year})
+  AND ({cut} IS NULL OR {cut} <= {year})"""
+sql = f"""SELECT {geometry},
   1
   + CASE WHEN {forest} AND {treed} THEN 2 ELSE 0 END
   + CASE WHEN {age} >= 0 THEN 4 ELSE 0 END
@@ -38,26 +42,47 @@ sql = f"""SELECT {layer.GetGeometryColumn() or 'geometry'},
   + CASE WHEN (({forest} OR {treed}) AND {age} BETWEEN 0 AND ({edge}))
             OR ({forest} AND ({age} IS NULL OR {age} < 0)) THEN 32 ELSE 0 END
   + CASE WHEN {cut} BETWEEN {year-20} AND {year} THEN 64 ELSE 0 END
-  AS flags FROM "{name}" WHERE ({stamp} IS NULL OR {stamp} BETWEEN 1900 AND {year})
-  AND ({cut} IS NULL OR {cut} <= {year})"""
-view = dataset.ExecuteSQL(sql, bounds, "SQLITE")
-print("First record", view.GetNextFeature().GetField("flags"), flush=True)
-view.ResetReading()
-out = gdal.GetDriverByName("MEM").Create("", 23000, 20000, 1, gdal.GDT_Byte)
-out.SetGeoTransform((825000, 25, 0, 1375000, 0, -25))
-out.SetProjection(layer.GetSpatialRef().ExportToWkt())
-err = gdal.RasterizeLayer(
-    out,
-    [1],
-    view,
-    options=["ATTRIBUTE=flags", "CHUNKYSIZE=20000"],
-    callback=gdal.TermProgress_nocb,
-)
-assert err == 0
-dataset.ReleaseResultSet(view)
-data = out.ReadAsArray()
+  AS flags {eligible}"""
+
+
+def burn(query):
+    view = dataset.ExecuteSQL(query, bounds, "SQLITE")
+    print("First record", view.GetNextFeature().GetField("flags"), flush=True)
+    view.ResetReading()
+    out = gdal.GetDriverByName("MEM").Create("", 23000, 20000, 1, gdal.GDT_Byte)
+    out.SetGeoTransform((825000, 25, 0, 1375000, 0, -25))
+    out.SetProjection(layer.GetSpatialRef().ExportToWkt())
+    err = gdal.RasterizeLayer(
+        out,
+        [1],
+        view,
+        options=["ATTRIBUTE=flags", "CHUNKYSIZE=20000"],
+        callback=gdal.TermProgress_nocb,
+    )
+    assert err == 0
+    dataset.ReleaseResultSet(view)
+    return out.ReadAsArray()
+
+
+data = burn(sql)
 print(
     "pixels", np.count_nonzero(data), "codes", np.unique(data[::100, ::100]), flush=True
 )
 assert np.count_nonzero(data) > 150000000 and np.any(data & 64)
 np.save(f"vri{year}.npy", data)
+
+del data
+# Use the same eligible polygons and burn order, including zeroes. A surviving
+# older stand or an insect report alone is evidence, not a new young patch.
+code = "EARLIEST_NONLOGGING_DIST_TYPE"
+event = "CAST(substr(EARLIEST_NONLOGGING_DIST_DATE,1,4) AS integer)"
+supported = f"({forest} OR {treed}) AND {age} BETWEEN 0 AND {year} - {event}"
+events = burn(f"""SELECT {geometry}, CASE
+  WHEN {code} IS NULL OR length({code}) = 0 OR {event} IS NULL
+    OR {event} NOT BETWEEN {year-20} AND {year} THEN 0
+  WHEN {code} IN ('B','BW') THEN CASE WHEN {supported} THEN 1 ELSE 3 END
+  WHEN {code} IN ('N','NB','NW','NF','NWT') AND {supported} THEN 2
+  ELSE 4 END AS flags {eligible}""")
+assert np.any(events == 1) and np.any(events == 4)
+with gzip.open(f"events{year}.bin.gz", "wb") as stream:
+    stream.write(events)

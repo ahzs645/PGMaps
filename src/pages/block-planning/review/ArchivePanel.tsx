@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
-import { BookOpen, MapPinned, Trees, ChartColumn, Layers } from 'lucide-react'
+import { BookOpen, MapPinned, Trees, ChartColumn, Layers, Flame } from 'lucide-react'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -152,14 +153,21 @@ function LandCoverage({ land }: { land: NonNullable<Located['land']> }) {
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <span className="flex items-center gap-2 font-semibold text-info-foreground">
           <Layers className="size-4 shrink-0" />
-          {partial ? 'Tree farm licences only' : 'Ownership and licences'}
+          {partial ? 'Parcels and tree farm licences' : 'Ownership and licences'}
         </span>
-        <span>As of {land.observed}</span>
+        {!partial && <span>As of {land.observed}</span>}
       </div>
       <p>
-        {partial
-          ? 'Woodlots, community forests and non-provincial land are unchecked.'
-          : 'Checks non-provincial land, tree farm licences, woodlots and community forests.'}
+        {partial ? (
+          <>
+            ParcelMap BC · {land.parcels?.observed} <br />
+            Tree farm agreements · {land.observed}
+            <br />
+            Partial ownership coverage. Woodlots and community forests are unchecked.
+          </>
+        ) : (
+          'Checks non-provincial land, tree farm licences, woodlots and community forests.'
+        )}
       </p>
       {overlap ? (
         <div className="space-y-1 rounded-md border border-warning-border bg-warning-surface p-2 text-warning-foreground">
@@ -176,6 +184,104 @@ function LandCoverage({ land }: { land: NonNullable<Located['land']> }) {
       )}
       {land.unresolved > 0 && <p>{area(land.unresolved)} of the footprint has unknown ownership.</p>}
     </div>
+  )
+}
+
+function Disturbance({ data }: { data: NonNullable<Located['disturbance']> }) {
+  const fires = data.perimeters.filter((f) => f.ha > 0)
+  const first = data.perimeters[0]?.year
+  const last = data.perimeters.at(-1)?.year
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3">
+      <h4 className="flex items-center gap-2 font-semibold">
+        <Flame className="size-4 shrink-0 text-warning-foreground" />
+        Fire and disturbance · footprint
+      </h4>
+      {fires.map((f) => (
+        <p key={f.year} className="rounded-md bg-warning-surface px-2 py-1 text-warning-foreground">
+          <strong>
+            {area(f.ha)} inside a mapped {f.year} fire perimeter
+          </strong>{' '}
+          · eligible {f.available}
+        </p>
+      ))}
+      {!first ? (
+        <p>No dated fire perimeter map available.</p>
+      ) : (
+        !fires.length && <p>No overlap in the {first === last ? first : first + '–' + last} fire maps on file.</p>
+      )}
+      <dl className="space-y-1">
+        {[
+          ['Burn', data.burn],
+          ['Other disturbance', data.other],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-wrap justify-between gap-x-2">
+            <dt>Inventory · {label}</dt>
+            <dd className="font-medium tabular-nums">{area(Number(value))}</dd>
+          </div>
+        ))}
+      </dl>
+      {data.severity.length ? (
+        data.severity.map((f) => (
+          <p key={f.year}>
+            <strong>{f.year} burn severity</strong> · {area(f.high)} high, {area(f.medium)} medium, {area(f.low)} low
+          </p>
+        ))
+      ) : (
+        <p>No burn severity map available by this event.</p>
+      )}
+      <p className="text-foreground/75">
+        Layers can overlap. A fire perimeter alone cannot establish stand loss or justify salvage.
+      </p>
+    </div>
+  )
+}
+
+function DisturbanceSources({ data }: { data: NonNullable<Located['disturbance']> }) {
+  return (
+    <>
+      <p>
+        The inventory records the earliest non-logging event in each stand. Age supports {area(data.youngBurn)} of
+        mapped burn and {area(data.youngOther)} of other disturbance on this footprint. Damage such as beetle attack
+        alone leaves the estimate unchanged.
+      </p>
+      {data.perimeters.length > 0 && (
+        <p>
+          <a
+            href="https://cwfis.cfs.nrcan.gc.ca/downloads/nbac/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            National Burned Area Composite
+          </a>{' '}
+          · Natural Resources Canada, Open Government Licence – Canada. Perimeters provide context only. Archived
+          releases by fire year
+        </p>
+      )}
+      {data.perimeters.map((p) => (
+        <p key={p.year}>
+          {p.year} · eligible {p.available}
+        </p>
+      ))}
+      {data.severity.map((f) => (
+        <p key={f.year}>
+          <a
+            className="underline"
+            href={
+              'https://www.for.gov.bc.ca/ftp/HTS/external/!publish/DataCatalogue_FAIB_Data/' +
+              (f.year === 2023 ? 'Burn_Severity_Historic_2023/' : 'Burn_Severity_SameYear_2024/')
+            }
+            target="_blank"
+            rel="noreferrer"
+          >
+            BC burn severity · {f.year}
+          </a>{' '}
+          · imagery through {f.observed}, eligible {f.available}. Only high severity on mapped forest is modelled as
+          stand loss.
+        </p>
+      ))}
+    </>
   )
 }
 
@@ -209,8 +315,10 @@ function Deductions({
   )
 }
 
-function Stock({ hit }: { hit: Hit }) {
-  const { stock: s, old, unit, district } = hit
+type ScenarioProps = { hit: Hit; expanded: boolean }
+function Stock({ hit, expanded }: ScenarioProps) {
+  const { stock, old, unit, district } = hit
+  const s = expanded && stock ? { ...stock, ...hit.effects?.stock } : stock
   return (
     <div className="min-w-0 space-y-2 rounded-lg border border-border p-3">
       <h4 className="flex items-center gap-2 font-semibold">
@@ -224,6 +332,18 @@ function Stock({ hit }: { hit: Hit }) {
           </p>
           <Meter name="Old" value={s.old} max={s.base} />
           <Meter name="Old interior" value={s.interior} max={s.base} />
+          {expanded && stock && (
+            <p className="font-medium text-info-foreground">
+              {stock.old === s.old && stock.interior === s.interior ? (
+                'No change to old or interior forest.'
+              ) : (
+                <>
+                  Compared with harvest only · {area(stock.old - s.old)} less old forest and{' '}
+                  {area(stock.interior - s.interior)} less interior.
+                </>
+              )}
+            </p>
+          )}
           <p className="text-foreground/75">
             {area(s.unknown)} without age · {area(s.missing)} unmapped
           </p>
@@ -242,8 +362,10 @@ function Stock({ hit }: { hit: Hit }) {
   )
 }
 
-function Patches({ hit }: { hit: Hit }) {
-  const { patches, young, ndu, district, missing } = hit
+function Patches({ hit, expanded }: ScenarioProps) {
+  const { young, ndu, district, missing } = hit
+  const model = expanded ? hit.effects : undefined
+  const { patches, excluded, unresolved } = model ?? hit
   const total = patches?.reduce((a, b) => a + b, 0) ?? 0
   return (
     <div className="min-w-0 space-y-2 rounded-lg border border-border p-3">
@@ -258,19 +380,85 @@ function Patches({ hit }: { hit: Hit }) {
             i === 4 && !value ? null : <Meter key={i} name={bins[i]} value={value} max={total} />,
           )}
           <p className="text-foreground/75">
-            {area(total)} dated harvest · {missing !== undefined && area(missing)} unmapped
+            {area(total)} {model ? 'modelled young area' : 'dated harvest'} · {missing !== undefined && area(missing)}{' '}
+            unmapped
           </p>
         </>
       ) : young && !patches ? null : (
         <p>No usable harvest distribution in the stored map.</p>
       )}
-      {hit.excluded && <Deductions kept={total} excluded={hit.excluded} unresolved={hit.unresolved ?? 0} />}
+      {model && (
+        <div className="rounded-md bg-info-surface p-2 text-info-foreground">
+          <p className="font-semibold">{area(sum(model.added))} added across this unit</p>
+          <p>Inventory burns · {area(model.added[0])}</p>
+          <p>Other young stands · {area(model.added[1])}</p>
+          {model.added[2] > 0 && <p>Additional high severity · {area(model.added[2])}</p>}
+        </div>
+      )}
+      {excluded && <Deductions kept={total} excluded={excluded} unresolved={unresolved ?? 0} />}
       {young && (
         <p className="border-t border-border pt-2">
           <strong>Board · {young.year}</strong> &nbsp; {young.shares.map(percent).join(' · ')} by increasing size class.{' '}
           {young.method}.
         </p>
       )}
+    </div>
+  )
+}
+
+function UnitComparison({ result }: { result: Located }) {
+  const { hits, disturbance } = result
+  const [mode, setMode] = useState<'harvest' | 'disturbance'>('harvest')
+  const expanded = mode === 'disturbance'
+  return (
+    <div className="space-y-3">
+      {disturbance && (
+        <>
+          <h4 className="font-semibold">Compare whole reporting units</h4>
+          <SegmentedControl<'harvest' | 'disturbance'>
+            label="Landscape estimate"
+            className="border border-info-border bg-info-surface [&>button]:min-h-11 [&>button]:whitespace-normal [&_button[aria-pressed=false]]:text-info-foreground"
+            variant="solid"
+            value={mode}
+            onChange={setMode}
+            options={[
+              {
+                value: 'harvest',
+                label: 'Harvest only',
+                activeClassName: 'bg-info font-semibold text-background shadow-sm',
+              },
+              {
+                value: 'disturbance',
+                label: 'With disturbance',
+                activeClassName: 'bg-info font-semibold text-background shadow-sm',
+              },
+            ]}
+          />
+          <p aria-live="polite">
+            {expanded ? (
+              <>
+                Scenario · adds age-supported disturbances
+                {disturbance.severity.length ? ' and high-severity burns on forest' : ''}. Each cell counts once. Patch
+                sizes are recalculated.
+              </>
+            ) : (
+              'Uses dated harvest for young patches and inventory ages for old forest.'
+            )}
+          </p>
+        </>
+      )}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {hits
+          .filter((h, i) => hits.findIndex((k) => k.district === h.district && k.unit === h.unit) === i)
+          .map((h) => (
+            <Stock key={h.district + h.unit} hit={h} expanded={expanded} />
+          ))}
+        {hits
+          .filter((h, i) => hits.findIndex((k) => k.district === h.district && k.ndu === h.ndu) === i)
+          .map((h) => (
+            <Patches key={h.district + h.ndu} hit={h} expanded={expanded} />
+          ))}
+      </div>
     </div>
   )
 }
@@ -317,6 +505,7 @@ export function ArchivePanel({ plan, entry, save }: Props) {
       </div>
       <Footprint entry={entry} save={save} />
       {land && <LandCoverage land={land} />}
+      {result.disturbance && <Disturbance data={result.disturbance} />}
       {differentArea && (
         <InlineAlert tone="warning">
           The plan uses {district} · {ndu}. The mapped reporting unit differs. Check Area before comparing recorded
@@ -329,18 +518,7 @@ export function ArchivePanel({ plan, entry, save }: Props) {
           {outside > 0 && 'Part falls outside the order map. '}Check each boundary. Totals cover whole units.
         </InlineAlert>
       )}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {hits
-          .filter((h, i) => hits.findIndex((k) => k.district === h.district && k.unit === h.unit) === i)
-          .map((h) => (
-            <Stock key={h.district + h.unit} hit={h} />
-          ))}
-        {hits
-          .filter((h, i) => hits.findIndex((k) => k.district === h.district && k.ndu === h.ndu) === i)
-          .map((h) => (
-            <Patches key={h.district + h.ndu} hit={h} />
-          ))}
-      </div>
+      <UnitComparison key={date} result={result} />
       <p>
         Latest eligible source in this archive at {date}. Use these estimates for screening only. The Board used a
         different land base and methods. These figures cannot establish a trend, compliance or conditions on the day.
@@ -373,7 +551,21 @@ export function ArchivePanel({ plan, entry, save }: Props) {
                       Tree farm agreements
                     </a>{' '}
                     and amendments · the cutoff uses effective and update dates. Original publication and boundary
-                    revisions are unconfirmed.
+                    revisions are unconfirmed.{' '}
+                    <a
+                      className="underline"
+                      href={
+                        'https://web.archive.org/web/' +
+                        land.parcels?.capture +
+                        '/https://pub.data.gov.bc.ca/datasets/4cf233c2-f020-4f7a-9b87-1923252fbc24/pmbc_parcel_fabric_poly_svw.zip'
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      ParcelMap BC
+                    </a>{' '}
+                    · eligible {land.parcels?.available}. Only mapped active private, local government and federal
+                    parcels are excluded. Unclassified or absent parcels may still be outside provincial Crown.
                   </>
                 ) : (
                   <>
@@ -392,6 +584,7 @@ export function ArchivePanel({ plan, entry, save }: Props) {
                 classifying whole patches. Verify changes since {land.observed}.
               </p>
             )}
+            {result.disturbance && <DisturbanceSources data={result.disturbance} />}
             <p>
               Old forest uses treed forest management land. Interior excludes 200 m around mapped young or unaged edges
               and requires a 100 m core. Legal boundaries, corridors, reserves and disturbance corrections need separate

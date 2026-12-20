@@ -8,15 +8,51 @@ from affine import Affine
 from shapely.geometry import box, mapping
 
 from summarise import interior, young_bins
-from tenure import agreements, masks_for, net_stock, ownership_classes
+from tenure import agreements, windows_for, net_stock, ownership_classes
+from disturbance import expanded, YOUNG_BURN, YOUNG_OTHER, BURN, OTHER
 
 
 class MapTests(unittest.TestCase):
     def test_release_windows(self):
+        windows = [w for y in range(2018, 2025) for w in windows_for(y)]
+        self.assertEqual(len(windows), 13)
         self.assertEqual(
-            [[m["shift"] for m in masks_for(y)] for y in range(2018, 2025)],
-            [[6, 9], [9], [9], [9], [9, 12], [12], [12]],
+            [w["tenure"]["shift"] for w in windows], [6] + [9] * 7 + [12] * 5
         )
+        self.assertEqual(
+            [w["parcels"]["shift"] if w["parcels"] else None for w in windows],
+            [21] * 3 + [22] * 3 + [23] * 2 + [None] * 5,
+        )
+        self.assertEqual([len(w["severity"]) for w in windows], [0] * 9 + [1] + [2] * 3)
+        for w in windows:
+            for source in [w["tenure"], w["parcels"], *w["severity"]]:
+                if source:
+                    self.assertLessEqual(source["observed"], source["available"])
+                    self.assertLessEqual(source["available"], w["since"])
+
+    def test_disturbance_scenario(self):
+        # A forest burn with surviving old trees, a beetle indication, two
+        # young stands, previously harvested, severe old and non-forest.
+        vri = np.array([31, 31, 39, 39, 103, 31, 1, 0], dtype="uint8")
+        original = vri.copy()
+        events = np.array([BURN, OTHER, YOUNG_BURN, YOUNG_OTHER, YOUNG_BURN, 0, 0, 0])
+        high = np.array([False] * 4 + [True] * 4)
+        alternative = expanded(vri, events, high)
+        np.testing.assert_array_equal(original, vri)
+        np.testing.assert_array_equal(alternative, [31, 31, 103, 103, 103, 103, 1, 0])
+        self.assertEqual(
+            np.count_nonzero(alternative & 64) - np.count_nonzero(vri & 64), 3
+        )
+
+    def test_severe_burn_creates_interior_edge(self):
+        vri = np.full((100, 100), 31, dtype="uint8")
+        high = np.zeros_like(vri, dtype=bool)
+        high[30:40, 30:40] = True
+        scenario = expanded(vri, np.zeros_like(vri), high)
+        self.assertTrue(interior(vri, 16)[34, 47])
+        core = interior(scenario, 16)
+        self.assertFalse(core[34, 47])
+        self.assertTrue(core[34, 48])
 
     def test_ownership_codes(self):
         codes = [40, 41, 52, 80, 81, 72, 77, 79, 78, 60, 99, 0, 91]

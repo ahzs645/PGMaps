@@ -76,6 +76,55 @@ describe('archived Prince George maps', () => {
     },
   )
 
+  it.each([
+    ['2022-04-13', '2022-04-14', 21, 22],
+    ['2023-08-22', '2023-08-23', 22, 23],
+  ] as const)('switches the parcel snapshot independently after %s', (before, after, from, to) => {
+    const first = editionOn(map, before)!
+    const next = editionOn(map, after)!
+    expect(first.observed).toBe(next.observed)
+    expect(first.parcels?.shift).toBe(from)
+    expect(next.parcels?.shift).toBe(to)
+    expect(first.rows).not.toEqual(next.rows)
+    expect(next.rows.some((r) => r.stock?.excluded[0])).toBe(true)
+    for (const r of next.rows) expect(r.excluded.slice(2)).toEqual([0, 0])
+  })
+
+  it('rejects future observations even with an earlier window stamp', () => {
+    const current = editionOn(map, '2024-07-26')!
+    const late = { ...current.parcels!, observed: '2024-07-27' }
+    const future = editionOn(map, '2025-02-27')!.severity
+    for (const edition of [
+      { ...current, parcels: late },
+      { ...current, severity: future },
+    ]) {
+      expect(editionOn({ ...map, editions: [edition] }, '2024-07-26')).toBeNull()
+    }
+  })
+
+  it('adds only net new hectares, reclassifies whole patches and retains the harvest baseline', () => {
+    const baseline = editionOn(map, '2025-02-20')!
+    const first = editionOn(map, '2025-02-21')!
+    const both = editionOn(map, '2025-02-27')!
+    expect(baseline.severity).toHaveLength(0)
+    expect(first.severity.map((s) => s.year)).toEqual([2023])
+    expect(editionOn(map, '2025-02-26')).toBe(first)
+    expect(both.severity.map((s) => s.year)).toEqual([2023, 2024])
+    const sum = (x: number[]) => x.reduce((a, b) => a + b, 0)
+    for (const [i, r] of both.rows.entries()) {
+      const b = baseline.rows[i]
+      expect(r.patches).toEqual(b.patches)
+      expect(r.stock).toEqual(b.stock)
+      expect(sum(r.effects.patches)).toBe(sum(b.patches) + sum(r.effects.added))
+      expect(b.effects.added[2]).toBe(0)
+      expect(b.effects.stock?.old).toBe(b.stock?.old)
+      expect(b.effects.stock?.interior).toBe(b.stock?.interior)
+    }
+    expect(first.rows.some((r) => r.effects.added[2] > 0)).toBe(true)
+    expect(both.rows.some((r, i) => r.effects.added[2] > first.rows[i].effects.added[2])).toBe(true)
+    expect(both.rows.some((r) => r.stock && r.effects.stock!.interior < r.stock.interior)).toBe(true)
+  })
+
   it('locates the sample independently of the plan defaults and preserves the dated footprint per event', () => {
     const block = plan.blocks[0]
     const event = newEvent(plan, block, 'approval', '2024-07-26', [])
@@ -101,7 +150,7 @@ describe('archived Prince George maps', () => {
   })
 
   it('keeps repeated mBEC and patch totals at their respective reporting scales', () => {
-    expect(map.editions).toHaveLength(9)
+    expect(map.editions).toHaveLength(13)
     for (const edition of map.editions) {
       const stocks = new Map(),
         patches = new Map()
@@ -139,7 +188,9 @@ function box(x: number, y: number, w: number, h: number): Shape {
 it('counts cell centres once across units, holes, disjoint parts, slivers and outside ground', () => {
   const runs = new DataView(new ArrayBuffer(32))
   for (let r = 0; r < 4; r++) {
-    ;[2, 1, 4, 2].forEach((v, i) => runs.setUint16(8 * r + 2 * i, v, true))
+    runs.setUint16(4 * r, 2, true)
+    runs.setUint16(4 * r + 2, 4, true)
+    runs.setUint16(16 + 4 * r + 2, 1, true)
   }
   const grid: LandscapeArchive = {
     ...map,
@@ -147,7 +198,9 @@ it('counts cell centres once across units, holes, disjoint parts, slivers and ou
     width: 4,
     height: 4,
     runs,
-    offsets: new Uint32Array([0, 8, 16, 24, 32]),
+    locations: [1, 2],
+    signals: [0, 0],
+    offsets: new Uint32Array([0, 4, 8, 12, 16]),
   }
   const counts = (g: Shape) => [...locateLandscape(grid, g).cells]
   expect(counts(box(-1, -1, 6, 6))).toEqual([20, 8, 8])
@@ -160,11 +213,21 @@ it('counts cell centres once across units, holes, disjoint parts, slivers and ou
 it('uses just the selected mask for the footprint and keeps unresolved cells separate', () => {
   // The first centre belongs to a tree farm only in the second mask.
   const runs = new DataView(new ArrayBuffer(20))
+  const locations = []
   for (let i = 0; i < 5; i++) {
-    runs.setUint16(4 * i, i + 1, true)
-    runs.setUint16(4 * i + 2, 1 | (i === 0 ? 2 << 9 : 0) | ((i + 1) << 12), true)
+    runs.setUint16(2 * i, i + 1, true)
+    runs.setUint16(10 + 2 * i, i, true)
+    locations.push(1 | (i === 0 ? 2 << 9 : 0) | ((i + 1) << 12))
   }
-  const grid = { ...map, width: 5, height: 1, runs, offsets: new Uint32Array([0, 20]) }
+  const grid = {
+    ...map,
+    locations,
+    signals: [0, 0, 0, 0, 0],
+    width: 5,
+    height: 1,
+    runs,
+    offsets: new Uint32Array([0, 10]),
+  }
   const read = (date: string) => {
     const result = landscapeOn(grid, box(0, 0, 5, 1), date)
     if (result.kind !== 'located') throw Error(result.kind)
@@ -201,4 +264,51 @@ it('reads known land classes on the archived grid on each side of a cutoff', () 
     expect(read(x, y, '2024-12-20')?.excluded).toEqual(expected)
   }
   expect(read(10512, 12375, '2024-12-20')).toMatchObject({ unresolved: 1 / 16, excluded: [0, 0, 0, 0] })
+})
+
+it('filters overlapping footprint evidence by release, even above bit 31', () => {
+  const runs = new DataView(new ArrayBuffer(4))
+  runs.setUint16(0, 1, true)
+  const bits = (3 << 9) + (1 << 12) + (1 << 23) + (2 << 24) + (3 << 26) + 2 ** 32 + 2 ** 33
+  const grid = {
+    ...map,
+    locations: [1 | (2 << 9)],
+    signals: [bits],
+    width: 1,
+    height: 1,
+    runs,
+    offsets: new Uint32Array([0, 2]),
+  }
+  const read = (day: string) => locateLandscape(grid, box(0, 0, 1, 1), day)
+  expect(read('2023-08-22').excluded).toEqual([0, 1 / 16, 0, 0])
+  expect(read('2023-08-23').excluded).toEqual([1 / 16, 0, 0, 0])
+  expect(read('2024-12-20').excluded).toEqual([0, 0, 0, 0])
+  expect(read('2024-02-27').disturbance).toMatchObject({ burn: 1 / 16, youngBurn: 0 })
+  expect(read('2024-02-28').disturbance).toMatchObject({ burn: 1 / 16, youngBurn: 1 / 16 })
+  const fires = (date: string) =>
+    read(date)
+      .disturbance!.perimeters.filter((f) => f.ha > 0)
+      .map((f) => f.year)
+  expect(fires('2024-02-09')).toEqual([])
+  expect(fires('2024-02-10')).toEqual([2022])
+  expect(fires('2024-10-29')).toEqual([2022])
+  expect(fires('2024-10-30')).toEqual([2022, 2023])
+  expect(read('2025-02-20').disturbance!.severity).toEqual([])
+  expect(read('2025-02-21').disturbance!.severity).toMatchObject([{ year: 2023, medium: 1 / 16, high: 0 }])
+  expect(read('2025-02-27').disturbance!.severity).toMatchObject([
+    { year: 2023, medium: 1 / 16 },
+    { year: 2024, high: 1 / 16 },
+  ])
+})
+
+it('matches independent samples from both parcel changes and both burn maps', () => {
+  const cell = (x: number, y: number, date: string) => locateLandscape(map, box(x, y, 1, 1), date)
+  expect(cell(9818, 14798, '2022-04-13').excluded[0]).toBe(0)
+  expect(cell(9818, 14798, '2022-04-14').excluded[0]).toBe(1 / 16)
+  expect(cell(15400, 11596, '2023-08-22').excluded[0]).toBe(0)
+  expect(cell(15400, 11596, '2023-08-23').excluded[0]).toBe(1 / 16)
+  expect(cell(13559, 13213, '2024-10-29').disturbance?.perimeters.some((p) => p.year === 2023)).toBe(false)
+  expect(cell(13559, 13213, '2024-10-30').disturbance?.perimeters.at(-1)).toMatchObject({ year: 2023, ha: 1 / 16 })
+  expect(cell(13542, 12692, '2025-02-21').disturbance?.severity[0]).toMatchObject({ year: 2023, high: 1 / 16 })
+  expect(cell(10599, 18464, '2025-02-27').disturbance?.severity[1]).toMatchObject({ year: 2024, high: 1 / 16 })
 })

@@ -40,3 +40,76 @@ SOURCES = [
         "3d729bc1d1bf9dbfa5407142a58069f6bddee2e040bb6a52f9626dd0346b66fd",
     ),
 ]
+
+# First full day after the public capture. Keep the archived parcel maps
+# separate from the ministry's generalized forest cover ownership layer.
+PARCELS = [
+    dict(
+        observed="2018-11-12",
+        available="2018-11-14",
+        shift=21,
+        capture="20181113181955",
+    ),
+    dict(
+        observed="2022-04-12",
+        available="2022-04-14",
+        shift=22,
+        capture="20220413222830",
+    ),
+    dict(
+        observed="2023-08-21",
+        available="2023-08-23",
+        shift=23,
+        capture="20230822211343",
+    ),
+]
+
+# National Burned Area Composite (Natural Resources Canada). The 2018 file
+# also has an identical earlier capture. Use the copy actually read here.
+FIRES = [
+    dict(
+        year=year,
+        observed=observed,
+        available=available,
+        capture=capture,
+        filename=name,
+    )
+    for year, observed, available, capture, name in [
+        (
+            2018,
+            "2019-05-31",
+            "2020-02-23",
+            "20200222004703",
+            "nbac_2018_r9_20190919.zip",
+        ),
+        (
+            2019,
+            "2019-12-31",
+            "2022-09-14",
+            "20220913202339",
+            "nbac_2019_r9_20210810.zip",
+        ),
+        (
+            2020,
+            "2020-12-31",
+            "2022-09-14",
+            "20220913202333",
+            "nbac_2020_r9_20210810.zip",
+        ),
+        (
+            2021,
+            "2021-12-31",
+            "2022-09-14",
+            "20220913202312",
+            "nbac_2021_r9_20220624.zip",
+        ),
+        (
+            2022,
+            "2022-12-31",
+            "2024-02-10",
+            "20240209154939",
+            "nbac_2022_r12_20230630.zip",
+        ),
+        (2023, "2024-04-26", "2024-10-30", "20241029085306", "nbac_2023_20240530.zip"),
+    ]
+]

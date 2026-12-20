@@ -21,4 +21,5 @@ export const landscapeArchiveAtom = toolRuntime
       })
     }),
   )
-  .pipe(Atom.withLabel('block-planning.landscapeArchive'))
+  // Editing a date temporarily unmounts the panel. Reuse the decoded map across edits.
+  .pipe(Atom.setIdleTTL('1 minute'), Atom.withLabel('block-planning.landscapeArchive'))
