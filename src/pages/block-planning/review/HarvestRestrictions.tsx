@@ -53,9 +53,9 @@ export function HarvestRestrictions({ plan, block, schedule }: { plan: Plan; blo
   return (
     <div className="space-y-2 text-xs" data-testid="block-planning-harvest-restrictions">
       <p className="text-2xs text-muted-foreground">
-        The land designations that limit harvesting on the block, ranked and classed as the province&apos;s Generalized
-        Forest Harvesting Restrictions are (48 designation types in six classes, Protected to No Special Restriction),
-        read live from DataBC. Each hectare counts once, in the class of the highest-ranked designation over it; the
+        The land designations that limit harvesting on the block, read live from DataBC and ranked and classed as in the
+        province&apos;s Generalized Forest Harvesting Restrictions (48 designation types in six classes, Protected to No
+        Special Restriction). Each hectare counts once, in the class of the highest-ranked designation over it; the
         overlaps list every designation over the same ground. A strategic screen, not a legal determination: the
         designation&apos;s own order says what it allows. Read for this session only.
       </p>
