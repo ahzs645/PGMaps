@@ -5,6 +5,7 @@
 ## Map layer loading
 
 - Keep the stream explorer's FWA reads on `useViewWindowRead` at each whole zoom. Clearing the network on move end loses tributaries at the entering edge. Filter the buffered results by reach bounds for counts and exports, keep the station read independent of the camera, and check the strokes with `scripts/map-loading/setups/cambio.mjs`.
+- Reuse a stream window only if complete, covering the full new buffer and matching the server order filter. Reusing a capped or coarser answer can hide tributaries on zoom-in. Keep the display hillshade resolution independent of watershed analysis.
 
 - In forest inventory property and drone comparisons, share a camera link only among panes of the same study area. Mirror movement directly while a gesture is in progress. Tilt the leading camera and mirror its frames. Keep tilt out of React keys because remounting blanks every pane and reloads tiles. Test the middle of a drag, its end and a tilt with the Omineca drainage example.
 

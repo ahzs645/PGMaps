@@ -1,6 +1,6 @@
 # Watershed analysis
 
-Open [Watershed analysis](https://pgmaps.ahmadjalil.com/dev/cambio/?analysis=1) or use the button on the Stream explorer's Layers tab. The example is a fictional valley. No observation from the background map supplies its flows or elevations.
+Open the [Stream explorer](https://pgmaps.ahmadjalil.com/dev/cambio/) and choose **Watershed analysis** on the Layers tab. Older links containing `?analysis=1` now open the map with the dialog closed. The example is a fictional valley. No observation from the background map supplies its flows or elevations.
 
 **Screening only.** These calculations can help prioritize surveys and compare assumptions. They cannot establish safe access, size a structure, authorize development, issue a flood warning or produce a regulatory flood boundary.
 

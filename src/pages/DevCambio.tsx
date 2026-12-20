@@ -1,5 +1,6 @@
 import { useViewWindowRead } from '@/components/ui/map-view-read'
 import { fetchJson } from '@/lib/fetchJson'
+import { createStreamRead } from './dev-cambio/state/streamRead'
 import { useNow } from '@/components/ui/light-conditions'
 import { useRead } from '@/lib/state/web/hooks'
 import { stationsAtom } from './dev-cambio/state/reads'
@@ -37,7 +38,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { downloadText } from '@/lib/download'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { TerrainSupport } from './dev-forestry/TerrainSupport'
+import { MAX_DEM_ZOOM, TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@pgmaps/geo-toolkit/terrain'
 import { Browser } from './dev-cambio/Browser'
 import { Details, updateTime, type Selection } from './dev-cambio/Details'
 import { Guide } from './dev-cambio/Guide'
@@ -55,8 +56,8 @@ import {
   type Item,
   type Stream,
 } from './dev-cambio/hydrology'
-import { HydrologyLayer } from '@/components/ui/map-layers'
-import { SOURCE_CREDIT, intersectsView, minOrder, MIN_ZOOM, parseStreams, streamUrl } from './dev-cambio/sources'
+import { HydrologyLayer, MapTerrain } from '@/components/ui/map-layers'
+import { SOURCE_CREDIT, intersectsView, minOrder, MIN_ZOOM, streamUrl } from './dev-cambio/sources'
 
 import { DialogShell } from '@/components/ui/dialog-shell'
 const Analysis = lazy(() => import('./dev-cambio/analysis/Analysis'))
@@ -71,6 +72,20 @@ const PLACES: { name: string; center: [number, number]; zoom: number }[] = [
   { name: 'British Columbia · All gauges', center: [-125, 54.2], zoom: 5 },
 ]
 const STYLES = { light: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json' }
+// One level coarser for context shading only. The analysis reads its own native pixels.
+const RELIEF = {
+  tiles: [TERRARIUM_TILE_URL],
+  encoding: 'terrarium' as const,
+  tileSize: 512,
+  maxZoom: MAX_DEM_ZOOM,
+  attribution: TERRAIN_ATTRIBUTION,
+}
+function configureZoom(map: MapRef) {
+  // Keep the native pointer anchor and easing. Fast trackpad bursts can otherwise
+  // jump several levels before even the first wider stream window has arrived.
+  map.scrollZoom.setZoomRate(1 / 180)
+  map.scrollZoom.setWheelZoomRate(1 / 600)
+}
 const FALLBACK = {
   light: {
     version: 8 as const,
@@ -95,7 +110,7 @@ function StreamExplorer() {
   const [map, setMap] = useState<MapRef | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [view, setView] = useState<MapViewState>()
-  const [analysis, setAnalysis] = useState(() => new URLSearchParams(window.location.search).get('analysis') === '1')
+  const [analysis, setAnalysis] = useState(false)
   const [panel, setPanel] = useState(!mobile)
   const [tab, setTab] = useState<'layers' | 'data'>('layers')
   const [showStreams, setStreams] = useState(true)
@@ -110,17 +125,16 @@ function StreamExplorer() {
   const [fallback, setFallback] = useState(false)
 
   const [revision, retry] = useState(0)
+  const liveStreams = showStreams && !local
+  const readStreams = useMemo(() => {
+    if (!liveStreams) return null
+    return createStreamRead((url, signal) => fetchJson(url, AbortSignal.any([signal, AbortSignal.timeout(20000)])))
+  }, [liveStreams])
   const network = useViewWindowRead(map, {
-    enabled: showStreams && !local,
+    enabled: liveStreams,
     minZoom: MIN_ZOOM,
     readKey: String(revision),
-    read: async ({ bounds: [west, south, east, north], level }, signal) => {
-      const url = streamUrl({ bounds: { west, south, east, north }, zoom: Number(level) })
-      if (!url) return { streams: NO_STREAMS, partial: false }
-      return parseStreams(
-        await fetchJson<Parameters<typeof parseStreams>[0]>(url, AbortSignal.any([signal, AbortSignal.timeout(20000)])),
-      )
-    },
+    read: readStreams ?? (async () => ({ streams: NO_STREAMS, partial: false })),
   })
   const stations = useRead(stationsAtom(local ? null : CURRENT_STATIONS_URL))
   const streams = local?.streams ?? (network.belowMinZoom ? NO_STREAMS : (network.data?.streams ?? NO_STREAMS))
@@ -584,6 +598,7 @@ function StreamExplorer() {
             ref={setMap}
             center={PLACES[0].center}
             zoom={PLACES[0].zoom}
+            onMapCreate={configureZoom}
             styles={STYLES}
             fallbackStyles={FALLBACK}
             onStyleFallback={() => setFallback(true)}
@@ -596,7 +611,15 @@ function StreamExplorer() {
             onMoveEnd={setView}
           >
             <MapTableBridge table={table} />
-            <TerrainSupport hillshade={relief} hillshadeIntensity={0.36} />
+            <MapTerrain
+              id="forestry"
+              dem={RELIEF}
+              reliefOnly
+              hillshade={relief}
+              hillshadeIntensity={0.36}
+              hillshadeShadowColor="#1e293b"
+              hillshadeHighlightColor="#f8fafc"
+            />
             <HydrologyLayer
               streams={showStreams ? streams : NO_STREAMS}
               orderColors={ORDER_COLORS}

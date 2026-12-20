@@ -206,6 +206,15 @@ On `/dev/cambio`, run `scripts/map-loading/measure.mjs` with `--setup scripts/ma
 
 The mid-drag screenshots show the same tributaries and colours over the original area. The new window also fills the entering edge. Total Hillcrest requests including startup rose from 4 to 13. Both runs recorded 1 RFC request, 6 CARTO requests and 24 terrain requests. The camera never reloads gauges. See [the stream guide](cambio.md) for the request limits and the difference between an upstream area and a delineation.
 
+On 20 December 2026 the same 1400 × 900 check compared the original whole-zoom reads with three reusable complete FWA windows, lighter relief and reduced scroll rates. Both retained the stroke layer and had zero fully empty gesture frames. The peak extra empty share during drag was 0.3% in both. During zoom-out it went from 3.1% to 2.8%. Full-journey counts include startup.
+
+| Version | Drag / zoom in / zoom out frames | Hillcrest | AWS terrain | CARTO | RFC |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Before | 158 / 31 / 38 | 12 | 24 | 6 | 1 |
+| After | 156 / 24 / 31 | 8 | 12 | 6 | 1 |
+
+Equal wheel input covers less ground now. A second check at 1250 × 960 held the camera stops fixed at Marguerite, zooms 11.9 → 13.9 → 11.9 → 9.5 → 11.9, using 700 ms native transitions and 2.5 seconds between stops. The full map requested 9 → 5 Hillcrest reads, 108 → 61 AWS terrain tiles, 44 → 45 CARTO requests and one RFC request both times. MapLibre stream source replacements after initial load fell from four to two. The basemap still loads its own tiles as the camera moves. A fast zoom-out can expose ground beyond the buffer before wider coverage arrives. Software rendering and varying network times limit these checks to layer presence and loading work.
+
 ### Local LiDAR inventory
 
 For tilt use the four-panel Omineca URL and map selector below. Replace the setup with `--setup scripts/map-loading/setups/inventory-tilt.mjs`, omit the zoom override and use `--journey none` to run the tilt action alone. The setup checks that all four canvases survive. The layer check isolates the D8 relief, so inspect the blue vector paths separately in the ordinary view.
