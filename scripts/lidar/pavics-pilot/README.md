@@ -14,7 +14,7 @@ Bundle the PGMaps computation reference from the repository root. This step only
 node scripts/lidar/pavics-pilot/build.mjs /tmp/compare.cjs
 ```
 
-Transfer the bundle and this directory's sources to the remote host. Run from a dedicated output directory with the bundle named `compare.cjs` there. Set `code` to the absolute path to the transferred source directory and `BCTS_ROOT` to the batch directory. A single working directory may hold the copied sources and the outputs outside the checkout.
+Transfer the bundle and this directory's sources to the remote host. Keep the `treetops/peaks.rs` subpath when compiling `forest.rs`. See the [Prince George treetop trial](treetops/README.md) for the separate variable-radius and crown tests. Run from a dedicated output directory with the bundle named `compare.cjs` there. Set `code` to the absolute path to the transferred source directory and `BCTS_ROOT` to the batch directory. A single working directory may hold the copied sources and the outputs outside the checkout.
 
 Tested on Linux x86-64 with Node 22.21, Rust 1.100.1, Python 3.12.13, NumPy 2.2.6, SciPy 1.17.1, scikit-learn 1.8, Rasterio 1.4.3, pyproj 3.7.2, Shapely 2.1.1, Matplotlib 3.10.8, Pillow and affine. Use CPU PyTorch 2.10 for the neural experiments. Use ordinary Python with assertions enabled. All individual processes inherit a shared CPU allowance. Use six allowed CPUs for this example, leaving headroom below ten for other activity in the same account.
 

@@ -69,6 +69,8 @@ Using the [existing width methodology](stream-class-methods-2026-12-17.md), 363 
 
 ## Canopy and stream proximity
 
+The [Prince George treetop follow-up](prince-george-treetops-2026-12-20.md) checks the optimized Rust calculation and tests alternative urban settings against the City inventory. The paired forest results below retain their original height and radius settings.
+
 The paired rasters yielded 25,499 enclosed openings covering 264.53 ha, 2.107 million candidate peaks and mean Riley terrain ruggedness of 0.373 m. Openings use a trial height below 10 m and 25–10,000 m² area with 8-connectivity, rejecting open edges. A peak requires at least 5 m height and a complete 5 m diameter disk. Connected plateaus have one representative. TRI uses a complete 3 × 3 neighbourhood. See [ForestGapR](https://cran.r-project.org/web/packages/ForestGapR/ForestGapR.pdf#page=12), [lidR](https://r-lidar.github.io/lidRbook/itd.html) and [GDAL](https://gdal.org/en/stable/programs/gdal_raster_tri.html). Young stands and water can satisfy the opening test. Peak counts are not calibrated stems.
 
 | Exclusive distance from supported mapped stream cells | Valid CHM km² | At least 10 m tall | At least 20 m tall | Enclosed opening area | Peaks per supported ha |

@@ -1,12 +1,14 @@
 // Fused 1 m forest screens. Byte masks use 2 for missing. TRI is Float32 in
 // metres. Match the reference addition order, edge rules and plateau policy.
+#[path = "treetops/peaks.rs"]
+mod peaks;
 use std::{
     env, fs,
     io::{BufWriter, Write},
     time::Instant,
 };
 
-fn components(candidate: &mut [u8], out: &mut [u8], w: usize, gaps: bool) {
+fn openings(candidate: &mut [u8], out: &mut [u8], w: usize) {
     let mut cells = Vec::new();
     for seed in 0..candidate.len() {
         if candidate[seed] != 1 {
@@ -37,14 +39,10 @@ fn components(candidate: &mut [u8], out: &mut [u8], w: usize, gaps: bool) {
                 }
             }
         }
-        if gaps {
-            if inside && (25..=10000).contains(&cells.len()) {
-                for &i in &cells {
-                    out[i] = 1
-                }
+        if inside && (25..=10000).contains(&cells.len()) {
+            for &i in &cells {
+                out[i] = 1
             }
-        } else {
-            out[seed] = 1
         }
     }
 }
@@ -65,7 +63,6 @@ fn main() {
     let mut gap = vec![0u8; n];
     let mut apex = vec![2u8; n];
     let mut low = vec![0u8; n];
-    let mut peak = vec![0u8; n];
     let mut tri = vec![-9999f32; n];
     for i in 0..n {
         if !c[i].is_finite() {
@@ -96,25 +93,8 @@ fn main() {
             }
         }
     }
-    for y in 2..h - 2 {
-        'cell: for x in 2..w - 2 {
-            let i = y * w + x;
-            let mut tallest = c[i] >= 5.;
-            for row in y - 2..=y + 2 {
-                let rad = if row.abs_diff(y) == 2 { 1 } else { 2 };
-                for &v in &c[row * w + x - rad..=row * w + x + rad] {
-                    if !v.is_finite() {
-                        continue 'cell;
-                    }
-                    tallest &= v <= c[i];
-                }
-            }
-            apex[i] = 0;
-            peak[i] = u8::from(tallest);
-        }
-    }
-    components(&mut low, &mut gap, w, true);
-    components(&mut peak, &mut apex, w, false);
+    peaks::detect(c, &mut apex, w, 5., false);
+    openings(&mut low, &mut gap, w);
     let seconds = start.elapsed().as_secs_f64();
     let mut f = BufWriter::new(fs::File::create(&args[3]).unwrap());
     f.write_all(&gap).unwrap();
