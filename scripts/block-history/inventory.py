@@ -6,11 +6,13 @@ import sys
 import numpy as np
 from osgeo import gdal, ogr
 
+from sources import SOURCES
+
 gdal.UseExceptions()
 ogr.UseExceptions()
 gdal.SetCacheMax(1200 * 1024 * 1024)
 year = int(sys.argv[1])
-assert year in (2019, 2022)
+assert year in {y for y, _, _ in SOURCES}
 dataset = ogr.Open(sys.argv[2])
 layer = next(l for l in dataset if "VEG_COMP_LYR_R1_POLY" in l.GetName().upper())
 assert layer.GetSpatialRef().GetAuthorityCode(None) == "3005"

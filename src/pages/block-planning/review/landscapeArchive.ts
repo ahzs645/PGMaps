@@ -9,7 +9,19 @@ import { publishedUnit } from '../observations'
 import { oldForestUnit } from '../oldForest/units'
 
 const ha = z.number().nonnegative()
-const coverage = { total: ha.positive(), missing: ha }
+// Exclusions follow OLD_FOREST_EXCLUDED_KINDS for the footprint, treed land and harvest.
+const coverage = { total: ha.positive(), missing: ha, excluded: z.tuple([ha, ha, ha, ha]), unresolved: ha }
+const tenure = z.discriminatedUnion('source', [
+  z.object({
+    source: z.literal('agreements'),
+    observed: z.iso.date(),
+    available: z.iso.date(),
+    shift: z.union([z.literal(6), z.literal(9)]),
+  }),
+  z.object({ source: z.literal('ownership'), observed: z.iso.date(), available: z.iso.date(), shift: z.literal(12) }),
+])
+type Tenure = z.infer<typeof tenure>
+const sum = (areas: number[]) => areas.reduce((a, b) => a + b, 0)
 const stock = z.object({
   ...coverage,
   age: z.union([z.literal(121), z.literal(141)]),
@@ -17,22 +29,28 @@ const stock = z.object({
   unknown: ha,
   old: ha,
   interior: ha,
+  removedOld: ha,
+  removedInterior: ha,
 })
 const row = z.object({ ...coverage, stock: stock.nullable(), patches: z.tuple([ha, ha, ha, ha, ha]) })
 const header = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   x: z.number(),
   y: z.number(),
   resolution: z.number().positive(),
   width: z.int().positive().max(65535),
   height: z.int().positive().max(65535),
-  keys: z.array(z.tuple([z.string(), z.string(), z.string()])).min(1),
+  keys: z
+    .array(z.tuple([z.string(), z.string(), z.string()]))
+    .min(1)
+    .max(63),
   mapAvailable: z.iso.date(),
   editions: z.array(
     z.object({
       observed: z.iso.date(),
       available: z.iso.date(),
       sha256: z.string().length(64),
+      tenure,
       rows: z.array(row),
     }),
   ),
@@ -47,16 +65,20 @@ export function decodeLandscape(bytes: Uint8Array): LandscapeArchive {
   const size = new DataView(data.buffer, data.byteOffset, data.length).getUint32(0, true)
   const meta = header.parse(JSON.parse(strFromU8(data.subarray(4, size + 4))))
   for (const e of meta.editions) {
-    if (e.observed > e.available || e.rows.length !== meta.keys.length) throw invalid()
-    e.rows.forEach(({ stock: s, total, missing, patches }, i) => {
+    if (e.observed > e.available || e.tenure.observed > e.tenure.available || e.rows.length !== meta.keys.length)
+      throw invalid()
+    e.rows.forEach(({ stock: s, total, missing, patches, excluded, unresolved }, i) => {
       const [district, unit] = meta.keys[i]
-      if (missing > total || patches.reduce((a, b) => a + b, 0) > total - missing) throw invalid()
+      if (unresolved > sum(patches) || sum(patches) + sum(excluded) + missing > total) throw invalid()
       if (
         s &&
         (oldForestUnit(district, unit)?.oldFromAge !== s.age ||
           s.interior > s.old ||
           s.old + s.unknown > s.base ||
-          s.base + s.missing > s.total)
+          s.unresolved > s.base ||
+          s.removedInterior > s.removedOld ||
+          s.removedOld > sum(s.excluded) ||
+          s.base + sum(s.excluded) + s.missing > s.total)
       )
         throw invalid()
     })
@@ -69,7 +91,19 @@ export function decodeLandscape(bytes: Uint8Array): LandscapeArchive {
     while (last < meta.width) {
       if (pos + 4 > runs.byteLength) throw invalid()
       const end = runs.getUint16(pos, true)
-      if (end <= last || end > meta.width || runs.getUint16(pos + 2, true) > meta.keys.length) throw invalid()
+      // Six low bits locate the unit, then three bits per dated land mask.
+      const code = runs.getUint16(pos + 2, true)
+      // The two early masks store only tree farm (2) or unchecked (0).
+      const agreementBits = (0b101 << 6) | (0b101 << 9)
+      if (
+        end <= last ||
+        end > meta.width ||
+        (code & 63) > meta.keys.length ||
+        (code && !(code & 63)) ||
+        code >> 12 > 5 ||
+        code & agreementBits
+      )
+        throw invalid()
       last = end
       pos += 4
     }
@@ -82,7 +116,8 @@ export function decodeLandscape(bytes: Uint8Array): LandscapeArchive {
 /** Count centres on even/odd scan lines including holes and disjoint parts.
  * Half-open intervals assign a boundary centre just once. Code zero is outside.
  */
-export function locateLandscape(map: LandscapeArchive, geometry: Shape) {
+export function locateLandscape(map: LandscapeArchive, geometry: Shape, shift?: Tenure['shift']) {
+  const land = new Float64Array(6)
   const { x, y, resolution, height, runs, offsets } = map
   const cells = new Float64Array(map.keys.length + 1)
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
@@ -116,11 +151,13 @@ export function locateLandscape(map: LandscapeArchive, geometry: Shape) {
         let left = Math.max(start, 0)
         while (left < end && pos < offsets[line + 1]) {
           const right = runs.getUint16(pos, true)
-          const code = runs.getUint16(pos + 2, true)
+          const packed = runs.getUint16(pos + 2, true)
+          const code = packed & 63
           const count = Math.min(end, right) - left
           if (code && count > 0) {
             cells[code] += count
             cells[0] -= count
+            if (shift) land[(packed >> shift) & 7] += count
           }
           if (right >= end) break
           left = Math.max(left, right)
@@ -129,7 +166,8 @@ export function locateLandscape(map: LandscapeArchive, geometry: Shape) {
       }
     }
   }
-  return { cells, resolution }
+  const areas = land.map((count) => (count * resolution ** 2) / 10000)
+  return { cells, resolution, excluded: Array.from(areas.slice(1, 5)), unresolved: areas[5] }
 }
 
 // Publication on 17 Dec 2020. Use the following day for date-only events.
@@ -139,8 +177,16 @@ export function editionOn(map: LandscapeArchive, date: string) {
   if (date < map.mapAvailable) return null
   return (
     map.editions
-      .filter((e) => e.observed <= date && e.available <= date)
-      .sort((a, b) => b.observed.localeCompare(a.observed) || b.available.localeCompare(a.available))[0] ?? null
+      .filter(
+        (e) => e.observed <= date && e.available <= date && e.tenure.observed <= date && e.tenure.available <= date,
+      )
+      .sort(
+        (a, b) =>
+          b.observed.localeCompare(a.observed) ||
+          b.available.localeCompare(a.available) ||
+          b.tenure.observed.localeCompare(a.tenure.observed) ||
+          b.tenure.available.localeCompare(a.tenure.available),
+      )[0] ?? null
   )
 }
 
@@ -154,7 +200,7 @@ export function landscapeOn(map: LandscapeArchive, geometry: Shape, date: string
   )
     return { kind: 'late-footprint' } as const
   if (!edition && date < boardAvailable) return { kind: 'no-edition' } as const
-  const { cells, resolution } = locateLandscape(map, geometry)
+  const { cells, resolution, excluded, unresolved } = locateLandscape(map, geometry, edition?.tenure.shift)
   const hits = map.keys.flatMap(([district, unit, ndu], i) => {
     if (!cells[i + 1]) return []
     const values = edition?.rows[i]
@@ -168,6 +214,8 @@ export function landscapeOn(map: LandscapeArchive, geometry: Shape, date: string
         cells: cells[i + 1],
         stock: values?.stock,
         patches: values?.patches,
+        excluded: values?.excluded,
+        unresolved: values?.unresolved,
         total: values?.total,
         missing: values?.missing,
         old,
@@ -177,5 +225,13 @@ export function landscapeOn(map: LandscapeArchive, geometry: Shape, date: string
   })
   if (!hits.length) return { kind: cells[0] ? 'outside' : 'too-small' } as const
   const { observed, available, sha256 } = edition ?? {}
-  return { kind: 'located', footprint, observed, available, sha256, resolution, outside: cells[0], hits } as const
+  const land = edition && {
+    source: edition.tenure.source,
+    observed: edition.tenure.observed,
+    available: edition.tenure.available,
+    excluded,
+    unresolved,
+    sampled: ((cells[0] + hits.reduce((total, h) => total + h.cells, 0)) * resolution ** 2) / 10000,
+  }
+  return { kind: 'located', land, footprint, observed, available, sha256, resolution, outside: cells[0], hits } as const
 }

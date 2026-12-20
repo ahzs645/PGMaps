@@ -14,25 +14,67 @@ const shape = plan.blocks[0].shapes[0].geometry
 describe('archived Prince George maps', () => {
   it('gates the boundary, publication, inventory and documented availability independently', () => {
     expect(landscapeOn(map, shape, '2014-12-11').kind).toBe('no-map')
-    expect(landscapeOn(map, shape, '2020-12-17').kind).toBe('no-edition')
+    expect(landscapeOn(map, shape, '2020-02-04').kind).toBe('no-edition')
+    const early = landscapeOn(map, shape, '2020-12-17')
+    expect(early.kind).toBe('located')
+    if (early.kind === 'located') {
+      expect(early.observed).toBe('2018-12-31')
+      expect(early.hits[0].old).toBeNull()
+      expect(early.hits[0].young).toBeNull()
+    }
     const published = landscapeOn(map, shape, '2020-12-18')
     expect(published.kind).toBe('located')
     if (published.kind === 'located') {
-      expect(published.observed).toBeUndefined()
-      expect(published.hits[0].stock).toBeUndefined()
+      expect(published.observed).toBe('2018-12-31')
+      expect(published.hits[0].stock?.base).toBeGreaterThan(0)
       expect(published.hits[0].old?.oldHa).toBeGreaterThan(0)
       expect(published.hits[0].young?.year).toBe(2018)
     }
-    expect(editionOn(map, '2021-02-08')).toBeNull()
-    expect(editionOn(map, '2021-02-09')?.observed).toBe('2019-12-31')
-    expect(editionOn(map, '2024-02-27')?.observed).toBe('2019-12-31')
-    expect(editionOn(map, '2024-02-28')?.observed).toBe('2022-12-31')
     const later = { ...map.editions[1], observed: '2025-12-31', available: '2024-02-28' }
     expect(editionOn({ ...map, editions: [later, ...map.editions].reverse() }, '2024-07-26')?.observed).toBe(
       '2022-12-31',
     )
     expect(() => editionOn(map, '2024-02-30')).toThrow()
   })
+
+  it.each([
+    ['2020-02-04', '2020-02-05', 2018],
+    ['2021-02-08', '2021-02-09', 2019],
+    ['2022-06-09', '2022-06-10', 2020],
+    ['2023-06-06', '2023-06-07', 2021],
+    ['2024-02-27', '2024-02-28', 2022],
+    ['2025-05-28', '2025-05-29', 2023],
+    ['2026-05-26', '2026-05-27', 2024],
+  ] as const)('uses the annual edition only after %s', (before, available, year) => {
+    expect(editionOn(map, before)?.observed).toBe(year === 2018 ? undefined : year - 1 + '-12-31')
+    expect(editionOn(map, available)?.observed).toBe(year + '-12-31')
+  })
+
+  it.each([
+    ['2021-01-13', '2021-01-14', 6, 9],
+    ['2024-12-19', '2024-12-20', 9, 12],
+  ] as const)(
+    'changes land coverage independently after %s without changing gross hectares',
+    (before, after, from, to) => {
+      const reversed = { ...map, editions: [...map.editions].reverse() }
+      const first = editionOn(reversed, before)!
+      const next = editionOn(reversed, after)!
+      expect(first.observed).toEqual(next.observed)
+      expect(first.tenure.shift).toBe(from)
+      expect(next.tenure.shift).toBe(to)
+      expect(first.rows).not.toEqual(next.rows)
+      const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
+      first.rows.forEach((r, i) => {
+        const n = next.rows[i]
+        expect(sum(r.patches) + sum(r.excluded)).toBe(sum(n.patches) + sum(n.excluded))
+        if (r.stock && n.stock) {
+          expect(r.stock.old + r.stock.removedOld).toBe(n.stock.old + n.stock.removedOld)
+          expect(r.stock.interior + r.stock.removedInterior).toBe(n.stock.interior + n.stock.removedInterior)
+          expect(r.stock.base + sum(r.stock.excluded)).toBe(n.stock.base + sum(n.stock.excluded))
+        }
+      })
+    },
+  )
 
   it('locates the sample independently of the plan defaults and preserves the dated footprint per event', () => {
     const block = plan.blocks[0]
@@ -59,7 +101,7 @@ describe('archived Prince George maps', () => {
   })
 
   it('keeps repeated mBEC and patch totals at their respective reporting scales', () => {
-    expect(map.editions).toHaveLength(2)
+    expect(map.editions).toHaveLength(9)
     for (const edition of map.editions) {
       const stocks = new Map(),
         patches = new Map()
@@ -113,4 +155,50 @@ it('counts cell centres once across units, holes, disjoint parts, slivers and ou
   expect(counts({ type: 'MultiPolygon', coordinates: [[ring(0, 0, 1, 1)], [ring(2, 2, 2, 2)]] })).toEqual([0, 1, 4])
   expect(landscapeOn(grid, box(0, 0, 0.2, 0.2), '2024-05-01').kind).toBe('too-small')
   expect(landscapeOn(grid, box(8, 8, 2, 2), '2024-05-01').kind).toBe('outside')
+})
+
+it('uses just the selected mask for the footprint and keeps unresolved cells separate', () => {
+  // The first centre belongs to a tree farm only in the second mask.
+  const runs = new DataView(new ArrayBuffer(20))
+  for (let i = 0; i < 5; i++) {
+    runs.setUint16(4 * i, i + 1, true)
+    runs.setUint16(4 * i + 2, 1 | (i === 0 ? 2 << 9 : 0) | ((i + 1) << 12), true)
+  }
+  const grid = { ...map, width: 5, height: 1, runs, offsets: new Uint32Array([0, 20]) }
+  const read = (date: string) => {
+    const result = landscapeOn(grid, box(0, 0, 5, 1), date)
+    if (result.kind !== 'located') throw Error(result.kind)
+    expect(result.hits[0].cells).toBe(5)
+    return result.land
+  }
+  expect(read('2021-01-13')?.excluded).toEqual([0, 0, 0, 0])
+  expect(read('2024-12-19')).toMatchObject({ source: 'agreements', excluded: [0, 1 / 16, 0, 0], unresolved: 0 })
+  expect(read('2024-12-20')).toMatchObject({
+    source: 'ownership',
+    excluded: [1 / 16, 1 / 16, 1 / 16, 1 / 16],
+    unresolved: 1 / 16,
+  })
+})
+
+it('reads known land classes on the archived grid on each side of a cutoff', () => {
+  // Single cells sampled from the source rasters, independent of the packed runs.
+  const read = (x: number, y: number, date: string) => {
+    const result = landscapeOn(map, box(x, y, 1, 1), date)
+    if (result.kind !== 'located') throw Error(result.kind)
+    return result.land
+  }
+  expect(read(15478, 17380, '2021-01-13')?.excluded).toEqual([0, 0, 0, 0])
+  expect(read(15478, 17380, '2021-01-14')?.excluded).toEqual([0, 1 / 16, 0, 0])
+  for (const [i, [x, y]] of [
+    [4611, 4815],
+    [16437, 9580],
+    [8049, 9955],
+    [10966, 9690],
+  ].entries()) {
+    expect(read(x, y, '2024-12-19')?.excluded).toEqual([0, i === 1 ? 1 / 16 : 0, 0, 0])
+    const expected = [0, 0, 0, 0]
+    expected[i] = 1 / 16
+    expect(read(x, y, '2024-12-20')?.excluded).toEqual(expected)
+  }
+  expect(read(10512, 12375, '2024-12-20')).toMatchObject({ unresolved: 1 / 16, excluded: [0, 0, 0, 0] })
 })

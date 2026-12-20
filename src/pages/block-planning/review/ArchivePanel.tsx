@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
-import { BookOpen, MapPinned, Trees, ChartColumn } from 'lucide-react'
+import { BookOpen, MapPinned, Trees, ChartColumn, Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { landscapeArchiveAtom } from '../state/landscapeArchive'
 import { entryOf, shapeOf, type Plan } from '../plan'
+import { EXCLUDED_KINDS, EXCLUDED_LABELS } from '../oldForest/landBase'
 import { boardAvailable, landscapeOn } from './landscapeArchive'
 import type { HistoryEntry } from './history'
 import { EvidencePanel } from './EvidencePanel'
 
 type Props = { plan: Plan; entry: HistoryEntry; save: (item: HistoryEntry) => void }
-type Hit = Extract<ReturnType<typeof landscapeOn>, { kind: 'located' }>['hits'][number]
+type Located = Extract<ReturnType<typeof landscapeOn>, { kind: 'located' }>
+type Hit = Located['hits'][number]
 const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
 const area = (v: number) => number.format(v) + ' ha'
 const percent = (n: number) => number.format(n) + '%'
@@ -124,6 +126,89 @@ function Meter({ name, value, max }: { name: string; value: number; max: number 
   )
 }
 
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
+
+function Categories({ excluded }: { excluded: number[] }) {
+  return (
+    <dl className="space-y-1">
+      {excluded.map(
+        (value, i) =>
+          value > 0 && (
+            <div key={i} className="flex flex-wrap justify-between gap-x-2">
+              <dt>{EXCLUDED_LABELS[EXCLUDED_KINDS[i]]}</dt>
+              <dd className="font-medium tabular-nums">{area(value)}</dd>
+            </div>
+          ),
+      )}
+    </dl>
+  )
+}
+
+function LandCoverage({ land }: { land: NonNullable<Located['land']> }) {
+  const overlap = sum(land.excluded)
+  const partial = land.source === 'agreements'
+  return (
+    <div className="space-y-1 rounded-lg border border-info-border bg-info-surface p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="flex items-center gap-2 font-semibold text-info-foreground">
+          <Layers className="size-4 shrink-0" />
+          {partial ? 'Tree farm licences only' : 'Ownership and licences'}
+        </span>
+        <span>As of {land.observed}</span>
+      </div>
+      <p>
+        {partial
+          ? 'Woodlots, community forests and non-provincial land are unchecked.'
+          : 'Checks non-provincial land, tree farm licences, woodlots and community forests.'}
+      </p>
+      {overlap ? (
+        <div className="space-y-1 rounded-md border border-warning-border bg-warning-surface p-2 text-warning-foreground">
+          <strong>
+            {overlap === land.sampled
+              ? 'All sampled cells overlap mapped exclusions.'
+              : area(overlap) + ' overlaps mapped exclusions (' + area(land.sampled) + ' sampled).'}
+          </strong>
+          <Categories excluded={land.excluded} />
+          <p>Check the boundary and legal scope before using the unit totals.</p>
+        </div>
+      ) : (
+        <p>No overlap found on this footprint in the checked categories.</p>
+      )}
+      {land.unresolved > 0 && <p>{area(land.unresolved)} of the footprint has unknown ownership.</p>}
+    </div>
+  )
+}
+
+function Deductions({
+  kept,
+  excluded,
+  unresolved,
+  stock,
+}: {
+  kept: number
+  excluded: number[]
+  unresolved: number
+  stock?: Hit['stock']
+}) {
+  const removed = sum(excluded)
+  if (!removed && !unresolved) return <p>No mapped exclusions in this total.</p>
+  return (
+    <EvidencePanel title={removed ? area(removed) + ' excluded' : 'Unknown ownership'}>
+      <p>
+        {area(kept + removed)} before exclusions · {area(kept)} retained
+      </p>
+      <Categories excluded={excluded} />
+      {stock && (
+        <p>
+          Excluded area includes {area(stock.removedOld)} of old forest, of which {area(stock.removedInterior)} was
+          interior.
+        </p>
+      )}
+      {unresolved > 0 && <p>{area(unresolved)} with unknown ownership remains in the estimate.</p>}
+    </EvidencePanel>
+  )
+}
+
 function Stock({ hit }: { hit: Hit }) {
   const { stock: s, old, unit, district } = hit
   return (
@@ -146,6 +231,7 @@ function Stock({ hit }: { hit: Hit }) {
       ) : old && !s ? null : (
         <p>No usable treed inventory for this unit.</p>
       )}
+      {s && <Deductions kept={s.base} excluded={s.excluded} unresolved={s.unresolved} stock={s} />}
       {old && (
         <p className="border-t border-border pt-2">
           <strong>Board · 2019</strong> &nbsp; {area(old.oldHa)} old · {area(old.interiorHa)} interior on{' '}
@@ -178,6 +264,7 @@ function Patches({ hit }: { hit: Hit }) {
       ) : young && !patches ? null : (
         <p>No usable harvest distribution in the stored map.</p>
       )}
+      {hit.excluded && <Deductions kept={total} excluded={hit.excluded} unresolved={hit.unresolved ?? 0} />}
       {young && (
         <p className="border-t border-border pt-2">
           <strong>Board · {young.year}</strong> &nbsp; {young.shares.map(percent).join(' · ')} by increasing size class.{' '}
@@ -208,7 +295,7 @@ export function ArchivePanel({ plan, entry, save }: Props) {
         {result.kind === 'late-footprint' && <Footprint entry={entry} save={save} />}
       </div>
     )
-  const { hits, observed, available, outside, resolution } = result
+  const { hits, observed, available, outside, resolution, land } = result
   const year = observed?.slice(0, 4)
   const { district, ndu } = plan.area
   const differentArea = district && ndu && !hits.some((h) => h.district === district && h.ndu === ndu)
@@ -224,11 +311,12 @@ export function ArchivePanel({ plan, entry, save }: Props) {
         </h3>
         {available && (
           <span className="rounded-md bg-info-surface px-2 py-1 font-medium text-info-foreground">
-            Usable from {available}
+            Inventory from {available}
           </span>
         )}
       </div>
       <Footprint entry={entry} save={save} />
+      {land && <LandCoverage land={land} />}
       {differentArea && (
         <InlineAlert tone="warning">
           The plan uses {district} · {ndu}. The mapped reporting unit differs. Check Area before comparing recorded
@@ -269,13 +357,45 @@ export function ArchivePanel({ plan, entry, save }: Props) {
               >
                 BC Vegetation Resources Inventory · {year}
               </a>{' '}
-              · rank 1. Observations bounded at {observed}. The catalogue cutoff is the next full day after listing.
-              Changes since this edition are unknown.
+              · rank 1. Observations bounded at {observed}. The cutoff follows both the catalogue listing and file
+              modification. Changes since this edition are unknown.
             </p>
+            {land && (
+              <p>
+                {land.source === 'agreements' ? (
+                  <>
+                    <a
+                      className="underline"
+                      href="https://catalogue.data.gov.bc.ca/dataset/7f07f3b5-0bd6-434c-9d44-dfe7a214ffc0"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Tree farm agreements
+                    </a>{' '}
+                    and amendments · the cutoff uses effective and update dates. Original publication and boundary
+                    revisions are unconfirmed.
+                  </>
+                ) : (
+                  <>
+                    <a
+                      className="underline"
+                      href="https://www.for.gov.bc.ca/ftp/HTS/external/!publish/DataCatalogue_FAIB_Data/Forest_Cover_Ownership/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      BC forest cover ownership
+                    </a>{' '}
+                    · one primary designation per cell. The cutoff uses the ministry file listing. For screening only.
+                  </>
+                )}{' '}
+                Land cutoff {land.available}. Unit totals exclude mapped hectares after measuring interior and
+                classifying whole patches. Verify changes since {land.observed}.
+              </p>
+            )}
             <p>
               Old forest uses treed forest management land. Interior excludes 200 m around mapped young or unaged edges
-              and requires a 100 m core. Historic ownership, corridors, reserves and disturbance corrections need
-              separate records.
+              and requires a 100 m core. Legal boundaries, corridors, reserves and disturbance corrections need separate
+              records.
             </p>
             <p>
               Young patches use recorded harvest years {Number(year) - 20}–{year} and the five 2005 buffer stages.

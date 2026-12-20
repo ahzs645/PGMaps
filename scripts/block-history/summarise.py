@@ -77,7 +77,7 @@ def merge(patches, stage):
     return result
 
 
-def young_bins(vri, zones, n):
+def young_bins(vri, zones, n, class_file=None):
     young = (vri & 64) != 0
     count, labels = cv2.connectedComponents(young.view("uint8"), connectivity=4)
     parts = labels[young]
@@ -113,7 +113,12 @@ def young_bins(vri, zones, n):
                 else 2 if 101 <= ha <= 1000 else 3 if ha > 1000 else 4
             )
         )
-    return np.bincount(where * 5 + bins[parts], minlength=n * 5).reshape(n, 5)
+    # Keep the class of each original young cell, in row-major order. A later
+    # dated land mask changes reportable hectares, never the whole-patch class.
+    classes = bins[parts]
+    if class_file is not None:
+        np.save(class_file, classes)
+    return np.bincount(where * 5 + classes, minlength=n * 5).reshape(n, 5)
 
 
 def main(year):
@@ -153,7 +158,7 @@ def main(year):
                 missing=h[0] / 16,
                 total=h.sum() / 16,
             )
-    young = young_bins(vri, zones, n)
+    young = young_bins(vri, zones, n, f"classes{year}.npy")
     assert np.array_equal(young.sum(axis=1), hist[:, flags & 64 > 0].sum(axis=1))
     rows = []
     for district, unit, ndu in keys:
