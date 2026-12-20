@@ -82,6 +82,55 @@ describe('room surfaces on the public floor drawings', () => {
     }
   })
 
+  it('groups only verified vestibules while preserving separate entrance picks and the cached plan', () => {
+    const drawing = load('1')
+    const plan = mainFloorScene('1', drawing, directory, frame, false)
+    const separate = mainFloorScene('1', drawing, directory, frame, false, false, 'separate')
+    const joined = mainFloorScene('1', drawing, directory, frame, false, false, 'joined')
+    const first = '09-235-1'
+    const label = (scene: typeof plan) => scene.labels.find(({ id }) => id === first)!
+    expect(label(separate).rank).toBe('number')
+    expect(label(separate).at[2]).toBeCloseTo(separate.rooms.get(first)!.height, 13)
+    expect(separate.rooms.get(first)!.height).toBeGreaterThan(plan.rooms.get(first)!.height)
+    expect(separate.rooms.get(first)!.groupRings).toBeUndefined()
+    const group = joined.rooms.get('09-235')!.groupRings
+    expect(group).toHaveLength(3)
+    for (const id of [first, '09-235-2']) {
+      expect(joined.rooms.get(id)!.groupRings).toBe(group)
+      expect(joined.rooms.get(id)!.height).toBe(joined.rooms.get('09-235')!.height)
+    }
+    expect(joined.rooms.get('09-236')!.groupRings).toBeUndefined()
+    expect(joined.rooms.get('08-156')!.groupRings).toBeUndefined()
+    expect(joined.labels.find(({ id }) => id === '08-156')!.text).toBe('Entrance / exit')
+    for (const scene of [plan, separate, joined]) {
+      expect(pick(scene.rooms, 37.748, -84.547)).toBe(first)
+      expect(pick(scene.rooms, 46.197, -87.833)).toBe('09-235-2')
+      expect(pick(scene.rooms, 41.868, -86.447)).toBe('09-236')
+    }
+    expect(drawing.details.rooms[first][0]).toBe(25)
+    expect(mainFloorScene('1', drawing, directory, frame, false).rooms).toEqual(plan.rooms)
+  })
+
+  it('adds vestibule triangles only to the shared pass, including in wall door mode', () => {
+    for (const floor of ['B', '1', '2', '3', '4'] as const) {
+      const drawing = load(floor)
+      const plan = mainFloorScene(floor, drawing, directory, frame, true, true)
+      for (const mode of ['separate', 'joined'] as const) {
+        const scene = mainFloorScene(floor, drawing, directory, frame, true, true, mode)
+        const extra = Object.values(drawing.details.vestibules ?? {}).flatMap((entry) =>
+          mode === 'joined' && entry.joined ? entry.joined.indices : entry.indices,
+        )
+        expect(extra.length % 3).toBe(0)
+        expect(extra.length > 0).toBe(floor !== 'B')
+        expect(extra.every((i) => i >= 0 && 3 * i < drawing.details.mesh!.positions.length)).toBe(true)
+        expect(scene.common - plan.common).toBe(extra.length)
+        expect(scene.plain - plan.plain).toBe(extra.length)
+        expect(scene.indices.length - plan.indices.length).toBe(extra.length)
+        expect(scene.depth).toBe(plan.depth)
+      }
+    }
+  })
+
   it('selects both sides of the Bookstore across the mesh seam and stops at the wall', () => {
     const { rooms } = mainFloorScene('1', load('1'), directory, frame, false)
     expect(pick(rooms, 13.5, 101)).toBe('07-240')

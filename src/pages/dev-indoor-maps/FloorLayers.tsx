@@ -25,6 +25,7 @@ import {
   type FloorScene,
   type Storey,
   type Venue,
+  type VestibuleMode,
 } from './mapFloors'
 import { mapScale } from './roomLabels'
 import { floorAtom, interiorAtom } from './state/web'
@@ -62,6 +63,7 @@ export function FloorLayers({
   shown,
   steps,
   wallDoorsOnly,
+  vestibuleMode,
   route,
   selected,
   onHit,
@@ -76,6 +78,7 @@ export function FloorLayers({
   /** The theatres' steps instead of a flat floor. */
   steps: boolean
   wallDoorsOnly: boolean
+  vestibuleMode: VestibuleMode
   route?: OverlayRoute
   selected?: OverlayState['selected']
   onHit: (hit: FloorHit) => void
@@ -90,8 +93,16 @@ export function FloorLayers({
   const mainScene = useMemo(
     () =>
       main.data &&
-      mainFloorScene(storeys.main as Floor, main.data, campus.directory, frames.get('main')!, dark, wallDoorsOnly),
-    [main.data, storeys.main, campus, frames, dark, wallDoorsOnly],
+      mainFloorScene(
+        storeys.main as Floor,
+        main.data,
+        campus.directory,
+        frames.get('main')!,
+        dark,
+        wallDoorsOnly,
+        vestibuleMode,
+      ),
+    [main.data, storeys.main, campus, frames, dark, wallDoorsOnly, vestibuleMode],
   )
   const floors = others.data?.buildings.flatMap((b) => b.floors)
   const scene = (venue: '14' | '11') => {

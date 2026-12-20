@@ -69,6 +69,28 @@ class FloorBuild(unittest.TestCase):
                 self.assertEqual(sum(sh.Polygon(np.reshape(shape[0], (-1, 2))).contains(point)
                                      for _, y, _, _, shape in details['cells'] if y == 1600), 1)
 
+    def test_lab_divider_atrium_and_washroom_fronts(self):
+        faces, data = self.cutaway('1')
+        paint = slab_top(faces[faces[:, 0, 3] == 0xdcebf2], 1026)
+        for point in [(13635, -160931), (5561, -161702), (11961, -166685),
+                      (6644, -171381), (13081, -177077), (-5450, -164900),
+                      (2640, -72900), (-19100, -165650), (110, -81135),
+                      (-3210, -83600), (5050, -164610), (-6810, -159100)]:
+            self.assertTrue(paint.covers(sh.Point(point)), point)
+
+        def room(name):
+            outer, *holes = [np.reshape(r, (-1, 2)) for r in data['rooms'][name][1]]
+            return sh.Polygon(outer, holes)
+
+        self.assertTrue(room('10-1310').contains(sh.Point(4726, -164580)))
+        lab = room('10-1003')
+        self.assertTrue(lab.covers(sh.Point(-5650, -164650)))
+        self.assertTrue(lab.boundary.covers(sh.LineString([(-13823, -167217), (-16056, -159316)])))
+        for a, b, gap in [('10-1003', '10-1032', 120), ('10-1034', '10-1040', 120),
+                          ('08-104', '08-142', 150), ('08-103', '08-144', 150)]:
+            self.assertAlmostEqual(room(a).distance(room(b)), gap, delta=2)
+        self.assertEqual(len(room('10-1040').interiors), 1)
+
     def test_reviewed_joins_share_one_display_face_and_update_every_pick_ring(self):
         # Both ends of each approved chord, measured on the prior display.
         # Test the shipped packets without requiring private review files.

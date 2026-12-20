@@ -14,6 +14,9 @@ DOOR = 0x9ecbf1
 SHADE = 0x84abcb
 # Measured 120, 130, 150 and 190 mm partitions plus the door reveals.
 MAX_GAP = 220
+# Deep reveals at the WC bank in 08 and the PT lab in 10 are 468 and
+# 684 mm. Require a matching length of parallel frontage at these depths.
+DEEP_REVEAL = 700
 
 
 def segments(area):
@@ -26,10 +29,10 @@ def segments(area):
     return np.stack([start[lines], end[lines]], axis=1)
 
 
-def facing_strips(walk, fronts):
+def facing_strips(walk, fronts, limit=MAX_GAP):
     """Bridge only close, parallel, opposing intervals. Preserve free edges."""
     a, b = segments(walk), segments(fronts)
-    i, j = sh.STRtree(sh.linestrings(b)).query(sh.linestrings(a), predicate='dwithin', distance=MAX_GAP)
+    i, j = sh.STRtree(sh.linestrings(b)).query(sh.linestrings(a), predicate='dwithin', distance=limit)
     if not len(i):
         return []
     origin, end = a[i].transpose(1, 0, 2)
@@ -45,14 +48,18 @@ def facing_strips(walk, fronts):
     lo, hi = np.maximum(0, start), np.minimum(span, stop)
     d0, d1 = project(first - origin, normal), project(last - origin, normal)
     width = (d0 + d1) / 2
-    ok = ((hi - lo >= 16) & (width > 3) & (width <= MAX_GAP)
-          & (abs(d0 - d1) <= 4 + np.linalg.norm(last - first, axis=1) * 0.005))
+    # The two faces beside 08-119 diverge by 8 mm per metre. Bound
+    # both ends of the gap even on long, slightly skewed runs.
+    ok = ((hi - lo >= 16) & (width > 3) & (np.minimum(d0, d1) >= 0) & (np.maximum(d0, d1) <= limit)
+          & ((width <= MAX_GAP) | (hi - lo >= width - 5))
+          & (abs(d0 - d1) <= 4 + np.linalg.norm(last - first, axis=1) * 0.01))
     # Continue up to one partition thickness along each front. This covers
     # T joints, where the two room edges stop on either side of a divider.
     # Stop where the room AND floor segment both end, e.g. at a door
     # reveal. Continuing its deeper strip would leave a tab at the jamb.
-    lo = np.maximum(lo - width, np.minimum(0, start))
-    hi = np.minimum(hi + width, np.maximum(span, stop))
+    extension = np.minimum(width, MAX_GAP)
+    lo = np.maximum(lo - extension, np.minimum(0, start))
+    hi = np.minimum(hi + extension, np.maximum(span, stop))
     p = origin + lo[:, None] * along
     q = origin + hi[:, None] * along
     slope = (d0 - d1) / np.maximum(1, stop - start)
@@ -109,7 +116,7 @@ def room_doors(faces, doors, walks, rooms, floor, support, obstacles):
     return under, (3 * doors[safe & omit].ravel()).tolist()
 
 
-def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None):
+def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None, vestibules=(), posts=()):
     """Return (extra floor caps, optional room-door offsets) for the shared pass."""
     base = -1000 if height == 1000 else height
     keep = np.ones(len(faces), bool)
@@ -134,6 +141,7 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None):
         wall = sh.union_all([horizontal(flat, local + 610, [0xdeded9]),
                              *(shape for h, shape in walls if h == base + local)], grid_size=1)
         fronts = sh.union_all([wall, raised], grid_size=1)
+        entries = sh.union_all([shape for h, shape in vestibules if h == y], grid_size=1)
         stairs = faces[np.isin(faces[:, 0, 3], [0xbdd5c9, 0xc8ded2, 0xa8bbb1, 0x9fb3a9, 0xd3d6d4])
                        & (faces[:, :, 1].max(axis=1) >= local)
                        & (faces[:, :, 1].min(axis=1) <= local + 610)]
@@ -156,13 +164,24 @@ def corridor_finishes(faces, rooms, cells, omit, height, walls, hall=None):
             if walk.is_empty:
                 continue
             plates = under[colour]
-            strips = facing_strips(walk, fronts)
+            strips = list(facing_strips(walk, fronts, DEEP_REVEAL))
+            if not entries.is_empty:
+                strips.extend(facing_strips(walk, entries, DEEP_REVEAL))
+            if base + local == 1000 and colour == WALK[0]:
+                strips.extend(posts)
             if not len(strips) and not len(plates):
                 continue
             # Intersections on the mm grid can leave lines between adjacent
             # plate triangles. Pass only polygonal parts to the next overlay.
             candidates = sh.union_all([*strips, *plates], grid_size=1)
             paint = sh.intersection(polygons(bare), candidates, grid_size=1)
+            # A stepped corridor can leave a small tab between a new
+            # strip and the next original edge (08-130). Close just that
+            # interval, once, under the ordinary partition-width limit.
+            returns = facing_strips(walk, polygons(paint))
+            if len(returns):
+                candidates = sh.union_all([candidates, *returns], grid_size=1)
+                paint = sh.intersection(polygons(bare), candidates, grid_size=1)
             for patch in sh.get_parts(paint):
                 if patch.area > 100 and patch.distance(walk) <= 2:
                     # Clipping against every source triangle introduces

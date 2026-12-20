@@ -46,6 +46,17 @@ class CorridorFinishes(unittest.TestCase):
             self.assertFalse(colour.intersects(sh.Point(1150, 1250)))
             self.assertFalse(colour.intersects(sh.Point(-30, 100)))
 
+    def test_deep_reveal_requires_a_continuous_facing_edge(self):
+        for width, length, expect in [(468, 2000, True), (684, 2000, True),
+                                      (684, 180, False), (800, 2000, False)]:
+            faces = paint(sh.box(-500, -500, 3000, 3000), 5, 0xf7f7f5)
+            faces += paint(sh.box(0, 0, 1000, 2000), 25, 0xdcebf2)
+            rooms = {'A': area(sh.box(1000 + width, 0, 2500, length))}
+            caps, _ = corridor_finishes(np.asarray(faces, dtype=int), rooms, [], [], 1000, [])
+            self.assertEqual(bool(caps), expect)
+            if expect:
+                self.assertEqual(sh.union_all([p for p, _, _ in caps]).area, length * width)
+
     def test_hole_stair_and_actual_wall_protect_door_on_split_floor(self):
         missing = sh.box(1000, 400, 1120, 600)
         step = sh.box(1000, 1300, 1120, 1500)

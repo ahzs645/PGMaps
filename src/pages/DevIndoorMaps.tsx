@@ -75,7 +75,15 @@ import type { Storeys } from './dev-indoor-maps/FloorLayers'
 import { searchMapPlaces } from './dev-indoor-maps/placeSearch'
 import { exactModelNumber, findModelRooms, placeDescription, type ModelRoom } from './dev-indoor-maps/modelNumbers'
 import type { FloorHit } from './dev-indoor-maps/floorOverlay'
-import { storeyBadge, storeyName, storeysOf, venueNames, venueOf, type Storey } from './dev-indoor-maps/mapFloors'
+import {
+  storeyBadge,
+  storeyName,
+  storeysOf,
+  venueNames,
+  venueOf,
+  type Storey,
+  type VestibuleMode,
+} from './dev-indoor-maps/mapFloors'
 import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
 import { TripCards } from './dev-indoor-maps/TripCards'
 import { tripGuide } from './dev-indoor-maps/tripGuide'
@@ -352,6 +360,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [status, setStatus] = useState<Status>('outline')
   const [steps, setSteps] = useState(false)
   const [wallDoorsOnly, setWallDoorsOnly] = useState(false)
+  const [vestibuleMode, setVestibuleMode] = useState<VestibuleMode>('plan')
   const [profile, setProfile] = useState<Profile>(saved?.profile ?? 'walk')
   const [routing, setRouting] = useState(!!saved || openDirections)
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
@@ -728,6 +737,24 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         checked: wallDoorsOnly,
         onSelect: () => setWallDoorsOnly((only) => !only),
       },
+      { type: 'separator', id: 'vestibules-rule' },
+      { type: 'label', id: 'vestibules', label: 'Vestibules' },
+      ...(
+        [
+          ['plan', 'As drawn'],
+          ['separate', 'Separate rooms'],
+          ['joined', 'Join adjoining rooms'],
+        ] as const
+      ).map(
+        ([mode, label]): ActionMenuItem => ({
+          id: 'vestibules-' + mode,
+          label,
+          description: mode === 'joined' ? 'Only where the destination is clear' : undefined,
+          radio: true,
+          checked: mode === vestibuleMode,
+          onSelect: () => setVestibuleMode(mode),
+        }),
+      ),
     )
   const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
   const chosenSpot = spotOf(chosenPlace)
@@ -1334,6 +1361,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 storeys={storeys}
                 steps={steps}
                 wallDoorsOnly={wallDoorsOnly}
+                vestibuleMode={vestibuleMode}
                 drawing={drawing}
                 network={campus.network}
                 planner={trails ? outdoor : undefined}

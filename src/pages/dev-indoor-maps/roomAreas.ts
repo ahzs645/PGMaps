@@ -17,18 +17,29 @@ export interface FloorDetails {
   overhead: number[]
   /** Triangle offsets for threshold plates on raised room edges. */
   roomDoors?: number[]
+  /** Alternate triangle lists use the same vertex table as the cutaway. */
+  vestibules?: Record<
+    string,
+    {
+      indices: number[]
+      joined?: { parent: string; rings: number[][]; indices: number[] }
+    }
+  >
 }
 
 export function readDetails(bytes: Uint8Array, expected: string, numbers: ModelRoom[] = []): FloorDetails {
   const raw = gunzipSync(bytes)
   const end = 4 + new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true)
-  const { tile, rooms, cells, overhead, roomDoors, depth } = JSON.parse(new TextDecoder().decode(raw.subarray(end)))
+  const { tile, rooms, cells, overhead, roomDoors, depth, vestibules } = JSON.parse(
+    new TextDecoder().decode(raw.subarray(end)),
+  )
   if (tile !== expected) throw Error('Rebuild the cutaway for this visitor floor.')
   return {
     rooms,
     cells,
     overhead,
     roomDoors,
+    vestibules,
     depth,
     numbers,
     mesh: end > 4 ? decodeOpenIndoorDrawing(raw.subarray(4, end)) : undefined,
@@ -44,6 +55,8 @@ export type RoomAreas = Map<
     height: number
     anchor?: Vertex
     unlisted?: string
+    /** Combined selection surface, with separate destinations for picking. */
+    groupRings?: Vertex[][]
   }
 >
 
@@ -98,7 +111,8 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
     // A cutaway can put the visitor label outside its corrected display ring.
     const [height, shape, anchor] = surface
     const [x, z] = anchor ?? [originalX, originalZ]
-    if (anchor) labels[index] = [id, x, y, z]
+    const labelHeight = drawing.details?.vestibules?.[id] ? height : y
+    if (anchor || y !== labelHeight) labels[index] = [id, x, labelHeight, z]
     const at = base + height / 1000
     rooms.set(id, { ...roomArea(frame, shape, at), anchor: frame.put(x / 1000, z / 1000, at) })
   }

@@ -220,7 +220,7 @@ function drawFloor(
     const area = scene.rooms.get(id)
     if (!area) return
     context.beginPath()
-    for (const ring of area.rings) {
+    for (const ring of area.groupRings ?? area.rings) {
       for (let i = 0; i < ring.length; i++) {
         const p = on(ring[i])
         if (!p) return

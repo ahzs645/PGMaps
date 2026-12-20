@@ -2,6 +2,7 @@
 import numpy as np
 import shapely as sh
 
+from room_fronts import reviewed_front
 from reviewed_joins import APPROVED, reviewed_partition
 from room_recesses import room_faces, scan_level
 
@@ -97,6 +98,16 @@ def room_partitions(faces, rooms, cells, omit, level, height, walls, master=None
             points = replacement
             counts[i] += 1
             changed = True
+        if level == '1':
+            front = reviewed_front(name, points, walls)
+            if front is not None:
+                points = np.asarray(front.exterior.coords[:-1], int)
+                for ring in front.interiors:
+                    hole = np.asarray(ring.coords[:-1], int)
+                    holes.append(hole)
+                    rings.append(hole.ravel().tolist())
+                new = sh.Polygon(points, holes)
+                changed = True
         if not changed:
             continue
 

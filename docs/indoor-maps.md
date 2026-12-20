@@ -577,8 +577,7 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    On Floor 1 the unnamed finish north of 07-751 shares the staff tint.
    `EMBEDDED_COLUMNS` lists the four reviewed partitions in that wing.
    Replace only the adjoining room blocks, retaining jambs and updating
-   the picking rings. Leave columns in open space and the route graph
-   alone. The renderer skips retired triangles when assembling each
+   the picking rings. Preserve the route graph and structural model. The renderer skips retired triangles when assembling each
    index range, including the flat and stepped variants.
 
    The display build also checks for corresponding round recesses on
@@ -598,10 +597,24 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    These display changes leave the structural model, floor support,
    openings and navigation graph intact.
 
-   Blue and red circulation finishes extend to a
-   matching room front across exposed slab strips up to 220 mm wide.
+   Blue and red circulation finishes extend across exposed slab to an
+   opposing room or wall. The ordinary limit is 220 mm. Deeper reveals
+   up to 700 mm require a parallel overlap at least as long as the gap
+   within 5 mm. One final pass closes narrow returns between a new strip
+   and the original walk. Slab holes, stairs, walls, rooms and the opposite
+   circulation colour are excluded. On Floor 1, `room_fronts.py` aligns
+   the reviewed 08 and 10 room fronts and picking outlines. Only the
+   identified atrium and lab post footprints get a walking finish.
    **Floor → Wall doors only** hides room threshold markers, preserving
    the doorway geometry, actual wall openings and between-room spacing.
+
+   **Floor → Vestibules** defaults to **As drawn**. **Separate rooms**
+   raises the 36 bounded, floor-level vestibules on Floors 1–4.
+   **Join adjoining rooms** combines seven with their identified rooms
+   for display and highlighting, keeping the rest separate. Every join
+   in `vestibules.py` needs a shared door on the same level. Each entrance
+   retains its own search and route key. The optional indices reuse the
+   cutaway vertex table and leave the original floor and theatre passes intact.
 
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching

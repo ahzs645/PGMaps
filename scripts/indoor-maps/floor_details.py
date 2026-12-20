@@ -6,7 +6,9 @@ import struct
 import numpy as np
 import shapely as sh
 
-from corridor_finishes import corridor_finishes
+from corridor_finishes import corridor_finishes, threshold_faces
+from room_fronts import column_footprints
+from vestibules import DESTINATIONS, entrances, joined_shape
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
 from room_corners import room_corners
@@ -247,7 +249,7 @@ def bridge_glass(panels, height, alignment, faces, omit):
     return glass
 
 
-def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, roofs, blocks, finishes):
+def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, roofs, blocks, finishes, variants):
     """Native cut walls, stair treads, guards and optional theatre details."""
     points, indices = {}, []
 
@@ -399,6 +401,14 @@ def cutaway(model, height, glass, additions, slopes, aisles, alignment, first, r
     if opening is not None:
         for tri in model['theatre-rows']:
             add(tri, 0xb8ced7 if np.ptp(tri[:, 1]) == 0 else 0x7895a5)
+    # Reuse the indexed vertex table but keep optional vestibule triangles
+    # outside both theatre ranges. No extra draw call or new floor fetch.
+    for shape, low, tint, shade, target in variants:
+        start = len(indices)
+        cap(shape, low + 600, tint)
+        edge(shape, low, low + 600, shade)
+        target['indices'] = indices[start:]
+        del indices[start:]
     return list(points), indices, common, plain, depth
 
 
@@ -453,15 +463,34 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
         finishes.extend(paint)
         walls = [(y, shape) for y, shape, _, _ in additions]
         blocks.extend(room_partitions(common_faces, rooms, cells, omit, level, height, walls, master, drawing_xy))
-        strips, doors = corridor_finishes(common_faces, rooms, cells, omit, height, walls, first[0] if first else None)
+        entries = entrances(master, rooms)
+        posts = list(column_footprints(master, drawing_xy)) if first else []
+        strips, doors = corridor_finishes(common_faces, rooms, cells, omit, height, walls,
+                                         first[0] if first else None, entries.values(), posts)
+        variants, choices = [], {}
+        base = -1000 if first else height
+        plates = threshold_faces(common_faces)
+        for name, (y, shape) in entries.items():
+            low = base + y - 25
+            choices[name] = {}
+            variants.append((shape, low, 0xf1f2f4, 0xcecfd0, choices[name]))
+            if name in DESTINATIONS:
+                joined = joined_shape(common_faces, plates, rooms, name, y, shape)
+                parent = DESTINATIONS[name]
+                link = dict(parent=parent, rings=rings(joined))
+                choices[name]['joined'] = link
+                colours = (0xbba9e6, 0x9f90c4) if parent == '09-292' else (0xffce7c, 0xdab069)
+                variants.append((joined, low, *colours, link))
         finishes.extend(strips)
         glass = bridge_glass(panels, height, master['alignment'], faces, omit)
         points, order, common, solid_end, depth = cutaway(
             model, height, glass, additions, slopes, aisles, master['alignment'], first, roofs.get(level, ()),
-            blocks, finishes)
+            blocks, finishes, variants)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors)
+        if choices:
+            extra['vestibules'] = choices
         if depth:
             extra['depth'] = depth
         size = len(order)

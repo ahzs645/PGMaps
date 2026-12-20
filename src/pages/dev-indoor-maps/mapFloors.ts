@@ -227,6 +227,29 @@ export function shellVertices(drawing: Outline, frame: Frame, dark: boolean, { b
   return out
 }
 
+export type VestibuleMode = 'plan' | 'separate' | 'joined'
+
+/** The drawing is cached across views. Keep overrides local to this scene,
+ * including the picking plane, so search and routing keep each entrance ID. */
+function vestibuleSurfaces(details: FloorDetails | undefined, mode: VestibuleMode) {
+  const indices: number[] = []
+  const groups = new Map<string, string[]>()
+  if (mode === 'plan' || !details?.vestibules || !details.mesh) return { details, indices, groups }
+  const rooms = { ...details.rooms }
+  for (const [id, area] of Object.entries(details.vestibules)) {
+    const link = mode === 'joined' ? area.joined : undefined
+    const [height, rings, anchor] = rooms[id]
+    rooms[id] = [height + 575, link?.rings ?? rings, anchor]
+    indices.push(...(link ?? area).indices)
+    if (link) {
+      const members = groups.get(link.parent) ?? [link.parent]
+      members.push(id)
+      groups.set(link.parent, members)
+    }
+  }
+  return { details: { ...details, rooms }, indices, groups }
+}
+
 export function mainFloorScene(
   floor: Floor,
   drawing: IndoorDrawing & { details?: FloorDetails },
@@ -234,9 +257,11 @@ export function mainFloorScene(
   frame: Frame,
   dark: boolean,
   wallDoorsOnly = false,
+  vestibuleMode: VestibuleMode = 'plan',
 ): FloorScene {
   const base = storeyElevation(floor)
-  const { details, positions: source, colors } = drawing
+  const { positions: source, colors } = drawing
+  const { details, indices: entryIndices, groups } = vestibuleSurfaces(drawing.details, vestibuleMode)
   const mesh = details?.mesh
   const positions = new Float32Array(source.length + (mesh?.positions.length ?? 0))
   const colours = new Uint8Array(positions.length)
@@ -262,7 +287,9 @@ export function mainFloorScene(
   const hidden = new Set(details?.overhead)
   if (wallDoorsOnly) for (const offset of details?.roomDoors ?? []) hidden.add(offset)
   const omit = [...hidden].sort((a, b) => a - b)
-  const indices = new Uint32Array(drawing.indices.length + (mesh?.indices.length ?? 0) - 3 * omit.length)
+  const indices = new Uint32Array(
+    drawing.indices.length + (mesh?.indices.length ?? 0) + entryIndices.length - 3 * omit.length,
+  )
   let write = 0
   let next = 0
   let skip = 0
@@ -283,6 +310,7 @@ export function mainFloorScene(
     for (let i = start; i < end; i++) indices[write++] = mesh.indices[i] + source.length / 3
   }
   extraRange(0, mesh?.common ?? 0)
+  for (const index of entryIndices) indices[write++] = index + source.length / 3
   visitorRange(drawing.common)
   const common = write
   visitorRange(drawing.solidEnd)
@@ -290,7 +318,14 @@ export function mainFloorScene(
   const plain = write
   visitorRange(drawing.indices.length)
   extraRange(mesh?.solidEnd ?? 0, mesh?.indices.length ?? 0)
-  const { rooms, labels } = mainAreas(frame, base, drawing)
+  const { rooms, labels } = mainAreas(frame, base, { ...drawing, details })
+  for (const members of groups.values()) {
+    const rings = members.flatMap((id) => rooms.get(id)?.rings ?? [])
+    for (const id of members) {
+      const area = rooms.get(id)
+      if (area) area.groupRings = rings
+    }
+  }
   return {
     storey: floor,
     frame,
@@ -304,11 +339,13 @@ export function mainFloorScene(
     labels: labels.map(([id, x, y, z], i) => ({
       ...(floor === '1' && exteriorVestibules.includes(id)
         ? { rank: 'detail' as const, text: 'Entrance / exit' }
-        : i < drawing.labels.length
-          ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
-          : id === printingOffice.label
-            ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
-            : { rank: 'number' as const, text: id }),
+        : vestibuleMode === 'separate' && details?.vestibules?.[id]
+          ? { rank: 'number' as const, text: id }
+          : i < drawing.labels.length
+            ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
+            : id === printingOffice.label
+              ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
+              : { rank: 'number' as const, text: id }),
       id,
       at: frame.put(x / 1000, z / 1000, base + y / 1000),
     })),

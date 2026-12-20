@@ -792,6 +792,9 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
     'Floor 1',
     'Basement',
     'Campus outdoors',
+    'As drawn',
+    'Separate rooms',
+    /^Join adjoining rooms\s*Only where the destination is clear$/,
   ])
   await page.getByRole('menuitemradio', { name: 'Floor 2' }).click()
   await showsInside(page, '2')
@@ -808,6 +811,26 @@ test('the map opens on the street map, shows rooms on zooming in, and keeps its 
   await expect(angle('Plan')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Back to campus', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Find a place' })).toBeVisible()
+})
+
+test('vestibules switch between plan, separate and joined across floors', async ({ page }) => {
+  await page.goto('/dev/indoor-maps?view=plan')
+  await showsInside(page, '1')
+  const option = (name: string) => page.getByRole('menuitemradio', { name })
+  await floorMenu(page).click()
+  await expect(option('As drawn')).toBeChecked()
+  await option('Separate rooms').click()
+  await floorMenu(page).click()
+  await expect(option('Separate rooms')).toBeChecked()
+  await option('Join adjoining rooms').click()
+  await pickFloor(page, 'Floor 2')
+  await showsInside(page, '2')
+  await floorMenu(page).click()
+  await expect(option('Join adjoining rooms')).toBeChecked()
+  await option('As drawn').click()
+  await floorMenu(page).click()
+  await expect(option('As drawn')).toBeChecked()
+  await expect(option('Join adjoining rooms')).not.toBeChecked()
 })
 
 test('Wall doors only stays selected across floors and can be turned off', async ({ page }) => {
