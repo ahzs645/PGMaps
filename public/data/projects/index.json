@@ -10452,6 +10452,79 @@
         "layerCount": 3,
         "sceneCount": 3
       }
+    },
+    {
+      "file": "ddcnorth-from-map-to-decision.json",
+      "revision": "d43ebebe40a0",
+      "catalog": {
+        "defaultLocale": "en",
+        "slug": "ddcnorth-from-map-to-decision",
+        "title": "From a map to a decision",
+        "kind": "map-story",
+        "theme": "emerald",
+        "owner": "DDC North Inc.",
+        "updated": "2026-12-20",
+        "region": "Prince George, British Columbia, Canada · Porto Alegre, Brazil",
+        "status": "Worked example",
+        "summary": "A road through the woods, a store across town and a truckload of glass. Follow the numbers to see which decisions you can make from a map and which ones need a closer look.",
+        "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Driving areas are estimates using Valhalla and road routes use OSRM. Map data © OpenStreetMap contributors, ODbL. The glass shipment and weights are fictional.",
+        "details": [
+          "Start with the number that matters most to your plan. Price the road surface, time the drive or find the missing ticket. Each check can change what you do next."
+        ],
+        "links": [
+          {
+            "label": "Open Government Licence – British Columbia",
+            "href": "https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc"
+          },
+          {
+            "label": "Statistics Canada · Census of Population",
+            "href": "https://www.statcan.gc.ca/en/census"
+          },
+          {
+            "label": "Municipal open data",
+            "href": "https://data-cityofpg.opendata.arcgis.com/"
+          },
+          {
+            "label": "OpenStreetMap contributors and licence",
+            "href": "https://www.openstreetmap.org/copyright"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Proposed road",
+            "value": "569 m"
+          },
+          {
+            "label": "Census areas",
+            "value": "135"
+          }
+        ],
+        "files": [
+          {
+            "label": "From a map to a decision",
+            "detail": "story-map-v1"
+          }
+        ],
+        "translations": {
+          "fr": {
+            "title": "De la carte à la décision",
+            "region": "Prince George, Colombie-Britannique, Canada · Porto Alegre, Brésil",
+            "summary": "Une route en forêt, un commerce en ville et un chargement de verre. Suivez les chiffres pour voir quelles décisions vous pouvez prendre à partir d’une carte et ce qui reste à vérifier.",
+            "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet et OSRM calcule les itinéraires. Données cartographiques © les contributeurs d’OpenStreetMap, ODbL. Le chargement de verre et les poids sont fictifs.",
+            "status": "Exemple pratique",
+            "catalogMetrics/0/label": "Route proposée",
+            "catalogMetrics/1/label": "Secteurs de recensement",
+            "links/0/label": "Licence du gouvernement ouvert de la Colombie-Britannique",
+            "links/1/label": "Statistique Canada · Recensement de la population",
+            "links/2/label": "Données ouvertes municipales",
+            "links/3/label": "Contributeurs et licence OpenStreetMap",
+            "details/0": "Commencez par le chiffre qui compte le plus pour votre projet. Vérifiez le prix du revêtement, chronométrez le trajet ou retrouvez le billet manquant. Chacune de ces vérifications peut changer la suite.",
+            "files/0/label": "De la carte à la décision"
+          }
+        },
+        "layerCount": 9,
+        "sceneCount": 5
+      }
     }
   ]
 }
