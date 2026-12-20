@@ -440,6 +440,31 @@ On `/s` with a share link (the GPX walk from the library tests: a track and thre
 
 On `/dev/ski-hills?hill=hart` (its Library section, 19 December 2026), `scripts/map-loading/setups/ski-library.mjs` saved the planner's route both ways, showed one and followed `MapLibraryLayer`'s shape layers over the 3D hill. Installed Chrome on the GPU (Apple Metal). Zero frames without the layer and zero fully empty frames: drag 199 frames over 3,173 ms, zoom in 75 over 971 ms, zoom out 111 over 1,345 ms; showing the other route and then the first again each repainted within 3 frames (one 58 ms frame on the first), with no requests. The ski map's camera does not move when an item is shown.
 
+### LiDAR catalogue UAV orthophotos, 20 December 2026
+
+**Setup.** On `/dev/lidar/catalogue/`, `scripts/map-loading/setups/lidar-catalogue-uav.mjs` waited for the UAV catalogue and followed `lidar-catalogue-uav` over the Chilako River flight (`--center -122.9697,53.8322 --zoom 16 --host imagery-uav-bc.s3.amazonaws.com`).
+
+The layer is new, so there is no before run. Each orthophoto is a COG in the flights' S3 bucket. The layer reads it through `pgmaps-uav://` tiles: an `addProtocol` handler reads the tile's window from the COG in a worker and warps it onto Web Mercator (the Sentinel-2 warp).
+
+The run used Chromium with SwiftShader (`--executable`) under heavy machine load, so the frame times mean little.
+
+- **Default journey.** Every phase had zero frames without the layer and zero fully empty frames during a gesture:
+
+  | Phase | Frames | Time |
+  | --- | ---: | ---: |
+  | Drag | 183 | 6,868 ms |
+  | Zoom in | 36 | 1,295 ms |
+  | Zoom out | 55 | 1,856 ms |
+
+  The drag carries the view off the 400 m flight, so the phases after it read empty map tiles. Tiles outside every image answer empty without a read.
+- **Zoom in and out over the flight** (`--journey zoom-in,zoom-out`, z16 to about z17.4 and back): zero frames without the layer.
+  - Zoom in: during the gesture, up to 69 % of the view was empty, beyond what was empty at the start. The view was filled 1,245 ms after release, when 1 % was left empty (outside the image). At release, the overzoomed z16 tiles were still on screen.
+  - Zoom out: 52 frames.
+
+  The run counted no requests to the bucket. The script counts requests made by the page, and the range reads are made by the worker.
+
+The reads were checked separately in a page: one z17 tile took two 206 range requests and 1.3 s.
+
 ### Trace collection map
 
 The previous view showed two WebP sheets and 12 fixed markers. It made zero CARTO requests and had no MapLibre map to sample. The new view uses the shared PGMaps map. The collection points and connections are GeoJSON from the project already in memory.
