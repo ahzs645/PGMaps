@@ -492,9 +492,13 @@ function BlockPlannerPage({
     },
   }
   // A notice is dismissed; a failed save stays until the plan saves.
-  const status = notice
-    ? workspaceNotice(notice, { dismiss: () => setNotice(null) })
-    : workspaceNotice(saveError ? { text: saveError, error: true } : null)
+  // The mobile workspace notice would cover the action row of the review sheet.
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const status = historyOpen
+    ? undefined
+    : notice
+      ? workspaceNotice(notice, { dismiss: () => setNotice(null) })
+      : workspaceNotice(saveError ? { text: saveError, error: true } : null)
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
@@ -564,6 +568,7 @@ function BlockPlannerPage({
 
   // --- Steps -----------------------------------------------------------------------------------
   const stepProps: StepProps = {
+    onHistoryOpenChange: setHistoryOpen,
     plan,
     edit,
     selectedBlock,
@@ -588,7 +593,10 @@ function BlockPlannerPage({
       blocks: plan.blocks.length > 0,
       schedules: plan.schedules.length > 1 && plan.blocks.length > 0,
       compare: analysis.status === 'ready',
-      review: Object.keys(plan.reviews).length > 0 || Boolean(plan.rangeReviews?.length || plan.landscape.rationale),
+      review:
+        Boolean(plan.history?.length) ||
+        Object.keys(plan.reviews).length > 0 ||
+        Boolean(plan.rangeReviews?.length || plan.landscape.rationale),
     }[id]
     return id === step ? 'current' : done ? 'done' : 'todo'
   }

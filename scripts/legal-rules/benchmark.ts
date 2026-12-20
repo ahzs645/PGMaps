@@ -18,7 +18,10 @@ const label = z.strictObject({
   rule: text,
   outcome: z.enum(['review_required', 'outside_scope', 'condition_not_triggered', 'missing_evidence', 'indeterminate']),
   exception: z
-    .strictObject({ id: text, standing: z.enum(['pending', 'decided', 'unanswered', 'not_supported', 'relied_on']) })
+    .strictObject({
+      id: text,
+      standing: z.enum(['pending', 'decided', 'unanswered', 'not_supported', 'proposed', 'supported', 'relied_on']),
+    })
     .optional(),
   rationale: text,
   evidenceReference: text,

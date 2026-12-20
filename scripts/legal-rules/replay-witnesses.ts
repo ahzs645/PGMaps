@@ -73,7 +73,7 @@ export function replayWitnesses(packs: Pack[], answers: Answer[]) {
       if (actual !== expected) mismatches.push(`${a.key}: expected ${expected}, got ${actual}`)
     }
     const exception = rule.exceptions?.find((x) => x.id === a.exception)
-    const supported = exception?.kind === 'decision' ? 'pending' : 'relied_on'
+    const supported = exception?.kind === 'decision' ? 'pending' : exception?.when ? 'supported' : 'proposed'
     check(
       values,
       a.question === 'quiet'

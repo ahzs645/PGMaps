@@ -47,7 +47,7 @@ for (const [region, limit] of [
         expect(openFacts(run(facts, ex))).toEqual(['size-after'])
         expect(run(facts, ex)).toMatchObject(status('unanswered'))
         expect(run({ ...facts, 'size-after': false }, ex)).toMatchObject(status('not_supported'))
-        expect(run({ ...facts, 'size-after': true }, ex)).toMatchObject(status('relied_on'))
+        expect(run({ ...facts, 'size-after': true }, ex)).toMatchObject(status('supported'))
         for (const id of needed)
           expect(run({ ...facts, [id]: false, 'size-after': true }, ex)).toMatchObject(status('not_supported'))
       })

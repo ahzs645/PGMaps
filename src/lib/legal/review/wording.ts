@@ -66,7 +66,9 @@ export function describeCheck(pack: Pack, check: CheckLine) {
 
 /** Where a claimed exception stands (the evaluator's `ExceptionStanding`), in words. */
 export const STANDING_WORDS: Record<ExceptionStanding, string> = {
-  relied_on: 'Exception relied on',
+  proposed: 'Proposed · conditions untested',
+  supported: 'Answers support the claim · evidence unchecked',
+  relied_on: 'Evidence checked by reviewer',
   unanswered: 'Exception: to answer',
   not_supported: 'Exception not supported',
   pending: 'Exception pending a decision',

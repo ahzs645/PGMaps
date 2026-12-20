@@ -45,6 +45,7 @@ export const calculationInputAtom = Atom.make((get): CalculationInput => {
       plan: {
         ...plan,
         reviews: {},
+        history: undefined,
         rangeReviews: undefined,
         groundReads: undefined,
         crossings: undefined,

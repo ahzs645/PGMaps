@@ -15,7 +15,7 @@ export function sizeEvidence(signal: ExceptionSignal, options: readonly { id: st
 export const isCombinedSizeException = (rule: string, exception: string) =>
   (rule === 'limit-40' || rule === 'limit-60') && exception === 'salvage-or-natural'
 
-export const MANUAL_SIZE_EXCEPTION_LABEL = 'Claim recorded; check conditions'
+export const MANUAL_SIZE_EXCEPTION_LABEL = 'Proposed · check conditions'
 
 export const SIZE_EXCEPTION_CAUTION =
   'A salvage flag is not enough. Verify a qualifying salvage or sanitation purpose, or a design matching natural disturbance in structure and in spatial and temporal distribution. In either case, verify the post-harvest structure to the extent practicable. This release does not test those conditions.'

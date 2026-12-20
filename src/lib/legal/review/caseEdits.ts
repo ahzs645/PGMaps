@@ -38,7 +38,10 @@ export function setFact(
   const facts = set.facts.filter((f) => f.id !== id)
   if (value !== undefined)
     facts.push({ id, value, evidence: evidence?.trim() || previous?.evidence || `Entered in ${enteredIn}` })
-  return { ...review, sets: { ...review.sets, [key]: { ...set, facts } } }
+  // Changing an answer calls for a fresh review of any previously checked claims.
+  const next = { ...set, facts }
+  if (set.claims?.some((c) => c.reviewedFor)) next.claims = set.claims.map((c) => ({ ...c, reviewedFor: undefined }))
+  return { ...review, sets: { ...review.sets, [key]: next } }
 }
 
 const emptySet = (pack: Pack, enteredIn: string = DEFAULT_ENTERED_IN): FactSet => ({

@@ -5,6 +5,7 @@
  *
  * DOM- and network-free.
  */
+import { historyCurrent, type HistoryEntry } from './review/history'
 import { withDocumentTitle } from '@/lib/documentTitle'
 import {
   entryOf,
@@ -192,6 +193,7 @@ export function removeBlock(plan: Plan, id: string): Plan {
       return { ...s, entries }
     }),
     reviews,
+    history: plan.history?.filter((r) => r.block !== id),
     rangeReviews: plan.rangeReviews?.filter((review) => review.block !== id),
     groundReads: plan.groundReads?.filter((read) => read.block !== id),
     ...withCrossings(plan, (c) => c.block !== id),
@@ -316,6 +318,7 @@ export function removeSchedule(plan: Plan, id: string): Plan {
     ...plan,
     schedules,
     reviewSchedule: plan.reviewSchedule === id ? schedules[0].id : plan.reviewSchedule,
+    history: plan.history?.filter((r) => r.schedule !== id),
     rangeReviews: plan.rangeReviews?.filter((review) => review.schedule !== id),
     groundReads: plan.groundReads?.filter((read) => read.schedule !== id),
     ...withCrossings(plan, (c) => c.schedule !== id),
@@ -704,4 +707,17 @@ export function copyStreamAnswers(plan: Plan, key: string, library: Pack[]): Pla
     ...plan,
     crossings: plan.crossings!.map((c) => (reviews.has(c.key) ? { ...c, review: reviews.get(c.key)! } : c)),
   }
+}
+
+/** Preserve the review against the exact shape, harvest year and landscape studied. */
+export function saveHistory(plan: Plan, entry: HistoryEntry, remove = false): Plan {
+  if (!historyCurrent(plan, entry)) return plan
+  const other = (plan.history ?? []).filter(
+    (r) =>
+      r.block !== entry.block ||
+      r.schedule !== entry.schedule ||
+      r.phase !== entry.phase ||
+      r.context !== entry.context,
+  )
+  return { ...plan, history: remove ? other : [...other, entry] }
 }

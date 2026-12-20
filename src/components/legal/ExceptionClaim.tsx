@@ -4,7 +4,7 @@ import { FORM_INPUT_CLASS, FormField, StyledSelect } from '@/components/ui/form-
 import { InfoTip } from '@/components/ui/info-tip'
 import { TextButton } from '@/components/ui/text-button'
 import { exceptionKey } from '@/lib/legal/ruleQuotes'
-import type { ExceptionStanding } from '../../../packages/legal-rules/engine/evaluate'
+import { claimEvidence, type ExceptionStanding } from '../../../packages/legal-rules/engine/evaluate'
 import type { Claim, Pack, Rule } from '../../../packages/legal-rules/src/contract'
 import type { Finding } from '@/lib/legal/review/questions'
 import {
@@ -35,6 +35,8 @@ function exceptionWording(label: string): { text: string; cited?: string } {
 const ProvisionLink = lazy(() => import('./ProvisionPreview').then((m) => ({ default: m.ProvisionLink })))
 
 export const STANDING_TONE: Record<ExceptionStanding, BadgeTone> = {
+  proposed: 'warning',
+  supported: 'info',
   relied_on: 'info',
   decided: 'info',
   unanswered: 'warning',
@@ -58,12 +60,18 @@ export function withSignalEvidence(claim: Claim, signal: ExceptionSignal, asked:
   const current = claim.evidence?.find((e) => e.label === label)
   if (current?.reference?.includes(signal.text)) return claim
   const reference = [current?.reference, signal.text].filter(Boolean).join(' ')
-  const row = {
-    label,
-    reference,
-    ...(current?.date ? { date: current.date } : signal.date ? { date: signal.date } : {}),
+  // A composite reference cannot predate its latest source or silently date an undated record.
+  const date = current?.reference
+    ? current.date && signal.date
+      ? [current.date, signal.date].sort()[1]
+      : undefined
+    : signal.date
+  const row = { label, reference, ...(date ? { date } : {}) }
+  return {
+    ...claim,
+    ...(claim.reviewedFor ? { reviewedFor: undefined } : {}),
+    evidence: [...(claim.evidence ?? []).filter((e) => e.label !== label), row],
   }
-  return { ...claim, evidence: [...(claim.evidence ?? []).filter((e) => e.label !== label), row] }
 }
 
 /** Whether a signal may be added now: evidence-only ones and older combined §64(2) claims wait for the reviewer's choice. */
@@ -114,7 +122,8 @@ export function ExceptionClaim({
   // The release's own rows, then a reading aid's for the date, then the row a reviewer can always add.
   const rows = chosen ? [...evidenceRows(pack, rule, chosen.id, date), OTHER] : []
   const evidenceOf = (label: string) => claim?.evidence?.find((e) => e.label === label)
-  const update = (patch: Partial<Claim>) => claim && onChange({ ...claim, ...patch })
+  const update = (patch: Partial<Claim>) => claim && onChange({ ...claim, reviewedFor: undefined, ...patch })
+  const check = chosen && claim && date && chosen.kind === 'by-law' ? claimEvidence(chosen, claim, date) : null
   const setEvidence = (label: string, patch: { reference?: string; date?: string }) => {
     const row = { label, ...evidenceOf(label), ...patch }
     if (!row.reference?.trim()) delete row.reference
@@ -134,12 +143,12 @@ export function ExceptionClaim({
   return (
     <div className="space-y-2" data-exception-claim={rule.id}>
       <FormField
-        label="Rely on an exception"
-        description="The exceptions the law makes to this rule. The finding stays, with the exception relied on and its evidence."
+        label="Propose an exception"
+        description="Choose a route to investigate. Recording a claim never clears the finding."
         group
       >
         <StyledSelect
-          aria-label={`Exception relied on for ${rule.title}`}
+          aria-label={`Exception proposed for ${rule.title}`}
           value={claim?.exception ?? ''}
           options={[
             { value: '', label: 'None' },
@@ -166,9 +175,7 @@ export function ExceptionClaim({
       {offered.length > 0 && (
         <div className="space-y-1 rounded border border-border p-2" data-testid="exception-signals">
           <p className="font-medium">Public records that bear on an exception</p>
-          <p className="text-muted-foreground">
-            What the record says, never why. It is not an answer: relying on the exception is your claim.
-          </p>
+          <p className="text-muted-foreground">Records can support further checks. Only you can propose a route.</p>
           <ul className="space-y-1">
             {offered.map((s) => (
               <li key={`${s.exception}|${s.record}|${s.text}`} className="space-y-0.5">
@@ -177,7 +184,7 @@ export function ExceptionClaim({
                 </span>
                 {mayUseSignal(rule.id, s, claim?.exception) ? (
                   <TextButton onClick={() => relyOnSignal(s)}>
-                    {claim?.exception === s.exception ? 'Add to the evidence' : 'Rely on it, with this as evidence'}
+                    {claim?.exception === s.exception ? 'Add to the evidence' : 'Propose this route with the record'}
                   </TextButton>
                 ) : (
                   <span className="text-muted-foreground">
@@ -196,7 +203,7 @@ export function ExceptionClaim({
               tone={isCombinedSizeException(rule.id, chosen.id) ? 'warning' : STANDING_TONE[chosen.standing]}
               size="sm"
             >
-              {isCombinedSizeException(rule.id, chosen.id)
+              {isCombinedSizeException(rule.id, chosen.id) && chosen.standing === 'proposed'
                 ? MANUAL_SIZE_EXCEPTION_LABEL
                 : STANDING_WORDS[chosen.standing]}
             </Badge>
@@ -207,7 +214,7 @@ export function ExceptionClaim({
                   : `Needs a decision: ${delegatedAuthority ?? chosen.decidedBy ?? 'by the person the law names'}.`
                 : isCombinedSizeException(rule.id, chosen.id)
                   ? SIZE_EXCEPTION_CAUTION
-                  : 'Holds by law once its facts do.'}
+                  : 'Confirm the conditions against the cited provision.'}
             </span>
           </p>
           <p>
@@ -292,6 +299,32 @@ export function ExceptionClaim({
               </div>
             ))}
           </div>
+          {check && (
+            <div className="space-y-1 rounded border border-border p-2">
+              <p className="font-medium">Evidence review · {date}</p>
+              <p className="text-muted-foreground">
+                {check.missing.length
+                  ? `${check.missing.length} evidence ${check.missing.length === 1 ? 'row needs' : 'rows need'} a reference dated by this day.`
+                  : 'Dated references recorded.'}{' '}
+                {!claim.rationale?.trim() && 'Add the rationale.'}{' '}
+                {chosen.condition?.result === false
+                  ? 'The answers contradict this route.'
+                  : chosen.condition?.result === null
+                    ? 'Answer the outstanding conditions.'
+                    : ''}
+              </p>
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={chosen.standing === 'relied_on'}
+                  disabled={!check.ready || chosen.condition?.result === false || chosen.condition?.result === null}
+                  onChange={(e) => update({ reviewedFor: e.target.checked ? date : undefined })}
+                />
+                <span>I checked the conditions and confirmed the cited evidence was available by this date.</span>
+              </label>
+            </div>
+          )}
           {chosen.kind === 'decision' && (
             <div className="space-y-1">
               <p className="font-medium">Decision</p>

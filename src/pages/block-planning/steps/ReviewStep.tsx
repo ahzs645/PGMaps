@@ -7,6 +7,7 @@ import { ToolSection } from '@/components/ui/tool-section'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { releaseKey } from '../../../../packages/legal-rules/src/contract'
 import { defaults } from '@/lib/legal/library'
+import { HistoryDialog } from '../review/HistoryDialog'
 import { saveRangeReview } from '../edits'
 import { entryOf, periodYears, shapeOf, type Plan, type RangeReview, type ReviewCase } from '../plan'
 import { extraPacks } from '@/lib/legal/review/caseEdits'
@@ -52,7 +53,15 @@ export const landscapeCase = (plan: Plan) =>
 export const blockCase = (plan: Plan, id: string) => plan.reviews[id] ?? newReviewCase('block')
 
 /** Step 5: the order's landscape review with its two D.5 pathways, then the selected block's rules. */
-export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, openExport }: StepProps) {
+export function ReviewStep({
+  onHistoryOpenChange,
+  plan,
+  edit,
+  selectedBlock,
+  selectBlock,
+  analysis,
+  openExport,
+}: StepProps) {
   const library = useLibrary(defaults)
   const result = shownResult(analysis)
   const block = plan.blocks.find((b) => b.id === selectedBlock) ?? null
@@ -85,6 +94,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
       [
         landscapeCase(next),
         ...Object.values(next.reviews),
+        ...(next.history ?? []).map((e) => e.review),
         ...(next.rangeReviews ?? []).map((r) => r.review),
         ...(next.crossings ?? []).map((c) => c.review),
       ],
@@ -115,6 +125,26 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
   }
   return (
     <>
+      {plan.blocks.length > 0 && (
+        <SelectField label="Block to review" value={block?.id ?? ''} onValueChange={(id) => selectBlock(id || null)}>
+          <option value="">Choose a block for historical or current review…</option>
+          {plan.blocks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      {block && (
+        <HistoryDialog
+          onHistoryOpenChange={onHistoryOpenChange}
+          key={JSON.stringify([block.id, plan.reviewSchedule])}
+          plan={plan}
+          block={block}
+          library={library}
+          edit={(change) => edit((p) => keepPacks(change(p)))}
+        />
+      )}
       <ToolSection
         title="Landscape · Prince George order"
         help="Objective C is a landscape trend, so the order is reviewed once for the plan, reading the patch trend of the schedule under review. A pathway's determinations are the reviewer's; the model only measures."
@@ -159,14 +189,6 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
         summary={block ? 'FPPR and other instruments' : 'Select a block'}
         defaultOpen
       >
-        <SelectField label="Block" value={block?.id ?? ''} onValueChange={(id) => selectBlock(id || null)}>
-          <option value="">Choose…</option>
-          {plan.blocks.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </SelectField>
         {block ? (
           <CaseReview
             dateNote="Separate from the year on the map."

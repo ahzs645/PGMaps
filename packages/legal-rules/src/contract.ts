@@ -100,6 +100,8 @@ const claim = z.strictObject({
   rule: id,
   exception: id,
   rationale: z.string().optional(),
+  /** Reviewer confirmation for this assessment day only. */
+  reviewedFor: date.optional(),
   evidence: z
     .array(z.strictObject({ label: title, reference: z.string().optional(), date: date.optional() }))
     .optional(),

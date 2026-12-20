@@ -24,6 +24,7 @@ import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contrac
 import { table } from '../forest-patches/project'
 import { publishedUnit } from './observations'
 import { entryOf, periodYears, type MappedEvidence, type Plan, type ReviewCase } from './plan'
+import { historyCurrent } from './review/history'
 import type { PlanAnalysis } from './planAnalysis'
 import { DEFAULT_INDEX_WEIGHTS, indexFormula, INDEX_INDICATORS, planningIndex } from './planningIndex'
 import { pathways, trendYearOf } from './review/pathways'
@@ -182,6 +183,10 @@ export function assessmentRecord(plan: Plan, result: PlanAnalysis, library: Pack
     })),
     published: publishedUnit(plan.area.district, plan.area.ndu),
     landscapeReview: { trendYear: trendYearOf(plan), assessment: review(order, library) },
+    history: (plan.history ?? []).map((event) => {
+      const current = historyCurrent(plan, event)
+      return { ...event, current, assessment: current ? review(event.review, library) : null }
+    }),
     blockReviews: Object.fromEntries(Object.entries(plan.reviews).map(([id, r]) => [id, review(r, library)])),
     rangeReviews: (plan.rangeReviews ?? []).map((record) => {
       const current = rangeReviewCurrent(plan, record)
@@ -656,7 +661,7 @@ function exceptionLine(f: AssessedFinding) {
     ? `Decided by ${x.claim.decision.by}${x.claim.decision.date ? ' on ' + x.claim.decision.date : ''}${x.claim.decision.reference ? ' (' + x.claim.decision.reference + ')' : ''}.`
     : ''
   const manual = isCombinedSizeException(f.rule, x.id)
-  return ` <em>${escape(manual ? MANUAL_SIZE_EXCEPTION_LABEL : STANDING_WORDS[x.standing])}:</em> ${escape(x.label)}.${manual ? ' ' + escape(SIZE_EXCEPTION_CAUTION) : ''}${x.claim.rationale ? ' ' + escape(x.claim.rationale) : ''}${decision ? ' ' + escape(decision) : ''}${evidence.length ? ' Evidence: ' + escape(evidence.join('; ')) + '.' : ''}`
+  return ` <em>${escape(manual && x.standing === 'proposed' ? MANUAL_SIZE_EXCEPTION_LABEL : STANDING_WORDS[x.standing])}:</em> ${escape(x.label)}.${manual ? ' ' + escape(SIZE_EXCEPTION_CAUTION) : ''}${x.claim.rationale ? ' ' + escape(x.claim.rationale) : ''}${decision ? ' ' + escape(decision) : ''}${evidence.length ? ' Evidence: ' + escape(evidence.join('; ')) + '.' : ''}`
 }
 
 /**
@@ -722,7 +727,7 @@ function exceptionsHtml(
   )
   rows.push(...crossingRows)
   return rows.length
-    ? `<h2>Exceptions relied on</h2>
+    ? `<h2>Claimed exceptions</h2>
 <p class="note">Each finding stays raised with the exception claimed on it; the reviewer's claim and evidence are the record.</p>
 <ul>${rows.join('')}</ul>`
     : ''

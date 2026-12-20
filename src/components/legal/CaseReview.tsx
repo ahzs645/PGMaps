@@ -63,6 +63,8 @@ export interface CaseReviewProps {
   defaultView?: ReviewView
   /** A line under the date, where a tool has another date it could be taken for (the year on a map). */
   dateNote?: ReactNode
+  /** The timeline owns this date. */
+  fixedDate?: boolean
   /** Signature of the geometry this case reviews. Omit for reviews without an approval pathway. */
   approvalFootprint?: string
   testId?: string
@@ -94,6 +96,7 @@ export function CaseReview({
   measures,
   defaultView = 'law',
   dateNote,
+  fixedDate,
   approvalFootprint,
   testId,
 }: CaseReviewProps) {
@@ -328,6 +331,7 @@ export function CaseReview({
             type="date"
             className={FORM_INPUT_CLASS}
             value={review.date}
+            readOnly={fixedDate}
             onChange={(e) =>
               e.target.value && onChange(changeReviewDate(review, e.target.value, PROFILE_RELEASES, library))
             }

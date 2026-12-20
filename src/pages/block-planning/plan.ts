@@ -45,6 +45,8 @@ import {
   type MackenzieOldForestChoices,
 } from './oldForest/mackenzieRecord'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
+import { z } from 'zod'
+import { historySchema, type HistoryEntry } from './review/history'
 import { parseApprovalCase } from '@/lib/legal/review/approvalCase'
 export type { ReviewCase } from '@/lib/legal/review/reviewCase'
 
@@ -286,6 +288,7 @@ export interface Plan {
   /** The schedule a review reads its landscape figures from: the proposal under review. */
   reviewSchedule: string
   reviews: Record<string, ReviewCase>
+  history?: HistoryEntry[]
   /** Grazing and silviculture evidence for one footprint and harvest entry in a schedule. */
   rangeReviews?: RangeReview[]
   landscape: LandscapeReview
@@ -1053,6 +1056,19 @@ export function parsePlan(value: unknown): Plan {
     schedules,
     reviewSchedule,
     reviews,
+    history: optional(p, 'history', (value) => {
+      const seen = new Set<string>()
+      return list(value, 'history', 50000).map((item, i) => {
+        const row = historySchema.parse(item)
+        const review = parseReview(object(item, 'history').review, 'event ' + (i + 1))
+        z.iso.date().parse(review.date)
+        const id = JSON.stringify([row.block, row.schedule, row.context, row.phase])
+        if (seen.has(id) || !blocks.some((b) => b.id === row.block) || !schedules.some((s) => s.id === row.schedule))
+          throw Error('Duplicate or orphaned history event.')
+        seen.add(id)
+        return { ...row, review }
+      })
+    }),
     rangeReviews: optional(p, 'rangeReviews', (value) => {
       const seen = new Set<string>()
       return list(value, 'rangeReviews', blocks.length * schedules.length).map((item, index) => {

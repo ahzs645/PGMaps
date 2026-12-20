@@ -143,6 +143,14 @@ function sameClaim(from: Pack, to: Pack, claim: Claim): boolean {
   return true
 }
 
+/** A human check belongs only to the facts and release actually reviewed. */
+function withoutCheck(c: Claim) {
+  if (!c.reviewedFor) return c
+  const copy = { ...c }
+  delete copy.reviewedFor
+  return copy
+}
+
 /**
  * The answers given under `from` that `to` asks the same way, added to `to`'s own fact set where it
  * holds no answer yet; claims follow only when the rule, exception and questions keep the same terms.
@@ -170,8 +178,8 @@ export function carryAnswers(review: ReviewCase, from: Pack, to: Pack): ReviewCa
   }
   const claimed = new Set((target.claims ?? []).map((c) => c.rule))
   const claims = [
-    ...(target.claims ?? []),
-    ...(source.claims ?? []).filter((c) => !claimed.has(c.rule) && sameClaim(from, to, c)),
+    ...(target.claims ?? []).map((c) => (facts.length === target.facts.length ? c : withoutCheck(c))),
+    ...(source.claims ?? []).filter((c) => !claimed.has(c.rule) && sameClaim(from, to, c)).map(withoutCheck),
   ]
   const next: FactSet = { ...target, facts }
   if (claims.length) next.claims = claims

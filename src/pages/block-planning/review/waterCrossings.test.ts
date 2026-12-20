@@ -105,7 +105,7 @@ describe('Stream crossings under the Water Sustainability Act', () => {
   it('lists the manufacturer’s cover as the cover rule’s exception, never a question that clears it', () => {
     expect(standing({ ...culvert, 'culvert-cover': 250 }, 'culvert-cover', 'manufacturer-cover')).toEqual({
       status: 'review_required',
-      standing: 'relied_on',
+      standing: 'proposed',
     })
   })
 
@@ -118,7 +118,7 @@ describe('Stream crossings under the Water Sustainability Act', () => {
     expect(asked(notified, [claim])).toContain('no-contact-45')
     expect(standing({ ...notified, 'no-contact-45': true }, 'habitat-statement', 'no-contact')).toEqual({
       status: 'review_required',
-      standing: 'relied_on',
+      standing: 'supported',
     })
     expect(standing({ ...notified, 'no-contact-45': false }, 'habitat-statement', 'no-contact').standing).toBe(
       'not_supported',

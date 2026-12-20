@@ -159,7 +159,7 @@ describe('the road designer’s figures for the road rules', () => {
     }
     const after = run(claimed).findings.find((f) => f.rule === 'road-in-rma')!
     expect(after.status).toBe('review_required')
-    expect('exception' in after && after.exception?.standing).toBe('relied_on')
+    expect('exception' in after && after.exception?.standing).toBe('supported')
   })
 
   it('raises FPPR s. 39 from unrelieved cross-drain candidates, and leaves it open while the check is withheld', () => {

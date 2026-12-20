@@ -44,7 +44,7 @@ export interface ScenarioExpectation {
   rule: string
   status: FindingStatus
   /** When a claim is made: where the exception stands. */
-  exception?: 'relied_on' | 'unanswered' | 'not_supported' | 'pending' | 'decided'
+  exception?: import('../../../../packages/legal-rules/engine/evaluate').ExceptionStanding
   /** What it shows, in a sentence. */
   note: string
 }
@@ -160,7 +160,7 @@ export const SCENARIOS: LegalScenario[] = [
         instrument: 'bc.fppr',
         rule: 'limit-40',
         status: 'review_required',
-        exception: 'relied_on',
+        exception: 'proposed',
         note: 'On the recorded end the 40 ha size rule is raised; the salvage claim is kept beside it and clears nothing.',
       },
       {

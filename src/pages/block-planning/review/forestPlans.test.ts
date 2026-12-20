@@ -177,7 +177,7 @@ describe('the permit pack 1.2.0: the FSP’s results for an ordinary block (FRPA
     const claim: Claim = { rule: 'fsp-results', exception: 'replaced', rationale: 'Replaced by the new plan' }
     expect(run(permits, expired, claim).standing('fsp-results')).toBe('unanswered')
     expect(run(permits, expired, claim).open).toContain('fsp-replacement')
-    expect(run(permits, { ...expired, 'fsp-replacement': true }, claim).standing('fsp-results')).toBe('relied_on')
+    expect(run(permits, { ...expired, 'fsp-replacement': true }, claim).standing('fsp-results')).toBe('supported')
     expect(run(permits, { ...expired, 'fsp-replacement': true }, claim).status('fsp-results')).toBe('review_required')
     const inTerm = { ...expired, 'fsp-standing': 'It is in its term', 'fsp-replacement': true }
     expect(run(permits, inTerm, claim).standing('fsp-results')).toBe('not_supported')
@@ -212,7 +212,7 @@ describe('the forest operations plan pack (FRPA §§2.35–2.47, FPPR §§4.11�
     const ids = operations.rules.find((r) => r.id === 'fop-required')!.exceptions!.map((x) => x.id)
     expect(ids).toEqual(['earlier-permit', 'fsp-permit', 'purpose', 'new-landscape-area'])
     const claim: Claim = { rule: 'fop-required', exception: 'purpose', rationale: 'Danger trees only' }
-    expect(run(operations, none, claim).standing('fop-required')).toBe('relied_on')
+    expect(run(operations, none, claim).standing('fop-required')).toBe('proposed')
     expect(run(operations, none, claim).status('fop-required')).toBe('review_required')
   })
 
@@ -271,9 +271,7 @@ describe('the forest operations plan pack (FRPA §§2.35–2.47, FPPR §§4.11�
   it('needs a site level plan unless FPPR §4.59 waives it, and the plan’s requirements met', () => {
     expect(run(operations, { ...inArea, 'site-level-plan': false }).status('site-level-plan')).toBe('review_required')
     const claim: Claim = { rule: 'site-level-plan', exception: 'no-plan-needed' }
-    expect(run(operations, { ...inArea, 'site-level-plan': false }, claim).standing('site-level-plan')).toBe(
-      'relied_on',
-    )
+    expect(run(operations, { ...inArea, 'site-level-plan': false }, claim).standing('site-level-plan')).toBe('proposed')
     expect(run(operations, { ...inArea, 'fop-requirements': false }).status('fop-requirements')).toBe('review_required')
   })
 
@@ -309,7 +307,7 @@ describe('the permit pack 1.3.0: when a site plan is not required (FPPR §33)', 
       rationale: 'Harvest limited to 50 m³',
     })
     expect(claimed.status('site-plan')).toBe('review_required')
-    expect(claimed.standing('site-plan')).toBe('relied_on')
+    expect(claimed.standing('site-plan')).toBe('proposed')
   })
 })
 

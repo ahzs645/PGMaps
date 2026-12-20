@@ -8,6 +8,10 @@ PGMaps pins the shared LegalKit package at `vendor/legalkit`. The forestry engin
 
 See [Legal release verification](legal-verification.md) for the offline checks, current-source refresh, evidence requirements and private benchmark.
 
+## Reviewing an exception
+
+A proposed route stays separate from a finding. Check the provision, supply a rationale, and date each required evidence reference. The explicit review check applies to the assessment day. Edits to the answers or evidence require a fresh check. A decision route records its decision separately. The [engine contract](../packages/legal-rules/FRAMEWORK.md) explains each standing. For block-specific event dates see [historical review](forestry-patch-scenarios.md#historical-review).
+
 ## Wells gravel pit and access road
 
 [Open the dated Wells example](https://pgmaps.ahmadjalil.com/dev/forestry/legal-review/?scenario=wells-gravel-pit) to review the two illustrative disturbance polygons on December 9, 2026. **Add gravel pit and access road example** in Cases starts a new pair on today's BC date. Choose **Check this footprint** on each part to read nine provincial layers. **Mapped evidence** lists clipped areas or line lengths, boundary overlaps, source links, the lookup date and any incomplete reads. Parcel classifications and mapped road names identify which records to investigate. Ownership stays open until a reviewer enters a land status and identifies a supporting document.

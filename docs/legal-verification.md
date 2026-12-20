@@ -102,7 +102,7 @@ Use `pgmaps-dated-backtest/v1` as defined in [backtest-dates.ts](../scripts/lega
 }
 ```
 
-Use `permit` or `harvest`, `record` or `reviewer`, and ordinal 0 for a block or 1 onwards for a crossing. Outcomes are `review_required`, `condition_not_triggered`, `outside_scope`, `missing_evidence` or `indeterminate`. Only supply an exception for a raised rule with a claim. Its standing can be `unanswered`, `not_supported`, `pending`, `decided` or `relied_on`.
+Use `permit` or `harvest`, `record` or `reviewer`, and ordinal 0 for a block or 1 onwards for a crossing. Outcomes are `review_required`, `condition_not_triggered`, `outside_scope`, `missing_evidence` or `indeterminate`. Only supply an exception for a raised rule with a claim. Its standing can be `proposed`, `supported`, `unanswered`, `not_supported`, `pending`, `decided` or `relied_on`.
 
 ```sh
 npm run --silent legal:benchmark -- cases /outside/cases.json /outside/labels.json

@@ -7,6 +7,7 @@ export type ImportKind = 'blocks' | 'baseline' | 'zones' | 'unit'
 
 /** What every step editor is handed by the page. Edits go through `edit` and nothing else. */
 export interface StepProps {
+  onHistoryOpenChange?: (open: boolean) => void
   plan: Plan
   edit: (change: (plan: Plan) => Plan) => void
   selectedBlock: string | null

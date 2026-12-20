@@ -127,7 +127,7 @@ describe('FPPR at a stream crossing', () => {
     const held = { ...raised, 'temporary-road-work': true, 'fish-not-migrating': true, 'source-removed': true }
     expect(standing(held, 'fish-passage-activity', 'temporary-effect')).toEqual({
       status: 'review_required',
-      standing: 'relied_on',
+      standing: 'supported',
     })
     expect(
       standing({ ...held, 'fish-not-migrating': false }, 'fish-passage-activity', 'temporary-effect').standing,

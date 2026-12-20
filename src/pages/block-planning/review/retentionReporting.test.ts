@@ -85,7 +85,7 @@ describe('annual wildlife tree retention reporting', () => {
     expect(openFacts(replay(date, answers, claim).holder)).toEqual(['small-cutblock-adjacency'])
     expect(replay(date, { ...answers, 'small-cutblock-adjacency': false }, claim).holder).toMatchObject({
       status: 'review_required',
-      exception: { standing: 'relied_on' },
+      exception: { standing: 'supported' },
     })
     expect(replay(date, { ...answers, 'small-cutblock-adjacency': true }, claim).holder).toMatchObject({
       exception: { standing: 'not_supported' },
@@ -101,7 +101,7 @@ describe('annual wildlife tree retention reporting', () => {
     expect(
       replay(date, { ...holder, 'holder-reserves-reported': false, 'holder-excluded': true }, claim).holder,
     ).toMatchObject({
-      exception: { standing: 'relied_on' },
+      exception: { standing: 'supported' },
     })
     const bcts = replay(date, { ...manager, 'holder-excluded': true, 'manager-reserves-reported': false })
     expect(bcts.holder.status).toBe('outside_scope')

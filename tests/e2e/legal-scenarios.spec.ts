@@ -19,7 +19,7 @@ test('the workbench loads a back-test case and replays it on its recorded dates'
   await expect(banner).toContainText('Dry Creek')
   const fppr = page.locator('[data-release="bc.fppr@1.3.2014063001"]')
   await expect(fppr.getByText('Cutblock size · 40 ha regions · Review required', { exact: true })).toBeVisible()
-  await expect(fppr.getByText(/Exception relied on/)).toBeVisible()
+  await expect(fppr.getByText(/Proposed · conditions untested/)).toBeVisible()
   // The recorded start: no FPPR release holds it, so its rules are not assessed and say so.
   await banner.getByRole('button', { name: /Recorded start/ }).click()
   const current = page.locator('[data-release="bc.fppr@1.5.0"]')
