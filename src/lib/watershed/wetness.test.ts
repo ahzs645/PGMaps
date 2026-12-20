@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { SurfaceGrid } from './surfaceGrid'
-import { hornSlope, MIN_TAN_SLOPE, screenWetness, wetnessIndex } from './wetness'
+import type { Coordinate, SurfaceGrid } from './surfaceGrid'
+import { hornSlope, MIN_TAN_SLOPE, screenWetness, wetnessIndex, type WetnessGrid } from './wetness'
 
 function grid(width: number, height: number, cellM: number, z: (row: number, col: number) => number): SurfaceGrid {
   const values = new Float64Array(width * height)
@@ -71,5 +71,87 @@ describe('wetness screen along a road', () => {
     ])
     expect(off.stations.every((s) => s.maxTwi === null && !s.flagged)).toBe(true)
     expect(stations.every((s) => s.rank !== null && s.rank < 0.9)).toBe(true)
+  })
+})
+
+/** Seeded uniform [0, 1) (mulberry32), so the statistical checks below are fixed numbers, not flaky. */
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** A wetness grid whose TWI is i.i.d. noise: no cell is wetter than another for any reason. */
+function noiseWetness(width: number, height: number, cellM: number, seed: number): WetnessGrid {
+  const g = grid(width, height, cellM, () => 0)
+  const next = random(seed),
+    twi = new Float64Array(width * height)
+  for (let i = 0; i < twi.length; i++) twi[i] = next() * 10
+  return { grid: g, twi, slope: new Float64Array(twi.length), sca: new Float64Array(twi.length) }
+}
+
+describe('wetness screen ranks like against like', () => {
+  // 300 × 300 cells of 2 m, a 15 m buffer (~177 cells a station). Roads run along rows of cell centres
+  // (and, second test, between them), stations 40 m apart so their discs never overlap: each station
+  // is an independent draw, flagged with probability 0.1 at percentile 0.9 when the rank compares a
+  // buffered maximum with buffered maxima. Ranking that maximum of ~177 cells against single cells
+  // flags it with probability 1 − 0.9^177 ≈ 1.
+  const wet = noiseWetness(300, 300, 2, 7)
+  const roads = (offset: number) =>
+    Array.from({ length: 30 }, (_, k): Coordinate[] => {
+      const y = -(15 + k * 9) * 2 - offset
+      return [
+        [20 + offset, y],
+        [580 + offset, y],
+      ]
+    })
+  const share = (offset: number) => {
+    let flagged = 0,
+      total = 0
+    for (const line of roads(offset)) {
+      const { stations } = screenWetness(wet, line, { stepM: 40 })
+      total += stations.length
+      flagged += stations.filter((s) => s.flagged).length
+    }
+    return { flagged, total }
+  }
+
+  it('flags about 10% of stations on noise terrain at percentile 0.9', () => {
+    const { flagged, total } = share(0)
+    expect(total).toBe(30 * 15)
+    // Binomial(450, 0.1): mean 45, sd 6.4. ±0.05 (±22 stations) is 3.5 sd either way.
+    expect(flagged / total).toBeGreaterThan(0.05)
+    expect(flagged / total).toBeLessThan(0.15)
+  })
+
+  it('stays near 10% for stations between cell centres', () => {
+    const { flagged, total } = share(0.7)
+    // A station off a cell centre takes a disc of a slightly different cell count; same tolerance.
+    expect(flagged / total).toBeGreaterThan(0.05)
+    expect(flagged / total).toBeLessThan(0.15)
+  })
+
+  it('still flags a wet hollow crossing a road on rough terrain', () => {
+    // A gentle slope with half a metre of random roughness, and a shallow hollow (a 4 m deep
+    // Gaussian trough along x = 200) running downslope across the road at row 60.
+    const next = random(11)
+    const rough = grid(
+      100,
+      100,
+      4,
+      (r, c) => 300 - r * 4 * 0.03 - 4 * Math.exp(-(((c - 50) * 4) ** 2) / (2 * 20 ** 2)) + next() * 0.5,
+    )
+    const screen = screenWetness(wetnessIndex(rough), [
+      [20, -240],
+      [380, -240],
+    ])
+    const hit = screen.stretches.find((s) => s.fromChainage <= 180 && s.toChainage >= 180)
+    expect(hit).toBeDefined()
+    // Off the hollow (more than 40 m from its axis) the rough slope flags few stations.
+    const off = screen.stations.filter((s) => Math.abs(s.coordinate[0] - 200) > 40)
+    expect(off.filter((s) => s.flagged).length / off.length).toBeLessThan(0.2)
   })
 })
