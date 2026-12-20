@@ -1,5 +1,7 @@
 # How long would it take to screen BC for LiDAR stream candidates?
 
+See [Stream screening for BC forestry roads](stream-planning/connected-drainage.md) for the tile boundary experiment, fish-stream evidence, field log and provincial pilot.
+
 Allow **31–52 hours for a first pass at four thresholds over the indexed terrain** on a ten-worker allocation like the canopy job. A complete 1 m grid covering the province would take roughly **3–5 days for four thresholds** under the same assumptions. Both estimates start with bare-earth elevations and an operating batch runner. They exclude building the runner, creating missing terrain, resolving connected catchments across the province, road review and field classification.
 
 ## Measured on 21 tiles

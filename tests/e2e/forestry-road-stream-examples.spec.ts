@@ -95,12 +95,26 @@ test('the forestry directory leads to downloadable reports, GIS data and the Gra
   const example = page.locator('.stream-examples')
   await example.getByRole('tab', { name: 'Reports and GIS' }).click()
   const reports = example.getByRole('region', { name: 'Reports and GIS files' }).getByRole('link')
-  await expect(reports).toHaveCount(6)
-  await expect(reports.filter({ hasText: 'PDF' })).toHaveCount(5)
+  await expect(reports).toHaveCount(9)
+  await expect(reports.filter({ hasText: 'CSV' })).toHaveCount(2)
+  await expect(reports.filter({ hasText: 'PDF' })).toHaveCount(6)
   for (const link of await reports.all()) {
     const response = await page.request.get(await link.evaluate((a: HTMLAnchorElement) => a.href))
     expect(response.ok()).toBe(true)
-    const prefix = (await link.getAttribute('download')) ? 'PK' : '%PDF'
+    const filename = await link.getAttribute('download')
+    if (filename?.endsWith('.csv')) {
+      const rows = (await response.text()).trim().split(/\r?\n/)
+      if (filename === 'Stream-field-log.csv') {
+        expect(rows).toHaveLength(1)
+        expect(rows[0]).toContain('fish_stream_finding,fish_finding_basis')
+      } else {
+        expect(filename).toBe('Stream-boundary-tests.csv')
+        expect(rows).toHaveLength(16)
+        expect(rows[0]).toContain('sheet_a,sheet_b,padding_m')
+      }
+      continue
+    }
+    const prefix = filename ? 'PK' : '%PDF'
     expect((await response.body()).subarray(0, prefix.length).toString()).toBe(prefix)
   }
   await example.locator('a[href*="watershed=graham"]').click()

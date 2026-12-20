@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, Download, FileArchive, FileText } from 'lucide-react'
+import { ArrowUpRight, Download, FileArchive, FileSpreadsheet, FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/ui/map-panels'
@@ -8,6 +8,9 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { ExternalLink } from '@/components/ui/text-button'
 import { useAsset, planUrl } from './data'
 import catalogue from './data/references.json.gz?url'
+import guide from './reports/Stream-screening-guide.pdf?url'
+import fieldLog from './reports/Stream-field-log.csv?url&no-inline'
+import seamResults from '../../../scripts/watershed-atlas/stream-check/seams.csv?url&no-inline'
 import overlapReport from './reports/Stream-overlap.pdf?url'
 import planReport from './reports/DK045-riparian.pdf?url'
 import passageReport from './reports/Watershed-screening.pdf?url'
@@ -149,6 +152,26 @@ export function Catalogue() {
 }
 const downloads = [
   [
+    'Stream screening guide',
+    'Follow drainage across tiles and check the evidence for fish status and riparian classes.',
+    guide,
+    'PDF',
+  ],
+  [
+    'Field log',
+    'Record widths, fish observations, barriers and follow-up work for each visit.',
+    fieldLog,
+    'CSV',
+    'Stream-field-log.csv',
+  ],
+  [
+    'LiDAR boundary tests',
+    'Compare three overlap distances on five pairs of adjacent terrain sheets.',
+    seamResults,
+    'CSV',
+    'Stream-boundary-tests.csv',
+  ],
+  [
     'DK045 and Marvin Creek',
     'Read the overlap audit and compare crossings on three LiDAR road trials.',
     overlapReport,
@@ -173,16 +196,16 @@ const downloads = [
     'Extract both projects, terrain, trial results and the full reference index together.',
     fieldData,
     'ZIP',
+    'Stream-evidence.zip',
   ],
 ] as const
 
 export function Reports() {
   return (
     <section aria-label="Reports and GIS files" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {downloads.map(([title, desc, url, format]) => {
-        const archive = format === 'ZIP'
-        const Icon = archive ? FileArchive : FileText
-        const Action = archive ? Download : ArrowUpRight
+      {downloads.map(([title, desc, url, format, filename]) => {
+        const Icon = format === 'ZIP' ? FileArchive : format === 'CSV' ? FileSpreadsheet : FileText
+        const Action = filename ? Download : ArrowUpRight
         return (
           <a
             key={title}
@@ -190,7 +213,7 @@ export function Reports() {
             href={url}
             target="_blank"
             rel="noreferrer"
-            download={archive ? 'Stream-evidence.zip' : undefined}
+            download={filename}
           >
             <div className="flex items-center gap-2">
               <Icon className="size-5 text-muted-foreground" aria-hidden="true" />

@@ -1,5 +1,7 @@
 # Stream screening before road selection
 
+See [Stream screening for BC forestry roads](../research/stream-planning/connected-drainage.md) for the tile boundary experiment, fish-stream evidence, field log and provincial pilot.
+
 In **Road design**, load fixed terrain and import the mapped stream lines as context. **Compare** lists one review per alignment. Expand a road to read the station, conditional class, width source, potential passage problems and terrain contacts. The **Covered estimate** shows the active road's review. The live route preview and individual full-cost results carry summaries. An alignment's exported GeoJSON properties include `watershed_screen` when the analysis has one.
 
 The route search screens each finished line before sorting it. The designer recalculates the screen for the fitted centreline before pricing it. Construction and search costs keep their existing assumptions. No new tariff, approval, exclusion or ranking weight follows from a preliminary class. Existing routing restrictions still apply. Confirm a crossing, its structure, passage requirements and its allowance before choosing a route. An empty screening result cannot establish that a road is clear.

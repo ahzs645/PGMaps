@@ -2,7 +2,7 @@
 
 The app page is at `/dev/forestry/streams`. Its fixtures are small, app-owned scenarios in `src/pages/dev-streams/data` with road projects in `src/pages/dev-forestry-roads/streamExamples`. The source map and catalogue remain separate from any user road project. Load examples in a temporary workspace via **Open in road design**. The road link always uses the corrected geometry for the consultant trial. The first trace is retained in the comparison for audit.
 
-The **Reports and GIS** tab links to five PDF reviews and a ZIP with two QGIS projects, the reference catalogue and screening results. Extract the complete archive before opening either project to preserve relative layer paths. The reports describe the original trials. Use the overlap report for the revised DK045 trace.
+The **Reports and GIS** tab includes the [connected drainage guide](../../../docs/research/stream-planning/connected-drainage.md), reach field log, boundary test CSV, five earlier PDF reviews and a ZIP with two QGIS projects, the reference catalogue and screening results. Extract the complete archive before opening either project to preserve relative layer paths. The reports describe the original trials. Use the overlap report for the revised DK045 trace.
 
 ## DK045
 

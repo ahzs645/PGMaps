@@ -1,5 +1,7 @@
 # Shared watershed analysis and the forestry road test
 
+See [Stream screening for BC forestry roads](research/stream-planning/connected-drainage.md) for the tile boundary experiment, fish-stream evidence, field log and provincial pilot.
+
 See [Stream screening before road selection](forestry-road-design/stream-screening.md) for the automatic watershed and fish-passage checks, trial results and limitations.
 
 Open **Road design → Drainage**, choose **Existing ground**, pick an outlet downstream of the crossing and run the check. Use a stable outlet below all alternatives. When comparing placements, check both the upstream area and which channel the crossing trace reaches. A road can move the local channel without materially changing the area upstream.
