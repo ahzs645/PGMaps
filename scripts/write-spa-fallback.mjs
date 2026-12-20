@@ -87,6 +87,7 @@ const spaRoutes = [
   'dev/gov/air',
   'dev/corridor',
   'dev/mmgis',
+  'dev/cloudburst',
   'dev/viewshed',
   'dev/viewshed/terrain',
   'dev/isochrone',

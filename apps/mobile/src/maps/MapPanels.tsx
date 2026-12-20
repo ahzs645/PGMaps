@@ -456,7 +456,13 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
 
 // Build the library pages independently of the live map. iOS gives each one
 // a stable native tab, while Android transitions between them above the map.
-export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: ReactNode, library: MapLibrary) {
+export function useMapPages(
+  w: Workspace,
+  tabHeight: number,
+  mapAppearance: ReactNode,
+  library: MapLibrary,
+  openCloudburst: () => void,
+) {
   const [mapList, setMapList] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const [query, setQuery] = useState('')
@@ -645,7 +651,7 @@ export function useMapPages(w: Workspace, tabHeight: number, mapAppearance: Reac
       }}
     >
       {showAppearance ? mapAppearance : null}
-      <MapBrowser w={{ ...browse, results: [] }} query={query} list={mapList} />
+      <MapBrowser openCloudburst={openCloudburst} w={{ ...browse, results: [] }} query={query} list={mapList} />
     </MapPage>
   )
   return {

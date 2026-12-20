@@ -195,6 +195,56 @@ Rules for a run:
 
 ## What was measured
 
+### Cloudburst
+
+The [rain map](cloudburst.md) draws a cutaway with Three.js. The test samples
+alpha at the centre of its WebGL canvas when the indexed terrain is drawn.
+The margins around the slab are transparent by design. Run with Vite on port
+5173, substituting the local port as needed.
+
+```sh
+node scripts/map-loading/measure.mjs --url 'http://127.0.0.1:5173/dev/cloudburst#12.40/53.915039/-122.800525' \
+  --setup scripts/map-loading/setups/cloudburst.mjs --journey none \
+  --host tiles.openfreemap.org --host s3.amazonaws.com --width 920 --height 720
+```
+
+At the original neighbourhood view (`#16.09/53.915039/-122.800525`), each cold start read four elevation tiles,
+four street tiles and one street manifest. The same 12-step pan and half-level
+zoom changes stayed within those tiles. The table compares the initial
+implementation with the cache of 24 decoded street tiles.
+
+| Gesture | Additional requests before → after | Terrain draws before → after | Empty centre before → after |
+| --- | ---: | ---: | ---: |
+| Pan | 48 → 0 | 13 → 24 | 0 → 0 |
+| Zoom in | 2 → 0 | 2 → 2 | 0 → 0 |
+| Zoom out | 4 → 0 | 2 → 2 | 0 → 0 |
+
+Both runs used `--executable /usr/bin/chromium` with SwiftShader. Draw counts
+vary with scheduling. A repeat after adjusting label placement recorded 26,
+2 and 2 draws respectively, again with zero empty centres or new requests.
+Hardware frame rates remain unmeasured.
+
+The command above compares the wider Prince George valley with and without
+river animation at the same centre. The default view is just east of this
+test point. The updated map reads OpenFreeMap one zoom level more closely
+to pick up residential streets and river lines. Its cache holds 36 decoded
+tiles. The elevation grid still uses the previous zoom. Including the first
+load and retries during gestures, the runs requested 8 → 16 OpenFreeMap
+resources (including the manifest) and 10 → 8 AWS elevation tiles.
+
+| Gesture | Additional requests before → after | Terrain draws before → after | Empty centre before → after |
+| --- | ---: | ---: | ---: |
+| Pan | 9 → 10 | 21 → 49 | 0 → 0 |
+| Zoom in | 0 → 0 | 2 → 15 | 0 → 0 |
+| Zoom out | 0 → 0 | 2 → 21 | 0 → 0 |
+
+The extra draws include the river animation between gestures. Check the
+initial screenshot separately from the gesture counts. On a slow first
+shader compile the labels could appear before the terrain, even after
+submitting the first draw. Cloudburst now polls a WebGL fence on animation
+frames during startup. The same cold-start screenshot showed both the
+terrain and labels after that change.
+
 ### Stream explorer
 
 On `/dev/cambio`, run `scripts/map-loading/measure.mjs` with `--setup scripts/map-loading/setups/cambio.mjs --host features.hillcrestgeo.ca --host services6.arcgis.com --host cartocdn.com --host amazonaws.com`. The target is the coloured stream stroke. At 1400 × 900 over Marguerite, compare the prototype's 250 ms delay after movement with the shared view window. Chromium used software rendering. These runs measure presence and requests. The frame counts cannot establish GPU performance.
@@ -1072,6 +1122,10 @@ Real Chrome, Metal GPU, live hosts, 19 November 2026. Before is main at fc5abf3f
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Cloudburst needs a connection for new areas. Its WebGL probe checks the
+  centre of the relief. It cannot certify coverage along all four cut edges
+  or how the scene performs inside a phone's web view.
 
 - Field's saved ski ride includes simulator terrain. The trail map still needs
   connectivity for uncached hillshade and label fonts. Chrome measurements

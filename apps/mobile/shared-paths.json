@@ -6,9 +6,11 @@
     { "id": "@hart-ski-hill/ride", "file": "vendor/hart-ski-hill/src/game/rideView.ts" },
     { "id": "@pgmaps/geo-toolkit/indoor", "file": "packages/geo-toolkit/src/indoor/outdoor.ts" },
     { "id": "@pgmaps/geo-toolkit/local-scene", "file": "packages/geo-toolkit/src/local-scene.ts" },
+    { "id": "@pgmaps/geo-toolkit/hydrology-analysis", "file": "packages/geo-toolkit/src/hydrology-analysis.ts" },
     { "id": "@pgmaps/geo-toolkit/rendererPreference", "file": "packages/geo-toolkit/src/rendererPreference.ts" },
     { "id": "@pgmaps/atlas/model", "file": "standalone/atlas/src/model.ts" },
     { "id": "@pgmaps/geo-toolkit/projects", "file": "packages/geo-toolkit/src/projects/index.ts" },
+    { "id": "@/components/map/cloudburst", "file": "src/components/map/cloudburst/index.tsx" },
     { "id": "@/components/map/TrailProfile", "file": "src/components/map/TrailProfile.tsx" },
     { "id": "@/components/map/TrackGraph", "file": "src/components/map/TrackGraph.tsx" },
     { "id": "@/components/map/WeatherChart", "file": "src/components/map/WeatherChart.tsx" },
@@ -43,12 +45,7 @@
     },
     { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
     { "id": "@pgmaps/geo-toolkit/terrain/analysis", "file": "packages/geo-toolkit/src/terrain/analysis.ts" },
-    {
-      "id": "@pgmaps/geo-toolkit/terrain",
-      "file": "packages/geo-toolkit/src/terrain/terrain.ts",
-      "only": "runtime",
-      "why": "Imported by shared web modules only, whose types the root project checks."
-    },
+    { "id": "@pgmaps/geo-toolkit/terrain", "file": "packages/geo-toolkit/src/terrain/index.ts" },
     {
       "id": "bc-climate/deckgl.mjs",
       "file": "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate/deckgl.mjs",

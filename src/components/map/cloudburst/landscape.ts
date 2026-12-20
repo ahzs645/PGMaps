@@ -1,0 +1,257 @@
+import { VectorTile } from '@mapbox/vector-tile'
+import Pbf from 'pbf'
+import {
+  DEM_TILE_SIZE,
+  demTileRange,
+  demResolutionMeters,
+  lngLatToWorldPixel,
+  loadElevationGrid,
+  worldPixelToLngLat,
+} from '@pgmaps/geo-toolkit/terrain'
+import { ChannelField } from '@/lib/cloudburst/current'
+import { basemapVersion, planet } from '@/lib/fieldNotes/streetTiles'
+import { clamp, type Options, type View } from '@/lib/cloudburst/model'
+
+export const size = 193
+export type Label = {
+  name: string
+  town?: boolean
+  kind: 'places' | 'peaks' | 'water' | 'streets'
+  u: number
+  v: number
+}
+type Tile = { tile: VectorTile; x: number; y: number }
+export type Landscape = Awaited<ReturnType<typeof readLandscape>>
+
+// One square study area in world pixels. Leave enough room for bilinear sampling.
+function windowFor(view: View) {
+  const zoom = Math.min(14, Math.floor(view.zoom) - 1)
+  const width = DEM_TILE_SIZE * 2 ** zoom
+  const span = DEM_TILE_SIZE * 2.8 * 2 ** (zoom - view.zoom)
+  const [x, y] = lngLatToWorldPixel(view.lon, view.lat, zoom)
+  const left = clamp(x - span / 2, 1, width - span - 1),
+    top = clamp(y - span / 2, 1, width - span - 1)
+  const [west, north] = worldPixelToLngLat(left - 1, top - 1, zoom)
+  const [east, south] = worldPixelToLngLat(left + span + 1, top + span + 1, zoom)
+  const range = demTileRange([west, south, east, north], zoom)
+  // Street grids and directed river segments arrive at vector zoom 12.
+  const detailZoom = Math.min(14, Math.floor(view.zoom))
+  const detail = demTileRange([west, south, east, north], detailZoom)
+  const factor = 2 ** (detailZoom - zoom)
+  return { left, top, span, range, detail, factor }
+}
+export function pan(view: View, east: number, south: number): View {
+  const { left, top, span, range } = windowFor(view)
+  const [lon, lat] = worldPixelToLngLat(left + span * (0.5 + east), top + span * (0.5 + south), range.zoom)
+  return { zoom: view.zoom, lon: clamp(lon, -180, 180), lat: clamp(lat, -85, 85) }
+}
+
+// A gesture often crosses the same tiles several times. Keep only recent
+// decoded tiles in memory, never a second offline archive.
+const vectorCache = new Map<string, VectorTile>()
+const tileLimit = 36
+async function readTile(url: string, signal: AbortSignal) {
+  const cached = vectorCache.get(url)
+  if (cached) {
+    vectorCache.delete(url)
+    vectorCache.set(url, cached)
+    return cached
+  }
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw Error('Map detail unavailable')
+  const tile = new VectorTile(new Pbf(new Uint8Array(await response.arrayBuffer())))
+  if (!signal.aborted) {
+    vectorCache.set(url, tile)
+    if (vectorCache.size > tileLimit) vectorCache.delete(vectorCache.keys().next().value!)
+  }
+  return tile
+}
+let version: string | undefined
+async function vectors({ detail: range }: ReturnType<typeof windowFor>, signal: AbortSignal) {
+  if (!version) {
+    const res = await fetch(planet, { signal })
+    version = basemapVersion((await res.json()).tiles?.[0])
+    if (!version) throw Error('Street source unavailable')
+  }
+  const tiles: Promise<Tile>[] = []
+  for (let y = range.minY; y <= range.maxY; y++)
+    for (let x = range.minX; x <= range.maxX; x++) {
+      const url = planet + '/' + version + '/' + range.zoom + '/' + x + '/' + y + '.pbf'
+      tiles.push(readTile(url, signal).then((tile) => ({ x, y, tile })))
+    }
+  return Promise.all(tiles)
+}
+export async function readLandscape(view: View, signal: AbortSignal) {
+  const area = windowFor(view)
+  const { range, left, top, span } = area
+  const [{ grid, missingTileCount }, tiles] = await Promise.all([
+    loadElevationGrid({ range, signal }),
+    vectors(area, signal).catch(() => null),
+  ])
+  if (missingTileCount) throw Error('Elevation tiles unavailable')
+  let min = Infinity,
+    max = -Infinity
+  const ground = new Float32Array(size * size)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const h = grid.elevationAtWorldPixel(left + (x * span) / (size - 1), top + (y * span) / (size - 1))
+      if (!Number.isFinite(h)) throw Error('Missing elevation')
+      min = Math.min(min, h)
+      max = Math.max(max, h)
+      ground[y * size + x] = h
+    }
+  const metres = span * demResolutionMeters(view.lat, range.zoom)
+  return { ground, min, max, tiles, area, metres, view }
+}
+
+// All textures share the same origin, extent and pixel centres. Tile buffers
+// outside the nominal bounds are useful for tangents, but must not double ink.
+function visit(
+  ctx: CanvasRenderingContext2D,
+  data: Landscape,
+  layers: string[],
+  draw: (
+    layer: string,
+    feature: ReturnType<VectorTile['layers'][string]['feature']>,
+    x: number,
+    y: number,
+    scale: number,
+  ) => void,
+) {
+  const { left, top, span, factor } = data.area
+  const width = ctx.canvas.width
+  ctx.clearRect(0, 0, width, width)
+  for (const { x, y, tile } of data.tiles ?? []) {
+    const u = ((DEM_TILE_SIZE * x) / factor - left) / span
+    const v = ((DEM_TILE_SIZE * y) / factor - top) / span
+    const tileWidth = DEM_TILE_SIZE / (span * factor)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(u * width, v * width, tileWidth * width, tileWidth * width)
+    ctx.clip()
+    for (const layer of layers) {
+      const source = tile.layers[layer]
+      if (!source) continue
+      for (let i = 0; i < source.length; i++) {
+        const feature = source.feature(i)
+        const ratio = tileWidth / feature.extent
+        const [a, b, c, d] = feature.bbox()
+        if (u + a * ratio > 1 || v + b * ratio > 1 || u + c * ratio < 0 || v + d * ratio < 0) continue
+        draw(layer, feature, u, v, ratio)
+      }
+    }
+    ctx.restore()
+  }
+}
+
+function trace(
+  ctx: CanvasRenderingContext2D,
+  lines: { x: number; y: number }[][],
+  u: number,
+  v: number,
+  ratio: number,
+) {
+  const width = ctx.canvas.width
+  ctx.beginPath()
+  for (const line of lines) {
+    for (const [j, p] of line.entries()) {
+      const px = (u + p.x * ratio) * width,
+        py = (v + p.y * ratio) * width
+      if (!j) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+  }
+}
+
+/** The mask encodes the shoreline in alpha and distinguishes rivers from
+ * lakes in red. Rain depth stays separate so Drain leaves the rivers flowing. */
+export function drawChannels(ctx: CanvasRenderingContext2D, data: Landscape) {
+  const field = new ChannelField(size)
+  let visible = false
+  visit(ctx, data, ['water', 'waterway'], (layer, feature, u, v, ratio) => {
+    const kind = String(feature.properties.class)
+    const river = kind === 'river' || kind === 'canal'
+    const lines = feature.loadGeometry()
+    trace(ctx, lines, u, v, ratio)
+    if (layer === 'water') {
+      ctx.fillStyle = river ? '#ff0000' : '#000000'
+      ctx.fill('evenodd')
+    } else {
+      if (!river && kind !== 'stream') return
+      ctx.strokeStyle = '#ff0000'
+      ctx.lineWidth = river ? 2.8 : 1.1
+      ctx.stroke()
+      for (const line of lines) {
+        for (let i = 1; i < line.length; i++) {
+          const a = line[i - 1],
+            b = line[i]
+          field.segment(u + a.x * ratio, v + a.y * ratio, u + b.x * ratio, v + b.y * ratio)
+        }
+      }
+    }
+    visible = true
+  })
+  return { field, visible }
+}
+
+export function drawDetail(ctx: CanvasRenderingContext2D, data: Landscape, options: Options) {
+  const labels: Label[] = []
+  const layers = ['place', 'mountain_peak', 'water_name', 'waterway']
+  if (options.land) layers.push('landuse', 'landcover')
+  if (options.streets) layers.push('transportation', 'transportation_name')
+  if (data.view.zoom >= 14) layers.push('poi')
+  visit(ctx, data, layers, (layer, feature, x, y, ratio) => {
+    const props = feature.properties,
+      kind = String(props.class)
+    if (layer === 'transportation') {
+      if (kind === 'rail' || kind.endsWith('_construction')) return
+      const major = ['motorway', 'trunk', 'primary'].includes(kind)
+      const minor = ['path', 'service', 'track'].includes(kind)
+      trace(ctx, feature.loadGeometry(), x, y, ratio)
+      const weight = major ? 2.3 : minor ? 0.7 : 1.15
+      ctx.strokeStyle = major ? '#94572767' : '#9156254a'
+      ctx.lineWidth = weight * (data.view.zoom >= 14 ? 1.65 : 1)
+      ctx.stroke()
+    } else if (layer.startsWith('land')) {
+      const woods = kind === 'wood' || kind === 'forest'
+      if (!woods && !['residential', 'industrial', 'commercial', 'retail'].includes(kind)) return
+      trace(ctx, feature.loadGeometry(), x, y, ratio)
+      ctx.fillStyle = woods ? '#68855280' : '#ab560945'
+      ctx.fill('evenodd')
+    } else {
+      const name = props['name:en'] || props.name
+      if (!name) return
+      if (
+        layer === 'poi' &&
+        !['school', 'university', 'park', 'hospital', 'stadium', 'college', 'attraction'].includes(kind)
+      )
+        return
+      if (layer === 'transportation_name' && data.view.zoom < 14) return
+      if (layer === 'waterway' && kind !== 'river' && data.view.zoom < 14) return
+      const points = feature.loadGeometry()[0]
+      const p = points[Math.floor(points.length / 2)]
+      const u = x + p.x * ratio,
+        v = y + p.y * ratio
+      if (u > 0 && u < 1 && v > 0 && v < 1)
+        labels.push({
+          name: String(name),
+          u,
+          v,
+          town: layer === 'place' && ['city', 'town', 'village'].includes(kind),
+          kind:
+            layer === 'mountain_peak'
+              ? 'peaks'
+              : layer.startsWith('water')
+                ? 'water'
+                : layer === 'transportation_name'
+                  ? 'streets'
+                  : 'places',
+        })
+    }
+  })
+  const priority = (label: Label) =>
+    (label.town ? -1 : label.kind === 'streets' ? 2 : label.kind === 'water' ? 0 : 0.5) +
+    (label.u - 0.5) ** 2 +
+    (label.v - 0.5) ** 2
+  return labels.sort((a, b) => priority(a) - priority(b))
+}
