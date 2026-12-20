@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp, type View, type Command, type Options } from '@/lib/cloudburst/model'
-import { readLandscape, pan } from './landscape'
+import { dragOffset, holdDelay, margin, startsPan, tilt } from '@/lib/cloudburst/navigation'
+import { landscapeRequest, pan, offsetFrom, type Landscape } from './landscape'
 import { relief, type Relief } from './relief'
 import { weather, type Point } from './weather'
 
@@ -15,7 +16,6 @@ export type Reading = {
 }
 export type Report = { reading?: Reading; loading: boolean; error?: string }
 const throttle = 280
-export const tilt = 0.53
 const angle0 = -0.25
 const fullTurn = 2 * Math.PI
 type Pointer = { x: number; y: number }
@@ -29,7 +29,14 @@ export function mount(
   settings: Options,
   notify: (report: Report) => void,
 ) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: window.devicePixelRatio < 2 })
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: window.devicePixelRatio < 2,
+    // The terrain and labels are separate canvas layers. Keep the last
+    // complete relief available when the browser composites them late.
+    preserveDrawingBuffer: true,
+  })
   const gl = canvas.getContext('webgl2')!
   const ctx = overlay.getContext('2d')!
   const scene = new THREE.Scene()
@@ -52,10 +59,13 @@ export function mount(
   let angle = angle0,
     loading = false,
     error: string | undefined
-  let pending: AbortController | undefined
+  let pending: ReturnType<typeof landscapeRequest> | undefined
   let queued = 0,
     started = -Infinity
-  let moved = { x: 0, y: 0 }
+  let preview = false
+  let ready: Landscape | undefined
+  let mode: 'press' | 'turn' | 'pan' | 'rain' | 'multi' | 'idle' = 'idle'
+  const dragging = () => mode === 'pan' || mode === 'multi'
   const events = new AbortController()
   const { signal } = events
   function report() {
@@ -95,43 +105,73 @@ export function mount(
     report()
     renderSoon()
   }
-  function travel(next: View) {
+  function install(data: Landscape) {
+    const fresh = relief(data, options)
+    if (land) {
+      scene.remove(land.group)
+      land.dispose()
+    }
+    clouds.clear()
+    land = fresh
+    scene.add(fresh.group)
+    ready = undefined
+    unpainted = view === data.view
+    renderSoon()
+  }
+  function travel(next: View, slide = false) {
     view = next
+    preview = slide
+    ready = undefined
     unpainted = false
     clouds.stop(true)
-    loading = true
     error = undefined
-    report()
+    if (!loading) {
+      loading = true
+      if (!slide) report()
+    }
     renderSoon()
+    if (pending?.follow(next)) {
+      window.clearTimeout(queued)
+      queued = 0
+      return
+    }
     if (queued) return
     queued = window.setTimeout(
       async () => {
         queued = 0
         started = performance.now()
         pending?.abort()
-        const request = (pending = new AbortController())
-        const target = view
-        const timeout = window.setTimeout(() => request.abort(), 16000)
+        const request = (pending = landscapeRequest(view))
+        const timeout = window.setTimeout(request.abort, 16000)
         try {
-          const data = await readLandscape(target, request.signal)
-          if (signal.aborted || pending !== request || view !== target) return
-          const fresh = relief(data, options)
-          if (land) {
-            scene.remove(land.group)
-            land.dispose()
+          const data = await request.read()
+          if (signal.aborted || pending !== request) return
+          const target = data.view
+          if (preview && dragging() && land) {
+            // Keep reading while moving, but don't rebuild the drainage
+            // network and upload new textures for every small movement.
+            const distanceToView = (source: Landscape) => {
+              const { east, south } = offsetFrom(source, view)
+              return Math.max(Math.abs(east), Math.abs(south))
+            }
+            const distance = distanceToView(land.data)
+            if (distance < margin * 0.8 && target.zoom === land.data.view.zoom) {
+              if (target === view) ready = data
+              return
+            }
+            if (view !== target && distanceToView(data) >= distance) return
+          } else if (view !== target) {
+            return
           }
-          clouds.clear()
-          land = fresh
-          unpainted = true
-          scene.add(fresh.group)
-          moved = { x: 0, y: 0 }
+          install(data)
         } catch {
-          if (pending !== request || signal.aborted || view !== target) return
+          if (pending !== request || signal.aborted || view !== request.target) return
           error = 'Could not load terrain. Check your connection and retry.'
-          moved = { x: 0, y: 0 }
+          preview = false
         } finally {
           window.clearTimeout(timeout)
-          if (!signal.aborted && pending === request && view === target) {
+          if (pending === request) pending = undefined
+          if (!signal.aborted && view === request.target) {
             if (error) {
               loading = false
               report()
@@ -144,6 +184,8 @@ export function mount(
     )
   }
   function project(u: number, v: number) {
+    u -= land!.offset.x
+    v -= land!.offset.y
     vector.set(u - 0.5, land!.heightAt(u, v), v - 0.5)
     vector.applyMatrix4(land!.group.matrixWorld).project(camera)
     return { x: ((vector.x + 1) * width) / 2, y: ((1 - vector.y) * height) / 2 }
@@ -161,6 +203,8 @@ export function mount(
     ctx.lineJoin = 'round'
     for (const { u, v, kind, name: text, town } of land!.labels) {
       if (!options[kind]) continue
+      const { x: dx, y: dy } = land!.offset
+      if (u < dx || u > 1 + dx || v < dy || v > 1 + dy) continue
       const street = kind === 'streets'
       const suburb = kind === 'places' && !town && land!.data.view.zoom < 14
       const name = town ? '• ' + text : suburb ? text.toUpperCase() : text
@@ -202,7 +246,11 @@ export function mount(
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     land.group.rotation.y = angle
-    land.group.position.set(moved.x / scale, (0.07 - reliefHeight) / 2, moved.y / (scale * tilt))
+    land.group.position.set(0, (0.07 - reliefHeight) / 2, 0)
+    if (preview && view !== land.data.view) {
+      const { east, south } = offsetFrom(land.data, view)
+      land.slide(clamp(east, -margin, margin), clamp(south, -margin, margin))
+    } else land.slide(0, 0)
     land.group.updateMatrixWorld()
     ctx.clearRect(0, 0, width, height)
     if (!unpainted) labels()
@@ -268,11 +316,33 @@ export function mount(
     else zoom(action === 'in' ? 0.5 : -0.5)
   }
   const pointers = new Map<number, Pointer>()
-  let mode: 'turn' | 'pan' | 'rain' | 'multi' | 'idle' = 'idle'
+  let hold = 0
   let start: Pointer = { x: 0, y: 0 },
     delta = 0,
     heading = 0,
+    startScale = 1,
+    pressed = 0,
     base = view
+  function beginRain() {
+    if (mode !== 'press') return
+    const point = hit(start.x, start.y)
+    if (!point || loading) {
+      mode = 'pan'
+      return
+    }
+    mode = 'rain'
+    canvas.style.cursor = 'crosshair'
+    clouds.start(point, options.tool, pressed)
+    renderSoon()
+  }
+  function endGesture() {
+    window.clearTimeout(hold)
+    mode = 'idle'
+    canvas.style.cursor = 'grab'
+    if (ready) install(ready)
+    else if (loading) report()
+    renderSoon()
+  }
   const local = (e: PointerEvent) => {
     const box = canvas.getBoundingClientRect()
     return { x: e.clientX - box.left, y: e.clientY - box.top }
@@ -285,7 +355,9 @@ export function mount(
       pointers.set(e.pointerId, local(e))
       const [a, b] = pointers.values()
       heading = angle
-      base = view
+      startScale = scale
+      base = error && land ? land.data.view : view
+      window.clearTimeout(hold)
       if (b) {
         clouds.stop(true)
         mode = 'multi'
@@ -294,11 +366,13 @@ export function mount(
         heading += Math.atan2(b.y - a.y, b.x - a.x)
       } else {
         start = a
-        const point = hit(a.x, a.y)
-        mode = e.button === 2 || e.ctrlKey ? 'turn' : e.shiftKey || e.button === 1 || !point ? 'pan' : 'rain'
-        if (mode === 'rain' && point) clouds.start(point, options.tool, performance.now())
+        mode = e.button === 2 || e.ctrlKey ? 'turn' : e.shiftKey || e.button === 1 || loading ? 'pan' : 'press'
+        if (mode === 'press') {
+          pressed = performance.now()
+          hold = window.setTimeout(beginRain, holdDelay)
+        }
       }
-      renderSoon()
+      if (mode !== 'press') canvas.style.cursor = 'grabbing'
     },
     { signal },
   )
@@ -311,16 +385,20 @@ export function mount(
       const p = b ? midpoint(a, b) : a,
         dx = p.x - start.x,
         dy = p.y - start.y
+      if (mode === 'press') {
+        if (!startsPan(dx, dy, e.pointerType === 'touch')) return
+        window.clearTimeout(hold)
+        mode = 'pan'
+        canvas.style.cursor = 'grabbing'
+      }
       if (mode === 'turn') turn(heading - dx / 145)
       else if (mode === 'rain') clouds.move(hit(p.x, p.y), dy)
       else {
         if (b) turn(heading - Math.atan2(b.y - a.y, b.x - a.x))
-        const c = Math.cos(angle),
-          s = Math.sin(angle)
-        const next = pan(base, (-c * dx + (s * dy) / tilt) / scale, (-s * dx - (c * dy) / tilt) / scale)
+        const { east, south } = dragOffset(dx, dy, angle, startScale)
+        const next = pan(base, east, south)
         if (b) next.zoom = clamp(base.zoom + Math.log2(distance(a, b) / delta), 4, 18)
-        moved = { x: clamp(dx, -width * 0.15, width * 0.15), y: clamp(dy, -height * 0.15, height * 0.15) }
-        travel(next)
+        travel(next, true)
       }
       renderSoon()
     },
@@ -328,9 +406,9 @@ export function mount(
   )
   function finish(e: PointerEvent) {
     if (!pointers.delete(e.pointerId)) return
+    if (mode === 'press' && e.type === 'pointerup') beginRain()
     clouds.stop(e.type !== 'pointerup')
-    mode = 'idle'
-    renderSoon()
+    endGesture()
   }
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
     canvas.addEventListener(event, finish, { signal })
@@ -373,9 +451,8 @@ export function mount(
   )
   function cancel() {
     pointers.clear()
-    mode = 'idle'
     clouds.stop(true)
-    renderSoon()
+    endGesture()
   }
   canvas.addEventListener('blur', cancel, { signal })
   window.addEventListener('blur', cancel, { signal })
@@ -385,7 +462,7 @@ export function mount(
     turn,
     configure(next: Options) {
       if (next.land !== options.land || next.streets !== options.streets) land?.paint(next)
-      if (next.tool !== options.tool) clouds.stop(true)
+      if (next.tool !== options.tool) cancel()
       options = next
       renderSoon()
     },
@@ -394,6 +471,7 @@ export function mount(
       pending?.abort()
       observer.disconnect()
       window.clearTimeout(queued)
+      window.clearTimeout(hold)
       cancelAnimationFrame(frame)
       cancelAnimationFrame(ambient)
       if (fence) gl.deleteSync(fence)

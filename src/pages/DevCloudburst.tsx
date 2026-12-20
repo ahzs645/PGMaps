@@ -290,8 +290,8 @@ export default function DevCloudburst() {
       >
         <h2 className="font-semibold">Map guide</h2>
         <p>
-          Pinch to zoom. Pan with two fingers or Shift-drag. Twist, right-drag or drag the compass to rotate. Tap it to
-          face north.
+          Drag to pan with a mouse or one finger. Hold still first to control the rain. Two fingers or Shift-drag always
+          pan. Pinch to zoom. Twist, right-drag or drag the compass to rotate. Tap it to face north.
         </p>
         <p>
           Focus the map and hold Space for rain. Use the arrow keys to pan and + or − to zoom. Changing areas resets the

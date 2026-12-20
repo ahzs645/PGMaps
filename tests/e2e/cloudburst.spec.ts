@@ -42,6 +42,25 @@ test('rain on the relief, change options, travel and recover from a failed read'
   await page.keyboard.press('Escape')
   await expect(page.getByRole('group', { name: 'Elevation range' })).toContainText('ft')
   await button('Face north').click()
+  // Start over the terrain, not the surrounding paper. The first move
+  // commits to a pan even if the user then pauses longer than a rain hold.
+  const centre = async () => {
+    const box = (await terrain.boundingBox())!
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+  }
+  const start = await centre()
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 15, start.y)
+  await expect(terrain).toHaveCSS('cursor', 'grabbing')
+  await page.waitForTimeout(340)
+  await page.mouse.move(start.x + 47, start.y, { steps: 3 })
+  await page.mouse.up()
+  await expect(terrain).toHaveCSS('cursor', 'grab')
+  const longitude = () => Number(page.url().split('/').at(-1))
+  await expect.poll(longitude).toBeLessThan(-122.7905)
+  await expect(page).toHaveURL(/#12.40\/53.915039\//)
+  await expect(drain).toBeDisabled()
   await terrain.focus()
   await page.keyboard.down('Space')
   await page.waitForTimeout(450)
@@ -51,13 +70,21 @@ test('rain on the relief, change options, travel and recover from a failed read'
   await drain.click()
   await expect(drain).toBeDisabled()
   await page.setViewportSize({ width: 390, height: 844 })
+  const phone = await centre()
+  const session = await page.context().newCDPSession(page)
+  const west = longitude()
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [phone] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...phone, x: phone.x - 36 }] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await session.detach()
+  await expect.poll(longitude).toBeGreaterThan(west)
+  await expect(drain).toBeDisabled()
   for (const name of ['Pour', 'Soak']) {
     await button(name).click()
-    const box = (await terrain.boundingBox())!
-    const x = box.x + box.width / 2,
-      y = box.y + box.height / 2
+    const { x, y } = await centre()
     await page.mouse.move(x, y)
     await page.mouse.down()
+    await expect(terrain).toHaveCSS('cursor', 'crosshair')
     await page.mouse.move(x + 25, y - 42, { steps: 3 })
     await expect(drain).toBeEnabled()
     await page.mouse.up()

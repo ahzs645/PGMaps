@@ -5,6 +5,7 @@
 ## Map layer loading
 
 - Keep Cloudburst's previous relief until the replacement elevation grid is complete. A missing street tile can hide labels without invalidating the ground. Check the centre of the cutaway with `scripts/map-loading/setups/cloudburst.mjs` because the canvas margins are intentionally transparent.
+- During a Cloudburst drag, move the landscape inside the cutaway. Measure the remaining offset from the painted terrain. Reapplying the full drag after a tile hand-off makes the ground jump. A quick drag pans in every rain mode, while holding still first controls the rain.
 - Keep Cloudburst's mapped water separate from the simulated rain. Drain and the volume meter apply only to added water. The web page and Field share the same terrain, GeoToolkit drainage grid and renderer.
 
 - Keep the stream explorer's FWA reads on `useViewWindowRead` at each whole zoom. Clearing the network on move end loses tributaries at the entering edge. Filter the buffered results by reach bounds for counts and exports, keep the station read independent of the camera, and check the strokes with `scripts/map-loading/setups/cambio.mjs`.

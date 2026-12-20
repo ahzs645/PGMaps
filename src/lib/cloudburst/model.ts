@@ -1,9 +1,9 @@
 export type View = { lat: number; lon: number; zoom: number }
 export type Tool = 'burst' | 'pour' | 'soak'
 export const tools = [
-  { value: 'burst', label: 'Burst', hint: 'Hold to grow a cloud, then release to rain' },
-  { value: 'pour', label: 'Pour', hint: 'Hold and drag to pour rain along a path' },
-  { value: 'soak', label: 'Soak', hint: 'Hold to rain everywhere. Drag up or down to adjust' },
+  { value: 'burst', label: 'Burst', hint: 'Drag to pan. Hold to grow a cloud, release for rain.' },
+  { value: 'pour', label: 'Pour', hint: 'Drag to pan. Hold, then drag to pour rain.' },
+  { value: 'soak', label: 'Soak', hint: 'Drag to pan. Hold, then slide up or down to adjust rain.' },
 ] as const
 export const layers = [
   ['places', 'Place labels'],

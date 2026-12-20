@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type CSSProperties } from 'react'
 import { type Options, type View, type Command } from '@/lib/cloudburst/model'
-import { mount, tilt, type Report } from './scene'
+import { tilt } from '@/lib/cloudburst/navigation'
+import { mount, type Report } from './scene'
 
 export type { Report }
 export type Request = { id: number; action: Command }
@@ -71,11 +72,11 @@ export function CloudCanvas({
         ref={surface}
         tabIndex={0}
         data-cloud-terrain
-        aria-label="3D rain map. Hold Space to rain at the centre. Arrow keys pan, plus and minus zoom, N faces north."
+        aria-label="3D rain map. Drag to pan. Hold still for rain or use Space. Arrow keys pan, plus and minus zoom, N faces north."
         style={{
           ...fill,
           touchAction: 'none',
-          cursor: 'crosshair',
+          cursor: 'grab',
           filter: 'drop-shadow(0 18px 15px #694c2333)',
           WebkitTouchCallout: 'none',
         }}

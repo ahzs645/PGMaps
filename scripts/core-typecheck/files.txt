@@ -811,4 +811,5 @@ src/lib/floodplain/vcaRun.ts
 
 src/lib/cloudburst/current.ts
 src/lib/cloudburst/model.ts
+src/lib/cloudburst/navigation.ts
 src/lib/cloudburst/runoff.ts

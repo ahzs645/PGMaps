@@ -203,9 +203,9 @@ export function Cloudburst({ close, fix }: Props) {
                 </FieldGroup.Section>
                 <FieldGroup.Section>
                   <Supporting>
-                    Use two fingers to pan, pinch or rotate. Changing areas resets rain. Drain clears added rain and
-                    leaves mapped rivers flowing. Height is exaggerated. Runoff is illustrative and excludes soil,
-                    buildings and storm drains.
+                    Drag to pan. Hold still first to control rain. Use two fingers to pan, pinch or rotate. Changing
+                    areas resets rain. Drain clears added rain and leaves mapped rivers flowing. Height is exaggerated.
+                    Runoff is illustrative and excludes soil, buildings and storm drains.
                   </Supporting>
                 </FieldGroup.Section>
               </>

@@ -1,6 +1,10 @@
 import * as THREE from 'three'
 import type { Runoff } from '@/lib/cloudburst/runoff'
-import { drawChannels, type Landscape, size } from './landscape'
+import { drawChannels, type Landscape } from './landscape'
+import { coverage, margin, paddedSize, size } from '@/lib/cloudburst/navigation'
+
+// Cap the two padded textures at 2048² on both desktop and Field.
+export const textureWidth = 2048
 
 // A periodic noise tile. Advection moves the same highlights through bends
 // instead of scrolling a stripe pattern over the entire map.
@@ -18,8 +22,8 @@ function grain() {
   return noise
 }
 
-function field(pixels: Uint8Array<ArrayBufferLike>) {
-  const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat)
+function field(pixels: Uint8Array<ArrayBufferLike>, width: number) {
+  const texture = new THREE.DataTexture(pixels, width, width, THREE.RGBAFormat)
   texture.magFilter = texture.minFilter = THREE.LinearFilter
   texture.needsUpdate = true
   return texture
@@ -30,10 +34,16 @@ function field(pixels: Uint8Array<ArrayBufferLike>) {
 const samples = `
   uniform sampler2D mask, current, rain, grain;
   uniform float clock;
+  uniform vec2 slide;
+  vec2 padded(vec2 p){ return (p+${margin})/${coverage}; }
   vec2 node(vec2 p){ return (p * ${size - 1}. + 0.5) / ${size}.; }
-  vec4 shore(vec2 p){ return texture2D(mask,vec2(p.x,1.-p.y)); }
+  vec4 shore(vec2 p){ return texture2D(mask,padded(vec2(p.x,1.-p.y))); }
+  vec4 runoff(vec2 p){
+    if(any(lessThan(p,vec2(0.)))||any(greaterThan(p,vec2(1.)))) return vec4(0.);
+    return texture2D(rain,node(p));
+  }
   vec2 river(vec2 p){
-    vec3 v=texture2D(current,node(p)).rgb;
+    vec3 v=texture2D(current,(padded(p)*${paddedSize - 1}.+.5)/${paddedSize}.).rgb;
     return (v.rg*2.-1.)*v.b;
   }
 `
@@ -53,7 +63,7 @@ export const waterShader =
   }
   vec3 waterColor(vec2 p,vec3 ground){
     vec4 mapWater=shore(p);
-    vec4 storm=texture2D(rain,node(p));
+    vec4 storm=runoff(p);
     float coverage=max(mapWater.a,smoothstep(.002,.135,storm.r));
     if(coverage<.003) return ground;
     vec2 travel=mix((storm.gb*2.-1.)*.076,river(p)*mapWater.r*.044,mapWater.a);
@@ -77,12 +87,12 @@ export const waterShader =
 
 export function waterSurface(data: Landscape, flow: Runoff) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1536
+  canvas.width = canvas.height = textureWidth
   const { field: directions, visible } = drawChannels(canvas.getContext('2d')!, data)
   const mask = new THREE.CanvasTexture(canvas)
-  const current = field(directions.pixels)
+  const current = field(directions.pixels, paddedSize)
   const pixels = new Uint8Array(size * size * 4)
-  const rain = field(pixels)
+  const rain = field(pixels, size)
   const noise = grain()
   const uniforms = {
     mask: { value: mask },
@@ -90,6 +100,7 @@ export function waterSurface(data: Landscape, flow: Runoff) {
     rain: { value: rain },
     grain: { value: noise },
     clock: { value: 0 },
+    slide: { value: new THREE.Vector2() },
   }
   function updateWater() {
     for (let i = 0; i < flow.water.length; i++) {
@@ -132,7 +143,7 @@ export function waterfalls(
     const nx = [0, 1, 0, -1][side],
       nz = [-1, 0, 1, 0][side]
     for (let i = 0; i <= sideLength; i++) {
-      const index = edges[(side * sideLength + i) % edges.length]
+      const index = edges[side * size + i]
       const x = lip.getX(index),
         z = lip.getZ(index)
       for (let j = 0; j <= subdivisions; j++) {
@@ -173,10 +184,10 @@ export function waterfalls(
       varying vec4 coord;
       varying vec2 outward;
       void main(){
-        vec2 p=coord.xy;
+        vec2 p=coord.xy+slide;
         vec4 ink=shore(p);
         float outlet=smoothstep(.02,.36,dot(river(p),outward));
-        float amount=max(ink.a*ink.r*outlet,smoothstep(.014,.22,texture2D(rain,node(p)).a));
+        float amount=max(ink.a*ink.r*outlet,smoothstep(.014,.22,runoff(p).a));
         if(amount<.003) discard;
         float age=coord.z;
         float x=coord.w;
@@ -189,8 +200,17 @@ export function waterfalls(
       }`,
   })
   const mesh = new THREE.Mesh(geometry, material)
+  const curtain = geometry.getAttribute('position')
   return {
     mesh,
+    align() {
+      for (let i = 0; i < curtain.count; i += subdivisions + 1) {
+        const row = i / (subdivisions + 1)
+        const shift = lip.getY(edges[row]) + 0.001 - curtain.getY(i)
+        for (let j = i; j <= i + subdivisions; j++) curtain.setY(j, curtain.getY(j) + shift)
+      }
+      curtain.needsUpdate = true
+    },
     dispose() {
       geometry.dispose()
       material.dispose()

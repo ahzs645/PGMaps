@@ -245,6 +245,32 @@ submitting the first draw. Cloudburst now polls a WebGL fence on animation
 frames during startup. The same cold-start screenshot showed both the
 terrain and labels after that change.
 
+For direct dragging, the same valley journey compares the original whole
+slab translation with sliding the ground, lighting and map textures inside
+the cutaway. Both measurements use Shift to keep the input identical.
+`tests/e2e/cloudburst.spec.ts` also exercises an unmodified mouse drag and
+a single touch over the middle of the ground.
+
+| Gesture | Additional requests before → after | Terrain draws before → after | Empty centre before → after |
+| --- | ---: | ---: | ---: |
+| Pan | 7 → 0 | 53 → 47 | 0 → 0 |
+| Zoom in | 0 → 0 | 19 → 16 | 0 → 0 |
+| Zoom out | 0 → 0 | 20 → 18 | 0 → 0 |
+
+Inspect the screenshots alongside the centre samples. In an earlier run
+the mesh drew on every frame but the screenshot on release showed only
+labels. Keeping the last WebGL frame available for compositing kept the
+terrain visible in all seven screenshots on the repeat run. These counts
+measure coverage in software Chromium. Device frame rates need a separate
+hardware test.
+
+The extra coverage moves work to the first load. OpenFreeMap requests
+including the manifest rose from 10 to 17 on startup and AWS reads from
+4 to 9. Including the pan and zooms, the totals were 13 → 17 for
+OpenFreeMap and 8 → 9 for AWS. The margin fits within the previous
+per-view tile limits. A read covering the new centre can finish and
+serve that centre. A move outside it schedules a replacement.
+
 ### Stream explorer
 
 On `/dev/cambio`, run `scripts/map-loading/measure.mjs` with `--setup scripts/map-loading/setups/cambio.mjs --host features.hillcrestgeo.ca --host services6.arcgis.com --host cartocdn.com --host amazonaws.com`. The target is the coloured stream stroke. At 1400 × 900 over Marguerite, compare the prototype's 250 ms delay after movement with the shared view window. Chromium used software rendering. These runs measure presence and requests. The frame counts cannot establish GPU performance.

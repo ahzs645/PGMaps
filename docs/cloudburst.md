@@ -10,12 +10,13 @@ The interaction and destinations were inspired by [Tactile Earth](https://tactil
 
 | Control | Gesture |
 | --- | --- |
-| Burst | Hold above the terrain for up to 2.1 seconds to grow a cloud. Its shadow shows where the shower will land. Release for 1.4 seconds of rain. |
-| Pour | Hold and move to guide a narrow column of rain along a path. Rain starts immediately. |
-| Soak | Hold to rain across the whole area. A vertical gauge follows the intensity. Slide up to intensify and down to lighten. The range is 10% to 300%. |
+| Burst | Tap for a small shower or hold still for up to 2.1 seconds to grow a cloud. Move the cloud once it appears. Release for 1.4 seconds of rain. |
+| Pour | Hold still until rain starts, then drag to guide a narrow column of rain along a path. |
+| Soak | Hold still to rain across the whole area. When the gauge appears, slide up to intensify and down to lighten. The range is 10% to 300%. |
 | Drain | Remove added rain and pending showers. Mapped rivers keep flowing. |
 | Animate water | In Settings, toggle moving reflections and waterfalls. The rain simulation continues either way. |
-| Pan, zoom, rotate | Use two fingers, or Shift-drag, scroll and right-drag. Drag the compass to turn. Tap it to face north. |
+| Pan | Press and drag the terrain with the mouse or one finger. The map follows the drag in every rain mode. Two fingers, Shift-drag or a middle-button drag also pan. |
+| Zoom, rotate | Pinch or scroll to zoom. Twist, right-drag or drag the compass to turn. Tap the compass to face north. |
 | Keyboard | Focus the canvas. Use the arrow keys to pan, + and − to zoom, N for north and Space for rain. |
 
 The gallery has 21 views. Filter them by name or region, enter a coordinate
@@ -106,6 +107,19 @@ run, capped at 30 updates per second. Disabling motion stops that idle loop.
   screen until replacement and survives an elevation failure. A new area
   starts dry. Optional map detail can fail separately. `tileLimit` keeps up to
   36 decoded vector tiles in memory. Elevation uses the toolkit's tile cache.
+- A movement of at least 5 CSS pixels with a mouse or pen, or 9 with a finger,
+  before the 260 ms hold starts a pan. The gesture keeps its role until release.
+  During a drag, the visible grid slides over a 64-cell margin on each side.
+  Cloudburst reads that margin where it fits the existing tile limits. The
+  321 × 321 display grid and 2048 × 2048 street and water textures share a
+  geographic offset with the labels and waterfalls. The elevation range and
+  runoff calculations cover only the 193 × 193 study area. After moving through
+  80% of the margin, a new grid can take over mid-drag. A smaller pan waits
+  until release to rebuild the mesh and drainage. The URL changes only after
+  the new area is drawn. A pending download that covers a new centre serves
+  that centre without a restart. A fast drag can exhaust the margin before
+  new tiles arrive. In that case, the preview stops at the margin and
+  continues when the next area is ready.
 - Run `npm test -- src/lib/cloudburst` and `npm run e2e -- tests/e2e/cloudburst.spec.ts`.
   The browser test uses controlled tiles. For live tiles use the
   [loading measurement](map-layer-loading.md#cloudburst).
