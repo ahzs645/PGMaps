@@ -136,11 +136,14 @@ function patchesAt(shapes: Geometry[]) {
   }
   return patches
 }
+export function readFootprint(geometry: Polygon | MultiPolygon, label: string): Geometry {
+  const shape: Geometry = reader.read(projectGeometry(geometry, lngLatToAlbers))
+  if (!IsValidOp.isValid(shape) || !(shape.getArea() > 0)) throw new Error('Invalid polygon topology in ' + label)
+  return shape
+}
 export function prepareFootprints(project: Project) {
   return project.features.map((f) => {
-    const shape: Geometry = reader.read(projectGeometry(f.geometry, lngLatToAlbers))
-    if (!IsValidOp.isValid(shape) || !(shape.getArea() > 0))
-      throw new Error('Invalid polygon topology in ' + f.properties.id)
+    const shape = readFootprint(f.geometry, f.properties.id)
     return { shape, id: f.properties.id, scenario: f.properties.scenario, year: f.properties.year }
   })
 }

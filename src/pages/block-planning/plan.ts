@@ -16,6 +16,7 @@
  * DOM- and network-free. Parsed by hand (`src/lib/jsonGuards.ts`): a file that does not read is
  * refused with the field named, never repaired.
  */
+import { evaluateTreatments, parseStand, parseTreatments, type StandObservation, type Treatment } from './standDynamics'
 import { parseDocumentTitle, withDocumentTitle } from '@/lib/documentTitle'
 import type { MultiPolygon, Polygon, Position } from 'geojson'
 import { bool, int, list, object, oneOf, optional, text, type JsonObject } from '@/lib/jsonGuards'
@@ -126,6 +127,8 @@ export interface Block {
   name: string
   /** The first shape is the block as proposed; the others are reconfigured versions. */
   shapes: BlockShape[]
+  /** A block's dated inventory and optional user-supplied yield table, shared by its alternatives. */
+  stand?: StandObservation
   source?: string
 }
 
@@ -134,6 +137,8 @@ export interface ScheduleEntry {
   year: number | null
   /** A shape id of the block; absent means the block's first shape. */
   shape?: string
+  /** Linked entries ending at the specified year. No early treatment resets patch age. */
+  treatments?: Treatment[]
 }
 
 export interface Schedule {
@@ -400,6 +405,24 @@ export function samplePlan(): Plan {
       {
         id: 'block-1',
         name: 'Block 1',
+        stand: {
+          year: 2026,
+          age: 70,
+          source: 'Prince George · Synthetic inventory and yield curve',
+          curve: [
+            { age: 0, volume: 0 },
+            { age: 20, volume: 18 },
+            { age: 40, volume: 108 },
+            { age: 60, volume: 214 },
+            { age: 80, volume: 286 },
+            { age: 100, volume: 326 },
+            { age: 120, volume: 340 },
+          ],
+          history: [
+            { year: 1956, note: 'Stand established' },
+            { year: 2026, note: 'Sample inventory' },
+          ],
+        },
         shapes: [{ id: 'shape-1', name: 'As proposed', geometry: rectangle(-122.7701, 53.99, 0.009, 0.005) }],
       },
     ],
@@ -427,14 +450,28 @@ export function nextId(prefix: string, taken: Iterable<string>) {
  * its offset; a block it does not cut stays uncut. A cycle of follows is refused by the parser,
  * and guarded here as well.
  */
-export function entryOf(plan: Plan, scheduleId: string, blockId: string, seen: string[] = []): ScheduleEntry {
+export function requestedEntry(plan: Plan, scheduleId: string, blockId: string, seen: string[] = []): ScheduleEntry {
   const schedule = plan.schedules.find((s) => s.id === scheduleId)
   if (!schedule || seen.includes(scheduleId)) return { year: null }
   const own = schedule.entries[blockId]
   if (own) return own
   if (!schedule.follows) return { year: null }
-  const base = entryOf(plan, schedule.follows.schedule, blockId, [...seen, scheduleId])
+  const base = requestedEntry(plan, schedule.follows.schedule, blockId, [...seen, scheduleId])
   return base.year === null ? base : { ...base, year: base.year + schedule.follows.years }
+}
+
+export const standWindow = (plan: Plan) => ({
+  first: plan.area.startYear,
+  last: plan.area.startYear + PERIOD_STEP_YEARS * (PERIOD_COUNT - 1),
+})
+
+/** The effective stand-replacing harvest used by the map, engine, reviews and exports. */
+export function entryOf(plan: Plan, scheduleId: string, blockId: string): ScheduleEntry {
+  const entry = requestedEntry(plan, scheduleId, blockId)
+  if (!entry.treatments || entry.year === null) return entry
+  const stand = plan.blocks.find((b) => b.id === blockId)?.stand
+  const run = evaluateTreatments(standWindow(plan), stand, entry.year, entry.treatments)
+  return run.reason ? { ...entry, year: null } : entry
 }
 
 /** Whether a block's entry in a schedule is its own, or read through the schedule it follows. */
@@ -872,6 +909,7 @@ function parseBlock(value: unknown, i: number): Block {
       `${label} shape`,
     ),
     source: optionalText(b, 'source', `${label} source`, 2000),
+    ...(b.stand === undefined ? {} : { stand: parseStand(b.stand, `${label} stand`) }),
   }
 }
 
@@ -887,7 +925,12 @@ function parseSchedule(value: unknown, i: number, blocks: Block[]): Schedule {
     const shape = optional(e, 'shape', (v) => text(v, `${label} shape for ${blockId}`))
     if (shape !== undefined && !block.shapes.some((sh) => sh.id === shape))
       throw Error(`${label} names a shape ${shape} that block ${blockId} does not have.`)
-    entries[blockId] = shape === undefined ? { year } : { year, shape }
+    const entry: ScheduleEntry = shape === undefined ? { year } : { year, shape }
+    if (e.treatments !== undefined) {
+      if (year === null) throw Error(`${label} treatments for ${blockId} need a final year.`)
+      entry.treatments = parseTreatments(e.treatments, `${label} for ${blockId}`)
+    }
+    entries[blockId] = entry
   }
   return {
     id: text(s.id, `${label} id`),

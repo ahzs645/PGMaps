@@ -720,8 +720,14 @@ function PlanSurface({
               <LegendItem color={CROSSING_COLOURS.candidate} swatchShape="circle" label="Crossing read, not added" />
             )}
           </div>
-          {graphic && graphic.illustration === 'ground' && (
-            <LegendItem color="#15835e" swatchShape="square" label="Beyond the edge distance" />
+          {graphic && graphic.illustration === 'ground' && graphic.ground && (
+            <>
+              <LegendItem color="#15835e" swatchShape="square" label="Beyond the edge distance" />
+              {graphic.ground.after.fringe && (
+                <LegendItem color="#df8926" swatchShape="square" label="Within the edge distance" />
+              )}
+              {graphic.ground.study && <LegendItem color="#7544a1" swatchShape="line" label="Habitat study areas" />}
+            </>
           )}
           {graphic && graphic.side === 'trial' && graphic.illustration !== 'ground' && graphic.detail && (
             <>

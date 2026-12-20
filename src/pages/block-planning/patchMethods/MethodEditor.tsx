@@ -6,7 +6,8 @@ import { FormField, FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-f
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToolSection, ToolDisclosure } from '@/components/ui/tool-section'
-import { presets, readPresets } from './methods'
+import { MethodScopeFields } from './MethodScope'
+import { presets, readPresets, scopeNotice, validScope, scopeDescription, type MethodScope } from './methods'
 import { Variables } from './Variables'
 import { MethodResults } from './Results'
 import type { PatchMethods } from './usePatchMethods'
@@ -18,20 +19,28 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
   const [pasted, setPasted] = useState('')
   const { plan, shown, options, base, choice, draft, stage, reference, trial, error, running, failed, answer } = m
   const source = presets[choice]
+  const [metadata, setMetadata] = useState<MethodScope>()
+  const scope = metadata ?? options[choice].scope ?? {}
+  const scopeSummary = scopeDescription(scope)
+  const scopeWarning = scopeNotice(scope, plan.area.district, shown.year)
+  const refWarning = scopeNotice(options[base].scope, plan.area.district, shown.year)
+  const invalidScope = !validScope(scope)
   const provenance = basis ?? options[choice].basis ?? source?.source ?? options[choice].name
   const preset = {
     name: name.trim() || (draft ? 'Custom method' : options[choice].name),
     rules: trial,
     basis: provenance,
+    ...(scopeSummary ? { scope } : {}),
   }
   function clearFields() {
     setBasis(undefined)
+    setMetadata(undefined)
     setName('')
     setNotice('')
     setPasted('')
   }
   function save() {
-    if (!name.trim() || error) return
+    if (!name.trim() || error || invalidScope) return
     if (options.some((p) => p.name.toLowerCase() === name.trim().toLowerCase())) {
       setNotice('Choose a new name to keep both presets.')
       return
@@ -51,6 +60,7 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
       const [p] = readPresets([value])
       m.choose(choice, p.rules)
       setBasis(p.basis ?? p.name)
+      setMetadata(p.scope ?? {})
       setName(p.name)
       setNotice('Rules loaded as a custom draft.')
     } catch {
@@ -61,6 +71,7 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
     <option key={i} value={String(i)}>
       {i >= presets.length ? 'My presets · ' : ''}
       {p.name}
+      {p.scope?.district ? ' · ' + p.scope.district : ''}
     </option>
   ))
   const reset = (i: number) => {
@@ -105,6 +116,9 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
               options[choice].basis || 'Custom preset saved in this browser.'
             )}
           </p>
+          {scopeSummary && <p className="text-2xs text-muted-foreground">{scopeSummary}</p>}
+          {refWarning && <InlineAlert tone="warning">Reference · {refWarning}</InlineAlert>}
+          {scopeWarning && <InlineAlert tone="warning">Trial · {scopeWarning}</InlineAlert>}
           {trial.method === 'staged' && trial.stages.length > 1 && (
             <SelectField
               label="Preview trial through"
@@ -176,14 +190,15 @@ export function MethodEditor({ methods: m, inline }: { methods: PatchMethods; in
                 onChange={(e) => setBasis(e.target.value)}
               />
             </FormField>
+            <MethodScopeFields value={scope} onChange={setMetadata} district={plan.area.district} />
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="xs" variant="outline" onClick={save} disabled={!!error || !name.trim()}>
+              <Button size="xs" variant="outline" onClick={save} disabled={!!error || invalidScope || !name.trim()}>
                 <BookmarkPlus />
                 Save copy
               </Button>
               <CopyButton
                 className={buttonVariants({ size: 'xs', variant: 'outline' })}
-                disabled={!!error}
+                disabled={!!error || invalidScope}
                 text={JSON.stringify({ format: 'pgmaps-patch-method/v1', ...preset }, null, 2)}
               >
                 Copy rules

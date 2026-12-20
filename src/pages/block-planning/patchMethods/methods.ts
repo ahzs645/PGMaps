@@ -21,8 +21,32 @@ const rules = z.object({
 export type Rules = z.infer<typeof rules>
 export type Stage = z.infer<typeof stage>
 const name = z.string().trim().min(1).max(80)
-const preset = z.object({ name, rules, basis: z.string().max(400).optional() })
+const scopeLabel = z.string().trim().max(160).optional()
+const scopeYear = z.number().int().min(1600).max(9999).optional()
+const methodScope = z
+  .object({ district: scopeLabel, order: scopeLabel, plan: scopeLabel, from: scopeYear, until: scopeYear })
+  .refine((s) => s.from == null || s.until == null || s.from <= s.until)
+export type MethodScope = z.infer<typeof methodScope>
+export const validScope = (scope: MethodScope) => methodScope.safeParse(scope).success
+export function scopeDescription(scope?: MethodScope) {
+  if (!scope) return ''
+  const years = scope.from != null || scope.until != null ? [scope.from ?? '…', scope.until ?? '…'].join('–') : ''
+  return [scope.district, scope.order, scope.plan, years].filter(Boolean).join(' · ')
+}
+export function scopeNotice(scope: MethodScope | undefined, district: string, year: number) {
+  if (!scope) return ''
+  if (!validScope(scope)) return 'Check the effective years.'
+  if (scope.district && district.trim().toLowerCase() !== scope.district.trim().toLowerCase())
+    return 'Check district · ' + scope.district
+  if ((scope.from != null && year < scope.from) || (scope.until != null && year > scope.until))
+    return 'Outside the saved years'
+  return ''
+}
+const preset = z.object({ name, rules, basis: z.string().max(400).optional(), scope: methodScope.optional() })
 export type Preset = z.infer<typeof preset>
+
+export const matchesSource = (kind: string, r: Rules) =>
+  r.inputs === 'all' || (r.inputs === 'harvest' ? kind === 'harvest' : kind !== 'fire')
 
 export function problem(r: Rules): string | null {
   if (!rules.safeParse(r).success)

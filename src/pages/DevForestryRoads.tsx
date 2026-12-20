@@ -7294,6 +7294,28 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
         onSave={save}
         reportSettings={project.reportSettings}
         reportUnavailable={reportUnavailable}
+        reportDesigner={
+          groundOnly || isMappedRoad(alignment) || awaitingFirstRoad(project)
+            ? undefined
+            : {
+                project,
+                alignment,
+                analysis,
+                analyses: w.analyses,
+                onPlan: (transportPlan) =>
+                  update((p) => {
+                    const changed = { ...p }
+                    if (transportPlan) changed.transportPlan = transportPlan
+                    else delete changed.transportPlan
+                    return changed
+                  }),
+                onStation: (chainage) => {
+                  filesDialog.close()
+                  setMode('inspect')
+                  setStation(chainage)
+                },
+              }
+        }
         onReportSettings={(reportSettings) => update((p) => ({ ...p, reportSettings }))}
         slopeSheet={(project.reference ?? []).some((feature) => feature.classGrid?.kind === 'slope')}
         issue={project.issue}

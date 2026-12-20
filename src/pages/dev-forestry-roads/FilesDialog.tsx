@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ROAD_TOUR_ANCHORS, roadFilesOutputAnchor } from './tours/roadTour'
 import { Download } from 'lucide-react'
 import { PreparerProfileHostProvider, PreparerProfilePane, PreparerProfileRow } from '@/branding/PreparerProfile'
@@ -28,6 +28,7 @@ import {
 import { ExportPreviewView, type PreviewScroll } from './ExportPreview'
 import { IssueStampEditor } from './IssueStampEditor'
 import { EMPTY_PROJECT_ISSUE, issueLine, issueStamp, type ProjectIssue } from './projectIssue'
+import type { RoadDesignerInput } from './RoadReportDesigner'
 import type { RoadReportSettings } from './reportSettings'
 import { ReportSettingsEditor } from './ReportSettingsEditor'
 import type { PlotBookFit } from './plotSheetLayout'
@@ -44,6 +45,8 @@ import { useSizeFold } from '@/hooks/useSizeFold'
 import { cn } from '@/lib/utils'
 
 export type { RoadExport } from './exportCatalog'
+
+const RoadReportDesigner = lazy(() => import('./RoadReportDesigner'))
 
 const GROUPS = Object.keys(EXPORT_GROUP_LABELS) as ExportGroup[]
 // Edits in Sheet setup rebuild the plot book; a short pause keeps typing from rebuilding it per key.
@@ -84,6 +87,7 @@ export function FilesDialog({
   reportSettings,
   onReportSettings,
   reportUnavailable,
+  reportDesigner,
   slopeSheet,
   issue,
   onIssue,
@@ -118,6 +122,7 @@ export function FilesDialog({
   onReportSettings?: (settings: RoadReportSettings) => void
   /** Why a report section has nothing to print for the shown road, for the report's contents list. */
   reportUnavailable?: ReportSectionsUnavailable
+  reportDesigner?: RoadDesignerInput
   /** The project has an imported slope sheet (the report package can check estimates against it). */
   slopeSheet?: boolean
   /** The project's issue stamp, printed on the report, the map PDF and the plot book. */
@@ -169,7 +174,7 @@ export function FilesDialog({
     setOwnSelected(kind)
     onSelectedChange?.(kind)
   }
-  const [view, setView] = useState<'preview' | 'setup' | 'issue'>('preview')
+  const [view, setView] = useState<'preview' | 'setup' | 'issue' | 'designer'>('preview')
   // The format last chosen in each format family (`EXPORT_FORMAT_FAMILIES`), by the family's name: its row opens on it.
   const [familyChoice, setFamilyChoice] = useState<Record<string, RoadExport>>({})
   // *Your details* are open in place of the output's pane (`PreparerProfilePane`, kept mounted while the dialog is).
@@ -199,6 +204,8 @@ export function FilesDialog({
   const stamped = STAMPED_EXPORTS.includes(item.kind) && !!onIssue
   const setupView = setupViews?.[item.kind]
   const reportContents = item.kind === 'report' || item.kind === 'report-pdf'
+  const hasDesigner = reportContents && !!reportDesigner
+  const designing = hasDesigner && view === 'designer'
   const plotBook = item.kind === 'plotbook' || item.kind === 'plotbook-pdf'
   const reportPackage = item.kind === 'report-package'
   const estimate = item.kind === 'estimate-pdf'
@@ -206,7 +213,13 @@ export function FilesDialog({
     ((plotBook || reportContents || reportPackage || estimate) && !!onReportSettings) || !!setupView
   // A view the selected output does not have falls back to its preview.
   const shownView =
-    view === 'setup' ? (setupAvailable ? view : 'preview') : view === 'issue' && !stamped ? 'preview' : view
+    view === 'setup'
+      ? setupAvailable
+        ? view
+        : 'preview'
+      : (view === 'issue' && !stamped) || (view === 'designer' && !hasDesigner)
+        ? 'preview'
+        : view
   // Settings beside the file once the pane has room for both (a wide window or Full screen): the setup or the issue
   // stamp on the left, the file's own preview on the right, and no Preview tab. Narrower, they are tabs.
   // The pane mounts with the dialog's content, after this component: measured as an element, not a ref read on mount.
@@ -216,7 +229,7 @@ export function FilesDialog({
   const narrowPane = useSizeFold(paneWidth, SIDE_BY_SIDE_FOLD, true)
   const sideBySide = !narrowPane && (setupAvailable || stamped)
   // The view of the settings: side by side it is never the preview, which has its own column.
-  const formView: 'preview' | 'setup' | 'issue' = !sideBySide
+  const formView: 'preview' | 'setup' | 'issue' | 'designer' = !sideBySide
     ? shownView
     : shownView !== 'preview'
       ? shownView
@@ -237,7 +250,7 @@ export function FilesDialog({
           ? 'report-package'
           : null
       : null
-  const previewKind = settingUp && !sideBySide ? contentsPreviewKind : item.kind
+  const previewKind = designing ? null : settingUp && !sideBySide ? contentsPreviewKind : item.kind
   const previewUnavailable = previewKind ? exportUnavailable(previewKind, context) : null
   // A new object per selection or content change: a preview is current only for its own request.
   const [request, setRequest] = useState(() => (previewKind ? { kind: previewKind, version: previewVersion } : null))
@@ -316,6 +329,7 @@ export function FilesDialog({
   }
   const select = (kind: RoadExport) => {
     setSelected(kind)
+    if (view === 'designer') setView('preview')
     setSetupFocus(null)
     setContentsPart(null)
     setDetailsOpen(false)
@@ -435,7 +449,7 @@ export function FilesDialog({
       size="xl"
       expandable
       portalContainer={portalContainer}
-      className="sm:h-[min(48rem,92dvh)]"
+      className={designing ? 'sm:h-[min(58rem,92dvh)]' : 'sm:h-[min(48rem,92dvh)]'}
       bodyClassName="p-0 workspace-sm:p-0"
       contentProps={{
         'data-testid': 'road-files-dialog',
@@ -505,35 +519,37 @@ export function FilesDialog({
                 <div className="flex min-w-0 items-center gap-1.5">
                   <h3 className="min-w-0 truncate text-sm font-semibold">
                     {family?.label ?? item.label}{' '}
-                    <span className="font-normal text-muted-foreground">{item.extension}</span>
+                    {!designing && <span className="font-normal text-muted-foreground">{item.extension}</span>}
                   </h3>
                   {item.description && (
                     <InfoTip label={`About ${family?.label ?? item.label}`}>{item.description}</InfoTip>
                   )}
                 </div>
-                <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
-                  {saveAsSpec && (
-                    // Keyed by output, so a "Saved" or a failure beside it does not follow to the next one.
-                    <SaveAsButton
-                      key={item.kind}
-                      {...saveAsSpec}
-                      rememberFolderAs="pgmaps-road-exports"
-                      size="default"
+                {!designing && (
+                  <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
+                    {saveAsSpec && (
+                      // Keyed by output, so a "Saved" or a failure beside it does not follow to the next one.
+                      <SaveAsButton
+                        key={item.kind}
+                        {...saveAsSpec}
+                        rememberFolderAs="pgmaps-road-exports"
+                        size="default"
+                        disabled={!!unavailable}
+                        aria-label={`Save ${item.kind === 'project' ? 'project JSON' : item.label} as…`}
+                      />
+                    )}
+                    <Button
+                      className="shrink-0"
                       disabled={!!unavailable}
-                      aria-label={`Save ${item.kind === 'project' ? 'project JSON' : item.label} as…`}
-                    />
-                  )}
-                  <Button
-                    className="shrink-0"
-                    disabled={!!unavailable}
-                    aria-label={item.kind === 'project' ? 'Save project JSON' : `Download ${item.label}`}
-                    data-tutorial-id={ROAD_TOUR_ANCHORS.filesSave}
-                    onClick={() => onSave(item.kind)}
-                  >
-                    <Download className="size-4" />
-                    {item.kind === 'project' ? 'Save' : 'Download'}
-                  </Button>
-                </div>
+                      aria-label={item.kind === 'project' ? 'Save project JSON' : `Download ${item.label}`}
+                      data-tutorial-id={ROAD_TOUR_ANCHORS.filesSave}
+                      onClick={() => onSave(item.kind)}
+                    >
+                      <Download className="size-4" />
+                      {item.kind === 'project' ? 'Save' : 'Download'}
+                    </Button>
+                  </div>
+                )}
               </div>
               {/* The name every file is saved under; opening and importing files live in Projects and Design. */}
               {item.kind === 'project' && (
@@ -552,6 +568,7 @@ export function FilesDialog({
                     <SegmentedControl
                       size="sm"
                       fullWidth={false}
+                      className="max-w-full flex-wrap"
                       label={`${item.label} view`}
                       value={formView}
                       onChange={setView}
@@ -571,10 +588,11 @@ export function FilesDialog({
                             ]
                           : []),
                         ...(stamped ? [{ value: 'issue' as const, label: 'Issue stamp' }] : []),
+                        ...(hasDesigner ? [{ value: 'designer' as const, label: 'Designer' }] : []),
                       ]}
                     />
                   )}
-                  {family && (
+                  {family && !designing && (
                     <StyledSelect
                       aria-label={`${family.label} format`}
                       className="w-auto max-w-full rounded-md border bg-background px-2 py-1 text-xs"
@@ -620,7 +638,7 @@ export function FilesDialog({
                 />
               )}
               {outputOptions?.[item.kind]}
-              {stampNote && (
+              {stampNote && !designing && (
                 <p
                   role="status"
                   className="rounded-md border border-warning-border bg-warning-surface p-2 text-xs text-warning-foreground"
@@ -631,7 +649,28 @@ export function FilesDialog({
               )}
               {/* The settings and the file: side by side, each scrolls in its column; as tabs, the one shown scrolls in the
                   pane; stacked on a phone it flows with the dialog. */}
-              {sideBySide ? (
+              {designing && reportDesigner ? (
+                <div
+                  className="min-h-0 min-w-0 flex-1 sm:overflow-y-auto overscroll-none pr-1"
+                  data-testid="road-report-designer"
+                >
+                  {unavailable || stampNote || reportDesigner.analysis.invalidInput ? (
+                    <p role="alert" className="text-xs text-warning">
+                      {unavailable ?? 'Correct the invalid design inputs before preparing a custom report.'}
+                    </p>
+                  ) : (
+                    <Suspense
+                      fallback={
+                        <p role="status" className="text-xs text-muted-foreground">
+                          Opening report designer…
+                        </p>
+                      }
+                    >
+                      <RoadReportDesigner {...reportDesigner} stamp={stamp} />
+                    </Suspense>
+                  )}
+                </div>
+              ) : sideBySide ? (
                 <div
                   className="grid min-h-0 flex-1 grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)] gap-4"
                   data-layout="side-by-side"

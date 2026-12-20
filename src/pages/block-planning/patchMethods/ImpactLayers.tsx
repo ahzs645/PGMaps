@@ -33,12 +33,34 @@ export function ImpactLayers({
     )
   }, [g.focus, g.shape, isLoaded, map])
   const { link, detail, illustration, ground } = g
-  if (illustration === 'ground' && ground)
+  if (illustration === 'ground' && ground) {
+    const drawing = without ? ground.before : ground.after
     return (
       <>
+        {ground.study && (
+          <MapLineLayer
+            interactive={false}
+            sourceKey="impact-habitat"
+            data={collection(ground.study)}
+            color="#7544a1"
+            width={2}
+            dashArray={[4, 2]}
+          />
+        )}
+        {drawing.fringe && drawing.edgeHa > 0 && (
+          <MapFillLayer
+            interactive={false}
+            data={collection(drawing.fringe)}
+            sourceKey="impact-fringe"
+            fillColor="#df8926"
+            lineColor="#ad6217"
+            fillOpacity={0.36}
+            lineWidth={0.6}
+          />
+        )}
         <MapFillLayer
           interactive={false}
-          data={collection(without ? ground.before.geometry : ground.after.geometry)}
+          data={drawing.ha ? collection(drawing.geometry) : collection()}
           sourceKey="impact-interior"
           fillColor="#15835e"
           lineColor="#176148"
@@ -47,7 +69,7 @@ export function ImpactLayers({
         />
         <MapLineLayer
           interactive={false}
-          data={collection(ground.after.window)}
+          data={collection(ground.window)}
           sourceKey="impact-window"
           color="#164c39"
           width={2}
@@ -55,6 +77,7 @@ export function ImpactLayers({
         />
       </>
     )
+  }
   if (without || g.side === 'changes') return null
   const edges = link?.edges ?? (detail?.nearest ? [detail.nearest] : [])
   return (

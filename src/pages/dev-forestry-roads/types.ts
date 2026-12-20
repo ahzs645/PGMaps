@@ -697,6 +697,8 @@ export interface RoadProject {
   routeSearch?: RouteSearchOptions
   /** Where the wood goes, the haul speeds and terminal times, and the junction-turn rule. */
   haulDestination?: import('./haulReview').HaulDestinationSettings
+  /** Report designer's optional timber delivery and construction scenario. */
+  transportPlan?: import('./transportPlan').TransportPlan
   /** Browser road-network projection inputs; independent of reviewed haul-network evidence. */
   networkPlanning?: import('./roads/planning').NetworkPlanning
   /** Explicit vehicle, network, evidence, supply and final-check inputs for complete route comparisons. */

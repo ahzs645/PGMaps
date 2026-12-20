@@ -56,7 +56,7 @@ export const ALIAS_ENTRIES = [
  * Submodules the tool builds against. The export records each at PGMaps' pinned commit, so the other
  * repository builds exactly what PGMaps tested.
  */
-export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/legalkit']
+export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/legalkit', 'vendor/document-kit']
 
 /**
  * Everything else the tool owns that no import reaches: the cable optimizer's Rust source and its
@@ -68,6 +68,7 @@ export const EXTRAS = [
   // The crate's native build and its parity check with the WebAssembly (`cable-supports.md`).
   'scripts/build-cable-native.mjs',
   'scripts/cable-native/',
+  'scripts/ensure-document-kit.mjs',
   'scripts/ensure-legalkit.mjs',
   'scripts/ensure-tourkit.mjs',
   'scripts/postcss/',

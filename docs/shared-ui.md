@@ -1923,3 +1923,7 @@ its API.md, **Measured sizes and folds**); `src/hooks/useElementSize.ts` and
 implementation. The toolkit's own `MapTimeline` densities, `DashboardToolbar`,
 `SizedChart` and `ChartViewport` (`immediate`, re-rendering inside the resize)
 measure through them too.
+
+### Interactive planning reports
+
+Use [PlanningReportDesigner](forestry-report-designer.md#reuse-in-a-new-page) in a page's existing export dialog for typed data, filtering, pivot charts, reusable presets and document downloads. GeoToolkit also exports the individual query, pivot, chart and table controls. The host supplies domain-specific fields and navigation.

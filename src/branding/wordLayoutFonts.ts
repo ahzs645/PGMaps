@@ -1,9 +1,7 @@
 /**
- * The faces the VIA report's Word layout is drawn in: Arimo, document-kit's open stand-in for Arial, the one face the
- * report names (`viaReport/word.ts`). Vite emits each file as a hashed asset of this build and gives its URL under the
- * deploy's base; nothing here is a data folder, so `withBase` and the data hosts never move them. Only this module
- * names the files, and it is imported only when a Word layout is asked for, so the fonts are fetched then and never
- * with the page.
+ * Arimo is document-kit's open stand-in for Arial. The VIA report and report designer use the same layout fonts.
+ * Vite emits each file as a hashed asset and gives its URL under the deploy's base, independent of data hosts.
+ * Only this module names the files. Word layout loads them on demand.
  */
 import arimoBold from 'document-kit/fonts/Arimo-Bold.ttf?url'
 import arimoBoldItalic from 'document-kit/fonts/Arimo-BoldItalic.ttf?url'

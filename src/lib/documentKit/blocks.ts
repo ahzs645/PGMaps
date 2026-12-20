@@ -28,7 +28,7 @@ export const REPORT_SMALL = 9
 
 /**
  * A plain report's type and page, over the kit's neutral theme: Arial, which the kit's layout draws in the open face
- * this build serves (`viaReportWordFonts.ts`), on letter paper with 0.75 inch margins. A brand's report look goes over
+ * this build serves (`wordLayoutFonts.ts`), on letter paper with 0.75 inch margins. A brand's report look goes over
  * it (`src/branding/kitDocumentFiles.ts`: colours, table design, faces), so nothing here is a brand's.
  */
 export const REPORT_THEME: ThemeInput = {

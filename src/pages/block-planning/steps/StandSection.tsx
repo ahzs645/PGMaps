@@ -1,0 +1,287 @@
+import { useState } from 'react'
+import { CalendarDays, Trees } from 'lucide-react'
+import { LineBandChart } from '@pgmaps/geo-toolkit/visualizations/react'
+import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { SelectField } from '@/components/ui/form-field'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { StatGroup } from '@/components/ui/stat-group'
+import { TableFrame } from '@/components/ui/table-frame'
+import { TextButton } from '@/components/ui/text-button'
+import { ToolSection, ToolSubsection } from '@/components/ui/tool-section'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { scheduleColour } from '../colors'
+import { requestedEntry, standWindow, periodYears, type Block } from '../plan'
+import { standAt } from '../standDynamics'
+import { standTrace } from '../standReports'
+import { StandEditor } from './StandEditor'
+import { TreatmentEditor } from './TreatmentEditor'
+import type { StepProps } from './types'
+
+type StandProps = Pick<StepProps, 'plan' | 'edit' | 'shown' | 'setShown'> & { block: Block }
+const volumeLabel = (v: number | null) => (v === null ? '—' : v.toFixed(1))
+
+function Alternatives({ plan, block, shown, setShown, edit }: StandProps) {
+  const [dialog, setDialog] = useState<'stand' | 'treatments' | null>(null)
+  const [metric, setMetric] = useState<'age' | 'volume'>('volume')
+  const { resolvedTheme } = useTheme()
+  const { stand } = block
+  const { first, last } = standWindow(plan)
+  const choice = stand?.curve.length ? metric : 'age'
+  const forecasts = plan.schedules.map((schedule, i) => {
+    const entry = requestedEntry(plan, schedule.id, block.id)
+    const run = standTrace(plan, block, entry)
+    const points = stand
+      ? Array.from({ length: last - first + 1 }, (_, index) => {
+          const year = first + index
+          return { x: year, y: standAt(stand, year, run)[choice] }
+        })
+      : []
+    return {
+      schedule,
+      entry,
+      run,
+      series: {
+        id: schedule.id,
+        label: schedule.name,
+        color: scheduleColour(i, resolvedTheme === 'dark'),
+        points,
+        strokeWidth: schedule.id === shown.schedule ? 2.75 : 1.5,
+      },
+    }
+  })
+  const active = forecasts.find((f) => f.schedule.id === shown.schedule) ?? forecasts[0]
+  const series = forecasts.map((f) => f.series)
+  const values = series.flatMap((s) => s.points.flatMap((p) => (p.y === null ? [] : [p.y])))
+  const dates = [...new Set(forecasts.flatMap((f) => f.run?.steps.map((step) => step.year) ?? []))].sort(
+    (a, b) => a - b,
+  )
+  const current = stand && standAt(stand, shown.year, active.run)
+  const close = () => setDialog(null)
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        <Button size="field" variant="outline" onClick={() => setDialog('stand')}>
+          <Trees />
+          {stand ? 'Edit inventory' : 'Add inventory'}
+        </Button>
+        <Button size="field" variant="outline" onClick={() => setDialog('treatments')}>
+          <CalendarDays />
+          Treatment package
+        </Button>
+      </div>
+      {active.run?.reason && (
+        <InlineAlert tone="warning" title="All activities deferred">
+          {active.run.reason}
+        </InlineAlert>
+      )}
+      {stand && current && (
+        <ToolSubsection
+          title={`${active.schedule.name} · ${shown.year}`}
+          help={
+            <>
+              <span className="mb-1 block break-words font-medium">Inventory · {stand.source}</span>
+              The year-end projection interpolates the yield table. Partial cuts reduce subsequent volume in proportion
+              to the cohort left standing. The final cut resets age and starts the curve again. A dash means the
+              observation or curve does not cover that year.
+            </>
+          }
+        >
+          <StatGroup
+            variant="tiles"
+            size="sm"
+            columns={2}
+            items={[
+              { label: 'Stand age (yr)', value: current.age ?? '—' },
+              { label: 'Standing m³/ha', value: volumeLabel(current.volume) },
+            ]}
+          />
+          {stand.curve.length > 0 && (
+            <SegmentedControl
+              size="sm"
+              label="Growth curve measure"
+              value={choice}
+              onChange={setMetric}
+              options={[
+                { value: 'volume', label: 'Volume (m³/ha)' },
+                { value: 'age', label: 'Age (years)' },
+              ]}
+            />
+          )}
+          {values.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No observations cover these years.</p>
+          ) : (
+            <LineBandChart
+              label={
+                choice === 'age' ? 'Stand age by schedule' : 'Standing volume by schedule in cubic metres per hectare'
+              }
+              series={series}
+              height={160}
+              extent={[first, last, 0, Math.max(1, ...values) * 1.05]}
+              xAxis={{ ticks: periodYears(first).filter((_, i) => i % 2 === 0), format: (x) => String(Math.round(x)) }}
+              yAxis={{ width: 50 }}
+              highlightOnHover
+              renderTooltip={(p, s) => (
+                <>
+                  {s.label} · {p.x}
+                  <br />
+                  {choice === 'age' ? `${p.y} years` : `${volumeLabel(p.y)} m³/ha`}
+                </>
+              )}
+            />
+          )}
+        </ToolSubsection>
+      )}
+      <ToolSubsection
+        title="Treatment timing"
+        help="Choose a schedule in the table to show it on the map. A cell shows the requested share of standing volume to remove. A dash means no treatment. Crossed-out percentages are deferred and contribute no cut in any year."
+      >
+        {dates.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No activities scheduled for this block.</p>
+        ) : (
+          <TableFrame label="Treatment timing by year" maxHeight="max-h-56">
+            <EngineeringTable compact rowHeaders selectedTone="primary" aria-label="Treatment timing by year">
+              <thead>
+                <tr>
+                  <ColumnHeader label="Schedule" />
+                  {dates.map((y) => (
+                    <ColumnHeader key={y} label={String(y)} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {forecasts.map(({ schedule, run, series }) => (
+                  <tr key={schedule.id} aria-selected={schedule.id === shown.schedule}>
+                    <th scope="row">
+                      <TextButton
+                        className="inline-flex items-center gap-1 text-2xs"
+                        aria-pressed={schedule.id === shown.schedule}
+                        onClick={() => setShown({ schedule: schedule.id })}
+                      >
+                        <span className="h-0.5 w-3 shrink-0" style={{ background: series.color }} />
+                        {schedule.name}
+                      </TextButton>
+                    </th>
+                    {dates.map((y) => {
+                      const step = run?.steps.find((s) => s.year === y)
+                      return (
+                        <td key={y} title={run?.reason ?? step?.name}>
+                          {step ? (
+                            run?.reason ? (
+                              <span className="text-warning line-through">
+                                <span className="sr-only">Deferred </span>
+                                {step.removePercent}%
+                              </span>
+                            ) : (
+                              <span
+                                className={
+                                  step.removePercent === 100 ? 'font-semibold text-primary' : 'text-info-foreground'
+                                }
+                              >
+                                {step.removePercent}%
+                              </span>
+                            )
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
+        )}
+        {active.run && !active.run.reason && (
+          <TableFrame label={active.schedule.name + ' activities'}>
+            <EngineeringTable compact rowHeaders>
+              <thead>
+                <tr>
+                  <ColumnHeader label="Activity" />
+                  <ColumnHeader label="Year" />
+                  <ColumnHeader label="Age" />
+                  <ColumnHeader label="Removed" unit="m³/ha" />
+                </tr>
+              </thead>
+              <tbody>
+                {active.run.steps.map((s) => (
+                  <tr key={s.year}>
+                    <th scope="row">{s.name}</th>
+                    <td>{s.year}</td>
+                    <td>{s.age ?? '—'}</td>
+                    <td>{volumeLabel(s.removed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
+        )}
+      </ToolSubsection>
+      {stand && stand.history.length > 0 && (
+        <ToolSubsection title="Stand history">
+          <TableFrame label="Recorded events" maxHeight="max-h-40">
+            <EngineeringTable compact rowHeaders variant="text">
+              <thead>
+                <tr>
+                  <ColumnHeader label="Year" />
+                  <ColumnHeader label="Event" />
+                </tr>
+              </thead>
+              <tbody>
+                {[...stand.history]
+                  .sort((a, b) => a.year - b.year)
+                  .map((e, i) => (
+                    <tr key={i}>
+                      <th scope="row">{e.year}</th>
+                      <td>{e.note}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </EngineeringTable>
+          </TableFrame>
+        </ToolSubsection>
+      )}
+      {dialog === 'stand' && <StandEditor block={block} first={first} edit={edit} close={close} />}
+      {dialog === 'treatments' && (
+        <TreatmentEditor plan={plan} block={block} schedule={active.schedule} edit={edit} close={close} />
+      )}
+    </>
+  )
+}
+
+export function StandSection({ plan, edit, shown, setShown, selectedBlock, selectBlock }: StepProps) {
+  const [open, setOpen] = useState(false)
+  const block = plan.blocks.find((b) => b.id === selectedBlock) ?? plan.blocks[0]
+  if (!block) return null
+  return (
+    <ToolSection
+      title="Stand dynamics"
+      summary={block.name}
+      open={open}
+      onOpenChange={setOpen}
+      data-testid="stand-dynamics"
+      help="Compare stand growth across schedules. Add inventory for ages and volumes, or schedule linked treatments using timing alone. All shapes of a block share one stand."
+    >
+      {open && (
+        <>
+          <SelectField label="Stand block" value={block.id} onValueChange={selectBlock}>
+            {plan.blocks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </SelectField>
+          {!block.stand && (
+            <div className="text-xs font-medium">
+              {plan.schedules.find((s) => s.id === shown.schedule)?.name} · {shown.year}
+            </div>
+          )}
+          <Alternatives key={block.id} plan={plan} block={block} edit={edit} shown={shown} setShown={setShown} />
+        </>
+      )}
+    </ToolSection>
+  )
+}

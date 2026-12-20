@@ -24,6 +24,7 @@ src/pages/dev-forestry-roads/pointCloudCrop.ts
 
 # Road designer
 src/pages/dev-forestry-roads/analysisResult.ts
+src/pages/dev-forestry-roads/transportPlan.ts
 src/pages/dev-forestry-roads/appraisalScope.ts
 src/pages/dev-forestry-roads/balanceLine.ts
 src/pages/dev-forestry-roads/bcCoastCost.ts
@@ -433,6 +434,8 @@ src/pages/block-planning/oldForest/youngerStands.ts
 src/pages/block-planning/orderUnits.ts
 src/pages/block-planning/patchMethods/canopy.ts
 src/pages/block-planning/patchMethods/compare.ts
+src/pages/block-planning/patchMethods/evolution.ts
+src/pages/block-planning/patchMethods/habitat.ts
 src/pages/block-planning/patchMethods/impact.ts
 src/pages/block-planning/patchMethods/methods.ts
 src/pages/block-planning/patchMethods/window.ts
@@ -445,6 +448,7 @@ src/pages/block-planning/review/landCandidates.ts
 src/pages/block-planning/review/orderAreaCandidates.ts
 src/pages/block-planning/review/pathways.ts
 src/pages/block-planning/review/tenureSignals.ts
+src/pages/block-planning/standDynamics.ts
 src/pages/block-planning/wfsReads.ts
 
 # Legal review
