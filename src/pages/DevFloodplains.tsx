@@ -12,12 +12,7 @@ import { SelectField } from '@/components/ui/form-field'
 import { Map, MapControls, type MapRef } from '@/components/ui/map'
 import { InlineAlert, KeyValueRows, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import {
-  FLOODPLAIN_CATALOGUE_PAGE,
-  floodplainSearchUrl,
-  parseFloodplainSearch,
-  type FloodplainItem,
-} from '@/lib/floodplain/stac'
+import { floodplainSearchUrl, parseFloodplainSearch, type FloodplainItem } from '@/lib/floodplain/stac'
 import { ChangeSummary } from './dev-floodplains/ChangeSummary'
 import {
   FitToItem,
@@ -28,6 +23,7 @@ import {
   type MapLook,
   type ValleyPicture,
 } from './dev-floodplains/FloodplainLayers'
+import { FloodplainSources } from './dev-floodplains/FloodplainSources'
 import { ValleyDelineation } from './dev-floodplains/ValleyDelineation'
 
 const DEFAULT_WSG = 'NECR'
@@ -124,16 +120,8 @@ export default function DevFloodplains() {
       <SidebarSection title="Delineate valley floors">
         <ValleyDelineation map={map} onPicture={setValley} />
       </SidebarSection>
-      <SidebarSection>
-        <p className="text-xs text-muted-foreground">
-          Data:{' '}
-          <a className="underline" href={FLOODPLAIN_CATALOGUE_PAGE} target="_blank" rel="noreferrer">
-            stac-floodplains-bc
-          </a>{' '}
-          (New Graph Environment, CC BY 4.0), derived from Impact Observatory&apos;s 10 m annual land cover (CC BY 4.0,
-          modified), MRDEM-30 (OGL-Canada) and the BC Freshwater Atlas (OGL-BC). Methods ported from flooded and drift
-          (MIT).
-        </p>
+      <SidebarSection title="Sources and licences">
+        <FloodplainSources />
       </SidebarSection>
     </MapSidebarShell>
   )

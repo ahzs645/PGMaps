@@ -18,7 +18,7 @@ import {
   floodplainTileUrl,
 } from '@/lib/floodplain/tiles'
 import { IO_LULC_CLASSES } from '@/lib/floodplain/transition'
-import { MRDEM_CREDIT, VALLEY_COLOUR } from '@/lib/floodplain/vcaRun'
+import { MRDEM_MAP_CREDIT, VALLEY_COLOUR } from '@/lib/floodplain/vcaRun'
 
 export type MapLook = 'change' | 'landcover-2017' | 'landcover-2023'
 export const LOOK_LABELS: Record<MapLook, string> = {
@@ -109,7 +109,7 @@ export function FloodplainLayers({
             [e, s],
             [w, s],
           ]}
-          attribution={MRDEM_CREDIT}
+          attribution={MRDEM_MAP_CREDIT}
         />
       )}
     </>
