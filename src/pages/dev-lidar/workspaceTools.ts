@@ -18,6 +18,7 @@ export type LidarToolId =
   | 'inventory'
   | 'forsite'
   | 'data'
+  | 'catalogue'
 export interface LidarTool {
   id: LidarToolId
   title: string
@@ -32,6 +33,15 @@ export const LIDAR_TOOLS: LidarTool[] = [
     title: 'BC coverage',
     description: "Where BC has LiDAR, which products and grids cover a place, and each tile's download.",
     outputs: 'LidarBC index · point clouds · DEM · DSM · 1:2,500–1:20,000 grids',
+    modes: [],
+    defaultMode: null,
+  },
+  {
+    id: 'catalogue',
+    title: 'LiDAR catalogue (STAC)',
+    description:
+      'Every LidarBC flight over an area with file sizes, DSMs and streamable COPC copies, and UAV imagery, from a STAC search.',
+    outputs: 'DEM · DSM · LAZ · COPC · UAV orthophotos · file lists',
     modes: [],
     defaultMode: null,
   },
@@ -202,5 +212,9 @@ export function resolveLidarRoute(pathname: string, search: string) {
       const value = params.get(name)
       if (value) canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${name}=${encodeURIComponent(value)}`
     }
+  // The catalogue's links keep what they carry: a COPC address into Import & data, an area into the catalogue.
+  const carried = tool?.id === 'data' ? 'copc' : tool?.id === 'catalogue' ? 'area' : null
+  const value = carried && params.get(carried)
+  if (value) canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${carried}=${encodeURIComponent(value)}`
   return { tool, mode, panel, valid, canonical }
 }

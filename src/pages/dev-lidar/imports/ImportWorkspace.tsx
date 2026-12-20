@@ -39,7 +39,8 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
     [pointStatus, setPointStatus] = useState(''),
     [sample, setSample] = useState(''),
     [crs, setCrs] = useState('auto'),
-    [url, setUrl] = useState(''),
+    // A link from the LiDAR catalogue (`/dev/lidar/data/?copc=…`) fills in the stream's address.
+    [url, setUrl] = useState(() => new URLSearchParams(globalThis.location?.search).get('copc') ?? ''),
     [view3d, setView3d] = useState(false),
     [large, setLarge] = useState<LargeCloud | null>(null),
     [mapView, setMapView] = useState<MapView | null>(null)

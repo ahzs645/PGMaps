@@ -159,6 +159,17 @@ describe('import workspace interface', () => {
     expect(status()).toMatch(/^URL streaming accepts/)
     expect(status()).not.toContain('Error:')
   })
+  it('fills in the stream address from a LiDAR catalogue link', async () => {
+    vi.stubGlobal('location', { search: '?copc=https%3A%2F%2Fexample.org%2Fa.copc.laz' })
+    try {
+      await mount()
+      expect(root().findByProps({ 'aria-label': 'Streaming COPC or EPT URL' }).props.value).toBe(
+        'https://example.org/a.copc.laz',
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
   it('offers every shared CRS in the picker', async () => {
     await mount()
     const options = root()

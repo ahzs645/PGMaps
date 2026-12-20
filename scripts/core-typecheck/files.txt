@@ -584,6 +584,10 @@ src/lib/lidar/lidarBcFootprints.ts
 src/lib/lidar/tileChm.ts
 src/lib/lidar/tileChmFolder.ts
 src/lib/lidar/coverageLink.ts
+src/lib/lidar/stacCatalogue.ts
+src/lib/stac/search.ts
+src/lib/uavImagery/uavCatalogue.ts
+src/lib/uavImagery/uavTiles.ts
 
 # Area explorer projects (`docs/project-area-explorer.md`).
 src/lib/projectAreaExplorer.ts
@@ -617,6 +621,7 @@ src/maps/outdoors/railways.ts
 
 # LiDAR tools: the portable state modules (docs/state-atoms.md), leaving out their web bindings
 # (`src/pages/dev-lidar/state/web.ts`, `state/web/`).
+src/pages/dev-lidar/state/catalogue.ts
 src/pages/dev-lidar/state/frame.ts
 src/pages/dev-lidar/state/products.ts
 src/pages/dev-lidar/state/reads.ts

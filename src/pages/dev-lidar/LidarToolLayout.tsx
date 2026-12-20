@@ -9,6 +9,7 @@ import {
   FolderCog,
   Grid3x3,
   Layers3,
+  Library,
   Leaf,
   ListTree,
   Spline,
@@ -33,6 +34,7 @@ export { LidarFrameProvider, type LidarFrame } from './lidarFrame'
 export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   coverage: Grid3x3,
   data: Upload,
+  catalogue: Library,
   inventory: ListTree,
   forsite: Layers3,
   volume: Cylinder,

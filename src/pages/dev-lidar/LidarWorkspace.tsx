@@ -29,6 +29,9 @@ const CoverageWorkspace = lazy(() =>
 )
 const ChmMapsWorkspace = lazy(() => import('./chmMaps/ChmMapsWorkspace').then((m) => ({ default: m.ChmMapsWorkspace })))
 const ForsiteWorkspace = lazy(() => import('./inventory/property/ForsiteWorkspace'))
+const CatalogueWorkspace = lazy(() =>
+  import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
+)
 const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
 
@@ -261,6 +264,18 @@ function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) 
         }
       >
         <CoverageWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'catalogue')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening the LiDAR catalogue…
+          </InlineAlert>
+        }
+      >
+        <CatalogueWorkspace basemap={basemap} />
       </Suspense>
     )
   else if (tool.id === 'maps')
