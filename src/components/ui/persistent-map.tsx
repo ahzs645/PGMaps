@@ -11,6 +11,7 @@ import {
 import { PG_CENTER, PG_DEFAULT_ZOOM } from './map-styles'
 import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
 import { MapExtras } from './map-extras'
+import { MapNarrowAttribution } from './map-narrow-attribution'
 import { appMapControls } from './map-controls'
 import { usePaneResizing } from './pane-resize'
 export * from '@pgmaps/geo-toolkit/map/persistent-map'
@@ -31,6 +32,7 @@ export function SharedMap({ essentials, ...props }: SharedMapProps & { essential
       deferResize={props.deferResize ?? resizing}
     >
       {props.children}
+      <MapNarrowAttribution />
       {parts && <MapEssentials {...parts} controls={controls} />}
     </ToolkitSharedMap>
   )

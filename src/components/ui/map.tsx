@@ -6,6 +6,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider'
 import { usePaneResizing } from './pane-resize'
 import { MapEssentials, resolveMapEssentials, type MapEssentialsOptions } from './map-essentials'
 import { MapExtras } from './map-extras'
+import { MapNarrowAttribution } from './map-narrow-attribution'
 import { Map as ToolkitMap, type MapProps as ToolkitMapProps, type MapRef } from '@pgmaps/geo-toolkit/map/map'
 import { appMapControls } from './map-controls'
 export * from '@pgmaps/geo-toolkit/map/map'
@@ -39,6 +40,7 @@ export const Map = forwardRef<MapRef, MapProps>(function Map({ essentials, ...pr
       ref={ref}
     >
       {props.children}
+      <MapNarrowAttribution />
       {parts && <MapEssentials {...parts} controls={controls} />}
     </ToolkitMap>
   )

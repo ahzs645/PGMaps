@@ -12,6 +12,8 @@ import type { VcaStream } from './vca'
 
 export const MRDEM_HREF = 'https://canelevation-dem.s3.ca-central-1.amazonaws.com/mrdem-30/mrdem-30-dtm.tif'
 export const MRDEM_CREDIT = 'Elevation: NRCan MRDEM-30 (Open Government Licence – Canada)'
+/** The valley floors' credit in the map's ⓘ: part of the floodplain tiles' (`FLOODPLAIN_CREDIT`), so MapLibre shows it once. */
+export const MRDEM_MAP_CREDIT = 'MRDEM-30 (OGL-Canada)'
 export const FWA_STREAMS_CREDIT =
   'Streams: BC Freshwater Atlas via fwapg (Open Government Licence – BC); channel width from bcfishpass (ODbL)'
 /** NAD83(CSRS) / Canada Atlas Lambert, MRDEM's grid. */
