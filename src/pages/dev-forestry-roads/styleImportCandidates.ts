@@ -51,3 +51,19 @@ export function importCandidates(reads: readonly StyleFileRead[]): Candidate[] {
   }
   return out
 }
+
+/**
+ * The candidates ticked when a file is offered: those named in `preferred` when any are (gq's stream
+ * and road symbols), else every candidate, but never more than the library has `room` for, so the
+ * offer can always be saved as it opens. `capped` says the list was cut to fit.
+ */
+export function defaultChoice(
+  candidates: readonly Candidate[],
+  room: number,
+  preferred?: ReadonlySet<string>,
+): { keys: Set<string>; capped: boolean } {
+  const wanted = preferred?.size ? candidates.filter((c) => preferred.has(c.name)) : candidates
+  const pool = wanted.length ? wanted : candidates
+  const fits = Math.max(0, room)
+  return { keys: new Set(pool.slice(0, fits).map((c) => c.key)), capped: pool.length > fits }
+}

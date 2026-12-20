@@ -13,12 +13,13 @@ import type { StyleFileRead } from '@/lib/styleExchange/readStyleFile'
 import { cn } from '@/lib/utils'
 import { RoadSelect } from './Controls'
 import { assignGqRoles, fetchGqRegistry, GQ_REGISTRY_FILE, gqMatchedNames } from './gqStyles'
-import { importCandidates, noteText, type Candidate } from './styleImportCandidates'
+import { defaultChoice, importCandidates, noteText, type Candidate } from './styleImportCandidates'
 import {
   addStyles,
   assignRole,
   defaultRoleSymbol,
   emptyRoadStyleLibrary,
+  MAX_SAVED_STYLES,
   parseRoadStyleLibrary,
   removeStyle,
   STYLE_ROLES,
@@ -99,19 +100,28 @@ export function StyleLibraryPanel({
     }
   }
 
-  /** Offers every symbol the reads found, and lists what they could not read. */
-  const offer = (reads: StyleFileRead[], name: string) => {
+  /**
+   * Offers every symbol the reads found and lists what they could not read. Ticks `preferred` (by
+   * name) when given, else everything, within the library's room.
+   */
+  const offer = (reads: StyleFileRead[], name: string, preferred?: ReadonlySet<string>) => {
     const found = importCandidates(reads)
+    const room = MAX_SAVED_STYLES - library.styles.length
+    const { keys, capped } = defaultChoice(found, room, preferred)
     const fileProblems = reads.flatMap((read) => {
       if (read.error) return [`${read.fileName}: ${read.error}`]
       const unreadable = (read.result?.diagnostics ?? []).filter((d) => d.severity === 'error')
       return unreadable.map((d) => `${read.fileName.split('/').pop()}: ${noteText(d)}`)
     })
     setCandidates(found)
-    setChosen(new Set(found.map((candidate) => candidate.key)))
+    setChosen(keys)
     setProblems(fileProblems)
     if (!found.length)
       setMessage({ text: `No symbol in “${name}” could be read. The list below says why.`, error: true })
+    else if (capped)
+      setMessage({
+        text: `${found.length} symbols found; the library has room for ${Math.max(0, room)} more, so only the first ${keys.size} are ticked.`,
+      })
   }
 
   const importFile = async (file: File) => {
@@ -143,8 +153,10 @@ export function StyleLibraryPanel({
       const bytes = await fetchGqRegistry()
       const { readStyleFile } = await import('@/lib/styleExchange/readStyleFile')
       const reads = readStyleFile('reg_main.json', bytes).map((read) => ({ ...read, fileName: GQ_REGISTRY_FILE }))
-      offer(reads, GQ_REGISTRY_FILE)
-      setGqMatches(reads[0]?.result ? gqMatchedNames(reads[0].result) : null)
+      const matches = reads[0]?.result ? gqMatchedNames(reads[0].result) : null
+      // The registry holds over 200 symbols: tick the ones that draw streams and roads.
+      offer(reads, GQ_REGISTRY_FILE, new Set(matches?.values()))
+      setGqMatches(matches)
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : 'The New Graph styles were not read.', error: true })
     } finally {
@@ -211,7 +223,7 @@ export function StyleLibraryPanel({
     })
 
   return (
-    <section className={cn(insetBox({ tone: 'muted' }), 'space-y-3 text-xs')} data-testid="road-style-library">
+    <section className={cn(insetBox({ tone: 'muted' }), 'min-w-0 space-y-3 text-xs')} data-testid="road-style-library">
       <div className="flex items-center gap-2">
         <h4 className={heading}>Map styles</h4>
         <InfoTip label="About map styles">
@@ -253,7 +265,7 @@ export function StyleLibraryPanel({
       </div>
 
       <div className="space-y-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h5 className={`${heading} mr-auto`}>Import a style file</h5>
           <Button
             size="field"
