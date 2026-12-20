@@ -5,6 +5,7 @@ import { fspCatalogued, useFspTexts } from '@/components/legal/useFspTexts'
 import { fspPageUrl, fspRevisionName, fspUnitLabel, parseFspText, type FspText } from '@/lib/legal/fspText'
 import { FSP_CLAIMS } from '@/lib/legal/ground/fspSignals'
 import type { FspStatement } from '../acquire/record'
+import { EvidencePanel } from './EvidencePanel'
 import { datedRevisions } from './history'
 
 /** A temporary document reader. Browsing an amendment never identifies the governing plan
@@ -128,11 +129,15 @@ export function HistoricalFsp({
                 <div className="space-y-2">
                   <p>{objective?.objective} · check the plan’s unit numbers</p>
                   {matches.map((p) => (
-                    <details key={String(p.id)} className="rounded border border-border bg-card p-2">
-                      <summary className="cursor-pointer">
-                        {String(p.id)} ·{' '}
-                        {p.fdus === 'all' ? 'All units' : p.fdus.map((n) => String(fspUnitLabel(text, n))).join(', ')}
-                      </summary>
+                    <EvidencePanel
+                      key={String(p.id)}
+                      title={
+                        <>
+                          {String(p.id)} ·{' '}
+                          {p.fdus === 'all' ? 'All units' : p.fdus.map((n) => String(fspUnitLabel(text, n))).join(', ')}
+                        </>
+                      }
+                    >
                       <p className="my-2">{p.quotes.map((q) => '“' + String(q) + '”').join(' … ')}</p>
                       <a
                         href={fspPageUrl(p.document ?? chosen.document, p.page)}
@@ -142,7 +147,7 @@ export function HistoricalFsp({
                       >
                         Source PDF · p. {p.page}
                       </a>
-                    </details>
+                    </EvidencePanel>
                   ))}
                 </div>
               ) : (

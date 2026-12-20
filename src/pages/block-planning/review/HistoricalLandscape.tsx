@@ -1,3 +1,4 @@
+import { ArchivePanel } from './ArchivePanel'
 import { useState } from 'react'
 import { CalendarClock, FilePlus2, Trees, ChartColumn } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -71,19 +72,31 @@ function Comparison({
     </div>
   )
 }
-export function HistoricalLandscape({
-  plan,
-  entry,
-  events,
-  library,
-  save,
-}: {
+interface Props {
   plan: Plan
   entry: HistoryEntry
   events: HistoryEntry[]
   library: Pack[]
   save: (item: HistoryEntry) => void
-}) {
+}
+
+export function HistoricalLandscape(props: Props) {
+  if (!orderOn(props.entry.review.date, props.library))
+    return (
+      <InlineAlert tone="warning">
+        No Prince George order release covers {props.entry.review.date}. Check the earlier instruments and transition
+        records.
+      </InlineAlert>
+    )
+  return (
+    <div className="space-y-4">
+      <ArchivePanel {...props} />
+      <RecordedLandscape {...props} />
+    </div>
+  )
+}
+
+function RecordedLandscape({ plan, entry, events, save }: Props) {
   const [form, setForm] = useState(false)
   const { district, ndu } = plan.area
   const date = entry.review.date
@@ -93,12 +106,6 @@ export function HistoricalLandscape({
     district,
     ndu,
   )
-  if (!orderOn(date, library))
-    return (
-      <InlineAlert tone="warning">
-        No Prince George order release covers {date}. Check the earlier instruments and transition records.
-      </InlineAlert>
-    )
   if (!district || !ndu)
     return (
       <InlineAlert tone="info">
@@ -110,9 +117,11 @@ export function HistoricalLandscape({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-semibold">
-            {district} · {ndu}
+            Recorded figures · {district} · {ndu}
           </h3>
-          <p className="text-xs text-foreground/75">Latest figures known by {date} · verify order scope separately</p>
+          <p className="text-xs text-foreground/75">
+            Reviewer entries available by {date} · verify order scope separately
+          </p>
         </div>
         <Button
           size="sm"
@@ -141,99 +150,103 @@ export function HistoricalLandscape({
           available by this date count.
         </p>
       )}
-      <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-        <section className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 shadow-sm">
-          <h3 className="flex items-center gap-2 font-semibold">
-            <Trees className="size-4 text-chart-2" />A / B · Old forest
-          </h3>
-          {old && unit && required !== null && requiredInterior !== null ? (
-            <>
-              <p className="text-xs text-foreground/75">
-                {unit.unit} · {area(old.cflb!)} Crown forest land base
-              </p>
-              <Comparison
-                name="Old"
-                observed={old.old}
-                target={required}
-                max={Math.max(required, old.old!) * 1.1}
-                unit=" ha"
-              />
-              <Comparison
-                name="Interior"
-                observed={old.interior}
-                target={requiredInterior}
-                max={Math.max(requiredInterior, old.interior ?? 0) * 1.1}
-                unit=" ha"
-              />
-              <p className="text-xs leading-relaxed">
-                A requires {unit.oldPercent}% of the land base. B requires {unit.interiorPercent}% of that requirement
-                as interior.
-              </p>
-              <p className="text-xs text-foreground/75">
-                Check edge buffers, age, tenure and reserve treatment. For a shortfall, review D.1–4 and the D.5(a)
-                recruitment strategy.
-              </p>
-              <Provenance s={old} />
-            </>
-          ) : (
-            <p className="text-xs leading-relaxed text-foreground/75">
-              No eligible mBEC inventory. Enter the Crown forest land base, old forest and interior hectares from a
-              dated unit analysis. Leave unmeasured interior blank.
-            </p>
-          )}
-        </section>
-        <section className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 shadow-sm">
-          <h3 className="flex items-center gap-2 font-semibold">
-            <ChartColumn className="size-4 text-chart-2" />C · Young forest patches
-          </h3>
-          {young ? (
-            <>
-              <p className="text-xs text-foreground/75">{area(young.total)} across the reporting unit · Table 7</p>
-              {young.classes.map((c, i) => (
-                <Comparison
-                  key={labels[i]}
-                  name={labels[i]}
-                  observed={c.percent}
-                  prior={before?.classes[i].percent}
-                  target={c.target}
-                  unit="%"
-                  max={100}
-                />
-              ))}
-              <p className="text-xs leading-relaxed">
-                {delta === null
-                  ? 'Add an earlier snapshot using the same method to measure change.'
-                  : Math.abs(delta) < 1e-6
-                    ? 'No change in summed distance.'
-                    : `Summed distance moved ${number.format(Math.abs(delta))} points ${delta < 0 ? 'closer to' : 'farther from'} the targets.`}{' '}
-                Review D.5(b) separately.
-              </p>
-              <Provenance s={young.snapshot} />
-              {before && <Provenance s={before.snapshot} />}
-            </>
-          ) : (
-            <p className="text-xs leading-relaxed text-foreground/75">
-              No complete, positive patch distribution for this date. Use whole landscape areas for the four classes.
-              One block cannot establish a trend.
-            </p>
-          )}
-        </section>
-      </div>
-      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-2">
-          <span className="h-2 w-5 rounded bg-chart-2" />
-          Observed
-        </span>
-        <span className="flex items-center gap-2">
-          <span className="h-3 w-0.5 bg-foreground" />
-          Order target
-        </span>
-        {before && <span>○ Prior observation</span>}
-      </div>
-      <p className="text-xs leading-relaxed text-foreground/75">
-        Archived unit totals are entered by the reviewer. The comparison excludes present-day map layers and schedule
-        projections. It supplies no legal answers.
-      </p>
+      {(old || young) && (
+        <>
+          <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <section className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 shadow-sm">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Trees className="size-4 text-chart-2" />A / B · Old forest
+              </h3>
+              {old && unit && required !== null && requiredInterior !== null ? (
+                <>
+                  <p className="text-xs text-foreground/75">
+                    {unit.unit} · {area(old.cflb!)} Crown forest land base
+                  </p>
+                  <Comparison
+                    name="Old"
+                    observed={old.old}
+                    target={required}
+                    max={Math.max(required, old.old!) * 1.1}
+                    unit=" ha"
+                  />
+                  <Comparison
+                    name="Interior"
+                    observed={old.interior}
+                    target={requiredInterior}
+                    max={Math.max(requiredInterior, old.interior ?? 0) * 1.1}
+                    unit=" ha"
+                  />
+                  <p className="text-xs leading-relaxed">
+                    A requires {unit.oldPercent}% of the land base. B requires {unit.interiorPercent}% of that
+                    requirement as interior.
+                  </p>
+                  <p className="text-xs text-foreground/75">
+                    Check edge buffers, age, tenure and reserve treatment. For a shortfall, review D.1–4 and the D.5(a)
+                    recruitment strategy.
+                  </p>
+                  <Provenance s={old} />
+                </>
+              ) : (
+                <p className="text-xs leading-relaxed text-foreground/75">
+                  No eligible mBEC inventory. Enter the Crown forest land base, old forest and interior hectares from a
+                  dated unit analysis. Leave unmeasured interior blank.
+                </p>
+              )}
+            </section>
+            <section className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-4 shadow-sm">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <ChartColumn className="size-4 text-chart-2" />C · Young forest patches
+              </h3>
+              {young ? (
+                <>
+                  <p className="text-xs text-foreground/75">{area(young.total)} across the reporting unit · Table 7</p>
+                  {young.classes.map((c, i) => (
+                    <Comparison
+                      key={labels[i]}
+                      name={labels[i]}
+                      observed={c.percent}
+                      prior={before?.classes[i].percent}
+                      target={c.target}
+                      unit="%"
+                      max={100}
+                    />
+                  ))}
+                  <p className="text-xs leading-relaxed">
+                    {delta === null
+                      ? 'Add an earlier snapshot using the same method to measure change.'
+                      : Math.abs(delta) < 1e-6
+                        ? 'No change in summed distance.'
+                        : `Summed distance moved ${number.format(Math.abs(delta))} points ${delta < 0 ? 'closer to' : 'farther from'} the targets.`}{' '}
+                    Review D.5(b) separately.
+                  </p>
+                  <Provenance s={young.snapshot} />
+                  {before && <Provenance s={before.snapshot} />}
+                </>
+              ) : (
+                <p className="text-xs leading-relaxed text-foreground/75">
+                  No complete, positive patch distribution for this date. Use whole landscape areas for the four
+                  classes. One block cannot establish a trend.
+                </p>
+              )}
+            </section>
+          </div>
+          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <span className="h-2 w-5 rounded bg-chart-2" />
+              Observed
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-3 w-0.5 bg-foreground" />
+              Order target
+            </span>
+            {before && <span>○ Prior observation</span>}
+          </div>
+          <p className="text-xs leading-relaxed text-foreground/75">
+            These comparisons use reviewer entries only. The comparison excludes present-day map layers and schedule
+            projections. It supplies no legal answers.
+          </p>
+        </>
+      )}
     </div>
   )
 }

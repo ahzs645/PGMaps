@@ -445,6 +445,7 @@ src/pages/block-planning/planningIndex.ts
 src/pages/block-planning/records.ts
 src/pages/block-planning/review/grazingEvidence.ts
 src/pages/block-planning/review/landCandidates.ts
+src/pages/block-planning/review/landscapeArchive.ts
 src/pages/block-planning/review/orderAreaCandidates.ts
 src/pages/block-planning/review/pathways.ts
 src/pages/block-planning/review/tenureSignals.ts

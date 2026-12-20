@@ -65,6 +65,7 @@ export const historySchema = z.object({
   source: source.optional(),
   note: z.string().max(20000).optional(),
   snapshot: snapshotSchema.optional(),
+  footprintRecord: z.object({ available: z.iso.date(), source }).optional(),
 })
 export type HistoryEntry = z.infer<typeof historySchema> & { review: ReviewCase; ground?: GroundRead }
 

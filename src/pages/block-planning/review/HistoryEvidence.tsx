@@ -1,4 +1,5 @@
-import { MapPinned } from 'lucide-react'
+import { EvidencePanel } from './EvidencePanel'
+import { BookOpen, MapPinned } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { LAYER_DATING_LABELS } from '@/lib/legal/groundAsOf'
@@ -42,10 +43,14 @@ function MapResults({ read }: { read: GroundRead }) {
               {incomplete && <p className="text-warning-foreground">Incomplete layer · verify separately</p>}
               {!incomplete && !hits.length && <p>No mapped overlap</p>}
               {hits.map(({ row, label }) => (
-                <details key={label ?? layer.id}>
-                  <summary className="cursor-pointer font-medium">
-                    {label ?? 'Overlap'} · {row.coveredHa.toFixed(2)} ha
-                  </summary>
+                <EvidencePanel
+                  key={label ?? layer.id}
+                  title={
+                    <>
+                      {label ?? 'Overlap'} · {row.coveredHa.toFixed(2)} ha
+                    </>
+                  }
+                >
                   <ul className="max-h-36 overflow-auto break-words pl-3">
                     {row.features.map((feature, i) => (
                       <li key={i}>
@@ -53,7 +58,7 @@ function MapResults({ read }: { read: GroundRead }) {
                       </li>
                     ))}
                   </ul>
-                </details>
+                </EvidencePanel>
               ))}
               {!!slivers && <p>Boundary touches excluded · {slivers}</p>}
               {!!timing?.later.length && <p>Records starting after this date excluded · {timing.later.length}</p>}
@@ -75,11 +80,18 @@ function MapEvidence({ plan, block, entry }: { plan: Plan; block: Block; entry: 
       ? entry.ground
       : currentBlockRead({ plan, ...entry })
   return (
-    <details className="w-full rounded-lg border border-info-border bg-info-surface px-3 py-2">
-      <summary className="cursor-pointer font-medium text-info-foreground">
-        Map evidence · {read ? 'View results' : 'Land, licences and mineral titles'}
-      </summary>
-      <div className="mt-2 space-y-2">
+    <EvidencePanel
+      icon={<MapPinned className="size-4 shrink-0 text-info" />}
+      title={
+        <span className="flex flex-col gap-0.5 text-left sm:flex-row sm:items-center sm:gap-2">
+          <strong>Map evidence</strong>
+          <span className="font-normal text-foreground/75">
+            {read ? 'Leads read ' + read.readOn : 'Land, licences and mineral titles'}
+          </span>
+        </span>
+      }
+    >
+      <div className="space-y-2">
         <p>
           Check this footprint against seven DataBC layers for {date}. A layer may only show current records. These
           leads leave the legal answers unchanged.
@@ -128,7 +140,7 @@ function MapEvidence({ plan, block, entry }: { plan: Plan; block: Block; entry: 
           amendments and annual schedule. These layers cannot establish plan approval.
         </p>
       </div>
-    </details>
+    </EvidencePanel>
   )
 }
 
@@ -158,19 +170,23 @@ export function HistoryEvidence({
   return (
     <>
       {issues.length ? (
-        <details className="w-full space-y-2">
-          <summary className="cursor-pointer text-warning-foreground">
-            {missing > 0 && (
-              <Badge tone="warning">
-                {missing} {missing === 1 ? 'gap' : 'gaps'} in dated law
-              </Badge>
-            )}
-            {available.length > 0 && (
-              <Badge tone="info">
-                {available.length} dated {available.length === 1 ? 'release' : 'releases'} available
-              </Badge>
-            )}
-          </summary>
+        <EvidencePanel
+          icon={<BookOpen className="size-4 shrink-0 text-info" />}
+          title={
+            <>
+              {missing > 0 && (
+                <Badge tone="warning">
+                  {missing} {missing === 1 ? 'gap' : 'gaps'} in dated law
+                </Badge>
+              )}
+              {available.length > 0 && (
+                <Badge tone="info">
+                  {available.length} dated {available.length === 1 ? 'release' : 'releases'} available
+                </Badge>
+              )}
+            </>
+          }
+        >
           <p>
             These rules are unassessed for {review.date}. Date coverage tells you which legal texts are on file.
             Applicability depends on the block and its records.
@@ -201,7 +217,7 @@ export function HistoryEvidence({
               </Button>
             </>
           )}
-        </details>
+        </EvidencePanel>
       ) : (
         <Badge tone="info">
           {review.selected.length ? 'Selected releases cover this date' : 'No releases selected'}
