@@ -58,7 +58,8 @@ const empty: Place[] = []
 const featureColor: ['get', 'color'] = ['get', 'color']
 type Options = {
   drawingArea: boolean
-  drawArea: (done: (survey: import('../field/survey').Survey) => void) => void
+  /** Draws an outline (or, for a corridor, a line) for a download. */
+  drawArea: (done: (survey: import('../field/survey').Survey) => void, kind?: 'polygon' | 'line') => void
   map: RefObject<FieldMapHandle | null>
   state: AppState | null
   update: (edit: (s: AppState) => AppState) => Promise<void>

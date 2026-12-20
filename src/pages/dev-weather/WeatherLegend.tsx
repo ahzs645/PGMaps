@@ -4,6 +4,7 @@ import { sampleColourTable, type ColourTable } from '@/lib/weather/colourTable'
 import { GEOMET_LAYERS, legendUrl, type GeometLayerKey } from '@/lib/weather/geomet'
 import { rateFromDbz } from '@/lib/weather/radarEncoding'
 import type { NexradKind } from '@/lib/weather/nexrad'
+import { GeometLegendImage } from './GeometLegendImage'
 import { NexradLegend } from './NexradLayer'
 import { RADAR_ZR, type RadarLayerKey } from './radarTileProtocol'
 import { TEMPERATURE_STOPS } from './WeatherPoints'
@@ -35,7 +36,12 @@ function ServerLegend({ layer, title }: { layer: GeometLayerKey; title: string }
     <div className="space-y-1">
       <div className="text-xs font-medium">{title}</div>
       {/* GeoMet draws its own legend for its own style. */}
-      <img src={legendUrl(name, style)} alt={`GeoMet legend for ${title}`} className="max-h-48" loading="lazy" />
+      <GeometLegendImage
+        src={legendUrl(name, style)}
+        alt={`GeoMet legend for ${title}`}
+        className="max-h-48"
+        loading="lazy"
+      />
     </div>
   )
 }

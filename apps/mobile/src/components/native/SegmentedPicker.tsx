@@ -9,9 +9,11 @@ export function SegmentedPicker<T extends string>({
   value,
   disabled: busy,
   onChange,
+  testID,
 }: SegmentedPickerProps<T>) {
   return (
     <Picker
+      testID={testID}
       selection={value}
       onSelectionChange={onChange}
       modifiers={[

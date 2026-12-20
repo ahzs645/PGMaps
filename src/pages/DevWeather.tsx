@@ -5,14 +5,19 @@ import { textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { featuresBounds } from '@/lib/featureBounds'
+import { useMapOptions } from '@/lib/mapOptions/useMapOptions'
 import { ALERT_TYPE_LABEL, alertColour, groupAlerts } from '@/lib/weather/alerts'
 import type { ColourTable } from '@/lib/weather/colourTable'
+import { FORECAST_LAYERS } from '@/lib/weather/forecastLayers'
 import { GEOMET_LAYERS, timeAtOrBefore, type GeometLayerKey } from '@/lib/weather/geomet'
 import { WXTOOLS_TABLES } from '@/lib/weather/wxtoolsTables'
+import { ForecastPointPicker } from './dev-weather/ForecastPointPicker'
+import { ForecastSection, PointForecastSection } from './dev-weather/ForecastSection'
 import { registerRadarTable, registerRadarTiles, type RadarLayerKey } from './dev-weather/radarTileProtocol'
 import { WeatherLegend } from './dev-weather/WeatherLegend'
 import { WeatherMapLayers, type RasterRequest } from './dev-weather/WeatherMapLayers'
 import { WeatherSidebar, type AlertGroup, type SatelliteKey, type TableChoice } from './dev-weather/WeatherSidebar'
+import { useForecastGroup } from './dev-weather/useForecastGroup'
 import { useWeatherSources } from './dev-weather/useWeatherSources'
 import { readTableFile, readWxtoolsTable, useGeometTimes, useWeatherAlerts } from './dev-weather/weatherData'
 
@@ -54,6 +59,9 @@ export default function DevWeather() {
   const [showSatellite, setShowSatellite] = useState(false)
   const [satelliteKind, setSatelliteKind] = useState<SatelliteKey>('goesNightIr')
   const [showAlerts, setShowAlerts] = useState(true)
+  // ECCC's forecast rasters and a point's weather chart, with the units and temperature they are shown in.
+  const forecast = useForecastGroup()
+  const [mapOptions, setMapOptions] = useMapOptions('pgmaps-weather-map-options')
 
   // Colour tables: the one on show changes only once the next has been read, so the radar never waits blank.
   const [choice, setChoice] = useState<TableChoice>('geomet')
@@ -305,6 +313,18 @@ export default function DevWeather() {
         },
       ),
     ],
+    forecast: [
+      switchOf(
+        'forecast',
+        FORECAST_LAYERS[forecast.layer].label,
+        FORECAST_LAYERS[forecast.layer].description,
+        forecast.on,
+        forecast.setOn,
+        {
+          status: forecast.on && forecast.times.loading && !forecast.axis.length ? 'Loading…' : undefined,
+        },
+      ),
+    ],
   }
 
   const sidebar = (
@@ -327,6 +347,12 @@ export default function DevWeather() {
         errors: timelineErrors,
       }}
       sources={sources.sections}
+      forecast={
+        <>
+          {forecast.on && <ForecastSection group={forecast} />}
+          <PointForecastSection group={forecast} options={mapOptions} onOptions={setMapOptions} />
+        </>
+      }
       colours={{
         choice,
         onChoice: (next) => {
@@ -384,6 +410,13 @@ export default function DevWeather() {
             alerts={showAlerts ? alerts.data : null}
             selectedAlertIds={selectedFeatureIds}
             onAlertClick={onAlertClick}
+            forecast={forecast.map}
+          />
+          <ForecastPointPicker
+            point={forecast.point}
+            picking={forecast.picking}
+            onPoint={forecast.setPoint}
+            onCancel={forecast.stopPicking}
           />
           <WeatherLegend
             radar={showRadar ? radarKind : null}

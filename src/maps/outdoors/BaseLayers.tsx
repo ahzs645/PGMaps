@@ -294,7 +294,16 @@ function RailwayLayer({ onStatus }: { onStatus: (status: LayerStatus) => void })
 
 const forestRoadHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeForestRoad(properties))
 
-function ForestRoadLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
+/** Forest road lines as read for the view, for a tool that snaps to them (the route editor). */
+export type ForestRoadCollection = Collection<{ name?: string | null; fsr?: boolean }>
+
+function ForestRoadLayer({
+  onStatus,
+  onLines,
+}: {
+  onStatus: (status: LayerStatus) => void
+  onLines?: (collection: ForestRoadCollection | null) => void
+}) {
   const read = useMemo(
     () => async (window: ViewWindow, signal: AbortSignal) => {
       const zoom = Number(window.level)
@@ -304,6 +313,15 @@ function ForestRoadLayer({ onStatus }: { onStatus: (status: LayerStatus) => void
     [],
   )
   const { collection, visible } = useLayerRead(true, FSR_MIN_ZOOM, read, onStatus, { level: detailLevel })
+  // The lines go to the route editor as read, and away when the layer goes or the view is too far out.
+  const onLinesRef = useRef(onLines)
+  useEffect(() => {
+    onLinesRef.current = onLines
+  })
+  useEffect(() => {
+    onLinesRef.current?.(visible ? collection : null)
+  }, [collection, visible])
+  useEffect(() => () => onLinesRef.current?.(null), [])
   if (!visible) return null
   return (
     <>
@@ -589,6 +607,7 @@ export function OutdoorsBaseLayers({
   onCloseDated,
   zoneSpecies,
   onStatus,
+  onForestRoads,
 }: {
   choices: BaseLayerChoices
   /** The feed the dated imagery and its timeline show. */
@@ -597,6 +616,8 @@ export function OutdoorsBaseLayers({
   onCloseDated: () => void
   zoneSpecies: HuntZoneSpecies
   onStatus: (layer: DataLayerKey, status: LayerStatus) => void
+  /** The forest road lines read for the view (null while off or zoomed out), for snapping a route to them. */
+  onForestRoads?: (collection: ForestRoadCollection | null) => void
 }) {
   // One stable reporter per layer, so a layer's effects do not restart on every render.
   const report = useMemo(
@@ -626,7 +647,7 @@ export function OutdoorsBaseLayers({
       {choices.lakeDepth && <LakeDepthLayer onStatus={report.lakeDepth} />}
       {choices.openness && <OpennessLayer onStatus={report.openness} />}
       {choices.cutblocks && <CutblockLayer onStatus={report.cutblocks} />}
-      {choices.forestRoads && <ForestRoadLayer onStatus={report.forestRoads} />}
+      {choices.forestRoads && <ForestRoadLayer onStatus={report.forestRoads} onLines={onForestRoads} />}
       {choices.rail && <RailwayLayer onStatus={report.rail} />}
       {choices.launches && <BoatLaunchLayer onStatus={report.launches} />}
     </>

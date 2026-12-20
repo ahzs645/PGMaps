@@ -1,14 +1,21 @@
 // Small, local graph of survey lines. Positions use [longitude, latitude].
 // Only exact shared vertices and trail ends can create junctions. A crossing
-// in the drawing alone is insufficient evidence of a connection.
-export type Point = [number, number]
-export type LoopLine = {
-  path: Point[]
-  name: string
-  direction: -1 | 0 | 1
-  startClipped?: boolean
-  endClipped?: boolean
-}
+// in the drawing alone is insufficient evidence of a connection. The graph
+// itself is the route tools' line network (`src/lib/routeTools/lineNetwork.ts`),
+// shared with route snapping; this file keeps the loop search.
+import {
+  buildLineNetwork,
+  JOIN_TOLERANCE_METRES,
+  tooDense,
+  type NetworkEdge as Edge,
+  type NetworkLine,
+  type NetworkVertex as Vertex,
+  type Point,
+} from '../routeTools/lineNetwork'
+
+export type { Point }
+export { tooDense }
+export type LoopLine = NetworkLine
 export type LoopSection = {
   // Stable only within a single search graph. Both directions share the ID.
   edges: number[]
@@ -27,181 +34,12 @@ export type TrailLoop = {
   names: string[]
 }
 
-type Vertex = { point: Point; x: number; y: number; refs: number; edges?: Edge[] }
-type Way = Omit<LoopLine, 'path'> & { path: Vertex[] }
-type Edge = { id: number; path: Vertex[]; name: string; length: number; area: number; reversible: boolean }
 type Choice = { score: number; route: Edge[]; stem: number; metres: number; startDistance: number }
-type Hit = { way: Way; index: number; t: number; distance: number }
 
-const tolerance = 4
+const tolerance = JOIN_TOLERANCE_METRES
 export const reach = 250
 export const maxError = 0.3
 export const metresPerMinute = 4000 / 60
-const cell = 32
-export const tooDense = 'This area has too many trails. Try a shorter loop or fewer layers.'
-
-// Local tangent coordinates keep repeated segment projections inexpensive.
-function graph(lines: LoopLine[], [lon, lat]: Point) {
-  const dy = (6371000 * Math.PI) / 180,
-    dx = dy * Math.cos((lat * Math.PI) / 180)
-  const points = new Map<string, Vertex>()
-  function vertex(point: Point) {
-    const x = (point[0] - lon) * dx,
-      y = (point[1] - lat) * dy
-    const key = Math.round(x * 100) + ',' + Math.round(y * 100)
-    let v = points.get(key)
-    if (!v) {
-      v = { point, x, y, refs: 0 }
-      points.set(key, v)
-    }
-    v.refs++
-    return v
-  }
-  const ends = new Map<string, { way: Way; end: Vertex }[]>()
-  const ways = lines.map((line) => ({ ...line, path: line.path.map(vertex) }))
-  for (const way of ways) {
-    for (const end of [!way.startClipped && way.path[0], !way.endClipped && way.path.at(-1)!]) {
-      if (!end) continue
-      const key = Math.floor(end.x / cell) + ',' + Math.floor(end.y / cell)
-      if (!ends.has(key)) ends.set(key, [])
-      ends.get(key)!.push({ way, end })
-    }
-  }
-  const snaps = new Map<Vertex, Hit>()
-  const near: Hit[] = []
-  let budget = 600000
-  for (const way of ways) {
-    let closest: Hit | undefined
-    for (let i = 1; i < way.path.length; i++) {
-      const a = way.path[i - 1],
-        b = way.path[i]
-      if (a === b) continue
-      const vx = b.x - a.x,
-        vy = b.y - a.y,
-        length2 = vx * vx + vy * vy
-      function project(x: number, y: number, limit: number) {
-        const t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / length2))
-        const distance = Math.hypot(a.x + t * vx - x, a.y + t * vy - y)
-        if (distance <= limit) return { way, index: i, t, distance }
-      }
-      const hit = project(0, 0, closest?.distance ?? reach)
-      if (hit) closest = hit
-      const east = Math.floor((Math.max(a.x, b.x) + tolerance) / cell)
-      const north = Math.floor((Math.max(a.y, b.y) + tolerance) / cell)
-      for (let x = Math.floor((Math.min(a.x, b.x) - tolerance) / cell); x <= east; x++) {
-        for (let y = Math.floor((Math.min(a.y, b.y) - tolerance) / cell); y <= north; y++) {
-          const candidates = ends.get(x + ',' + y)
-          budget -= 1 + (candidates?.length ?? 0)
-          if (budget < 0) throw Error(tooDense)
-          if (!candidates) continue
-          for (const { way: other, end } of candidates) {
-            if (other === way || end.refs > 1) continue
-            const snap = project(end.x, end.y, snaps.get(end)?.distance ?? tolerance)
-            if (snap) snaps.set(end, snap)
-          }
-        }
-      }
-    }
-    if (closest) near.push(closest)
-  }
-
-  // Project each unmatched endpoint onto at most one other trail. Replace
-  // the endpoint with that vertex, never append a straight connector.
-  const moved = new Map<Vertex, Vertex>()
-  const cuts = new Map<Way, Map<number, Vertex>>()
-  function split({ way, index, t }: Hit) {
-    const a = way.path[index - 1],
-      b = way.path[index]
-    if (t === 0 || t === 1) {
-      const node = t === 0 ? a : b
-      node.refs++
-      return node
-    }
-    // Interpolated starts at a crossing do not join unrelated ways.
-    const at = index - 1 + t
-    const prior = cuts.get(way)?.get(at)
-    if (prior) return prior
-    const node: Vertex = {
-      point: [a.point[0] + t * (b.point[0] - a.point[0]), a.point[1] + t * (b.point[1] - a.point[1])],
-      x: a.x + t * (b.x - a.x),
-      y: a.y + t * (b.y - a.y),
-      refs: 2,
-    }
-    if (!cuts.has(way)) cuts.set(way, new Map())
-    cuts.get(way)!.set(at, node)
-    return node
-  }
-  for (const [end, hit] of [...snaps].sort((a, b) => a[1].distance - b[1].distance)) {
-    if (end.refs > 1 || moved.has(hit.way.path[hit.index - 1]) || moved.has(hit.way.path[hit.index])) continue
-    moved.set(end, split(hit))
-  }
-  const starts = [
-    ...new Set(
-      near
-        .sort((a, b) => a.distance - b.distance)
-        .slice(0, 12)
-        .map(split)
-        .map((node) => moved.get(node) ?? node),
-    ),
-  ]
-
-  // Keep bends as geometry on each edge. Only a junction, a trail end or
-  // the start of a walk needs adjacency lists and search state.
-  let id = 0
-  const geometry = new Map<number, Edge>()
-  for (const way of ways) {
-    const inserts = cuts.get(way)
-    if (inserts) {
-      const path: Vertex[] = []
-      let pos = 0
-      for (const [at, node] of [...inserts].sort(([a], [b]) => a - b)) {
-        while (pos < at) path.push(way.path[pos++])
-        path.push(node)
-      }
-      way.path = path.concat(way.path.slice(pos))
-    }
-    let path: Vertex[] = [],
-      length = 0,
-      area = 0
-    for (const original of way.path) {
-      const node = moved.get(original) ?? original
-      const prev = path.at(-1)
-      if (prev === node) continue
-      if (prev) {
-        length += Math.hypot(node.x - prev.x, node.y - prev.y)
-        area += prev.x * node.y - node.x * prev.y
-      }
-      path.push(node)
-      if (node.refs === 1 && original !== way.path.at(-1)) continue
-      if (path.length > 1) {
-        let sectionId = id
-        if (path.length === 2) {
-          // Opposite one-way copies in tile buffers must share the exclusion.
-          const copy =
-            path[1].edges?.find((edge) => edge.path.length === 2 && edge.path[1] === path[0]) ??
-            path[0].edges?.find((edge) => edge.path.length === 2 && edge.path[1] === path[1])
-          if (copy) sectionId = copy.id
-        }
-        const add = (route: Vertex[], area: number) => {
-          const edges = (route[0].edges ??= [])
-          // The same segment can occur in the buffers of adjacent tiles.
-          if (route.length === 2 && edges.some((e) => e.path.length === 2 && e.path[1] === route[1])) return
-          if (edges.length > 100) throw Error(tooDense)
-          const edge = { id: sectionId, path: route, length, area, name: way.name, reversible: way.direction === 0 }
-          edges.push(edge)
-          if (!geometry.has(edge.id)) geometry.set(edge.id, edge)
-        }
-        if (way.direction >= 0) add(path, area)
-        if (way.direction <= 0) add([...path].reverse(), -area)
-        id++
-      }
-      path = [node]
-      length = 0
-      area = 0
-    }
-  }
-  return { starts, geometry }
-}
 
 // Index each undirected stretch once, including trails outside the suggestions.
 // Tile seams and potential starts split edges, but are not trail junctions.
@@ -256,7 +94,7 @@ export type LoopSearch = {
 }
 
 export function buildLoopSearch(lines: LoopLine[], origin: Point, target: number): LoopSearch {
-  const { starts, geometry } = graph(lines, origin)
+  const { starts, geometry } = buildLineNetwork(lines, origin, { startReach: reach, maxStarts: 12 })
   if (!starts.length) throw Error('No mapped hiking trail within 250 m. Choose a start closer to a trail.')
   // Resolve edits against this exact graph, never a name or a rendered tile.
   const find: LoopSearch = (excluded = [], included = [], metres = target) => {

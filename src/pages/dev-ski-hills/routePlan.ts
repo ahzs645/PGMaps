@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { profileTravelTime, type ProfileTravelTime, type TravelActivity } from '@pgmaps/geo-toolkit/calculations'
 import type { SkiRoute, Vec2 } from '@hart-ski-hill'
+import { ELEVATION_HYSTERESIS_METRES, routeTravelTime, type RouteTravelTime } from '@/lib/routeTools/profile'
 import type { WinterHill } from './winterHill'
 
 export type RouteEnd = 'start' | 'finish'
@@ -14,43 +14,35 @@ export interface RoutePoint {
 /** Less than this apart, the two ends are the same spot. */
 const SAME_SPOT_M = 1.5
 
-/** Heights at equal steps along the route, as `TrailProfile` takes them. */
-export function evenHeights(profile: readonly { distanceM: number; elevation: number }[], count = 80): number[] {
-  if (profile.length < 2) return profile.map((p) => p.elevation)
-  const total = profile[profile.length - 1].distanceM
-  let next = 1
-  return Array.from({ length: count + 1 }, (_, i) => {
-    const at = (total * i) / count
-    while (next < profile.length - 1 && profile[next].distanceM < at) next++
-    const [a, b] = [profile[next - 1], profile[next]]
-    const span = b.distanceM - a.distanceM
-    const share = span > 0 ? Math.min(1, Math.max(0, (at - a.distanceM) / span)) : 1
-    return a.elevation + (b.elevation - a.elevation) * share
-  })
-}
-
-/** Steeper down than this (rise over run) is skied; level ground and every climb are skinned. */
-export const TOURING_DESCENT_GRADIENT = -0.05
 /** A route that climbs less than this needs no skins: the lifts' own time says all there is. */
 export const TOURING_LEAST_ASCENT_M = 20
 
-/** How a stretch of a route is travelled under one's own power: skinning up and across, skiing down. */
-export const touringActivity = (gradient: number): TravelActivity =>
-  gradient < TOURING_DESCENT_GRADIENT ? 'ski-descent' : 'ski-tour'
+/**
+ * The router's profile in the shared route tools' terms (`docs/route-tools.md`), for the chart
+ * (`RouteProfileChart`) and the travel time (`routeTravelTime`). The chart is labelled with the
+ * route's own length (`SkiRoute.lengthM`) when given.
+ */
+export function routeToolsProfile(
+  profile: SkiRoute['profile'],
+  lengthMetres = profile[profile.length - 1]?.distanceM ?? 0,
+) {
+  return {
+    distances: profile.map((p) => p.distanceM),
+    elevations: profile.map((p) => p.elevation),
+    lengthMetres,
+    hysteresisMetres: ELEVATION_HYSTERESIS_METRES,
+  }
+}
 
 /**
- * The time to travel a planned route under one's own power, by the Munter method (the toolkit's
- * `profileTravelTime`): every climb skinned, lift lines included, and every descent skied, over the
- * route's own terrain profile. Null for a route that hardly climbs, where the planner's lift-served time
- * is the one that means something. An estimate without breaks, route finding or conditions.
+ * The time to travel a planned route under one's own power, by the Munter method: the shared ski
+ * tour (`routeTravelTime(profile, 'ski-tour')`), every climb skinned, lift lines included, and every
+ * descent skied, over the route's own terrain profile. Null for a route that hardly climbs, where the
+ * planner's lift-served time is the one that means something. An estimate without breaks, route
+ * finding or conditions.
  */
-export function touringEstimate(
-  profile: readonly { distanceM: number; elevation: number }[],
-): ProfileTravelTime | null {
-  const estimate = profileTravelTime(
-    profile.map((p) => ({ distanceMeters: p.distanceM, elevationMeters: p.elevation })),
-    touringActivity,
-  )
+export function touringEstimate(profile: SkiRoute['profile']): RouteTravelTime | null {
+  const estimate = routeTravelTime(routeToolsProfile(profile), 'ski-tour')
   return estimate.ascentMeters >= TOURING_LEAST_ASCENT_M ? estimate : null
 }
 

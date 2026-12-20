@@ -1,0 +1,6 @@
+{
+  "about": "The public site every PGMaps and PGMaps Field link points at, and the domain iOS universal links are tied to. Change the origin here only: SITE (packages/map-apps/src/links.ts), share links (src/lib/share), apps/mobile/app.config.ts (associatedDomains) and the built apple-app-site-association all read this file. appleAppIds must match app.config.ts's team and bundle id (src/lib/siteConfig.test.ts holds them together). docs/library-and-sharing.md.",
+  "origin": "https://pgmaps.ahmadjalil.com",
+  "sharePath": "/s",
+  "appleAppIds": ["6347A46LMY.com.ahmadjalil.pgmaps"]
+}

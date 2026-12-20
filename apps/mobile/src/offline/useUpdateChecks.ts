@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { updateBatch, type Check } from './checkUpdates'
-import { readArea } from './files'
+import { folder, readArea } from './files'
+import { readManifest } from './packFiles'
 import type { Area } from './area'
 import { AppState } from 'react-native'
 
@@ -44,7 +45,7 @@ export function useUpdateChecks(areas: Area[], offline: boolean, cache: Map<stri
     let done = 0
     setBatch({ done, total })
     const c = new AbortController(),
-      check = updateBatch(c.signal, readArea)
+      check = updateBatch(c.signal, readArea, fetch, (area) => readManifest(folder(area.id)))
     async function worker() {
       while (!c.signal.aborted) {
         const area = queue.shift()

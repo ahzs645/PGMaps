@@ -17,6 +17,7 @@ const repoRoot = path.resolve(projectRoot, '../..')
 // list by `npm run paths:check`.
 const fromRepo = (relative) => path.join(repoRoot, relative)
 const storyMath = fromRepo('packages/geo-toolkit/src/stories')
+const toolkitSource = fromRepo('packages/geo-toolkit/src')
 const sharedModules = new Map(shared.modules.filter((m) => m.only !== 'types').map((m) => [m.id, fromRepo(m.file)]))
 const sharedPrefixes = shared.prefixes.map((p) => ({ id: p.id, dir: fromRepo(p.dir) }))
 // A package a module in one of these folders imports resolves from this app's node_modules.
@@ -101,6 +102,15 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     )
   )
     return resolve(context, path.join(projectRoot, 'src/dev/PreviewLoading.js'), platform)
+  // The toolkit's source names its siblings as Node ESM does (`../calculations/astronomy.js`); the file is `.ts`.
+  if (
+    moduleName.startsWith('.') &&
+    moduleName.endsWith('.js') &&
+    context.originModulePath.startsWith(toolkitSource + path.sep)
+  ) {
+    const source = path.resolve(path.dirname(context.originModulePath), moduleName.slice(0, -3) + '.ts')
+    if (fs.existsSync(source)) return { type: 'sourceFile', filePath: source }
+  }
   if (moduleName === './storyDiagrams.js' && context.originModulePath.startsWith(storyMath + path.sep))
     return resolve(context, path.join(storyMath, 'diagrams/storyDiagrams.ts'), platform)
   const sharedModule = sharedModules.get(moduleName)

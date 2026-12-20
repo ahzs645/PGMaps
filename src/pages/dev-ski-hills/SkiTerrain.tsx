@@ -2,9 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapLegendNote, MapLegendSection } from '@/components/ui/map-panels'
 import { MapTerrainAnalysis, TerrainAnalysisLegend } from '@/components/ui/map-terrain-analysis'
+import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { shadeInstant, type MapOptions, type TerrainAnalysisKind } from '@/lib/mapOptions/mapOptions'
+import { pageDem, pageOpenedOffline } from '@/lib/offlinePacks/web/pageDem'
 import { SKI_TERRAIN_BELOW } from './SkiMapLayers'
 import { showsHillBand, type TerrainBand } from './terrainOptions'
+
+/** Mapterhorn's DEM, or a downloaded area's when the page opened offline (docs/offline-packs.md, The web). */
+const SKI_ANALYSIS_DEM = pageDem(MAPTERHORN_DEM)
 
 const filterOf = (options: MapOptions) => ({
   minElevation: options.minElevation,
@@ -65,6 +70,7 @@ export function SkiTerrainAnalysis({ options }: { options: MapOptions }) {
   if (!kind || !placed) return null
   return (
     <MapTerrainAnalysis
+      dem={SKI_ANALYSIS_DEM}
       kind={kind}
       filter={filterOf(options)}
       shadeTime={shadeTime}
@@ -97,9 +103,11 @@ export function SkiTerrainLegend({
         <TerrainAnalysisLegend kind={kind} filter={filterOf(options)} />
       </MapLegendSection>
       <MapLegendNote className="max-w-64 px-0">
-        Worked out in the browser from Mapterhorn’s elevation tiles (at most about 1.5 m a pixel here; the survey under
-        them can be coarser).{kind === 'shade' && ' Shadows are the ground’s alone, not the trees’ or cloud’s.'} Not an
-        avalanche forecast, and no substitute for avalanche training.
+        {pageOpenedOffline()
+          ? 'Worked out in the browser from the elevation tiles kept for offline use (AWS Terrain Tiles, about 20 m a pixel here).'
+          : 'Worked out in the browser from Mapterhorn’s elevation tiles (at most about 1.5 m a pixel here; the survey under them can be coarser).'}
+        {kind === 'shade' && ' Shadows are the ground’s alone, not the trees’ or cloud’s.'} Not an avalanche forecast,
+        and no substitute for avalanche training.
       </MapLegendNote>
     </>
   )

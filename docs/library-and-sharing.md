@@ -1,0 +1,113 @@
+# Library and sharing
+
+A personal library of routes, tracks, areas, waypoints and notes, in folders and ordered lists, on the web (`/library`, a panel on `/dev/outdoors` and `/dev/ski-hills`) and in PGMaps Field (**Notes → Library**). A list can be shared as a link or a file.
+
+**There is no server. Sharing sends a copy.** The person who opens a link or file gets their own list. Later changes reach them only through a newer link or file, and nothing they do reaches the sender. Invitations, people editing one list together, and roles all need a server. This page ends with the path to add one.
+
+## Where it lives
+
+| Part                                                                              | Where                                                                                                                          |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Model, hash, geometry, stats, query, store, share, files (pure, core-typechecked) | `src/lib/library/`                                                                                                             |
+| The share envelope and link forms                                                 | `src/lib/share/envelope.ts`                                                                                                    |
+| The Apple app-site association                                                    | `src/lib/share/appLinks.ts`, `scripts/app-site-association-plugin.ts`                                                          |
+| The site origin                                                                   | `src/config/site.json`, read through `src/lib/siteConfig.ts`                                                                   |
+| Web storage (IndexedDB `pgmaps-library-v1`) and hooks                             | `src/lib/library/web/`                                                                                                         |
+| Web panel and map layer                                                           | `src/components/ui/library-panel.tsx`, `src/components/ui/map-library-layer.tsx`                                               |
+| Web pages                                                                         | `src/pages/Library.tsx` (`/library` and `/s`), the **Library** section of `/dev/outdoors` (`src/maps/outdoors/planLibrary.ts`) and of `/dev/ski-hills` (`src/pages/dev-ski-hills/routeLibrary.ts`) |
+| Field storage (SQLite `field-saved-library.db`), screens and map layer            | `apps/mobile/src/library/`                                                                                                     |
+
+## The model
+
+Each record (`LibraryItem`, `LibraryFolder`, `LibraryList`) carries `id`, `createdAt`, `updatedAt`, `revision` and an optional `deleted` tombstone. These live only on the local model and are never put in a link or a file. A deletion leaves a tombstone rather than removing the row, so a later sync can tell "deleted" from "never seen".
+
+- **Item**: `kind` (`route`, `track`, `area`, `waypoint`, `note`), `title`, `notes`, `tags`, `geometry`, an optional `colour` and `source`, a `folderId`, and `contentHash`. Waypoints are Points, routes and tracks LineStrings, areas Polygons. A note may have no geometry. Positions are `[lng, lat]` or `[lng, lat, elevation]`, rounded to 5 decimals (about 1 m).
+- **Folder**: a name. Deleting one moves its items and lists to the top level.
+- **List**: `name`, `description`, `folderId` and ordered `itemIds`. An item can be in many lists. A list gets a `shareId` the first time it is shared, plus `sharedUpdatedAt` when it came from a share.
+
+Every row read from storage or a share goes back through `readItem`/`readFolder`/`readList`, which trims text, clamps sizes and rejects malformed records. Storage is never trusted.
+
+**Content hash.** `contentHash` hashes the kind, the title (NFC, whitespace collapsed) and the positions at 5 decimals. It does not hash notes, tags, colour or heights. The hash is 64 bits from two 32-bit streams (`src/lib/library/hash.ts`), pure JS, the same on Hermes and in browsers, with a pinned snapshot in the tests. A match on the hash is confirmed by comparing that canonical text, so a collision cannot merge two items. Saving something whose content is already in the library returns the existing item. Items received simplified keep the sender's hash as `originHash`, so a later full copy still matches them.
+
+**Budgets** (`src/lib/library/model.ts`): title 120 characters, notes 2,000, 20 tags of 40, folder name 80, 5,000 vertices a line or ring (more are downsampled), 20 rings an area, 500 items a list.
+
+**Stats.** `itemStats` gives length, gain, loss and Munter travel time through `src/lib/routeTools/` (`buildProfile`, `routeTravelTime`), with the person's accepted personal Munter rates (`personalRateOptions`, `docs/activity-recording.md`) when the caller passes them; the result says when one was used. In lists, gain and loss appear only when the item recorded heights, and nothing is fetched. On an item's own page in Field, a route or track without heights is sampled once from Open-Meteo's terrain heights (`sampleLineElevation`, `openMeteoSampler`; `estimatedStats`), as the trail sheet estimates its profile, and the climb is labelled estimated and credited. The page draws the profile with the trail sheet's chart (`TrailProfileDOM`).
+
+**Store.** `createLibraryStore(backend, { now, newId })` holds all the operations: save with dedupe, update, move, delete, folders, lists, reorder, `shareId` and `importList`. A `LibraryBackend` is only `load`, `write(change)` and an optional `subscribe`. The web backend is Dexie and the phone backend is SQLite. Both store the record's JSON beside the columns a query or a sync needs. The web backend tells other tabs about changes over a `BroadcastChannel` and calls `keepStoragePersistent()` after each write. Its database is in `STORE_CATALOGUE` as a `work` store.
+
+## The share envelope
+
+Everything shared from now on is one versioned envelope:
+
+```json
+{ "v": 1, "kind": "library-list", "data": { … } }
+```
+
+A list's `data` is `{ id, name, description, updatedAt?, items: [{ kind, title, notes, tags, geometry, colour?, source?, hash }] }`. `id` is the list's random **share id** (20 characters, made the first time the list is shared), never its local id. `hash` is the sender's content hash of each item. Folders, local ids, revisions and tombstones are never included.
+
+**Link form**: `<origin>/s#share=v1.<token>`, where the token is the envelope's JSON, zlib-compressed (fflate) and base64url-encoded. The token sits in the fragment, which browsers never send to a server. The phone also accepts `pgmaps-field://s#share=v1.…` and the `-dev` and `-preview` schemes. `readShareLink` accepts only the configured origin's `/s` (and on the web, the page's own origin), a Field scheme or a bare fragment, so a link can never name another host or a file.
+
+**File form**: the envelope as pretty JSON, named `<list name>.pgmaps.json`. File pickers detect one by its opening `{"v":…,"kind":` (`looksLikeShareFile`).
+
+A reader refuses an unknown kind and says when an envelope comes from a newer PGMaps (`v` above 1).
+
+### Budgets
+
+| Limit                     | Value                               | Why                                                                  |
+| ------------------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| Whole link                | 7,500 characters (`LINK_MAX_CHARS`) | Under Field's inbox cap (8,192) and the same cap as Field-note links |
+| JSON a link may unpack to | 64,000 bytes (`LINK_MAX_BYTES`)     | Stops a small token from expanding into a large one                  |
+| A share file              | 8 MiB (`FILE_MAX_BYTES`)            | The picker refuses larger files                                      |
+| Items a list              | 500 (`MAX_LIST_ITEMS`)              |                                                                      |
+
+When a list is too long for a link, `shareList` simplifies lines and area rings step by step (Douglas-Peucker at 0, 2, 5, 10, 25 and 50 m, with 400, 400, 200, 120 and 80 vertices a line from the second step on). It reports the tolerance it needed, and the panel shows it. Points and the order are never dropped. If even the last step does not fit, the person is offered the file instead.
+
+### Importing
+
+Opening a link or file shows a preview. **Show on map** draws it without saving. **Save to library** (or **Update my copy**) is one optional click. `planListImport` works out what the import would do and writes nothing:
+
+- Items are matched by content hash and confirmed by canonical text. Matched items are reused, not duplicated, and keep their local titles, notes and folders.
+- If a list with the same share id already exists, the import **replaces that list's order and name**. Items the new copy leaves out stay in the library. The preview says how many.
+- If the copy is older than the one already imported (`updatedAt` against `sharedUpdatedAt`), the preview says so. It is still one click to take it.
+
+### Older formats
+
+Three earlier share formats keep their own readers and still decode as before. `shareLinkFormat` tells them apart by shape, and `src/lib/share/share.test.ts` pins one real token of each:
+
+- The outdoors plan: `/dev/outdoors?s=1.lz.…` (json-url, `src/maps/outdoors/plan.ts`).
+- The score builder: `/score-builder?s=…` (and the density and correlation labs, `src/maps/scorebuilder/lib/shareState.ts`).
+- Field notes: `/explorer#field=v1.…` (`src/lib/fieldNotes/links.ts`).
+
+New kinds go into the envelope. Do not add a fourth format.
+
+**A file-name overlap.** Field project files also end in `.pgmaps.json`. Readers decide by content, not by name: a share envelope has `v` and `kind` at the top.
+
+## Site origin and universal links
+
+The origin is set in **one place**: `src/config/site.json` (`origin`, now `https://pgmaps.ahmadjalil.com`; `sharePath`, `/s`; `appleAppIds`). `src/lib/siteConfig.ts` validates it. New code reads `SITE_CONFIG` or `siteHost()` and never writes the origin out. `packages/map-apps/src/links.ts` (`SITE`) reads it too.
+
+- **Field's associated domain.** `apps/mobile/app.config.ts` derives `associatedDomains: ['applinks:<host>']` from `site.json`, but only for the production and TestFlight bundle (`com.ahmadjalil.pgmaps`). Development and preview builds have no team entitlement for it. A test checks that the config and `appleAppIds` agree. Universal links work only after the **next native production build**: the entitlement is native, and an update cannot add it. `native:fingerprint -- --check` had no recorded build to compare against when this was added.
+- **The association file.** `scripts/app-site-association-plugin.ts` writes `.well-known/apple-app-site-association` into the build from `site.json`, using the `components` format to claim only `/s`. The dev server serves it at the same path. The Pages workflow uploads with `actions/upload-pages-artifact@v3`, which includes dot-folders. Version 4 excludes them and would silently drop the file (a comment in `deploy.yml` says so). GitHub Pages serves the extension-less file as `application/octet-stream` with no redirect. Apple's CDN accepts that, but some validators warn about it. Pages cannot set a header, so a host that can should serve it as `application/json`.
+- **Without the app**, the same link opens `/s` in a browser, which shows the preview and lets the person save to the browser's library. `/s` and `/library` are SPA routes (`scripts/write-spa-fallback.mjs`).
+
+## Adding a server later
+
+The model is built so a server can be added without changing it:
+
+1. **Sync is a backend, not a new model.** A sync adapter wraps the local `LibraryBackend`. It pushes each `LibraryChange` and pulls remote records, merging **by id**: the higher `revision` wins, and equal revisions fall back to `updatedAt`. When both sides changed the same record, keep both by saving the remote one as a copy rather than silently dropping an edit. Tombstones carry deletions, and they can be purged once every device has seen them.
+2. **Share ids become addresses.** A list's `shareId` can name the server's copy. A link would then carry only that id and the server could hand out the latest version, but the envelope stays the offline and fallback form. Links already sent keep working as copies.
+3. **Invitations, editing together and roles** (viewer, editor, owner) need accounts and a server. None of these exist now, and none can be faked with links.
+
+The rule that holds until then: **a share is a copy**. A link or file never carries a local id, a revision, a tombstone, a folder or a device path. It carries one random share id, so a newer copy replaces the same list, and items are matched by their content hash.
+
+## Checks
+
+- `src/lib/library/library.test.ts`: model, hash snapshot, store, query, stats and files.
+- `src/lib/library/share.test.ts`: envelopes, budgets, matching and replacing.
+- `src/lib/share/share.test.ts`: link and file forms, refusals and the three older tokens.
+- `src/lib/siteConfig.test.ts`: site config, association file and the phone's associated domains.
+- `src/maps/outdoors/planLibrary.test.ts`: planner features to items and back.
+- `src/pages/dev-ski-hills/routeLibrary.test.ts`: a planned ski route saved once as a route.
+- `apps/mobile/test/library.test.ts`: the SQLite backend on `node:sqlite`, inbox routing and saves.
+- `scripts/map-loading/setups/library.mjs`: the map layer, measured as described in [map-layer-loading.md](map-layer-loading.md#library-19-december-2026).
+- iOS simulator, 19 December 2026: saving a dropped pin, a field note, a route and a finished background track; folders, a list, search, the kind and folder filters, sort by name; sharing a list, opening the captured link with `xcrun simctl openurl … 'pgmaps-field-dev://s#share=…'` (preview, Save, a second import replacing the copy); showing a list on the map; a route's and a track's distance, climb, time (standard and personal Munter rate) and profile. Universal links (`https://…/s#share=…` opening the app) need a phone and the association file on the site.

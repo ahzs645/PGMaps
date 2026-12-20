@@ -11,6 +11,8 @@ const indexPath = join(root, 'dist', 'index.html')
 const fallbackPath = join(root, 'dist', '404.html')
 const spaRoutes = [
   'explorer',
+  'library',
+  's',
   'mini-maps',
   'mini-apps',
   'monitoring',

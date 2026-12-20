@@ -4,9 +4,17 @@ import { trackSummary } from '@/lib/fieldNotes/track'
 
 const sqlite = new DatabaseSync(':memory:')
 let running = false
+let requested: Record<string, unknown> | undefined
 type Reading = {
   timestamp: number
-  coords: { longitude: number; latitude: number; accuracy: number; altitude: number | null }
+  coords: {
+    longitude: number
+    latitude: number
+    accuracy: number
+    altitude: number | null
+    altitudeAccuracy?: number | null
+    speed?: number | null
+  }
 }
 let task: (event: { data: { locations: Reading[] } }) => Promise<void>
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-route' }))
@@ -16,11 +24,12 @@ vi.mock('expo-task-manager', () => ({
   },
 }))
 vi.mock('expo-location', () => ({
-  Accuracy: { High: 4 },
+  Accuracy: { Balanced: 3, High: 4, Highest: 5, BestForNavigation: 6 },
   hasStartedLocationUpdatesAsync: async () => running,
   requestForegroundPermissionsAsync: async () => ({ granted: true }),
   requestBackgroundPermissionsAsync: async () => ({ granted: true }),
-  startLocationUpdatesAsync: async () => {
+  startLocationUpdatesAsync: async (_name: string, options: Record<string, unknown>) => {
+    requested = options
     running = true
   },
   stopLocationUpdatesAsync: async () => {
@@ -52,7 +61,10 @@ beforeEach(() => {
   vi.setSystemTime(start)
   vi.resetModules()
   running = false
-  sqlite.exec('DROP TABLE IF EXISTS route; DROP TABLE IF EXISTS fixes; DROP TABLE IF EXISTS segments')
+  requested = undefined
+  sqlite.exec(
+    'DROP TABLE IF EXISTS route; DROP TABLE IF EXISTS fixes; DROP TABLE IF EXISTS segments; DROP TABLE IF EXISTS fix_extra; DROP TABLE IF EXISTS route_options',
+  )
 })
 afterEach(() => vi.useRealTimers())
 
@@ -110,4 +122,77 @@ it('migrates the original two-table journal without starting the GPS or dropping
   expect(progress()?.last?.accuracy).toBe(2)
   expect(running).toBe(false)
   expect(trackSummary([], [], 1).duration).toBe('00:00:00')
+})
+
+it('asks the phone for fixes as before when no policy is chosen', async () => {
+  const { startRoute, progress } = await import('../src/location/background')
+  await startRoute()
+  expect(requested).toMatchObject({ accuracy: 4, timeInterval: 3000, distanceInterval: 5 })
+  expect(progress()).toMatchObject({ activity: undefined, policy: { id: 'default' } })
+})
+it('records the activity, fix policy, vertical accuracy and speed in side tables an older build ignores', async () => {
+  const { startRoute, progress, finishRoute, clearRoute, stopRoute } = await import('../src/location/background')
+  await startRoute(false, { activity: 'ski-tour', policy: 'battery' })
+  expect(requested).toMatchObject({ accuracy: 4, timeInterval: 10000, distanceInterval: 15 })
+  const at = (seconds: number, x: number, accuracy = 8) => {
+    const timestamp = start + seconds * 1000
+    vi.setSystemTime(timestamp)
+    return task({
+      data: {
+        locations: [
+          {
+            timestamp,
+            coords: { longitude: x, latitude: 52, accuracy, altitude: 900, altitudeAccuracy: 6, speed: 1.4 },
+          },
+        ],
+      },
+    })
+  }
+  await at(1, 1)
+  await at(11, 1.0001) // about 7 m: under the battery policy's 15 m step
+  await at(21, 1.0003)
+  await at(31, 1.0005, 45) // worse than the battery policy's 40 m
+  const state = progress()!
+  expect(state.count).toBe(2)
+  expect(state.activity).toBe('ski-tour')
+  expect(state.policy.id).toBe('battery')
+  expect(state.samples[1]).toMatchObject({ altitude: 900, altitudeAccuracy: 6, speed: 1.4 })
+  // An older build still writes its fixes by position after the migration; its rows read with no extras.
+  sqlite.exec('INSERT INTO fixes VALUES(999999999999999,1,52,3,NULL)')
+  expect(progress()!.samples.at(-1)).toMatchObject({ altitudeAccuracy: null, speed: null })
+  sqlite.exec('DELETE FROM fixes WHERE t=999999999999999')
+  await stopRoute()
+  // Resuming keeps the policy the recording started with.
+  await startRoute(true, { policy: 'precise' })
+  expect(requested).toMatchObject({ timeInterval: 10000 })
+  const tracks = await finishRoute()
+  expect(tracks[0].activity).toBe('ski-tour')
+  await clearRoute()
+  expect(sqlite.prepare('SELECT count(*) AS n FROM fix_extra').get()).toEqual({ n: 0 })
+  expect(sqlite.prepare('SELECT count(*) AS n FROM route_options').get()).toEqual({ n: 0 })
+})
+it('saves no height for a fix Core Location marks as having none (negative vertical accuracy)', async () => {
+  const { startRoute, finishRoute } = await import('../src/location/background')
+  const { validAltitude } = await import('../src/location/useLocation')
+  await startRoute()
+  const at = (seconds: number, x: number, altitude: number, altitudeAccuracy: number) => {
+    const timestamp = start + seconds * 1000
+    vi.setSystemTime(timestamp)
+    return task({
+      data: {
+        locations: [{ timestamp, coords: { longitude: x, latitude: 52, accuracy: 5, altitude, altitudeAccuracy } }],
+      },
+    })
+  }
+  await at(1, 1, 0, -1)
+  await at(11, 1.0003, 0, -1)
+  await at(21, 1.0006, 640, 8)
+  const [track] = await finishRoute()
+  expect(track.fixes!.map((f) => f.elevationM)).toEqual([undefined, undefined, 640])
+  expect([validAltitude(0, -1), validAltitude(0, 4), validAltitude(null, 4), validAltitude(12, null)]).toEqual([
+    undefined,
+    0,
+    undefined,
+    12,
+  ])
 })

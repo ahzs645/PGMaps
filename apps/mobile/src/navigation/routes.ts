@@ -14,7 +14,7 @@ export type Panel =
   | 'downloads'
   | 'legend'
   | 'tool'
-export type FieldSheet = 'add' | 'layers' | 'packs' | 'observations' | 'measure'
+export type FieldSheet = 'add' | 'layers' | 'packs' | 'observations' | 'measure' | 'library'
 export type PageName = 'results' | 'downloads' | 'downloadInfo' | 'favourite'
 type FieldRoute = { kind: 'field'; sheet: FieldSheet }
 type MapRoute = {

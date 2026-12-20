@@ -9,6 +9,7 @@ import { remediationDevDataPlugin } from './scripts/remediation-dev-data'
 import { waterTempDevDataPlugin } from './scripts/water-temp-dev-data'
 import { sourceRevisions } from './scripts/source-revisions-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
+import { appSiteAssociation } from './scripts/app-site-association-plugin'
 
 // The sibling visitor build owns its workers and their same-origin, checksum-verified drawings.
 // Never expose a checkout, its public directory, source models or arbitrary paths through Vite.
@@ -165,6 +166,8 @@ export default defineConfig({
     indoorVisitorPlugin(),
     remediationDevDataPlugin(),
     waterTempDevDataPlugin(),
+    // iOS universal links for share links, from src/config/site.json (docs/library-and-sharing.md).
+    appSiteAssociation(),
     // The files the service worker keeps for offline use, and the shell's size budget
     // (docs/app-updates-and-caching.md, **Offline tools**). A new offline tool is one group here
     // and one `useOfflineTool` call in its page.

@@ -13,6 +13,7 @@ export {
 import { validVersions, type Version } from './versions'
 import { validDataDate, type DataDate } from './inventory'
 import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
+import { PACK_MAX_BYTES, validPackSummary, type LngLat, type PackSummary } from '@/lib/offlinePacks/model'
 import { validCamera, type MapCamera } from '@/lib/mapApps/links'
 import { rowsInView } from '@/lib/mapApps/table'
 import { boundsFor, type MapBounds, type Place } from '@/lib/mapApps/places'
@@ -31,10 +32,14 @@ export type Area = View & {
   coverage?: string
   detail?: import('@/lib/fieldNotes/streetTiles').Detail
   note?: string
+  /** Terrain and conditions kept beside the streets (the manifest is the folder's pack.json). */
+  pack?: PackSummary
   records: number
   tiles: number
   bytes: number
 }
+/** A line buffered on each side, chosen in the area picker; the polygon is its coverage. */
+export type Corridor = { line: LngLat[]; bufferMetres: number; routeId?: string }
 export type Selection = View & {
   polygon?: import('@/lib/fieldNotes/streetPolygon').StreetPolygon
   coverage?: string
@@ -44,6 +49,7 @@ export type Selection = View & {
   places: Place[]
   note?: string
   reason?: string
+  corridor?: Corridor
 }
 export const validId = (id: string) => typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
 
@@ -61,8 +67,10 @@ export function validArea(a: Area) {
     Number.isFinite(Date.parse(a.savedAt)) &&
     [a.tiles, a.bytes, a.records].every((n) => Number.isSafeInteger(n) && n >= 0) &&
     a.tiles <= MAX_TILES &&
-    a.bytes <= MAX_BYTES &&
-    (a.tiles > 0 || a.records > 0) &&
+    // The street budget is OpenFreeMap's; a pack's terrain and conditions have their own.
+    a.bytes <= MAX_BYTES + (a.pack ? PACK_MAX_BYTES : 0) &&
+    (a.tiles > 0 || a.records > 0 || !!a.pack?.sources.length) &&
+    (a.pack === undefined || validPackSummary(a.pack)) &&
     (a.versions === undefined || validVersions(a.versions)) &&
     (a.basemapVersion === undefined ||
       (typeof a.basemapVersion === 'string' && /^[a-z0-9_-]{1,100}$/i.test(a.basemapVersion))) &&

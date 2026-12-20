@@ -7,7 +7,8 @@
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
     "outDir": "node_modules/.cache/tsconfig-node",
-    "strict": true
+    "strict": true,
+    "resolveJsonModule": true
   },
   "include": [
     "vite.config.ts",
@@ -17,6 +18,10 @@
     "scripts/water-temp-dev-data.ts",
     "scripts/offline-precache-plugin.ts",
     "scripts/source-revisions-plugin.ts",
+    "scripts/app-site-association-plugin.ts",
+    "src/lib/share/appLinks.ts",
+    "src/lib/siteConfig.ts",
+    "src/config/site.json",
     "src/lib/hashKey.ts",
     "src/lib/mapApps/sourceRevisions.ts",
     "src/maps/foodmap/restaurantSources.ts",

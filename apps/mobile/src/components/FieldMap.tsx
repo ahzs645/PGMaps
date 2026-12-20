@@ -11,8 +11,12 @@ import { useReduceMotion } from './useMapMotion'
 import { previewLimit } from '@/lib/fieldNotes/notebook'
 import { photoUri } from '../storage/expoStorage'
 import { MeasurementLayers } from './MeasurementLayers'
+import { LibraryLayers } from '../library/LibraryLayers'
+import type { LibraryMapData } from '../library/mapData'
 import { surveyId, type Survey } from '../field/survey'
 import { MapLayers } from '../maps/MapLayers'
+import { ForecastLayer } from '../weather/ForecastLayer'
+import { mapRendered } from '../weather/mapRendered'
 import type { Workspace } from '../maps/useMapWorkspace'
 import {
   Camera,
@@ -92,6 +96,8 @@ interface Props {
   initialBounds: [number, number, number, number] | null
   onPress(coordinate: Coordinate): void
   onNote?(id: string): void
+  /** A library list or item shown on the map (library/LibrarySheet.tsx); null for none. */
+  library?: LibraryMapData | null
 }
 
 const BC: [number, number, number, number] = [-139, 48.2, -114, 60]
@@ -318,6 +324,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         labels={props.labels}
         drawing={props.drawing}
       />
+      <ForecastLayer />
       {props.workspace.framing?.polygon ? (
         <GeoJSONSource
           id="download-preview"
@@ -417,6 +424,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         ) : null}
       </GeoJSONSource>
 
+      <LibraryLayers shown={props.library ?? null} />
       <ObservationLayers
         observations={props.observations}
         surveys={props.surveys}
@@ -470,6 +478,8 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         campusView.update(nativeEvent)
       }}
       onDidFinishLoadingStyle={() => setStyleRevision((i) => i + 1)}
+      // The forecast's hand-off waits for this before showing its next time (`weather/mapRendered.ts`).
+      onDidFinishRenderingMapFully={mapRendered}
       onRegionDidChange={({ nativeEvent: v }) => {
         scale.current?.update(v.pitch)
         transitView.update(v.zoom)

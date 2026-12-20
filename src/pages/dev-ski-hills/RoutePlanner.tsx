@@ -1,16 +1,17 @@
-import { useMemo } from 'react'
-import { ArrowUpDown, ChevronDown, Footprints, MapPin, Snowflake } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ArrowUpDown, BookmarkPlus, ChevronDown, Footprints, MapPin, Snowflake } from 'lucide-react'
 import { formatDuration, MUNTER_RATES } from '@pgmaps/geo-toolkit/calculations'
-import { TrailProfile } from '@/components/map/TrailProfile'
+import { RouteProfileChart } from '@/components/route-tools/RouteProfileChart'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
 import { StyledSelect } from '@/components/ui/styled-select'
-import { useTheme } from '@/lib/theme/ThemeProvider'
+import { webLibrary } from '@/lib/library/web/indexedDbBackend'
 import { cn } from '@/lib/utils'
 import { RatingBadge } from './RatingBadge'
-import { evenHeights, touringEstimate, type RouteEnd, type RoutePlan } from './routePlan'
+import { skiRouteItem } from './routeLibrary'
+import { routeToolsProfile, touringEstimate, type RouteEnd, type RoutePlan } from './routePlan'
 import { LIFT_COLOR, metres, RATINGS, rise, ROUTE_COLOR } from './skiHill'
 import type { WinterHill } from './winterHill'
 
@@ -26,6 +27,7 @@ const slopeText = (up: number) => (Math.abs(up) < 0.5 ? 'level' : `${rise(Math.a
 
 /** The way from one place on the hill to another by run and lift, and a ride along it. */
 export function RoutePlanner({
+  hill,
   winter,
   error,
   onRetry,
@@ -34,6 +36,8 @@ export function RoutePlanner({
   onCursor,
   onRide,
 }: {
+  /** The hill's name and id, for a route saved to the library. */
+  hill: { name: string; id: string }
   /** Null until its files are read, which begins when the planner is first opened. */
   winter: WinterHill | null
   error: string | null
@@ -44,10 +48,28 @@ export function RoutePlanner({
   onCursor: (share: number | null) => void
   onRide: () => void
 }) {
-  const { resolvedTheme, forcedTheme } = useTheme()
   const { route } = plan
-  const heights = useMemo(() => (route ? evenHeights(route.profile) : null), [route])
+  const profile = useMemo(() => (route ? routeToolsProfile(route.profile, route.lengthM) : null), [route])
   const touring = useMemo(() => (route ? touringEstimate(route.profile) : null), [route])
+  // What saving said, for the route it was said of.
+  const [saved, setSaved] = useState<{ route: typeof route; text: string } | null>(null)
+  const save = async () => {
+    if (!route || !winter) return
+    try {
+      const item = skiRouteItem({
+        hill: hill.name,
+        hillId: hill.id,
+        start: plan.start?.label ?? 'Start',
+        finish: plan.finish?.label ?? 'Finish',
+        line: route.geometry.map(winter.placeOf),
+        colour: ROUTE_COLOR,
+      })
+      const [result] = await webLibrary().save([item], { dedupe: true })
+      setSaved({ route, text: result.existing ? 'Already in your library.' : 'Saved to your library.' })
+    } catch (error) {
+      setSaved({ route, text: error instanceof Error ? error.message : 'Could not save to the library.' })
+    }
+  }
   const groups = useMemo(
     () =>
       (['Hill', 'Runs', 'Lifts'] as const).map((group) => ({
@@ -143,7 +165,7 @@ export function RoutePlanner({
             </Button>
           </div>
           {plan.problem && <InlineAlert tone="warning">{plan.problem}</InlineAlert>}
-          {route && heights && (
+          {route && (
             <>
               <StatGroup
                 variant="tiles"
@@ -157,13 +179,7 @@ export function RoutePlanner({
                   { label: 'Up', value: rise(route.ascentM) },
                 ]}
               />
-              <TrailProfile
-                samples={heights}
-                distance={route.lengthM}
-                dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-                color={ROUTE_COLOR}
-                onScrub={async (reading) => onCursor(reading?.fraction ?? null)}
-              />
+              {profile && <RouteProfileChart profile={profile} color={ROUTE_COLOR} onScrub={onCursor} />}
               {touring && (
                 <section aria-labelledby="ski-route-touring" className="space-y-1.5">
                   <h3 id="ski-route-touring" className="text-xs font-medium text-foreground">
@@ -216,10 +232,21 @@ export function RoutePlanner({
                   )
                 })}
               </ol>
-              <Button size="sm" className="w-full" onClick={onRide}>
-                <Snowflake className="size-4" aria-hidden="true" />
-                Ride this route
-              </Button>
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1" onClick={onRide}>
+                  <Snowflake className="size-4" aria-hidden="true" />
+                  Ride this route
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => void save()}>
+                  <BookmarkPlus className="size-4" aria-hidden="true" />
+                  Save to library
+                </Button>
+              </div>
+              {saved?.route === route && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {saved.text}
+                </p>
+              )}
             </>
           )}
         </div>

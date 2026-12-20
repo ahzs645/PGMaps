@@ -2,6 +2,8 @@ import type { ConfigContext, ExpoConfig } from 'expo/config'
 import pkg from './package.json'
 import { launchBackground } from './src/components/launch.ts'
 import { easProjectId, updatesSettings } from './src/updates/updatesConfig.ts'
+// The public site, configured once for the web and the phone (docs/library-and-sharing.md).
+import site from '../../src/config/site.json'
 
 /**
  * One app, three variants that install side by side (as T3 Code's mobile app does): a development
@@ -12,8 +14,9 @@ type AppVariant = 'development' | 'preview' | 'production'
 
 // Public project identity. Keep the variant schemes stable when linking Expo.
 const EAS_PROJECT_ID = 'b4cc3fd6-0fc7-4981-a03a-1c0282c5589b'
-const IOS_BUNDLE_ID = 'com.ahmadjalil.pgmaps'
-const APPLE_TEAM_ID = '6347A46LMY'
+export const IOS_BUNDLE_ID = 'com.ahmadjalil.pgmaps'
+// Also in src/config/site.json's appleAppIds (src/lib/siteConfig.test.ts holds the two together).
+export const APPLE_TEAM_ID = '6347A46LMY'
 
 function appVariant(value: string | undefined): AppVariant {
   if (value === undefined || value === '') return 'production'
@@ -72,6 +75,12 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
     ios: {
       bundleIdentifier,
       ...(bundleIdentifier === IOS_BUNDLE_ID ? { appleTeamId: APPLE_TEAM_ID } : {}),
+      // Share links open in the app (universal links). Only the team-signed app can claim the domain:
+      // the site's apple-app-site-association lists `<APPLE_TEAM_ID>.<IOS_BUNDLE_ID>` (site.json's
+      // appleAppIds). Changing this is native: it takes a new build.
+      ...(bundleIdentifier === IOS_BUNDLE_ID
+        ? { associatedDomains: ['applinks:' + site.origin.replace(/^https:\/\//, '')] }
+        : {}),
       supportsTablet: true,
       infoPlist: {
         NSLocationWhenInUseUsageDescription: LOCATION,

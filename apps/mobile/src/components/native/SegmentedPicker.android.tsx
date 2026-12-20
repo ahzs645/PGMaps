@@ -1,11 +1,17 @@
 import { SegmentedButton, SingleChoiceSegmentedButtonRow, Text } from '@expo/ui/jetpack-compose'
 import { filterControlHeight } from '../theme'
-import { defaultMinSize, fillMaxWidth } from '@expo/ui/jetpack-compose/modifiers'
+import { defaultMinSize, fillMaxWidth, testID as tagged } from '@expo/ui/jetpack-compose/modifiers'
 import type { SegmentedPickerProps } from './SegmentedPicker.types'
 
-export function SegmentedPicker<T extends string>({ options, value, disabled, onChange }: SegmentedPickerProps<T>) {
+export function SegmentedPicker<T extends string>({
+  options,
+  value,
+  disabled,
+  onChange,
+  testID,
+}: SegmentedPickerProps<T>) {
   return (
-    <SingleChoiceSegmentedButtonRow modifiers={[fillMaxWidth()]}>
+    <SingleChoiceSegmentedButtonRow modifiers={testID ? [fillMaxWidth(), tagged(testID)] : [fillMaxWidth()]}>
       {options.map((option) => (
         <SegmentedButton
           key={option.value}

@@ -3,7 +3,11 @@ import { randomUUID } from 'expo-crypto'
 import { discardCheckpoint, pendingDownloads, restoreDownload, type PendingDownload } from './checkpoint'
 import { Alert } from 'react-native'
 import type { AppState } from '../storage/state'
-import { cleanStaging, removeFiles, writeArea } from './files'
+import { cleanStaging, folder, removeFiles, writeArea } from './files'
+import { readManifest, repairPlan, replaceSources, summaryOf } from './packFiles'
+import { wantsPack } from './packRequest'
+import { DEFAULT_TERRAIN_VIEW, type TerrainView } from '@/lib/offlinePacks/terrain'
+import { refreshableSources } from '@/lib/offlinePacks/expiry'
 import type { Check } from './checkUpdates'
 import { offlineBasemap, type Area } from './area'
 import type { Download, Progress } from './transfer'
@@ -19,6 +23,9 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
   const [jobName, setJobName] = useState('')
   const keep = useRef(true)
   const [resumable, setResumable] = useState(false)
+  // What the open offline area draws over its terrain; not kept between launches.
+  const [terrain, setTerrain] = useState<TerrainView>(DEFAULT_TERRAIN_VIEW)
+  const [maintaining, setMaintaining] = useState<{ id: string; label: string; progress?: Progress }>()
   function refresh() {
     try {
       setPending(pendingDownloads())
@@ -38,7 +45,8 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
   }, [])
   async function start(request: Download, previousId?: string) {
     if (job.current) return false
-    const id = request.zoom ? (previousId ?? randomUUID()) : undefined
+    // Street and elevation tiles can be paused and resumed; data and snapshots are fetched again.
+    const id = request.zoom || wantsPack(request.pack) ? (previousId ?? randomUUID()) : undefined
     keep.current = true
     setJobName(request.name)
     setResumable(!!id)
@@ -70,7 +78,8 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
       keep.current = false
       return true
     } catch (e) {
-      if ((e as Error).message !== 'Cancelled' && (e as Error).name !== 'AbortError')
+      // A pause or cancel aborts the job; expo/fetch then rejects with its own message, which is no failure.
+      if (!c.signal.aborted && (e as Error).message !== 'Cancelled' && (e as Error).name !== 'AbortError')
         Alert.alert('Download failed', (e as Error).message)
       return false
     } finally {
@@ -110,6 +119,49 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
       Alert.alert('Could not remove download', String(e))
     }
   }
+  /**
+   * Repairs a pack's broken files, or fetches its dated snapshots again, into a new generation
+   * swapped in by renaming the manifest. The streets and records are left alone.
+   */
+  async function maintain(area: Area, kind: 'repair' | 'refresh') {
+    if (job.current || maintaining || !area.pack) return
+    const c = new AbortController()
+    job.current = c
+    setMaintaining({ id: area.id, label: kind === 'repair' ? 'Repairing' : 'Refreshing conditions' })
+    try {
+      const dir = folder(area.id)
+      const pack = readManifest(dir)
+      if (!pack) throw Error('The pack manifest is missing. Remove this download and save it again.')
+      const sources =
+        kind === 'repair' ? repairPlan(dir, pack) : refreshableSources(pack, new Date()).map((r) => r.source)
+      const next = await replaceSources(
+        dir,
+        pack,
+        sources.filter((s) => s !== 'streets'),
+        c.signal,
+        (p) =>
+          setMaintaining({
+            id: area.id,
+            label: kind === 'repair' ? 'Repairing' : 'Refreshing conditions',
+            progress: p,
+          }),
+      )
+      const summary = summaryOf(next)
+      await update((s) => ({
+        ...s,
+        areas: s.areas?.map((a) =>
+          a.id === area.id ? { ...a, pack: summary, bytes: a.bytes - (a.pack?.bytes ?? 0) + summary.bytes } : a,
+        ),
+      }))
+      return sources.length
+    } catch (e) {
+      if (!c.signal.aborted && (e as Error).message !== 'Cancelled')
+        Alert.alert(kind === 'repair' ? 'Repair failed' : 'Refresh failed', (e as Error).message)
+    } finally {
+      job.current = null
+      setMaintaining(undefined)
+    }
+  }
   async function resume(id: string) {
     try {
       return await start(await restoreDownload(id), id)
@@ -146,5 +198,9 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
       job.current?.abort()
     },
     remove,
+    terrain,
+    setTerrain,
+    maintain,
+    maintaining,
   }
 }

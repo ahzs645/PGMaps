@@ -67,7 +67,7 @@ The hashed-asset rule matches the folder, not a list of extensions. An earlier r
 
 Every lookup ignores the response's `Vary` header (`ANY_VARIANT`). A `crossorigin` script or stylesheet sends an `Origin` header even to its own site, and a server that answers `Vary: Origin` (Vite's preview does) then hides a stored file from it.
 
-The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-tiles-` and `pgmaps-offline-state-`. Activation deletes superseded versions of those and nothing else. Other code keeps caches under `pgmaps-` too (`pgmaps-terrarium-png-v1` for terrain tiles, `pgmaps-photo-depth-v1` for the downloaded depth models); deleting by the bare prefix discarded both each time `sw.js` changed. Never name another module's cache inside one of the four families.
+The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-tiles-` and `pgmaps-offline-state-`. Activation deletes superseded versions of those and nothing else. Other code keeps caches under `pgmaps-` too (`pgmaps-terrarium-png-v1` for terrain tiles, `pgmaps-packs-v1` for downloaded offline areas, `pgmaps-photo-depth-v1` for the downloaded depth models); deleting by the bare prefix discarded both each time `sw.js` changed. Never name another module's cache inside one of the four families.
 
 ## Offline tools
 
@@ -121,11 +121,15 @@ The shell budget exists because the shell is downloaded by every visitor to ever
 | AWS Terrain Tiles (`s3.amazonaws.com/elevation-tiles-prod`) | 90 days | Open data, and S3 sends no `Cache-Control`. MapLibre's 3D terrain, hillshade and contours ask for these directly, outside the terrain loader's own store. |
 | CARTO basemap (`*.cartocdn.com`) | 7 days | Style, sprite, glyphs and vector tiles of the default basemap. |
 
-A copy younger than its limit is served without asking. An older one is refreshed when the network answers and served as it is when it does not. With no copy of its own and no network, the worker serves a tile from the terrain loader's cache if that holds one. The cache keeps the newest 4,000 entries (`MAX_TILE_ENTRIES`); the data cache keeps 1,500 (`MAX_DATA_ENTRIES`).
+A copy younger than its limit is served without asking. Without one, a downloaded area's copy (below) answers before the network. An older copy is refreshed when the network answers and served as it is when it does not. With no copy of its own and no network, the worker serves a tile from the terrain loader's cache if that holds one. The cache keeps the newest 4,000 entries (`MAX_TILE_ENTRIES`); the data cache keeps 1,500 (`MAX_DATA_ENTRIES`).
 
 Add a host only when its terms allow keeping tiles. Esri World Imagery is not listed: its service reports `exportTilesAllowed: false`. Only a readable `200` is ever kept: an opaque response is charged megabytes of quota each, and a `206` is not the tile.
 
-Only tiles a person has viewed are kept. There is no "download this area" step: fetching a region ahead is bulk download, which each host's terms have to allow first.
+Otherwise only tiles a person has viewed are kept: fetching a region ahead is bulk download, which each host's terms have to allow first.
+
+### Downloaded areas
+
+The one exception is **Offline area** on `/dev/outdoors` and `/dev/ski-hills` (`src/components/ui/offline-packs.tsx`; `docs/offline-packs.md`, **The web**), which fetches an area's AWS Terrain Tiles ahead: open data, which may be kept. The tiles go into `pgmaps-packs-v1`, a cache of its own outside the worker's four families, each under its own AWS address, with a record per area in the IndexedDB database of the same name. The worker only reads that cache (`packTile`), after its own fresh copy and before the network; it never writes, trims or deletes it, so neither the 4,000-entry limit nor storage pressure touches a downloaded area. The download asks with `cache: 'no-store'`, and the worker does not copy a `no-store` request into the tile cache, so a downloaded tile is stored once. CARTO's basemap is not downloaded ahead.
 
 ## Work kept in this browser
 
@@ -146,7 +150,7 @@ The rule is `src/lib/offline/keptReads.ts` (DOM-free) and its browser binding `i
 - how much of the browser's allowance is in use, and whether the browser has agreed to keep it (**Protect** asks);
 - the offline tools: whether each is ready, with **Keep offline** and **Remove**;
 - **Keep inventory copies**, on or off;
-- what was downloaded or worked out, each with its size and a **Clear** that first says what clearing costs;
+- what was downloaded or worked out, each with its size and a **Clear** that first says what clearing costs; **Offline map packs** also lists each downloaded area with its size and its own remove;
 - a person's own work, listed with its size and where it is managed. Nothing in that list is removed from this panel.
 
 It reads one catalogue, `STORE_CATALOGUE` in `src/lib/storage/siteStorage.ts` (DOM-free). Every Cache Storage cache and IndexedDB database the app opens has an entry there, with a role:
@@ -167,12 +171,13 @@ What bounds storage without anyone opening the dialog:
 | Tile cache | Newest 4,000 entries | `MAX_TILE_ENTRIES`, `public/sw.js` |
 | Data cache | Newest 1,500 entries | `MAX_DATA_ENTRIES`, `public/sw.js` |
 | Both, when the site is at 80% of its allowance or a cache write is refused for room | Cut to a quarter of those | `STORAGE_PRESSURE_SHARE`, `PRESSURE_KEEP_SHARE`, `public/sw.js` |
+| Downloaded areas | 80 MB each, and not started when the estimate times 1.25 would pass the browser's allowance; removed only by a person | `PACK_MAX_BYTES` (`src/lib/offlinePacks/model.ts`), `QUOTA_MARGIN` (`webPacks.ts`) |
 | Built files no list names | Dropped after 30 days | `STALE_ASSET_MS`, `public/sw.js` |
 | Terrain loader's own tiles | 128 tiles, 7 days | `MAX_STORED_TILES`, `MAX_AGE_MS`, the toolkit's `terrainTileCache.ts` |
 | Photo depth estimates | Pruned to the photos still in the set | `prunePhotoDepth`, `toolsStorage.ts` |
 | RoadEng terrain files | Removed with the last project that names one | `projectLibrary.ts` |
 
-Under pressure only tiles and data files give way. They can be fetched again; the projects and photos in IndexedDB beside them cannot, and a browser that runs out of room clears a site's storage all together. A cache write that fails never fails the request it was copying.
+Under pressure only tiles and data files give way, not downloaded areas, which someone asked to keep. Tiles and data files can be fetched again; the projects and photos in IndexedDB beside them cannot, and a browser that runs out of room clears a site's storage all together. A cache write that fails never fails the request it was copying.
 
 ## Project index generation
 

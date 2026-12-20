@@ -72,11 +72,28 @@ describe('Local weather for a map point', () => {
     )
     expect(info).toMatchObject({ temperature: '0°C', condition: 'Overcast', icon: 'cloud', feels: 'Feels -6°' })
     expect(info.time).toContain('12:15 am local time')
+    expect(info).toMatchObject({ other: 'Feels -6°', lead: 'air' })
     expect(info).toMatchObject({ humidity: 'Humidity 91%', high: '1°', low: '-1°' })
     expect(info.sunset).toBe('Sunset 4:49 pm')
     expect(info.days).toHaveLength(3)
     expect(info.days[0]).toMatchObject({ condition: 'Light snow', day: 'Tue', high: '-2°', low: '-9°', precip: '0 mm' })
     expect(info.days[1].precip).toBe('—')
     expect(() => readForecast({ current: {}, daily: {} })).toThrow(/Forecast unavailable/)
+  })
+  it('leads with the feels-like temperature when the reader asks, and the air temperature beside it', () => {
+    const forecast = readForecast({
+      current: { temperature_2m: 2.4, apparent_temperature: -3.6, weather_code: 0, time: '2026-12-14T09:00' },
+      daily: { time: ['2026-12-14'] },
+    })
+    expect(weatherLines(forecast, 'feels-like')).toMatchObject({
+      temperature: '-4°C',
+      other: 'Air 2°C',
+      lead: 'feels-like',
+    })
+    const noApparent = readForecast({
+      current: { temperature_2m: 2.4, weather_code: 0, time: '2026-12-14T09:00' },
+      daily: { time: ['2026-12-14'] },
+    })
+    expect(weatherLines(noApparent, 'feels-like')).toMatchObject({ temperature: '2°C', lead: 'air' })
   })
 })

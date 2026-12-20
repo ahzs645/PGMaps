@@ -8,11 +8,19 @@
     { "id": "@pgmaps/atlas/model", "file": "standalone/atlas/src/model.ts" },
     { "id": "@pgmaps/geo-toolkit/projects", "file": "packages/geo-toolkit/src/projects/index.ts" },
     { "id": "@/components/map/TrailProfile", "file": "src/components/map/TrailProfile.tsx" },
+    { "id": "@/components/map/TrackGraph", "file": "src/components/map/TrackGraph.tsx" },
+    { "id": "@/components/map/WeatherChart", "file": "src/components/map/WeatherChart.tsx" },
     { "id": "@/components/map/useTrailCursor", "file": "src/components/map/useTrailCursor.ts" },
     { "id": "@/components/map/useLoopPlanner", "file": "src/components/map/useLoopPlanner.ts" },
     { "id": "@/components/map/mini-apps/useImportReview", "file": "src/components/map/mini-apps/useImportReview.ts" },
     { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
     { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/wms-time", "file": "packages/geo-toolkit/src/map/wms-time.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/tile-prefetch", "file": "packages/geo-toolkit/src/map/tile-prefetch.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/map/map-layer-handoff",
+      "file": "packages/geo-toolkit/src/map/map-layer-handoff.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/index-lab/scoring", "file": "packages/geo-toolkit/src/index-lab/scoring.ts" },
     { "id": "@pgmaps/geo-toolkit/format", "file": "packages/geo-toolkit/src/format/index.ts" },
     { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
@@ -23,7 +31,16 @@
       "id": "@pgmaps/geo-toolkit/calculations/geomagnetism",
       "file": "packages/geo-toolkit/src/calculations/geomagnetism.ts"
     },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/travel-time",
+      "file": "packages/geo-toolkit/src/calculations/travel-time.ts"
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/route-camera",
+      "file": "packages/geo-toolkit/src/calculations/route-camera.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain/analysis", "file": "packages/geo-toolkit/src/terrain/analysis.ts" },
     {
       "id": "@pgmaps/geo-toolkit/terrain",
       "file": "packages/geo-toolkit/src/terrain/terrain.ts",

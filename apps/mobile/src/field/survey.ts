@@ -12,6 +12,8 @@ import { sketchFeatures, sketchPolygon, type LngLat } from '@/lib/geo/mapSketch'
 import { describeMeasurement, drawingStats, type DrawingMode } from '@/lib/fieldNotes/drawing'
 import { distanceKm } from '@/lib/geo'
 import { validPoint } from './sheets'
+import { DEFAULT_FIX_POLICY, fixQualifies, type FixPolicy } from '@/lib/activity/fixPolicy'
+import { isRecordingActivity, type RecordingActivity } from '@/lib/activity/activities'
 import type { Fix } from '../location/useLocation'
 
 export type Kind = 'line' | 'polygon' | 'track'
@@ -24,6 +26,8 @@ export type Survey = Details & {
   kind: Kind
   points: LngLat[]
   at: string
+  /** What a GPS track was recorded as (kept on this phone; field-note files do not carry it yet). */
+  activity?: RecordingActivity
 }
 export const labels = { line: 'Distance', polygon: 'Area', track: 'GPS track' }
 export const pointLimit = maxPoints
@@ -32,6 +36,7 @@ export function validSurvey(s: Survey) {
     !!s &&
     Object.hasOwn(labels, s.kind) &&
     (s.id === undefined || validId(s.id)) &&
+    (s.activity === undefined || (s.kind === 'track' && isRecordingActivity(s.activity))) &&
     typeof s.at === 'string' &&
     Number.isFinite(Date.parse(s.at)) &&
     validGeometry(s) &&
@@ -42,20 +47,13 @@ export function validSurvey(s: Survey) {
     validDetails(s, !!s.photo)
   )
 }
-export function acceptsFix(points: LngLat[], fix: Fix, now: number) {
+/** Whether a fix joins a track under the fix policy; the default policy is the rule Field always used. */
+export function acceptsFix(points: LngLat[], fix: Fix, now: number, policy: FixPolicy = DEFAULT_FIX_POLICY) {
   const p: LngLat = [fix.lon, fix.lat]
-  if (
-    !validPoint(p) ||
-    !Number.isFinite(fix.at) ||
-    fix.at > now + 1000 ||
-    now - fix.at > 15000 ||
-    fix.accuracyM == null ||
-    !Number.isFinite(fix.accuracyM) ||
-    fix.accuracyM < 0 ||
-    fix.accuracyM > 25
+  if (!validPoint(p) || !fixQualifies(fix, now, null, policy)) return false
+  return (
+    points.length < pointLimit && (!points.length || distanceKm(points[points.length - 1], p) >= policy.minStepM / 1000)
   )
-    return false
-  return points.length < pointLimit && (!points.length || distanceKm(points[points.length - 1], p) >= 0.005)
 }
 export function description(s: Survey, mode: DrawingMode = 'complete') {
   const measurement = describeMeasurement(s, mode)

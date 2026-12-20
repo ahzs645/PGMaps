@@ -112,6 +112,11 @@ export {
 
 export interface TileOptions {
   time?: string | null
+  /**
+   * A model layer's run (`DIM_REFERENCE_TIME`), so every tile comes from the run its times were read from; without
+   * it GeoMet draws its latest run. Radar has no runs and never sets it.
+   */
+  referenceTime?: string | null
   style?: string
   /** A style of our own (SLD 1.0 XML); takes the place of `style`. */
   sld?: string
@@ -120,7 +125,7 @@ export interface TileOptions {
 }
 
 /** A GetMap tile template in Web Mercator, for MapLibre to fill `{bbox-epsg-3857}`. */
-export function tileTemplate(layer: string, { time, style, sld, size = 512 }: TileOptions = {}): string {
+export function tileTemplate(layer: string, { time, referenceTime, style, sld, size = 512 }: TileOptions = {}): string {
   const params = [
     'SERVICE=WMS',
     'VERSION=1.3.0',
@@ -135,6 +140,7 @@ export function tileTemplate(layer: string, { time, style, sld, size = 512 }: Ti
     'TRANSPARENT=TRUE',
   ]
   if (time) params.push(`TIME=${encodeURIComponent(time)}`)
+  if (referenceTime) params.push(`DIM_REFERENCE_TIME=${encodeURIComponent(referenceTime)}`)
   return `${GEOMET_WMS}?${params.join('&')}`
 }
 

@@ -9,6 +9,13 @@ import { GEOMET_CREDIT, GEOMET_LAYERS, tileTemplate, type GeometLayerKey } from 
 import { fetchForCache, useTilePrefetch } from '@/components/ui/map-tile-prefetch'
 import type { ColourTable } from '@/lib/weather/colourTable'
 import { MOSAIC_CREDIT, mosaicTileTemplate } from '@/lib/weather/nexrad'
+import {
+  FORECAST_CREDIT,
+  FORECAST_TILE_SIZE,
+  forecastRequestKey,
+  forecastRequestTiles,
+  type ForecastRequest,
+} from '@/lib/weather/forecastLayers'
 import { NexradLayer } from './NexradLayer'
 import type { DecodedScan } from './nexradScan'
 import { RADAR_TILE_SIZE, radarTileUrl, warmRadarTile, type RadarLayerKey } from './radarTileProtocol'
@@ -52,7 +59,7 @@ function useLabelAnchor(): string | undefined {
 
 /**
  * The weather rasters top first, each with its hand-off's second layer: lightning, a NEXRAD site's
- * scan, ECCC's radar, NOAA's US mosaic, the radar's range, satellite.
+ * scan, ECCC's radar, NOAA's US mosaic, the radar's range, a model forecast, satellite.
  */
 const STACK = [
   'weather-lightning',
@@ -60,6 +67,7 @@ const STACK = [
   'weather-radar',
   'weather-usmosaic',
   'weather-coverage',
+  'weather-forecast',
   'weather-satellite',
 ].flatMap((id) => [id, `${id}-handoff`])
 
@@ -115,6 +123,48 @@ function WeatherRaster({ id, request, beforeId }: { id: string; request: RasterR
   )
 }
 
+/** The forecast on show, its opacity and the valid time a step or the player goes to next (warmed for the view). */
+export interface ForecastLayerRequest {
+  request: ForecastRequest | null
+  opacity: number
+  next: ForecastRequest | null
+}
+
+/**
+ * A model forecast from GeoMet that changes hour, model or field without a blank: the shared hand-off, as the
+ * radar's frames. Opacity changes the paint in place; only a new request is a new layer.
+ */
+function ForecastRaster({ forecast, beforeId }: { forecast: ForecastLayerRequest; beforeId?: string }) {
+  const { request, opacity, next } = forecast
+  const handoff = useMapLayerHandoff(
+    'weather-forecast',
+    request ? { key: forecastRequestKey(request), value: request } : null,
+  )
+  const { map, isLoaded } = useMap()
+  const nextTiles = next ? forecastRequestTiles(next) : null
+  const templates = useMemo(() => (nextTiles ? [nextTiles] : null), [nextTiles])
+  useTilePrefetch(isLoaded ? map : null, { templates, tileSize: FORECAST_TILE_SIZE, maxTiles: 16, load: fetchForCache })
+  return (
+    <>
+      <MapRasterHandoff
+        handoff={handoff}
+        opacity={opacity}
+        layer={(value) => ({
+          tiles: [forecastRequestTiles(value) ?? ''],
+          tileSize: FORECAST_TILE_SIZE,
+          attribution: FORECAST_CREDIT,
+          resampling: 'nearest',
+          fadeDuration: 0,
+          beforeId,
+        })}
+      />
+      <MapHandoffNote handoff={handoff}>
+        Loading the next forecast hour. The map still shows the last one.
+      </MapHandoffNote>
+    </>
+  )
+}
+
 const ALERT_FILL = ['get', 'colour'] as unknown as string
 
 /** Loads a tile to warm: the radar protocol's own reader for its URLs, the browser's cache for the rest. */
@@ -139,6 +189,7 @@ function PrefetchFrames({ requests }: { requests: RasterRequest[] }) {
 
 export function WeatherMapLayers({
   satellite,
+  forecast,
   coverage,
   radar,
   usMosaic,
@@ -152,6 +203,8 @@ export function WeatherMapLayers({
   onAlertClick,
 }: {
   satellite: RasterRequest | null
+  /** The Forecast group's raster; absent while the group is off. */
+  forecast?: ForecastLayerRequest
   coverage: RasterRequest | null
   radar: RasterRequest | null
   usMosaic: RasterRequest | null
@@ -170,8 +223,9 @@ export function WeatherMapLayers({
   useWeatherStack(beforeId)
   return (
     <>
-      {/* Bottom to top: satellite, the radar's no-data shading, the US mosaic, radar, a NEXRAD scan, lightning; alerts and points over the labels' base. */}
+      {/* Bottom to top: satellite, a model forecast, the radar's no-data shading, the US mosaic, radar, a NEXRAD scan, lightning; alerts and points over the labels' base. */}
       <WeatherRaster id="weather-satellite" request={satellite} beforeId={beforeId} />
+      {forecast && <ForecastRaster forecast={forecast} beforeId={beforeId} />}
       <WeatherRaster id="weather-coverage" request={coverage} beforeId={beforeId} />
       <WeatherRaster id="weather-usmosaic" request={usMosaic} beforeId={beforeId} />
       <WeatherRaster id="weather-radar" request={radar} beforeId={beforeId} />

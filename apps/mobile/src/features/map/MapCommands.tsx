@@ -1,3 +1,4 @@
+import { PackLayers } from '../../offline/PackLayers'
 import { BoundaryControls } from '../../maps/BoundaryControls'
 import { LegendDisplay } from '../../maps/Legend'
 import { BareRow } from '../../components/native/BareRow'
@@ -22,6 +23,7 @@ import { ROW_ICONS, RowIcon } from '../../components/native/RowIcon'
 import { Supporting } from '../../components/native/Supporting'
 import { SegmentedPicker } from '../../components/native/SegmentedPicker'
 import { useTheme } from '../../components/theme'
+import { ForecastControls } from '../../weather/ForecastControls'
 import type { Workspace } from '../../maps/useMapWorkspace'
 
 const icons = {
@@ -233,7 +235,9 @@ export function LayersSheet({
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
+          {!w.visibleMiniMap && <PackLayers w={w} />}
           {!w.visibleMiniMap && <BoundaryControls w={w} onBrowse={() => setExpanded(true)} />}
+          {!w.visibleMiniMap && !localName ? <ForecastControls /> : null}
           <FieldGroup.Section title="Show on map">
             <ListItem onPress={toggleNotes} trailing={check(showNotes)}>
               Field notes and photos

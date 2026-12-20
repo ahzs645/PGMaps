@@ -33,6 +33,10 @@ const TILE_HOSTS = [
   { maxAgeMs: 7 * DAY_MS, matches: (url) => /(^|\.)cartocdn\.com$/.test(url.hostname) },
 ]
 const CACHED_AT_HEADER = 'x-pgmaps-cached-at'
+// Areas a person downloaded for offline use (`src/lib/offlinePacks/web/`, docs/offline-packs.md): each
+// tile under its own address. Read here, never written, trimmed or deleted by this worker, and outside
+// its families, so neither `relieveStorage` nor a new version of this file can take a pack away.
+const PACK_CACHE = 'pgmaps-packs-v1'
 // Entry counts, oldest out first. Tiles run 20-100 KB, so 4,000 is a few hundred megabytes at most.
 const MAX_TILE_ENTRIES = 4000
 const MAX_DATA_ENTRIES = 1500
@@ -254,18 +258,34 @@ async function trimCache(cacheName, limit) {
   }
 }
 
+/** A downloaded area's copy of a tile, without creating the pack cache in a browser that has none. */
+async function packTile(request) {
+  try {
+    if (!(await caches.has(PACK_CACHE))) return undefined
+    const stored = await (await caches.open(PACK_CACHE)).match(request, ANY_VARIANT)
+    return stored && stored.status === 200 ? stored : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * A third-party tile: the kept copy while it is fresh, else the network, else the kept copy
- * however old. Only a readable 200 is kept: an opaque response is charged megabytes of quota
- * each, and a partial one is not the tile.
+ * A third-party tile: the kept copy while it is fresh, else a downloaded area's copy (a pack tile
+ * never changes), else the network, else the kept copy however old. Only a readable 200 is kept: an
+ * opaque response is charged megabytes of quota each, and a partial one is not the tile.
  */
 async function keptTile(event, request, maxAgeMs) {
   const cache = await caches.open(TILE_CACHE)
   const kept = await cache.match(request)
   if (kept && Date.now() - Number(kept.headers.get(CACHED_AT_HEADER) || 0) <= maxAgeMs) return kept
+  const packed = await packTile(request)
+  if (packed) return packed
   try {
     const response = await fetch(request)
     if (response.status !== 200 || response.type === 'opaque') return kept || response
+    // A request that asks not to be stored keeps its own copy: an area being downloaded
+    // (`src/lib/offlinePacks/web/`), which would otherwise be held twice.
+    if (request.cache === 'no-store') return response
     const copy = response.clone()
     const headers = new Headers(copy.headers)
     headers.set(CACHED_AT_HEADER, String(Date.now()))

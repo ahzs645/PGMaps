@@ -77,6 +77,7 @@ const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
+const Library = lazy(() => import('@/pages/Library'))
 const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
 const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
@@ -153,6 +154,9 @@ function Application() {
             <Route path="/mini-maps" element={<MiniApps />} />
             <Route path="/mini-apps" element={<LegacyRedirect to="/mini-maps" />} />
             <Route path="/explorer" element={<ExplorerSection />} />
+            {/* The library, and where share links open (src/config/site.json's sharePath). */}
+            <Route path="/library" element={<Library />} />
+            <Route path="/s" element={<Library />} />
             <Route path="/monitoring" element={<EnmodsSection />} />
             <Route element={<SharedMapLayout />}>
               <Route path="/foodmap" element={<FoodMap />} />

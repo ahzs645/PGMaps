@@ -1,8 +1,10 @@
 import { MAP_APPS, mapApp, type MapAppId } from './catalogue'
+import { SITE_CONFIG } from '../../../src/lib/siteConfig'
 
 export type MapCamera = { lng: number; lat: number; z: number }
 export type Destination = { id: MapAppId; camera?: MapCamera; project?: string }
-export const SITE = 'https://pgmaps.ahmadjalil.com'
+/** The public site's origin; set in `src/config/site.json`, never here. */
+export const SITE: string = SITE_CONFIG.origin
 
 export function validCamera(c: MapCamera) {
   return (

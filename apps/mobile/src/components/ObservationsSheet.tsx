@@ -33,6 +33,10 @@ interface Props {
   onDelete(id: string): void
   onShow(o: PhoneObservation): void
   onClose(): void
+  /** Opens the library (library/LibrarySheet.tsx). */
+  onLibrary?(): void
+  /** Keeps a copy of a note, shape or track in the library. */
+  onSaveToLibrary?(item: PhoneObservation | Survey): void
 }
 
 /** Both kinds of saved work use the same editor. The road designer exchange stays point-only. */
@@ -47,6 +51,14 @@ export const ObservationsSheet = memo(
           Share this item…
         </ListItem>
         <ListItem onPress={() => props.onLink('kind' in item ? surveyId(item) : item.id)}>Share item link</ListItem>
+        {props.onSaveToLibrary ? (
+          <ListItem
+            testID={'library-save-' + ('kind' in item ? surveyId(item) : item.id)}
+            onPress={props.busy ? undefined : () => props.onSaveToLibrary?.(item)}
+          >
+            Save to library
+          </ListItem>
+        ) : null}
       </>
     )
     const none = props.observations.length === 0
@@ -101,6 +113,24 @@ export const ObservationsSheet = memo(
             </Text>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>
+        {props.onLibrary ? (
+          <FieldGroup.Section title="Library">
+            <ListItem
+              testID="library-open"
+              leading={<RowIcon name={ROW_ICONS.open} />}
+              trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+              onPress={props.onLibrary}
+            >
+              Library
+            </ListItem>
+            <FieldGroup.SectionFooter>
+              <Text>
+                Routes, tracks, areas, waypoints and notes you keep, in folders and lists. Share a list as a copy by
+                link or file.
+              </Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
+        ) : null}
         {props.library}
         <FieldGroup.Section title="Visual Quality · Preview">
           <ScenePreview polygons={props.surveys.filter((s) => s.kind === 'polygon').map((s) => s.points)} />
