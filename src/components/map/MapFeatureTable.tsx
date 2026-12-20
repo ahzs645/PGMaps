@@ -453,7 +453,9 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
             /* Opening another layer's table from the controls brings this card forward. */
             focusKey={selectedLayer}
             /* No subtitle: the layer picker in the toolbar below already names the layer. */
-            contentClassName="px-0 py-0"
+            /* Constrain the virtualizer to the card's height. In a block wrapper it measures
+               the full spacer (over a million pixels for Monitoring) and mounts every row. */
+            contentClassName="flex flex-col overflow-hidden px-0 py-0"
             collapseOnMapInteraction={false}
             closeOnBlankMapClick={false}
             onClose={onClose}

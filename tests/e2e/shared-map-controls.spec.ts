@@ -317,6 +317,11 @@ test('phone map keeps the table accessible and the expanded sidebar within the s
   await expect(map.getByRole('button', { name: 'Collapse legend' })).toBeInViewport()
   await table.click()
   await expect(page.getByRole('button', { name: 'Close feature card' })).toBeVisible()
+  // The table body must scroll inside the card. Rendering the full province stalls the phone.
+  const pane = page.locator('[data-map-feature-card-panel] [aria-label="Data table pane"]')
+  await expect(pane.getByRole('row').nth(1)).toBeVisible()
+  expect(await pane.getByRole('row').count()).toBeLessThan(100)
+  expect(await pane.evaluate((el) => el.clientHeight > 0 && el.clientHeight < el.scrollHeight)).toBe(true)
   await page.getByRole('button', { name: 'Close feature card' }).click()
 
   const handle = page.locator('[data-map-mobile-sheet-handle]')
