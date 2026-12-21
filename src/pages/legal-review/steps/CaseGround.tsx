@@ -1,3 +1,5 @@
+import { WatershedChecks } from '@/components/legal/WatershedChecks'
+import { caseWatersheds } from '../reviewFile'
 import { PitRecords } from './PitRecords'
 import { useState, type ReactNode } from 'react'
 import { Check, Pencil } from 'lucide-react'
@@ -345,6 +347,12 @@ export function CaseGround({
                   </TextButton>
                 )}
               </p>
+              <WatershedChecks
+                rows={caseWatersheds(legalCase)}
+                read={ground.read}
+                date={legalCase.review.date}
+                subject={legalCase.name}
+              />
               {found.length > 0 && (
                 <ul className="flex flex-wrap gap-1">
                   {found.map((label) => (

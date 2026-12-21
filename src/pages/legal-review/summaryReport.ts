@@ -1,3 +1,4 @@
+import { caseWatersheds } from './reviewFile'
 /**
  * The review as a document to hand on: one section per case, read from the same worklist and standing
  * the review shows (`caseWorklist`), laid out as screening tools that hand a result on lay theirs out
@@ -194,6 +195,16 @@ function caseBlocks(c: LegalCase, library: readonly Pack[]): Block[] {
     ...(c.note ? [p(muted(c.note))] : []),
   )
 
+  const watersheds = caseWatersheds(c)
+  if (watersheds.length)
+    parts.push(
+      heading(2, 'Watershed screening references'),
+      ...watersheds.flatMap((w) => [
+        p(b(w.title)),
+        p([...w.limits, ...w.reminders].join(' · ')),
+        p(muted([w.url, ...(w.links ?? []).map((l) => l.url)].join(' · '))),
+      ]),
+    )
   const approval = c.review.approval
   if (approval) {
     const { proponent, activity, land, tenure, district, timberSalesPlan } = approval.context

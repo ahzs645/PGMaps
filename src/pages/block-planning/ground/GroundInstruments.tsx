@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+import { WatershedChecks } from '@/components/legal/WatershedChecks'
+import { watershedReview } from './watershedReview'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -21,6 +24,7 @@ import { NO_OBLIGATION_CATEGORIES, precedentSummary } from './precedent'
 import {
   asOfLines,
   failedByReason,
+  groundFootprint,
   groundReadCurrent,
   groundReadDate,
   groundReadFor,
@@ -94,6 +98,7 @@ export function GroundInstruments({
   const { state, start, cancel } = usePanelRead(groundReadAtom, IDLE)
 
   const read = groundReadOf(plan, block.id, schedule)
+  const watershed = read ? watershedReview(plan, read) : []
   const current = Boolean(read && groundReadCurrent(plan, read))
   // The block review's legal assessment date: an earlier date is read as the ground stood then.
   const reviewDate = plan.reviews[block.id]?.date ?? profile.assessmentDate
@@ -196,6 +201,30 @@ export function GroundInstruments({
       )}
       {read && (
         <>
+          {watershed.length > 0 && (
+            <section className="space-y-3 rounded-md border p-3 text-xs" aria-label="Watershed checks">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Watershed checks</h4>
+                <Button size="sm" variant="outline" asChild>
+                  <Link
+                    to="/dev/forestry/eca/"
+                    state={{
+                      kind: 'block',
+                      name: block.name,
+                      geometry: groundFootprint(plan, block, schedule).shape.geometry,
+                    }}
+                  >
+                    Check watershed ECA
+                  </Link>
+                </Button>
+              </div>
+              <p className="text-muted-foreground">
+                Check the legal map, cumulative disturbance, access and plan terms before setting block boundaries.
+                Overlap measures the block only. Each ECA limit uses its own full reporting area.
+              </p>
+              <WatershedChecks read={read} rows={watershed} date={reviewDate} subject={block.name} />
+            </section>
+          )}
           {found.length ? (
             <CalculationTable
               caption={`What each instrument can reach · read ${read.readOn}${read.asOf ? ` for ${read.asOf.date}` : ''} · ${ha(read.footprintHa)} ha footprint`}

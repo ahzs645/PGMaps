@@ -60,6 +60,15 @@ const forestryTools: DevEntry[] = [
     color: 'bg-stone-700',
   },
   {
+    title: 'Watershed ECA',
+    description:
+      'Compare harvest and fire history with proposed clearing in a drainage basin. Explore fisheries-sensitive watershed objectives and recovery over time.',
+    href: '/dev/forestry/eca/',
+    label: '/dev/forestry/eca/',
+    icon: Droplets,
+    color: 'bg-cyan-700',
+  },
+  {
     title: 'Castor forest scenarios',
     description:
       'Explore harvest flows, forest growth and management constraints. Run local landscape scenarios, compare outcomes, and export harvest maps, reports and candidate landings.',

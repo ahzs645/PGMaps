@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useAtomValue } from '@effect/atom-react'
 import { PenLine, Shapes, Upload, Waves } from 'lucide-react'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
@@ -99,6 +100,16 @@ export function BlocksStep({
 
       {block && (
         <ToolSection title={`Selected · ${block.name}`} defaultOpen summary={`${block.shapes.length} shape(s)`}>
+          {shownShape && (
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                to="/dev/forestry/eca/"
+                state={{ kind: 'block', name: block.name + ' · ' + shownShape.name, geometry: shownShape.geometry }}
+              >
+                Check watershed ECA
+              </Link>
+            </Button>
+          )}
           <label className="block text-xs font-medium">
             Name
             <input

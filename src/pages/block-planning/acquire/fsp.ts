@@ -46,11 +46,19 @@ export interface FspHistory {
   firstHeld?: number
   /** The latest amendment approved on or before the stated permit issue date, as the layer holds them. */
   atIssue?: FspAmendment
+  /** Latest APPROVED edition in the current read, separate from any historical permit. */
+  latestApproved?: FspAmendment
 }
 
 const date = (v: unknown) => {
   const t = valueText(v)
-  return t ? t.replace(/Z$/, '').slice(0, 10) : undefined
+  const day = t?.slice(0, 10)
+  return day &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(Date.parse(day)) &&
+    new Date(day).toISOString().startsWith(day)
+    ? day
+    : undefined
 }
 
 /**
@@ -100,16 +108,22 @@ export async function readFspUnits({
 }
 
 /** Each plan's amendments as the layer's rows hold them; `permitIssued` picks the candidate in force then. */
-export function fspHistory(fspId: string, rows: readonly Record<string, unknown>[], permitIssued?: string): FspHistory {
+export function fspHistory(
+  fspId: string,
+  rows: readonly Record<string, unknown>[],
+  permitIssued?: string,
+  today?: string,
+): FspHistory {
   const byNumber = new Map<number, FspAmendment>()
   for (const p of rows) {
     if (valueText(p.FSP_ID) !== fspId) continue
-    const n = Number(valueText(p.FSP_AMENDMENT_NUMBER))
-    if (!Number.isInteger(n) || n < 0) continue
+    const number = valueText(p.FSP_AMENDMENT_NUMBER)
+    if (!number || !/^\d{1,5}$/.test(number)) continue
+    const n = Number(number)
     const status = valueText(p.LIFE_CYCLE_STATUS_CODE) ?? 'UNKNOWN'
     const previous = byNumber.get(n)
     // An amendment's rows can differ by unit; the approved row's dates win over another status's.
-    if (previous && previous.status === 'APPROVED') continue
+    if (previous?.status === 'APPROVED' || (previous?.status === 'PREVIOUS' && status !== 'APPROVED')) continue
     byNumber.set(n, {
       number: n,
       status,
@@ -124,19 +138,25 @@ export function fspHistory(fspId: string, rows: readonly Record<string, unknown>
   const skipped: number[] = []
   for (let n = numbers[0]; n < numbers[numbers.length - 1]; n++) if (!numbers.includes(n)) skipped.push(n)
   const first = numbers[0]
-  const atIssue = permitIssued
-    ? amendments
-        .filter(
-          (a) => a.status !== 'SUBMITTED' && (a.approved ?? a.decided) && (a.approved ?? a.decided)! <= permitIssued,
-        )
-        .at(-1)
-    : undefined
+  const latest = (day: string | undefined, historical: boolean) => {
+    const effective = (a: FspAmendment) => a.approved ?? (historical ? a.decided : undefined)
+    return amendments
+      .filter((a) => {
+        if (a.status !== 'APPROVED' && !(historical && a.status === 'PREVIOUS')) return false
+        const start = effective(a)
+        return start && (!day || (start <= day && (!a.starts || a.starts <= day) && (!a.ends || a.ends >= day)))
+      })
+      .sort((a, b) => effective(b)!.localeCompare(effective(a)!) || b.number - a.number)[0]
+  }
+  const atIssue = permitIssued ? latest(permitIssued, true) : undefined
+  const latestApproved = latest(today, false)
   return {
     fspId,
     amendments,
     skipped,
     ...(first !== undefined && first > 0 ? { firstHeld: first } : {}),
     ...(atIssue ? { atIssue } : {}),
+    ...(latestApproved ? { latestApproved } : {}),
   }
 }
 

@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, CloudRain, FileUp, PenTool, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ROAD_DESIGN_DEPLOYMENT } from './deployment'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -348,6 +350,22 @@ export function GroundDrainagePanel({
                     },
                   ]}
                 />
+                {ROAD_DESIGN_DEPLOYMENT.designerPath !== '/' &&
+                  !outlet.result.touchesBoundary &&
+                  !outlet.result.touchesMissingGround && (
+                    <Button size="sm" variant="outline" asChild>
+                      <Link
+                        to="/dev/forestry/eca/"
+                        state={{
+                          kind: 'basin',
+                          name: 'Existing ground · upstream catchment',
+                          geometry: outlet.result.catchment.geometry,
+                        }}
+                      >
+                        Assess upstream ECA
+                      </Link>
+                    </Button>
+                  )}
                 {outlet.result.touchesBoundary || outlet.result.touchesMissingGround ? (
                   <div data-testid="road-ground-drainage-truncated">
                     <InlineAlert tone="warning">

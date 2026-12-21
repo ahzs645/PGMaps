@@ -126,13 +126,17 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await expect(fsp.getByTestId('fsp-units')).toContainText('FSP 24 · FDU 1 · amendment 27')
   await expect(fsp.getByTestId('fsp-units')).toContainText('BC Timber Sales Prince George FSP #24')
   await expect(fsp.getByTestId('fsp-units')).toContainText('of the block')
-  // FSP 24's catalogued text: amendment 26's, the plan's until an amendment is stated.
+  // The mapped edition is 27. Keep the earlier PDF accessible without carrying over its clauses.
   const planText = fsp.getByTestId('fsp-plan-text')
-  await expect(planText.getByTestId('fsp-plan-text-state')).toContainText('No amendment is stated')
-  await expect(planText.getByTestId('fsp-provision-6.2')).toContainText('within 2 years of completion')
-  await expect(planText.getByTestId('fsp-provision-6.2')).toContainText('PDF p. 37')
+  await expect(planText.getByTestId('fsp-plan-text-state')).toContainText('No verified plan text here for amendment 27')
+  await expect(planText.getByTestId('fsp-provision-6.2')).toHaveCount(0)
+  await expect(planText).toContainText('Reference PDF only')
   await fsp.getByRole('button', { name: 'Read the amendments of FSP 24' }).click()
   const history = fsp.getByTestId('fsp-history-24')
+  await expect(history).toContainText('Latest approved · amendment 27 · 2025-04-28')
+  await history.getByRole('button', { name: 'Fill in latest approved amendment' }).click()
+  await expect(fsp.getByLabel('FSP amendment')).toHaveValue('27')
+  await expect(fsp.getByTestId('fsp-statement')).not.toContainText('Stated ')
   await expect(history).toContainText('The layer holds nothing before amendment 25')
   await expect(history).toContainText('The layer skips amendment 26')
   await expect(history).toContainText('verify the plan and amendment that applied on the advertisement date')
@@ -145,6 +149,8 @@ test('a crossing’s missing records are drafted, tracked and, once received, us
   await expect(planText.getByTestId('fsp-plan-text-state')).toContainText('You stated amendment 26')
   // A step of the range barrier measure: the plan's words beside PGMaps' reading, and the reviewer's record.
   const range = planText.getByTestId('fsp-provision-6.2')
+  await expect(range).toContainText('within 2 years of completion')
+  await expect(range).toContainText('PDF p. 37')
   await range
     .getByRole('button', { name: /Install an artificial range barrier/ })
     .first()

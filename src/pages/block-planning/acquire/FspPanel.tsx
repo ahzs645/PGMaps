@@ -10,7 +10,7 @@ import type { Block, Plan } from '../plan'
 import { groundReadCurrent, groundReadOf } from '../ground/record'
 import { bctsPlanOf, CHANNEL_CATALOGUE } from './channels'
 import { reviewedPermitTenure } from './gaps'
-import { fspHistory, unitsFromGroundRead } from './fsp'
+import { fspHistory, mappedFspAmendment, unitsFromGroundRead } from './fsp'
 import { FspPlanText } from './FspPlanText'
 import { FspUnitList } from '@/components/legal/FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
@@ -56,6 +56,25 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
 
   const shownUnits = units.status === 'read' ? units.value : fromGround
   const fspIds = [...new Set([...(shownUnits ?? []).map((u) => u.fspId), ...(ids.fsp ? [ids.fsp.id] : [])])]
+  const dated = units.status !== 'read' && fromGround && ground?.asOf
+  const histories =
+    rows.status === 'read'
+      ? fspIds.map((id) => {
+          const timberSale =
+            tenure === 'BC Timber Sales, under a timber sale licence' || (!tenure && Boolean(bctsPlanOf(id)))
+          const permitIssued = timberSale ? undefined : ids.permitIssued
+          const h = fspHistory(id, rows.value, permitIssued, localToday())
+          const latest = h.latestApproved
+          const mapped = mappedFspAmendment(shownUnits, id)
+          const current = latest && mapped && !mapped.previous && mapped.number === String(latest.number)
+          return { id, timberSale, permitIssued, h, latest, current }
+        })
+      : []
+  // A newer plan-wide read can invalidate a stored current map. Never assign its old FDU to the new edition.
+  const textUnits =
+    dated || !histories.length
+      ? shownUnits
+      : (shownUnits?.filter((u) => histories.some((h) => h.id === u.fspId && h.current)) ?? null)
 
   const readUnits = () => readUnitsFor({ plan, block, schedule })
   const readAmendments = () => readAmendmentsOf(fspIds)
@@ -74,9 +93,8 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
   return (
     <div className="space-y-3 text-xs" data-testid="block-planning-fsp">
       <p className="text-2xs text-muted-foreground">
-        Which forest stewardship plan the block&apos;s permit relied on, and its amendment then. Public data can name
-        the plan; it rarely names the amendment in force on a date, which only the plan&apos;s records hold. Nothing
-        here decides either: the plan you state below is your record.
+        For current planning, read the units and then the amendments. Check the latest approved edition against the
+        permit records before saving it. A previous permit may rely on an earlier edition.
       </p>
 
       <div className="space-y-1.5">
@@ -90,9 +108,9 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         ) : null}
         <p className="text-2xs text-muted-foreground">
           {units.status !== 'read' && fromGround ? `From On this ground, read ${ground!.readOn}. ` : ''}
-          The layer names no holder (no name is read), lists at most five licences, and shows current units: a permit
-          may have relied on an earlier plan. Plans are listed by how much of the block a unit of theirs covers, which
-          says where the units lie, never which plan the permit relied on.
+          {dated ? 'Units selected for ' + dated.date + '. ' : ''}
+          Units are ranked by overlap. The read omits holder names and lists at most five licences. Confirm the holder
+          and the applicable plan separately.
         </p>
         <Button size="sm" variant="outline" disabled={units.status === 'reading'} onClick={readUnits}>
           {units.status === 'reading'
@@ -104,7 +122,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
         {units.status === 'failed' && <InlineAlert tone="error">Not read: {units.error}</InlineAlert>}
       </div>
 
-      <FspPlanText fspIds={fspIds} units={shownUnits} stated={ids.fsp} plan={plan} edit={edit} block={block.id} />
+      <FspPlanText fspIds={fspIds} units={textUnits} stated={ids.fsp} plan={plan} edit={edit} block={block.id} />
 
       {fspIds.length > 0 && (
         <div className="space-y-1.5">
@@ -113,50 +131,66 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
             {rows.status === 'reading' ? 'Reading…' : `Read the amendments of FSP ${fspIds.join(', ')}`}
           </Button>
           {rows.status === 'failed' && <InlineAlert tone="error">Not read: {rows.error}</InlineAlert>}
-          {rows.status === 'read' &&
-            fspIds.map((id) => {
-              const timberSale =
-                tenure === 'BC Timber Sales, under a timber sale licence' || (!tenure && Boolean(bctsPlanOf(id)))
-              const permitIssued = timberSale ? undefined : ids.permitIssued
-              const h = fspHistory(id, rows.value, permitIssued)
-              return (
-                <div key={id} className="space-y-1 rounded-md border p-2" data-testid={`fsp-history-${id}`}>
-                  <p className="font-medium">FSP {id}</p>
-                  {h.amendments.length ? (
-                    <ul className="space-y-0.5">
-                      {h.amendments.map((a) => (
-                        <li key={a.number}>
-                          Amendment {a.number} · {a.status.toLowerCase()}
-                          {a.approved ? ` · approved ${a.approved}` : a.decided ? ` · decided ${a.decided}` : ''}
-                          {h.atIssue?.number === a.number && (
-                            <Badge tone="info" size="sm" className="ml-1.5">
-                              Latest approved by {permitIssued}
-                            </Badge>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-muted-foreground">The layer holds no amendment of this plan.</p>
-                  )}
-                  {h.firstHeld !== undefined && (
-                    <p className="text-warning">
-                      The layer holds nothing before amendment {h.firstHeld}: earlier amendments are not in it.
+          {histories.map(({ id, timberSale, permitIssued, h, latest, current }) => {
+            return (
+              <div key={id} className="space-y-1 rounded-md border p-2" data-testid={`fsp-history-${id}`}>
+                <p className="font-medium">FSP {id}</p>
+                {latest && (
+                  <div className="space-y-1">
+                    <p className="font-medium">
+                      Latest approved · amendment {latest.number} · {latest.approved}
                     </p>
-                  )}
-                  {h.skipped.length > 0 && (
-                    <p className="text-warning">The layer skips amendment {h.skipped.join(', ')}.</p>
-                  )}
-                  <p className="text-2xs text-muted-foreground">
-                    {timberSale
-                      ? 'For a timber sale licence, verify the plan and amendment that applied on the advertisement date.'
-                      : permitIssued
-                        ? 'The amendment approved by the permit’s issue date is a candidate. Check its effective date and any permit amendment that added this area.'
-                        : 'State when the cutting permit was issued (Records to get → Identifiers) to see which amendment the layer puts before it.'}
+                    {!current && (
+                      <p>
+                        Confirm this edition against a fresh read of the units before using it for current planning.
+                      </p>
+                    )}
+                    {current && !ids.fsp && !ids.permitIssued && !ground?.asOf && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDraft({ ...draft, id, amendment: String(latest.number), basis: 'fdu-layer' })}
+                      >
+                        Fill in latest approved amendment
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {h.amendments.length ? (
+                  <ul className="space-y-0.5">
+                    {h.amendments.map((a) => (
+                      <li key={a.number}>
+                        Amendment {a.number} · {a.status.toLowerCase()}
+                        {a.approved ? ` · approved ${a.approved}` : a.decided ? ` · decided ${a.decided}` : ''}
+                        {h.atIssue?.number === a.number && (
+                          <Badge tone="info" size="sm" className="ml-1.5">
+                            Latest approved by {permitIssued}
+                          </Badge>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">The layer holds no amendment of this plan.</p>
+                )}
+                {h.firstHeld !== undefined && (
+                  <p className="text-warning">
+                    The layer holds nothing before amendment {h.firstHeld}: earlier amendments are not in it.
                   </p>
-                </div>
-              )
-            })}
+                )}
+                {h.skipped.length > 0 && (
+                  <p className="text-warning">The layer skips amendment {h.skipped.join(', ')}.</p>
+                )}
+                <p className="text-2xs text-muted-foreground">
+                  {timberSale
+                    ? 'For a timber sale licence, verify the plan and amendment that applied on the advertisement date.'
+                    : permitIssued
+                      ? 'The amendment approved by the permit’s issue date is a candidate. Check its effective date and any permit amendment that added this area.'
+                      : 'State when the cutting permit was issued (Records to get → Identifiers) to see which amendment the layer puts before it.'}
+                </p>
+              </div>
+            )
+          })}
         </div>
       )}
 
@@ -192,7 +226,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
 
       <div className="space-y-0.5 text-2xs text-muted-foreground">
         <p>
-          BC Timber Sales posts each business area&apos;s current plan:{' '}
+          Check the edition and date of each publication on the{' '}
           <a className="underline" href={fsp.bctsIndex.url} target="_blank" rel="noreferrer">
             {fsp.bctsIndex.label}
           </a>

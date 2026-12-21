@@ -313,6 +313,7 @@ const devEntries: DevEntry[] = [
       { label: 'Block planning', href: '/dev/forestry/block-planning' },
       { label: 'Legal rules workbench', href: '/dev/legal-rules' },
       { label: 'FRESH harvest lab', href: '/dev/forestry/fresh' },
+      { label: 'Watershed ECA', href: '/dev/forestry/eca/' },
       { label: 'Castor scenarios', href: '/dev/forestry/castor' },
       { label: 'Drought risk', href: '/dev/forestry/drought-risk' },
       { label: 'Road restoration', href: '/dev/forestry/road-restoration' },

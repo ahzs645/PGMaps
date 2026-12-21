@@ -41,10 +41,20 @@ describe('a plan’s strategy beside the §12.4 claim', () => {
   })
 
   it('quotes a unit’s own provision: FSP 24’s FDU 3 adopts FPPR ss. 64 and 65', () => {
-    const [signal] = fspSignals([unit('24', '25018')], [fsp24], fppr).filter((s) => s.rule === 'limit-60')
+    const [signal] = fspSignals([unit('24', '25018', { amendment: '26', status: 'PREVIOUS' })], [fsp24], fppr).filter(
+      (s) => s.rule === 'limit-60',
+    )
     expect(signal.record).toBe('FSP 24, Amendment 26, 5.1.2.4.3')
     expect(signal.text).toContain('Section 64 and 65 of the FPPR.')
     expect(signal.date).toBeUndefined()
+  })
+
+  it('never quotes amendment 26 for an unverified, missing, conflicting or submitted edition', () => {
+    const pg = (amendment?: string, status = 'APPROVED') => unit('24', '25018', { amendment, status })
+    expect(fspSignals([pg('26')], [fsp24], fppr, undefined, { id: '24', amendment: '27' })).toEqual([])
+    for (const units of [[pg('27')], [pg('28')], [pg()], [pg('26', 'SUBMITTED')], [pg('26'), pg('27')]]) {
+      expect(fspSignals(units, [fsp24], fppr)).toEqual([])
+    }
   })
 
   it('offers nothing for a sliver, a unit the file does not number, a plan not loaded, or a stand-level rule', () => {
