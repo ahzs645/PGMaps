@@ -167,6 +167,14 @@ export const StationHistory = memo(function StationHistory({
           </InlineAlert>
         ) : (
           <>
+            {history && !fields.length ? (
+              <InlineAlert>No measurements are available to plot for this station.</InlineAlert>
+            ) : history && initialField && !fields.includes(initialField) ? (
+              <InlineAlert tone="info">
+                {fieldLabel(initialField)} is unavailable in this station’s history. Showing{' '}
+                {chosen.map(fieldLabel).join(', ')}.
+              </InlineAlert>
+            ) : null}
             <SeriesLegend
               label="Measurements"
               items={fields.map((field) => ({

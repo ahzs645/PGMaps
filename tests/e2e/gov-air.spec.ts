@@ -82,9 +82,11 @@ async function stubFeeds(page: Page) {
         ? areas
         : source.endsWith('/E100001.csv')
           ? history
-          : source.endsWith('/AQHI-SMITHERS.csv')
-            ? areaHistory
-            : []
+          : source.endsWith('/E100003.csv')
+            ? history.map(({ DATE_PST, TEMP }) => ({ DATE_PST, TEMP, EMS_ID: 'E100003', STATION: 'Gas Works' }))
+            : source.endsWith('/AQHI-SMITHERS.csv')
+              ? areaHistory
+              : []
     return route.fulfill({ contentType: 'text/html', body: notices + JSON.stringify(rows) })
   })
   await page.route('**/data/bc/*caaqs*', (route) =>
@@ -233,6 +235,14 @@ test('a station shows its readings and a history with the objective line', async
   const editor = page.locator('.gk-editor').first()
   await editor.getByText('Panel 1', { exact: false }).click()
   await expect(editor.getByLabel('Reference value')).toHaveValue('25')
+})
+
+test('a station without PM2.5 history identifies the actual measurement it displays', async ({ page }) => {
+  await open(page, '/dev/gov/air?view=pm25-24hr&id=E100003')
+  const section = page.getByRole('region', { name: 'Station history' })
+  await expect(section).toContainText('PM2.5 (24 h) is unavailable in this station’s history. Showing Temperature.')
+  await expect(section.getByRole('img', { name: /Hourly Temperature/ })).toBeVisible()
+  await expect(section.locator('[data-graphkit="reference"]')).toHaveCount(0)
 })
 
 test('air history keeps each unit and objective on its own scale and links the time range', async ({ page }) => {
