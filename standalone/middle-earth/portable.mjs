@@ -27,6 +27,8 @@ for (const name of [
   'WynnBook.woff2',
   'WynnBold.woff2',
   'WynnUprightBook.woff2',
+  'WynnUprightBold.woff2',
+  'WynnUprightFine.woff2',
   'plate.svg',
   ...sources.groups.flatMap((g) => g.items.map((i) => i.id + '.jpg')),
 ]) {

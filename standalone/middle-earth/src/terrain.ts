@@ -1,8 +1,10 @@
-import { sizeAt, curved, nameOpacity, capRatio } from './surveyText'
+import { zoomOpacity } from './surveyText'
+import { contourGaps, shoreline } from './shore'
+import { vegetation, prepareVegetation } from './vegetation'
 import { paperLayer } from './paper'
 import {
   clamp,
-  screen,
+  type Place,
   type Area,
   type Box,
   type Line,
@@ -42,10 +44,8 @@ function intersects(a: Box, b: Box) {
 // A small vocabulary of pen strokes. Place marks on a stable sheet grid so a
 // drag never re-seeds a wood or changes where a hill is.
 const marks: Record<string, string> = {
-  pines: 'M0 8V-6M0 -8L-5 1L-3 0L-6 4H6L3 0L5 1Z',
   hills: 'M-11 5C-6 -6 -2 -7 1 -7Q5 -7 10 3Q4 -4 0 -4L4 2L-1 -4Q-6 -4 -11 5Z',
   downs: 'M-12 2Q-8 3 -4 -1Q0 -5 6 0L12 2M1 -2L3 1M4 -1L6 2',
-  marsh: 'M-8 1H8M-5 4H5M-2 7H2M-2 -1L-5 -5M0 -1V-7M2 -1L5 -5',
   grass: 'M-4 -1L0 2L3 -3M0 1L-1 -4',
   scrub: 'M-6 2L-4 -1L-1 1L1 -3L4 1L6 -1',
   waste: 'M-5 1L-3 1M0 -2L1 -2M4 0L6 0',
@@ -64,7 +64,7 @@ function stamps() {
       c.strokeStyle = ink
       const mark = new Path2D(path)
       c.fillStyle = name === 'hills' ? ink : paper
-      if (['pines', 'hills'].includes(name)) c.fill(mark)
+      if (name === 'hills') c.fill(mark)
       c.lineWidth = name === 'fields' ? 0.32 : name === 'downs' ? 0.7 : 1.1
       c.stroke(mark)
       return [name, tile]
@@ -362,7 +362,7 @@ function dottedRoad(c: Brush, road: Line, z: number, crop: Box) {
 
 export type TerrainSource = {
   plates: ImageBitmap
-  seas: { label: Label; advances: number[] }[]
+  seas: (Label | Place)[]
   overview: ImageBitmap
   survey: Overview
   background: ImageBitmap
@@ -386,6 +386,8 @@ export function terrain({
 }: TerrainSource) {
   const marks = new OffscreenCanvas(1, 1),
     brush = marks.getContext('2d')!
+  const coast = shoreline(features)
+  const symbols = prepareVegetation(woods)
   const bands = survey.bands.map((b) => ({ ...b, path: new Path2D(b.path) })),
     drawPaper = paperLayer(background),
     tiles = stamps()
@@ -439,6 +441,16 @@ export function terrain({
     }
     if (detail > 0) {
       const covered = new Map<string, number>()
+      // Paint mixed woodland first. The opaque silhouettes in the
+      // relief plates then clear the trees beneath the mountains.
+      brush.imageSmoothingQuality = 'medium'
+      const woodWeight = clamp((19 - z) / 3)
+      if (woodWeight)
+        for (const { item, box } of layers) {
+          if (item.kind !== 'area' || item.type !== 'forest' || !item.samples || !intersects(box, crop)) continue
+          vegetation(brush, item, symbols, crop, z, detail * woodWeight)
+          covered.set(item.id, woodWeight)
+        }
       for (const plate of survey.plates) {
         const [left, top, width, height] = plate.bounds
         if (!intersects([left, top, left + width, top + height], crop)) continue
@@ -451,12 +463,15 @@ export function terrain({
           item.kind !== 'area' ||
           item.type === 'water' ||
           item.hidden ||
-          item.minZoom > z * 1.18 ||
+          !zoomOpacity(item, z) ||
           !intersects(box, crop)
         )
           continue
-        const alpha =
-          detail * (1 - (covered.get(item.id) ?? 0)) * (item.base ? 1 : clamp((z / item.minZoom - 0.82) * 4))
+        if (item.samples && item.type !== 'forest') {
+          vegetation(brush, item, symbols, crop, z, detail)
+          continue
+        }
+        const alpha = detail * (1 - (covered.get(item.id) ?? 0)) * zoomOpacity(item, z)
         if (!alpha) continue
         brush.globalAlpha = alpha
         const tile = tiles[item.type]
@@ -469,16 +484,21 @@ export function terrain({
         }
       }
     }
+    brush.imageSmoothingQuality = 'low'
     brush.globalCompositeOperation = 'destination-out'
     for (const { item, box, path } of layers) {
       if (item.kind !== 'line' || item.hidden || !intersects(box, crop)) continue
       const water = item.type === 'river' || item.type === 'stream'
       if (!water && item.type !== 'road' && item.type !== 'path' && item.type !== 'wall') continue
-      if (!item.base && z < item.minZoom * 0.85) continue
-      brush.globalAlpha = item.base ? 1 : clamp((z / item.minZoom - 0.85) / 0.15)
+      brush.globalAlpha = zoomOpacity(item, z)
+      if (!brush.globalAlpha) continue
       brush.lineWidth = (water ? 5.2 : 10.4) / z
       brush.stroke(path)
     }
+    // The offshore distance test thins vegetation at the shore. The
+    // vector clip also catches the few tips of branches over the water.
+    brush.globalAlpha = 1
+    brush.fill(coast.water, 'evenodd')
     brush.restore()
     c.save()
     c.resetTransform()
@@ -487,35 +507,15 @@ export function terrain({
     c.lineJoin = c.lineCap = 'round'
     c.strokeStyle = ink
     c.save()
-    // Cut sea contours around the complete typeset run. A partial offshore
-    // name at the edge of the view retains the same gap while panning.
-    if (z < 24)
-      for (const { label, advances } of seas) {
-        if (nameOpacity(label, z) < 0.03) continue
-        const size = sizeAt(label, z)
-        if (!label.along) {
-          const [cx, cy] = screen(v, label.at)
-          const cap = size * capRatio(label)
-          advances.forEach((width, i) => {
-            const dy = (i - (advances.length - 1) / 2) * 1.3 * cap
-            const half = (width * size) / 2 + 0.53 * cap
-            c.beginPath()
-            c.rect(x - w / 2 / z, y - h / 2 / z, w / z, h / z)
-            c.rect(x + (cx - w / 2 - half) / z, y + (cy + dy - h / 2 - 0.9 * cap) / z, (2 * half) / z, (2.2 * cap) / z)
-            c.clip('evenodd')
-          })
-          continue
-        }
-        const letters = curved(v, label, advances, size)
-        const xs = letters.map((b) => b.x),
-          ys = letters.map((b) => b.y)
-        const left = Math.min(...xs) - size,
-          top = Math.min(...ys) - size
-        const right = Math.max(...xs) + size,
-          bottom = Math.max(...ys) + size
+    // Intersect the individual exclusions so overlapping lines clear
+    // their shared strip too. Only contour ink is removed.
+    for (const name of seas)
+      for (const gap of contourGaps(name, z)) {
+        if (!intersects(gap, crop)) continue
+        const [l, t, r, b] = gap
         c.beginPath()
-        c.rect(x - w / 2 / z, y - h / 2 / z, w / z, h / z)
-        c.rect(x + (left - w / 2) / z, y + (top - h / 2) / z, (right - left) / z, (bottom - top) / z)
+        c.rect(crop[0], crop[1], dx * 2, dy * 2)
+        c.rect(l, t, r - l, b - t)
         c.clip('evenodd')
       }
     for (const band of bands) {
@@ -524,11 +524,12 @@ export function terrain({
       c.lineWidth = band.width / z
       c.stroke(band.path)
     }
+    coast.draw(c, z, crop, strength * 0.94)
     c.restore()
     c.globalAlpha = 1
     for (const { item, path, box } of layers) {
-      if (item.hidden || item.minZoom > z * 1.18 || !intersects(box, crop)) continue
-      const fade = item.base ? 1 : clamp((z / item.minZoom - 0.82) * 4)
+      if (item.hidden || !zoomOpacity(item, z) || !intersects(box, crop)) continue
+      const fade = zoomOpacity(item, z)
       if (item.kind === 'area') {
         if (item.type === 'water') {
           c.globalAlpha = fade * strength
@@ -547,11 +548,11 @@ export function terrain({
       const river = item.type === 'river' || item.type === 'stream'
       const border = item.type === 'border'
       const width = river
-        ? clamp(z * 0.15, 1.4, 4)
+        ? clamp(z * 0.3, 1.75, 4)
         : item.type === 'wall'
           ? clamp(z / 24, 1, 4)
           : item.type === 'coast'
-            ? 2
+            ? 2.6
             : 1
       c.globalAlpha = fade * strength
       c.strokeStyle = border ? vermilion : ink
@@ -565,8 +566,15 @@ export function terrain({
       const stroke = mark + (width * weight - mark) * detail
       c.lineWidth = stroke / z
       c.setLineDash(border ? [14 / z, 6 / z] : [])
+      if (item.type === 'coast' || river) {
+        c.save()
+        c.globalAlpha *= 0.28
+        c.lineWidth = (stroke + 1.2) / z
+        c.stroke(path)
+        c.restore()
+      }
       c.stroke(path)
-      if (river && stroke > 2.8) {
+      if (river && z > 7.5 && stroke > 2.8) {
         c.strokeStyle = paper
         c.lineWidth = Math.max(0.6, stroke - 1.9) / z
         c.stroke(path)

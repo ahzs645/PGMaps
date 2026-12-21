@@ -8,7 +8,7 @@ import { screen, type Point, type View } from './model'
 import type { Gloss } from './lettering'
 import type { LetterSheet, Sprite } from './lettering.worker'
 
-type Line = { sprite: Sprite; size: number; height: number; alpha?: number }
+type Line = { sprite: Sprite; shade?: Sprite; size: number; height: number; alpha?: number }
 type Painter = (c: CanvasRenderingContext2D, boxes: readonly LabelBox[]) => void
 type Options = { value?: Gloss; alpha?: number; allowClipping?: boolean; allowOverlap?: boolean; angle?: number }
 type Placement = {
@@ -131,6 +131,24 @@ export function letterMotion(sheet: LetterSheet) {
             w,
             h,
           )
+          // The survey clears the canopy around a fading name with
+          // overlapping strokes. Accumulate that coverage in one pass,
+          // behind the ink, so the outline can precede the letters.
+          const shade = lines[i].shade
+          if (shade && alpha < 1) {
+            c.globalAlpha = 1 - (1 - alpha) ** 10
+            c.drawImage(
+              res === 1 ? sheet.bitmap : sheet.small,
+              shade.x * res,
+              shade.y * res,
+              shade.width * res,
+              sheet.height * res,
+              (angle ? 0 : x) - w / 2,
+              (angle ? 0 : y) - h / 2,
+              w,
+              h,
+            )
+          }
           if (angle) c.restore()
         }
       }

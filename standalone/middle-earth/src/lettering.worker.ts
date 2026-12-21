@@ -1,3 +1,4 @@
+import { surveyFonts } from './surveyText'
 import { ink, paper, setDarkInk } from './terrain'
 
 export type Run = {
@@ -6,7 +7,7 @@ export type Run = {
   bold: boolean
   fine: boolean
   spacing: number
-  cut?: 'gap' | 'over' | 'forest' | 'ink'
+  cut?: 'gap' | 'over' | 'forest' | 'ink' | 'shade'
 }
 export type LetteringSource = { runs: Run[]; fontData: ArrayBuffer[]; darkMode: boolean }
 export type Sprite = { x: number; y: number; width: number; advance: number }
@@ -19,9 +20,8 @@ async function typeset({ runs, fontData, darkMode }: LetteringSource) {
   const fonts = (self as unknown as { fonts: FontFaceSet }).fonts
   await Promise.all(
     fontData.map(async (bytes, i) => {
-      const face = new FontFace(i === 2 ? 'Upright' : 'Wynn', bytes, {
-        weight: i === 1 ? '700' : i === 3 ? '300' : '400',
-      })
+      const [, family, weight] = surveyFonts[i]
+      const face = new FontFace(family, bytes, { weight })
       fonts.add(await face.load())
     }),
   )
@@ -59,11 +59,15 @@ async function typeset({ runs, fontData, darkMode }: LetteringSource) {
     font(run)
     // Clear along the glyphs. A separate rectangle on each initial made
     // diagonal names look like a stack of tiles at intermediate scales.
-    c.lineWidth = em * (run.cut === 'forest' ? 0.65 : run.cut ? 0.48 : 0.25)
+    c.lineWidth = em * (run.cut === 'forest' || run.cut === 'shade' ? 0.94 : run.cut ? 0.48 : 0.25)
     c.fillStyle = ink
     const origin = cx + (run.spacing * em) / 2
-    if (run.cut !== 'ink') c.strokeText(run.text, origin, cy)
-    if (run.cut !== 'over') c.fillText(run.text, origin, cy)
+    if (run.cut !== 'ink') {
+      c.globalAlpha = run.cut ? 1 : 0.82
+      c.strokeText(run.text, origin, cy)
+      c.globalAlpha = 1
+    }
+    if (run.cut !== 'over' && run.cut !== 'shade') c.fillText(run.text, origin, cy)
   })
   const bitmap = canvas.transferToImageBitmap()
   const small = await createImageBitmap(bitmap, {

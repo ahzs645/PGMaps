@@ -46,8 +46,7 @@ async function capturePass(page) {
 // as the browser rounds wheel coordinates at each successive magnification.
 async function detailViews(page, shot, wide) {
   let scale = wide ? 1323 / 1430 : 800 / 1430
-  async function wheel(x, y, z) {
-    const deltaY = -Math.log(z / scale) / 0.0024
+  async function wheel(x, y, z, deltaY = -Math.log(z / scale) / 0.0024) {
     await page.evaluate(
       ({ clientX, clientY, deltaY }) => {
         const target =
@@ -66,6 +65,15 @@ async function detailViews(page, shot, wide) {
       { clientX: x, clientY: y, deltaY },
     )
     scale = z
+  }
+  async function reset() {
+    // Overshoot the minimum so both maps clamp the horizontal centre.
+    // An exact inverse wheel delta can land just above the fitted scale.
+    await wheel(640, 400, 800 / 1430, 5000)
+    await page.evaluate(
+      () => new Promise((done) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(done))),
+    )
+    await page.waitForTimeout(1800)
   }
   if (wide) {
     // Same 1280 × 800 crop size as the detail pages, without rescaling.
@@ -105,8 +113,7 @@ async function detailViews(page, shot, wide) {
       'Watch the changes in lettering, trees, webs, road dots and relief across zoom levels.',
     )
   }
-  await wheel(640, 400, 800 / 1430)
-  await page.waitForTimeout(1400)
+  await reset()
   for (const z of [1.1, 2.5]) {
     await wheel(906, 312, z)
     await shot(
@@ -114,6 +121,22 @@ async function detailViews(page, shot, wide) {
       'Check where the innermost ring stops and resumes beside each line of lettering.',
     )
   }
+  await reset()
+  await wheel(640, 170, 2.2)
+  await shot('Woodland Realm · 2.2×', 'Check the faint lettering over the forest and the names west of the river.')
+  await wheel(640, 760, 4)
+  await shot('Loeg Ningloron · 4×', 'Compare the reeds, the name on the river and the space below Ningloron.')
+  await wheel(680, 762, 6)
+  await shot('Dol Guldur · 6×', 'Look for upright lettering in the opening and conifers among the broad leaves.')
+  await reset()
+  await wheel(328, 347, 9.2)
+  await shot(
+    'Eryn Vorn · 9.2×',
+    'Check the individual pines, the strip of land at the edge and the three thin offshore lines.',
+  )
+  await reset()
+  await wheel(327, 116, 2.5)
+  await shot('Himling · 2.5×', 'The contour ends should stop above the island name and resume just below it.')
 }
 
 async function capture(url, portrait, motion = false, wide = false) {

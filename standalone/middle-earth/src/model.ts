@@ -14,6 +14,7 @@ export type Area = Feature & {
   type: string
   poly: Point[]
   density?: number
+  samples?: number[]
   wood?: number
   webs?: [number, number, number, number, number, boolean][]
 }
@@ -28,21 +29,35 @@ export type Line = Feature & {
   unit?: number
   seed?: number
 }
-export type Label = Feature & {
-  kind: 'label'
-  text: string
-  of?: string
-  at: Point
-  style: string
-  size?: number
-  rot?: number
-  spread?: number
+type Lettering = {
+  typeface?: { upright: boolean; weight: number; spread: number; ratio: number }
+  cap?: number
   capLimit?: number
-  bold?: boolean
-  cut?: 'over' | 'gap'
-  along?: Point[]
+  steps?: number[]
+  omitted?: boolean
+  fadeOut?: [number, number]
+  clearance?: ({ step: number; box: Box } | { range: [number, number]; anchor: Point; box: Box })[]
+  gloss?: { text: string; ratio: number; steps: number[] }
 }
-export type Place = Feature & { kind: 'place'; name?: string; at: Point; symbol: string; label?: string }
+export type Label = Feature &
+  Lettering & {
+    kind: 'label'
+    text: string
+    of?: string
+    at: Point
+    style: string
+    size?: number
+    rot?: number
+    spread?: number
+    bold?: boolean
+    cut?: 'over' | 'gap'
+    along?: Point[]
+    advances?: number[]
+    river?: number[]
+    fraction?: number
+    lift?: number
+  }
+export type Place = Feature & Lettering & { kind: 'place'; name?: string; at: Point; symbol: string; label?: string }
 export type Stop = Feature & { kind: 'event'; at: Point; title: string; date?: string; text?: string; label?: string }
 export type Journey = {
   id: string

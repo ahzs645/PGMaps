@@ -1,4 +1,5 @@
 import { drawLabel, type LabelLayout } from '@pgmaps/geo-toolkit/map'
+import { surveyFonts } from './surveyText'
 import { asset } from './assets'
 import { clamp, screen, surveyZoomLimit, type Atlas, type View, type Stop } from './model'
 import { ink, paper, darkMode, vermilion } from './terrain'
@@ -30,7 +31,7 @@ export async function loadAtlas(signal: AbortSignal) {
     image(asset('/woods.png')),
     image(asset('/detail.webp')),
     Promise.all(
-      ['WynnBook', 'WynnBold', 'WynnUprightBook', 'WynnFine'].map(async (name) => {
+      surveyFonts.map(async ([name]) => {
         const res = await fetch(asset('/' + name + '.woff2'), { signal })
         if (!res.ok) throw Error('Missing ' + name)
         return res.arrayBuffer()
@@ -41,23 +42,12 @@ export async function loadAtlas(signal: AbortSignal) {
   const [background, relief, woods, overview, plates] = await Promise.all(
     [texture, peaks, trees, plate, detail].map((img) => createImageBitmap(img)),
   )
-  const measure = document.createElement('canvas').getContext('2d')!
   const source: TerrainSource = {
     overview,
     plates,
-    seas: atlas.features.flatMap((label) => {
-      if (
-        label.kind !== 'label' ||
-        !label.base ||
-        label.style !== 'water' ||
-        (!label.along && !label.text.includes('\n')) ||
-        (label.along && !label.bold)
-      )
-        return []
-      measure.font = (label.bold ? '700' : '400') + ' 32px Wynn'
-      const pieces = label.along ? Array.from(label.text) : label.text.split('\n')
-      return [{ label, advances: pieces.map((text) => measure.measureText(text).width / 32) }]
-    }),
+    seas: atlas.features
+      .filter((f) => f.kind === 'label' || f.kind === 'place')
+      .filter((l) => !l.hidden && !l.omitted && l.clearance),
     survey: atlas.overview,
     background,
     features: atlas.features

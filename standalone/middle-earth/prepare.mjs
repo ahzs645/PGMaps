@@ -72,10 +72,27 @@ async function extract() {
     await tab.addScriptTag({
       content: chunk.replace(
         'var hX=e.i(455998);',
-        'window.catalog = {Survey:ln,Sheet:eG,contours:ag,styles:eK,engrave:tI,tree:o7,woods:oF,forest:oE,random:eb,features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
+        'window.catalog = {Survey:ln,marks:rH,Sheet:eG,contours:ag,styles:eK,engrave:tI,tree:o7,woods:oF,forest:oE,random:eb,features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
       ),
     })
     await tab.addScriptTag({ content: drawingStyles })
+    const fonts = ['Wynn', 'WynnUpright'].flatMap((name) =>
+      ['Fine', 'Book', 'Bold'].map((w, i) => [
+        name,
+        ['300', '400', '700'][i],
+        'data:font/woff2;base64,' + asset(new RegExp('/' + name + '_' + w + '-.*:font/woff2')).toString('base64'),
+      ]),
+    )
+    await tab.evaluate(
+      async (fonts) =>
+        Promise.all(
+          fonts.map(async ([name, weight, url]) => {
+            const face = new globalThis.FontFace(name, 'url(' + url + ')', { weight })
+            globalThis.document.fonts.add(await face.load())
+          }),
+        ),
+      fonts,
+    )
     return await tab.evaluate(({ paths, unit }) => {
       const [, ...modules] = globalThis.TURBOPACK[0]
       function load(id) {
@@ -92,7 +109,13 @@ async function extract() {
         }
         const index = modules.indexOf(id)
         // No React, workers or runtime style modules are needed for this export.
-        if (index < 0 || id === 861193) return new Proxy({}, { get: (_target, _key, proxy) => proxy })
+        if (index < 0) return new Proxy({}, { get: (_target, _key, proxy) => proxy })
+        // The survey's label callouts use a CommonJS table of scene anchors.
+        if (id === 861193) {
+          const record = {}
+          modules[index + 1]({}, record)
+          return { default: record.exports }
+        }
         let exports = {}
         modules[index + 1]({
           i: load,
@@ -240,6 +263,90 @@ async function extract() {
         })
         .sort((a, b) => a.w * a.h - b.w * b.h)
       terrain.setLibrary({ marks: { mountains } })
+      // Preserve the actual variants. The conifers use ink coverage, while
+      // the reed pens are already coloured. Keep both in the woodland sheet.
+      const gl = terrain.gl
+      const upload = gl.texImage2D
+      let specimens
+      gl.texImage2D = function (...args) {
+        const source = args.at(-1)
+        if (source?.width === 4096 && source.height === 2048) specimens = source
+        return upload.apply(this, args)
+      }
+      try {
+        terrain.buildAtlas()
+      } finally {
+        gl.texImage2D = upload
+      }
+      const conifers = terrain.treeAll.slice(terrain.treeBase.conifer)
+      const reeds = terrain.layers.get('marsh').sprites
+      if (!specimens || conifers.length !== 16 || reeds.length !== 12) throw Error('Missing vegetation artwork')
+
+      // Each finer survey grid retains the parent points and their birth
+      // levels. Keep the finest visible set once, ordered by appearance.
+      // The viewer can stop at the first unborn mark, even on a large marsh.
+      const vegetation = new Map()
+      for (const type of ['pines', 'marsh', 'wood']) {
+        const layer = terrain.layers.get(type)
+        const mixed = type === 'wood'
+        const tree = type !== 'marsh'
+        const { px, py } = globalThis.catalog.marks[type]
+        // The mixed canopies replace the four zoom-specific Mirkwood
+        // plates. Their fourth grid covers the sheet to about 18x.
+        const depth = mixed ? 4 : 7
+        const sx = (32 * px) / 2 ** depth,
+          sy = (32 * py) / 2 ** depth
+        for (const [index, area] of layer.areas.entries()) {
+          if (mixed && area.ch !== 'mirkwood' && area.ch !== 'fangorn') continue
+          const [left, top, right, bottom] = area.box
+          const samples = []
+          for (let j = Math.floor(top / sy); j <= bottom / sy; j++)
+            for (let i = Math.floor(left / sx); i <= right / sx; i++) {
+              const cell = terrain.chunk(layer, depth, i, j)
+              for (let n = 0; n < cell.n; n++) {
+                if (cell.ai[n] !== index || cell.b[n] > 6.34) continue
+                const x = cell.x[n],
+                  y = cell.y[n]
+                const distance = geography.seaDist(x, y)
+                if (!distance) continue
+                // Edge, inner and conifer choices depend on the parent
+                // spacing. Store the choices for each mixed-forest level.
+                let variant = cell.h[n] % reeds.length
+                if (mixed) {
+                  const distance = area.ix.dist(x, y, 32)
+                  const local = { ...cell, d: { [n]: distance } }
+                  variant = 0
+                  for (const [level, k] of [
+                    [4, 2],
+                    [3, 2],
+                    [2, 2],
+                    [2, 1],
+                  ]) {
+                    terrain.pickTree(type, area, local, n, 0, (2 * px) / 2 ** level, k)
+                    variant = variant * 512 + terrain.treeIx[0] + 1
+                  }
+                } else if (tree) {
+                  terrain.pickTree(type, area, cell, n, 0, px, 1)
+                  variant = terrain.treeIx[0]
+                }
+                samples.push([
+                  Math.round(cell.b[n] * 1000),
+                  Math.round(x * 1000),
+                  Math.round(y * 1000),
+                  variant,
+                  tree ? Math.round(terrain.treeK[0] * 1000) : 1000,
+                  Math.min(6400, Math.round(distance * 100)),
+                ])
+              }
+            }
+          samples.sort((a, b) => a[0] - b[0])
+          vegetation.set(area.id, {
+            minZoom: area.lo,
+            maxZoom: Number.isFinite(area.hi) ? area.hi : undefined,
+            samples: samples.flat(),
+          })
+        }
+      }
       const overview = globalThis.document.createElement('canvas')
       const bounds = [300, -20, 1450, 1050]
       const [x, y, w, h] = bounds
@@ -270,11 +377,6 @@ async function extract() {
           levels: zooms.map((z) => ({ z, rect: [0, 0, Math.round(w * z), Math.round(h * z)] })),
         })
       }
-      plate(
-        items.filter(({ f }) => f.type === 'forest' && globalThis.catalog.forest(f.id) === 'mirkwood'),
-        [2, 3.2, 5, 8],
-        10,
-      )
       plate(
         items.filter(({ f }) => f.id === 'base-rhov-mountains-of-mirkwood'),
         [2.4, 4.8, 7.5, 11, 17, 28],
@@ -331,16 +433,17 @@ async function extract() {
           packed.getContext('2d').drawImage(art, left, top)
         }
       }
-      // Join the survey's overlapping polyline chunks. The viewer strokes
+      // Each chunk starts a new subpath. The viewer strokes
       // these paths in screen pixels at the current zoom and pixel ratio.
       const bands = contours.get(geography).lines.map(({ k, lake, chunks }) => {
         const style = styles.H.lines[k]
-        const coords = chunks.flatMap(({ p }, i) => Array.from(i ? p.subarray(2) : p, (v) => Math.round(v * 100) / 100))
+        const segments = chunks.map(({ p }) => Array.from(p, (v) => Math.round(v * 100) / 100))
+        const coords = segments.flat()
         const xs = coords.filter((_, i) => i % 2 === 0),
           ys = coords.filter((_, i) => i % 2 === 1)
         const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
         return {
-          path: 'M' + coords.join(' '),
+          path: segments.map((p) => 'M' + p.join(' ')).join(''),
           box,
           width: style.w * styles.H.linePx,
           alpha: style.alpha * (lake ? 0.85 : 1),
@@ -353,7 +456,8 @@ async function extract() {
       const size = 80
       const sheet = globalThis.document.createElement('canvas')
       sheet.width = 16 * size
-      sheet.height = woods.length * 4 * size
+      const treeRows = Math.ceil(terrain.treeAll.length / 16)
+      sheet.height = (woods.length * 4 + treeRows + 1) * size
       const brush = sheet.getContext('2d')
       for (const [index, kind] of woods.entries()) {
         for (let row = 0; row < 4; row++) {
@@ -368,22 +472,131 @@ async function extract() {
           }
         }
       }
+      function pack(row, marks, side) {
+        marks.forEach(({ u, v }, index) =>
+          brush.drawImage(specimens, 4096 * u, 2048 * v, side, side, index * size, row * size, side, side),
+        )
+      }
+      for (let row = 0; row < treeRows; row++)
+        pack(4 * woods.length + row, terrain.treeAll.slice(16 * row, 16 * row + 16), 72)
       // The survey stores ink coverage in the red channel. Composite it
       // against the paper now so the viewer only needs one draw per tree.
       const pixels = brush.getImageData(0, 0, sheet.width, sheet.height)
+      const nativeTrees = sheet.width * size * (4 * woods.length) * 4
       for (let i = 0; i < pixels.data.length; i += 4) {
-        const ink = pixels.data[i] / 255
+        const ink = Math.min(1, (pixels.data[i] / 255) * (i >= nativeTrees ? 1.25 : 1))
         pixels.data[i] = 225 - 194 * ink
         pixels.data[i + 1] = 182 - 171 * ink
         pixels.data[i + 2] = 111 - 111 * ink
       }
       brush.putImageData(pixels, 0, 0)
+      pack(4 * woods.length + treeRows, reeds, 66)
+      // Resolve the lettering with the captured faces. This also resolves
+      // duplicate names, alternates and the survey's collision decisions.
+      geography.layoutText({ sans: 'Wynn', caps: 'Wynn', upright: 'WynnUpright' })
+      for (let i = -7; i <= 27; i++) geography.decide(i)
+      const round = (n) => Math.round(1000 * n) / 1000
+      // The water test uses the survey's own distance grid, sampled at the
+      // centre and eight points on the rim of each individual line of text.
+      function offshore([x, y, r, b]) {
+        const midX = (x + r) / 2,
+          midY = (y + b) / 2
+        if (geography.seaDist(midX, midY) > 0) return false
+        let count = 0
+        for (const u of [x, midX, r]) for (const v of [y, midY, b]) if (!geography.seaDist(u, v)) count++
+        return count >= 6
+      }
+      function clearance(item) {
+        if (item.dropped || !item.runs.length) return
+        const windows = []
+        if (item.alongSrc) {
+          // Curved labels are typeset again on their paths every 1/32
+          // octave. Save the exact box for each step that clears water.
+          for (let n = 0; n <= Math.ceil(-32 * Math.log2(Survey.scale(item, 96))); n++) {
+            const run = geography.alongRun(item, 2 ** (-n / 32))
+            if (!offshore(run.box)) continue
+            const [x, y, r, b] = run.box,
+              inset = 0.2 * run.cap
+            windows.push({ step: n, box: [x - inset, y - inset, r + inset, b + inset].map(round) })
+          }
+        } else
+          for (const { box, anchor, cap } of item.runs) {
+            // As the type shrinks about its anchor the result can only
+            // change at integer grid crossings. Store intervals, not images.
+            const [x, y, r, b] = box
+            const edges = [x, y, r, b, (x + r) / 2, (y + b) / 2]
+            const stops = new Set([0, 1])
+            edges.forEach((v, i) => {
+              const a = anchor[i % 2]
+              for (let p = Math.ceil(Math.min(a, v)); p < Math.max(a, v); p++) stops.add((p - a) / (v - a))
+            })
+            let start
+            const sorted = [...stops].sort((a, b) => a - b)
+            for (let i = 1; i < sorted.length; i++) {
+              const k = (sorted[i] + sorted[i - 1]) / 2
+              const over = offshore(box.map((v, j) => anchor[j % 2] + k * (v - anchor[j % 2])))
+              if (over) start ??= sorted[i - 1]
+              if (start !== undefined && (!over || sorted[i] === 1)) {
+                const end = over ? 1 : sorted[i - 1]
+                windows.push({
+                  range: [start, end],
+                  anchor,
+                  box: [x - cap * 0.2, y - cap * 0.2, r + cap * 0.2, b + cap * 0.2].map(round),
+                })
+                start = undefined
+              }
+            }
+          }
+        return windows.length ? windows : undefined
+      }
+      function riverLayout(item) {
+        const src = item.alongSrc
+        if (!src.river) return
+        // Retain the centre selected between river junctions. A negative
+        // fraction means even the full river is too short for the name.
+        return Array.from({ length: 135 }, (_, i) => {
+          const z = 2 ** ((i - 28) / 16)
+          const scale = Survey.scale(item, z)
+          const [at] = geography.alongPlaces(item, scale, [-1e4, -1e4, 1e4, 1e4], z)
+          return at === undefined ? -1 : Math.round(at * 1e5) / 1e5
+        })
+      }
+      function lettering(f, item) {
+        const run = item?.runs[0]
+        if (!run) return f
+        const { fam, weight, spread } = run.spec
+        return {
+          ...f,
+          steps: [...geography.decisions].filter(([, set]) => set.has(item)).map(([n]) => n),
+          ...(item.alongSrc &&
+            f.kind === 'label' && {
+              text: item.alongSrc.text,
+              along: roundPoints(item.alongSrc.line),
+              fraction: item.alongSrc.at,
+              advances: geography.measurer.advances(run.spec, item.alongSrc.text, 1).ws.map(round),
+              river: riverLayout(item),
+              lift: (item.alongSrc.lift(1) * item.alongSrc.side) / run.cap,
+            }),
+          typeface: { upright: fam === 'upright', weight, spread, ratio: round(geography.measurer.capRatio(run.spec)) },
+          cap: run.cap,
+          capLimit: run.cap * Survey.scale(item, 96) * 96,
+          fadeOut: item.farName ? Survey.nameOut(item) : undefined,
+          clearance: clearance(item),
+          gloss: item.gloss && {
+            text: item.gloss.text,
+            ratio: item.gloss.k,
+            steps: [...geography.glossOn].filter(([, set]) => set.has(item)).map(([n]) => n),
+          },
+          omitted: (item.dropped && !f.of) || undefined,
+        }
+      }
       // Resolve the bank curves once, including the lake outlets. Keep the
       // original journey paths, road coordinates and label anchors unchanged.
       const geometry = new Map(geography.items.map((item) => [item.f.id, item]))
       const roundPoints = (points) => points.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100])
       const survey = features.map((f) => {
-        if (f.kind === 'area' && f.type === 'forest') return { ...f, wood: woods.indexOf(forest(f.id)) }
+        if (f.kind === 'area' && f.type === 'forest')
+          return { ...f, wood: woods.indexOf(forest(f.id)), ...vegetation.get(f.id) }
         if (f.base && f.kind === 'area' && f.type === 'water')
           return { ...f, poly: roundPoints(geometry.get(f.id).area.smooth) }
         if (f.kind === 'area' && f.type === 'webs') {
@@ -391,7 +604,11 @@ async function extract() {
           geography.drawWebs(art.getContext('2d'), item, 5)
           return { ...f, webs: geography.webCache.get(item) }
         }
-        if (f.kind === 'label' && f.base) return { ...f, capLimit: geometry.get(f.id)?.tgt }
+        if (f.kind === 'label' || f.kind === 'place') return lettering(f, geometry.get(f.id))
+        if (f.kind === 'area' && (f.type === 'pines' || f.type === 'marsh')) {
+          const layer = vegetation.get(f.id)
+          return layer ? { ...f, ...layer } : { ...f, hidden: true }
+        }
         if (f.kind === 'line' && ['road', 'path', 'coast', 'river', 'stream'].includes(f.type)) {
           const item = geometry.get(f.id)
           if (!item) return f

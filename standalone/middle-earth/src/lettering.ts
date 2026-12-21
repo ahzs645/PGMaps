@@ -1,11 +1,12 @@
-import { capRatio, sizeAt, curved, nameOpacity } from './surveyText'
-import { clamp, screen, type Atlas, type Label, type View } from './model'
+import { capRatio, sizeAt, curved, printedCurve, nameOpacity, glossOpacity, zoomOpacity } from './surveyText'
+import { clamp, screen, type Atlas, type Label, type Place, type View } from './model'
 import { ink, paper, darkMode } from './terrain'
 import { letterMotion, type LetterFrame } from './letterMotion'
 import LetterWorker from './lettering.worker?worker&inline'
 import type { LetteringSource, LetterSheet, Run } from './lettering.worker'
 
 export type Gloss = { title: string; text?: string }
+const faceOf = (name: Label | Place) => (name.typeface?.upright ? 'Upright' : 'Wynn')
 const placeId = (name: string) => name.replace('-name-', '-').replace(/-name$/, '')
 
 function loadSheet(source: LetteringSource, signal: AbortSignal) {
@@ -76,16 +77,14 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
   }
 
   const anchors = new Map(places.filter((p) => p.base).map((p) => [p.id.replace(/-mark$/, ''), p]))
-  const alternate = new Map(labels.filter((l) => l.of).map((l) => [l.of, l]))
   const towns = labels.flatMap((name) => {
     const place = name.base && anchors.get(placeId(name.id))
     if (!place) return []
     const lines = name.text.split('\n')
-    const ids = lines.map((t) => register(t.trim(), name.text.includes('Bridge') ? 'Wynn' : 'Upright'))
-    const extra = alternate.get(name.id)
-    const secondary = extra && register(extra.text.replace(/\n/g, ' '), 'Upright')
+    const ids = lines.map((t) => register(t.trim(), faceOf(name), name.typeface?.weight === 700))
+    const secondary = name.gloss && register(name.gloss.text, faceOf(name), false, 0.034, undefined, true)
     const side = place.symbol === 'town' && name.text !== 'Hobbiton'
-    return [{ name, place, ids, side, extra, secondary }]
+    return [{ name, place, ids, side, secondary }]
   })
   // A second name for a straight range belongs below the primary name.
   // Keep curved translations as separate runs on their own baselines.
@@ -138,57 +137,59 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
   })
   const printed = labels
     .filter(
-      (l) => !l.hidden && !(l.style === 'region' && l.text.length === 1) && !(l.of && aliases.get(l.of)?.includes(l)),
+      (l) =>
+        !l.hidden &&
+        !l.omitted &&
+        !(l.style === 'region' && l.text.length === 1) &&
+        !(l.of && aliases.get(l.of)?.includes(l)),
     )
     .map((l) => {
       const region = l.style === 'region' || l.style === 'district'
-      const spread = Math.max(-0.03, l.spread ?? (region ? 0.16 : 0.02)) * capRatio(l)
-      const fine = l.style === 'region' && !l.bold
+      const spread = (l.typeface?.spread ?? l.spread ?? (region ? 0.16 : 0.02)) * capRatio(l)
+      const face = faceOf(l)
+      const bold = l.typeface ? l.typeface.weight === 700 : l.bold
+      const fine = l.typeface?.weight === 300
       const within = context.isPointInPath(canopy, ...l.at)
       const relief = within || l.style === 'range' || l.id === 'base-rhov-esgaroth-upon-name'
-      const cut = l.cut === 'gap' && !within ? undefined : (l.cut ?? (relief ? 'forest' : undefined))
+      const cut = l.clearance
+        ? 'ink'
+        : l.cut === 'gap' && !within
+          ? undefined
+          : (l.cut ?? (relief ? 'forest' : undefined))
       const group = aliases.get(l.id)
       const secondary =
-        group &&
-        register(
-          '(' + group.map((a) => a.text.replace(/[()]/g, '')).join(', ') + ')',
-          'Wynn',
-          false,
-          0.034,
-          relief ? 'forest' : undefined,
-          true,
-        )
-      const from = group ? Math.min(...group.map((a) => a.minZoom)) * 0.66 : 0
+        group && l.gloss && register(l.gloss.text, face, false, 0.034, relief ? 'forest' : undefined, true)
       const along = l.along && l.along.length >= 2
+      const path = along && l.base ? printedCurve(l) : undefined
       const text = l.style === 'note' ? l.text.replace(/(.{7,14})\s/g, '$1\n').trim() : l.text
-      const fill =
-        along && within && !l.base ? Array.from(l.text, (g) => register(g, 'Wynn', l.bold, 0, 'ink', fine)) : undefined
+      const fill = along && within ? Array.from(l.text, (g) => register(g, face, bold, 0, 'ink', fine)) : undefined
       const ids = along
-        ? Array.from(l.text, (g) => register(g, 'Wynn', l.bold, 0, fill ? 'over' : undefined, fine))
-        : text
-            .split('\n')
-            .map((t) =>
-              register(
-                t,
-                anchors.has(placeId(l.id)) || l.id === 'base-rhov-esgaroth-upon-name' ? 'Upright' : 'Wynn',
-                l.bold,
-                spread,
-                cut,
-                fine,
-              ),
-            )
+        ? Array.from(l.text, (g) => register(g, face, bold, 0, fill ? 'over' : l.clearance ? 'ink' : undefined, fine))
+        : text.split('\n').map((t) => register(t, face, bold, spread, cut, fine))
+      const shades =
+        !along && cut === 'forest' && !l.base
+          ? text.split('\n').map((t) => register(t, face, bold, spread, 'shade', fine))
+          : undefined
       const town = (l.base || l.of) && anchors.has(placeId(l.of ?? l.id))
-      const nudge =
-        within && l.base ? (group && l.style === 'range' ? 0.5 : l.style === 'feature' && !l.of ? -0.5 : 0) : 0
-      return { l, region, ids, town, along, secondary, from, fill, nudge }
+      const nudge = within && l.base && group && l.style === 'range' ? 0.5 : 0
+      return { l, region, ids, town, along, path, secondary, fill, shades, nudge }
     })
   const townNames = new Map(towns.map(({ name, place }) => [place, name.text]))
   const symbols = places
-    .filter((p) => !p.hidden)
+    .filter((p) => !p.hidden && !p.omitted)
     .map((p) => ({
       p,
       caption: p.name ?? townNames.get(p),
-      id: p.name ? register(p.name, p.symbol === 'none' ? 'Wynn' : 'Upright') : undefined,
+      id: p.name
+        ? register(
+            p.name,
+            faceOf(p),
+            p.typeface?.weight === 700,
+            (p.typeface?.spread ?? 0) * 0.86,
+            undefined,
+            p.typeface?.weight === 300,
+          )
+        : undefined,
     }))
   const named = atlas.features
     .filter((f) => f.kind === 'line')
@@ -227,7 +228,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
     if (z > 1.5) {
       const u = clamp((z - 1.5) / 0.9)
       const t = u * u * (3 - 2 * u)
-      for (const [i, { name, place, ids, side, extra, secondary }] of towns.entries()) {
+      for (const [i, { name, place, ids, side, secondary }] of towns.entries()) {
         if (shown.has(name.text) || shown.has(place.id)) continue
         const [x, y] = screen(v, place.at)
         if (!visible(v, x, y)) continue
@@ -239,10 +240,8 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         const cx = (px + dy * Math.sin(angle)) * (1 - t) + (x + offsets[i]) * t
         const cy = (py - dy * Math.cos(angle)) * (1 - t) + (y + (side ? 5 : -34) - (ids.length - 1) * 18) * t
         const lines = ids.map((id) => run(id, size, size * (1 - t) + (side ? 15 : 18) * t))
-        if (extra && secondary !== undefined && z > extra.minZoom * 0.85) {
-          const fade = extra.minZoom ? clamp((z / extra.minZoom - 0.85) / 0.15) : 1
-          lines.push(run(secondary, 12, 14, fade * fade * (3 - 2 * fade)))
-        }
+        const gloss = glossOpacity(name, z)
+        if (secondary !== undefined && gloss > 0) lines.push(run(secondary, 12, 14, gloss))
         motion.caption(
           name,
           place.at,
@@ -258,19 +257,18 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         )
       }
     }
-    for (const { l, region, ids, town, along, secondary, from, fill, nudge } of printed) {
-      if ((z > 1.5 && town) || z < l.minZoom * 0.87 || z > (l.maxZoom ?? Infinity)) continue
+    for (const { l, region, ids, town, along, path, secondary, fill, shades, nudge } of printed) {
+      if (z > 1.5 && town) continue
       const [x, y] = screen(v, l.at)
       if (!along && !visible(v, x, y, 240)) continue
       const alpha = nameOpacity(l, z)
-      if (alpha < 0.02) continue
+      if (alpha < 0.003) continue
       const size = sizeAt(l, z)
       const value = translations.get(l.text)
       if (along && l.along) {
-        if (l.base && !l.along.some((p) => visible(v, ...screen(v, p), 200))) continue
         const lines = ids.map((id) => run(id, size))
         const advances = lines.map(({ sprite }) => sprite.advance)
-        const boxes = curved(v, l, advances, size)
+        const boxes = path ? path(v, advances, size) : curved(v, l, advances, size)
         if (!boxes.length) continue
         const outlines = motion.sprites(lines)
         const inkPass = fill && motion.sprites(fill.map((id) => run(id, size)))
@@ -282,7 +280,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
             value,
             alpha,
             allowClipping: true,
-            allowOverlap: region || l.bold || !l.base,
+            allowOverlap: region || l.bold || !l.base || l.fraction !== undefined,
           },
           (c, b) => {
             inkPass?.(c, b)
@@ -293,10 +291,14 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         const angle = ((l.rot ?? 0) * Math.PI) / 180
         const leading = size * 1.3 * capRatio(l)
         const dy = ((ids.length - 1) * leading) / 2
-        const lines = ids.map((id) => run(id, size, leading))
+        const lines = ids.map((id, i) => ({
+          ...run(id, size, leading),
+          ...(shades && { shade: sheet.sprites[shades[i]] }),
+        }))
         const shift = nudge * (l.size ?? 0) * z * clamp((1.7 - z) / 0.5)
-        if (secondary !== undefined && z >= from)
-          lines.push(run(secondary, size * 0.75, leading * 0.75, from ? clamp((z / from - 1) * 4) : 1))
+        const gloss = glossOpacity(l, z)
+        if (secondary !== undefined && l.gloss && gloss > 0)
+          lines.push(run(secondary, size * l.gloss.ratio, leading * l.gloss.ratio, gloss))
         const place = town && anchors.get(placeId(l.id))
         let offset =
           place && place.symbol === 'town' && l.at[0] > place.at[0] && ids.length > 1
@@ -322,7 +324,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
             alpha,
             angle,
             allowClipping: true,
-            allowOverlap: region || secondary !== undefined || (l.base && l.text.includes('\n')),
+            allowOverlap: region || !!l.clearance || secondary !== undefined || (l.base && l.text.includes('\n')),
           },
         )
       }
@@ -337,7 +339,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
       )
         continue
       const alpha = nameOpacity(first, z)
-      if (alpha < 0.02) continue
+      if (alpha < 0.003) continue
       const boxes = glyphs.map(({ l, id }) => {
         const [x, y] = screen(v, l.at),
           size = sizeAt(l, z)
@@ -368,11 +370,11 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
       )
     }
     for (const { p, id, caption } of symbols) {
-      if (shown.has(p.id) || (caption && shown.has(caption)) || z < p.minZoom * 0.9 || z > (p.maxZoom ?? Infinity))
-        continue
+      const alpha = nameOpacity(p, z)
+      if (shown.has(p.id) || (caption && shown.has(caption)) || alpha < 0.003) continue
       const [x, y] = screen(v, p.at)
       if (!visible(v, x, y)) continue
-      c.globalAlpha = 1
+      c.globalAlpha = alpha
       const size = clamp((5 * z) / Math.max(1, p.minZoom), 2, p.base ? 12 : 10)
       c.fillStyle = ink
       if (p.symbol !== 'none') {
@@ -411,6 +413,18 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
             c.fill()
             c.stroke()
           }
+        } else if (p.symbol === 'fortress') {
+          const r = size * 0.46
+          c.beginPath()
+          c.arc(0, 0, r * 0.6, 0, Math.PI * 2)
+          c.fill()
+          c.beginPath()
+          c.arc(0, 0, r, 0, Math.PI * 2)
+          c.lineWidth = 1.7
+          c.strokeStyle = ink
+          c.stroke()
+          c.fillStyle = paper
+          c.fill()
         } else if (p.symbol === 'ford' || p.symbol === 'bridge') {
           c.fillRect(-6, -2, 12, 1.5)
           c.fillRect(-6, 1, 12, 1.5)
@@ -423,15 +437,18 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         } else c.fillRect(-size / 2, -size / 2, size, size)
         c.restore()
       }
+      c.globalAlpha = 1
       if (p.name && id !== undefined) {
         if (p.symbol === 'none') {
-          const size = clamp((10.5 * z) / p.minZoom, 10, 18)
-          motion.caption(p, p.at, [run(id, size)], [[x, y]], { value: translations.get(p.name) })
+          const size = p.cap ? Math.min(p.cap * z, p.capLimit ?? 16) / 0.86 : clamp((10.5 * z) / p.minZoom, 10, 18)
+          motion.caption(p, p.at, [run(id, size)], [[x, y]], { value: translations.get(p.name), alpha })
           continue
         }
         const dx = p.label?.includes('w') ? -1 : p.label?.includes('e') ? 1 : 0
         const dy = p.label?.includes('s') ? 1 : p.label?.includes('n') ? -1 : 0
-        const font = clamp(10 * Math.sqrt(z / Math.max(p.minZoom, 1)), 10, 16)
+        const font = p.cap
+          ? Math.min(p.cap * z, p.capLimit ?? 16) / 0.86
+          : clamp(10 * Math.sqrt(z / Math.max(p.minZoom, 1)), 10, 16)
         motion.caption(
           p,
           p.at,
@@ -441,12 +458,13 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
             [x, y - 16],
             [x, y + 16],
           ],
-          { value: translations.get(p.name) },
+          { value: translations.get(p.name), alpha },
         )
       }
     }
     for (const { line, at, id, value, angle } of named) {
-      if (z < line.minZoom * 1.5) continue
+      const alpha = 0.94 * zoomOpacity(line, z)
+      if (alpha < 0.003) continue
       const [x, y] = screen(v, at)
       if (!visible(v, x, y, 20)) continue
       motion.caption(
@@ -457,7 +475,7 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
           [x, y - 12],
           [x, y + 12],
         ],
-        { value, angle },
+        { value, angle, alpha },
       )
     }
     return motion.finish()

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Map as MapLibre } from 'maplibre-gl'
+import { contourGaps, nearshore } from './src/shore'
+import { nameOpacity, glossOpacity, printedCurve, sizeAt } from './src/surveyText'
+import { vegetationScale } from './src/vegetation'
 import { chapterTiming, travelTime } from './src/timing'
 import { frame, home, lngLat, screen, segments, sheet, zoom as mapZoom, type Atlas } from './src/model'
 
@@ -40,7 +43,7 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
   expect(data.peakRatios).toHaveLength(27)
   expect(data.peakRatios.every((r) => r > 0 && Number.isFinite(r))).toBe(true)
   const plates = data.overview.plates
-  for (const id of ['base-rhov-mirkwood', 'base-rhov-mountains-of-mirkwood', 'base-rhov-rhun-wood']) {
+  for (const id of ['base-rhov-mountains-of-mirkwood', 'base-rhov-rhun-wood']) {
     const plate = plates.find((p) => p.ids.includes(id))!
     expect(plate.levels.length).toBeGreaterThan(1)
     for (const { z, rect } of plate.levels) {
@@ -91,6 +94,77 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
   }
 })
 
+test('survey clearances, canopy marks and lettering follow the captured zoom decisions', async ({ request }) => {
+  const data: Atlas = await (await request.get('/atlas.json')).json()
+  const labels = data.features.filter((f) => f.kind === 'label')
+  const label = (id: string) => labels.find((l) => l.id === id)!
+  const names = data.features.filter((f) => f.kind === 'label' || f.kind === 'place')
+  const offshore = names.filter((f) => !f.hidden && !f.omitted && f.clearance)
+  expect(offshore).toHaveLength(16)
+  // A water classification alone does not clear the contours. As the
+  // type shrinks, more lines fit over the lake without hitting the shore.
+  const lake = label('base-eriador-name-nenuial')
+  expect(lake.style).toBe('water')
+  expect([2.5, 4, 6].map((z) => contourGaps(lake, z).length)).toEqual([0, 1, 3])
+  const haven = offshore.find((f) => f.id === 'south-cobas-haven')!
+  expect(haven.kind).toBe('place')
+  expect(contourGaps(haven, 32)).toHaveLength(0)
+  expect(contourGaps(haven, 48)).toHaveLength(1)
+  const himling = label('base-eriador-name-himling')
+  expect(himling.style).toBe('feature')
+  expect(contourGaps(himling, 1)).toEqual([[300.43, 110, 352.695, 126.5]])
+  expect(contourGaps(himling, 4)[0][0]).toBeCloseTo(315.346, 2)
+  expect(contourGaps(himling, 24)).toEqual([])
+  expect(contourGaps(label('base-eriador-name-eryn-vorn'), 4)).toEqual([])
+  expect(contourGaps(label('base-rhov-sea-of-name'), 2.5)).toHaveLength(2)
+  // Boxes sampled from the reference's typeset runs, including 0.2 caps
+  // of clearance on each edge. They do not scale about a fixed centre.
+  const seas = label('base-eriador-name-sundering-seas')
+  expect(contourGaps(seas, 1.25)).toEqual([[195.326, 537.142, 428.067, 717.46]])
+  expect(contourGaps(seas, 4)).toEqual([[278.698, 592.874, 351.068, 649.042]])
+  expect(nearshore(2)).toHaveLength(0)
+  expect(nearshore(9)).toEqual([
+    { gap: 1, alpha: 0.84 },
+    { gap: 2, alpha: 0.6 },
+    { gap: 3, alpha: 0.54 },
+  ])
+  const realm = label('rhov-woodland-realm')
+  expect(nameOpacity(realm, 2)).toBe(0)
+  expect(nameOpacity(realm, 2.09)).toBeCloseTo(0.0804, 3)
+  expect(nameOpacity(realm, 2.2)).toBeCloseTo(0.33088, 4)
+  expect(nameOpacity(realm, 2.5)).toBeCloseTo(0.94)
+  expect(nameOpacity(label('rhov-vales-of-anduin'), 4)).toBe(0)
+  expect(label('base-rhov-dol-name').typeface?.upright).toBe(true)
+  expect(label('base-rhov-loeg-ningloron-name').typeface?.upright).toBe(false)
+  expect(glossOpacity(label('base-rhov-loeg-ningloron-name'), 2)).toBe(0)
+  expect(glossOpacity(label('base-rhov-mountains-of-mirkwood-name'), 5)).toBe(1)
+  const gladden = label('base-rhov-sir-ninglor-name')
+  const curve = printedCurve(gladden)
+  expect(curve({ ...home(1280, 800), scale: 2 }, [], sizeAt(gladden, 2))).toHaveLength(0)
+  expect(curve({ ...home(1280, 800), scale: 3, at: gladden.at }, [], sizeAt(gladden, 3))).toHaveLength(27)
+  const areas = data.features.filter((f) => f.kind === 'area')
+  for (const [id, count] of [
+    ['base-eriador-area-eryn-vorn', 16],
+    ['base-rhov-gladden-fields', 12],
+  ] as const) {
+    const samples = areas.find((a) => a.id === id)!.samples!
+    const variants = new Set<number>()
+    let last = -Infinity,
+      visible = 0
+    for (let i = 0; i < samples.length; i += 6) {
+      if (samples[i] < last || samples[i + 5] <= 0) throw Error('Unsorted or submerged mark at ' + i)
+      last = samples[i]
+      if (last < 1000 * vegetationScale(9.2).level) visible++
+      variants.add(samples[i + 3])
+    }
+    expect(variants.size).toBe(count)
+    expect(visible).toBeGreaterThan(20)
+  }
+  const mixed = areas.find((a) => a.id === 'base-rhov-mirkwood')!
+  expect(mixed.samples!.length / 6).toBeGreaterThan(40000)
+  expect(mixed.samples!.some((v, i) => i % 6 === 3 && v % 512 > 278)).toBe(true)
+})
+
 test('survey lettering, shoreline gaps and the dotted road stay aligned at different scales', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.setViewportSize({ width: 2093, height: 1323 })
@@ -126,6 +200,20 @@ test('survey lettering, shoreline gaps and the dotted road stay aligned at diffe
   await focus(1000 + 40 / fit, 625, fit)
   expect(await ink('.sheet', 410, 584, 80, 83, 75)).toBeLessThan(5)
   expect(await ink('.annotations', 930, 1208, 55, 40, 130)).toBeGreaterThan(130)
+  // Himling is a land feature surrounded by water. Check that the
+  // nearby contours stop at the lettering and resume at the lower edge.
+  await focus(326, 117.5, 4)
+  expect(await ink('.sheet', 1009, 651, 79, 24, 75)).toBeLessThan(4)
+  expect(await ink('.sheet', 1009, 678, 79, 8, 75)).toBeGreaterThan(12)
+  expect(await ink('.annotations', 1000, 649, 95, 25, 130)).toBeGreaterThan(60)
+  // Eryn Vorn's eastern shore. The three fine bands must be separate
+  // and the water between each pair must contain no tree tips.
+  await focus(570, 530, 9.2)
+  expect(await ink('.sheet', 925, 420, 190, 365, 130)).toBeGreaterThan(4500)
+  for (const x of [1171, 1181, 1190]) {
+    expect(await ink('.sheet', x - 2, 658, 5, 5, 70)).toBeGreaterThan(2)
+    expect(await ink('.sheet', x + 3, 658, 4, 5, 70)).toBe(0)
+  }
   // At Rhûn only the part under the letters disappears. The arc on the
   // right is part of the reference and must survive the knockout.
   await focus(1590, 468, 2.5)
