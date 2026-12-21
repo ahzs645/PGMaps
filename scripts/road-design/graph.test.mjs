@@ -78,3 +78,18 @@ test('files of pinned submodules are carried by the submodule, not copied separa
   assert.deepEqual([...graph.reached.keys()], [importer])
   assert.deepEqual(boundaryProblems(root, graph, new Map()), [])
 })
+
+test('follows ESM .js imports to portable chart source and still rejects a page dependency', (t) => {
+  const root = fixture(t, {
+    [importer]: "import '../../vendor/graph-kit/src/report'",
+    'vendor/graph-kit/src/report.ts': "export * from './report-data.js'",
+    'vendor/graph-kit/src/report-data.ts': "import '../../../src/pages/unrelated'",
+    'src/pages/unrelated.ts': 'export {}',
+  })
+  const graph = walk(root, [importer])
+  assert.deepEqual(graph.missing, [])
+  assert.ok(graph.reached.has('vendor/graph-kit/src/report-data.ts'))
+  const issues = boundaryProblems(root, graph, new Set())
+  assert.equal(issues.length, 1)
+  assert.match(issues[0], /unrelated/)
+})

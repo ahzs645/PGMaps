@@ -36,6 +36,10 @@ export const SHARED = [
   'src/vite-env.d.ts',
   // The legal rules the designer's Legal review evaluates (docs/forestry-road-design/legal-review.md).
   'packages/legal-rules/',
+  // Portable chart code for the shared report writer. The React editor stays outside the tool.
+  ...['report', 'report-browser', 'report-core', 'report-data', 'report-distribution', 'report-xy'].map(
+    (entry) => `vendor/graph-kit/src/${entry}.ts`,
+  ),
 ]
 
 /** Folders and files from `public/` the designer loads at run time, copied into its build as they are. */
@@ -56,7 +60,13 @@ export const ALIAS_ENTRIES = [
  * Submodules the tool builds against. The export records each at PGMaps' pinned commit, so the other
  * repository builds exactly what PGMaps tested.
  */
-export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/legalkit', 'vendor/document-kit']
+export const SUBMODULES = [
+  'packages/geo-toolkit',
+  'vendor/brandkit',
+  'vendor/legalkit',
+  'vendor/document-kit',
+  'vendor/graph-kit',
+]
 
 /**
  * Everything else the tool owns that no import reaches: the cable optimizer's Rust source and its

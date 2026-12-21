@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import { ReportDesigner, rasterizeChart, type ReportPreset } from '@pgmaps/geo-toolkit/visualizations/react'
 import type { ReportDataset, ReportRow, ReportResult } from '@pgmaps/geo-toolkit/visualizations'
@@ -9,6 +9,9 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { InfoTip } from '@/components/ui/info-tip'
 import { titleFileStem } from '@/lib/documentTitle'
 import { downloadBlob } from '@/lib/download'
+import { ReportFigureFiles } from '@/components/ReportFigureFiles'
+import { figureArtwork } from '@/lib/reportFigure'
+import { planningFigure } from './planningFigure'
 import { reportFormats, type ReportFormat } from './formats'
 
 type Props = {
@@ -71,10 +74,17 @@ function FileActions({
   const [format, setFormat] = useState<ReportFormat>('xlsx')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const portable = useMemo(() => planningFigure(result, title), [result, title])
+  const [useFigure, setUseFigure] = useState(false)
   const type = reportFormats[format]
   const filename =
     titleFileStem(title, 'Report') + '-' + titleFileStem(result.dataset.label, 'Summary') + '.' + type.extension
   const disabled = pending || !!disabledReason
+  function capture() {
+    if (format === 'csv') return
+    if (portable && useFigure && format !== 'xlsx') return figureArtwork(portable)
+    return snapshot(getPlot())
+  }
   async function build(copy: ReturnType<typeof snapshot>) {
     const [{ buildReportFile }, chart] = await Promise.all([import('./reportFiles'), picture(copy)])
     const file = await buildReportFile(
@@ -84,7 +94,7 @@ function FileActions({
     return new Blob([typeof file === 'string' ? file : new Uint8Array(file)], { type: type.mime })
   }
   function save() {
-    const copy = format === 'csv' ? undefined : snapshot(getPlot())
+    const copy = capture()
     return build(copy)
   }
   async function download() {
@@ -131,7 +141,7 @@ function FileActions({
           fileType={type}
           rememberFolderAs="planning-reports"
           onClickCapture={() => {
-            pickerPlot.current = format === 'csv' ? undefined : snapshot(getPlot())
+            pickerPlot.current = capture()
           }}
           content={() => build(pickerPlot.current)}
         />
@@ -140,6 +150,25 @@ function FileActions({
           {pending ? 'Building…' : 'Download'}
         </Button>
       </div>
+      {portable && (
+        <details>
+          <summary className="cursor-pointer text-xs font-medium">Report figure · JSON, SVG or PNG</summary>
+          <div className="mt-2 space-y-2">
+            <ReportFigureFiles chart={portable} disabled={disabled} />
+            <SelectField
+              label="Figure in Word, PDF and HTML"
+              value={useFigure ? 'graph' : 'snapshot'}
+              onChange={(e) => setUseFigure(e.target.value === 'graph')}
+            >
+              <option value="snapshot">As shown in the designer</option>
+              <option value="graph">Match the exported figure</option>
+            </SelectField>
+            <p className="text-xs text-muted-foreground">
+              Open the JSON in BrandKit or NALS to edit the figure. Only plotted summaries are included.
+            </p>
+          </div>
+        </details>
+      )}
       {disabledReason && <InlineAlert tone="info">{disabledReason}</InlineAlert>}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
     </div>

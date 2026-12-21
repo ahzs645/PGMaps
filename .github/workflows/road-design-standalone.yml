@@ -34,7 +34,7 @@ jobs:
         with:
           path: pgmaps
       # Only what the designer builds against; no scraper data.
-      - run: git submodule update --init packages/geo-toolkit vendor/brandkit vendor/json-url vendor/document-kit vendor/legalkit
+      - run: git submodule update --init packages/geo-toolkit vendor/brandkit vendor/json-url vendor/document-kit vendor/graph-kit vendor/legalkit
         working-directory: pgmaps
       - uses: actions/setup-node@v4
         with:

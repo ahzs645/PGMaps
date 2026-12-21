@@ -45,3 +45,43 @@ describe('report writer', () => {
     expect(doc.sections[0].body.filter((b) => b.type === 'table')).toHaveLength(3)
   })
 })
+
+describe('editable planning figures', () => {
+  it('exports only the filtered pivot and preserves 0 and percentage units', async () => {
+    const { planningFigure } = await import('./planningFigure')
+    const { figureFile, figureArtwork } = await import('@/lib/reportFigure')
+    const chart = planningFigure(result, input.title)!
+    const asset = JSON.parse(await (await figureFile(chart, 'json')).text())
+    expect(asset.renderer).toBe('graph-kit')
+    expect(asset.source.options.categories).toEqual(['=North', 'South'])
+    expect(asset.source.options.yFormat).toBe('percent')
+    expect(asset.source.series[0].points).toEqual([
+      [0, 12.5],
+      [1, 0],
+    ])
+    expect(JSON.stringify(asset)).not.toContain('Hidden')
+    expect(figureArtwork(chart).svg).toContain('North')
+    expect(figureArtwork(chart).height).toBeGreaterThan(0)
+    for (const kind of ['matrix', 'box', 'none', 'stacked'] as const) {
+      expect(planningFigure({ ...result, recipe: { ...result.recipe, chart: kind } }, 'Report')).toBeUndefined()
+    }
+  })
+  it('keeps CAD, line gaps and the disjoint stacking constraint', async () => {
+    const { planningFigure } = await import('./planningFigure')
+    const { figureArtwork } = await import('@/lib/reportFigure')
+    const dataset = {
+      ...data,
+      fields: data.fields.map((f) => (f.key === 'Coverage' ? { ...f, additive: true, unit: 'CAD' } : f)),
+      rows: [...data.rows, { Region: 'West', Year: 2031, Coverage: -5 }],
+    }
+    const recipe = defaultReportRecipe(dataset)
+    recipe.pivot.aggregation = 'sum'
+    const chart = planningFigure(runReport(dataset, { ...recipe, chart: 'stacked' }), 'Cost')!
+    expect(chart.options).toMatchObject({ stacked: true, yFormat: 'currency' })
+    expect(figureArtwork(chart).svg).toContain('$')
+    const line = planningFigure(runReport(dataset, { ...recipe, chart: 'lines' }), 'Cost')!
+    expect(line.options.maxGap).toBe(1)
+    expect(line.options.xTicks).toHaveLength(4)
+    expect(line.series[0].points).toHaveLength(3)
+  })
+})

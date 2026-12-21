@@ -128,6 +128,14 @@ function resolveSpec(root, from, spec) {
     const candidate = base + ext
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate
   }
+  // TS packages written for Node ESM specify the emitted .js suffix even when Vite
+  // reads the .ts source directly. Keep following these edges through the same boundary checks.
+  if (base.endsWith('.js') && /\.tsx?$/.test(from)) {
+    for (const ext of ['.ts', '.tsx']) {
+      const source = base.slice(0, -3) + ext
+      if (fs.existsSync(source) && fs.statSync(source).isFile()) return source
+    }
+  }
   return { missing: path.relative(root, base) }
 }
 

@@ -42,3 +42,6 @@
 [submodule "vendor/hart-ski-hill"]
 	path = vendor/hart-ski-hill
 	url = https://github.com/ahzs645/hart-ski-hill.git
+[submodule "vendor/graph-kit"]
+	path = vendor/graph-kit
+	url = https://github.com/ahzs645/graph-kit.git
