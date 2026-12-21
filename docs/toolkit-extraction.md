@@ -62,7 +62,16 @@ independent mobile cards, container resizing/state preservation, import/export
 round trips and container bounds. Basemaps use inline styles so the
 example does not require external tile services.
 
-Its `/charts` route demonstrates the chart toolkit with synthetic energy data:
+The consumer's [drawing example](../packages/geo-toolkit/examples/toolkit-consumer/src/DrawingExperience.tsx)
+uses an inline trail on the `/drawing` route. The [illustrated map APIs](../packages/geo-toolkit/API.md#illustrated-maps-and-story-playback)
+let a host opt into four capabilities independently. They support planar
+drawing layers, label placement, loading transitions and story playback.
+The [standalone Middle-earth study](../standalone/middle-earth/README.md)
+applies all four to a larger map
+with locally prepared artwork. Its data and browser comparisons stay outside
+the deployed app.
+
+The consumer's `/charts` route demonstrates the chart toolkit with synthetic energy data:
 a linked numeric timeline, supplied range bands, canvas scatter points, shared
 range/series controls and full-window panels. Two instances verify independent
 selection, zoom and range state, including a narrow embed in a wide browser.

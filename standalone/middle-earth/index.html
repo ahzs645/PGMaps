@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#e1b66f" />
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="/plate.svg" as="image" />
+    <title>Middle-earth · GeoToolkit</title>
+    <style>
+      body {
+        margin: 0;
+        background: #e1b66f;
+      }
+      #splash {
+        display: grid;
+        place-items: center;
+        position: fixed;
+        inset: 0;
+      }
+      #splash img {
+        width: min(38.7vw, 29.84svh);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="splash"><img src="/plate.svg" alt="Map of Middle-earth" /></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
