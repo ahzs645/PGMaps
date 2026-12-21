@@ -1,11 +1,13 @@
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
+import { SymbolView } from 'expo-symbols'
 import { GeoJSONSource, Layer, Marker, type CameraRef, type ViewState } from '@maplibre/maplibre-react-native'
 import { onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
 import { stepCamera } from '@/pages/dev-indoor-maps/stepCamera'
 import { venueOf } from '@/pages/dev-indoor-maps/mapFloors'
 import { campusPalette, drawnColour, drawingColours, slopeColours } from '@/pages/dev-indoor-maps/presentation'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
+import { ROW_ICONS } from '../components/native/RowIcon'
 import { FloorLayers } from './FloorLayers'
 import { routeBadges } from './floorInteractions'
 import type { NativeFloor } from './nativeFloor'
@@ -539,7 +541,11 @@ function BuildingNumbers({
             borderColor: badge.text,
           }}
         >
-          <Text style={{ color: badge.text, fontSize: 12, fontWeight: '700' }}>{id === 'P01' ? 'Bus' : id}</Text>
+          {id === 'P01' ? (
+            <SymbolView name={ROW_ICONS.bus} size={16} tintColor={badge.text} />
+          ) : (
+            <Text style={{ color: badge.text, fontSize: 12, fontWeight: '700' }}>{id}</Text>
+          )}
         </View>
       </Marker>
     ) : null,

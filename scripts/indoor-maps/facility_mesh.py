@@ -8,6 +8,8 @@ import struct
 import numpy as np
 import shapely as sh
 
+from surface_depth import resolve_shell_overlaps
+
 page = Path(__file__).resolve().parents[2] / 'src/pages/dev-indoor-maps'
 placement = json.loads((page / 'floor-placement.json').read_text())
 source = (page / 'facility-floors.json').read_bytes()
@@ -69,6 +71,7 @@ class Shell:
         self.horizontal(area.difference(above), ceiling, colour)
 
     def write(self, name):
+        resolve_shell_overlaps(self.vertices, self.walls, self.surfaces)
         indices = self.walls + self.surfaces
         header = struct.pack('<5I', 1, len(self.vertices), len(indices), len(self.walls), len(indices))
         points = np.array(list(self.vertices), dtype='<i4').T.tobytes()

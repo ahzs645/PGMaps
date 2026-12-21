@@ -139,6 +139,31 @@ class FloorBuild(unittest.TestCase):
         entrance = sh.LineString([(-14962, 35992), (-14620, 37164)])
         self.assertGreater(rail.distance(entrance), 50)
 
+    def test_06_352_has_a_continuous_top_across_both_equipment_recesses(self):
+        faces, _ = self.cutaway('3')
+        finish = slab_top(faces[faces[:, 0, 3] == 0xffdb95], 9700)
+        self.assertTrue(finish.covers(sh.LineString([(-31000, 134200), (-27800, 134800)])))
+        self.assertFalse(sh.contains_xy(finish, -26000, 134800))
+
+    def test_09_260_passes_through_both_doors_beside_09_267(self):
+        entries = json.loads((PAGE / 'approaches.json').read_bytes())['candidates']
+        entry, = [e for e in entries if e['room'] == '09-260']
+        faces = self.combined_cutaway('1', -1000)
+        doors = slab_top(faces[faces[:, 0, 3] == 0x83b9eb], -390)
+        walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], -390)
+        line = sh.LineString(np.array([[entry['x'], entry['z']], *entry['via']]) * 1000)
+        for centre in [(75591, -86660), (83972, -89115)]:
+            self.assertTrue(doors.contains(sh.Point(centre)))
+            self.assertLess(line.distance(sh.Point(centre)), 1)
+        self.assertGreater(line.distance(walls), 600)
+        # Preserve the separate stair doors and the landing to the lower floor.
+        for centre in [(74323, -89922), (82492, -90804)]:
+            self.assertTrue(doors.contains(sh.Point(centre)))
+            self.assertGreater(walls.distance(sh.Point(centre)), 440)
+        self.assertTrue(walls.contains(sh.Point(75000, -88200)))
+        self.assertTrue(walls.contains(sh.Point(83500, -90920)))
+        self.assertGreater(walls.distance(sh.LineString([(75856, -90473), (73706, -89843)])), 400)
+
     def test_each_exterior_path_ends_in_an_opening_in_the_combined_drawing(self):
         entries = [e for packet in ['entrances', 'approaches']
                    for e in json.loads((PAGE / f'{packet}.json').read_bytes())['candidates']]

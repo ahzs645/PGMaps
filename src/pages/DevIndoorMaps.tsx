@@ -1,4 +1,5 @@
 import { lowerHall } from './dev-indoor-maps/lowerFloors'
+import { pathOptions, visiblePaths, type IndoorPaths, type PathFilter } from './dev-indoor-maps/indoorPaths'
 import {
   destinations,
   facilityName as buildingName,
@@ -315,6 +316,20 @@ const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
 // Seen at an angle or from straight above, outdoors and on every floor, under the names the phone uses.
 const angles = indoorViews.filter((v) => v.value !== 'campus')
 
+function pathStatus(paths: IndoorPaths | undefined, floor: Storey | undefined, filter: PathFilter) {
+  if (!paths) return 'Loading indoor paths…'
+  if (!floor) return 'Open a floor to see its paths.'
+  const label = storeyName(floor) + ' · '
+  if (!paths.get(floor)?.length) return label + 'No paths of this type are mapped on this floor.'
+  const description = {
+    all: 'mapped paths. Circles mark floor changes.',
+    main: 'main paths. Circles mark floor changes.',
+    doors: 'doorways and room approaches.',
+    entrances: 'connections to exterior doors.',
+  }
+  return label + 'Purple lines show ' + description[filter] + ' Access is unverified.'
+}
+
 function CampusMap({ campus }: { campus: WebCampus }) {
   const view = useRef<Visitor | null>(null)
   // Each building keeps its own floor: the Sport Centre's middle level is its entrance.
@@ -366,7 +381,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [outlineFor, setOutlineFor] = useState<Aim>()
   const [editing, setEditing] = useState(false)
   const [showPaths, setShowPaths] = useState(false)
+  const [pathFilter, setPathFilter] = useState<PathFilter>('all')
+  const [alternatives, setAlternatives] = useState(false)
   const indoor = useRead(showPaths ? indoorPathsAtom : indoorPathsIdle)
+  const displayedPaths = useMemo(
+    () => (showPaths && indoor.data ? visiblePaths(indoor.data, pathFilter, alternatives) : undefined),
+    [showPaths, indoor.data, pathFilter, alternatives],
+  )
   const [lift, setLift] = useState(saved?.lift ?? false)
   const [drawing, setDrawing] = useState<Outline>()
   const trails = mode === 'trails'
@@ -815,14 +836,26 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               </Button>
             </InlineAlert>
           ) : (
-            <p role="status" className="text-xs leading-5 text-muted-foreground">
-              {!indoor.data
-                ? 'Loading indoor paths…'
-                : !here
-                  ? 'Open a floor to see its paths.'
-                  : storeyName(here) +
-                    ' · Purple lines show mapped paths. Circles mark floor changes. Access is unverified.'}
-            </p>
+            <>
+              <SegmentedControl
+                size="sm"
+                label="Indoor path type"
+                options={pathOptions}
+                value={pathFilter}
+                onChange={setPathFilter}
+              />
+              {(pathFilter === 'all' || pathFilter === 'main') && (
+                <ToggleRow
+                  label="Show alternate paths"
+                  tone="violet"
+                  active={alternatives}
+                  onClick={() => setAlternatives(!alternatives)}
+                />
+              )}
+              <p role="status" className="text-xs leading-5 text-muted-foreground">
+                {pathStatus(displayedPaths, here, pathFilter)}
+              </p>
+            </>
           ))}
         <Button
           size="sm"
@@ -1459,7 +1492,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 review={review?.selected}
                 outline={outline}
                 editing={editing}
-                indoorPaths={showPaths ? indoor.data : undefined}
+                indoorPaths={displayedPaths}
                 onFinishMatching={(saved) => {
                   setEditing(false)
                   if (saved) setOutlineFor(undefined)

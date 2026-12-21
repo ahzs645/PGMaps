@@ -871,6 +871,27 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    closes the exterior below the split level so only the opening reveals
    the stair.
 
+   `finish_cutaway` runs the measured repairs before resolving overlapping
+   faces. On Floor 3, `lecture_hall.py` also carries 06-S204, 06-S205
+   and 06-S306 down to their Floor 2 landings. Keep the sound vestibule
+   06-313 and its two doorways separate from the open approaches at
+   06-308 and 06-318. The two recesses in the visitor finish of 06-352
+   correspond to equipment inside the continuous DWG room boundary.
+   The repaired cell serves both the drawing and room selection.
+
+   In McCaffray Hall, keep the bridge guards clear of the stair mouths.
+   The Floor 4 openings and guard returns support two additional runs.
+   The DWG shows treads at 03-S304. The continuation at 03-S303 is
+   inferred. Both use the profile directly below and remain outside
+   directions. `stair_guards.py` also repairs open edges in Buildings
+   05, 08 and 10. Guard placement follows the modeled openings and
+   has not been surveyed on site.
+
+   On Floor 1, follow the T through 09-201 to the theatre entrance.
+   The east passage from 09-260 meets the outer double doors beside
+   09-267. The plan indicates steps between doors. Check the change of
+   level and permission to re-enter before relying on this approach.
+
    On Floor 2, Revit classifies the tiered seating as stair runs.
    Omit runs fully covered by a slab. After clearing terrain depth,
    restore the deck depth just below the floor tint without painting
@@ -1170,12 +1191,21 @@ rooms and labels move down together. This affects only the display. The
 indoor floors and entrance review keep their original elevations.
 
 When the campus is small on screen, `campusLabels.ts` moves building numbers up to
-14 pixels apart and hides any that still have no room until you zoom in. The bus
-shelter's label gives way to them: below its stop, then as a picture alone.
+14 pixels apart and hides any that still have no room until you zoom in.
+The bus shelter uses an icon with an accessible name on the web and in Field.
+
 Open **Developer** in the indoor map sidebar or use
 `/dev/indoor-maps?view=developer` to start with it open. **Show indoor paths**
 opens the current floor and draws its network in purple. Change the floor
-or zoom to another building to inspect its paths. Circles mark floor changes.
+or zoom to another building to inspect its paths.
+
+- **Main** shows corridors and circles at changes of floor.
+- **Doors** isolates interior doorways and the approaches to rooms.
+- **Entrances** shows connections to the exterior sills.
+- **All** combines the three. On **All** and **Main**, turn on
+  **Show alternate paths** to inspect the extra branches near 07-153
+  and 07-168 and the short diagonals at triangular junctions.
+
 The overlay has no click targets. Directions, room selection and entrance
 exclusions work independently. The lines include estimated connections
 and do not establish access or certify a step-free route. In McCaffray
@@ -1184,8 +1214,10 @@ corridor. The visitor marks both rooms as requiring permission, with
 outside approach only.
 
 `prepare-entrances.mjs --write` packs the visitor graph in
-`indoor-paths.bin`. Running it without the flag checks the graph, outline
-and coordinates. The browser fetches the packet on first use, adds the
+`indoor-paths.bin` with the door and alternate segment indices and four
+measured Conference Centre approaches for display. Running it without the
+flag checks the graph, outline, alternate connections and coordinates.
+The browser fetches the packet on first use, adds the
 two lower floors and the Sport Centre and Forestry Laboratory routes from
 the same data as directions, and draws entrance links up to the outer
 sill. Floor labels and paths share the same tilted view and floor height.

@@ -4,7 +4,7 @@ import type { Floor } from './campus'
 import ground from './campus-ground.json'
 import entrances from './entrances.json'
 import { entranceCandidates } from './entrances'
-import { indoorPaths } from './indoorPaths'
+import { indoorPaths, visiblePaths } from './indoorPaths'
 import { lowerHalls, onCampus } from './lowerFloors'
 import { storeyElevation } from './mapFloors'
 import { createWalking } from './walking'
@@ -32,7 +32,7 @@ describe('Developer indoor paths', () => {
     for (const hall of lowerHalls)
       for (const { foot } of hall.transfers) {
         const [x, z] = hall.nodes[foot]
-        expect(paths.get('B')).toContainEqual({ storey: 'B', points: [[...onCampus(hall, [x, z]), 0.1]] })
+        expect(paths.get('B')).toContainEqual({ storey: 'B', kind: 'main', points: [[...onCampus(hall, [x, z]), 0.1]] })
       }
   })
 
@@ -45,8 +45,49 @@ describe('Developer indoor paths', () => {
       const storey = floor as Floor
       const rise = ground.floor1 + height + 0.1 - storeyElevation(storey)
       const points = [[x, z], ...via.slice(0, sill)].map(([a, b]) => [a, b, rise])
-      expect(paths.get(storey), room).toContainEqual({ storey, points })
+      expect(paths.get(storey), room).toContainEqual({ storey, points, kind: 'entrances' })
     }
+  })
+
+  it('isolates entrances, room approaches and main paths without changing the cached drawing', () => {
+    const main = visiblePaths(paths, 'main', true)
+    const doors = visiblePaths(paths, 'doors', true)
+    const entrances = visiblePaths(paths, 'entrances', true)
+    for (const [floor, lines] of paths) {
+      const groups = [main, doors, entrances].flatMap((group) => group.get(floor)!)
+      expect(new Set(groups)).toEqual(new Set(lines))
+      expect(groups).toHaveLength(lines.length)
+      expect(doors.get(floor)!.every((l) => l.kind === 'doors' && l.points.length > 1)).toBe(true)
+      expect(entrances.get(floor)!.every((l) => l.kind === 'entrances' && l.points.length > 1)).toBe(true)
+      expect(main.get(floor)!.some((l) => l.points.length === 1)).toBe(true)
+    }
+    expect(entrances.get('B')).toHaveLength(0)
+    expect(doors.get('B')!.length).toBeGreaterThan(0)
+    for (const floor of ['11-1', '14-2'] as const) expect(entrances.get(floor)).toHaveLength(1)
+    expect(entrances.get('1')!.some(({ points }) => points.at(-1)?.[0] === 83.972)).toBe(true)
+    expect(doors.get('1')!.some(({ points }) => points.some(([x, z]) => x === 84.434 && z === -82.922))).toBe(true)
+    expect(visiblePaths(paths, 'all', true)).toBe(paths)
+  })
+
+  it('retains the Agora door stops and draws the approach through the theatre T without a diagonal', () => {
+    const simple = visiblePaths(paths, 'all', false).get('1')!
+    const at = (x: number, z: number) => simple.some(({ points }) => points.some(([a, b]) => a === x && b === z))
+    expect(at(3.993, 12.935)).toBe(true)
+    expect(at(2.815, 15.407)).toBe(true)
+    for (const [x, z] of [
+      [3.464, -8.391],
+      [5.427, 14.647],
+    ]) {
+      expect(at(x, z)).toBe(false)
+      expect(paths.get('1')!.some(({ points }) => points.some(([a, b]) => a === x && b === z))).toBe(true)
+    }
+    const entry = simple.find(({ kind, points }) => kind === 'entrances' && points.at(-1)?.[0] === 38.5)!
+    expect(entry.points.slice(1, -1).map(([x, z]) => [x, z])).toEqual([
+      [29.897, -61.362],
+      [33.38, -62.376],
+      [33.97, -60.35],
+      [34.072, -59.999],
+    ])
   })
 
   it('crosses the 04-245 door and keeps the unconfirmed rear terrace outside the network', () => {

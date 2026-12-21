@@ -17,6 +17,10 @@ from entrance_surfaces import bridge_door, entrance_parts
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
 from facade_details import facade_details
+from lecture_hall import lecture_hall
+from mccaffray_stairs import mccaffray_stairs
+from stair_guards import stair_guards
+from surface_depth import resolve_floor_overlaps
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
 from room_corners import room_corners
@@ -693,6 +697,19 @@ def complete_entrances(level, master, faces, omit, vertices, order, common, plai
     return list(points), order, common + len(extra), plain + len(extra)
 
 
+def finish_cutaway(level, master, faces, lower_faces, omit, points, order, common, solid_end,
+                   rooms, cells, doors, frames, depth, shared):
+    """Keep the public tile immutable. Each stage shares its triangle omissions and pick rings."""
+    for build in (facade_details, mccaffray_stairs, stair_guards):
+        points, order, common, solid_end = build(
+            level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
+    points, order, common, solid_end = lecture_hall(
+        level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer,
+        lower_faces, frames)
+    return resolve_floor_overlaps(level, faces[:shared // 3], omit, points, order, common, solid_end, depth or 0,
+                                  optional=doors + frames['offsets'], frames=frames)
+
+
 def write_details(page, output, drawings, model, panels, master, patches, roofs):
     report = []
     for level, height, group in zip(FLOORS, (-2200, 1000, 4400, 7400, 10400), master['floors'], strict=True):
@@ -778,14 +795,15 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
             level, master, common_faces, omit, points, order, common, solid_end, rooms, doors, frames)
         points, order, common, solid_end = dining_spiral(
             level, common_faces, omit, points, order, common, solid_end)
-        points, order, common, solid_end = facade_details(
-            level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)
         if level == 'B':
             points, order, common, solid_end, extra['roomSills'] = add_lower_levels(
                 points, order, common, solid_end, rooms, frames, mesh_writer, rings)
+        points, order, common, solid_end = finish_cutaway(
+            level, master, faces, drawings['2'][0], omit, points, order, common, solid_end,
+            rooms, cells, doors, frames, depth, shared)
         extra['coveredCells'] = selection_surfaces(rooms, cells, landings)
         if choices:
             extra['vestibules'] = choices

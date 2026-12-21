@@ -565,6 +565,14 @@ empty gesture frame. Neither requested the 53,273-byte indoor path file.
 The Developer browser test checks that enabling the overlay fetches it
 once across floor changes and a second toggle.
 
+After separating coplanar surfaces and adding the stair and entrance
+repairs, the main campus still sampled 9 / 7 / 9 / 7 frames with zero
+requests. The Sport Centre sampled 11 / 7 / 9 / 8 before and 11 / 8 / 9 / 8
+after, with three requests on the first zoom only. Both kept their
+layers visible with zero fully empty gesture frames. Neither zoom test
+requested the 56,501-byte indoor path file. Switching among All, Main,
+Doors and Entrances in Developer reused the first download.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

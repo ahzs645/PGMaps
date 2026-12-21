@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { fitCampus, original, shellHash } from './alignment'
+import { fitCampus, modelMetres, original, shellHash } from './alignment'
 import { deckWalk, doorStrip, doorWalks } from './deckWalk'
 import { venueFrame, venueOf } from './mapFloors'
 import { sportStop, sportTrail } from './sportCentre'
@@ -75,6 +75,14 @@ describe('UNBC entrance estimates', () => {
       expect(walk.storey).toBe(row.floor)
       expect(walk.path.at(-1)).toEqual(row.approach[index])
       expect(walk.path).toContainEqual(deck.pin(row.stop))
+      if (row.room === '09-260') {
+        // W12 must stop outside the double doors beside 09-267. Its old
+        // endpoint was inside, reversing the last segment through the wall.
+        expect(index).toBe(2)
+        const east = row.approach.map((point) => modelMetres(fit.inverse(point)!)[0])
+        expect(east[3] - east[2]).toBeGreaterThan(0.7)
+        expect(east.every((x, i) => !i || x > east[i - 1])).toBe(true)
+      }
       if (row.room === '07-100') expect(walk.edges).toContain('e3204')
       if (['04-260', '04-S202'].includes(row.room)) expect(walk.onDeck).toBe(true)
     }

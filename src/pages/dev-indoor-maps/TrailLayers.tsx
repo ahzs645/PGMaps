@@ -291,7 +291,7 @@ export function Shelter({
           <button
             type="button"
             aria-label="Bus shelter"
-            className="absolute flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-md border border-white px-1.5 text-xs font-bold shadow-md"
+            className="absolute flex h-7 -translate-x-1/2 -translate-y-1/2 items-center rounded-md border border-white px-1.5 shadow-md"
             style={{ backgroundColor: badge.bus, color: badge.text, left: spot.x, top: spot.y }}
             onClick={(e) => {
               e.stopPropagation()
@@ -299,7 +299,6 @@ export function Shelter({
             }}
           >
             <BusFront className="size-4" aria-hidden="true" />
-            {spot.words && 'Bus shelter'}
           </button>
         </div>
       </MarkerContent>
