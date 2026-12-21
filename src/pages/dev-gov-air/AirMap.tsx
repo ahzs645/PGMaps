@@ -4,8 +4,13 @@ import { type StyleSpecification } from 'maplibre-gl'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
 import { Map, MapControls, MapScaleBar, type MapRef } from '@/components/ui/map'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
-import { MapCircleLayer, MapFillLayer, MapPolygonLabels, MapRasterLayer } from '@/components/ui/map-layers'
-import { IMAGERY_BASEMAPS, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
+import { MapCircleLayer, MapFillLayer, MapPolygonLabels } from '@/components/ui/map-layers'
+import {
+  SatelliteImagery,
+  TOPO_BASEMAPS,
+  TopoImagery,
+  type BasemapWithTopo,
+} from '@/components/ui/map-satellite-imagery'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { FullscreenButton, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { DashboardMapTools } from '@/components/map/DashboardMapTools'
@@ -28,7 +33,6 @@ const outline = withBase(outlineUrl)
 const provinceLabel = [{ name: 'British Columbia', anchor: [-127.2, 57.75] as const }]
 const boundaryWidth = ['interpolate', ['linear'], ['zoom'], 3, 1, 5, 1.5, 8, 0] as const
 const provinceTint = ['interpolate', ['linear'], ['zoom'], 4.5, 0.08, 7, 0] as const
-const topo = ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}']
 const offline: StyleSpecification = {
   version: 8,
   sources: {},
@@ -74,7 +78,7 @@ const SUB_AREA_LABELS = METRO_VANCOUVER_AQHI_AREAS.map((area) => {
   return { id: area.id, name: area.name, anchor: [lon, lat] as [number, number] }
 })
 export type AirLayers = typeof DEFAULT_LAYERS
-type Basemap = 'map' | 'satellite' | 'topo'
+type Basemap = BasemapWithTopo
 
 export type CameraTarget = (typeof REGIONS)[number] | { bbox: BBox; maxZoom: number }
 
@@ -280,13 +284,7 @@ export function AirMap({
       >
         {tableBridge}
         <SatelliteImagery visible={basemap === 'satellite'} />
-        <MapRasterLayer
-          tiles={topo}
-          visible={basemap === 'topo'}
-          layerOrder={0}
-          maxZoom={19}
-          attribution="Tiles © Esri and the GIS User Community"
-        />
+        <TopoImagery visible={basemap === 'topo'} layerOrder={0} />
         {/* Keep the scale in flow below both cards, inside the map that publishes the status bar height. */}
         <MapFloatingPanel
           position="bottom-left"
@@ -441,7 +439,7 @@ export function AirMap({
         eyebrow="Ministry of Environment and Parks"
         groupName={view.tab}
         layers={switches}
-        basemaps={[...IMAGERY_BASEMAPS, { value: 'topo', label: 'Topographic' }]}
+        basemaps={TOPO_BASEMAPS}
         basemap={basemap}
         setBasemap={(next) => setBasemap(next as Basemap)}
         fit={onShowProvince}

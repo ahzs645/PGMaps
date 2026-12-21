@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
+import { useTool } from './nechako-portal-map'
 
 const showcaseManifest = JSON.parse(readFileSync('public/data/nechako-showcase/manifest.json', 'utf8'))
 
@@ -110,14 +111,17 @@ for (const width of [1440, 390]) {
     await page.getByRole('button').filter({ hasText: 'Review community map' }).click()
     await page.getByRole('button', { name: 'Load imported map workspace', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Expand Map', exact: true }).click()
-    await expect(page.getByLabel('Show Review point')).toBeChecked()
-    await page.getByRole('button', { name: 'Close Map', exact: true }).click()
+    await useTool(page, 'Layers')
+    await expect(
+      page.getByTestId('nechako-portal-layers').getByRole('button', { name: 'Hide Review point', exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Close Layers', exact: true }).click()
     await nav.getByRole('button', { name: 'All options', exact: true }).click()
     await page.getByLabel('Find a portal option').fill('buffer')
     await expect(page.getByText('1 of 78 options', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Open Map Tools', exact: true }).click()
-    await expect(page.getByRole('region', { name: 'Map Tools', exact: true })).toBeVisible()
+    // Buffer is one of the Geometry operations: its option opens that pane.
+    await page.getByRole('button', { name: 'Open Geometry', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Geometry', exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect(errors).toEqual([])
   })
@@ -185,6 +189,8 @@ test('actual public project loads its original layers and descriptions include e
   await expect(climate.locator('img[src^="data:image/png"]')).toHaveCount(1)
   await climate.getByRole('button', { name: 'Close', exact: true }).last().click()
   await page.getByRole('button').filter({ hasText: '"Welcome to the Nechako Watershed" Learning Module' }).click()
+  // The default eDNA project has drawn already; count only the loaded project's reads.
+  mapReads.length = 0
   await page.getByRole('button', { name: 'Load this public project on map', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect.poll(() => mapReads.length).toBeGreaterThan(0)

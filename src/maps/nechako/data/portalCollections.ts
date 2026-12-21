@@ -5,7 +5,8 @@ export const COLLECTION_SESSION_LIMIT = 50 * 1024 * 1024
 const RECORD_LIMIT = 10_000
 const NODE_LIMIT = 200_000
 
-/** Names and IDs verified in the anonymous Project grid on October 12, 2026.
+/** Names and IDs verified in the anonymous Project grid on October 12, 2026, and project 30 (the eDNA map, the
+ * portal's default since November 2026) on December 21, 2026.
  * This index contains no saved-project payloads, permissions or source files. */
 export const OBSERVED_PORTAL_PROJECTS = [
   [4, 'EchoScreen Cummulative Impacts Study'],
@@ -17,6 +18,7 @@ export const OBSERVED_PORTAL_PROJECTS = [
   [15, 'Cheslatta Carrier Nation Archives'],
   [21, 'Large Lakes Monitoring Working Group'],
   [27, '"Welcome to the Nechako Watershed" Learning Module'],
+  [30, 'eDNA_Presence'],
 ] as const
 
 export type CollectionReference = { url: string; label: string; sizeBytes?: number; endpoint: boolean }

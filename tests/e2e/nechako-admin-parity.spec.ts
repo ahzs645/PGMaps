@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { choose } from './styled-select'
+import { fulfillPortalMapImage } from './nechako-portal-map'
 
 // Run against the dedicated Vite instance with:
 // VITE_NECHAKO_GATEWAY_URL=https://fixture-gateway.example/api/nechako-portal
@@ -62,6 +63,8 @@ async function fixtureGateway(page: Page, role: 'admin' | 'member' = 'admin') {
         },
       })
     if (!request.url().startsWith(`${gateway}/`)) {
+      const image = fulfillPortalMapImage(route)
+      if (image) return image
       unexpected.push(request.url())
       return route.abort('internetdisconnected')
     }

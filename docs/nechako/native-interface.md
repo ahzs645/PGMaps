@@ -11,32 +11,49 @@ or use **Open portal interface** in the existing workbench. The route has its ow
 static build entry point and runs on the PGMaps React/MapLibre/shared-toolkit stack.
 It does not embed or load the original ExtJS/OpenLayers application.
 
-The teal header, centred navigation, map canvas, collapsible Map Tools and Map
-rails, and coordinate footer follow the original portal's map-centred interface.
-The PGMaps navigation remains available. Rails become overlays on phones; their
-contents scroll independently and keep the same controls mounted across collapse.
+The teal header, centred navigation, map canvas and coordinate footer follow the
+original portal's map-centred interface. The PGMaps navigation remains available.
+Since December 21, 2026 the map uses the shared PGMaps map tools rather than the
+two collapsible rails: a tool strip along the map's top-left edge (Add layers,
+Identify, Draw, Vector data, Geometry, Import files and Export map image) and a
+Layers button in the control stack, as on the road designer and visual quality
+plans. Each tool opens its own task pane beside the map, or a sheet on a phone,
+where the tools fold into the control stack's More menu. Draw is a card on the
+map while a shape is drawn.
 
 ## Available workflows
 
-- The initial map uses the bundled 46-location research workspace and EchoScreen's
-  existing **BC Freshwater Atlas Nechako polygon**, selected by `namedWatershedId`
-  **8886**. It uses the same cyan outline, 14% fill and 2.2-pixel line, and fits
-  the polygon extent. Only Nechako is selected from the shared Fraser/Nechako
+- The map opens on the portal's default public project, as the original portal
+  does: since December 2026 that is the eDNA map (project 30, `default: true` in
+  `public-projects/index.json`), at its saved camera, on the satellite imagery
+  its checked base layer names. The 46-location research layer (hidden) and
+  EchoScreen's existing **BC Freshwater Atlas Nechako polygon** are added to it.
+  With no default project the map opens the bundled 46-location research
+  workspace and fits the polygon extent. The polygon is selected by
+  `namedWatershedId` **8886** and uses the same cyan outline, 14% fill and
+  2.2-pixel line. Only Nechako is selected from the shared Fraser/Nechako
   file; geometry and properties are retained. This is the existing **50-metre
   topology-preserved simplification**, not full-resolution source geometry.
   Location markers are reference points, not study footprints.
-- **Map Tools** reuses the existing WMS catalogue/style selector, local vector
-  drawing, geometry processing, attributes and export controls. **Map** contains
-  layer order, opacity, visibility, extents, legends and identify selection/results.
-  Clicking a local vector reveals its tools; identify results reveal the Map rail.
+- **Layers** is the shared Layers pane: Portal layers (each row's eye, Remove,
+  and under it rename, order, verify, style, opacity, extent and legend), Vector
+  layers, and Base map with the Map, Satellite or Topographic choice and an eye
+  for a plain background. A portal project's checked base layer chooses the
+  basemap; imagery other than Esri's is drawn with the shared Esri imagery and
+  the import warns so. **Add layers** holds the WMS catalogue and style
+  selector, **Identify** the layer a map click inspects and its results,
+  **Vector data** styles, records and exports, and **Geometry** the processing
+  operations. Clicking a local vector opens Vector data at it; an identify
+  result opens Identify. Identify asks QGIS Server for a 16-pixel point
+  tolerance, as the original portal's clicks reach a point symbol.
 - **Search** defaults to all 1,408 bundled research records, including unmapped
   records. Its second tab uses the existing live portal submission search, including
   context expressions and current-map or local-polygon geographic limits.
 - **Projects** opens the existing JSON import/export and browser save/restore
   workflow. The workspace includes camera, WMS layers/styles, local vector layers,
   warnings and retained original portal project data where supplied.
-- **Community projects** searches nine actual anonymously accessible saved-map
-  definitions, captured October 12. Open a project to read its description, raster
+- **Community projects** searches ten actual anonymously accessible saved-map
+  definitions: nine captured October 12 and the eDNA map captured December 21. Open a project to read its description, raster
   images and source links, download the original JSON, inspect conversion notes,
   or load its supported map layers. The administrator saw 19 projects; those
   additional records are not public payloads in this bundle.

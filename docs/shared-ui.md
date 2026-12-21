@@ -1258,6 +1258,14 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   maps and the LiDAR road restoration map, the road-design plan and the
   visual-quality road view. The road-design and visual-quality plans and the
   LiDAR maps list their basemap in their Layers pane (`BaseMapGroup`, below).
+  `TOPO_BASEMAPS` adds Topographic (`TOPO_BASEMAP`, Esri World Topographic Map,
+  choice type `BasemapWithTopo`) to Map and Satellite, drawn by
+  `<TopoImagery visible />`. Its names and roads are in the tiles, so it covers
+  the whole map: on a map whose layers keep their order through `layerOrder`
+  give it `layerOrder={0}` (the B.C. air dashboard and BCTS sales maps);
+  otherwise render it before every layer of the page's and keep it mounted (the
+  Nechako portal map). A choice whose label is a picture and whose value is not
+  a word gives its `name` for the Base map row (`Basemap: Topographic`).
 
 - Drawing and measuring on a map: `src/lib/geo/mapSketch.ts` holds the rules
   (DOM-free, unit-tested) and `map-sketch.tsx` the map side, lifted from

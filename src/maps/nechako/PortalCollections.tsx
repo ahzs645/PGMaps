@@ -319,9 +319,9 @@ export function PortalCollections({
         <div className="space-y-2">
           <h3 className="font-semibold">Public original saved-project index</h3>
           <p className="text-sm text-muted-foreground">
-            Nine projects were visible without login on October 12, 2026. The administrator grid showed 19, including
-            restricted and test projects; those extra names and contents are not bundled here. Saved map contents and
-            file sizes have not been imported.
+            Nine projects were visible without login on October 12, 2026, and a tenth, the eDNA map, on December 21. The
+            administrator grid showed 19 in October, including restricted and test projects; those extra names and
+            contents are not bundled here. Saved map contents and file sizes have not been imported.
           </p>
           <ListHeader
             count={observed.length}

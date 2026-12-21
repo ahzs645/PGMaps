@@ -131,7 +131,7 @@ export function buildPortalInventory(manifest?: ShowcaseManifest): InventoryEntr
       ],
       availability: 'partial',
       coverage:
-        'The administrator grid listed 19 saved maps; nine were also visible without login. Their original public map-definition JSON is bundled for descriptions and map loading. It holds cameras and layer references; external imagery and source GIS files are not copied. Full source-file storage is unknown.',
+        'The administrator grid listed 19 saved maps; nine were also visible without login on October 12, 2026, and ten, with the eDNA map, on December 21. Their original public map-definition JSON is bundled for descriptions and map loading. It holds cameras and layer references; external imagery and source GIS files are not copied. Full source-file storage is unknown.',
       sourceBytes: null,
       bundledBytes: bundledBytesForKinds(manifest, ['public_saved_project', 'public_project_catalogue']),
       panel: 'collections',

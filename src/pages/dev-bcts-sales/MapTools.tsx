@@ -3,13 +3,13 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import { X } from 'lucide-react'
 import { type MapRef } from '@/components/ui/map'
 import { type MapLayerSwitch } from '@/components/map-layers/LayerTree'
-import { IMAGERY_BASEMAPS } from '@/components/ui/map-satellite-imagery'
+import { TOPO_BASEMAPS, type BasemapWithTopo } from '@/components/ui/map-satellite-imagery'
 import { DashboardMapTools } from '@/components/map/DashboardMapTools'
 import { officeColors, officeName, quarterColors, type Office } from './data'
 
 export const defaults = { offices: true, areas: true, blocks: true, labels: true, legend: true }
 type Visibility = typeof defaults
-export type Basemap = 'map' | 'topo' | 'satellite'
+export type Basemap = BasemapWithTopo
 
 export function MapTools({
   tableAction,
@@ -57,7 +57,7 @@ export function MapTools({
         eyebrow="Ministry of Forests · BCTS"
         groupName="BC Timber Sales"
         layers={layers}
-        basemaps={[...IMAGERY_BASEMAPS, { value: 'topo', label: 'Topographic' }]}
+        basemaps={TOPO_BASEMAPS}
         basemap={basemap}
         setBasemap={(next) => setBasemap(next as Basemap)}
         fit={fit}

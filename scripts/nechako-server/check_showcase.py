@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-PUBLIC_PROJECT_IDS = (4, 6, 9, 10, 12, 14, 15, 21, 27)
+PUBLIC_PROJECT_IDS = (4, 6, 9, 10, 12, 14, 15, 21, 27, 30)
 PUBLIC_PROJECT_SOURCE = 'https://nechakowatershed-portal.ca/rest/openmap/savedProjects.php'
 
 
@@ -35,7 +35,7 @@ def validate_public_projects(root, manifest=None):
             raise ValueError('Invalid reviewed public projects: invalid original capture date') from error
         projects = index.get('projects')
         require(isinstance(projects, list), 'projects must be a list')
-        require(len(projects) == len(PUBLIC_PROJECT_IDS), 'expected nine reviewed project IDs')
+        require(len(projects) == len(PUBLIC_PROJECT_IDS), 'expected ten reviewed project IDs')
         require(all(isinstance(item, dict) and type(item.get('id')) is int for item in projects), 'invalid project IDs')
         require(sorted(item['id'] for item in projects) == list(PUBLIC_PROJECT_IDS), 'reviewed project IDs differ or repeat')
         expected = {'public-projects/index.json'}

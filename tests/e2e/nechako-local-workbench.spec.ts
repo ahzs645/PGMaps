@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import JSZip from 'jszip'
 import initSqlJs from 'sql.js'
 import { choose } from './styled-select'
+import { fulfillPortalMapImage } from './nechako-portal-map'
 
 const fixtureName = 'Synthetic field project — browser regression fixture'
 const workspace = {
@@ -101,6 +102,8 @@ async function start(page: Page) {
       if (/set|add|save|submit|upload/i.test(url.pathname)) writes.push(request.url())
       return route.fulfill({ json: { success: true, status: 'success', attributes: [] } })
     }
+    const image = fulfillPortalMapImage(route)
+    if (image) return image
     unexpected.push(request.url())
     return route.abort('internetdisconnected')
   })

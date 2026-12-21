@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { decode } from 'fast-png'
 import { pickColor } from './color-field'
 import { choose, expectSelected } from './styled-select'
+import { fulfillPortalMapImage, useTool } from './nechako-portal-map'
 
 const layerName = 'Typed style fixture'
 const fixtureData = {
@@ -36,6 +37,8 @@ async function start(page: Page) {
           layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dce9e9' } }],
         },
       })
+    const image = fulfillPortalMapImage(route)
+    if (image) return image
     unexpected.push(url.href)
     return route.abort('internetdisconnected')
   })
@@ -85,8 +88,16 @@ async function countMapColors(page: Page, colors: number[][]) {
 }
 async function assertMapColors(page: Page, colors: number[][], testInfo: TestInfo, filename: string) {
   // Check actual browser-rendered map pixels; sidebar swatches cannot satisfy this assertion.
+  // A closed pane returns focus to its map tool once its exit animation ends, and the tool's tooltip would cover
+  // the map on a phone: blur it before each look.
   await expect
-    .poll(async () => (await countMapColors(page, colors)).every((count) => count > 250), { timeout: 20_000 })
+    .poll(
+      async () => {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+        return (await countMapColors(page, colors)).every((count) => count > 250)
+      },
+      { timeout: 20_000 },
+    )
     .toBe(true)
   await page.locator('[data-nechako-portal-map] canvas').screenshot({ path: testInfo.outputPath(filename) })
 }
@@ -107,7 +118,7 @@ for (const width of [1440, 390]) {
       dialog.getByText('Workspace loaded. Native conversion warnings appear below.', { exact: true }),
     ).toBeVisible()
     await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+    await useTool(page, 'Vector data')
     await page.getByText('Style ' + layerName, { exact: true }).click()
     const editor = page.getByRole('region', { name: 'Advanced style for ' + layerName, exact: true })
     await choose(editor.getByLabel('Style geometry for ' + layerName, { exact: true }), 'point')
@@ -150,7 +161,7 @@ for (const width of [1440, 390]) {
     await expect(library.getByRole('heading', { name: 'Typed class style', exact: true })).toBeVisible()
     await library.getByRole('button', { name: 'Default for point', exact: true }).click()
     await expect(library).toContainText('Default: point')
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
+    await page.getByRole('button', { name: 'Close Vector data', exact: true }).click()
     await assertMapColors(
       page,
       [
@@ -178,24 +189,28 @@ for (const width of [1440, 390]) {
     const restoreDialog = await projects(page)
     await restoreDialog.getByRole('button', { name: 'Restore browser workspace', exact: true }).click()
     await restoreDialog.getByRole('button', { name: 'Close', exact: true }).click()
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+    await useTool(page, 'Vector data')
     await library.locator('summary').first().click()
     await expect(library).toContainText('Default: point')
+    await page.getByRole('button', { name: 'Close Vector data', exact: true }).click()
+    await useTool(page, 'Draw')
     await choose(page.getByLabel('Drawing mode', { exact: true }), 'Point')
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
-    await page.locator('[data-nechako-portal-map] canvas').click({ position: { x: 180, y: 120 } })
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+    // Below the Draw card, which sits at the map's top-left.
+    await page.locator('[data-nechako-portal-map] canvas').click({ position: { x: 180, y: 420 } })
     await page.getByRole('button', { name: 'Finish drawing', exact: true }).click()
     await expectSelected(page.getByLabel('Drawing mode', { exact: true }), 'off')
+    await page.getByRole('button', { name: 'Close drawing', exact: true }).click()
+    await useTool(page, 'Vector data')
+    await library.locator('summary').first().click()
     await library.getByRole('button', { name: 'Delete saved style', exact: true }).click()
     await expect(library).toContainText('0 matching saved styles')
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
+    await page.getByRole('button', { name: 'Close Vector data', exact: true }).click()
     const afterDefault = await exportWorkspace(page)
     expect(afterDefault.vectors[1].style).toEqual(saved.vectors[0].style)
     expect(afterDefault.vectors[0].style).toEqual(saved.vectors[0].style)
     expect(afterDefault.vectors[0].data).toEqual(fixtureData)
 
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+    await useTool(page, 'Vector data')
     await page.getByText('Style ' + layerName, { exact: true }).click()
     await choose(editor.getByLabel('Style mode for ' + layerName, { exact: true }), 'gradient')
     await editor.getByLabel('Gradient stop 1 value for ' + layerName, { exact: true }).fill('0')
@@ -208,7 +223,7 @@ for (const width of [1440, 390]) {
     const sld = readFileSync((await (await sldDownloading).path())!, 'utf8')
     expect(sld).toContain('<se:Interpolate')
     expect(sld).toContain('<se:WellKnownName>circle</se:WellKnownName>')
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
+    await page.getByRole('button', { name: 'Close Vector data', exact: true }).click()
     await assertMapColors(
       page,
       [
@@ -402,7 +417,7 @@ test('local style uploads require review and preserve unsupported originals', as
     dialog.getByText('Workspace loaded. Native conversion warnings appear below.', { exact: true }),
   ).toBeVisible()
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+  await useTool(page, 'Vector data')
   const library = page.locator('[data-nechako-style-library]')
   await library.locator('summary').first().click()
   const original =
@@ -448,7 +463,7 @@ test('local style uploads require review and preserve unsupported originals', as
   const unsupportedDownloading = page.waitForEvent('download')
   await retained.getByRole('button', { name: 'Download original style', exact: true }).click()
   expect(readFileSync((await (await unsupportedDownloading).path())!, 'utf8')).toBe(unsupported)
-  await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
+  await page.getByRole('button', { name: 'Close Vector data', exact: true }).click()
   const exported = await exportWorkspace(page)
   expect(exported.vectors[0].data).toEqual(fixtureData)
   expect(exported.vectors[0].styleSource.original).toBe(original)

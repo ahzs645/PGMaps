@@ -88,3 +88,18 @@ export function workspaceRenderOrder(workspace: Workspace): { kind: 'tile' | 'wm
   }
   return [...result, ...items.filter((item) => !result.some((value) => value.id === item.id))]
 }
+
+/**
+ * Whether two WMS resources name one map service: the same server path and the same QGIS project (`MAP`, in any
+ * case), whatever else the query holds. A saved portal project writes `?MAP=…` where the catalogue writes `?map=…&SERVICE=…`.
+ */
+export function sameMapService(a: string, b: string): boolean {
+  try {
+    const [left, right] = [new URL(a), new URL(b)]
+    const project = (url: URL) => [...url.searchParams].find(([key]) => key.toUpperCase() === 'MAP')?.[1] ?? ''
+    const path = (url: URL) => url.origin + url.pathname.replace(/\/+$/, '')
+    return path(left) === path(right) && project(left) === project(right)
+  } catch {
+    return false
+  }
+}

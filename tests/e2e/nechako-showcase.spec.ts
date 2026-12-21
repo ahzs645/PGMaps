@@ -44,7 +44,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Load research locations on map', exact: true }).click()
     await expect(page).toHaveURL(/view=layers/)
     await expect(page.getByText('Nechako research locations (46)', { exact: false })).toBeVisible()
-    await expect(page.getByText('32 WMS services', { exact: false })).toBeVisible()
+    await expect(page.getByText('33 WMS services', { exact: false })).toBeVisible()
     await expect(page.getByLabel('Named layer or group')).not.toHaveAttribute('data-value', '')
     await page.getByText('Save, load and import workspaces', { exact: true }).click()
     const workspaceDownload = page.waitForEvent('download')

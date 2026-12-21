@@ -200,7 +200,7 @@ export function PortalUnifiedSearch({
             }}
           />
           <p className="text-xs text-muted-foreground">
-            Public research, nine saved map definitions, learning content, advertised layer metadata and your imported
+            Public research, ten saved map definitions, learning content, advertised layer metadata and your imported
             collections. Live portal submissions have their own expression and geographic search; these source
             identifiers remain separate.
           </p>

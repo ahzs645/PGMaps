@@ -12,3 +12,17 @@ export const SATELLITE_SOURCE = {
   maxzoom: 18,
   attribution: SATELLITE_ATTRIBUTION,
 }
+
+/**
+ * Esri's World Topographic Map (`TopoImagery`): contours, relief, roads and names drawn into the tiles, so it covers
+ * the vector map, labels and all. The air dashboard and BCTS sales maps offered it before it was shared.
+ */
+export const TOPO_TILES = [
+  'https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+]
+export const TOPO_SOURCE = {
+  tiles: TOPO_TILES,
+  tileSize: 256,
+  maxzoom: 19,
+  attribution: 'Tiles © Esri and the GIS User Community',
+}

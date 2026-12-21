@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE WMT_MS_Capabilities SYSTEM 'http://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd'>
+<WMT_MS_Capabilities version="1.1.1">
+ <Service>
+  <Name>WMS</Name>
+  <Title>eDNA yearly Presence </Title>
+  <KeywordList>
+   <Keyword vocabulary="ISO">infoMapAccessService</Keyword>
+  </KeywordList>
+  <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz"/>
+  <ContactInformation>
+   <ContactPersonPrimary>
+    <ContactPerson>unknown</ContactPerson>
+    <ContactOrganization>UNBC and NEWSS</ContactOrganization>
+   </ContactPersonPrimary>
+  </ContactInformation>
+  <Fees>conditions unknown</Fees>
+  <AccessConstraints>None</AccessConstraints>
+ </Service>
+ <Capability>
+  <Request>
+   <GetCapabilities>
+    <Format>application/vnd.ogc.wms_xml</Format>
+    <DCPType>
+     <HTTP>
+      <Get>
+       <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;"/>
+      </Get>
+     </HTTP>
+    </DCPType>
+   </GetCapabilities>
+   <GetMap>
+    <Format>image/jpeg</Format>
+    <Format>image/png</Format>
+    <Format>image/png; mode=16bit</Format>
+    <Format>image/png; mode=8bit</Format>
+    <Format>image/png; mode=1bit</Format>
+    <Format>application/dxf</Format>
+    <Format>application/pdf</Format>
+    <DCPType>
+     <HTTP>
+      <Get>
+       <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;"/>
+      </Get>
+     </HTTP>
+    </DCPType>
+   </GetMap>
+   <GetFeatureInfo>
+    <Format>text/plain</Format>
+    <Format>text/html</Format>
+    <Format>text/xml</Format>
+    <Format>application/vnd.ogc.gml</Format>
+    <Format>application/vnd.ogc.gml/3.1.1</Format>
+    <Format>application/json</Format>
+    <Format>application/geo+json</Format>
+    <DCPType>
+     <HTTP>
+      <Get>
+       <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;"/>
+      </Get>
+     </HTTP>
+    </DCPType>
+   </GetFeatureInfo>
+   <GetLegendGraphic>
+    <Format>image/jpeg</Format>
+    <Format>image/png</Format>
+    <Format>application/json</Format>
+    <DCPType>
+     <HTTP>
+      <Get>
+       <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;"/>
+      </Get>
+     </HTTP>
+    </DCPType>
+   </GetLegendGraphic>
+   <DescribeLayer>
+    <Format>text/xml</Format>
+    <DCPType>
+     <HTTP>
+      <Get>
+       <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;"/>
+      </Get>
+     </HTTP>
+    </DCPType>
+   </DescribeLayer>
+   <GetStyles>
+    <Format>text/xml</Format>
+    <DCPType>
+     <HTTP>
+      <Get>
+       <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;"/>
+      </Get>
+     </HTTP>
+    </DCPType>
+   </GetStyles>
+  </Request>
+  <Exception>
+   <Format>application/vnd.ogc.se_xml</Format>
+  </Exception>
+  <Layer queryable="1">
+   <Name>eDNA_Yearly</Name>
+   <Title>eDNA yearly Presence </Title>
+   <KeywordList>
+    <Keyword vocabulary="ISO">infoMapAccessService</Keyword>
+   </KeywordList>
+   <SRS>EPSG:4326</SRS>
+   <SRS>EPSG:3857</SRS>
+   <SRS>EPSG:26910</SRS>
+   <LatLonBoundingBox miny="53.475179" maxx="-122.936329" minx="-125.779255" maxy="54.454098"/>
+   <BoundingBox miny="5928569" maxx="504128" minx="319692" maxy="6034047" SRS="EPSG:26910"/>
+   <BoundingBox miny="7071381.529" maxx="-13685209.633" minx="-14001682.584" maxy="7256630.862" SRS="EPSG:3857"/>
+   <BoundingBox miny="53.475179" maxx="-122.936329" minx="-125.779255" maxy="54.454098" SRS="EPSG:4326"/>
+   <Layer queryable="1">
+    <Name>August - September</Name>
+    <Title>August - September</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.67696" maxx="-124.371497" minx="-124.813615" maxy="54.109661"/>
+    <BoundingBox miny="5949078" maxx="409419" minx="381421" maxy="5996610" SRS="EPSG:26910"/>
+    <BoundingBox miny="7109212.267" maxx="-13844971.74" minx="-13894188.01" maxy="7190952.055" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.67696" maxx="-124.371497" minx="-124.813615" maxy="54.109661" SRS="EPSG:4326"/>
+    <Style>
+     <Name>default</Name>
+     <Title>default</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=August - September&amp;FORMAT=image/png&amp;STYLE=default"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>July - August</Name>
+    <Title>July - August</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.484446" maxx="-123.035011" minx="-125.379447" maxy="54.454096"/>
+    <BoundingBox miny="5928682" maxx="497678" minx="345657" maxy="6034047" SRS="EPSG:26910"/>
+    <BoundingBox miny="7073114.944" maxx="-13696194.806" minx="-13957176.148" maxy="7256629.872" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.484446" maxx="-123.035011" minx="-125.379447" maxy="54.454096" SRS="EPSG:4326"/>
+    <Style>
+     <Name>default</Name>
+     <Title>default</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=July - August&amp;FORMAT=image/png&amp;STYLE=default"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>June -July</Name>
+    <Title>June -July</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.475179" maxx="-122.936332" minx="-125.779137" maxy="54.452354"/>
+    <BoundingBox miny="5928569" maxx="504128" minx="319692" maxy="6033853" SRS="EPSG:26910"/>
+    <BoundingBox miny="7071381.529" maxx="-13685209.934" minx="-14001669.458" maxy="7256297.015" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.475179" maxx="-122.936332" minx="-125.779137" maxy="54.452354" SRS="EPSG:4326"/>
+    <Style>
+     <Name>seasonal</Name>
+     <Title>seasonal</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=June -July&amp;FORMAT=image/png&amp;STYLE=seasonal"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>2020</Name>
+    <Title>2020</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.685422" maxx="-123.937245" minx="-124.860807" maxy="54.087035"/>
+    <BoundingBox miny="5950101" maxx="438118" minx="378255" maxy="5993619" SRS="EPSG:26910"/>
+    <BoundingBox miny="7110802.811" maxx="-13796631.04" minx="-13899441.365" maxy="7186656.822" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.685422" maxx="-123.937245" minx="-124.860807" maxy="54.087035" SRS="EPSG:4326"/>
+    <Style>
+     <Name>eDNA_2020</Name>
+     <Title>eDNA_2020</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=2020&amp;FORMAT=image/png&amp;STYLE=eDNA_2020"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>2021</Name>
+    <Title>2021</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.670562" maxx="-123.936915" minx="-124.878468" maxy="54.450332"/>
+    <BoundingBox miny="5948449" maxx="438118" minx="378175" maxy="6034047" SRS="EPSG:26910"/>
+    <BoundingBox miny="7108010.104" maxx="-13796594.341" minx="-13901407.412" maxy="7255909.267" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.670562" maxx="-123.936915" minx="-124.878468" maxy="54.450332" SRS="EPSG:4326"/>
+    <Style>
+     <Name>eDNA_2021</Name>
+     <Title>eDNA_2021</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=2021&amp;FORMAT=image/png&amp;STYLE=eDNA_2021"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>2022</Name>
+    <Title>2022</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.670993" maxx="-123.936925" minx="-124.878419" maxy="54.448589"/>
+    <BoundingBox miny="5948497" maxx="438118" minx="378173" maxy="6033853" SRS="EPSG:26910"/>
+    <BoundingBox miny="7108091.045" maxx="-13796595.407" minx="-13901401.964" maxy="7255575.496" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.670993" maxx="-123.936925" minx="-124.878419" maxy="54.448589" SRS="EPSG:4326"/>
+    <Style>
+     <Name>2022</Name>
+     <Title>2022</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=2022&amp;FORMAT=image/png&amp;STYLE=2022"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>2023</Name>
+    <Title>2023</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.484446" maxx="-122.963946" minx="-125.362772" maxy="54.163657"/>
+    <BoundingBox miny="5928682" maxx="502354" minx="345657" maxy="6001731" SRS="EPSG:26910"/>
+    <BoundingBox miny="7073114.944" maxx="-13688283.929" minx="-13955319.902" maxy="7201212.775" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.484446" maxx="-122.963946" minx="-125.362772" maxy="54.163657" SRS="EPSG:4326"/>
+    <Style>
+     <Name>2023</Name>
+     <Title>2023</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=2023&amp;FORMAT=image/png&amp;STYLE=2023"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>2024</Name>
+    <Title>2024</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.475179" maxx="-122.936622" minx="-125.766505" maxy="54.264473"/>
+    <BoundingBox miny="5928569" maxx="504128" minx="319692" maxy="6012948" SRS="EPSG:26910"/>
+    <BoundingBox miny="7071381.529" maxx="-13685242.199" minx="-14000263.259" maxy="7220404.784" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.475179" maxx="-122.936622" minx="-125.766505" maxy="54.264473" SRS="EPSG:4326"/>
+    <Style>
+     <Name>2024</Name>
+     <Title>2024</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=2024&amp;FORMAT=image/png&amp;STYLE=2024"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>2025</Name>
+    <Title>2025</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.483431" maxx="-122.936783" minx="-125.362522" maxy="54.159257"/>
+    <BoundingBox miny="5928569" maxx="504128" minx="345657" maxy="6001241" SRS="EPSG:26910"/>
+    <BoundingBox miny="7072925.083" maxx="-13685260.107" minx="-13955292.008" maxy="7200375.615" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.483431" maxx="-122.936783" minx="-125.362522" maxy="54.159257" SRS="EPSG:4326"/>
+    <Style>
+     <Name>2025</Name>
+     <Title>2025</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=2025&amp;FORMAT=image/png&amp;STYLE=2025"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>Coho Sum</Name>
+    <Title>Coho Sum</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.693445" maxx="-123.06399" minx="-125.362522" maxy="54.159241"/>
+    <BoundingBox miny="5951953" maxx="495777" minx="345657" maxy="6001241" SRS="EPSG:26910"/>
+    <BoundingBox miny="7112310.905" maxx="-13699420.72" minx="-13955292.008" maxy="7200372.401" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.693445" maxx="-123.06399" minx="-125.362522" maxy="54.159241" SRS="EPSG:4326"/>
+    <Style>
+     <Name>default</Name>
+     <Title>default</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=Coho Sum&amp;FORMAT=image/png&amp;STYLE=default"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>Sockeye Sum</Name>
+    <Title>Sockeye Sum</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.485448" maxx="-122.936332" minx="-125.27093" maxy="54.452357"/>
+    <BoundingBox miny="5928569" maxx="504128" minx="352696" maxy="6033853" SRS="EPSG:26910"/>
+    <BoundingBox miny="7073302.397" maxx="-13685209.934" minx="-13945096.066" maxy="7256297.04" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.485448" maxx="-122.936332" minx="-125.27093" maxy="54.452357" SRS="EPSG:4326"/>
+    <Style>
+     <Name>default</Name>
+     <Title>default</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=Sockeye Sum&amp;FORMAT=image/png&amp;STYLE=default"/>
+     </LegendURL>
+    </Style>
+   </Layer>
+   <Layer queryable="1">
+    <Name>All_Species_Summed - Overview</Name>
+    <Title>All_Species_Summed - Overview</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.475179" maxx="-122.936329" minx="-125.779255" maxy="54.454098"/>
+    <BoundingBox miny="5928569" maxx="504128" minx="319692" maxy="6034047" SRS="EPSG:26910"/>
+    <BoundingBox miny="7071381.529" maxx="-13685209.633" minx="-14001682.584" maxy="7256630.862" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.475179" maxx="-122.936329" minx="-125.779255" maxy="54.454098" SRS="EPSG:4326"/>
+    <Style>
+     <Name>All_Summed</Name>
+     <Title>All_Summed</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed - Overview&amp;FORMAT=image/png&amp;STYLE=All_Summed"/>
+     </LegendURL>
+    </Style>
+    <Style>
+     <Name>eDNA Pie Chart Scaled</Name>
+     <Title>eDNA Pie Chart Scaled</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed - Overview&amp;FORMAT=image/png&amp;STYLE=eDNA Pie Chart Scaled"/>
+     </LegendURL>
+    </Style>
+    <Style>
+     <Name>eDNA Pie Non-Scaled</Name>
+     <Title>eDNA Pie Non-Scaled</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed - Overview&amp;FORMAT=image/png&amp;STYLE=eDNA Pie Non-Scaled"/>
+     </LegendURL>
+    </Style>
+    <Style>
+     <Name>eDNA Site Location</Name>
+     <Title>eDNA Site Location</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed - Overview&amp;FORMAT=image/png&amp;STYLE=eDNA Site Location"/>
+     </LegendURL>
+    </Style>
+    <ScaleHint max="1187.939392" min="39.598376"/>
+   </Layer>
+   <Layer queryable="1">
+    <Name>All_Species_Summed Zoomed in</Name>
+    <Title>All_Species_Summed Zoomed in</Title>
+    <SRS>EPSG:4326</SRS>
+    <SRS>EPSG:3857</SRS>
+    <SRS>EPSG:26910</SRS>
+    <LatLonBoundingBox miny="53.475179" maxx="-122.936329" minx="-125.779255" maxy="54.454098"/>
+    <BoundingBox miny="5928569" maxx="504128" minx="319692" maxy="6034047" SRS="EPSG:26910"/>
+    <BoundingBox miny="7071381.529" maxx="-13685209.633" minx="-14001682.584" maxy="7256630.862" SRS="EPSG:3857"/>
+    <BoundingBox miny="53.475179" maxx="-122.936329" minx="-125.779255" maxy="54.454098" SRS="EPSG:4326"/>
+    <Style>
+     <Name>All_Summed</Name>
+     <Title>All_Summed</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed Zoomed in&amp;FORMAT=image/png&amp;STYLE=All_Summed"/>
+     </LegendURL>
+    </Style>
+    <Style>
+     <Name>eDNA Pie Chart Scaled</Name>
+     <Title>eDNA Pie Chart Scaled</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed Zoomed in&amp;FORMAT=image/png&amp;STYLE=eDNA Pie Chart Scaled"/>
+     </LegendURL>
+    </Style>
+    <Style>
+     <Name>eDNA Pie Non-Scaled</Name>
+     <Title>eDNA Pie Non-Scaled</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed Zoomed in&amp;FORMAT=image/png&amp;STYLE=eDNA Pie Non-Scaled"/>
+     </LegendURL>
+    </Style>
+    <Style>
+     <Name>eDNA Site Location</Name>
+     <Title>eDNA Site Location</Title>
+     <LegendURL>
+      <Format>image/png</Format>
+      <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://nechakowatershed-portal.ca/cgi-bin/qgis_mapserv.fcgi/?MAP=%2Fhome%2Fscott%2Fmaps%2FeDNA%2FeDNA_Yearly_Seasonally.qgz&amp;SERVICE=WMS&amp;VERSION=1.1.1&amp;REQUEST=GetLegendGraphic&amp;LAYER=All_Species_Summed Zoomed in&amp;FORMAT=image/png&amp;STYLE=eDNA Site Location"/>
+     </LegendURL>
+    </Style>
+    <ScaleHint max="39.59798" min="0.39598"/>
+   </Layer>
+  </Layer>
+ </Capability>
+</WMT_MS_Capabilities>

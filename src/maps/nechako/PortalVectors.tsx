@@ -207,6 +207,10 @@ export function processGeometry(
   )
 }
 
+const EMPTY_VECTORS = 'No vector layers yet. Import a file, or draw one on the map.'
+const VECTORS_NOTE =
+  'Imported data and edits are local. Export a workspace before leaving. Geometry operations create a new layer and retain inputs; undo covers the last five local edits. Measurements use geodesic lengths and spherical areas, suitable for exploration.'
+
 export function PortalVectors({
   vectors,
   setVectors,
@@ -214,6 +218,8 @@ export function PortalVectors({
   onDrawing,
   onSketch,
   picked,
+  section,
+  history: sharedHistory,
 }: {
   vectors: VectorData[]
   setVectors: (value: VectorData[]) => void
@@ -221,6 +227,14 @@ export function PortalVectors({
   onDrawing: (active: boolean) => void
   onSketch: (sketch: FeatureCollection) => void
   picked?: { id: string; index: number }
+  /**
+   * One part on its own, for a map that opens each tool by itself (the portal map's Draw card and its Vector data
+   * and Geometry panes): drawing, the layers' styles with their records and exports, or a geometry operation.
+   * Left out, every part in one folding section, as the data workbench shows them.
+   */
+  section?: 'draw' | 'data' | 'process'
+  /** The last edits to undo, kept by the page when its parts mount apart, so each part's Undo reaches all of them. */
+  history?: { current: VectorData[][] }
 }) {
   const [selectedId, setSelectedId] = useState(''),
     [secondaryId, setSecondaryId] = useState('')
@@ -238,9 +252,13 @@ export function PortalVectors({
   const [exporting, setExporting] = useState(false),
     [format, setFormat] = useState('gpkg')
   const [exportWarnings, setExportWarnings] = useState<string[]>([])
-  const history = useRef<VectorData[][]>([])
+  const ownHistory = useRef<VectorData[][]>([])
+  const history = sharedHistory ?? ownHistory
   const selectedFeature = selected?.data.features[featureIndex]
+  // Only the part that draws reports the drawing: the Vector data and Geometry panes open beside the Draw card.
+  const draws = section === undefined || section === 'draw'
   useEffect(() => {
+    if (!draws) return
     const features: Feature[] = positions.map((coordinates) => ({
       type: 'Feature',
       properties: {},
@@ -255,7 +273,7 @@ export function PortalVectors({
         geometry: { type: 'Polygon', coordinates: [[...positions, positions[0]]] },
       })
     onSketch(featureCollection(features))
-  }, [positions, draw, onSketch])
+  }, [positions, draw, onSketch, draws])
   useEffect(() => {
     setEdit('')
     setPage(0)
@@ -268,6 +286,7 @@ export function PortalVectors({
     }
   }, [picked])
   useEffect(() => {
+    if (!draws) return
     onDrawing(draw !== 'off')
     const instance = map.current
     if (!instance || draw === 'off') return
@@ -281,8 +300,8 @@ export function PortalVectors({
       instance.getCanvas().style.cursor = ''
       if (doubleClick) instance.doubleClickZoom.enable()
     }
-  }, [draw, map, onDrawing])
-  useEffect(() => () => onDrawing(false), [onDrawing])
+  }, [draw, map, onDrawing, draws])
+  useEffect(() => (draws ? () => onDrawing(false) : undefined), [onDrawing, draws])
   const replace = (next: VectorData[]) => {
     history.current = [...history.current.slice(-4), vectors]
     setVectors(next)
@@ -331,16 +350,21 @@ export function PortalVectors({
     }
     return 'Point feature'
   }, [selectedFeature])
-  return (
-    <details className="space-y-3 rounded-lg border p-3" open={vectors.length > 0 || draw !== 'off'}>
-      <summary className="cursor-pointer font-semibold">
-        Vectors, drawing and processing ({vectors.length} layers)
-      </summary>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Imported data and edits are local. Export a workspace before leaving. Geometry operations create a new layer and
-        retain inputs; undo covers the last five local edits. Measurements use geodesic lengths and spherical areas,
-        suitable for exploration.
-      </p>
+  const undoButton = (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={!history.current.length}
+      onClick={() => {
+        const previous = history.current.pop()
+        if (previous) setVectors(previous)
+      }}
+    >
+      Undo vector edit
+    </Button>
+  )
+  const drawControls = (
+    <>
       <div className="mt-3 flex flex-wrap gap-2">
         <label className="text-sm">
           Draw
@@ -371,17 +395,7 @@ export function PortalVectors({
             </Button>
           </>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!history.current.length}
-          onClick={() => {
-            const previous = history.current.pop()
-            if (previous) setVectors(previous)
-          }}
-        >
-          Undo vector edit
-        </Button>
+        {undoButton}
       </div>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {positions.length > 0 && (
@@ -389,6 +403,45 @@ export function PortalVectors({
           Vertices: {positions.map((point) => point.map((value) => value.toFixed(5)).join(', ')).join(' · ')}
         </p>
       )}
+    </>
+  )
+  const primaryControls = selected && (
+    <>
+      <label className="mt-3 block text-sm">
+        Primary vector
+        <StyledSelect
+          aria-label="Primary vector"
+          value={selected.id}
+          className="ml-2 max-w-full rounded-md border bg-background p-2"
+          onChange={(event) => {
+            setSelectedId(event.target.value)
+            setFeatureIndex(0)
+          }}
+        >
+          {vectors.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </StyledSelect>
+      </label>
+      <label className="block text-sm">
+        Primary feature
+        <input
+          aria-label="Primary feature index"
+          type="number"
+          min="0"
+          max={Math.max(0, selected.data.features.length - 1)}
+          value={featureIndex}
+          className="ml-2 w-24 rounded-md border bg-background p-2"
+          onChange={(event) => setFeatureIndex(Number(event.target.value))}
+        />{' '}
+        (zero-based) · {metrics}
+      </label>
+    </>
+  )
+  const styleControls = (
+    <>
       {vectors.map((item) => (
         <div key={item.id} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <label>
@@ -535,258 +588,258 @@ export function PortalVectors({
         vectors={vectors}
         onApply={(next) => replace(vectors.map((value) => (value.id === next.id ? next : value)))}
       />
-      {selected && (
-        <>
-          <label className="mt-3 block text-sm">
-            Primary vector
-            <StyledSelect
-              aria-label="Primary vector"
-              value={selected.id}
-              className="ml-2 max-w-full rounded-md border bg-background p-2"
-              onChange={(event) => {
-                setSelectedId(event.target.value)
-                setFeatureIndex(0)
-              }}
-            >
-              {vectors.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
+    </>
+  )
+  const recordControls = selected && (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => downloadText(JSON.stringify(selected.data), 'vectors.geojson', 'application/geo+json')}
+        >
+          Export vector GeoJSON
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            downloadText(
+              csvExport(
+                ['feature_index', 'source_id', 'geometry_type', ...keys],
+                selected.data.features.map((item, index) => [
+                  index,
+                  item.id,
+                  item.geometry?.type || '',
+                  ...keys.map((key) => item.properties?.[key]),
+                ]),
+              ),
+              'vector-attributes.csv',
+              'text/csv',
+            )
+          }
+        >
+          Export vector attributes
+        </Button>
+        <StyledSelect
+          aria-label="Vector export format"
+          value={format}
+          onChange={(event) => setFormat(event.target.value)}
+          className="rounded-md border bg-background p-2 text-sm"
+        >
+          <option value="gpkg">GeoPackage</option>
+          <option value="shapefile">Shapefile ZIP</option>
+          <option value="sqlite">SQLite</option>
+          <option value="spatialite">SpatiaLite</option>
+          <option value="gml">GML</option>
+          <option value="kml">KML</option>
+          <option value="kmz">KMZ</option>
+          <option value="gpx">GPX (points/lines)</option>
+        </StyledSelect>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={exporting}
+          onClick={async () => {
+            setExporting(true)
+            setExportWarnings([])
+            try {
+              const exported = await exportGis(selected.data, format)
+              setExportWarnings(exported.warnings)
+              setError('')
+            } catch (reason) {
+              setError(errorText(reason))
+            } finally {
+              setExporting(false)
+            }
+          }}
+        >
+          {exporting ? 'Exporting…' : 'Convert GIS export'}
+        </Button>
+      </div>
+      {exportWarnings.map((warning, index) => (
+        <InlineAlert key={index} tone="warning">
+          {warning}
+        </InlineAlert>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>
+          Previous vector records
+        </Button>
+        <p className="text-xs">
+          Page {current + 1} of {pages}
+        </p>
+        <Button size="sm" variant="outline" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>
+          Next vector records
+        </Button>
+      </div>
+      <TableFrame maxHeight="max-h-64" bordered={false} label="Vector attributes">
+        <EngineeringTable variant="text" className="w-auto">
+          <thead>
+            <tr>
+              <ColumnHeader label="Feature" />
+              <ColumnHeader label="Geometry" />
+              {keys.map((key) => (
+                <ColumnHeader key={key} label={key} />
               ))}
-            </StyledSelect>
-          </label>
-          <label className="block text-sm">
-            Primary feature
-            <input
-              aria-label="Primary feature index"
-              type="number"
-              min="0"
-              max={Math.max(0, selected.data.features.length - 1)}
-              value={featureIndex}
-              className="ml-2 w-24 rounded-md border bg-background p-2"
-              onChange={(event) => setFeatureIndex(Number(event.target.value))}
-            />{' '}
-            (zero-based) · {metrics}
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => downloadText(JSON.stringify(selected.data), 'vectors.geojson', 'application/geo+json')}
-            >
-              Export vector GeoJSON
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                downloadText(
-                  csvExport(
-                    ['feature_index', 'source_id', 'geometry_type', ...keys],
-                    selected.data.features.map((item, index) => [
-                      index,
-                      item.id,
-                      item.geometry?.type || '',
-                      ...keys.map((key) => item.properties?.[key]),
-                    ]),
-                  ),
-                  'vector-attributes.csv',
-                  'text/csv',
-                )
-              }
-            >
-              Export vector attributes
-            </Button>
-            <StyledSelect
-              aria-label="Vector export format"
-              value={format}
-              onChange={(event) => setFormat(event.target.value)}
-              className="rounded-md border bg-background p-2 text-sm"
-            >
-              <option value="gpkg">GeoPackage</option>
-              <option value="shapefile">Shapefile ZIP</option>
-              <option value="sqlite">SQLite</option>
-              <option value="spatialite">SpatiaLite</option>
-              <option value="gml">GML</option>
-              <option value="kml">KML</option>
-              <option value="kmz">KMZ</option>
-              <option value="gpx">GPX (points/lines)</option>
-            </StyledSelect>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={exporting}
-              onClick={async () => {
-                setExporting(true)
-                setExportWarnings([])
-                try {
-                  const exported = await exportGis(selected.data, format)
-                  setExportWarnings(exported.warnings)
-                  setError('')
-                } catch (reason) {
-                  setError(errorText(reason))
-                } finally {
-                  setExporting(false)
-                }
-              }}
-            >
-              {exporting ? 'Exporting…' : 'Convert GIS export'}
-            </Button>
-          </div>
-          {exportWarnings.map((warning, index) => (
-            <InlineAlert key={index} tone="warning">
-              {warning}
-            </InlineAlert>
-          ))}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>
-              Previous vector records
-            </Button>
-            <p className="text-xs">
-              Page {current + 1} of {pages}
-            </p>
-            <Button size="sm" variant="outline" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>
-              Next vector records
-            </Button>
-          </div>
-          <TableFrame maxHeight="max-h-64" bordered={false} label="Vector attributes">
-            <EngineeringTable variant="text" className="w-auto">
-              <thead>
-                <tr>
-                  <ColumnHeader label="Feature" />
-                  <ColumnHeader label="Geometry" />
-                  {keys.map((key) => (
-                    <ColumnHeader key={key} label={key} />
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {selected.data.features.slice(current * 25, (current + 1) * 25).map((item, index) => (
-                  <tr key={index}>
-                    <td>
-                      <button className="text-primary underline" onClick={() => setFeatureIndex(current * 25 + index)}>
-                        {current * 25 + index}
-                      </button>
-                    </td>
-                    <td>{item.geometry?.type || 'None'}</td>
-                    {keys.map((key) => (
-                      <td key={key} className="max-w-72 break-words">
-                        {typeof item.properties?.[key] === 'object'
-                          ? JSON.stringify(item.properties[key])
-                          : String(item.properties?.[key] ?? '')}
-                      </td>
-                    ))}
-                  </tr>
+            </tr>
+          </thead>
+          <tbody>
+            {selected.data.features.slice(current * 25, (current + 1) * 25).map((item, index) => (
+              <tr key={index}>
+                <td>
+                  <button className="text-primary underline" onClick={() => setFeatureIndex(current * 25 + index)}>
+                    {current * 25 + index}
+                  </button>
+                </td>
+                <td>{item.geometry?.type || 'None'}</td>
+                {keys.map((key) => (
+                  <td key={key} className="max-w-72 break-words">
+                    {typeof item.properties?.[key] === 'object'
+                      ? JSON.stringify(item.properties[key])
+                      : String(item.properties?.[key] ?? '')}
+                  </td>
                 ))}
-              </tbody>
-            </EngineeringTable>
-          </TableFrame>
-          <details>
-            <summary className="cursor-pointer text-sm">Edit geometry and properties (GeoJSON)</summary>
-            <Button size="sm" variant="outline" onClick={() => setEdit(JSON.stringify(selected.data, null, 2))}>
-              Load current GeoJSON
-            </Button>
-            <textarea
-              aria-label="Vector GeoJSON editor"
-              value={edit}
-              onChange={(event) => setEdit(event.target.value)}
-              className="mt-2 h-48 w-full rounded-md border bg-background p-2 font-mono text-xs"
-            />
-            <Button
-              size="sm"
-              disabled={!edit}
-              onClick={() => {
-                try {
-                  if (edit.length > 20 * 1024 * 1024) throw new Error('Edited GeoJSON exceeds 20 MB.')
-                  const data = normalizeGeojson(JSON.parse(edit))
-                  replace(
-                    vectors.map((item) =>
-                      item.id === selected.id ? { ...item, data, original: item.original || selected.data } : item,
-                    ),
-                  )
-                  setEdit('')
-                } catch (reason) {
-                  setError(errorText(reason))
-                }
-              }}
-            >
-              Apply local edit
-            </Button>
-          </details>
-          <div className="flex flex-wrap gap-2">
-            <StyledSelect
-              aria-label="Geometry operation"
-              value={operation}
-              onChange={(event) => setOperation(event.target.value as Operation)}
-              className="rounded-md border bg-background p-2 text-sm"
-            >
-              {['buffer', 'union', 'intersection', 'difference', 'clip', 'split-line', 'split-polygon'].map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </StyledSelect>
-            {operation === 'buffer' ? (
-              <label className="text-sm">
-                Metres
-                <input
-                  aria-label="Buffer metres"
-                  type="number"
-                  value={meters}
-                  onChange={(event) => setMeters(Number(event.target.value))}
-                  className="ml-2 w-28 rounded-md border bg-background p-2"
-                />
-              </label>
-            ) : (
-              <>
-                <StyledSelect
-                  aria-label="Secondary vector"
-                  value={secondaryId}
-                  onChange={(event) => {
-                    setSecondaryId(event.target.value)
-                    setSecondaryIndex(0)
-                  }}
-                  className="max-w-full rounded-md border bg-background p-2 text-sm"
-                >
-                  <option value="">Choose a cutter/second layer</option>
-                  {vectors.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </StyledSelect>
-                <input
-                  aria-label="Secondary feature index"
-                  type="number"
-                  min="0"
-                  value={secondaryIndex}
-                  onChange={(event) => setSecondaryIndex(Number(event.target.value))}
-                  className="w-24 rounded-md border bg-background p-2 text-sm"
-                />
-              </>
-            )}
-            <Button
-              size="sm"
-              onClick={async () => {
-                try {
-                  if (!selectedFeature) throw new Error('Choose a valid primary feature.')
-                  const output = processGeometry(
-                    selectedFeature,
-                    secondary?.data.features[secondaryIndex],
-                    operation,
-                    meters,
-                  )
-                  if (!output.features.length)
-                    throw new Error('Operation produced empty geometry; no output layer created.')
-                  await add(output, `${operation}: ${selected.name}`)
-                } catch (reason) {
-                  setError(errorText(reason))
-                }
-              }}
-            >
-              Run geometry operation
-            </Button>
-          </div>
+              </tr>
+            ))}
+          </tbody>
+        </EngineeringTable>
+      </TableFrame>
+      <details>
+        <summary className="cursor-pointer text-sm">Edit geometry and properties (GeoJSON)</summary>
+        <Button size="sm" variant="outline" onClick={() => setEdit(JSON.stringify(selected.data, null, 2))}>
+          Load current GeoJSON
+        </Button>
+        <textarea
+          aria-label="Vector GeoJSON editor"
+          value={edit}
+          onChange={(event) => setEdit(event.target.value)}
+          className="mt-2 h-48 w-full rounded-md border bg-background p-2 font-mono text-xs"
+        />
+        <Button
+          size="sm"
+          disabled={!edit}
+          onClick={() => {
+            try {
+              if (edit.length > 20 * 1024 * 1024) throw new Error('Edited GeoJSON exceeds 20 MB.')
+              const data = normalizeGeojson(JSON.parse(edit))
+              replace(
+                vectors.map((item) =>
+                  item.id === selected.id ? { ...item, data, original: item.original || selected.data } : item,
+                ),
+              )
+              setEdit('')
+            } catch (reason) {
+              setError(errorText(reason))
+            }
+          }}
+        >
+          Apply local edit
+        </Button>
+      </details>
+    </>
+  )
+  const processControls = selected && (
+    <div className="flex flex-wrap gap-2">
+      <StyledSelect
+        aria-label="Geometry operation"
+        value={operation}
+        onChange={(event) => setOperation(event.target.value as Operation)}
+        className="rounded-md border bg-background p-2 text-sm"
+      >
+        {['buffer', 'union', 'intersection', 'difference', 'clip', 'split-line', 'split-polygon'].map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </StyledSelect>
+      {operation === 'buffer' ? (
+        <label className="text-sm">
+          Metres
+          <input
+            aria-label="Buffer metres"
+            type="number"
+            value={meters}
+            onChange={(event) => setMeters(Number(event.target.value))}
+            className="ml-2 w-28 rounded-md border bg-background p-2"
+          />
+        </label>
+      ) : (
+        <>
+          <StyledSelect
+            aria-label="Secondary vector"
+            value={secondaryId}
+            onChange={(event) => {
+              setSecondaryId(event.target.value)
+              setSecondaryIndex(0)
+            }}
+            className="max-w-full rounded-md border bg-background p-2 text-sm"
+          >
+            <option value="">Choose a cutter/second layer</option>
+            {vectors.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </StyledSelect>
+          <input
+            aria-label="Secondary feature index"
+            type="number"
+            min="0"
+            value={secondaryIndex}
+            onChange={(event) => setSecondaryIndex(Number(event.target.value))}
+            className="w-24 rounded-md border bg-background p-2 text-sm"
+          />
         </>
       )}
+      <Button
+        size="sm"
+        onClick={async () => {
+          try {
+            if (!selectedFeature) throw new Error('Choose a valid primary feature.')
+            const output = processGeometry(selectedFeature, secondary?.data.features[secondaryIndex], operation, meters)
+            if (!output.features.length) throw new Error('Operation produced empty geometry; no output layer created.')
+            await add(output, `${operation}: ${selected.name}`)
+          } catch (reason) {
+            setError(errorText(reason))
+          }
+        }}
+      >
+        Run geometry operation
+      </Button>
+    </div>
+  )
+  if (section === 'draw') return <div className="space-y-2">{drawControls}</div>
+  if (section === 'data')
+    return (
+      <div className="space-y-3">
+        {!vectors.length && <p className="text-sm text-muted-foreground">{EMPTY_VECTORS}</p>}
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
+        {vectors.length > 0 && undoButton}
+        {styleControls}
+        {primaryControls}
+        {recordControls}
+      </div>
+    )
+  if (section === 'process')
+    return (
+      <div className="space-y-3">
+        {!vectors.length && <p className="text-sm text-muted-foreground">{EMPTY_VECTORS}</p>}
+        {error && <InlineAlert tone="error">{error}</InlineAlert>}
+        {vectors.length > 0 && undoButton}
+        {primaryControls}
+        {processControls}
+      </div>
+    )
+  return (
+    <details className="space-y-3 rounded-lg border p-3" open={vectors.length > 0 || draw !== 'off'}>
+      <summary className="cursor-pointer font-semibold">
+        Vectors, drawing and processing ({vectors.length} layers)
+      </summary>
+      <p className="mt-3 text-xs text-muted-foreground">{VECTORS_NOTE}</p>
+      {drawControls}
+      {styleControls}
+      {primaryControls}
+      {recordControls}
+      {processControls}
     </details>
   )
 }

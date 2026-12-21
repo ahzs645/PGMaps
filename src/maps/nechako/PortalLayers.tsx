@@ -1,20 +1,59 @@
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { StyledSelect } from '@/components/ui/form-field'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MapMouseEvent } from 'maplibre-gl'
+import {
+  FileUp,
+  ImageDown,
+  Info,
+  Layers3,
+  Library,
+  PenLine,
+  Plus,
+  Shapes,
+  Table2,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Map, useMap } from '@/components/ui/map'
 import { MapRasterLayer } from '@/components/ui/map-layers'
-import { InlineAlert } from '@/components/ui/map-panels'
+import { InlineAlert, MapOverlay } from '@/components/ui/map-panels'
 import { MapControls, MapScaleBar } from '@/components/ui/map-controls'
+import { MapControlOverflow, type MapControlOverflowItem } from '@/components/ui/map-control-overflow'
+import {
+  MapBasemapControl,
+  SatelliteImagery,
+  TOPO_BASEMAPS,
+  TopoImagery,
+  basemapStyles,
+  type BasemapWithTopo,
+} from '@/components/ui/map-satellite-imagery'
+import { BELOW_MAP_TOOLBAR, MapToolbar, MapToolbarGroup } from '@/components/ui/map-toolbar'
+import { MapToolPanel } from '@/components/ui/map-tool-panel'
+import { MapToolToggle } from '@/components/ui/map-tool-toggle'
+import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { DialogShell } from '@/components/ui/dialog-shell'
-import { PortalDock } from './PortalDock'
+import { RibbonPaneColumns, RibbonPaneHost, RibbonTaskPane } from '@/components/interfaces/RibbonTaskPane'
+import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
+import {
+  BaseMapGroup,
+  LayerBranch,
+  LayerEye,
+  layerQuietActionClass,
+  layerRowActionClass,
+  type BasemapChoice,
+  type MapLayerSwitch,
+} from '@/components/map-layers/LayerTree'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { cn } from '@/lib/utils'
 import { downloadText } from '@/lib/download'
 import { PortalProjectManager } from './PortalProjectManager'
 import { PortalMapExport } from './PortalMapExport'
 import { PortalVectors, VectorLayers } from './PortalVectors'
-import { refreshSharedLayer, workspaceRenderOrder } from './data/nativeLayers'
+import { refreshSharedLayer, sameMapService, workspaceRenderOrder } from './data/nativeLayers'
 import { checkedSldUrl } from './data/vectorStyle'
+import type { PortalMapPane } from './data/portalCapabilities'
 import {
   checkedLayerDisplayName,
   importWorkspace,
@@ -38,6 +77,8 @@ import {
 
 type ActiveLayer = ActiveWms
 type Inspection = { layer: string; text: string; loading?: boolean; error?: boolean }
+/** The portal map's task panes, one open at a time beside the map (a sheet on a phone). */
+type MapPane = 'layers' | 'add' | 'identify' | 'data' | 'process'
 
 function LayerRename({ name, onSave }: { name: string; onSave: (name: string) => void }) {
   const [editing, setEditing] = useState(false)
@@ -157,6 +198,10 @@ function Identify({
         FORMAT: 'image/png',
         INFO_FORMAT: format,
         FEATURE_COUNT: '10',
+        // QGIS Server answers a point layer only on its exact pixel without these (the eDNA sites); other servers
+        // ignore them.
+        FI_POINT_TOLERANCE: '16',
+        FI_LINE_TOLERANCE: '8',
       })
       if (!width || !height) return
       const timeout = setTimeout(() => current.abort(), 30000)
@@ -248,7 +293,7 @@ export function PortalLayers({
   onOpenSourceLayers?: () => void
   onOpenWorkbench?: () => void
   initialBounds?: [number, number, number, number]
-  requestedPane?: { pane: 'tools' | 'layers'; revision: number }
+  requestedPane?: { pane: PortalMapPane; revision: number }
   exportOpen?: boolean
   onExportClose?: () => void
   onOpenExport?: () => void
@@ -266,20 +311,34 @@ export function PortalLayers({
   const [drawing, setDrawing] = useState(false)
   const [sketch, setSketch] = useState<GeoJSON.FeatureCollection>({ type: 'FeatureCollection', features: [] })
   const [picked, setPicked] = useState<{ id: string; index: number }>()
-  const [toolsOpen, setToolsOpen] = useState(false)
-  const [layersOpen, setLayersOpen] = useState(false)
+  const phone = useIsMobile()
+  const [pane, setPane] = useState<MapPane | null>(null)
+  const [drawOpen, setDrawOpen] = useState(false)
+  const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null)
+  const [paneDocked, setPaneDocked] = useState(false)
+  const [openRows, setOpenRows] = useState<Record<string, boolean>>({ 'group:wms': true, 'group:vectors': true })
+  const vectorHistory = useRef<Workspace['vectors'][]>([])
+  const togglePane = (next: MapPane) => setPane((current) => (current === next ? null : next))
+  const toggleRow = (key: string, fallback = false) =>
+    setOpenRows((current) => ({ ...current, [key]: !(current[key] ?? fallback) }))
   const [localExportOpen, setLocalExportOpen] = useState(false)
   useEffect(() => {
-    if (requestedPane?.pane === 'tools') setToolsOpen(true)
-    if (requestedPane?.pane === 'layers') setLayersOpen(true)
+    if (!requestedPane) return
+    if (requestedPane.pane === 'draw') setDrawOpen(true)
+    else setPane(requestedPane.pane)
   }, [requestedPane])
   const onVectorSelect = useCallback(
     (id: string, index: number) => {
       setPicked({ id, index })
-      if (layout === 'portal') setToolsOpen(true)
+      // A clicked feature is the one the records and the geometry operations start from.
+      if (layout === 'portal') setPane((current) => (current === 'process' ? current : 'data'))
     },
     [layout],
   )
+  const basemap: BasemapWithTopo = workspace.basemap ?? 'map'
+  const setBasemap = (value: BasemapWithTopo) => setWorkspace((current) => ({ ...current, basemap: value }))
+  // The base map's eye: hidden, the map is a plain background, to look at the portal's layers alone.
+  const [basemapShown, setBasemapShown] = useState(true)
   const [workspaceRevision, setWorkspaceRevision] = useState(0)
   const renderOrder = workspaceRenderOrder(workspace)
   const rasterOrder =
@@ -306,7 +365,7 @@ export function PortalLayers({
   const onResult = useCallback(
     (result: Inspection) => {
       setInspection(result)
-      if (layout === 'portal') setLayersOpen(true)
+      if (layout === 'portal') setPane('identify')
     },
     [layout],
   )
@@ -388,6 +447,61 @@ export function PortalLayers({
       controller.abort()
     }
   }, [source, retry, catalogueSource])
+
+  // A saved portal project's layers arrive unverified: not queryable, with no identify formats. Those a bundled
+  // catalogue service advertises take its capabilities as soon as the catalogue is read, so the default eDNA map
+  // identifies its sites on a click and zooms to its layers, as the portal does. Live services wait for Verify.
+  const matchedLayers = useRef(new Set<string>())
+  useEffect(() => {
+    if (catalogueSource !== 'snapshot' || !sources.length) return
+    const pending = active.filter(
+      (item) => !item.layer.queryable && !item.formats.length && !matchedLayers.current.has(item.id),
+    )
+    if (!pending.length) return
+    const controller = new AbortController()
+    const services = new globalThis.Map<string, Promise<WmsCapabilities>>()
+    void Promise.all(
+      pending.map(async (item) => {
+        const service = sources.find(
+          (source) => isWmsSource(source) && sameMapService(source.resource, item.source.resource),
+        )
+        if (!service) return null
+        if (!services.has(service.resource))
+          services.set(service.resource, loadSnapshotCapabilities(service, controller.signal))
+        const capabilities = await services.get(service.resource)!
+        const named = capabilities.layers.find((layer) => layer.name === item.layer.name)
+        if (!named || !named.crs.some((crs) => crs.toUpperCase() === 'EPSG:3857')) return null
+        return { id: item.id, layer: { ...named, title: item.layer.title }, formats: capabilities.featureInfoFormats }
+      }),
+    )
+      .then((results) => {
+        if (controller.signal.aborted) return
+        for (const item of pending) matchedLayers.current.add(item.id)
+        const verified = new globalThis.Map(
+          results.filter((result) => result !== null).map((result) => [result.id, result]),
+        )
+        if (!verified.size) return
+        setWorkspace((current) => {
+          const layers = current.layers.map((value) => {
+            const match = verified.get(value.id)
+            return match ? { ...value, layer: match.layer, formats: match.formats } : value
+          })
+          return { ...current, layers }
+        })
+        // Identify the topmost shown layer that can answer, as the portal identifies on its first click.
+        setIdentifyId((current) => {
+          if (current) return current
+          const top = [...active]
+            .reverse()
+            .find((item) => item.visible !== false && verified.get(item.id)?.layer.queryable)
+          return top?.id ?? current
+        })
+      })
+      .catch(() => {
+        // The layers stay as they were; Verify service reads the live capabilities.
+      })
+    return () => controller.abort()
+  }, [active, sources, catalogueSource, setWorkspace])
 
   const tiles = useMemo(
     () => active.map((item) => ({ ...item, tiles: [wmsTiles(item.source.resource, item.layer.name, item.style)] })),
@@ -527,9 +641,241 @@ export function PortalLayers({
       )}
     </>
   )
+  const updateLayer = (id: string, change: Partial<ActiveLayer>) =>
+    setActive((current) => current.map((value) => (value.id === id ? { ...value, ...change } : value)))
+  const removeLayer = (item: ActiveLayer) => {
+    setActive((current) => current.filter((value) => value.id !== item.id))
+    if (identifyId === item.id) {
+      setIdentifyId('')
+      setInspection(null)
+    }
+  }
+  /** A portal layer's settings: in its card in the workbench, and under its row in the portal map's Layers. */
+  // In the Layers pane a row's settings use the small buttons the road designer's rows use.
+  const wmsControls = (item: ActiveLayer, index: number, withVisibility: boolean, controlSize: 'sm' | 'xs' = 'sm') => (
+    <>
+      <LayerRename
+        name={wmsDisplayName(item)}
+        onSave={(name) =>
+          setActive((current) =>
+            current.map((value) => (value.id === item.id ? { ...value, displayName: name } : value)),
+          )
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {withVisibility && (
+          <label className="text-xs">
+            <input
+              aria-label={`Show ${wmsDisplayName(item)}`}
+              type="checkbox"
+              checked={item.visible !== false}
+              onChange={(event) => updateLayer(item.id, { visible: event.target.checked })}
+            />{' '}
+            Visible
+          </label>
+        )}
+        <Button
+          variant="outline"
+          size={controlSize}
+          disabled={index === 0}
+          aria-label={`Lower ${wmsDisplayName(item)}`}
+          onClick={() =>
+            setActive((current) => {
+              const next = [...current]
+              ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
+              return next
+            })
+          }
+        >
+          Lower
+        </Button>
+        <Button
+          variant="outline"
+          size={controlSize}
+          disabled={index === active.length - 1}
+          aria-label={`Raise ${wmsDisplayName(item)}`}
+          onClick={() =>
+            setActive((current) => {
+              const next = [...current]
+              ;[next[index], next[index + 1]] = [next[index + 1], next[index]]
+              return next
+            })
+          }
+        >
+          Raise
+        </Button>
+      </div>
+      <Button
+        size={controlSize}
+        variant="outline"
+        disabled={!!verifyingId}
+        onClick={async () => {
+          setVerifyingId(item.id)
+          setActiveStyleError('')
+          try {
+            const verified = await loadWmsCapabilities(item.source)
+            const named = verified.layers.find((layer) => layer.name === item.layer.name)
+            if (!named) throw new Error('This source no longer advertises the imported layer.')
+            if (
+              !named.crs.some((crs) => crs.toUpperCase() === 'EPSG:3857') ||
+              !verified.mapFormats.includes('image/png')
+            )
+              throw new Error('This source does not advertise EPSG:3857 PNG rendering.')
+            setActive((current) =>
+              current.map((value) =>
+                value.id === item.id ? { ...value, layer: named, formats: verified.featureInfoFormats } : value,
+              ),
+            )
+          } catch (reason) {
+            setActiveStyleError(errorText(reason))
+          } finally {
+            setVerifyingId('')
+          }
+        }}
+      >
+        {verifyingId === item.id ? 'Verifying service…' : 'Verify service / query fields'}
+      </Button>
+      {item.native?.directDb && item.native.layerId && (
+        <Button
+          size={controlSize}
+          variant="outline"
+          disabled={!!verifyingId}
+          onClick={async () => {
+            setVerifyingId(item.id)
+            setActiveStyleError('')
+            try {
+              const resolved = await refreshSharedLayer(item.native!, portalRead)
+              const refreshedResource = new URL(resolved.resource)
+              const savedStyle = new URL(item.source.resource).searchParams.get('SLD')
+              if (savedStyle && !refreshedResource.searchParams.has('SLD'))
+                refreshedResource.searchParams.set('SLD', checkedSldUrl(savedStyle))
+              setActive((current) =>
+                current.map((value) =>
+                  value.id === item.id
+                    ? {
+                        ...value,
+                        native: resolved.reference,
+                        source: { ...value.source, resource: refreshedResource.href },
+                        layer: {
+                          ...value.layer,
+                          name: resolved.name,
+                          title: resolved.title,
+                          queryable: false,
+                          styles: [],
+                        },
+                        formats: [],
+                        style: '',
+                      }
+                    : value,
+                ),
+              )
+              setActiveStyleError(
+                'Reference refreshed. Verify service to enable identify. A generated default SLD is not requested; existing expired styles need an explicit source styling change.',
+              )
+            } catch (reason) {
+              setActiveStyleError(errorText(reason))
+            } finally {
+              setVerifyingId('')
+            }
+          }}
+        >
+          Refresh authorized native reference
+        </Button>
+      )}
+      {item.layer.styles.length > 0 && (
+        <label className="block text-xs">
+          Advertised WMS style
+          <StyledSelect
+            aria-label={`WMS style for ${wmsDisplayName(item)}`}
+            className="mt-1 w-full rounded border bg-background p-2"
+            value={item.style}
+            onChange={(event) =>
+              setActive((current) =>
+                current.map((value) => (value.id === item.id ? { ...value, style: event.target.value } : value)),
+              )
+            }
+          >
+            <option value="">Service default</option>
+            {item.style && !item.layer.styles.some((style) => style.name === item.style) && (
+              <option value={item.style}>{item.style} · imported unverified</option>
+            )}
+            {item.layer.styles.map((style) => (
+              <option key={style.name} value={style.name}>
+                {style.title}
+              </option>
+            ))}
+          </StyledSelect>
+        </label>
+      )}
+      <details className="text-xs">
+        <summary>SLD reference / source query</summary>
+        <p className="my-2 break-all">{item.source.resource}</p>
+        <p>
+          HTTPS SLD references can be rendered by the WMS service. Inline SLD rules, symbolizers and filters are
+          preserved in original metadata; their vector styling is not translated.
+        </p>
+        <label className="mt-2 block">
+          HTTPS SLD URL
+          <input
+            key={item.source.resource}
+            aria-label={`SLD URL for ${wmsDisplayName(item)}`}
+            className="mt-1 w-full rounded border bg-background p-2"
+            defaultValue={new URL(item.source.resource).searchParams.get('SLD') ?? ''}
+            onBlur={(event) => {
+              try {
+                const resource = new URL(item.source.resource)
+                if (event.target.value.trim())
+                  resource.searchParams.set('SLD', checkedSldUrl(event.target.value.trim()))
+                else resource.searchParams.delete('SLD')
+                setActive((current) =>
+                  current.map((value) =>
+                    value.id === item.id ? { ...value, source: { ...value.source, resource: resource.href } } : value,
+                  ),
+                )
+                setActiveStyleError('')
+              } catch (reason) {
+                setActiveStyleError(errorText(reason))
+              }
+            }}
+          />
+        </label>
+      </details>
+      {activeStyleError && <InlineAlert tone="error">{activeStyleError}</InlineAlert>}
+      <NumericRangeField
+        className="space-y-1"
+        headerClassName="text-xs"
+        inputClassName="h-1.5 w-full cursor-pointer accent-primary"
+        label="Opacity"
+        aria-label={`Opacity for ${wmsDisplayName(item)}`}
+        value={item.opacity}
+        min={0}
+        max={1}
+        step={0.05}
+        display={`${Math.round(item.opacity * 100)}%`}
+        onChange={(opacity) => updateLayer(item.id, { opacity })}
+      />
+      {item.layer.bounds && (
+        <Button
+          size={controlSize}
+          variant="outline"
+          onClick={() =>
+            mapRef.current?.fitBounds(
+              [
+                [item.layer.bounds![0], item.layer.bounds![1]],
+                [item.layer.bounds![2], item.layer.bounds![3]],
+              ],
+              { padding: 30, maxZoom: 12 },
+            )
+          }
+        >
+          Zoom to layer
+        </Button>
+      )}
+    </>
+  )
   const activePanel = (
     <>
-      <h3 className="border-t pt-4 font-semibold">Map layers ({active.length})</h3>
+      <h3 className="border-t pt-4 font-semibold">Portal layers ({active.length})</h3>
       {!active.length && (
         <p className="text-sm text-muted-foreground">
           Add a layer to begin. Then click the map to inspect a queryable layer.
@@ -547,250 +893,126 @@ export function PortalLayers({
               size="sm"
               variant="ghost"
               aria-label={`Remove ${wmsDisplayName(item)}`}
-              onClick={() => {
-                setActive((current) => current.filter((value) => value.id !== item.id))
-                if (identifyId === item.id) {
-                  setIdentifyId('')
-                  setInspection(null)
-                }
-              }}
+              onClick={() => removeLayer(item)}
             >
               Remove
             </Button>
           </div>
-          <LayerRename
-            name={wmsDisplayName(item)}
-            onSave={(name) =>
-              setActive((current) =>
-                current.map((value) => (value.id === item.id ? { ...value, displayName: name } : value)),
-              )
-            }
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs">
-              <input
-                aria-label={`Show ${wmsDisplayName(item)}`}
-                type="checkbox"
-                checked={item.visible !== false}
-                onChange={(event) =>
-                  setActive((current) =>
-                    current.map((value) =>
-                      value.id === item.id ? { ...value, visible: event.target.checked } : value,
-                    ),
-                  )
-                }
-              />{' '}
-              Visible
-            </label>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={index === 0}
-              aria-label={`Lower ${wmsDisplayName(item)}`}
-              onClick={() =>
-                setActive((current) => {
-                  const next = [...current]
-                  ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
-                  return next
-                })
-              }
-            >
-              Lower
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={index === active.length - 1}
-              aria-label={`Raise ${wmsDisplayName(item)}`}
-              onClick={() =>
-                setActive((current) => {
-                  const next = [...current]
-                  ;[next[index], next[index + 1]] = [next[index + 1], next[index]]
-                  return next
-                })
-              }
-            >
-              Raise
-            </Button>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!!verifyingId}
-            onClick={async () => {
-              setVerifyingId(item.id)
-              setActiveStyleError('')
-              try {
-                const verified = await loadWmsCapabilities(item.source)
-                const named = verified.layers.find((layer) => layer.name === item.layer.name)
-                if (!named) throw new Error('This source no longer advertises the imported layer.')
-                if (
-                  !named.crs.some((crs) => crs.toUpperCase() === 'EPSG:3857') ||
-                  !verified.mapFormats.includes('image/png')
-                )
-                  throw new Error('This source does not advertise EPSG:3857 PNG rendering.')
-                setActive((current) =>
-                  current.map((value) =>
-                    value.id === item.id ? { ...value, layer: named, formats: verified.featureInfoFormats } : value,
-                  ),
-                )
-              } catch (reason) {
-                setActiveStyleError(errorText(reason))
-              } finally {
-                setVerifyingId('')
-              }
-            }}
-          >
-            {verifyingId === item.id ? 'Verifying service…' : 'Verify service / query fields'}
-          </Button>
-          {item.native?.directDb && item.native.layerId && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!!verifyingId}
-              onClick={async () => {
-                setVerifyingId(item.id)
-                setActiveStyleError('')
-                try {
-                  const resolved = await refreshSharedLayer(item.native!, portalRead)
-                  const refreshedResource = new URL(resolved.resource)
-                  const savedStyle = new URL(item.source.resource).searchParams.get('SLD')
-                  if (savedStyle && !refreshedResource.searchParams.has('SLD'))
-                    refreshedResource.searchParams.set('SLD', checkedSldUrl(savedStyle))
-                  setActive((current) =>
-                    current.map((value) =>
-                      value.id === item.id
-                        ? {
-                            ...value,
-                            native: resolved.reference,
-                            source: { ...value.source, resource: refreshedResource.href },
-                            layer: {
-                              ...value.layer,
-                              name: resolved.name,
-                              title: resolved.title,
-                              queryable: false,
-                              styles: [],
-                            },
-                            formats: [],
-                            style: '',
-                          }
-                        : value,
-                    ),
-                  )
-                  setActiveStyleError(
-                    'Reference refreshed. Verify service to enable identify. A generated default SLD is not requested; existing expired styles need an explicit source styling change.',
-                  )
-                } catch (reason) {
-                  setActiveStyleError(errorText(reason))
-                } finally {
-                  setVerifyingId('')
-                }
-              }}
-            >
-              Refresh authorized native reference
-            </Button>
-          )}
-          {item.layer.styles.length > 0 && (
-            <label className="block text-xs">
-              Advertised WMS style
-              <StyledSelect
-                aria-label={`WMS style for ${wmsDisplayName(item)}`}
-                className="mt-1 w-full rounded border bg-background p-2"
-                value={item.style}
-                onChange={(event) =>
-                  setActive((current) =>
-                    current.map((value) => (value.id === item.id ? { ...value, style: event.target.value } : value)),
-                  )
-                }
-              >
-                <option value="">Service default</option>
-                {item.style && !item.layer.styles.some((style) => style.name === item.style) && (
-                  <option value={item.style}>{item.style} · imported unverified</option>
-                )}
-                {item.layer.styles.map((style) => (
-                  <option key={style.name} value={style.name}>
-                    {style.title}
-                  </option>
-                ))}
-              </StyledSelect>
-            </label>
-          )}
-          <details className="text-xs">
-            <summary>SLD reference / source query</summary>
-            <p className="my-2 break-all">{item.source.resource}</p>
-            <p>
-              HTTPS SLD references can be rendered by the WMS service. Inline SLD rules, symbolizers and filters are
-              preserved in original metadata; their vector styling is not translated.
-            </p>
-            <label className="mt-2 block">
-              HTTPS SLD URL
-              <input
-                key={item.source.resource}
-                aria-label={`SLD URL for ${wmsDisplayName(item)}`}
-                className="mt-1 w-full rounded border bg-background p-2"
-                defaultValue={new URL(item.source.resource).searchParams.get('SLD') ?? ''}
-                onBlur={(event) => {
-                  try {
-                    const resource = new URL(item.source.resource)
-                    if (event.target.value.trim())
-                      resource.searchParams.set('SLD', checkedSldUrl(event.target.value.trim()))
-                    else resource.searchParams.delete('SLD')
-                    setActive((current) =>
-                      current.map((value) =>
-                        value.id === item.id
-                          ? { ...value, source: { ...value.source, resource: resource.href } }
-                          : value,
-                      ),
-                    )
-                    setActiveStyleError('')
-                  } catch (reason) {
-                    setActiveStyleError(errorText(reason))
-                  }
-                }}
-              />
-            </label>
-          </details>
-          {activeStyleError && <InlineAlert tone="error">{activeStyleError}</InlineAlert>}
-          <label className="block text-xs">
-            Opacity {Math.round(item.opacity * 100)}%
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              aria-label={`Opacity for ${wmsDisplayName(item)}`}
-              value={item.opacity}
-              onChange={(event) =>
-                setActive((current) =>
-                  current.map((value) =>
-                    value.id === item.id ? { ...value, opacity: Number(event.target.value) } : value,
-                  ),
-                )
-              }
-              className="mt-2 w-full"
-            />
-          </label>
-          {item.layer.bounds && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                mapRef.current?.fitBounds(
-                  [
-                    [item.layer.bounds![0], item.layer.bounds![1]],
-                    [item.layer.bounds![2], item.layer.bounds![3]],
-                  ],
-                  { padding: 30, maxZoom: 12 },
-                )
-              }
-            >
-              Zoom to layer
-            </Button>
-          )}
+          {wmsControls(item, index, true)}
         </div>
       ))}
     </>
   )
+  const vectorProps = {
+    vectors: workspace.vectors,
+    setVectors: (vectors: Workspace['vectors']) => setWorkspace((current) => ({ ...current, vectors })),
+    map: mapRef,
+    onDrawing: setDrawing,
+    onSketch: setSketch,
+    picked,
+    history: vectorHistory,
+  }
+  const basemapChoice: BasemapChoice = {
+    value: basemap,
+    options: TOPO_BASEMAPS,
+    onChange: (value) => setBasemap(value as BasemapWithTopo),
+    shown: basemapShown,
+    onShownChange: setBasemapShown,
+  }
+  const basemapControl = <MapBasemapControl choices={TOPO_BASEMAPS} value={basemap} onChange={setBasemap} />
+  const openExport = () => (onOpenExport ? onOpenExport() : setLocalExportOpen(true))
+  const tool = (
+    id: string,
+    priority: number,
+    props: { icon: LucideIcon; label: string; title: string; active: boolean; on?: boolean; onToggle: () => void },
+  ): MapControlOverflowItem => ({
+    id,
+    priority,
+    node: <MapToolToggle {...props} />,
+    menu: { icon: props.icon, label: props.label, pressed: props.active, onSelect: props.onToggle },
+  })
+  // The portal's Map Tools, one button each: a strip along the map's top-left edge, or on a phone the control
+  // stack's folding More menu (docs/shared-ui.md, **Map overlays**).
+  const toolItems: MapControlOverflowItem[] = [
+    tool('add', 9, {
+      icon: Library,
+      label: 'Add layers',
+      title: 'Add layers · a portal service and its named layers',
+      active: pane === 'add',
+      onToggle: () => togglePane('add'),
+    }),
+    tool('identify', 8, {
+      icon: Info,
+      label: 'Identify',
+      title: 'Identify · what a portal layer holds where you click the map',
+      active: pane === 'identify',
+      on: !!identifyId,
+      onToggle: () => togglePane('identify'),
+    }),
+    tool('draw', 7, {
+      icon: PenLine,
+      label: 'Draw',
+      title: 'Draw a point, a line or a polygon on the map',
+      active: drawOpen,
+      on: drawing,
+      onToggle: () => setDrawOpen((open) => !open),
+    }),
+    tool('data', 6, {
+      icon: Table2,
+      label: 'Vector data',
+      title: 'Vector data · styles, records, edits and GIS exports',
+      active: pane === 'data',
+      onToggle: () => togglePane('data'),
+    }),
+    tool('process', 5, {
+      icon: Shapes,
+      label: 'Geometry',
+      title: 'Geometry · buffer, union, intersect, clip and split',
+      active: pane === 'process',
+      onToggle: () => togglePane('process'),
+    }),
+    ...(onOpenFiles
+      ? [
+          tool('import', 4, {
+            icon: FileUp,
+            label: 'Import files',
+            title: 'Import files · GeoJSON, shapefiles, KML, GPX and more',
+            active: false,
+            onToggle: onOpenFiles,
+          }),
+        ]
+      : []),
+    tool('export', 3, {
+      icon: ImageDown,
+      label: 'Export map image',
+      title: 'Export map image · compose and download the map as a PNG',
+      active: exportOpen || localExportOpen,
+      onToggle: openExport,
+    }),
+  ]
+  const toolGroups = [
+    { label: 'Portal layers', ids: ['add', 'identify'] },
+    { label: 'Vectors', ids: ['draw', 'data', 'process'] },
+    { label: 'Files', ids: ['import', 'export'] },
+  ]
+  // The basemap is chosen in the Layers pane's Base map group, as on the visual quality plan: one button, not two
+  // that look alike.
+  const stackItems: MapControlOverflowItem[] = [
+    {
+      // Never folded: it opens the Layers pane.
+      id: 'layers',
+      priority: 10,
+      node: (
+        <MapToolToggle
+          icon={Layers3}
+          label="Layers"
+          title="Layers · portal layers, vectors and the basemap (Map, Satellite or Topographic)"
+          active={pane === 'layers'}
+          onToggle={() => togglePane('layers')}
+        />
+      ),
+    },
+  ]
   const mapSurface = (
     <div
       className={
@@ -806,13 +1028,28 @@ export function PortalLayers({
         pitch={workspace.camera.pitch}
         bearing={workspace.camera.bearing}
         className="h-full"
+        styles={basemapShown ? undefined : basemapStyles('none')}
         showLoadingOverlay={false}
         controls={
           layout === 'portal' ? (
-            <MapControls position="top-left" mobilePosition="top-left" showCompass showZoom />
-          ) : undefined
+            // `items-end`: a stack folded into two columns does not stretch the zoom buttons.
+            <MapControls position="top-right" showZoom={false} showCompass className="items-end">
+              <MapControlOverflow
+                label="More map tools"
+                zoom={{ priority: 11 }}
+                items={phone ? [...toolItems, ...stackItems] : stackItems}
+              />
+            </MapControls>
+          ) : (
+            <MapControls position="top-right" showZoom showCompass={false}>
+              {basemapControl}
+            </MapControls>
+          )
         }
       >
+        {/* The basemap first: Topographic covers the vector map, and every portal layer draws above it. */}
+        <SatelliteImagery visible={basemapShown && basemap === 'satellite'} />
+        <TopoImagery visible={basemapShown && basemap === 'topo'} />
         {renderOrder.map((entry) => {
           if (entry.kind === 'tile') {
             const item = workspace.tiles.find((item) => item.id === entry.id)!
@@ -859,7 +1096,41 @@ export function PortalLayers({
           onResult={onResult}
           onMapError={onMapError}
         />
+        {layout === 'portal' && drawOpen && (
+          <MapOverlay
+            position="top-left"
+            clearChrome
+            className={cn(
+              BELOW_MAP_TOOLBAR,
+              'w-80 max-w-[calc(100%-4.5rem)] border-0 bg-transparent shadow-none backdrop-blur-none',
+            )}
+          >
+            <MapToolPanel
+              title="Draw"
+              icon={PenLine}
+              aria-label="Draw on the map"
+              closeLabel="Close drawing"
+              onClose={() => setDrawOpen(false)}
+              hint="Choose a shape, click the map to place its vertices, then finish the drawing. It becomes a vector layer."
+            >
+              <PortalVectors key={workspaceRevision} {...vectorProps} section="draw" />
+            </MapToolPanel>
+          </MapOverlay>
+        )}
       </Map>
+      {layout === 'portal' && !phone && (
+        <MapToolbar label="Map tools">
+          {toolGroups.map((group) => (
+            <MapToolbarGroup key={group.label} label={group.label}>
+              {toolItems
+                .filter((item) => group.ids.includes(item.id))
+                .map((item) => (
+                  <Fragment key={item.id}>{item.node}</Fragment>
+                ))}
+            </MapToolbarGroup>
+          ))}
+        </MapToolbar>
+      )}
     </div>
   )
   const workspacePanel = (
@@ -999,17 +1270,7 @@ export function PortalLayers({
       ))}
     </details>
   )
-  const vectorPanel = (
-    <PortalVectors
-      key={workspaceRevision}
-      vectors={workspace.vectors}
-      setVectors={(vectors) => setWorkspace((current) => ({ ...current, vectors }))}
-      map={mapRef}
-      onDrawing={setDrawing}
-      onSketch={setSketch}
-      picked={picked}
-    />
-  )
+  const vectorPanel = <PortalVectors key={workspaceRevision} {...vectorProps} />
   const inspectionPanel = (
     <>
       {mapError && (
@@ -1091,69 +1352,303 @@ export function PortalLayers({
   )
 
   if (layout === 'portal') {
+    const closePane = () => setPane(null)
+    const wmsSwitches: MapLayerSwitch[] = active.map((item) => ({
+      key: item.id,
+      name: wmsDisplayName(item),
+      description: item.source.name,
+      visible: item.visible !== false,
+      // Read from the portal's map services: shown again only by its own eye.
+      alone: true,
+      onVisibleChange: (visible) => updateLayer(item.id, { visible }),
+    }))
+    const setVectorVisible = (id: string, visible: boolean) =>
+      setWorkspace((current) => ({
+        ...current,
+        vectors: current.vectors.map((item) => (item.id === id ? { ...item, visible } : item)),
+      }))
+    const vectorSwitches: MapLayerSwitch[] = workspace.vectors.map((vector) => ({
+      key: vector.id,
+      name: vector.name,
+      description: `${vector.data.features.length} features`,
+      visible: vector.visible,
+      onVisibleChange: (visible) => setVectorVisible(vector.id, visible),
+    }))
+    const tileSwitches: MapLayerSwitch[] = workspace.tiles.map((tile) => ({
+      key: tile.id,
+      name: tile.name,
+      description: `A tile layer saved with the portal project · ${tile.attribution}`,
+      visible: tile.visible,
+      alone: true,
+      onVisibleChange: (visible) =>
+        setWorkspace((current) => ({
+          ...current,
+          tiles: current.tiles.map((item) => (item.id === tile.id ? { ...item, visible } : item)),
+        })),
+    }))
+    const groupEye = (switches: MapLayerSwitch[], label: string) => {
+      if (!switches.length) return null
+      const shown = switches.some((layer) => layer.visible)
+      return (
+        <LayerEye
+          visible={shown}
+          label={label}
+          title={shown ? `Hide ${label}` : `Show ${label}`}
+          onToggle={() => {
+            for (const layer of switches) if (layer.visible === shown) layer.onVisibleChange(!shown)
+          }}
+        />
+      )
+    }
+    const removeVector = (id: string) => {
+      vectorHistory.current = [...vectorHistory.current.slice(-4), workspace.vectors]
+      setWorkspace((current) => ({ ...current, vectors: current.vectors.filter((item) => item.id !== id) }))
+    }
+    const rowTitle = (name: string, detail: string) => `${name} · ${detail}`
+    const taskPane = (title: string, children: ReactNode, subtitle?: string) => (
+      <RibbonTaskPane title={title} subtitle={subtitle} onClose={closePane}>
+        <div className="space-y-3 p-3">{children}</div>
+      </RibbonTaskPane>
+    )
     return (
-      <div className="relative flex h-full min-h-0" data-nechako-portal-map>
-        <PortalDock side="left" title="Map Tools" open={toolsOpen} onOpenChange={setToolsOpen}>
-          <Button variant="outline" className="w-full" onClick={onOpenFiles}>
-            Import files
-          </Button>
-          {onOpenSourceLayers && (
-            <Button variant="outline" className="w-full" onClick={onOpenSourceLayers}>
-              Source layers and queries
-            </Button>
-          )}
-          {onOpenWorkbench && (
-            <Button variant="outline" className="w-full" onClick={onOpenWorkbench}>
-              Local workbench and packages
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => (onOpenExport ? onOpenExport() : setLocalExportOpen(true))}
+      <div className="relative flex h-full min-h-0 bg-background" data-nechako-portal-map>
+        <RibbonPaneHost.Provider value={{ slot: paneSlot, docked: paneDocked, onDockChange: setPaneDocked }}>
+          <RibbonPaneColumns
+            docked={paneDocked}
+            storageKey="pgmaps-nechako-portal-panes"
+            slotRef={setPaneSlot}
+            viewsLabel="portal map"
           >
-            Export map image
-          </Button>
-          {cataloguePanel}
-          {vectorPanel}
-        </PortalDock>
-        <div className="min-w-0 flex-1">{mapSurface}</div>
-        <PortalDock side="right" title="Map" open={layersOpen} onOpenChange={setLayersOpen}>
-          {activePanel}
-          {workspace.vectors.map((vector) => (
-            <div key={vector.id} className="space-y-2 rounded-md border p-3 text-sm">
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  aria-label={`Show ${vector.name}`}
-                  checked={vector.visible}
-                  onChange={(event) =>
-                    setWorkspace((current) => ({
-                      ...current,
-                      vectors: current.vectors.map((item) =>
-                        item.id === vector.id ? { ...item, visible: event.target.checked } : item,
-                      ),
-                    }))
+            <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">{mapSurface}</div>
+          </RibbonPaneColumns>
+          {pane === 'layers' && (
+            <MapLayersPane
+              label="Portal map layers"
+              overlays={[...wmsSwitches, ...vectorSwitches]}
+              basemap={basemapChoice}
+              baseLayers={tileSwitches}
+              onClose={closePane}
+              testId="nechako-portal-layers"
+            >
+              <li>
+                <LayerBranch
+                  name="Portal layers"
+                  detail={active.length ? String(active.length) : undefined}
+                  title="Layers drawn by the portal's map services"
+                  icon={<Library className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                  open={openRows['group:wms'] ?? true}
+                  toggle={() => toggleRow('group:wms', true)}
+                  muted={!wmsSwitches.some((layer) => layer.visible)}
+                  actions={
+                    <>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        className={layerRowActionClass}
+                        aria-label="Add portal layers"
+                        title="Add layers from the portal's map services"
+                        onClick={() => setPane('add')}
+                      >
+                        <Plus aria-hidden="true" />
+                      </Button>
+                      {groupEye(wmsSwitches, 'every portal layer')}
+                    </>
                   }
-                />
-                <span>
-                  {vector.name} ({vector.data.features.length} features)
-                </span>
-              </label>
-              <LayerRename
-                name={vector.name}
-                onSave={(name) =>
-                  setWorkspace((current) => ({
-                    ...current,
-                    vectors: current.vectors.map((item) => (item.id === vector.id ? { ...item, name } : item)),
-                  }))
-                }
-              />
-            </div>
-          ))}
-          {inspectionPanel}
-        </PortalDock>
+                >
+                  {active.length === 0 ? (
+                    <p className="py-1 pl-1 text-xs text-muted-foreground">
+                      <button
+                        type="button"
+                        className="text-link hover:text-link-hover hover:underline"
+                        onClick={() => setPane('add')}
+                      >
+                        Add a layer
+                      </button>{' '}
+                      from the portal's map services, then click the map to identify what it holds.
+                    </p>
+                  ) : (
+                    <ul>
+                      {/* Top of the map first, as the map draws them. */}
+                      {active
+                        .map((item, index) => ({ item, index }))
+                        .reverse()
+                        .map(({ item, index }) => (
+                          <li key={item.id} data-nechako-portal-layer={item.id}>
+                            <LayerBranch
+                              name={wmsDisplayName(item)}
+                              title={rowTitle(wmsDisplayName(item), item.source.name)}
+                              icon={null}
+                              guide={false}
+                              open={openRows[item.id] ?? false}
+                              toggle={() => toggleRow(item.id)}
+                              muted={item.visible === false}
+                              tag={identifyId === item.id ? 'identify' : undefined}
+                              actions={
+                                <>
+                                  <LayerEye
+                                    visible={item.visible !== false}
+                                    label={wmsDisplayName(item)}
+                                    onToggle={() => updateLayer(item.id, { visible: item.visible === false })}
+                                  />
+                                  <Button
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    className={cn(layerRowActionClass, layerQuietActionClass)}
+                                    aria-label={`Remove ${wmsDisplayName(item)}`}
+                                    title="Take off the map"
+                                    onClick={() => removeLayer(item)}
+                                  >
+                                    <Trash2 aria-hidden="true" />
+                                  </Button>
+                                </>
+                              }
+                            >
+                              <div className="space-y-2 py-1 pl-1 text-xs">
+                                <p className="text-muted-foreground">
+                                  {item.source.name}
+                                  {item.displayName && ` · source layer ${item.layer.title}`}
+                                </p>
+                                {wmsControls(item, index, false, 'xs')}
+                                <LayerLegend active={item} />
+                              </div>
+                            </LayerBranch>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </LayerBranch>
+              </li>
+              <li>
+                <LayerBranch
+                  name="Vector layers"
+                  detail={workspace.vectors.length ? String(workspace.vectors.length) : undefined}
+                  title="Imported, drawn and processed vectors, kept in this browser"
+                  icon={<PenLine className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                  open={openRows['group:vectors'] ?? true}
+                  toggle={() => toggleRow('group:vectors', true)}
+                  muted={!vectorSwitches.some((layer) => layer.visible)}
+                  actions={
+                    <>
+                      {onOpenFiles && (
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          className={layerRowActionClass}
+                          aria-label="Import vector files"
+                          title="Import GeoJSON, shapefiles, KML, GPX and more"
+                          onClick={onOpenFiles}
+                        >
+                          <Plus aria-hidden="true" />
+                        </Button>
+                      )}
+                      {groupEye(vectorSwitches, 'every vector layer')}
+                    </>
+                  }
+                >
+                  {workspace.vectors.length === 0 ? (
+                    <p className="py-1 pl-1 text-xs text-muted-foreground">
+                      Import a file or draw on the map to add a vector layer.
+                    </p>
+                  ) : (
+                    <ul>
+                      {workspace.vectors.map((vector) => (
+                        <li key={vector.id} data-nechako-portal-vector={vector.id}>
+                          <LayerBranch
+                            name={vector.name}
+                            title={rowTitle(vector.name, `${vector.data.features.length} features`)}
+                            icon={null}
+                            guide={false}
+                            open={openRows[vector.id] ?? false}
+                            toggle={() => toggleRow(vector.id)}
+                            muted={!vector.visible}
+                            actions={
+                              <>
+                                <LayerEye
+                                  visible={vector.visible}
+                                  label={vector.name}
+                                  onToggle={() => setVectorVisible(vector.id, !vector.visible)}
+                                />
+                                <Button
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  className={cn(layerRowActionClass, layerQuietActionClass)}
+                                  aria-label={`Remove ${vector.name}`}
+                                  title="Remove this vector layer (Undo vector edit brings it back)"
+                                  onClick={() => removeVector(vector.id)}
+                                >
+                                  <Trash2 aria-hidden="true" />
+                                </Button>
+                              </>
+                            }
+                          >
+                            <div className="space-y-2 py-1 pl-1 text-xs">
+                              <p className="text-muted-foreground">{vector.data.features.length} features</p>
+                              <LayerRename
+                                name={vector.name}
+                                onSave={(name) =>
+                                  setWorkspace((current) => ({
+                                    ...current,
+                                    vectors: current.vectors.map((item) =>
+                                      item.id === vector.id ? { ...item, name } : item,
+                                    ),
+                                  }))
+                                }
+                              />
+                              <Button size="sm" variant="outline" onClick={() => setPane('data')}>
+                                Style, records and export
+                              </Button>
+                            </div>
+                          </LayerBranch>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </LayerBranch>
+              </li>
+              <BaseMapGroup basemap={basemapChoice} layers={tileSwitches} />
+            </MapLayersPane>
+          )}
+          {pane === 'add' &&
+            taskPane(
+              'Add layers',
+              <>
+                {(onOpenSourceLayers || onOpenWorkbench) && (
+                  // The portal's other ways in: source layers and queries, and local files and packages.
+                  <div className="flex flex-wrap gap-2">
+                    {onOpenSourceLayers && (
+                      <Button variant="outline" size="sm" onClick={onOpenSourceLayers}>
+                        Source layers and queries
+                      </Button>
+                    )}
+                    {onOpenWorkbench && (
+                      <Button variant="outline" size="sm" onClick={onOpenWorkbench}>
+                        Local workbench and packages
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {cataloguePanel}
+              </>,
+            )}
+          {pane === 'identify' &&
+            taskPane(
+              'Identify',
+              inspectionPanel,
+              'Choose a queryable portal layer, then click the map to read its attributes there.',
+            )}
+          {pane === 'data' &&
+            taskPane(
+              'Vector data',
+              <PortalVectors key={workspaceRevision} {...vectorProps} section="data" />,
+              'Styles, records, edits and GIS exports. Imported data and edits stay in this browser.',
+            )}
+          {pane === 'process' &&
+            taskPane(
+              'Geometry',
+              <PortalVectors key={workspaceRevision} {...vectorProps} section="process" />,
+              'Operations make a new layer and keep their inputs. Click a feature on the map to start from it.',
+            )}
+        </RibbonPaneHost.Provider>
         <DialogShell
           title="Projects"
           subtitle="Save, restore or import the map workspace. Browser saves stay on this device."

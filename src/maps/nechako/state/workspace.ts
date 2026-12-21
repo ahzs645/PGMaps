@@ -8,8 +8,8 @@
  *
  * - `workspaceGuardAtom` clears session-bound source data on each connection change, in the change
  *   event itself, as the page hook's callback did; an explicitly loaded workspace stays.
- * - `portalStartAtom` reads the bundled research workspace and the Nechako outline the native portal
- *   opens on. A retry supersedes a read still going (its requests aborted), leaving the page aborts
+ * - `portalStartAtom` reads the bundled project the native portal opens on, with the research workspace
+ *   and the Nechako outline. A retry supersedes a read still going (its requests aborted), leaving the page aborts
  *   it, and a read over `PORTAL_START_TIMEOUT_MS` fails with the message the page printed before.
  *
  * The data files are read by the web bindings (`state/web.tsx`): `fetchJson` and the boundary loader
@@ -73,16 +73,29 @@ export const initialBoundsAtom = Atom.make<[number, number, number, number] | un
   Atom.withLabel('nechako:initial-bounds'),
 )
 
+/** The bundled public projects' catalogue (`public-projects/index.json`), as far as the start reads it. */
+type PublicProjectCatalogue = { projects?: { id: number; file: string; default?: boolean }[] }
+
 /**
- * The native portal's first read. Written to (`undefined`) on mount and on Retry; on success it opens
- * the workspace with the research locations hidden and the outline added, and keeps the outline's
- * bounds for the map.
+ * The native portal's first read. Written to (`undefined`) on mount and on Retry. It opens the map the portal opens
+ * for a visitor: the bundled project marked `default` in `public-projects/index.json` (project 30, the eDNA map, since
+ * November 2026), at its camera and on its basemap, with the research locations (hidden) and the Nechako outline
+ * added. With no default project it opens the research workspace and keeps the outline's bounds for the map.
  */
 export const portalStartAtom = Atom.fn((_: void, get) => {
   const reads = get(nechakoReadsAtom)
   const path = `${reads.showcaseBase}research-workspace.json`
   return Effect.tryPromise({
-    try: (signal) => Promise.all([reads.json(path, signal), reads.boundary(signal)]),
+    try: async (signal) => {
+      const [catalogue, saved, boundary] = await Promise.all([
+        reads.json(`${reads.showcaseBase}public-projects/index.json`, signal) as Promise<PublicProjectCatalogue>,
+        reads.json(path, signal),
+        reads.boundary(signal),
+      ])
+      const entry = catalogue.projects?.find((project) => project.default === true)
+      const project = entry ? await reads.json(`${reads.showcaseBase}${entry.file}`, signal) : undefined
+      return { saved, boundary, project }
+    },
     catch: (reason) =>
       // As `errorText` prints it.
       new PortalStartFailure({ message: reason instanceof Error ? reason.message : String(reason) }),
@@ -96,12 +109,16 @@ export const portalStartAtom = Atom.fn((_: void, get) => {
           }),
         ),
     }),
-    Effect.map(([saved, boundary]) => {
-      const initial = importWorkspace(saved)
-      const researchLocations = initial.vectors.find((vector) => vector.id === 'nechako-research-locations')
-      if (researchLocations) researchLocations.visible = false
+    Effect.map(({ saved, boundary, project }) => {
+      const research = importWorkspace(saved)
+      const initial = project === undefined ? research : importWorkspace(project)
+      const researchLocations = research.vectors.find((vector) => vector.id === 'nechako-research-locations')
+      if (researchLocations) {
+        researchLocations.visible = false
+        if (initial !== research) initial.vectors.push(researchLocations)
+      }
       initial.vectors.push(boundary.vector)
-      get.set(initialBoundsAtom, boundary.bounds)
+      get.set(initialBoundsAtom, project === undefined ? boundary.bounds : undefined)
       get.set(workspaceAtom, initial)
     }),
   )

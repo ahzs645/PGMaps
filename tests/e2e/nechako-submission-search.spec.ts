@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { choose, expectSelected } from './styled-select'
+import { fulfillPortalMapImage } from './nechako-portal-map'
 
 const source = 'https://nechakowatershed-portal.ca/'
 const records = Array.from({ length: 26 }, (_, index) => ({
@@ -239,6 +240,8 @@ async function mockSnapshot(page: Page) {
           layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dce9e9' } }],
         },
       })
+    const image = fulfillPortalMapImage(route)
+    if (image) return image
     sourceRequests.push(url.href)
     return route.abort('internetdisconnected')
   })

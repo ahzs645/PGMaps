@@ -26,16 +26,50 @@ const saved = {
   vectors: [{ ...outline, id: 'nechako-research-locations', name: 'Research locations' }],
 }
 const bounds: [number, number, number, number] = [-127, 53, -123, 55]
+const BASE = '/data/nechako-showcase/'
+/** A portal project as the anonymous default load returns it: its camera, and Google imagery checked. */
+const defaultProject = {
+  success: true,
+  status: 'success',
+  loggedIn: false,
+  attributes: {
+    coordinates: [-123.9985, 53.9425],
+    scale: 750000,
+    projectId: '30',
+    layers: [
+      {
+        isBase: true,
+        checked: false,
+        name: 'OpenStreetMap',
+        sourceType: 'XYZ',
+        urls: ['http://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      },
+      {
+        isBase: true,
+        checked: true,
+        name: 'Google Imagery',
+        sourceType: 'XYZ',
+        urls: ['http://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'],
+      },
+    ],
+  },
+}
+const withDefault = { projects: [{ id: 30, file: 'public-projects/project-30.json', default: true }] }
 
 /** Readers whose answers wait for the test, recording each read's path and signal. */
-function pendingReads() {
+function pendingReads(catalogue: unknown = withDefault) {
+  const answers: Record<string, unknown> = {
+    [`${BASE}public-projects/index.json`]: catalogue,
+    [`${BASE}public-projects/project-30.json`]: defaultProject,
+    [`${BASE}research-workspace.json`]: saved,
+  }
   const asked: { path: string; signal: AbortSignal; answer: () => void; fail: (reason: unknown) => void }[] = []
   const reads: NechakoReads = {
-    showcaseBase: '/data/nechako-showcase/',
+    showcaseBase: BASE,
     capabilities: () => Promise.reject(Error('no capabilities in this test')),
     json: (path, signal) =>
       new Promise((resolve, reject) => {
-        asked.push({ path, signal, answer: () => resolve(saved), fail: reject })
+        asked.push({ path, signal, answer: () => resolve(answers[path]), fail: reject })
         signal.addEventListener('abort', () => reject(signal.reason))
       }),
     boundary: async () => ({ vector: outline, bounds }),
@@ -52,15 +86,41 @@ afterEach(() => {
 })
 
 describe('the native portal first read', () => {
-  it('opens the workspace with the research locations hidden, the outline added and its bounds kept', async () => {
+  it('opens the default project at its camera and on its basemap, with the research locations hidden and the outline', async () => {
     const { reads, asked } = pendingReads()
     const registry = registryWith(reads)
     const release = registry.mount(portalStartAtom)
     registry.set(portalStartAtom, undefined)
-    expect(asked.map((ask) => ask.path)).toEqual(['/data/nechako-showcase/research-workspace.json'])
-    asked[0].answer()
+    expect(asked.map((ask) => ask.path)).toEqual([
+      `${BASE}public-projects/index.json`,
+      `${BASE}research-workspace.json`,
+    ])
+    for (const ask of asked.slice()) ask.answer()
+    await vi.waitFor(() => expect(asked.map((ask) => ask.path)).toContain(`${BASE}public-projects/project-30.json`))
+    asked[2].answer()
     expect(AsyncResult.isSuccess(await settled(registry, portalStartAtom))).toBe(true)
     const workspace = registry.get(workspaceAtom)
+    expect(workspace.camera.center).toEqual([-123.9985, 53.9425])
+    expect(workspace.basemap).toBe('satellite')
+    expect(workspace.vectors.map((vector) => [vector.id, vector.visible])).toEqual([
+      ['nechako-research-locations', false],
+      ['nechako-outline', true],
+    ])
+    // The project's camera opens the map, not the outline's bounds.
+    expect(registry.get(initialBoundsAtom)).toBeUndefined()
+    release()
+  })
+
+  it('opens the research workspace on the outline when no project is the default', async () => {
+    const { reads, asked } = pendingReads({ projects: [{ id: 4, file: 'public-projects/project-4.json' }] })
+    const registry = registryWith(reads)
+    const release = registry.mount(portalStartAtom)
+    registry.set(portalStartAtom, undefined)
+    for (const ask of asked.slice()) ask.answer()
+    expect(AsyncResult.isSuccess(await settled(registry, portalStartAtom))).toBe(true)
+    expect(asked).toHaveLength(2)
+    const workspace = registry.get(workspaceAtom)
+    expect(workspace.basemap).toBeUndefined()
     expect(workspace.vectors.map((vector) => [vector.id, vector.visible])).toEqual([
       ['nechako-research-locations', false],
       ['nechako-outline', true],
@@ -75,10 +135,11 @@ describe('the native portal first read', () => {
     const release = registry.mount(portalStartAtom)
     registry.set(portalStartAtom, undefined)
     registry.set(portalStartAtom, undefined)
-    expect(asked).toHaveLength(2)
-    expect(asked[0].signal.aborted).toBe(true)
-    expect(asked[1].signal.aborted).toBe(false)
-    asked[1].fail(Error('Failed to fetch research-workspace.json: 404'))
+    // Each run reads the project catalogue and the research workspace together.
+    expect(asked).toHaveLength(4)
+    expect(asked.slice(0, 2).every((ask) => ask.signal.aborted)).toBe(true)
+    expect(asked.slice(2).some((ask) => ask.signal.aborted)).toBe(false)
+    asked[3].fail(Error('Failed to fetch research-workspace.json: 404'))
     const result = await settled(registry, portalStartAtom)
     expect(AsyncResult.isFailure(result)).toBe(true)
     if (AsyncResult.isFailure(result)) {

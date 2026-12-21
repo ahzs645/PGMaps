@@ -138,7 +138,7 @@ describe('Authorized browser collection imports', () => {
       'collection.json',
     )
     expect(files[0].bytes).toBe(9)
-    expect(OBSERVED_PORTAL_PROJECTS).toHaveLength(9)
-    expect(OBSERVED_PORTAL_PROJECTS.map(([id]) => id)).toEqual([4, 6, 9, 10, 12, 14, 15, 21, 27])
+    expect(OBSERVED_PORTAL_PROJECTS).toHaveLength(10)
+    expect(OBSERVED_PORTAL_PROJECTS.map(([id]) => id)).toEqual([4, 6, 9, 10, 12, 14, 15, 21, 27, 30])
   })
 })

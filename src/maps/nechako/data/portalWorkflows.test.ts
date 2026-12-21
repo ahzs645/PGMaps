@@ -86,7 +86,7 @@ describe('typed vector categories and safe SLD references', () => {
   })
 })
 describe('original and browser project workflows', () => {
-  it.each([4, 6, 9, 10, 12, 14, 15, 21, 27])(
+  it.each([4, 6, 9, 10, 12, 14, 15, 21, 27, 30])(
     'preserves all source layers including unsupported data when reviewing native project %i save',
     (id) => {
       const source = JSON.parse(readFileSync(`public/data/nechako-showcase/public-projects/project-${id}.json`, 'utf8'))

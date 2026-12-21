@@ -4,8 +4,8 @@ import { type StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
 import { Map, MapControls, MapScaleBar, type MapRef } from '@/components/ui/map'
-import { MapCircleLayer, MapFillLayer, MapPolygonLabels, MapRasterLayer } from '@/components/ui/map-layers'
-import { SatelliteImagery } from '@/components/ui/map-satellite-imagery'
+import { MapCircleLayer, MapFillLayer, MapPolygonLabels } from '@/components/ui/map-layers'
+import { SatelliteImagery, TopoImagery } from '@/components/ui/map-satellite-imagery'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { FullscreenButton, useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { defaults, MapTools, type Basemap } from './MapTools'
@@ -27,7 +27,6 @@ function fit(map: MapRef | null, items: Framed[]) {
   fitMapToPoints(map, points, { minSpan: 0, pad: 0, maxZoom: 15, padding: 48, duration: 0 })
 }
 
-const topo = ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}']
 const blockZoom = 10
 const areaLabelZoom = 8
 const blockLabelZoom = 12
@@ -151,13 +150,7 @@ export function SalesMap({
       >
         {tableBridge}
         <SatelliteImagery visible={basemap === 'satellite'} />
-        <MapRasterLayer
-          tiles={topo}
-          visible={basemap === 'topo'}
-          layerOrder={0}
-          maxZoom={19}
-          attribution="Tiles © Esri and the GIS User Community"
-        />
+        <TopoImagery visible={basemap === 'topo'} layerOrder={0} />
         <MapScaleBar position="bottom-left" />
         <MapFillLayer
           data={boundaries}

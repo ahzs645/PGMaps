@@ -5,12 +5,12 @@ import { BasemapThumbnailLabel } from '@/components/ui/basemap-thumbnail'
 import { MapLayersControl, useMap, type MapLayersBasemap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapRasterLayer } from '@/components/ui/map-layers'
 import { PLAIN_MAP_RASTER_TILES } from '@/lib/geo/basemapThumbnail'
-import type { ImageryBasemap } from './imagery-basemap'
+import type { BasemapWithTopo, ImageryBasemap } from './imagery-basemap'
 
-import { SATELLITE_TILES, SATELLITE_SOURCE } from '@/lib/geo/satellite'
-export { SATELLITE_TILES, SATELLITE_ATTRIBUTION } from '@/lib/geo/satellite'
+import { SATELLITE_TILES, SATELLITE_SOURCE, TOPO_SOURCE, TOPO_TILES } from '@/lib/geo/satellite'
+export { SATELLITE_TILES, SATELLITE_ATTRIBUTION, TOPO_TILES } from '@/lib/geo/satellite'
 
-export type { ImageryBasemap } from './imagery-basemap'
+export type { BasemapWithTopo, ImageryBasemap } from './imagery-basemap'
 
 /**
  * Map and Satellite, for `MapBasemapControl`'s `choices`, shared so every page that offers
@@ -24,6 +24,22 @@ export const IMAGERY_BASEMAPS: ReadonlyArray<{ value: ImageryBasemap; label: Rea
     description: 'Esri World Imagery',
   },
 ]
+
+/** Esri's topographic map, for a choice that offers it after Map and Satellite. The page renders `TopoImagery`. */
+export const TOPO_BASEMAP: { value: 'topo'; label: ReactNode; name: string; description?: string } = {
+  value: 'topo',
+  name: 'Topographic',
+  label: <BasemapThumbnailLabel label="Topographic" tiles={TOPO_TILES[0]} />,
+  description: 'Esri World Topographic Map',
+}
+
+/** Map, Satellite and Topographic, for a map that offers relief and contours as well as imagery. */
+export const TOPO_BASEMAPS: ReadonlyArray<{
+  value: BasemapWithTopo
+  label: ReactNode
+  name?: string
+  description?: string
+}> = [...IMAGERY_BASEMAPS, TOPO_BASEMAP]
 
 /**
  * A basemap choice that also offers no basemap: a plain background that follows the theme,
@@ -67,11 +83,11 @@ export function basemapStyles(choice: BasemapChoice) {
 
 /**
  * The basemap picker for a map's `MapControls`: the Basemap button with `choices` (pass
- * `BASEMAP_CHOICES`, or `IMAGERY_BASEMAPS` where None is not offered) and any `overlays` the
+ * `BASEMAP_CHOICES`, `IMAGERY_BASEMAPS` where None is not offered, or `TOPO_BASEMAPS` with Topographic) and any `overlays` the
  * page lists under them. The page keeps the choice, gives the map `basemapStyles(value)` and
  * renders `<SatelliteImagery visible={value === 'satellite'} />`.
  */
-export function MapBasemapControl<T extends BasemapChoice>({
+export function MapBasemapControl<T extends BasemapChoice | BasemapWithTopo>({
   value,
   onChange,
   choices,
@@ -160,6 +176,27 @@ export function SatelliteImagery({ visible, beforeId }: { visible: boolean; befo
       attribution={SATELLITE_SOURCE.attribution}
       beforeId={anchor.id}
       addOnStyleLoad
+    />
+  )
+}
+
+/**
+ * Esri's topographic map, the Topographic choice (`TOPO_BASEMAP`). Its names and roads are drawn into the tiles, so
+ * unlike `SatelliteImagery` it covers the vector map, labels and all, and every layer of the page's own must draw
+ * above it. On a map whose layers keep their order through `layerOrder`, give it a slot below them (the air
+ * dashboard and BCTS sales maps pass `layerOrder={0}`). On one whose layers have no order, render it before them and
+ * keep it mounted, switched by `visible`: it is added first, on each style load too, so they draw above it (the
+ * Nechako portal map).
+ */
+export function TopoImagery({ visible, layerOrder }: { visible: boolean; layerOrder?: number }) {
+  return (
+    <MapRasterLayer
+      tiles={TOPO_TILES}
+      tileSize={TOPO_SOURCE.tileSize}
+      maxZoom={TOPO_SOURCE.maxzoom}
+      attribution={TOPO_SOURCE.attribution}
+      visible={visible}
+      layerOrder={layerOrder}
     />
   )
 }

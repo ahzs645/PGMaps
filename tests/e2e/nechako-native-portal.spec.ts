@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { useCommand, useTool } from './nechako-portal-map'
 import { choose, expectSelected } from './styled-select'
 
 const png = Buffer.from(
@@ -31,6 +32,8 @@ for (const width of [1440, 390]) {
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url())
       if (url.protocol !== 'https:') return route.continue()
+      // The eDNA project opens on the shared satellite imagery.
+      if (url.hostname.endsWith('arcgisonline.com')) return route.fulfill({ contentType: 'image/png', body: png })
       if (url.hostname === 'basemaps.cartocdn.com')
         return route.fulfill({
           json: {
@@ -75,56 +78,67 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('heading', { name: 'Nechako Watershed Portal', exact: true })).toBeVisible()
     const mapCanvas = page.locator('[data-nechako-portal-map] canvas')
     await expect(mapCanvas).toBeVisible()
-    expect(mapReads).toEqual([])
+    // The portal's default project, the eDNA map, opens with its summed layers drawn.
+    await expect.poll(() => mapReads).toContain('All_Species_Summed - Overview')
     const canvas = await mapCanvas.elementHandle()
-    const nav = page.getByRole('navigation', { name: 'Watershed portal' })
+    const layers = page.getByTestId('nechako-portal-layers')
+
+    // Identify starts on the project's top queryable layer; turn it off so a click picks the vectors alone.
+    await useTool(page, 'Identify')
+    await expect(page.getByLabel('Inspect on map click')).not.toHaveAttribute('data-value', '')
+    await choose(page.getByLabel('Inspect on map click'), { value: '' })
+    await page.getByRole('button', { name: 'Close Identify', exact: true }).click()
     await expect(async () => {
       await mapCanvas.click()
-      await expect(page.getByRole('region', { name: 'Map Tools', exact: true })).toBeVisible({ timeout: 1000 })
+      await expect(page.getByRole('heading', { name: 'Vector data', exact: true })).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 15000 })
     await expectSelected(page.getByLabel('Primary vector'), 'nechako-watershed-boundary')
     await expect(page.getByRole('row').filter({ hasText: '47257.951' })).toContainText('Nechako River')
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Expand Map Tools', exact: true })).toBeFocused()
-    await page.getByRole('button', { name: 'Expand Map', exact: true }).click()
-    await expect(page.getByLabel('Show Nechako research locations')).not.toBeChecked()
-    await expect(page.getByLabel('Show Nechako Watershed')).toBeChecked()
-    await page.getByLabel('Show Nechako Watershed').uncheck()
-    await page.getByLabel('Show Nechako Watershed').check()
-    await page.getByLabel('Show Nechako research locations').check()
-    await page.getByLabel('Show Nechako research locations').uncheck()
-    await page.getByRole('button', { name: 'Close Map', exact: true }).click()
+    await page.getByRole('button', { name: 'Close Vector data', exact: true }).click()
 
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
-    await expect(page.getByText('32 WMS services', { exact: false })).toBeVisible()
+    await useTool(page, 'Layers')
+    await expect(layers.getByRole('button', { name: 'Show Nechako research locations', exact: true })).toBeVisible()
+    await layers.getByRole('button', { name: 'Hide Nechako Watershed', exact: true }).click()
+    await layers.getByRole('button', { name: 'Show Nechako Watershed', exact: true }).click()
+    await layers.getByRole('button', { name: 'Show Nechako research locations', exact: true }).click()
+    await layers.getByRole('button', { name: 'Hide Nechako research locations', exact: true }).click()
+    await expect(layers.getByRole('button', { name: 'Hide Nechako Watershed', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Close Layers', exact: true }).click()
+
+    await useTool(page, 'Add layers')
+    await expect(page.getByText('33 WMS services', { exact: false })).toBeVisible()
     await expect(page.getByLabel('Named layer or group')).not.toHaveAttribute('data-value', '')
     await choose(page.getByLabel('Named layer or group'), 'River')
     await choose(page.getByLabel('Layer style', { exact: true }), 'default')
     await page.getByRole('button', { name: 'Add layer to map', exact: true }).click()
     await choose(page.getByLabel('Named layer or group'), 'Lake')
     await page.getByRole('button', { name: 'Add layer to map', exact: true }).click()
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
-    await page.getByRole('button', { name: 'Expand Map', exact: true }).click()
+    await page.getByRole('button', { name: 'Close Add layers', exact: true }).click()
+
+    await useTool(page, 'Layers')
+    await layers.getByRole('button', { name: 'River', exact: true }).click()
     await page.getByLabel('Raise River', { exact: true }).click()
     await expect(page.getByLabel('Raise River', { exact: true })).toBeDisabled()
     await page.getByLabel('Lower River', { exact: true }).click()
-    await expect(page.getByLabel('Lower River', { exact: true })).toBeDisabled()
-    await page.getByLabel('Remove Lake', { exact: true }).click()
-    await choose(page.getByLabel('Inspect on map click', { exact: true }), { label: 'Watershed Context — River' })
-    await page.getByLabel('Show River', { exact: true }).uncheck()
-    await page.getByLabel('Show River', { exact: true }).check()
+    await expect(page.getByLabel('Raise River', { exact: true })).toBeEnabled()
+    await layers.getByRole('button', { name: 'Remove Lake', exact: true }).click()
+    await layers.getByRole('button', { name: 'Hide River', exact: true }).click()
+    await layers.getByRole('button', { name: 'Show River', exact: true }).click()
     await page.getByLabel('Opacity for River', { exact: true }).press('Home')
     for (let step = 0; step < 10; step++)
       await page.getByLabel('Opacity for River', { exact: true }).press('ArrowRight')
-    await page.getByText('Layer legends (1)', { exact: true }).click()
-    await expect(page.getByAltText('Legend for River', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Close Map', exact: true }).click()
+    await expect(layers.getByAltText('Legend for River', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Close Layers', exact: true }).click()
+
+    await useTool(page, 'Identify')
+    await choose(page.getByLabel('Inspect on map click', { exact: true }), { label: 'Watershed Context — River' })
+    await page.getByRole('button', { name: 'Close Identify', exact: true }).click()
     await mapCanvas.click({ position: { x: 150, y: 180 } })
     await expect(page.getByRole('heading', { name: 'Identify: River' })).toBeVisible()
     await expect(page.getByText('Native test river', { exact: false })).toBeVisible()
-    await page.getByRole('button', { name: 'Close Map', exact: true }).click()
+    await page.getByRole('button', { name: 'Close Identify', exact: true }).click()
 
-    await nav.getByRole('button', { name: 'Data inventory', exact: true }).click()
+    await useCommand(page, 'Data inventory')
     await page.getByRole('tab', { name: 'Search collections', exact: true }).click()
     await page
       .getByRole('tablist', { name: 'Watershed search type' })
@@ -155,7 +169,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Close portal window', exact: true }).click()
     expect(await canvas!.isVisible()).toBe(true)
 
-    await nav.getByRole('button', { name: 'Import', exact: true }).click()
+    await useCommand(page, 'Import')
     await page.getByLabel('GIS files').setInputFiles({
       name: 'native-site.geojson',
       mimeType: 'application/geo+json',
@@ -175,20 +189,24 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Review GIS import', exact: true }).click()
     await page.getByRole('button', { name: 'Add native-site.geojson to map', exact: true }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+    await useTool(page, 'Draw')
     await choose(page.getByLabel('Drawing mode'), 'Point')
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
-    await mapCanvas.click({ position: { x: 140, y: 200 } })
-    await page.getByRole('button', { name: 'Expand Map Tools', exact: true }).click()
+    // Below the Draw card, which sits at the map's top-left.
+    await mapCanvas.click({ position: { x: 140, y: 420 } })
     await page.getByRole('button', { name: 'Finish drawing', exact: true }).click()
-    await page.getByRole('button', { name: 'Close Map Tools', exact: true }).click()
-    await nav.getByRole('button', { name: 'Projects', exact: true }).click()
+    await page.getByRole('button', { name: 'Close drawing', exact: true }).click()
+    await useCommand(page, 'Projects')
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Export workspace JSON', exact: true }).click()
     const exported = JSON.parse(readFileSync((await (await downloadPromise).path())!, 'utf8'))
-    expect(exported.layers.map((layer: { layer: { name: string } }) => layer.layer.name)).toEqual(['River'])
-    expect(exported.layers[0].opacity).toBe(0.5)
-    expect(exported.layers[0].style).toBe('default')
+    const exportedNames = exported.layers.map((layer: { layer: { name: string } }) => layer.layer.name)
+    // The eDNA project's 13 layers, then River; Lake was removed.
+    expect(exportedNames).toHaveLength(14)
+    expect(exportedNames).not.toContain('Lake')
+    const river = exported.layers.find((layer: { layer: { name: string } }) => layer.layer.name === 'River')
+    expect(river.opacity).toBe(0.5)
+    expect(river.style).toBe('default')
+    expect(exported.basemap).toBe('satellite')
     expect(exported.vectors.map((vector: { data: { features: unknown[] } }) => vector.data.features.length)).toEqual([
       46, 1, 1, 1,
     ])
@@ -198,7 +216,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Save workspace in browser', exact: true }).click()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
 
-    await nav.getByRole('button', { name: 'Research map', exact: true }).click()
+    await useCommand(page, 'Research map')
     const researchMap = page.locator('[data-nechako-research-map]')
     if (width === 390) await researchMap.locator('[data-map-mobile-sheet-handle]').press('End')
     await expect(researchMap.getByText('1,408', { exact: true })).toBeVisible()
@@ -214,12 +232,12 @@ for (const width of [1440, 390]) {
     await researchMap.getByRole('button', { name: 'Watershed map', exact: true }).click()
     expect(await canvas!.isVisible()).toBe(true)
 
-    await nav.getByRole('button', { name: 'Reports', exact: true }).click()
+    await useCommand(page, 'Reports')
     await page.getByRole('tab', { name: 'Monitoring and local charts', exact: true }).click()
     await expect(page.getByLabel('Monitoring CSV')).toBeVisible()
     await page.getByRole('button', { name: 'Close portal window', exact: true }).press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await nav.getByRole('button', { name: 'Login / Sign-up', exact: true }).click()
+    await useCommand(page, 'Login / Sign-up')
     await expect(page.getByRole('link', { name: 'Open portal login and sign-up' })).toHaveAttribute(
       'href',
       'https://nechakowatershed-portal.ca/',
@@ -230,15 +248,15 @@ for (const width of [1440, 390]) {
 
     await page.reload()
     await expect(mapCanvas).toBeVisible()
-    await nav.getByRole('button', { name: 'Projects', exact: true }).click()
+    await useCommand(page, 'Projects')
     await page.getByRole('button', { name: 'Restore browser workspace', exact: true }).click()
     await page.getByRole('button', { name: 'Close', exact: true }).click()
-    await page.getByRole('button', { name: 'Expand Map', exact: true }).click()
-    await expect(page.getByLabel('Show Nechako research locations')).not.toBeChecked()
-    await expect(page.getByLabel('Show native-site.geojson')).toBeChecked()
-    await expect(page.getByLabel('Show Nechako Watershed')).toBeChecked()
-    await expect(page.getByLabel('Show River')).toBeChecked()
-    await page.getByRole('button', { name: 'Close Map', exact: true }).click()
+    await useTool(page, 'Layers')
+    await expect(layers.getByRole('button', { name: 'Show Nechako research locations', exact: true })).toBeVisible()
+    await expect(layers.getByRole('button', { name: 'Hide native-site.geojson', exact: true })).toBeVisible()
+    await expect(layers.getByRole('button', { name: 'Hide Nechako Watershed', exact: true })).toBeVisible()
+    await expect(layers.getByRole('button', { name: 'Hide River', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Close Layers', exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const mapBounds = await mapCanvas.boundingBox()
     expect(mapBounds!.height).toBeGreaterThan(400)

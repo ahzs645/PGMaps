@@ -225,7 +225,8 @@ export function BasemapRow({ choice, disabled }: { choice: BasemapChoice; disabl
   const current = choice.options.find((option) => option.value === choice.value) ?? choice.options[0]
   const hidden = choice.shown === false
   const name = (option: (typeof choice.options)[number]) =>
-    typeof option.label === 'string' ? option.label : option.value[0].toUpperCase() + option.value.slice(1)
+    option.name ??
+    (typeof option.label === 'string' ? option.label : option.value[0].toUpperCase() + option.value.slice(1))
   return (
     <li data-base-layer="basemap" className="group/row flex min-w-0 items-center rounded-sm hover:bg-accent">
       <div
@@ -268,7 +269,9 @@ export function BasemapRow({ choice, disabled }: { choice: BasemapChoice; disabl
                 >
                   <span className="min-w-0 flex-1">{option.label}</span>
                   {option.description && (
-                    <span className="shrink-0 text-2xs text-muted-foreground">{option.description}</span>
+                    <span className="max-w-[45%] text-right text-2xs leading-tight text-muted-foreground">
+                      {option.description}
+                    </span>
                   )}
                 </button>
               </li>
@@ -292,7 +295,8 @@ export function BasemapRow({ choice, disabled }: { choice: BasemapChoice; disabl
 /** The map's basemap, the same choice as its Basemap button, changed from the Base map group. */
 export type BasemapChoice = {
   value: string
-  options: ReadonlyArray<{ value: string; label: ReactNode; description?: string }>
+  /** `name` is the option in words, for a label that is a picture and a value that is not a word (`topo`). */
+  options: ReadonlyArray<{ value: string; label: ReactNode; name?: string; description?: string }>
   onChange: (value: string) => void
   /**
    * Whether it is drawn; hidden, the map is drawn on a plain background (*None* in the road plan's Basemap button).

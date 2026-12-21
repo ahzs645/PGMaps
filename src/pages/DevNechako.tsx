@@ -93,12 +93,12 @@ function Comparison() {
         contract and fixture verification; protected live behavior still needs a working account.
       </p>
       <InlineAlert title="What loads today">
-        Captured public submissions and research, nine public map definitions, a learning adaptation, local GIS tools
-        and live map services are available. The hosted portal connection supports permitted source reads and downloads;
-        the updated service adds verified administrator reads. Form, schema, submission, system and schedule inspectors
-        and map-image composition extend the native interface. Browser-local layers, styles, GIS/GPAP imports,
-        monitoring extracts and project packages persist through Local workbench. Source mutations remain restricted to
-        existing reviewed development adapters or the original portal.
+        Captured public submissions and research, ten public map definitions, a learning adaptation, local GIS tools and
+        live map services are available. The hosted portal connection supports permitted source reads and downloads; the
+        updated service adds verified administrator reads. Form, schema, submission, system and schedule inspectors and
+        map-image composition extend the native interface. Browser-local layers, styles, GIS/GPAP imports, monitoring
+        extracts and project packages persist through Local workbench. Source mutations remain restricted to existing
+        reviewed development adapters or the original portal.
       </InlineAlert>
       <TableFrame>
         <EngineeringTable
@@ -158,13 +158,15 @@ function Comparison() {
       <ul className="list-disc space-y-2 pl-5 text-sm">
         <li>
           All 32 WMS capabilities URLs were readable from the deployed PGMaps origin. Representative map images and
-          identify responses also passed.
+          identify responses also passed. The eDNA service added on December 21, 2026 answered its capabilities request,
+          its two summed layers drew, and identify answered on the overview layer; its other layers were not each
+          checked.
         </li>
         <li>
-          A later browser check requested PNG maps for all 135 advertised named layers: 132 passed at their reported
-          extents. Canvec contours timed out at their reported extent but returned a PNG at watershed scale. Two
-          EchoScreen layers, “Cancer rank - Sensitive Population” and “COPD rank - Sensitive Population”, repeatedly
-          returned LayerNotDefined. These are source rendering failures, not CORS failures.
+          A later browser check requested PNG maps for all 135 named layers the 32 services advertised: 132 passed at
+          their reported extents. Canvec contours timed out at their reported extent but returned a PNG at watershed
+          scale. Two EchoScreen layers, “Cancer rank - Sensitive Population” and “COPD rank - Sensitive Population”,
+          repeatedly returned LayerNotDefined. These are source rendering failures, not CORS failures.
         </li>
         <li>
           Anonymous GET and form POST work for the tested public PHP reads. Credentialed requests, JSON POST and

@@ -23,6 +23,7 @@ import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { PortalLayers } from '@/maps/nechako/PortalLayers'
+import type { PortalMapPane } from '@/maps/nechako/data/portalCapabilities'
 import { PortalResearchMap } from '@/maps/nechako/PortalResearch'
 import { PortalSearch } from '@/maps/nechako/PortalChecks'
 import { PortalMonitoring } from '@/maps/nechako/PortalMonitoring'
@@ -149,7 +150,7 @@ function DevNechakoPortalPage() {
   const [initialBounds, setInitialBounds] = useAtom(initialBoundsAtom)
   const [collectionSession, setCollectionSession] = useState<CollectionSession>(EMPTY_COLLECTION_SESSION)
   const [selectedProject, setSelectedProject] = useState<ProjectPackage | null>(learningProject)
-  const [requestedPane, setRequestedPane] = useState<{ pane: 'tools' | 'layers'; revision: number }>()
+  const [requestedPane, setRequestedPane] = useState<{ pane: PortalMapPane; revision: number }>()
   const showPanel = useCallback(
     (value?: Panel) =>
       setParams((current) => {

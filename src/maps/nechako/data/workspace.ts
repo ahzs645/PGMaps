@@ -4,6 +4,7 @@ import { checkedCategoryStyle, checkedSldUrl, type CategoryStyle } from './vecto
 import { checkedVectorStyle, type VectorStyle } from './vectorRules'
 import type { FeatureCollection, Geometry, Position } from 'geojson'
 import type { PortalSource, WmsLayer } from './portalTypes'
+import type { BasemapWithTopo } from '@/components/ui/imagery-basemap'
 
 proj4.defs(
   'EPSG:3005',
@@ -51,6 +52,11 @@ export type Workspace = {
   layers: ActiveWms[]
   vectors: VectorData[]
   tiles: TileData[]
+  /**
+   * The shared basemap the map draws under everything (Map, Satellite or Topographic). A portal project's checked
+   * basemap chooses it on import; left out, the map keeps the one it shows.
+   */
+  basemap?: BasemapWithTopo
   originalProject?: unknown
   /** Live source content loaded under an authenticated connection; clear its display on logout. */
   sessionBound?: boolean
@@ -282,12 +288,14 @@ export function importWorkspace(input: unknown): Workspace {
       throw new Error('Invalid source layer order.')
     const ids = [...layers, ...vectors, ...tiles].map((item) => item.id)
     if (new Set(ids).size !== ids.length) throw new Error('Workspace layer IDs must be unique.')
+    if (object.basemap !== undefined && !isBasemap(object.basemap)) throw new Error('Invalid workspace basemap.')
     return {
       schema: 'nechako-workspace-v1',
       camera: camera as Workspace['camera'],
       layers,
       vectors,
       tiles,
+      ...(object.basemap !== undefined && { basemap: object.basemap }),
       originalProject: object.originalProject,
       sessionBound: object.sessionBound === true,
       sourceOrder: object.sourceOrder as string[] | undefined,
@@ -406,11 +414,47 @@ export function importWorkspace(input: unknown): Workspace {
       output.warnings.push(`${name}: ${error instanceof Error ? error.message : String(error)}`)
     }
   })
+  const basemap = nativeBasemap(object.layers)
+  if (basemap) {
+    output.basemap = basemap.choice
+    if (basemap.substitute)
+      output.warnings.push(
+        `${basemap.name}: the project's basemap is drawn with the shared ${basemap.choice === 'satellite' ? 'Esri satellite imagery' : basemap.choice === 'topo' ? 'Esri topographic map' : 'map'}, the nearest one PGMaps offers.`,
+      )
+  }
   if (new Set(object.layers.map((value) => record(value).sourceType)).size > 1)
     output.warnings.push(
       'Native source order is preserved across layer types. Unsupported sources remain in the original metadata and are omitted from rendering.',
     )
   return output
+}
+
+const isBasemap = (value: unknown): value is BasemapWithTopo =>
+  value === 'map' || value === 'satellite' || value === 'topo'
+
+/**
+ * The shared basemap nearest a portal project's checked base layer: imagery (Google, Esri, Bing) is Satellite, a
+ * topographic map is Topographic, and a street map (OpenStreetMap) is Map. `substitute` when the project names
+ * another service than the one PGMaps draws (its HTTP Google tiles cannot load on an HTTPS page).
+ */
+export function nativeBasemap(
+  layers: unknown[],
+): { choice: BasemapWithTopo; name: string; substitute: boolean } | null {
+  for (const value of layers) {
+    if (!value || typeof value !== 'object') continue
+    const layer = value as Record<string, unknown>
+    if (layer.isBase !== true || layer.checked !== true) continue
+    const name = String(layer.legendName || layer.title || layer.name || 'Basemap')
+    const words = `${name} ${Array.isArray(layer.urls) ? layer.urls.join(' ') : ''}`.toLowerCase()
+    const choice: BasemapWithTopo = /topo/.test(words)
+      ? 'topo'
+      : /imagery|satellite|aerial|lyrs=s|world_imagery/.test(words)
+        ? 'satellite'
+        : 'map'
+    const esri = /arcgisonline\.com/.test(words)
+    return { choice, name, substitute: choice === 'map' ? false : !esri }
+  }
+  return null
 }
 
 /** Project.js saves toGeojson(layer, true): a wrapper plus a separate attribute matrix. */
