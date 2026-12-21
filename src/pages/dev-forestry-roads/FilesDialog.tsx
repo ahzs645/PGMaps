@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { chapterFigure } from './roadProfileFigure'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ROAD_TOUR_ANCHORS, roadFilesOutputAnchor } from './tours/roadTour'
 import { Download } from 'lucide-react'
@@ -407,6 +409,18 @@ export function FilesDialog({
     ) : formView === 'setup' && onReportSettings ? (
       <div className="grid gap-3">
         {setupLibrary}
+        {plotBook &&
+          reportDesigner &&
+          !reportDesigner.analysis.invalidInput &&
+          reportSettings?.chapters
+            .filter((chapter) => chapter.kind === 'charts')
+            .map((chapter) => (
+              <AnalysisFigureButton
+                key={chapter.id}
+                label={'Export chart data · ' + chapter.title}
+                build={() => chapterFigure(reportDesigner.analysis, chapter)}
+              />
+            ))}
         <ReportSettingsEditor
           key={setupFocus?.chapter ?? ''}
           value={reportSettings}
