@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { formatKm } from './measureFormat'
 import type { SightlineProfile } from './sightlineProfile'
 export function SightlineProfileChart({ profile }: { profile: SightlineProfile }) {
@@ -51,6 +53,20 @@ export function SightlineProfileChart({ profile }: { profile: SightlineProfile }
           {profile.distanceMeters.toFixed(0)} m
         </text>
       </svg>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines(
+            'Sightline',
+            'Distance (m)',
+            'm',
+            (['ray', 'ground', 'canopy'] as const).map((key) => ({
+              name: key,
+              points: profile.points.map((p) => [p.distance, p[key]]),
+            })),
+          )
+        }
+      />
+
       <p>
         Brown: terrain. Green: screening surface. Red: sightline including curvature and configured clearance. Gaps
         indicate unknown cells. The profile uses the numerical sightline model’s sampling locations.

@@ -23,7 +23,10 @@ export {
 } from '../../vendor/graph-kit/src/report'
 export type PortableFigure = XYChart | AnalysisFigure
 
+export { printPages, type FigurePage } from '../../vendor/graph-kit/src/print'
+export { rasterizeSvg }
 export const figureTypes = {
+  pdf: { description: 'Vector PDF', extension: 'pdf', mime: 'application/pdf' },
   csv: { description: 'Chart data', extension: 'csv', mime: 'text/csv;charset=utf-8' },
   json: { description: 'Chart data', extension: 'json', mime: 'application/json' },
   svg: { description: 'Vector figure', extension: 'svg', mime: 'image/svg+xml' },
@@ -39,6 +42,10 @@ export function figureArtwork(chart: PortableFigure) {
 }
 
 export async function figureFile(input: PortableFigure, format: FigureFormat) {
+  if (format === 'pdf') {
+    const { figurePdf } = await import('./figurePdf')
+    return figurePdf(input)
+  }
   const source = input.kind === 'xy' ? readXYChart(input) : readAnalysis(input)
   if (format === 'csv')
     return new Blob(['\ufeff' + (source.kind === 'xy' ? chartCsv(source) : analysisCsv(source))], {

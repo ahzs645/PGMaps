@@ -1,6 +1,7 @@
+import { snapshot, picture } from './reportArtwork'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import { ReportDesigner, rasterizeChart, type ReportPreset } from '@pgmaps/geo-toolkit/visualizations/react'
+import { ReportDesigner, type ReportPreset } from '@pgmaps/geo-toolkit/visualizations/react'
 import type { ReportDataset, ReportRow, ReportResult } from '@pgmaps/geo-toolkit/visualizations'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
@@ -10,7 +11,7 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { titleFileStem } from '@/lib/documentTitle'
 import { downloadBlob } from '@/lib/download'
 import { ReportFigureFiles } from '@/components/ReportFigureFiles'
-import { figureArtwork } from '@/lib/reportFigure'
+import { figureArtwork, printPages, type FigurePage } from '@/lib/reportFigure'
 import { planningFigure } from './planningFigure'
 import { reportFormats, type ReportFormat } from './formats'
 
@@ -38,28 +39,6 @@ function readPresets(key: string): ReportPreset[] {
   }
 }
 
-/** Capture before a file picker opens. Only a toolkit chart from this designer is passed here. */
-function snapshot(svg: SVGSVGElement | null) {
-  if (!svg) return
-  const image = svg.cloneNode(true) as SVGSVGElement
-  const { width, height } = svg.viewBox.baseVal
-  image.removeAttribute('style')
-  image.setAttribute('width', String(width))
-  image.setAttribute('height', String(height))
-  image.querySelectorAll('title').forEach((el) => el.remove())
-  for (const el of [image, ...image.querySelectorAll('*')]) {
-    for (const attr of ['fill', 'stroke'])
-      if (el.getAttribute(attr) === 'currentColor') el.setAttribute(attr, '#193940')
-    for (const attr of ['class', 'tabindex', 'aria-label', 'role']) el.removeAttribute(attr)
-  }
-  return { svg: new XMLSerializer().serializeToString(image), width, height }
-}
-async function picture(copy: ReturnType<typeof snapshot>) {
-  if (!copy) return
-  const png = await rasterizeChart({ ...copy, blob: new Blob([copy.svg], { type: 'image/svg+xml' }) }, 'image/png')
-  return { ...copy, bytes: new Uint8Array(await png.arrayBuffer()), format: 'png' as const }
-}
-
 function FileActions({
   result,
   getPlot,
@@ -70,7 +49,7 @@ function FileActions({
   result: ReportResult
   getPlot: () => SVGSVGElement | null
 }) {
-  const pickerPlot = useRef<ReturnType<typeof snapshot>>(undefined)
+  const pickerPlot = useRef<FigurePage[] | undefined>(undefined)
   const [format, setFormat] = useState<ReportFormat>('xlsx')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -82,13 +61,23 @@ function FileActions({
   const disabled = pending || !!disabledReason
   function capture() {
     if (format === 'csv') return
-    if (portable && useFigure && format !== 'xlsx') return figureArtwork(portable)
-    return snapshot(getPlot())
+    if (portable && useFigure && format !== 'xlsx') {
+      if (format === 'html' || portable.kind === 'xy') return [figureArtwork(portable)]
+      return printPages(portable)
+    }
+    const copy = snapshot(getPlot())
+    return copy ? [copy] : undefined
   }
-  async function build(copy: ReturnType<typeof snapshot>) {
-    const [{ buildReportFile }, chart] = await Promise.all([import('./reportFiles'), picture(copy)])
+  async function build(copies: FigurePage[] | undefined) {
+    const { buildReportFile } = await import('./reportFiles')
+    const images = []
+    for (const copy of copies ?? []) {
+      const img = await picture(copy, format === 'pdf')
+      if (img) images.push(img)
+    }
+    const [chart, ...continuation] = images
     const file = await buildReportFile(
-      { result, title, context, day: new Date().toISOString().slice(0, 10), chart },
+      { result, title, context, day: new Date().toISOString().slice(0, 10), chart, continuation },
       format,
     )
     return new Blob([typeof file === 'string' ? file : new Uint8Array(file)], { type: type.mime })
@@ -152,7 +141,7 @@ function FileActions({
       </div>
       {portable && (
         <details>
-          <summary className="cursor-pointer text-xs font-medium">Report figure · JSON, CSV, SVG or PNG</summary>
+          <summary className="cursor-pointer text-xs font-medium">Report figure · JSON, CSV, SVG, PNG or PDF</summary>
           <div className="mt-2 space-y-2">
             <ReportFigureFiles chart={portable} disabled={disabled} />
             <SelectField

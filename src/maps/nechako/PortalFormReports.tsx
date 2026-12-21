@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
@@ -104,6 +106,14 @@ function FormReportGraphs({ report }: { report: FormReport }) {
                   )}
                 />
               </ChartAxisTitles>
+              <AnalysisFigureButton
+                build={() =>
+                  plots.scatter(choice.label, graph.data.xLabel, choice.key, [
+                    { name: choice.key, points: graph.data.points },
+                  ])
+                }
+              />
+
               <p className="text-xs text-muted-foreground">
                 Positions identify response entries, with gaps for excluded values. Decimal text uses numeric plot
                 coordinates; hover to read its original value. Units are those of the selected source field/statistic.

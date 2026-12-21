@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/button'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { PicturePreview } from '@/components/ui/picture-preview'
-import { analysisArtwork, svgDataUrl, type AnalysisFigure, type FigureFormat } from '@/lib/reportFigure'
+import { figureArtwork, svgDataUrl, type PortableFigure, type FigureFormat } from '@/lib/reportFigure'
 import { ReportFigureFiles } from './ReportFigureFiles'
 
 export interface FigureAction {
   label?: string
-  build: () => AnalysisFigure
+  build: () => PortableFigure
   fileName?: (format: FigureFormat) => string
 }
 
@@ -34,7 +34,7 @@ function Content({ build, fileName }: FigureAction) {
   let figure, artwork
   try {
     figure = build()
-    artwork = analysisArtwork(figure)
+    artwork = figureArtwork(figure)
   } catch (error) {
     return (
       <InlineAlert tone="error">{error instanceof Error ? error.message : 'Could not create this figure.'}</InlineAlert>
@@ -45,8 +45,8 @@ function Content({ build, fileName }: FigureAction) {
       <ReportFigureFiles chart={figure} fileName={fileName} />
       <div className="h-[50dvh]">
         <PicturePreview
-          title={figure.options.title}
-          alt={figure.options.description ?? figure.options.title}
+          title={figure.options.title ?? 'Report figure'}
+          alt={figure.options.description ?? figure.options.title ?? 'Report figure'}
           src={svgDataUrl(artwork.svg)}
           width={artwork.width}
           height={artwork.height}

@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
 import { TrackGraph } from '@/components/map/TrackGraph'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -45,6 +47,29 @@ export function TrackStatsDetails({ note, units = 'metric' }: { note: FieldNote;
           x={shown === 'elevation' ? 'distance' : 'time'}
           quantity={shown}
           units={units}
+        />
+        <AnalysisFigureButton
+          build={() =>
+            shown === 'elevation'
+              ? plots.lines('Elevation', 'Distance (m)', 'm', [
+                  {
+                    name: 'Height',
+                    points: stats.series.elevation.map((v, i) => [
+                      (stats.distanceM * i) / Math.max(1, stats.series.elevation.length - 1),
+                      v,
+                    ]),
+                  },
+                ])
+              : plots.lines('Speed', 'Time (s)', 'm/s', [
+                  {
+                    name: 'Speed',
+                    points: stats.series.speed.map((v, i) => [
+                      ((stats.elapsedMs / 1000) * i) / Math.max(1, stats.series.speed.length - 1),
+                      v,
+                    ]),
+                  },
+                ])
+          }
         />
       </div>
       {stats.splits.length > 1 && (

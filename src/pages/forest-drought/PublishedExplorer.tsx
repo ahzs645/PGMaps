@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useId, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -276,52 +278,65 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                       observations.
                     </p>
                     {active && (
-                      <div
-                        className="h-60 w-full min-w-0"
-                        role="img"
-                        aria-label="Bar chart of published AET/PET across six periods; exact values are in the comparison table below."
-                      >
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                          <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 16, left: -20 }}>
-                            <CartesianGrid
-                              strokeDasharray="3 3"
-                              vertical={false}
-                              stroke="currentColor"
-                              opacity={0.12}
-                            />
-                            <XAxis
-                              dataKey="period"
-                              tick={{ fontSize: 10, fill: 'currentColor' }}
-                              interval={0}
-                              angle={-35}
-                              textAnchor="end"
-                              tickMargin={9}
-                              height={42}
-                            />
-                            <YAxis
-                              domain={[0, 1]}
-                              tick={{ fontSize: 11, fill: 'currentColor' }}
-                              ticks={[0, 0.25, 0.5, 0.75, 1]}
-                            />
-                            <Tooltip
-                              formatter={(value) => [String(Number(value)), 'AET/PET']}
-                              contentStyle={{
-                                background: 'hsl(var(--background))',
-                                color: 'hsl(var(--foreground))',
-                                borderRadius: 8,
-                              }}
-                            />
-                            <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                              {chartData.map((item, index) => (
-                                <Cell
-                                  key={item.period}
-                                  fill={item.period === period ? '#047857' : index < 3 ? '#94a3b8' : '#a78bfa'}
-                                />
-                              ))}
-                            </Bar>
-                          </BarChart>
-                        </ResponsiveContainer>
-                      </div>
+                      <>
+                        {' '}
+                        <div
+                          className="h-60 w-full min-w-0"
+                          role="img"
+                          aria-label="Bar chart of published AET/PET across six periods; exact values are in the comparison table below."
+                        >
+                          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                            <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 16, left: -20 }}>
+                              <CartesianGrid
+                                strokeDasharray="3 3"
+                                vertical={false}
+                                stroke="currentColor"
+                                opacity={0.12}
+                              />
+                              <XAxis
+                                dataKey="period"
+                                tick={{ fontSize: 10, fill: 'currentColor' }}
+                                interval={0}
+                                angle={-35}
+                                textAnchor="end"
+                                tickMargin={9}
+                                height={42}
+                              />
+                              <YAxis
+                                domain={[0, 1]}
+                                tick={{ fontSize: 11, fill: 'currentColor' }}
+                                ticks={[0, 0.25, 0.5, 0.75, 1]}
+                              />
+                              <Tooltip
+                                formatter={(value) => [String(Number(value)), 'AET/PET']}
+                                contentStyle={{
+                                  background: 'hsl(var(--background))',
+                                  color: 'hsl(var(--foreground))',
+                                  borderRadius: 8,
+                                }}
+                              />
+                              <Bar dataKey="value" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                                {chartData.map((item, index) => (
+                                  <Cell
+                                    key={item.period}
+                                    fill={item.period === period ? '#047857' : index < 3 ? '#94a3b8' : '#a78bfa'}
+                                  />
+                                ))}
+                              </Bar>
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                        <AnalysisFigureButton
+                          build={() =>
+                            plots.bars(
+                              bgc + ' · SMR ' + smr,
+                              'AET/PET',
+                              chartData.map((d) => d.period),
+                              [{ name: 'AET/PET', values: chartData.map((d) => d.value) }],
+                            )
+                          }
+                        />
+                      </>
                     )}
                   </section>
                 </>

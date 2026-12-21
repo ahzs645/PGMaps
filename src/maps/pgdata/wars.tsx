@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { getSpeciesColor, SPECIES_FALLBACK_COLORS } from '@/lib/mapApps/wildlifeLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
@@ -663,6 +665,14 @@ function WarsMonthChart({ wars }: { wars: WarsState }) {
     <div>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">Records by month</span>
+        <AnalysisFigureButton
+          build={() =>
+            plots.bars('Records by month', 'Records', MONTH_NAMES, [
+              { name: 'Collisions', values: wars.monthlyBreakdown },
+            ])
+          }
+        />
+
         {hasMonthFilter && (
           <button
             type="button"
@@ -736,6 +746,17 @@ function WarsYearChart({ wars }: { wars: WarsState }) {
     <div>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">Records by year{monthNote}</span>
+        <AnalysisFigureButton
+          build={() =>
+            plots.categories(
+              'Records by year' + monthNote,
+              'Records',
+              series.map((r) => r.year),
+              [{ name: 'Collisions', values: series.map((r) => r.count) }],
+            )
+          }
+        />
+
         <span className="text-2xs text-muted-foreground">
           {firstYear}-{lastYear}
         </span>

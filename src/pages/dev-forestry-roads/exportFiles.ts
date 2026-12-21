@@ -234,7 +234,7 @@ export function savedNotice(notice: string, outcome: 'saved' | 'downloaded', fil
 /** Review figures use the same names for Download and Save as. */
 export function roadFigureName(
   kind: 'road-profile' | 'sentinel-series' | 'sentinel-histogram',
-  format: 'json' | 'csv' | 'svg' | 'png',
+  format: 'json' | 'csv' | 'svg' | 'png' | 'pdf',
 ) {
   return kind + (format === 'json' ? '.graph-kit' : '') + '.' + format
 }

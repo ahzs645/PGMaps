@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { useMemo } from 'react'
@@ -78,6 +80,20 @@ export function SurveyStats({ tile }: { tile: Tile }) {
             </tbody>
           </EngineeringTable>
         </TableFrame>
+
+        <AnalysisFigureButton
+          build={() =>
+            plots.bars(
+              'Maximum height by survey (m)',
+              'Cells (%)',
+              ranges,
+              counts.map((row, j) => ({
+                name: tile.scans[j].project,
+                values: row.map((n) => (tile.cells ? (100 * n) / tile.cells : null)),
+              })),
+            )
+          }
+        />
         <div className="mt-4 flex items-end gap-1" aria-label="Share of cells by maximum height">
           {ranges.map((bin, i) => {
             const text =

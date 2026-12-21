@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Crosshair, ExternalLink, Minus, Plus, X } from 'lucide-react'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
@@ -44,20 +46,34 @@ function SpanProfile({ index }: { index: number }) {
     })
     .join(' ')
   return (
-    <svg
-      className="cw-profile"
-      role="img"
-      aria-label="Centre wire fit, observed return medians and ground elevation"
-      viewBox="0 0 400 68"
-      preserveAspectRatio="none"
-    >
-      <polygon points={`3,68 ${ground} 397,68`} fill="#958978" opacity=".28" />
-      <polyline points={ground} stroke="#baae99" strokeWidth="1" fill="none" />
-      <polyline points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
-      {observed.map(
-        (z, i) => z !== null && <circle key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
-      )}
-    </svg>
+    <>
+      <svg
+        className="cw-profile"
+        role="img"
+        aria-label="Centre wire fit, observed return medians and ground elevation"
+        viewBox="0 0 400 68"
+        preserveAspectRatio="none"
+      >
+        <polygon points={`3,68 ${ground} 397,68`} fill="#958978" opacity=".28" />
+        <polyline points={ground} stroke="#baae99" strokeWidth="1" fill="none" />
+        <polyline points={trace} stroke="#66f6da" strokeWidth="1.7" fill="none" />
+        {observed.map(
+          (z, i) => z !== null && <circle key={i} cx={x((i + 0.5) / observed.length)} cy={y(z)} r="1.8" fill="white" />,
+        )}
+      </svg>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Span profile', 'Position along span (%)', 'm', [
+            { name: 'Ground', points: terrain.map((v, i) => [(100 * i) / (terrain.length - 1), v]) },
+            {
+              name: 'Wire',
+              points: terrain.map((_, i) => [(100 * i) / (terrain.length - 1), wireZ(w, i / (terrain.length - 1))]),
+            },
+            { name: 'Observed', points: observed.map((v, i) => [(100 * (i + 0.5)) / observed.length, v]) },
+          ])
+        }
+      />
+    </>
   )
 }
 

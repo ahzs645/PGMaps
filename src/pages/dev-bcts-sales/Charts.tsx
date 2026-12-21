@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { SelectableBarChart } from '@pgmaps/geo-toolkit/visualizations/react'
 import { useState } from 'react'
 import { FullscreenPanel } from '@/components/ui/fullscreen-panel'
@@ -66,17 +68,32 @@ export function QuarterChart({ periods, selected, onChange, loading, volume }: C
       }
     >
       {() => (
-        <ListState empty={!periods.length && !loading} emptyLabel="No blocks in view.">
-          {periods.length > 0 && (
-            <SelectableBarChart
-              label={volume ? 'Volume by quarter' : 'Count by quarter'}
-              items={bars}
-              selectedId={selected || null}
-              onSelectionChange={(id) => onChange(id ?? '')}
-              formatValue={compact.format}
-            />
-          )}
-        </ListState>
+        <>
+          {' '}
+          <ListState empty={!periods.length && !loading} emptyLabel="No blocks in view.">
+            {periods.length > 0 && (
+              <SelectableBarChart
+                label={volume ? 'Volume by quarter' : 'Count by quarter'}
+                items={bars}
+                selectedId={selected || null}
+                onSelectionChange={(id) => onChange(id ?? '')}
+                formatValue={compact.format}
+              />
+            )}
+          </ListState>
+          <AnalysisFigureButton
+            build={() =>
+              plots.bars(
+                title + ' by quarter',
+                volume ? 'm³' : count,
+                bars.map((b) => b.id),
+                [{ name: metric, values: bars.map((b) => b.value) }],
+                false,
+                help,
+              )
+            }
+          />
+        </>
       )}
     </FullscreenPanel>
   )

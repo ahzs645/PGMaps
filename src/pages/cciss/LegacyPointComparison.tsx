@@ -1,3 +1,4 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
@@ -225,6 +226,27 @@ export function LegacyPointComparison({
             the outlined column is the selected period. Observed values come from a separate historical raster. No
             rating means no lookup result, not unsuitable.
           </p>
+
+          <AnalysisFigureButton
+            build={() => ({
+              kind: 'matrix',
+              version: 1,
+              options: {
+                title: 'Species ratings · ' + member.key,
+                description: 'Numeric rating classes. A missing lookup remains empty.',
+              },
+              rows: comparison.species.map((s) => s.species),
+              columns: ['Baseline', 'Observed', ...comparison.periods],
+              cells: comparison.species.map((s) => [
+                s.baseline,
+                s.observed,
+                ...comparison.periods.map(
+                  (p) => s.projections.find((r) => r.member === member.key && r.period === p)?.rating ?? null,
+                ),
+              ]),
+              unit: 'Rating',
+            })}
+          />
           <LegacySpeciesTable comparison={comparison} member={member.key} selectedPeriod={selectedPeriod} />
         </SidebarSection>
       )}

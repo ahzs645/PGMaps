@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import type { Scrub } from '@/components/map/useTrailCursor'
 import { useRef } from 'react'
 import { ArrowRightLeft, ChevronLeft, ChevronRight, Info } from 'lucide-react'
@@ -190,15 +192,27 @@ export function TrailSheet({
             </dl>
           )}
           {profile && length > 0 && (
-            <TrailProfile
-              key={String(reversed)}
-              samples={profile}
-              onScrub={onScrub}
-              color={profileColor}
-              distance={length}
-              relative={trail.relative}
-              dark={resolvedTheme === 'dark'}
-            />
+            <>
+              <TrailProfile
+                key={String(reversed)}
+                samples={profile}
+                onScrub={onScrub}
+                color={profileColor}
+                distance={length}
+                relative={trail.relative}
+                dark={resolvedTheme === 'dark'}
+              />
+              <AnalysisFigureButton
+                build={() =>
+                  plots.lines('Elevation profile', 'Distance (m)', trail.relative ? 'Relative height' : 'm', [
+                    {
+                      name: 'Height',
+                      points: profile.map((v, i) => [(length * i) / Math.max(profile.length - 1, 1), v]),
+                    },
+                  ])
+                }
+              />
+            </>
           )}
           {facts.length > 0 && (
             <dl className="divide-y">

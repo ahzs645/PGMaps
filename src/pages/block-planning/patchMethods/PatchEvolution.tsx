@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useState } from 'react'
 import { TimelineColumnChart, type NumericRange } from '@pgmaps/geo-toolkit/visualizations/react'
 import { Button } from '@/components/ui/button'
@@ -80,6 +82,19 @@ export function PatchEvolution({ methods: m, setShown }: Props) {
               </option>
             ))}
           </SelectField>
+
+          <AnalysisFigureButton
+            build={() =>
+              plots.lines(metrics[metric], 'Year', 'ha', [
+                {
+                  name: metrics[metric],
+                  points: rows
+                    .filter((r) => !range || (r.year >= range[0] && r.year <= range[1]))
+                    .map((r) => [r.year, r[metric]]),
+                },
+              ])
+            }
+          />
           <TimelineColumnChart
             label={metrics[metric]}
             rows={rows.map((r) => ({ x: r.year, y: r[metric] }))}
@@ -160,6 +175,16 @@ export function PatchEvolution({ methods: m, setShown }: Props) {
             summary={area(current.young)}
             help="Fire and harvest overlap counts once. Other records add only uncovered ground. Planned cuts add only young area beyond those records. Confirm that each fire actually initiated a new stand."
           >
+            <AnalysisFigureButton
+              build={() =>
+                plots.bars(
+                  'Disturbance sources · ' + current.year,
+                  'ha',
+                  sources.map((s) => s[1]),
+                  [{ name: 'Young area', values: sources.map(([key]) => current[key]) }],
+                )
+              }
+            />
             <StackedShareBar
               aria-label="Distinct young area by source"
               total={current.young}

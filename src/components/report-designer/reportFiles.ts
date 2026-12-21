@@ -16,7 +16,14 @@ import { columnLetters, writeWorkbook, type SheetSpec, type Cell, type ChartSpec
 import { kitDocumentHtml, kitDocumentDocx, kitDocumentPdf } from '@/branding/kitDocumentFiles'
 import type { ReportFormat } from './formats'
 
-export type ReportFileInput = { title: string; context?: string; result: ReportResult; day: string; chart?: ImageData }
+export type ReportFileInput = {
+  title: string
+  context?: string
+  result: ReportResult
+  day: string
+  chart?: ImageData
+  continuation?: ImageData[]
+}
 const caption = (r: ReportResult) =>
   [r.measure.label, r.measure.unit, pivotAggregations[r.recipe.pivot.aggregation]].filter(Boolean).join(' · ')
 const columnNames = (r: ReportResult) => r.pivot.columns.map((c) => (r.columnHeading ? c.label : r.measure.label))
@@ -214,7 +221,13 @@ export function reportDocument(input: ReportFileInput, embedded = false) {
     )
   }
   const plot = chart
-    ? [figure(chart, { alt: caption(r), align: 'center', fit: { width: 512, height: 365, upscale: true } })]
+    ? [chart, ...(input.continuation ?? [])].map((image, i) =>
+        figure(image, {
+          alt: caption(r) + (i ? ' · continued ' + (i + 1) : ''),
+          align: 'center',
+          fit: { width: 512, height: 365, upscale: true },
+        }),
+      )
     : []
   if (!plot.length || r.recipe.layout === 'table-first') body.push(...tables, ...plot)
   else body.push(...plot, ...(r.recipe.layout === 'chart-only' ? [] : tables))

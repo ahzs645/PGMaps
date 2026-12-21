@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { wireElevation } from '@pgmaps/geo-toolkit/calculations/power-lines'
 import { SidebarSection } from '@/components/ui/map-panels'
 import { study } from './transmission'
@@ -46,6 +48,17 @@ export function GapProfile({ index, visible, toggle }: { index: number; visible:
           </g>
         ))}
       </svg>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Vegetation gaps', 'Position along span (%)', 'm', [
+            {
+              name: 'Clearance',
+              points: span.gaps.map((p, i) => [100 * (p?.t ?? (i + 0.5) / span.gaps.length), p?.gap]),
+            },
+          ])
+        }
+      />
+
       <div className="flex justify-between text-xs">
         <span className="text-[#ffc566]">
           {points.length ? `Min. vertical gap ${minimum.toFixed(1)} m` : 'No returns'}

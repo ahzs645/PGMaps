@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -228,6 +230,13 @@ export function VisibilityProfile({
           {formatKm(totalMeters, 1)}
         </text>
       </svg>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Visibility', 'Distance (m)', '%', [
+            { name: 'Visible', points: stations.map((s) => [s.distanceAlongMeters, s.visiblePercent]) },
+          ])
+        }
+      />
 
       <p className="mt-1 text-2xs text-muted-foreground">
         {hovered ? (

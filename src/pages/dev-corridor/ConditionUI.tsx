@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { Check, ChevronRight, Navigation, Pin, PinOff } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
@@ -186,6 +188,13 @@ export function ConditionCard({
           <div>{condition.metric}</div>
         </div>
         <Trend condition={condition} hour={scene.hour} />
+        <AnalysisFigureButton
+          build={() =>
+            plots.lines(condition.name, 'Hour', condition.unit, [
+              { name: condition.site, points: condition.samples.map((v, i) => [i * 3, v]) },
+            ])
+          }
+        />
       </div>
     </MapPopupCard>
   )

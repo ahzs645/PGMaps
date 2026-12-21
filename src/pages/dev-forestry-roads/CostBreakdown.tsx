@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { StreamScreen } from '../../components/watershed/StreamScreen'
 import { Fragment, useMemo, useState } from 'react'
 import { MapPin } from 'lucide-react'
@@ -730,6 +732,14 @@ function HaulCostGraph({ haul }: { haul: HaulSettings }) {
   const path = distances.map((d, i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)},${y(costs[i]).toFixed(1)}`).join(' ')
   return (
     <figure className={insetBox()} data-testid="road-haul-cost-graph">
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Haul unit cost', 'Distance (m)', 'CAD/m³', [
+            { name: 'Haul cost', points: distances.map((d, i) => [d, costs[i]]) },
+          ])
+        }
+      />
+
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="w-full"

@@ -1,3 +1,5 @@
+import { ShareFigure } from '../widgets/ShareFigure'
+import { forecastFigure } from '@/lib/mapApps/seriesFigure'
 /**
  * An hourly forecast chart for a map point in Field: temperature and feels-like, precipitation, snowfall, wind and
  * the freezing level for the coming days, from the model the reader picks (Open-Meteo, CC BY 4.0). The chart is the
@@ -97,22 +99,25 @@ function OpenChart({ at }: { at: readonly [number, number] }) {
         </View>
       </RNHostView>
       {value ? (
-        <RNHostView matchContents={{ vertical: true }}>
-          <View testID="point-forecast-chart" style={{ paddingVertical: 2 }}>
-            <WeatherChartDOM
-              forecast={value}
-              display={display}
-              dark={theme.dark}
-              dom={{
-                style: { height: chartHeight(value), width: '100%', backgroundColor: 'transparent' },
-                scrollEnabled: false,
-                nestedScrollEnabled: true,
-                bounces: false,
-                unstable_useExpoModulesBridge: false,
-              }}
-            />
-          </View>
-        </RNHostView>
+        <>
+          <RNHostView matchContents={{ vertical: true }}>
+            <View testID="point-forecast-chart" style={{ paddingVertical: 2 }}>
+              <WeatherChartDOM
+                forecast={value}
+                display={display}
+                dark={theme.dark}
+                dom={{
+                  style: { height: chartHeight(value), width: '100%', backgroundColor: 'transparent' },
+                  scrollEnabled: false,
+                  nestedScrollEnabled: true,
+                  bounces: false,
+                  unstable_useExpoModulesBridge: false,
+                }}
+              />
+            </View>
+          </RNHostView>
+          <ShareFigure build={() => forecastFigure(value)} />
+        </>
       ) : (
         status
       )}

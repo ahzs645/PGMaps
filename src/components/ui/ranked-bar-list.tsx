@@ -1,3 +1,6 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
+import { figureText } from './share-bars'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -37,6 +40,16 @@ export function RankedBarList({
 
   return (
     <div className={cn('space-y-0.5', className)}>
+      <AnalysisFigureButton
+        build={() =>
+          plots.categories(
+            'Ranking',
+            'Value',
+            visibleItems.map((r) => figureText(r.label) || r.id),
+            [{ name: 'Value', values: visibleItems.map((r) => r.value) }],
+          )
+        }
+      />
       {visibleItems.map((item) => {
         const content = (
           <>

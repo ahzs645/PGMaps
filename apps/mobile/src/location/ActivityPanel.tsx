@@ -1,3 +1,5 @@
+import { ShareFigure } from '../widgets/ShareFigure'
+import { profileFigure } from '@/lib/mapApps/seriesFigure'
 /**
  * Activity recording in the Measurements sheet: the activity and fix policy a recording starts with,
  * auto-pause, a statistics card with its graphs, and personal Munter rates (`docs/activity-recording.md`).
@@ -248,25 +250,28 @@ function TrackGraphs({ id, stats }: { id: string; stats: ActivityStats }) {
           />
         </BareRow>
       ) : null}
-      <RNHostView matchContents={{ vertical: true }}>
-        <ProfileTouch style={{ height: 146 }} collapsable={false} testID={id + '-graph'}>
-          <TrackGraphDOM
-            values={values}
-            span={span}
-            x={shown === 'elevation' ? 'distance' : 'time'}
-            quantity={shown}
-            units={stats.units}
-            dark={theme.dark}
-            dom={{
-              style: { height: 146, width: '100%', backgroundColor: 'transparent' },
-              scrollEnabled: false,
-              nestedScrollEnabled: true,
-              bounces: false,
-              unstable_useExpoModulesBridge: false,
-            }}
-          />
-        </ProfileTouch>
-      </RNHostView>
+      <>
+        <RNHostView matchContents={{ vertical: true }}>
+          <ProfileTouch style={{ height: 146 }} collapsable={false} testID={id + '-graph'}>
+            <TrackGraphDOM
+              values={values}
+              span={span}
+              x={shown === 'elevation' ? 'distance' : 'time'}
+              quantity={shown}
+              units={stats.units}
+              dark={theme.dark}
+              dom={{
+                style: { height: 146, width: '100%', backgroundColor: 'transparent' },
+                scrollEnabled: false,
+                nestedScrollEnabled: true,
+                bounces: false,
+                unstable_useExpoModulesBridge: false,
+              }}
+            />
+          </ProfileTouch>
+        </RNHostView>
+        <ShareFigure build={() => profileFigure(values, span, shown)} />
+      </>
     </>
   )
 }

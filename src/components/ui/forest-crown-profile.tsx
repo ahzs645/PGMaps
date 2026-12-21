@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { reachAt } from '@/lib/forestry/crownProfile'
 import type { Crown } from '@/lib/forestry/forestScene'
 
@@ -41,6 +43,21 @@ export function ForestCrownProfile({
         />
         <circle r="2" fill="currentColor" />
       </svg>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Crown reach', 'Bearing (degrees clockwise from north)', 'm', [
+            { name: 'Surveyed radius', points: [...radii, radii[0]].map((v, i) => [(360 * i) / radii.length, v]) },
+            {
+              name: 'Fitted radius',
+              points: [
+                [0, circularWidth / 2],
+                [360, circularWidth / 2],
+              ],
+            },
+          ])
+        }
+      />
+
       <div>
         <p className="font-medium">Peak height {height.toFixed(1)} m</p>
         <p>

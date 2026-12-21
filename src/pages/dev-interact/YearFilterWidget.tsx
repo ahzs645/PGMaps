@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { AppSelect } from '@/components/ui/select'
@@ -40,6 +42,16 @@ export function YearFilterWidget({ value, onChange }: { value: YearRange; onChan
         </button>
       </div>
 
+      <AnalysisFigureButton
+        build={() =>
+          plots.categories(
+            'Year issued',
+            'Count',
+            yearHistogramBins.map((b) => b.year),
+            [{ name: 'Issued', values: yearHistogramBins.map((b) => b.count) }],
+          )
+        }
+      />
       <svg
         ref={svgRef}
         width="100%"

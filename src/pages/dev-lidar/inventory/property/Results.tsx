@@ -505,12 +505,14 @@ export function Results({
                   <p className="text-xs">Candidate height · m</p>
                   <ValueHistogram
                     label="Candidate height m"
+                    figureName={(format) => 'tree-height.' + (format === 'json' ? 'graph-kit.json' : format)}
                     unit="crowns"
                     histogram={histogram(o.trees.map((t) => t.h))}
                   />
                   <p className="text-xs">Predicted diameter · cm</p>
                   <ValueHistogram
                     label="Predicted DBH cm"
+                    figureName={(format) => 'tree-diameter.' + (format === 'json' ? 'graph-kit.json' : format)}
                     unit="crowns"
                     histogram={histogram(o.trees.map((t) => t.dbh))}
                   />

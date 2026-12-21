@@ -1,3 +1,5 @@
+import { ShareFigure } from './ShareFigure'
+import { seriesFigure } from '@/lib/mapApps/seriesFigure'
 import { FieldGroup, RNHostView, Slider, Text } from '@expo/ui'
 import { useState, type ReactElement } from 'react'
 import { Pressable, View, Text as Label } from 'react-native'
@@ -176,6 +178,7 @@ export function SeriesChart({
           onValueChange={(v) => choose(Math.round(v))}
         />
       ) : null}
+      <ShareFigure build={() => seriesFigure(title, unit, dates, names, rows, categorical, i)} />
       {caption ? (
         <FieldGroup.SectionFooter>
           <Text>{caption}</Text>

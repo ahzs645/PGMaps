@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useEffect, useRef, useState } from 'react'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
@@ -180,6 +182,14 @@ export function RoofInspectionPanel({
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+              <AnalysisFigureButton
+                build={() =>
+                  plots.lines('Roof cross section', 'Distance (m)', 'Elevation (m)', [
+                    { name: 'Surface', points: record.profile.map((p) => [p.distance_m, p.surface_m]) },
+                    { name: 'Terrain', points: record.profile.map((p) => [p.distance_m, p.terrain_m]) },
+                  ])
+                }
+              />
               <p className="mt-1 text-3xs leading-4 text-muted-foreground">
                 Amber: surface; green: ground. Elevation in metres CGVD2013. Nearest 1 m grid samples along the patch's
                 long axis plus 6 m at each end; nearby trees may appear. Gaps stay missing.

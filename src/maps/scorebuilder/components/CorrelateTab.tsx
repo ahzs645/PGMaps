@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useState, type ReactNode } from 'react'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { FlipHorizontal } from 'lucide-react'
@@ -340,6 +342,18 @@ function CorrelationScatter({
           </g>
         </svg>
       </ChartAxisTitles>
+      <AnalysisFigureButton
+        build={() =>
+          plots.scatter(
+            'PGMaps-derived correlation',
+            xLabel,
+            yLabel,
+            [{ name: 'Regions', points }],
+            'Least-squares fit · slope ' + stats.slope + ' · intercept ' + stats.intercept,
+          )
+        }
+      />
+
       <div className="mt-1 min-h-8 text-xs leading-4 text-muted-foreground" data-correlation-readout="true">
         {focused ? (
           <span className="font-medium text-foreground">{describe(focused)}</span>

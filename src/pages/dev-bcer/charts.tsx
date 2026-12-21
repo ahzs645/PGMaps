@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import type { ReactNode } from 'react'
 import {
   Bar,
@@ -83,27 +85,39 @@ export function ColumnChart({
   angle?: number
 }) {
   return (
-    <ChartFrame height={height} label={label}>
-      <BarChart data={data as ChartPoint[]} margin={{ top: 8, right: 8, bottom: angle ? 24 : 4, left: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
-        <XAxis
-          dataKey="label"
-          tick={AXIS_TICK}
-          angle={-angle}
-          tickMargin={angle ? 9 : 5}
-          textAnchor={angle ? 'end' : 'middle'}
-          height={angle ? 44 : 24}
-          minTickGap={8}
-        />
-        <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
-        <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          formatter={(value) => [`${formatValue(Number(value), 1)} ${unit}`, '']}
-          separator=""
-        />
-        <Bar dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
-      </BarChart>
-    </ChartFrame>
+    <>
+      <ChartFrame height={height} label={label}>
+        <BarChart data={data as ChartPoint[]} margin={{ top: 8, right: 8, bottom: angle ? 24 : 4, left: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
+          <XAxis
+            dataKey="label"
+            tick={AXIS_TICK}
+            angle={-angle}
+            tickMargin={angle ? 9 : 5}
+            textAnchor={angle ? 'end' : 'middle'}
+            height={angle ? 44 : 24}
+            minTickGap={8}
+          />
+          <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            formatter={(value) => [`${formatValue(Number(value), 1)} ${unit}`, '']}
+            separator=""
+          />
+          <Bar dataKey="value" fill={color} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ChartFrame>
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            label,
+            unit,
+            data.map((d) => d.label),
+            [{ name: label, values: data.map((d) => d.value) }],
+          )
+        }
+      />
+    </>
   )
 }
 
@@ -134,46 +148,63 @@ export function SeriesChart({
   height?: number
 }) {
   return (
-    <ChartFrame height={height} label={label}>
-      <LineChart
-        data={data as Array<Record<string, number | string | null>>}
-        margin={{ top: 8, right: 12, bottom: 4, left: 0 }}
-      >
-        <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.15} />
-        <XAxis
-          dataKey={xKey}
-          tick={AXIS_TICK}
-          tickFormatter={formatX}
-          minTickGap={24}
-          height={xLabel ? 48 : 30}
-          label={
-            xLabel
-              ? { value: xLabel, position: 'insideBottom', offset: 6, fontSize: 10, fill: 'currentColor' }
-              : undefined
-          }
-        />
-        <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
-        <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          labelFormatter={(value) => formatX(value as number | string)}
-          formatter={(value, name) => [`${formatValue(Number(value), 2)} ${unit}`, name]}
-        />
-        {lines.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
-        {lines.map((line) => (
-          <Line
-            key={line.key}
-            type="monotone"
-            dataKey={line.key}
-            name={line.name}
-            stroke={line.color}
-            dot={false}
-            strokeWidth={2}
-            connectNulls
-            isAnimationActive={false}
+    <>
+      <ChartFrame height={height} label={label}>
+        <LineChart
+          data={data as Array<Record<string, number | string | null>>}
+          margin={{ top: 8, right: 12, bottom: 4, left: 0 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.15} />
+          <XAxis
+            dataKey={xKey}
+            tick={AXIS_TICK}
+            tickFormatter={formatX}
+            minTickGap={24}
+            height={xLabel ? 48 : 30}
+            label={
+              xLabel
+                ? { value: xLabel, position: 'insideBottom', offset: 6, fontSize: 10, fill: 'currentColor' }
+                : undefined
+            }
           />
-        ))}
-      </LineChart>
-    </ChartFrame>
+          <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            labelFormatter={(value) => formatX(value as number | string)}
+            formatter={(value, name) => [`${formatValue(Number(value), 2)} ${unit}`, name]}
+          />
+          {lines.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
+          {lines.map((line) => (
+            <Line
+              key={line.key}
+              type="monotone"
+              dataKey={line.key}
+              name={line.name}
+              stroke={line.color}
+              dot={false}
+              strokeWidth={2}
+              connectNulls
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ChartFrame>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines(
+            label,
+            xLabel || 'Period',
+            unit,
+            lines.map((l) => ({
+              name: l.name,
+              color: l.color,
+              points: data.map((d, i) => [i, typeof d[l.key] === 'number' ? Number(d[l.key]) : null] as const),
+            })),
+            (i) => formatX(data[i][xKey] ?? ''),
+          )
+        }
+      />
+    </>
   )
 }
 
@@ -192,31 +223,47 @@ export function GroupedColumnChart({
   height?: number
 }) {
   return (
-    <ChartFrame height={height} label={label}>
-      <BarChart
-        data={data as Array<Record<string, number | string | null>>}
-        margin={{ top: 8, right: 8, bottom: 4, left: 0 }}
-      >
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
-        <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={5} minTickGap={8} />
-        <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
-        <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          formatter={(value, name) => [`${formatValue(Number(value), 1)} ${unit}`, name]}
-        />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
-        {bars.map((bar) => (
-          <Bar
-            key={bar.key}
-            dataKey={bar.key}
-            name={bar.name}
-            fill={bar.color}
-            radius={[3, 3, 0, 0]}
-            isAnimationActive={false}
+    <>
+      <ChartFrame height={height} label={label}>
+        <BarChart
+          data={data as Array<Record<string, number | string | null>>}
+          margin={{ top: 8, right: 8, bottom: 4, left: 0 }}
+        >
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" opacity={0.15} />
+          <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={5} minTickGap={8} />
+          <YAxis tick={AXIS_TICK} tickFormatter={compact} width={48} />
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            formatter={(value, name) => [`${formatValue(Number(value), 1)} ${unit}`, name]}
           />
-        ))}
-      </BarChart>
-    </ChartFrame>
+          <Legend wrapperStyle={{ fontSize: 11 }} />
+          {bars.map((bar) => (
+            <Bar
+              key={bar.key}
+              dataKey={bar.key}
+              name={bar.name}
+              fill={bar.color}
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
+            />
+          ))}
+        </BarChart>
+      </ChartFrame>
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            label,
+            unit,
+            data.map((d) => String(d.label)),
+            bars.map((b) => ({
+              name: b.name,
+              color: b.color,
+              values: data.map((d) => (typeof d[b.key] === 'number' ? Number(d[b.key]) : null)),
+            })),
+          )
+        }
+      />
+    </>
   )
 }
 
@@ -246,60 +293,72 @@ export function RankedChart({
 }) {
   const height = Math.max(120, data.length * 30 + 38)
   return (
-    <ChartFrame height={height} label={label}>
-      <BarChart data={data as RankedPoint[]} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }}>
-        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="currentColor" opacity={0.15} />
-        <XAxis
-          type="number"
-          tick={AXIS_TICK}
-          tickFormatter={(value: number) => (percent ? `${formatValue(value * 100, 0)}%` : compact(value))}
-        />
-        <YAxis
-          dataKey="label"
-          type="category"
-          width={128}
-          interval={0}
-          tick={({ x, y, payload }) => (
-            <g>
-              <title>{payload.value}</title>
-              <Text
-                x={x}
-                y={y}
-                width={118}
-                textAnchor="end"
-                verticalAnchor="middle"
-                maxLines={2}
-                style={{ fontSize: 10 }}
-                fill="currentColor"
-              >
-                {payload.value}
-              </Text>
-            </g>
-          )}
-        />
-        <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          cursor={{ fill: 'currentColor', opacity: 0.06 }}
-          formatter={(value) => [
-            percent ? `${formatValue(Number(value) * 100, 3)}%` : `${formatValue(Number(value), 1)} ${unit}`.trim(),
-            '',
-          ]}
-          separator=""
-        />
-        <Bar
-          dataKey="value"
-          radius={[0, 3, 3, 0]}
-          isAnimationActive={false}
-          cursor={onSelect ? 'pointer' : undefined}
-          onClick={
-            onSelect ? (entry: { payload?: RankedPoint }) => entry.payload && onSelect(entry.payload.key) : undefined
-          }
-        >
-          {data.map((item) => (
-            <Cell key={item.key} fill={item.color ?? color} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ChartFrame>
+    <>
+      <ChartFrame height={height} label={label}>
+        <BarChart data={data as RankedPoint[]} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="currentColor" opacity={0.15} />
+          <XAxis
+            type="number"
+            tick={AXIS_TICK}
+            tickFormatter={(value: number) => (percent ? `${formatValue(value * 100, 0)}%` : compact(value))}
+          />
+          <YAxis
+            dataKey="label"
+            type="category"
+            width={128}
+            interval={0}
+            tick={({ x, y, payload }) => (
+              <g>
+                <title>{payload.value}</title>
+                <Text
+                  x={x}
+                  y={y}
+                  width={118}
+                  textAnchor="end"
+                  verticalAnchor="middle"
+                  maxLines={2}
+                  style={{ fontSize: 10 }}
+                  fill="currentColor"
+                >
+                  {payload.value}
+                </Text>
+              </g>
+            )}
+          />
+          <Tooltip
+            contentStyle={TOOLTIP_STYLE}
+            cursor={{ fill: 'currentColor', opacity: 0.06 }}
+            formatter={(value) => [
+              percent ? `${formatValue(Number(value) * 100, 3)}%` : `${formatValue(Number(value), 1)} ${unit}`.trim(),
+              '',
+            ]}
+            separator=""
+          />
+          <Bar
+            dataKey="value"
+            radius={[0, 3, 3, 0]}
+            isAnimationActive={false}
+            cursor={onSelect ? 'pointer' : undefined}
+            onClick={
+              onSelect ? (entry: { payload?: RankedPoint }) => entry.payload && onSelect(entry.payload.key) : undefined
+            }
+          >
+            {data.map((item) => (
+              <Cell key={item.key} fill={item.color ?? color} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ChartFrame>
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            label,
+            percent ? '%' : unit,
+            data.map((d) => d.label),
+            [{ name: label, values: data.map((d) => (percent ? 100 * d.value : d.value)) }],
+          )
+        }
+      />
+    </>
   )
 }

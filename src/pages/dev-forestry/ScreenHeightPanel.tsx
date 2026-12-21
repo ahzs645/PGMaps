@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 /**
  * How tall a screen of standing timber, between the eye and a block, would have to be to hide the block's ground
  * (`screenHeight.ts`): a design aid for leave strips and screening retention. Presentational: the page runs the
@@ -372,6 +374,17 @@ export function ScreenCurveChart({
           ))}
         </tbody>
       </table>
+
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines('Screen height', 'Height (m)', '%', [
+            {
+              name: 'Hidden share of visible ground',
+              points: reading.curve.map((p) => [p.heightMeters, p.hiddenOfVisiblePercent]),
+            },
+          ])
+        }
+      />
     </figure>
   )
 }

@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
@@ -56,6 +58,29 @@ function ProbabilityComparison({
         A: {leftLabel} · B: {rightLabel}. Fixed 0–100% scale; changes are percentage points. Showing {visible.length} of{' '}
         {candidates.length} filtered probability rows.
       </p>
+
+      <AnalysisFigureButton
+        build={() =>
+          plots.categories(
+            'Probability comparison',
+            'Probability (%)',
+            visible.map(
+              (r) =>
+                metricLabel(r) +
+                ' · ' +
+                r.metric.entity +
+                ' · ' +
+                (r.metric.period ?? 'Summary') +
+                ' · ' +
+                dimensions(r),
+            ),
+            [
+              { name: leftLabel, values: visible.map((r) => 100 * (r.leftValue as number)) },
+              { name: rightLabel, values: visible.map((r) => 100 * (r.rightValue as number)) },
+            ],
+          )
+        }
+      />
       <div role="img" aria-label="Probability comparison bars from zero to one hundred percent" className="space-y-3">
         <div className="flex justify-between pl-6 pr-14 text-xs text-muted-foreground">
           <span>0%</span>

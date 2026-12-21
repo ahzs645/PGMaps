@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -397,19 +399,31 @@ function AirDashboard() {
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
           <p className="text-sm font-medium">{view.title}</p>
           {(view.kind === 'aqhi' || view.field) && (
-            <SelectableBarChart
-              orientation="horizontal"
-              label={`${view.tab} classes`}
-              items={counts.map((c) => ({
-                id: c.id,
-                label: c.label,
-                color: c.color,
-                value: c.count,
-                ariaLabel: `${c.label}: ${c.count}`,
-              }))}
-              selectedId={classId}
-              onSelectionChange={setClassId}
-            />
+            <>
+              <SelectableBarChart
+                orientation="horizontal"
+                label={`${view.tab} classes`}
+                items={counts.map((c) => ({
+                  id: c.id,
+                  label: c.label,
+                  color: c.color,
+                  value: c.count,
+                  ariaLabel: `${c.label}: ${c.count}`,
+                }))}
+                selectedId={classId}
+                onSelectionChange={setClassId}
+              />
+              <AnalysisFigureButton
+                build={() =>
+                  plots.categories(
+                    view.title,
+                    'Stations',
+                    counts.map((c) => c.label),
+                    [{ name: 'Stations', values: counts.map((c) => c.count) }],
+                  )
+                }
+              />
+            </>
           )}
           {view.kind === 'aqhi' || view.field ? (
             <ViewScale view={view} showList={false} />

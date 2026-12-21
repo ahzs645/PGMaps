@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import * as plots from '@/lib/plotExport'
 import { ToolDisclosure } from '@/components/ui/tool-section'
 import { LinkedProfile } from '@/components/LinkedProfile'
 import { roadProfileFigure } from './roadProfileFigure'
@@ -114,6 +116,27 @@ function GradeHistogram({ analysis, limitPct }: { analysis: RoadAnalysis; limitP
           )
         }}
       </SizedChart>
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            'Road length by grade class',
+            'Share of known length (%)',
+            data.bins.map((b) => b.fromPct + '–' + b.toPct + '%'),
+            [
+              {
+                name: 'Favourable',
+                values: data.bins.map((b) => (data.knownLengthM ? (100 * b.favourableM) / data.knownLengthM : null)),
+              },
+              {
+                name: 'Adverse',
+                values: data.bins.map((b) => (data.knownLengthM ? (100 * b.adverseM) / data.knownLengthM : null)),
+              },
+            ],
+            true,
+            'Unknown length (m) · ' + data.unknownLengthM,
+          )
+        }
+      />
     </Frame>
   )
 }
@@ -194,6 +217,18 @@ function CumulativeCost({
           )
         }}
       </SizedChart>
+      <AnalysisFigureButton
+        build={() =>
+          plots.lines(
+            'Cumulative estimate',
+            'Chainage (m)',
+            'CAD',
+            [{ name: 'Placed cost', points: data.points }],
+            undefined,
+            'Unplaced CAD ' + data.unplacedTotal + ' · incomplete section length (m) ' + data.incompleteM,
+          )
+        }
+      />
     </Frame>
   )
 }
@@ -277,6 +312,21 @@ function EarthworkBars({ analysis, onStation }: { analysis: RoadAnalysis; onStat
           )
         }}
       </SizedChart>
+      <AnalysisFigureButton
+        build={() =>
+          plots.bars(
+            'Earthwork by stretch',
+            'Volume (m³)',
+            bins.map((b) => b.start + '–' + b.end + ' m' + (b.unknownM ? ' *' : '')),
+            [
+              { name: 'Cut', values: bins.map((b) => b.cutM3) },
+              { name: 'Fill', values: bins.map((b) => b.fillM3) },
+            ],
+            false,
+            '* Partial coverage. Only known earthwork is counted.',
+          )
+        }
+      />
     </Frame>
   )
 }

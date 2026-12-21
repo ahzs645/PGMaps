@@ -1,3 +1,5 @@
+import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
+import { panelsFigure } from '@/lib/analysisFigures'
 import { useEffect, useRef } from 'react'
 import {
   cellCenter,
@@ -22,6 +24,37 @@ export function FrequencyPlot({ fit, period }: { fit: Frequency; period: number 
   return (
     <figure className="rounded-xl border bg-background p-3">
       <figcaption className="text-sm font-medium">Instantaneous peak flow · m³/s</figcaption>
+      <AnalysisFigureButton
+        build={() =>
+          panelsFigure(
+            'Annual peak flow',
+            'Return period (years)',
+            [
+              {
+                label: 'Instantaneous peak',
+                unit: 'm³/s',
+                series: [
+                  {
+                    name: 'Gumbel',
+                    band: '90% resampling interval',
+                    points: estimates
+                      .map((e) => ({ x: e.years, y: e.dischargeM3s, range: [e.lowerM3s, e.upperM3s] as const }))
+                      .sort((a, b) => a.x - b.x),
+                  },
+                  {
+                    name: 'Observed',
+                    marksOnly: true,
+                    points: empirical.map((e) => ({ x: e.years, y: e.dischargeM3s })).sort((a, b) => a.x - b.x),
+                  },
+                ],
+              },
+            ],
+            { marker: period },
+            'Return periods are shown on a linear scale.',
+          )
+        }
+      />
+
       <svg
         viewBox="0 0 500 312"
         className="w-full text-muted-foreground"
