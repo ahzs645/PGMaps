@@ -1,7 +1,6 @@
 import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
 import { type StyleSpecification } from 'maplibre-gl'
-import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { type BBox } from '@pgmaps/geo-toolkit/calculations'
 import { Map, MapControls, MapScaleBar, type MapRef } from '@/components/ui/map'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
@@ -12,15 +11,23 @@ import { FullscreenButton, useElementFullscreen } from '@/components/ui/fullscre
 import { DashboardMapTools } from '@/components/map/DashboardMapTools'
 import { type MapLayerSwitch } from '@/components/map-layers/LayerTree'
 import { readableTextColor } from '@pgmaps/geo-toolkit/scales'
+import { withBase } from '@/lib/dataUrl'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { METRO_VANCOUVER_AQHI_AREAS } from './metroVancouverAreas'
-import { startFrame, type AirRecord } from './dashboard'
+import { startFrame, type AirRecord, type REGIONS } from './dashboard'
+import outlineUrl from './bc-overview.geojson?url'
 import { type AirView } from './views'
 import { MapClassLegend } from './Legend'
 import { useRead } from '@/lib/state/web/hooks'
 import { airZonesAtom, idleSmoke, idleZones, smokeTimesAtom } from './state/air'
 import { SmokeControls, SmokeRaster } from './Smoke'
 
-const province: BBox = [-139.1, 48.2, -114, 60]
+// Fit close to both sides, with space for the toolbar and the lower-left legend.
+const provincePadding = { left: 16, right: 16, top: 56, bottom: 100 }
+const outline = withBase(outlineUrl)
+const provinceLabel = [{ name: 'British Columbia', anchor: [-127.2, 57.75] as const }]
+const boundaryWidth = ['interpolate', ['linear'], ['zoom'], 3, 1, 5, 1.5, 8, 0] as const
+const provinceTint = ['interpolate', ['linear'], ['zoom'], 4.5, 0.08, 7, 0] as const
 const topo = ['https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}']
 const offline: StyleSpecification = {
   version: 8,
@@ -33,7 +40,15 @@ const nameZoom = 7.6
 /** The source hides AQHI area names when zoomed past 1:300,000 (about zoom 10). */
 const areaLabelMaxZoom = 10
 
-export const DEFAULT_LAYERS = { readings: true, areas: true, labels: true, legend: true, zones: false, smoke: false }
+export const DEFAULT_LAYERS = {
+  readings: true,
+  areas: true,
+  labels: true,
+  legend: true,
+  border: true,
+  zones: false,
+  smoke: false,
+}
 
 /** A click this close to other points also lists them, as the source's "N stations selected" pager did. */
 const NEARBY_PX = 10
@@ -61,10 +76,7 @@ const SUB_AREA_LABELS = METRO_VANCOUVER_AQHI_AREAS.map((area) => {
 export type AirLayers = typeof DEFAULT_LAYERS
 type Basemap = 'map' | 'satellite' | 'topo'
 
-export interface CameraTarget {
-  bbox: BBox
-  maxZoom?: number
-}
+export type CameraTarget = (typeof REGIONS)[number] | { bbox: BBox; maxZoom: number }
 
 const NO_TIMES: string[] = []
 const collection = <T extends GeoJSON.Feature>(features: T[]) => ({ type: 'FeatureCollection' as const, features })
@@ -80,19 +92,6 @@ function paint(records: AirRecord[], pick: (record: AirRecord) => string | numbe
   return ['match', ['get', 'id'], ...records.flatMap((r) => [r.id, pick(r)]), fallbackValue] as const
 }
 
-export function fitRecords(map: MapRef | null, target: CameraTarget) {
-  if (!map) return
-  const [w, s, e, n] = target.bbox
-  fitMapToPoints(
-    map,
-    [
-      [w, s],
-      [e, n],
-    ],
-    { minSpan: 0.05, pad: 0, maxZoom: target.maxZoom ?? 11, padding: 36, duration: 0 },
-  )
-}
-
 export function AirMap({
   view,
   records,
@@ -100,6 +99,7 @@ export function AirMap({
   selectedId,
   onSelect,
   target,
+  onShowProvince,
   onBounds,
   tableAction,
   tableBridge,
@@ -115,6 +115,7 @@ export function AirMap({
   /** `others` are the shown records drawn within a few pixels of the clicked one. */
   onSelect: (id: string | null, others?: string[]) => void
   target: CameraTarget
+  onShowProvince: () => void
   onBounds: (bounds: BBox) => void
   tableAction?: ToolbarAction
   tableBridge: ReactNode
@@ -123,6 +124,8 @@ export function AirMap({
 }) {
   const [map, setMap] = useState<MapRef | null>(null)
   const [basemap, setBasemap] = useState<Basemap>('map')
+  const { resolvedTheme } = useTheme()
+  const darkMap = basemap === 'satellite' || (basemap === 'map' && resolvedTheme === 'dark')
   // A phone starts without the legend card, which would cover a third of the map.
   const [layers, setLayers] = useState(() => ({
     ...DEFAULT_LAYERS,
@@ -152,7 +155,48 @@ export function AirMap({
   const byId = useMemo(() => new globalThis.Map(records.map((r) => [r.id, r])), [records])
   const filter = useMemo(() => ['in', ['get', 'id'], ['literal', [...shown]]], [shown])
 
-  useEffect(() => fitRecords(map, target), [map, target])
+  const overview = 'id' in target && target.id === 'province'
+  const padding = overview ? provincePadding : 36
+  // Read the current legend choice when fitting. Toggling the legend itself
+  // must never move the camera. On slim panes the card reaches Vancouver Island.
+  const fitPadding = useEffectEvent((canvas: HTMLCanvasElement) =>
+    overview && layers.legend && canvas.clientWidth < 520
+      ? { ...provincePadding, bottom: Math.min(176, canvas.clientHeight * 0.42) }
+      : padding,
+  )
+  useEffect(() => {
+    if (!map) return
+    const fit = () =>
+      map.fitBounds(target.bbox, {
+        padding: fitPadding(map.getCanvas()),
+        maxZoom: 'maxZoom' in target ? target.maxZoom : 11,
+        duration: 0,
+      })
+    fit()
+    if (!overview) return
+
+    // Follow pane/fullscreen size changes only while the camera is still at
+    // the fitted overview. Keep a person's pan, zoom or bookmark untouched.
+    let center = map.getCenter()
+    let zoom = map.getZoom()
+    const resize = () => {
+      if (
+        map.isMoving() ||
+        map.getPitch() ||
+        map.getBearing() ||
+        map.getZoom() !== zoom ||
+        map.getCenter().distanceTo(center) > 1
+      )
+        return
+      fit()
+      center = map.getCenter()
+      zoom = map.getZoom()
+    }
+    map.on('resize', resize)
+    return () => {
+      map.off('resize', resize)
+    }
+  }, [map, target, overview])
 
   const hover = (properties: Record<string, unknown>) => {
     const record = byId.get(String(properties.id))
@@ -193,6 +237,7 @@ export function AirMap({
       ['areas', 'Lower Mainland AQHI areas', 'Six sub-areas, coloured by their AQHI'],
       ['labels', 'Map labels', aqhi ? 'AQHI values and area names' : 'Station names from zoom 8'],
       ['legend', 'Legend', 'Class colours and objective'],
+      ['border', 'B.C. boundary', 'Province outline, fades as you zoom in'],
       [
         'zones',
         'CAAQS air zones (2022–2024)',
@@ -220,8 +265,8 @@ export function AirMap({
       <Map
         ref={setMap}
         deferResize={deferResize}
-        bounds={province}
-        fitBoundsOptions={{ padding: 25 }}
+        bounds={target.bbox}
+        fitBoundsOptions={{ padding }}
         renderWorldCopies={false}
         dragRotate={false}
         touchPitch={false}
@@ -286,6 +331,28 @@ export function AirMap({
             }
           />
         )}
+        <MapFillLayer
+          data={outline}
+          sourceKey="gov-air-bc"
+          layerOrder={2.5}
+          interactive={false}
+          visible={layers.border}
+          fillColor="#5285ac"
+          fillOpacity={layers.zones || layers.smoke ? 0 : provinceTint}
+          lineColor={darkMap ? '#c4deee' : '#3e627d'}
+          lineWidth={boundaryWidth}
+          lineOpacity={0.8}
+        />
+        <MapPolygonLabels
+          items={provinceLabel}
+          visible={layers.border && layers.labels && basemap === 'map'}
+          getId={(item) => item.name}
+          getAnchor={(item) => item.anchor}
+          getLabel={(item) => item.name}
+          minZoom={2.8}
+          maxZoom={5}
+          className="w-24 whitespace-normal bg-transparent text-center text-[10px] font-semibold uppercase tracking-widest text-muted-foreground sm:w-auto sm:text-xs"
+        />
         <MapFillLayer
           data={subAreas}
           layerOrder={3}
@@ -377,7 +444,7 @@ export function AirMap({
         basemaps={[...IMAGERY_BASEMAPS, { value: 'topo', label: 'Topographic' }]}
         basemap={basemap}
         setBasemap={(next) => setBasemap(next as Basemap)}
-        fit={() => fitRecords(map, { bbox: province })}
+        fit={onShowProvince}
         fitLabel="Show the whole province"
         layersFooter={
           <p className="text-muted-foreground">

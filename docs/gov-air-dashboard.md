@@ -27,6 +27,14 @@ History IDs are checked (`HISTORY_ID`) before they reach a URL: an EMS ID or an 
 
 The source's objectives disagreed between pages (NO₂ 60, 70 or 100 ppb; ozone 62 or 63 ppb). `OBJECTIVES` keeps one per measurement, the pollutant map's: PM2.5 24 h 25 µg/m³, PM10 24 h 50 µg/m³, O₃ 8 h 62 ppb, NO₂ 1 h 60 ppb, SO₂ 1 h 70 ppb, TRS 1 h 5 ppb. They are the maps' figures, labelled as such, not a standards authority.
 
+### Provincial overview
+
+The default view, **Reset** and **Show the whole province** fit the B.C. preset. An explicit region link keeps its own extent. The overview follows pane and fullscreen size changes until the user moves the map. The standard fit leaves 16 px on either side, 56 px at the top and 100 px at the bottom. Below 520 px of map width with the legend on, the bottom allowance becomes the smaller of 176 px and 42% of the height to keep Vancouver Island clear. Opening and closing the legend leaves the camera alone.
+
+**Layers → B.C. boundary** starts on. The outline is for orientation at provincial scale. It fades to zero width at zoom 8. Its light tint fades between zooms 4.5 and 7 and switches off with either thematic overlay so their colours stay true. The street map labels the province from zoom 2.8 to below 5 with **Map labels** on.
+
+Regenerate `bc-overview.geojson` with `node scripts/build-gov-air-outline.mjs`. It combines the seven B.C. CAAQS 2022–2024 air zones in bcdatamapper, takes the exterior rings, retains islands of at least 150 km² and simplifies the shoreline at 0.01° before rounding to four decimal places. The app loads this small display asset independently of the optional air-zone assessments.
+
 ## Graphs, table and widgets
 
 | Source | Here |
@@ -39,7 +47,7 @@ The source's objectives disagreed between pages (NO₂ 60, 70 or 100 ppb; ozone 
 | "N stations selected" pager | A click where points overlap lists every shown point within 10 px of it at the top of the side panel (eight, then **+N more**); pick one to switch. |
 | Station labels (`labels_stations.js`) | Station names from zoom 7.6, the scale the source showed them at, placed by `MapPolygonLabels` with collisions resolved by value order, and the six Lower Mainland AQHI area names in grey caps, as the source drew them on every map. |
 
-Two layers go beyond the source, both off until switched on in **Layers**:
+Two additional data layers start off and can be enabled in **Layers**.
 
 - **CAAQS air zones (2022–2024).** The seven air zones from `/data/bc/caaqs-2022-2024-air-zones.geojson` (bcdatamapper), coloured by the management level the Province published for the view's pollutant (PM2.5 for the PM, AQHI, TRS and all-station views; ozone, NO₂ or SO₂ for theirs). Read only when switched on. The source wrapper had an air-zones KML commented out.
 - **PM2.5 forecast (ECCC).** GeoMet's `RAQDPS.SFC_PM2.5`, the operational surface PM2.5 forecast that carries the FireWork wildfire emissions, hourly for about 72 hours, in GeoMet's 1–100 µg/m³ style under the stations. It opens on the latest hour at or before now; `PlaybackControls` steps and plays it. Each hour hands over through the shared raster hand-off and the next and previous hours are warmed. The source only linked to FireSmoke Canada.

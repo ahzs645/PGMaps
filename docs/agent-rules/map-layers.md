@@ -36,6 +36,7 @@
 
 - Keep the air-quality dashboard's station and AQHI sources keyed by record ID only. A view, AQHI period or class filter changes the `match` paint and the ID filter, never the GeoJSON. Check with `scripts/map-loading/setups/gov-air.mjs` The PM2.5 forecast steps its hours through the shared raster hand-off; check it with `gov-air-smoke.mjs`.
 - Keep the air dashboard's legend, forecast controls and scale together in a `MapFloatingPanel` inside the map. A legend positioned outside the map missed the coordinate bar's height and covered the scale.
+- Keep the B.C. overview outline separate from the optional CAAQS assessment layer. Refit on resize only while the camera is still at the provincial overview so a pane change preserves a chosen location.
 
 - Keep `MapLibraryLayer`'s shapes and clustered points sources mounted; a change of what is shown repaints them with `setData`, never a remount. Check with `scripts/map-loading/setups/library.mjs`.
 
