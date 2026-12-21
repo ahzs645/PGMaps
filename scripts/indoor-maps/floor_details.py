@@ -34,6 +34,7 @@ from door_alignment import deep_thresholds
 from teaching_lab import teaching_lab
 from teaching_stairs import teaching_stairs
 from centre_stairs import centre_stairs
+from centre_washrooms import washroom_bays
 from campus_stairs import campus_stairs
 from surface_depth import resolve_floor_overlaps
 from facility_rooms import facility_outlines
@@ -42,6 +43,7 @@ from room_corners import room_corners
 from room_partitions import room_partitions, room_post_finishes
 from room_fronts import office_divider
 from wall_joins import wall_joins
+from wall_returns import wall_returns
 from room_master import FLOORS, projector
 from room_walls import PRINTING, floor_walls, horizontal
 
@@ -742,6 +744,23 @@ def finish_cutaway(level, master, faces, lower_faces, omit, points, order, commo
         level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
     points, order, common, solid_end = campus_stairs(
         level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
+    if level != 'B':
+        table = {tuple(row): i for i, row in enumerate(points)}
+        additions = []
+        _, cap, _, edge = mesh_writer(table, additions)
+        base = round(master['floors'][FLOORS.index(level)]['elevationFeet'] * 304.8)
+        for number, outline, bay in washroom_bays(master, level, rooms, drawing_xy):
+            height = base + rooms[number][0]
+            cap(bay, height, 0xbce7f1)
+            edge(bay, height - 575, height, 0xa0c5ce)
+            rooms[number][1] = rings(outline)
+        points = list(table)
+        order[common:common] = additions
+        common += len(additions)
+        solid_end += len(additions)
+    points, order, common, solid_end = wall_returns(
+        level, master, faces[:shared // 3], omit, points, order, common, solid_end,
+        frames, room_sills, drawing_xy, mesh_writer)
     return resolve_floor_overlaps(level, faces[:shared // 3], omit, points, order, common, solid_end, depth or 0,
                                   optional=doors + frames['offsets'], frames=frames)
 

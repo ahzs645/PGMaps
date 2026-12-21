@@ -933,10 +933,41 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    08-216 opening to corridor 08-202 and the corresponding deep cuts
    at 08-310, 08-340 and 08-360. It includes three double doors to
    stairwells and two doors between labs. Passage frames and room
-   sills follow their respective display controls. The crossed-out
-   voids and lift recesses do not accept room selections. The enclosed
+   sills follow their respective display controls. The crossed bays
+   and lift recesses do not accept room selections. The enclosed
    room 08-219 has its own selectable top. No route uses an opening
    solely on the evidence of a DWG door swing.
+
+   `wall_returns.py` checks the remaining seams on each physical slab,
+   including the basement. A partition can be missing even when both
+   rooms already have raised tops. Use the registered low wall sections
+   and the posts that meet them. Clip to the slab, keep the reviewed
+   room joins and reserve both door variants, treads, paths and all
+   27 outdoor approaches. At 10-3076 the walking line follows the wall
+   face to within a millimetre. Keep that wall and trim the contact.
+
+   Compare Building 10's two wings and atrium separately. On 4000W
+   check the three sides of 10-S401 and its open door beside 10-4060.
+   On 4500E follow the corridor from 10-4506 past 10-4588 to the
+   washroom partitions and double doors at 10-4592. The lift backs
+   use the glazing sections, which span the opening beyond the slab.
+   Leave the lobby sides clear. Field preserves holes in closed wall
+   outlines and simplifies only the main walkway paint within 1 cm.
+   Neither operation changes room boundaries or the walking network.
+
+   In Building 08 the crossed bay between 08-425 (janitor) and
+   08-426 (communications) is an unassigned region of the floor
+   plate. On Floor 4 it has no native door or room key. The X alone
+   cannot establish a shaft. Use the native outlines on Floors 3
+   and 4 and keep 08-427 (storage) separate.
+
+   In Building 10, `centre_washrooms.py` joins 40 cubicle openings
+   to 16 numbered washrooms across Floors 1–4. Use the unassigned
+   native polygon touching each internal door, excluding disconnected
+   pieces. For example, door 2282782 opens into 10-4076. The four
+   adjoining stalls belong to 10-4078. The raised tops and selection
+   outlines include those bays. Keep the partitions, entrance
+   vestibules and routing keys separate.
 
    The upper floor of a stairwell shows the entire arrival. On the
    lower floor the ascent stops at the turn where the overhead return
@@ -950,7 +981,10 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
      08-S401 clear. Continue the wall returns up to the door jambs.
    - `centre_stairs.py` registers the returns at the two northern
      Building 10 stairs to the slab edges and restores the 1.4 m
-     width on the west side. At 10-S404 the 3000W and 4000W plans
+     width on the west side. At 10-S201, 10-S301 and 10-S401 line
+     the three closed sides and keep the rail along the open edge.
+     Check both directions in a tilted view and the full turn from
+     above. At 10-S404 the 3000W and 4000W plans
      share the lower stair's opening. The repeated run includes the
      turn, the sloping guard and the wall behind the tread ends.
    - `campus_stairs.py` repeats the adjacent 3 m profiles at 04-S302
@@ -1062,6 +1096,32 @@ The report also identifies 43 stair or circulation records, two aliases,
 one retired label, two conflicting records for 07-400 and 13 records
 without a verified visible match. Review those against the next master
 before adding labels. The web map never infers a number from a neighbour.
+
+### Floor 1 lockers
+
+Choose **Lockers** in the web map or search for `lockers` in **Find a
+place** or Field. Try `locker 270` for the angled bank beside 05-177,
+or `697-754` for the bank along 07-152. A number without the locker
+prefix still searches rooms. The map label and selected marker both
+say **Lockers**. Search results and the details for a tapped row show
+the full range. Locations are approximate. The plans provide no
+routing keys or availability data.
+
+`locker-banks.json` records the 27 orange rows in the 2020 NUGSS Locker
+Map. Page 1 covers 1–696 in the Library (05), page 2 covers 697–848
+by the Agora lecture theatres (07). Each row retains the inclusive
+printed range, building, floor, centre line endpoints in visitor metres
+and local slab height above the floor origin. The endpoints describe
+geometry only. The sheets do not establish individual locker order.
+
+Register each sheet separately by scale, rotation and translation. The
+19 Library and 10 theatre room corners gave root mean square residuals
+of 69 and 7 mm respectively. The map uses a schematic 300 mm depth and
+the surrounding cutaway height. Keep the rows clear of wall faces,
+door panels and published walking paths. Check 617–636 on site before
+moving it. The 2020 sheet shows a wall where 05-140B now appears open.
+Both clients use the same footprint for drawing and selection. Field
+bundles the same file through Metro.
 
 ### Library and Building 09 lower floors
 

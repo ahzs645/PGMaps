@@ -89,7 +89,7 @@ export function CampusSheet({
                 regular
                 autoFocus
                 testID="indoor-search"
-                prompt="Room, name or path"
+                prompt={panel === 'search' && !c.drawing ? 'Room, locker, name or path' : 'Room, name or path'}
                 value={c.field}
                 onChange={c.search}
                 hasText={!!c.query}

@@ -519,6 +519,7 @@ export default function CityMap({
     dark,
     route: !!trip && !overview,
     facility: venue !== 'main',
+    lockers: storeys[venue] === '1',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
   if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark))
   const floorSwatch: Record<string, string | undefined> = {

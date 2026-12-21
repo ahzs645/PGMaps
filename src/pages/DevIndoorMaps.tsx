@@ -28,6 +28,7 @@ import {
   Footprints,
   Library,
   Link2,
+  LockKeyhole,
   Map as MapIcon,
   MapPin,
   Presentation,
@@ -184,6 +185,7 @@ const quickSearches = [
   { label: 'Bookstore', query: 'bookstore', icon: ShoppingBag },
   { label: 'Lecture halls', query: 'lecture', icon: Presentation },
   { label: 'Washrooms', query: 'washroom', icon: Toilet },
+  { label: 'Lockers', query: 'lockers', icon: LockKeyhole },
   { label: 'Parking', query: 'parking', icon: Car },
   { label: 'Bus', query: 'bus shelter', icon: Bus },
 ]
@@ -1020,7 +1022,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         <PlaceInput
           key={routing ? 'to' : 'find'}
           label={routing ? 'Destination' : 'Find a place'}
-          placeholder={routing ? undefined : 'Room, name or path'}
+          placeholder={routing ? undefined : 'Room, locker, name or path'}
           campus={campus}
           place={selection}
           onLocate={routing ? undefined : locateRoom}

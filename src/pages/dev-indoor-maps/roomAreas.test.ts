@@ -8,7 +8,9 @@ import type { Campus, Floor } from './campus'
 import { mainFloorScene, storeyElevation, venueFrame } from './mapFloors'
 import { lowerHalls, onCampus } from './lowerFloors'
 import type { XY } from './walking'
-import { findModelRooms, modelRooms } from './modelNumbers'
+import { exactModelNumber, findModelRooms, modelRooms, placeDescription } from './modelNumbers'
+import { drawingColours } from './presentation'
+import { selectedRoomLabel } from './roomLabels'
 import visitor from './visitor.json'
 import { floorPoint, readDetails, roomArea, roomAt, type RoomAreas } from './roomAreas'
 
@@ -340,6 +342,47 @@ describe('room surfaces on the public floor drawings', () => {
     expect(findModelRooms(numbers, '08-342')).toEqual([])
   })
 
+  it('indexes each NUGSS locker once by its printed bank, without taking over room searches', () => {
+    const banks = findModelRooms(numbers, 'lockers')
+    expect(banks).toHaveLength(27)
+    expect(banks.filter((r) => r.locker?.building === '05')).toHaveLength(24)
+    for (let i = 1; i <= 848; i++) {
+      const matches = findModelRooms(numbers, 'locker ' + i)
+      expect(matches).toHaveLength(1)
+      expect(matches[0].locker?.building).toBe(i <= 696 ? '05' : '07')
+    }
+    for (const term of ['locker #701', 'Lockers 697–754', '697-754']) {
+      const [location] = findModelRooms(numbers, term)
+      expect(location).toMatchObject({ number: 'Lockers 697–754', floor: '1', listed: false })
+      expect(exactModelNumber(location, term)).toBe(true)
+      expect(placeDescription(location)).toContain('Building 07')
+    }
+    for (const term of ['locker 0', 'locker 849', '701', '07-152', 'Lockers 697–755'])
+      expect(findModelRooms(numbers, term).some((room) => room.locker)).toBe(false)
+  })
+
+  it('draws and picks all orange banks on Floor 1 at the same locations as search', () => {
+    const scene = mainFloorScene('1', load('1'), directory, frame, false)
+    const banks = findModelRooms(numbers, 'lockers')
+    const top = parseInt(drawingColours.lockers.slice(1), 16)
+    const { colours, indices } = scene
+    let vertices = 0
+    for (const index of indices.subarray(0, scene.common)) {
+      const i = 3 * index
+      if (((colours[i] << 16) | (colours[i + 1] << 8) | colours[i + 2]) === top) vertices++
+    }
+    expect(vertices).toBe(banks.length * 6)
+    for (const { number, at, locker } of banks) {
+      const area = scene.rooms.get(number)!
+      expect(area.locker).toEqual(locker)
+      expect(pick(scene.rooms, ...at)).toBe(number)
+      const label = scene.labels.find((item) => item.id === number)
+      expect(label).toMatchObject({ text: 'Lockers', rank: 'number' })
+      expect(selectedRoomLabel(number, label)).toBe('Lockers')
+      expect((area.height - area.bottom!) / frame.metre).toBeCloseTo(0.575)
+    }
+  })
+
   it('keeps stair wells out of surface and point picking, including model-only basement stairs', () => {
     for (const floor of ['B', '1', '2', '3', '4'] as const) {
       const drawing = load(floor)
@@ -368,7 +411,7 @@ describe('room surfaces on the public floor drawings', () => {
       const drawing = load(floor)
       const { rooms, labels } = mainFloorScene(floor, drawing, directory, frame, false)
       const original = new Set(drawing.labels.map(([id]) => id))
-      const restored = labels.filter(({ id, caption }) => !caption && !original.has(id))
+      const restored = labels.filter(({ id, caption }) => !caption && !original.has(id) && !rooms.get(id)?.locker)
       expect(restored).toHaveLength(totals[floor])
       expect(new Set(labels.map((l) => l.id)).size).toBe(labels.length)
       let points = 0
@@ -388,6 +431,24 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(rooms, -8.907, -80.053)).toBe('08-219')
     expect(pick(rooms, 49.984, 119.072)).toBe('03-1051F')
     expect(pick(rooms, 46.54, 119.323)).toBeUndefined()
+  })
+
+  it('selects the parent washroom through its internal doors and keeps the closed bay in 08 unassigned', () => {
+    const { rooms } = mainFloorScene('4', load('4'), directory, frame, false)
+    expect(pick(rooms, 0.699, -171.675)).toBe('10-4076')
+    for (const [x, z] of [
+      [-2.159, -161.541],
+      [-2.817, -162.957],
+      [-2.589, -163.762],
+      [-2.342, -164.633],
+    ])
+      expect(pick(rooms, x, z)).toBe('10-4078')
+    expect(pick(rooms, 24.574, -161.706)).toBe('10-4594')
+    expect(pick(rooms, 24.77, -164.79)).toBe('10-4594')
+    expect(pick(rooms, 1.321, -79.635)).toBe('08-425')
+    expect(pick(rooms, 6.273, -81.071)).toBe('08-426')
+    expect(pick(rooms, 8.069, -81.807)).toBe('08-427')
+    expect(pick(rooms, 3.737, -80.299)).toBeUndefined()
   })
 
   it('distinguishes the three suite numbers without changing the public office or its divider', () => {

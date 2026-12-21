@@ -34,7 +34,9 @@ def sections_at(master, lid, height, wanted, drawing_xy):
                     raise ValueError('Recheck the height of the reviewed section.')
                 parts = [project({'ringsFeet': r}) for r in section['partsFeet']]
                 part = sh.transform(sh.union_all(parts), lambda xy: drawing_xy(xy, align).astype(float))
-                sections.setdefault(key, []).append(part)
+                # Rounding thin pane edges to millimetres can collapse a
+                # return onto itself. Repair before the fixed-grid union.
+                sections.setdefault(key, []).append(part if part.is_valid else part.buffer(0))
     if sections.keys() != wanted:
         raise ValueError('Missing reviewed low sections.')
     return {key: sh.union_all(parts, grid_size=1) for key, parts in sections.items()}

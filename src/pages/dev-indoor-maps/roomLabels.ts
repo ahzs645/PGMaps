@@ -11,6 +11,8 @@ export interface RoomLabel {
   rank: LabelRank
   /** One or two lines, split at a line break. */
   text: string
+  /** Keep the search identifier out of the selected map marker. */
+  omitId?: boolean
 }
 
 /** Descriptive route keys for the brochure's unnumbered public areas. */
@@ -19,7 +21,7 @@ export const isSportArea = (id: string) => /^14-[A-Z]/.test(id)
 export function selectedRoomLabel(id: string, label?: RoomLabel) {
   if (!label) return id
   if (isSportArea(id)) return label.text.replace('\n', ' ')
-  return label.rank !== 'amenity' && !label.text.includes(id)
+  return !label.omitId && label.rank !== 'amenity' && !label.text.includes(id)
     ? label.text + ' · ' + id
     : label.text.replace('\n', ' · ')
 }

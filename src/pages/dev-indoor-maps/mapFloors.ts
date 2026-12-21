@@ -408,6 +408,36 @@ export interface DoorDisplay {
   framePassages: boolean
 }
 
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+
+/** The same rectangle serves the cutaway, plan, and hit testing.
+ * A range is one bank, with no assumed partitions or number order. */
+function lockerSurfaces(rooms: RoomAreas) {
+  const positions: number[] = []
+  const colours: number[] = []
+  const indices: number[] = []
+  const top = channels(drawingColours.lockers)
+  const side = channels(drawingColours.lockerSide)
+  for (const room of rooms.values()) {
+    if (!room.locker || room.bottom === undefined) continue
+    const ring = room.rings[0]
+    const offset = positions.length / 3
+    for (const point of ring) {
+      positions.push(...point)
+      colours.push(...top)
+    }
+    indices.push(offset, offset + 1, offset + 2, offset + 2, offset + 3, offset)
+    for (const [i, [x, z, height]] of ring.entries()) {
+      const a = offset + 4 + i * 2
+      const b = offset + 4 + ((i + 1) % 4) * 2
+      positions.push(x, z, height, x, z, room.bottom)
+      colours.push(...side, ...side)
+      indices.push(a, a + 1, b + 1, b + 1, b, a)
+    }
+  }
+  return { positions, colours, indices }
+}
+
 export function mainFloorScene(
   floor: Floor,
   drawing: IndoorDrawing & { details?: FloorDetails },
@@ -421,9 +451,14 @@ export function mainFloorScene(
   const { positions: source, colors } = drawing
   const { details, indices: entryIndices, groups } = vestibuleSurfaces(drawing.details, vestibuleMode)
   const mesh = details?.mesh
-  const positions = new Float32Array(source.length + (mesh?.positions.length ?? 0))
+  const { rooms, labels, visitorCount } = mainAreas(frame, base, { ...drawing, details })
+  const lockers = lockerSurfaces(rooms)
+  const lockerOffset = source.length + (mesh?.positions.length ?? 0)
+  const positions = new Float32Array(lockerOffset + lockers.positions.length)
   const colours = new Uint8Array(positions.length)
   colours.set(colors)
+  positions.set(lockers.positions, lockerOffset)
+  colours.set(lockers.colours, lockerOffset)
   // The visitor's horizontal door faces share the exact depth of the
   // walkway. Give the plate, walking tint and threshold distinct heights.
   for (let i = 0; i < source.length; i += 3) {
@@ -453,6 +488,7 @@ export function mainFloorScene(
   const indices = new Uint32Array(
     drawing.indices.length +
       (mesh?.indices.length ?? 0) +
+      lockers.indices.length +
       entryIndices.length +
       sills.length +
       panelEnd -
@@ -482,13 +518,13 @@ export function mainFloorScene(
   for (const index of entryIndices) indices[write++] = index + source.length / 3
   if (panels) for (let i = 0; i < panelEnd; i++) indices[write++] = panels.indices[i] + source.length / 3
   visitorRange(drawing.common)
+  for (const index of lockers.indices) indices[write++] = index + lockerOffset / 3
   const common = write
   visitorRange(drawing.solidEnd)
   extraRange(mesh?.common ?? 0, mesh?.solidEnd ?? 0)
   const plain = write
   visitorRange(drawing.indices.length)
   extraRange(mesh?.solidEnd ?? 0, mesh?.indices.length ?? 0)
-  const { rooms, labels, visitorCount } = mainAreas(frame, base, { ...drawing, details })
   for (const members of groups.values()) {
     const rings = members.flatMap((id) => rooms.get(id)?.rings ?? [])
     for (const id of members) {
@@ -496,16 +532,16 @@ export function mainFloorScene(
       if (area) area.groupRings = rings
     }
   }
+  function mapLabel(id: string, i: number): RoomLabel {
+    if (floor === '1' && exteriorVestibules.includes(id)) return { rank: 'detail', text: 'Entrance / exit' }
+    if (vestibuleMode === 'separate' && details?.vestibules?.[id]) return { rank: 'number', text: id }
+    if (i < visitorCount) return roomLabel(id, directory.pick(id, floor)?.description ?? '')
+    if (id === printingOffice.label) return { rank: 'room', text: printingOffice.name + '\n' + id }
+    if (rooms.get(id)?.locker) return { rank: 'number', text: 'Lockers', omitId: true }
+    return { rank: 'number', text: id }
+  }
   const names = labels.map<FloorLabel>(([id, x, y, z], i) => ({
-    ...(floor === '1' && exteriorVestibules.includes(id)
-      ? { rank: 'detail' as const, text: 'Entrance / exit' }
-      : vestibuleMode === 'separate' && details?.vestibules?.[id]
-        ? { rank: 'number' as const, text: id }
-        : i < visitorCount
-          ? roomLabel(id, directory.pick(id, floor)?.description ?? '')
-          : id === printingOffice.label
-            ? { rank: 'room' as const, text: printingOffice.name + '\n' + id }
-            : { rank: 'number' as const, text: id }),
+    ...mapLabel(id, i),
     id,
     caption: id === rotunda,
     at: frame.put(x / 1000, z / 1000, base + y / 1000),
@@ -611,7 +647,6 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
   const base = storeyElevation(level)
   const positions: number[] = []
   const colours: number[] = []
-  const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   const add = (points: readonly number[], colour: (triangle: number) => number[], lift = 0) => {
     for (let i = 0; i < points.length; i += 3) {
       positions.push(...frame.put(points[i], points[i + 2], base + points[i + 1] + lift))

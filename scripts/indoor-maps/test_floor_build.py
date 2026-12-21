@@ -353,10 +353,13 @@ class FloorBuild(unittest.TestCase):
                 for light in (glass[glass[:, 0, 0] < 23000], glass[glass[:, 0, 0] > 23000]):
                     self.assertEqual(set(light[:, :, 1].flat), {4400, 7200})
                 frame = slab_top(faces[faces[:, 0, 3] == 0x557e8c], {'2': 5022, '3': 8022, '4': 11022}[level])
-                # The two northern frames persist. Only Floor 2 cuts the
-                # curtain wall at the south McCaffray stair landing.
+                # Both bridge frames and the two lift backs persist.
+                # Only Floor 2 cuts the McCaffray stair curtain wall.
                 bounds = [part.bounds for part in sh.get_parts(frame)]
-                self.assertEqual(sum(z1 < -140000 for _, _, _, z1 in bounds), 2)
+                self.assertCountEqual([b for b in bounds if b[3] < -140000], [
+                    (3907, -177863, 18404, -175322), (-2964, -157103, 23787, -148801),
+                    (2828, -168924, 4606, -168267), (19175, -163065, 21548, -162243),
+                ])
                 self.assertEqual([b for b in bounds if b[3] >= -140000],
                                  [(36873, 116953, 43907, 123262)] if level == '2' else [])
             self.assertEqual(slab_top(faces, 12300).covers(sh.Point(-50000, 120000)), level == '4')
