@@ -67,7 +67,7 @@ export const AreaHistory = memo(function AreaHistory({ id }: { id: string }) {
               height={260}
               yDomain={[0, 11]}
               yAxis={{ ticks: aqhiTicks, format: aqhiTick, width: 34 }}
-              xAxis={{ format: dayTick }}
+              xAxis={{ time: true, format: dayTick }}
               formatTooltipX={hourTip}
               formatValue={aqhiTick}
               missingLabel="No AQHI this hour"
@@ -176,7 +176,7 @@ export const StationHistory = memo(function StationHistory({
                 onRange={setRange}
                 height={270}
                 references={references}
-                xAxis={{ format: dayTick }}
+                xAxis={{ time: true, format: dayTick }}
                 yAxis={{ label: units.size === 1 ? [...units][0] : undefined }}
                 formatTooltipX={hourTip}
                 empty="No readings in this file."

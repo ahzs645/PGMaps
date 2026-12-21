@@ -155,7 +155,9 @@ test('the hourly AQHI plot scales during a pane drag and lays out once released'
   await open(page, '/dev/gov/air?id=AQHI-SMITHERS')
   const chart = page.getByRole('img', { name: 'Hourly AQHI' })
   await expect(page.getByText('1 hour missing (hatched)')).toBeVisible()
-  const plot = chart.locator('svg.recharts-surface').first()
+  const plot = chart
+  await expect(plot.locator('[data-graphkit="missing"]')).toHaveCount(1)
+  await expect(plot.locator('[data-graphkit="bar"]').first()).toBeVisible()
   await expect(plot).toBeVisible()
   const original = Number(await plot.getAttribute('width'))
   const grip = page.getByRole('separator', { name: 'Resize map and details' })
@@ -165,7 +167,7 @@ test('the hourly AQHI plot scales during a pane drag and lays out once released'
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x - 140, y, { steps: 6 })
-  // The visible chart follows the grip, but Recharts still sees the same layout width.
+  // The visible chart follows the grip, while the measured SVG keeps its layout width.
   await expect.poll(async () => (await plot.boundingBox())!.width).toBeGreaterThan(original + 125)
   await expect(plot).toHaveAttribute('width', String(original))
   await page.mouse.up()

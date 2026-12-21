@@ -96,6 +96,7 @@ export function TimeSeriesChart({
       <WaterAxis height={plotHeight} title={title}>
         <ToolkitTimeSeriesChart
           {...props}
+          xAxis={{ time: true, ...props.xAxis }}
           height={plotHeight}
           label={title ? `${label} (${title})` : label}
           yAxis={{ ...yAxis, label: undefined, width: yAxis?.width ?? 54 }}

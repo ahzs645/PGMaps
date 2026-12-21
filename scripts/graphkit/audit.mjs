@@ -10,7 +10,13 @@ const pages = new Map(
   [...app.matchAll(/const (\w+) = lazy\(\(\) =>\s*import\('([^']+)'\)/g)].map(([, name, id]) => [name, id]),
 )
 const cache = new Map()
-const toolkitCharts = new Set(['TimeSeriesChart', 'TimelineColumnChart', 'LineBandChart', 'ScatterPlot'])
+const toolkitCharts = new Set([
+  'TimelinePlot',
+  'TimeSeriesChart',
+  'TimelineColumnChart',
+  'LineBandChart',
+  'ScatterPlot',
+])
 function resolve(from, id) {
   const base = id.startsWith('@/') ? 'src/' + id.slice(2) : id.startsWith('.') ? join(dirname(from), id) : ''
   if (!base.startsWith('src/')) return
@@ -60,7 +66,7 @@ function inspect(file) {
       const chart = tag.replace(/^Toolkit/, '')
       if (toolkitCharts.has(chart)) engines.add(chart)
       if (
-        /^(?:Toolkit)?(?:CartesianChart|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
+        /^(?:Toolkit)?(?:CartesianChart|TimelinePlot|TimeSeriesChart|TimelineColumnChart|LineBandChart|SelectableBarChart|ScatterPlot|ScatterPoints|ReportChart|ReportDesigner|ShareBars|BaseBars|StackedShareBar|ShareDonut|LinkedProfile)$/.test(
           tag,
         )
       )
@@ -144,7 +150,9 @@ function engineReport() {
     for (const file of files.sort()) {
       if (
         !cache.has(file) &&
-        !/recharts|CartesianChart|TimeSeriesChart|TimelineColumnChart|LineBandChart|ScatterPlot/.test(read(file))
+        !/recharts|CartesianChart|TimelinePlot|TimeSeriesChart|TimelineColumnChart|LineBandChart|ScatterPlot/.test(
+          read(file),
+        )
       )
         continue
       const { engines } = inspect(file)
@@ -153,7 +161,22 @@ function engineReport() {
   }
   return rows
 }
-if (process.argv.includes('--engines')) {
+if (process.argv.includes('--check')) {
+  const failures = engineReport()
+    .filter((row) => row.engines.includes('Recharts'))
+    .map((row) => row.file)
+  for (const dir of ['.', 'packages/geo-toolkit']) {
+    const manifest = JSON.parse(read(join(dir, 'package.json')))
+    const lock = JSON.parse(read(join(dir, 'package-lock.json')))
+    const declared = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].some(
+      (group) => 'recharts' in (manifest[group] ?? {}),
+    )
+    if (declared || Object.keys(lock.packages).some((file) => /(?:^|\/)node_modules\/recharts$/.test(file)))
+      failures.push(dir + ' dependencies')
+  }
+  if (failures.length) throw new Error('Recharts still present in ' + failures.join(', '))
+  console.log('No Recharts runtime imports, manifest dependencies or lockfile installs in PGMaps or Geo-toolkit.')
+} else if (process.argv.includes('--engines')) {
   const rows = engineReport()
   if (process.argv.includes('--json')) console.log(JSON.stringify(rows, null, 2))
   else {
