@@ -1,3 +1,4 @@
+import { GraphKitHistogramPlot } from '@/components/ui/graphkit-histogram-plot'
 import { ValueHistogram } from '@/components/ui/value-histogram'
 import { canueGraphSeries } from './canue/graphSeries'
 import { BarChart3, X } from 'lucide-react'
@@ -121,7 +122,7 @@ export function CanueGraphDrawer({
                     <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                   </div>
                   <ValueHistogram
-                    interactive
+                    plot={GraphKitHistogramPlot}
                     className="mt-2"
                     histogram={item.distribution}
                     height={106}

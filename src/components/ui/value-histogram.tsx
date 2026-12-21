@@ -1,4 +1,4 @@
-import { CartesianChart } from '@/components/CartesianChart'
+import type { ComponentType } from 'react'
 import { Measure } from '@/lib/chartMarks'
 import { AnalysisFigureButton, type FigureAction } from '@/components/AnalysisFigureButton'
 import { histogramFigure } from '@/lib/analysisFigures'
@@ -22,8 +22,8 @@ export interface HistogramMarker {
 export interface ValueHistogramProps {
   figureName?: FigureAction['fileName']
   figureLabel?: string
-  /** Use the GraphKit numeric axis and pointer, touch and keyboard inspection. */
-  interactive?: boolean
+  /** Keep the interactive renderer optional for standalone consumers of the compact chart. */
+  plot?: ComponentType<HistogramPlotProps>
   histogram: Histogram
   /** What the bars count, for screen readers and each bar's tooltip ("pixels"). */
   unit?: string
@@ -41,13 +41,16 @@ export interface ValueHistogramProps {
   'data-testid'?: string
 }
 
+export type HistogramPlotProps = Pick<ValueHistogramProps, 'histogram' | 'label' | 'barColor'> &
+  Required<Pick<ValueHistogramProps, 'unit' | 'formatValue' | 'markers' | 'height'>>
+
 const defaultFormat = (value: number) => value.toFixed(2)
 
 export function ValueHistogram({
   histogram: h,
   figureName,
   figureLabel = 'Histogram figure',
-  interactive = false,
+  plot: Plot,
   unit = 'values',
   label,
   formatValue = defaultFormat,
@@ -72,41 +75,16 @@ export function ValueHistogram({
   }`
   return (
     <figure className={cn('m-0 min-w-0 text-2xs', className)} data-testid={testId}>
-      {interactive ? (
-        <>
-          <CartesianChart
-            height={height + 35}
-            label={label}
-            histogram={{
-              domain: h.domain,
-              markers: shown.map((m) => ({
-                value: m.value,
-                label: `${m.label} ${formatValue(m.value)}`,
-                dashed: m.tone === 'muted',
-              })),
-            }}
-            labels={h.bins.map((b) => `${formatValue(b.from)}–${formatValue(b.to)}`)}
-            formatX={formatValue}
-            valueGutter={30}
-            integerTicks
-            barFraction={0.92}
-            series={[
-              {
-                id: 'count',
-                kind: 'bar',
-                label: unit,
-                color: 'hsl(var(--primary))',
-                colors: barColor && h.bins.map(barColor),
-                values: h.bins.map((b) => b.count),
-              },
-            ]}
-          />
-          {shown.length > 0 && (
-            <figcaption className="text-xs text-muted-foreground">
-              {shown.map((marker) => `${marker.label} ${formatValue(marker.value)}`).join(' · ')}
-            </figcaption>
-          )}
-        </>
+      {Plot ? (
+        <Plot
+          histogram={h}
+          height={height}
+          label={label}
+          markers={shown}
+          unit={unit}
+          formatValue={formatValue}
+          barColor={barColor}
+        />
       ) : (
         <>
           <div className="relative w-full border-b border-border" style={{ height }} role="img" aria-label={summary}>
