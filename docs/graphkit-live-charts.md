@@ -20,12 +20,12 @@ The editor takes a snapshot when opened. Editing labels, grid, series visibility
 
 ## Rendering and ownership
 
-See the [renderer inventory and migration plan](graphkit-standardization.md) for each remaining Recharts dependency and the checks for replacing it.
+See the [renderer inventory](graphkit-standardization.md) for the shared plot types, integration checks and dependency audit.
 
 - BCER, FRESH, CASTOR, forest drought and the LiDAR roof profile use GraphKit's `CartesianPlot` through the measured `CartesianChart` host. Arrow keys inspect readings. Enter selects an interactive row. BCER multi-series legends control which series enter a new report copy.
 
-- The app and standalone entries scope the toolkit's optional chart renderer to GraphKit. React portals inherit it. The toolkit keeps scale domains, zoom, brushes, hit targets and accessibility. SVG lines and columns, canvas points, share bars, and report shapes use the shared marks.
-- Direct Recharts consumers use the same projected shapes. For bespoke views, import drawing functions from `src/lib/chartMarks.ts`. Pass projected coordinates to them and unprojected measurements to the report builder. Preserve missing values, selection keys and the ordering of samples.
+- Air, water, forecasts, block planning, climate, AQMap and Nechako use the toolkit's measured chart hosts. GraphKit supplies scales, axes, date navigation, uncertainty bands, hit testing, dual axes and indexed canvas points. The toolkit passes zoom and selection changes to the owning workspace.
+- Use the same chart hosts inside dialogs and portals. For bespoke layers, import drawing functions from `src/lib/chartMarks.ts`. Pass projected coordinates to them and unprojected measurements to the report builder. Preserve missing values, selection keys and sample order.
 - Keep map content, scientific overlays, engineering drawings, CAD manipulation and non-chart indicators with their host. A figure can coexist with these layers. The shared renderer does not replace the entire interactive interface. Field's DOM charts retain their existing renderer when the web-only projection callback is absent.
 - Use `AnalysisFigureButton` for a lazily built figure or `ReportFigureFiles` for one already available. Place actions outside other buttons and outside clipped chart viewports. The editor and PDF writer load on demand.
 
@@ -33,6 +33,6 @@ See the [renderer inventory and migration plan](graphkit-standardization.md) for
 
 From the repository root run `node scripts/graphkit/audit.mjs` for the route table or add `--json` for component paths, import edges and UI names. The script follows value imports and literal dynamic imports from the dev routes and reports redirects and common shell components separately. A module can be shared by many routes. A nonzero count means a module is reachable in the source. It can be behind a tab, dialog, data requirement or another exported function in the same file. Zero means the scan found no matching component. Inline SVGs and canvases are candidates for review, including map graphics and icons.
 
-At review time the router contained 67 dev route entries and 15 redirects. The scan found shared drawing code reachable from 45 entries and figure controls from 46. The forestry landing page reaches a planning report with a figure through its report dialog. The inventory includes 266 files hosting panels or other UI surfaces, of which 142 use dialog, drawer, sheet, modal, popup or popover components. These are source counts. They do not measure unique charts or opened dialogs.
+At review time the router contained 67 dev route entries and 15 redirects. The scan found shared drawing code reachable from 45 entries and figure controls from 46. The forestry landing page reaches a planning report with a figure through its report dialog. The inventory includes 271 files hosting panels or other UI surfaces, of which 139 use dialog, drawer, sheet, modal, popup or popover components. These are source counts. They do not measure unique charts or opened dialogs.
 
 The focused browser cases live in `tests/e2e/graphkit.spec.ts`, `corridor.spec.ts`, `gov-air.spec.ts` and `water-temperature.spec.ts`. Use the normal Playwright setup with a built toolkit and the pinned submodules. Browser suites remain manual.

@@ -198,7 +198,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: true
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
@@ -265,7 +265,7 @@ How to present it and what it does: \`docs/trace.md\`.
 ## Build
 
 \`\`\`bash
-git submodule update --init
+git submodule update --init --recursive
 \`\`\`
 
 \`\`\`bash

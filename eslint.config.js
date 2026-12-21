@@ -35,7 +35,16 @@ function designTokenSelectors() {
 }
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', 'public', '**/node_modules/**', '**/test-results/**', '**/playwright-report/**'] },
+  {
+    ignores: [
+      'packages/geo-toolkit/src/graph-kit/**',
+      '**/dist/**',
+      'public',
+      '**/node_modules/**',
+      '**/test-results/**',
+      '**/playwright-report/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
@@ -90,5 +99,5 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
     },
-  }
+  },
 )

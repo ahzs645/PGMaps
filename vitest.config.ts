@@ -22,6 +22,8 @@ export default defineConfig({
     setupFiles: ['src/lib/testing/reactAct.setup.ts', 'src/pages/dev-forestry/viaReport/reportEngine.setup.ts'],
     // Only pick up co-located unit tests; tests/e2e/ contains Playwright specs.
     // The forestry regression suite is plain ESM (.mjs) against the real modules.
+    // GraphKit's own tests run against its standalone build in the GraphKit repository.
+    exclude: ['packages/geo-toolkit/src/graph-kit/**'],
     include: [
       'src/**/*.test.ts',
       'packages/legal-rules/tests/**/*.test.ts',

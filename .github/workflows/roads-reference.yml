@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # These local npm dependencies must exist, but need no build for the pure graph imports.
-      - run: git submodule update --init --depth 1 packages/geo-toolkit vendor/json-url vendor/legalkit
+      - run: git submodule update --init --depth 1 packages/geo-toolkit vendor/json-url vendor/legalkit && git -C packages/geo-toolkit submodule update --init --depth 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -1,4 +1,4 @@
-import { liveMarks } from '@/lib/chartMarks'
+import { TimelinePlot } from '@pgmaps/geo-toolkit/visualizations/react'
 import { AnalysisFigureButton } from '@/components/AnalysisFigureButton'
 import { panelsFigure, axisLabels } from '@/lib/analysisFigures'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -7,7 +7,6 @@ import { StyledSelect } from '@/components/ui/form-field'
 import { PortalLiveMonitoring, type PortalMonitoringProps } from './PortalLiveMonitoring'
 import { PortalCachedMonitoring } from './PortalCachedMonitoring'
 import { useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -62,83 +61,10 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
   const pages = Math.max(1, Math.ceil(filtered.length / 50)),
     current = Math.min(page, pages - 1)
   const canChart = filtered.length > 0 && filtered.length <= 10000 && (station !== '' || stations.length <= 1)
-  const plot = (kind: 'line' | 'bar') => {
-    const common = (
-      <>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis
-          {...liveMarks.axis}
-          dataKey="time"
-          type="number"
-          domain={['dataMin', 'dataMax']}
-          height={40}
-          tickMargin={8}
-          minTickGap={12}
-          tick={{ fontSize: 11 }}
-          tickFormatter={(value: number) => new Date(value).toISOString().slice(0, 10)}
-        />
-        <YAxis {...liveMarks.axis} yAxisId="left" width="auto" tick={{ fontSize: 11 }} />
-        <YAxis
-          {...liveMarks.axis}
-          yAxisId="right"
-          orientation="right"
-          hide={!mapping.secondary}
-          width="auto"
-          tick={{ fontSize: 11 }}
-        />
-        <Tooltip labelFormatter={(value) => new Date(Number(value)).toISOString()} />
-      </>
-    )
-    return kind === 'line' ? (
-      <LineChart data={filtered}>
-        {common}
-        <Line
-          shape={liveMarks.line}
-          yAxisId="left"
-          dataKey="primary"
-          name={`${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`}
-          stroke="#0f766e"
-          dot={false}
-          isAnimationActive={false}
-          connectNulls={false}
-        />
-        {mapping.secondary && (
-          <Line
-            shape={liveMarks.line}
-            yAxisId="right"
-            dataKey="secondary"
-            name={`${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`}
-            stroke="#c2410c"
-            dot={false}
-            isAnimationActive={false}
-            connectNulls={false}
-          />
-        )}
-      </LineChart>
-    ) : (
-      <BarChart data={filtered}>
-        {common}
-        <Bar
-          shape={liveMarks.bar}
-          yAxisId="left"
-          dataKey="primary"
-          name={mapping.primary}
-          fill="#0f766e"
-          isAnimationActive={false}
-        />
-        {mapping.secondary && (
-          <Bar
-            shape={liveMarks.bar}
-            yAxisId="right"
-            dataKey="secondary"
-            name={mapping.secondary}
-            fill="#c2410c"
-            isAnimationActive={false}
-          />
-        )}
-      </BarChart>
-    )
-  }
+  const chartRows = useMemo(
+    () => filtered.map(({ time, primary, secondary }) => ({ x: time, primary, secondary })),
+    [filtered],
+  )
   return (
     <div className="space-y-5">
       <PortalLiveMonitoring
@@ -510,9 +436,32 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                     right={mapping.secondary ? mapping.secondaryUnit : undefined}
                   >
                     <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
-                      <ResponsiveContainer width="100%" height="100%">
-                        {plot(chart)}
-                      </ResponsiveContainer>
+                      <TimelinePlot
+                        label={'Monitoring observations in UTC'}
+                        height={320}
+                        rows={chartRows}
+                        xAxis={{ time: true, format: (value) => new Date(value).toISOString().slice(0, 10) }}
+                        formatTooltipX={(value) => new Date(value).toISOString()}
+                        series={[
+                          {
+                            id: 'primary',
+                            kind: chart,
+                            label: `${mapping.primary} (${mapping.primaryUnit || 'unit not supplied'})`,
+                            color: '#0f766e',
+                          },
+                          ...(mapping.secondary
+                            ? [
+                                {
+                                  id: 'secondary',
+                                  axis: 'right' as const,
+                                  kind: chart,
+                                  label: `${mapping.secondary} (${mapping.secondaryUnit || 'unit not supplied'})`,
+                                  color: '#c2410c',
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </div>
                   </ChartAxisTitles>
                   <AnalysisFigureButton

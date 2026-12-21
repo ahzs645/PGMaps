@@ -198,7 +198,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: true
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
@@ -263,7 +263,7 @@ PGMaps is where it is developed; this repository is a snapshot of it, replaced a
 ## Build
 
 \`\`\`bash
-git submodule update --init
+git submodule update --init --recursive
 \`\`\`
 
 \`\`\`bash
