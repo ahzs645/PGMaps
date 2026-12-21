@@ -16,7 +16,7 @@ import {
 } from './facilityRoutes'
 export { forestryStop, forestryNode } from './facilityRoutes'
 import { sportRoom, sportLabels, sportStop, sportTrail, approach as sportPath, sportGap } from './sportCentre'
-import { reviewEntrances, maxEntranceGap, type Entrance } from './entrances'
+import { minimumHallway, reviewEntrances, maxEntranceGap, type Entrance } from './entrances'
 import { fitCampus, original, pixel, shellHash } from './alignment'
 import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
@@ -61,6 +61,27 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
   ]
 }
 
+// Show the same estimated walk-ups before starting a route. They are not
+// selectable trail edges and never grant permission to enter a building.
+export function doorwayLines(
+  rows: Entrance[],
+  network: Walking,
+  pin: (stop: Stop) => XY = (s) => s.coordinate,
+): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  const lines = rows
+    .filter((row) => row.gap <= maxEntranceGap)
+    .map((row) => [...row.approach.slice(0, -1), pin(row.stop)])
+  lines.push(sportPath, [labDoor, forestryStop(network).coordinate])
+  return {
+    type: 'FeatureCollection',
+    features: lines.map((coordinates) => ({
+      type: 'Feature',
+      properties: { kind: 'approach' },
+      geometry: { type: 'LineString', coordinates },
+    })),
+  }
+}
+
 export function initialDraft() {
   try {
     const draft = readLocalDraft(localStorage, draftKey(original.source))
@@ -77,6 +98,7 @@ type Side = {
   lab?: boolean
   approach?: XY[]
   stop: Stop
+  minimum?: number
   leg?: Trip
   ends?: [from: string, to: string]
   line: XY[]
@@ -125,13 +147,7 @@ export type Request = {
   excludedEntrances?: ReadonlySet<string>
 }
 
-async function sides(
-  req: Request,
-  start: boolean,
-  fit: FittedTransformation,
-  signal: AbortSignal,
-  entrances: Entrance[],
-): Promise<Side[]> {
+function sides(req: Request, start: boolean, entrances: Entrance[]): Side[] {
   const place = start ? req.from : req.to
   if (isFacility(place) && place.facility === '11') {
     const { network } = req.campus
@@ -161,24 +177,44 @@ async function sides(
   if (!indoors(place)) return [{ stop: place, line: [], gap: 0 }]
   const results: Side[] = []
   for (const entrance of entrances) {
-    signal.throwIfAborted()
-    const { room, door, stop, gap } = entrance
+    const { room, door, stop, gap, tip } = entrance
     if (req.excludedEntrances?.has(room) || !(gap <= maxEntranceGap)) continue
-    const ends: Side['ends'] = start ? [place.key, door.key] : [door.key, place.key]
-    let leg: Trip
-    try {
-      leg = await req.view.directions(...ends, 'walk', signal)
-    } catch {
-      signal.throwIfAborted()
-      continue
+    // A walk to the entrance itself has no hallway leg.
+    if (door.key === place.key) results.push({ entrance, stop, gap, line: [tip] })
+    else {
+      const ends: Side['ends'] = start ? [place.key, door.key] : [door.key, place.key]
+      results.push({
+        entrance,
+        ends,
+        line: [],
+        stop,
+        gap,
+        minimum: minimumHallway(req.campus.network, place.key, room),
+      })
     }
-    if (!leg.line?.length) continue
-    const line = leg.line.map(([x, z]) => fit.forward(pixel(x, z)))
-    const tip = start ? line.at(-1)! : line[0]
-    // Refuse a changed hallway endpoint even when it happens to be near a trail.
-    if (groundDistance(tip, entrance.tip) < 0.1) results.push({ leg, ends, entrance, line, stop, gap })
   }
   return results
+}
+
+// Resolve only a competitive hallway leg. Never use an estimate as a route.
+async function resolveHallway(side: Side, view: Request['view'], fit: FittedTransformation, signal: AbortSignal) {
+  const { ends, entrance } = side
+  if (!ends || !entrance || side.leg) return true
+  let leg: Trip
+  try {
+    leg = await view.directions(...ends, 'walk', signal)
+  } catch {
+    signal.throwIfAborted()
+    return false
+  }
+  signal.throwIfAborted()
+  if (!leg.line?.length) return false
+  const line = leg.line.map(([x, z]) => fit.forward(pixel(x, z)))
+  const tip = ends[0] === entrance.door.key ? line[0] : line.at(-1)!
+  if (!(groundDistance(tip, entrance.tip) < 0.1)) return false
+  side.line = line
+  side.leg = leg
+  return true
 }
 
 type Walk = NonNullable<ReturnType<Walking['walkBetween']>>
@@ -186,7 +222,7 @@ type ThroughBuilding = { entry: Side; exit: Side; after: Walk }
 function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boolean, via?: ThroughBuilding): Journey {
   const steps: Step[] = []
   const warnings = new Set<string>()
-  // From the paths to the doors. The owner accepted every entrance as placed (18 December 2026).
+  // Follow the reviewed thresholds in the direction of travel.
   const approaches: XY[][] = []
   const doors: Overview['doors'] = []
   const sections: Overview['sections'] = {}
@@ -223,10 +259,14 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
       return
     }
     if (!side.entrance) return
-    const { door, room, building, floor } = side.entrance
-    const { gap, line, stop } = side
-    doors.push({ name: door.name, coordinate: exit ? line.at(-1)! : line[0], index: steps.length + (exit ? -1 : 1) })
-    approaches.push(exit ? [line.at(-1)!, stop.coordinate] : [stop.coordinate, line[0]])
+    const { door, room, building, floor, approach } = side.entrance
+    const { gap, line } = side
+    const index = steps.length + (line.length === 1 ? 0 : exit ? -1 : 1)
+    const coordinate = exit ? line.at(-1)! : line[0]
+    doors.push({ name: door.name, coordinate, index })
+    const path = [coordinate, ...approach.slice(1)]
+    approaches.push(exit ? path : path.reverse())
+    if (side.entrance.via) warnings.add(room + ' · ' + side.entrance.review)
     sections[steps.length] = approaches.at(-1)!
     if (side.entrance.levelAgrees === false)
       warnings.add(
@@ -293,7 +333,7 @@ function combine({ nameOf }: Walking, a: Side, b: Side, walk: Walk, overlap: boo
   }
 }
 
-// The EFL and main paths end on opposite sides of the Research Laboratory.
+// The lab, west sidewalk and turnaround walks have no continuous path to the main loop.
 // For disconnected outdoor stops require a real visitor itinerary between two
 // permitted approaches. Keep the outdoor lines separate in the overview.
 async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransformation, signal: AbortSignal) {
@@ -301,26 +341,49 @@ async function throughBuilding(req: Request, a: Side, b: Side, fit: FittedTransf
   const entrances = reviewEntrances(req.campus, fit).filter(
     (e) => e.gap <= maxEntranceGap && !req.excludedEntrances?.has(e.room),
   )
+  const links = (stop: Stop, arrival: boolean) =>
+    entrances.flatMap((entrance) => {
+      const from = arrival ? entrance.stop : stop
+      const to = arrival ? stop : entrance.stop
+      const clear = network.walkBetween(from, to, true)
+      const walk = clear ?? network.walkBetween(from, to)
+      return walk ? [{ entrance, walk, overlap: !clear }] : []
+    })
+  const exits = links(b.stop, true)
+  const pairs = links(a.stop, false).flatMap((first) =>
+    exits.map((last) => {
+      const entry = first.entrance,
+        exit = last.entrance
+      const minimum =
+        first.walk.metres +
+        last.walk.metres +
+        a.gap +
+        b.gap +
+        entry.gap +
+        exit.gap +
+        minimumHallway(network, entry.door.key, exit.room)
+      return { entry, exit, before: first.walk, after: last.walk, minimum, overlap: first.overlap || last.overlap }
+    }),
+  )
+  pairs.sort((x, y) => Number(x.overlap) - Number(y.overlap) || x.minimum - y.minimum)
   let best: { route: Journey; overlap: boolean } | undefined
-  for (const entry of entrances) {
-    const first = network.walkBetween(a.stop, entry.stop, true)
-    const before = first ?? network.walkBetween(a.stop, entry.stop)
-    if (!before) continue
-    for (const exit of entrances) {
-      const last = network.walkBetween(exit.stop, b.stop, true)
-      const after = last ?? network.walkBetween(exit.stop, b.stop)
-      if (!after || entry.room === exit.room) continue
-      const overlap = !first || !last
-      if (overlap && best && !best.overlap) continue
-      const [inside] = await sides({ ...req, from: entry.door }, true, fit, signal, [exit])
-      if (!inside || groundDistance(inside.line[0], entry.tip) >= 0.1) continue
-      const route = combine(network, a, b, before, overlap, {
-        entry: { stop: entry.stop, line: inside.line, gap: entry.gap, entrance: entry },
-        exit: inside,
-        after,
-      })
-      if (!best || best.overlap !== overlap || route.metres < best.route.metres) best = { route, overlap }
+  for (const { entry, exit, before, after, minimum, overlap } of pairs) {
+    if (best && (overlap !== best.overlap || minimum >= best.route.metres)) break
+    const inside: Side = {
+      entrance: exit,
+      stop: exit.stop,
+      gap: exit.gap,
+      ends: [entry.door.key, exit.door.key],
+      line: [],
     }
+    if (!(await resolveHallway(inside, req.view, fit, signal)) || groundDistance(inside.line[0], entry.tip) >= 0.1)
+      continue
+    const route = combine(network, a, b, before, overlap, {
+      entry: { stop: entry.stop, line: inside.line, gap: entry.gap, entrance: entry },
+      exit: inside,
+      after,
+    })
+    if (!best || route.metres < best.route.metres) best = { route, overlap }
   }
   return best?.route
 }
@@ -342,25 +405,41 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   const entrances = indoors(from) || indoors(to) ? reviewEntrances(campus, fit) : []
   if (entrances.length && entrances.every((e) => req.excludedEntrances?.has(e.room)))
     throw Error('All entrances are excluded. Review entrances to allow one.')
-  const [starts, ends] = await Promise.all([
-    sides(req, true, fit, signal, entrances),
-    sides(req, false, fit, signal, entrances),
-  ])
-  signal.throwIfAborted()
-  // The toolkit ranks complete trips. UNBC supplies its placement, candidate
-  // transfers and preference to avoid the known gap and building overlap.
+  const starts = sides(req, true, entrances)
+  const ends = sides(req, false, entrances)
+  // A worker is created per hallway request. Rank unresolved legs at their
+  // minimum possible distance and retry whenever the winner changes or fails.
   const approach = (side: Side) => ({
     stop: side,
     entrance: side.entrance?.door.key,
-    metres: side.gap + (side.leg?.metres ?? 0),
+    metres: side.gap + (side.leg?.metres ?? side.minimum ?? 0),
   })
-  const best = campus.selectIndoorJourney(starts.map(approach), ends.map(approach), (a, b, throughDoor) => {
+  const walks = new Map<Stop, Map<Stop, ReturnType<typeof connect>>>()
+  function connect(a: Side, b: Side, throughDoor: boolean) {
     const exterior = throughDoor ? walkBetween(a.stop, b.stop, true) : undefined
     const walk = exterior ?? walkBetween(a.stop, b.stop)
     if (!walk) return null
     const overlap = exterior === null
     return { walk: { route: walk, overlap }, metres: walk.metres, priority: Number(walk.missing) * 2 + Number(overlap) }
-  })
+  }
+  function select() {
+    return campus.selectIndoorJourney(starts.map(approach), ends.map(approach), (a, b, throughDoor) => {
+      let row = walks.get(a.stop)
+      if (!row) walks.set(a.stop, (row = new Map()))
+      if (!row.has(b.stop)) row.set(b.stop, connect(a, b, throughDoor))
+      return row.get(b.stop)!
+    })
+  }
+  let best = select()
+  while (best) {
+    const a = best.start.stop
+    const b = best.end.stop
+    if ((!a.ends || a.leg) && (!b.ends || b.leg)) break
+    const [okA, okB] = await Promise.all([resolveHallway(a, view, fit, signal), resolveHallway(b, view, fit, signal)])
+    if (!okA) starts.splice(starts.indexOf(a), 1)
+    if (!okB) ends.splice(ends.indexOf(b), 1)
+    best = select()
+  }
   if (!best && !indoors(from) && !indoors(to)) {
     const via = await throughBuilding(req, starts[0], ends[0], fit, signal)
     if (via) return via

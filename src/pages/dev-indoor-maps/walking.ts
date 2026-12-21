@@ -1,3 +1,4 @@
+import type { ApproachPacket } from './entrances'
 import { revisePaths, type CampusPaths } from './campusPaths'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 export type XY = [number, number]
@@ -38,7 +39,7 @@ export const distanceText = (m: number) => (m >= 1000 ? (m / 1000).toFixed(2) + 
 
 export type Stop = { id: string; name: string; node: string; coordinate: XY; split?: { edge: Edge; t: number } }
 export type Walking = ReturnType<typeof createWalking>
-export function createWalking(source: TrailPacket, patch?: CampusPaths) {
+export function createWalking(source: TrailPacket, patch?: CampusPaths, approaches?: ApproachPacket) {
   const walks = patch ? revisePaths(source, patch) : source
   const { edges, nodes, paths, review, anchors } = walks
   const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection
@@ -95,8 +96,28 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths) {
 
   // All traces are preview data. Keep the decision to use them and the
   // floor-sensitive bus loop boundary here, outside the shortest-path engine.
+  // There are separate walks at the lab and the teaching buildings. Avoid a
+  // shortest-path search (and a worker request) for every unreachable pair.
+  const neighbours = new Map(Object.keys(nodes).map((n) => [n, [] as string[]]))
+  for (const { from, to } of edges) {
+    neighbours.get(from)!.push(to)
+    neighbours.get(to)!.push(from)
+  }
+  const components = new Map<string, string>()
+  for (const node of neighbours.keys()) {
+    if (components.has(node)) continue
+    const pending = [node]
+    while (pending.length) {
+      const next = pending.pop()!
+      if (components.has(next)) continue
+      components.set(next, node)
+      pending.push(...neighbours.get(next)!)
+    }
+  }
+  const component = (s: Stop) => components.get(s.split?.edge.from ?? s.node)
   const route = createOutdoorRouter(edges, () => 'provisional')
   function walkBetween(start: Stop, end: Stop, avoidOverlap = false) {
+    if (component(start) !== component(end)) return null
     const path = route(start, end, {
       includeProvisional: true,
       allowSegment: (edge, _low, high) => !avoidOverlap || !overBuilding(edge, high),
@@ -133,6 +154,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths) {
   }
   return {
     walks,
+    approaches: patch && approaches,
     pathIds,
     originalChoices,
     networkLength,
@@ -146,6 +168,7 @@ export function createWalking(source: TrailPacket, patch?: CampusPaths) {
     anchor,
     onEdge,
     busLoopEntry,
+    component,
     walkBetween,
   }
 }

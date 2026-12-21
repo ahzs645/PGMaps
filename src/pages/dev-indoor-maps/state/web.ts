@@ -22,6 +22,8 @@ import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import { withBase } from '@/lib/dataUrl'
 import { DataFiles, LocalFiles } from '@/lib/state/services'
+import type { ApproachPacket } from '../entrances'
+import approachesUrl from '../approaches.json?url'
 import pathsUrl from '../campus-paths.json?url'
 import type { CampusPaths } from '../campusPaths'
 import trailsUrl from '../trails.json?url'
@@ -47,10 +49,11 @@ export const campusAtom = toolRuntime
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const [{ campus }, packet, paths, numbers] = await Promise.all([
+          const [{ campus }, packet, paths, approaches, numbers] = await Promise.all([
             import(/* @vite-ignore */ campusUrl()) as Promise<{ campus: Campus }>,
             files.json<TrailPacket>(trailsUrl, signal),
             files.json<CampusPaths>(pathsUrl, signal),
+            files.json<ApproachPacket>(approachesUrl, signal),
             files.json<NumberPacket>(numberUrl, signal),
           ])
           if (
@@ -62,7 +65,7 @@ export const campusAtom = toolRuntime
           const connected = withLowerFloors(campus)
           return {
             ...connected,
-            network: createWalking(packet, paths),
+            network: createWalking(packet, paths, approaches),
             modelRooms: modelRooms(numbers, visitor.sha256, connected.directory),
           }
         },

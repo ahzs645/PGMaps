@@ -11,7 +11,7 @@ export const printingOffice = {
 }
 
 // Exterior vestibules are searchable indoor places. An outdoor route needs
-// its own checked trail connection in entrances.json.
+// its own checked trail connection in the entrance review.
 export const exteriorVestibules = ['07-100', '08-156']
 export const vestibuleDescription = 'Vestibule · Exterior entrance and exit'
 

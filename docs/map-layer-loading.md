@@ -525,6 +525,16 @@ The four campus zooms sampled 8 / 6 / 8 / 6 frames before and after.
 Both software-rendered runs kept a layer on every frame with no fully
 empty gesture frames and no additional requests.
 
+The UNBC walking update adds one 157,741-byte file for estimated approaches
+and minimum hallway distances at startup. The walking edits grew from
+6,858 to 13,889 bytes. Both files load alongside the trail data. The four
+main campus zooms sampled 8 / 6 / 8 / 6 frames before and 8 / 7 / 8 / 7
+after with no requests during the gestures. Over the Sport Centre the
+counts were 10 / 6 / 8 / 6 and 9 / 7 / 8 / 7. Both Sport Centre runs made
+three requests during the first zoom and none during the remaining zooms.
+All four runs kept a layer visible with no fully empty gesture frames.
+Software rendering limits this check to coverage and requests.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

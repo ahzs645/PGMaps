@@ -45,6 +45,7 @@ describe('campus ground file', () => {
     const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
     expect(digest(bytes)).toBe(grid.sha256)
     expect(grid.trails).toBe(network.walks.sourceSha256)
+    expect(grid.paths).toBe(digest(read('campus-paths.json')))
     expect(() => groundReader(grid, bytes.subarray(2))).toThrow()
     // The door samples and the 03 canopy use the original City fit.
     for (const name of ['prepare-ground.py', 'prepare-exterior.py']) {
@@ -676,7 +677,9 @@ describe('slope of a walk', () => {
     const mapped = network.walks.edges.reduce((sum, e) => sum + (e.sourceRoute ? e.lengthMetres : 0), 0)
     expect(drawn / mapped).toBeCloseTo(1, 2)
     expect(metres.unmeasured / drawn).toBeLessThan(0.08)
-    expect(new Set(lines.features.map((f) => f.properties.id)).size).toBe(35)
+    expect(new Set(lines.features.map((f) => f.properties.id))).toEqual(
+      new Set(network.choices.filter((id) => id !== 'P01')),
+    )
     expect(steepest.get('L12')).toBeLessThan(12)
   })
 })
