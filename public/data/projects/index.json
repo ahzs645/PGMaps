@@ -3,7 +3,7 @@
   "projects": [
     {
       "file": "where-is-north-bc.json",
-      "revision": "69b7642072d3",
+      "revision": "bf386ac1a3ba",
       "catalog": {
         "slug": "where-is-north-bc",
         "title": "Where Does Northern B.C. Begin?",
@@ -1818,17 +1818,17 @@
     },
     {
       "file": "scorebuilder/example-pg-climate-health-vulnerability-da.json",
-      "revision": "963c6891797c",
+      "revision": "f2a47f331171",
       "catalog": {
         "slug": "score-example-pg-climate-health-vulnerability-da",
-        "title": "PG Climate + Health Vulnerability Proxy (DA)",
+        "title": "PG Local Climate-Health Screen (DA, city datasets)",
         "kind": "index-preset",
         "theme": "amber",
         "owner": "PGMaps Index Lab",
         "updated": "Generated",
         "region": "Prince George DA",
         "status": "Ready",
-        "summary": "Research-backed starter index that combines exposure proxies, population sensitivity, property vulnerability, and adaptive capacity. High scores mark areas needing closer review.",
+        "summary": "A quick local screen built only from Prince George city datasets (parks, tree cover, cooling sites, assessments, crime): exposure proxies, sensitivity, property vulnerability and adaptive capacity with hand-set weights. It does not follow the VCH/Fraser Health method; for that, open the four \"(Prince George, DA)\" heat, flood, smoke and ozone examples. High scores mark areas needing closer review.",
         "sourceNote": "Generated from the score-builder example \"pgClimateHealthVulnerabilityDa\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
         "details": [
           "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -2445,12 +2445,12 @@
     },
     {
       "file": "scorebuilder/preset-active-living-walkability.json",
-      "revision": "d7dff4a4cf59",
+      "revision": "2ddf7be42b48",
       "catalog": {
         "slug": "score-preset-active-living-walkability",
         "title": "Active Living / Walkability",
         "kind": "index-preset",
-        "theme": "blue",
+        "theme": "amber",
         "owner": "PGMaps Index Lab",
         "updated": "Generated",
         "region": "Prince George DA",
@@ -2487,7 +2487,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Transit, Walkability"
+            "detail": "Parks, Heat, Transit, Walkability"
           }
         ],
         "lab": {
@@ -3011,7 +3011,7 @@
     },
     {
       "file": "scorebuilder/preset-flood-vulnerability-proxy.json",
-      "revision": "9dcc70b6a3ee",
+      "revision": "2be36d2a5c49",
       "catalog": {
         "slug": "score-preset-flood-vulnerability-proxy",
         "title": "Flood Vulnerability Proxy",
@@ -3053,7 +3053,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Heat, Census, Property, Transit, CIMD"
+            "detail": "Parks, Heat, Census, Property, Transit, CIMD"
           }
         ],
         "lab": {
@@ -3284,12 +3284,12 @@
     },
     {
       "file": "scorebuilder/preset-hbe-complete-neighbourhood.json",
-      "revision": "eb66174695a3",
+      "revision": "4993ad4dabd1",
       "catalog": {
         "slug": "score-preset-hbe-complete-neighbourhood",
         "title": "HBE Complete Neighbourhood",
         "kind": "index-preset",
-        "theme": "blue",
+        "theme": "amber",
         "owner": "PGMaps Index Lab",
         "updated": "Generated",
         "region": "Prince George DA",
@@ -3326,7 +3326,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Food, Census, Property, Safety, Transit"
+            "detail": "Parks, Heat, Food, Census, Property, Safety, Transit"
           }
         ],
         "lab": {
@@ -3354,7 +3354,7 @@
     },
     {
       "file": "scorebuilder/preset-hbe-food-access-resilience.json",
-      "revision": "903c94edca1c",
+      "revision": "4c0ae17b1074",
       "catalog": {
         "slug": "score-preset-hbe-food-access-resilience",
         "title": "HBE Food Access + Resilience",
@@ -3396,7 +3396,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Food, Census, Transit, CIMD"
+            "detail": "Parks, Heat, Food, Census, Transit, CIMD"
           }
         ],
         "lab": {
@@ -3570,7 +3570,7 @@
     },
     {
       "file": "scorebuilder/preset-hbe-natural-environment-access.json",
-      "revision": "be6e18d1b51b",
+      "revision": "3e6eab0210fc",
       "catalog": {
         "slug": "score-preset-hbe-natural-environment-access",
         "title": "HBE Nature + Cooling Access",
@@ -3612,7 +3612,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Heat"
+            "detail": "Parks, Heat, Transit"
           }
         ],
         "lab": {
@@ -4467,7 +4467,7 @@
     },
     {
       "file": "scorebuilder/preset-park-access-equity.json",
-      "revision": "34a3210149a7",
+      "revision": "1fc8924394c2",
       "catalog": {
         "slug": "score-preset-park-access-equity",
         "title": "Park Access Equity",
@@ -4509,7 +4509,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Census, CIMD"
+            "detail": "Parks, Census, Transit, CIMD"
           }
         ],
         "lab": {
@@ -4683,7 +4683,7 @@
     },
     {
       "file": "scorebuilder/preset-pg-social-environmental-rank.json",
-      "revision": "55f5fd7cf441",
+      "revision": "6bff4d52ea4d",
       "catalog": {
         "slug": "score-preset-pg-social-environmental-rank",
         "title": "PG Social-Environmental Rank",
@@ -4725,7 +4725,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Parks, Food, Census, Property, Safety, Transit, CIMD"
+            "detail": "Parks, Heat, Food, Census, Property, Safety, Transit, CIMD"
           }
         ],
         "lab": {
@@ -5159,7 +5159,7 @@
     },
     {
       "file": "scorebuilder/preset-smoke-vulnerability-proxy.json",
-      "revision": "ef17f1e4deca",
+      "revision": "b98f1cf4176b",
       "catalog": {
         "slug": "score-preset-smoke-vulnerability-proxy",
         "title": "Smoke Vulnerability Proxy",
@@ -5201,7 +5201,7 @@
           },
           {
             "label": "Data sources",
-            "detail": "Air, Heat, Census, Property, Transit, CIMD"
+            "detail": "Air, Parks, Heat, Census, Property, Transit, CIMD"
           }
         ],
         "lab": {
@@ -5488,7 +5488,7 @@
     },
     {
       "file": "fine-particulate-matter-bc.json",
-      "revision": "010277e1c7d2",
+      "revision": "ea6f6ef1b9c1",
       "catalog": {
         "slug": "fine-particulate-matter-bc",
         "title": "Status of Fine Particulate Matter in B.C.",
@@ -5833,7 +5833,7 @@
     },
     {
       "file": "bc-population-distribution.json",
-      "revision": "a8c6c1de121a",
+      "revision": "f78bc5009ccf",
       "catalog": {
         "slug": "bc-population-distribution",
         "title": "B.C. Population Size & Distribution",
@@ -5898,7 +5898,7 @@
     },
     {
       "file": "grizzly-bear-conservation-bc.json",
-      "revision": "545d94aeac15",
+      "revision": "e22c4b1f1598",
       "catalog": {
         "slug": "grizzly-bear-conservation-bc",
         "title": "Grizzly Bear Conservation Ranking in B.C.",
@@ -5967,7 +5967,7 @@
     },
     {
       "file": "invasive-species-bc.json",
-      "revision": "be06ba9918b9",
+      "revision": "5e7bd1912883",
       "catalog": {
         "slug": "invasive-species-bc",
         "title": "Status of Invasive Species in B.C.",
@@ -6036,7 +6036,7 @@
     },
     {
       "file": "municipal-solid-waste-bc.json",
-      "revision": "2f7cad2a1f76",
+      "revision": "bc4ab6f944b1",
       "catalog": {
         "slug": "municipal-solid-waste-bc",
         "title": "Municipal Solid Waste Disposal in B.C.",
@@ -6101,7 +6101,7 @@
     },
     {
       "file": "canada-administrative-divisions.json",
-      "revision": "7e9455006883",
+      "revision": "8cc1d320be9a",
       "catalog": {
         "slug": "canada-administrative-divisions",
         "title": "How Canada Divides Itself",
@@ -8929,7 +8929,7 @@
     },
     {
       "file": "bec-protected-areas.json",
-      "revision": "e456f673eed0",
+      "revision": "e526ed079702",
       "catalog": {
         "slug": "bec-protected-areas",
         "title": "Ecosystems in B.C.’s Protected Areas",
@@ -9642,6 +9642,1050 @@
         ],
         "layerCount": 1,
         "sceneCount": 1
+      }
+    },
+    {
+      "file": "bcts-operating-areas-lidar.json",
+      "revision": "3b5d052b0fb8",
+      "catalog": {
+        "slug": "bcts-operating-areas-lidar",
+        "title": "LiDAR Coverage of BCTS Operating Areas",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps analysis · BC Timber Sales and LidarBC data",
+        "updated": "December 2026",
+        "region": "British Columbia",
+        "status": "Measured 16 December 2026",
+        "summary": "Every BC Timber Sales operating area and business area with the share under a published LidarBC point cloud, the share flown with no point cloud listed yet, the years it was flown and where the gaps are: search, filter, open the table, export it, and open an area's flights to download.",
+        "sourceNote": "PGMaps measured the 700 BCTS operating areas against LidarBC's tile index and its annual LiDAR acquisition footprints on 16 December 2026, in BC Albers. A share is the part of an area inside listed point-cloud tile footprints: a listed tile can hold only a sliver of points, so each share is the most that can hold data. Flown, no point cloud listed is the part of an area inside a LidarBC acquisition footprint (LiDARProject_Data_Extent, the annual project extents in the same index) that no listed tile covers: ground flown but not yet available to download, an upper bound for the same reason. An area with no listed point cloud and any part inside an acquisition footprint is classed so. Business area figures are the sums for the operating areas inside each business area, not for the whole business area. The operating areas are licensed Access Only, so this project stores only the measured figures and draws the areas live from the Province's map service, which was checked to hold the same 700 areas, names and areas as DataBC's WFS. The business area boundaries are drawn live too (Open Government Licence).",
+        "details": [
+          "Click an area, or a row in the list or table, to focus it: its card lists the figures and every survey flown over it. Ground with no tile is hatched amber where a LidarBC acquisition footprint says it was flown, and red where none does. Click a spot inside it for the years it was flown, the point clouds listed there and their density.",
+          "The legend of a focused area switches its colours: Listed shows the point clouds you can download by year, Flown the year of the newest flight over each part whether or not it is listed (white hatching where that flight is not), and Density the listed density. Under Colour by, Flight year, listed or not and Listed density colour every area the same way, by the class over the largest part of it.",
+          "Flown, no point cloud listed marks ground inside a LidarBC acquisition footprint with no point-cloud tile listed yet: flown, but not available to download. Click that class in the legend to show or hide those areas, or choose Flown, no point cloud listed under Colour by to colour every area by its share.",
+          "Diagonal hatching marks an operating area that is both: some of it has a listed point cloud, and at least 1% of it was flown with none listed. It marks the whole area; click the area to see where the missing ground is. Click Partly flown, not listed in the legend to show or hide the hatch.",
+          "Flown again, newer flight not listed marks ground that already has a listed point cloud and was flown again later, with no point cloud listed from the newer flight: 280,523 ha, 2.8% of the operating areas, from flights in 2017 to 2022. It is counted apart from Flown, no point cloud listed, which has nothing to download at all.",
+          "Density is the points per square metre LidarBC's index states for each tile, which looks like the survey's specification rather than a count: nine tiles in ten say 8, and one 2024 tile checked held about 33 returns per square metre.",
+          "Click a business area to see the operating areas inside it, each in its own colour: a business area's share is for those areas only, not for all the ground inside its boundary. Click one of them to open it, and Back to return.",
+          "Each survey's Download files link opens PGMaps' LiDAR coverage page with that area and survey chosen, where the LAZ files are listed to download.",
+          "Bare-earth DEMs add nothing to these figures: a DEM holds elevations only under its own survey's point clouds, the rule PGMaps' LiDAR coverage page uses.",
+          "The areas are drawn simplified to about 100 m for the map; every figure was measured on the full-detail polygons."
+        ],
+        "links": [
+          {
+            "label": "LiDAR coverage for an area (PGMaps)",
+            "href": "/dev/lidar/coverage/"
+          },
+          {
+            "label": "Select and download LiDAR data",
+            "href": "https://lidar.gov.bc.ca/pages/download-discovery"
+          },
+          {
+            "label": "BCTS operating areas catalogue record",
+            "href": "https://catalogue.data.gov.bc.ca/dataset/5bcd6d3d-4dae-4c82-a7e8-a9a50dc5c674"
+          },
+          {
+            "label": "Measured figures (JSON)",
+            "href": "/data/bc/lidar/bcts_operating_area_lidar.json"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Operating areas",
+            "value": "700"
+          },
+          {
+            "label": "Under a point cloud",
+            "value": "53.3%"
+          },
+          {
+            "label": "Flown, no point cloud listed",
+            "value": "8.9%"
+          },
+          {
+            "label": "Years flown",
+            "value": "2015–2025"
+          }
+        ],
+        "files": [
+          {
+            "label": "bcts_operating_area_lidar.json",
+            "detail": "Measured figures for the 700 operating areas and 12 business areas; no geometry."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "flight-paths.json",
+      "revision": "467159c1df43",
+      "catalog": {
+        "slug": "flight-paths",
+        "title": "Flight paths",
+        "kind": "map-story",
+        "theme": "blue",
+        "owner": "PGMaps",
+        "updated": "December 2026",
+        "region": "Worldwide",
+        "status": "Interactive example",
+        "summary": "Choose a departure airport to compare routes on a globe or flat map. Select a destination to focus on one flight.",
+        "sourceNote": "Illustrative routes from the Geo Toolkit example. Great-circle distances use approximate airport coordinates. No live schedules.",
+        "details": [
+          "Drag to rotate the globe. Use the slider to unfold it into a flat map."
+        ],
+        "links": [
+          {
+            "label": "Geo Toolkit",
+            "href": "https://github.com/ahzs645/geo-toolkit"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Airports",
+            "value": "9"
+          },
+          {
+            "label": "Routes per departure",
+            "value": "8"
+          }
+        ],
+        "files": [
+          {
+            "label": "Airport coordinates",
+            "detail": "Nine airports included in flight-paths.json. Routes are illustrative."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "prince-george-census.json",
+      "revision": "0eb111dc04ba",
+      "catalog": {
+        "slug": "prince-george-census",
+        "title": "Prince George Census Atlas",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps",
+        "updated": "2026-12-13",
+        "region": "Prince George, BC",
+        "status": "Interactive demo",
+        "summary": "Compare up to 16 linked maps of income, housing, age, education, work and travel across Prince George.",
+        "sourceNote": "Adapted from Statistics Canada’s 2021 Census of Population. Income is for 2020. The City of Prince George provides the road network.",
+        "details": [
+          "Choose census indicators and point to a neighbourhood to see the same dissemination area on every map. Pin a location or expand a map to read the definition.",
+          "Counts are subject to random rounding. Missing or suppressed estimates appear in grey. Each map uses its own scale."
+        ],
+        "links": [
+          {
+            "label": "Statistics Canada 2021 Census Profile",
+            "href": "https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/index.cfm?Lang=E"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Datasets",
+            "value": "40"
+          },
+          {
+            "label": "Areas",
+            "value": "135"
+          },
+          {
+            "label": "Census",
+            "value": "2021"
+          }
+        ],
+        "files": [
+          {
+            "label": "Census indicators and geography",
+            "detail": "40 datasets joined by 2021 dissemination area ID"
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-flood-pg.json",
+      "revision": "f2a6c62baab2",
+      "catalog": {
+        "slug": "score-example-climate-flood-pg",
+        "title": "Flooding vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 flooding vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 34.5 / 18.7 / 46.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateFloodPg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Residents in a floodplain or on low-lying land, Children under 5, Adults 65 and over, Asthma prevalence, No certificate, diploma or degree, Speaks neither English nor French."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.floodExposure": 100,
+            "climateHealth.under5": 43,
+            "climateHealth.over65": 43,
+            "climateHealth.asthma": 13,
+            "climateHealth.noCert": 14,
+            "climateHealth.neitherLang": 11,
+            "climateHealth.visMin": 14,
+            "climateHealth.indigenous": 14,
+            "climateHealth.recentImm": 12,
+            "climateHealth.majorRepairs": 11,
+            "climateHealth.onePersonHh": 10,
+            "climateHealth.popDensity": 14
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 34.5,
+              "sensitivity": 18.7,
+              "adaptiveCapacity": 46.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-flood-vch-fh.json",
+      "revision": "47693aeeef51",
+      "catalog": {
+        "slug": "score-example-climate-flood-vch-fh",
+        "title": "Flooding vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 flooding vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 34.5 / 18.7 / 46.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateFloodVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Residents in a floodplain or on low-lying land, Children under 5, Adults 65 and over, Asthma prevalence, No certificate, diploma or degree, Speaks neither English nor French."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.floodExposure": 100,
+            "climateHealth.under5": 42,
+            "climateHealth.over65": 35,
+            "climateHealth.asthma": 23,
+            "climateHealth.noCert": 12,
+            "climateHealth.neitherLang": 14,
+            "climateHealth.visMin": 13,
+            "climateHealth.indigenous": 13,
+            "climateHealth.recentImm": 13,
+            "climateHealth.majorRepairs": 10,
+            "climateHealth.onePersonHh": 12,
+            "climateHealth.popDensity": 13
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 34.5,
+              "sensitivity": 18.7,
+              "adaptiveCapacity": 46.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-heat-pg.json",
+      "revision": "335cb77027de",
+      "catalog": {
+        "slug": "score-example-climate-heat-pg",
+        "title": "Extreme heat vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 extreme heat vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 11.1 / 28.0 / 60.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateHeatPg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Mean daily maximum temperature, Children under 5, Adults 65 and over, Asthma prevalence, Heart failure prevalence, No certificate, diploma or degree."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.tmaxMean": 100,
+            "climateHealth.under5": 43,
+            "climateHealth.over65": 43,
+            "climateHealth.asthma": 13,
+            "climateHealth.heartFailure": 1,
+            "climateHealth.noCert": 16,
+            "climateHealth.visMin": 16,
+            "climateHealth.indigenous": 15,
+            "climateHealth.notSuitable": 12,
+            "climateHealth.onePersonHh": 10,
+            "climateHealth.popDensity": 15,
+            "climateHealth.lackOfGreen": 16
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 11.1,
+              "sensitivity": 28,
+              "adaptiveCapacity": 60.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-heat-vch-fh.json",
+      "revision": "0be545577c60",
+      "catalog": {
+        "slug": "score-example-climate-heat-vch-fh",
+        "title": "Extreme heat vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 extreme heat vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 11.1 / 28.0 / 60.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateHeatVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Mean daily maximum temperature, Children under 5, Adults 65 and over, Asthma prevalence, Heart failure prevalence, No certificate, diploma or degree."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "12"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "12 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.tmaxMean": 100,
+            "climateHealth.under5": 25,
+            "climateHealth.over65": 23,
+            "climateHealth.asthma": 26,
+            "climateHealth.heartFailure": 26,
+            "climateHealth.noCert": 15,
+            "climateHealth.visMin": 16,
+            "climateHealth.indigenous": 13,
+            "climateHealth.notSuitable": 15,
+            "climateHealth.onePersonHh": 16,
+            "climateHealth.popDensity": 13,
+            "climateHealth.lackOfGreen": 11
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 11.1,
+              "sensitivity": 28,
+              "adaptiveCapacity": 60.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-ozone-pg.json",
+      "revision": "b2438b19e63e",
+      "catalog": {
+        "slug": "score-example-climate-ozone-pg",
+        "title": "Ground-level ozone vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 ground-level ozone vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 20.5 / 50.6 / 28.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateOzonePg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Ozone, Children and youth under 20, Adults 65 and over, COPD prevalence, Diabetes prevalence, Hypertension prevalence."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "13"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "13 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.ozone2015": 100,
+            "climateHealth.under19": 21,
+            "climateHealth.over65": 18,
+            "climateHealth.copd": 19,
+            "climateHealth.diabetes": 21,
+            "climateHealth.hypertension": 21,
+            "climateHealth.materialDep": 13,
+            "climateHealth.socialDep": 17,
+            "climateHealth.visMin": 18,
+            "climateHealth.indigenous": 13,
+            "climateHealth.immigrants": 17,
+            "climateHealth.nonurban": 11,
+            "climateHealth.lowTransit": 10
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 20.5,
+              "sensitivity": 50.6,
+              "adaptiveCapacity": 28.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-ozone-vch-fh.json",
+      "revision": "09e853052f10",
+      "catalog": {
+        "slug": "score-example-climate-ozone-vch-fh",
+        "title": "Ground-level ozone vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 ground-level ozone vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 20.5 / 50.6 / 28.9 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateOzoneVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Ozone, Children and youth under 20, Adults 65 and over, COPD prevalence, Diabetes prevalence, Hypertension prevalence."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "13"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "13 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.ozone2015": 100,
+            "climateHealth.under19": 21,
+            "climateHealth.over65": 19,
+            "climateHealth.copd": 16,
+            "climateHealth.diabetes": 22,
+            "climateHealth.hypertension": 22,
+            "climateHealth.socialDep": 14,
+            "climateHealth.visMin": 16,
+            "climateHealth.indigenous": 14,
+            "climateHealth.immigrants": 14,
+            "climateHealth.unemployment": 14,
+            "climateHealth.nonurban": 14,
+            "climateHealth.lowTransit": 14
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 20.5,
+              "sensitivity": 50.6,
+              "adaptiveCapacity": 28.9
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-smoke-pg.json",
+      "revision": "80adee5ba26d",
+      "catalog": {
+        "slug": "score-example-climate-smoke-pg",
+        "title": "Wildfire smoke vulnerability (Prince George, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George DA",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 wildfire smoke vulnerability index with public data, scored within Prince George census agglomeration (155 DAs). Exposure, sensitivity and adaptive capacity are weighted 30.0 / 54.3 / 15.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateSmokePg\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Wildfire smoke PM2.5, 2017-2022, Children under 5, Adults 65 and over, Asthma prevalence, Hypertension prevalence, Material deprivation score."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "DA"
+          },
+          {
+            "label": "Metrics",
+            "value": "10"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "10 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "da",
+          "weights": {
+            "climateHealth.smokeRecent": 100,
+            "climateHealth.under5": 24,
+            "climateHealth.over65": 24,
+            "climateHealth.asthma": 25,
+            "climateHealth.hypertension": 28,
+            "climateHealth.materialDep": 22,
+            "climateHealth.visMin": 23,
+            "climateHealth.indigenous": 23,
+            "climateHealth.female": 8,
+            "climateHealth.recentImm": 23
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "princeGeorge",
+            "categoryWeights": {
+              "exposure": 30,
+              "sensitivity": 54.3,
+              "adaptiveCapacity": 15.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "scorebuilder/example-climate-smoke-vch-fh.json",
+      "revision": "b8e65d804187",
+      "catalog": {
+        "slug": "score-example-climate-smoke-vch-fh",
+        "title": "Wildfire smoke vulnerability (Vancouver Coastal + Fraser, DA)",
+        "kind": "index-preset",
+        "theme": "slate",
+        "owner": "PGMaps Index Lab",
+        "updated": "Generated",
+        "region": "Prince George BCDASIMPLIFIED",
+        "status": "Ready",
+        "summary": "PGMaps reconstruction of the VCH/Fraser Health/UBC 2020 wildfire smoke vulnerability index with public data, scored within Vancouver Coastal and Fraser Health (4,347 DAs). Exposure, sensitivity and adaptive capacity are weighted 30.0 / 54.3 / 15.8 as in the report; indicator weights come from the report's PCA rerun on this region. Edit either in the method panel.",
+        "sourceNote": "Generated from the score-builder example \"climateSmokeVchFh\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
+        "details": [
+          "Example package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
+          "Primary active metrics include Children under 5, Adults 65 and over, Asthma prevalence, Hypertension prevalence, No certificate, diploma or degree, Visible minority."
+        ],
+        "links": [],
+        "catalogMetrics": [
+          {
+            "label": "Source",
+            "value": "Example"
+          },
+          {
+            "label": "Boundary",
+            "value": "BCDASIMPLIFIED"
+          },
+          {
+            "label": "Metrics",
+            "value": "10"
+          }
+        ],
+        "files": [
+          {
+            "label": "Project package",
+            "detail": "Generated JSON project recipe"
+          },
+          {
+            "label": "Index recipe",
+            "detail": "10 active metrics; climateHealthCategories aggregation"
+          },
+          {
+            "label": "Data sources",
+            "detail": "Climate & Health"
+          }
+        ],
+        "lab": {
+          "boundarySource": "census",
+          "boundaryLevel": "bcDaSimplified",
+          "weights": {
+            "climateHealth.under5": 24,
+            "climateHealth.over65": 24,
+            "climateHealth.asthma": 27,
+            "climateHealth.hypertension": 25,
+            "climateHealth.noCert": 20,
+            "climateHealth.visMin": 24,
+            "climateHealth.indigenous": 22,
+            "climateHealth.female": 13,
+            "climateHealth.recentImm": 21,
+            "climateHealth.smokeDaysReport": 100
+          },
+          "normalization": "zScore",
+          "aggregation": "climateHealthCategories",
+          "missingData": "neutral",
+          "mapSurface": "boundary",
+          "climateHealth": {
+            "region": "vchFh",
+            "categoryWeights": {
+              "exposure": 30,
+              "sensitivity": 54.3,
+              "adaptiveCapacity": 15.8
+            }
+          }
+        },
+        "layerCount": 3,
+        "sceneCount": 3
+      }
+    },
+    {
+      "file": "ddcnorth-from-map-to-decision.json",
+      "revision": "a3d9dfae05d1",
+      "catalog": {
+        "defaultLocale": "en",
+        "slug": "ddcnorth-from-map-to-decision",
+        "title": "From a map to a decision",
+        "kind": "map-story",
+        "theme": "emerald",
+        "owner": "DDC North Inc.",
+        "updated": "2026-12-20",
+        "region": "Prince George, British Columbia, Canada · Austin area, Texas, USA",
+        "status": "Worked example",
+        "summary": "Follow a crew’s route from a wooded plateau into town. See who could reach a new store in eight minutes, then compare two days of deliveries at a recycling centre.",
+        "sourceNote": "The terrain comes from LidarBC sheet 093G086444, sampled at 1 m and displayed in 3D at 2 m. The route search used a 40 m window to smooth small bumps. The proposed road and costs in Canadian dollars are illustrative. Household counts use the 2021 Census from Statistics Canada. Each area is counted at its centre. Dots are placed for illustration and do not identify homes. Store locations come from municipal business licences. Valhalla estimates driving areas using OpenStreetMap roads. The delivery example uses 102 public Austin Resource Recovery records for May 28–29, 2020. Only the reporting day, receiving centre and weight in pounds are used. We round after converting to metric units. The map shows approximate locations and the 2020 city boundary. The records give no truck routes.",
+        "details": [
+          "Bring a route, a possible site or a few weeks of records. We can test which assumptions would change your decision and what to check in the field."
+        ],
+        "links": [
+          {
+            "label": "Open Government Licence – British Columbia",
+            "href": "https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc"
+          },
+          {
+            "label": "Statistics Canada · Census of Population",
+            "href": "https://www.statcan.gc.ca/en/census"
+          },
+          {
+            "label": "Municipal open data",
+            "href": "https://data-cityofpg.opendata.arcgis.com/"
+          },
+          {
+            "label": "OpenStreetMap contributors and licence",
+            "href": "https://www.openstreetmap.org/copyright"
+          },
+          {
+            "label": "City of Austin · Daily recycling records",
+            "href": "https://data.austintexas.gov/d/mbnu-4wq9"
+          },
+          {
+            "label": "U.S. Census Bureau · 2020 city boundaries",
+            "href": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/25"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Proposed road",
+            "value": "569 m"
+          },
+          {
+            "label": "Census areas",
+            "value": "135"
+          }
+        ],
+        "files": [
+          {
+            "label": "From a map to a decision",
+            "detail": "story-map-v1"
+          }
+        ],
+        "translations": {
+          "fr": {
+            "title": "De la carte à la décision",
+            "region": "Prince George, Colombie-Britannique, Canada · Région d’Austin, Texas, États-Unis",
+            "summary": "Suivez le trajet d’une équipe depuis un plateau boisé jusqu’en ville. Voyez qui pourrait rejoindre un nouveau magasin en huit minutes, puis comparez deux journées de livraison dans un centre de tri.",
+            "sourceNote": "Le terrain provient de la feuille 093G086444 de LidarBC, échantillonnée à 1 m et affichée en 3D à 2 m. La recherche du tracé lisse les petites bosses sur une fenêtre de 40 m. La route proposée et les coûts en dollars canadiens sont indicatifs. Les ménages du Recensement de 2021 de Statistique Canada sont comptés au centre de chaque secteur. Les points sont illustratifs et ne localisent aucun domicile. Les commerces proviennent des permis municipaux. Valhalla estime les zones de trajet à partir des routes d’OpenStreetMap. L’exemple des livraisons repose sur 102 relevés publics d’Austin Resource Recovery des 28 et 29 mai 2020. Nous retenons seulement le jour, le centre de tri et le poids en livres. Les valeurs sont arrondies après conversion en unités métriques. La carte montre les emplacements approximatifs et la limite municipale de 2020. Les relevés ne précisent pas les itinéraires des camions.",
+            "status": "Exemple pratique",
+            "catalogMetrics/0/label": "Route proposée",
+            "catalogMetrics/1/label": "Secteurs de recensement",
+            "links/0/label": "Licence du gouvernement ouvert de la Colombie-Britannique",
+            "links/1/label": "Statistique Canada · Recensement de la population",
+            "links/2/label": "Données ouvertes municipales",
+            "links/3/label": "Contributeurs et licence OpenStreetMap",
+            "links/4/label": "Ville d’Austin · Registre quotidien des livraisons",
+            "links/5/label": "Bureau du recensement des États-Unis · Limites municipales de 2020",
+            "details/0": "Apportez un tracé, un emplacement possible ou quelques semaines de relevés. Nous pourrons vérifier quelles hypothèses changeraient votre décision et quoi valider sur le terrain.",
+            "files/0/label": "De la carte à la décision"
+          }
+        },
+        "layerCount": 9,
+        "sceneCount": 5
+      }
+    },
+    {
+      "file": "fallout.json",
+      "revision": "d43ce003be74",
+      "catalog": {
+        "slug": "fallout",
+        "title": "Fallout Sites",
+        "kind": "research-pack",
+        "theme": "amber",
+        "owner": "PGMaps",
+        "updated": "June 2026",
+        "region": "Canada",
+        "status": "Historical snapshot",
+        "summary": "Explore Canadian fallout reporting posts, shelter sites and communication lines from around 1963. Search by name or filter by province and feature type.",
+        "sourceNote": "Andrew Burtch of the Canadian War Museum began the original Google My Maps project in 2014. The June 2026 KML snapshot includes approximate shelter locations based on archival references.",
+        "catalogMetrics": [
+          {
+            "label": "Mapped points",
+            "value": "1,439"
+          },
+          {
+            "label": "Communication lines",
+            "value": "308"
+          }
+        ],
+        "files": [
+          {
+            "label": "Fallout sites and lines",
+            "detail": "GeoJSON converted from the Canadian fallout map’s KML export."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "msp.json",
+      "revision": "34701ed4c76f",
+      "catalog": {
+        "slug": "msp",
+        "title": "MSP Facility Payments",
+        "kind": "research-pack",
+        "theme": "blue",
+        "owner": "PGMaps",
+        "updated": "June 2026",
+        "region": "British Columbia",
+        "status": "Reference snapshot",
+        "summary": "Explore B.C. Medical Services Plan payments to hospitals, clinics and diagnostic facilities. Compare fiscal years from 2014/15 to 2024/25 or view cumulative payments.",
+        "sourceNote": "BC DataMapper matched MSP Blue Book payees to B.C. Health Service Provider Locations. The map covers 89 of 146 facility payees, accounting for 83.3% of facility payments in the June 2026 snapshot.",
+        "catalogMetrics": [
+          {
+            "label": "Mapped payees",
+            "value": "89"
+          },
+          {
+            "label": "Unmatched payees",
+            "value": "57"
+          },
+          {
+            "label": "Fiscal years",
+            "value": "11"
+          }
+        ],
+        "files": [
+          {
+            "label": "MSP facilities",
+            "detail": "GeoJSON with provider locations and annual Blue Book payments."
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "climate-vulnerability.json",
+      "revision": "7ab242a6cc51",
+      "catalog": {
+        "slug": "climate-vulnerability",
+        "title": "Climate Vulnerability",
+        "kind": "research-pack",
+        "theme": "emerald",
+        "owner": "PGMaps",
+        "updated": "September 2026",
+        "region": "British Columbia",
+        "status": "Reference snapshot",
+        "summary": "Compare observed and projected climate vulnerability by postal area in B.C. Explore the underlying indicators, survey results and climate projections for each area.",
+        "sourceNote": "MHCCA dashboard scores and prepared inputs use 2021 Statistics Canada forward sortation areas. V7X and V7Y have data but no mapped boundary. Some scores are approximate positions read from dashboard map colours.",
+        "catalogMetrics": [
+          {
+            "label": "Postal areas",
+            "value": "193"
+          },
+          {
+            "label": "Mapped areas",
+            "value": "191"
+          },
+          {
+            "label": "Input variables",
+            "value": "76"
+          }
+        ],
+        "files": [
+          {
+            "label": "Climate vulnerability",
+            "detail": "MHCCA scores and indicators joined to shared postal boundaries."
+          }
+        ],
+        "layerCount": 1,
+        "sceneCount": 0
+      }
+    },
+    {
+      "file": "wait-times.json",
+      "revision": "64ceeca797ae",
+      "catalog": {
+        "slug": "wait-times",
+        "title": "Wait Times",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps",
+        "updated": "June 2026",
+        "region": "Canada and British Columbia",
+        "status": "Historical snapshot",
+        "summary": "Explore emergency department wait times across Canada and surgery waits by specialist, procedure and facility in B.C. Both maps show historical snapshots.",
+        "sourceNote": "The ERStat snapshot includes official, reported and predicted waits. The B.C. Surgery Wait Times snapshot summarizes specialist and procedure records by facility. Some source facilities share a reporting group.",
+        "catalogMetrics": [
+          {
+            "label": "ER locations",
+            "value": "822"
+          },
+          {
+            "label": "Surgery locations",
+            "value": "59"
+          },
+          {
+            "label": "Procedures",
+            "value": "155"
+          }
+        ],
+        "files": [
+          {
+            "label": "Emergency departments",
+            "detail": "ERStat hospital snapshot."
+          },
+          {
+            "label": "Surgery specialists",
+            "detail": "B.C. facility, procedure and specialist records."
+          }
+        ],
+        "layerCount": 2,
+        "sceneCount": 0
       }
     }
   ]

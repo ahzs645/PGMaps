@@ -3,7 +3,8 @@
  * (`src/lib/forestry/designerCrossings.ts`), read in the browser as candidates for one block and
  * schedule. Each row is offered with its road and station, where it came from (a mapped stream, a
  * modelled flow line or both), the structure and its sizing, the stream's riparian class and its
- * status, and the crossing's skew and straight approaches, all in its `designer` evidence. A row
+ * status, the drainage area with its basis and label, and the crossing's skew and straight
+ * approaches, all in its `designer` evidence. A row
  * becomes a crossing record of origin `designer` only on the reviewer's click.
  *
  * A row inside the block's footprint is offered on the block's own road; one outside it is offered
@@ -37,6 +38,28 @@ const RECORD_KIND: Record<string, CrossingStructure['kind']> = {
 }
 
 const metres = (v: number) => `${Math.round(v * 10) / 10} m`
+const hectares = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)} ha`
+const LIKELIHOOD_WORDS: Record<NonNullable<DesignerCrossing['channelLikelihood']>, string> = {
+  likely: 'likely channel',
+  possible: 'possible channel',
+  'flow-path': 'flow path, check in the field',
+}
+
+/** "Drainage area 425 ha to the ridge (whole catchment, regional DEM at 22.5 m): likely channel." */
+function areaSentence(c: DesignerCrossing): string | undefined {
+  const a = c.drainageArea
+  if (!a)
+    return c.catchmentHa === undefined
+      ? undefined
+      : `Modelled catchment at least ${hectares(c.catchmentHa)} (the drainage check's upslope buffer only).`
+  const amount = `${a.atLeast ? 'at least ' : ''}${hectares(a.areaHa)}`
+  const basis =
+    a.basis === 'whole'
+      ? `${a.atLeast ? ' (whole catchment; it runs past the regional DEM read' : ' to the ridge (whole catchment'}, regional DEM${a.cellM ? ` at ${metres(a.cellM)}` : ''})`
+      : " (the drainage check's upslope buffer only)"
+  const label = c.channelLikelihood ? `: ${LIKELIHOOD_WORDS[c.channelLikelihood]}` : ''
+  return `Drainage area ${amount}${basis}${label}.`
+}
 
 function structureOf(c: DesignerCrossing): CrossingStructure | undefined {
   if (c.structure.kind === 'culvert') {
@@ -64,8 +87,8 @@ export function designerSummary(c: DesignerCrossing): string {
   if (c.riparianClass)
     parts.push(`Riparian class ${c.riparianClass} (${c.classStatus === 'reviewed' ? 'reviewed' : 'not reviewed'}).`)
   else if (c.source !== 'modelled') parts.push('No riparian class.')
-  if (c.catchmentHa !== undefined)
-    parts.push(`Modelled catchment ${c.catchmentHa.toFixed(c.catchmentHa < 10 ? 2 : 1)} ha.`)
+  const area = areaSentence(c)
+  if (area) parts.push(area)
   if (c.separationM !== undefined) parts.push(`Mapped and modelled ${metres(c.separationM)} apart along the road.`)
   if (c.onCurve) parts.push('On a curve: no straight approach (Engineering Manual §2.3.3.1 asks for 15 m each side).')
   else if (c.approachBackM !== undefined && c.approachAheadM !== undefined)
@@ -96,6 +119,12 @@ export function designerCandidate(
   if (c.riparianClass) values.riparian_class = c.riparianClass
   if (c.classStatus) values.class_status = c.classStatus
   if (c.catchmentHa !== undefined) values.catchment_ha = c.catchmentHa
+  if (c.drainageArea) {
+    values.drainage_area_ha = c.drainageArea.areaHa
+    values.drainage_area_basis = c.drainageArea.basis
+    values.drainage_area_at_least = c.drainageArea.atLeast
+  }
+  if (c.channelLikelihood) values.channel_likelihood = c.channelLikelihood
   if (typeof c.skewDegrees === 'number') values.skew_deg = c.skewDegrees
   const candidate: CrossingCandidate = {
     id: `designer:${c.roadId}:${c.id}`,

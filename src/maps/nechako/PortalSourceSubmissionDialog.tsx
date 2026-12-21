@@ -10,13 +10,13 @@ import {
   PORTAL_CONNECTION_EVENT,
   errorText,
   getPortalConnectionMode,
-  getPortalConnectionStatus,
   portalDownloadSubmission,
   portalRead,
   setPortalConnectionMode,
   type SubmissionDownloadMode,
 } from '@/lib/nechakoPortal'
 import { LocalPortalConnection } from './LocalPortalConnection'
+import { usePortalStatus } from './state/web'
 import { PortalSubmissionLivePanel, refreshSubmissionLiveAfterConnection } from './PortalSubmissionLive'
 import { PortalSubmissionReader } from './PortalSubmissionReader'
 import { parseReviewForm, reviewObject, reviewText } from './data/submissionReview'
@@ -262,8 +262,9 @@ function SourceDialog({
   const [returned, setReturned] = useState<{ owner: SourceSubmissionLoader; state: SourceSubmissionState }>()
   const [tab, setTab] = useState<Tab>('preview'),
     [connectionOpen, setConnectionOpen] = useState(false)
-  const [available, setAvailable] = useState(false),
-    [downloadMode, setDownloadMode] = useState<SubmissionDownloadMode>(),
+  // Whether the gateway is there comes from the route's one status read (`state/portalSession.ts`).
+  const available = usePortalStatus().status?.available === true
+  const [downloadMode, setDownloadMode] = useState<SubmissionDownloadMode>(),
     [downloadError, setDownloadError] = useState('')
   const downloadRequest = useRef<AbortController | undefined>(undefined)
   const loader = useMemo(() => {
@@ -286,39 +287,22 @@ function SourceDialog({
     void loader.open(submissionId)
   }
   useEffect(() => {
-    let disposed = false,
-      request: AbortController | undefined
-    const probe = () => {
-      request?.abort()
-      const controller = new AbortController()
-      request = controller
-      void getPortalConnectionStatus(controller.signal)
-        .then((status) => {
-          if (!disposed && !controller.signal.aborted && request === controller) setAvailable(status.available)
-        })
-        .catch(() => {
-          if (!disposed && !controller.signal.aborted) setAvailable(false)
-        })
-    }
+    let disposed = false
     const changed = (event: Event) => {
       loader.cancel('The connection changed. Check access again to reopen this source submission.')
       downloadRequest.current?.abort()
       downloadRequest.current = undefined
       setDownloadMode(undefined)
       setDownloadError('')
-      request?.abort()
       const reason = (event as CustomEvent<{ reason?: string }>).detail?.reason
       if (refreshSubmissionLiveAfterConnection(reason)) void loader.open(submissionId)
-      if (reason !== 'session-changing') probe()
     }
     window.addEventListener(PORTAL_CONNECTION_EVENT, changed)
-    probe()
     void Promise.resolve().then(() => {
       if (!disposed) void loader.open(submissionId)
     })
     return () => {
       disposed = true
-      request?.abort()
       downloadRequest.current?.abort()
       downloadRequest.current = undefined
       loader.cancel(undefined, false)

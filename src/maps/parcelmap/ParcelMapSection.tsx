@@ -1,15 +1,12 @@
+import { validateParcelManifest, parcelManifestURL, parcelTileURL, type ParcelManifest } from './release'
+import { MapPin, Building2 } from 'lucide-react'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import { parcels } from '@/lib/mapApps/legend'
 import { useEffect, useState } from 'react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Map, MapPopup, useMap } from '@/components/ui/map'
 import { MapPmtilesFillLayer } from '@/components/ui/map-layers'
-import {
-  InlineAlert,
-  KeyValueRows,
-  LegendItem,
-  MapLegendPanel,
-  MapOverlay,
-  MapSidebarShell,
-} from '@/components/ui/map-panels'
+import { InlineAlert, KeyValueRows, LegendItem, MapLegendPanel, MapSidebarShell } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -18,19 +15,8 @@ import { DATASETS } from '@/lib/dataCatalog'
 import { fetchJson } from '@/lib/fetchJson'
 import { formatDate, formatNumber } from '@/lib/format'
 
-const BASE = 'https://data.map.ahmad.sh/bc/parcelmap/v1/'
 const BUTTON =
   'rounded border border-border px-3 py-2 text-xs font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary'
-
-type ParcelManifest = {
-  schemaVersion: number
-  layer: string
-  featureCount: number
-  resource: string
-  pmtilesSha256: string
-  sourceLastModified: string
-  scope: string
-}
 
 type SelectedParcel = {
   id: number
@@ -74,16 +60,16 @@ function ParcelMap({
   return (
     <>
       <MapPmtilesFillLayer
-        url={BASE + manifest.resource}
+        url={parcelTileURL}
         sourceLayer={manifest.layer}
         idSource="feature"
-        fillColor="#0f766e"
-        fillOpacity={0.48}
-        lineColor="#115e59"
+        fillColor={parcels.candidate.color}
+        fillOpacity={parcels.opacity}
+        lineColor={parcels.line}
         lineWidth={0.6}
         lineOpacity={0.8}
         selectedId={selected?.id}
-        selectionColor="#f97316"
+        selectionColor={parcels.selected.color}
         selectionWidth={2.5}
         onFeatureClick={(id, _event, properties, lngLat) => {
           const numericId = Number(id)
@@ -97,30 +83,35 @@ function ParcelMap({
           })
         }
       />
-      <MapOverlay position="top-left" className="top-16 flex gap-2 p-2 md:top-3">
-        <button
-          className={BUTTON}
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-122.75, 53.915], zoom: 10 })
-          }}
-        >
-          Prince George
-        </button>
-        <button
-          className={BUTTON}
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-123.12, 49.28], zoom: 10 })
-          }}
-        >
-          Vancouver
-        </button>
-      </MapOverlay>
+      <MapTableToolbar
+        actions={[
+          {
+            id: 'pg',
+            label: 'Prince George',
+            icon: MapPin,
+            iconOrder: 2,
+            onSelect: () => {
+              onSelect(null)
+              map?.flyTo({ center: [-122.75, 53.915], zoom: 10 })
+            },
+          },
+          {
+            id: 'vancouver',
+            label: 'Vancouver',
+            icon: Building2,
+            iconOrder: 1,
+            menuOrder: 3,
+            onSelect: () => {
+              onSelect(null)
+              map?.flyTo({ center: [-123.12, 49.28], zoom: 10 })
+            },
+          },
+        ]}
+      />
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">
-          <LegendItem color="#0f766e" label="Initial candidate parcel" active />
-          <LegendItem color="#f97316" label="Selected parcel" active />
+          <LegendItem color={parcels.candidate.color} label={parcels.candidate.label} active />
+          <LegendItem color={parcels.selected.color} label={parcels.selected.label} active />
         </div>
       </MapLegendPanel>
       {selected && (
@@ -160,18 +151,9 @@ export function ParcelMapSection() {
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchJson<ParcelManifest>(BASE + 'public-land-candidates-pmtiles.json', controller.signal)
+    fetchJson<ParcelManifest>(parcelManifestURL, controller.signal)
       .then((result) => {
-        if (
-          result.schemaVersion !== 1 ||
-          result.layer !== 'candidate_parcels' ||
-          !Number.isSafeInteger(result.featureCount) ||
-          result.featureCount <= 0 ||
-          !/^[a-f0-9]{64}$/.test(result.pmtilesSha256) ||
-          result.resource !== 'public-land-candidates.pmtiles'
-        ) {
-          throw new Error('Unrecognized ParcelMap release manifest.')
-        }
+        validateParcelManifest(result)
         if (!controller.signal.aborted) setManifest(result)
       })
       .catch((failure: unknown) => {

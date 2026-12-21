@@ -10,6 +10,9 @@
  * fixed. The questions, per release:
  *
  *   fires        Can the rule raise a finding at all?  scope ∧ when
+ *   quiet        Can the rule ever leave a case unflagged?  ¬(scope ∧ when)
+ *   sensitive    Can changing just one named fact flip the trigger, or flip a claimed exception
+ *                while the trigger remains true in both cases?
  *   supportable  Can each exception's own conditions hold while the rule fires?  scope ∧ when ∧ exception
  *   swallowed    Does a by-law exception hold in every case the rule fires?  scope ∧ when ∧ ¬exception
  *   changed      Between a release and the one before it, does some answered case flip the rule?
@@ -20,7 +23,7 @@
  */
 import type { Expression, Fact, Pack, Predicate, Rule, Scalar } from '../../../packages/legal-rules/src/contract'
 
-export type Question = 'fires' | 'supportable' | 'swallowed' | 'changed'
+export type Question = 'fires' | 'quiet' | 'sensitive' | 'supportable' | 'swallowed' | 'changed'
 
 export interface SolverQuery {
   /** `<pack>@<version>:<rule>[:exception:<id>]:<question>`, or for `changed` the later release. */
@@ -31,6 +34,8 @@ export interface SolverQuery {
   /** For `changed`, the release compared against. */
   previous?: string
   rule: string
+  /** For sensitivity, the only input allowed to differ between the two cases. */
+  fact?: string
   exception?: string
   provisions: string[]
   /** `sat` is the expected answer when the rule is sound: a case exists. */
@@ -51,7 +56,7 @@ export function real(n: number): string {
   return n < 0 ? `(- ${text})` : text
 }
 
-/** The facts as one release's domain; for `changed`, two releases share one. */
+/** For a comparison, values of shared facts must be acceptable to both releases. */
 export class Domain {
   readonly facts = new Map<string, Fact>()
   constructor(...packs: Pack[]) {
@@ -60,11 +65,11 @@ export class Domain {
         const had = this.facts.get(f.id)
         if (!had) this.facts.set(f.id, { ...f, choices: f.choices && [...f.choices] })
         else {
-          if (had.type !== f.type) throw Error(`Fact ${f.id} changes type between releases.`)
-          for (const c of f.choices ?? []) if (!had.choices!.includes(c)) had.choices!.push(c)
-          // The looser bound, so a case valid in either release is a case.
-          had.min = had.min === undefined || f.min === undefined ? undefined : Math.min(had.min, f.min)
-          had.max = had.max === undefined || f.max === undefined ? undefined : Math.max(had.max, f.max)
+          if (had.type !== f.type || had.unit !== f.unit)
+            throw Error(`Fact ${f.id} changes type or unit between releases.`)
+          if (had.choices) had.choices = had.choices.filter((c) => f.choices!.includes(c))
+          if (f.min !== undefined) had.min = Math.max(had.min ?? f.min, f.min)
+          if (f.max !== undefined) had.max = Math.min(had.max ?? f.max, f.max)
         }
       }
   }
@@ -80,6 +85,11 @@ export class Domain {
         if (f.max !== undefined) lines.push(`(assert (<= ${sym(id)} ${real(f.max)}))`)
       } else if (f.type === 'choice') {
         const names = f.choices!.map((_, i) => choiceSym(id, i))
+        if (!names.length) {
+          // Two releases with disjoint choice lists have no common answered case for this fact.
+          lines.push('(assert false)')
+          continue
+        }
         for (const n of names) lines.push(`(declare-const ${n} Bool)`)
         // Exactly one choice, in core SMT-LIB so every solver reads it.
         lines.push(names.length === 1 ? `(assert ${names[0]})` : `(assert (or ${names.join(' ')}))`)
@@ -104,12 +114,12 @@ export class Domain {
     const one = (v: Scalar): string => {
       if (f.type === 'boolean') {
         if (typeof v !== 'boolean') throw Error(`${c.fact} is boolean; compared with ${JSON.stringify(v)}`)
-        if (c.op !== 'eq' && c.op !== 'ne') throw Error(`${c.fact} is boolean; op ${c.op}`)
+        if (c.op !== 'eq' && c.op !== 'ne' && c.op !== 'in') throw Error(`${c.fact} is boolean; op ${c.op}`)
         return v ? sym(c.fact) : `(not ${sym(c.fact)})`
       }
       if (f.type === 'choice') {
         const i = f.choices!.indexOf(String(v))
-        // A value the fact never takes can never match: the pack check reports it.
+        // An option removed between releases is outside the shared domain.
         return i < 0 ? 'false' : choiceSym(c.fact, i)
       }
       if (typeof v !== 'number') throw Error(`${c.fact} is a number; compared with ${JSON.stringify(v)}`)
@@ -156,36 +166,68 @@ function script(header: string[], declarations: string[], assertion: string): st
 const cite = (p: Pack, sourceId: string, provision: string) =>
   `${p.sources.find((s) => s.id === sourceId)?.title ?? sourceId} ${provision}`
 
-/** The `fires`, `supportable` and `swallowed` questions for every rule of one release. */
+// Pack ids cannot contain underscores. This extra symbol has its own bounds or choice constraints.
+export const alternativeFact = (id: string) => id + '__other'
+
+/** Check the full trigger (scope and condition together), then each conditional exception. */
 export function releaseQueries(p: Pack): SolverQuery[] {
   const d = new Domain(p)
   const out: SolverQuery[] = []
   for (const r of p.rules) {
     const used = new Set<string>()
-    const fires = `(and ${d.expr(p, r.scope, used)} ${d.expr(p, r.when, used)})`
+    const fires = firesOf(d, p, r, used)
     const ruleCite = cite(p, r.source, r.provision)
     const base = `${p.id}@${p.version}:${r.id}`
-    out.push({
-      key: `${base}:fires`,
-      question: 'fires',
+    const trigger = {
       pack: p.id,
       version: p.version,
       rule: r.id,
       provisions: [ruleCite],
-      expect: 'sat',
-      smt: script(
-        [`${base}: can the rule raise a finding? Expect sat.`, `Provision: ${ruleCite}`],
-        d.declare(used),
-        fires,
-      ),
-      symbols: d.symbols(used),
-    })
+      expect: 'sat' as const,
+    }
+    for (const question of ['fires', 'quiet'] as const) {
+      const key = `${base}:${question}`
+      out.push({
+        ...trigger,
+        key,
+        question,
+        smt: script([key, `Provision: ${ruleCite}`], d.declare(used), question === 'fires' ? fires : `(not ${fires})`),
+        symbols: d.symbols(used),
+      })
+    }
+    function sensitivity(fact: string, exception?: { id: string; when: Expression; cite: string }) {
+      // Rebind every occurrence, including repeated uses across alternatives or in both scope and when.
+      // All other symbols are shared, so a satisfying model is a concrete pair differing in one answer.
+      const other = alternativeFact(fact)
+      d.facts.set(other, { ...d.facts.get(fact)!, id: other })
+      const vary = (e: Expression) => e.map((group) => group.map((c) => (c.fact === fact ? { ...c, fact: other } : c)))
+      const u = new Set(used)
+      const second = firesOf(d, p, { ...r, scope: r.scope && vary(r.scope), when: vary(r.when) }, u)
+      const key = `${base}${exception ? ':exception:' + exception.id : ''}:sensitive:${fact}`
+      const assertion = exception
+        ? `(and ${fires} ${second} ${d.expr(p, exception.when, u)} (not ${d.expr(p, vary(exception.when), u)}))`
+        : `(and ${fires} (not ${second}))`
+      const provisions = exception ? [ruleCite, exception.cite] : [ruleCite]
+      out.push({
+        ...trigger,
+        key,
+        question: 'sensitive',
+        fact,
+        exception: exception?.id,
+        provisions,
+        smt: script([key, `Provisions: ${provisions.join('; ')}`], d.declare(u), assertion),
+        symbols: d.symbols(u),
+      })
+    }
+    for (const fact of used) sensitivity(fact)
     for (const x of r.exceptions ?? []) {
       if (!x.when) continue
       const u = new Set(used)
       const holds = d.expr(p, x.when, u)
       const xCite = cite(p, x.source, x.provision)
       const key = `${base}:exception:${x.id}`
+      for (const fact of new Set(x.when.flat().map((c) => c.fact)))
+        sensitivity(fact, { id: x.id, when: x.when, cite: xCite })
       out.push({
         key: `${key}:supportable`,
         question: 'supportable',
@@ -228,17 +270,39 @@ export function releaseQueries(p: Pack): SolverQuery[] {
   return out
 }
 
+/** A fact used by both tests may affect only one output. Keep those checks visible and require
+ * a positive witness for that exact release, rule and fact. Never excuse unknown or constant rules. */
+export function checkAnswers<T extends SolverQuery & { answer: 'sat' | 'unsat' | 'unknown' }>(answers: T[]) {
+  const inputKey = (a: T) => `${a.pack}@${a.version}:${a.rule}:${a.fact}`
+  const flips = answers.filter((a) => a.question === 'sensitive' && a.answer === 'sat')
+  const flipsClaim = new Set(flips.filter((a) => a.exception).map(inputKey))
+  const flipsTrigger = new Set(flips.filter((a) => !a.exception).map(inputKey))
+  const exceptionOnly: T[] = []
+  const triggerOnly: T[] = []
+  const faults: T[] = []
+  for (const a of answers) {
+    if (a.answer === a.expect || (a.question === 'changed' && a.answer === 'sat')) continue
+    if (a.question === 'sensitive' && a.answer === 'unsat') {
+      if (!a.exception && flipsClaim.has(inputKey(a))) {
+        exceptionOnly.push(a)
+        continue
+      }
+      if (a.exception && flipsTrigger.has(inputKey(a))) {
+        triggerOnly.push(a)
+        continue
+      }
+    }
+    faults.push(a)
+  }
+  return { faults, exceptionOnly, triggerOnly }
+}
+
 const firesOf = (d: Domain, p: Pack, r: Rule, used: Set<string>) =>
   `(and ${d.expr(p, r.scope, used)} ${d.expr(p, r.when, used)})`
 
 /** For each rule in both releases: is there an answered case one raises and the other does not? */
 export function changeQueries(previous: Pack, next: Pack): SolverQuery[] {
-  let d: Domain
-  try {
-    d = new Domain(previous, next)
-  } catch {
-    return []
-  }
+  const d = new Domain(previous, next)
   return next.rules.flatMap((r): SolverQuery[] => {
     const old = previous.rules.find((o) => o.id === r.id)
     if (!old) return []
@@ -261,7 +325,7 @@ export function changeQueries(previous: Pack, next: Pack): SolverQuery[] {
         smt: script(
           [
             `${key}: does any answered case raise the finding in one of ${previous.version} and ${next.version} only?`,
-            'unsat: the two releases raise it in exactly the same cases.',
+            'unsat: no flip on shared valid inputs. The releases may accept different inputs.',
             `Provisions: ${[...new Set(cites)].join('; ')}`,
           ],
           d.declare(used),

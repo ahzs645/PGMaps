@@ -1,6 +1,6 @@
 /** Lazy WebGL2 presentation of the existing engineering scene. No terrain fetches or calculations. */
 import * as THREE from 'three'
-import type { TerrainFace } from './TerrainGround'
+import type { TerrainFace } from './terrainFace'
 import type { TerrainVertex } from './terrainMesh'
 import { UNFINISHED_BATTER_COLOUR } from './previewEarthwork'
 import { terrainElevationColor, terrainSlopeColor } from './terrainDisplay'

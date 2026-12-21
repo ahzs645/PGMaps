@@ -27,6 +27,47 @@ export interface CatalogueEntry {
   civix?: unknown
 }
 
+/** Suggested order of work only. A release is never confirmed by this projection. */
+export const prioritySources = ['bc.fppr', 'bc.frpa', 'bc.forest-act', 'bc.wlppr', 'bc.pmfla'] as const
+
+export function refreshPlan(packs: readonly Pack[], catalogue: readonly CatalogueEntry[], quotes: RuleQuotesFile) {
+  const priority = new Set<string>(prioritySources)
+  const sources = new Map<
+    string,
+    { id: string; url: string; group: string; releases: string[]; sections: Set<string> }
+  >()
+  const releases = packs.map((pack) => {
+    const { statutes, orders, uncatalogued } = releaseSources(pack, catalogue, quotes)
+    const key = pack.id + '@' + pack.version
+    const required = [...statutes.keys(), ...orders]
+    for (const id of required) {
+      const row = sources.get(id) ?? {
+        id,
+        url: catalogue.find((c) => c.id === id)!.url,
+        group: orders.has(id) ? 'order' : 'legislation',
+        releases: [],
+        sections: new Set<string>(),
+      }
+      row.releases.push(key)
+      for (const s of statutes.get(id) ?? []) row.sections.add(s)
+      sources.set(id, row)
+    }
+    return {
+      key,
+      rules: pack.rules.length,
+      required,
+      uncatalogued,
+      priorityOnly: !!required.length && !uncatalogued.length && required.every((id) => priority.has(id)),
+    }
+  })
+  return {
+    prioritySources,
+    priorityRules: releases.filter((r) => r.priorityOnly).reduce((n, r) => n + r.rules, 0),
+    releases,
+    sources: [...sources.values()].map((row) => ({ ...row, sections: sorted(row.sections) })),
+  }
+}
+
 /** What the reading helper (`current_law_source.py`) reports for one source. */
 export type SourceReading =
   | {
@@ -70,7 +111,13 @@ export function currentReleases(packs: readonly Pack[], entries: readonly string
 
 /** What a release rests on, by catalogue id: statutes and regulations with the sections cited, orders, context. */
 export function releaseSources(pack: Pack, catalogue: readonly CatalogueEntry[], quotes: RuleQuotesFile) {
-  const byUrl = new Map(catalogue.map((c) => [c.url, c]))
+  // A guidance document may reuse the signed order's URL (Prince George TSA).
+  // Resolving that URL to the guidance would silently skip the binding source.
+  const byUrl = new Map<string, CatalogueEntry>()
+  for (const c of catalogue) {
+    const existing = byUrl.get(c.url)
+    if (!existing || existing.kind === 'guidance') byUrl.set(c.url, c)
+  }
   const byId = new Map(catalogue.map((c) => [c.id, c]))
   const statutes = new Map<string, Set<string>>()
   const orders = new Set<string>()
@@ -132,6 +179,14 @@ export function decideCheck(input: {
   quotes: RuleQuotesFile
   readings: Record<string, SourceReading>
   previous: CurrentChecks
+  scanProof?: {
+    source: string
+    url: string
+    pdfSha256: string
+    transcriptionSha256: string
+    reviewSha256: string
+    reviewedOn: string
+  }
 }): CurrentCheck {
   const { on, catalogue, quotes, readings, previous } = input
   const sources: Record<string, CheckedSource> = {}
@@ -140,11 +195,13 @@ export function decideCheck(input: {
   const sectionsKept = new Map<string, Set<string>>()
   /** Every source a checked release rests on, read or not: each is recorded. */
   const asked = new Set<string>()
+  const scans = new Map<string, { transcriptionSha256: string; reviewSha256: string; reviewedOn: string }>()
   for (const pack of input.releases) {
     const since = windowOf(pack, previous).through
     if (since >= on) continue
     const why: string[] = []
     const rests = releaseSources(pack, catalogue, quotes)
+    if (!rests.statutes.size && !rests.orders.size) why.push('No binding source was identified.')
     for (const url of rests.uncatalogued) why.push(`A source is not in the catalogue: ${url}`)
     rests.context.forEach((id) => context.add(id))
     for (const [id, cited] of rests.statutes) {
@@ -179,12 +236,31 @@ export function decideCheck(input: {
         why.push(`${id} was not read${r && 'error' in r ? `: ${r.error}` : ''}.`)
         continue
       }
+      if (r.url !== catalogue.find((c) => c.id === id)?.url) why.push(`${id}: the order URL does not match.`)
       const last = lastOrderFile(id, previous)
       if (last && last.sha !== r.pdfSha256)
         why.push(`${id}: the signed PDF is not the file read at the check of ${last.on}.`)
       // A receipt records observations even for a failed check. Re-reading the same bytes
       // does not repair an inadequate text layer or independently validate a transcription.
-      if (r.textLayer && r.quotesFound * 2 <= r.quotes)
+      const proof = input.scanProof
+      // Only this known scan can use a separately checked transcription. Never trust a proof in a download.
+      if (
+        id === 'bc.pg.ancient-forest-ogma.2009' &&
+        proof?.source === id &&
+        proof.url === r.url &&
+        proof.pdfSha256 === r.pdfSha256 &&
+        proof.reviewedOn <= on &&
+        last?.sha === r.pdfSha256 &&
+        r.quotes === 6
+      ) {
+        scans.set(id, {
+          transcriptionSha256: proof.transcriptionSha256,
+          reviewSha256: proof.reviewSha256,
+          reviewedOn: proof.reviewedOn,
+        })
+      } else if (id === 'bc.pg.ancient-forest-ogma.2009') {
+        why.push(id + ': confirm all six quotes on the scanned page with a dated human review.')
+      } else if (r.textLayer && r.quotesFound * 2 <= r.quotes)
         why.push(`${id}: the PDF's text prints ${r.quotesFound} of its transcription's ${r.quotes} quotes.`)
     }
     results[`${pack.id}@${pack.version}`] = why.length ? { confirmed: false, why } : { confirmed: true }
@@ -206,6 +282,7 @@ export function decideCheck(input: {
         textLayer: r.textLayer,
         quotes: r.quotes,
         quotesFound: r.quotesFound,
+        ...(scans.has(id) ? { scanReview: scans.get(id) } : {}),
       }
   }
   return { on, sources, context: sorted(context), releases: results }

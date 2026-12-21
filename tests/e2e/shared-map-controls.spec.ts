@@ -111,6 +111,29 @@ for (const mobile of [false, true]) {
       isMobile: mobile,
     })
 
+    test('map buttons follow the input device and leave the Layers panel at its own size', async ({ page }) => {
+      test.setTimeout(90_000)
+      await offlineMap(page)
+      const size = mobile ? '36px' : '32px'
+      await page.goto('/dev/boundaries')
+      const zoom = page.getByRole('button', { name: 'Zoom in', exact: true })
+      await expect(zoom).toHaveCSS('width', size)
+      await expect(zoom).toHaveCSS('height', size)
+      await page.goto('/foodmap')
+      const layers = page.getByRole('button', { name: 'Map layers and appearance', exact: true })
+      await expect(layers).toHaveCSS('width', size)
+      await expect(zoom).toHaveCount(1)
+      await expect(zoom).toHaveCSS('height', size)
+      if (mobile) {
+        // Tap just beyond the visible face. This also catches clipping by the group.
+        const box = (await layers.boundingBox())!
+        await page.touchscreen.tap(box.x - 3, box.y + box.height / 2)
+      } else await layers.click()
+      const satellite = page.getByRole('button', { name: 'Satellite', exact: true })
+      await expect(satellite).toBeVisible()
+      expect((await satellite.boundingBox())!.width).toBeGreaterThan(44)
+    })
+
     test('boundary source selection, numeric opacity and focus update the real layer and camera', async ({ page }) => {
       const errors = await offlineMap(page)
       await page.route('**/data/boundaries/BCER/*.geojson', (route) => route.fulfill({ json: areas }))
@@ -123,6 +146,9 @@ for (const mobile of [false, true]) {
       await expect
         .poll(async () => (await mapState(page))?.layers.some((layer) => layer.names.includes('Test West')))
         .toBe(true)
+      const legend = page.locator('[data-map-legend-panel]')
+      await expect(legend).toContainText('Boundary layers')
+      if (!mobile) await expect(legend).toContainText('BCER admin zones')
       const before = (await mapState(page))!
       const opacity = page.getByRole('slider', { name: 'BCER admin zones fill opacity', exact: true })
       await opacity.press('Home')
@@ -156,9 +182,12 @@ for (const mobile of [false, true]) {
           ),
         )
         .toBe(true)
+      const key = page.locator('[data-map-legend-panel]').getByText('Parks', { exact: true })
+      if (!mobile) await expect(key).toBeVisible()
       await parks.hover()
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      if (!mobile) await expect(key).toHaveCount(0)
       await expect
         .poll(async () =>
           (await mapState(page))?.layers
@@ -233,3 +262,75 @@ for (const mobile of [false, true]) {
     })
   })
 }
+
+for (const [route, title] of [
+  ['/monitoring', 'Environmental Monitoring Locations'],
+  ['/pgdata?tab=parks', 'Parks & Trails'],
+  ['/misc?tab=drought', 'Historical Drought Levels'],
+  ['/dev/interact', 'Interactive map shell'],
+] as const) {
+  test(`map corners and sidebar text fit at 926px on ${route}`, async ({ page }) => {
+    await page.setViewportSize({ width: 926, height: 802 })
+    await offlineMap(page)
+    await page.goto(route, { waitUntil: 'domcontentloaded' })
+    const map = page.locator('[data-map-content]')
+    const legend = map.locator('[data-map-legend-panel]')
+    const table = map.getByRole('button', { name: 'Open table', exact: true })
+    await expect(table).toBeInViewport()
+    await expect(legend).toBeInViewport()
+    const sidebar = page.locator('[data-map-sidebar-wrapper]')
+    await expect(sidebar.getByText(title, { exact: true }).first()).toBeVisible()
+
+    const extent = (await map.boundingBox())!
+    const button = (await table.boundingBox())!
+    const panel = (await legend.boundingBox())!
+    expect(button.x - extent.x).toBeCloseTo(8, 0)
+    expect(button.y - extent.y).toBeCloseTo(8, 0)
+    expect(extent.x + extent.width - panel.x - panel.width).toBeCloseTo(10, 0)
+    expect(panel.y).toBeGreaterThan(button.y + button.height)
+
+    const clipped = await sidebar
+      .locator('h1, h2, h3, [data-map-sidebar-scroll], button span.block')
+      .evaluateAll((elements) =>
+        elements
+          .filter((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.textContent?.slice(0, 60)),
+      )
+    expect(clipped).toEqual([])
+    await legend.getByRole('button', { name: 'Collapse legend' }).click()
+    await expect(legend.getByRole('button', { name: 'Expand legend' })).toBeVisible()
+    await table.click()
+    await expect(page.locator('[data-panel="data-table-panel"]')).toBeVisible()
+  })
+}
+
+test('phone map keeps the table accessible and the expanded sidebar within the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await offlineMap(page)
+  await page.goto('/monitoring', { waitUntil: 'domcontentloaded' })
+  const map = page.locator('[data-map-content]')
+  const table = map.getByRole('button', { name: 'Open table', exact: true })
+  const expand = map.getByRole('button', { name: 'Expand legend' })
+  await expect(expand).toBeInViewport()
+  await expect(table).toBeInViewport()
+  await expand.click()
+  await expect(map.getByRole('button', { name: 'Collapse legend' })).toBeInViewport()
+  await table.click()
+  await expect(page.getByRole('button', { name: 'Close feature card' })).toBeVisible()
+  // The table body must scroll inside the card. Rendering the full province stalls the phone.
+  const pane = page.locator('[data-map-feature-card-panel] [aria-label="Data table pane"]')
+  await expect(pane.getByRole('row').nth(1)).toBeVisible()
+  expect(await pane.getByRole('row').count()).toBeLessThan(100)
+  expect(await pane.evaluate((el) => el.clientHeight > 0 && el.clientHeight < el.scrollHeight)).toBe(true)
+  await page.getByRole('button', { name: 'Close feature card' }).click()
+
+  const handle = page.locator('[data-map-mobile-sheet-handle]')
+  await handle.press('End')
+  await expect(handle).toHaveAttribute('aria-valuenow', '2')
+  const sidebar = page.locator('[data-map-sidebar-wrapper]')
+  const heading = sidebar.getByText('Environmental Monitoring Locations', { exact: true })
+  await expect(heading).toBeInViewport()
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const scroll = sidebar.locator('[data-map-sidebar-scroll]').first()
+  expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})

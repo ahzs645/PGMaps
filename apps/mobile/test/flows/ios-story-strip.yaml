@@ -1,0 +1,58 @@
+appId: com.pgmaps.mobile.dev
+---
+- openLink: "pgmaps-field-dev://map/projects"
+- tapOn: "Where Does Northern.*"
+- assertVisible:
+    id: next-chapter
+- waitForAnimationToEnd
+- assertNotVisible: Read
+- takeScreenshot: peek
+- tapOn:
+    id: next-chapter
+- tapOn:
+    id: next-chapter
+- assertVisible: "3 of 9.*"
+- swipe:
+    start: 50%,77%
+    end: 50%,55%
+    duration: 720
+- waitForAnimationToEnd
+- takeScreenshot: half
+- assertNotVisible: Save story text offline
+- assertNotVisible:
+    id: keep-project-map
+- swipe:
+    start: 50%,50%
+    end: 50%,80%
+    duration: 600
+- waitForAnimationToEnd
+- takeScreenshot: strip
+- assertVisible:
+    id: expand-project
+- assertVisible: Share project
+- swipe:
+    start: 35%,35%
+    end: 68%,48%
+    duration: 680
+- takeScreenshot: pan
+- tapOn:
+    id: expand-project
+- waitForAnimationToEnd
+- takeScreenshot: restore
+- assertVisible: "3 of 9.*"
+- swipe:
+    start: 50%,52%
+    end: 50%,15%
+    duration: 650
+- waitForAnimationToEnd
+- takeScreenshot: full
+- scrollUntilVisible:
+    element:
+      id: keep-projects
+    direction: DOWN
+    timeout: 15000
+- tapOn: Close
+- assertVisible:
+    id: BackButton
+- tapOn:
+    id: map-tab-explore

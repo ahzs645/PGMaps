@@ -1,3 +1,4 @@
+import { catchmentChangeFromFeatures } from '../../lib/watershed/catchments'
 /** Portable drainage settings and compact evidence. Full flow grids remain recomputable, never hidden in JSON. */
 import { DEFAULT_DRAINAGE_SETTINGS, type DrainageRun, type DrainageSettings } from './drainageRun'
 import type { PourPoint } from './drainageCatchments'
@@ -8,6 +9,7 @@ import { DITCH_DETAIL_CELL_M } from './hydrology'
 import { groupNamedWarnings } from './reportWarnings'
 import { parseConcentrationSettings } from './timeOfConcentration'
 import { idfLabel } from './idfCurve'
+import type { WholeCatchmentPoint, WholeCatchmentRun } from './wholeCatchments'
 
 export const MAX_DRAINAGE_RECORDS = 20
 export const MAX_DRAINAGE_EVIDENCE_VERTICES = 200_000
@@ -514,7 +516,10 @@ export function createDrainageEvidence(
   run: DrainageRun,
   input: DrainageFingerprintInput,
   createdAt = new Date().toISOString(),
+  /** Whole catchments at the crossings, read on a coarse DEM to the ridge (`wholeCatchments.ts`). */
+  whole?: { points: readonly WholeCatchmentPoint[]; run: WholeCatchmentRun },
 ): DrainageEvidence {
+  const wholeAt = new Map(whole?.points.map((p) => [p.id, p.coordinate]))
   const features: GeoJSON.Feature[] = [
     ...run.plan.features.filter(
       (f) => f.properties?.role !== 'stream-existing' && f.properties?.role !== 'stream-design',
@@ -563,6 +568,26 @@ export function createDrainageEvidence(
           : {}),
       },
     })),
+    ...(whole?.run.catchments ?? []).flatMap((c) => {
+      const at = wholeAt.get(c.id)
+      return at
+        ? [
+            {
+              type: 'Feature' as const,
+              geometry: { type: 'Point' as const, coordinates: at },
+              properties: {
+                role: 'whole-catchment',
+                crossingId: c.id,
+                areaHa: c.areaHa,
+                atLeast: c.atLeast,
+                snappedM: c.snappedM,
+                cellM: whole!.run.cellM,
+                marginM: whole!.run.marginM,
+              },
+            },
+          ]
+        : []
+    }),
   ]
   return parseDrainageEvidence({
     schema: 'pgmaps-drainage-evidence-v1',
@@ -687,6 +712,7 @@ export function drainageReportHtml(
     record.fingerprint !== currentFingerprint ||
     record.algorithmVersion !== DRAINAGE_ALGORITHM_VERSION ||
     (!record.terrain.immutable && !hasLiveRun)
+  const change = catchmentChangeFromFeatures(record.features.features)
   const features = (role: string) => record.features.features.filter((f) => f.properties?.role === role)
   const table = (headings: string[], rows: string[][]) =>
     rows.length
@@ -704,7 +730,7 @@ export function drainageReportHtml(
 ${record.pourPoint ? `<p>Requested pour point ${record.pourPoint.coordinate.map((c) => fmt(c, 6)).join(', ')}; ${escape(record.pourPoint.surface)} surface; snap radius ${fmt(record.pourPoint.snapRadiusM)} m; policy ${escape(record.pourPoint.snapPolicy ?? 'max-accumulation')}.</p>` : ''}
 ${record.selectedCatchment ? `<p>Selected outlet ${record.selectedCatchment.snappedCoordinate.map((c) => fmt(c, 6)).join(', ')}; cell ${fmt(record.selectedCatchment.outletCell, 0)}; snap distance ${fmt(record.selectedCatchment.snappedDistanceM)} m; contributing area ${fmt(record.selectedCatchment.areaHa)} ha (${fmt(record.selectedCatchment.cells, 0)} cells).</p>` : ''}
 <p>${fmt(record.summary.crossings, 0)} stream crossings; ${fmt(record.summary.redirected, 0)} redirected without a passing culvert; ${fmt(record.summary.lowPoints, 0)} cross-drain candidates without a culvert${record.grid.cellM > DITCH_DETAIL_CELL_M ? ` (screening on ${fmt(record.grid.cellM)} m cells)` : ''}; ${fmt(record.summary.pondingAreaM2)} m² new ponding; ${fmt(record.summary.undersized, 0)} of ${fmt(record.summary.culverts, 0)} culverts below modeled capacity.</p>
-<h3>Catchments and watersheds</h3>${table(
+<h3>Catchments and watersheds</h3>${change ? `<p>At the same outlet, existing ground drains ${fmt(change.existingAreaHa, 4)} ha and the design drains ${fmt(change.designAreaHa, 4)} ha. Gained ${fmt(change.gainedHa, 4)} ha, lost ${fmt(change.lostHa, 4)} ha. Catchment overlap ${fmt(100 * change.overlapFraction, 1)}%.${change.comparisonTruncated ? ' Either catchment may extend beyond sampled ground.' : ''}</p>` : ''}${table(
     ['ID', 'Surface', 'Area (ha)', 'Boundary contact'],
     [...features('catchment'), ...features('watershed')].map((f) => {
       const p = f.properties!
@@ -723,6 +749,22 @@ ${record.selectedCatchment ? `<p>Selected outlet ${record.selectedCatchment.snap
       return [escape(p.id), fmt(p.chainage), fmt(p.areaHa), fmt(p.divertedM), p.redirected ? 'Yes' : 'No']
     }),
   )}
+${
+  features('whole-catchment').length
+    ? `<h3>Whole catchments at the crossings</h3><p>Routed on the regional DEM at ${fmt(features('whole-catchment')[0].properties!.cellM)} m cells, ${fmt(features('whole-catchment')[0].properties!.marginM, 0)} m past the crossings, so each area reaches its ridge rather than stopping at the upslope buffer. The terrain above still places the crossing.</p>${table(
+        ['Crossing', 'Area (ha)', 'Moved to the largest flow (m)', 'Boundary contact'],
+        features('whole-catchment').map((f) => {
+          const p = f.properties!
+          return [
+            escape(p.crossingId),
+            fmt(p.areaHa),
+            fmt(p.snappedM, 0),
+            p.atLeast ? 'Reaches the edge of the DEM read or missing ground: at least this area' : 'To the ridge',
+          ]
+        }),
+      )}`
+    : ''
+}
 ${
   features('culvert-check').some((f) => f.properties?.tcMin !== undefined)
     ? `<h3>Culvert time of concentration and intensity</h3>${table(

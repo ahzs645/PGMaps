@@ -26,6 +26,44 @@ describe('focused LiDAR routes', () => {
     expect(resolveLidarRoute('/', '?view=analysis').tool?.id).toBe('forestry')
     expect(resolveLidarRoute('/dev/lidar', '?view=inspection').canonical).toBe('/dev/lidar/buildings/?panel=roofs')
   })
+  it('preserves the property runner only in the inventory tool', () => {
+    expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1').canonical).toBe('/dev/lidar/inventory/?property=1')
+    for (const key of ['biomass', 'carbon'])
+      expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1&stock=' + key).canonical).toBe(
+        '/dev/lidar/inventory/?property=1&stock=' + key,
+      )
+    expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1&stock=bad').canonical).toBe(
+      '/dev/lidar/inventory/?property=1',
+    )
+    expect(resolveLidarRoute('/dev/lidar/trees/', '?property=1').canonical).toBe('/dev/lidar/trees/')
+  })
+  it('keeps a workshop lesson and study area only on the Forsite page', () => {
+    expect(resolveLidarRoute('/dev/lidar/forsite/', '?example=search&site=thompson&other=x').canonical).toBe(
+      '/dev/lidar/forsite/?example=search&site=thompson',
+    )
+    expect(resolveLidarRoute('/dev/lidar/forsite/', '?example=../&site=etc').canonical).toBe('/dev/lidar/forsite/')
+    expect(resolveLidarRoute('/dev/lidar/trees/', '?example=search&site=quesnel').canonical).toBe('/dev/lidar/trees/')
+  })
+  it('keeps repeatable workshop trials, survey plots, peak links and the hybrid guide', () => {
+    const canonical = (search: string) => resolveLidarRoute('/dev/lidar/forsite/', search).canonical
+    for (const query of [
+      '?example=search&site=quesnel&peak=RP2007',
+      '?example=search&site=quesnel&crown=1213815.5%2C892014.5',
+      '?example=carbon&site=omineca&variant=test',
+      '?example=drone&site=thompson&variant=test&plot=EN22063_05',
+      '?guide=hybrid',
+    ])
+      expect(canonical(query)).toBe('/dev/lidar/forsite/' + query)
+    expect(canonical('?example=search&site=quesnel&crown=invalid')).toBe(
+      '/dev/lidar/forsite/?example=search&site=quesnel',
+    )
+    expect(canonical('?example=search&site=omineca&crown=1213815.5,892014.5')).toBe(
+      '/dev/lidar/forsite/?example=search&site=omineca',
+    )
+    expect(canonical('?example=search&variant=x&peak=../&plot=EN22063_05&guide=z')).toBe(
+      '/dev/lidar/forsite/?example=search',
+    )
+  })
   it('preserves valid comparison family links during canonical navigation', () => {
     expect(resolveLidarRoute('/dev/lidar/compare/', '?family=neural&inspect=trees').canonical).toBe(
       '/dev/lidar/compare/?family=neural&inspect=trees',
@@ -45,5 +83,17 @@ describe('focused LiDAR routes', () => {
     expect(resolveLidarRoute('/dev/lidar/unknown/', '').valid).toBe(false)
     expect(resolveLidarRoute('/dev/lidar/trees/anything/', '').valid).toBe(false)
     expect(resolveLidarRoute('/dev/lidar/', '').tool).toBeUndefined()
+  })
+  it('keeps a coverage link’s area, name and survey, and only on the coverage tool', () => {
+    const search = '?area=%2Fdata%2Fa.geojson&name=Lois&survey=2020%7CBCTS%20TPG-TKA&junk=1'
+    const route = resolveLidarRoute('/dev/lidar/coverage/', search)
+    const params = new URL(route.canonical, 'https://example.test').searchParams
+    expect(params.get('area')).toBe('/data/a.geojson')
+    expect(params.get('name')).toBe('Lois')
+    expect(params.get('survey')).toBe('2020|BCTS TPG-TKA')
+    expect(params.has('junk')).toBe(false)
+    const parsed = new URL(route.canonical, 'https://example.test')
+    expect(resolveLidarRoute(parsed.pathname, parsed.search).canonical).toBe(route.canonical)
+    expect(resolveLidarRoute('/dev/lidar/trees/', search).canonical).not.toContain('area=')
   })
 })

@@ -1,9 +1,9 @@
 import { CopyButton } from '@/components/ui/copy-button'
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Database, Download, ExternalLink, Flame, Info } from 'lucide-react'
+import { Copy, Database, Download, ExternalLink, Flame } from 'lucide-react'
 import { formatDate } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { ToolbarInfoButton } from '@/components/ui/toolbar-info-button'
 import {
   Dialog,
   DialogContent,
@@ -47,17 +47,11 @@ export function DatasetInfo({ dataset, sourceNotes, className, defaultOpen = fal
   const content = (
     <Dialog defaultOpen={defaultOpen}>
       <DialogTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            'pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-md border border-white/70 bg-white/90 text-sm font-medium text-zinc-950 shadow-lg backdrop-blur transition-colors hover:bg-white hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:border-zinc-700/70 dark:bg-zinc-950/90 dark:text-zinc-50 dark:shadow-black/50 dark:hover:bg-zinc-900 dark:hover:text-zinc-50 md:h-10 md:w-10 md:border-transparent md:bg-transparent md:text-muted-foreground md:shadow-none md:backdrop-blur-none md:hover:bg-accent md:hover:text-accent-foreground',
-            className,
-          )}
+        <ToolbarInfoButton
           aria-label={`Open dataset information for ${dataset.title}`}
           title="Dataset information"
-        >
-          <Info className="h-5 w-5" />
-        </button>
+          className={className}
+        />
       </DialogTrigger>
 
       <DialogContent

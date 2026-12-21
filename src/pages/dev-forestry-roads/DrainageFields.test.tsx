@@ -111,7 +111,7 @@ describe('the drainage fields both tools share', () => {
       }),
     )
     const select = (label: string) =>
-      root.find((n) => n.props.ariaLabel === label && typeof n.props.onValueChange === 'function')
+      root.find((n) => n.props.triggerAriaLabel === label && typeof n.props.onValueChange === 'function')
     await act(async () => select('Depression treatment').props.onValueChange('depth-limited'))
     expect(onChange).toHaveBeenLastCalledWith({ depressionPolicy: { mode: 'depth-limited', maxDepthM: 0.5 } })
     await act(async () => select('Depression treatment').props.onValueChange('fill-all'))
@@ -160,7 +160,7 @@ describe('the drainage fields both tools share', () => {
     const onChange = vi.fn()
     const root = await draw(groundPanel({ settings: DEFAULT_GROUND_DRAINAGE_SETTINGS }, onChange))
     const select = (label: string) =>
-      root.find((n) => n.props.ariaLabel === label && typeof n.props.onValueChange === 'function')
+      root.find((n) => n.props.triggerAriaLabel === label && typeof n.props.onValueChange === 'function')
     await act(async () => select('Depression treatment').props.onValueChange('preserve'))
     expect(onChange).toHaveBeenLastCalledWith({
       settings: { ...DEFAULT_GROUND_DRAINAGE_SETTINGS, depressionPolicy: { mode: 'preserve' } },

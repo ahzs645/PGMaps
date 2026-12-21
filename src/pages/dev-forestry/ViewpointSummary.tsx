@@ -81,7 +81,8 @@ function SummarySwitchers({ view, block }: { view?: SummaryViewSwitcher | null; 
             type="button"
             variant="ghost"
             size="icon-2xs"
-            className="shrink-0 touch:size-9"
+            touchSize="sm"
+            className="shrink-0"
             aria-label="Previous planned view"
             disabled={disabled}
             onClick={() => view.onStep(-1)}
@@ -96,7 +97,8 @@ function SummarySwitchers({ view, block }: { view?: SummaryViewSwitcher | null; 
             type="button"
             variant="ghost"
             size="icon-2xs"
-            className="shrink-0 touch:size-9"
+            touchSize="sm"
+            className="shrink-0"
             aria-label="Next planned view"
             disabled={disabled}
             onClick={() => view.onStep(1)}

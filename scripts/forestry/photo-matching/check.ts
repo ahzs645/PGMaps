@@ -1,10 +1,14 @@
 /**
  * Stage 3: check the pose against the near ground. Writes the model's view (imagery on terrain) beside the photo,
- * and the photo with mapped features drawn by the same camera (solid where in sight, dotted where terrain hides them).
+ * and the photo with visible mapped features drawn by the same camera, fading with range.
  * Lines given as `controls.lines` are measured: each photo point's distance to the nearest projected mapped line.
  *
- *   node --import tsx scripts/forestry/photo-matching/check.ts <case.json> [--pose name] [--no-render]
+ *   node --import tsx scripts/forestry/photo-matching/check.ts <case.json> [--pose name] [--no-render] [--layers]
  */
+import { buildHitBuffer } from '../../../src/pages/dev-forestry/photoHitBuffer'
+import { visiblePhotoMask } from './lib/photoMask'
+import { writeFileSync } from 'node:fs'
+import { readPhotoSheet, type PhotoLineLayer } from '../../../src/lib/fieldNotes/photoSheet'
 import { join } from 'node:path'
 import { createCanvas, drawLines, imageryFor, layer, poseFrom, project, render, rings, saveJpeg, terrainFor, wedge, type LngLat, type Pose, type Source } from './lib/geo'
 import { fmt, readCase, workFrame, writeCase, type PoseRecord } from './lib/photo'
@@ -22,32 +26,54 @@ const tag = poseName ?? 'pose'
 // Mapped features, out to 12 km along the view.
 const box = wedge(rec.lng, rec.lat, rec.bearing, 12000, 32)
 const year = new Date().getFullYear()
-const feats = {
-  streams: rings(await layer('streams', box, ' AND STREAM_ORDER>=2')),
-  water: rings([...(await layer('lakes', box)), ...(await layer('rivers', box))]),
-  wetlands: rings(await layer('wetlands', box)),
-  ftenRoads: rings(await layer('ftenRoads', box)),
-  draRoads: rings(await layer('draRoads', box)),
+const raw = {
+  streams: await layer('streams', box, ' AND STREAM_ORDER>=2'),
+  water: [...(await layer('lakes', box)), ...(await layer('rivers', box))],
+  wetlands: await layer('wetlands', box),
+  ftenRoads: await layer('ftenRoads', box),
+  draRoads: await layer('draRoads', box),
   blocks: (await layer('cutblocks', box)).filter((f) => (f.properties?.HARVEST_START_YEAR_CALENDAR ?? 0) >= year - 30),
 }
-const recent = rings(feats.blocks.filter((f) => (f.properties?.HARVEST_START_YEAR_CALENDAR ?? 0) >= year - 3))
-const older = rings(feats.blocks.filter((f) => (f.properties?.HARVEST_START_YEAR_CALENDAR ?? 0) < year - 3))
+const recent = raw.blocks.filter((f) => (f.properties?.HARVEST_START_YEAR_CALENDAR ?? 0) >= year - 3)
+const older = raw.blocks.filter((f) => (f.properties?.HARVEST_START_YEAR_CALENDAR ?? 0) < year - 3)
 
 const shown = await workFrame(c.photo, c.metadata)
 const ctx = shown.canvas.getContext('2d')
 const lift = ctx.getImageData(0, 0, shown.width, shown.height)
 for (let i = 0; i < lift.data.length; i++) if (i % 4 !== 3) lift.data[i] = 255 * Math.pow(lift.data[i] / 255, 1 / 1.5)
 ctx.putImageData(lift, 0, 0)
-drawLines(ctx, pose, src, feats.wetlands, '#a0ff60', 1, 1)
-drawLines(ctx, pose, src, older, '#c060ff', 1, 1.5)
-drawLines(ctx, pose, src, recent, '#ff40ff', 1, 2.5)
-drawLines(ctx, pose, src, feats.water, '#3080ff', 1, 2)
-drawLines(ctx, pose, src, feats.streams, '#00e5ff', 1, 1.5)
-drawLines(ctx, pose, src, feats.draRoads, '#ffffff', 1, 1.5)
-drawLines(ctx, pose, src, feats.ftenRoads, '#ffe000', 1, 2)
+const layers: PhotoLineLayer[] = []
+const hits = args.includes('--layers') ? buildHitBuffer(pose, src, { width: Math.min(1050, pose.width) }) : null
+function draw(features: GeoJSON.Feature[], label: string, color: string, width: number) {
+  const runs: PhotoLineLayer['runs'] = []
+  const owners: number[] = []
+  if (hits) {
+    // Each outline can break into many visible pieces. Keep them tied to the same fill and style.
+    for (const [id, feature] of features.entries()) {
+      drawLines(ctx, pose, src, rings([feature]), color, 1, width, runs)
+      while (owners.length < runs.length) owners.push(id)
+    }
+  } else drawLines(ctx, pose, src, rings(features), color, 1, width)
+  layers.push({ label, color, width, runs, owners, mask: hits ? visiblePhotoMask(hits, features) : undefined })
+}
+draw(raw.wetlands, 'Wetlands', '#a0ff60', 1)
+draw(older, 'Older cutblocks', '#c060ff', 1.5)
+draw(recent, `Cutblocks ${year - 3}+`, '#ff40ff', 2.5)
+draw(raw.water, 'Lakes and rivers', '#3080ff', 2)
+draw(raw.streams, 'Streams', '#00e5ff', 1.5)
+draw(raw.draRoads, 'Road atlas', '#ffffff', 1.5)
+draw(raw.ftenRoads, 'FTEN roads', '#ffe000', 2)
+if (args.includes('--layers')) {
+  // The canvas re-encodes the image without the camera's location or original EXIF.
+  const sheet = readPhotoSheet({
+    format: 'pgmaps-photo-layers', version: 1, width: frame.width, height: frame.height,
+    image: frame.canvas.toDataURL('image/jpeg', 0.92),
+    layers: layers.filter((l) => l.runs.length || l.mask),
+  })
+  writeFileSync(join(c.out!, `photo-layers-${tag}.json`), JSON.stringify(sheet, (_, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+}
 ctx.font = '15px sans-serif'
-const legend: Array<[string, string]> = [['#3080ff', 'lakes, rivers'], ['#00e5ff', 'streams'], ['#a0ff60', 'wetlands'], ['#ff40ff', `cutblocks ${year - 3}+`], ['#c060ff', 'older cutblocks'], ['#ffe000', 'FTEN roads'], ['#ffffff', 'road atlas']]
-legend.forEach(([color, label], i) => {
+layers.forEach(({color, label}, i) => {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'
   ctx.fillRect(6, 6 + i * 20, 150, 19)
   ctx.fillStyle = color
@@ -56,7 +82,7 @@ legend.forEach(([color, label], i) => {
 saveJpeg(shown.canvas, join(c.out!, `check-features-${tag}.jpg`))
 
 // Measured lines.
-const lineSets: Record<string, LngLat[][]> = { streams: feats.streams, ftenRoads: feats.ftenRoads, draRoads: feats.draRoads, lakes: feats.water, wetlands: feats.wetlands, cutblocks: rings(feats.blocks) }
+const lineSets: Record<string, LngLat[][]> = { streams: rings(raw.streams), ftenRoads: rings(raw.ftenRoads), draRoads: rings(raw.draRoads), lakes: rings(raw.water), wetlands: rings(raw.wetlands), cutblocks: rings(raw.blocks) }
 function lineDistance(p: Pose, s: Source, lines: LngLat[][], u: number, v: number, radius = 150) {
   let best = Infinity
   for (const l of lines) {

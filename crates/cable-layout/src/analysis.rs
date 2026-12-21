@@ -100,7 +100,7 @@ fn deg(r: f64) -> f64 {
 
 /// Force on a saddle from one tension and the two rope directions (radians): (vertical, horizontal).
 fn saddle(t: f64, a_in: f64, a_out: f64) -> (f64, f64) {
-    (t * (a_out.sin() - a_in.sin()), t * (a_out.cos() - a_in.cos()))
+    (t * (a_out.sine() - a_in.sine()), t * (a_out.cosine() - a_in.cosine()))
 }
 
 fn terrain_angle(ctx: &Ctx, x: f64, toward_positive: bool) -> f64 {
@@ -116,9 +116,9 @@ fn terrain_angle(ctx: &Ctx, x: f64, toward_positive: bool) -> f64 {
         (b - a) / (2.0 * dx)
     };
     if toward_positive {
-        slope.atan()
+        slope.arct()
     } else {
-        (-slope).atan()
+        (-slope).arct()
     }
 }
 
@@ -271,7 +271,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
             let case = RopeCase { b: f.b(), h: f.h(), l0: s.empty_l0, w, ea: ctx.rope.ea, load: 0.0, at: 0.0 };
             let rope: Vec<(f64, f64)> =
                 catenary::rope_line(&case, s.empty_state, 96).into_iter().map(|(x, z)| (f.xa + x, f.za + z)).collect();
-            let length: f64 = rope.windows(2).map(|q| (q[1].0 - q[0].0).hypot(q[1].1 - q[0].1)).sum();
+            let length: f64 = rope.windows(2).map(|q| (q[1].0 - q[0].0).norm2(q[1].1 - q[0].1)).sum();
             line.rope_length += length;
             line.unstrained_length += s.empty_l0;
             let mid_x = f.xa + f.b() / 2.0;
@@ -305,7 +305,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
     // Supports: empty and loaded rope directions on either side.
     let mut supports: Vec<SupportOut> =
         (0..n).map(|i| blank_support(kinds[i], pts[i], layout.fixed.get(i).copied().unwrap_or(false))).collect();
-    let anchor_slope = |f: &Field| f.h().atan2(f.b());
+    let anchor_slope = |f: &Field| f.h().arct2(f.b());
     for i in 0..n {
         let before = if i > 0 { solved[i - 1].as_ref() } else { None };
         let after = if i + 1 < n { solved[i].as_ref() } else { None };
@@ -314,7 +314,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         let empty_in = if i == 0 {
             g.start_anchor.as_ref().map(anchor_slope)
         } else {
-            before.map(|b| b.points[0].v_far.atan2(b.points[0].h))
+            before.map(|b| b.points[0].v_far.arct2(b.points[0].h))
         };
         let empty_out = if i + 1 == n {
             if layout.complete {
@@ -323,7 +323,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
                 None
             }
         } else {
-            after.map(|a| a.points[0].v_near.atan2(a.points[0].h))
+            after.map(|a| a.points[0].v_near.arct2(a.points[0].h))
         };
         let tension = match (before, after) {
             (Some(b), _) => b.empty_far,
@@ -345,25 +345,25 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         let mut beside_after = f64::NAN;
         if let Some(b) = before {
             for p in &b.points {
-                let a_in = p.v_far.atan2(p.h);
+                let a_in = p.v_far.arct2(p.h);
                 loaded = loaded.max(deg(a_in - eout));
                 let (v, hz) = saddle(p.t_far, a_in, eout);
-                beside_before = nan_max(beside_before, v.hypot(hz));
+                beside_before = nan_max(beside_before, v.norm2(hz));
             }
         }
         if let Some(a) = after {
             for p in &a.points {
-                let a_out = p.v_near.atan2(p.h);
+                let a_out = p.v_near.arct2(p.h);
                 loaded = loaded.max(deg(ein - a_out));
                 let (v, hz) = saddle(p.t_near, ein, a_out);
-                beside_after = nan_max(beside_after, v.hypot(hz));
+                beside_after = nan_max(beside_after, v.norm2(hz));
             }
         }
         s.loaded_break = loaded;
         s.beside_before = beside_before;
         s.beside_after = beside_after;
         let (rv, rh) = saddle(tension, ein, eout);
-        s.saddle_rope = rv.hypot(rh);
+        s.saddle_rope = rv.norm2(rh);
         let intermediate = before.is_some() && after.is_some();
         if intermediate {
             let lengths = solved[i - 1].as_ref().map(|x| x.empty_l0).unwrap_or(0.0)
@@ -372,7 +372,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
             // lines from the yarder out to here.
             let run: f64 = g.spans[..i].iter().map(|f| f.chord()).sum();
             let added = ctx.p.load + ctx.p.rope_weight * lengths / 2.0 + ctx.p.running_weight * run / 2.0;
-            s.saddle_on = (rv - added).hypot(rh);
+            s.saddle_on = (rv - added).norm2(rh);
             s.loaded_limit = ctx.p.max_loaded_deg;
             s.lift_off_limit = ctx.p.lift_off_deg;
             s.max_force = s.saddle_on.max(beside_before.max(beside_after));
@@ -399,7 +399,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         let s0 = pts[0];
         supports[0].max_force = tension_at(s0.ground, true);
         if let Some(a) = solved.first().and_then(|s| s.as_ref()) {
-            let rope = a.points[0].v_near.atan2(a.points[0].h);
+            let rope = a.points[0].v_near.arct2(a.points[0].h);
             supports[0].pull_angle = deg((rope - terrain_angle(ctx, s0.station, true)).abs());
         }
     }
@@ -407,7 +407,7 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         let e = pts[n - 1];
         supports[n - 1].max_force = tension_at(e.ground, false);
         if let Some(a) = solved.last().and_then(|s| s.as_ref()) {
-            let rope = (-a.points[0].v_far).atan2(a.points[0].h);
+            let rope = (-a.points[0].v_far).arct2(a.points[0].h);
             supports[n - 1].pull_angle = deg((rope - terrain_angle(ctx, e.station, false)).abs());
         }
     }
@@ -415,13 +415,13 @@ pub fn analyze(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
     if let Some(f) = g.start_anchor {
         let mut a = blank_support(SupportKind::Anchor, ctx.start_anchor, false);
         a.max_force = tension_at(f.za, true);
-        a.pull_angle = deg((f.h().atan2(f.b()) - terrain_angle(ctx, f.xa, true)).abs());
+        a.pull_angle = deg((f.h().arct2(f.b()) - terrain_angle(ctx, f.xa, true)).abs());
         anchors.push((0usize, a));
     }
     if let Some(f) = g.end_anchor {
         let mut a = blank_support(SupportKind::Anchor, ctx.end_anchor, false);
         a.max_force = tension_at(f.zb, false);
-        a.pull_angle = deg(((-f.h()).atan2(f.b()) - terrain_angle(ctx, f.xb, false)).abs());
+        a.pull_angle = deg(((-f.h()).arct2(f.b()) - terrain_angle(ctx, f.xb, false)).abs());
         anchors.push((usize::MAX, a));
     }
     for (place, a) in anchors {
@@ -603,18 +603,18 @@ pub fn analyze_parity(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         line.tension_ok = line.max_tension <= p.allowable + 1e-9;
     }
     // Pestal's slopes: (h ± 4y)/b at the near (−) and far (+) end.
-    let near = |k: usize, y: f64| ((rounded[k].h() - 4.0 * y) / rounded[k].b()).atan();
-    let far = |k: usize, y: f64| ((rounded[k].h() + 4.0 * y) / rounded[k].b()).atan();
+    let near = |k: usize, y: f64| ((rounded[k].h() - 4.0 * y) / rounded[k].b()).arct();
+    let far = |k: usize, y: f64| ((rounded[k].h() + 4.0 * y) / rounded[k].b()).arct();
     let mut supports: Vec<SupportOut> =
         (0..n).map(|i| blank_support(kinds[i], pts[i], layout.fixed.get(i).copied().unwrap_or(false))).collect();
     for i in 0..n {
         let s = &mut supports[i];
         s.empty_tension = t0 + q * (pts[i].top() - datum);
         let empty_in =
-            if i == 0 { g.start_anchor.map(|f| f.h().atan2(f.b())) } else { Some(far(i - 1, empty_sag[i - 1])) };
+            if i == 0 { g.start_anchor.map(|f| f.h().arct2(f.b())) } else { Some(far(i - 1, empty_sag[i - 1])) };
         let empty_out = if i + 1 == n {
             if layout.complete {
-                g.end_anchor.map(|f| f.h().atan2(f.b()))
+                g.end_anchor.map(|f| f.h().arct2(f.b()))
             } else {
                 None
             }
@@ -637,12 +637,12 @@ pub fn analyze_parity(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         }
         s.loaded_break = loaded;
         let (rv, rh) = saddle(s.empty_tension, ein, eout);
-        s.saddle_rope = rv.hypot(rh);
+        s.saddle_rope = rv.norm2(rh);
         if i > 0 && i + 1 < n {
             let lengths = rounded[i - 1].chord() + rounded[i].chord();
             let run: f64 = rounded[..i].iter().map(|f| f.chord()).sum();
             let added = p.load + q * lengths / 2.0 + p.running_weight * run / 2.0;
-            s.saddle_on = (rv - added).hypot(rh);
+            s.saddle_on = (rv - added).norm2(rh);
             s.max_force = s.saddle_on;
             s.loaded_limit = p.max_loaded_deg;
             s.lift_off_limit = p.lift_off_deg;
@@ -662,13 +662,13 @@ pub fn analyze_parity(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         if let Some(f) = g.end_anchor {
             let mut a = blank_support(SupportKind::Anchor, ctx.end_anchor, false);
             a.max_force = at(f.zb);
-            a.pull_angle = deg(((-f.h()).atan2(f.b()) - terrain_angle(ctx, f.xb, false)).abs());
+            a.pull_angle = deg(((-f.h()).arct2(f.b()) - terrain_angle(ctx, f.xb, false)).abs());
             supports.push(a);
         }
         if let Some(f) = g.start_anchor {
             let mut a = blank_support(SupportKind::Anchor, ctx.start_anchor, false);
             a.max_force = at(f.za);
-            a.pull_angle = deg((f.h().atan2(f.b()) - terrain_angle(ctx, f.xa, true)).abs());
+            a.pull_angle = deg((f.h().arct2(f.b()) - terrain_angle(ctx, f.xa, true)).abs());
             supports.insert(0, a);
         }
     }
@@ -683,3 +683,6 @@ pub fn analyze_parity(ctx: &Ctx, layout: &Layout, t0: f64) -> Analysis {
         samples.iter().filter(|s| !s[2].is_nan() && !s[3].is_nan()).map(|s| s[2] - s[3]).fold(f64::NAN, nan_max);
     Analysis { supports, spans, line, samples }
 }
+
+// Last, so no line above moves: the WebAssembly embeds panic locations (`math.rs`).
+use crate::math::PortableMath;

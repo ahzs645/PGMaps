@@ -29,7 +29,7 @@ describe('claimed exceptions', () => {
     expect(standing(limit60(over).finding)).toBeUndefined()
     const basal: Claim = { rule: 'limit-60', exception: 'basal-retention', rationale: 'Group retention' }
     expect(standing(limit60(over, basal).finding)).toBe('unanswered')
-    expect(standing(limit60({ ...over, 'basal-retained': 45 }, basal).finding)).toBe('relied_on')
+    expect(standing(limit60({ ...over, 'basal-retained': 45 }, basal).finding)).toBe('supported')
     expect(standing(limit60({ ...over, 'basal-retained': 30 }, basal).finding)).toBe('not_supported')
     for (const value of [45, 30])
       expect(limit60({ ...over, 'basal-retained': value }, basal).finding.status).toBe('review_required')
@@ -95,7 +95,7 @@ describe('claimed exceptions', () => {
     const packs = restored.releases.map((r) => parsePack(r.pack))
     const facts = packs.map((p, i) => parseFacts(restored.releases[i].facts, p))
     const replay = assess(restored.assessmentDate, packs, facts)
-    expect(replay.engineVersion).toBe('1.1.1')
+    expect(replay.engineVersion).toBe(ENGINE_VERSION)
     expect(replay.releases[0].findings.find((f) => f.rule === 'limit-60')).toMatchObject({
       status: 'review_required',
       exception: { standing: 'pending', claim },
@@ -121,5 +121,35 @@ describe('claimed exceptions', () => {
     const two = setClaim(one, fppr, 'limit-60', { rule: 'limit-60', exception: 'basal-retention' })
     expect(two.sets['bc.fppr@1.3.0'].claims).toEqual([{ rule: 'limit-60', exception: 'basal-retention' }])
     expect(setClaim(two, fppr, 'limit-60', undefined).sets['bc.fppr@1.3.0']).not.toHaveProperty('claims')
+  })
+})
+
+describe('reviewer evidence confirmation', () => {
+  const route = fppr.rules.find((r) => r.id === 'limit-60')!.exceptions!.find((e) => e.id === 'tree-lengths')!
+  const date = '2026-11-17'
+  const evidence = route.evidence!.map((label) => ({ label, reference: 'Survey and distance analysis', date }))
+  const proposed: Claim = { rule: 'limit-60', exception: route.id }
+  const checked: Claim = {
+    ...proposed,
+    rationale: 'Reviewed full NAR and reserve distances',
+    evidence,
+    reviewedFor: date,
+  }
+  it('never accepts a bare, undated, unrelated, future or unconfirmed claim', () => {
+    for (const claim of [
+      proposed,
+      { ...checked, reviewedFor: undefined },
+      { ...checked, rationale: ' ' },
+      { ...checked, reviewedFor: '2026-11-16' },
+      ...[{ date: undefined }, { date: '2026-11-18' }, { reference: ' ' }, { label: 'Other evidence' }].map(
+        (patch) => ({ ...checked, evidence: evidence.map((e) => ({ ...e, ...patch })) }),
+      ),
+    ]) {
+      expect(standing(limit60(over, claim).finding)).toBe('proposed')
+    }
+    expect(limit60(over, checked).finding).toMatchObject({
+      status: 'review_required',
+      exception: { standing: 'relied_on' },
+    })
   })
 })

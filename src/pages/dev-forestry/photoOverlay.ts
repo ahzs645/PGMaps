@@ -13,6 +13,7 @@
  *
  * Free of DOM and network access: terrain, features and the hit buffer are passed in.
  */
+import { photoLineOpacity } from '@/lib/fieldNotes/photoLines'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import type { Point } from '@/lib/mapSheet/drawOps'
 
@@ -44,10 +45,12 @@ export type PhotoFeaturePaths = {
   label?: string
   /** SVG path data, one per run the camera sees. */
   visible: string[]
-  /** SVG path data, one per run hidden by nearer ground: drawn dotted. */
+  /** SVG path data for the optional dotted hidden-line aid. */
   hidden: string[]
   /** The same runs as points, for the shared symbol drawing (`lineSymbolOps`). */
   visibleParts: Point[][]
+  /** One opacity per segment in each visible part. Keep the intact runs for labels and picking. */
+  visibleOpacities?: number[][]
   hiddenParts: Point[][]
   /** Point features: each point in frame. */
   markers: PhotoMarker[]
@@ -141,18 +144,23 @@ function seen(buf: HitBuffer, p: Projected): boolean {
 /** Builds runs of one state from pieces; a piece that starts where the open run ends continues it. */
 class Runs {
   visible: Point[][] = []
+  opacities: number[][] = []
   hidden: Point[][] = []
-  private open: { visible: boolean; points: Point[] } | null = null
+  private open: { visible: boolean; points: Point[]; opacities: number[] } | null = null
 
   add(a: Projected, b: Projected, visible: boolean) {
+    // Bucket the fade so thousands of edges can still share a handful of SVG strokes.
+    const opacity = visible ? Math.round(photoLineOpacity((a.range + b.range) / 2) * 16) / 16 : 0
     const last = this.open?.points[this.open.points.length - 1]
     if (this.open && this.open.visible === visible && last && last[0] === a.x && last[1] === a.y) {
       this.open.points.push([b.x, b.y])
+      if (visible) this.open.opacities.push(opacity)
       return
     }
     this.close()
     this.open = {
       visible,
+      opacities: visible ? [opacity] : [],
       points: [
         [a.x, a.y],
         [b.x, b.y],
@@ -161,9 +169,28 @@ class Runs {
   }
 
   close() {
-    if (this.open) (this.open.visible ? this.visible : this.hidden).push(this.open.points)
+    if (this.open?.visible) {
+      this.visible.push(this.open.points)
+      this.opacities.push(this.open.opacities)
+    } else if (this.open) this.hidden.push(this.open.points)
     this.open = null
   }
+}
+
+/** Split at changes in stroke opacity, keeping the shared endpoint on both sides. */
+export function visiblePhotoLines(paths: PhotoFeaturePaths) {
+  return paths.visibleParts.flatMap((points, index) => {
+    const values = paths.visibleOpacities?.[index]
+    if (!values?.length) return [{ points, opacity: 1 }]
+    const lines: { points: Point[]; opacity: number }[] = []
+    let first = 0
+    for (let end = 1; end <= values.length; end++) {
+      if (values[end] === values[first]) continue
+      lines.push({ points: points.slice(first, end + 1), opacity: values[first] })
+      first = end
+    }
+    return lines
+  })
 }
 
 /** Projects a densified line and adds its clipped, occlusion-split pieces to `runs`. */
@@ -317,7 +344,7 @@ function midpointOf(points: Point[]): { x: number; y: number; length: number } {
 }
 
 /** A ring split at its start vertex leaves its first and last runs as two halves of one: join them. */
-function joinRingEnds(parts: Point[][], before: number) {
+function joinRingEnds(parts: Point[][], before: number, opacities?: number[][]) {
   if (parts.length - before < 2) return
   const first = parts[before],
     last = parts[parts.length - 1]
@@ -326,6 +353,7 @@ function joinRingEnds(parts: Point[][], before: number) {
   if (fx !== lx || fy !== ly) return
   parts[before] = [...last, ...first.slice(1)]
   parts.pop()
+  if (opacities) opacities[before] = [...opacities.pop()!, ...opacities[before]]
 }
 
 /**
@@ -363,7 +391,7 @@ export function photoOverlay(
           runs,
         )
         if (line.ring) {
-          joinRingEnds(runs.visible, beforeVisible)
+          joinRingEnds(runs.visible, beforeVisible, runs.opacities)
           joinRingEnds(runs.hidden, beforeHidden)
         }
       }
@@ -382,6 +410,7 @@ export function photoOverlay(
       visible: runs.visible.map(pathData),
       hidden: runs.hidden.map(pathData),
       visibleParts: runs.visible,
+      visibleOpacities: runs.opacities,
       hiddenParts: runs.hidden,
       markers,
       labelAnchor: longest ? { x: longest.x, y: longest.y } : marker ? { x: marker.x, y: marker.y } : null,

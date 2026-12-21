@@ -19,7 +19,7 @@ import { STREET_RASTER_STYLE } from '@/lib/geo/streetRasterStyle'
 
 const protocol = new Protocol()
 maplibregl.addProtocol('pmtiles', protocol.tile)
-const SATELLITE: StyleSpecification = {
+export const SATELLITE: StyleSpecification = {
   version: 8,
   sources: {
     reference: {
@@ -81,6 +81,7 @@ function MapInteraction({
 
 export function ReferencePane({
   source,
+  referenceLines,
   readOnly = false,
   points,
   selectedId,
@@ -92,10 +93,11 @@ export function ReferencePane({
   onSelect,
 }: {
   source: LoadedSource | null
+  referenceLines?: GeoJSON.FeatureCollection
   readOnly?: boolean
   points: ControlPair[]
   selectedId: string | null
-  preview: WarpedPreview | null
+  preview: Pick<WarpedPreview, 'canvas' | 'coordinates'> | null
   fit: FittedTransformation | null
   armed: boolean
   onPick: (coordinate: Coordinate) => void
@@ -234,6 +236,7 @@ export function ReferencePane({
         </StyledSelect>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b p-2">
+        {table.button}
         <SegmentedControl
           label="Map comparison"
           value={mode}
@@ -252,7 +255,6 @@ export function ReferencePane({
         >
           Fit map
         </Button>
-        {table.button}
       </div>
       <div className="relative h-[26rem] sm:h-[30.5rem]" data-testid="georeference-reference">
         <AppMap
@@ -295,6 +297,9 @@ export function ReferencePane({
               opacity={opacity / 100}
               visible={mode === 'adjusted'}
             />
+          )}
+          {referenceLines && (
+            <MapLineLayer data={referenceLines} interactive={false} color="#ffbf36" width={2.5} layerOrder={490} />
           )}
           {fit && (
             <MapLineLayer

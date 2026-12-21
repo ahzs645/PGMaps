@@ -1,6 +1,8 @@
 import { forwardRef, type HTMLAttributes, type Key, type ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
+import type { WordTableOptions } from '@/lib/tableWord/layout'
+import { TableWordButton } from './table-word'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { EmptyHint } from '@/components/ui/result-list'
@@ -188,6 +190,8 @@ export interface DataTableProps<Row> extends Omit<TableFrameProps, 'children' | 
   rowHeaders?: boolean
   /** Offer a CSV of every row, built from the columns, under this file name. */
   csvFileName?: string
+  /** Available beside CSV, or independently with a layout. Pass false to opt out. */
+  word?: WordTableOptions<Row> | false
   /** Marks a row `aria-selected`, which `EngineeringTable` tints. */
   isSelected?: (row: Row) => boolean
   /** Classes for the `EngineeringTable`. */
@@ -202,12 +206,18 @@ function cellText(value: unknown): ReactNode {
   return String(value)
 }
 
+function dataTableFields<Row>(columns: readonly DataTableColumn<Row>[]) {
+  return columns.flatMap(({ key, csv, value, label, unit }) =>
+    csv !== false && value ? [{ id: key, label: unit ? `${label} (${unit})` : label, value }] : [],
+  )
+}
+
 /** The CSV text of a `DataTable`'s rows, one column per CSV-able column. */
 export function dataTableCsv<Row>(rows: readonly Row[], columns: readonly DataTableColumn<Row>[]): string {
-  const included = columns.filter((column) => column.csv !== false && column.value)
+  const included = dataTableFields(columns)
   return csvRows([
-    included.map((column) => (column.unit ? `${column.label} (${column.unit})` : column.label)),
-    ...rows.map((row) => included.map((column) => column.value?.(row) ?? '')),
+    included.map((column) => column.label),
+    ...rows.map((row) => included.map((column) => column.value(row) ?? '')),
   ])
 }
 
@@ -224,6 +234,8 @@ export function DataTable<Row>({
   compact,
   rowHeaders = false,
   csvFileName,
+  word,
+  actions,
   isSelected,
   tableClassName,
   caption,
@@ -232,11 +244,22 @@ export function DataTable<Row>({
 }: DataTableProps<Row>) {
   const alignOf = (column: DataTableColumn<Row>, row?: Row) =>
     column.align ?? (row !== undefined && typeof column.value?.(row) === 'number' ? 'right' : 'left')
+  const fields = word !== false && (csvFileName || word) ? dataTableFields(columns) : []
   return (
     <TableFrame
       label={label}
       count={rows.length}
       csv={csvFileName ? { fileName: csvFileName, content: () => dataTableCsv(rows, columns) } : undefined}
+      actions={
+        fields.length && word !== false ? (
+          <>
+            <TableWordButton title={label || csvFileName || 'Table'} rows={rows} fields={fields} options={word} />
+            {actions}
+          </>
+        ) : (
+          actions
+        )
+      }
       {...frame}
     >
       <EngineeringTable

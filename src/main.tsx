@@ -1,17 +1,24 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { ThemeProvider } from 'next-themes'
+import { ThemeProvider } from '@/lib/theme/ThemeProvider'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import '@pgmaps/geo-toolkit/styles.css'
 import './index.css'
+import './components/ui/stat-group.css'
 import { dataHostOrigins } from '@/lib/dataHosts'
 import { DATA_HOSTS } from '@/lib/dataUrl'
 import { initializeInterfaceTheme } from '@/lib/interfaceTheme'
+import { installChunkReload } from '@/lib/offline/chunkReloadBrowser'
 import { OFFLINE_REFRESH_DELAY_MS, refreshOfflineFiles } from '@/lib/offline/offlineTools'
 import { installOverlayScrollbars } from './lib/overlayScrollbars/install'
 
 initializeInterfaceTheme()
+
+// A tab left open across a deploy asks for built files the deploy replaced: reload once to load the
+// new build, never in a loop and never with no network (`src/lib/offline/chunkReload.ts`).
+const removeChunkReload = installChunkReload()
+if (import.meta.hot) import.meta.hot.dispose(removeChunkReload)
 
 // The service worker caches aggressively, so it stays production-only; in dev
 // it would keep serving stale modules across edits.
@@ -48,7 +55,7 @@ if (import.meta.hot) import.meta.hot.dispose(removeOverlayScrollbars)
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider>
       <BrowserRouter
         future={{
           v7_startTransition: true,

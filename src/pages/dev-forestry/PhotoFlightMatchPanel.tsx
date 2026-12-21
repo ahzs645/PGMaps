@@ -69,7 +69,7 @@ export function PhotoFlightMatchPanel({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={running || !pairs.length}
             onClick={() => void photo.runFlightMatch(flightId)}
           >
@@ -77,7 +77,7 @@ export function PhotoFlightMatchPanel({ photo }: { photo: FieldPhotoState }) {
             Find shared features
           </Button>
           {running && (
-            <Button type="button" variant="ghost" size="sm" className="touch:h-10" onClick={photo.cancelFlightMatch}>
+            <Button type="button" variant="ghost" size="sm" touchSize="default" onClick={photo.cancelFlightMatch}>
               Cancel match
             </Button>
           )}

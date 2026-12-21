@@ -9,7 +9,7 @@ export function metricRecipeToDefinition(recipe: MetricRecipe): ScoreMetricDefin
     label: recipe.label,
     shortLabel: recipe.label.length > 18 ? `${recipe.label.slice(0, 17)}...` : recipe.label,
     description: recipe.description || recipeFormulaPreview(recipe),
-    format: recipe.format === 'index' ? ('ratio' as const) : recipe.format,
+    format: recipe.format,
     category: recipe.source === 'census' ? ('demographics' as const) : ('custom' as const),
     direction: recipe.direction,
     component: recipe.source === 'census' ? ('sensitivity' as const) : ('serviceAccess' as const),

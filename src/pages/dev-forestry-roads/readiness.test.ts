@@ -4,6 +4,7 @@ import { assessCostReadiness, unpricedQuantities } from './costReadiness'
 import {
   buildCrossingRegister,
   CROSSING_MATCH_DISTANCE_M,
+  crossingAreaText,
   crossingRegisterSummary,
   registerExportCrossings,
 } from './crossingRegister'
@@ -136,6 +137,7 @@ function assess(
     source?: TerrainSource
     slopeSheet?: ReadinessInput['slopeSheet']
     icesat2?: ReadinessInput['icesat2']
+    ground?: ReadinessInput['ground']
   } = {},
 ) {
   const alignment = options.alignment ?? road()
@@ -147,6 +149,7 @@ function assess(
     settings,
     standards,
     terrain: options.terrain ?? terrain,
+    ...(options.ground ? { ground: options.ground } : {}),
     context,
     alignment,
     analysis,
@@ -674,6 +677,18 @@ describe('assessReadiness: limits and states', () => {
       severity: 'limit',
       result: 'Terrain is too coarse for earthworks where 68% of its cells come from the regional DEM (about 22 m)',
     })
+    // A fine terrain read beside the regional DEM is judged by the share of the road the regional DEM gives.
+    const regionalText = 'Reads the terrain and the regional DEM, the finer cells first'
+    const beside = assess({ ground: { text: regionalText, regionalPercent: 41.6, regionalCellM: 22.4 } })
+    expect(beside.row('terrain-source')).toMatchObject({
+      state: 'attention',
+      severity: 'limit',
+      result: 'Terrain is too coarse for earthworks where 42% of the road reads the regional DEM (about 22 m cells)',
+    })
+    expect(beside.row('terrain-source').measured).toContain(regionalText)
+    expect(
+      assess({ ground: { text: regionalText, regionalPercent: 0, regionalCellM: 22.4 } }).row('terrain-source').state,
+    ).toBe('met')
   })
 
   it('states a RoadEng TIN by its point spacing, not the grid drawn from it', () => {
@@ -1398,6 +1413,67 @@ describe('buildCrossingRegister', () => {
     expect(register.rows[0].structure.outstanding).toEqual(['no inverts', 'capacity not checked'])
     expect(register.rows[2].classStatus).toBeNull()
     expect(crossingRegisterSummary(register)).toBe('2 mapped · 2 modelled · 1 matched')
+  })
+
+  it('labels each crossing by its whole catchment where one was read, else by the buffer area as a lower bound', () => {
+    const alignment = road()
+    const context = [stream('1', 100), stream('2', 150)]
+    const analysis = analyzeRoad(alignment, hillside, DEFAULT_ROAD_SETTINGS, context)
+    const mappedIds = analysis.crossings.map((c) => `mapped:${c.id}`)
+    const record = drainageRecord([
+      { id: 'crossing-1', chainage: 100 + CROSSING_MATCH_DISTANCE_M - 1, areaHa: 7.6 },
+      { id: 'crossing-2', chainage: 335.6, areaHa: 2.69 },
+    ])
+    const whole = (crossingId: string, areaHa: number, atLeast: boolean) => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: origin },
+      properties: { role: 'whole-catchment', crossingId, areaHa, atLeast, snappedM: 0, cellM: 22.4, marginM: 6000 },
+    })
+    const withWhole = {
+      ...record,
+      features: {
+        ...record.features,
+        features: [...record.features.features, whole(mappedIds[0], 63, false), whole(mappedIds[1], 4.2, true)],
+      },
+    }
+    const register = buildCrossingRegister({
+      alignment,
+      analysis,
+      context,
+      drainage: { stale: false, record: withWhole },
+    })
+    expect(register.rows.map((row) => [row.likelihood, row.area?.basis, row.area?.atLeast])).toEqual([
+      ['likely', 'whole', false],
+      ['flow-path', 'whole', true],
+      ['flow-path', 'buffer', true],
+    ])
+    expect(crossingAreaText(register.rows[0])).toBe('Likely channel · 63 ha to the ridge')
+    expect(crossingAreaText(register.rows[1])).toMatch(/at least 4\.2 ha.*may be larger and the label higher/)
+    expect(crossingAreaText(register.rows[2])).toMatch(
+      /^Flow path, check in the field · at least 2\.7 ha \(upslope buffer only\)/,
+    )
+    // Out of date: no area is read from it.
+    const stale = buildCrossingRegister({ alignment, analysis, context, drainage: { stale: true, record: withWhole } })
+    expect(stale.rows.every((row) => row.area === null)).toBe(true)
+    expect(crossingAreaText(stale.rows[0])).toMatch(/not read/)
+    // The export carries the area the label is read from, its basis and the label, for the block planner.
+    const exported = registerExportCrossings(alignment, analysis, register, context)
+    expect(exported.map((r) => [r.drainageArea, r.channelLikelihood])).toEqual([
+      [{ areaHa: 63, atLeast: false, basis: 'whole', cellM: 22.4 }, 'likely'],
+      [{ areaHa: 4.2, atLeast: true, basis: 'whole', cellM: 22.4 }, 'flow-path'],
+      [{ areaHa: 2.69, atLeast: true, basis: 'buffer' }, 'flow-path'],
+    ])
+    const back = readDesignerCrossings({
+      type: 'FeatureCollection',
+      features: exported.map((r) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: r.point },
+        properties: { kind: 'crossing-review', ...designerCrossingProperties(r) },
+      })),
+    })
+    expect(back.crossings.map((c) => [c.drainageArea, c.channelLikelihood])).toEqual(
+      exported.map((r) => [r.drainageArea, r.channelLikelihood]),
+    )
   })
 
   it('writes each register row as a point the block planner reads back exactly', () => {

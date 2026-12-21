@@ -4,12 +4,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { analyzeSkylineSpan, EXAMPLE_RIGGING } from '../cableMechanics'
 import {
   CableLayoutInputError,
-  instantiateCableLayout,
   layoutReasonText,
   layoutSteps,
   type CableLayoutEngine,
   type CableLayoutInput,
 } from './cableLayout'
+import { instantiateCableLayout } from './cableLayoutWasm'
 import { runToCompletion } from '../cooperative'
 
 let engine: CableLayoutEngine

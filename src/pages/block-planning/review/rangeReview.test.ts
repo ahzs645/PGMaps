@@ -90,7 +90,7 @@ describe('Crown grazing rules', () => {
     const stuck = { ...adaPartB, 'natural-regen-meets-standard': false }
     expect(claimed(stuck, 'cannot-reforest-ada-sra', 'intermediate-cut')).toEqual({
       status: 'review_required',
-      standing: 'relied_on',
+      standing: 'proposed',
     })
     expect(claimed(stuck, 'cannot-reforest-ada-sra', 'part-e-deviation')).toEqual({
       status: 'review_required',
@@ -132,10 +132,10 @@ describe('Crown grazing rules', () => {
     const open = { 'section-29-scope': true, 'permanent-grazing-opening': true }
     const small = (answers: Answers) => claimed({ ...open, ...answers }, 'permanent-grazing-opening', 'small-openings')
     expect(small({})).toEqual({ status: 'review_required', standing: 'unanswered' })
-    expect(small({ 'opening-largest': 0.6 })).toEqual({ status: 'review_required', standing: 'relied_on' })
+    expect(small({ 'opening-largest': 0.6 })).toEqual({ status: 'review_required', standing: 'supported' })
     expect(small({ 'opening-largest': 1.8, 'opening-share': 4 })).toEqual({
       status: 'review_required',
-      standing: 'relied_on',
+      standing: 'supported',
     })
     expect(small({ 'opening-largest': 1.8, 'opening-share': 7 }).standing).toBe('not_supported')
     expect(small({ 'opening-largest': 3, 'opening-share': 4 }).standing).toBe('not_supported')
@@ -145,7 +145,7 @@ describe('Crown grazing rules', () => {
     const duty = { 'section-29-scope': true }
     const d = (answers: Answers) => claimed({ ...duty, ...answers }, 'free-growing', 'exclusive-range').standing
     expect(d({ 'range-act-agreement': true })).toBe('unanswered')
-    expect(d({ 'range-act-agreement': true, 'exclusive-range-use': true, 'land-act-lease': false })).toBe('relied_on')
+    expect(d({ 'range-act-agreement': true, 'exclusive-range-use': true, 'land-act-lease': false })).toBe('supported')
     expect(d({ 'range-act-agreement': true, 'exclusive-range-use': false, 'land-act-lease': false })).toBe(
       'not_supported',
     )
@@ -182,7 +182,7 @@ describe('Crown grazing rules', () => {
         'range-holder-livestock',
         'exclusive-range',
       ),
-    ).toEqual({ status: 'review_required', standing: 'relied_on' })
+    ).toEqual({ status: 'review_required', standing: 'supported' })
     expect(claimed(s17, 'range-holder-livestock', 'keep-out-exemption').standing).toBe('pending')
   })
 
@@ -194,7 +194,7 @@ describe('Crown grazing rules', () => {
     ).toBe('condition_not_triggered')
     expect(
       claimed({ ...open, 'no-reforestation-intended': true }, 'ministerial-exemption', 'restricted-purpose'),
-    ).toEqual({ status: 'review_required', standing: 'relied_on' })
+    ).toEqual({ status: 'review_required', standing: 'proposed' })
     expect(findings({ 'section-29-scope': true, 'existing-standard-unmet': true })['standard-cannot-be-met']).toBe(
       'review_required',
     )

@@ -1,12 +1,18 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SelectField } from '@/components/ui/form-field'
 import { ToolSection, ToolDisclosure } from '@/components/ui/tool-section'
 import { explainPatches } from '../../forest-patches/explanation'
 import { movementTowardTarget, table } from '../../forest-patches/project'
+import { ArchivedChecks } from '../ArchivedChecks'
 import { BoardCheckSection } from '../BoardCheckSection'
 import { FieldPriorities } from '../FieldPriorities'
 import { OldForestSection } from '../OldForestSection'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { MethodEditor } from '../patchMethods/MethodEditor'
+import { ImpactEditor } from '../patchMethods/ImpactEditor'
+import type { PatchMethods, CompareMode } from '../patchMethods/usePatchMethods'
 import { PatchExplanation } from '../PatchExplanation'
 import { CalculationFormula, CalculationTable } from '@/components/ui/calculation-results'
 import { NumberField } from '@/components/ui/form-field'
@@ -19,7 +25,7 @@ import {
   planningIndex,
   type IndexWeights,
 } from '../planningIndex'
-import { footprintName, periodYears } from '../plan'
+import { footprintName, orderBoundaryInfo, periodYears } from '../plan'
 import { scheduleProject, type PlanAnalysis } from '../planAnalysis'
 import { shownResult } from '../usePlanAnalysis'
 import type { StepProps } from './types'
@@ -89,15 +95,7 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
 }
 
 /** The Board's 2015 and 2018 shares for the reporting unit, with what changed between them. */
-function PublishedFigures({
-  unit,
-  plan,
-  edit,
-}: {
-  unit: PublishedUnit
-  plan: StepProps['plan']
-  edit: StepProps['edit']
-}) {
+function PublishedFigures({ unit, plan }: { unit: PublishedUnit; plan: StepProps['plan'] }) {
   return (
     <ToolSection
       title="Published 2015 and 2018"
@@ -155,8 +153,9 @@ function PublishedFigures({
       <a className="text-2xs underline" href={unit.source.url} target="_blank" rel="noreferrer">
         {unit.source.label}
       </a>
+      <ArchivedChecks key={unit.district + unit.ndu} unit={unit} />
       <ToolDisclosure label="Check the method against these figures">
-        <BoardCheckSection plan={plan} edit={edit} />
+        <BoardCheckSection plan={plan} />
       </ToolDisclosure>
     </ToolSection>
   )
@@ -192,7 +191,62 @@ function Movement({ before, after, target }: { before: number | null; after: num
 }
 
 /** Step 4: the schedules side by side at the year on the map, and the tools that explain a figure. */
-export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMapOn, setOldForestMapOn }: StepProps) {
+export function CompareStep({
+  methods,
+  comparison,
+  setComparison,
+  inlineResults,
+  ...props
+}: StepProps & {
+  methods: PatchMethods
+  comparison: CompareMode
+  setComparison: (mode: CompareMode) => void
+  inlineResults: boolean
+}) {
+  const warning = orderBoundaryInfo(props.plan.area)?.warning
+  return (
+    <>
+      {warning && (
+        <InlineAlert className="mx-3 mt-2" tone="warning">
+          {warning}
+        </InlineAlert>
+      )}
+      <div className="px-3 py-2">
+        <SegmentedControl
+          label="Compare"
+          value={comparison}
+          size="sm"
+          options={[
+            { value: 'schedules', label: 'Schedules' },
+            { value: 'impact', label: 'Block impact' },
+            { value: 'methods', label: 'Patch methods' },
+          ]}
+          onChange={setComparison}
+        />
+      </div>
+      <div hidden={comparison !== 'schedules'} className="space-y-1">
+        <CompareSchedules {...props} onImpact={() => setComparison('impact')} />
+      </div>
+      {comparison === 'impact' && methods.impact && (
+        <ImpactEditor methods={methods} inline={inlineResults} {...props} />
+      )}
+      <div hidden={comparison !== 'methods'}>
+        {!methods.impact && <MethodEditor methods={methods} inline={inlineResults} />}
+      </div>
+    </>
+  )
+}
+
+function CompareSchedules({
+  onImpact,
+  plan,
+  edit,
+  analysis,
+  shown,
+  setShown,
+  oldForestMapOn,
+  setOldForestMapOn,
+}: StepProps & { onImpact: () => void }) {
   const result = shownResult(analysis)
   const years = periodYears(plan.area.startYear)
   const names = Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))
@@ -259,6 +313,19 @@ export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMa
               })}
               <tr className="border-t">
                 <th scope="row" className="py-1 pr-2 text-left font-normal">
+                  Unclassified
+                </th>
+                <td>—</td>
+                {result.runs.map(({ schedule, periods }) => (
+                  <td key={schedule} className="py-1 pr-2">
+                    {periods[index].totalHa
+                      ? ((100 * periods[index].unclassifiedHa) / periods[index].totalHa).toFixed(2) + '%'
+                      : '—'}
+                  </td>
+                ))}
+              </tr>
+              <tr className="border-t">
+                <th scope="row" className="py-1 pr-2 text-left font-normal">
                   Young forest
                 </th>
                 <td />
@@ -290,7 +357,7 @@ export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMa
         </p>
       </ToolSection>
 
-      {published && <PublishedFigures unit={published} plan={plan} edit={edit} />}
+      {published && <PublishedFigures unit={published} plan={plan} />}
 
       <OldForestSection
         plan={plan}
@@ -318,6 +385,9 @@ export function CompareStep({ plan, edit, analysis, shown, setShown, oldForestMa
             </option>
           ))}
         </SelectField>
+        <Button size="sm" variant="outline" onClick={onImpact}>
+          Compare with and without one block
+        </Button>
         {explanation ? (
           <>
             <PatchExplanation

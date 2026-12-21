@@ -1,3 +1,4 @@
+import { readScenario, type ForestScenario } from '@/lib/forestry/forestSimulation'
 import { parseScene, serializeScene, type ForestryScene } from './scene'
 import { sceneFingerprint } from './sceneInput'
 import { lineLengthMeters } from './visibility'
@@ -17,6 +18,7 @@ export type SavedDriveView = {
   roadClearWidthMeters: number
   harvestPhase: 'before' | 'after'
   existingForest?: boolean
+  forestScenario?: ForestScenario
   projectRecordedHeights?: boolean
   growthMetersPerYear?: number
   regenerationLagYears?: number
@@ -158,6 +160,9 @@ export function parsePreview(input: unknown): { scene: ForestryScene; views: Sav
         treeHeightMeters: v.treeHeightMeters,
         roadClearWidthMeters: v.roadClearWidthMeters,
         harvestPhase: v.harvestPhase === 'before' ? 'before' : 'after',
+        ...(v.forestScenario && typeof v.forestScenario === 'object'
+          ? { forestScenario: readScenario(v.forestScenario) }
+          : {}),
         ...(typeof v.existingForest === 'boolean' ? { existingForest: v.existingForest } : {}),
         ...(typeof v.designName === 'string' && v.designName.trim()
           ? { designName: v.designName.trim().slice(0, 120) }

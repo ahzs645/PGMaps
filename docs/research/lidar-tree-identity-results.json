@@ -1,0 +1,186 @@
+{
+  "audit": {
+    "cores": 7,
+    "records": 3924,
+    "assignments": 5360704,
+    "comparisons": 46992,
+    "browser_verified": true,
+    "nonempty": 45195,
+    "mutual_pairs": 13585,
+    "same_number_pairs": 7073,
+    "disjoint_same_number_pairs": 5931,
+    "label": {
+      "distinct": 384,
+      "ambiguous_records": 3780
+    },
+    "core_label": {
+      "distinct": 1239,
+      "ambiguous_records": 3582
+    },
+    "method_label": {
+      "distinct": 1649,
+      "ambiguous_records": 3323
+    },
+    "core_method_label": {
+      "distinct": 3924,
+      "ambiguous_records": 0
+    }
+  },
+  "browser": [
+    {
+      "chromium": "154.0.8037.57",
+      "run": "339279edbc1bb1ea",
+      "source": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "scan_ms": 5520.3,
+      "index_ms": 2029.3,
+      "speedup": 2.7203,
+      "total_by_pass": {
+        "scan_ms": [5520.3, 5974.8, 5553.2, 4656.5, 4534.7],
+        "index_ms": [1996.6, 2052.2, 1986.5, 2029.3, 2104.1]
+      },
+      "example_7_25_52_ms": null
+    },
+    {
+      "chromium": "154.0.8037.57",
+      "run": "339279edbc1bb1ea",
+      "source": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "scan_ms": 5253.8,
+      "index_ms": 2088.9,
+      "speedup": 2.5151,
+      "total_by_pass": {
+        "scan_ms": [5377.1, 5265.2, 5253.8, 4657.4, 4799.2],
+        "index_ms": [2066.0, 2088.9, 2067.3, 2089.9, 2105.4]
+      },
+      "example_7_25_52_ms": {
+        "scan": [3.71, 3.61, 3.3, 3.3, 3.5, 3.35, 3.39],
+        "cold": [4.7, 4.6, 4.6, 4.8, 4.7, 6, 4.9],
+        "warm": [2.62, 2.67, 2.6, 2.73, 2.56, 4.06, 6.51],
+        "compare": [147.5, 105, 96.8, 118.3, 104.7, 104.7, 97.8]
+      }
+    }
+  ],
+  "stitch_ms": [
+    {
+      "half_overlap": {
+        "old": [170.0895, 171.4991, 166.0686, 178.5397, 171.4034, 179.5386, 232.2447],
+        "new": [30.5454, 31.4219, 30.3366, 29.3037, 38.0968, 33.437, 40.3479],
+        "ratio": 5.458
+      },
+      "different_models": {
+        "old": [301.6147, 321.2085, 314.9065, 300.8463, 316.3402, 312.0662, 301.4301],
+        "new": [44.7958, 47.6694, 46.0549, 44.473, 45.8599, 45.9489, 45.7364],
+        "ratio": 6.8048
+      }
+    },
+    {
+      "half_overlap": {
+        "old": [163.4297, 165.6369, 179.058, 163.8486, 169.9108, 166.8115, 167.7558],
+        "new": [29.855, 30.3858, 29.7129, 29.1517, 30.2973, 30.2996, 32.0477],
+        "ratio": 5.5058
+      },
+      "different_models": {
+        "old": [329.9184, 306.762, 302.2295, 309.212, 300.6986, 347.8939, 288.8478],
+        "new": [48.4536, 46.3628, 46.2211, 46.5273, 46.5909, 50.2573, 44.0611],
+        "ratio": 6.5932
+      }
+    }
+  ],
+  "area": [
+    {
+      "block": "093G086442-0",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 68993.0,
+      "p95_m": 29.88,
+      "faib-watershed_per_ha": 168.0,
+      "pg-conservative_per_ha": 176.0,
+      "pg-balanced_per_ha": 252.0,
+      "pg-raw_per_ha": 384.0,
+      "pg-mean_per_ha": 168.0,
+      "pg-wide_per_ha": 112.0
+    },
+    {
+      "block": "093G086442-1",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 112663.0,
+      "p95_m": 25.77,
+      "faib-watershed_per_ha": 108.0,
+      "pg-conservative_per_ha": 112.0,
+      "pg-balanced_per_ha": 164.0,
+      "pg-raw_per_ha": 352.0,
+      "pg-mean_per_ha": 108.0,
+      "pg-wide_per_ha": 80.0
+    },
+    {
+      "block": "093B096444-0",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 83178.0,
+      "p95_m": 19.9,
+      "faib-watershed_per_ha": 232.0,
+      "pg-conservative_per_ha": 252.0,
+      "pg-balanced_per_ha": 272.0,
+      "pg-raw_per_ha": 496.0,
+      "pg-mean_per_ha": 232.0,
+      "pg-wide_per_ha": 152.0
+    },
+    {
+      "block": "093B096444-1",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 67175.0,
+      "p95_m": 19.23,
+      "faib-watershed_per_ha": 196.0,
+      "pg-conservative_per_ha": 212.0,
+      "pg-balanced_per_ha": 232.0,
+      "pg-raw_per_ha": 472.0,
+      "pg-mean_per_ha": 196.0,
+      "pg-wide_per_ha": 104.0
+    },
+    {
+      "block": "093B096443-0",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 97012.0,
+      "p95_m": 16.46,
+      "faib-watershed_per_ha": 248.0,
+      "pg-conservative_per_ha": 276.0,
+      "pg-balanced_per_ha": 308.0,
+      "pg-raw_per_ha": 476.0,
+      "pg-mean_per_ha": 248.0,
+      "pg-wide_per_ha": 176.0
+    },
+    {
+      "block": "093B096443-1",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 80713.0,
+      "p95_m": 10.48,
+      "faib-watershed_per_ha": 364.0,
+      "pg-conservative_per_ha": 404.0,
+      "pg-balanced_per_ha": 468.0,
+      "pg-raw_per_ha": 872.0,
+      "pg-mean_per_ha": 364.0,
+      "pg-wide_per_ha": 212.0
+    },
+    {
+      "block": "093B096442-0",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 91666.0,
+      "p95_m": 16.1,
+      "faib-watershed_per_ha": 200.0,
+      "pg-conservative_per_ha": 244.0,
+      "pg-balanced_per_ha": 272.0,
+      "pg-raw_per_ha": 416.0,
+      "pg-mean_per_ha": 200.0,
+      "pg-wide_per_ha": 164.0
+    },
+    {
+      "block": "093B096442-1",
+      "area_ha": 0.25,
+      "cached_returns_ge2m": 112334.0,
+      "p95_m": 27.8,
+      "faib-watershed_per_ha": 172.0,
+      "pg-conservative_per_ha": 188.0,
+      "pg-balanced_per_ha": 212.0,
+      "pg-raw_per_ha": 284.0,
+      "pg-mean_per_ha": 176.0,
+      "pg-wide_per_ha": 144.0
+    }
+  ]
+}

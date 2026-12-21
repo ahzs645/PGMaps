@@ -18,7 +18,7 @@ import { VIA_STYLE_PRESETS } from '@/lib/forestry/viaFigure/presets'
 import { cn } from '@/lib/utils'
 
 import { DEFAULT_OVERVIEW_SHEET_STYLE, OVERVIEW_SHEET_STYLES, type OverviewSheetStyle } from './reportMaps'
-import { deleteOwnRecipe, putOwnRecipe, type OwnRecipes } from './userRecipeStore'
+import { useOwnRecipeEdits, type OwnRecipes } from './userRecipeStore'
 import { recipeContentsControls } from './viaReportContentsControls'
 import { VIA_DOCUMENT_FORMATS } from './viaDocument/formats'
 import { baseRecipeOf, recipeContents } from './viaReport/recipeContents'
@@ -42,7 +42,8 @@ import {
  * contents list, with the same controls, as the VIA report's *What goes in* (`recipeContentsControls`).
  */
 export function RecipeEditor({ recipe }: { recipe: ReportRecipe }) {
-  const change = (next: Parameters<typeof editRecipe>[1]) => putOwnRecipe(editRecipe(recipe, next))
+  const edits = useOwnRecipeEdits()
+  const change = (next: Parameters<typeof editRecipe>[1]) => edits.put(editRecipe(recipe, next))
   const layout = { paper: 'letter' as const, cover: false, contents: false, ...recipe.layout }
   const contents = recipeContents(recipe, { base: baseRecipeOf(recipe)?.parts ?? null })
   const setOption = (key: string, value: unknown) => {
@@ -192,7 +193,7 @@ export function RecipeEditor({ recipe }: { recipe: ReportRecipe }) {
         title="Parts"
         subject="your recipe"
         parts={contents.parts}
-        {...recipeContentsControls({ recipe, recipes: [recipe], onChoose: () => {}, presets: false })}
+        {...recipeContentsControls({ recipe, recipes: [recipe], edits, onChoose: () => {}, presets: false })}
       />
     </div>
   )
@@ -215,6 +216,7 @@ export function OwnRecipeTools({
   own: OwnRecipes
   onChoose: (id: string | null) => void
 }) {
+  const edits = useOwnRecipeEdits()
   const [editing, setEditing] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null)
@@ -225,7 +227,7 @@ export function OwnRecipeTools({
   const isOwn = !!current.own
   const makeCopy = () => {
     const copy = copyRecipe(current, taken.ids)
-    putOwnRecipe(copy)
+    edits.put(copy)
     onChoose(copy.id)
     setEditing(copy.id)
     setMessage(null)
@@ -238,7 +240,7 @@ export function OwnRecipeTools({
       setMessage({ tone: 'error', text: `${file.name} was not imported. ${read.error}` })
       return
     }
-    putOwnRecipe(read.recipe)
+    edits.put(read.recipe)
     onChoose(read.recipe.id)
     setMessage({ tone: 'success', text: `Imported ${read.recipe.name}.` })
   }
@@ -283,7 +285,7 @@ export function OwnRecipeTools({
                 <TextButton
                   className="text-2xs text-destructive"
                   onClick={() => {
-                    deleteOwnRecipe({ id: current.id })
+                    edits.remove({ id: current.id })
                     onChoose(current.own?.basedOn ?? null)
                     setConfirmDelete(false)
                     setEditing(null)
@@ -313,7 +315,7 @@ export function OwnRecipeTools({
       {own.unreadable.map((entry) => (
         <InlineAlert key={entry.index} tone="warning">
           A recipe kept in this browser no longer reads: {entry.error}{' '}
-          <TextButton className="text-2xs" onClick={() => deleteOwnRecipe({ index: entry.index })}>
+          <TextButton className="text-2xs" onClick={() => edits.remove({ index: entry.index })}>
             Delete it
           </TextButton>
         </InlineAlert>

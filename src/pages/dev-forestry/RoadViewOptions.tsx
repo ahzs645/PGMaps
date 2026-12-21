@@ -1,3 +1,7 @@
+import { ForestScenarioControls } from '@/components/ui/forest-scenario-controls'
+import { ForestObservations } from '@/components/ui/forest-observations'
+import { baseline } from '@/lib/forestry/forestSimulation'
+import { roadsideObservations } from './roadsideObservations'
 import { useState, type ReactNode } from 'react'
 import { SlidersHorizontal, Trees } from 'lucide-react'
 
@@ -6,22 +10,20 @@ import { InfoTip } from '@/components/ui/info-tip'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { cn } from '@/lib/utils'
+import { ENGINE_CLOUDS, ENGINE_VISIBILITY, ENGINE_WEATHER, localDate } from '@/lib/engines/environment'
 
 import {
-  ENGINE_CLOUDS,
   ENGINE_LOOKS,
-  ENGINE_VISIBILITY,
   ENGINE_WIND,
-  ENGINE_WEATHER,
   SITE_TIME_ZONES,
-  localDate,
+  TREE_LAB_EXPOSURE,
   ROAD_RENDERERS,
   roadRendererUnavailable,
   roadRendererUrl,
   type EngineEnvironmentChoice,
   type RoadRendererId,
 } from './externalRenderers'
-import { setEngineBrowserOptions, useEngineBrowserOptions } from './engineBrowserOptions'
+import { useEngineBrowserOptions, useSetEngineBrowserOptions } from './engineBrowserOptions'
 import { EngineRenderControls } from './EngineRenderControls'
 import { RoadOptionsRows, type RoadOptionsRowsProps } from './RoadOptionsRows'
 import { DrawnTimberPanel, type DriveState } from './Sidebar'
@@ -138,6 +140,7 @@ export function RoadViewOptions({
   drive,
   onDriveChange,
   blocks,
+  roadsideDemo = false,
   lookArrows = [],
   jump,
   lensMm = null,
@@ -148,6 +151,7 @@ export function RoadViewOptions({
 }: {
   drive: DriveState
   onDriveChange: (patch: Partial<DriveState>) => void
+  roadsideDemo?: boolean
   blocks: ReadonlyArray<Pick<TargetPolygon, 'id' | 'name'>>
   /** Standing at an inventory viewpoint: its arrows, each a direction the view can face. */
   lookArrows?: ReadonlyArray<LookArrow>
@@ -173,8 +177,11 @@ export function RoadViewOptions({
   }
   const arrowAt = (bearing: number) => lookArrows.find((entry) => Math.abs(entry.bearing - bearing) < 0.5)
   const engineOptions = useEngineBrowserOptions()
+  const setEngineBrowserOptions = useSetEngineBrowserOptions()
   const setEnvironment = (change: Partial<EngineEnvironmentChoice>) =>
     onDriveChange({ engineEnvironment: { ...drive.engineEnvironment, ...change } })
+  const labStops = TREE_LAB_EXPOSURE[drive.renderer]
+  const stillWater = drive.renderer === 'smartimposter' && (drive.engineEnvironment.look ?? 'via') === 'via'
   /**
    * The date, time and clock the light is drawn for (`engineEnvironment`): another engine's sun, or PGMaps' trees under
    * *Tree light: Site date and time*. Shown in one place at a time: with the engine's options while one draws, else
@@ -564,17 +571,72 @@ export function RoadViewOptions({
                       <option value="daylight">Kept to daylight</option>
                     </StyledSelect>
                   </Row>
-                  <Row label="Exposure">
+                  <Row
+                    label="Exposure"
+                    info={
+                      <InfoTip label="About engine exposure">
+                        Tree Lab adjusts the whole image for each renderer using a pine stand in low sunlight. Check the
+                        result at midday. Choose 0 stops to restore the original exposure. Lighting does not affect
+                        sightline measurements.
+                      </InfoTip>
+                    }
+                  >
                     <StyledSelect
                       aria-label="Engine exposure"
                       className={SELECT_CLASS}
                       value={drive.engineEnvironment.exposureStops ?? 0}
-                      onChange={(event) => setEnvironment({ exposureStops: Number(event.target.value) })}
+                      onChange={(event) => {
+                        const value = event.target.value
+                        setEnvironment({ exposureStops: value === 'tree-lab' ? value : Number(value) })
+                      }}
                     >
+                      <option value="tree-lab">
+                        Tree Lab ({labStops > 0 ? '+' : '−'}
+                        {Math.abs(labStops)} EV)
+                      </option>
                       <option value={-1}>−1 stop</option>
-                      <option value={0}>Default</option>
+                      <option value={0}>0 stops</option>
                       <option value={1}>+1 stop</option>
                       <option value={2}>+2 stops</option>
+                    </StyledSelect>
+                  </Row>
+                  {(['canopyEV', 'groundEV'] as const).map((field) => {
+                    const label = field === 'canopyEV' ? 'Canopy light' : 'Ground light'
+                    return (
+                      <Row key={field} label={label}>
+                        <StyledSelect
+                          aria-label={label}
+                          className={SELECT_CLASS}
+                          value={drive.engineEnvironment[field] ?? 0}
+                          onChange={(event) => setEnvironment({ [field]: Number(event.target.value) })}
+                        >
+                          {[-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2].map((ev) => (
+                            <option key={ev} value={ev}>
+                              {ev > 0 ? '+' : ''}
+                              {ev} EV
+                            </option>
+                          ))}
+                        </StyledSelect>
+                      </Row>
+                    )
+                  })}
+                  <Row
+                    label="Forest floor"
+                    info={
+                      <InfoTip label="About forest floor colours">
+                        BC forest uses the same colours for litter, moss and cut ground across renderers. Ground cover
+                        and shadows still depend on the renderer.
+                      </InfoTip>
+                    }
+                  >
+                    <StyledSelect
+                      aria-label="Forest floor"
+                      className={SELECT_CLASS}
+                      value={drive.engineEnvironment.bcForestFloor ? 'bc' : 'default'}
+                      onChange={(event) => setEnvironment({ bcForestFloor: event.target.value === 'bc' })}
+                    >
+                      <option value="default">Renderer default</option>
+                      <option value="bc">BC forest</option>
                     </StyledSelect>
                   </Row>
                   <Row label="Ground">
@@ -681,6 +743,29 @@ export function RoadViewOptions({
                 </>
               )}
             </Group>
+            {roadsideDemo && drive.renderer === 'pgmaps' && (
+              <Group title="Roadside demo">
+                <CheckboxField
+                  className="text-xs"
+                  label="Preview TreeGen forest"
+                  checked={!!drive.forestScenario}
+                  onCheckedChange={(enabled) => onDriveChange({ forestScenario: enabled ? baseline : undefined })}
+                />
+                {drive.forestScenario && (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      The nearest 300 m use simulated trees on the existing terrain. Mortality is illustrative and needs
+                      field calibration. The assessment stays unchanged.
+                    </p>
+                    <ForestScenarioControls
+                      scenario={drive.forestScenario}
+                      change={(forestScenario) => onDriveChange({ forestScenario })}
+                      observations={<ForestObservations pair={roadsideObservations} />}
+                    />
+                  </>
+                )}
+              </Group>
+            )}
             <Group title="Trees">
               <Row
                 label="Tree shading"
@@ -837,7 +922,8 @@ export function RoadViewOptions({
                 <StyledSelect
                   aria-label="Engine wind"
                   className={SELECT_CLASS}
-                  value={String(drive.engineEnvironment.windMs ?? 0)}
+                  disabled={stillWater}
+                  value={stillWater ? '0' : String(drive.engineEnvironment.windMs ?? 0)}
                   onChange={(event) => setEnvironment({ windMs: Number(event.target.value) })}
                 >
                   {ENGINE_WIND.map((entry) => (
@@ -851,6 +937,13 @@ export function RoadViewOptions({
               <p className="text-2xs text-muted-foreground">
                 PGMaps draws lakes and rivers from the map. The wind over water is set here while another renderer draws
                 the road view.
+              </p>
+            )}
+            {drive.renderer === 'smartimposter' && (
+              <p className="text-2xs text-muted-foreground">
+                {stillWater
+                  ? 'VIA convention keeps the water still. To see ripples, choose Photo match under Trees → Look, then set the wind here.'
+                  : 'Calm water mirrors the visible shore. Try Light for gentle ripples. Stronger wind breaks up the reflection.'}
               </p>
             )}
           </Group>
@@ -880,7 +973,7 @@ export function RoadViewOptionsButton(props: Parameters<typeof RoadViewOptions>[
       icon={<SlidersHorizontal className="size-3.5" aria-hidden="true" />}
       count={roadViewOptionsCount(props.drive)}
       width={344}
-      buttonClassName="touch:size-10"
+      touchSize="default"
     >
       {/* The popover adds no padding of its own; the panel pads its tabs and their content itself. */}
       <RoadViewOptions {...props} />
@@ -898,7 +991,7 @@ export function DrawnTimberButton(props: Parameters<typeof DrawnTimberPanel>[0])
       label="Drawn timber"
       icon={<Trees className="size-3.5" aria-hidden="true" />}
       width={320}
-      buttonClassName="touch:size-10"
+      touchSize="default"
     >
       <div className="p-3">
         <DrawnTimberPanel {...props} />

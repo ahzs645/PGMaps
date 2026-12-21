@@ -1,3 +1,4 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { cn } from '@/lib/utils'
 import { StyledSelect } from '@/components/ui/form-field'
@@ -158,12 +159,11 @@ import {
   PREVIOUS_SITE_MAX_BYTES,
   shelvedWithSaved,
   siteWorthKeeping,
-  untouchedNewSite,
   workspaceHoldsSiteRecords,
 } from './dev-forestry/siteTransition'
 import { loadPreviousSite, savePreviousSite } from './dev-forestry/toolsStorage'
 import { PanelDialog } from '@/components/ui/dialog-shell'
-import { Notification } from '@/components/ui/notification'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { renderJobKey } from './dev-forestry/renderJobKey'
 import {
   candidateDriveViews,
@@ -242,7 +242,13 @@ function importedStand(
 type StandPrescriptionState = { stand: Stand | null; result: PrescriptionResult | null; error: string | null }
 import { roadScar } from './dev-forestry/harvestedGround'
 import { buildScenePackage } from './dev-forestry/scenePackage'
-import { createLiveTreeTiles, roadTreeArea, TREE_TILE_METERS } from './dev-forestry/liveTreeTiles'
+import {
+  createLiveTreeTiles,
+  liveTreeSpecies,
+  roadTreeArea,
+  smartImposterHorizon,
+  TREE_TILE_METERS,
+} from './dev-forestry/liveTreeTiles'
 import { fetchSceneCover } from './dev-forestry/bcVegetationInventory'
 import type { SceneCoverSource } from './dev-forestry/sceneCover'
 import { buildFinalStand, finalStandBearings, finalStandRadius, moveStandOrigin } from './dev-forestry/finalStand'
@@ -391,7 +397,8 @@ import { figureMapStyle } from './dev-forestry/visualsBlockSheet'
 import { captureReportMap, waitUntil } from './dev-forestry/reportMapCapture'
 import type { ReportImages } from './dev-forestry/viaReport/parts'
 import { DEFAULT_OBLIQUE_PITCH, REPORT_RECIPES } from './dev-forestry/viaReport/recipes'
-import { ownRecipesNow } from './dev-forestry/userRecipeStore'
+import { ownRecipesAtom } from './dev-forestry/userRecipeStore'
+import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import type { ReportFigure } from './dev-forestry/viaReport/model'
 import { matchingDesign, plannedToolViews } from './dev-forestry/assessmentTools'
 import {
@@ -479,7 +486,6 @@ import {
   createSampleScene,
   corridorExposureToGeoJson,
   draftLineToGeoJson,
-  loadStoredScene,
   pointsToGeoJson,
   samplesToGeoJson,
   sceneBounds,
@@ -530,6 +536,9 @@ import {
   type PlanShow,
 } from './dev-forestry/planLayers'
 import { useVisibilityAnalysis } from './dev-forestry/useVisibilityAnalysis'
+import { visualQualityStart } from './dev-forestry/state/web'
+import { sceneKeyAtom } from './dev-forestry/state/scene'
+import { useAtomValue } from '@effect/atom-react'
 import { useVisualQualityTable } from './dev-forestry/useVisualQualityTable'
 import { ViewpointSummary, useViewpointSummaryPreferences } from './dev-forestry/ViewpointSummary'
 import {
@@ -910,13 +919,28 @@ function previewRecordIsPrevious(record: NonNullable<ReturnType<typeof parsePrev
  * opened gives way to the example: one the reviewer has started on (a spot, one
  * end of a road, a mask, a setting) opens again as they left it.
  */
-function loadInitialScene(): ForestryScene {
-  const stored = loadStoredScene()
-  return stored && !untouchedNewSite(stored) ? stored : createSampleScene()
-}
-
 /** Gallery layers sit under the plan's first label, over the imagery and under the scene's own layers. */
 const planGalleryAnchor: GalleryAnchor = firstSymbolLayerId
+
+type VisualQualityProps = {
+  layouts: VisualsInterface[]
+  initialInterface: VisualsInterface
+  /** The served layout file could not be read, so only the built-in Guided mode is offered. */
+  layoutsFallback?: boolean
+}
+
+/**
+ * The page's lazy entry: its atoms live in a registry of this mount (`docs/state-atoms.md`, **Registries**), started
+ * with the browser's bindings (`dev-forestry/state/web.ts`).
+ */
+export default function VisualQuality(props: VisualQualityProps) {
+  const [initialValues] = useState(visualQualityStart)
+  return (
+    <ToolState initialValues={initialValues}>
+      <DevForestryVisuals {...props} />
+    </ToolState>
+  )
+}
 
 function DevForestryVisuals({
   layouts,
@@ -932,6 +956,8 @@ function DevForestryVisuals({
   // Opened once online, the page's code and everything it loads later stays available with no network.
   // Its inventory reads still need one unless *Keep inventory copies* is on: docs/app-updates-and-caching.md.
   useOfflineTool('visual-quality')
+  // The page's atoms (`dev-forestry/state/`), for handlers that read them at the time they run.
+  const toolRegistry = useToolRegistry()
   /** The 2D plan map; the eye-level road view has its own (`eyeMapRef`), mounted while it is open. */
   const mapRef = useRef<MapRef>(null)
   const eyeMapRef = useRef<MapRef>(null)
@@ -949,7 +975,7 @@ function DevForestryVisuals({
     warning: sceneStorageWarning,
     ready: sceneRead,
     revisions: sceneRevisions,
-  } = usePersistentScene(loadInitialScene)
+  } = usePersistentScene()
   const [drawMode, setDrawMode] = useState<DrawMode>('none')
   // Brings a step forward, its ribbon pane opened (`useWorkflowPlacement`, placed further down): a new site starts on
   // step 1, and a link to a step goes there rather than clicking a tab that may be folded away.
@@ -1175,7 +1201,8 @@ function DevForestryVisuals({
   const analysis = useVisibilityAnalysis()
   const { run: runAnalysis, cancel: cancelAnalysis } = analysis
   const rawResult = analysis.state.result
-  const key = useMemo(() => sceneFingerprint(scene), [scene])
+  // The run's key for the scene (`sceneFingerprint`): only an edit that changes it stales the run.
+  const key = useAtomValue(sceneKeyAtom)
   const isStale = useMemo(
     () =>
       !!rawResult &&
@@ -1605,6 +1632,7 @@ function DevForestryVisuals({
     },
     [siteGeneration, fitBounds, setScene],
   )
+  useBlockImport((file) => void handleImportFiles([file]))
 
   /**
    * Asks DataBC what the inventory says about the area on screen. Coverage is
@@ -1918,7 +1946,7 @@ function DevForestryVisuals({
       }
       setPreviewMessage(null)
       if (result) {
-        updateDrive({ active: true, playing: false, ...(view ?? {}) })
+        updateDrive({ active: true, playing: false, forestScenario: undefined, ...(view ?? {}) })
         if (view) setRestoreLook({ yaw: view.yaw, tilt: view.tilt })
       } else {
         setPendingPreview({ key, view })
@@ -1940,7 +1968,7 @@ function DevForestryVisuals({
       return
     }
     if (!result) return
-    updateDrive({ active: true, playing: false, ...(pendingPreview.view ?? {}) })
+    updateDrive({ active: true, playing: false, forestScenario: undefined, ...(pendingPreview.view ?? {}) })
     if (pendingPreview.view) setRestoreLook({ yaw: pendingPreview.view.yaw, tilt: pendingPreview.view.tilt })
     setPendingPreview(null)
   }, [pendingPreview, key, result, analysis.state.status, updateDrive, cancelPreview])
@@ -5659,6 +5687,9 @@ function DevForestryVisuals({
       roadClearWidthMeters: drive.roadClearWidthMeters,
       harvestPhase: drive.harvestPhase,
       existingForest: drive.existingForest,
+      ...(scene.viewpoint.id === ROADSIDE_DEMO_ID && drive.renderer === 'pgmaps' && drive.forestScenario
+        ? { forestScenario: drive.forestScenario }
+        : {}),
       projectRecordedHeights: drive.projectRecordedHeights,
       growthMetersPerYear: drive.growthMetersPerYear,
       regenerationLagYears: drive.regenerationLagYears,
@@ -6268,7 +6299,7 @@ function DevForestryVisuals({
         height: canvas.clientHeight,
         pixelRatio: canvas.width / canvas.clientWidth,
       },
-      environment: engineEnvironment(drive.engineEnvironment, eye, createdAt),
+      environment: engineEnvironment(drive.engineEnvironment, eye, createdAt, drive.renderer),
       createdAt,
       forest,
       elevation: ground,
@@ -6293,16 +6324,23 @@ function DevForestryVisuals({
   const roadEngineScene = (at: { lng: number; lat: number } | null, generation?: number) => {
     const pose = drivePoseRef.current
     const eye = at ?? pose ?? driveEye
-    if (generation === undefined || !eye) return currentScenePackage(at, { includeModels: false })
-    const area = roadTreeArea(scene.viewpoint.coordinates, eye)
+    const area = generation !== undefined && eye ? roadTreeArea(scene.viewpoint.coordinates, eye) : null
+    const horizon =
+      drive.renderer === 'smartimposter' && eye && previewTerrain.source
+        ? smartImposterHorizon(area?.origin ?? eye, area?.radius ?? 3000, previewTerrain.source)
+        : {}
+    if (generation === undefined || !eye || !area) return currentScenePackage(at, { includeModels: false, ...horizon })
     const background = currentScenePackage(area.origin, {
       includeModels: false,
+      ...horizon,
       terrainRadiusMeters: area.radius,
       terrainSpacingMeters: area.spacing,
       liveTreeTiles: { generation, size: TREE_TILE_METERS },
     })
     const scale = metersPerDegree(area.origin.lat)
     if (background.liveTreeTiles) {
+      if (drive.renderer === 'nanite' && background.trees.count === 0)
+        background.trees.species = liveTreeSpecies(forestConfiguration)
       background.liveTreeTiles.route = scene.viewpoint.coordinates.map(([lng, lat]) => [
         (lng - area.origin.lng) * scale.lng,
         (lat - area.origin.lat) * scale.lat,
@@ -6829,7 +6867,10 @@ function DevForestryVisuals({
       )
       // The receipt reads the opened state only: the saved figures against the scene, the run still to make, the recipe
       // (shipped, yours in this browser, or not here) and any earlier captures of edited views.
-      const status = projectOpenStatus(state, { shipped: REPORT_RECIPES, own: ownRecipesNow().recipes })
+      const status = projectOpenStatus(state, {
+        shipped: REPORT_RECIPES,
+        own: toolRegistry.get(ownRecipesAtom).own.recipes,
+      })
       setProjectMessage({
         text:
           projectOpenedLine(label, summary, status) +
@@ -7128,11 +7169,12 @@ function DevForestryVisuals({
         phase,
         optionsKey: engineCaptureOptionsKey(engineBrowserOptions.render[engine]),
         // Drawn again under another sky: a figure keeps the light and weather it was drawn under.
-        environmentKey: engineEnvironmentKey(drive.engineEnvironment),
+        environmentKey: engineEnvironmentKey(drive.engineEnvironment, engine),
       }),
       viewId,
       viewName: phase ? `${name}, before harvest` : name,
       engine,
+      environment: drive.engineEnvironment,
       renderOptions: { ...engineBrowserOptions.render[engine] },
       ...(phase ? { phase } : {}),
       work: {
@@ -8012,7 +8054,7 @@ function DevForestryVisuals({
     // The Table button sits on the workspace header's strip or in the ribbon's View tab (`table` widget).
     inlineButton: true,
     // Quiet on the header's strip, like its other tools; the ribbon draws it as a field.
-    buttonClassName: 'h-7 border-transparent bg-transparent px-2 text-xs shadow-none',
+    buttonClassName: 'border-transparent bg-transparent shadow-none',
     targets: planTableShown ? scene.targets : NO_TARGETS,
     candidates: planTableShown && showInventory ? viewpointCandidates : NO_CANDIDATES,
     checks: reverseViewpointRows,
@@ -9528,7 +9570,6 @@ function DevForestryVisuals({
         viewpoint={scene.viewpoint}
         // A captioned button in a ribbon group; an icon on the header's strip, like its neighbours.
         caption={toolbar ? 'Simulation settings' : undefined}
-        buttonClassName={toolbar ? 'h-6 text-xs font-medium' : 'size-7 text-foreground/80 hover:text-foreground'}
       />
     ),
     interfaceSwitch: toolbar ? interfaceSwitch('lg') : interfaceSwitch('lg', phone ? 'header' : 'toolbar'),
@@ -9553,22 +9594,16 @@ function DevForestryVisuals({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  // On a phone Guided mode's header is one row inside the content, as the strip it replaced was.
-  const headerInContent = phone && !toolbar
+  // Guided mode's header shows it from the tablet width up; on a phone and under the ribbon it joins the
+  // notification stack, so a command never fails out of sight.
+  const notice = workspaceNotice(headerNotice, { dismiss: () => setHeaderNotice(null) })
   const header = (
     // Guided mode's panels keep the page's full width (inset 0), so only the header takes a gutter.
-    <div className={headerInContent ? 'contents' : 'px-3'}>
+    <div className="px-3">
       <WorkspaceHeader
-        heading={
-          <>
-            <h1 className="sr-only md:hidden">Visual quality</h1>
-            <div className="road-workspace-heading hidden min-w-0 items-center gap-1 md:flex">
-              <ForestryBackLink />
-              <h1 className="truncate text-sm font-semibold">Visual quality</h1>
-            </div>
-          </>
-        }
-        crumb={siteName && <span className="min-w-0 truncate text-sm text-muted-foreground">{siteName}</span>}
+        title="Visual quality"
+        back={<ForestryBackLink />}
+        place={siteName}
         flags={
           isStale &&
           result && (
@@ -9577,21 +9612,9 @@ function DevForestryVisuals({
             </span>
           )
         }
-        status={
-          headerNotice ? (
-            <span
-              role={headerNotice.error ? 'alert' : 'status'}
-              data-testid="visuals-header-notice"
-              className={cn('truncate text-2xs', headerNotice.error ? 'text-danger' : 'text-foreground')}
-              title={headerNotice.text}
-            >
-              {headerNotice.text}
-            </span>
-          ) : (
-            <span className="truncate text-2xs text-muted-foreground">{ratingLine}</span>
-          )
-        }
-        projectInfo={<span className="text-xs">{siteName ?? 'Visual quality'}</span>}
+        status={ratingLine}
+        notice={notice}
+        noticeTestId="visuals-header-notice"
         tools={active.headerTools ?? DEFAULT_VISUALS_HEADER_TOOLS}
         widgets={workspaceWidgets}
         states={commandStates}
@@ -9602,19 +9625,11 @@ function DevForestryVisuals({
   )
   const interfaceChrome = toolbar ? (
     <>
-      {/* The ribbon has no status line: the notice Guided mode's header shows (an import, a project, a run refused)
-        joins the notification stack instead, so a command never fails out of sight. */}
-      {headerNotice && (
-        <Notification
-          id="visuals-header-notice"
-          tone={headerNotice.error ? 'error' : headerNotice.text.endsWith('…') ? 'loading' : 'info'}
-          message={headerNotice.text}
-          onDismiss={() => setHeaderNotice(null)}
-        />
-      )}
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={notice}
+        noticeTestId="visuals-header-notice"
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -9893,14 +9908,11 @@ function DevForestryVisuals({
         // Under a header or ribbon the panes start at once: the road view's bar and status card need the height.
         className={cn(
           'flex h-full min-h-0 flex-col gap-2 p-2 max-md:pt-[calc(var(--map-mobile-toolbar-height,0px)_+_0.5rem)]',
-          !headerInContent && 'md:pt-0',
+          'md:pt-0',
         )}
         data-testid="visuals-workspace"
         data-layout={workspaceLayout.base}
       >
-        {/* On a phone Guided mode's header is one row over the plan, under the site's floating
-            navigation, so the map keeps the height its tools need; above everything elsewhere. */}
-        {headerInContent && header}
         {exportDialog}
         <PanelDialog
           open={!!keepingSite}
@@ -10334,7 +10346,7 @@ function DevForestryVisuals({
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="touch:h-10"
+                                  touchSize="default"
                                   onClick={() => handleDrawModeChange('none')}
                                 >
                                   Cancel drawing
@@ -10354,8 +10366,9 @@ function DevForestryVisuals({
                               <span className="text-xs">{mapPick.hint ?? 'Click the map to pick the point'}</span>
                               <Button
                                 variant="outline"
-                                size="sm"
-                                className="h-7 px-2 text-2xs touch:h-10"
+                                size="xs"
+                                touchSize="default"
+                                className="text-2xs"
                                 onClick={() => setMapPick(null)}
                               >
                                 Cancel
@@ -10489,7 +10502,7 @@ function DevForestryVisuals({
                                           <Button
                                             variant="outline"
                                             size="xs"
-                                            className="touch:h-10"
+                                            touchSize="default"
                                             disabled={!canSaveView}
                                             aria-label="Save viewpoint"
                                             title="Save this spot, look and harvest phase; it is captioned for the planning note"
@@ -10501,7 +10514,7 @@ function DevForestryVisuals({
                                           <Button
                                             variant="outline"
                                             size="xs"
-                                            className="touch:h-10"
+                                            touchSize="default"
                                             disabled={!canSaveView}
                                             aria-label="Download image"
                                             title="Download this view as a captioned PNG"
@@ -10511,6 +10524,7 @@ function DevForestryVisuals({
                                             <span className="max-sm:hidden">Image</span>
                                           </Button>
                                           <RoadViewOptionsButton
+                                            roadsideDemo={scene.viewpoint.id === ROADSIDE_DEMO_ID}
                                             drive={drive}
                                             onDriveChange={updateDrive}
                                             blocks={scene.targets.filter((target) => target.role === 'block')}
@@ -10650,7 +10664,8 @@ function DevForestryVisuals({
                                             <Button
                                               variant="outline"
                                               size="xs"
-                                              className="text-2xs touch:h-9"
+                                              touchSize="sm"
+                                              className="text-2xs"
                                               onClick={() =>
                                                 updateDrive({
                                                   positionMeters: 600,
@@ -10665,7 +10680,8 @@ function DevForestryVisuals({
                                             <Button
                                               variant="outline"
                                               size="xs"
-                                              className="text-2xs touch:h-9"
+                                              touchSize="sm"
+                                              className="text-2xs"
                                               onClick={() =>
                                                 updateDrive({
                                                   positionMeters: 200,
@@ -10953,11 +10969,10 @@ function DevForestryVisuals({
           'lp-workspace visuals-interface relative flex h-full min-h-0 flex-col gap-2 overflow-hidden pt-1.5',
           // A ribbon on a phone starts below the site's floating navigation; Guided mode's map runs under it.
           toolbar && 'max-md:!pt-[calc(env(safe-area-inset-top)+var(--app-navbar-offset,4rem))]',
-          headerInContent && 'py-0',
           '[&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-menu [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:bg-background [&[data-fullscreen]]:pt-2',
         )}
       >
-        {!headerInContent && interfaceChrome}
+        {interfaceChrome}
         {layoutsFallback && (
           <p role="status" className="shrink-0 truncate text-2xs text-warning">
             Workspace layouts could not be loaded: using the built-in {GUIDED_INTERFACE_NAME}.
@@ -11053,5 +11068,3 @@ function DevForestryVisuals({
     </RibbonPaneHost.Provider>
   )
 }
-
-export default DevForestryVisuals

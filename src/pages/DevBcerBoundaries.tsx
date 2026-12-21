@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import area from '@turf/area'
 import intersect from '@turf/intersect'
 import { GitCompareArrows, Loader2, MapPinned } from 'lucide-react'
@@ -312,7 +313,7 @@ function DevBcerBoundaries() {
 
   return (
     <div className="min-h-full overflow-auto bg-gradient-to-b from-muted/40 via-background to-background">
-      <div className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1600px] pgmaps-toolbar-inset pb-5 pt-[var(--pgmaps-toolbar-top)] md:pt-5">
         <ToolPageHeader
           back={<DevLibraryBackLink />}
           eyebrow="Boundary geometry comparison"
@@ -328,7 +329,7 @@ function DevBcerBoundaries() {
           aside={
             <div className="flex flex-wrap gap-2">
               <Link
-                to="/dev/boundaries"
+                to="/misc?tab=boundaries"
                 className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground shadow-sm hover:bg-muted touch:h-10"
               >
                 <MapPinned className="size-4" />
@@ -406,14 +407,16 @@ function DevBcerBoundaries() {
             <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs">
               <span className="mr-1 font-medium text-muted-foreground">Inspection presets</span>
               {VIEWPORT_PRESETS.map((preset) => (
-                <button
+                <Button
+                  size="field"
+                  touchSize="default"
+                  variant="outline"
                   key={preset.label}
                   type="button"
                   onClick={() => setViewport(preset.viewport)}
-                  className="rounded-md border border-border bg-background px-2.5 py-1.5 font-medium text-foreground shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring touch:min-h-10"
                 >
                   {preset.label}
-                </button>
+                </Button>
               ))}
             </div>
 

@@ -1,0 +1,48 @@
+# Start from the map in the development client. No stored favourites or downloads are required.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- tapOn:
+    id: map-tab-maps
+- assertVisible: "Search maps"
+- assertNotVisible: "Close"
+- tapOn:
+    id: map-tab-saved
+- assertVisible: "Search favourites and downloads"
+- assertVisible: Favourites
+- assertNotVisible: "Close"
+- assertVisible:
+    id: map-tabs-expanded
+- waitForAnimationToEnd
+- takeScreenshot: savedPage
+- tapOn:
+    id: manage-downloads
+- assertVisible: "Storage on this device"
+- tapOn:
+    id: BackButton
+- assertVisible: "Search favourites and downloads"
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn: "Search favourites and downloads"
+- inputText: "Food"
+- waitForAnimationToEnd
+- takeScreenshot: searchSaved
+- inputText: "zzzzqx"
+- assertVisible: "No matching favourites or downloads."
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertVisible:
+    id: map-tabs-expanded
+- tapOn:
+    id: map-tab-maps
+- assertVisible: "Search maps"
+- assertNotVisible: "Close"
+- tapOn:
+    id: map-tab-saved
+- assertVisible: Favourites
+- assertNotVisible: "Close"
+- assertVisible:
+    id: manage-downloads
+- tapOn:
+    id: map-tab-explore
+- assertVisible: "Search this map"

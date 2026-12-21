@@ -1,6 +1,6 @@
 # Boundary explorer: interaction and performance
 
-Review date: 2026-09-05. Scope: `/dev/boundaries`, with a regression check of the BCER raw/optimized comparison page.
+Review date: 2026-09-05. Scope: `/misc?tab=boundaries`, with a regression check of the BCER raw/optimized comparison page.
 
 ## Changes
 
@@ -22,7 +22,7 @@ Review date: 2026-09-05. Scope: `/dev/boundaries`, with a regression check of th
 - `boundaryDifference.worker.ts`: execution/error boundary. Never replace errors with fabricated measurements.
 - `useBoundaryDifference.ts`: job identity, timeout, retry, cancellation, stale-result protection, and result release. Treat input features as immutable; camera and styling changes must not start a new geometry job.
 - `PaginatedBoundaryList.tsx`: bounded list presentation using shared `usePagination` and `PaginationControls`. Do not add an unreachable `slice(0, limit)` list.
-- `DevBoundaries.tsx`: source selection, source cache/request ownership, shared URL state, map orchestration, and sidebar composition. New independent operations should become modules under `src/maps/boundaries/` rather than additional geometry code in this page.
+- `BoundariesSection.tsx`: source selection, source cache/request ownership, shared URL state, map orchestration, and sidebar composition. New independent operations should become modules under `src/maps/boundaries/` rather than additional geometry code in this page.
 - Continue using shared theme tokens, map components, and mobile layout. Put mobile details inside the sheet instead of creating another overlay over it.
 
 When adding a source, supply a stable source/level identity, honor `AbortSignal`, expose load errors/retry, preserve source ownership, and verify both a small and a large layer. Dataset snapshots remain governed by the root scraper/submodule policy.

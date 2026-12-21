@@ -8,7 +8,7 @@
  *
  * No DOM and no network.
  */
-import measurements from './formatMeasurements.json'
+import measurements from './formatMeasurements.json' with { type: 'json' }
 import type { TiffFormat } from './writeGeoTiff'
 
 export type RasterKind = 'elevation' | 'height' | 'classes' | 'values'

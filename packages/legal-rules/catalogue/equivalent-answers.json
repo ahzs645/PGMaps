@@ -31,7 +31,11 @@
         "1.3.0",
         "1.3.20140530",
         "1.3.20180101",
-        "1.3.20221221"
+        "1.3.20221221",
+        "1.4.0",
+        "1.4.20140530",
+        "1.4.20180101",
+        "1.4.20221221"
       ],
       "to": [
         "1.0.0",
@@ -40,7 +44,11 @@
         "1.3.0",
         "1.3.20140530",
         "1.3.20180101",
-        "1.3.20221221"
+        "1.3.20221221",
+        "1.4.0",
+        "1.4.20140530",
+        "1.4.20180101",
+        "1.4.20221221"
       ],
       "values": [
         "No legal OGMA",
@@ -49,7 +57,7 @@
         "Mackenzie spatial order (2010)",
         "Ancient Forest Trail (2009 order)"
       ],
-      "why": "Same question; 1.3.0 adds the three Robson Valley orders as their own choices. Each choice above names the same order in every release, and every listed order was made before the earliest dated release (30 May 2014). 'Another order' included the Robson Valley orders before 1.3.0 and not after, so it never carries."
+      "why": "Same question; 1.3.0 adds the three Robson Valley orders as their own choices. Each choice above names the same order in every release, and every listed order was made before the earliest dated release (30 May 2014). 'Another order' included the Robson Valley orders before 1.3.0 and not after, so it never carries. The 1.4 releases retain the 1.3 question and choices unchanged."
     },
     {
       "fact": "bc.mackenzie.biodiversity:applies",

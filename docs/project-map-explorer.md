@@ -1,6 +1,6 @@
 # Project map explorer packages
 
-Dev Projects can render a native, reusable map explorer from a project package's
+Projects can render a native, reusable map explorer from a project package's
 `workspace` object. The package selects a renderer, a data adapter, and an ordered
 list of capability blocks:
 
@@ -92,7 +92,7 @@ remove that capability.
   locations. Text supports a `{count}` placeholder.
 - `search`: searches any configured combination of title, author, and tags.
 - `ranked-list`: ranked mapped locations with a configurable page size (`limit`).
-  Page controls expose all matching locations without mounting an unbounded list. Click filters records to that location and focuses the camera; clicking again clears it. Right-click or the visible exclude control removes any record tagged to that location (including multi-location records); restore reverses it. Facet counts respect search, categories, and decade while remaining available to switch or restore location filters. Location filters also apply to timeline buckets and aggregate counts. Sidebar scrollbars reserve a stable gutter.
+  Page controls expose all matching locations without mounting an unbounded list. Click filters records to that location and focuses the camera. Clicking again clears it. Right-click or the visible exclude control removes any record tagged to that location (including multi-location records). Restore reverses it. Facet counts respect search, categories, and decade while remaining available to switch or restore location filters. Location filters also apply to timeline buckets and aggregate counts. The shared overlay scrollbar keeps the full sidebar width available.
 - `map-legend`: shared map legend using the configured categories; collapsed by
   default on phones. Map controls use the shared shell's mobile offsets.
 - `location-popup`: mapped-location detail with a configurable category limit.
@@ -133,6 +133,25 @@ and `month` (optional `YYYY-MM`). An unrecognized region maps to `other`. The
 location popup displays the source link and available story metadata. EcoLens
 uses a snapshot synced from BC DataMapper and the shared search, region filter,
 story pin list, and location popup.
+
+## Built-in research maps
+
+A research pack can select a built-in map with `researchMap` and leave
+`workspace` unset. Use this for maps that need controls specific to their data.
+The project package references the map by name. It contains no source data.
+
+| `researchMap` and project slug | Web | Field |
+| --- | --- | --- |
+| `fallout` | Sites and communication lines | Same features, search, province and type filters |
+| `msp` | Cumulative payments and fiscal timeline | Cumulative payments and fiscal year picker |
+| `climate-vulnerability` | Scores, comparisons, inputs, projections and area profiles | Single scores, respondent thresholds and input variables for mapped areas |
+| `wait-times` | ER map and surgery map at `?view=specialist` | Choose either snapshot under Map view |
+
+The web components live in `src/maps/project-workspace/`. Field builds the
+corresponding views in `apps/mobile/src/projects/book.ts` and loads each
+selected dataset in `researchMaps.ts`. Keep data and calculations shared.
+Use `src/lib/projectCollections.ts` to put a map inside a folder or feature it
+at the top level. The back button follows that assignment.
 
 ## Planned feature-backed sub-projects
 

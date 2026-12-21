@@ -1,4 +1,5 @@
 /** Visual regrowth assumptions only: never used by the assessment/screening model. */
+import { inventoryDrawing } from '@/lib/forestry/forestSimulation'
 import { speciesFromCode, type InventoryStand } from './forest'
 import { polygonBounds, type PolygonGeometry } from './visibility'
 import type { Bounds } from '@/lib/forestry/terrain/terrain'
@@ -174,6 +175,7 @@ export function buildRegrowthStands(records: ForestHistoryRecord[], options: Reg
       geometry: record.geometry,
       heightMeters: height,
       species: speciesFromCode(record.speciesCode),
+      inventoryModel: inventoryDrawing(record.speciesCode),
       regenerationFraction: fraction,
       basis,
       referenceYear: record.year,

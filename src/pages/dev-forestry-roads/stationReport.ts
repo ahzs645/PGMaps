@@ -2,7 +2,7 @@
  * The station and volume table: its columns, its rows at a reporting interval, its totals and its
  * CSV. No DOM, so the table, the export and the tests read the same numbers.
  */
-import { csvRows } from '@pgmaps/geo-toolkit/export'
+import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
 import { nearestStation } from './engine'
 import { refuseInvalidResults } from './inputErrors'
 import { formatStationLabel, hasStationing, type RoadStationing } from './roadStationing'

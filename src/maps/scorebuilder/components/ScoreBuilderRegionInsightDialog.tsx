@@ -8,7 +8,7 @@ import { DEFAULT_LOCALE } from '@/lib/format'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { RecordDialog, RecordEmptyState } from '@/components/ui/record-dialog'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
-import { formatMetricValue, formatScore, getMetricLabel } from '../lib/metrics'
+import { formatMetricValue, formatScore } from '../lib/metrics'
 import { formatDriverDelta } from '../lib/scoreDrivers'
 import type {
   ScoredBoundaryRegion,
@@ -101,7 +101,7 @@ function createRegionReportCsv({
     key: ScoreMetricKey
     fullLabel: string
     category: string
-    metricValue: number
+    formattedValue: string
     normalizedValue: number
     weight: number
     scoreDelta: number
@@ -172,7 +172,7 @@ function createRegionReportCsv({
       row.fullLabel,
       METRIC_CATEGORY_LABELS[row.category as keyof typeof METRIC_CATEGORY_LABELS] || row.category,
       weights[row.key],
-      formatMetricValue(row.key, row.metricValue, true),
+      row.formattedValue,
       `${(row.normalizedValue * 100).toFixed(1)}%`,
       row.scoreDelta.toFixed(2),
       row.hasData ? 'yes' : 'no',
@@ -200,7 +200,7 @@ export function ScoreBuilderRegionInsightDialog({
         label: metric.shortLabel,
         fullLabel: metric.label,
         category: metric.category,
-        metricValue: region.metrics[metric.key],
+        formattedValue: formatMetricValue(metric, region.metrics[metric.key], true),
         normalizedValue: region.normalizedMetrics[metric.key],
         weight: weights[metric.key],
         intentLabel: weights[metric.key] < 0 ? `Low ${metric.shortLabel.toLowerCase()}` : metric.shortLabel,
@@ -281,7 +281,7 @@ export function ScoreBuilderRegionInsightDialog({
     return contributionRows.slice(0, 4).map((row) => {
       const percentile = Math.round(row.normalizedValue * 100)
       const directionText = row.weight < 0 ? 'lower value helps this score' : 'higher value drives this score'
-      return `${row.fullLabel}: ${formatMetricValue(row.key, row.metricValue, true)} (${percentile}th percentile; ${directionText}).`
+      return `${row.fullLabel}: ${row.formattedValue} (${percentile}th percentile; ${directionText}).`
     })
   }, [contributionRows, region])
 
@@ -597,13 +597,13 @@ export function ScoreBuilderRegionInsightDialog({
                       render: (r) => (
                         <>
                           {r.intentLabel}
-                          {!isMobile && <span className="block text-muted-foreground">{getMetricLabel(r.key)}</span>}
+                          {!isMobile && <span className="block text-muted-foreground">{r.fullLabel}</span>}
                         </>
                       ),
                     },
                     { label: 'Weight', render: (r) => r.weight },
                     { label: 'Normalized', render: (r) => (r.normalizedValue * 100).toFixed(1) + '%' },
-                    { label: 'Metric value', render: (r) => formatMetricValue(r.key, r.metricValue, true) },
+                    { label: 'Metric value', render: (r) => r.formattedValue },
                     {
                       label: 'Contribution',
                       render: (r) => (

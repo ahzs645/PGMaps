@@ -52,13 +52,13 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Two notices', exact: true }).click()
     const gallery = page.locator('#notice-gallery')
     await gallery.scrollIntoViewIfNeeded()
-    await expect(gallery.getByRole('img')).toHaveAttribute('src', /rule-of-road-1920\.svg$/)
+    await expect(gallery.getByRole('img')).toHaveAttribute('src', /rule-of-road-1920-[a-f0-9]{12}\.svg$/)
     await gallery.getByRole('button', { name: 'Expand media ↗', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await gallery.getByRole('button', { name: 'Next image', exact: true }).click()
-    await expect(gallery.getByRole('img')).toHaveAttribute('src', /rule-of-road-1921\.svg$/)
+    await expect(gallery.getByRole('img')).toHaveAttribute('src', /rule-of-road-1921-[a-f0-9]{12}\.svg$/)
     await expect(page.getByRole('link', { name: /1920 notice in PofBC/ })).toHaveAttribute(
       'href',
       'https://projects.ahmadjalil.com/PofBC/?view=posters&poster=rule-of-road-1920',

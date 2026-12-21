@@ -8,6 +8,7 @@ import {
   partsFromPathData,
   photoDrawOps,
   photoDrawScale,
+  photoLineAt,
   photoOverlayFeatures,
   photoPickLayers,
   simplifyPart,
@@ -56,11 +57,44 @@ describe('photoDrawOps', () => {
     expect(photoDrawScale(1800)).toBe(0.5)
   })
 
-  it('draws a block from its symbol, its hidden part dotted, and the skyline in runs', () => {
+  it('keeps hidden parts out of the default overlay and fades distant strokes without fading the skyline', () => {
+    const visibility = photoLayerVisibility()
+    const near = photoDrawOps({ photoWidth: 1800, photoHeight: 1200, visibility, features: [block] })
+    const far = photoDrawOps({
+      photoWidth: 1800,
+      photoHeight: 1200,
+      visibility,
+      features: [{ paths: { ...block.paths, visibleOpacities: [[0.25]] } }],
+    })
+    const strokes = strokesOf(near.ops)
+    expect(strokes).toEqual(photoStrokes(roleSymbol('proposedBlock'), 1))
+    expect(strokesOf(far.ops)[0].opacity).toBeCloseTo(0.25 * (strokes[0].opacity ?? 1))
+    expect(visibility.hiddenLines).toBe(false)
+  })
+  it('identifies only the visible part of a road within the tap radius', () => {
+    const road = paths('roads', {
+      visibleParts: [
+        [
+          [0, 0],
+          [100, 0],
+        ],
+      ],
+      hiddenParts: [
+        [
+          [100, 0],
+          [200, 0],
+        ],
+      ],
+    })
+    expect(photoLineAt([{ paths: road }], 60, 4, 6)).toBe(road)
+    expect(photoLineAt([{ paths: road }], 135, 0, 6)).toBeNull()
+    expect(photoLineAt([{ paths: road }], 60, 7, 6)).toBeNull()
+  })
+  it('draws a block with optional dotted hidden parts and the skyline in runs', () => {
     const draw = photoDrawOps({
       photoWidth: 1800,
       photoHeight: 1200,
-      visibility: photoLayerVisibility(),
+      visibility: { ...photoLayerVisibility(), hiddenLines: true },
       features: [block],
       skyline,
       styleId: 'analysis-sheet-magenta',

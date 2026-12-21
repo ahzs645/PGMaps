@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { localizeStory } from '@pgmaps/geo-toolkit/stories/storyLanguage'
 import { describe, expect, it } from 'vitest'
 
 import { createInitialScoreBuilderState } from '@/maps/scorebuilder/hooks/scoreBuilderReducer'
@@ -7,6 +9,7 @@ import {
   buildProjectLabParams,
   buildProjectPackageFromShareState,
   normalizeProjectPackage,
+  projectPackageCodec,
   projectLabWeights,
   type ProjectPackage,
 } from './projectPackages'
@@ -443,6 +446,16 @@ describe('story project packages', () => {
 })
 
 describe('normalizeProjectPackage', () => {
+  it.each(['fallout', 'msp', 'climate-vulnerability', 'wait-times'])(
+    'retains the built-in %s research map on import',
+    (slug) => {
+      const source = JSON.parse(readFileSync(`public/data/projects/${slug}.json`, 'utf8'))
+      expect(projectPackageCodec.parse(source)).toMatchObject({ slug, kind: 'research-pack', researchMap: slug })
+      expect(normalizeProjectPackage({ ...source, researchMap: 'other' })).toBeNull()
+      expect(normalizeProjectPackage({ ...source, kind: 'map-story' })).toBeNull()
+    },
+  )
+
   it('rejects values that are not packages', () => {
     expect(normalizeProjectPackage(null)).toBeNull()
     expect(normalizeProjectPackage('nope')).toBeNull()
@@ -693,5 +706,113 @@ describe('imported editorial story document', () => {
     const raw = storyPackage()
     raw.workspace.document = document
     expect(normalizeProjectPackage(raw)?.workspace).toBeUndefined()
+  })
+})
+
+describe('Flight paths project', () => {
+  const airports = [
+    { code: 'LHR', city: 'London', location: [51.47, -0.45] },
+    { code: 'HND', city: 'Tokyo', location: [35.55, 139.78] },
+  ]
+  const parse = (rows: unknown[]) =>
+    normalizeProjectPackage({
+      slug: 'flight-paths',
+      title: 'Flight paths',
+      kind: 'map-story',
+      globeMap: { airports: rows },
+    })
+  it('preserves latitude-first coordinates through project imports', () => {
+    expect(parse(airports)?.globeMap?.airports).toEqual(airports)
+  })
+  it('rejects missing destinations, duplicate anchors and invalid locations', () => {
+    expect(parse(airports.slice(0, 1))).toBeNull()
+    expect(parse([...airports, airports[0]])).toBeNull()
+    expect(parse([airports[0], { ...airports[1], code: 'bad id' }])).toBeNull()
+    expect(parse([airports[0], { ...airports[1], location: [139, 35] }])).toBeNull()
+  })
+})
+
+describe('linked map workspaces', () => {
+  const workspace = {
+    type: 'linked-maps',
+    schema: 'linked-maps-v1',
+    data: '/data/linked-maps/prince-george.json.gz',
+    initial: ['income', 'age'],
+  }
+  const parse = (options: Partial<typeof workspace>) =>
+    normalizeProjectPackage({
+      ...HEAT_PACKAGE,
+      kind: 'research-pack',
+      lab: undefined,
+      workspace: { ...workspace, ...options },
+    })?.workspace
+
+  it('preserves the project-defined dataset order and allows 1 to 16 maps', () => {
+    expect(parse({})).toEqual(workspace)
+    for (const n of [1, 16]) {
+      const initial = Array.from({ length: n }, (_, i) => 'data-' + i)
+      expect(parse({ initial })).toMatchObject({ initial })
+    }
+  })
+  it('rejects invalid sources, malformed IDs and unsupported map counts', () => {
+    for (const options of [
+      { data: 'https://example.com/example.json' },
+      { data: '/data/linked-maps/../example.json' },
+      { schema: 'linked-maps-v2' },
+      { initial: [] },
+      { initial: ['a', 'a'] },
+      { initial: ['a,b'] },
+      { initial: Array.from({ length: 17 }, (_, i) => String(i)) },
+    ])
+      expect(parse(options)).toBeUndefined()
+  })
+})
+
+describe('multilingual story packages', () => {
+  it('keeps the author text, preserves IDs on export and resolves legacy links before translation', () => {
+    const story = storyPackage()
+    story.scenes[0].id = 'start'
+    story.scenes[0].interaction = { type: 'choices', title: 'Go', items: [{ label: 'Timber', sceneLabel: 'Volume' }] }
+    story.scenes.push({ ...story.scenes[0], id: 'timber', label: 'Volume', interaction: undefined })
+    story.defaultLocale = 'en'
+    story.translations = { fr: { 'scenes/timber/label': 'Bois', 'workspace/layers/areas/labelProperty': 'nom' } }
+    const original = projectPackageCodec.parse(story)
+    const french = localizeStory(original, 'fr-CA')
+    expect(french.scenes[1].label).toBe('Bois')
+    expect(french.scenes[0].interaction?.items[0].sceneId).toBe('timber')
+    expect(original.scenes[1].label).toBe('Volume')
+    expect(
+      projectPackageCodec.parse(JSON.parse(JSON.stringify(projectPackageCodec.prepareExport?.(original)))),
+    ).toEqual(original)
+  })
+  it('fails the whole import with a property path instead of dropping a chapter', () => {
+    const raw = storyPackage()
+    raw.scenes.push({ ...raw.scenes[0], text: { fr: 'Chapitre' } })
+    expect(() => projectPackageCodec.parse(raw)).toThrow('scenes[1].text')
+    expect(normalizeProjectPackage(raw)).toBeNull()
+    expect(() => projectPackageCodec.parse({ ...raw, title: { en: 'Title' } })).toThrow('title')
+    expect(() =>
+      projectPackageCodec.parse({
+        ...storyPackage(),
+        defaultLocale: 'en',
+        translations: { fr: { 'workspace/layers/areas/data': 'url' } },
+      }),
+    ).toThrow('translations.fr.workspace/layers/areas/data')
+  })
+  it('preserves every shipped chapter and interaction target', () => {
+    const directory = 'public/data/projects/'
+    for (const file of readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter((name) =>
+      name.endsWith('.json'),
+    )) {
+      const raw = JSON.parse(readFileSync(directory + file, 'utf8'))
+      if (raw.workspace?.type !== 'story-map') continue
+      const pkg = projectPackageCodec.parse(raw)
+      expect(pkg.scenes, file).toHaveLength(raw.scenes.length)
+      pkg.scenes.forEach((scene, index) => {
+        expect(scene.interaction?.items.length, file).toBe(raw.scenes[index].interaction?.items.length)
+        for (const target of scene.interaction?.items ?? [])
+          expect(pkg.scenes.some((chapter) => chapter.id === target.sceneId)).toBe(true)
+      })
+    }
   })
 })

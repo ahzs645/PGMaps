@@ -15,12 +15,13 @@ import { DETAIL_POINTS, overviewStride, planLargeLaz, writeLas, type NativeBox }
 import { readLargeLaz, thinRecords, type LargeLazProgress } from '@/lib/lidar/largeLazRead'
 import type { MapView } from './coordinates'
 import { fileLayer, restoreProject, exportProject } from './files'
-import { getImportSession, resetImportSession, setImportSession, useImportSession } from './session'
+import { useImportSession, useImportSessionStore } from './session'
 import { errorText, type PointSource } from './types'
 import { CRS_OPTION_GROUPS } from '@/lib/geo/projectedCrs'
 import { DEFAULT_LOCALE } from '@/lib/format'
 export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; cloudBase: string }) {
   const session = useImportSession(),
+    { get: getImportSession, set: setImportSession, reset: resetImportSession } = useImportSessionStore(),
     epoch = useRef(0),
     pending = useRef<AbortController | null>(null)
   // Cancelling aborts the work itself (reads, checksums, gzip, GeoTIFF decoding, project layers),
@@ -38,7 +39,8 @@ export function ImportWorkspace({ basemap, cloudBase }: { basemap: Basemap; clou
     [pointStatus, setPointStatus] = useState(''),
     [sample, setSample] = useState(''),
     [crs, setCrs] = useState('auto'),
-    [url, setUrl] = useState(''),
+    // A link from the LiDAR catalogue (`/dev/lidar/data/?copc=…`) fills in the stream's address.
+    [url, setUrl] = useState(() => new URLSearchParams(globalThis.location?.search).get('copc') ?? ''),
     [view3d, setView3d] = useState(false),
     [large, setLarge] = useState<LargeCloud | null>(null),
     [mapView, setMapView] = useState<MapView | null>(null)

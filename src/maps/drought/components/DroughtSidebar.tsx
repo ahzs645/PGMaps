@@ -1,3 +1,5 @@
+import { ReportDates } from '@/components/map/ReportDates'
+import type { Range } from '@/lib/mapApps/reportRange'
 import { Layers } from 'lucide-react'
 import {
   InlineAlert,
@@ -8,7 +10,7 @@ import {
   ToggleChip,
 } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
-import { ExternalLink } from '@/components/ui/text-button'
+import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { DATASETS } from '@/lib/dataCatalog'
 import { formatNumber } from '@/lib/format'
 import type { DroughtFeature, DroughtManifest } from '../types'
@@ -17,6 +19,8 @@ import { DroughtBasinDetails } from './DroughtBasinDetails'
 interface DroughtSidebarProps {
   className?: string
   manifest: DroughtManifest | null
+  range?: Range
+  setRange: (range?: Range) => void
   selectedYear: number
   availableYears: number[]
   visibleCount: number
@@ -34,6 +38,8 @@ interface DroughtSidebarProps {
 export function DroughtSidebar({
   className,
   manifest,
+  range,
+  setRange,
   selectedYear,
   availableYears,
   visibleCount,
@@ -77,11 +83,23 @@ export function DroughtSidebar({
             />
           </label>
 
+          <ReportDates
+            dateRange={range ?? { from: '', to: '' }}
+            onDateRangeChange={(dates) => setRange(dates.from || dates.to ? dates : undefined)}
+          />
+          <TextButton onClick={() => setRange(range ? undefined : { from: '', to: '' })}>
+            {range ? 'Return to annual view' : 'All reports'}
+          </TextButton>
+          {range && (
+            <InlineAlert>
+              Highest level reported during the selected dates. Rating scales changed over time.
+            </InlineAlert>
+          )}
           <StatGrid
             stats={[
               { label: 'visible', value: formatNumber(visibleCount) },
-              { label: 'year rows', value: formatNumber(totalCount) },
-              { label: 'year', value: selectedYear },
+              { label: 'reports', value: formatNumber(totalCount) },
+              ...(range ? [] : [{ label: 'year', value: selectedYear }]),
             ]}
           />
 
@@ -102,7 +120,7 @@ export function DroughtSidebar({
         </SidebarSection>
       )}
 
-      {selectedYearInfo && (
+      {!range && selectedYearInfo && (
         <SidebarSection title="Source">
           <div className="space-y-2 text-xs text-muted-foreground">
             <div>

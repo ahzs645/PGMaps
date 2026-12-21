@@ -173,9 +173,8 @@ export function DesignSchedules({
               <ScheduleToolbar>
                 <GradeHoldPicker value={gradeHold} onChange={setGradeHold} disabled={!onVerticalChange} compact />
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="outline"
-                  className="size-8 shrink-0"
                   aria-label="Add control at selected station"
                   title={`Add a vertical control at the selected station · ${alignment.vertical.length} control${alignment.vertical.length === 1 ? '' : 's'} now`}
                   disabled={

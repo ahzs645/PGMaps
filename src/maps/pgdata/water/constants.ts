@@ -5,13 +5,7 @@ import {
   type StudyAreaLevelOption,
   type StudyAreaSourceOption,
 } from '@/lib/studyArea'
-import type {
-  BoundaryLevelConfig,
-  WaterBoundaryLevel,
-  WaterBoundaryMetric,
-  WaterBoundarySource,
-  WaterPointCategory,
-} from './types'
+import type { BoundaryLevelConfig, WaterBoundaryLevel, WaterBoundarySource, WaterPointCategory } from './types'
 
 export const WATER_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
   { value: 1, label: '1 mo' },
@@ -20,60 +14,15 @@ export const WATER_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
   { value: -1, label: 'Cumul.' },
 ]
 
-export const WATER_ROOT = '/data/water'
-
 export const WATER_POINT_COLORS: Record<WaterPointCategory, string> = {
   facility: '#2563eb',
   samples: '#0891b2',
   notice: '#dc2626',
 }
 
-export const WATER_POINT_CATEGORIES: WaterPointCategory[] = ['facility', 'samples', 'notice']
+export { WATER_POINT_CATEGORIES } from './types'
 
-export const WATER_HAZARD_DOT_COLORS: Record<string, string> = {
-  Low: '#22c55e',
-  Moderate: '#f59e0b',
-  High: '#dc2626',
-  Unknown: '#6b7280',
-  'Boil Water Notice': '#dc2626',
-  'Water Quality Advisory': '#f97316',
-}
-
-export const WATER_BOUNDARY_METRIC_OPTIONS: Array<{ value: WaterBoundaryMetric; label: string }> = [
-  { value: 'avgSamplesPerFacility', label: 'Avg sample rows / facility' },
-  { value: 'sampleRows', label: 'Sample rows' },
-  { value: 'facilities', label: 'Facilities' },
-  { value: 'activeNotices', label: 'Active notices' },
-]
-
-export const WATER_DATE_MIN_YEAR = 1900
-export const WATER_DATE_MAX_YEAR = new Date().getFullYear() + 1
-export const WATER_MONTH_INDEX: Record<string, number> = {
-  jan: 0,
-  january: 0,
-  feb: 1,
-  february: 1,
-  mar: 2,
-  march: 2,
-  apr: 3,
-  april: 3,
-  may: 4,
-  jun: 5,
-  june: 5,
-  jul: 6,
-  july: 6,
-  aug: 7,
-  august: 7,
-  sep: 8,
-  sept: 8,
-  september: 8,
-  oct: 9,
-  october: 9,
-  nov: 10,
-  november: 10,
-  dec: 11,
-  december: 11,
-}
+export { WATER_HAZARD_DOT_COLORS } from '@/lib/mapApps/waterLegend'
 
 const WATER_SUPPORTED_BOUNDARY_SOURCES = new Set<WaterBoundarySource>([
   'bcHealth',

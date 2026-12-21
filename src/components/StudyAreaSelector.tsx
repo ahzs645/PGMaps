@@ -140,10 +140,8 @@ export function StudyAreaSelector<TSource extends string = string, TLevel extend
                 className="min-w-0 flex-1 text-left"
                 aria-label={`Change ${selectedSource?.label ?? source}`}
               >
-                <div className="truncate text-xs font-medium text-foreground">{selectedSource?.label ?? source}</div>
-                <div className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground">
-                  {selectedSourceSubtitle}
-                </div>
+                <div className="text-xs font-medium text-foreground">{selectedSource?.label ?? source}</div>
+                <div className="mt-0.5 text-xs leading-4 text-muted-foreground">{selectedSourceSubtitle}</div>
               </button>
               {onSelectedSourceClick && (
                 <button

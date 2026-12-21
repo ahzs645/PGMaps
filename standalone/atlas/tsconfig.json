@@ -1,0 +1,22 @@
+{
+  // Vite reads this file for the shared components even when only the PGMaps
+  // dependencies are installed. Keep the native compiler settings local.
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "jsx": "react-native",
+    "customConditions": ["react-native"],
+    "esModuleInterop": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["react", "node", "vite/client"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src", "App.tsx", "web.tsx", "tests/*.ts", "scripts/*.ts"]
+}

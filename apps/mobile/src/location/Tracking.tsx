@@ -1,0 +1,307 @@
+import { useEffect, useMemo, useState, useRef } from 'react'
+import { Alert, AppState as Life } from 'react-native'
+import { FieldGroup, ListItem, Text } from '@expo/ui'
+import { Input } from '../field/Fields'
+import { pointLimit, surveyId, type Survey } from '../field/survey'
+import { saveToLibrary } from '../library/save'
+import type { AppState } from '../storage/state'
+import { recoverInterrupted, progress, registered, clearRoute, startRoute, finishRoute, stopRoute } from './background'
+import { receiverFix } from './receiver'
+import type { Fix } from './useLocation'
+import type { RecordingActivity } from '@/lib/activity/activities'
+import type { FixPolicyId } from '@/lib/activity/fixPolicy'
+import { formatClock, formatTrackDistance } from '@/lib/activity/format'
+import type { ActivitySettings } from '@/lib/activity/settings'
+import type { DistanceUnits } from '@/lib/activity/trackStats'
+import { ActivityStatsSection, useActivityStats, useNow } from './ActivityPanel'
+
+type Update = (edit: (s: AppState) => AppState) => Promise<void>
+export function useTracking(update: Update) {
+  const [session, set] = useState<ReturnType<typeof progress>>(null)
+  const working = useRef(false)
+  const [busy, lock] = useState(false)
+  const [endpoint, connect] = useState('')
+  const [status, report] = useState('')
+  const [fix, receive] = useState<Fix | null>(null)
+  const [issue, fail] = useState('')
+  // The tracks the last Stop and save kept, offered once to the library.
+  const [finished, keep] = useState<readonly Survey[]>([])
+  useEffect(() => {
+    if (!endpoint) return
+    let socket: WebSocket
+    try {
+      socket = new WebSocket(endpoint)
+    } catch {
+      report('Invalid receiver address.')
+      return
+    }
+    report('Connecting to receiver…')
+    let active = true
+    socket.onopen = () => {
+      if (active) report('Waiting for a GPSD position…')
+    }
+    socket.onmessage = (e) => {
+      if (!active) return
+      const next = receiverFix(e.data, Date.now())
+      if (next) receive((prev) => (!prev || prev.at < next.at ? next : prev))
+    }
+    socket.onerror = socket.onclose = () => {
+      if (active) {
+        receive(null)
+        report('Receiver disconnected. Disconnect to return to phone GPS.')
+      }
+    }
+    const expiry = setInterval(() => receive((prev) => (prev && Date.now() - prev.at <= 15000 ? prev : null)), 1000)
+    return () => {
+      active = false
+      clearInterval(expiry)
+      socket.close()
+    }
+  }, [endpoint])
+  useEffect(() => {
+    let active = true
+    async function refresh() {
+      try {
+        const running = await registered()
+        if (!active || working.current) return
+        if (!running) recoverInterrupted()
+        const route = progress()
+        set(route)
+        if (running && (!route || route.stopped)) await stopRoute()
+      } catch (e) {
+        if (active) fail(String(e))
+      }
+    }
+    void refresh()
+    const sub = Life.addEventListener('change', (s) => {
+      if (s === 'active') void refresh()
+    })
+    const timer =
+      session && !session.stopped
+        ? setInterval(() => {
+            if (Life.currentState === 'active') void refresh()
+          }, 5000)
+        : undefined
+    return () => {
+      active = false
+      sub.remove()
+      clearInterval(timer)
+    }
+  }, [session?.id, session?.stopped])
+  async function run(action: () => Promise<void>) {
+    if (working.current) return
+    working.current = true
+    lock(true)
+    try {
+      await action()
+      fail('')
+    } catch (e) {
+      Alert.alert('Background track', String(e))
+    } finally {
+      working.current = false
+      lock(false)
+      try {
+        set(progress())
+      } catch (e) {
+        fail(String(e))
+      }
+    }
+  }
+  return {
+    session,
+    busy,
+    endpoint,
+    status,
+    fix,
+    issue,
+    connect: (url: string) => {
+      receive(null)
+      connect(url)
+    },
+    start: (choice: { activity?: RecordingActivity; policy?: FixPolicyId } = {}) =>
+      void run(() => {
+        keep([])
+        return startRoute(false, choice)
+      }),
+    pause: () => void run(stopRoute),
+    resume: () => void run(() => startRoute(true)),
+    clear: () => void run(clearRoute),
+    finished,
+    /** Saves the finished track's sections to the library (each matched by content) and says how it went. */
+    saveFinished: async () => {
+      const said = await Promise.all(finished.map((track) => saveToLibrary(track)))
+      keep([])
+      return said.every((m) => m === said[0]) ? said[0] : 'Saved to your library.'
+    },
+    finish: () =>
+      void run(async () => {
+        const tracks = await finishRoute()
+        await update((s) => ({
+          ...s,
+          surveys: [...tracks, ...(s.surveys ?? []).filter((v) => !tracks.some((track) => surveyId(v) === track.id))],
+        }))
+        await clearRoute()
+        keep(tracks)
+        Alert.alert('Track saved', tracks.reduce((n, s) => n + s.points.length, 0) + ' fixes saved in Field notes.')
+      }),
+  }
+}
+export function Tracking({
+  tracking: t,
+  settings,
+  units = 'metric',
+}: {
+  tracking: ReturnType<typeof useTracking>
+  settings?: ActivitySettings
+  units?: DistanceUnits
+}) {
+  const [url, write] = useState('')
+  const session = t.session
+  const running = !!session && !session.stopped
+  const now = useNow(running)
+  const input = useMemo(() => (session ? { samples: session.samples, spans: session.spans } : null), [session])
+  const stats = useActivityStats(input, session?.activity, units, session?.policy.id, now)
+  return (
+    <>
+      <FieldGroup.Section title="Background track">
+        {t.issue ? <Text>{t.issue}</Text> : null}
+        {t.session ? (
+          <>
+            <Text>{(t.session.stopped ? 'Paused' : 'Recording') + ' · ' + t.session.count + ' fixes'}</Text>
+            {t.session.problem ? <Text>{t.session.problem}</Text> : null}
+            <Text testID="background-summary">
+              {stats
+                ? formatClock(stats.movingMs) +
+                  ' moving · ' +
+                  formatClock(stats.elapsedMs) +
+                  ' elapsed · ' +
+                  formatTrackDistance(stats.distanceM, units)
+                : t.session.duration +
+                  ' active · ' +
+                  (t.session.km >= 1 ? t.session.km.toFixed(2) + ' km' : Math.round(t.session.km * 1000) + ' m')}
+            </Text>
+            <Text>
+              {t.session.last
+                ? 'Last fix ' +
+                  new Date(t.session.last.t).toLocaleTimeString() +
+                  ' · ±' +
+                  Math.round(t.session.last.accuracy) +
+                  ' m'
+                : 'Waiting for an accurate position'}
+            </Text>
+            {t.session.stopped ? (
+              t.session.count < pointLimit ? (
+                <ListItem testID="resume-background" onPress={t.busy ? undefined : t.resume}>
+                  Resume recording
+                </ListItem>
+              ) : (
+                <Text>Recording limit reached. Save this track to start another.</Text>
+              )
+            ) : (
+              <ListItem testID="pause-background" onPress={t.busy ? undefined : t.pause}>
+                Pause recording
+              </ListItem>
+            )}
+            <Text>Pauses separate the track into sections. A section needs two fixes to save.</Text>
+            <ListItem
+              testID="stop-background"
+              onPress={
+                t.busy
+                  ? undefined
+                  : t.session.isolated && t.session.tracks.length
+                    ? () =>
+                        Alert.alert(
+                          'Save complete sections?',
+                          'Isolated fixes cannot form a line and will be left out.',
+                          [{ text: 'Cancel' }, { text: 'Save sections', onPress: t.finish }],
+                        )
+                    : t.finish
+              }
+            >
+              Stop and save track
+            </ListItem>
+            <ListItem
+              onPress={
+                t.busy
+                  ? undefined
+                  : () =>
+                      Alert.alert('Discard background track?', 'This removes the unsaved route.', [
+                        { text: 'Cancel' },
+                        { text: 'Stop and discard', style: 'destructive', onPress: t.clear },
+                      ])
+              }
+            >
+              Stop and discard…
+            </ListItem>
+          </>
+        ) : (
+          <ListItem
+            testID="start-background"
+            onPress={
+              t.busy || t.endpoint
+                ? undefined
+                : () =>
+                    Alert.alert(
+                      'Record while the screen is locked?',
+                      'Phone GPS will record your route on this device until you stop in Measurements or reach 5,000 fixes. This uses more battery. Closing the app can interrupt recording.',
+                      [
+                        { text: 'Cancel' },
+                        {
+                          text: 'Continue',
+                          onPress: () =>
+                            t.start({ activity: settings?.activity ?? 'hike', policy: settings?.fixPolicy }),
+                        },
+                      ],
+                    )
+            }
+          >
+            Start background track…
+          </ListItem>
+        )}
+        {!t.session && t.finished.length ? (
+          <ListItem
+            testID="library-save-background-track"
+            onPress={() =>
+              void t
+                .saveFinished()
+                .then((message) => Alert.alert('Library', message))
+                .catch((e: Error) => Alert.alert('Library', e.message))
+            }
+          >
+            Save the finished track to library
+          </ListItem>
+        ) : null}
+        <Text>Uses phone GPS. Open Measurements to stop. Tracks stay on this device until shared.</Text>
+      </FieldGroup.Section>
+      {session && stats && stats.fixes > 0 ? (
+        <ActivityStatsSection
+          id="background-stats"
+          title="Background track statistics"
+          stats={stats}
+          autoPause={!!settings?.autoPause}
+        />
+      ) : null}
+      <FieldGroup.Section title="External GNSS">
+        {t.endpoint ? (
+          <>
+            <Text>{t.fix ? 'External fix · ±' + t.fix.accuracyM?.toFixed(1) + ' m' : t.status}</Text>
+            <ListItem onPress={() => t.connect('')}>Disconnect receiver</ListItem>
+          </>
+        ) : (
+          <>
+            <Input label="wss://receiver.example/positions" initial={url} change={write} max={512} />
+            <ListItem
+              onPress={!t.session && /^wss:\/\/[^\s/@]+(?:\/[^\s]*)?$/.test(url) ? () => t.connect(url) : undefined}
+            >
+              Connect to GPSD bridge
+            </ListItem>
+            <Text>
+              Foreground only. Use a trusted secure WebSocket sending GPSD TPV reports with time and horizontal error.
+              No positions are sent back.
+            </Text>
+          </>
+        )}
+      </FieldGroup.Section>
+    </>
+  )
+}

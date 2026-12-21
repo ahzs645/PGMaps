@@ -23,7 +23,7 @@ reports**):
 | `src/pages/dev-forestry/viaReport/reportEngine.ts`, `engineParts.ts`, `kitBlocks.ts`, `reportFacts.ts` | The report parts defined as JSON components: the page's handle on the engine (`reportEngine.ts`, the only one of these the page holds), and, loaded with it, the renderer over the compiled parts (`engineParts.ts`), the facts object they read (`reportFacts.ts`) and the reader that turns what they render into the report's own blocks (`kitBlocks.ts`), so the PDF, HTML, Markdown and Word file draw one definition. DOM- and network-free. |
 | `src/pages/dev-forestry/viaReportEngine.ts`                                                            | The browser side of that engine: loads the kit's renderer, the reader and `recipeJson/parts.compiled.json` by dynamic import when Save & export opens, once a session.                                                                                                                                                                                                                                                                             |
 | `src/pages/dev-forestry/viaReportWord.ts`                                                              | The browser side: loads the kit on demand, writes the Word file, lays it out to a PDF (`docxToPdf`) or to page pictures for the preview (`docxToPages`).                                                                                                                                                                                                                                                                                           |
-| `src/pages/dev-forestry/viaReportWordFonts.ts`                                                         | The font files the layout is given: Arimo, the kit's open stand-in for Arial, emitted by Vite from `document-kit/fonts/*` as hashed assets under the deploy's base.                                                                                                                                                                                                                                                                                |
+| `src/branding/wordLayoutFonts.ts`                                                                      | The font files the layout is given: Arimo, the kit's open stand-in for Arial, emitted by Vite from `document-kit/fonts/*` as hashed assets under the deploy's base.                                                                                                                                                                                                                                                                                |
 
 The route card's Word report (`src/lib/forestry/routeCard/report.ts`, written from `DevForestryVisuals.tsx`) also
 uses the kit at run time, and `src/branding/reportLookWord.ts` dresses both in the export brand's look and faces
@@ -39,6 +39,22 @@ tests only (`viaReport/reportEngine.setup.ts`). The fonts are
 build assets, not a data folder: they never move to another host and are not
 resolved through `withBase`. The kit fetches nothing itself; a face the build
 does not serve is drawn in Arimo and reported as a loss.
+
+### Plain reports
+
+A report that is headings, paragraphs, lists, tables and pictures is a kit document from the start, with no HTML or
+stylesheet of its own:
+
+| PGMaps file                                    | What it does                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/lib/documentKit/blocks.ts`                | The plain report theme (`REPORT_THEME`: Arial, letter, 0.75 inch margins) and the block model written out as plain data (`p`, `heading`, `list`, `table`, `link`…), so a module kept free of DOM and network access imports the kit's types alone. DOM- and network-free.                                                                                                |
+| `src/branding/kitDocumentFiles.ts`             | The browser side for any kit document: dressed in the export brand (`brandedDocument`, the brand's faces, the printed logo in each page's head, the brand's notice in its foot) and written as the HTML page (`kitDocumentHtml`, the kit's `writeHtml`), the Word file (`kitDocumentDocx`) and the PDF from the Word file's layout (`kitDocumentPdf`). Loaded on demand. |
+| `src/pages/legal-review/summaryReport.ts`      | The legal review's summary (`reviewSummaryDocument`): a section a case. Save & export previews and downloads its HTML and offers the Word file and the PDF.                                                                                                                                                                                                              |
+| `src/maps/bcassessment/bylaws/parcelReport.ts` | The bylaw screen's parcel report (`parcelReportDocument`): the two observations side by side with their maps as pictures, downloaded as HTML.                                                                                                                                                                                                                            |
+
+The HTML page's sheets do not overflow onto the next (`vendor/document-kit/docs/html.md`, **Known gaps**): a long
+section is one tall sheet on screen. Where pagination matters, the PDF is the file to hand on. A report that carries
+SVG drawings cannot move yet: the kit's pictures are PNG or JPEG.
 
 The PDF (`viaReport/pdf.ts`, jsPDF) stays the report's default format. The kit
 adds the Word file beside it; it replaces no writer PGMaps has.

@@ -158,7 +158,7 @@ export function RouteViewshedControls({
                 renderControl={continuousRange('accent-rose-600')}
                 onChange={onSeek}
               />
-              <Button size="sm" variant="outline" className="w-full touch:h-10" onClick={onDrive}>
+              <Button size="sm" variant="outline" touchSize="default" className="w-full" onClick={onDrive}>
                 Open route overview
               </Button>
             </>

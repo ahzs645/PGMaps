@@ -8,17 +8,9 @@ const wideGuide = '(min-width: 900px), (min-width: 560px) and (max-height: 599px
 const hint = 'Drag to resize or use the arrow keys. Double-click or press Enter to restore the default size.'
 
 /** The grip sits inside the existing panel so its map, forms and fullscreen state stay mounted. */
-export function PanelCorner({
-  storageKey,
-  label,
-  viewport = false,
-}: {
-  storageKey: string
-  label: string
-  viewport?: boolean
-}) {
+export function PanelCorner({ storageKey, label }: { storageKey: string; label: string }) {
   const wide = useMediaQuery(wideGuide)
-  const key = `${storageKey}:${viewport ? 'sheet' : wide ? 'wide' : 'compact'}`
+  const key = `${storageKey}:${wide ? 'wide' : 'compact'}`
   const handle = useRef<HTMLButtonElement>(null)
   const token = useRef(Symbol('panel-corner'))
   const drag = useRef<{
@@ -48,9 +40,7 @@ export function PanelCorner({
   }, [key])
 
   function available(panel: HTMLElement) {
-    return viewport
-      ? { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
-      : panel.parentElement!.getBoundingClientRect()
+    return panel.parentElement!.getBoundingClientRect()
   }
   function sizeTo(panel: HTMLElement, width: number, height: number) {
     const slot = available(panel)

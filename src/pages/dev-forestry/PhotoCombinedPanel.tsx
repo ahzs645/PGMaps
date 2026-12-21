@@ -105,9 +105,9 @@ export function PhotoCombinedPanel({ photo }: { photo: FieldPhotoState }) {
         progress
           ? 'Comparing…'
           : best && result?.undecided
-            ? `No single heading by ${best.cues.depth ? 'depth and ground' : 'ground'}`
+            ? 'No single heading stands out'
             : best
-              ? `Best ${best.pose.bearing.toFixed(0)}° by ${best.cues.depth ? 'depth and ground' : 'ground'}${sameCamera(current, best.pose) ? ', in use' : ''}`
+              ? `Highest score at ${best.pose.bearing.toFixed(0)}°${sameCamera(current, best.pose) ? ', in use' : ''}`
               : result
                 ? `${result.tested} cameras compared`
                 : 'Ground features, skyline and depth together'
@@ -151,7 +151,7 @@ export function PhotoCombinedPanel({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             disabled={!!progress}
             onClick={() => void run()}
           >

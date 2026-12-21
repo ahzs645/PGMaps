@@ -7,6 +7,7 @@ import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSect
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { CENTER, YEAR_FILTER_DOMAIN, neighbourhoodFeatures, parkFeatures, routeFeatures } from './dev-interact/data'
 import { DesktopFeaturePopup } from './dev-interact/DesktopFeaturePopup'
+import { MapLegendPanel, LegendItem } from '@/components/ui/map-panels'
 import { MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { interactTableSources } from './dev-interact/tableSources'
 import { MobileFeatureInspector } from './dev-interact/FeatureInspector'
@@ -552,6 +553,22 @@ function DevInteract() {
           controls={<MapControls position="top-right" className="top-16 md:top-2" />}
         >
           <MapTableBridge table={table} />
+          {Object.values(visibleLayers).some(Boolean) && measurementMode !== 'drawing' && (
+            <MapLegendPanel title="Active layers" width="sm" collapsible defaultCollapsed="mobile">
+              {tableSources.map(
+                (layer) =>
+                  visibleLayers[layer.id as LayerId] &&
+                  layer.color && (
+                    <LegendItem
+                      key={layer.id}
+                      label={layer.label}
+                      color={layer.color}
+                      swatchShape={layer.shape === 'line' ? 'line' : 'square'}
+                    />
+                  ),
+              )}
+            </MapLegendPanel>
+          )}
           {zoomFeature && <ZoomToFeature feature={zoomFeature.feature} nonce={zoomFeature.nonce} />}
           <CollapseInspectorOnMapDrag
             enabled={measurementMode !== 'drawing'}

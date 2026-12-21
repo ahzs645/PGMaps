@@ -1,10 +1,12 @@
-import { createElement, type ReactNode } from 'react'
+import { RegistryContext } from '@effect/atom-react'
+import type { AtomRegistry } from 'effect/reactivity'
+import { createElement, type ReactElement, type ReactNode } from 'react'
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXAMPLE_RIGGING } from './cableMechanics'
 import type { CableLayoutResult, LayoutSupport } from './cableLayout/cableLayout'
-import { analyzeCableLayout } from './cableLayout/cableLayoutClient'
 import { clearEditCheck, clearLayoutFocus, getLayoutFocus } from './cableLayout/editStore'
+import { cableLayoutClientAtom, type CableLayoutClient } from './state/cableLayout'
 import { EDIT_CHECK_DELAY_MS, type EditedLayout } from './cableLayout/layoutEdit'
 import { layoutOverlay } from './cableLayout/overlay'
 import { DEFAULT_SUPPORT_LAYOUT, layoutRun } from './cableLayout/settings'
@@ -16,28 +18,34 @@ import { NumberField } from './Controls'
 import { analyzeCable, offsetCoordinate } from './engine'
 import type { CableLine, Coordinate, TerrainSource } from './types'
 import { provideWindowTimers, withWindowTimers } from '@/lib/testing/windowTimers'
+import { testRegistry } from '@/lib/state/testing'
 
 // Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
 provideWindowTimers()
 
 vi.mock('@/lib/download', () => ({ downloadText: vi.fn() }))
-vi.mock('./cableLayout/cableLayoutClient', () => ({ analyzeCableLayout: vi.fn() }))
 vi.mock('@/components/ui/info-tip', () => ({
   InfoTip: ({ children, label }: { children: ReactNode; label: string }) =>
     createElement('span', { 'aria-label': label }, children),
 }))
-const analyze = vi.mocked(analyzeCableLayout)
+const analyze = vi.fn<CableLayoutClient['analyze']>()
+/** The designer's registry, with the cable-layout worker's checks answered by `analyze`. */
+let registry: AtomRegistry.AtomRegistry
+const inRegistry = (element: ReactElement) => createElement(RegistryContext.Provider, { value: registry }, element)
 
 let renderer: ReactTestRenderer | undefined
 beforeEach(() => {
   vi.useFakeTimers()
   analyze.mockReset()
+  const client: CableLayoutClient = { search: () => Promise.reject(Error('No search here.')), analyze }
+  registry = testRegistry({ initialValues: [[cableLayoutClientAtom, client]] })
 })
 afterEach(async () => {
   await act(async () => renderer?.unmount())
   renderer = undefined
-  clearEditCheck('d1')
-  clearLayoutFocus()
+  clearEditCheck(registry, 'd1')
+  clearLayoutFocus(registry)
+  registry.dispose()
   vi.useRealTimers()
 })
 const text = (node: ReactTestInstance | string): string =>
@@ -172,7 +180,7 @@ describe('adjusting the support layout in the sidebar', () => {
   it('starts an edit from the found layout or with no supports', async () => {
     const onEdit = vi.fn()
     await act(async () => {
-      renderer = create(createElement(CableLayoutEditButtons, { line: lineWith(), terrain: slope, onEdit }))
+      renderer = create(inRegistry(createElement(CableLayoutEditButtons, { line: lineWith(), terrain: slope, onEdit })))
     })
     await act(async () => button(renderer!.root, /^Adjust layout$/).props.onClick())
     const fromFound = onEdit.mock.calls[0][0](lineWith()) as CableLine
@@ -193,7 +201,9 @@ describe('adjusting the support layout in the sidebar', () => {
     const onEdit = vi.fn()
     const found = checked(150, 14, 7.4)
     await act(async () => {
-      renderer = create(createElement(CableLayoutEditor, { line: lineWith(edited), terrain: slope, onEdit, found }))
+      renderer = create(
+        inRegistry(createElement(CableLayoutEditor, { line: lineWith(edited), terrain: slope, onEdit, found })),
+      )
     })
     const root = renderer!.root
     expect(text(root.findByProps({ 'data-testid': 'cable-layout-edit-status' }))).toMatch(/checking/)
@@ -215,7 +225,7 @@ describe('adjusting the support layout in the sidebar', () => {
 
     // Picking a row locates it on the chart and plan (chart distance from the D-line's start).
     await act(async () => button(row('clearance'), /Load clearance/).props.onClick())
-    expect(getLayoutFocus()).toMatchObject({ cableId: 'd1', rowId: 'clearance', x: 80 })
+    expect(getLayoutFocus(registry)).toMatchObject({ cableId: 'd1', rowId: 'clearance', x: 80 })
 
     // Station and height fields, add and delete all write the edit through the D-line's edit.
     const field = (label: string) => root.findAll((n) => n.type === NumberField && n.props.label === label)[0]

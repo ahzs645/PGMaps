@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { WatershedChecks } from '@/components/legal/WatershedChecks'
+import { watershedReview } from './watershedReview'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -17,7 +19,6 @@ import {
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
 import type { Block, Plan } from '../plan'
-import type { StepProps } from '../steps/types'
 import type { GroundStage } from './groundRead'
 import { NO_OBLIGATION_CATEGORIES, precedentSummary } from './precedent'
 import {
@@ -30,16 +31,17 @@ import {
   groundReadOf,
   groundReadServes,
   nearText,
-  saveGroundRead,
   sliverLines,
   type GroundContextRead,
   type GroundRead,
   type PrecedentOpening,
 } from './record'
+import { groundReadAtom, type GroundReadState } from '../state/ground'
+import { usePanelRead } from '@/lib/state/web/hooks'
 import { documentRequests } from './requests'
 import { exceptionsToRequest, wildlifeCitesText, wildlifeRows, withheldRequests } from './wildlifeMeasures'
 
-type State = { status: 'idle' } | { status: 'reading'; stage: string } | { status: 'failed'; error: string }
+const IDLE: GroundReadState = { status: 'idle' }
 
 const today = () => new Date().toISOString().slice(0, 10)
 const ha = (v: number) => (v > 0 && v < 0.01 ? '<0.01' : v.toFixed(2))
@@ -84,22 +86,19 @@ const stageText = (stage: GroundStage) =>
  */
 export function GroundInstruments({
   plan,
-  edit,
   block,
   schedule,
   library,
 }: {
   plan: Plan
-  edit: StepProps['edit']
   block: Block
   schedule: string
   library: Pack[]
 }) {
-  const [state, setState] = useState<State>({ status: 'idle' })
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [])
+  const { state, start, cancel } = usePanelRead(groundReadAtom, IDLE)
 
   const read = groundReadOf(plan, block.id, schedule)
+  const watershed = read ? watershedReview(plan, read) : []
   const current = Boolean(read && groundReadCurrent(plan, read))
   // The block review's legal assessment date: an earlier date is read as the ground stood then.
   const reviewDate = plan.reviews[block.id]?.date ?? profile.assessmentDate
@@ -110,40 +109,6 @@ export function GroundInstruments({
       .filter((p) => p.id === pack)
       .map((p) => p.facts.find((f) => f.id === fact)?.label)
       .find(Boolean)
-
-  async function run() {
-    abort.current?.abort()
-    const controller = new AbortController()
-    abort.current = controller
-    const { shape, signature } = groundFootprint(plan, block, schedule)
-    setState({ status: 'reading', stage: 'Starting the read…' })
-    try {
-      const { groundOverlay } = await import('../oldForest/oldForest')
-      const { readGroundInstruments } = await import('./groundRead')
-      const result = await readGroundInstruments({
-        footprint: shape.geometry,
-        block: block.id,
-        schedule,
-        shape: shape.id,
-        signature,
-        fetch: (url, init) => fetch(url, init),
-        signal: controller.signal,
-        overlay: groundOverlay,
-        readOn: today(),
-        asOf: readFor,
-        onProgress: (stage) => setState({ status: 'reading', stage: stageText(stage) }),
-      })
-      if (controller.signal.aborted) return
-      // The block was redrawn during the read: `saveGroundRead` refuses an answer for other ground.
-      edit((p) => saveGroundRead(p, result))
-      setState({ status: 'idle' })
-    } catch (e) {
-      if (controller.signal.aborted) return setState({ status: 'idle' })
-      setState({ status: 'failed', error: e instanceof Error ? e.message : 'The read failed.' })
-    } finally {
-      if (abort.current === controller) abort.current = null
-    }
-  }
 
   const found = (read?.instruments ?? []).flatMap((r) => {
     const instrument = groundInstrument(r.instrument)
@@ -206,21 +171,13 @@ export function GroundInstruments({
       </p>
       {state.status === 'reading' ? (
         <div className="flex items-center gap-2">
-          <InlineAlert loading>{state.stage}</InlineAlert>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              abort.current?.abort()
-              abort.current = null
-              setState({ status: 'idle' })
-            }}
-          >
+          <InlineAlert loading>{state.stage ? stageText(state.stage) : 'Starting the read…'}</InlineAlert>
+          <Button size="sm" variant="outline" onClick={cancel}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button size="sm" variant="outline" onClick={() => void run()}>
+        <Button size="sm" variant="outline" onClick={() => start({ plan, block, schedule, asOf: readFor })}>
           {read ? 'Read this ground again' : 'Read the instruments on this ground'}
         </Button>
       )}
@@ -244,6 +201,30 @@ export function GroundInstruments({
       )}
       {read && (
         <>
+          {watershed.length > 0 && (
+            <section className="space-y-3 rounded-md border p-3 text-xs" aria-label="Watershed checks">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Watershed checks</h4>
+                <Button size="sm" variant="outline" asChild>
+                  <Link
+                    to="/dev/forestry/eca/"
+                    state={{
+                      kind: 'block',
+                      name: block.name,
+                      geometry: groundFootprint(plan, block, schedule).shape.geometry,
+                    }}
+                  >
+                    Check watershed ECA
+                  </Link>
+                </Button>
+              </div>
+              <p className="text-muted-foreground">
+                Check the legal map, cumulative disturbance, access and plan terms before setting block boundaries.
+                Overlap measures the block only. Each ECA limit uses its own full reporting area.
+              </p>
+              <WatershedChecks read={read} rows={watershed} date={reviewDate} subject={block.name} />
+            </section>
+          )}
           {found.length ? (
             <CalculationTable
               caption={`What each instrument can reach · read ${read.readOn}${read.asOf ? ` for ${read.asOf.date}` : ''} · ${ha(read.footprintHa)} ha footprint`}

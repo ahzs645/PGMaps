@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { useParams } from 'react-router-dom'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 
@@ -18,16 +18,9 @@ export function ProjectBackButton({
   const { projectSlug } = useParams<{ projectSlug?: string }>()
   const destination = projectCatalogDestination(projectSlug)
   return (
-    <button
-      type="button"
-      onClick={onBack}
-      className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-md border bg-background px-2.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted touch:h-10',
-        className,
-      )}
-    >
+    <Button variant="outline" size="field" touchSize="default" type="button" onClick={onBack} className={className}>
       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
       {label ?? destination.label}
-    </button>
+    </Button>
   )
 }

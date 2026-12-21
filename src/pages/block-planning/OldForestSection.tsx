@@ -13,9 +13,10 @@ import {
 import { InlineAlert } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToolDisclosure, ToolSection } from '@/components/ui/tool-section'
-import { setCheck, setOldForest } from './edits'
+import { setOldForest } from './edits'
 import { importRetentionAreas } from './imports'
-import { calculateOldForest, OldForestStopped, stopOldForest } from './oldForest/oldForestClient'
+import { oldForestCalculationAtom } from './state/oldForest'
+import { useOldForestRun } from './state/web'
 import { RepresentationSummary } from './RepresentationSummary'
 import {
   BOARD_2019_SOURCE,
@@ -41,8 +42,6 @@ import type { StepProps } from './steps/types'
 const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const signedPct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0, signDisplay: 'exceptZero' })
-
-type RunState = { status: 'idle' } | { status: 'running'; progress: string } | { status: 'failed'; error: string }
 
 /** The unit most likely meant: the first of the district whose NDU names the plan's sub-unit. */
 function suggestedUnit(district: string, ndu: string) {
@@ -132,33 +131,16 @@ export function OldForestSection({
   const youngerProblem = choices && younger ? youngerStandsProblem(younger, poolUnits(choices)) : null
   const keyOf = (x: { district: string; unit: string }) => `${x.district}|${x.unit}`
   const pooledKeys = new Set(choices ? [keyOf(choices), ...(choices.pooledWith ?? []).map(keyOf)] : [])
-  const [run, setRun] = useState<RunState>({ status: 'idle' })
+  // The page's one old forest worker: the map layer draws from the same session reads.
+  const { run, calculate: ask, cancel } = useOldForestRun(oldForestCalculationAtom)
 
-  function calculate() {
-    setRun({ status: 'running', progress: 'Starting…' })
-    // The page's one worker: the map layer draws from the same session reads.
-    calculateOldForest(
-      {
-        plan: { ...plan, reviews: {}, landscape: {}, packs: [], zones: undefined, checks: undefined },
-        key: oldForestKey(plan),
-        ranOn: new Date().toISOString().slice(0, 10),
-      },
-      (progress) => setRun({ status: 'running', progress }),
-    )
-      .then((result) => {
-        edit((p) => setCheck(p, 'oldForest', result))
-        setRun({ status: 'idle' })
-      })
-      .catch((e: unknown) => {
-        if (e instanceof OldForestStopped && e.message === 'Stopped.') return
-        setRun({ status: 'failed', error: e instanceof Error ? e.message : 'The calculation failed.' })
-      })
+  // A retention file that does not read is shown where a failed calculation is, until the next calculation.
+  const [importError, setImportError] = useState<string | null>(null)
+  const calculate = () => {
+    setImportError(null)
+    ask({ plan, key: oldForestKey(plan) })
   }
-  function cancel() {
-    // Stopping the worker loses this session's reads; the next calculation reads again.
-    stopOldForest()
-    setRun({ status: 'idle' })
-  }
+  const failed = run.status === 'failed' ? run.error : importError
 
   const shownRun = record?.schedules.find((s) => s.schedule === shown.schedule) ?? record?.schedules[0]
   const names = Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))
@@ -463,7 +445,7 @@ export function OldForestSection({
               {record ? 'Calculate again' : 'Read and calculate'}
             </Button>
           )}
-          {run.status === 'failed' && <InlineAlert tone="error">{run.error}</InlineAlert>}
+          {failed && <InlineAlert tone="error">{failed}</InlineAlert>}
         </>
       )}
       {record && (
@@ -616,7 +598,7 @@ export function OldForestSection({
         return setOldForest(p, { retentionAreas: [...existing, ...importRetentionAreas(existing, data, file.name)] })
       })
     } catch (e) {
-      setRun({ status: 'failed', error: e instanceof Error ? e.message : 'The file could not be read.' })
+      setImportError(e instanceof Error ? e.message : 'The file could not be read.')
     }
   }
 }

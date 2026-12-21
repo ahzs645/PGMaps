@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
 import proj4 from 'proj4'
+import { readCore } from './pointCodec'
 import { describe, it, expect } from 'vitest'
 import { METRIC_CRS } from '@/lib/lidar/sourceGrids'
 import { estimatedDbh, stemVolume } from './allometry'
@@ -59,14 +59,14 @@ describe('inventory equations and geometry', () => {
   })
 })
 describe('actual inventory snapshot', () => {
-  it('contains executed method outputs, correct supported area and aligned unthinned point assets', () => {
+  it('contains executed method outputs, correct supported area and aligned unthinned point assets', async () => {
     expect(() => checkInventoryData(data, data.source_sha256)).not.toThrow()
     expect(data.foresttools.version).toBe('1.0.4')
     expect(data.support.features).toHaveLength(7)
     expect(scopeArea(data.support, null).covered_ha).toBeCloseTo(1.75, 3)
     for (const run of data.foresttools.runs) expect(run.crowns).toBe(run.treetops)
-    const sample = JSON.parse(readFileSync(new URL('./points/1-19.json', import.meta.url), 'utf8'))
-    const core = JSON.parse(gunzipSync(Buffer.from(sample.data, 'base64')).toString())
+    const bytes = readFileSync(new URL('./points/1-19.grid', import.meta.url))
+    const core = await readCore(new Response(new Uint8Array(bytes)), false)
     expect(core.run_id).toBe(data.run_id)
     expect(core.points).toHaveLength(157614)
     expect(new Set(core.points.map((p: number[]) => p[4])).size).toBe(core.points.length)

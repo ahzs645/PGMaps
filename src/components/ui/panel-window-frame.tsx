@@ -58,8 +58,7 @@ export function PanelWindowFrame({
     <Button
       type="button"
       variant="ghost"
-      size="sm"
-      className="size-8 px-0"
+      size="icon-field"
       aria-label={`Return ${title} to workspace`}
       title="Return to workspace"
       onClick={panelWindow.close}

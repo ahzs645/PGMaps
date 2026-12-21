@@ -1,6 +1,6 @@
 /**
  * An own photo with everything drawn over it (docs/forestry-visual-quality-own-photo-redesign-2026-11-17.md, §2.3):
- * the terrain's skyline, the layers on the photo with their hidden parts dotted, the reading aids, the labels, the
+ * the terrain's skyline, the visible layers fading with distance, the optional hidden lines, the labels, the
  * features check's result, a tint of the ground a hovered feature or layer row covers, and a click that reads the map
  * under a pixel. Drawn in the photo's own pixels, never through MapLibre, which cannot stand at an aircraft, forces
  * roll 0 and has no lens.
@@ -41,7 +41,7 @@ import {
 } from './photoLayers'
 import { PhotoLayersPanel, type PhotoLayerAvailability } from './PhotoLayersPanel'
 import { bearingTicks, distanceContours, horizonLine } from './photoOverlay'
-import { photoDrawOps, photoOverlayFeatures, photoPickLayers, type DrawnFeature } from './photoOverlayDraw'
+import { photoDrawOps, photoOverlayFeatures, photoPickLayers, photoLineAt, type DrawnFeature } from './photoOverlayDraw'
 import { photoInventoryWanted, resolvePhotoExtras, type PhotoPageFeatures } from './photoPageFeatures'
 import { pixelsInFeature, readPhotoPixel, type PhotoPixelReading } from './photoPick'
 import { SkylineDragHandles } from './SkylineDragHandles'
@@ -176,7 +176,7 @@ export function PhotoWithOverlays({
   )
   const [hoverLayer, setHoverLayer] = useState<string | null>(null)
   const [hoverFeature, setHoverFeature] = useState<{ layer: string; index: number } | null>(null)
-  const [reading, setReading] = useState<{ x: number; y: number; reading: PhotoPixelReading | null } | null>(null)
+  const [reading, setReading] = useState<{ x: number; y: number } | null>(null)
   const [preview, setPreview] = useState<{ transform: string; origin: string } | null>(null)
   const hoverFrame = useRef(0)
   // A reading and a hovered feature belong to one photo and one camera: another of either starts clean, or a stale
@@ -335,7 +335,16 @@ export function PhotoWithOverlays({
   const heldUrl = drawing && !settled && heldHere ? (held?.url ?? null) : null
 
   // Polygons a pixel is read against, prepared once for the ground the camera sees.
-  const pickLayers = useMemo(() => (buffer ? photoPickLayers(features, seen) : []), [features, buffer, seen])
+  const pickLayers = useMemo(
+    () =>
+      buffer
+        ? photoPickLayers(
+            features.filter((f) => shownLayers.includes(f.layer)),
+            seen,
+          )
+        : [],
+    [features, buffer, seen, shownLayers],
+  )
 
   // The tint: the ground of the hovered feature, else of the hovered layer row, at the hit buffer's resolution.
   useEffect(() => {
@@ -406,9 +415,11 @@ export function PhotoWithOverlays({
   const onClick = (event: MouseEvent<HTMLElement>) => {
     const at = toPixel(event)
     if (!at) return
-    if (readOnClick) setReading({ ...at, reading: buffer ? readPhotoPixel(buffer, at.x, at.y, pickLayers) : null })
+    if (readOnClick) setReading(at)
     onPickPixel?.(at.x, at.y)
   }
+  const line =
+    reading && shownWidth ? photoLineAt(drawn, reading.x, reading.y, (10 * own.width) / (shownWidth * zoom)) : null
 
   const percent = (x: number, y: number) => ({ left: `${(x / own.width) * 100}%`, top: `${(y / own.height) * 100}%` })
   const sun = photo.cameraSearch.status === 'done' ? photo.cameraSearch.sun?.best : null
@@ -439,7 +450,8 @@ export function PhotoWithOverlays({
           type="button"
           variant="outline"
           size="xs"
-          className="absolute right-2 top-2 z-10 bg-background/90 shadow-sm backdrop-blur touch:h-10"
+          touchSize="default"
+          className="absolute right-2 top-2 z-10 bg-background/90 shadow-sm backdrop-blur"
           aria-label={`Layers on the photo, ${layersOn} on`}
           data-testid="own-photo-layers-button"
         >
@@ -456,6 +468,18 @@ export function PhotoWithOverlays({
         {layersPanel}
       </PopoverContent>
     </Popover>
+  )
+  // Keep the reading outside the clipped, zoomed image so it also fits beside a portrait photo.
+  const card = reading && (
+    <ReadingCard
+      compact={compact}
+      line={line}
+      reading={buffer ? readPhotoPixel(buffer, reading.x, reading.y, pickLayers) : null}
+      right={reading.x < own.width / 2}
+      above={reading.y > own.height / 2}
+      onPair={onPairPixel ? () => onPairPixel(reading.x, reading.y) : undefined}
+      onClose={() => setReading(null)}
+    />
   )
   const picture = (
     <div
@@ -608,13 +632,10 @@ export function PhotoWithOverlays({
       )}
       {!fit && cornerLayers}
       {reading && (
-        <ReadingCard
-          compact={compact}
-          reading={reading.reading}
-          style={percent(reading.x, reading.y)}
-          flip={reading.x > own.width * 0.6}
-          onPair={onPairPixel ? () => onPairPixel(reading.x, reading.y) : undefined}
-          onClose={() => setReading(null)}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow"
+          style={{ ...percent(reading.x, reading.y), scale: KEEP_SIZE }}
         />
       )}
     </div>
@@ -635,9 +656,13 @@ export function PhotoWithOverlays({
           >
             {picture}
           </ZoomPan>
+          {card}
         </div>
       ) : (
-        <div className="flex justify-center rounded-md bg-muted/50">{picture}</div>
+        <div className="relative flex justify-center rounded-md bg-muted/50">
+          {picture}
+          {card}
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-2 text-2xs text-muted-foreground">
         {layersMenu === 'popover' && (
@@ -666,38 +691,45 @@ export function PhotoWithOverlays({
 
 /** What the map says about a clicked spot: distance, height, slope, and the block, stand or unit under it. */
 function ReadingCard({
+  line,
   reading,
   compact,
-  style,
-  flip,
+  right,
+  above,
   onPair,
   onClose,
 }: {
+  line: ReturnType<typeof photoLineAt>
   reading: PhotoPixelReading | null
   compact: boolean
-  style: { left: string; top: string }
-  flip: boolean
+  right: boolean
+  above: boolean
   onPair?: () => void
   onClose: () => void
 }) {
   return (
     <div
       className={cn(
-        'absolute z-10 mt-2 space-y-1 rounded-md border bg-popover p-2 text-2xs leading-4 shadow-lg',
+        'absolute z-10 max-h-[calc(100%-1rem)] max-w-[calc(100%-1rem)] overflow-y-auto space-y-1 rounded-md border bg-popover p-2 text-2xs leading-4 shadow-lg',
         compact ? 'w-44' : 'w-56',
-        flip && '-translate-x-full',
+        right ? 'right-2' : 'left-2',
+        above ? 'top-2' : 'bottom-2',
       )}
-      // Its own size on screen however far the photo is enlarged, growing from the clicked spot.
-      style={{ ...style, scale: KEEP_SIZE, transformOrigin: flip ? 'top right' : 'top left' }}
       role="dialog"
       aria-label="The map under this spot"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="font-semibold">{reading ? 'Under this spot' : 'Sky, or no terrain here'}</p>
+        <p className="font-semibold">{reading || line ? 'Under this spot' : 'Sky, or no terrain here'}</p>
         <button type="button" aria-label="Close" className="text-muted-foreground" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
+      {line && (
+        <p>
+          Nearest line · {photoLayer(line.layer as PhotoLayerId).label}
+          {line.label ? ` · ${line.label}` : ''}
+        </p>
+      )}
       {reading && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-2 tabular-nums">
           <dt className="text-muted-foreground">Distance</dt>
@@ -718,7 +750,7 @@ function ReadingCard({
         <p className="text-muted-foreground">Terrain only, for the camera as it stands: no canopy, not the run.</p>
       )}
       {onPair && reading && (
-        <Button type="button" size="xs" variant="outline" className="w-full touch:h-10" onClick={onPair}>
+        <Button type="button" size="xs" variant="outline" touchSize="default" className="w-full" onClick={onPair}>
           Pair with the same spot on the plan
         </Button>
       )}
@@ -765,7 +797,7 @@ export function PhotoFeaturesCheck({ photo }: { photo: FieldPhotoState }) {
           type="button"
           variant="ghost"
           size="xs"
-          className="touch:h-10"
+          touchSize="default"
           disabled={features?.status === 'loading'}
           onClick={() => void photo.readFeatures()}
         >

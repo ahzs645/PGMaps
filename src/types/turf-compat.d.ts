@@ -21,6 +21,10 @@ declare module '@turf/bbox-polygon' {
   export default bboxPolygon
 }
 
+declare module '@turf/boolean-intersects' {
+  export default function booleanIntersects(a: GeoJSON.Feature, b: GeoJSON.Feature): boolean
+}
+
 declare module '@turf/boolean-point-in-polygon' {
   function booleanPointInPolygon(
     point: GeoJSON.Feature<GeoJSON.Point> | GeoJSON.Point,
@@ -47,4 +51,12 @@ declare module '@turf/point-on-feature' {
   export default function pointOnFeature(
     feature: GeoJSON.FeatureCollection | GeoJSON.Feature,
   ): GeoJSON.Feature<GeoJSON.Point>
+}
+
+declare module '@turf/nearest-point-on-line' {
+  export default function nearestPointOnLine(
+    lines: GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>,
+    point: GeoJSON.Point,
+    options: { units: 'meters' },
+  ): GeoJSON.Feature<GeoJSON.Point, { dist: number }>
 }

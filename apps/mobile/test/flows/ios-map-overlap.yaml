@@ -1,0 +1,27 @@
+# Public Food Safety locations at one address, with the sample data loaded.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.7773151&lat=53.89778&z=18"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 35000
+- waitForAnimationToEnd
+- takeScreenshot: points
+- tapOn:
+    point: 50%,50%
+- assertVisible:
+    id: match-0
+- takeScreenshot: matches
+- tapOn:
+    id: match-0
+- scrollUntilVisible:
+    element:
+      text: "Add photo and markup"
+    direction: DOWN
+- tapOn: "Add photo and markup"
+- assertVisible: "Take photo"
+- assertVisible: "Choose photo"
+- takeScreenshot: linkedPhoto
+- tapOn: "Close"
+- assertVisible: "Map table"

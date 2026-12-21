@@ -1,4 +1,3 @@
-export { fspHistory } from './fspHistory'
 /**
  * The forest stewardship plan a block's permit relied on, as far as public data names it, for the
  * review step's FSP panel. Every read is on the reviewer's click and kept for the session only.
@@ -25,6 +24,7 @@ import { SLIVER_HA } from '../ground/record'
 import { dedupeUnits, FSP_INSTRUMENTS, FSP_LAYER, rankUnits, type FspUnit } from '@/lib/legal/ground/fspUnits'
 
 export * from '@/lib/legal/ground/fspUnits'
+export { fspHistory, type FspHistory, type FspAmendment } from './fspHistory'
 
 export const MAX_FSP_ROWS = 2000
 export const STANDARDS_FIELDS = ['OPENING_ID', 'STANDARDS_UNIT_ID', 'STANDARDS_REGIME_ID', 'VARIANCE_IND'] as const

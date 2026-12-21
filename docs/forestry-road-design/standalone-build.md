@@ -119,12 +119,12 @@ The snapshot holds:
   declarations (`*.d.ts`) beside them;
 - the `public/` files the manifest names, and the extras it lists (the cable crate, the generators,
   the guides, the Tailwind and PostCSS configs);
-- `packages/geo-toolkit`, `vendor/brandkit` and `vendor/legalkit` as submodules at PGMaps' pinned commits;
+- `packages/geo-toolkit`, `vendor/brandkit`, `vendor/legalkit` and `vendor/document-kit` as submodules at PGMaps' pinned commits;
 - a generated `package.json` listing only the packages the snapshot imports, at PGMaps' versions, and
   a `package-lock.json` that is PGMaps' lockfile pruned by npm to those packages (`--no-lock` skips
   it), so the repository installs the versions PGMaps tested;
 - generated `tsconfig.json`, `tsconfig.node.json`, `vitest.config.ts`, `.gitignore`, `README.md`,
-  an `AGENTS.md` carrying this repository's road design, MapLibre 6 and shared UI instructions, and
+  an `AGENTS.md` carrying this repository's road design, MapLibre 6, shared UI and licence instructions, and
   `.github/workflows/build.yml`;
 - `EXPORTED-FROM.json`: the PGMaps commit, the submodule pins and every file the export wrote.
 
@@ -134,7 +134,7 @@ repository is overwritten by the next export. Files the export did not write (th
 a `.env.production.local`, a licence note. A file the export wrote last time and no longer writes is
 deleted. Exporting the same commit again writes nothing and makes no commit.
 
-In the other repository, `npm ci`, `npm run prepare` (builds the toolkit, Tourkit and LegalKit), then
+In the other repository, `npm ci`, `npm run prepare` (builds the toolkit, Tourkit, Document Kit and LegalKit), then
 `npm run check-boundary`, `npm run typecheck`, `npm test` and `npm run build`, as in PGMaps. Its
 `build.yml` runs them on every push to `main`, reading `ROAD_DESIGN_BASE` and the other variables
 from the repository's variables (Settings → Secrets and variables → Actions → Variables), and deploys

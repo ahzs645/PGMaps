@@ -16,14 +16,14 @@
  * DOM- and network-free: the rule library and the patch result are passed in.
  */
 import { documentTitle, titleFileStem } from '@/lib/documentTitle'
-import type { Feature, FeatureCollection } from 'geojson'
-import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
+import { blockFile, blockFiles } from './fieldPlan'
 import { escapeHtml as escape } from '@/lib/escapeHtml'
 import { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contract'
 import { table } from '../forest-patches/project'
 import { publishedUnit } from './observations'
-import { entryOf, periodYears, type MappedEvidence, type Plan, type ReviewCase } from './plan'
+import { periodYears, type MappedEvidence, type Plan, type ReviewCase } from './plan'
+import { historyCurrent } from './review/history'
 import type { PlanAnalysis } from './planAnalysis'
 import { DEFAULT_INDEX_WEIGHTS, indexFormula, INDEX_INDICATORS, planningIndex } from './planningIndex'
 import { pathways, trendYearOf } from './review/pathways'
@@ -65,6 +65,7 @@ import {
   REACH_LABELS,
 } from '@/lib/legal/groundInstruments'
 import { precedentSummary } from './ground/precedent'
+import { watershedReview } from './ground/watershedReview'
 import { asOfLines, failedByReason, groundReadCurrent, nearText, sliverLines, type GroundRead } from './ground/record'
 import { documentRequests } from './ground/requests'
 import { exceptionsToRequest, wildlifeCitesText, wildlifeRows, withheldRequests } from './ground/wildlifeMeasures'
@@ -79,14 +80,7 @@ import { draftLetters, lettersText } from './acquire/requests'
 import { requestStanding } from './acquire/status'
 
 export const BLOCK_PLANNING_EXPORTS = [
-  {
-    id: 'plan',
-    label: 'Plan file',
-    description: 'The plan, to reopen in the block planner and keep working.',
-    fileName: 'block-plan.json',
-    type: { mime: 'application/json', extension: 'json', description: 'Block plan' },
-    needsResult: false,
-  },
+  blockFiles.plan,
   {
     id: 'record',
     label: 'Assessment record',
@@ -96,14 +90,7 @@ export const BLOCK_PLANNING_EXPORTS = [
     type: { mime: 'application/json', extension: 'json', description: 'Block assessment record' },
     needsResult: true,
   },
-  {
-    id: 'geojson',
-    label: 'Blocks and baseline (GeoJSON)',
-    description: 'Each block shape with the year each schedule cuts it, and each past disturbance, in WGS84.',
-    fileName: 'block-plan.geojson',
-    type: { mime: 'application/geo+json', extension: 'geojson', description: 'GeoJSON' },
-    needsResult: false,
-  },
+  blockFiles.geojson,
   {
     id: 'summary',
     label: 'Summary (HTML)',
@@ -182,6 +169,10 @@ export function assessmentRecord(plan: Plan, result: PlanAnalysis, library: Pack
     })),
     published: publishedUnit(plan.area.district, plan.area.ndu),
     landscapeReview: { trendYear: trendYearOf(plan), assessment: review(order, library) },
+    history: (plan.history ?? []).map((event) => {
+      const current = historyCurrent(plan, event)
+      return { ...event, current, assessment: current ? review(event.review, library) : null }
+    }),
     blockReviews: Object.fromEntries(Object.entries(plan.reviews).map(([id, r]) => [id, review(r, library)])),
     rangeReviews: (plan.rangeReviews ?? []).map((record) => {
       const current = rangeReviewCurrent(plan, record)
@@ -363,6 +354,7 @@ function groundRecord(plan: Plan, read: GroundRead) {
     current: groundReadCurrent(plan, read),
     screenOnly: true,
     catalogueRead: GROUND_CATALOGUE.readOn,
+    watershedChecks: watershedReview(plan, read),
     reach: read.instruments
       .filter((r) => r.features.length)
       .map((r) => {
@@ -503,6 +495,14 @@ function groundHtml(plan: Plan, read: GroundRead, names: Record<string, string>)
   return `<h3>${escape(names[read.schedule] ?? read.schedule)} · ${escape(block?.name ?? read.block)} · ${escape(shape?.name ?? read.shape)} · read ${escape(read.readOn)}${read.asOf ? ` for ${escape(read.asOf.date)}` : ''}</h3>
 ${groundReadCurrent(plan, read) ? '' : '<p class="warn">The block shape changed since this read. Read it again before relying on it.</p>'}
 <p class="note">DataBC layers read against the ${read.footprintHa.toFixed(2)} ha footprint, each cell from the provisions it cites (catalogue ${escape(read.catalogue)}). A screen, never a legal determination: it decides no fact, and an instrument that is not mapped can still apply.</p>
+${watershedReview(plan, read)
+  .map(
+    (row) => `<h4>Watershed screen · ${escape(row.title)}</h4>
+${row.limits.length ? `<p>ECA · ${escape(row.limits.join(' · '))}</p>` : ''}
+<ul>${row.reminders.map((t) => `<li>${escape(t)}</li>`).join('')}</ul>
+<p><a href="${escape(row.url)}">${escape(row.citation?.provision ?? 'Source')}</a> · ${escape(row.url)}${(row.links ?? []).map((l) => ` · <a href="${escape(l.url)}">${escape(l.label)}</a>`).join('')}</p>`,
+  )
+  .join('')}
 ${
   found.length
     ? `<table><thead><tr><th>Instrument</th><th>On the block</th>${ACTIVITIES.map((a) => `<th>${ACTIVITY_LABELS[a]}</th>`).join('')}<th>Binds</th><th>Terms public</th></tr></thead><tbody>
@@ -550,40 +550,7 @@ ${
 }`
 }
 
-export function blocksGeoJson(plan: Plan): FeatureCollection {
-  const blocks: Feature[] = plan.blocks.flatMap((block) =>
-    block.shapes.map((shape) => ({
-      type: 'Feature',
-      geometry: shape.geometry,
-      properties: {
-        layer: 'block',
-        block: block.name,
-        shape: shape.name,
-        gross_ha: Math.round(blockAreaHa(shape.geometry) * 100) / 100,
-        ...Object.fromEntries(
-          plan.schedules.map((s) => {
-            const entry = entryOf(plan, s.id, block.id)
-            const cut = entry.year !== null && (entry.shape ?? block.shapes[0].id) === shape.id
-            return [`cut_${s.name}`, cut ? entry.year : null]
-          }),
-        ),
-      },
-    })),
-  )
-  const baseline: Feature[] = plan.baseline.map((d) => ({
-    type: 'Feature',
-    geometry: d.geometry,
-    properties: {
-      layer: 'baseline',
-      name: d.name,
-      kind: d.kind,
-      year: d.year,
-      year_basis: d.yearBasis,
-      source: d.source ?? null,
-    },
-  }))
-  return { type: 'FeatureCollection', features: [...blocks, ...baseline] }
-}
+export { blocksGeoJson } from './fieldPlan'
 
 const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)}%`)
 const growthText = (v: number | null) => (v === null ? '—' : `${v > 0 ? '+' : ''}${v.toFixed(1)}`)
@@ -656,7 +623,7 @@ function exceptionLine(f: AssessedFinding) {
     ? `Decided by ${x.claim.decision.by}${x.claim.decision.date ? ' on ' + x.claim.decision.date : ''}${x.claim.decision.reference ? ' (' + x.claim.decision.reference + ')' : ''}.`
     : ''
   const manual = isCombinedSizeException(f.rule, x.id)
-  return ` <em>${escape(manual ? MANUAL_SIZE_EXCEPTION_LABEL : STANDING_WORDS[x.standing])}:</em> ${escape(x.label)}.${manual ? ' ' + escape(SIZE_EXCEPTION_CAUTION) : ''}${x.claim.rationale ? ' ' + escape(x.claim.rationale) : ''}${decision ? ' ' + escape(decision) : ''}${evidence.length ? ' Evidence: ' + escape(evidence.join('; ')) + '.' : ''}`
+  return ` <em>${escape(manual && x.standing === 'proposed' ? MANUAL_SIZE_EXCEPTION_LABEL : STANDING_WORDS[x.standing])}:</em> ${escape(x.label)}.${manual ? ' ' + escape(SIZE_EXCEPTION_CAUTION) : ''}${x.claim.rationale ? ' ' + escape(x.claim.rationale) : ''}${decision ? ' ' + escape(decision) : ''}${evidence.length ? ' Evidence: ' + escape(evidence.join('; ')) + '.' : ''}`
 }
 
 /**
@@ -722,7 +689,7 @@ function exceptionsHtml(
   )
   rows.push(...crossingRows)
   return rows.length
-    ? `<h2>Exceptions relied on</h2>
+    ? `<h2>Claimed exceptions</h2>
 <p class="note">Each finding stays raised with the exception claimed on it; the reviewer's claim and evidence are the record.</p>
 <ul>${rows.join('')}</ul>`
     : ''
@@ -976,8 +943,7 @@ export function buildExport(
   library: Pack[],
   generatedOn: string,
 ): string {
-  if (id === 'plan') return JSON.stringify(plan, null, 2)
-  if (id === 'geojson') return JSON.stringify(blocksGeoJson(plan), null, 2)
+  if (id === 'plan' || id === 'geojson') return blockFile(plan, id)
   if (id === 'requests') return lettersText(plan, draftLetters(plan, planGaps(plan, library), generatedOn), generatedOn)
   if (!result) throw Error('The patch calculation has not finished. Set the reporting unit and wait for the run.')
   if (id === 'record') return JSON.stringify(assessmentRecord(plan, result, library, generatedOn), null, 2)

@@ -1,11 +1,13 @@
+import { foodView } from '@/lib/mapApps/foodView'
 import { useMemo, useSyncExternalStore, useCallback } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapMarker, MarkerContent, MarkerPopup, MarkerTooltip, useMap } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { MapHeatmapLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { RestaurantSummary } from './RestaurantSummary'
+import { HAZARD_BAND_COLORS, VIOLATION_BAND_COLORS, getHazardBandIndex } from '@/lib/mapApps/foodBands'
 import { SharedMap } from '@/components/ui/persistent-map'
 import { cn } from '@/lib/utils'
 import { getHazardRating, HAZARD_HEX_COLORS, HAZARD_TAILWIND } from '../hazard'
@@ -13,12 +15,7 @@ import { MARKER_FADE_MS, useLingeringMarkers } from '../hooks/useLingeringMarker
 import { formatFullAddress } from '../address'
 import type { LingerPhase } from '../lingering'
 import type { HazardRating, MarkerStyle, RestaurantWithStats, VisualizationMode } from '../types'
-import {
-  getViolationBadgeLabel,
-  getViolationBucketIndex,
-  getViolationBucketStyle,
-  VIOLATION_BUCKET_STYLES,
-} from '../violationBuckets'
+import { getViolationBadgeLabel, getViolationBucketIndex, getViolationBucketStyle } from '../violationBuckets'
 
 interface RestaurantMapProps {
   restaurants: RestaurantWithStats[]
@@ -89,7 +86,7 @@ const MARKER_MORPH_CLASS = 'transition-[transform,background-color,border-color,
 const HEAT_REVEAL_ZOOM = 13
 
 /** Zoom level at which the 'cluster' style trades donut charts for individual dots. */
-const CLUSTER_REVEAL_ZOOM = 13.5
+const CLUSTER_REVEAL_ZOOM = foodView.clusterMaxZoom + 0.5
 
 // ---------------------------------------------------------------------------
 // Pie-donut cluster mode ('cluster' dot style)
@@ -102,20 +99,7 @@ const CLUSTER_REVEAL_ZOOM = 13.5
 // CLUSTER_REVEAL_ZOOM the regular DOM markers take over.
 // ---------------------------------------------------------------------------
 
-/** Wedge colors per violation bucket, in FOOD_VIOLATION_BUCKETS order (matches the legend). */
-const VIOLATION_BAND_COLORS: readonly string[] = VIOLATION_BUCKET_STYLES.map((bucket) => bucket.color)
-
-/** Wedge colors per hazard rating: Low, Moderate, High, Unknown (matches the legend). */
-const HAZARD_BAND_COLORS: readonly string[] = ['#22c55e', '#f59e0b', '#ef4444', '#6b7280']
-
 const HAZARD_HEAT_WEIGHT: Record<HazardRating, number> = { Low: 0.3, Moderate: 1.5, High: 3, Unknown: 0.3 }
-
-function getHazardBandIndex(rating: HazardRating): number {
-  if (rating === 'Low') return 0
-  if (rating === 'Moderate') return 1
-  if (rating === 'High') return 2
-  return 3
-}
 
 /** Experimental marker dot renderers, switched by the `dots` URL param / sidebar select. */
 function MarkerDot({
@@ -364,7 +348,7 @@ export function RestaurantMap({
           data={clusterData}
           bandColors={clusterBandColors}
           clusterMaxZoom={CLUSTER_REVEAL_ZOOM - 0.5}
-          clusterRadius={46}
+          clusterRadius={foodView.clusterRadius}
           pointStrokeColor={isDarkMode ? '#0f172a' : '#ffffff'}
           onPointClick={handleClusterPointClick}
         />

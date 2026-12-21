@@ -1,3 +1,5 @@
+import { PointGrid } from './pointGrid'
+export { PointGrid } from './pointGrid'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { distanceKm, geometryBounds } from '@/lib/geo'
 import area from '@turf/area'
@@ -12,13 +14,7 @@ export interface ParkBufferRecord {
   bounds: [number, number, number, number]
 }
 
-export function computeMedian(values: number[]): number {
-  if (!values.length) return 0
-  const sorted = [...values].sort((a, b) => a - b)
-  const midpoint = Math.floor(sorted.length / 2)
-  if (sorted.length % 2 === 1) return sorted[midpoint]
-  return (sorted[midpoint - 1] + sorted[midpoint]) / 2
-}
+export { computeMedian } from './scoreSummaries'
 
 export function bboxCenter(geometry: GeoJSON.Geometry): [number, number] | null {
   const bounds = geometryBounds(geometry)
@@ -55,52 +51,7 @@ export function regionCenter(region: ScoreBuilderRegion): [number, number] {
 
 export { distanceKm, geometryBounds }
 
-const GRID_CELL_DEGREES = 0.05
 const KM_PER_DEGREE_LATITUDE = 110
-
-/**
- * Point records bucketed by a coarse lon/lat grid, so asking for the records near one
- * region does not walk every record in the dataset. Without it, scoring costs regions ×
- * records for each of a dozen datasets, which froze the page on large study areas.
- * `near` returns candidates only: callers still run their exact test on each one.
- */
-export class PointGrid<T> {
-  private readonly cells = new Map<string, T[]>()
-
-  constructor(records: readonly T[], position: (record: T) => readonly [number, number]) {
-    for (const record of records) {
-      const [lng, lat] = position(record)
-      const key = `${Math.floor(lng / GRID_CELL_DEGREES)}:${Math.floor(lat / GRID_CELL_DEGREES)}`
-      const cell = this.cells.get(key)
-      if (cell) cell.push(record)
-      else this.cells.set(key, [record])
-    }
-  }
-
-  near(bounds: readonly [number, number, number, number]): T[] {
-    const [west, south, east, north] = bounds
-    const minColumn = Math.floor(west / GRID_CELL_DEGREES)
-    const maxColumn = Math.floor(east / GRID_CELL_DEGREES)
-    const minRow = Math.floor(south / GRID_CELL_DEGREES)
-    const maxRow = Math.floor(north / GRID_CELL_DEGREES)
-    const found: T[] = []
-    // A province-sized region spans more cells than exist, so walk whichever is shorter.
-    if ((maxColumn - minColumn + 1) * (maxRow - minRow + 1) > this.cells.size) {
-      for (const [key, cell] of this.cells) {
-        const [column, row] = key.split(':').map(Number)
-        if (column >= minColumn && column <= maxColumn && row >= minRow && row <= maxRow) found.push(...cell)
-      }
-      return found
-    }
-    for (let column = minColumn; column <= maxColumn; column += 1) {
-      for (let row = minRow; row <= maxRow; row += 1) {
-        const cell = this.cells.get(`${column}:${row}`)
-        if (cell) found.push(...cell)
-      }
-    }
-    return found
-  }
-}
 
 /** A box around `origin` that holds everything within `maxKm` of it. */
 export function boundsAround(origin: [number, number], maxKm: number): [number, number, number, number] {
@@ -186,21 +137,7 @@ export function estimateCanopyAreaSqKm(dbh: number | null, treeAge: number | nul
   return (Math.PI * radiusM * radiusM) / 1_000_000
 }
 
-export type FacilityHazard = 'Low' | 'Moderate' | 'High'
-
-/**
- * The first of a facility's ratings that is Low, Moderate or High: an "Unknown"
- * current rating falls back to the listed one, and neither gives `null`.
- */
-export function facilityHazard(...ratings: Array<string | null | undefined>): FacilityHazard | null {
-  for (const rating of ratings) {
-    const normalized = (rating || '').trim().toLowerCase()
-    if (normalized === 'low') return 'Low'
-    if (normalized === 'moderate') return 'Moderate'
-    if (normalized === 'high') return 'High'
-  }
-  return null
-}
+export { facilityHazard, type FacilityHazard } from './foodRiskPoints'
 
 /**
  * A facility's health-authority hazard rating on a 0–1 scale (Low 0, Moderate 0.5,

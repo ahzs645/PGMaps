@@ -134,10 +134,18 @@ export default function DevEarlyLearning() {
   const [params] = useSearchParams()
   const release = params.get('release')
   const manifestPath = release && /^[a-f0-9]{64}$/.test(release) ? `releases/${release}.json` : 'latest.json'
-  const manifestState = useLocalJson<Manifest>(import.meta.env.DEV ? manifestPath : undefined)
-  const manifest = manifestState?.data
+  const manifestState = useLocalJson<Manifest | { referenceOnly: true }>(import.meta.env.DEV ? manifestPath : undefined)
+  const releaseData = manifestState.data
+  const referenceOnly = !!releaseData && 'referenceOnly' in releaseData
+  const manifest = referenceOnly ? null : releaseData
   const [datasetId, setDatasetId] = useState('')
-  const dataset = manifest?.datasets.find((d) => d.id === datasetId) ?? manifest?.datasets[manifest.datasets.length - 1]
+  const dataset =
+    manifest?.datasets.find((d) => d.id === datasetId) ??
+    manifest?.datasets
+      .slice()
+      .reverse()
+      .find((d) => d.capture?.complete !== false) ??
+    manifest?.datasets[manifest.datasets.length - 1]
   const [familyCode, setFamilyCode] = useState('GEOSD')
   const family = dataset?.families[familyCode] ? familyCode : Object.keys(dataset?.families ?? {})[0]
   const familyState = useLocalJson<Family>(dataset?.families[family]?.path)
@@ -155,7 +163,7 @@ export default function DevEarlyLearning() {
     [family, manifest, wave],
   )
   const boundary = useMemo(() => editions.find((b) => b.id === boundaryId) ?? editions[0], [boundaryId, editions])
-  const geometryState = useLocalJson<FeatureCollection>(boundary?.path)
+  const geometryState = useLocalJson<FeatureCollection>(referenceOnly ? 'districts.geojson' : boundary?.path)
   const geometry = useMemo(
     () => boundaryWithNames(geometryState?.data ?? EMPTY, boundary?.regionNames, boundary?.regionIds),
     [geometryState?.data, boundary?.regionNames, boundary?.regionIds],
@@ -224,7 +232,19 @@ export default function DevEarlyLearning() {
           <InlineAlert tone="error">{error}</InlineAlert>
         </div>
       )}
-      {!manifest && !error && import.meta.env.DEV && (
+      {referenceOnly && (
+        <SidebarSection title="School district boundaries">
+          <p className="text-sm">
+            Showing {geometry.features.length} BC school districts. The local EDI release is missing. Districts have no
+            scores assigned.
+          </p>
+          {selectedBoundaryName && <p className="mt-2 text-sm font-medium">{selectedBoundaryName}</p>}
+          <p className="mt-2 text-xs text-muted-foreground">
+            To review outcomes, follow the local Early Learning setup in the README and reload this page.
+          </p>
+        </SidebarSection>
+      )}
+      {!manifest && !referenceOnly && !error && import.meta.env.DEV && (
         <div className="p-4">
           <InlineAlert loading>Loading local releases…</InlineAlert>
         </div>

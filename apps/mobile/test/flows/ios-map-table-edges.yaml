@@ -1,0 +1,57 @@
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/parks?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 30000
+- tapOn: Map table
+- assertVisible: "Sort by Name"
+- swipe:
+    start: 50%,48%
+    end: 50%,8%
+    duration: 560
+- waitForAnimationToEnd
+- takeScreenshot: parks
+- swipe:
+    start: 32%,52%
+    end: 91%,52%
+    duration: 600
+- waitForAnimationToEnd
+- assertVisible: "Field 1 of .*"
+- tapOn: Visible
+- waitForAnimationToEnd
+- takeScreenshot: visible
+- tapOn:
+    id: table-source
+- assertVisible: Table layers
+- tapOn: Done
+- tapOn: All
+- swipe:
+    start: 82%,51%
+    end: 42%,51%
+    duration: 560
+- waitForAnimationToEnd
+- takeScreenshot: next
+- assertVisible: "Sort by Name"
+- assertVisible: "Field 2 of .*"
+- repeat:
+    times: 2
+    commands:
+      - tapOn: Next columns
+      - waitForAnimationToEnd
+- assertVisible: "Fields 4–5 of 5"
+- swipe:
+    start: 82%,51%
+    end: 22%,51%
+    duration: 500
+- assertVisible: "Fields 4–5 of 5"
+- takeScreenshot: last
+- tapOn: Previous columns
+- tapOn: Search table
+- inputText: "Willow"
+- waitForAnimationToEnd
+- takeScreenshot: search
+- assertVisible: "1001 Willow Cale Rd"
+- assertNotVisible: "1045 Foothills Blvd"
+- tapOn: Close

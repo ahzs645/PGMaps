@@ -195,6 +195,15 @@ function PlanLegendSections({
               swatch={
                 entry.sheetSymbol ? (
                   <SheetSymbolSwatch symbol={entry.sheetSymbol} />
+                ) : entry.id.startsWith('class-') && entry.shape === 'area' ? (
+                  <span
+                    className="h-3 w-4 rounded-sm border"
+                    style={{
+                      borderColor: entry.color,
+                      backgroundImage: 'radial-gradient(' + entry.color + ' 1px, transparent 1px)',
+                      backgroundSize: '4px 4px',
+                    }}
+                  />
                 ) : entry.shape === 'area' ? (
                   <span
                     className="h-3 w-4 rounded-sm border border-dashed"

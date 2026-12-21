@@ -1,4 +1,6 @@
+import { useAtomValue } from '@effect/atom-react'
 import { useState } from 'react'
+import { crossingSelectionAtom, type InspectCrossing } from './state/crossingContext'
 import { ROAD_TOUR_ANCHORS } from './tours/roadTour'
 import { Button } from '@/components/ui/button'
 import { insetBox } from '@/components/ui/inset-box'
@@ -158,14 +160,26 @@ function EstimateItems({
   )
 }
 
-export function StreamCrossingsPanel({ workspace }: { workspace: RoadWorkspace }) {
+export function StreamCrossingsPanel({
+  workspace,
+  onInspectCrossing,
+}: {
+  workspace: RoadWorkspace
+  onInspectCrossing?: InspectCrossing
+}) {
   const { alignment, analysis, project } = workspace
   const estimate =
     analysis.crossingEstimate ?? estimateCrossings(alignment, analysis, project.context, project.sharedCrossingCosts)
-  const [selected, setSelected] = useState('')
+  const pick = useAtomValue(crossingSelectionAtom)
+  const [selected, setSelected] = useState<{ id: string; at: typeof pick }>()
   const [retiredId, setRetiredId] = useState('')
   const retired = estimate.retired.find((record) => record.id === retiredId) ?? estimate.retired[0]
-  const row = estimate.rows.find((entry) => entry.record.id === selected) ?? estimate.rows[0]
+  const row =
+    (selected?.at === pick
+      ? estimate.rows.find((entry) => entry.record.id === selected.id)
+      : pick && pick.roadId === alignment.id && pick.opened === workspace.openedCount
+        ? estimate.rows.find((entry) => entry.record.featureId === pick.featureId && entry.chainage === pick.chainage)
+        : undefined) ?? estimate.rows[0]
   const saveRecord = (record: StreamCrossingRecord) =>
     workspace.updateAlignment((a) => ({
       ...a,
@@ -211,7 +225,7 @@ export function StreamCrossingsPanel({ workspace }: { workspace: RoadWorkspace }
               className={roadFieldClass}
               ariaLabel="Stream crossing"
               value={row.record.id}
-              onValueChange={(value) => setSelected(value)}
+              onValueChange={(value) => setSelected({ id: value, at: pick })}
             >
               {estimate.rows.map((entry) => (
                 <option key={entry.record.id} value={entry.record.id}>
@@ -221,7 +235,15 @@ export function StreamCrossingsPanel({ workspace }: { workspace: RoadWorkspace }
             </RoadSelect>
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => workspace.setStation(row.chainage)}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                onInspectCrossing
+                  ? onInspectCrossing({ featureId: row.record.featureId, chainage: row.chainage })
+                  : workspace.setStation(row.chainage)
+              }
+            >
               Show crossing station
             </Button>
             {row.status === 'needs-review' && (

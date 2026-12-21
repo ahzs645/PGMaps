@@ -31,7 +31,7 @@ describe('where a review stands', () => {
   it('names the rules to check once every question is answered, and the exception claimed', () => {
     const o = reviewOutcome(counts({ raised: 2, exception: 1, applies: 1 }), '2026-11-27')
     expect(o).toMatchObject({ kind: 'toCheck', finished: true, headline: 'Finished: 2 rules to check' })
-    expect(o.next.join(' ')).toMatch(/relies on an exception/)
+    expect(o.next.join(' ')).toMatch(/has a claimed exception/)
     expect(o.next.join(' ')).toMatch(/1 law or objective applies/)
   })
 

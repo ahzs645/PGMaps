@@ -579,6 +579,16 @@ describe('viewing gap toward a block', () => {
     expect(gap.lengthMeters).toBeCloseTo(1000 - 30, -1)
   })
 
+  it('retains the foreground opposite a long roadside opening before harvest', () => {
+    const roadside = box(
+      CENTRE.lng + metresEast(10),
+      CENTRE.lat - metresNorth(250),
+      CENTRE.lng + metresEast(240),
+      CENTRE.lat + metresNorth(250),
+    )
+    expect(viewingGapToward(CENTRE, roadside)).toBeNull()
+  })
+
   it('caps how far out it reaches, and opens nothing from inside the block', () => {
     const far = box(
       CENTRE.lng + metresEast(5000),

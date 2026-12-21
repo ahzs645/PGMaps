@@ -1,3 +1,5 @@
+import type { ProjectLabRecipe } from '../src/lib/projectTypes.ts'
+import { recipeSlug as slugify } from '../src/maps/scorebuilder/lib/recipeSlug.ts'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,26 +52,7 @@ interface GeneratedProjectPackage {
     visibleLayerIds: string[]
   }>
   files: Array<{ label: string; detail: string }>
-  lab: {
-    presetKey?: string
-    boundarySource: BoundarySource
-    boundaryLevel: string
-    weights: Record<string, number>
-    normalization?: ScoreMethodSettings['normalization']
-    aggregation?: ScoreMethodSettings['aggregation']
-    missingData?: ScoreMethodSettings['missingData']
-    sensitivity?: boolean
-    visualOutput?: ScoreMethodSettings['visualOutput']
-    mapColorScale?: ScoreMethodSettings['mapColorScale']
-    paletteOverride?: string | null
-    mapSurface?: 'source' | 'boundary'
-    walkabilitySurface?: 'report'
-    selectedNetworks?: string[] | 'all'
-    accessThreshold?: Partial<ScoreMethodSettings['accessThreshold']>
-    healthyPlanPriority?: Partial<ScoreMethodSettings['healthyPlanPriority']>
-    bcEnviroScreenComponentWeights?: Partial<ScoreMethodSettings['bcEnviroScreenComponentWeights']>
-    bcEnviroScreenFormula?: ScoreMethodSettings['bcEnviroScreenFormula']
-  }
+  lab: ProjectLabRecipe
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -79,14 +62,6 @@ const generatedDir = path.join(projectsDir, 'scorebuilder')
 const GENERATED_PREFIX = 'scorebuilder/'
 const OWNER = 'PGMaps Index Lab'
 const UPDATED = 'Generated'
-
-function slugify(value: string): string {
-  return value
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
 
 function nonZeroWeights(weights: ScoreMetricWeightMap): Record<string, number> {
   return Object.fromEntries(
@@ -114,6 +89,7 @@ function sourceLabel(source: ScoreDataSource): string {
     deprivation: 'CIMD',
     healthyPlanPg: 'HealthyPlan',
     bcEnviroScreen: 'BC EnviroScreen',
+    climateHealth: 'Climate & Health',
   }
   return labels[source]
 }
@@ -208,7 +184,7 @@ function labRecipe({
     sensitivity: methodSettings?.sensitivity,
     visualOutput: methodSettings?.visualOutput,
     mapColorScale: methodSettings?.mapColorScale,
-    paletteOverride: methodSettings?.paletteOverride,
+    paletteOverride: methodSettings?.paletteOverride ?? undefined,
     mapSurface: sources.includes('walkability') ? 'source' : 'boundary',
     walkabilitySurface,
     selectedNetworks,
@@ -216,6 +192,7 @@ function labRecipe({
     healthyPlanPriority: methodSettings?.healthyPlanPriority,
     bcEnviroScreenComponentWeights: methodSettings?.bcEnviroScreenComponentWeights,
     bcEnviroScreenFormula: methodSettings?.bcEnviroScreenFormula,
+    climateHealth: methodSettings?.aggregation === 'climateHealthCategories' ? methodSettings.climateHealth : undefined,
   }
 }
 

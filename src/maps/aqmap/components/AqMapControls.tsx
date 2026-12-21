@@ -1,12 +1,13 @@
+import { Button } from '@/components/ui/button'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink } from '@/components/ui/text-button'
 import { Crosshair, Info, Layers as LayersIcon, Loader2, Maximize, Minus, Plus, RotateCcw } from 'lucide-react'
-import { useMap } from '@/components/ui/map'
+import { MapScaleBar, useMap } from '@/components/ui/map'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { cn } from '@/lib/utils'
-import { isMobileViewport } from '@/hooks/useIsMobile'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { WMS_LAYERS, type WmsLayerKey } from '../lib/wmsLayers'
 import type { SmokeLayerDefinition, SmokeLayerKey } from '../lib/smokeLayers'
 import {
@@ -39,6 +40,8 @@ import type {
 } from '../lib/aqMapTypes'
 import { REVEAL_CLUSTER_BOUNDS, REVEAL_CLUSTER_DEFAULTS } from '../lib/aqMapConstants'
 import { CANADA_CENTER, DEFAULT_ZOOM } from '../lib/urlState'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import type { FireDangerLegendVariant } from './AqMapLegends'
 
 /** Raster / vector (/ deck.gl) switch for one WMS overlay. */
@@ -527,16 +530,22 @@ export function MainLayerControl({
   const sourceLinks = getAqmapSourceLinks()
 
   return (
-    <MapFloatingPanel position="top-right" className="group top-[calc(env(safe-area-inset-top)+3.75rem)] md:top-3">
-      <button
-        type="button"
-        title={translate('controls.layers', locale)}
-        aria-label={translate('controls.layers', locale)}
-        aria-haspopup="true"
-        className="flex size-9 items-center justify-center rounded border border-border bg-background text-foreground shadow-md transition-colors hover:bg-secondary"
-      >
-        <LayersIcon className="size-4" />
-      </button>
+    <MapFloatingPanel
+      position="top-right"
+      className="group top-[var(--pgmaps-toolbar-top)] max-md:right-[var(--pgmaps-toolbar-right)] md:top-2"
+    >
+      <div className="map-pane-controls flex">
+        <Button
+          size="icon-field"
+          variant="outline"
+          type="button"
+          title={translate('controls.layers', locale)}
+          aria-label={translate('controls.layers', locale)}
+          aria-haspopup="true"
+        >
+          <LayersIcon className="size-4" />
+        </Button>
+      </div>
       <div className="pointer-events-none absolute right-0 top-0 hidden w-max min-w-44 max-w-[calc(100vw-1.5rem)] rounded border border-border bg-background/95 p-3 text-xs shadow-md backdrop-blur group-hover:pointer-events-auto group-hover:block group-focus-within:pointer-events-auto group-focus-within:block">
         <div className="max-h-[min(30rem,calc(100vh-6rem))] space-y-3 overflow-y-auto pr-1">
           <div>
@@ -702,11 +711,11 @@ function getAqmapSourceLinks() {
 export function MapUtilityControls({
   onReset,
   locale,
-  tableButton,
+  tableAction,
 }: {
   onReset: () => void
   locale: AqmapLocale
-  tableButton?: ReactNode
+  tableAction?: ToolbarAction
 }) {
   const { map } = useMap()
   const [waitingForLocation, setWaitingForLocation] = useState(false)
@@ -759,87 +768,60 @@ export function MapUtilityControls({
     }
   }
 
+  const mobile = useIsMobile()
   return (
-    <MapFloatingPanel
-      position="top-left"
-      className="top-[calc(env(safe-area-inset-top)+3.75rem)] flex items-start gap-2 md:top-3"
-    >
-      <div className="flex flex-col overflow-hidden rounded border border-border bg-background shadow-md">
-        <button type="button" aria-label="Zoom in" onClick={zoomIn} className="p-2 hover:bg-secondary">
-          <Plus className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={zoomOut}
-          className="border-t border-border p-2 hover:bg-secondary"
-        >
-          <Minus className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label={translate('controls.zoomToLocation', locale)}
-          title={translate('controls.zoomToLocation', locale)}
-          onClick={locate}
-          disabled={!geolocationAvailable || waitingForLocation}
-          className="border-t border-border p-2 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {waitingForLocation ? <Loader2 className="size-4 animate-spin" /> : <Crosshair className="size-4" />}
-        </button>
-        <button
-          type="button"
-          aria-label={translate('controls.resetView', locale)}
-          title={translate('controls.resetView', locale)}
-          onClick={reset}
-          className="border-t border-border p-2 hover:bg-secondary"
-        >
-          <RotateCcw className="size-4" />
-        </button>
-        <button
-          type="button"
-          aria-label="Toggle fullscreen"
-          onClick={toggleFullscreen}
-          className="hidden border-t border-border p-2 hover:bg-secondary md:block"
-        >
-          <Maximize className="size-4" />
-        </button>
-      </div>
-      {tableButton}
-    </MapFloatingPanel>
+    <MapTableToolbar
+      table={tableAction}
+      moreLabel={translate('controls.more', locale)}
+      actions={[
+        {
+          id: 'zoom-in',
+          icon: Plus,
+          iconOnly: true,
+          label: translate('controls.zoomIn', locale),
+          onSelect: zoomIn,
+          menuOrder: 6,
+        },
+        {
+          id: 'zoom-out',
+          icon: Minus,
+          iconOnly: true,
+          label: translate('controls.zoomOut', locale),
+          onSelect: zoomOut,
+          menuOrder: 5,
+        },
+        {
+          id: 'locate',
+          icon: waitingForLocation ? Loader2 : Crosshair,
+          iconOnly: true,
+          label: translate('controls.zoomToLocation', locale),
+          disabled: !geolocationAvailable || waitingForLocation,
+          onSelect: locate,
+          menuOrder: 3,
+        },
+        {
+          id: 'reset',
+          icon: RotateCcw,
+          iconOnly: true,
+          label: translate('controls.resetView', locale),
+          onSelect: reset,
+          menuOrder: 2,
+        },
+        !mobile && {
+          id: 'fullscreen',
+          icon: Maximize,
+          iconOnly: true,
+          label: translate('controls.fullscreen', locale),
+          onSelect: toggleFullscreen,
+          menuOrder: 1,
+        },
+      ]}
+    />
   )
 }
 
 export function MapStatusBar({ latestDate, locale }: { latestDate: string | null | undefined; locale: AqmapLocale }) {
-  const { map } = useMap()
-  const [scale, setScale] = useState({ width: 80, label: '500 km' })
-
-  useEffect(() => {
-    if (!map) return
-
-    const updateScale = () => {
-      const center = map.getCenter()
-      const metersPerPixel =
-        (Math.cos((center.lat * Math.PI) / 180) * 2 * Math.PI * 6378137) / (512 * 2 ** map.getZoom())
-      const maxWidth = isMobileViewport() ? 72 : 100
-      const rawDistanceMeters = metersPerPixel * maxWidth
-      const niceDistances = [
-        1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000,
-      ]
-      const distance = [...niceDistances].reverse().find((value) => value <= rawDistanceMeters) ?? 1
-      const width = Math.max(36, Math.round(distance / metersPerPixel))
-      setScale({
-        width,
-        label: distance >= 1000 ? `${distance / 1000} km` : `${distance} m`,
-      })
-    }
-
-    updateScale()
-    map.on('move', updateScale)
-    return () => {
-      map.off('move', updateScale)
-    }
-  }, [map])
-
+  const mobile = useIsMobile()
   return (
     <MapFloatingPanel
       reserveLegendSpace={false}
@@ -872,13 +854,8 @@ export function MapStatusBar({ latestDate, locale }: { latestDate: string | null
           <MapInfoText latestDate={latestDate} locale={locale} attributionClassName="mt-0.5" />
         </div>
       </details>
-      <div
-        data-aqmap-scale-bar="true"
-        data-map-chrome=""
-        className="flex h-8 shrink-0 flex-col justify-center rounded border border-border bg-background/95 px-2 text-xs leading-none text-foreground shadow-md"
-      >
-        <div className="h-1 border-x border-b border-foreground" style={{ width: scale.width }} />
-        <div className="mt-1 text-center">{scale.label}</div>
+      <div data-aqmap-scale-bar="true" className="shrink-0">
+        <MapScaleBar maxWidth={mobile ? 72 : 100} className="static border border-border bg-background/95 shadow-md" />
       </div>
     </MapFloatingPanel>
   )

@@ -1,3 +1,11 @@
+import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
+import {
+  changeProjectLayer,
+  checkedProjectLayers,
+  initialPortalOpacity,
+  portalOpacity,
+  portalStack,
+} from '@/lib/mapApps/projectPortal'
 import NativeEditorialStory from '@/maps/project-story/editorial/NativeEditorialStory'
 import {
   BookOpen,
@@ -16,7 +24,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { lazy, useCallback, useEffect, useId, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   DESKTOP_SIDEBAR_MAX_WIDTH,
@@ -34,6 +42,7 @@ import { LegendItem, MapGradientLegendItem, MapLegendPanel } from '@/components/
 import { Slider } from '@/components/ui/slider'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TabBar, type TabOption } from '@/components/ui/tab-bar'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { fetchJson } from '@/lib/fetchJson'
 import {
@@ -47,8 +56,12 @@ import {
 } from '@/lib/projectPackages'
 import { useLoadedProjectWebMCP } from '@/lib/projectWebMCP'
 import { cn } from '@/lib/utils'
+const ProjectLinkedMaps = lazy(() => import('@/maps/project-linked/ProjectLinkedMaps'))
 const ProjectMapExplorer = lazy(() =>
   import('@/maps/project-explorer/ProjectMapExplorer').then((m) => ({ default: m.ProjectMapExplorer })),
+)
+const ProjectAreaExplorer = lazy(() =>
+  import('@/maps/project-areas/ProjectAreaExplorer').then((m) => ({ default: m.ProjectAreaExplorer })),
 )
 const EditorialStory = lazy(() => import('@/maps/project-story/editorial/EditorialStory'))
 const ProjectStoryMap = lazy(() =>
@@ -67,6 +80,13 @@ import {
   type ProjectVectorPick,
 } from './ProjectPortalVectorLayer'
 import { withBase } from '@/lib/dataUrl'
+const ProjectGlobe = lazy(() => import('./ProjectGlobe'))
+const ClimateVulnerability = lazy(() => import('./ClimateVulnerability'))
+const EmergencyWaitTimes = lazy(() => import('./wait-times/EmergencyWaitTimes'))
+const SurgerySpecialists = lazy(() => import('./wait-times/SurgerySpecialists'))
+const FalloutSites = lazy(() => import('./FalloutSites'))
+const MspFacilityPayments = lazy(() => import('./MspFacilityPayments'))
+
 type ControllerTab = 'layers' | 'project' | 'factors'
 const CONTROLLER_TABS: readonly TabOption<ControllerTab>[] = [
   { value: 'layers', label: 'Layers' },
@@ -102,23 +122,6 @@ function FactorsSection({ model, hostRef }: { model: string; hostRef: (element: 
 const HEALTH_AUTHORITY_BOUNDARIES_URL = withBase('/data/boundaries/BCMoH/simplified/health_authorities.json')
 const NORTHERN_HEALTH_FILTER = ['==', ['get', 'HLTH_AUTHORITY_NAME'], 'Northern']
 
-function buildPortalWmsTileUrl(portal: ProjectPortalMapDef, layerName: string, mapPath?: string) {
-  return [
-    `${portal.endpoint}?MAP=${encodeURIComponent(mapPath ?? portal.defaultMapPath)}`,
-    'SERVICE=WMS',
-    'VERSION=1.1.1',
-    'REQUEST=GetMap',
-    `LAYERS=${encodeURIComponent(layerName)}`,
-    'STYLES=',
-    'FORMAT=image/png',
-    'TRANSPARENT=TRUE',
-    'SRS=EPSG:3857',
-    'WIDTH=256',
-    'HEIGHT=256',
-    'BBOX={bbox-epsg-3857}',
-  ].join('&')
-}
-
 function buildPortalWmsLegendUrl(portal: ProjectPortalMapDef, layerName: string, mapPath?: string) {
   const params = new URLSearchParams({
     MAP: mapPath ?? portal.defaultMapPath,
@@ -130,10 +133,6 @@ function buildPortalWmsLegendUrl(portal: ProjectPortalMapDef, layerName: string,
     STYLE: 'default',
   })
   return `${portal.endpoint}?${params.toString()}`
-}
-
-function defaultVisibleLayerIds(project: ProjectPackage) {
-  return new Set(project.layers.filter((layer) => layer.checked).map((layer) => layer.id))
 }
 
 function ProjectPortalPointLayer({ layer }: { layer: ProjectPortalContextLayerDef }) {
@@ -191,9 +190,8 @@ function ProjectPortalMapPreview({
   rasterOpacity: number
   className?: string
 }) {
-  const activeRasterLayers = portal.rasterLayers.filter((layer) => visibleLayerIds.has(layer.id))
-  const activeContextLayers = portal.contextLayers.filter((layer) => visibleLayerIds.has(layer.id))
-  const activeRasterLayer = activeRasterLayers[activeRasterLayers.length - 1] ?? null
+  const { rasters: activeRasterLayers, context: activeContextLayers, top } = portalStack(portal, visibleLayerIds)
+  const activeRasterLayer = top ?? null
   const showLocalBoundary = Boolean(portal.localBoundaryLayerId) && visibleLayerIds.has(portal.localBoundaryLayerId!)
   const [vectorAttempt, setVectorAttempt] = useState(0)
   const vectorAnchor = `portal-climate-${useId().replace(/:/g, '')}`
@@ -349,7 +347,7 @@ function ProjectPortalMapLegend({
     ? (project.layers.find((layer) => layer.id === activeRasterLayer.id)?.label ?? activeRasterLayer.layerName)
     : null
   const showLocalBoundary = Boolean(portal.localBoundaryLayerId) && visibleLayerIds.has(portal.localBoundaryLayerId!)
-  const activeContextLayers = portal.contextLayers.filter((layer) => visibleLayerIds.has(layer.id))
+  const { context: activeContextLayers } = portalStack(portal, visibleLayerIds)
 
   return (
     <MapLegendPanel
@@ -543,9 +541,7 @@ function LayerStackControls({
           </div>
           <Slider
             value={[rasterOpacity]}
-            min={20}
-            max={100}
-            step={5}
+            {...portalOpacity}
             onValueChange={(value) => onRasterOpacityChange(value[0] ?? rasterOpacity)}
             aria-label="Raster opacity"
           />
@@ -565,6 +561,7 @@ function ProjectController({
   onRasterOpacityChange,
   factors,
   factorsHostRef,
+  styleHostRef,
   className,
 }: {
   project: ProjectPackage
@@ -576,6 +573,7 @@ function ProjectController({
   onRasterOpacityChange: (value: number) => void
   factors: ProjectFactors
   factorsHostRef: (element: HTMLDivElement | null) => void
+  styleHostRef?: (element: HTMLDivElement | null) => void
   className?: string
 }) {
   const recipeBars = projectRecipeBars(project)
@@ -608,6 +606,7 @@ function ProjectController({
               rasterOpacity={rasterOpacity}
               onRasterOpacityChange={onRasterOpacityChange}
             />
+            {styleHostRef && <div ref={styleHostRef} />}
           </div>
         )}
 
@@ -668,7 +667,9 @@ function clampPanelWidth(width: number, fallback: number) {
 
 function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const isMobile = useIsMobile()
-  const [selectedTab, setActiveTab] = useState<ControllerTab>('project')
+  const [selectedTab, setActiveTab] = useState<ControllerTab>(project.globeMap ? 'layers' : 'project')
+  const [routesHost, setRoutesHost] = useState<HTMLDivElement | null>(null)
+  const [styleHost, setStyleHost] = useState<HTMLDivElement | null>(null)
   const [activeSceneIndex, setActiveSceneIndex] = useState(0)
   // The factor controls live in the map preview (lazy, with the score pipeline)
   // and are portalled into whichever host the layout shows.
@@ -682,11 +683,11 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   )
   const activeTab: ControllerTab = selectedTab === 'factors' && !factors.available ? 'project' : selectedTab
   const showScenes = scenesAddToLayers(project)
-  const [rasterOpacity, setRasterOpacity] = useState(() =>
-    project.portalMap?.rasterLayers.some((layer) => layer.vectorManifest) ? 100 : 82,
-  )
-  const [visibleLayerIds, setVisibleLayerIds] = useState<Set<string>>(() => defaultVisibleLayerIds(project))
-  const [showRightSidebar, setShowRightSidebar] = useState(true)
+  const [rasterOpacity, setRasterOpacity] = useState(() => initialPortalOpacity(project.portalMap))
+  const [visibleLayerIds, setVisibleLayerIds] = useState(() => checkedProjectLayers(project.layers))
+  const wide = useMediaQuery('(min-width: 1100px)')
+  const [rightOpen, setShowRightSidebar] = useState<boolean>()
+  const showRightSidebar = rightOpen ?? (!project.globeMap || wide)
   const [sidebarWidth, setSidebarWidth] = useState(() => clampPanelWidth(320, 320))
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => clampPanelWidth(360, 360))
 
@@ -701,16 +702,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
   }
 
   function setLayerVisibility(layerId: string, action: 'show' | 'hide' | 'toggle') {
-    const layer = project.layers.find((item) => item.id === layerId)
-    if (!layer || layer.locked) return
-    setVisibleLayerIds((current) => {
-      const next = new Set(current)
-      if (action === 'show') next.add(layerId)
-      else if (action === 'hide') next.delete(layerId)
-      else if (next.has(layerId)) next.delete(layerId)
-      else next.add(layerId)
-      return next
-    })
+    setVisibleLayerIds((current) => changeProjectLayer(project.layers, current, layerId, action))
   }
 
   function toggleLayer(layerId: string) {
@@ -761,6 +753,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           ]}
         />
 
+        {project.globeMap && <div ref={setRoutesHost} />}
         {showScenes && (
           <div className="mb-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -814,6 +807,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       onRasterOpacityChange={setRasterOpacity}
       factors={factors}
       factorsHostRef={setDesktopFactorsHost}
+      styleHostRef={project.globeMap && !isMobile ? setStyleHost : undefined}
       className="h-full rounded-none border-0 border-l shadow-none"
     />
   )
@@ -832,6 +826,12 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
       )}
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {project.globeMap && (
+          <>
+            <ProjectBackButton onBack={onBack} />
+            <div ref={setRoutesHost} />
+          </>
+        )}
         {showScenes && (
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -870,6 +870,7 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
           onRasterOpacityChange={setRasterOpacity}
         />
 
+        {project.globeMap && <div ref={setStyleHost} />}
         {factors.available && <FactorsSection model={factors.model} hostRef={setMobileFactorsHost} />}
       </div>
     </div>
@@ -895,19 +896,28 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
         showMobilePeek
         rightSidebar={rightSidebar}
         showDesktopRightSidebar={showRightSidebar}
-        onToggleDesktopRightSidebar={() => setShowRightSidebar((current) => !current)}
+        onToggleDesktopRightSidebar={() => setShowRightSidebar(!showRightSidebar)}
         desktopRightSidebarWidth={rightSidebarWidth}
         onDesktopRightSidebarWidthChange={setRightSidebarWidth}
       >
         <div className="relative h-full min-h-0">
-          <ProjectWorkspaceMap
-            project={project}
-            visibleLayerIds={visibleLayerIds}
-            rasterOpacity={rasterOpacity}
-            factorsHost={isMobile ? mobileFactorsHost : desktopFactorsHost}
-            onFactorsChange={onFactorsChange}
-            className="h-full min-h-0"
-          />
+          {project.globeMap ? (
+            <ProjectGlobe
+              config={project.globeMap}
+              visibleLayerIds={visibleLayerIds}
+              routesHost={routesHost}
+              styleHost={styleHost}
+            />
+          ) : (
+            <ProjectWorkspaceMap
+              project={project}
+              visibleLayerIds={visibleLayerIds}
+              rasterOpacity={rasterOpacity}
+              factorsHost={isMobile ? mobileFactorsHost : desktopFactorsHost}
+              onFactorsChange={onFactorsChange}
+              className="h-full min-h-0"
+            />
+          )}
         </div>
       </MapSectionLayout>
     </div>
@@ -917,6 +927,10 @@ function LoadedProjectWorkspace({ project, onBack }: { project: ProjectPackage; 
 function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPackage; onBack: () => void }) {
   const workspace = project.workspace
   if (!workspace) return null
+
+  if (workspace.type === 'linked-maps') {
+    return <ProjectLinkedMaps key={project.slug} project={project} config={workspace} onBack={onBack} />
+  }
 
   if (workspace.type === 'story-map') {
     return (
@@ -934,6 +948,14 @@ function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPacka
     )
   }
 
+  if (workspace.type === 'area-explorer') {
+    return (
+      <div className="h-[100dvh] bg-background md:h-[calc(100vh-3.5rem)]">
+        <ProjectAreaExplorer project={project} config={workspace} onBack={onBack} />
+      </div>
+    )
+  }
+
   return (
     <div className="h-[100dvh] bg-background md:h-[calc(100vh-3.5rem)]">
       <ProjectMapExplorer title={project.title} config={workspace} onBack={onBack} />
@@ -941,6 +963,18 @@ function ConfiguredProjectWorkspace({ project, onBack }: { project: ProjectPacka
   )
 }
 
+function WaitTimes({ onBack }: { onBack: () => void }) {
+  const [params] = useSearchParams()
+  const View = params.get('view') === 'specialist' ? SurgerySpecialists : EmergencyWaitTimes
+  return <View onBack={onBack} />
+}
+
 export default function ProjectWorkspace(props: { project: ProjectPackage; onBack: () => void }) {
-  return props.project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />
+  const { project, onBack } = props
+  if (project.researchMap === 'climate-vulnerability')
+    return <ClimateVulnerability title={project.title} onBack={onBack} />
+  if (project.researchMap === 'wait-times') return <WaitTimes onBack={onBack} />
+  if (project.researchMap === 'fallout') return <FalloutSites title={project.title} onBack={onBack} />
+  if (project.researchMap === 'msp') return <MspFacilityPayments title={project.title} onBack={onBack} />
+  return project.workspace ? <ConfiguredProjectWorkspace {...props} /> : <LoadedProjectWorkspace {...props} />
 }

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BookOpen,
@@ -10,7 +11,7 @@ import {
   Settings as SettingsIcon,
   Undo2,
 } from 'lucide-react'
-import { useDismissLayer } from '@/components/ui/dismiss-layer'
+import { Button } from '@/components/ui/button'
 import { SegmentedControl, type SegmentedOption } from '@/components/ui/segmented-control'
 import { cn } from '@/lib/utils'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
@@ -41,11 +42,6 @@ const EXPORT_FORMATS: Array<[ScoreBuilderExportFormat, string]> = [
   ['pdf', 'PDF report'],
 ]
 
-const headerButtonClass =
-  'inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40'
-const headerIconButtonClass =
-  'inline-flex h-8 w-8 items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40'
-
 /**
  * The single toolbar shared by the Index, Density, and Correlation labs: the way back
  * to the Labs page, then the title, then whichever actions the lab offers. In the Index Lab
@@ -70,9 +66,9 @@ export function IndexLabHeader({
     // solid background extends up behind them instead of leaving a see-through gap.
     <header
       data-index-lab-header="true"
-      className="shrink-0 border-b border-border bg-background max-md:pt-[calc(env(safe-area-inset-top)+3.25rem)]"
+      className="shrink-0 border-b border-border bg-background max-md:pt-[var(--pgmaps-toolbar-top)]"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pgmaps-toolbar-inset pb-2.5 md:px-4 md:pt-2.5">
         <LabsBackLink />
         {mode && <ViewModeToggle mode={mode} onSwitchToBuild={onSwitchToBuild} onSwitchToExplore={onSwitchToExplore} />}
         <div className="hidden min-w-0 flex-1 md:block">
@@ -80,58 +76,64 @@ export function IndexLabHeader({
           <p className="line-clamp-1 text-xs text-muted-foreground">{description}</p>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          {history && (
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={history.onUndo}
-                disabled={!history.canUndo}
-                title="Undo (Ctrl+Z)"
-                aria-label="Undo"
-                className={headerIconButtonClass}
-              >
-                <Undo2 className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={history.onRedo}
-                disabled={!history.canRedo}
-                title="Redo (Shift+Ctrl+Z)"
-                aria-label="Redo"
-                className={headerIconButtonClass}
-              >
-                <Redo2 className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-          {onOpenRecipes && (
-            <button
-              type="button"
-              onClick={onOpenRecipes}
-              title="Browse examples, presets, projects, and saved indexes"
-              aria-label="Browse recipes"
-              className={headerButtonClass}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Recipes</span>
-            </button>
-          )}
-          {onExport && <ExportMenu onExport={onExport} formats={exportFormats} />}
-          {onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              title="Index settings — methodology, model & filters, robustness"
-              aria-label="Index settings"
-              className={headerIconButtonClass}
-            >
-              <SettingsIcon className="h-4 w-4" />
-            </button>
-          )}
-          {actions}
-        </div>
-
+        <ResponsiveToolbar
+          label="Lab actions"
+          moreLabel="More lab actions"
+          size="field"
+          tight
+          className="ml-auto min-w-0 flex-1 justify-end md:max-w-md"
+          actions={[
+            history && {
+              id: 'undo',
+              label: 'Undo',
+              icon: Undo2,
+              title: 'Undo (Ctrl+Z)',
+              iconOnly: true,
+              menuOrder: 3,
+              disabled: !history.canUndo,
+              onSelect: history.onUndo,
+            },
+            history && {
+              id: 'redo',
+              label: 'Redo',
+              icon: Redo2,
+              title: 'Redo (Shift+Ctrl+Z)',
+              iconOnly: true,
+              menuOrder: 2,
+              disabled: !history.canRedo,
+              onSelect: history.onRedo,
+            },
+            onOpenRecipes && {
+              id: 'recipes',
+              label: 'Recipes',
+              ariaLabel: 'Browse recipes',
+              title: 'Browse examples, presets, projects, and saved indexes',
+              icon: BookOpen,
+              iconOrder: 0,
+              menuOrder: 4,
+              onSelect: onOpenRecipes,
+            },
+            onExport && {
+              id: 'export',
+              label: 'Export results',
+              icon: Download,
+              iconOrder: 1,
+              items: EXPORT_FORMATS.filter(([format]) => !exportFormats || exportFormats.includes(format)).map(
+                ([format, label]) => ({ id: format, label, onSelect: () => onExport(format) }),
+              ),
+            },
+            onOpenSettings && {
+              id: 'settings',
+              label: 'Index settings',
+              title: 'Index settings — methodology, model & filters, robustness',
+              icon: SettingsIcon,
+              iconOnly: true,
+              menuOrder: 1,
+              onSelect: onOpenSettings,
+            },
+          ]}
+        />
+        {actions}
         <div className="w-full min-w-0 md:hidden">
           <h2 className="truncate text-sm font-semibold text-foreground">{title}</h2>
           <p className="line-clamp-1 text-xs text-muted-foreground">{description}</p>
@@ -193,69 +195,17 @@ export function ViewModeToggle({
 /** The way out of a lab: back to the Labs page, never sideways into another lab. */
 export function LabsBackLink({ size = 'sm', className }: { size?: 'sm' | 'lg'; className?: string }) {
   return (
-    <Link
-      to={LABS_HOME_PATH}
-      aria-label="Back to Labs"
-      className={cn(
-        size === 'lg'
-          ? 'inline-flex min-h-10 items-center gap-1 rounded-md border border-border bg-background/95 px-3 text-sm font-medium text-foreground shadow-sm backdrop-blur transition-colors'
-          : headerButtonClass,
-        className,
-      )}
+    <Button
+      asChild
+      variant="outline"
+      size={size === 'lg' ? 'default' : 'field'}
+      touchSize="lg"
+      className={cn('shrink-0', className)}
     >
-      <ChevronLeft className={size === 'lg' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
-      Labs
-    </Link>
-  )
-}
-
-function ExportMenu({
-  onExport,
-  formats,
-}: {
-  onExport: (format: ScoreBuilderExportFormat) => void
-  formats?: readonly ScoreBuilderExportFormat[]
-}) {
-  const [open, setOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-
-  const close = useCallback(() => setOpen(false), [])
-  useDismissLayer({ open, layer: menuRef, onDismiss: close })
-
-  return (
-    <div ref={menuRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((current) => !current)}
-        title="Export results"
-        aria-label="Export results"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className={headerIconButtonClass}
-      >
-        <Download className="h-4 w-4" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-9 z-30 w-44 rounded-md border border-border bg-background p-1 shadow-lg"
-        >
-          {EXPORT_FORMATS.filter(([format]) => !formats || formats.includes(format)).map(([format, label]) => (
-            <button
-              key={format}
-              role="menuitem"
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                onExport(format)
-              }}
-              className="block w-full rounded px-2.5 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted"
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+      <Link to={LABS_HOME_PATH} aria-label="Back to Labs">
+        <ChevronLeft aria-hidden="true" />
+        Labs
+      </Link>
+    </Button>
   )
 }

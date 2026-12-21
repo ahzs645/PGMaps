@@ -479,6 +479,8 @@ export interface ContextFeature {
   crossingCost?: number
   /** A named price group for route search. Not a riparian class: that is on `streamAssessment`. */
   crossingGroup?: string
+  streamReach?: import('../../lib/watershed/reachClass').StreamReach
+  reachHydrology?: import('../../lib/watershed/streamScreen').ReachHydrology
   /** Evidence and class for a stream reach. Absent means unassessed, never a class. */
   streamAssessment?: StreamAssessment
   /** Raw provincial identity and retrieval scope; never substitutes for the stream assessment. */
@@ -635,6 +637,11 @@ export interface TerrainMetadata {
   relief?: { name: string; sharePercent: number; medianChangeM: number; p99ChangeM: number }
   /** What the RoadEng terrain this came from holds that the grid does not (`roadEngTerrain.ts`), written back unchanged. */
   roadEngSource?: import('./roadEngTerrain').RoadEngTerrainSource
+  /**
+   * Embedded grids only: the person's own GeoTIFF this window was read from (`ownDem.ts`), so the
+   * browser's copy of the file can be read further when a road runs past the window.
+   */
+  ownDem?: import('./ownDem').OwnDemRef
 }
 export interface RoadProject {
   schema: 'pgmaps-road-project-v1'
@@ -656,6 +663,11 @@ export interface RoadProject {
   activeAlignmentId: string
   alignments: Alignment[]
   terrain: TerrainMetadata
+  /**
+   * Which ground the road reads: the terrain, the regional DEM, or both in an order (`groundLayers.ts`).
+   * Absent, the terrain alone, exactly as before.
+   */
+  ground?: import('./groundLayers').GroundChoice
   settings: RoadSettings
   /**
    * The evidence record a rate in `settings` was adopted from, as it was read, with the reason for
@@ -687,9 +699,12 @@ export interface RoadProject {
   routeSearch?: RouteSearchOptions
   /** Where the wood goes, the haul speeds and terminal times, and the junction-turn rule. */
   haulDestination?: import('./haulReview').HaulDestinationSettings
+  /** Report designer's optional timber delivery and construction scenario. */
+  transportPlan?: import('./transportPlan').TransportPlan
   /** Browser road-network projection inputs; independent of reviewed haul-network evidence. */
   networkPlanning?: import('./roads/planning').NetworkPlanning
   /** Explicit vehicle, network, evidence, supply and final-check inputs for complete route comparisons. */
+  harvestPlanning?: import('./harvestPlanning').HarvestPlanning
   totalCostPlanning?: TotalCostPlanning
   /** Portable inputs and compact, fingerprinted drainage evidence; full grids are recomputed. */
   drainage?: DrainageProjectState
@@ -702,6 +717,7 @@ export interface RoadProject {
   provincialStreamData?: ProvincialStreamData
   /** Charged once in each alternative's estimate, never once per stream. */
   sharedCrossingCosts?: CrossingCostItem[]
+  streamObservations?: import('../../lib/watershed/evidence').StreamObservation[]
   context: ContextFeature[]
   cables: CableLine[]
   /** Named rope, carriage and load sets shared by D-lines and the extraction reach's cable yarder. */
@@ -806,6 +822,7 @@ export interface Crossing {
   coordinate: Coordinate
 }
 export interface RoadAnalysis {
+  streamScreen?: import('../../lib/watershed/corridorScreen').CorridorScreen
   stations: RoadStation[]
   /**
    * The road's start station and equations when it has any (`Alignment.stationing`), so a writer

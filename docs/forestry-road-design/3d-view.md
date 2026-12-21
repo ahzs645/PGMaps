@@ -30,7 +30,13 @@ station schedule continue to use that same chainage. See the
 Drag pans; right-drag, Ctrl-drag or Alt-drag rotates and tilts. Scroll/pinch zooms toward the
 pointer. Double-click zooms in there, and Shift-double-click zooms out. Arrow keys pan,
 Shift+arrows rotate/tilt, +/− zoom and Home fits. The compass turns north up; the station-centre
-button moves the focus to the selected station. The scale bar is measured at the focus.
+button moves the focus to the selected station. The scale bar is measured at the focus; hover it
+for what that means.
+
+In a pane under 300 px tall (a 1366 × 650 laptop window), the tools take one row that scrolls
+sideways and fades where there is more, the notices keep one line and scroll, and the drag hint is
+left to the controls' ⓘ (`SHORT_PANE_FOLD`, `TerrainPreview.tsx`). Wrapped, they left 37 px of
+picture.
 
 The GPU scene uses the same projection as the SVG labels and the existing pointer-anchored
 camera. A road-surface ray hit selects the nearest calculated station in horizontal scene
@@ -167,6 +173,12 @@ Where the formation is drawn (Cut and fill, batters shown), each open batter edg
 offsets, in the canvas preview's dashed-edge colour (`UNFINISHED_BATTER_COLOUR`), with the edge itself
 dashed, and a legend row. A curtain lower than `UNFINISHED_CURTAIN_MIN_HEIGHT_M` (5 cm) at both ends is
 left out. The canvas preview keeps its dashed red edges.
+
+Hover a dashed edge in the canvas preview for why its batter stopped: it ran past the sampled reach,
+or terrain is missing. The unseen hover bands (`road-3d-tips`) lie under the road faces and every
+other mark, so they never take a click from the road, and a press on one still reaches the view. The
+GPU scene can hide an edge behind a hill, where a band would answer for something unseen, so it has
+none; there the legend's "Unfinished batter" row says both reasons.
 
 The GPU therefore depth-tests ground outside the corridor against the exact road surface,
 including deep cuts. With batters hidden or an exact TIN unavailable, clipping follows the

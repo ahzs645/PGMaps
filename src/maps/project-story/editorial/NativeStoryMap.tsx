@@ -1,3 +1,6 @@
+import { tourMarker } from '@/lib/mapApps/storyNavigation'
+import { useExpandedMapGestures } from './useExpandedMapGestures'
+import { categoryHighlights } from '@/lib/mapApps/projectScene'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type * as MapLibre from 'maplibre-gl'
@@ -41,6 +44,7 @@ export function NativeStoryMap({
   memoryKey?: string
 }) {
   const [map, setMap] = useState<MapLibre.Map | null>(null)
+  useExpandedMapGestures(map, passive)
   const attach = useCallback(
     (m: MapLibre.Map | null) => {
       setMap(m)
@@ -101,14 +105,11 @@ export function NativeStoryMap({
     text: '',
     focus: '',
     highlights: [
-      ...(selectedCategory && definition.categoryProperty
-        ? layers.map((l) => ({
-            layerId: l.id,
-            property: definition.categoryProperty!,
-            values: [selectedCategory],
-            dimOpacity: 0.1,
-          }))
-        : []),
+      ...categoryHighlights(
+        layers.map((l) => l.id),
+        definition.categoryProperty,
+        selectedCategory,
+      ),
       ...(view.highlights ?? []),
     ],
   } as ProjectSceneDef
@@ -184,20 +185,23 @@ export function NativeStoryMap({
             <MapFillLayer key={layer.id} {...shared} data={data} sourceKey={storySourceKey(layer)} />
           )
         })}
-        {stops?.map((s, index) => (
-          <MapMarker key={s.id} longitude={s.coordinates[0]} latitude={s.coordinates[1]}>
-            <MarkerContent>
-              <button
-                className="native-tour-marker"
-                aria-label={`Tour stop ${index + 1}: ${s.label}`}
-                aria-pressed={activeStop === s.id}
-                onClick={() => onStop?.(index)}
-              >
-                {index + 1}
-              </button>
-            </MarkerContent>
-          </MapMarker>
-        ))}
+        {stops?.map((s, index) => {
+          const marker = tourMarker(index + 1, s.label, activeStop === s.id)
+          return (
+            <MapMarker key={s.id} longitude={s.coordinates[0]} latitude={s.coordinates[1]}>
+              <MarkerContent>
+                <button
+                  className="native-tour-marker"
+                  aria-label={marker.label}
+                  aria-pressed={marker.selected}
+                  onClick={() => onStop?.(index)}
+                >
+                  {marker.number}
+                </button>
+              </MarkerContent>
+            </MapMarker>
+          )
+        })}
       </PGMap>
       {loading && (
         <div className="native-map-status" role="status">

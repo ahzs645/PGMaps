@@ -8,7 +8,7 @@ import {
 } from './species'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { forestFeatures, isForestMode, type ForestData, type ReturnMode } from './forestry'
-import type { Basemap } from './basemaps'
+import type { LidarBasemap as Basemap } from './state/frame'
 
 export type AnalysisMode =
   | 'trees'

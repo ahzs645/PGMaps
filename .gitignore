@@ -76,6 +76,9 @@ public/data/canada/
 /build/bc-outdoors-pmtiles/
 /build/bc-outdoors-plans/
 public/data/citypg/
+public/data/climate-areas/
+public/data/climate-health/
+public/data/commuting/
 public/data/climate-vulnerability/
 public/data/drought/
 public/data/environmental-burden/
@@ -159,6 +162,8 @@ public/data/forest/visual-inventory/
 public/data/bc/laep/
 
 # Local Worker simulator/cache; upstream sessions never become source artifacts.
+scripts/carrier-worker/.wrangler/
+scripts/carrier-worker/__pycache__/
 scripts/nechako-worker/.wrangler/
 scripts/nechako-worker/__pycache__/
 scripts/shared-maps-worker/__pycache__/
@@ -184,3 +189,16 @@ public/models/
 
 # Browser-tool page snapshots
 .playwright-mcp/
+
+# Python bytecode caches, wherever a script runs
+__pycache__/
+
+# The cable-layout crate's native libraries for the phone app (scripts/build-cable-native.mjs)
+apps/mobile/modules/cable-layout/ios/CableLayoutNative.xcframework/
+apps/mobile/modules/cable-layout/android/libs/
+
+# Compiled linked map project data.
+public/data/linked-maps/
+
+# Reproducible native tree atlas
+/src/pages/dev-forestry/treeCards.generated/

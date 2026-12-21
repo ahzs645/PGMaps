@@ -11,6 +11,15 @@ import {
   type TerrainImportNeeds,
 } from './terrain'
 import type { TerrainMetadata } from './types'
+import {
+  boxSize,
+  isRefused,
+  OWN_DEM_MAX_CELL_FACTOR,
+  ownDemExtent,
+  ownDemPlan,
+  type OwnDemArea,
+  type OwnDemWindowChoice,
+} from './ownDem'
 
 /**
  * Vertical datums BC terrain usually comes in. The CGVD2013 text is the published LiDAR sample's own,
@@ -61,13 +70,21 @@ export function TerrainImportDialog({
   const [datum, setDatum] = useState('')
   const [otherDatum, setOtherDatum] = useState('')
   const [metres, setMetres] = useState(false)
+  const [piece, setPiece] = useState<OwnDemWindowChoice | null>(needs.window?.suggested ?? null)
+  const windowPlan = needs.window && piece ? ownDemPlan(needs.window.info, piece, needs.window) : null
   const stated = datum === OTHER ? otherDatum.trim() : datum
   const ready =
     (!needs.crs || !!epsg) &&
     (!needs.units || !!unit) &&
+    (!needs.window || (!!windowPlan && !isRefused(windowPlan))) &&
     (!needs.verticalDatum || (!!stated && stated.length <= 300 && metres))
   const files = [
-    ...new Set([...(needs.crs?.files ?? []), ...(needs.verticalDatum?.files ?? []), ...(needs.units?.files ?? [])]),
+    ...new Set([
+      ...(needs.crs?.files ?? []),
+      ...(needs.verticalDatum?.files ?? []),
+      ...(needs.units?.files ?? []),
+      ...(needs.window ? [needs.window.file] : []),
+    ]),
   ]
   return (
     <PanelDialog
@@ -99,6 +116,7 @@ export function TerrainImportDialog({
                 ...(needs.crs ? { epsg: Number(epsg) } : {}),
                 ...(needs.units ? { unitM: Number(unit) } : {}),
                 ...(needs.verticalDatum ? { verticalReference: stated } : {}),
+                ...(needs.window && piece ? { window: piece } : {}),
               })
             }
           >
@@ -173,6 +191,9 @@ export function TerrainImportDialog({
             </Field>
           </div>
         )}
+        {needs.window && piece && (
+          <OwnDemWindowFields need={needs.window} choice={piece} onChange={setPiece} plan={windowPlan} />
+        )}
         {needs.verticalDatum && (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5">
@@ -220,5 +241,86 @@ export function TerrainImportDialog({
         )}
       </div>
     </PanelDialog>
+  )
+}
+
+const AREA_LABELS: Record<OwnDemArea, string> = {
+  roads: 'Under the roads',
+  view: 'Around the map view',
+  centre: 'Around the middle of the file',
+  whole: 'The whole file',
+}
+
+/**
+ * Which part of a GeoTIFF too large to read whole is read, and at what cells (`ownDem.ts`). A piece is
+ * the largest square the cell limit allows; coarser cells reach further, each the mean of the file's own.
+ */
+function OwnDemWindowFields({
+  need,
+  choice,
+  onChange,
+  plan,
+}: {
+  need: NonNullable<TerrainImportNeeds['window']>
+  choice: OwnDemWindowChoice
+  onChange: (choice: OwnDemWindowChoice) => void
+  plan: ReturnType<typeof ownDemPlan> | null
+}) {
+  const cellM = Math.abs(need.info.cell[0])
+  const factors = Array.from({ length: OWN_DEM_MAX_CELL_FACTOR }, (_, i) => i + 1)
+  const offered = (['roads', 'view', 'centre', 'whole'] as const).filter((area) =>
+    factors.some((cellFactor) => !isRefused(ownDemPlan(need.info, { area, cellFactor }, need))),
+  )
+  const metres = (m: number) => `${Math.round(m * 100) / 100} m`
+  return (
+    <div className="space-y-2" data-testid="road-terrain-import-window">
+      <div className="flex items-center gap-1.5">
+        <p className="text-sm font-medium">
+          The file is too large to read whole ({boxSize(ownDemExtent(need.info))},{' '}
+          {((need.info.width * need.info.height) / 1e6).toFixed(1)} million {metres(cellM)} cells)
+        </p>
+        <InfoTip label="About reading part of a file">
+          A terrain holds at most 4,194,304 cells, because the project file carries every one. Read a piece at the
+          file&apos;s own cells, or more of it at coarser cells, each the mean of the file&apos;s cells under it. This
+          browser keeps the file, so when a road runs past the piece read, the next piece is read from it.
+        </InfoTip>
+      </div>
+      <Field label="Part to read">
+        <RoadSelect
+          ariaLabel="Part of the file to read"
+          className={roadFieldClass}
+          value={choice.area}
+          onValueChange={(value) => {
+            const area = value as OwnDemArea
+            // Keep the cells unless they do not fit the new area; then the finest that does.
+            const fits = (cellFactor: number) => !isRefused(ownDemPlan(need.info, { area, cellFactor }, need))
+            onChange({ area, cellFactor: fits(choice.cellFactor) ? choice.cellFactor : (factors.find(fits) ?? 1) })
+          }}
+          options={offered.map((area) => ({ value: area, label: AREA_LABELS[area] }))}
+        />
+      </Field>
+      <Field label="Cell size">
+        <RoadSelect
+          ariaLabel="Cell size to read"
+          className={roadFieldClass}
+          value={String(choice.cellFactor)}
+          onValueChange={(value) => onChange({ ...choice, cellFactor: Number(value) })}
+          options={factors.map((f) => ({
+            value: String(f),
+            label: f === 1 ? `${metres(cellM)} (the file's own cells)` : `${metres(cellM * f)} (mean of ${f} × ${f})`,
+          }))}
+        />
+      </Field>
+      <p
+        className={`text-xs tabular-nums ${plan && isRefused(plan) ? 'text-destructive' : 'text-muted-foreground'}`}
+        data-testid="road-terrain-import-window-plan"
+      >
+        {!plan
+          ? ''
+          : isRefused(plan)
+            ? plan.refused
+            : `Reads ${boxSize(plan.box)}: ${((plan.width * plan.height) / 1e6).toFixed(2)} million ${metres(plan.cellM)} cells.`}
+      </p>
+    </div>
   )
 }

@@ -8,7 +8,7 @@ import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobi
 import { SharedMap } from '@/components/ui/persistent-map'
 import bbox from '@turf/bbox'
 import { MAP_STYLES } from '@/components/ui/map-styles'
-import { getBoundaryColorRamp, getNetworkColor } from '../constants'
+import { boundaryFill, getNetworkColor } from '../constants'
 import { calculateCorrectedPm25 } from '../lib/corrections'
 import { isSameLocation, monitorEntryKey, uniqueParameters } from '../lib/monitorPopup'
 import { CorrectionSummary } from './CorrectionSummary'
@@ -145,27 +145,12 @@ function BoundaryBrowseLayer({
   const collection = features ?? EMPTY_BOUNDARY_COLLECTION
   const hasFeatures = collection.features.length > 0
 
-  const maxStop = maxColorValue > 0 ? maxColorValue : 1
-  const colorStops = getBoundaryColorRamp(colorMetric)
-
   return (
     <MapFillLayer
       data={collection}
       idProperty="code"
       visible={visible && hasFeatures}
-      fillColor={[
-        'interpolate',
-        ['linear'],
-        ['to-number', ['get', 'colorValue'], 0],
-        0,
-        colorStops[0],
-        maxStop * 0.25,
-        colorStops[1],
-        maxStop * 0.6,
-        colorStops[2],
-        maxStop,
-        colorStops[3],
-      ]}
+      fillColor={boundaryFill(colorMetric, maxColorValue)}
       fillOpacity={['case', ['==', ['get', 'hasColorValue'], true], 0.26, 0.1]}
       lineColor="#0284c7"
       lineWidth={1.1}

@@ -54,7 +54,8 @@ ribbon's tab row and View tab) changes it without reloading anything.
   and the road view the shared corner grip, and each interface keeps its own screen preset on this
   device (`pgmaps-visuals-layout-<interface>`; Guided mode reads the earlier
   `pgmaps-visuals-layout`). The Table button sits on the header's strip or in View.
-- On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header; the Ribbon
+- On a phone, Guided mode keeps the steps in the bottom sheet under a one-line header, the page's
+  top row beside the site's menu (the shared header, as every tool on the interface kit); the Ribbon
   keeps its tab row and opens a step in a side sheet.
 - Every pane opens in another window or tab from its title bar's *Open panel in a separate window
   or tab* (the toolkit's `FullscreenPanel detachable` through `TilePane`'s `window`; the summary
@@ -527,7 +528,8 @@ width (`DriveCamera`'s `horizontalFovDegrees`; the vertical field follows the
 canvas's shape), and a view saved with a lens set frames its sheet with it. A
 lined-up field photo's lens wins while it is lined up, but never for a planned
 view's capture. The drive controller keys the pose on the vertical field as it
-does on the canvas size (`driveController.ts`): MapLibre keeps the zoom through
+does on the canvas size (the toolkit's `EyeLevelController`,
+`@pgmaps/geo-toolkit/eye-level`, which `driveController.ts` adapts): MapLibre keeps the zoom through
 a change of field, which moves an eye-level camera along its view.
 
 **Capture** (`useViewCapture.ts`; its decisions, DOM-free, in
@@ -2213,18 +2215,21 @@ A resize of the road view (*Fullscreen*, a pane drag, the window) places the
 camera again: MapLibre keeps the zoom and centre through a resize, and at eye
 level that moves the camera off its station — going fullscreen once stood it
 29 m behind, with the stems behind the station drawn in front of it. The
-controller keeps the canvas size in the pose it compares (`driveController.ts`),
+controller keeps the canvas size in the pose it compares (the toolkit's
+`EyeLevelController`, which `driveController.ts` adapts),
 and the vertical field of view too: a lens change (*View options → Lens*, a
 field photo) keeps the zoom the same way.
 
 **Steering from the plan.** While the road view is open the plan's viewer is
 two handles (`PlanViewerHandles`): drag the dot along the road to move the road
-view there (snapped by `distanceAlongRoad`, seeking at most every 120 ms), and
+view there (snapped by `distanceAlongRoad`, the toolkit's `distanceAlongPath`,
+seeking at most every 120 ms), and
 drag the tip of the view cone to turn it, which sets `drive.lookBearing` exactly
 as facing an inventory arrow does (*Where to look* then reads "Turned on the
 map"). The tip rides the cone's arc, and a second wedge shows where the view
 will face; the road view turns once, when the tip is let go. A plain click anywhere on the plan moves the road view to the nearest
-point on the road (`PlanClickToMove`), so you can look at one area, click the
+point on the road (`PlanClickToMove`: the toolkit's `EyeLevelPlanClickToMove`
+with the viewpoint rule as its `ignore`), so you can look at one area, click the
 next and look again. A click on an inventory viewpoint, rec site or arrow still
 opens its card (an arrow clicked, or one aimed at the block, leads; *facing the
 block* is offered only when no arrow already does that), as a
@@ -2330,7 +2335,8 @@ Two MapLibre details this depends on:
   the horizon is framed slightly high rather than centred.
 - A **fixed look** (a lined-up photo) can ask for the horizon exactly, which is
   a map pitch of 90°. MapLibre's renderer crashes the page's GPU process at
-  exactly 90° with 3D terrain on, so `horizonSafePitch` holds any requested
+  exactly 90° with 3D terrain on, so `horizonSafePitch`
+  (`@pgmaps/geo-toolkit/eye-level`, re-exported by `driveMath.ts`) holds any requested
   pitch 0.1° short of it — too little to see, measured as the cause of a
   "target crashed" on the first panorama that was lined up level.
 - **The eye stands on the drawn ground, not the analysis grid.** MapLibre's
@@ -2662,6 +2668,22 @@ street-level photo from Mapillary, or with a photo of your own.
       kilometres past the scene's data. Lakes should sit on water, roads on
       roads and recent cutblocks on clearings. Each source says what it read
       or *Not read*, and *Read again for this camera* follows a moved camera.
+    - **Automatic river and lake matching** runs after the camera search.
+      The first skyline fit may face away from the water, so the browser reads
+      FWA lake and river polygons within 5 km in every direction. Wetlands and
+      stream centre lines are excluded. An incomplete read is reported as
+      unavailable. *Read again for this camera* retries a failed check.
+      The photo worker (`photoWater.ts`) casts the visible terrain at the
+      skyline candidates and every 10° around the camera, then refines up to
+      three distinct headings in half-degree steps. It checks for consistent
+      differences in brightness or colour across opposing banks. It keeps the
+      position, altitude and lens fixed. Small slivers of water, weak contrast
+      and close ties between different directions give no suggestion.
+      A *River match* or *Lake match* appears in *Camera options*, or the
+      existing option gets a note if the two agree. *Use* shows the camera
+      and reads the features for it. The thumbnail's *Model fit* compares
+      imagery with the photo separately. Check another landmark before
+      accepting, especially when ice or low water obscures the mapped banks.
   - **A sky the colour reader cannot read.** The search tries the colour
     reader first and, when its fit does not settle the camera, three
     brightness readers side by side (`SKYLINE_READERS`, `skylineFit.ts`):
@@ -4195,7 +4217,7 @@ View options → **Trees → Renderer** picks what draws the road view: *PGMaps*
 road view's map, which stays mounted underneath and keeps driving: the engine
 takes no pointer input, so dragging to look round, the drive bar and every
 control still act on PGMaps' map, and the engine follows it. An engine runs one
-of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
+of two ways (`src/components/ui/engine-surface.tsx`, `src/lib/engines/engineChannel.ts`):
 
 - **As a worker PGMaps starts.** PGMaps lays a canvas over the
   map, hands it to the worker as an OffscreenCanvas
@@ -4220,7 +4242,10 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   URL.
 
 - **The bridge** is `postMessage` (`pgmaps-engine` v1, described at the top of
-  `externalRenderers.ts`), the same to a worker as to a frame: the engine says
+  `externalRenderers.ts`), the same to a worker as to a frame, and the road view
+  and the background renders talk to an engine only through an `EngineSession`
+  (`src/lib/engines/engineSession.ts`) over the channel `EngineSurface` opens;
+  live tree tiles and captures go through its `post` and `on`. The engine says
   hello, the page sends a scene package
   and then the camera on every map move (once a frame at most), in the
   package's local metres. A new package goes when the stand changes (harvest
@@ -4232,14 +4257,59 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
   WebGPU. SmartImposter's atlases use BC3 and BC5 texture compression. Worldgen
   can use WebGL2.
 - **SmartImposter.** Build with the toolchain in `vendor/smartimposter-webgpu/toolchain.json`
-  and Rust's `wasm32-unknown-unknown` target. By default the integration uses PGMaps' 16 generated species and form drawings, with close meshes, 144
+  and Rust's `wasm32-unknown-unknown` target. The integration uses PGMaps' generated trees and ground plants, with close meshes, 144
   baked views per drawing for the depth impostors, far crowns and traced shadows.
+  Mature interior spruce and subalpine fir each use three generated silhouettes.
+  Their lower limbs bend and carry shorter sprays on one side of the crown.
+  The mesh and impostor use the same drawing. The crown width still comes from stand closure.
+  The preview keeps ridges up to 8 km away where the road view has already loaded their elevations.
+  Its extra 64 m grid can change the spacing of distant crowns and the ground-cover mask. Small
+  understory groups follow the route or viewing station. Rain darkens bare terrain. Neither
+  the added vegetation nor this wider view feeds the sightline calculation or report.
   Live resolution and frame limit are in **Trees**. The preview uses the scene's
-  terrain, harvest phase, water and crown closure. At water boundaries, DEM posts
+  terrain, harvest phase, water and crown closure. In **Trees → Look**, **VIA convention** gives the canopy an olive
+  tone and mirrors the visible shore on still water. **Photo match** cools the canopy and uses the wind selected in
+  **Water**. Switching back to VIA keeps the wind setting for the next photo preview. Reflections use only the
+  current picture and its depth. Off-screen slopes cannot appear in them. At water boundaries, DEM posts
   more than 0.5 m above the water surface stay dry. Where the same surface
   extends at least 64 m in all four grid directions, the renderer allows up to
   4 m of disagreement with the DEM to keep lake interiors continuous. The standalone preview opens
   exported 3D scene files and has a sample forest. [Standalone preview instructions](https://github.com/ahzs645/SmartImposter-WebGPU/blob/pgmaps-integration/README.md)
+- **SmartImposter motion and surface detail.** In automatic mode the moving preview halves
+  each dimension. During motion, small crowns switch to the distant pass at about
+  3.6 active pixels across instead of 2, with a staggered transition. The moving pass
+  also uses fewer depth refinements for small crowns. In the distant depth test, the
+  renderer saves potential winners in the spare space left by the smaller view. If the
+  space fills up, it repeats the original test for all distant crowns. Smaller texture
+  levels average reflected light by covered area. Under default lighting it
+  blends traced tree shadows into estimates from
+  the ground mask and baked crown visibility between 160 and 470 m. After 300 ms without
+  camera input it requests full resolution and traced shadows, then accumulates 16 samples.
+  Wait for the view to settle before comparing harvest phases. This changes only the preview.
+  Mature spruce, fir, pine and Douglas-fir use tapered lateral forks on the generated models.
+  Mapped cut surfaces show procedural duff, soil, low cover and short pieces of woody debris.
+  The material fades with the opening's age. Within 90 m of the initial viewing station or
+  drive route, clearcuts with zero retention and a known age of 0–6 years may also show
+  3D stumps and fallen wood. Exported debris takes precedence over generated piles.
+  A scene with treated stems uses those placements alone for additional wood.
+  Smaller plants cluster by regional species mix and closure. All this detail is
+  illustrative. It supplies no new field observations or analysis inputs.
+- **Optional grouping for one fixed photograph.** From the repository root, run
+  `node --import tsx scripts/forestry/cluster-photo-scene.ts scene.json inventory.json grouped.json`.
+  Supply a fixed scene with generated tree ids and stand fields. The second input is the
+  original parsed rank-1 VRI result with `stands`, `truncated: false` and `bounds` in
+  `[west, south, east, north]` order. Use the same inventory and extent that generated the scene.
+  The script creates a new file. It groups broadleaves and larch by exchanging whole simulated
+  tree descriptions within a stand, sampling band, form and expansion factor. Positions, ground
+  elevations and the stand’s mix of heights, species and crown widths stay fixed. The resulting
+  patches are a visual hypothesis. Individual tree positions are unknown. Keep the same exported
+  tree list for the whole view. Optionally append an upright local autumn photograph as the fourth
+  argument, using the photo-matching bench’s canvas dependency. Run it on the original export with
+  the same fitted camera, crop and aspect ratio. The projected upper crowns sample a 72-column
+  warmth grid. This can favour deciduous patches on sunlit soil or behind other trees. It makes the
+  result specific to that photograph and unsuitable for independent validation against it.
+  Regrouping individual tiles or separate harvest phases can move
+  trees between frames. This step has no effect on live views or the assessment.
 - **Licensed Megaplant sources.** `scripts/forestry/smartimposter-usd.py` converts a
   Y-up Quixel Megaplant USD export with its referenced foliage USD into a model for the
   existing baker. It requires `usd-core`, `numpy` and `fast-simplification`. For example,
@@ -4404,6 +4474,7 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
 | Path | Role |
 | --- | --- |
 | `src/pages/dev-forestry/scenePackage.ts` | The road view's scene as a renderer-neutral file, for the other-renderer trial |
+| `src/lib/engines/scenePackage.ts`, `sceneCamera.ts`, `scenePosting.ts`, `sceneComponents.ts`, `environment.ts`, `packageSpecies.ts` | The shared engine host's wire format: the package's types and reader, its camera, posting and packing, capability negotiation, the `pgmaps-environment` message and the package's species |
 | `src/pages/dev-forestry/externalRenderers.ts` | The road view's renderer choice: engines, where each is found, the camera in package metres, the message protocol |
 | `src/pages/dev-forestry/ExternalRoadRenderer.tsx` | An engine's frame over the road view and the `postMessage` bridge that feeds it |
 | `src/pages/DevForestryVisuals.tsx` | Page: scene state, the tiled workspace and its two maps, drawing, import/export |
@@ -4429,8 +4500,9 @@ of two ways (`EngineSurface.tsx`, `engineChannel.ts`):
 | `src/pages/dev-forestry/scene.ts` | The page's document: persistence, export, map features |
 | `src/pages/dev-forestry/shapeImport.ts` | Zipped shapefile and GeoJSON import |
 | `src/pages/dev-forestry/bcVisualInventory.ts` | DataBC parsers, the inventory WFS request, and live harvest/forest-cover queries; `visualInventoryQuery.ts` reads the inventory |
-| `src/pages/dev-forestry/DriveCamera.tsx` | Eye-level camera and playback |
-| `src/pages/dev-forestry/TerrainSupport.tsx` | Hillshade, 3D terrain, and sky |
+| `src/pages/dev-forestry/DriveCamera.tsx` | The road view's controls, walking and playback over the toolkit's eye-level camera (`useEyeLevelCamera`, `@pgmaps/geo-toolkit/eye-level/react`) |
+| `src/pages/dev-forestry/driveController.ts`, `driveMath.ts` | PGMaps' adapters of the toolkit's `EyeLevelController` and its geometry: the surveyed eye, haze and speeds |
+| `src/pages/dev-forestry/TerrainSupport.tsx` | Hillshade, 3D terrain, and sky: the toolkit's `EyeLevelTerrain` on PGMaps' Terrarium tiles |
 | `src/pages/dev-forestry/reverseViewshed.ts` | Working backwards: which roads can see a block |
 | `src/pages/dev-forestry/roadSnap.ts` | Roads from the basemap; locking a drawn line onto one |
 | `src/pages/dev-forestry/forest.ts` | Cone geometry, stem placement, species mix, and the road buffer |
@@ -4644,14 +4716,15 @@ a pane dragged narrow folds too; *Show options* opens the harvest phase, *Save*
 and *Image*. While the map shares the screen with the road view or the summary,
 its legend starts folded; opening it holds until the arrangement changes.
 
-While the road view is open the plan map marks the viewer with the shared
-`MapViewerCone`: a dot at the viewing station (the pose's ground position,
+While the road view is open the plan map marks the viewer with the toolkit's
+`MapViewerCone` (`@pgmaps/geo-toolkit/eye-level/react`): a dot at the viewing station (the pose's ground position,
 never the eye map's centre) and a wedge along the look bearing, as wide as the
 road view's horizontal field of view (`horizontalFov`, from its vertical field
 of view and frame). Dot and wedge are one GeoJSON source updated by a single
 `setData`, rounded to about 10 m and 5° so the plan redraws a few times a
 second, not every frame. A click on the plan's road line seeks the road view to
-the nearest point along the road (`distanceAlongRoad`, `driveMath.ts`); at a
+the nearest point along the road (`distanceAlongRoad`, `driveMath.ts`, the
+toolkit's `distanceAlongPath`); at a
 single spot there is nothing to seek.
 
 The **Viewpoint summary** is the shared `MetricSummary` over
@@ -4729,6 +4802,14 @@ be shown, and most start hidden so the stack stays short.
 
 ## The road view's layout
 
+For the **Roadside demo drive**, choose the PGMaps renderer and open
+**View options → Trees → Preview TreeGen forest**. The
+[TreeGen and mortality preview](lidar-change.md#roadside-preview) changes
+the foreground drawing. Saved viewpoints keep the scenario settings.
+Annual mortality starts at zero. An optional adjustment uses changes in
+paired Sentinel-2 plots. Both need field calibration before use in a forecast.
+The visibility assessment and inventory remain unchanged.
+
 The bar over the map plays: play and pause, the route position with 10 m
 steps, speed, the harvest phase, **Save**, **Image**, **View options** and **Drawn timber**, reset
 look, the keys behind an (i), and the way back to the map, in one row where the
@@ -4765,7 +4846,7 @@ button: the figure chip shows only the share of the block's ground in view
 (`data-ground-visible`) and opens the harvest phase, the block and what the
 figure measures; a pin, while the eye stands at a viewpoint off the road, opens
 where it stands and _Back to_ the road. The heading is a flat needle under the
-zoom buttons (`MapHeadingIndicator`) that turns with the bearing only: the
+zoom buttons (the toolkit's `MapHeadingIndicator`) that turns with the bearing only: the
 toolkit's compass button tilts with the pitch, which at eye level flattened it
 to a sliver, and its reset to north would turn the camera off the road, so the
 road view shows an indicator, not a button. Loading, saving and data issues are
@@ -4784,7 +4865,8 @@ ridge-layer landform, its other bands. **Distance haze** (off by default)
 drapes rings around the eye faded by Koschmieder's law, `1 − exp(−3.912 d / V)`
 with `V = 60 km` (`hazeRings`); MapLibre's own fog is unusable at eye level. Both
 are display only. The road view's sky keeps MapLibre's fog off the ground
-(`fog-ground-blend: 1`, `TerrainSupport.tsx`): MapLibre places terrain fog from
+(`fog-ground-blend: 1`, the toolkit's `EYE_LEVEL_SKY`, which `TerrainSupport.tsx`
+draws): MapLibre places terrain fog from
 the camera's height above sea level, so from a shore or the water it began tens
 of metres out and every coastal hill drew the fog colour, white behind the
 unfogged trees. Mapped water is drawn over the road surface and its scar, so a
@@ -5958,7 +6040,7 @@ the engine.
 **PDF from the Word layout** is that same Word file laid out to a PDF by the
 kit (`docxToPdf`), so it paginates as the Word file does. The layout draws
 Arial in Arimo, the kit's open stand-in, served by this build
-(`viaReportWordFonts.ts`) and fetched only when this format or the Word file's
+(`src/branding/wordLayoutFonts.ts`) and fetched only when this format or the Word file's
 preview is asked for. The layout fills the contents' page numbers and centres
 the cover on its page, as Word does; anything it could not draw is said in the
 file's note. The PDF stays the
@@ -6435,7 +6517,8 @@ written again. The page keeps the visual inventory read for each area
 (`SCENE_INVENTORY_AREAS_KEPT`), so a capture standing at a view of interest and
 stepping back reads nothing again. After a capture, the file waits for the run
 made where the reviewer stood, whatever output it is. The road view's frame
-loops sleep when nothing moves: the camera loop (`DriveCamera.tsx`,
+loops sleep when nothing moves: the camera loop (the toolkit's
+`startEyeLevelFrameLoop` through `useEyeLevelCamera`, with `DriveCamera.tsx`'s
 `DRIVE_AWAKE_MS`) wakes on a look, a prop, a key, a resize or map data, and the
 stand's loop (`ForestOverlay.tsx`) looks at the eye five times a second once it
 is whole. Before, a still road view asked for about 120 frames a second while an

@@ -134,7 +134,7 @@ optional; omitted fields keep the defaults shown here:
     and map chapters presented as docked prose, floating prose, or a slideshow.
     It reuses the same scene, source, camera, legend, and interaction contract.
     See [Editorial sidecars](#editorial-sidecars) for the reusable invocation.
-  The mobile-sheet options below apply only to `"panel"`.
+    The mobile-sheet options below apply only to `"panel"`.
 - `sidecarVariant` — the default presentation for `sidecar`: `"docked"`,
   `"floating"`, or `"slideshow"`. A scene's optional `presentation` overrides
   this choice for mixed stories. Other layouts ignore it.
@@ -562,6 +562,25 @@ prefer simplified geometry, compact properties, or PMTiles over full observation
 archives. Update scraper-owned datasets in the scraper submodule first. No renderer
 change can substitute for a suitable source representation.
 
+### Shared observation tiles
+
+The two BC iNaturalist stories keep their original GeoJSON source URLs. Web and
+Field look up matching point layers in `src/lib/mapApps/observationTiles.generated.json`.
+They probe the archive for an HTTP 206 response and a PMTiles v3 header before
+switching to the `observations` vector layer. Missing files, unsupported range
+requests, joins and unknown fields fall back to the existing GeoJSON reader.
+Below zoom 8 the overview samples points. From zoom 8 all observation IDs are
+present, with overzoom above 10. Use the full snapshot for counts and analysis.
+
+After updating the pinned source data, run `node scripts/build-observation-tiles.mjs`
+with Tippecanoe installed, then `node scripts/check-observation-tiles.mjs`.
+The check decodes the overview and compares every ID and retained field at
+zooms 8 and 10. Deploy the generated manifest and the content-addressed
+`public/project-tiles/*.pmtiles` files together on a byte-range capable host.
+Keep older archives available while released apps still reference them.
+Field includes the complete selected archive when saving a tiled map offline.
+The basemap is optional and counts toward the same download limit.
+
 ## Authoring workflow
 
 1. Copy the working example and change its slug, title, narrative, and sources.
@@ -888,13 +907,16 @@ import '@/maps/project-story/editorial/EditorialStory.css'
 const scrollRoot = useRef<HTMLDivElement>(null)
 return (
   <div ref={scrollRoot} className="editorial-story">
-    <StoryCover title="A changing landscape" poster="/data/my-story/cover.jpg"
-      byline="Source organization" />
-    <StorySidecar id="landscape" scrollRoot={scrollRoot} variant="docked"
+    <StoryCover title="A changing landscape" poster="/data/my-story/cover.jpg" byline="Source organization" />
+    <StorySidecar
+      id="landscape"
+      scrollRoot={scrollRoot}
+      variant="docked"
       slides={[
         { id: 'before', content: <p>The earlier landscape.</p>, media: earlierMap },
         { id: 'after', content: <p>The later landscape.</p>, media: laterMap },
-      ]} />
+      ]}
+    />
   </div>
 )
 ```
@@ -1015,11 +1037,11 @@ repository publishes it, and a push there reaches the live app at once.
 GitHub Pages does not provide per-path custom response-header configuration.
 If a configurable CDN is added, use the following policies with versioned assets:
 
-| Resource | Suggested response header |
-| --- | --- |
-| Content-hashed JS/CSS and immutable versioned media | `Cache-Control: public, max-age=31536000, immutable` |
-| Mutable story/map JSON at stable URLs | `Cache-Control: public, max-age=300, stale-while-revalidate=86400`, plus ETag |
-| HTML and the mutable project catalog | `Cache-Control: no-cache`, plus ETag |
+| Resource                                            | Suggested response header                                                     |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Content-hashed JS/CSS and immutable versioned media | `Cache-Control: public, max-age=31536000, immutable`                          |
+| Mutable story/map JSON at stable URLs               | `Cache-Control: public, max-age=300, stale-while-revalidate=86400`, plus ETag |
+| HTML and the mutable project catalog                | `Cache-Control: no-cache`, plus ETag                                          |
 
 Never mark the current mutable story JSON or unversioned image paths immutable.
 Publish a new asset URL whenever its contents change. External ArcGIS services
@@ -1040,3 +1062,30 @@ source warning rather than an invented replacement. Original unavailable
 services remain unavailable; importing their definitions cannot recover missing
 imagery. The adapter's unit tests and actual source-rendering browser tests are
 separate from content integrity checks.
+
+## Multilingual scene packages
+
+Use a single `story-map-v1` package. Keep the default edition’s text as strings and give every scene a stable `id`. Use `sceneId` for interaction targets. The importer resolves older unique `sceneLabel` targets against the source language before translating and supplies `scene-1`, `scene-2` and so on for legacy chapters without IDs. Give chapters explicit IDs before reordering them.
+
+Add these top-level fields to a package with a `timber` chapter and layer.
+
+```json
+{
+  "defaultLocale": "en",
+  "translations": {
+    "fr": {
+      "title": "Ce que cache la canopée",
+      "scenes/timber/label": "Bois",
+      "scenes/timber/title": "Quel volume de bois ?",
+      "layers/timber/label": "Volume net (m³/ha)",
+      "workspace/layers/timber/labelProperty": "timberLabelFr"
+    }
+  }
+}
+```
+
+Use the toolkit’s `storyText` on the source package to list valid keys. Named collections use their IDs, anonymous arrays use zero-based indices. Keep every ID, map camera, feature, URL, numerical observation and layer definition in the shared source. A translated feature label can name a second property on the same GeoJSON feature. Check that each feature has it. Include headings, paragraphs, highlights, alternative text, legend entries, notes and source links in the translation pass. Invalid paths and invalid required chapter fields fail the entire import before saving.
+
+Open a chapter with `?lang=fr&scene=timber`. Explicit language takes priority over the saved browser choice and browser language. A regional edition falls back by field to its base language, then the authored default. Packages without language metadata use English controls. The shared reader includes English and French controls. Other languages need messages for the reader controls. These fields apply to scene-based stories. Imported editorial documents have a separate model.
+
+Before publishing, run `npm run toolkit:build` and the package builder audit. Test keyboard and touch language changes from a manually scrolled chapter with a selected feature, then reload the URL. The language and chapter should survive reload. The camera, selection and toggles should survive a language change. Download the JSON and verify the author’s edition and translation dictionaries both remain intact.

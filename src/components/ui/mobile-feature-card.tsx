@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import type { ComponentProps } from 'react'
 import { MobileFeatureCard as ToolkitMobileFeatureCard } from '@pgmaps/geo-toolkit/ui/mobile-feature-card'
 import { useWorkspace, WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { strFromU8, unzipSync } from 'fflate'
 import { expect, test, type Page } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block' })
@@ -22,6 +23,34 @@ const headerWidths = (scope: ReturnType<typeof pane>) =>
         cells.map((cell) => [(cell as HTMLElement).innerText.trim(), Math.round(cell.getBoundingClientRect().width)]),
       ),
     )
+
+for (const width of [1280, 390, 320]) {
+  test.describe(`map table controls at ${width}px`, () => {
+    const touch = width < 640
+    test.use({ viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch })
+
+    test('keeps the filters level and the menu in reach when searching', async ({ page }) => {
+      await stubBasemap(page)
+      await page.goto('/foodmap')
+      await page.getByRole('button', { name: 'Open table' }).click()
+      const options = page.getByRole('button', { name: 'Table options' })
+      const scope = page.getByRole('group', { name: 'View mode' })
+      const search = page.getByRole('button', { name: 'Search table' })
+      const height = touch ? '48px' : '36px'
+      await expect(scope).toHaveCSS('height', height)
+      await expect(search).toHaveCSS('height', height)
+      await expect(options).toHaveCSS('height', height)
+      await expect(options).toBeInViewport({ ratio: 1 })
+      await search.click()
+      const input = page.getByRole('textbox', { name: 'Search table' })
+      await expect(input).toHaveCSS('height', height)
+      await expect(input).toBeInViewport({ ratio: 1 })
+      await expect(options).toBeInViewport({ ratio: 1 })
+      await options.click()
+      await expect(page.getByRole('menuitem', { name: /Download CSV/ })).toBeVisible()
+    })
+  })
+}
 
 test.describe('the map table on desktop', () => {
   test.use({ viewport: { width: 1280, height: 860 } })
@@ -67,7 +96,7 @@ test.describe('the map table on desktop', () => {
     ).toBeGreaterThan(1)
   })
 
-  test('downloads the rows and columns shown as CSV', async ({ page }) => {
+  test('downloads the rows and columns shown as CSV and Word', async ({ page }) => {
     await stubBasemap(page)
     await page.goto('/dev/data')
     await page.getByRole('button', { name: 'Open table' }).click()
@@ -86,6 +115,19 @@ test.describe('the map table on desktop', () => {
     expect(lines[0]).toContain('"Community"')
     expect(lines[0]).not.toContain('Global ID')
     expect(lines[1]).toContain('Austin')
+
+    await pane(page).getByRole('button', { name: 'Table options' }).click()
+    await page.getByRole('menuitem', { name: 'Export to Word (2 rows)…' }).click()
+    const word = page.getByRole('dialog', { name: 'Export to Word' })
+    await expect(word.getByLabel('Heading for Thumbnail')).toHaveCount(0)
+    const pending = page.waitForEvent('download')
+    await word.getByRole('button', { name: 'Download Word' }).click()
+    const sheet = unzipSync(await readFile(await (await pending).path()))
+    const xml = strFromU8(sheet['word/document.xml'])
+    expect(xml.match(/<w:tr>/g)).toHaveLength(3)
+    expect(xml).toContain('Austin')
+    expect(xml).not.toContain('Global ID')
+    expect(xml).not.toContain('Thumbnail')
   })
 
   test('keeps the open table and row in the URL and restores them from a link', async ({ page }) => {
@@ -185,6 +227,14 @@ test.describe('pages that offer a table once something is open', () => {
     await expect(pane(page)).toContainText('2 rows')
     await pane(page).getByRole('row').nth(2).click()
     await expect(pane(page).locator('[role="row"][aria-selected="true"]')).toContainText('Map b')
+    await pane(page).getByRole('button', { name: 'Table options' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Date', exact: true }).click()
+    await page.getByRole('menuitem', { name: /Export to Word/ }).click()
+    const word = page.getByRole('dialog', { name: 'Export to Word' })
+    await expect(word.getByLabel('Heading for Date')).toHaveCount(0)
+    await expect(word.getByLabel('Heading for Title')).toHaveValue('Source Title')
+    await expect(word.getByLabel('Heading for Blank column')).toHaveValue('Select for presentation')
+    await expect(page).toHaveURL(/#catalog=/)
   })
 })
 

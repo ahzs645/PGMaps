@@ -231,6 +231,19 @@ describe('walkability surface model from recipes', () => {
 describe('air-quality networks on first use', () => {
   const start = () => createInitialScoreBuilderState(new URLSearchParams(), 'index')
 
+  it('retains project networks through the initial empty catalogue and validates them once loaded', () => {
+    const state = createInitialScoreBuilderState(
+      new URLSearchParams('src=census&level=da&w=15,35&ds=airQuality,census&networks=PA,EGG'),
+    )
+    const loading = scoreBuilderReducer(state, { type: 'networksLoaded', allNetworks: [] })
+    expect(loading.selectedNetworks).toEqual(['PA', 'EGG'])
+    const loaded = scoreBuilderReducer(loading, { type: 'networksLoaded', allNetworks: ['PA', 'BC', 'EGG'] })
+    expect(loaded.selectedNetworks).toEqual(['PA', 'EGG'])
+    expect(scoreBuilderReducer(loaded, { type: 'networksLoaded', allNetworks: ['PA', 'BC'] }).selectedNetworks).toEqual(
+      ['PA'],
+    )
+  })
+
   it('defers select-all when a sensor recipe applies before monitors have loaded', () => {
     const next = scoreBuilderReducer(start(), { type: 'applyExample', exampleKey: 'airQualityGapsCt', allNetworks: [] })
     expect(next.selectedNetworks).toEqual([])

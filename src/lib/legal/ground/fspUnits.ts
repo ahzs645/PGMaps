@@ -25,11 +25,28 @@ export interface FspUnit {
   sliver?: boolean
 }
 
-/** The plans' units a ground read already holds for the block, one per plan and unit. */
+/** Only a dated read can supply PREVIOUS. Never resolve a conflict by overlap or draft number. */
+export function mappedFspAmendment(units: readonly FspUnit[] | null, id: string) {
+  const candidates = (units ?? []).filter(
+    (u) => u.fspId === id && !u.sliver && (u.status === 'APPROVED' || u.status === 'PREVIOUS'),
+  )
+  const first = candidates[0]
+  if (
+    !first?.amendment ||
+    !/^\d+$/.test(first.amendment) ||
+    candidates.some((u) => u.amendment !== first.amendment || u.status !== first.status)
+  )
+    return
+  return { number: first.amendment, previous: first.status === 'PREVIOUS' }
+}
+
+/** The units a complete ground read holds for the block. */
 export function unitsFromGroundRead(read: GroundRead | undefined): FspUnit[] | null {
   if (!read) return null
-  const rows = read.instruments.filter((r) => FSP_INSTRUMENTS.includes(r.instrument) && r.status !== 'failed')
-  if (rows.length < FSP_INSTRUMENTS.length) return null
+  const required = read.asOf ? FSP_INSTRUMENTS.slice(0, 1) : FSP_INSTRUMENTS
+  const rows = read.instruments.filter((r) => required.includes(r.instrument) && r.status === 'read')
+  if (!required.every((id) => rows.some((r) => r.instrument === id))) return null
+  const unresolved = read.asOf?.layers.find((l) => l.layer === FSP_LAYER)?.unmapped ?? []
   const out: FspUnit[] = []
   for (const r of rows) {
     const status = r.instrument.endsWith('submitted') ? 'SUBMITTED' : 'APPROVED'
@@ -37,11 +54,17 @@ export function unitsFromGroundRead(read: GroundRead | undefined): FspUnit[] | n
       const get = (label: string) => f.identifiers.find((i) => i.label === label)?.value
       const fspId = get('FSP')
       if (!fspId) continue
+      const recorded = f.details
+        .find((d) => d.startsWith('Status: '))
+        ?.slice(8)
+        .trim()
+      const conflict =
+        (!read.asOf && recorded && recorded !== status) || unresolved.some((x) => x.startsWith('FSP ' + fspId + ':'))
       out.push({
         fspId,
         fduId: get('FDU'),
         amendment: get('Amendment'),
-        status,
+        status: conflict ? 'UNRESOLVED' : (recorded ?? (read.asOf ? 'UNKNOWN' : status)),
         overlapHa: f.overlapHa,
         sharePercent: f.sharePercent,
       })
@@ -69,11 +92,11 @@ function sliverIds(id: string): { fspId: string; fduId?: string } | null {
   return fspId ? { fspId, ...(fduId ? { fduId } : {}) } : null
 }
 
-/** One entry per plan, unit and status; where the layer holds several amendments of a unit, the largest overlap. */
+/** One entry per plan, unit, status and amendment, keeping the largest duplicate overlap. */
 export const dedupeUnits = (units: FspUnit[]) => {
   const byKey = new Map<string, FspUnit>()
   for (const u of units) {
-    const key = `${u.fspId}|${u.fduId ?? ''}|${u.status ?? ''}`
+    const key = `${u.fspId}|${u.fduId ?? ''}|${u.status ?? ''}|${u.amendment ?? ''}`
     const held = byKey.get(key)
     if (!held || (u.overlapHa ?? -1) > (held.overlapHa ?? -1)) byKey.set(key, u)
   }

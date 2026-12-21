@@ -9,6 +9,7 @@ import {
   FolderCog,
   Grid3x3,
   Layers3,
+  Library,
   Leaf,
   ListTree,
   Spline,
@@ -33,7 +34,9 @@ export { LidarFrameProvider, type LidarFrame } from './lidarFrame'
 export const LIDAR_TOOL_ICONS: Record<LidarToolId, ElementType> = {
   coverage: Grid3x3,
   data: Upload,
+  catalogue: Library,
   inventory: ListTree,
+  forsite: Layers3,
   volume: Cylinder,
   compare: GitCompareArrows,
   canopy: TreeDeciduous,
@@ -111,8 +114,7 @@ export function LidarToolLayout({
   const frame = useLidarFrame()
   const tool = LIDAR_TOOLS.find((item) => item.id === toolId)
   const [width, setWidth] = useState(360)
-  // The slot the map's Layers pane docks into beside the map (`MapLayersPane`, a `RibbonTaskPane`); below 900 px it is
-  // a sheet over the page instead.
+  // The Layers pane measures the space left beside the LiDAR sidebar before it docks.
   const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null)
   const [paneDocked, setPaneDocked] = useState(false)
   const heading = title ?? tool?.title ?? 'LiDAR'
@@ -126,7 +128,7 @@ export function LidarToolLayout({
       scrollClassName="overscroll-contain"
       back={
         frame ? (
-          <Button variant="ghost" size="icon" className="size-8 shrink-0" asChild>
+          <Button variant="ghost" size="icon-field" asChild>
             <Link to={LIDAR_BASE} aria-label="All LiDAR tools" title="All LiDAR tools">
               <ArrowLeft className="size-4" aria-hidden="true" />
             </Link>

@@ -7,6 +7,7 @@ import { dispatchMobileMapFeatureClick } from '@/components/ui/map-context'
 import type { MapMouseEvent } from 'maplibre-gl'
 import type { ResolvedLayer } from './storyScene'
 import type { ProjectStoryLayerDef } from '@/lib/projectPackages'
+import { climateReading } from './adapters/climateBands'
 import { climateColor } from './adapters/climateStyle'
 import type {
   Cells,
@@ -39,12 +40,19 @@ type Selection = { layerId: string; id: string; title: string; layerLabel: strin
 const ANCHOR = 'story-climate-anchor'
 
 function cellSelection(p: CellProperties, resolved: ResolvedLayer, scenario: string): Selection {
+  const { title, period, method, cell, stored } = climateReading(p, scenario)
   return {
     layerId: resolved.layer.id,
     id: p.cellId,
-    title: `${new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 }).format(p.value)} ${p.units}`,
+    title,
     layerLabel: resolved.label,
-    detail: `${p.horizon} · ${p.percentile?.toUpperCase() ?? 'Archive (no percentile)'} · ${p.season}\n${p.measure === 'absolute' ? 'Absolute climatology' : `Source delta from ${p.baseline}`} · ${scenario}\nCell: ${p.cellId}\nStored value: ${p.value} ${p.units}\nNative grid value, not a population-weighted regional average or a building-level forecast. Border cells retain their full footprints.`,
+    detail: [
+      period,
+      method,
+      cell,
+      stored,
+      'This reading covers a single grid cell. Regional population averages and building forecasts require different data. Border cells retain their full footprints.',
+    ].join('\n'),
   }
 }
 

@@ -86,7 +86,10 @@ test('the plan map and its markers follow a pane boundary with no blank frame', 
       const pixels = context.getImageData(0, 0, 32, 32).data
       let painted = 0
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) painted++
-      scope.roadFrames.push({ painted, matched: map.transform.width === map.getContainer().clientWidth })
+      // MapLibre 6 keeps the transform on the map's camera (0f8f3326); `exposeMapTransform` reads it the same way.
+      const view = map as unknown as { transform?: { width: number }; _camera?: { transform?: { width: number } } }
+      const width = (view.transform ?? view._camera?.transform)?.width
+      scope.roadFrames.push({ painted, matched: width === map.getContainer().clientWidth })
     })
     scope.roadPaint.observe(map.getContainer())
   })

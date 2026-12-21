@@ -1,14 +1,9 @@
 import { memo, useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import type { TerrainVertex } from './terrainMesh'
 import type { OcclusionCover } from './terrainOcclusion'
+import type { TerrainFace } from './terrainFace'
 
-export interface TerrainFace {
-  vertices: TerrainVertex[]
-  fill: string
-  station?: number
-  estimated?: boolean
-  terrainGap?: boolean
-}
+export type { TerrainFace } from './terrainFace'
 
 interface Props {
   faces: TerrainFace[]

@@ -1,6 +1,6 @@
 // Downloads the optional ALIKED + LightGlue models the own-photo flight matcher can use into the git-ignored
 // public/models/photo-match/, checked against the sizes and SHA-256 sums in
-// src/pages/dev-forestry/photoMatchModels.json. They come from WebSfM's `models-v1` release; a GitHub release
+// src/lib/photoMatching/photoMatchModels.json. They come from WebSfM's `models-v1` release; a GitHub release
 // sends no CORS headers, so a browser cannot read them there and the site has to serve its own copy.
 //
 //   npm run photo-match:fetch-models
@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 
 const root = new URL('../../../', import.meta.url)
-const models = JSON.parse(await readFile(new URL('src/pages/dev-forestry/photoMatchModels.json', root), 'utf8'))
+const models = JSON.parse(await readFile(new URL('src/lib/photoMatching/photoMatchModels.json', root), 'utf8'))
 const folder = new URL(`public${models.folder}`, root)
 await mkdir(folder, { recursive: true })
 

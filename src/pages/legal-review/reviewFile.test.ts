@@ -12,6 +12,7 @@ import {
   CASE_SCHEDULE,
   caseGroundKey,
   caseGroundState,
+  caseWatersheds,
   caseScopeLabel,
   caseScenario,
   casePacks,
@@ -272,6 +273,28 @@ describe('a case’s ground read', () => {
     instruments: [],
   }
 
+  it('exports only current watershed readings without answering case questions', () => {
+    const b = {
+      id: 'b',
+      name: 'Bivouac Creek',
+      details: ['Legislation: FRPA'],
+      identifiers: [
+        { label: 'FSW', value: 'F-7-010' },
+        { label: 'Unit', value: '1' },
+      ],
+      overlapHa: 1,
+      sharePercent: 100,
+    }
+    const file = saveCaseGroundRead(made.file, {
+      ...read,
+      instruments: [{ instrument: 'fisheries-sensitive-watershed', status: 'read', coveredHa: 1, features: [b] }],
+    })
+    const c = file.cases[0]
+    expect(caseWatersheds(c)[0].limits).toEqual(['Units 1, 2 combined ≤ 30%'])
+    expect(reviewRecord(file, defaults, '2026-11-27').cases[0]).toMatchObject({ watershedChecks: caseWatersheds(c) })
+    expect(c.review).toEqual(made.file.cases[0].review)
+    expect(caseWatersheds({ ...c, review: { ...c.review, date: '2015-01-01' } })).toEqual([])
+  })
   it('is keyed to the case and its polygons, and never taken for a point', () => {
     expect(key.block).toBe(made.id)
     expect(caseGroundKey({ id: 'p', shape: { type: 'Point', coordinates: [-122.8, 53.9] } })).toBeNull()

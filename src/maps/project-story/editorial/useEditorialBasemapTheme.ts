@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import type * as MapLibreGL from 'maplibre-gl'
 import type { NativeWebMap } from './adapters/arcgisWebMap'
 import type { EditorialBasemap } from './editorialBasemap'

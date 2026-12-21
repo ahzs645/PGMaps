@@ -2,6 +2,7 @@ import { StyledSelect } from '@/components/ui/form-field'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import type * as MapLibreGL from 'maplibre-gl'
 import {
+  BookmarkPlus,
   CalendarClock,
   Check,
   Copy,
@@ -14,6 +15,7 @@ import {
   Anchor,
   Layers,
   Link2,
+  Magnet,
   MapPin,
   Mountain,
   Plus,
@@ -33,15 +35,31 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { RouteEditLayers } from '@/components/route-tools/RouteEditLayers'
+import { RouteEditBar, RouteToolsPanel } from '@/components/route-tools/RouteToolsPanel'
+import { useRouteEditor, type SnapSource } from '@/components/route-tools/useRouteEditor'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, useMap, type MapRef } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer, MapPmtilesFillLayer } from '@/components/ui/map-layers'
-import { InlineAlert, MapSidebarShell, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
+import {
+  InlineAlert,
+  LegendItem,
+  MapLegendPanel,
+  MapLegendSection,
+  MapSidebarShell,
+  MapSwatch,
+  SidebarSection,
+} from '@/components/ui/map-panels'
 import { BC_CENTER } from '@/components/ui/map-styles'
 import { TabBar } from '@/components/ui/tab-bar'
 import { ToggleRow } from '@/components/ui/toggle-row'
+import { LibraryPanel } from '@/components/ui/library-panel'
+import { MapLibraryLayer, type MapLibraryItem } from '@/components/ui/map-library-layer'
+import { OfflinePacksMapLayer, OfflinePacksPanel, useOfflinePacks } from '@/components/ui/offline-packs'
+import { webLibrary } from '@/lib/library/web/indexedDbBackend'
+import { geometryBounds, unionBounds } from '@/lib/library/geometry'
 import { downloadText } from '@/lib/download'
 import { escapeHtml } from '@/lib/escapeHtml'
 import { fetchJson } from '@/lib/fetchJson'
@@ -55,6 +73,7 @@ import {
   type BaseLayerChoices,
   type BaseLayerKey,
   type DataLayerKey,
+  type ForestRoadCollection,
   type LayerStatus,
   type LayerStatuses,
 } from '@/maps/outdoors/BaseLayers'
@@ -69,18 +88,35 @@ import {
   type Openness,
 } from '@/maps/outdoors/bcLayers'
 import { IMAGERY_FEEDS, imageryFeedById, GIBS_HLS_FEED } from '@/lib/imageryFeeds'
+import { simplifyToBudget } from '@/lib/routeTools/edit'
+import type { LngLat } from '@/lib/routeTools/geometry'
+import type { NetworkLine } from '@/lib/routeTools/snapping'
 import { UnitInfo } from '@/maps/outdoors/UnitInfo'
+import {
+  PLAN_STAGES,
+  PLAN_STAGE_TABS,
+  planStage,
+  stageFeatures,
+  newWaypointKind,
+  type PlanStage,
+} from '@/maps/outdoors/planStages'
+import { addItemsToPlan, planFeatureItem, planItems, type PlanFeature } from '@/maps/outdoors/planLibrary'
 import {
   AREA_KINDS,
   AREA_KIND_LABELS,
   ROUTE_KINDS,
   ROUTE_KIND_LABELS,
   WAYPOINT_KINDS,
+  ACTIVITY_LABELS,
+  AREA_COLORS,
+  ROUTE_COLORS,
+  WAYPOINT_COLORS,
   WAYPOINT_KIND_LABELS,
   createEmptyPlan,
   createWaypointId,
   decodeOutdoorsPlanToken,
   encodeOutdoorsPlanToken,
+  MAX_VERTICES_PER_LINE,
   normalizeOutdoorsPlan,
   parseOutdoorsPlanFile,
   planFileName,
@@ -164,7 +200,12 @@ function layerStatusText(layer: DataLayerKey, status: LayerStatus | undefined, i
   }
 }
 
-const OPENNESS_LEGEND = Object.keys(OPENNESS_LABELS) as Openness[]
+const OPENNESS_LEGEND = (Object.keys(OPENNESS_LABELS) as Openness[]).map((openness) => ({
+  label: OPENNESS_LABELS[openness],
+  color: OPENNESS_COLORS[openness],
+}))
+const UNIT_COLOR = '#3b82f6'
+const SELECTED_UNIT_COLOR = '#16a34a'
 
 /** A row of legend swatches under a layer's switch. */
 function LayerLegend({ items }: { items: ReadonlyArray<{ label: string; color: string }> }) {
@@ -180,36 +221,6 @@ function LayerLegend({ items }: { items: ReadonlyArray<{ label: string; color: s
   )
 }
 
-const ACTIVITY_LABELS: Record<PlanActivity, string> = {
-  hunt: 'Hunting',
-  fish: 'Fishing',
-  scout: 'Scouting',
-}
-
-const WAYPOINT_COLORS: Record<WaypointKind, string> = {
-  camp: '#f59e0b',
-  access: '#0ea5e9',
-  launch: '#14b8a6',
-  site: '#8b5cf6',
-  hazard: '#ef4444',
-  note: '#64748b',
-}
-
-const AREA_COLORS: Record<AreaKind, string> = {
-  closure: '#ef4444',
-  'hunt-area': '#16a34a',
-  water: '#38bdf8',
-  area: '#64748b',
-}
-
-const ROUTE_COLORS: Record<RouteKind, string> = {
-  corridor: '#f97316',
-  'access-route': '#06b6d4',
-  'water-route': '#0ea5e9',
-  travel: '#8b5cf6',
-  route: '#64748b',
-}
-
 function kindColorExpression(colors: Record<string, string>, fallback: string) {
   return ['match', ['get', 'kind'], ...Object.entries(colors).flat(), fallback]
 }
@@ -217,6 +228,39 @@ function kindColorExpression(colors: Record<string, string>, fallback: string) {
 const WAYPOINT_COLOR_EXPRESSION = kindColorExpression(WAYPOINT_COLORS, WAYPOINT_COLORS.note)
 const AREA_COLOR_EXPRESSION = kindColorExpression(AREA_COLORS, AREA_COLORS.area)
 const ROUTE_COLOR_EXPRESSION = kindColorExpression(ROUTE_COLORS, ROUTE_COLORS.route)
+
+/** A vertex as the plan stores it: 5 decimals (~1 m). */
+const roundVertex = ([lng, lat]: LngLat): LngLat => [roundCoordinate(lng), roundCoordinate(lat)]
+
+/** A drawn route as the plan stores it: rounded, without repeats, within the per-line cap. */
+function planLine(points: readonly LngLat[]): LngLat[] {
+  const line: LngLat[] = []
+  for (const point of points) {
+    const next = roundVertex(point)
+    const last = line[line.length - 1]
+    if (!last || last[0] !== next[0] || last[1] !== next[1]) line.push(next)
+  }
+  return simplifyToBudget(line, MAX_VERTICES_PER_LINE)
+}
+
+/** Forest road sections as lines a route can snap to; junctions only where sections share a vertex or end. */
+function forestRoadLines(collection: ForestRoadCollection | null): NetworkLine[] {
+  if (!collection) return []
+  const lines: NetworkLine[] = []
+  for (const feature of collection.features) {
+    const geometry = feature.geometry
+    const parts =
+      geometry?.type === 'LineString'
+        ? [geometry.coordinates]
+        : geometry?.type === 'MultiLineString'
+          ? geometry.coordinates
+          : []
+    const name = feature.properties?.name || (feature.properties?.fsr ? 'Forest Service Road' : 'Forest road')
+    for (const path of parts)
+      if (path.length >= 2) lines.push({ path: path as LngLat[], name, direction: 0, tag: 'forest-road' })
+  }
+  return lines
+}
 
 type OutdoorsPmtilesCatalog = {
   storage?: { version?: string }
@@ -231,49 +275,6 @@ type WmuLayerInfo = {
 }
 
 type DrawMode = 'waypoint' | 'route' | 'area'
-type PlanStage = 'eligibility' | 'access' | 'field-plan'
-
-const PLAN_STAGES: Array<{ id: PlanStage; shortLabel: string; title: string; description: string }> = [
-  {
-    id: 'eligibility',
-    shortLabel: '1 · Hunt',
-    title: 'Can I hunt here?',
-    description: 'Set the trip context, select management units, and review hunt-area geometry.',
-  },
-  {
-    id: 'access',
-    shortLabel: '2 · Access',
-    title: 'How can I reach it?',
-    description: 'Review closures, corridors, water routes, launches, and candidate access.',
-  },
-  {
-    id: 'field-plan',
-    shortLabel: '3 · Field',
-    title: 'What is my field plan?',
-    description: 'Keep camps, personal routes, travel ranges, notes, and shareable trip details.',
-  },
-]
-
-const PLAN_STAGE_TABS = PLAN_STAGES.map((stage) => ({ value: stage.id, label: stage.shortLabel }))
-
-function waypointIsInStage(waypoint: PlanWaypoint, stage: PlanStage): boolean {
-  if (stage === 'access') return ['access', 'launch', 'site', 'hazard'].includes(waypoint.kind)
-  if (stage === 'field-plan') return ['camp', 'note'].includes(waypoint.kind)
-  return false
-}
-
-function routeIsInStage(route: PlanRoute, stage: PlanStage): boolean {
-  if (stage === 'access') return ['corridor', 'access-route', 'water-route'].includes(route.kind)
-  if (stage === 'field-plan') return ['travel', 'route'].includes(route.kind)
-  return false
-}
-
-function areaIsInStage(area: PlanArea, stage: PlanStage): boolean {
-  if (stage === 'eligibility') return area.kind === 'hunt-area'
-  if (stage === 'access') return ['closure', 'water'].includes(area.kind)
-  return area.kind === 'area'
-}
-
 type SelectedFeature = { type: 'waypoint' | 'route' | 'area'; id: string } | null
 
 const INPUT_CLASS =
@@ -417,6 +418,7 @@ function FeatureRow({
   onSelect,
   onZoom,
   onDelete,
+  onSave,
 }: {
   color: string
   name: string
@@ -433,6 +435,8 @@ function FeatureRow({
   onSelect: () => void
   onZoom: () => void
   onDelete: () => void
+  /** Keep a copy in the personal library (docs/library-and-sharing.md). */
+  onSave?: () => void
 }) {
   return (
     <li className={`rounded-md border p-2 ${selected ? 'border-primary/60 bg-accent/40' : 'border-border'}`}>
@@ -448,6 +452,11 @@ function FeatureRow({
         <button type="button" onClick={onZoom} className={ICON_BUTTON_CLASS} title="Zoom to feature">
           <MapPin className="size-3.5" />
         </button>
+        {onSave && (
+          <button type="button" onClick={onSave} className={ICON_BUTTON_CLASS} title="Save to library">
+            <BookmarkPlus className="size-3.5" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onDelete}
@@ -494,9 +503,13 @@ function DevOutdoors() {
     initialShareTokenValue ? createEmptyPlan() : (loadStoredPlan() ?? createEmptyPlan()),
   )
   const [planReady, setPlanReady] = useState(() => !initialShareTokenValue)
-  const [activeStage, setActiveStage] = useState<PlanStage>('eligibility')
+  const [activeStage, setActiveStage] = useState<PlanStage>(
+    () => planStage(searchParams.get('stage'))?.id ?? PLAN_STAGES[0].id,
+  )
   const [baseLayers, setBaseLayers] = useState<BaseLayerChoices>(readBaseLayerChoices)
   const [layerStatuses, setLayerStatuses] = useState<LayerStatuses>({})
+  /** Forest road lines read for the view, which a route snaps to. */
+  const [forestRoads, setForestRoads] = useState<ForestRoadCollection | null>(null)
   // The day is read once per visit, so the date limits cannot move while the page is open.
   const [datedFeedId, setDatedFeedId] = useState(readDatedFeedId)
   const datedFeed = imageryFeedById(datedFeedId) ?? GIBS_HLS_FEED
@@ -534,6 +547,13 @@ function DevOutdoors() {
   const { copy, status: copyState } = clipboard
   const [shareFallback, setShareFallback] = useState('')
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [libraryShown, setLibraryShown] = useState<MapLibraryItem[]>([])
+  // Download area for offline (docs/offline-packs.md, The web): the plan's routes are offered as corridors.
+  const offlinePacks = useOfflinePacks()
+  const offlineRoutes = useMemo(
+    () => plan.routes.map((route) => ({ id: route.id, name: route.name, line: route.coordinates })),
+    [plan.routes],
+  )
 
   const mapRef = useRef<MapRef>(null)
   const drawModeRef = useRef(drawMode)
@@ -664,7 +684,8 @@ function DevOutdoors() {
   )
 
   const handleWmuClick = useCallback((id: string, _event: unknown, properties: Record<string, unknown>) => {
-    if (drawModeRef.current) return
+    // A click that draws or edits a route never also adds or removes the unit under it.
+    if (drawModeRef.current || routeEditingRef.current) return
     // A lake chart outranks the unit (its `pickPriority`), so clicking a lake for its chart never
     // reaches here and never adds or removes the unit beneath.
     setPlan((current) => {
@@ -676,6 +697,56 @@ function DevOutdoors() {
     })
   }, [])
 
+  // --- route tools (src/lib/routeTools, docs/route-tools.md) ---------------------------------
+
+  const selectedRoute =
+    selectedFeature?.type === 'route' ? (plan.routes.find((route) => route.id === selectedFeature.id) ?? null) : null
+  const forestRoadNetworkLines = useMemo(() => forestRoadLines(forestRoads), [forestRoads])
+  // A route snaps to the forest roads the map has read and to the plan's other routes, never to itself.
+  const otherRouteLines = useMemo(
+    () =>
+      plan.routes
+        .filter((route) => route.id !== selectedRoute?.id || drawMode === 'route')
+        .map<NetworkLine>((route) => ({
+          path: route.coordinates,
+          name: route.name || ROUTE_KIND_LABELS[route.kind],
+          direction: 0,
+          tag: 'plan-route',
+        })),
+    [drawMode, plan.routes, selectedRoute?.id],
+  )
+  const snapSources = useMemo<SnapSource[]>(
+    () => [
+      { noun: 'forest road sections in view', lines: forestRoadNetworkLines },
+      { noun: 'other plan routes', lines: otherRouteLines },
+    ],
+    [forestRoadNetworkLines, otherRouteLines],
+  )
+  const setRouteCoordinates = useCallback((id: string, coordinates: LngLat[]) => {
+    setPlan((current) => ({
+      ...current,
+      routes: current.routes.map((route) => (route.id === id ? { ...route, coordinates } : route)),
+    }))
+  }, [])
+  const routeEditor = useRouteEditor({
+    route: selectedRoute,
+    onChange: setRouteCoordinates,
+    mapRef,
+    snapSources,
+    round: roundVertex,
+    budget: MAX_VERTICES_PER_LINE,
+    color: selectedRoute ? ROUTE_COLORS[selectedRoute.kind] : ROUTE_COLORS.route,
+    layerOrder: PLAN_LAYER_ORDER + 5,
+  })
+  const routeEditingRef = useRef(false)
+  const routeEditClickRef = useRef(routeEditor.onMapClick)
+  const routeDraftPointRef = useRef(routeEditor.draftPoint)
+  useEffect(() => {
+    routeEditingRef.current = routeEditor.capturing
+    routeEditClickRef.current = routeEditor.onMapClick
+    routeDraftPointRef.current = routeEditor.draftPoint
+  })
+
   // --- drawing ---------------------------------------------------------------
 
   const handleDrawClick = useCallback(
@@ -685,7 +756,7 @@ function DevOutdoors() {
         const waypoint: PlanWaypoint = {
           id: createWaypointId(),
           name: '',
-          kind: activeStage === 'access' ? 'access' : 'note',
+          kind: newWaypointKind(activeStage),
           lng: point[0],
           lat: point[1],
         }
@@ -693,7 +764,16 @@ function DevOutdoors() {
         setSelectedFeature({ type: 'waypoint', id: waypoint.id })
         return
       }
-      setDraftVertices((current) => [...current, point])
+      if (drawModeRef.current === 'route') {
+        // Along mapped lines from the last point when snapping is on; otherwise where clicked.
+        setDraftVertices((current) => routeDraftPointRef.current(current, [lngLat.lng, lngLat.lat]))
+        return
+      }
+      if (drawModeRef.current) {
+        setDraftVertices((current) => [...current, point])
+        return
+      }
+      routeEditClickRef.current([lngLat.lng, lngLat.lat])
     },
     [activeStage],
   )
@@ -715,7 +795,7 @@ function DevOutdoors() {
         id: createWaypointId(),
         name: '',
         kind: activeStage === 'access' ? 'access-route' : 'route',
-        coordinates: draftVertices,
+        coordinates: planLine(draftVertices),
       }
       setPlan((current) => ({ ...current, routes: [...current.routes, route] }))
       setSelectedFeature({ type: 'route', id: route.id })
@@ -736,7 +816,7 @@ function DevOutdoors() {
   // Layer clicks pass through to the map while drawing; ignore them so a draw
   // click never also changes the selection.
   const selectFeature = useCallback((type: 'waypoint' | 'route' | 'area', id: string) => {
-    if (drawModeRef.current) return
+    if (drawModeRef.current || routeEditingRef.current) return
     setSelectedFeature({ type, id })
   }, [])
 
@@ -872,6 +952,43 @@ function DevOutdoors() {
     }
   }, [applyLoadedPlan])
 
+  // --- personal library (docs/library-and-sharing.md) --------------------------
+
+  const saveToLibrary = useCallback(async (feature: PlanFeature) => {
+    try {
+      const [result] = await webLibrary().save([planFeatureItem(feature)], { dedupe: true })
+      setStatusMessage(result.existing ? 'Already in your library.' : 'Saved to your library.')
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Could not save to the library.')
+    }
+  }, [])
+
+  const saveWholePlan = useCallback(async () => {
+    try {
+      const library = webLibrary()
+      const saved = await library.save(planItems(plan), { dedupe: true })
+      const list = await library.createList(plan.name || 'Outdoors plan', { itemIds: saved.map((s) => s.item.id) })
+      setStatusMessage(
+        `Saved the plan to your library as the list “${list.name}” (${saved.length} ${saved.length === 1 ? 'item' : 'items'}).`,
+      )
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'Could not save to the library.')
+    }
+  }, [plan])
+
+  const showLibraryItems = useCallback((items: MapLibraryItem[]) => {
+    setLibraryShown(items)
+    const b = unionBounds(items.map((item) => geometryBounds(item.geometry)))
+    if (b)
+      mapRef.current?.fitBounds(
+        [
+          [b[0], b[1]],
+          [b[2], b[3]],
+        ],
+        { padding: 80, maxZoom: 13 },
+      )
+  }, [])
+
   const handleNewPlan = useCallback(() => {
     setPlan(createEmptyPlan())
     setSelectedFeature(null)
@@ -882,19 +999,10 @@ function DevOutdoors() {
   // --- derived map data --------------------------------------------------------
 
   const wmuIds = useMemo(() => plan.wmus.map((wmu) => wmu.id), [plan.wmus])
-  const activeStageInfo = PLAN_STAGES.find((stage) => stage.id === activeStage) ?? PLAN_STAGES[0]
-  const visibleWaypoints = useMemo(
-    () => plan.waypoints.filter((waypoint) => waypointIsInStage(waypoint, activeStage)),
-    [activeStage, plan.waypoints],
-  )
-  const visibleRoutes = useMemo(
-    () => plan.routes.filter((route) => routeIsInStage(route, activeStage)),
-    [activeStage, plan.routes],
-  )
-  const visibleAreas = useMemo(
-    () => plan.areas.filter((area) => areaIsInStage(area, activeStage)),
-    [activeStage, plan.areas],
-  )
+  const activeStageInfo = planStage(activeStage) ?? PLAN_STAGES[0]
+  const visibleWaypoints = useMemo(() => stageFeatures(plan.waypoints, activeStage), [activeStage, plan.waypoints])
+  const visibleRoutes = useMemo(() => stageFeatures(plan.routes, activeStage), [activeStage, plan.routes])
+  const visibleAreas = useMemo(() => stageFeatures(plan.areas, activeStage), [activeStage, plan.areas])
 
   // Only what this stage draws. A plan with nothing in it has no table to offer.
   const tableSources = useMemo(
@@ -1065,7 +1173,11 @@ function DevOutdoors() {
   }, [])
 
   const drawBanner = drawMode && (
-    <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur">
+    <div
+      className="absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-border bg-background/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur"
+      // Above the phone's sheet, which a tap on the map lowers to its peek.
+      style={{ bottom: 'calc(var(--map-mobile-sheet-visible-height, 0px) + 1rem)' }}
+    >
       {drawMode === 'waypoint' ? (
         <span>Click the map to drop a waypoint</span>
       ) : (
@@ -1074,10 +1186,22 @@ function DevOutdoors() {
             {drawMode === 'route' ? 'Route' : 'Area'}: {draftVertices.length}{' '}
             {draftVertices.length === 1 ? 'point' : 'points'} — click the map to add more
           </span>
+          {drawMode === 'route' && (
+            <Button
+              type="button"
+              variant={routeEditor.snap ? 'default' : 'outline'}
+              size="xs"
+              aria-pressed={routeEditor.snap}
+              title={`Snaps to ${routeEditor.snapReach}`}
+              onClick={routeEditor.toggleSnap}
+            >
+              <Magnet className="size-3" />
+              Snap
+            </Button>
+          )}
           <Button
             type="button"
-            size="sm"
-            className="h-6 px-2 text-2xs"
+            size="2xs"
             disabled={drawMode === 'route' ? draftVertices.length < 2 : draftVertices.length < 3}
             onClick={finishDraft}
           >
@@ -1086,13 +1210,18 @@ function DevOutdoors() {
           </Button>
         </>
       )}
-      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-2xs" onClick={cancelDraw}>
+      <Button type="button" variant="ghost" size="2xs" onClick={cancelDraw}>
         <X className="size-3" />
         Cancel
       </Button>
     </div>
   )
 
+  const legendGroups = [
+    { title: 'Harvest age', items: baseLayers.cutblocks ? CUTBLOCK_CLASSES : [] },
+    { title: 'Forest openness', items: baseLayers.openness ? OPENNESS_LEGEND : [] },
+    { title: 'Lake depth', items: baseLayers.lakeDepth ? DEPTH_BANDS : [] },
+  ].filter((group) => group.items.length)
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -1109,6 +1238,10 @@ function DevOutdoors() {
             cancelDraw()
             setSelectedFeature(null)
             setActiveStage(stage)
+            // Retain the latest encoded plan even when autosave has just changed the address bar.
+            const url = new URL(window.location.href)
+            url.searchParams.set('stage', stage)
+            window.history.replaceState(window.history.state, '', url)
           }}
         />
         <p className="mt-2 text-xs font-semibold text-foreground">{activeStageInfo.title}</p>
@@ -1226,8 +1359,7 @@ function DevOutdoors() {
             <Button
               type="button"
               variant={drawMode === 'waypoint' ? 'default' : 'outline'}
-              size="sm"
-              className="h-7 px-2"
+              size="xs"
               onClick={() => startDraw('waypoint')}
             >
               {drawMode === 'waypoint' ? <Crosshair className="size-3.5" /> : <Plus className="size-3.5" />}
@@ -1262,6 +1394,7 @@ function DevOutdoors() {
                   onSelect={() => setSelectedFeature({ type: 'waypoint', id: waypoint.id })}
                   onZoom={() => zoomToWaypoint(waypoint)}
                   onDelete={() => removeFeature('waypoint', waypoint.id)}
+                  onSave={() => saveToLibrary({ type: 'waypoint', feature: waypoint })}
                 />
               ))}
             </ul>
@@ -1276,8 +1409,7 @@ function DevOutdoors() {
             <Button
               type="button"
               variant={drawMode === 'route' ? 'default' : 'outline'}
-              size="sm"
-              className="h-7 px-2"
+              size="xs"
               onClick={() => startDraw('route')}
             >
               <RouteIcon className="size-3.5" />
@@ -1314,6 +1446,7 @@ function DevOutdoors() {
                     zoomToBounds(coordinateBounds(route.coordinates))
                   }}
                   onDelete={() => removeFeature('route', route.id)}
+                  onSave={() => saveToLibrary({ type: 'route', feature: route })}
                 />
               ))}
             </ul>
@@ -1321,14 +1454,15 @@ function DevOutdoors() {
         </SidebarSection>
       )}
 
+      {activeStage !== 'eligibility' && routeEditor.panel && <RouteToolsPanel {...routeEditor.panel} />}
+
       <SidebarSection
         title={`${activeStage === 'eligibility' ? 'Hunt areas' : activeStage === 'access' ? 'Closures & water' : 'Field areas'}${visibleAreas.length > 0 ? ` (${visibleAreas.length})` : ''}`}
         actions={
           <Button
             type="button"
             variant={drawMode === 'area' ? 'default' : 'outline'}
-            size="sm"
-            className="h-7 px-2"
+            size="xs"
             onClick={() => startDraw('area')}
           >
             <Hexagon className="size-3.5" />
@@ -1369,6 +1503,7 @@ function DevOutdoors() {
                   zoomToBounds(coordinateBounds(area.rings[0]))
                 }}
                 onDelete={() => removeFeature('area', area.id)}
+                onSave={() => saveToLibrary({ type: 'area', feature: area })}
               />
             ))}
           </ul>
@@ -1501,12 +1636,7 @@ function DevOutdoors() {
           />
           {baseLayers.openness && (
             <div className="space-y-1 px-1">
-              <LayerLegend
-                items={OPENNESS_LEGEND.map((openness) => ({
-                  label: OPENNESS_LABELS[openness],
-                  color: OPENNESS_COLORS[openness],
-                }))}
-              />
+              <LayerLegend items={OPENNESS_LEGEND} />
               <p className="text-2xs leading-4 text-muted-foreground">
                 A guess at how far you can see, from recorded crown closure and tree height. Yellow and pale green are
                 the likeliest ground for long sightlines; orange is regrowth at eye height. Turn on Cutblocks to see how
@@ -1556,6 +1686,40 @@ function DevOutdoors() {
             the ground.
           </span>
         </p>
+      </SidebarSection>
+
+      <SidebarSection title="Library" subtitle="Your saved items, here and on every page with a library">
+        <LibraryPanel
+          near={plan.viewport?.center}
+          onShow={(items) => showLibraryItems(items)}
+          listAction={{
+            label: 'Add to plan',
+            onSelect: (list, items) => {
+              const result = addItemsToPlan(plan, items)
+              setPlan(result.plan)
+              setLibraryShown([])
+              setStatusMessage(
+                `Added ${result.added} of “${list.name}” to the plan` +
+                  (result.skipped ? `; ${result.skipped} were already in it or past the plan's limits.` : '.'),
+              )
+            },
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3 w-full"
+          disabled={plan.waypoints.length + plan.routes.length + plan.areas.length === 0}
+          onClick={() => void saveWholePlan()}
+        >
+          <BookmarkPlus className="size-3.5" />
+          Save this plan to the library as a list
+        </Button>
+      </SidebarSection>
+
+      <SidebarSection title="Offline area" subtitle="Download an area’s terrain for use with no network">
+        <OfflinePacksPanel packs={offlinePacks} routes={offlineRoutes} snapshots={['weather']} />
       </SidebarSection>
 
       <SidebarSection title="Save & share">
@@ -1647,13 +1811,56 @@ function DevOutdoors() {
         controls={<MapControls position="top-right" />}
       >
         <MapTableBridge table={table} />
-        <MapClickCapture active={drawMode != null} onMapClick={handleDrawClick} />
+        <MapLibraryLayer items={libraryShown} />
+        <OfflinePacksMapLayer packs={offlinePacks} />
+        {(wmuLayer || tableSources.length > 0 || legendGroups.length > 0) && (
+          <MapLegendPanel
+            title="Active layers"
+            width="md"
+            collapsible
+            defaultCollapsed="mobile"
+            contentClassName="space-y-2"
+          >
+            {wmuLayer && <LegendItem swatchShape="line" label="Management unit" color={UNIT_COLOR} />}
+            {wmuLayer && wmuIds.length > 0 && (
+              <LegendItem swatchShape="line" label="Selected unit" color={SELECTED_UNIT_COLOR} />
+            )}
+            {[...new Set(visibleWaypoints.map((row) => row.kind))].map((kind) => (
+              <LegendItem key={`point-${kind}`} color={WAYPOINT_COLORS[kind]} label={WAYPOINT_KIND_LABELS[kind]} />
+            ))}
+            {[...new Set(visibleRoutes.map((row) => row.kind))].map((kind) => (
+              <LegendItem
+                key={`route-${kind}`}
+                swatchShape="line"
+                color={ROUTE_COLORS[kind]}
+                label={ROUTE_KIND_LABELS[kind]}
+              />
+            ))}
+            {[...new Set(visibleAreas.map((row) => row.kind))].map((kind) => (
+              <LegendItem
+                key={`area-${kind}`}
+                swatchShape="square"
+                color={AREA_COLORS[kind]}
+                label={AREA_KIND_LABELS[kind]}
+              />
+            ))}
+            {legendGroups.map((group) => (
+              <MapLegendSection key={group.title} title={group.title}>
+                {group.items.map((item) => (
+                  <LegendItem key={item.label} color={item.color} swatchShape="square" label={item.label} />
+                ))}
+              </MapLegendSection>
+            ))}
+          </MapLegendPanel>
+        )}
+        <MapClickCapture active={drawMode != null || routeEditor.capturing} onMapClick={handleDrawClick} />
         <OutdoorsBaseLayers
           choices={baseLayers}
           datedFeed={datedFeed}
           onCloseDated={closeDated}
           zoneSpecies={zoneSpecies}
           onStatus={handleLayerStatus}
+          onForestRoads={setForestRoads}
         />
         {wmuLayer && (
           <MapPmtilesFillLayer
@@ -1662,11 +1869,11 @@ function DevOutdoors() {
             idProperty={WMU_ID_PROPERTY}
             fillColor={wmuFillColor}
             fillOpacity={wmuFillOpacity}
-            lineColor="#3b82f6"
+            lineColor={UNIT_COLOR}
             lineWidth={0.8}
             lineOpacity={0.5}
             selectedIds={wmuIds}
-            selectionColor="#16a34a"
+            selectionColor={SELECTED_UNIT_COLOR}
             selectionWidth={2.5}
             onFeatureClick={handleWmuClick}
             hoverHtml={wmuHoverHtml}
@@ -1726,8 +1933,12 @@ function DevOutdoors() {
           onFeatureClick={(id) => selectFeature('waypoint', id)}
           hoverHtml={waypointHoverHtml}
         />
+        {routeEditor.layers && <RouteEditLayers {...routeEditor.layers} />}
       </Map>
       {drawBanner}
+      {activeStage !== 'eligibility' && routeEditor.panel?.editing && !drawMode && (
+        <RouteEditBar {...routeEditor.panel} />
+      )}
     </MapSectionLayout>
   )
 }

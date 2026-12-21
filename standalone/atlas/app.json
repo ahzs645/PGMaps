@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Prince George Census Atlas",
+    "slug": "pgmaps-census-atlas",
+    "version": "1.0.0",
+    "userInterfaceStyle": "dark",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.pgmaps.censusatlas" },
+    "android": { "package": "com.pgmaps.censusatlas" }
+  }
+}

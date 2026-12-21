@@ -1,0 +1,32 @@
+{
+  // The core type check (`npm run typecheck:core`, scripts/core-typecheck/check.mjs).
+  // No DOM lib and no ambient @types: a file checked here may use only ES2022 and the
+  // runtime globals in scripts/core-typecheck/runtime-globals.d.ts, which Node, Hermes
+  // (React Native) and browsers all provide. The files checked are listed in
+  // scripts/core-typecheck/files.txt; run it through the script, which adds them, and
+  // which also empties any browser lib a worker file's `/// <reference lib>` asks for.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    // Some libraries' declarations reference Node's types; this folder answers them empty.
+    "typeRoots": ["./scripts/core-typecheck/types"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@pgmaps/geo-toolkit/*": ["./packages/geo-toolkit/src/*"]
+    }
+  },
+  "files": ["scripts/core-typecheck/runtime-globals.d.ts"],
+  "include": ["src/types/*.d.ts"]
+}

@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createRoadNetworkEvidence } from './roadNetwork'
+import { blockInterior, interiorAlternatives } from './blockAccess'
+import { DEFAULT_DESIGN_STANDARDS } from './designStandards'
 import type { RouteComparison, RouteComparisonInput, RouteRow } from './routeComparison'
 import type { ContextFeature, Coordinate, RoadSettings, TerrainSource } from './types'
 
@@ -118,8 +121,97 @@ const input = (starts: ReturnType<typeof accessStarts>) => ({
 describe('access starts', () => {
   it('treats closed and retired roads as unusable starts', () => {
     expect(isActiveRoad(road('a', 0))).toBe(true)
+    expect(isActiveRoad(road('a', 0, { network: { ...createRoadNetworkEvidence(), access: 'closed' } }))).toBe(false)
     expect(isActiveRoad(road('a', 0, { condition: 'closed' }))).toBe(false)
     expect(isActiveRoad(road('a', 0, { lifecycleStatus: 'RETIRED' }))).toBe(false)
+  })
+
+  it('compares separate road sections to a common interior point, including permits and skipping unreviewed changes', () => {
+    const end = blockInterior(block)
+    expect(xy(end)[0]).toBeCloseTo(50)
+    expect(xy(end)[1]).toBeCloseTo(50)
+    const roads = [
+      ...context,
+      road('far part', 170, { roadClass: 'permit', sourceId: 'permit' }),
+      road('near part', 150, { roadClass: 'permit', sourceId: 'permit' }),
+      road('changed', 140, { geometryReviewRequired: true }),
+      road('retired', 125, { deactivation: { status: 'deactivated', basis: 'source-record', reference: 'Test' } }),
+    ]
+    const starts = accessStarts({ kind: 'point', coordinate: end }, roads, { kind: 'mapped', count: 3 })
+    expect(starts.map((s) => s.target.featureId)).toEqual(['near part', 'west', 'east'])
+    expect(starts.every((s) => s.landing === end)).toBe(true)
+    expect(
+      accessStarts({ kind: 'block', block }, roads, { kind: 'mapped', count: 3 }).map((s) => s.target.featureId),
+    ).toEqual(['near part', 'west', 'east'])
+    expect(
+      accessStarts({ kind: 'point', coordinate: end }, roads, { kind: 'nearest', count: 3 }).map(
+        (s) => s.target.featureId,
+      ),
+    ).toEqual(['west', 'east'])
+    for (const roadId of ['changed', 'retired'])
+      expect(() => accessStarts({ kind: 'point', coordinate: end }, roads, { kind: 'road', roadId })).toThrow(/review/)
+  })
+
+  it('keeps a target out of holes and concave gaps and rejects a bow tie', () => {
+    const target = (...rings: number[][][]) =>
+      blockInterior({ ...block, geometry: { type: 'Polygon', coordinates: rings } })
+    const outer = [
+      [0, 0],
+      [8, 0],
+      [8, 8],
+      [0, 8],
+      [0, 0],
+    ]
+    const hole = [
+      [2, 2],
+      [2, 6],
+      [6, 6],
+      [6, 2],
+      [2, 2],
+    ]
+    const [x, y] = target(outer, hole)
+    expect(y).toBe(4)
+    expect(x < 2 || x > 6).toBe(true)
+    const [a, b] = target([
+      [0, 0],
+      [8, 0],
+      [8, 8],
+      [6, 8],
+      [6, 2],
+      [2, 2],
+      [2, 8],
+      [0, 8],
+      [0, 0],
+    ])
+    expect(b).toBeGreaterThan(2)
+    expect(a < 2 || a > 6).toBe(true)
+    expect(() =>
+      target([
+        [0, 0],
+        [8, 8],
+        [8, 0],
+        [0, 8],
+        [0, 0],
+      ]),
+    ).toThrow(/outline/)
+  })
+
+  it('offers distinct interior sites by ground slope and skips missing terrain', () => {
+    const grid = { toGrid: (c: Coordinate) => xy(c) as Coordinate, toLonLat: ([x, y]: Coordinate) => point(x, y) }
+    const centre = blockInterior(block)
+    const sites = interiorAlternatives(
+      block,
+      centre,
+      { elevationAt: (lon, lat) => xy([lon, lat])[0] ** 2 / 1000 },
+      1,
+      grid,
+    )
+    expect(sites).toHaveLength(3)
+    for (const site of sites) {
+      expect(xy(site.coordinate)[0]).toBeCloseTo(100 / 6, 2)
+      expect(site.slopePercent).toBeCloseTo(100 / 30, 2)
+    }
+    expect(interiorAlternatives(block, centre, { elevationAt: () => NaN }, 1, grid)).toHaveLength(0)
   })
 
   it('tries the nearest active FSRs from a point, joining each at its footpoint', () => {
@@ -156,6 +248,31 @@ describe('access starts', () => {
 })
 
 describe('compareAccessRoutes', () => {
+  it('applies the job adverse limit to the initial search as well as the goal comparison', async () => {
+    const starts = accessStarts({ kind: 'point', coordinate: point(50, 50) }, context, { kind: 'nearest', count: 1 })
+    const job = input(starts)
+    const analysisOptions = {
+      gradeStandards: { ...DEFAULT_DESIGN_STANDARDS, loadedDirection: 'end-to-start' as const, adverseGradePercent: 6 },
+    }
+    const review = await compareAccessRoutes({
+      ...job,
+      analysisOptions,
+      terrain: { elevationAt: (lon, lat) => 800 - xy([lon, lat])[0] * 0.1 },
+    })
+    // Loaded trucks would have to climb a 10% plane to reach the host, even on a short detour.
+    expect(review.rows).toHaveLength(0)
+    expect(review.attempts[0].error).toMatch(/directional/)
+    await compareAccessRoutes({
+      ...job,
+      analysisOptions,
+      options: { ...(job.options as RouteComparisonInput['options']), groundWindowM: 12 },
+    })
+    expect(vi.mocked(compareRoutes).mock.lastCall?.[0].routeOptions).toMatchObject({
+      groundWindowM: 12,
+      haulGrades: { loadedDirection: 'end-to-start', maxLoadedUphillPercent: 6 },
+    })
+  })
+
   it('runs each start from its junction to the end and marks the overall leader of each goal', async () => {
     const end = point(50, 50)
     const starts = accessStarts({ kind: 'point', coordinate: end }, context, { kind: 'nearest', count: 2 })

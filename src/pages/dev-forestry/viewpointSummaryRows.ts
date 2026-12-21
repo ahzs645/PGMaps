@@ -1,4 +1,4 @@
-import type { MetricSummaryItem } from '@/components/ui/metric-summary'
+import type { MetricSummaryItem } from '@/components/ui/metric-summary-items'
 import { formatMeasure } from '@/lib/format'
 import { resolvedThresholds } from './integrity'
 import { unitsText, type AssessmentScope } from './assessmentScope'

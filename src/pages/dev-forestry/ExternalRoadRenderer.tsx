@@ -2,14 +2,18 @@
  * Another engine drawing the road view (`externalRenderers.ts`): a worker drawing into a canvas over PGMaps' road
  * view, or its own page in a frame there (`EngineSurface`), fed the scene package and the drive camera. Neither takes
  * pointer input, so dragging to look round, driving and every control still go to PGMaps' map underneath, and the
- * engine follows it.
+ * engine follows it. Everything sent to the engine and heard from it goes through one `EngineSession`
+ * (`src/lib/engines/engineSession.ts`); live tree tiles and captures go through its `post` and `on`.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { MapRef } from '@/components/ui/map'
+import { EngineSurface } from '@/components/ui/engine-surface'
 import { MapOverlay } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
+import type { EngineChannel } from '@/lib/engines/engineChannel'
+import { createEngineSession } from '@/lib/engines/engineSession'
 import { viewingGapFor, type ViewingGapTarget } from './forest'
 import type { DrivePose } from './driveController'
 import {
@@ -19,20 +23,15 @@ import {
   engineStatsLine,
   isFigureRendererId,
   needsNewPackage,
-  readEngineMessage,
   roadRendererInfo,
   type RoadRendererId,
 } from './externalRenderers'
-import type { EngineChannel } from './engineChannel'
 import type { RenderEngineId } from './renderEstimate'
-import { EngineSurface } from './EngineSurface'
 import { captureTransfer, type EngineCaptureRequest } from './engineCapture'
-import type { ScenePackage } from './scenePackage'
-import { ACCEPTS_NARROW_ARRAYS, ACCEPTS_PACKED_ARRAYS, engineAccepts, packScene } from './scenePosting'
-import { sceneForEngine } from './sceneComponents'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { TREE_TILE_CAPABILITY, TREE_TILE_INTERVAL_MS, type createLiveTreeTiles } from './liveTreeTiles'
 import { captureForEngine, withTimeLeft } from './engineRequests'
-import { ACCEPTS_RENDER_OPTIONS, DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
+import { DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
 
 type Props = {
   renderer: Exclude<RoadRendererId, 'pgmaps'>
@@ -77,9 +76,12 @@ export type EngineCaptureHandle = {
 /** How often, and how long, the bridge retries a scene the road view cannot build yet (its terrain still loading). */
 const SCENE_RETRY_MS = 1000
 const SCENE_WAIT_MS = 120_000
+const SLOW_TREE_TILES = 'Still preparing tree details. The coarse canopy is still visible.'
 
 /** Longest an engine has to build a capture's scene and draw its frames. */
 const CAPTURE_TIMEOUT_MS = 180_000
+/** An engine that has not said hello by now (its server not running, a wrong address, a worker never built). */
+const NO_ANSWER_MS = 20_000
 
 type Phase = 'starting' | 'building' | 'ready' | 'error'
 
@@ -125,8 +127,20 @@ export function ExternalRoadRenderer({
 
   useEffect(() => {
     if (!channel) return
+    // The page builds each scene only once the engine has said what it takes (a live-tile generation), and works out
+    // each camera in the frame of the scene it follows; so the session sends what it is handed when it is handed it:
+    // nothing again on its own when a reloaded engine says hello (`resendOnHello`), and no camera kept for the next
+    // scene (`keepCamera`). An engine stops only on an error it marks fatal; one that is slow to answer is waited for.
+    const session = createEngineSession(channel, {
+      label: info.label,
+      needs: [],
+      helloWaitMs: NO_ANSWER_MS,
+      keepWaiting: true,
+      endsOn: (error) => error.fatal === true,
+      resendOnHello: false,
+      keepCamera: false,
+    })
     let listening = false
-    let engineFailed = false
     let current: ScenePackage | null = null
     let tiles: ReturnType<typeof createLiveTreeTiles> | null = null
     let generation = 0
@@ -139,20 +153,6 @@ export function ExternalRoadRenderer({
       tileReady = false
       commitTiles = null
       setMessage('Tree details paused. The coarse canopy is still visible.')
-    }
-    // A transfer list hands buffers over rather than copying them (a final capture's stand is tens of megabytes).
-    const post = channel.post
-    // What the engine page takes (its hello): one that takes packed arrays is handed the package's numbers as
-    // buffers, not copied number by number on this page's main thread (`scenePosting.ts`).
-    let accepts: unknown = null
-    const postScene = (scene: ScenePackage) => {
-      scene = sceneForEngine(scene, accepts)
-      if (!engineAccepts(accepts, ACCEPTS_PACKED_ARRAYS)) {
-        post({ type: 'pgmaps-scene', scene })
-        return
-      }
-      const packed = packScene(scene, { narrow: engineAccepts(accepts, ACCEPTS_NARROW_ARRAYS) })
-      post({ type: 'pgmaps-scene', scene: packed.scene, key: packed.key }, packed.transfer)
     }
     const sendCamera = () => {
       const map = mapRef.current
@@ -175,9 +175,9 @@ export function ExternalRoadRenderer({
           pixelRatio: canvas.width / canvas.clientWidth,
         },
       })
-      post({
+      session.setCamera({
         ...camera,
-        ...(engineAccepts(accepts, 'viewing-gap-v1') ? { viewingGap: gap ? viewingGapFor(eye, gap) : null } : {}),
+        ...(session.accepts('viewing-gap-v1') ? { viewingGap: gap ? viewingGapFor(eye, gap) : null } : {}),
       })
       if (!tiles || !tileReady || commitTiles || tileTimer) return
       tileTimer = window.setTimeout(() => {
@@ -191,8 +191,10 @@ export function ExternalRoadRenderer({
       )
       if (update) {
         commitTiles = update.commit
-        tileAckTimer = window.setTimeout(pauseTiles, 30000)
-        post(update.message, update.transfer)
+        // The first batch can include a model bake. Keep the pending commit:
+        // it blocks a second batch and lets a late, same-generation reply resume streaming.
+        tileAckTimer = window.setTimeout(() => setMessage(SLOW_TREE_TILES), 30000)
+        session.post(update.message, update.transfer)
       } else {
         window.clearTimeout(tileTimer)
         tileTimer = 0
@@ -200,27 +202,27 @@ export function ExternalRoadRenderer({
     }
     const sendEnvironment = () => {
       if (!listening) return
-      const pose = poseRef.current
-      const place = pose ?? current?.origin
-      if (place) post(engineEnvironment(environmentRef.current, place, new Date()))
+      // Keep the site used by the scene's initial light. A drive moves the eye while the stand stays put.
+      const place = current?.origin ?? poseRef.current
+      if (place) session.setEnvironment(engineEnvironment(environmentRef.current, place, new Date(), renderer))
     }
+    // Sent only to an engine that takes them (`render-options-v1`), which the session checks.
     const sendRenderOptions = () => {
-      if (listening && engineAccepts(accepts, ACCEPTS_RENDER_OPTIONS))
-        post({ type: 'pgmaps-render-options', options: renderOptionsRef.current })
+      if (listening) session.setRenderOptions(renderOptionsRef.current)
     }
     // The road view's terrain may still be loading when an engine is chosen: wait for it, retrying, rather than
     // stopping with an error the engine never recovers from.
     let waitTimer = 0
     let waitedMs = 0
     const sendScene = () => {
-      if (!listening || captureFailure || engineFailed) return
+      if (!listening || captureFailure || session.failed) return
       window.clearTimeout(waitTimer)
       const pose = poseRef.current
       let scene: ScenePackage | null = null
       try {
         scene = buildRef.current(
           pose ? { lng: pose.lng, lat: pose.lat } : null,
-          engineAccepts(accepts, TREE_TILE_CAPABILITY) ? ++generation : undefined,
+          session.accepts(TREE_TILE_CAPABILITY) ? ++generation : undefined,
         )
       } catch (error) {
         const text = error instanceof Error ? error.message : String(error)
@@ -247,7 +249,7 @@ export function ExternalRoadRenderer({
       tileTimer = 0
       setPhase('building')
       sendEnvironment()
-      postScene(scene)
+      session.setScene(scene)
       sendCamera()
     }
     bridgeRef.current = { sendScene, sendEnvironment, sendRenderOptions, sendCamera }
@@ -280,7 +282,7 @@ export function ExternalRoadRenderer({
           captureFailure = null
           if (id) replies.delete(id)
           reject(error)
-          if (engineAccepts(accepts, TREE_TILE_CAPABILITY)) sendScene()
+          if (session.accepts(TREE_TILE_CAPABILITY)) sendScene()
         }
         readyWaiter = () => {
           readyWaiter = null
@@ -289,17 +291,17 @@ export function ExternalRoadRenderer({
             .then(
               (request) => {
                 if (finished) return
-                request = captureForEngine(request, accepts, options)
-                request = withTimeLeft(request, accepts, CAPTURE_TIMEOUT_MS - (performance.now() - startedAt))
+                request = captureForEngine(request, session.accepted, options)
+                request = withTimeLeft(request, session.accepted, CAPTURE_TIMEOUT_MS - (performance.now() - startedAt))
                 id = request.id
                 replies.set(request.id, (data) => {
                   window.clearTimeout(timer)
                   captureFailure = null
                   finished = true
                   resolve(data)
-                  if (engineAccepts(accepts, TREE_TILE_CAPABILITY)) sendScene()
+                  if (session.accepts(TREE_TILE_CAPABILITY)) sendScene()
                 })
-                post(request, captureTransfer(request))
+                session.post(request, captureTransfer(request))
               },
               (error: unknown) => {
                 captureFailure?.(error instanceof Error ? error : new Error(String(error)))
@@ -313,65 +315,62 @@ export function ExternalRoadRenderer({
         window.clearTimeout(tileAckTimer)
         setPhase('building')
         sendEnvironment()
-        postScene(scene)
+        session.setScene(scene)
         sendCamera()
       })
     if (captureRef && isFigureRendererId(renderer)) captureRef.current = { renderer, label: info.label, capture }
 
-    const onMessage = (message: unknown) => {
-      const raw = message as {
-        type?: unknown
-        id?: unknown
-        generation?: unknown
-        error?: unknown
-      } | null
-      if (raw?.type === 'pgmaps-tree-tiles-applied') {
-        if (tiles && commitTiles && raw.generation === current?.liveTreeTiles?.generation) {
-          window.clearTimeout(tileAckTimer)
-          if (raw.error) {
-            if (++tileFailures >= 2) {
-              pauseTiles()
-              return
-            }
-          } else {
-            commitTiles()
-            tileFailures = 0
+    // What the engine says, by type, through the session (`on`): it has read each message first.
+    session.on('pgmaps-tree-tiles-applied', (raw) => {
+      if (tiles && commitTiles && raw.generation === current?.liveTreeTiles?.generation) {
+        window.clearTimeout(tileAckTimer)
+        setMessage((previous) => (previous === SLOW_TREE_TILES ? null : previous))
+        if (raw.error) {
+          if (++tileFailures >= 2) {
+            pauseTiles()
+            return
           }
-          commitTiles = null
-          sendCamera()
+        } else {
+          commitTiles()
+          tileFailures = 0
         }
-        return
-      }
-      if (raw?.type === 'pgmaps-engine-capture' && typeof raw.id === 'string') {
-        const reply = replies.get(raw.id)
-        replies.delete(raw.id)
-        reply?.(raw)
-        return
-      }
-      const data = readEngineMessage(message)
-      if (!data) return
-      if (data.type === 'pgmaps-engine-hello') {
-        accepts = data.accepts
-        listening = true
-        sendRenderOptions()
-        sendScene()
-      } else if (data.type === 'pgmaps-engine-ready') {
-        if (raw?.generation !== current?.liveTreeTiles?.generation) return
-        tileReady = !!tiles
-        setPhase('ready')
-        setMessage(null)
+        commitTiles = null
         sendCamera()
-        readyWaiter?.()
-      } else if (data.type === 'pgmaps-engine-stats') {
-        setStats(data)
-      } else if (data.type === 'pgmaps-engine-error') {
-        engineFailed = data.fatal === true
-        captureFailure?.(new Error(data.message ?? 'The engine stopped.'))
-        setPhase('error')
-        setMessage(data.message ?? 'The engine stopped.')
       }
-    }
-    const unlisten = channel.listen(onMessage)
+    })
+    session.on('pgmaps-engine-capture', (raw) => {
+      if (typeof raw.id !== 'string') return
+      const reply = replies.get(raw.id)
+      replies.delete(raw.id)
+      reply?.(raw)
+    })
+    session.on('pgmaps-engine-hello', () => {
+      listening = true
+      sendRenderOptions()
+      sendScene()
+    })
+    session.on('pgmaps-engine-ready', (raw) => {
+      if (raw.generation !== current?.liveTreeTiles?.generation) return
+      tileReady = !!tiles
+      setPhase('ready')
+      setMessage(null)
+      sendCamera()
+      readyWaiter?.()
+    })
+    session.on('pgmaps-engine-stats', (data) => setStats(data))
+    session.on('pgmaps-engine-error', (data) => {
+      const said = (data.message as string | undefined) ?? 'The engine stopped.'
+      window.clearTimeout(tileAckTimer)
+      captureFailure?.(new Error(said))
+      setPhase('error')
+      setMessage(said)
+    })
+    // An engine that never answers (its server not running, a wrong address, a worker never built) says so rather
+    // than spinning; a hello after that is still taken.
+    session.onSilent(() => {
+      setPhase('error')
+      setMessage(`no answer from ${new URL(url, window.location.href).origin}. Is it running?`)
+    })
 
     // The camera, once a frame at most; a new package once the eye has left the old one's stand.
     const map = mapRef.current
@@ -393,14 +392,6 @@ export function ExternalRoadRenderer({
     map?.on('move', onMove)
     map?.on('resize', onMove)
 
-    // An engine that never answers (its server not running, a wrong address, a worker never built) says so rather
-    // than spinning.
-    const timer = window.setTimeout(() => {
-      if (listening || engineFailed) return
-      setPhase('error')
-      setMessage(`no answer from ${new URL(url, window.location.href).origin}. Is it running?`)
-    }, 20000)
-
     return () => {
       bridgeRef.current = null
       listening = false
@@ -411,11 +402,10 @@ export function ExternalRoadRenderer({
       if (captureRef?.current?.capture === capture) captureRef.current = null
       replies.clear()
       readyWaiter = null
-      unlisten()
+      session.dispose()
       map?.off('move', onMove)
       map?.off('resize', onMove)
       if (frame) cancelAnimationFrame(frame)
-      window.clearTimeout(timer)
     }
   }, [channel, url, mapRef, poseRef, captureRef, renderer, info.label])
 

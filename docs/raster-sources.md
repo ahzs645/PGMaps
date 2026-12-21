@@ -4,23 +4,24 @@ One way for any page to offer raster data (canopy height, biomass, forest loss, 
 person's own) without writing a reader for it: a **source file** says where the cells are, how they
 are tiled, what the values mean and how to colour them; one **reader per access kind** turns any of
 them into cells on the source's own grid; and the same **map layer, picker, legend and Save for GIS**
-work for every source. The road designer's **Canopy height** and **Forest data** layers are the first
-two users.
+work for every source. The road designer's **Canopy height**, **Forest data** and **Terrain rasters**
+layers use it.
 
-| Piece                           | Where                                                   |
-| ------------------------------- | ------------------------------------------------------- |
-| Source format, themes           | `src/lib/rasterSources/types.ts`                        |
-| Built-in sources, one file each | `src/lib/rasterSources/sources/*.json` (`catalogue.ts`) |
-| Checking a source file          | `src/lib/rasterSources/parse.ts`                        |
-| Readers (one per access kind)   | `src/lib/rasterSources/read.ts`, `tileNames.ts`         |
-| Cells, clipping, GeoTIFF        | `src/lib/rasterSources/window.ts`                       |
-| Colours, legend, `.clr`, `.qml` | `src/lib/rasterSources/style.ts`                        |
-| Saved files and README          | `src/lib/rasterSources/save.ts`                         |
-| Browser fetch and decode        | `src/components/raster-data/rasterDeps.ts`              |
-| Map layer (view window)         | `src/components/raster-data/RasterViewLayer.tsx`        |
-| Picker, Add your own            | `RasterSourcePicker.tsx`, `AddRasterSource.tsx`         |
-| The person's sources            | `src/components/raster-data/myRasterSources.ts`         |
-| Save for GIS                    | `RasterSaveSection.tsx`, `saveRasterForGis.ts`          |
+| Piece                             | Where                                                   |
+| --------------------------------- | ------------------------------------------------------- |
+| Source format, themes             | `src/lib/rasterSources/types.ts`                        |
+| Built-in sources, one file each   | `src/lib/rasterSources/sources/*.json` (`catalogue.ts`) |
+| Checking a source file            | `src/lib/rasterSources/parse.ts`                        |
+| Readers (one per access kind)     | `src/lib/rasterSources/read.ts`, `tileNames.ts`         |
+| Cells, clipping, GeoTIFF          | `src/lib/rasterSources/window.ts`                       |
+| Colours, legend, `.clr`, `.qml`   | `src/lib/rasterSources/style.ts`                        |
+| Terrain: relief, hillshade, slope | `src/lib/rasterSources/terrain.ts`                      |
+| Saved files and README            | `src/lib/rasterSources/save.ts`                         |
+| Browser fetch and decode          | `src/components/raster-data/rasterDeps.ts`              |
+| Map layer (view window)           | `src/components/raster-data/RasterViewLayer.tsx`        |
+| Picker, Add your own              | `RasterSourcePicker.tsx`, `AddRasterSource.tsx`         |
+| The person's sources              | `src/components/raster-data/myRasterSources.ts`         |
+| Save for GIS                      | `RasterSaveSection.tsx`, `saveRasterForGis.ts`          |
 
 Everything under `src/lib/rasterSources/` is DOM and network free: fetching, opening a GeoTIFF and
 decoding LERC are passed in (`ReadDeps`), so the tests stand in for each.
@@ -91,6 +92,33 @@ one, check from a browser that its host answers byte ranges and sends CORS heade
 The person names what it shows and its colours (canopy height classes, or a ramp). Links and source
 files are kept in this browser (`pgmaps-raster-sources`); files for the visit only. None reaches a
 project file. A link or files are fitted on the map once added.
+
+### Terrain rasters
+
+The `terrain` theme is a person's own bare earth, hillshade or slope (`terrain.ts`). Nothing is built
+in: the road plan's **Terrain rasters** card opens on **Add your own**. The person says what the file
+holds, which sets its unit, and the unit is how the kind is told apart later (`terrainKind`): `m` a
+bare earth, `shade` a hillshade, `%` a slope.
+
+- A **bare earth** is coloured over the range its values mostly fall in: the 1st to 99th percentile
+  (`VALUE_RANGE_TAIL`) of its coarsest overview, read once when it is added (`sourceValueRange`, and
+  not at all where that overview passes `VALUE_RANGE_MAX_CELLS`, when it takes 0 to 2,500 m and says
+  so). The ramp's ends are clamped, so no ground is left clear. It is drawn three ways from the
+  window's own cells (`terrainRgba`): **Shaded relief** (the elevation ramp lit by the block sheet's
+  hillshade, flat ground keeping its colour, a slope away from the sun darkening to
+  `RELIEF_AMBIENT` of it and one facing it brightening to `RELIEF_HIGHLIGHT`), **Hillshade**
+  (`hillshadeRgba`) or **Slope classes** (`slopeClassRgba`). Both read the block sheet's preset and
+  classes, so the plan and a printed sheet light and class the ground alike.
+- A **hillshade** file is drawn grey, 1 dark to 255 light, 0 (GDAL's no data for a hillshade) clear.
+- A **slope** file is drawn in the block sheet's slope classes with the last split at its 95 %
+  overlay (`TERRAIN_SLOPE_STYLE`).
+
+Shading and slope are measured on the cells drawn: zoomed out, those are the file's averaged
+overviews, which read gentler than the 1 m ground. The card says which cells are drawn, and under
+**Slope classes** says to zoom in or add the slope file. A slope file's own overviews are averaged
+slopes, closer to the ground's at every zoom. The layer is display only: it never changes the
+project's terrain, a section, a quantity or a search (**Load 1 m DEM** loads a bare earth to design
+on). On the plan it sits under every other overlay (`terrainDataBeforeId`).
 
 ## Reading and drawing
 

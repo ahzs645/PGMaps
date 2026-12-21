@@ -96,8 +96,7 @@ export function ParameterOverridesEditor({
               </p>
               <Button
                 variant="ghost"
-                size="icon"
-                className="size-6"
+                size="icon-2xs"
                 aria-label={`Remove ${label.toLowerCase()}`}
                 onClick={() => onChange(overrides.filter((x) => x.id !== o.id))}
               >
@@ -199,8 +198,7 @@ export function ParameterOverridesEditor({
                 />
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="size-6"
+                  size="icon-2xs"
                   aria-label={`Remove ${label.toLowerCase()} station ${k + 1}`}
                   disabled={o.points.length <= 1}
                   onClick={() => set(o.id, (x) => ({ ...x, points: x.points.filter((_, j) => j !== k) }))}

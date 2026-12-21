@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { bearingTicks, distanceContours, horizonLine, photoOverlay, type PhotoFeature } from './photoOverlay'
+import {
+  bearingTicks,
+  distanceContours,
+  horizonLine,
+  photoOverlay,
+  visiblePhotoLines,
+  type PhotoFeature,
+} from './photoOverlay'
 import { buildHitBuffer, hitAt, type HitBuffer } from './photoHitBuffer'
 import type { PhotoPose } from './photoPose'
 
@@ -99,6 +106,20 @@ describe('photoOverlay', () => {
     const ends = drawn.visibleParts.map((run) => run[run.length - 1])
     const start = drawn.hiddenParts[0][0]
     expect(ends.some(([x, y]) => Math.hypot(x - start[0], y - start[1]) < 1e-9)).toBe(true)
+  })
+
+  it('fades visible lines with their range while retaining all the joined points', () => {
+    const line: PhotoFeature = {
+      layer: 'roads',
+      geometry: { type: 'LineString', coordinates: [at(0, 700), at(0, 5000)] },
+    }
+    const [drawn] = photoOverlay(pose, buildHitBuffer(pose, plane, { width: 300 }), [line], { ground: plane })
+    const strokes = visiblePhotoLines(drawn)
+    expect(strokes[0].opacity).toBe(1)
+    expect(strokes.at(-1)!.opacity).toBeLessThan(0.4)
+    expect(strokes.reduce((n, s) => n + s.points.length - 1, 0)).toBe(
+      drawn.visibleParts.reduce((n, p) => n + p.length - 1, 0),
+    )
   })
 
   it('densifies a long edge so it follows the terrain over the ridge', () => {

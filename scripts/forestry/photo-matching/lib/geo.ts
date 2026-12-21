@@ -7,7 +7,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createCanvas, loadImage, type Canvas, type SKRSContext2D } from '@napi-rs/canvas'
+import { photoLineOpacity } from '../../../../src/lib/fieldNotes/photoLines'
+import type { PhotoVertex } from '../../../../src/lib/fieldNotes/photoSheet'
 import * as terrain from '../../../../src/lib/forestry/terrain/terrain'
+import { cameraDistance } from '../../../../src/pages/dev-forestry/photoHitBuffer'
 import { cameraAxes, projectToPhoto, type PhotoPose } from '../../../../src/pages/dev-forestry/photoPose'
 
 export { createCanvas, loadImage }
@@ -289,11 +292,17 @@ export function render(pose: Pose, source: Source, images: Imagery[], scale = 0.
   return canvas
 }
 
-/** Lines drawn on a view: solid where the camera sees the ground, dotted where terrain hides it. */
-export function drawLines(ctx: SKRSContext2D, pose: Pose, source: Source, lines: LngLat[][], color: string, scale = 1, width = 2) {
+/** Break the stroke at hidden ground or a gap in the terrain. Fading uses camera range, not height in the frame. */
+export function drawLines(ctx: SKRSContext2D, pose: Pose, source: Source, lines: LngLat[][], color: string, scale = 1, width = 2, runs?: PhotoVertex[][]) {
   const m = metres(pose.lat)
+  ctx.save()
+  const alpha = ctx.globalAlpha
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.setLineDash([])
   for (const line of lines) {
-    let last: { x: number; y: number; vis: boolean } | null = null
+    let last: { x: number; y: number; range: number } | null = null
+    let run: PhotoVertex[] | undefined
     for (let i = 0; i < line.length; i++) {
       const pts: LngLat[] = []
       if (i === 0) pts.push(line[0])
@@ -304,27 +313,35 @@ export function drawLines(ctx: SKRSContext2D, pose: Pose, source: Source, lines:
       }
       for (const [x, y] of pts) {
         const z = source.elevationAt(x, y)
-        const p = project(pose, x, y, z)
-        if (!p) {
+        const p = Number.isFinite(z) ? project(pose, x, y, z) : null
+        // A longer jump is never stroked, so a point this far outside cannot contribute a segment.
+        if (!p || p.x < -200 || p.x > pose.width + 200 || p.y < -200 || p.y > pose.height + 200 || !visible(pose, source, x, y, z)) {
           last = null
+          run = undefined
           continue
         }
-        const q = { x: p.x * scale, y: p.y * scale, vis: visible(pose, source, x, y, z) }
-        if (last && Math.hypot(q.x - last.x, q.y - last.y) < 200 * scale) {
-          const seen = q.vis && last.vis
-          ctx.strokeStyle = color
-          ctx.lineWidth = seen ? width : 1
-          ctx.setLineDash(seen ? [] : [2, 4])
+        const q = { x: p.x * scale, y: p.y * scale, range: cameraDistance(pose, x, y, z) }
+        if (last && Math.hypot(q.x - last.x, q.y - last.y) < 200 * scale &&
+          Math.max(last.x, q.x) >= 0 && Math.max(last.y, q.y) >= 0 &&
+          Math.min(last.x, q.x) < pose.width * scale && Math.min(last.y, q.y) < pose.height * scale) {
+          ctx.globalAlpha = alpha * photoLineOpacity((last.range + q.range) / 2)
           ctx.beginPath()
           ctx.moveTo(last.x, last.y)
           ctx.lineTo(q.x, q.y)
           ctx.stroke()
-        }
+          if (runs) {
+            if (!run) {
+              run = [[last.x, last.y, last.range]]
+              runs.push(run)
+            }
+            run.push([q.x, q.y, q.range])
+          }
+        } else run = undefined
         last = q
       }
     }
   }
-  ctx.setLineDash([])
+  ctx.restore()
 }
 
 /** Every pixel whose ground hit falls inside `ring` (and so is in sight), blended with `color`. Returns the count. */

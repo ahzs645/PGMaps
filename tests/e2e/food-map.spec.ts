@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
 
 /** The history button carries the record count, e.g. "Inspection history (3)". */
 const INSPECTION_HISTORY = /^Inspection history( \(\d+\))?$/
@@ -93,6 +94,11 @@ test.describe('Food Map', () => {
     await expect(dining).toBeVisible()
     await expect(safetyFilters).toHaveAttribute('aria-pressed', 'false')
 
+    const sound = dialog.getByRole('combobox', { name: 'Wheel sounds' })
+    await expect(sound).toHaveText('Subtle')
+    await choose(sound, 'off')
+    await expect(sound).toHaveText('Off')
+
     // Places outside the default list are one category, never individual rows.
     await expect(dialog.getByRole('region', { name: 'Individual exceptions' })).toHaveCount(0)
     await expect(dialog.getByText('Costco Food Court')).toHaveCount(0)
@@ -120,6 +126,10 @@ test.describe('Food Map', () => {
     await dialog.getByRole('button', { name: /^Filters/ }).click()
     await expect(dining).toBeHidden()
     await expect(dialog.getByText('4 available', { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close restaurant roulette' }).click()
+    await page.getByRole('button', { name: 'Restaurant roulette', exact: true }).click()
+    await filters.click()
+    await expect(sound).toHaveText('Off')
   })
 
   test('roulette shows the blue play button before it is hovered', async ({ page }) => {
@@ -206,8 +216,20 @@ test.describe('Food Map', () => {
       await filters.click()
       await filters.click()
       await expect(dialog.getByRole('region', { name: 'Dining categories' })).toBeVisible()
-      await dialog.locator('.spinner-wheel-spin-button').click()
+      const centre = dialog.locator('.spinner-wheel-spin-button')
+      await centre.tap()
+      await expect(centre).toBeDisabled()
       await expect(dialog.getByRole('region', { name: 'Dining categories' })).toBeHidden()
+      const again = dialog.getByRole('button', { name: 'Spin Again' })
+      await expect(again).toBeVisible({ timeout: 12_000 })
+      await again.tap()
+      await expect(centre).toBeEnabled()
+
+      // A touch just outside the visible play icon should still reach the centre.
+      const box = (await centre.boundingBox())!
+      await page.touchscreen.tap(box.x + box.width / 2 + 32, box.y + box.height / 2)
+      await expect(centre).toBeDisabled()
+      await expect(again).toBeVisible({ timeout: 12_000 })
     })
   })
 

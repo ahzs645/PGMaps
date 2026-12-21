@@ -16,6 +16,7 @@ export const PLAN_OVERLAY_LAYER_IDS: ReadonlySet<string> = new Set([
 export const PLAN_OVERLAY_LAYER_PREFIXES: readonly string[] = [
   'road-canopy-view-',
   'road-forest-data-',
+  'road-terrain-data-',
   'road-gallery-',
 ]
 

@@ -44,8 +44,8 @@ export default function DevBcer() {
   })
 
   return (
-    <div className="flex min-h-full flex-col bg-background pt-20 md:pt-3">
-      <div className="mx-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <div className="flex min-h-full flex-col bg-background pt-[var(--pgmaps-toolbar-top)] md:pt-3">
+      <div className="pgmaps-toolbar-inset flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <TabBar
           value={view}
           options={VIEWS}
@@ -53,7 +53,7 @@ export default function DevBcer() {
           label="BCER well explorer"
           idPrefix="bcer-explorer"
           variant="underline"
-          className="min-w-0 shrink-0"
+          className="min-w-0 max-w-full flex-wrap"
         />
         <p className="pb-2 text-xs text-muted-foreground">
           BC Energy Regulator well data{meta.data?.dataCurrentTo ? `, current to ${meta.data.dataCurrentTo}` : ''} ·{' '}

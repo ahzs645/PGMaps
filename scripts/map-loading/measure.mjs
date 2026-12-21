@@ -12,8 +12,12 @@
 //   --setup <file.mjs>     Page-specific steps. Exports `setup({ page, findMap })` to turn the layer
 //                          on, and optionally `actions`: [{ name, run({ page }), holdMs? }] measured
 //                          as extra phases (a release change, a basemap switch).
+//                          Optional `beforeMap({page})` opens a file on pages that first need one.
 //                          `setup` may return `{ layers: [ids] }` to follow ids only known once the
 //                          layer is on (the toolkit's generated `fill-layer-…` ids).
+//                          For a transparent 2D overlay, return `{ canvas: cssSelector }` instead.
+//                          A standalone WebGL scene supplies webglCanvas, settle and its own
+//                          setup sampler (window.__samples and window.__mark) instead of a MapLibre layer.
 //   --center <lon,lat>     Jump here first.          --zoom <z>   …at this zoom.
 //   --host <text>          Count requests whose URL contains this. Repeat for several.
 //   --journey <list>       Phases to run, default `drag,zoom-in,zoom-out`. `none` runs only actions.
@@ -118,8 +122,9 @@ const findMap = async () => {
   )
 }
 
-const settle = (timeout = 40_000) =>
-  page.evaluate(
+const settle = steps.webglCanvas ? () => steps.settle({ page }) : settleMap
+function settleMap(timeout = 40_000) {
+  return page.evaluate(
     (timeout) =>
       new Promise((resolve) => {
         const map = window.__m
@@ -136,10 +141,13 @@ const settle = (timeout = 40_000) =>
       }),
     timeout,
   )
+}
 
 await page.goto(url)
-await findMap()
-if (center || zoom !== undefined)
+await steps.beforeMap?.({ page })
+if (steps.webglCanvas) await page.locator(steps.webglCanvas).waitFor()
+else await findMap()
+if (!steps.webglCanvas && (center || zoom !== undefined))
   await page.evaluate(
     ({ center, zoom }) =>
       window.__m.jumpTo({ ...(center ? { center } : {}), ...(zoom === undefined ? {} : { zoom }), bearing: 0, pitch: 0 }),
@@ -149,19 +157,23 @@ if (center || zoom !== undefined)
 const found = steps.setup ? await steps.setup({ page, findMap }) : undefined
 if (Array.isArray(found?.layers)) layers.push(...found.layers)
 
-const target = { layers, prefixes }
+const target = { layers, prefixes, overlay: steps.webglCanvas ?? found?.canvas }
+const targets = target.overlay ? [target.overlay] : [...layers, ...prefixes.map((prefix) => `${prefix}*`)]
 await page
   .waitForFunction(
-    ({ layers, prefixes }) =>
-      window.__m.getLayersOrder().some((id) => layers.includes(id) || prefixes.some((prefix) => id.startsWith(prefix))),
+    ({ layers, prefixes, overlay }) =>
+      overlay
+        ? document.querySelector(overlay)
+        : window.__m.getLayersOrder().some((id) => layers.includes(id) || prefixes.some((p) => id.startsWith(p))),
     target,
     { timeout: 90_000, polling: 250 },
   )
   .catch(() => {
-    console.error(`No layer matching ${[...layers, ...prefixes.map((p) => `${p}*`)].join(', ')} appeared within 90 s.`)
+    console.error(`No layer matching ${targets.join(', ')} appeared within 90 s.`)
     console.error('Layers on the map:', '(see below)')
   })
-console.error('layers on the map:', (await page.evaluate(() => window.__m.getLayersOrder())).join(' '))
+if (!steps.webglCanvas)
+  console.error('layers on the map:', (await page.evaluate(() => window.__m.getLayersOrder())).join(' '))
 const firstSettle = await settle()
 await page.waitForTimeout(1000)
 await settle()
@@ -170,7 +182,8 @@ await page.screenshot({ path: path.join(out, `${label}-start.png`) })
 // The sampler. Each rendered frame: are the layers and their sources there, and (isolated) how much
 // of the view is the magenta laid under them. Read inside `render`, the only time the canvas is readable.
 await page.evaluate(
-  ({ layers, prefixes, isolate }) => {
+  ({ layers, prefixes, overlay, isolate, standalone }) => {
+    if (standalone) return // This setup installs its own sampler.
     const map = window.__m
     const followed = (id) => layers.includes(id) || prefixes.some((prefix) => id.startsWith(prefix))
     if (isolate) {
@@ -195,6 +208,29 @@ await page.evaluate(
     window.__mark = (name) => samples.push({ t: performance.now(), mark: name })
     let buffer = null
     map.on('render', () => {
+      if (overlay) {
+        // An overlay lives outside the WebGL buffer. Sample the same grid
+        // directly on its transparent surface, including during a remount.
+        const surface = document.querySelector(overlay)
+        const present = Number(
+          !!surface?.width &&
+            !!surface.height &&
+            surface.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        )
+        const sample = { t: performance.now(), zoom: map.getZoom(), layers: present, sources: present }
+        if (isolate && present) {
+          const { width, height } = surface
+          const pixels = surface.getContext('2d').getImageData(0, 0, width, height).data
+          let painted = 0
+          for (let row = 0; row < rows; row++) {
+            const y = Math.floor(((row + 0.5) / rows) * height)
+            for (let x = 0; x < width; x += 4) if (pixels[4 * (y * width + x) + 3]) painted++
+          }
+          sample.empty = 1 - painted / (rows * Math.ceil(width / 4))
+        } else if (isolate) sample.empty = 1
+        samples.push(sample)
+        return
+      }
       const present = map.getLayersOrder().filter(followed)
       const sample = {
         t: performance.now(),
@@ -224,12 +260,12 @@ await page.evaluate(
       samples.push(sample)
     })
   },
-  { ...target, isolate },
+  { ...target, isolate, standalone: !!steps.webglCanvas },
 )
 await settle()
 await page.waitForTimeout(500)
 
-const box = await page.locator(`${mapSelector} .maplibregl-canvas`).first().boundingBox()
+const box = await page.locator(steps.webglCanvas ?? `${mapSelector} .maplibregl-canvas`).first().boundingBox()
 const cx = box.x + box.width / 2
 const cy = box.y + box.height / 2
 const mark = (name) => page.evaluate((name) => window.__mark(name), name)
@@ -336,18 +372,27 @@ const rows = phases.map(({ name, settled }) => {
       finalEmptyShare: +final.toFixed(3),
       peakExtraEmptyShare: +peak.toFixed(3),
       // Frames of the gesture with the whole view empty when it does not end that way: the layer vanished.
-      framesAllEmptyDuringGesture: final < 0.9 ? during.filter((frame) => frame.empty > 0.98).length : 0,
+      framesAllEmptyDuringGesture: target.overlay
+        ? during.filter((frame) => frame.empty === 1 && final < 1).length
+        : final < 0.9
+          ? during.filter((frame) => frame.empty > 0.98).length
+          : 0,
       filledMsAfterGesture: Math.max(0, Math.round(lastExcess - ended)),
     })
   }
   return row
 })
 
-const failed = rows.filter((row) => row.framesWithoutLayer > 0 || (row.framesAllEmptyDuringGesture ?? 0) > 0)
+const failed = rows.filter(
+  (row) =>
+    (steps.webglCanvas && (!row.frames || row.finalEmptyShare === 1)) ||
+    row.framesWithoutLayer > 0 ||
+    (row.framesAllEmptyDuringGesture ?? 0) > 0,
+)
 const result = {
   label,
   url,
-  layers: [...layers, ...prefixes.map((prefix) => `${prefix}*`)],
+  layers: targets,
   viewport,
   isolate,
   firstSettle,

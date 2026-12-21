@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
+import { Layers, Mountain, Trees, Map as MapIcon } from 'lucide-react'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map, MapScaleBar, useMap, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
-import { LegendItem, MapLegendPanel, ToggleChip } from '@/components/ui/map-panels'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { LegendItem, MapLegendPanel } from '@/components/ui/map-panels'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { slopeClassLabel } from './slope'
 import { MapVolumeTool } from '@/components/forestry-volume/MapVolumeTool'
@@ -269,48 +270,51 @@ export function AvastMap(props: AvastMapProps) {
           })
         }
       />
-      <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2">
-        <div
-          data-map-chrome=""
-          className="pointer-events-auto flex items-center gap-1.5 rounded-lg border border-border bg-background/95 p-1 shadow-md backdrop-blur"
-        >
-          <SegmentedControl
-            label="Map colours"
-            value={view}
-            onChange={props.onViewChange}
-            options={[
-              { value: 'density', label: 'm³/ha' },
-              { value: 'slope', label: 'Slope class', disabled: !props.slopeAvailable },
-              { value: 'coverage', label: 'Coverage' },
-            ]}
-          />
-          {props.vriFill.features.length > 0 && (
-            <ToggleChip
-              active={props.showVri}
-              onClick={() => props.onShowVriChange(!props.showVri)}
-              tone="orange"
-              className="whitespace-nowrap"
-              title="Draw the VRI what-if fill over the m³/ha and slope views"
-            >
-              VRI fill
-            </ToggleChip>
-          )}
+      <MapTableToolbar
+        table={props.table.action}
+        actions={[
+          ...(
+            [
+              ['density', 'm³/ha', Trees],
+              ['slope', 'Slope class', Mountain],
+              ['coverage', 'Coverage', MapIcon],
+            ] as const
+          ).map(([id, label, icon], i) => ({
+            id,
+            label,
+            icon,
+            pressed: view === id,
+            variant: view === id ? ('default' as const) : ('outline' as const),
+            disabled: id === 'slope' && !props.slopeAvailable,
+            iconOrder: view === id ? 4 : 3 - i,
+            menuOrder: view === id ? undefined : 8 - i,
+            onSelect: () => props.onViewChange(id),
+          })),
+          props.vriFill.features.length > 0 && {
+            id: 'vri',
+            label: 'VRI fill',
+            title: 'Draw the VRI what-if fill over the m³/ha and slope views',
+            icon: Layers,
+            pressed: props.showVri,
+            variant: props.showVri ? 'secondary' : 'outline',
+            iconOrder: 0,
+            menuOrder: 5,
+            onSelect: () => props.onShowVriChange(!props.showVri),
+          },
+        ]}
+      />
+      <MapLegendPanel
+        title={view === 'density' ? 'AVAST volume density' : view === 'slope' ? 'Slope class' : 'Block status'}
+        defaultCollapsed="mobile"
+        collapsible
+        width="sm"
+      >
+        <div className="space-y-1">
+          {legend}
+          {vriVisible && <LegendItem color={VRI_EDGE} label="VRI fill (what-if)" swatchShape="line" />}
+          {highlight && <LegendItem color={HIGHLIGHT} label={props.highlightLabel} swatchShape="line" />}
         </div>
-      </div>
-      <div className="absolute bottom-10 right-3 z-10">
-        <MapLegendPanel
-          title={view === 'density' ? 'AVAST volume density' : view === 'slope' ? 'Slope class' : 'Block status'}
-          defaultCollapsed="mobile"
-          collapsible
-          width="sm"
-        >
-          <div className="space-y-1">
-            {legend}
-            {vriVisible && <LegendItem color={VRI_EDGE} label="VRI fill (what-if)" swatchShape="line" />}
-            {highlight && <LegendItem color={HIGHLIGHT} label={props.highlightLabel} swatchShape="line" />}
-          </div>
-        </MapLegendPanel>
-      </div>
+      </MapLegendPanel>
       <MapScaleBar position="bottom-left" />
       <MapVolumeTool />
     </Map>

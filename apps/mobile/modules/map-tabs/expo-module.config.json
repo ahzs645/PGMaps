@@ -1,0 +1,4 @@
+{
+  "platforms": ["apple"],
+  "apple": { "modules": ["MapTabsModule", "ProfileTouchModule"], "podspecPath": "PGMapsMapTabs.podspec" }
+}

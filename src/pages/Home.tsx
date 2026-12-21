@@ -1,8 +1,16 @@
+import { mapApp } from '@/lib/mapApps/catalogue'
+import { useSavedMaps } from '@/components/map/mini-apps/savedMaps'
+import { DefaultMapButton } from '@/components/map/mini-apps/DefaultMapButton'
+import { formatBytes } from '@/lib/format'
 import { Link } from 'react-router-dom'
 import {
+  PackageOpen,
+  Map as MapIcon,
+  Star,
   UtensilsCrossed,
   Wind,
   BarChart3,
+  LayoutGrid,
   FlaskConical,
   Calendar,
   Layers,
@@ -21,11 +29,21 @@ interface MapCardProps {
   href: string
   color: string
   status: 'available' | 'coming-soon'
+  savedKey?: number
 }
 
-function MapCard({ title, description, icon: Icon, href, color, status }: MapCardProps) {
+function MapCard({
+  title,
+  description,
+  icon: Icon,
+  href,
+  color,
+  status,
+  savedKey,
+  selected = false,
+}: MapCardProps & { selected?: boolean }) {
   const isAvailable = status === 'available'
-  const firstSentenceEnd = description.indexOf('.')
+  const firstSentenceEnd = description.indexOf('. ')
   const compactDescription = firstSentenceEnd > -1 ? description.slice(0, firstSentenceEnd + 1) : description
   const cardClasses = cn(
     'group relative flex h-full flex-col rounded-lg border bg-card p-4 transition-all duration-200 sm:rounded-xl sm:p-6',
@@ -44,7 +62,7 @@ function MapCard({ title, description, icon: Icon, href, color, status }: MapCar
         <Icon className="h-4 w-4 text-white sm:h-6 sm:w-6" />
       </div>
 
-      <h3 className="mb-2 text-lg font-semibold text-foreground sm:text-xl">{title}</h3>
+      <h3 className="mb-2 break-words text-lg font-semibold text-foreground sm:text-xl">{title}</h3>
       <p className="flex-1 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-relaxed">
         <span className="sm:hidden">{compactDescription}</span>
         <span className="hidden sm:inline">{description}</span>
@@ -70,9 +88,16 @@ function MapCard({ title, description, icon: Icon, href, color, status }: MapCar
   }
 
   return (
-    <Link to={href} className={cardClasses}>
-      {cardContent}
-    </Link>
+    <div className="relative">
+      <Link to={href} state={savedKey ? { savedMiniMap: savedKey } : undefined} className={cardClasses}>
+        {cardContent}
+      </Link>
+      {(savedKey || href !== '/mini-maps') && (
+        <div className="absolute right-3 top-3 sm:right-4 sm:top-4">
+          <DefaultMapButton choice={savedKey ?? href} title={title} selected={selected} compact />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -82,7 +107,7 @@ const mapProjects: MapCardProps[] = [
     description:
       'Explore restaurant health inspection results across Prince George. View ratings, violations, and inspection history.',
     icon: UtensilsCrossed,
-    href: '/foodmap',
+    href: mapApp('food').path,
     color: 'bg-orange-500',
     status: 'available',
   },
@@ -91,7 +116,7 @@ const mapProjects: MapCardProps[] = [
     description:
       'Monitor real-time air quality data from stations throughout the city. Track AQI, PM2.5, and other pollutants.',
     icon: Wind,
-    href: '/airquality',
+    href: mapApp('air').path,
     color: 'bg-sky-500',
     status: 'available',
   },
@@ -99,7 +124,7 @@ const mapProjects: MapCardProps[] = [
     title: 'Parks & Trails',
     description: 'Explore Prince George parks, trails, recreation amenities, and nearby outdoor spaces.',
     icon: Trees,
-    href: '/pgdata?tab=parks',
+    href: mapApp('parks').path,
     color: 'bg-emerald-600',
     status: 'available',
   },
@@ -108,8 +133,24 @@ const mapProjects: MapCardProps[] = [
     description:
       'Explore dissemination-area census patterns in Prince George with a choropleth map and sortable neighborhood metrics.',
     icon: BarChart3,
-    href: '/misc?tab=census',
+    href: mapApp('census').path,
     color: 'bg-amber-600',
+    status: 'available',
+  },
+  {
+    title: 'Prince George Census Atlas',
+    description: 'Compare up to 16 linked maps of Prince George using 40 indicators from the 2021 Census.',
+    icon: LayoutGrid,
+    href: '/projects/prince-george-census',
+    color: 'bg-cyan-700',
+    status: 'available',
+  },
+  {
+    title: 'Mini maps',
+    description: 'Open a shared map from a ZIP file or link. Browse its layers and keep a copy in this browser.',
+    icon: PackageOpen,
+    href: '/mini-maps',
+    color: 'bg-teal-600',
     status: 'available',
   },
   {
@@ -151,19 +192,32 @@ const mapProjects: MapCardProps[] = [
     description:
       'Browse all point, line, and polygon datasets together. Filter by geometry type, toggle sources, and rank features by relevance.',
     icon: Layers,
-    href: '/explorer',
+    href: mapApp('explorer').path,
     color: 'bg-indigo-500',
     status: 'available',
   },
 ]
 
 export default function Home() {
-  const availableProjects = mapProjects.filter((project) => project.status === 'available')
+  const { maps, preferred } = useSavedMaps()
+  const imported = maps.map(
+    ({ title, key, size }): MapCardProps => ({
+      title,
+      savedKey: key,
+      href: '/mini-maps',
+      icon: MapIcon,
+      color: 'bg-teal-600',
+      status: 'available',
+      description: 'Mini map saved in this browser · ' + formatBytes(size),
+    }),
+  )
+  const availableProjects = [...imported, ...mapProjects.filter((project) => project.status === 'available')]
+  const primary = availableProjects.find((item) => (item.savedKey ?? item.href) === preferred)
   const upcomingProjects = mapProjects.filter((project) => project.status === 'coming-soon')
 
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
-      <div className="container mx-auto px-4 pb-8 pt-20 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         {/* Hero Section */}
         <div className="mb-6 text-center sm:mb-12">
           <h1 className="mb-3 text-3xl font-bold tracking-tight sm:mb-4 sm:text-5xl md:text-6xl">
@@ -174,6 +228,21 @@ export default function Home() {
             custom scores, and discover insights about your community.
           </p>
         </div>
+
+        {primary && (
+          <Link
+            to={primary.href}
+            state={primary.savedKey ? { savedMiniMap: primary.savedKey } : undefined}
+            className="mx-auto mb-5 flex max-w-xl items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 hover:bg-primary/10"
+          >
+            <Star className="size-5 shrink-0 fill-current text-primary" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <span className="block text-sm text-muted-foreground">Open default map</span>
+              <span className="block truncate text-lg font-semibold">{primary.title}</span>
+            </div>
+            <ArrowRight aria-hidden className="size-5 shrink-0" />
+          </Link>
+        )}
 
         {/* Quick Actions */}
         <div className="mb-8 flex flex-row justify-center gap-3 sm:mb-12 sm:gap-4">
@@ -198,7 +267,7 @@ export default function Home() {
           </h2>
           <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
             {availableProjects.map((project) => (
-              <MapCard key={project.href} {...project} />
+              <MapCard key={project.savedKey ?? project.href} {...project} selected={primary === project} />
             ))}
           </div>
         </section>

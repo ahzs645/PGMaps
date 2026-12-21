@@ -7,13 +7,8 @@ import { offsetCoordinate } from '../engine'
 import { parseProject } from '../project'
 import { createDemoProject } from '../terrain'
 import type { CableLine, Coordinate, TerrainSource } from '../types'
-import {
-  instantiateCableLayout,
-  intermediateSupports,
-  layoutSteps,
-  type CableLayoutEngine,
-  type CableLayoutResult,
-} from './cableLayout'
+import { intermediateSupports, layoutSteps, type CableLayoutEngine, type CableLayoutResult } from './cableLayout'
+import { instantiateCableLayout } from './cableLayoutWasm'
 import { cableLayoutCsv } from './exports'
 import { compareLayouts, focusMarks } from './layoutCompare'
 import {

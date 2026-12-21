@@ -30,6 +30,150 @@
           "fop-requirements"
         ]
       }
+    },
+    {
+      "version": "1.0.20240715",
+      "file": "bc-forest-operations-v1.0.20240715.json",
+      "coverage": {
+        "from": "2024-07-15",
+        "through": "2025-12-31"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2024-07-15_2025-12-31",
+        "instrument": "bc.fppr.2024-07-15_2025-10-26"
+      },
+      "description": "Dated release for 2024-07-15 to 2025-12-31. The provisions for BC Timber Sales then concerned timber sale licences. Contract logging authorizations were added later.",
+      "rules": {
+        "fop-required": {
+          "id": "fop-required",
+          "title": "Approved forest operations plan for the land",
+          "source": "frpa",
+          "provision": "2.35(2)–(3)",
+          "scope": [
+            [
+              {
+                "fact": "landscape-area",
+                "op": "in",
+                "value": ["Yes", "Partly"]
+              },
+              {
+                "fact": "holder",
+                "op": "in",
+                "value": [
+                  "An agreement holder: a forest licence, tree farm licence, timber licence or major licence to cut, or a community forest agreement or First Nations woodland licence over 1 200 ha of Crown land (800 ha in the Coast Forest Region)",
+                  "BC Timber Sales, the timber sales manager"
+                ]
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "fop-held",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "finding": "In a forest landscape area the holder of an agreement may not apply for a cutting or road permit, harvest or build a road on the land, and BC Timber Sales may not offer a timber sale licence, issue a road permit for that licence or build the road, unless it holds an approved forest operations plan that applies to the land.",
+          "actions": [
+            {
+              "kind": "obtain-approval",
+              "description": "Prepare the forest operations plan, or an amendment that brings the land into its forest operations area, take it through engagement and public review, and have the minister approve it before applying, harvesting or building road."
+            }
+          ],
+          "exceptions": [
+            {
+              "id": "earlier-permit",
+              "label": "Harvest or road construction under a cutting or road permit issued before the forest operations plan that applied to the area expired, or before the holder was removed from it (§2.35(4); not an application for a new permit)",
+              "source": "frpa",
+              "provision": "2.35(4)",
+              "kind": "by-law",
+              "evidence": ["The permit and its issue date", "The plan's expiry or the holder's removal"]
+            },
+            {
+              "id": "fsp-permit",
+              "label": "Harvest or road construction under a cutting or road permit issued before the forest stewardship plan whose forest development unit contained the area expired, or before the holder left it (§2.49)",
+              "source": "frpa",
+              "provision": "2.49",
+              "kind": "by-law",
+              "evidence": [
+                "The permit and its issue date",
+                "The forest stewardship plan's expiry or the holder's removal"
+              ]
+            },
+            {
+              "id": "purpose",
+              "label": "The holder only harvests to eliminate a safety hazard, to collect seed leaving an opening of 1 ha or less, removes felled trees from landings and road rights of way, harvests up to 500 m³ the minister considers at risk from insects, fire or disease or treated to trap pests, or harvests or builds road for a prescribed purpose (§2.35(5))",
+              "source": "frpa",
+              "provision": "2.35(5)",
+              "kind": "by-law",
+              "evidence": ["The purpose, and the volume or opening", "For the 500 m³ purpose, the minister's opinion"]
+            },
+            {
+              "id": "new-landscape-area",
+              "label": "The land is in a new forest landscape area, the holder's forest stewardship plan for it was approved, or submitted, before the forest landscape plan took effect, and it is within a year of that date, or the holder submitted a forest operations plan within 6 months and the minister has not yet decided it (§2.48(3)–(4))",
+              "source": "frpa",
+              "provision": "2.48(3)–(4)",
+              "kind": "by-law",
+              "evidence": [
+                "The forest landscape plan and the date it took effect",
+                "The forest stewardship plan's approval or submission date",
+                "Any forest operations plan submitted for the portion, with its date"
+              ]
+            }
+          ]
+        },
+        "schedule": {
+          "id": "schedule",
+          "title": "Annual forest development schedule",
+          "source": "frpa",
+          "provision": "2.46(1)–(2), with FPPR 4.52, 4.53",
+          "scope": [
+            [
+              {
+                "fact": "landscape-area",
+                "op": "in",
+                "value": ["Yes", "Partly"]
+              },
+              {
+                "fact": "holder",
+                "op": "in",
+                "value": [
+                  "An agreement holder: a forest licence, tree farm licence, timber licence or major licence to cut, or a community forest agreement or First Nations woodland licence over 1 200 ha of Crown land (800 ha in the Coast Forest Region)",
+                  "BC Timber Sales, the timber sales manager"
+                ]
+              },
+              {
+                "fact": "fop-held",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "fact": "fop-listed",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "fds-shown",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          ],
+          "finding": "By December 31 each year the holder must make public a forest development schedule showing each location where it intends to start harvesting or building roads in the next calendar year (BC Timber Sales: each location in a timber sale licence it intends to invite applications for). The schedule for the year harvest is to start does not show the block.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Find the schedule published for the year harvest is to start and record whether it shows the block; plan the start for a year whose schedule does, or record why it was left off."
+            }
+          ]
+        }
+      }
     }
   ]
 }

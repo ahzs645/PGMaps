@@ -5,7 +5,7 @@
  * (`onChoose`, the same state as *Package recipe*). Never a per-output recipe, never a scene or a project file.
  */
 import type { ContentsControls } from './VisualsExportDialog'
-import { deleteOwnRecipe, putOwnRecipe } from './userRecipeStore'
+import type { OwnRecipeEdits } from './userRecipeStore'
 import {
   addablePartOptions,
   baseRecipeOf,
@@ -20,6 +20,7 @@ import type { ReportRecipe } from './viaReport/recipes'
 export function recipeContentsControls({
   recipe,
   recipes,
+  edits,
   onChoose,
   presets = true,
 }: {
@@ -27,6 +28,8 @@ export function recipeContentsControls({
   recipe: ReportRecipe
   /** Every recipe, shipped and own: the presets, and the ids and names a copy must not take. */
   recipes: readonly ReportRecipe[]
+  /** Where your own recipes are written (`useOwnRecipeEdits`). */
+  edits: OwnRecipeEdits
   /** Chooses the package's recipe (null: none, the VIA document's format chooses). */
   onChoose: (id: string | null) => void
   /** Draw the preset row; off where the recipe is chosen beside the list already. */
@@ -37,7 +40,7 @@ export function recipeContentsControls({
   const apply = (edit: ContentsEdit) => {
     const next = editRecipeContents(recipe, edit, taken)
     if (!next) return
-    putOwnRecipe(next.recipe)
+    edits.put(next.recipe)
     if (next.copied) onChoose(next.recipe.id)
   }
   const base = baseRecipeOf(recipe)
@@ -61,12 +64,12 @@ export function recipeContentsControls({
             onReset: () => onChoose(base?.id ?? recipe.id),
             onSaveAs: (name: string) => {
               const copy = ownCopy(recipe, taken, name)
-              putOwnRecipe(copy)
+              edits.put(copy)
               onChoose(copy.id)
             },
             onDelete: (id: string) => {
               const deleted = recipes.find((entry) => entry.id === id)
-              deleteOwnRecipe({ id })
+              edits.remove({ id })
               if (id === recipe.id) onChoose(deleted?.own?.basedOn ?? null)
             },
             deleteDetail: `It is removed from this browser${

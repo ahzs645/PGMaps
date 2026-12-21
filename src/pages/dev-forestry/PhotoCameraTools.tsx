@@ -100,7 +100,7 @@ export function HeldAngles({ photo, onPick }: { photo: FieldPhotoState; onPick?:
           type="button"
           variant="outline"
           size="sm"
-          className="touch:h-10"
+          touchSize="default"
           onClick={() =>
             onPick(
               ([lng, lat]) => void photo.pickLandmark(lng, lat),
@@ -143,13 +143,7 @@ export function SkylineSearch({ photo }: { photo: FieldPhotoState }) {
         distant ground; with trees or cloud on the horizon, pair points instead.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          className="touch:h-10"
-          disabled={working}
-          onClick={() => void photo.findCamera()}
-        >
+        <Button type="button" size="sm" touchSize="default" disabled={working} onClick={() => void photo.findCamera()}>
           {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mountain className="h-4 w-4" />}
           {working
             ? search.stage === 'terrain'
@@ -166,7 +160,7 @@ export function SkylineSearch({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             onClick={() =>
               void photo.findCamera({
                 heading: { value: own.pose.bearing, tolerance: NEAR_SEARCH_TOLERANCE.heading },
@@ -180,7 +174,7 @@ export function SkylineSearch({ photo }: { photo: FieldPhotoState }) {
           </Button>
         )}
         {working && (
-          <Button type="button" variant="ghost" size="sm" className="touch:h-10" onClick={photo.cancelCameraSearch}>
+          <Button type="button" variant="ghost" size="sm" touchSize="default" onClick={photo.cancelCameraSearch}>
             Cancel
           </Button>
         )}

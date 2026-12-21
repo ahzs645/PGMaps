@@ -1,3 +1,11 @@
+import { createEngineeringDesign } from './engineeringTypes'
+import { runDrainage, DEFAULT_DRAINAGE_SETTINGS } from './drainageRun'
+import {
+  createDrainageEvidence,
+  parseDrainageEvidence,
+  drainageEvidenceGeoJson,
+  drainageReportHtml,
+} from './drainageEvidence'
 import { describe, expect, it } from 'vitest'
 import { burnRoad } from './designSurface'
 import { analyzeRoad, offsetCoordinate } from './engine'
@@ -322,6 +330,50 @@ describe('drainage on the design surface', () => {
     })
   }
 
+  it('compares one downstream outlet through alignment, road burn, culvert and portable review', () => {
+    const point = { coordinate: toLonLat([0, -38]), snapRadiusM: 3, surface: 'existing' as const }
+    const inputs = {
+      terrain,
+      analysis,
+      toGrid,
+      toLonLat,
+      resolutionM: 1,
+      settings: { ...DEFAULT_DRAINAGE_SETTINGS, bufferM: 120, streamThresholdHa: 0.05 },
+      pourPoint: point,
+    }
+    const blocked = runDrainage({ ...inputs, culverts: [] })
+    const withPipe = { ...road, engineering: { ...createEngineeringDesign(), culverts: [culvert] } }
+    const restored = runDrainage({
+      ...inputs,
+      analysis: analyzeRoad(withPipe, terrain, settings),
+      culverts: withPipe.engineering.culverts,
+    })
+    const before = blocked.catchment!.change!
+    const after = restored.catchment!.change!
+    expect(blocked.catchment!.outletCell).toBe(restored.catchment!.outletCell)
+    expect(before.existingAreaHa).toBe(after.existingAreaHa)
+    expect(after.existingAreaHa).toBe(restored.catchment!.feature.properties.areaHa)
+    // A working channel can carry the crossing but still discharge away from this exact downstream cell.
+    expect(before.designAreaHa).toBeCloseTo(0.0338, 5)
+    expect(after.designAreaHa).toBeCloseTo(0.0317, 5)
+    expect(after.overlapFraction).toBeCloseTo(317 / 1815, 9)
+    expect(after.designAreaHa).toBeCloseTo(after.existingAreaHa + after.gainedHa - after.lostHa, 9)
+    expect(after.comparisonTruncated).toBe(true)
+    expect(restored.crossings.some((c) => c.throughCulvertId === culvert.id)).toBe(true)
+    const evidence = createDrainageEvidence(restored, {
+      alignment: withPipe,
+      roadSettings: settings,
+      terrain: { kind: 'demo', name: 'Gully', resolutionM: 1, verticalReference: 'Synthetic' },
+      settings: inputs.settings,
+      pourPoint: point,
+    })
+    const saved = parseDrainageEvidence(JSON.parse(JSON.stringify(evidence)))
+    expect(
+      drainageEvidenceGeoJson(saved, saved.fingerprint).features.find((f) => f.properties?.role === 'pour-point')
+        ?.properties,
+    ).toMatchObject(after)
+    expect(drainageReportHtml(saved, saved.fingerprint)).toContain('Catchment overlap')
+  })
   it('reports the road redirecting the gully along the ditch when it has no culvert', () => {
     const result = run([])
     const gully = result.crossings.find((c) => Math.abs(c.chainage - 150) < 10)

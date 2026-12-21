@@ -1,3 +1,5 @@
+import { HAZARD_RATINGS } from '@/lib/mapApps/foodBands'
+import { foodView } from '@/lib/mapApps/foodView'
 import { useMemo } from 'react'
 import {
   numberCodec,
@@ -9,7 +11,7 @@ import {
 } from '@/hooks/useUrlState'
 import type { FoodSortOrder, HazardRating, MarkerStyle, VisualizationMode } from '../types'
 
-export const HAZARD_RATING_OPTIONS: readonly HazardRating[] = ['Low', 'Moderate', 'High', 'Unknown']
+export const HAZARD_RATING_OPTIONS: readonly HazardRating[] = HAZARD_RATINGS
 
 export const FACILITY_TYPE_OPTIONS: readonly string[] = [
   'Restaurant',
@@ -59,7 +61,7 @@ const markerStyleCodec = stringUnionCodec(
   MARKER_STYLE_OPTIONS.map((opt) => opt.value),
   'cluster',
 )
-const monthsCodec = numberCodec(12)
+const monthsCodec = numberCodec(foodView.months)
 // Older shared links spelled "all time" as violationTimeline=cumulative.
 const LEGACY_CUMULATIVE_PARAM = 'violationTimeline'
 const legacyTimelineCodec = stringCodec('')

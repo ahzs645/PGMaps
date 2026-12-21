@@ -9,17 +9,27 @@ import { Badge } from '@/components/ui/badge'
 import { TabBar } from '@/components/ui/tab-bar'
 import { PublishedExplorer } from './forest-drought/PublishedExplorer'
 import { CustomCalculator } from './forest-drought/CustomCalculator'
+import { droughtBindings } from './forest-drought/state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 
 type View = 'published' | 'custom'
 
 export default function DevForestDrought() {
+  return (
+    <ToolState initialValues={droughtBindings}>
+      <ForestDroughtPage />
+    </ToolState>
+  )
+}
+
+function ForestDroughtPage() {
   const { search } = useLocation()
   const [view, setView] = useState<View>('published')
   useDocumentTitle('Forest drought risk · PGMaps')
 
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/25">
-      <div className="mx-auto max-w-7xl px-4 pb-8 pt-20 sm:px-6 md:pt-6">
+      <div className="mx-auto max-w-7xl pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
         <ToolPageHeader
           className="theme-tint-emerald"
           back={<ForestryBackLink variant="text" />}

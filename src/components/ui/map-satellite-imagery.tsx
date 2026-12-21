@@ -5,15 +5,12 @@ import { BasemapThumbnailLabel } from '@/components/ui/basemap-thumbnail'
 import { MapLayersControl, useMap, type MapLayersBasemap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapRasterLayer } from '@/components/ui/map-layers'
 import { PLAIN_MAP_RASTER_TILES } from '@/lib/geo/basemapThumbnail'
+import type { ImageryBasemap } from './imagery-basemap'
 
-/** The imagery DevView, DevViewshed and the LiDAR basemaps already use. */
-export const SATELLITE_TILES = [
-  'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-]
-export const SATELLITE_ATTRIBUTION = 'Imagery © Esri — Esri, Vantor, Earthstar Geographics, and the GIS User Community'
+import { SATELLITE_TILES, SATELLITE_SOURCE } from '@/lib/geo/satellite'
+export { SATELLITE_TILES, SATELLITE_ATTRIBUTION } from '@/lib/geo/satellite'
 
-/** A basemap a page's Layers control offers: the vector map, or Esri imagery under its labels. */
-export type ImageryBasemap = 'map' | 'satellite'
+export type { ImageryBasemap } from './imagery-basemap'
 
 /**
  * Map and Satellite, for `MapBasemapControl`'s `choices`, shared so every page that offers
@@ -154,13 +151,13 @@ export function SatelliteImagery({ visible, beforeId }: { visible: boolean; befo
     <MapRasterLayer
       key={anchor.version}
       tiles={SATELLITE_TILES}
-      tileSize={256}
+      tileSize={SATELLITE_SOURCE.tileSize}
       // Rural BC has no Esri imagery at z19: the service answers with a grey
       // "Map data not yet available" tile, which the eye-level camera requests
       // right underfoot. z18 has real imagery (checked at Bear Lake), and
       // MapLibre stretches it beyond.
-      maxZoom={18}
-      attribution={SATELLITE_ATTRIBUTION}
+      maxZoom={SATELLITE_SOURCE.maxzoom}
+      attribution={SATELLITE_SOURCE.attribution}
       beforeId={anchor.id}
       addOnStyleLoad
     />

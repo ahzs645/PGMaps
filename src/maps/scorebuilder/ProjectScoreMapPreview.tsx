@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useWalkabilityMiBands } from '@/maps/pgdata/useWalkabilityMiBands'
 import { toWalkabilityMiLegendBands } from '@/maps/pgdata/walkabilityMiBands'
+import { scoreScale } from './lib/scoreScale'
+import { showsIndexMonitors } from './lib/indexMonitors'
 import { SCORE_METRICS } from './constants'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
@@ -28,7 +30,7 @@ import { useScoreBuilderPointRecords } from './hooks/useScoreBuilderPointRecords
 import { useScoreBuilderResults } from './hooks/useScoreBuilderResults'
 import { useWalkabilityMiZonal } from './hooks/useWalkabilityMiZonal'
 import { useFoodRiskPoints } from './hooks/useFoodRiskPoints'
-import { FoodRiskLegendKey } from './components/FoodRiskLegendKey'
+import { IndexPointLegend } from './components/IndexPointLegend'
 import {
   BC_ENVIRO_SCREEN_DEFAULT_COLOR_BINS,
   BC_ENVIRO_SCREEN_DEFAULT_MAP_VARIABLE,
@@ -36,6 +38,8 @@ import {
   type BcEnviroScreenMapVariable,
 } from './lib/bcEnviroScreenMapView'
 import { regionsBounds } from './lib/spatial'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { datasetBindings } from './state/web'
 
 const TRANSPARENT_FILL = 'rgba(0, 0, 0, 0)'
 
@@ -50,14 +54,7 @@ const TRANSPARENT_FILL = 'rgba(0, 0, 0, 0)'
  * `onFactorsChange` reports whether the package draws that surface at all, and the
  * model it currently follows, so the host can offer or drop the tab.
  */
-export function ProjectScoreMapPreview({
-  project,
-  showScoreSurface,
-  showPoints,
-  factorsHost,
-  onFactorsChange,
-  className,
-}: {
+interface ProjectScoreMapPreviewProps {
   project: ProjectPackage
   showScoreSurface: boolean
   showPoints: boolean
@@ -65,7 +62,27 @@ export function ProjectScoreMapPreview({
   factorsHost?: HTMLElement | null
   onFactorsChange?: (factors: { available: boolean; model: string }) => void
   className?: string
-}) {
+}
+
+export function ProjectScoreMapPreview(props: ProjectScoreMapPreviewProps) {
+  // The datasets read through atoms (the monitors, the food records, BC EnviroScreen), so the
+  // preview has a registry of its own, given the browser's readers (`docs/state-atoms.md`).
+  const [initialValues] = useState(datasetBindings)
+  return (
+    <ToolState initialValues={initialValues}>
+      <ProjectScoreMapPreviewContent {...props} />
+    </ToolState>
+  )
+}
+
+function ProjectScoreMapPreviewContent({
+  project,
+  showScoreSurface,
+  showPoints,
+  factorsHost,
+  onFactorsChange,
+  className,
+}: ProjectScoreMapPreviewProps) {
   const isDesktop = !useIsMobile()
   const [bcEnviroScreenMapVariable, setBcEnviroScreenMapVariable] = useState<BcEnviroScreenMapVariable>(
     BC_ENVIRO_SCREEN_DEFAULT_MAP_VARIABLE,
@@ -87,6 +104,10 @@ export function ProjectScoreMapPreview({
     boundarySource: control.boundarySource,
     selectedRegionLevel,
     customMetricRecipes: control.customMetricRecipes,
+    climateHealthRegion:
+      control.methodSettings.aggregation === 'climateHealthCategories'
+        ? control.methodSettings.climateHealth.region
+        : null,
   })
   const selectedNetworks = useMemo(() => {
     if (!control.pendingNetworkSelectAll) return control.selectedNetworks
@@ -120,6 +141,7 @@ export function ProjectScoreMapPreview({
     activeMetricDefinitions: SCORE_METRICS,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
+    climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
   })
 
   const results = useScoreBuilderResults({
@@ -142,11 +164,20 @@ export function ProjectScoreMapPreview({
     [bcEnviroScreenColorBins, bcEnviroScreenMapViewCache, bcEnviroScreenMapVariable],
   )
 
-  const hiddenFillColors = useMemo(() => {
-    if (showScoreSurface) return null
-    return Object.fromEntries(results.scoredRegions.map((entry) => [entry.region.id, TRANSPARENT_FILL]))
-  }, [results.scoredRegions, showScoreSurface])
-  const regionFillColors = bcEnviroScreenMapView?.regionFillColors ?? hiddenFillColors
+  const palette = results.scorePaletteProfile
+  const scale = useMemo(
+    () => scoreScale(palette, previewControl.methodSettings, results.scoreSpread),
+    [palette, previewControl.methodSettings, results.scoreSpread],
+  )
+  const regionFillColors = useMemo(() => {
+    if (bcEnviroScreenMapView) return bcEnviroScreenMapView.regionFillColors
+    return Object.fromEntries(
+      results.scoredRegions.map((entry) => [
+        entry.region.id,
+        showScoreSurface ? scale.color(entry.score) : TRANSPARENT_FILL,
+      ]),
+    )
+  }, [bcEnviroScreenMapView, results.scoredRegions, scale, showScoreSurface])
   const selectedRegion = useMemo(
     () => results.scoredRegions.find((entry) => entry.region.id === selectedRegionId) ?? null,
     [results.scoredRegions, selectedRegionId],
@@ -170,7 +201,7 @@ export function ProjectScoreMapPreview({
     [bcEnviroScreenMapActive],
   )
 
-  const palette = results.scorePaletteProfile
+  const mapMonitors = showsIndexMonitors(previewControl.weights) ? points.filteredMonitors : []
   const foodRisk = useFoodRiskPoints({
     restaurants: datasets.restaurants,
     weights: previewControl.weights,
@@ -183,7 +214,7 @@ export function ProjectScoreMapPreview({
       <ScoreBuilderMap
         regions={results.scoredRegions}
         selectedRegionId={bcEnviroScreenMapActive ? selectedRegionId : null}
-        monitors={points.filteredMonitors}
+        monitors={mapMonitors}
         showPoints={showPoints}
         onRegionClick={handleRegionClick}
         regionFillColors={regionFillColors}
@@ -192,7 +223,9 @@ export function ProjectScoreMapPreview({
         walkabilitySurfaceTuning={surfaceTuning}
         loading={datasets.loading}
         studyAreaBounds={
-          bcEnviroScreenMapActive ? regionsBounds(results.scoredRegions.map((entry) => entry.region)) : null
+          bcEnviroScreenMapActive || control.boundarySource === 'bcHealth' || selectedRegionLevel === 'bcDaSimplified'
+            ? regionsBounds(results.scoredRegions.map((entry) => entry.region))
+            : null
         }
         foodRiskPoints={foodRisk?.collection ?? null}
       />
@@ -255,15 +288,15 @@ export function ProjectScoreMapPreview({
             <>
               <MapGradientLegendItem
                 colors={[...palette.colors]}
-                minLabel={palette.legend.low}
-                maxLabel={palette.legend.high}
+                minLabel={scale.min.toFixed(0) + ' · ' + palette.legend.low}
+                maxLabel={palette.legend.high + ' · ' + scale.max.toFixed(0)}
               />
               <div className="text-xs leading-snug text-muted-foreground">
                 {results.scoredRegions.length.toLocaleString(DEFAULT_LOCALE)} regions scored with the project recipe.
               </div>
             </>
           )}
-          {foodRisk && <FoodRiskLegendKey counts={foodRisk.counts} />}
+          <IndexPointLegend counts={foodRisk?.counts} monitors={showPoints && mapMonitors.length > 0} />
         </div>
       </MapLegendPanel>
 

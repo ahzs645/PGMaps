@@ -1,10 +1,13 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FileImage, Info, Library, Link2, MapPinned, X } from 'lucide-react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { Map as AppMap } from '@/components/ui/map'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
-import { textColumn } from '@/components/map/tableColumns'
+import { tableExportFields } from '@/components/map/mapTableModel'
+import { TableWordButton } from '@/components/ui/table-word'
+import { catalogueColumns, reviewSheet } from './dev-view/catalogueTable'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import {
   InlineAlert,
@@ -26,7 +29,6 @@ import { formatBytes, formatNumber } from '@/lib/format'
 import {
   loadCatalogue,
   shareLink,
-  type CatalogueFacets,
   type RasterCatalogue,
   type RasterRecord,
   type SourceImageRecord,
@@ -71,24 +73,6 @@ function params() {
 
 /** The teal the catalogue list marks its selected row with. */
 const RASTER_COLOR = '#14b8a6'
-
-function rasterColumns(facets: CatalogueFacets) {
-  const labels = new Map(
-    [...facets.subjects, ...facets.regions, ...facets.eras].map((facet) => [facet.id, facet.label]),
-  )
-  const label = (id: string | undefined) => (id ? (labels.get(id) ?? id.replace(/[-_]+/g, ' ')) : null)
-  return [
-    textColumn<RasterRecord>('title', 'Title', (item) => item.title, { width: 300 }),
-    textColumn<RasterRecord>('date', 'Date', (item) => item.dateLabel, { width: 120 }),
-    textColumn<RasterRecord>('subject', 'Subject', (item) => label(item.organization?.primarySubject)),
-    textColumn<RasterRecord>('region', 'Region', (item) => label(item.organization?.region)),
-    textColumn<RasterRecord>('era', 'Era', (item) => label(item.organization?.era)),
-    textColumn<RasterRecord>('placement', 'Placement', (item) => item.alignmentReview?.label ?? item.confidence),
-    textColumn<RasterRecord>('source', 'Source document', (item) => item.organization?.sourceGroupTitle, {
-      width: 240,
-    }),
-  ]
-}
 
 export default function DevView() {
   const navigate = useNavigate()
@@ -265,7 +249,8 @@ export default function DevView() {
               color: RASTER_COLOR,
               shape: 'fill',
               rows: filtered,
-              columns: rasterColumns(catalogue.facets),
+              columns: catalogueColumns(catalogue.facets),
+              word: reviewSheet(catalogue.title),
               getRowId: (item) => item.id,
               getRowCenter: (item) => [(item.bounds[0] + item.bounds[2]) / 2, (item.bounds[1] + item.bounds[3]) / 2],
               getRowBounds: (item) => item.bounds,
@@ -410,7 +395,7 @@ export default function DevView() {
   const copyLink = (
     <CopyButton
       text={() => shareLink(source, view === 'map' ? selectedId : undefined, view)}
-      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')}
+      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 max-md:min-h-11 touch:min-h-11')}
       copiedLabel={
         <>
           <Link2 />
@@ -471,21 +456,38 @@ export default function DevView() {
                   { value: 'street', label: 'Street map' },
                 ]}
               />
-              <div className="mt-3 flex flex-wrap gap-2">
-                {(!!sourceImageChoices(selected).length || !!selected.sources.length) && (
-                  <Button variant="outline" size="sm" onClick={() => setPreview(selected)}>
-                    <FileImage />
-                    Source image
-                  </Button>
-                )}
-                <Button variant="outline" size="sm" onClick={() => setDetails(true)}>
-                  Notes & sources
-                </Button>
-                {!!selected.downloads.length && (
-                  <Button variant="outline" size="sm" onClick={() => navigate(georeferenceLink(source, selected.id))}>
-                    Adjust alignment
-                  </Button>
-                )}
+              <div className="mt-3 flex items-center gap-2">
+                <ResponsiveToolbar
+                  size="sm"
+                  className="min-w-0 flex-1"
+                  label="Source actions"
+                  moreLabel="More source actions"
+                  actions={[
+                    (!!sourceImageChoices(selected).length || !!selected.sources.length) && {
+                      id: 'image',
+                      label: 'Source image',
+                      icon: FileImage,
+                      iconOrder: 3,
+                      onSelect: () => setPreview(selected),
+                    },
+                    {
+                      id: 'details',
+                      label: 'Notes & sources',
+                      icon: Info,
+                      iconOrder: 2,
+                      menuOrder: 5,
+                      onSelect: () => setDetails(true),
+                    },
+                    !!selected.downloads.length && {
+                      id: 'align',
+                      label: 'Adjust alignment',
+                      icon: MapPinned,
+                      iconOrder: 1,
+                      menuOrder: 4,
+                      to: georeferenceLink(source, selected.id),
+                    },
+                  ]}
+                />
                 {copyLink}
               </div>
               {manualLink && <div className="mt-2">{manualLink}</div>}
@@ -566,33 +568,35 @@ export default function DevView() {
             <RasterMapLayer item={selected} opacity={opacity} onError={setTileError} />
             <MapOverlay
               position="top-left"
-              className="top-[calc(env(safe-area-inset-top)+4rem)] max-w-[calc(100%-6rem)] p-2 text-xs md:top-3"
+              className="left-2 top-[var(--pgmaps-toolbar-top)] w-[min(21rem,calc(100%-4.5rem))] p-1 text-xs max-md:left-[var(--pgmaps-toolbar-left)] md:top-2"
               data-testid="shared-map-title"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={openLibrary}>
-                    <Library />
-                    Library
-                  </Button>
-                  {table.button}
-                </div>
-                {showMapTitle ? (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label="Dismiss map title"
-                    onClick={() => setShowMapTitle(false)}
-                  >
-                    <X />
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="ghost" onClick={() => setShowMapTitle(true)}>
-                    Map info
-                  </Button>
-                )}
-              </div>
+              <ResponsiveToolbar
+                label="Map library actions"
+                moreLabel="More map actions"
+                tight
+                actions={[
+                  table.action,
+                  {
+                    id: 'library',
+                    label: 'Library',
+                    icon: Library,
+                    variant: 'ghost',
+                    iconOrder: 2,
+                    onSelect: openLibrary,
+                  },
+                  {
+                    id: 'title',
+                    label: showMapTitle ? 'Dismiss map title' : 'Map info',
+                    icon: showMapTitle ? X : Info,
+                    iconOnly: showMapTitle,
+                    variant: 'ghost',
+                    iconOrder: 1,
+                    menuOrder: 3,
+                    onSelect: () => setShowMapTitle(!showMapTitle),
+                  },
+                ]}
+              />
               {showMapTitle && (
                 <div className="max-w-80 px-1 pb-1">
                   <p className="line-clamp-2 font-medium">{selected.title}</p>
@@ -611,6 +615,12 @@ export default function DevView() {
           onSourceGroup={filters.sourceGroup ? undefined : filterBySource}
           actions={
             <>
+              <TableWordButton<LibraryItem>
+                title={catalogue.title}
+                rows={libraryItems}
+                fields={tableExportFields(catalogueColumns(catalogue.facets))}
+                options={reviewSheet(scope === 'sources' ? `${catalogue.title} — Source images` : catalogue.title)}
+              />
               {copyLink}
               <ActionMenu
                 label="More"
@@ -650,7 +660,7 @@ export default function DevView() {
           onMap={openMap}
         />
       ) : (
-        <section className="mx-auto max-w-2xl px-5 pb-10 pt-24 md:pt-10">
+        <section className="mx-auto max-w-2xl pgmaps-toolbar-inset pb-10 pt-[var(--pgmaps-toolbar-top)] md:pt-10">
           <h1 className="mb-4 text-2xl font-semibold">Open a shared map library</h1>
           {sourceForm}
           {loading && (

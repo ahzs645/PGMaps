@@ -1,9 +1,12 @@
+import { regionalSource, regionalLayers } from './regional/layers'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import type { ColorSchemeType, ElevationProfile } from 'maplibre-gl-lidar'
+import type { ColorSchemeType } from 'maplibre-gl-lidar'
+import { useLidarBasemap, useLidarTerrain3d } from './lidarFrame'
+import { transectProfileAtom } from './state/web'
 import { DEFAULT_POINT_RAMP, type PointRampChoice } from './pointCloudRamp'
+import { useAtomSet } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Basemap } from './basemaps'
 import { useLidarSummary } from './useLidarSummary'
 import { type TransectControl } from './NativeTransect'
 import { REVIEW_WORKFLOWS, type ReviewWorkflow } from './reviewWorkflows'
@@ -42,7 +45,13 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const [firstTreeFocus, setFirstTreeFocus] = useState(navigation.tool?.id === 'trees')
   const [treesRequested, setTreesRequested] = useState(false)
   const { summary, error, retrySummary } = useLidarSummary(analysisBase)
-  const [raster, setRaster] = useState<RasterKey>('height')
+  const [raster, setNativeRaster] = useState<RasterKey>('height')
+  const [regionalId, setRegionalId] = useState('')
+  const [showTops, setShowTops] = useState(false)
+  const setRaster = (key: RasterKey) => {
+    setNativeRaster(key)
+    setRegionalId('')
+  }
   const [trees, setTrees] = useState(false)
   const [buildings, setBuildings] = useState(false)
   const [cloud, setCloud] = useState(false)
@@ -61,8 +70,11 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   /** Bumped to fold the phone sheet to its peek, so a choice shows on the map. */
   const [sheetCollapse, setSheetCollapse] = useState(0)
   const [toolsOpen, setToolsOpen] = useState(false)
-  const [basemap, setBasemap] = useState<Basemap>('map')
-  const [terrain3d, setTerrain3d] = useState(false)
+  // The map choices every tool's map follows, and the transect the map draws: atoms (`state/frame.ts`,
+  // `state/web.ts`). The rest stays the page's own state: its input transitions below adjust it during
+  // render, which an atom cannot take (a write there would update other components mid-render).
+  const [basemap, setBasemap] = useLidarBasemap()
+  const [terrain3d, setTerrain3d] = useLidarTerrain3d()
   const [labels, setLabels] = useState(true)
   const [hillshade, setHillshade] = useState(false)
   const [surfaceVisible, setSurfaceVisible] = useState(false)
@@ -72,7 +84,7 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const [meshVisible, setMeshVisible] = useState(true)
   const [pickedReturn, setPickedReturn] = useState<IsolatedPoint | null>(null)
   const [transectControl, setTransectControl] = useState<TransectControl>({ active: false, width: 2, revision: 0 })
-  const [transectProfile, setTransectProfile] = useState<ElevationProfile | null>(null)
+  const setTransectProfile = useAtomSet(transectProfileAtom)
   const [benchmarkPreview, setBenchmarkPreview] = useState<BenchmarkPreview | null>(null)
   const [treeView, setTreeView] = useState<'top' | '3d'>('top')
   const focusBenchmark = useCallback((centre: [number, number], ground: number) => {
@@ -211,6 +223,8 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     closeOnMobile()
   }
   const review = (workflow: ReviewWorkflow) => {
+    setRegionalId('')
+    setShowTops(false)
     setAnalysisOptions((previous) => ({ ...previous, mode: null }))
     setBasemap(workflow.basemap)
     setRaster(workflow.raster)
@@ -239,6 +253,8 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     }))
   }
   const applyAnalysis = (mode: AnalysisMode) => {
+    setRegionalId('')
+    setShowTops(false)
     setWorkflowsRequested(true)
     setAnalysisOptions((previous) => ({
       ...(remembered.get(mode) ?? previous),
@@ -320,6 +336,8 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
   const [enteredRouteContext, setEnteredRouteContext] = useState<unknown>(null)
   if (summary && enteredRouteContext !== routeContext) {
     setEnteredRouteContext(routeContext)
+    setRegionalId('')
+    setShowTops(false)
     setOwner(tool?.id)
     setPickedReturn(null)
     setBenchmarkPreview(null)
@@ -369,7 +387,16 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
       : isForestMode(analysisOptions.mode)
         ? FOREST_PALETTES[analysisOptions.mode]
         : null
-  const legend = summary?.rasters[raster]
+  const regionalAvailable = summary?.source_sha256 === regionalSource
+  const regional =
+    regionalAvailable && !analysisOptions.mode ? (regionalLayers.find((l) => l.id === regionalId) ?? null) : null
+  const selectRegional = (id: string) => {
+    selectRaster('height')
+    setRegionalId(id)
+    setSceneGround(null)
+    setToolsOpen(false)
+  }
+  const legend = regional ?? summary?.rasters[raster]
 
   return {
     summary,
@@ -425,7 +452,6 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     setPickedReturn,
     transectControl,
     setTransectControl,
-    transectProfile,
     setTransectProfile,
     benchmarkPreview,
     setBenchmarkPreview,
@@ -448,6 +474,11 @@ export function useLidarWorkspace({ analysisBase, cloudBase }: { analysisBase: s
     showPanel,
     go,
     selectRaster,
+    regional,
+    regionalAvailable,
+    selectRegional,
+    showTops: regionalAvailable && showTops,
+    setShowTops,
     openTools,
     review,
     inspectRoof,

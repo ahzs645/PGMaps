@@ -1,3 +1,5 @@
+import { useBlockImport } from '@/lib/forestry/useBlockImport'
+import { screeningSummary } from '../lib/watershed/corridorScreen'
 import { ribbonFields } from './dev-forestry-roads/SharedRoadFields'
 import type { PlotBookFit } from './dev-forestry-roads/plotSheetLayout'
 import { DLineSheetLayoutFields } from './dev-forestry-roads/DLineSheetLayoutFields'
@@ -21,7 +23,7 @@ import { createPortal } from 'react-dom'
 import { PanelWindowProvider, PanelWindowLayoutRestore } from '@pgmaps/geo-toolkit/ui/panel-window-workspace'
 import { PanelWindowControls } from '@/components/ui/panel-window-controls'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
@@ -55,7 +57,7 @@ import { PlanDisplayDialog } from './dev-forestry-roads/PlanDisplayDialog'
 import { useBranding } from '@/branding/useBranding'
 import { exportBrand } from '@/branding/store'
 import { brandedHtml } from '@/branding/presentation'
-import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
+import { WorkspaceHeader, useOneLineHeader } from '@/components/interfaces/WorkspaceHeader'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { revealEditorSection } from '@/components/interfaces/ribbonEditorSections'
 import { type CommandState, WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
@@ -158,6 +160,14 @@ import { sketchStats } from '@/lib/geo/mapSketch'
 import { MapToolPanel } from '@/components/ui/map-tool-panel'
 import { leavesDrawingOnEscape } from './dev-forestry-roads/PlanTools'
 import { useRoadColouring } from './dev-forestry-roads/useRoadColouring'
+import { provincialRunAtom } from './dev-forestry-roads/state/provincialStreams'
+import {
+  crossingSelectionAtom,
+  structureReadsAtom,
+  type InspectCrossing,
+} from './dev-forestry-roads/state/crossingContext'
+import { roadDesignerBindings } from './dev-forestry-roads/state/web'
+import { ToolState, useToolRegistry } from '@/lib/state/web/ToolState'
 import { RoadColouringFields } from './dev-forestry-roads/RoadColouringFields'
 import { attributeCosts, type CostSeriesId } from './dev-forestry-roads/costAttribution'
 import { costBreakdownRows } from './dev-forestry-roads/costBreakdownRows'
@@ -277,8 +287,10 @@ import {
 import { ReferencePanel, type BaseMapLayer } from './dev-forestry-roads/ReferencePanel'
 import { LayerImportDialog, type LayerImportOptions } from './dev-forestry-roads/LayerImportDialog'
 import { DetailAreaDialog, type DetailSource, type DetailWindow } from './dev-forestry-roads/DetailAreaDialog'
-import { LIDAR_BC_VERTICAL_REFERENCE } from './dev-forestry-roads/lidarBcDem'
-import { readLocalDemWindow } from './dev-forestry-roads/localDemWindow'
+import { LIDAR_BC_VERTICAL_REFERENCE, type LidarBcDemTile } from './dev-forestry-roads/lidarBcDem'
+import { bridgeRequestId, desktopBridge } from '@/lib/desktop/bridge'
+import { formatBytes } from '@/lib/lidar/bcLidarIndex'
+import { readLocalDemWindow, type DemTiff } from './dev-forestry-roads/localDemWindow'
 import {
   HRDEM_RELIEF_DESCRIPTION,
   HRDEM_RELIEF_NAME,
@@ -313,6 +325,7 @@ import type { SymbolStyle } from '@/lib/mapSheet/symbolStyle'
 import type { PickedFile } from '@/components/ui/picked-files'
 import { useFileDrop } from '@/components/ui/file-drop-target'
 import { isContourTerrain, roadsPastGrid } from './dev-forestry-roads/contourTerrain'
+import { OWN_DEM_FOLLOW_MARGIN_M } from './dev-forestry-roads/ownDem'
 import type { EngineeringInputTab, PointCloudChoice, SidebarTab } from './dev-forestry-roads/DesignSidebarBody'
 import { FullCostPlanningDialog, type FullCostPreview } from './dev-forestry-roads/FullCostPlanningDialog'
 import { NetworkPlanningDialog } from './dev-forestry-roads/NetworkPlanningDialog'
@@ -407,6 +420,7 @@ import {
   loadLas,
   loadRaster,
   loadRegionalTerrain,
+  roadProjection,
   exportGrid,
   localMetricGrid,
   starterAlignment,
@@ -417,6 +431,15 @@ import {
   type TerrainImportNeeds,
 } from './dev-forestry-roads/terrain'
 import { terrainCellLabel, terrainDisplayName } from './dev-forestry-roads/terrainName'
+import {
+  TERRAIN_ONLY,
+  groundJoins,
+  groundStretches,
+  regionalGroundUnavailable,
+  storedGround,
+  type GroundLayerId,
+} from './dev-forestry-roads/groundLayers'
+import { readWholeCatchments } from './dev-forestry-roads/wholeCatchments'
 import { IMAGERY_BASEMAPS } from '@/components/ui/map-satellite-imagery'
 import { ProjectsDialog, type NewProject } from './dev-forestry-roads/ProjectsDialog'
 import { loadRoadScenario, type RoadScenarioId } from './dev-forestry-roads/scenarios'
@@ -454,6 +477,7 @@ import { SHEET_PRESETS } from '@/lib/forestry/blockSheet/sheets'
 import { LayoutPicker, readSavedLayouts, resolveLayout, type SavedLayout } from './dev-forestry-roads/LayoutPicker'
 import type {
   Alignment,
+  CableLine,
   ContextFeature,
   Coordinate,
   RoadAnalysis,
@@ -476,7 +500,7 @@ import {
 const uid = () => crypto.randomUUID()
 /** What each spatial picker is for; the reader asks about anything in the file outside it. */
 const SPATIAL_INTENTS: Record<
-  Exclude<FileKind, 'project' | 'terrain' | 'breaklines' | 'crop-area' | 'landxml' | 'roadeng'>,
+  Exclude<FileKind, 'project' | 'terrain' | 'breaklines' | 'crop-area' | 'landxml' | 'roadeng' | 'own-dem'>,
   ImportIntent
 > = {
   alignment: 'road',
@@ -628,16 +652,29 @@ const DRAW_MODE_ICONS: Partial<Record<DrawMode, LucideIcon>> = {
 
 /** How many frames a lesson's anchor move waits for its anchor to be drawn. */
 const ANCHOR_SETTLE_FRAMES = 20
-export default function DevForestryRoads({
-  initialInterface,
-  layouts,
-  layoutsFallback = false,
-}: {
+interface RoadDesignerProps {
   initialInterface: WorkspaceLayout
   layouts: WorkspaceLayout[]
   /** The served layout file could not be read, so only the built-in workbench is offered. */
   layoutsFallback?: boolean
-}) {
+}
+
+/**
+ * The designer's lazy entry: its page in a registry of its own (`docs/state-atoms.md`,
+ * **Registries**), given the browser's capabilities (`state/web.ts`). PGMaps' route and the
+ * stand-alone build both reach the designer through this, so each has its `ToolState`.
+ */
+export default function DevForestryRoads(props: RoadDesignerProps) {
+  return (
+    <ToolState initialValues={roadDesignerBindings}>
+      <RoadDesignerPage {...props} />
+    </ToolState>
+  )
+}
+
+function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }: RoadDesignerProps) {
+  /** The designer's atom registry: the D-line outputs read the shown support layout from it. */
+  const toolRegistry = useToolRegistry()
   const {
     active,
     selectLayout,
@@ -702,21 +739,35 @@ export default function DevForestryRoads({
   const lessonSavedCopy = useRef<string | null>(null)
   // The detail pane's chart header, so a lesson can unfold the readouts a short pane folds away.
   const detailChart = useRef<ChartHeaderHandle | null>(null)
-  const { project, analysis, alignment, source, update, updateAlignment, setStation, busy } = w
+  const { project, analysis, alignment, source, terrainSource, update, updateAlignment, setStation, busy } = w
+  // Keep evidence loading through tab and layout changes. A different corridor cancels it.
+  useLayoutEffect(() => {
+    toolRegistry.set(crossingSelectionAtom, null)
+    toolRegistry.set(structureReadsAtom, new Map())
+  }, [toolRegistry, w.openedCount])
+  const streamScope = JSON.stringify([
+    w.openedCount,
+    alignment.id,
+    awaitingFirstRoad(project) ? project.terrain.bounds : alignment.points.map((p) => p.coordinate),
+  ])
+  useLayoutEffect(() => () => toolRegistry.set(provincialRunAtom, null), [streamScope, toolRegistry])
   const investigation = isAccessInvestigation(project)
-  const blockSheet = useBlockSheet(project, source, () => setStyleLibraryRevision((n) => n + 1))
+  // Block sheets and road tracing read the terrain itself; the roads read the ground the project chose.
+  const blockSheet = useBlockSheet(project, terrainSource, () => setStyleLibraryRevision((n) => n + 1))
   // Save & export → Map PDF → Options: this browser's, never the project's.
   const [mapPdfSettings, setMapPdfSettings] = useMapPdfSettings()
   const { ref, fullscreen, toggle } = useElementFullscreen<HTMLDivElement>()
   const compact = useMediaQuery('(max-width: 767px), (max-height: 760px)')
-  const dockLayers = useMediaQuery('(min-width: 900px)')
   const wideHeader = useMediaQuery('(min-width: 1024px)')
   const mobileWorkspace = useMediaQuery('(max-width: 767px)')
+  // The header's own form: the phone's one line on a phone and on any short screen (`ONE_LINE_HEADER_QUERY`).
+  const oneLineHeader = useOneLineHeader()
   const tinyHeight = useMediaQuery('(max-height: 480px)')
   const shortRibbon = tinyHeight && active.toolbar?.dock === 'top' && active.toolbar.compact
   const shortPanePicker =
     shortRibbon || (tinyHeight && active.toolbar?.dock === 'side' && active.panelFrame?.resizeCorners)
-  const smallSummary = useMediaQuery('(max-width: 767px), (max-height: 480px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const smallSummary = mobileWorkspace || tinyHeight || narrowViews
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [summaryTarget, setSummaryTarget] = useState<string | null>(null)
   const summaryControls = useSummaryPreferences(active)
@@ -938,7 +989,12 @@ export default function DevForestryRoads({
     [source],
   )
   const [routeLines, setRouteLines] = useState<RoutePreviewLine[] | null>(null)
-  const trace = useRoadTrace({ active: mode === 'trace', clicks: draft, source, terrain: project.terrain })
+  const trace = useRoadTrace({
+    active: mode === 'trace',
+    clicks: draft,
+    source: terrainSource,
+    terrain: project.terrain,
+  })
   const [terrainRoadOverlay, setTerrainRoadOverlay] = useState<GeoJSON.FeatureCollection | null>(null)
   const [terrainRoadsOverlay, setTerrainRoadsOverlay] = useState<GeoJSON.FeatureCollection | null>(null)
   // Drawing an area makes an avoidance area unless "Draw block" asked for a harvest block, the
@@ -963,6 +1019,8 @@ export default function DevForestryRoads({
           ? 'point-cloud crop area'
           : 'avoidance area'
   const [routePreviewState, setRoutePreviewState] = useState<{
+    drainageSettings?: NonNullable<RoadProject['drainage']>['settings']
+    resolutionM: number
     guide: Alignment
     source: TerrainSource
     settings: RoadProject['settings']
@@ -980,6 +1038,8 @@ export default function DevForestryRoads({
       }
       const inputs = {
         guide: alignment,
+        drainageSettings: project.drainage?.settings,
+        resolutionM: project.terrain.resolutionM,
         source,
         settings: project.settings,
         standards: project.standards,
@@ -999,6 +1059,7 @@ export default function DevForestryRoads({
             alternatives: 1,
             groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
           },
+          { resolutionM: inputs.resolutionM, settings: inputs.drainageSettings },
         )
         setRoutePreviewState({ ...inputs, route: result.routes[0] })
       } catch (cause) {
@@ -1013,6 +1074,7 @@ export default function DevForestryRoads({
       project.context,
       project.routeSearch,
       project.terrain.resolutionM,
+      project.drainage?.settings,
     ],
   )
   const routePreview =
@@ -1021,6 +1083,8 @@ export default function DevForestryRoads({
     routePreviewState.settings === project.settings &&
     routePreviewState.standards === project.standards &&
     routePreviewState.context === project.context &&
+    routePreviewState.drainageSettings === project.drainage?.settings &&
+    routePreviewState.resolutionM === project.terrain.resolutionM &&
     routePreviewState.options === project.routeSearch
       ? routePreviewState
       : null
@@ -1335,7 +1399,7 @@ export default function DevForestryRoads({
     const buffers = selectedId ? [] : (project.cutblockBuffers ?? []).filter(({ layer }) => keys.has(layer))
     setFocusedReferenceId(selectedId)
     changeLayerVisibility([...keys, ...buffers.map(({ layer }) => cutblockBufferKey(layer))], true)
-    if (!dockLayers) setLayersOpen(false)
+    if (!taskPaneDocked) setLayersOpen(false)
     showOnPlan(
       layerFitPoints([
         ...features,
@@ -1451,6 +1515,7 @@ export default function DevForestryRoads({
     const result = safeAnalyzeRoad(displayedAlignment, source, project.settings, project.context, {
       referenceSurfaces: w.referenceSurfaces,
       verticalReference: project.terrain.verticalReference,
+      watershed: { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
       sharedCrossingCosts: project.sharedCrossingCosts,
       gradeStandards: project.standards,
     })
@@ -1497,6 +1562,8 @@ export default function DevForestryRoads({
     project.settings,
     project.context,
     project.terrain.verticalReference,
+    project.terrain.resolutionM,
+    project.drainage?.settings,
     project.sharedCrossingCosts,
     project.standards,
     terrainProfile,
@@ -1776,7 +1843,7 @@ export default function DevForestryRoads({
         analysis: cableAnalysis,
         terrain: source,
         ground: cableGround,
-        layout: shownLayoutResult(cableLine, cableGround),
+        layout: shownLayoutResult(toolRegistry, cableLine, cableGround),
         grid: frame ? exportGrid(project.terrain, frame.yarder) : undefined,
         riggingSets: project.riggingSets,
       })
@@ -1899,14 +1966,28 @@ export default function DevForestryRoads({
     (id: string) => {
       if (busy) return
       setPlaying(false)
+      toolRegistry.set(crossingSelectionAtom, null)
       update((p) => ({ ...p, activeAlignmentId: id }))
       setActiveProfile(null)
       setTemplatePreview(null)
       setOverlay({ type: 'FeatureCollection', features: [] })
       setStation(0)
     },
-    [update, setStation, busy],
+    [update, setStation, busy, toolRegistry],
   )
+  const inspectCrossing: InspectCrossing = (pick, roadId = alignment.id, intent = 'inspect') => {
+    if (busy) return
+    if (roadId !== alignment.id) selectAlignment(roadId)
+    selectStation(pick.chainage)
+    toolRegistry.set(crossingSelectionAtom, {
+      opened: w.openedCount,
+      roadId,
+      featureId: pick.featureId,
+      chainage: pick.chainage,
+      intent,
+    })
+    showControls('terrain')
+  }
   /** Brings the Terrain tab's existing-road review forward, on one road when given. */
   const openRoadReview = (id?: string) => {
     setWorkflowTab('terrain')
@@ -1984,7 +2065,7 @@ export default function DevForestryRoads({
     if (busy) return false
     try {
       // Keep unchanged parts as they were, so the undo history names only what this edit changed.
-      w.commit(shareUnchanged(project, parseProject(next)))
+      w.commitParsed(next)
       w.setError('')
       return true
     } catch (cause) {
@@ -2403,7 +2484,7 @@ export default function DevForestryRoads({
     }
   }
   const checkDrainage = () =>
-    void run('Routing flow on the existing and design surfaces…', async () => {
+    void run('Routing flow on the existing and design surfaces…', async (signal) => {
       // Let the busy state paint before a second or two of synchronous routing.
       await new Promise((resolve) => setTimeout(resolve, 30))
       const grid = localMetricGrid(alignment.points[0].coordinate)
@@ -2419,6 +2500,46 @@ export default function DevForestryRoads({
         pourPoint: project.drainage?.pourPoint,
         watershedMinAreaHa: project.drainage?.watershedMinAreaHa,
       })
+      // Whole catchments at the crossings, on the regional DEM to the ridge: the run's own areas stop
+      // at its upslope buffer (`wholeCatchments.ts`). A failure leaves the buffer's areas, with a warning.
+      let whole: Parameters<typeof createDrainageEvidence>[3]
+      const wholePoints = [
+        ...analysis.crossings
+          .filter((c) => c.kind === 'stream')
+          .map((c) => ({ id: `mapped:${c.id}`, coordinate: c.coordinate })),
+        ...result.crossings.map((c) => ({ id: `modelled:${c.id}`, coordinate: c.coordinate })),
+      ]
+      if (wholePoints.length && (project.terrain.kind === 'regional' || !regionalGroundUnavailable(project.terrain))) {
+        w.setBusy('Measuring whole catchments on the regional DEM…')
+        // PGMaps Desktop routes them in its utility process, with more of the regional DEM than a page reads.
+        const bridge = desktopBridge()
+        const requestId = bridgeRequestId()
+        const cancel = () => void bridge?.wholeCatchments.cancel(requestId)
+        signal.addEventListener('abort', cancel, { once: true })
+        try {
+          const wholeRun = bridge
+            ? await bridge.wholeCatchments.measure({
+                requestId,
+                anchor: alignment.points[0].coordinate,
+                points: wholePoints,
+              })
+            : await readWholeCatchments({
+                points: wholePoints,
+                load: loadRegionalTerrain,
+                toGrid: grid.toGrid,
+                toLonLat: grid.toLonLat,
+                signal,
+              })
+          whole = { points: wholePoints, run: wholeRun }
+        } catch (cause) {
+          if (signal.aborted) return
+          result.warnings.push(
+            `Whole catchments were not measured (${cause instanceof Error ? cause.message : 'the regional DEM could not be read'}): crossing areas are the upslope buffer's, lower bounds.`,
+          )
+        } finally {
+          signal.removeEventListener('abort', cancel)
+        }
+      }
       // Keep runs only for roads that still exist, and at most three: each holds tens of
       // megabytes of grids, and an older run is a few seconds to recompute.
       setDrainage((runs) =>
@@ -2432,7 +2553,7 @@ export default function DevForestryRoads({
           },
         }),
       )
-      const evidence = createDrainageEvidence(result, drainageInput)
+      const evidence = createDrainageEvidence(result, drainageInput, undefined, whole)
       update((p) => ({
         ...p,
         drainage: {
@@ -2474,7 +2595,7 @@ export default function DevForestryRoads({
     commit: (next, label) => {
       if (busy) return false
       try {
-        w.commit(shareUnchanged(project, parseProject(next)), true, label, true)
+        w.commitParsed(next, label, true)
         w.setError('')
         return true
       } catch (cause) {
@@ -2624,6 +2745,16 @@ export default function DevForestryRoads({
       )
     })
   }
+  const applyLidarBcWindow = (loaded: Awaited<ReturnType<typeof readLocalDemWindow>>) => {
+    w.setSource(loaded.source)
+    w.update((current) => ({ ...current, terrain: loaded.metadata, scenario: undefined }), 'Load LidarBC DEM')
+    w.enablePersistence()
+    planDisplay.fit('terrain')
+    const empty = loaded.read.filter((r) => !r.hadData).map((r) => r.name)
+    w.setNotice(
+      `LidarBC DEM loaded · ${loaded.coveragePercent.toFixed(1)}% of the area has elevations.${empty.length ? ` No elevations here in ${empty.join(', ')}.` : ''}${loaded.outside.length ? ` Outside this area: ${loaded.outside.join(', ')}.` : ''}`,
+    )
+  }
   const loadLidarBcFiles = (
     area: { coordinates: Coordinate[]; bufferM: number },
     files: File[],
@@ -2632,21 +2763,80 @@ export default function DevForestryRoads({
     setDetailOpen(false)
     setDetailBox(null)
     void run('Reading LidarBC DEM files…', async () => {
-      const loaded = await readLocalDemWindow(files, area, {
-        name: 'LidarBC · bare-earth terrain',
-        verticalReference: LIDAR_BC_VERTICAL_REFERENCE,
-        sourceLabel: 'LidarBC DEM tiles downloaded from lidar.gov.bc.ca',
-        cellFactor,
-      })
-      w.setSource(loaded.source)
-      w.update((current) => ({ ...current, terrain: loaded.metadata, scenario: undefined }), 'Load LidarBC DEM')
-      w.enablePersistence()
-      planDisplay.fit('terrain')
-      const empty = loaded.read.filter((r) => !r.hadData).map((r) => r.name)
-      w.setNotice(
-        `LidarBC DEM loaded · ${loaded.coveragePercent.toFixed(1)}% of the area has elevations.${empty.length ? ` No elevations here in ${empty.join(', ')}.` : ''}${loaded.outside.length ? ` Outside this area: ${loaded.outside.join(', ')}.` : ''}`,
+      applyLidarBcWindow(
+        await readLocalDemWindow(files, area, {
+          name: 'LidarBC · bare-earth terrain',
+          verticalReference: LIDAR_BC_VERTICAL_REFERENCE,
+          sourceLabel: 'LidarBC DEM tiles downloaded from lidar.gov.bc.ca',
+          cellFactor,
+        }),
       )
     })
+  }
+  // PGMaps Desktop: the app downloads the tiles into its cache (the object store sends no CORS
+  // headers, so a page cannot), then the page reads the area's window from the cache by byte range.
+  const fetchLidarBcTiles = (
+    area: { coordinates: Coordinate[]; bufferM: number },
+    tiles: LidarBcDemTile[],
+    cellFactor: number,
+  ) => {
+    const bridge = desktopBridge()
+    if (!bridge) return
+    setDetailOpen(false)
+    setDetailBox(null)
+    void run(
+      'Downloading LidarBC tiles…',
+      async (signal) => {
+        const requestId = bridgeRequestId()
+        const stop = bridge.lidarBc.onProgress((p) => {
+          if (p.requestId !== requestId || p.state === 'done') return
+          const name = tiles[p.index]?.filename ?? 'tile'
+          w.setBusy(
+            p.state === 'cached'
+              ? `LidarBC tile ${p.index + 1} of ${p.count} already on this computer…`
+              : `Downloading LidarBC tile ${p.index + 1} of ${p.count} (${name}): ${formatBytes(p.receivedBytes)}${p.totalBytes ? ` of ${formatBytes(p.totalBytes)}` : ''}…`,
+          )
+          w.setBusyProgress({ step: p.index + 1, total: p.count })
+        })
+        const cancel = () => void bridge.lidarBc.cancel(requestId)
+        signal.addEventListener('abort', cancel, { once: true })
+        let fetched: Awaited<ReturnType<typeof bridge.lidarBc.fetch>>
+        try {
+          fetched = await bridge.lidarBc.fetch({ requestId, urls: tiles.map((t) => t.url) })
+        } finally {
+          stop()
+          signal.removeEventListener('abort', cancel)
+        }
+        if (signal.aborted) return
+        w.setBusy('Reading LidarBC DEM tiles…')
+        const { rasterDeps } = await import('@/components/raster-data/rasterDeps')
+        const { openUrl } = rasterDeps(signal)
+        const inputs: DemTiff[] = await Promise.all(
+          fetched.map(async (tile, i) => {
+            const tiff = await openUrl(tile.cacheUrl)
+            if (!tiff) throw Error(`${tiles[i].filename} could not be read from the tile cache.`)
+            // The cache names a tile by the SHA-256 of its URL.
+            const sha256 = tile.cacheUrl
+              .split('/')
+              .at(-1)!
+              .replace(/\.tiff?$/, '')
+            return { name: tiles[i].filename, tiff: tiff as unknown as import('geotiff').GeoTIFF, sha256 }
+          }),
+        )
+        const loaded = await readLocalDemWindow(inputs, area, {
+          name: 'LidarBC · bare-earth terrain',
+          verticalReference: LIDAR_BC_VERTICAL_REFERENCE,
+          sourceLabel: 'LidarBC DEM tiles from the LidarBC object store, downloaded by PGMaps Desktop',
+          readFrom: 'tiles cached by PGMaps Desktop, by byte range',
+          sourceIdentity: 'SHA-256 of each tile URL',
+          cellFactor,
+          signal,
+        })
+        if (signal.aborted) return
+        applyLidarBcWindow(loaded)
+      },
+      { label: 'Cancel LidarBC download', notice: 'LidarBC download cancelled. Tiles already downloaded are kept.' },
+    )
   }
   const loadCdedFiles = (area: { coordinates: Coordinate[]; bufferM: number }, files: File[]) => {
     setDetailOpen(false)
@@ -2910,13 +3100,15 @@ export default function DevForestryRoads({
       fileRef.current.accept =
         kind === 'terrain'
           ? '.tif,.tiff,.las,.laz,.terx,.txt,.csv'
-          : kind === 'project'
-            ? '.json,.dsnx,.terx,.zip,.ilt,.tr1,.tr2'
-            : kind === 'landxml'
-              ? '.xml,application/xml,text/xml'
-              : kind === 'alignment'
-                ? `${SPATIAL_ACCEPT},.xml,application/xml,text/xml,.dsnx,.txt,.csv`
-                : SPATIAL_ACCEPT
+          : kind === 'own-dem'
+            ? '.tif,.tiff'
+            : kind === 'project'
+              ? '.json,.dsnx,.terx,.zip,.ilt,.tr1,.tr2'
+              : kind === 'landxml'
+                ? '.xml,application/xml,text/xml'
+                : kind === 'alignment'
+                  ? `${SPATIAL_ACCEPT},.xml,application/xml,text/xml,.dsnx,.txt,.csv`
+                  : SPATIAL_ACCEPT
       // Several LAS/LAZ tiles of one job import together as one surface; a RoadEng design comes
       // with its terrain files.
       fileRef.current.multiple = kind === 'terrain' || kind === 'project' || kind === 'alignment'
@@ -3251,7 +3443,23 @@ export default function DevForestryRoads({
                     onTiles: setCropTiles,
                     onCrop: ({ kept, inside, message }) => setCropFootprint({ kept, inside, message }),
                   })
-                : loadRaster(file, answers.verticalReference ?? '').then((raster) => ({ ...raster, summary: '' })),
+                : loadRaster(file, answers.verticalReference ?? '', {
+                    window: answers.window,
+                    // A file too large to read whole offers the piece under the open project's roads
+                    // (not for a new project) or round the map view.
+                    where: {
+                      view: (() => {
+                        const centre = planMap.current?.getCenter()
+                        return centre ? ([centre.lng, centre.lat] as Coordinate) : undefined
+                      })(),
+                      roads:
+                        name === null && !awaitingFirstRoad(project)
+                          ? project.alignments.flatMap((road) => road.points.map((point) => point.coordinate))
+                          : undefined,
+                      roadMarginM: project.settings.crossSectionHalfWidth + OWN_DEM_FOLLOW_MARGIN_M,
+                    },
+                    signal,
+                  }).then((raster) => ({ ...raster, summary: raster.summary ?? '' })),
           askTerrain,
           // A datum typed for the open project's imports is not one for a new project's file: ask.
           name === null ? { verticalReference } : {},
@@ -3261,6 +3469,7 @@ export default function DevForestryRoads({
           w.setNotice('Terrain import cancelled. Nothing was changed.')
           return
         }
+        if (loaded.metadata.ownDem) keepOwnDemFile(loaded.metadata.ownDem, file)
         if (name !== null) {
           const bounds = terrainBounds(loaded.metadata)
           if (!bounds) throw Error('Could not locate the imported terrain.')
@@ -3289,6 +3498,16 @@ export default function DevForestryRoads({
         w.setNotice(
           `${lines.length} breakline${lines.length === 1 ? '' : 's'} from ${file.name} will be used by the next LAS/LAZ TIN import.`,
         )
+        return
+      } else if (fileKind.current === 'own-dem') {
+        const ref = project.terrain.ownDem
+        if (!ref) return
+        const { isOwnDemFile } = await import('./dev-forestry-roads/ownDemStore')
+        if (!(await isOwnDemFile(ref, file)))
+          throw Error(
+            `${file.name} is not ${ref.name} as it was read: its size or its header differs. Nothing was changed.`,
+          )
+        await readMoreOwnDem(project.alignments, signal, file)
         return
       } else if (fileKind.current === 'crop-area') {
         if (file.size > 50_000_000) throw Error('Crop area file is too large; the limit is 50 MB.')
@@ -3419,7 +3638,7 @@ export default function DevForestryRoads({
     openFiles.current(files)
   }, [busyNow])
   /** Adds what the chosen roles make of a spatial file, then brings what was created forward. */
-  const commitSpatial = (file: SpatialFile, roles: RoleChoice, intent: ImportIntent) => {
+  const commitSpatial = (file: SpatialFile, roles: RoleChoice, intent: ImportIntent, reveal = false) => {
     const result = buildSpatialImport(file, roles, intent)
     const next = applySpatialImport(project, result, uid)
     w.commit(next)
@@ -3446,7 +3665,8 @@ export default function DevForestryRoads({
       setWorkflowTab('terrain')
     } else if (mapped) openRoadReview(mapped.id)
     // Fit the plan without changing which panes show: the sidebar is where the import is reviewed.
-    if (planMap.current) fitPlanPoints(planMap.current, points)
+    if (reveal) showOnPlan(points)
+    else if (planMap.current) fitPlanPoints(planMap.current, points)
   }
   /** A spatial file read through `readSpatialImport`, its CRS and units asked when it states none; null if cancelled. */
   const readSpatialAnswered = (file: File) => {
@@ -3513,6 +3733,27 @@ export default function DevForestryRoads({
   /** One importer for every spatial picker; the intent only sets what the picker is for. */
   const importSpatial = (file: File, intent: ImportIntent) =>
     void run(`Reading ${file.name}…`, (signal) => readSpatial(file, intent, signal))
+  useBlockImport((file) => {
+    if (w.error || investigation) {
+      w.setError(
+        [w.error, 'No cutblocks added. Open an editable road project and send the blocks again.']
+          .filter(Boolean)
+          .join(' '),
+      )
+      return
+    }
+    void run(`Reading ${file.name}…`, async (signal) => {
+      const read = await readSpatialImport(file)
+      if (signal.aborted) return
+      const proposal = proposeRoles(read, 'cutblocks')
+      if (proposal.ask) {
+        setSpatialChoice({ file: read, roles: proposal.roles, intent: 'cutblocks' })
+        return
+      }
+      commitSpatial(read, proposal.roles, 'cutblocks', true)
+      w.setNotice('Opened cutblocks.geojson. Check terrain coverage at the imported blocks.')
+    })
+  }, w.ready && !busyNow)
   const importReferenceFiles = (files: PickedFile[]) =>
     run('Reading map layers…', async (signal) => {
       const decoded = await readReferenceImport(files, signal)
@@ -3574,7 +3815,7 @@ export default function DevForestryRoads({
     if (signal.aborted) return
     const { fillBeyondContours } = await import('./dev-forestry-roads/contourTerrain')
     const widened = await fillBeyondContours(
-      { metadata: terrain, source, summary: '' },
+      { metadata: terrain, source: terrainSource, summary: '' },
       extent,
       { source: regional.source, resolutionM: regional.metadata.resolutionM, name: 'the regional DEM' },
       signal,
@@ -3629,6 +3870,139 @@ export default function DevForestryRoads({
       })
       .finally(() => w.setBusy(''))
     // fillUnderRoads reads this render's project and terrain; the key keeps it to one try a set of roads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.terrain, project.alignments, busy, w.ready, investigation])
+  // A terrain read as a window of the person's own large GeoTIFF (`ownDem.ts`) follows the roads: a
+  // road that runs past the window reads the next piece from the file, held for the visit and kept in
+  // this browser (`ownDemStore.ts`), once for each set of roads (Undo stays undone). A terrain edited
+  // since it was read is never re-read over.
+  const ownDemFiles = useRef(new Map<string, File>())
+  const ownDemFile = async (ref: NonNullable<TerrainMetadata['ownDem']>) =>
+    ownDemFiles.current.get(ref.fingerprint) ??
+    (await (await import('./dev-forestry-roads/ownDemStore')).readKeptOwnDem(ref))
+  const keepOwnDemFile = (ref: NonNullable<TerrainMetadata['ownDem']>, file: File) => {
+    ownDemFiles.current.set(ref.fingerprint, file)
+    void import('./dev-forestry-roads/ownDemStore')
+      .then(({ keepOwnDem }) => keepOwnDem(ref, file))
+      .catch((cause: unknown) =>
+        w.setNotice(
+          `This browser did not keep ${ref.name} (${cause instanceof Error ? cause.message : 'storage refused'}). The terrain read stands; to read more of it after a reload, choose the file again.`,
+        ),
+      )
+  }
+  const readMoreOwnDem = async (roads: readonly Alignment[], signal: AbortSignal, chosen?: File) => {
+    const terrain = project.terrain,
+      ref = terrain.ownDem
+    if (!ref || !terrain.raster) throw Error('This terrain was not read from a file of your own.')
+    if (terrain.sha256 !== ref.readSha256)
+      throw Error(
+        `The terrain has been changed since it was read from ${ref.name}, so more of the file is not read over it.`,
+      )
+    const file = chosen ?? (await ownDemFile(ref))
+    if (signal.aborted) return
+    if (!file) {
+      w.setNotice(
+        `${roads.map((road) => road.name).join(', ')} run past the terrain read from ${ref.name}, and this browser does not hold the file. Review → Read more of ${ref.name} asks for it.`,
+      )
+      return
+    }
+    const {
+      ownDemExtension,
+      roadsBox,
+      boxSize,
+      isRefused,
+      OWN_DEM_FOLLOW_MARGIN_M: margin,
+      OWN_DEM_REACH_SLACK_M: slack,
+    } = await import('./dev-forestry-roads/ownDem')
+    const projection = roadProjection(ref.epsg)
+    const inFile = (road: Alignment) =>
+      road.points.map((p) => projection.forward([...p.coordinate]) as [number, number])
+    const [ex0, ey0, ex1, ey1] = ref.extent
+    // Every road that stands on the file keeps its ground, not only those past the window: reading
+    // round one road alone could let go of the ground under another, which would then read again.
+    const onFile = project.alignments.filter((road) =>
+      inFile(road).some(([x, y]) => x >= ex0 && x <= ex1 && y >= ey0 && y <= ey1),
+    )
+    const box = roadsBox([...new Set([...roads, ...onFile])].flatMap(inFile), 0)
+    if (!box) throw Error('These roads have no points.')
+    // Their sections are required; the margin past them is read where the cell limit allows.
+    const reach = project.settings.crossSectionHalfWidth
+    const plan = ownDemExtension(ref, terrain.raster, { box, reachM: reach + slack, marginM: reach + margin })
+    if (isRefused(plan)) {
+      w.setNotice(plan.refused)
+      return
+    }
+    w.setBusy(`Reading ${boxSize(plan.box)} of ${ref.name}…`)
+    const { readOwnDemBox } = await import('./dev-forestry-roads/ownDemImport')
+    const [x0, , , y1] = ref.extent
+    const read = await readOwnDemBox(
+      file,
+      {
+        epsg: ref.epsg,
+        corner: [x0, y1],
+        cell: [ref.cellM, -ref.cellM],
+        width: Math.round((ref.extent[2] - x0) / ref.cellM),
+        height: Math.round((y1 - ref.extent[1]) / ref.cellM),
+      },
+      plan.box,
+      ref.cellFactor,
+      terrain.verticalReference,
+      signal,
+    )
+    if (signal.aborted) return
+    if (chosen) keepOwnDemFile(read.metadata.ownDem!, chosen)
+    const metadata: TerrainMetadata = {
+      ...read.metadata,
+      ...(terrain.backgrounds ? { backgrounds: terrain.backgrounds } : {}),
+      ...(terrain.referenceSurfaces ? { referenceSurfaces: terrain.referenceSurfaces } : {}),
+    }
+    w.setSource(read.source)
+    w.commit(
+      shareUnchanged(project, { ...project, terrain: metadata, scenario: undefined }),
+      true,
+      `Read more of ${ref.name}`,
+      true,
+    )
+    w.setNotice(
+      `The terrain now reaches ${roads.map((road) => road.name).join(', ')}. ${read.summary}${plan.roadsOnly ? ' The ground read before and the roads together passed the cell limit, so the ground farthest from the roads was let go.' : ''} Use Undo to go back.`,
+    )
+  }
+  /** Review's action: every road, from the held file, else the file chosen again. */
+  const readMoreOwnDemAction = () => {
+    const ref = project.terrain.ownDem
+    if (!ref) return
+    void (async () => {
+      if (await ownDemFile(ref))
+        void run(`Reading more of ${ref.name}…`, (signal) => readMoreOwnDem(project.alignments, signal))
+      else requestFile('own-dem')
+    })()
+  }
+  const followedOwnDem = useRef(new Set<string>())
+  const followOwnDem = useRef<AbortController | null>(null)
+  useEffect(() => () => followOwnDem.current?.abort(), [])
+  useEffect(() => {
+    const terrain = project.terrain,
+      ref = terrain.ownDem
+    if (busy || !w.ready || investigation || !ref || !terrain.raster || terrain.sha256 !== ref.readSha256) return
+    const past = roadsPastGrid(terrain.raster, project.alignments, Math.min(project.settings.crossSectionHalfWidth, 90))
+    if (!past.length) return
+    const key = `${terrain.sha256}|${past
+      .map((road) => `${road.id}:${road.points.map((p) => p.coordinate.map((v) => v.toFixed(5)).join(',')).join(';')}`)
+      .join('|')}`
+    if (followedOwnDem.current.has(key)) return
+    followedOwnDem.current.add(key)
+    const controller = new AbortController()
+    followOwnDem.current = controller
+    w.setBusy(`Reading more of ${ref.name} under the roads…`)
+    readMoreOwnDem(past, controller.signal)
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted)
+          w.setNotice(
+            `More of ${ref.name} was not read under the roads: ${cause instanceof Error ? cause.message : 'it could not be read'}`,
+          )
+      })
+      .finally(() => w.setBusy(''))
+    // readMoreOwnDem reads this render's project and terrain; the key keeps it to one try a set of roads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.terrain, project.alignments, busy, w.ready, investigation])
   const commitLayerImport = (choices: LayerImportChoice[], options?: LayerImportOptions) => {
@@ -3832,7 +4206,7 @@ export default function DevForestryRoads({
       w.setNotice(`Copied ${feature.name} as an editable road.`)
       w.setStation(0)
       setActiveProfile(null)
-      if (!dockLayers) setLayersOpen(false)
+      if (!taskPaneDocked) setLayersOpen(false)
       showOnPlan(combinedReferenceBounds([feature]))
     } catch (cause) {
       w.setError(cause instanceof Error ? cause.message : 'Could not copy the proposed road.')
@@ -4769,6 +5143,7 @@ export default function DevForestryRoads({
       project: safe,
       line,
       terrain: source,
+      shownLayout: (shown: CableLine, ground: TerrainSource) => shownLayoutResult(toolRegistry, shown, ground),
       issue: {
         date: stamp.date,
         preparedBy: stamp.preparedBy,
@@ -5355,6 +5730,7 @@ export default function DevForestryRoads({
           alternatives: Math.min(options.alternatives, 20 - project.alignments.length + replaceable),
           groundWindowM: resolvedGroundWindow(options, project.terrain.resolutionM),
         },
+        { resolutionM: project.terrain.resolutionM, settings: project.drainage?.settings },
       )
       const found = terrainCostAlternatives({
         source: alignment,
@@ -5654,6 +6030,22 @@ export default function DevForestryRoads({
   const profileAnalysis = terrainProfile
     ? { ...displayedAnalysis, stations: displayedAnalysis.stations.map((s) => ({ ...s, designElevation: null })) }
     : displayedAnalysis
+  // Where the profile's ground comes from the regional DEM, read the way Review reads it.
+  const appliedGround = w.ground.applied.join(',')
+  const profileGroundStretches = useMemo(
+    () =>
+      terrainProfile
+        ? []
+        : groundStretches(displayedAnalysis.stations, appliedGround.split(',') as GroundLayerId[], terrainSource),
+    [terrainProfile, displayedAnalysis.stations, appliedGround, terrainSource],
+  )
+  const profileGroundJoins = useMemo(
+    () =>
+      w.ground.regionalSource
+        ? groundJoins(profileGroundStretches, displayedAnalysis.stations, terrainSource, w.ground.regionalSource)
+        : [],
+    [profileGroundStretches, displayedAnalysis.stations, terrainSource, w.ground.regionalSource],
+  )
   // Profile + grade: one Shift-click measurement spans both charts, and the profile prints its readout.
   const profileGradeMeasurement = useChartMeasurement(
     `${displayedAlignment.id}:${profileAnalysis.length}:${!!terrainProfile}:profile-grade`,
@@ -5969,6 +6361,7 @@ export default function DevForestryRoads({
     sentinel2: () => togglePlanOption(planDisplay.setShowSentinel),
     canopyHeight: () => togglePlanOption(planDisplay.setShowCanopy),
     forestData: () => togglePlanOption(planDisplay.setShowForestData),
+    terrainData: () => togglePlanOption(planDisplay.setShowTerrainData),
     layerGallery: () => {
       // The layers added are listed in Layers, so it opens beside the gallery (an investigation has none).
       if (!investigation) setLayersOpen(true)
@@ -6015,7 +6408,8 @@ export default function DevForestryRoads({
       showControls('design')
       // The design editor is mounted while hidden; reveal its section once the slot is shown.
       requestAnimationFrame(() => {
-        const target = ref.current?.querySelector<HTMLElement>('[data-workflow-section="Find the best route"]')
+        const section = noRoad ? 'Plan block access' : 'Find the best route'
+        const target = ref.current?.querySelector<HTMLElement>(`[data-workflow-section="${section}"]`)
         if (target) revealEditorSection(target)
       })
     },
@@ -6166,7 +6560,7 @@ export default function DevForestryRoads({
   const distributed = toolbar?.header === 'controls'
   // The desktop header line draws its tools as quiet, borderless buttons grouped on one strip
   // (`WorkspaceHeader`); the phone's row and the ribbon keep bordered ones.
-  const quietHeader = !distributed && !mobileWorkspace
+  const quietHeader = !distributed && !oneLineHeader
   const detachedControlsPlaced =
     (!distributed && (active.headerTools ?? DEFAULT_HEADER_TOOLS).includes('detachedPanels')) ||
     !!toolbar?.tabTools?.includes('detachedPanels') ||
@@ -6257,6 +6651,11 @@ export default function DevForestryRoads({
       reason: imageryOffMap ? flatPlaneImageryReason : undefined,
       pressed: planDisplay.showForestData,
     },
+    terrainData: {
+      disabled: imageryOffMap,
+      reason: imageryOffMap ? flatPlaneImageryReason : undefined,
+      pressed: planDisplay.showTerrainData,
+    },
     layerGallery: {
       disabled: imageryOffMap,
       reason: imageryOffMap ? flatPlaneImageryReason : undefined,
@@ -6286,14 +6685,10 @@ export default function DevForestryRoads({
     },
     sketch: { disabled: editLocked, reason: lockedReason, pressed: mode === 'sketch' },
     findRoute: {
-      disabled: !!busy || isMappedRoad(alignment) || noRoad,
+      label: noRoad ? 'Plan block access' : undefined,
+      disabled: editLocked || isMappedRoad(alignment),
       reason:
-        busyReason ??
-        (isMappedRoad(alignment)
-          ? 'A mapped road compares routes from its own panel.'
-          : noRoad
-            ? 'Peg or sketch a road first: the search finds a better line between its ends.'
-            : undefined),
+        lockedReason ?? (isMappedRoad(alignment) ? 'A mapped road compares routes from its own panel.' : undefined),
     },
     extend: {
       disabled: editLocked || isMappedRoad(alignment) || noRoad,
@@ -6560,21 +6955,25 @@ export default function DevForestryRoads({
   // From the tablet width up the header is two lines (`WorkspaceHeader`) beside the brand, which
   // has its column to itself: the project line (the back link, the project's name, the road
   // switcher, then the warnings, the save line and the file buttons) over one strip of tools.
-  const heading = (
+  // On a phone the one-line header takes the brand in their place, as the header's own form does; a short screen
+  // from the tablet width up has the site's bar above it rather than floating over it, so it keeps the way back
+  // and the project's name.
+  const heading = mobileWorkspace ? (
     <>
-      <div className="road-mobile-brand flex shrink-0 items-center md:hidden">
+      <div className="road-mobile-brand flex shrink-0 items-center">
         <AccessLockup compact />
       </div>
-      <h1 className="sr-only md:hidden">{workspaceTitle}</h1>
-      <div className="road-workspace-heading hidden min-w-0 items-center gap-1 md:flex">
-        <ForestryBackLink />
-        <div className="road-workspace-title flex min-w-0 items-center gap-1">
-          {/* The project's name is the line's title; the tool's name stays a heading for screen readers. */}
-          <h1 className="sr-only">{workspaceTitle}</h1>
-          {projectNameControl}
-        </div>
-      </div>
+      <h1 className="sr-only">{workspaceTitle}</h1>
     </>
+  ) : (
+    <div className="road-workspace-heading flex min-w-0 flex-1 items-center gap-1">
+      <ForestryBackLink />
+      <div className="road-workspace-title flex min-w-0 items-center gap-1">
+        {/* The project's name is the line's title; the tool's name stays a heading for screen readers. */}
+        <h1 className="sr-only">{workspaceTitle}</h1>
+        {projectNameControl}
+      </div>
+    </div>
   )
   const headerFlags = (
     <>
@@ -6673,11 +7072,16 @@ export default function DevForestryRoads({
       // Only with a second road to switch to: one road leaves the path at the project's name.
       crumb={!investigation && !w.opening && project.alignments.length >= 2 && roadSwitcher}
       help={workflowHelp}
+      // On a phone the More panel carries the project's name; a short, wide screen shows it on the line instead.
       projectInfo={
-        <>
-          {projectNameControl}
-          {projectStatus}
-        </>
+        mobileWorkspace ? (
+          <>
+            {projectNameControl}
+            {projectStatus}
+          </>
+        ) : (
+          projectStatus
+        )
       }
       tools={active.headerTools ?? DEFAULT_HEADER_TOOLS}
       widgets={workspaceWidgets}
@@ -6689,13 +7093,14 @@ export default function DevForestryRoads({
   )
   // The ribbon's message area, in the tab row on every tab: the warnings the header line carries, and
   // the notice or save line wherever the File tab's project field is not in view. One line, clipped,
-  // so the row keeps its fixed height (`ribbon-geometry.spec.ts`).
+  // so the row keeps its fixed height, and one width whatever it holds: it sits right of Find tools,
+  // so a width that followed its text moved Find tools on every tab but File (`ribbon-geometry.spec.ts`).
   const ribbonGroup = toolbar?.groups.find((group) => group.label === groupName) ?? toolbar?.groups[0]
   const projectFieldShown =
     !minimized && !!ribbonGroup?.sections?.some((section) => section.items.includes('projectInfo'))
   const ribbonStatus = (
     <div
-      className="road-ribbon-status hidden min-w-0 max-w-[26rem] shrink items-center gap-1 overflow-hidden lg:flex"
+      className="road-ribbon-status hidden w-[clamp(8rem,15vw,26rem)] min-w-0 shrink-0 items-center gap-1 overflow-hidden lg:flex"
       data-testid="road-ribbon-status"
     >
       {headerFlags}
@@ -6925,6 +7330,28 @@ export default function DevForestryRoads({
         onSave={save}
         reportSettings={project.reportSettings}
         reportUnavailable={reportUnavailable}
+        reportDesigner={
+          groundOnly || isMappedRoad(alignment) || awaitingFirstRoad(project)
+            ? undefined
+            : {
+                project,
+                alignment,
+                analysis,
+                analyses: w.analyses,
+                onPlan: (transportPlan) =>
+                  update((p) => {
+                    const changed = { ...p }
+                    if (transportPlan) changed.transportPlan = transportPlan
+                    else delete changed.transportPlan
+                    return changed
+                  }),
+                onStation: (chainage) => {
+                  filesDialog.close()
+                  setMode('inspect')
+                  setStation(chainage)
+                },
+              }
+        }
         onReportSettings={(reportSettings) => update((p) => ({ ...p, reportSettings }))}
         slopeSheet={(project.reference ?? []).some((feature) => feature.classGrid?.kind === 'slope')}
         issue={project.issue}
@@ -7087,6 +7514,7 @@ export default function DevForestryRoads({
           }
           onLoad={loadDetailArea}
           onLoadFiles={loadLidarBcFiles}
+          onFetchLidarBc={desktopBridge() ? fetchLidarBcTiles : undefined}
           onLoadCded={loadCdedFiles}
           onLoadGem15={loadGem15Area}
           initialSource={detailStart?.source}
@@ -7441,6 +7869,7 @@ export default function DevForestryRoads({
                             workspace={w}
                             workflowTab={workflowTab}
                             onWorkflowTabChange={showControls}
+                            onInspectCrossing={inspectCrossing}
                             roadReviewRequest={roadReviewRequest}
                             onCompareCompleteCosts={openCompleteCosts}
                             onPlanNetwork={() => setNetworkOpen(true)}
@@ -7478,6 +7907,7 @@ export default function DevForestryRoads({
                             onCommand={runCommand}
                             onFindTerrain={(id) => openDetailArea({ source: 'lidarbc', areaId: `road:${id}` })}
                             onFillTerrainFromRegional={fillTerrainFromRegional}
+                            onReadMoreOwnDem={readMoreOwnDemAction}
                             onRemoveAlignment={deleteRoad}
                             onSuggest={suggest}
                             onLoadMappedRoad={loadMappedRoad}
@@ -7610,7 +8040,7 @@ export default function DevForestryRoads({
                           <span>
                             {routePreview.error
                               ? `Live route preview: ${routePreview.error}`
-                              : `Live route preview · ${number(routePreview.route?.lengthM)} m · search score $${number(routePreview.route?.cost, 0)} · dashed pink on plan. Use Suggest to save an alternative; profile and quantities show the active road.`}
+                              : `Live route preview · ${number(routePreview.route?.lengthM)} m · search score $${number(routePreview.route?.cost, 0)} · dashed pink on plan. ${routePreview.route?.streamScreen ? screeningSummary(routePreview.route.streamScreen) : 'Screening unavailable'}. Use Suggest to save an alternative. Profile and quantities show the active road.`}
                           </span>
                         </div>
                       )}
@@ -7783,6 +8213,7 @@ export default function DevForestryRoads({
                                   source={source}
                                   onStation={selectStation}
                                   stationHover={!playing}
+                                  onInspectCrossing={displayedAlignment === alignment ? inspectCrossing : undefined}
                                   onSelectAlignment={selectAlignment}
                                   onMode={investigation || busy || costPreview ? undefined : beginMode}
                                   mode={investigation || costPreview ? 'inspect' : mode}
@@ -7992,6 +8423,9 @@ export default function DevForestryRoads({
                                         <PageStation.View>
                                           {({ station, at }) => (
                                             <ProfileChart
+                                              onInspectCrossing={
+                                                displayedAlignment === alignment ? inspectCrossing : undefined
+                                              }
                                               sheets={profileSheets}
                                               sharedXAxis={profileView === 'profile-grade'}
                                               sharedMeasurement={
@@ -8004,10 +8438,13 @@ export default function DevForestryRoads({
                                               terrainOnly={!!terrainProfile}
                                               emptyNote={
                                                 roadlessView
-                                                  ? 'No road yet · peg or sketch the first road on the plan'
+                                                  ? 'No road yet · plan block access, peg or sketch a road'
                                                   : undefined
                                               }
                                               sight={sightBand}
+                                              groundStretches={profileGroundStretches}
+                                              groundJoins={profileGroundJoins}
+                                              regionalCellM={w.ground.cellM.regional}
                                               searchBand={
                                                 terrainProfile
                                                   ? null
@@ -8468,6 +8905,7 @@ export default function DevForestryRoads({
                                       )}
                                       {detail === 'compare' && (
                                         <CompareAlternatives
+                                          onInspectCrossing={inspectCrossing}
                                           // The hidden placeholder of a design with no road is never a road to compare.
                                           alignments={
                                             noRoad
@@ -8661,7 +9099,7 @@ export default function DevForestryRoads({
                           className="road-station-controller flex shrink-0 items-center rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"
                           data-testid="road-station-controller-idle"
                         >
-                          No road yet. Peg or sketch the first road on the plan; its stations play here.
+                          No road yet. Choose Plan block access, peg a road or sketch one on the plan.
                         </div>
                       )}
                       {!investigation && !roadlessView && !(shortPanePicker && isDrawing && focusedPane === 'plan') && (
@@ -8871,7 +9309,7 @@ export default function DevForestryRoads({
           onCopyRoad={copyLayerRoad}
           onShowRoad={(road) => {
             if (road.id !== project.activeAlignmentId) selectAlignment(road.id)
-            if (!dockLayers) setLayersOpen(false)
+            if (!taskPaneDocked) setLayersOpen(false)
             showOnPlan(
               w.analyses.get(road.id)?.centerline?.length
                 ? w.analyses.get(road.id)!.centerline
@@ -8884,11 +9322,11 @@ export default function DevForestryRoads({
           onMoveLayers={moveReferenceLayerOrder}
           onFitBuffer={(setting) => {
             changeLayerVisibility([setting.layer, cutblockBufferKey(setting.layer)], true)
-            if (!dockLayers) setLayersOpen(false)
+            if (!taskPaneDocked) setLayersOpen(false)
             showOnPlan(layerFitPoints(cutblockBufferFeatures(setting, project.context, project.reference ?? [])))
           }}
           onPegAt={(at, name) => {
-            if (!dockLayers) setLayersOpen(false)
+            if (!taskPaneDocked) setLayersOpen(false)
             pegAt(at, name)
           }}
           onRoadEndAt={moveRoadEnd}
@@ -8910,6 +9348,7 @@ export default function DevForestryRoads({
             ...planOverlayRow('sentinel2', planDisplay.setShowSentinel, true),
             ...planOverlayRow('canopyHeight', planDisplay.setShowCanopy, true),
             ...planOverlayRow('forestData', planDisplay.setShowForestData, true),
+            ...planOverlayRow('terrainData', planDisplay.setShowTerrainData, true),
             ...planOverlayRow('waybackTimeline', planDisplay.setShowWayback, true),
           ]}
           roadLayers={[
@@ -8955,6 +9394,22 @@ export default function DevForestryRoads({
             states: commandStates,
             onCommand: runCommand,
             layers: planOverlayRow('contours', planDisplay.setShowContours),
+            ground: {
+              choice: w.ground.stored ?? TERRAIN_ONLY,
+              order: w.ground.order,
+              layers: {
+                terrain: {
+                  name: terrainDisplayName(project.terrain.name),
+                  detail: terrainCellLabel(w.ground.cellM.terrain),
+                },
+                regional: { name: 'Regional DEM', detail: `about ${Math.round(w.ground.cellM.regional)} m` },
+              },
+              regional: w.ground.regional,
+              unavailable: w.ground.unavailable,
+              disabled: !!busy,
+              onChange: (next) =>
+                w.commit({ ...project, ground: storedGround(next) }, true, 'Change the ground the road reads', true),
+            },
           }}
         />
       )}

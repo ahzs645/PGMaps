@@ -130,7 +130,7 @@ export function PhotoAcceptPanel({
             Accepting keeps this camera with the photo: the time, how it was found and the evidence behind it.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" className="touch:h-10" disabled={!preview.gate.ok} onClick={onAccept}>
+            <Button type="button" size="sm" touchSize="default" disabled={!preview.gate.ok} onClick={onAccept}>
               <Check className="h-4 w-4" />
               Accept camera
             </Button>
@@ -252,7 +252,7 @@ export function PhotoUsePanel({
           type="button"
           variant="outline"
           size="sm"
-          className="touch:h-10"
+          touchSize="default"
           disabled={!own.recordId || !!blocker}
           onClick={makeViewpoint}
         >

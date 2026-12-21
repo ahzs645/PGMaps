@@ -11,6 +11,7 @@ import {
   lineSymbolPaint,
   type MapPatternOptions,
 } from '@/lib/mapSheet/mapSymbols'
+import { drainageClass } from '@/lib/watershed/streamClass'
 import type { SheetSymbol } from '@/lib/mapSheet/symbols'
 import {
   CONSTRAINT_AREA,
@@ -50,8 +51,10 @@ export const PLAN_SHEET_SYMBOLS: Record<PlanSheetKey, SheetSymbol> = {
 export const PLAN_SHEET_KEYS = Object.keys(PLAN_SHEET_SYMBOLS) as PlanSheetKey[]
 
 /** A stream draws dashed as NCD only when its imported class says so; an unassessed reach is a stream. */
-export const isNcdStream = (feature: ContextFeature) =>
-  feature.streamAssessment?.importedClass?.trim().toUpperCase() === 'NCD'
+export const isNcdStream = (feature: ContextFeature) => {
+  const code = drainageClass(feature.streamAssessment?.importedClass)
+  return code === 'NCD' || code === 'HC-NCD'
+}
 /** A mapped road with a recorded deactivation. */
 export const isDeactivatedRoad = (feature: ContextFeature) =>
   feature.roadEvidence?.deactivation?.status === 'deactivated'

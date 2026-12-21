@@ -9,7 +9,6 @@ import { downloadBlob, downloadText } from '@/lib/download'
 import {
   errorText,
   getPortalConnectionMode,
-  getPortalConnectionStatus,
   setPortalConnectionMode,
   portalDownloadSubmission,
   PORTAL_CONNECTION_EVENT,
@@ -17,6 +16,7 @@ import {
 import { SourceFieldValue } from './PortalSubmissionReader'
 import { PortalSubmissionLivePanel } from './PortalSubmissionLive'
 import { LocalPortalConnection } from './LocalPortalConnection'
+import { usePortalStatus } from './state/web'
 import { PortalSourceSubmissionDialog } from './PortalSourceSubmissionDialog'
 import {
   loadSubmissionFormDefinitions,
@@ -271,8 +271,12 @@ export function PortalSubmissionDialog({
     [pdfBusy, setPdfBusy] = useState(false),
     [exportError, setExportError] = useState(''),
     [originalBusy, setOriginalBusy] = useState<OriginalExport>(),
-    [originalError, setOriginalError] = useState(''),
-    [originalConnection, setOriginalConnection] = useState({ available: false, mode: getPortalConnectionMode() })
+    [originalError, setOriginalError] = useState('')
+  // Whether the gateway is there comes from the route's one status read (`state/portalSession.ts`).
+  const originalConnection = {
+    available: usePortalStatus().status?.available === true,
+    mode: getPortalConnectionMode(),
+  }
   const originalRequest = useRef<AbortController | undefined>(undefined)
   const [formResult, setFormResult] = useState<{
     formId: string
@@ -301,41 +305,16 @@ export function PortalSubmissionDialog({
     else setConnectionOpen(true)
   }
   useEffect(() => {
-    let disposed = false,
-      statusRequest: AbortController | undefined
     const cancelDownload = () => {
       originalRequest.current?.abort()
       originalRequest.current = undefined
       setOriginalBusy(undefined)
       setOriginalError('')
     }
-    const probe = () => {
-      statusRequest?.abort()
-      const controller = new AbortController()
-      statusRequest = controller
-      void getPortalConnectionStatus(controller.signal)
-        .then((status) => {
-          if (!disposed && !controller.signal.aborted && statusRequest === controller)
-            setOriginalConnection({ available: status.available, mode: getPortalConnectionMode() })
-        })
-        .catch(() => {
-          if (!disposed && !controller.signal.aborted && statusRequest === controller)
-            setOriginalConnection({ available: false, mode: getPortalConnectionMode() })
-        })
-    }
-    const changed = (event: Event) => {
-      cancelDownload()
-      statusRequest?.abort()
-      setOriginalConnection({ available: false, mode: getPortalConnectionMode() })
-      if (tab === 'export' && (event as CustomEvent<{ reason?: string }>).detail?.reason !== 'session-changing') probe()
-    }
-    window.addEventListener(PORTAL_CONNECTION_EVENT, changed)
-    if (tab === 'export') probe()
+    window.addEventListener(PORTAL_CONNECTION_EVENT, cancelDownload)
     return () => {
-      disposed = true
-      statusRequest?.abort()
       cancelDownload()
-      window.removeEventListener(PORTAL_CONNECTION_EVENT, changed)
+      window.removeEventListener(PORTAL_CONNECTION_EVENT, cancelDownload)
     }
   }, [tab, record.id])
   const downloadOriginal = async (mode: OriginalExport) => {

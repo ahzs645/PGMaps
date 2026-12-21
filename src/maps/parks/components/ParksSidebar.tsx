@@ -254,7 +254,7 @@ export function ParksSidebar({
 
       {/* Layer Toggles */}
       <SidebarSection title="Layers">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 [&>button]:flex-col [&>button]:gap-1">
           <ToggleRow
             layout="tile"
             tone="green"
@@ -285,7 +285,7 @@ export function ParksSidebar({
             The map draws the first {formatNumber(AMENITY_MARKER_CAP)} of {formatNumber(amenities.length)} amenities.
           </p>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
           {OVERLAY_TOGGLES.map((overlay) => {
             const active = activeLayers.includes(overlay.layer)
             return (

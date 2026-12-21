@@ -1,20 +1,29 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { portalConnectionAtom, type PortalConnection } from '../state/portalSession'
 import { usePortalWorkspace } from './usePortalWorkspace'
 import { EMPTY_WORKSPACE, type VectorData } from './workspace'
 
 const mocks = vi.hoisted(() => ({
-  onSessionChange: undefined as (() => void) | undefined,
+  changes: new Set<() => void>(),
   style: vi.fn(),
 }))
-vi.mock('./usePortalSession', () => ({
-  usePortalSession: (onSessionChange: () => void) => {
-    mocks.onSessionChange = onSessionChange
-    return { canWrite: false, isAdmin: false, revision: 1 }
-  },
-}))
 vi.mock('./styleLibrary', () => ({ applyLocalDefaultStyle: mocks.style }))
+
+/** The connection the route's registry is given, its changes made by the test. */
+const connection: PortalConnection = {
+  status: () => Promise.resolve({ canWrite: false, isAdmin: false }),
+  throughGateway: () => false,
+  onChange: (listener) => {
+    const changed = () => listener({})
+    mocks.changes.add(changed)
+    return () => mocks.changes.delete(changed)
+  },
+  onPeek: () => () => {},
+}
+const changeConnection = () => [...mocks.changes].forEach((change) => change())
 
 let tree: ReactTestRenderer | undefined
 let current: ReturnType<typeof usePortalWorkspace>
@@ -29,7 +38,11 @@ beforeEach(() => {
   mocks.style.mockReset()
   mocks.style.mockImplementation(async (vector: VectorData) => ({ ...vector, color: '#123456' }))
   act(() => {
-    tree = create(<Harness />)
+    tree = create(
+      <ToolState initialValues={[[portalConnectionAtom, connection]]}>
+        <Harness />
+      </ToolState>,
+    )
   })
 })
 afterEach(() => {
@@ -49,19 +62,19 @@ it('drops session-bound source data on a connection change while retaining the c
   act(() =>
     current.setWorkspace({ ...EMPTY_WORKSPACE, camera, sessionBound: true, vectors: [vector('private-source')] }),
   )
-  act(() => mocks.onSessionChange?.())
+  act(() => changeConnection())
   expect(current.workspace.camera).toBe(camera)
   expect(current.workspace.vectors).toEqual([])
   expect(current.workspace.sessionBound).toBeUndefined()
   expect(current.workspace.warnings.join(' ')).toContain('Explicit browser saves remain available')
 })
 
-it('retains an explicitly loaded local workspace and a stable session callback', () => {
-  const callback = mocks.onSessionChange
+it('retains an explicitly loaded local workspace and a stable session listener', () => {
+  const listening = [...mocks.changes]
   const local = { ...EMPTY_WORKSPACE, vectors: [vector('browser-save')], warnings: ['Source caveat'] }
   act(() => current.setWorkspace(local))
-  expect(mocks.onSessionChange).toBe(callback)
-  act(() => mocks.onSessionChange?.())
+  expect([...mocks.changes]).toEqual(listening)
+  act(() => changeConnection())
   expect(current.workspace).toBe(local)
 })
 

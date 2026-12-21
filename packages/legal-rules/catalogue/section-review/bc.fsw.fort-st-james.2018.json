@@ -1,0 +1,56 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.fort-st-james.2018",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule 2, Table 1",
+      "relevance": "block",
+      "bearsOn": "Compare combined units only. Confirm the Bivouac identifier discrepancy before using Table 1. Check Unit 1 restrictions, 90% riparian retention, road density, unstable terrain and crossings.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule 2, objectives 5–6",
+      "relevance": "block",
+      "bearsOn": "Exclude Unit 1 from harvest. Document both need for new access and absence of practicable alternatives for timber beyond Unit 1.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule 2, Table 2",
+      "relevance": "block",
+      "bearsOn": "Compare whole-watershed ECA to 19%, 19% and 20% respectively. Check riparian retention, sediment, crossings, roads, fans, floodplains, soils and terrain.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

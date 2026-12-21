@@ -35,6 +35,129 @@ test('the sample compares every schedule over time, in every interface', async (
   await expect(page.getByTestId('block-planning-table')).toContainText('Deferred 10 years · 2036')
 })
 
+// Read the existing map's source and check that a visible layer actually draws it.
+async function patchSource(page: Page, sourceId = 'fill-shared-planning-patches') {
+  return page
+    .getByTestId('block-planning-map')
+    .locator('.maplibregl-map')
+    .evaluate(async (container, id) => {
+      const key = Object.keys(container).find((name) => name.startsWith('__reactFiber$'))!
+      type Map = import('maplibre-gl').Map
+      type Hook = { memoizedState?: { current?: Map } | Map; next?: Hook }
+      type Fiber = { memoizedState?: Hook; return?: Fiber }
+      let fiber = (container as unknown as Record<string, Fiber>)[key]
+      for (let depth = 0; fiber && depth < 200; depth++, fiber = fiber.return!) {
+        for (let hook = fiber.memoizedState, count = 0; hook && count < 40; hook = hook.next, count++) {
+          const value = hook.memoizedState
+          const map =
+            value && typeof value === 'object' && 'current' in value ? value.current : (value as Map | undefined)
+          if (map?.getContainer?.() !== container) continue
+          const source = map.getSource<import('maplibre-gl').GeoJSONSource>(id)
+          if (
+            !source ||
+            !map.getStyle().layers.some((l) => l.type === 'fill' && l.source === id && l.layout?.visibility !== 'none')
+          )
+            return null
+          const data = await source.getData()
+          if (data.type !== 'FeatureCollection') return null
+          const point = map.project([-122.7755, 53.9925])
+          return {
+            count: data.features.length,
+            trial: !!data.features[0]?.properties?.classColour,
+            point: { x: point.x, y: point.y },
+          }
+        }
+      }
+      return null
+    }, sourceId)
+}
+
+test('patch methods use the plan map, schedule and year and keep the planner intact', async ({ page }) => {
+  // Two complete planner starts, including a reload to check storage and the map.
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1440, height: 920 })
+  await page.route('https://basemaps.cartocdn.com/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await openSample(page)
+  const compare = page.getByRole('tab', { name: 'Compare' })
+  await compare.click()
+  const published = page.getByTestId('block-planning-published')
+  const initial = await published.innerText()
+  const section = page.getByRole('group', { name: 'Compare', exact: true })
+  const open = section.getByRole('button', { name: 'Patch methods' })
+  await open.click()
+  const editor = page.getByTestId('patch-methods')
+  const result = page.getByTestId('patch-method-results')
+  const onMap = (n: number, trial = true) => expect.poll(() => patchSource(page)).toMatchObject({ count: n, trial })
+  await expect(result).toContainText('2 → 3')
+  const tiles = result.locator('dl[aria-label="Patch comparison"]')
+  await expect(tiles).not.toContainText('Reference ·')
+  await onMap(3)
+  await editor.getByRole('button', { name: 'Reference', exact: true }).click()
+  await onMap(2)
+  const map = page.getByTestId('block-planning-map')
+  await expect(async () => {
+    await map.locator('.maplibregl-canvas').click({ position: (await patchSource(page))!.point })
+    await expect(result.getByTestId('method-selection')).toContainText('Opening A', { timeout: 1500 })
+  }).toPass({ timeout: 15000 })
+  await expect(result.getByTestId('method-selection')).toContainText('Block 1')
+  await editor.getByRole('button', { name: 'Changed class' }).click()
+  await expect(result).toContainText('Changed class on the map')
+  await onMap(2)
+  await choose(page.getByRole('combobox', { name: 'Year on the map' }), '2036')
+  await expect(result).toContainText('2 → 2')
+  await onMap(0, false)
+  await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'No further harvest')
+  await expect(result).toContainText('1 → 1')
+  await choose(page.getByRole('combobox', { name: 'Year on the map' }), '2026')
+  await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'Proposed')
+  await expect(result).toContainText('2 → 3')
+  const trial = editor.getByRole('combobox', { name: 'Trial preset' })
+  await choose(trial, 'Prince George · 2005')
+  await choose(editor.getByRole('combobox', { name: 'Preview trial through' }), 'Stage 1 · 150 m')
+  await expect(editor).toContainText('Preview stops after stage 1')
+  const buffer = editor.getByRole('spinbutton', { name: 'Buffer (m)' }).first()
+  await buffer.fill('45')
+  await buffer.press('Tab')
+  await expect(result).toContainText('90 m')
+  await editor.getByRole('button', { name: /Save or share rules/ }).click()
+  await editor.getByPlaceholder('Name this method').fill('90 m join')
+  await section.getByRole('button', { name: 'Schedules' }).click()
+  await open.click()
+  await expect(editor.getByPlaceholder('Name this method')).toHaveValue('90 m join')
+  await button(page, 'Save copy').click()
+  await expect(editor).toContainText('Saved in this browser.')
+  await section.getByRole('button', { name: 'Schedules' }).click()
+  await onMap(2, false)
+  await expect(page.getByTestId('block-planning-trend')).toBeVisible()
+  await expect(published).toHaveText(initial, { useInnerText: true })
+  await page.reload()
+  await open.click()
+  await choose(trial, 'My presets · 90 m join')
+  await expect(buffer).toHaveValue('45')
+  await expect(result).toContainText('800 m')
+  const minAge = editor.getByRole('spinbutton', { name: 'Minimum age (yr)' })
+  // Excluding this year's block adds a reference line to just the middle tile.
+  // The values must stay aligned even when one tile has a second description.
+  await minAge.fill('1')
+  await minAge.press('Tab')
+  await expect(tiles).toContainText('Reference · 98.55 ha')
+  const tops = await tiles
+    .locator('div > dd:first-of-type')
+    .evaluateAll((values) => values.map((item) => item.getBoundingClientRect().top))
+  expect(tops).toHaveLength(3)
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1)
+  await minAge.fill('21')
+  await minAge.press('Tab')
+  await expect(editor).toContainText('Minimum age must')
+  await expect(result).toBeHidden()
+  await onMap(0, false)
+  await editor.getByRole('button', { name: /Save or share rules/ }).click()
+  await button(page, 'Remove saved preset').click()
+  await expect(trial).toContainText('Touching harvests')
+})
+
 test('a drawn block is timed per schedule and saved with the plan', async ({ page }) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -154,8 +277,36 @@ test('the order’s unit and past disturbances are read from DataBC and checked 
   await choose(steps.getByRole('combobox', { name: 'Historic forest district' }), 'Prince George')
   await choose(steps.getByRole('combobox', { name: 'Natural disturbance sub-unit' }), 'Moist Interior - Mountain')
   await button(page, 'Read the order’s unit').click()
-  await expect(page.getByTestId('block-planning-unit')).toContainText('Order units, Prince George')
-  await expect(page.getByTestId('block-planning-order-unit')).toContainText('landscape units A5')
+  const boundary = page.getByTestId('block-planning-unit')
+  await expect(boundary).toContainText('Prince George · Moist Interior - Mountain')
+  await expect(boundary).toContainText('1 polygon')
+  await expect(boundary.getByRole('button', { name: 'Remove' })).toHaveCSS('white-space', 'nowrap')
+  await expect(page.getByTestId('block-planning-order-unit')).toContainText('Landscape units A5')
+  const district = steps.getByRole('combobox', { name: 'Historic forest district' })
+  await choose(district, 'Vanderhoof')
+  await expect(steps.getByText(/Boundary mismatch.*Prince George.*Vanderhoof/).filter({ visible: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  await expect(steps.getByText(/Boundary mismatch.*Prince George.*Vanderhoof/).filter({ visible: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Area' }).click()
+  await choose(district, 'Prince George')
+  await expect(steps.getByText(/Boundary mismatch.*Prince George/)).toHaveCount(0)
+  await expect(boundary).toContainText('Prince George · Moist Interior - Mountain')
+  const patchMode = steps.getByRole('combobox', { name: 'Patches at the boundary' })
+  await choose(patchMode, { value: 'clipped' })
+  await expect(steps).toContainText('DataBC from 1995 · Inside unit only')
+  await choose(patchMode, { value: 'whole' })
+  await expect(steps).toContainText('DataBC from 1995 · 5 km buffer')
+  const cutblocks = steps.getByRole('checkbox', { name: 'Cutblocks', exact: true })
+  const fires = steps.getByRole('checkbox', { name: 'Fire perimeters', exact: true })
+  await cutblocks.uncheck()
+  await fires.uncheck()
+  await expect(button(page, 'Read past disturbances')).toBeDisabled()
+  await cutblocks.check()
+  await fires.check()
+  await expect(page.getByTestId('block-planning-offline-note')).not.toBeVisible()
+  await button(page, 'About unit boundary and databc').click()
+  await expect(page.getByTestId('block-planning-offline-note')).toBeVisible()
+  await page.keyboard.press('Escape')
   await button(page, 'Read past disturbances').click()
   const read = page.getByTestId('block-planning-databc-read')
   await expect(read).toContainText('DataBC consolidated cutblocks: 2 kept of 2 read')
@@ -273,4 +424,136 @@ test('old and old interior forest are read and calculated for an order unit, wit
   // The interior drawn is the interior counted: the panel's 2,539 ha in 2026.
   await expect(legend).toContainText(/Old interior\s*2,539 ha/)
   await expect(legend).not.toContainText('differ')
+})
+
+test('block impact isolates the selected cut, visualises joins and keeps the historical series separate', async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  await page.setViewportSize({ width: 1480, height: 940 })
+  await page.route('https://basemaps.cartocdn.com/**', (r) =>
+    r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await openSample(page)
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  const compare = page.getByRole('group', { name: 'Compare', exact: true })
+  await compare.getByRole('button', { name: 'Block impact' }).click()
+  const editor = page.getByTestId('block-impact')
+  const view = (name: string) => editor.getByRole('button', { name, exact: true }).click()
+  await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha')
+  await expect(page.getByTestId('join-links')).toContainText('58.9 m')
+  const results = page.getByTestId('patch-method-results')
+  const info = results.getByRole('button', { name: 'About this comparison' })
+  await expect(results).not.toContainText('Synthetic demonstration')
+  await info.click()
+  const dialog = page.getByRole('dialog', { name: 'About this comparison' })
+  await expect(dialog).toContainText('Synthetic demonstration near Prince George')
+  await expect(dialog).toContainText('No reporting boundary')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(info).toBeFocused()
+  const chart = results.getByRole('figure')
+  const metric = (name: string) => results.getByRole('button', { name, exact: true }).click()
+  await expect(chart).toContainText('66.7%')
+  await expect(chart).not.toContainText('Target')
+  await metric('Count')
+  await expect(chart).toContainText(/<50 ha.*Without\s*2.*With\s*1/)
+  await metric('Area')
+  await expect(chart).toContainText('65.7 ha')
+  await metric('Table')
+  await expect(chart).toHaveCount(0)
+  await expect(results).toContainText('65.7 ha ÷ 98.55 ha = 66.7%')
+  await expect(results.getByText('32.85 ha', { exact: true })).toHaveCount(3)
+  await metric('Share')
+  await view('Changed')
+  await expect.poll(() => patchSource(page)).toMatchObject({ count: 1 })
+  await view('Without')
+  await expect.poll(() => patchSource(page)).toMatchObject({ count: 2 })
+  await view('With')
+  await view('Buffers')
+  await expect.poll(() => patchSource(page)).toMatchObject({ count: 0 })
+  await view('Swipe')
+  const slider = page.getByTestId('block-impact-swipe-slider')
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveAttribute('aria-valuenow', '51')
+  await expect(page.getByTestId('block-planning-map').locator('.maplibregl-canvas')).toHaveCount(2)
+  await view('With')
+  await view('Edges')
+  await expect(page.getByTestId('ground-results')).toContainText('165.03 ha')
+  await view('Result')
+  await choose(page.getByRole('combobox', { name: 'Year on the map' }), '2036')
+  await expect(page.getByTestId('impact-totals')).toContainText('32.85 ha → 65.7 ha')
+  await expect(page.getByTestId('join-links')).toHaveCount(0)
+  await compare.getByRole('button', { name: 'Schedules' }).click()
+  await button(page, /^Published 2015 and 2018/).click()
+  await button(page, /Explore 12 historical comparisons/).click()
+  await expect(page.getByTestId('historical-checks')).toContainText('10 of 12')
+  const history = page.getByTestId('historical-checks')
+  await expect(history.getByRole('figure')).toContainText(/Board\s*53.9%.*PGMaps\s*55.7%.*Target\s*40.0%/)
+  await choose(history.getByRole('combobox', { name: 'Historical year' }), '2015')
+  await expect(history.getByRole('figure')).toContainText('44.0%')
+  await history.getByRole('button', { name: 'Table', exact: true }).click()
+  await expect(history.getByRole('figure')).toHaveCount(0)
+  await expect(history).toContainText('45.3%')
+  await expect(page.getByTestId('block-planning-compare')).toContainText('Unclassified')
+})
+
+test('annual eligibility follows the block and a retained island changes only the local edge screen', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await page.setViewportSize({ width: 1460, height: 935 })
+  await page.route('https://basemaps.cartocdn.com/**', (r) =>
+    r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  )
+  await openSample(page)
+  await page.getByRole('tab', { name: 'Compare' }).click()
+  await page.getByRole('group', { name: 'Compare', exact: true }).getByRole('button', { name: 'Block impact' }).click()
+  const evolution = page.getByTestId('patch-evolution')
+  await evolution.getByRole('button', { name: /^Patch evolution/ }).click()
+  await button(page, 'Calculate annual changes').click()
+  await expect(evolution).toContainText('Lost connections · Opening A', { timeout: 30000 })
+  await expect(evolution).toContainText('Aged out · Opening A')
+  await expect(evolution.getByRole('button', { name: '2032', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Map 2031').click()
+  await expect(page.getByTestId('block-impact')).toContainText('Viewing 2031')
+  await expect(evolution).toContainText('Lost connections · Opening A')
+  await button(page, 'Edges').click()
+  const results = page.getByTestId('ground-results')
+  await expect(results).toContainText('165.03 ha', { timeout: 30000 })
+  await expect.poll(() => patchSource(page, 'fill-shared-impact-fringe')).toMatchObject({ count: 1 })
+  await button(page, /^Habitat and retention/).click()
+  const island = {
+    type: 'Feature',
+    properties: {},
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-122.7689, 53.991],
+          [-122.7629, 53.991],
+          [-122.7629, 53.994],
+          [-122.7689, 53.994],
+          [-122.7689, 53.991],
+        ],
+      ],
+    },
+  }
+  await page.locator('input[aria-label="Habitat GeoJSON"]').setInputFiles({
+    name: 'Island.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(JSON.stringify(island)),
+  })
+  await expect(results).toContainText('Inside block')
+  await expect(results).toContainText('With · 0.00 ha')
+  const retain = page.getByRole('checkbox', { name: 'Retain mapped areas inside this block' })
+  await expect(retain).toBeVisible()
+  await retain.check()
+  await expect(results).toContainText('With · 5.85 ha')
+  await expect(retain).toBeChecked()
+  await expect.poll(() => patchSource(page, 'fill-shared-impact-interior')).toMatchObject({ count: 1 })
+  await expect(page.getByTestId('impact-totals')).toContainText('65.7 ha → 98.55 ha')
+  await choose(page.getByRole('combobox', { name: 'Schedule on the map' }), 'Deferred 10 years')
+  await expect(evolution).toContainText('Calculate annual changes')
+  await expect(page.getByTestId('evolution-detail')).toHaveCount(0)
 })

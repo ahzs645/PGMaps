@@ -1,16 +1,16 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Map, MapPopup, MapScaleBar, useMap } from '@/components/ui/map'
+import { Map, MapPopup, MapScaleBar } from '@/components/ui/map'
 import { MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable, type MapTableController } from '@/components/map/useMapTable'
+import { RegionMapToolbar } from '@/components/map/RegionMapToolbar'
 import { Button } from '@/components/ui/button'
 import {
   KeyValueRows,
   LegendItem,
   MapLegendPanel,
   MapLegendSection,
-  MapOverlay,
   MapSidebarShell,
   SearchInput,
 } from '@/components/ui/map-panels'
@@ -33,6 +33,8 @@ import {
   filterLocations,
   isPlaced,
   loadEnmods,
+  locationTitle,
+  sitePermits,
   RECENCY_OPTIONS,
   recencyCutoff,
   type EnmodsAuthorizations,
@@ -49,7 +51,6 @@ const ALL_CATEGORIES = ENMODS_CATEGORIES.map((category) => category.id)
 const calendarDate = (value: string | undefined, fallback = 'Not recorded') =>
   value ? formatDate(`${value}T12:00:00`, { fallback }) : fallback
 
-const locationTitle = (location: EnmodsPlacedLocation) => location.properties.NAME || location.properties.ID
 const locationRowId = (location: EnmodsPlacedLocation) => location.properties.ID
 const permitsText = (location: EnmodsPlacedLocation) => (location.properties.GROUP_NAMES ?? []).join(', ')
 
@@ -63,8 +64,8 @@ function locationColumns(authorizations: EnmodsAuthorizations) {
       'holders',
       'Holder',
       (l) =>
-        (l.properties.GROUP_NAMES ?? [])
-          .map((permit) => authorizations[permit]?.description)
+        sitePermits(l.properties, authorizations)
+          .map(({ holder }) => holder)
           .filter(Boolean)
           .join('; '),
       { width: 240 },
@@ -90,7 +91,7 @@ function LocationDetails({
 }) {
   const p = location.properties
   const category = ENMODS_CATEGORIES[categoryIndex(p.TYPE)]
-  const permits = p.GROUP_NAMES ?? []
+  const permits = sitePermits(p, authorizations)
   return (
     <div className="space-y-2 text-xs">
       <p className="font-semibold">{locationTitle(location)}</p>
@@ -105,10 +106,10 @@ function LocationDetails({
           {
             label: permits.length > 1 ? 'Authorizations' : 'Authorization',
             value: permits.length
-              ? permits.map((permit) => (
+              ? permits.map(({ permit, holder }) => (
                   <span key={permit} className="block">
                     {permit}
-                    {authorizations[permit]?.description ? ` · ${authorizations[permit].description}` : ''}
+                    {holder ? ` · ${holder}` : ''}
                   </span>
                 ))
               : 'None (government or other programme)',
@@ -145,7 +146,6 @@ function LocationMap({
   table: MapTableController
   onSelect: (location: EnmodsPlacedLocation | null) => void
 }) {
-  const { map } = useMap()
   useFlyToSelection(
     selected ? { longitude: selected.geometry.coordinates[0], latitude: selected.geometry.coordinates[1] } : null,
     { zoom: 14 },
@@ -183,35 +183,7 @@ function LocationMap({
           if (next) onSelect(next)
         }}
       />
-      <MapOverlay position="top-left" className="top-16 flex gap-2 p-2 md:top-3">
-        {table.button}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onSelect(null)
-            map?.fitBounds(
-              [
-                [-139.1, 48.2],
-                [-114, 60.1],
-              ],
-              { padding: 45, duration: 700 },
-            )
-          }}
-        >
-          All BC
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-122.75, 53.915], zoom: 10 })
-          }}
-        >
-          Prince George
-        </Button>
-      </MapOverlay>
+      <RegionMapToolbar table={table.action} onClear={() => onSelect(null)} cityZoom={10} />
       <MapScaleBar position="bottom-left" />
       {selected && (
         <ResponsiveFeatureDetail

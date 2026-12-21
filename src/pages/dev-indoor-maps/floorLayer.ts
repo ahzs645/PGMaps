@@ -1,0 +1,89 @@
+import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
+import { terrainOffset, venueOf, type FloorScene } from './mapFloors'
+import { floorMesh, type FloorProjection } from './floorMesh'
+
+const FADE = 220
+
+/** A change of direction continues from the visible fraction, even mid-gesture. */
+export function floorFade(now = () => performance.now()) {
+  let from = 0
+  let target = 0
+  let start = 0
+  const opacity = () => {
+    if (from === target) return target
+    const elapsed = (now() - start) / FADE
+    const value = target ? Math.min(1, from + elapsed) : Math.max(0, from - elapsed)
+    if (value === target) from = target
+    return value
+  }
+  return {
+    opacity,
+    settled: () => opacity() === target,
+    setShown(shown: boolean) {
+      if (target === Number(shown)) return
+      from = opacity()
+      target = Number(shown)
+      start = now()
+    },
+  }
+}
+
+export interface FloorLayer extends CustomLayerInterface, FloorProjection {
+  setSteps: (shown: boolean) => void
+  setShown: (shown: boolean) => void
+  /** The fraction on screen, from 0 to 1. */
+  opacity: () => number
+  /** Whether the transition has finished in either direction. */
+  settled: () => boolean
+}
+
+/**
+ * One floor, drawn over everything already on the map. The ground round the building is higher than
+ * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
+ * depth buffer and hides only itself.
+ */
+export function floorLayer(id: string, scene: FloorScene): FloorLayer {
+  const venue = venueOf(scene.storey)
+  let map: MapGL | undefined
+  const fade = floorFade()
+  let steps = false
+  const mesh = floorMesh(scene, () => map!.getCanvas())
+  return {
+    id,
+    type: 'custom',
+    renderingMode: '3d',
+    onAdd(owner, context) {
+      map = owner
+      mesh.upload(context as WebGL2RenderingContext)
+    },
+    render(context, args) {
+      const alpha = fade.opacity()
+      if (!fade.settled()) map?.triggerRepaint()
+      const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
+      if (!map || !alpha || !projection) return
+      mesh.draw(
+        context as WebGL2RenderingContext,
+        projection,
+        terrainOffset(venue, map.getCenterElevation()),
+        alpha,
+        steps,
+      )
+    },
+    onRemove(_map, context) {
+      mesh.dispose(context as WebGL2RenderingContext)
+      map = undefined
+    },
+    project: mesh.project,
+    room: mesh.room,
+    setSteps(shown) {
+      steps = shown
+      map?.triggerRepaint()
+    },
+    setShown(shown) {
+      fade.setShown(shown)
+      map?.triggerRepaint()
+    },
+    opacity: fade.opacity,
+    settled: fade.settled,
+  }
+}

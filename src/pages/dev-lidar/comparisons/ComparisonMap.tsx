@@ -6,8 +6,9 @@ import { LABEL_ANCHOR, type Basemap } from '../basemaps'
 import { treePointLayer } from '../treePointLayer'
 import type { TreeCrop } from '../treeIsolation'
 import { EMPTY_FEATURES } from './data'
-import { LidarMap } from '../LidarMap'
+import { LidarMap, type LidarPane } from '../LidarMap'
 import { Notification } from '@/components/ui/notification'
+import { createCameraLink } from '@/components/map/cameraLink'
 
 /** Relative centres let cameras stay linked even for two different crown locations. */
 export interface ComparisonCamera {
@@ -16,6 +17,28 @@ export interface ComparisonCamera {
   zoom: number
   bearing: number
   pitch: number
+  automatic?: boolean
+}
+// Flat bounds don't account for the perspective magnification at the near
+// edge. Leave enough room to keep that edge in view as the camera tilts.
+function paneFrame(m: maplibregl.Map, bounds: NonNullable<Props['bounds']>, pitch: number, maxZoom = 19) {
+  const { clientWidth, clientHeight } = m.getContainer()
+  const padding = Math.min(20, Math.min(clientWidth, clientHeight) * 0.1)
+  const frame = m.cameraForBounds(bounds, { padding, maxZoom, bearing: 0 })
+  if (!frame || frame.zoom == null) return { pitch }
+  const nearEdge = Math.sin((pitch * Math.PI) / 180) * Math.tan((m.getVerticalFieldOfView() * Math.PI) / 360)
+  return { ...frame, pitch, zoom: frame.zoom - Math.log2(1 + nearEdge) }
+}
+export const createComparisonLink = () => createCameraLink<ComparisonCamera>()
+function cameraAt(m: maplibregl.Map, centre: [number, number]): ComparisonCamera {
+  const c = m.getCenter()
+  return {
+    dx: c.lng - centre[0],
+    dy: c.lat - centre[1],
+    zoom: m.getZoom(),
+    bearing: m.getBearing(),
+    pitch: m.getPitch(),
+  }
 }
 export function sameCamera(a: ComparisonCamera | null | undefined, b: ComparisonCamera) {
   return (
@@ -28,6 +51,8 @@ export function sameCamera(a: ComparisonCamera | null | undefined, b: Comparison
   )
 }
 interface Props {
+  children?: React.ReactNode
+  pane?: LidarPane
   label: string
   centre: [number, number]
   focusKey: string
@@ -41,18 +66,21 @@ interface Props {
   references?: FeatureCollection
   image?: { url: string; coordinates: [number, number][] }
   camera?: ComparisonCamera | null
+  liveCamera?: ReturnType<typeof createComparisonLink>
   onCamera?: (camera: ComparisonCamera) => void
   pointSize?: number
   pointColour?: 'height' | 'segment' | 'black'
   overlayOpacity?: number
   onFeaturePick?: (id: string) => void
-  onMapClick?: (point: [number, number]) => void
+  onMapClick?: (point: [number, number], map: maplibregl.Map) => void
   drawing?: boolean
   onReferencePick?: (id: string) => void
 }
 export function ComparisonMap(props: Props) {
   const map = useRef<maplibregl.Map | null>(null),
     latest = useRef(props),
+    autoFrame = useRef<ComparisonCamera | null>(null),
+    fitted = useRef(false),
     applying = useRef(false)
   const [ready, setReady] = useState(false),
     [error, setError] = useState(''),
@@ -107,10 +135,31 @@ export function ComparisonMap(props: Props) {
           source: id,
           filter: ['==', ['geometry-type'], 'Point'],
           paint: {
-            'circle-radius': ['case', ['==', ['get', 'selected'], true], 6, 3],
+            'circle-radius': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              15,
+              [
+                'case',
+                ['==', ['get', 'selected'], true],
+                6,
+                ['has', 'massRadius'],
+                ['*', 0.42, ['number', ['get', 'massRadius'], 3]],
+                3,
+              ],
+              19,
+              [
+                'case',
+                ['==', ['get', 'selected'], true],
+                ['max', 6, ['number', ['get', 'massRadius'], 3]],
+                ['number', ['get', 'massRadius'], 3],
+              ],
+            ],
+            'circle-opacity': ['case', ['has', 'massRadius'], 0.88, 1],
             'circle-color': ['coalesce', ['get', 'colour'], colour],
-            'circle-stroke-width': 1,
-            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': ['case', ['==', ['get', 'selected'], true], 2, ['has', 'massRadius'], 0.55, 1],
+            'circle-stroke-color': ['case', ['==', ['get', 'selected'], true], '#f43f5e', '#ffffff'],
           },
         },
         LABEL_ANCHOR,
@@ -152,21 +201,15 @@ export function ComparisonMap(props: Props) {
       })
       setReady(true)
     })
-    instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat]))
+    instance.on('click', (event) => latest.current.onMapClick?.([event.lngLat.lng, event.lngLat.lat], instance))
     instance.on('moveend', () => {
-      if (applying.current) return
-      const p = latest.current,
-        c = instance.getCenter()
-      p.onCamera?.({
-        dx: c.lng - p.centre[0],
-        dy: c.lat - p.centre[1],
-        zoom: instance.getZoom(),
-        bearing: instance.getBearing(),
-        pitch: instance.getPitch(),
-      })
+      if (applying.current || !fitted.current) return
+      const p = latest.current
+      p.onCamera?.(cameraAt(instance, p.centre))
     })
     return () => {
       active = false
+      fitted.current = false
       map.current = null
     }
   }
@@ -219,48 +262,103 @@ export function ComparisonMap(props: Props) {
       m.removeSource(id)
     }
   }, [ready, styleRevision, props.image])
+  const { bounds, view, pane } = props
+  const fitView = pane ? undefined : view
   useEffect(() => {
     const m = map.current
     if (!ready || !m) return
-    applying.current = true
     const { centre, zoom } = latest.current
-    if (props.bounds)
-      m.fitBounds(props.bounds, {
-        padding: 20,
-        maxZoom: zoom ?? 19,
-        pitch: props.view === '3d' ? 50 : 0,
-        bearing: 0,
-        duration: 0,
-      })
-    else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch: props.view === '3d' ? 50 : 0, bearing: 0 })
-    applying.current = false
-    // focusKey deliberately owns re-fitting; model/point styling updates retain the user's camera.
-  }, [ready, props.focusKey, props.view, props.bounds])
-  useEffect(() => {
-    const m = map.current,
-      c = props.camera
-    if (!ready || !m || !c) return
-    const ll = m.getCenter(),
-      current = {
-        dx: ll.lng - props.centre[0],
-        dy: ll.lat - props.centre[1],
-        zoom: m.getZoom(),
-        bearing: m.getBearing(),
-        pitch: m.getPitch(),
+    const fit = () => {
+      const pitch = latest.current.view === '3d' ? 50 : 0
+      applying.current = true
+      try {
+        if (bounds && pane) m.jumpTo(paneFrame(m, bounds, pitch, zoom))
+        else if (bounds) {
+          m.fitBounds(bounds, {
+            padding: 20,
+            maxZoom: zoom ?? 19,
+            pitch,
+            bearing: 0,
+            duration: 0,
+          })
+        } else m.jumpTo({ center: centre, zoom: zoom ?? 19, pitch, bearing: 0 })
+      } finally {
+        applying.current = false
       }
-    if (sameCamera(current, c)) return
-    applying.current = true
-    m.jumpTo({
-      center: [props.centre[0] + c.dx, props.centre[1] + c.dy],
-      zoom: c.zoom,
-      bearing: c.bearing,
-      pitch: c.pitch,
-    })
-    applying.current = false
-  }, [ready, props.camera, props.centre])
+      fitted.current = true
+      autoFrame.current = pane && bounds ? cameraAt(m, centre) : null
+    }
+    fit()
+    if (!pane || !bounds) return
+    const resize = () => {
+      // Refit only while the user is still looking at the automatic framing.
+      if (sameCamera(autoFrame.current, cameraAt(m, centre))) fit()
+    }
+    m.on('resize', resize)
+    return () => {
+      m.off('resize', resize)
+    }
+    // focusKey deliberately owns re-fitting; model/point styling updates retain the user's camera.
+  }, [ready, props.focusKey, fitView, bounds, pane])
+  const { centre, camera, liveCamera } = props
+  useEffect(() => {
+    const m = map.current
+    if (!ready || !m) return
+    const apply = (c: ComparisonCamera) => {
+      if (sameCamera(cameraAt(m, centre), c)) return
+      autoFrame.current = c.automatic ? c : null
+      applying.current = true
+      try {
+        m.jumpTo({ center: [centre[0] + c.dx, centre[1] + c.dy], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch })
+      } finally {
+        applying.current = false
+      }
+    }
+    if (!liveCamera) {
+      if (camera) apply(camera)
+      if (!pane) return
+    }
+    const peer = liveCamera?.connect(apply)
+    const move = (event: maplibregl.MapLibreEvent) => {
+      // MapLibre emits move before resize. Don't overwrite a sibling's new
+      // automatic fit with this pane's previous one during layout changes.
+      if (!fitted.current || applying.current) return
+      const current = cameraAt(m, centre)
+      if (sameCamera(autoFrame.current, current)) return
+      current.automatic = 'autoFit' in event && event.autoFit === true
+      autoFrame.current = current.automatic ? current : null
+      peer?.move(current)
+    }
+    m.on('move', move)
+    return () => {
+      m.off('move', move)
+      peer?.disconnect()
+    }
+  }, [ready, camera, centre, liveCamera, pane])
+  // Only the driving pane animates. The link mirrors each intermediate camera
+  // immediately, so peers never interrupt one another with competing eases.
+  const previousView = useRef(view)
+  useEffect(() => {
+    const changed = previousView.current !== view
+    previousView.current = view
+    const m = map.current
+    if (!changed || !pane || !ready || !m || (pane === 'secondary' && liveCamera)) return
+    const pitch = view === '3d' ? 50 : 0
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650
+    if (bounds && sameCamera(autoFrame.current, cameraAt(m, centre))) {
+      m.easeTo({ ...paneFrame(m, bounds, pitch, latest.current.zoom), duration }, { autoFit: true })
+    } else m.easeTo({ pitch, duration })
+  }, [ready, pane, view, centre, bounds, liveCamera])
   return (
-    <div className="relative h-full min-h-0 w-full">
+    <div
+      className={
+        props.pane
+          ? 'relative h-full min-h-0 w-full [--map-mobile-toolbar-height:0px] [--map-mobile-sheet-visible-height:0px] [--map-safe-bottom-offset:0px] [&:has(.maplibregl-compact-show)_[data-pane-scale]]:invisible [&:has(.maplibregl-compact-show)_[data-map-legend-panel]]:invisible [&:has(.maplibregl-compact-show)_.pgmaps-map-status-ctrl]:invisible'
+          : 'relative h-full min-h-0 w-full'
+      }
+    >
       <LidarMap
+        pane={props.pane}
         label={props.label}
         basemap={props.basemap}
         onStyleReady={installLayers}
@@ -269,7 +367,9 @@ export function ComparisonMap(props: Props) {
         pitch={props.view === '3d' ? 50 : 0}
         onMapCreate={createMap}
         onCreateError={(e) => setError(`Map unavailable: ${String(e)}`)}
-      />
+      >
+        {props.children}
+      </LidarMap>
       {error && (
         <Notification
           tone="error"

@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { formatRoadStation } from './Charts'
 import {
   CROSSING_SOURCE_LABELS,
+  crossingAreaText,
   crossingMatchText,
   type CrossingRegister,
   type CrossingRegisterRow,
@@ -162,11 +163,13 @@ const classText = (row: CrossingRegisterRow) =>
 
 /** Every place water crosses the road, once, with its source, structure and class. */
 export function CrossingRegisterList({
+  onInspectCrossing,
   register,
   station,
   onStation,
 }: {
   register: CrossingRegister
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   station: number
   onStation: (chainage: number) => void
 }) {
@@ -200,6 +203,10 @@ export function CrossingRegisterList({
             meta={
               <span className="text-2xs">
                 {classText(row)} · {crossingMatchText(row, register)}
+                <br />
+                <span data-testid="road-crossing-area" data-likelihood={row.likelihood ?? 'none'}>
+                  {crossingAreaText(row)}
+                </span>
               </span>
             }
             trailing={
@@ -210,7 +217,7 @@ export function CrossingRegisterList({
                 {CROSSING_SOURCE_LABELS[row.source]}
               </Badge>
             }
-            onClick={() => onStation(row.chainage)}
+            onClick={() => (row.mapped && onInspectCrossing ? onInspectCrossing(row.mapped) : onStation(row.chainage))}
           />
         </li>
       ))}

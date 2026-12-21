@@ -456,7 +456,10 @@ export function TerrainPreparationPanel({
               if (!files.length) return
               void run(async () => {
                 const loaded = await importTerrainWithAnswers(
-                  (answers) => Promise.all(files.map((f) => loadRaster(f, answers.verticalReference ?? ''))),
+                  (answers) =>
+                    Promise.all(
+                      files.map((f) => loadRaster(f, answers.verticalReference ?? '', { window: answers.window })),
+                    ),
                   ask,
                   { verticalReference },
                 )

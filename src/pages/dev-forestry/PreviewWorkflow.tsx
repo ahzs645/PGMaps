@@ -3,7 +3,6 @@ import { X } from 'lucide-react'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { cn } from '@/lib/utils'
 import { formatKm } from './measureFormat'
 import type { ForestryScene } from './scene'
 import type { AnalysisState } from './useVisibilityAnalysis'
@@ -21,8 +20,8 @@ const DRAFT_NOUNS: Record<Exclude<DrawMode, 'none'>, string> = {
   'scene-road': 'road to keep the timber off',
 }
 
-function ActionButton({ className, ...props }: ButtonProps) {
-  return <Button variant="outline" size="sm" className={cn('touch:h-10', className)} {...props} />
+function ActionButton(props: ButtonProps) {
+  return <Button variant="outline" size="sm" touchSize="default" {...props} />
 }
 type Props = {
   /**
@@ -90,7 +89,8 @@ export function PreviewWorkflow(props: Props) {
               {props.analysis.status === 'error' && (
                 <Button
                   size="sm"
-                  className="w-full touch:h-10"
+                  touchSize="default"
+                  className="w-full"
                   disabled={!!error || busy || props.drawMode !== 'none'}
                   onClick={props.onPreview}
                 >
@@ -162,7 +162,7 @@ export function UnlistedSavedViews(props: {
             <div key={view.id} className="space-y-1">
               <div className="flex items-center gap-2">
                 <ActionButton
-                  className="h-auto min-h-9 flex-1 justify-start whitespace-normal py-2 text-left touch:h-auto touch:min-h-10"
+                  className="h-auto min-h-9 flex-1 justify-start whitespace-normal py-2 text-left"
                   disabled={props.busy}
                   onClick={() => props.onRestore(view)}
                 >
@@ -170,8 +170,8 @@ export function UnlistedSavedViews(props: {
                 </ActionButton>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="size-9 shrink-0 touch:size-10"
+                  size="icon-sm"
+                  touchSize="default"
                   aria-label={`Remove ${view.name}`}
                   onClick={() => props.onRemove(view.id)}
                 >

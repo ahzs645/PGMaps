@@ -1,4 +1,18 @@
-import { useTheme } from 'next-themes'
+import { projectLayerSection, layerSymbol } from '@/lib/mapApps/projectLegend'
+import { readStoryLocation } from '@/lib/mapApps/links'
+import { StyledSelect } from '@/components/ui/styled-select'
+import { sceneKey, localizeStory, storyLocale } from '@pgmaps/geo-toolkit/stories/storyLanguage'
+import { StoryLanguageProvider, useStoryLanguage } from '@pgmaps/geo-toolkit/stories/StoryLanguageProvider'
+import {
+  chapterSwipe,
+  readingChapter,
+  READING_LINE_FRACTION,
+  storyLayout,
+  storyPlaces,
+  storyPin,
+  storyMotion,
+} from '@/lib/mapApps/storyNavigation'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { useSceneStoryController } from '@pgmaps/geo-toolkit/stories/useSceneStoryController'
 import { ArrowDown, BookOpen, ChevronLeft, ChevronRight, Hand, Layers, RotateCcw } from 'lucide-react'
@@ -28,6 +42,7 @@ import { type ProjectPackage, type ProjectSceneDef, type ProjectStoryWorkspaceDe
 import { useStoryMapWebMCP } from '@/lib/projectWebMCP'
 import { cn } from '@/lib/utils'
 import { buildLegend, paneZoomOffset, resolveLayer, sameLayerSet, sameStoryCamera } from './storyScene'
+import { observationZoomHint } from '@/lib/mapApps/observationTiles'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 
 /** Crossfade duration when scene changes swap map layers. */
@@ -37,8 +52,6 @@ const StoryClimateLayers = lazy(() => import('./StoryClimateLayers'))
 const PROGRAMMATIC_SCROLL_MS = 300
 /** A muted scroll keeps extending the mute until events stop for this long. */
 const SCROLL_SETTLE_MS = 160
-/** The card under this fraction of the viewport height is the active scene. */
-const READING_LINE_FRACTION = 0.35
 /**
  * The authored `map.minZoom` says how far a reader may pinch out; it is not a
  * statement about how the renderer may frame a scene. So when the pane fit
@@ -116,15 +129,16 @@ function StoryNarrative({
   onSelectScene: (index: number) => void
   onStepScene: (direction: number) => void
 }) {
+  const { messages: m, locale } = useStoryLanguage()
   return (
     <aside className="flex h-full min-h-0 flex-col border-r bg-background">
       <div className="shrink-0 border-b p-3">
-        <ProjectBackButton onBack={onBack} />
+        <ProjectBackButton label={locale.startsWith('fr') ? m.all : undefined} onBack={onBack} />
 
         <ProjectHeader
           className="mt-3"
           title={project.title}
-          subtitle={`${project.region} · ${scenes.length} scenes`}
+          subtitle={`${project.region} · ${scenes.length} ${locale.startsWith('fr') ? 'scènes' : 'scenes'}`}
           icon={BookOpen}
           iconStyle={{ backgroundColor: accent }}
         />
@@ -143,7 +157,7 @@ function StoryNarrative({
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto scroll-smooth">
         <header className="border-b bg-muted/20 px-4 py-5">
           <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: accent }}>
-            Map story
+            {locale.startsWith('fr') ? 'Récit cartographique' : 'Map story'}
           </div>
           <p className="mt-2 text-sm leading-6 text-foreground">{project.summary}</p>
           <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -155,7 +169,7 @@ function StoryNarrative({
         <div className="space-y-3 p-3 pb-[40vh]">
           {scenes.map((scene, index) => (
             <article
-              key={`${scene.label}-${index}`}
+              key={sceneKey(scene)}
               ref={(node) => {
                 cardRefs.current[index] = node
               }}
@@ -164,8 +178,8 @@ function StoryNarrative({
             >
               <SceneCard
                 onNavigate={onSelectScene}
-                sceneLabels={scenes.map((item) => item.label)}
-                activeLabel={scenes[activeSceneIndex]?.label}
+                sceneLabels={scenes.map(sceneKey)}
+                activeLabel={scenes[activeSceneIndex] ? sceneKey(scenes[activeSceneIndex]) : ''}
                 variant="panel"
                 scene={scene}
                 index={index}
@@ -228,6 +242,7 @@ function ScrollyStory({
   chrome: React.ReactNode
   children: React.ReactNode
 }) {
+  const { messages: m, locale } = useStoryLanguage()
   const progress = scenes.length > 0 ? ((activeSceneIndex + 1) / scenes.length) * 100 : 0
   const mapLayerRef = useRef<HTMLDivElement>(null)
 
@@ -262,7 +277,7 @@ function ScrollyStory({
         <header className="flex min-h-[55svh] items-end justify-center px-4 pb-[10svh] pt-24 md:justify-start md:pl-12">
           <div className="pointer-events-auto w-full max-w-md rounded-lg border bg-background/90 p-5 shadow-lg backdrop-blur md:max-w-lg md:p-6">
             <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: accent }}>
-              Map story
+              {locale.startsWith('fr') ? 'Récit cartographique' : 'Map story'}
             </div>
             <h1 className="mt-1 text-xl font-bold leading-tight text-foreground md:text-2xl">{project.title}</h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground md:text-base md:leading-7">{project.summary}</p>
@@ -277,7 +292,7 @@ function ScrollyStory({
           const active = index === activeSceneIndex
           return (
             <section
-              key={`${scene.label}-${index}`}
+              key={sceneKey(scene)}
               className="flex min-h-[85svh] items-center justify-center px-4 md:justify-start md:pl-12"
             >
               <article
@@ -292,8 +307,8 @@ function ScrollyStory({
               >
                 <SceneCard
                   onNavigate={onSelectScene}
-                  sceneLabels={scenes.map((item) => item.label)}
-                  activeLabel={scenes[activeSceneIndex]?.label}
+                  sceneLabels={scenes.map(sceneKey)}
+                  activeLabel={scenes[activeSceneIndex] ? sceneKey(scenes[activeSceneIndex]) : ''}
                   variant="overlay"
                   scene={scene}
                   index={index}
@@ -320,16 +335,18 @@ function ScrollyStory({
         />
       </div>
       <ProjectBackButton
+        label={locale.startsWith('fr') ? m.all : undefined}
         onBack={onBack}
         className="absolute left-3 top-3 z-20 hidden bg-background/90 backdrop-blur md:inline-flex"
       />
       <Button
         variant="outline"
-        className="absolute bottom-4 left-3 z-30 h-11 shadow-md md:hidden"
+        size="lg"
+        className="absolute bottom-4 left-3 z-30 shadow-md md:hidden px-4"
         aria-pressed={exploringMap}
         onClick={() => onExploreMap(!exploringMap)}
       >
-        {exploringMap ? 'Read story' : 'Explore map'}
+        {exploringMap ? m.read : m.explore}
       </Button>
       {/* Long stories are a lot of wheel on a desktop screen; the stepper jumps
           a scene at a time without giving up the scroll-driven reading. */}
@@ -382,6 +399,7 @@ function SlidesStory({
   chrome: React.ReactNode
   children: React.ReactNode
 }) {
+  const { messages: m, locale } = useStoryLanguage()
   const narrativeRef = useRef<HTMLDivElement>(null)
   const dotsRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -399,8 +417,9 @@ function SlidesStory({
       const dx = touch.clientX - start.x
       const dy = touch.clientY - start.y
       // A mostly-horizontal swipe advances the slide; vertical stays a scroll.
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        onStepScene(dx < 0 ? 1 : -1)
+      const direction = chapterSwipe(dx, dy)
+      if (direction) {
+        onStepScene(direction)
         return true
       }
       return false
@@ -427,7 +446,7 @@ function SlidesStory({
   const swipeHintOverlay = showSwipeHint ? (
     <div
       role="dialog"
-      aria-label="Swipe to navigate"
+      aria-label={m.swipe}
       className={cn(
         'absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70 px-8 text-center',
         compactHint ? 'gap-3' : 'gap-4',
@@ -451,7 +470,7 @@ function SlidesStory({
         <Hand className={compactHint ? 'h-10 w-10' : 'h-14 w-14'} />
         <ChevronRight className={cn('opacity-80', compactHint ? 'h-6 w-6' : 'h-8 w-8')} />
       </div>
-      <div className={cn('font-semibold text-white', compactHint ? 'text-base' : 'text-xl')}>Swipe to navigate</div>
+      <div className={cn('font-semibold text-white', compactHint ? 'text-base' : 'text-xl')}>{m.swipe}</div>
       <button
         type="button"
         onClick={() => setSwipeHintDismissed(true)}
@@ -470,6 +489,7 @@ function SlidesStory({
       <div className="relative min-h-0 flex-1">
         {children}
         <ProjectBackButton
+          label={locale.startsWith('fr') ? m.all : undefined}
           onBack={onBack}
           className="absolute left-3 top-3 z-20 hidden bg-background/90 backdrop-blur md:inline-flex"
         />
@@ -497,7 +517,7 @@ function SlidesStory({
           type="button"
           onClick={() => onStepScene(-1)}
           disabled={activeSceneIndex === 0}
-          aria-label="Previous scene"
+          aria-label={m.previous}
           className="absolute inset-y-0 left-0 z-10 flex w-10 items-center justify-center border-r bg-muted/20 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30 md:w-16"
         >
           <ChevronLeft className="h-6 w-6" />
@@ -506,7 +526,7 @@ function SlidesStory({
           type="button"
           onClick={() => onStepScene(1)}
           disabled={activeSceneIndex >= scenes.length - 1}
-          aria-label="Next scene"
+          aria-label={m.next}
           className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center border-l bg-muted/20 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30 md:w-16"
         >
           <ChevronRight className="h-6 w-6" />
@@ -519,10 +539,10 @@ function SlidesStory({
             <div className="mx-auto grid max-w-2xl">
               {scenes.map((slide, index) => (
                 <SceneCard
-                  key={`${slide.label}-${index}`}
+                  key={sceneKey(slide)}
                   onNavigate={onSelectScene}
-                  sceneLabels={scenes.map((item) => item.label)}
-                  activeLabel={scenes[activeSceneIndex]?.label}
+                  sceneLabels={scenes.map(sceneKey)}
+                  activeLabel={scenes[activeSceneIndex] ? sceneKey(scenes[activeSceneIndex]) : ''}
                   variant="slide"
                   scene={slide}
                   index={index}
@@ -546,10 +566,10 @@ function SlidesStory({
           >
             {scenes.map((item, index) => (
               <button
-                key={`${item.label}-${index}`}
+                key={sceneKey(item)}
                 type="button"
                 onClick={() => onSelectScene(index)}
-                aria-label={`Go to scene ${index + 1}`}
+                aria-label={`${m.go} ${index + 1}`}
                 aria-current={index === activeSceneIndex ? 'step' : undefined}
                 className="flex h-6 w-6 shrink-0 items-center justify-center"
               >
@@ -581,17 +601,26 @@ function SlidesStory({
 /* -------------------------------------------------------------------------- */
 
 function StoryMapRuntime({
+  source,
+  languageControl,
   project,
   config,
   onBack,
 }: {
   project: ProjectPackage
   config: ProjectStoryWorkspaceDef
+  source: ProjectPackage
+  languageControl: React.ReactNode
   onBack: () => void
 }) {
+  const { locale, messages: m } = useStoryLanguage()
   const scenes = project.scenes
   const accent = config.accent
   const options = config.options
+  const presentation = storyLayout(
+    options,
+    scenes.some((scene) => scene.presentation),
+  )
   const isMobile = useIsMobile()
   const [exploringMap, setExploringMap] = useState(false)
   const exploringMapRef = useRef(false)
@@ -616,14 +645,29 @@ function StoryMapRuntime({
   })
   const { activeSceneIndex, visibleLayerIds, selectScene, setVisibleLayers, setLayerVisibility } = sceneController
   const [sidebarWidth, setSidebarWidth] = useState(380)
-  const [selectedFeature, setSelectedFeature] = useState<{
+  const [selection, setSelectedFeature] = useState<{
     layerId: string
     id: string
     title: string
     layerLabel: string
+    properties?: Record<string, unknown>
     detail?: string
   } | null>(null)
 
+  const selectedLayer = config.layers.find((layer) => layer.id === selection?.layerId)
+  const selectedFeature =
+    selection && selectedLayer && selection.properties
+      ? {
+          ...selection,
+          layerLabel: project.layers.find((layer) => layer.id === selection.layerId)?.label ?? selection.layerLabel,
+          title: String(
+            selection.properties[selectedLayer.selectionTitleProperty ?? selectedLayer.labelProperty] ?? selection.id,
+          ),
+          detail: selectedLayer.selectionDetailProperty
+            ? String(selection.properties[selectedLayer.selectionDetailProperty] ?? '')
+            : undefined,
+        }
+      : selection
   const activeScene = scenes[activeSceneIndex]
   const visibleLayers = useMemo(
     () => config.layers.filter((layer) => visibleLayerIds.has(layer.id)),
@@ -646,7 +690,7 @@ function StoryMapRuntime({
     () => visibleLayers.filter((layer) => !layer.format || layer.format === 'geojson'),
     [visibleLayers],
   )
-  const { sources, retry: retrySources } = useStorySources(geoJsonLayers)
+  const { sources, retry: retrySources } = useStorySources(geoJsonLayers, true)
   const pendingLayers = geoJsonLayers.filter(
     (layer) => !sources.has(storySourceKey(layer)) || sources.get(storySourceKey(layer))?.status === 'loading',
   )
@@ -655,7 +699,7 @@ function StoryMapRuntime({
   const sceneCamera = useCallback(
     (map: MapLibreGL.Map | null | undefined, index: number) => {
       const camera =
-        (index === activeSceneIndexRef.current ? actionCameraRef.current : undefined) ?? scenes[index]?.camera
+        (index === activeSceneIndexRef.current ? actionCameraRef.current : undefined) ?? source.scenes[index]?.camera
       if (!camera) return null
       const offset =
         map && options.cameraFit === 'auto' ? paneZoomOffset(map.getContainer().getBoundingClientRect()) : 0
@@ -666,7 +710,7 @@ function StoryMapRuntime({
         pitch: camera.pitch ?? 0,
       }
     },
-    [config.map.maxZoom, options.cameraFit, scenes],
+    [config.map.maxZoom, options.cameraFit, source.scenes],
   )
 
   const attachMap = useCallback(
@@ -781,9 +825,7 @@ function StoryMapRuntime({
   )
 
   const activePlaces = useMemo(() => {
-    if (!activeScene?.placeIds) return []
-    const ids = new Set(activeScene.placeIds)
-    return config.places.filter((place) => ids.has(place.id))
+    return storyPlaces(config.places, activeScene?.placeIds)
   }, [activeScene, config.places])
 
   // Opening on the first scene's camera means no post-load jump when the story starts.
@@ -830,7 +872,7 @@ function StoryMapRuntime({
         )
       )
         return
-      const { sceneTransition, sceneTransitionMs } = options
+      const { sceneTransition, sceneTransitionMs } = storyMotion(options, false)
       if (prefersReducedMotion() || sceneTransition === 'jump') map.jumpTo(camera)
       else if (sceneTransition === 'fly') map.flyTo({ ...camera, duration: sceneTransitionMs })
       else map.easeTo({ ...camera, duration: sceneTransitionMs })
@@ -874,10 +916,11 @@ function StoryMapRuntime({
       const camera = sceneCamera(map, activeSceneIndexRef.current)
       if (!map || !camera) return
       allowZoomFloor(map, camera.zoom)
-      if (prefersReducedMotion() || options.sceneTransition === 'jump') map.jumpTo(camera)
-      else map.easeTo({ ...camera, duration: options.sceneTransitionMs })
+      const { sceneTransition, sceneTransitionMs } = storyMotion(options, true)
+      if (prefersReducedMotion() || sceneTransition === 'jump') map.jumpTo(camera)
+      else map.easeTo({ ...camera, duration: sceneTransitionMs })
     },
-    [config.layers, sceneCamera, options.sceneTransition, options.sceneTransitionMs, setVisibleLayers],
+    [config.layers, sceneCamera, options, setVisibleLayers],
   )
 
   // Scroll position drives the active scene: the card under the reading line
@@ -885,12 +928,7 @@ function StoryMapRuntime({
   // any height — intersection-ratio thresholds can never fire for cards taller
   // than the observed band, and flip-flop at card boundaries.
   useEffect(() => {
-    if (
-      options.layout === 'sidecar' &&
-      options.sidecarVariant === 'slideshow' &&
-      !scenes.some((scene) => scene.presentation)
-    )
-      return
+    if (presentation.paged) return
     const root = scrollRef.current
     if (!root) return
     let frame = 0
@@ -898,19 +936,11 @@ function StoryMapRuntime({
 
     const pickIndex = () => {
       const rootRect = root.getBoundingClientRect()
-      const readingLine = rootRect.top + rootRect.height * READING_LINE_FRACTION
-      let bestIndex = -1
-      let bestDistance = Infinity
-      cardRefs.current.forEach((card, index) => {
-        if (!card) return
-        const rect = card.getBoundingClientRect()
-        const distance = readingLine < rect.top ? rect.top - readingLine : Math.max(0, readingLine - rect.bottom)
-        if (distance < bestDistance) {
-          bestDistance = distance
-          bestIndex = index
-        }
-      })
-      return bestIndex
+      return readingChapter(
+        cardRefs.current.map((card) => card?.getBoundingClientRect()),
+        rootRect.top,
+        rootRect.height,
+      )
     }
 
     const pickAndApply = () => {
@@ -961,7 +991,7 @@ function StoryMapRuntime({
       if (frame) cancelAnimationFrame(frame)
       window.clearTimeout(settleTimer)
     }
-  }, [applyScene, scrollCardToReadingLine, options.layout, options.sidecarVariant, scenes])
+  }, [applyScene, scrollCardToReadingLine, presentation.paged, scenes])
 
   const goToScene = useCallback(
     (index: number) => {
@@ -974,6 +1004,58 @@ function StoryMapRuntime({
     },
     [applyScene, scenes.length, scrollCardToReadingLine],
   )
+
+  // Reading links survive scrolling and a reload. A locale change only realigns
+  // the text. Reapplying the scene would discard zoom, layer choices and selection.
+  const [start] = useState(() => {
+    const { scene } = readStoryLocation(location.search)
+    return scene ? source.scenes.findIndex((item) => item.id === scene) : -1
+  })
+  const trackChapter = options.sectionUrl || !!source.translations || start >= 0
+  const restored = useRef(start <= 0)
+  const align = useCallback(
+    (index: number) => {
+      pendingSceneRef.current = index
+      programmaticScrollUntilRef.current = performance.now() + PROGRAMMATIC_SCROLL_MS
+      scrollCardToReadingLine(index, 'auto')
+    },
+    [scrollCardToReadingLine],
+  )
+  useLayoutEffect(() => {
+    if (restored.current) return
+    // The sidecar needs its final viewport and card measurements before scrolling.
+    const frame = requestAnimationFrame(() => {
+      restored.current = true
+      applyScene(start)
+      align(start)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [start, applyScene, align])
+  const previousLocale = useRef(locale)
+  useLayoutEffect(() => {
+    if (previousLocale.current !== locale) align(activeSceneIndexRef.current)
+    previousLocale.current = locale
+  }, [align, locale])
+  useLayoutEffect(() => {
+    const root = scrollRef.current
+    if (!root || options.layout !== 'sidecar' || !trackChapter) return
+    let width = root.clientWidth
+    const resize = new ResizeObserver(() => {
+      if (width === root.clientWidth) return
+      width = root.clientWidth
+      if (restored.current && width > 0) align(activeSceneIndexRef.current)
+    })
+    resize.observe(root)
+    return () => resize.disconnect()
+  }, [align, options.layout, trackChapter])
+  useEffect(() => {
+    if (!restored.current || !trackChapter || !activeScene?.id || activeSceneIndexRef.current !== activeSceneIndex)
+      return
+    const url = new URL(location.href)
+    url.searchParams.set('scene', activeScene.id)
+    if (source.translations) url.searchParams.set('lang', locale)
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
+  }, [locale, activeSceneIndex, activeScene?.id, trackChapter, source.translations])
 
   // Step from the ref, not render state: two quick clicks can both fire
   // before the re-render from the first one commits.
@@ -1003,6 +1085,8 @@ function StoryMapRuntime({
     >
       <Map
         ref={attachMap}
+        // Localized stories already announce each pending source in the active language.
+        showLoadingOverlay={!source.defaultLocale}
         className="h-full w-full"
         center={initialCamera.center}
         zoom={initialCamera.zoom}
@@ -1010,13 +1094,22 @@ function StoryMapRuntime({
         maxZoom={config.map.maxZoom}
         styles={mapStyles}
         // A story steers the camera from its scenes; the status bar and camera keys would fight it.
-        essentials={false}
+        essentials={
+          options.mapControls === 'hidden'
+            ? false
+            : {
+                statusBar: false,
+                cameraKeys: false,
+                contextMenu: false,
+                toolsHidden: !!activeScene?.comparison || (options.layout === 'scrolly' && isMobile && !exploringMap),
+              }
+        }
         // 'hidden' removes the zoom/compass controls. Scrolly keeps them on
         // desktop only, where the story layer lets the pointer through to the
         // map; on a phone the card lane covers the map and they would be dead
         // chrome over the story.
         controls={
-          options.mapControls === 'hidden' ? null : options.layout === 'scrolly' ? (
+          presentation.hideControls ? null : options.layout === 'scrolly' ? (
             <MapControls
               position="top-right"
               showZoom
@@ -1053,11 +1146,13 @@ function StoryMapRuntime({
               visibleLayers.filter((layer) => storySourceKey(layer) === storySourceKey(resolved.layer)).length === 1
             const renderKey = uniqueSource ? sourceKey : resolved.layer.id
             const source = sources.get(storySourceKey(resolved.layer))
-            if (resolved.layer.format !== 'pmtiles' && source?.status !== 'ready') return null
+            if (resolved.layer.format !== 'pmtiles' && source?.status !== 'ready' && source?.status !== 'tiles')
+              return null
             const layerData = source?.status === 'ready' ? source.data : resolved.layer.data
             const selectFeature = (id: string, _event: unknown, properties: Record<string, unknown>) =>
               setSelectedFeature({
                 layerId: resolved.layer.id,
+                properties,
                 id,
                 title: String(properties[resolved.layer.selectionTitleProperty ?? resolved.layer.labelProperty] ?? id),
                 layerLabel: resolved.label,
@@ -1077,7 +1172,7 @@ function StoryMapRuntime({
                   layerOrder={config.layers.findIndex((layer) => layer.id === resolved.layer.id)}
                   key={renderKey}
                   sourceKey={JSON.stringify([storySourceKey(resolved.layer), resolved.layer.idProperty])}
-                  data={layerData}
+                  data={source?.status === 'tiles' ? source.tiles : layerData}
                   idProperty={resolved.layer.idProperty}
                   color={resolved.fillColor}
                   opacity={resolved.fillOpacity}
@@ -1141,12 +1236,20 @@ function StoryMapRuntime({
           <MapMarker key={place.id} longitude={place.coordinates[0]} latitude={place.coordinates[1]} anchor="bottom">
             <MarkerContent>
               <div className="flex flex-col items-center">
-                <div className="mb-1 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs font-semibold text-background shadow-lg">
+                <div
+                  className="whitespace-nowrap rounded-md bg-foreground px-2 py-1 font-semibold text-background shadow-lg"
+                  style={{ marginBottom: storyPin.gap, fontSize: storyPin.labelSize, lineHeight: '16px' }}
+                >
                   {place.label}
                 </div>
                 <div
-                  className="h-3.5 w-3.5 rounded-full border-2 border-white shadow-lg"
-                  style={{ backgroundColor: place.color ?? accent }}
+                  className="rounded-full border-white shadow-lg"
+                  style={{
+                    width: storyPin.diameter,
+                    height: storyPin.diameter,
+                    borderWidth: storyPin.border,
+                    backgroundColor: place.color ?? accent,
+                  }}
                 />
               </div>
             </MarkerContent>
@@ -1164,7 +1267,8 @@ function StoryMapRuntime({
 
   const mapChrome = (
     <>
-      <StorySourceInfo project={project} />
+      <span hidden data-field-scene={activeScene?.id} />
+      <StorySourceInfo project={project} source={source} />
       {climateLayers.length > 0 && climateStatus && (
         <div
           data-testid="climate-status"
@@ -1182,7 +1286,9 @@ function StoryMapRuntime({
           {climateStatus.status === 'error' && (
             <Button
               variant="outline"
-              className="mt-2 h-8 touch:h-11"
+              size="field"
+              touchSize="lg"
+              className="mt-2"
               onClick={() => setClimateRetry((value) => value + 1)}
             >
               Retry climate layers
@@ -1193,26 +1299,35 @@ function StoryMapRuntime({
       {(pendingLayers.length > 0 || failedLayers.length > 0) && (
         <div className="pointer-events-auto absolute left-3 top-28 z-20 max-w-[min(20rem,calc(100%-6rem))] rounded-lg border bg-background/95 p-3 text-xs shadow-md md:top-24">
           {pendingLayers.length > 0 && (
-            <p role="status">Loading {pendingLayers.map((layer) => layerLabels[layer.id] ?? layer.id).join(', ')}…</p>
+            <p role="status">
+              {m.loading} {pendingLayers.map((layer) => layerLabels[layer.id] ?? layer.id).join(', ')}…
+            </p>
           )}
           {failedLayers.length > 0 && (
             <div role="alert">
-              <p>Could not load {failedLayers.map((layer) => layerLabels[layer.id] ?? layer.id).join(', ')}.</p>
-              <Button variant="outline" className="mt-2 h-8 touch:h-11" onClick={retrySources}>
-                Retry layers
+              <p>
+                {m.failed} {failedLayers.map((layer) => layerLabels[layer.id] ?? layer.id).join(', ')}.
+              </p>
+              <Button variant="outline" size="field" touchSize="lg" className="mt-2" onClick={retrySources}>
+                {m.retry}
               </Button>
             </div>
           )}
         </div>
       )}
       {selectedFeature && (
-        <div className="pointer-events-none absolute inset-x-3 top-16 z-20 md:top-3 flex justify-center">
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-x-3 top-16 z-20 flex justify-center',
+            options.layout !== 'sidecar' && 'md:top-3',
+          )}
+        >
           <MapPopupCard
             className="pointer-events-auto max-h-[min(60vh,32rem)] w-full max-w-md rounded-lg border bg-background/95 px-3 py-2.5 shadow-lg backdrop-blur"
             title={selectedFeature.title}
             subtitle={selectedFeature.layerLabel}
             onClose={() => setSelectedFeature(null)}
-            closeLabel="Close selected feature"
+            closeLabel={m.closeSelection}
           >
             {selectedFeature.detail && (
               <div className="max-h-[min(42vh,22rem)] overflow-y-auto whitespace-pre-line border-t pt-2 text-xs leading-5 text-muted-foreground">
@@ -1224,8 +1339,14 @@ function StoryMapRuntime({
       )}
 
       <MapLegendPanel
-        title="Map layers"
-        description={retainingClimate ? 'Updating map · previous climate layer shown' : undefined}
+        title={m.layers}
+        description={
+          retainingClimate
+            ? 'Updating map · previous climate layer shown'
+            : geoJsonLayers.some((layer) => sources.get(storySourceKey(layer))?.status === 'tiles')
+              ? observationZoomHint
+              : undefined
+        }
         icon={<Layers className="h-3.5 w-3.5" />}
         // The scrolly/slides layouts hang the chrome in a pointer-events-none
         // overlay, so the panel re-enables its own pointer events. In slides
@@ -1244,7 +1365,7 @@ function StoryMapRuntime({
         width="fit"
         // 'auto' collapses on mobile, where the expanded panel would cover
         // most of a phone-sized map.
-        defaultCollapsed={options.legendCollapsed === 'auto' ? 'mobile' : options.legendCollapsed === 'always'}
+        defaultCollapsed={presentation.legend}
         contentClassName={cn(
           'space-y-3',
           (options.layout === 'slides' || options.layout === 'sidecar') && 'min-h-0 overflow-y-auto',
@@ -1257,7 +1378,7 @@ function StoryMapRuntime({
               className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
               <RotateCcw className="h-3 w-3" />
-              Reset
+              {m.resetShort}
             </button>
           ) : null
         }
@@ -1266,36 +1387,20 @@ function StoryMapRuntime({
         <div className="space-y-1">
           {listedLegendLayers.map((resolved) => {
             const entries = legendEntries.filter((entry) => entry.layerId === resolved.layer.id)
+            const group = projectLayerSection(resolved, entries)
+            const shape = layerSymbol(resolved)
+            const swatchShape = shape === 'line' ? 'line' : shape === 'point' ? 'circle' : 'square'
             const active =
               visibleLayerIds.has(resolved.layer.id) || (retainingClimate && resolved.layer.format === 'climate-grid')
             const locked = retainingClimate && resolved.layer.format === 'climate-grid'
-            // A plain layer's only legend entry is its own name; render it as
-            // one toggleable row (swatch plus name) instead of the name twice.
-            // A single named category keeps the header so its label survives.
-            if (entries.length === 1 && entries[0].label === resolved.label) {
+            if (!group.title) {
               return (
                 <LegendItem
                   key={resolved.layer.id}
-                  color={entries[0].color}
+                  color={group.entries[0].color}
+                  swatch={!entries.length ? categorySwatch(resolved.category?.colors) : undefined}
                   label={resolved.label}
-                  swatchShape="circle"
-                  active={active}
-                  disabled={locked}
-                  onClick={() => toggleLayer(resolved.layer.id)}
-                  className={cn(LEGEND_ROW, active && LEGEND_ROW_ACTIVE)}
-                />
-              )
-            }
-            // A scene legend that names no entry for this layer still lists the
-            // layer as one toggle row, never a heading over an empty key.
-            if (entries.length === 0) {
-              return (
-                <LegendItem
-                  key={resolved.layer.id}
-                  color={resolved.layer.fillColor}
-                  swatch={categorySwatch(resolved.category?.colors)}
-                  label={resolved.label}
-                  swatchShape="circle"
+                  swatchShape={swatchShape}
                   active={active}
                   disabled={locked}
                   onClick={() => toggleLayer(resolved.layer.id)}
@@ -1304,7 +1409,7 @@ function StoryMapRuntime({
               )
             }
             return (
-              <div key={resolved.layer.id}>
+              <div key={resolved.layer.id} className="border-t border-border pt-2 first:border-t-0 first:pt-0">
                 <button
                   type="button"
                   aria-pressed={active}
@@ -1316,7 +1421,7 @@ function StoryMapRuntime({
                     active ? LEGEND_ROW_ACTIVE : 'text-muted-foreground line-through',
                   )}
                 >
-                  <span>{resolved.label}</span>
+                  <span>{group.title}</span>
                 </button>
                 <MapLegendSection columns={1} scroll={legendEntries.length > 12}>
                   {entries.map((entry) => (
@@ -1324,7 +1429,7 @@ function StoryMapRuntime({
                       key={entry.key}
                       color={entry.color}
                       label={entry.label}
-                      swatchShape="circle"
+                      swatchShape={swatchShape}
                       active={active}
                       className="min-h-6 px-1 text-xs text-muted-foreground"
                     />
@@ -1353,6 +1458,7 @@ function StoryMapRuntime({
   if (options.layout === 'sidecar') {
     return (
       <SidecarStory
+        languageControl={languageControl}
         project={project}
         scenes={scenes}
         activeSceneIndex={activeSceneIndex}
@@ -1401,7 +1507,7 @@ function StoryMapRuntime({
         scenes={scenes}
         activeSceneIndex={activeSceneIndex}
         accent={accent}
-        swipeHint={options.slidesSwipeHint}
+        swipeHint={presentation.hint}
         onBack={onBack}
         onStepScene={stepScene}
         onSelectScene={goToScene}
@@ -1429,15 +1535,15 @@ function StoryMapRuntime({
       }
       desktopSidebarWidth={sidebarWidth}
       onDesktopSidebarWidthChange={setSidebarWidth}
-      mobileInitialSheetState={options.mobileSheet}
-      showMobileSheetChevron={!options.mobilePeekTicker}
-      mobileCollapsedVisibleHeight={options.mobilePeekSceneText ? 128 : 68}
+      mobileInitialSheetState={presentation.panel}
+      showMobileSheetChevron={!presentation.ticker}
+      mobileCollapsedVisibleHeight={presentation.excerpt ? 128 : 68}
       showMobilePeek
       mobilePeek={
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             <div className="min-w-0 flex-1 text-left">
-              {options.mobilePeekTicker ? (
+              {presentation.ticker ? (
                 <TickerText
                   key={activeSceneIndex}
                   text={activeScene?.title ?? project.title}
@@ -1474,7 +1580,7 @@ function StoryMapRuntime({
               className="size-8 rounded-full border border-border"
             />
           </div>
-          {options.mobilePeekSceneText && activeScene?.text && (
+          {presentation.excerpt && activeScene?.text && (
             <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">{activeScene.text}</p>
           )}
         </div>
@@ -1507,7 +1613,86 @@ function categorySwatch(colors: Record<string, string> | undefined) {
 }
 const LEGEND_ROW_ACTIVE = 'font-semibold text-foreground'
 
-export function ProjectStoryMap(props: {
+type ReaderProps = { project: ProjectPackage; config: ProjectStoryWorkspaceDef; onBack: () => void }
+const preferenceKey = 'story-language'
+
+function requestedLanguage() {
+  const explicit = readStoryLocation(location.search).lang
+  if (explicit) return explicit
+  try {
+    return localStorage.getItem(preferenceKey) || navigator.language
+  } catch {
+    return navigator.language
+  }
+}
+
+export function ProjectStoryMap(props: ReaderProps) {
+  const [preferred, setPreferred] = useState(requestedLanguage)
+  const locale = storyLocale(props.project, preferred)
+  const choose = (value: string) => {
+    setPreferred(value)
+    try {
+      localStorage.setItem(preferenceKey, value)
+    } catch {
+      /* URL still records this choice. */
+    }
+  }
+  return (
+    <StoryLanguageProvider locale={locale}>
+      <StoryReader key={props.project.slug} {...props} choose={choose} />
+    </StoryLanguageProvider>
+  )
+}
+
+function StoryReader({ project: source, config, choose, onBack }: ReaderProps & { choose: (locale: string) => void }) {
+  const { locale, dir, messages } = useStoryLanguage()
+  const project = useMemo(() => localizeStory(source, locale), [source, locale])
+  const languages = [source.defaultLocale ?? 'en', ...Object.keys(source.translations ?? {})]
+  const control = languages.length > 1 && (
+    <StyledSelect
+      aria-label={messages.language}
+      className="h-9 w-auto shrink-0 rounded-md border bg-background px-2 text-xs text-foreground"
+      value={locale}
+      onValueChange={choose}
+    >
+      {languages.map((tag) => (
+        <option key={tag} lang={tag} value={tag}>
+          {new Intl.DisplayNames(tag, { type: 'language' }).of(tag) ?? tag}
+        </option>
+      ))}
+    </StyledSelect>
+  )
+  useEffect(() => {
+    const root = document.documentElement
+    const previous = [root.lang, root.dir]
+    root.lang = locale
+    root.dir = dir
+    return () => {
+      ;[root.lang, root.dir] = previous
+    }
+  }, [dir, locale])
+  const props = {
+    source,
+    project,
+    onBack,
+    config: project.workspace?.type === 'story-map' ? project.workspace : config,
+    languageControl: control,
+  }
+  return (
+    <>
+      {config.options.layout !== 'sidecar' && control && (
+        <div lang={locale} dir={dir} className="absolute top-3 left-1/2 z-30 -translate-x-1/2">
+          {control}
+        </div>
+      )}
+      <StoryLayout {...props} />
+    </>
+  )
+}
+
+function StoryLayout(props: {
+  source: ProjectPackage
+  languageControl: React.ReactNode
   project: ProjectPackage
   config: ProjectStoryWorkspaceDef
   onBack: () => void

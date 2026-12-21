@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { CollapsibleSection, SidebarSection } from '@/components/ui/map-panels'
 import { ExternalLink } from '@/components/ui/text-button'
+import { CCISS_SHINY_APP } from '../forestryLinks'
 import type { CcissAnalysisMode } from './workspace'
 
 type OpenMode = Exclude<CcissAnalysisMode, null>
@@ -107,7 +108,7 @@ export function AboutSection() {
         labels, never a numeric calculation source.
       </p>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
-        <ExternalLink href="https://thebeczone.ca/shiny/cciss/">Open CCISS Spatial</ExternalLink>
+        <ExternalLink href={CCISS_SHINY_APP}>Open CCISS Spatial</ExternalLink>
         <ExternalLink href="https://bcgov-ffec.ca/cciss-docs/Instructions.html">See the CCISS page guide</ExternalLink>
       </div>
     </CollapsibleSection>

@@ -509,7 +509,8 @@ export function decodeCoverResult(b: Float64Array): CoverLineResult[] {
 }
 
 interface Exports {
-  memory: WebAssembly.Memory
+  /** The module's `WebAssembly.Memory`; only its buffer is read. */
+  memory: { readonly buffer: ArrayBuffer }
   cl_alloc(len: number): number
   cl_free(ptr: number, len: number): void
   cl_begin(ptr: number, len: number): number
@@ -521,10 +522,14 @@ interface Exports {
   cl_result_len(): number
 }
 
-/** One instance of the module. It holds one search at a time. */
+/**
+ * One instance of the module. It holds one search at a time. Made by `instantiateCableLayout`
+ * (`cableLayoutWasm.ts`), which owns the WebAssembly calls, so this file names no platform API.
+ */
 export class CableLayoutEngine {
   private readonly x: Exports
-  constructor(instance: WebAssembly.Instance) {
+  /** `instance` is a `WebAssembly.Instance` of `cable_layout.wasm`. */
+  constructor(instance: { readonly exports: object }) {
     this.x = instance.exports as unknown as Exports
   }
 
@@ -584,11 +589,6 @@ export class CableLayoutEngine {
   cover(input: CableCoverInput): CoverLineResult[] {
     return decodeCoverResult(this.coverRaw(input))
   }
-}
-
-export async function instantiateCableLayout(source: BufferSource | WebAssembly.Module): Promise<CableLayoutEngine> {
-  const module = source instanceof WebAssembly.Module ? source : await WebAssembly.compile(source)
-  return new CableLayoutEngine(await WebAssembly.instantiate(module, {}))
 }
 
 /**

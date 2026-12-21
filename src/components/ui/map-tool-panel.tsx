@@ -85,9 +85,9 @@ export function MapToolPanel({
         {compact && actions && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}
         {onClose && (
           <Button
-            size="icon"
+            size="icon-xs"
             variant="ghost"
-            className={cn('size-7 shrink-0', !(compact && actions) && 'ml-auto')}
+            className={cn('shrink-0', !(compact && actions) && 'ml-auto')}
             aria-label={closeLabel ?? 'Close'}
             data-tutorial-id={closeTutorialId}
             title={closeKeys ? `${closeLabel ?? 'Close'} · ${closeKeys}` : closeLabel}

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { parseLayoutCatalog } from './workspaceLayouts'
+import { parseLayoutCatalog, recoveryLayout } from './workspaceLayouts'
 import { parseSummaryOptions } from '@/components/interfaces/workspaceLayoutSchema'
 
 const shipped = JSON.parse(readFileSync(new URL('../../../../public/workspace-layouts.json', import.meta.url), 'utf8'))
@@ -13,6 +13,7 @@ const toolbar = (groups: unknown[], extra: object = {}) => ({
 describe('workspace layout catalog', () => {
   it('parses the served layouts, including the dashboard', () => {
     const layouts = parseLayoutCatalog(shipped)
+    expect(recoveryLayout).toEqual(layouts[0])
     expect(layouts.map((layout) => layout.id)).toEqual(['ribbon', 'guided', 'workbench', 'dashboard'])
     expect(layouts.map((layout) => layout.summary?.placement)).toEqual(['left', 'left', 'left', 'left'])
     expect(layouts.find((layout) => layout.id === 'workbench')?.panelFrame?.background).toBe('white')

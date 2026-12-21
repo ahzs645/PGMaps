@@ -1,0 +1,84 @@
+import { facilityPlace } from './facilityRoutes'
+import { forestryNode, forestryStop, indoors, type CampusMapData, type Destination } from './campusJourney'
+import { sportRoom, sportStop } from './sportCentre'
+import type { Profile } from './campus'
+import { entranceCandidates } from './entrances'
+
+type SavedTrip = {
+  from: Destination
+  to: Destination
+  profile: Profile
+  lift?: boolean
+  via: boolean
+  excluded: ReadonlySet<string>
+  index?: number
+}
+
+function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
+  if (!id || id.length > 128) return
+  const facility = facilityPlace(network, id)
+  if (facility) return facility
+  if (id === sportRoom) return sportStop
+  if (id === forestryNode && network.walks.nodes[id]) return forestryStop(network)
+  if (network.choices.includes(id)) return network.anchor(id)
+  const point = (node: string) => ({ id: node, node, name: 'Trail point ' + node, coordinate: network.point(node) })
+  if (/^n\d+$/.test(id)) {
+    const node = network.redirects.get(id) ?? id
+    if (network.walks.nodes[node]) return point(node)
+  }
+  // For a tap partway along a path, reconstruct only on the specified edge.
+  const partial = /^(e\d+)@([\d.e-]+)$/.exec(id)
+  if (partial) {
+    const t = Number(partial[2])
+    if (!(t > 0 && t < 1)) return
+    const junction = network.redirects.get(partial[1])
+    if (junction) return point(junction)
+    const edge = network.walks.edges.find((e) => e.id === partial[1])
+    if (!edge) return
+    const [x, y] = network.point(edge.from),
+      [u, v] = network.point(edge.to)
+    return network.onEdge(edge.id, [x + t * (u - x), y + t * (v - y)])
+  }
+  const exact = directory.get(id)
+  if (exact) return exact
+  const matches = floors.flatMap((f) => directory.pick(id, f) ?? [])
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+export function readRoute(campus: CampusMapData, search: string): SavedTrip | undefined {
+  const params = new URLSearchParams(search)
+  const from = destination(campus, params.get('from') ?? ''),
+    to = destination(campus, params.get('to') ?? '')
+  const profile = params.get('profile') ?? 'walk'
+  if (!from || !to || (profile !== 'walk' && profile !== 'strict' && profile !== 'nosteps')) return
+  const step = Number(params.get('instruction'))
+  const allowed = new Set([...entranceCandidates(campus.network).map((e) => e.room), sportRoom])
+  return {
+    from,
+    to,
+    profile,
+    lift: params.get('lift') === '1',
+    via: params.get('via') === 'outside',
+    excluded: new Set(params.getAll('exclude').filter((room) => allowed.has(room))),
+    index: Number.isSafeInteger(step) && step > 0 ? step - 1 : undefined,
+  }
+}
+
+// Only indoor directory keys and existing outdoor references go in the address bar.
+// Always recalculate the route with the current provider and its access rules.
+export function routeParams(search: string, trip?: SavedTrip) {
+  const params = new URLSearchParams(search)
+  for (const key of ['from', 'to', 'via', 'profile', 'exclude', 'lift', 'instruction']) params.delete(key)
+  if (trip) {
+    params.delete('view')
+    const id = (p: Destination) => (indoors(p) ? p.key : p.id)
+    params.set('from', id(trip.from))
+    params.set('to', id(trip.to))
+    params.set('profile', trip.profile)
+    if (trip.lift) params.set('lift', '1')
+    if (trip.via) params.set('via', 'outside')
+    for (const room of trip.excluded) params.append('exclude', room)
+    if (trip.index !== undefined) params.set('instruction', String(trip.index + 1))
+  }
+  return params
+}

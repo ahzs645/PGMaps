@@ -1,3 +1,4 @@
+import { amendmentsStyle, parcelOverlapStyle } from '../bylaws/amendmentStyle'
 import { useEffect, useMemo, useRef } from 'react'
 import { formatCompactCurrency } from '@/lib/format'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
@@ -245,16 +246,8 @@ export function BcAssessmentMap({
           visible={showBoundaries}
           onFeatureClick={onBoundaryClick}
         />
-        <MapFillLayer data={bylawOverlap} fillColor="#0e7490" fillOpacity={0.5} lineColor="#22d3ee" lineWidth={3} />
-        {amendmentParcels && (
-          <MapFillLayer
-            data={amendmentParcels}
-            fillColor={['case', ['get', 'precise'], '#7c3aed', '#d97706']}
-            fillOpacity={0.25}
-            lineColor={['case', ['get', 'precise'], '#6d28d9', '#b45309']}
-            lineWidth={2}
-          />
-        )}
+        <MapFillLayer data={bylawOverlap} {...parcelOverlapStyle} />
+        {amendmentParcels && <MapFillLayer data={amendmentParcels} {...amendmentsStyle} />}
         {showScheduleJ && (
           <MapFillLayer data={SCHEDULE_J} fillColor="#0284c7" fillOpacity={0.18} lineColor="#0369a1" lineWidth={2} />
         )}

@@ -1,10 +1,10 @@
+import { compileCustomFormula } from '../lib/customRecipes'
 import { useMemo } from 'react'
 import type { CensusCategoryData } from '@/maps/census/types'
 import { LOW_COST_NETWORKS, createMetricValueMap } from '../constants'
 import { computeCensusMetricValue } from '../lib/censusComposer'
 import {
   HEALTHYPLAN_PG_STARTER_RECIPES,
-  computeDerivedExpressionMetric,
   computePointMetricRecipe,
   pointRecordsFromFeatureCollection,
   type MetricRecipe,
@@ -17,6 +17,8 @@ import type { RegionDataCounts, ScoreBuilderRegion, ScoreMetricDefinition, Score
 import type { ScoreBuilderPointRecords } from './useScoreBuilderPointRecords'
 import type { BcEnviroScreenLhaRow } from '../lib/bcEnviroScreenRelease'
 import { BC_ENVIRO_SCREEN_METRIC_KEYS, BC_ENVIRO_SCREEN_METRIC_PREFIX } from '../constants/bcEnviroScreenMetrics'
+import { CLIMATE_HEALTH_METRIC_KEYS, CLIMATE_HEALTH_METRIC_PREFIX } from '../constants/climateHealthMetrics'
+import type { ClimateHealthDaRow } from './useClimateHealthData'
 
 const CURRENT_YEAR = new Date().getFullYear()
 
@@ -31,6 +33,8 @@ export interface ScoreBuilderMetricRowsOptions {
   /** Per-region mean MI band from the walkability raster, keyed by region id. */
   walkabilityMiByRegion?: Map<string, { mean: number; cellCount: number }>
   bcEnviroScreenRowsByLhaCode?: ReadonlyMap<string, BcEnviroScreenLhaRow>
+  /** Climate-health indicators by DAUID, joined to census DAs (PG's own and the BC-wide set). */
+  climateHealthRowsByDauid?: ReadonlyMap<string, ClimateHealthDaRow>
 }
 
 function readNumericProperty(properties: Record<string, unknown>, keys: string[]): number | null {
@@ -66,6 +70,7 @@ export function useScoreBuilderMetricRows({
   activeMetricDefinitions,
   walkabilityMiByRegion,
   bcEnviroScreenRowsByLhaCode,
+  climateHealthRowsByDauid,
 }: ScoreBuilderMetricRowsOptions) {
   const {
     monitorPointRecords,
@@ -171,6 +176,16 @@ export function useScoreBuilderMetricRows({
   ])
 
   const regionMetricRows = useMemo<RegionMetricRow[]>(() => {
+    const formulas = new Map<string, ReturnType<typeof compileCustomFormula>>()
+    const keys = activeMetricDefinitions.map((m) => m.key)
+    for (const recipe of customMetricRecipes) {
+      if (recipe.operation !== 'derivedExpression') continue
+      try {
+        formulas.set(recipe.id, compileCustomFormula(recipe, keys))
+      } catch {
+        // Malformed legacy links must not take down the whole map.
+      }
+    }
     return regions.map((region) => {
       const counts: RegionDataCounts = {
         monitorCount: 0,
@@ -237,6 +252,7 @@ export function useScoreBuilderMetricRows({
         cimdSituationalVulnerabilitySum: 0,
         cimdEthnoCulturalCompositionSum: 0,
         bcEnviroScreenJoinedCount: 0,
+        climateHealthJoinedCount: 0,
       }
       const networks = new Set<string>()
       const parameters = new Set<string>()
@@ -423,6 +439,9 @@ export function useScoreBuilderMetricRows({
       BC_ENVIRO_SCREEN_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
+      CLIMATE_HEALTH_METRIC_KEYS.forEach((key) => {
+        metricValues[key] = Number.NaN
+      })
       metricValues.overallDensity = counts.monitorCount / safeArea
       metricValues.lowCostDensity = counts.lowCostCount / safeArea
       metricValues.referenceDensity = counts.referenceCount / safeArea
@@ -529,18 +548,6 @@ export function useScoreBuilderMetricRows({
         metricValues.communityWalkSafetyAdjusted = readScore('safetyAdjustedScore')
         metricValues.communityWalkSupplementedLocal = readScore('supplementedLocalScore')
       }
-      customMetricRecipes.forEach((recipe) => {
-        if (recipe.operation === 'censusVariable') {
-          metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
-          return
-        }
-        if (recipe.operation === 'derivedExpression') {
-          metricValues[recipe.id] = computeDerivedExpressionMetric(recipe, metricValues)
-          return
-        }
-        metricValues[recipe.id] = pointRecipeValues.get(recipe.id)?.get(region.id)?.value ?? 0
-      })
-
       const bcEnviroScreenRow =
         region.source === 'bcHealth' && region.level === 'lha'
           ? bcEnviroScreenRowsByLhaCode?.get(region.code)
@@ -558,10 +565,34 @@ export function useScoreBuilderMetricRows({
         })
       }
 
+      const climateHealthRow =
+        region.source === 'census' && (region.level === 'da' || region.level === 'bcDaSimplified')
+          ? climateHealthRowsByDauid?.get(region.code)
+          : undefined
+      if (climateHealthRow) {
+        counts.climateHealthJoinedCount = 1
+        Object.entries(climateHealthRow.values).forEach(([indicatorKey, value]) => {
+          metricValues[`${CLIMATE_HEALTH_METRIC_PREFIX}${indicatorKey}`] = value == null ? Number.NaN : value
+        })
+      }
+
+      customMetricRecipes.forEach((recipe) => {
+        if (recipe.operation === 'censusVariable') {
+          metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
+          return
+        }
+        if (recipe.operation === 'derivedExpression') {
+          metricValues[recipe.id] = formulas.get(recipe.id)?.evaluate(metricValues) ?? 0
+          return
+        }
+        metricValues[recipe.id] = pointRecipeValues.get(recipe.id)?.get(region.id)?.value ?? 0
+      })
+
       return { region, metrics: metricValues, counts, bcEnviroScreenSourceStatuses }
     })
   }, [
     grids,
+    activeMetricDefinitions,
     parkBufferRecords,
     shouldComputeParkBufferAccess,
     propertyPointRecords,
@@ -571,6 +602,7 @@ export function useScoreBuilderMetricRows({
     regions,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode,
+    climateHealthRowsByDauid,
   ])
 
   const metricRanges = useMemo(

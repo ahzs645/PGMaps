@@ -78,6 +78,7 @@ book.
 | Project file                          | 120,000,000 bytes (file) / characters (text)                                                                                                                                                                                                                                                                                                                                                                                     | `DevForestryRoads.tsx` `importFile`; `project.ts` `parseProject`                                                                                                                                                                                                                                                                                                                         | Refused                                                                                                                              |
 | Schema                                | `pgmaps-road-project-v1` exactly                                                                                                                                                                                                                                                                                                                                                                                                 | `project.ts`, `parseProject`                                                                                                                                                                                                                                                                                                                                                             | Refused: "Use a pgmaps-road-project-v1 project file"                                                                                 |
 | Alignments                            | 1–20                                                                                                                                                                                                                                                                                                                                                                                                                             | `project.ts`, `MAX_ALIGNMENTS`                                                                                                                                                                                                                                                                                                                                                           | Refused                                                                                                                              |
+| Transport plan                        | 1900–2300, up to 40 successive years, 20 road openings, 12 mills and 100 delivery lots. Prices up to 1,000,000 per unit, volume or capacity up to 100,000,000 m³. Up to 20,000 network simplex pivots per year.                                                                                                                                                                                                                  | `transportPlan.ts`, `TRANSPORT_LIMITS`, `parseTransportPlan` and `evaluateTransport`                                                                                                                                                                                                                                                                                                     | Invalid files are refused. Incomplete or infeasible schedules withhold transport results.                                            |
 | Horizontal points                     | 2,000 in the project (and per alignment)                                                                                                                                                                                                                                                                                                                                                                                         | `project.ts`, `MAX_POINTS`                                                                                                                                                                                                                                                                                                                                                               | Refused                                                                                                                              |
 | Alignment length                      | 100 km                                                                                                                                                                                                                                                                                                                                                                                                                           | `project.ts`, `parseAlignment`                                                                                                                                                                                                                                                                                                                                                           | Refused: split the road                                                                                                              |
 | Vertical PVIs / widenings / controls  | 500 / 200 / 200 per alignment                                                                                                                                                                                                                                                                                                                                                                                                    | `project.ts`, `parseAlignment`                                                                                                                                                                                                                                                                                                                                                           | Refused                                                                                                                              |
@@ -1310,6 +1311,40 @@ a desktop); elsewhere Download is the only button, since Save as… would do the
   the terrain and whether its grid is stored, and a count of each other part it holds. It is counted
   from the project, so a large terrain is not written out to show it.
 
+### Report designer and transport plan
+
+Open **Save & export → Report → Designer** on a designed road. The ordinary Report PDF and HTML
+remain available through the other views. **Contents** and its presets control which cost,
+material, quantity and station tables appear, in section order. Road totals are always available.
+Choose a value in the station summary to inspect the contributing observations and return to a
+station on the plan. Under **Designer**, saved definitions live in this browser. Reapplying one
+reads the current results. The project title override and issue stamp follow the regular report.
+
+The shared designer can filter observations, group and pivot them, plot distributions and export
+a custom report. Excel includes its source rows and the summary. The Word option with Excel carries
+a copy of that workbook. Changes to the workbook do not update the Word table. Correct invalid
+engineering inputs before using the designer.
+
+**Transport plan** adds optional project-wide tables to the same selector. Choose **Schedule this road**,
+check the opening and last years and enter annual maintenance per kilometre. An explicit zero omits
+maintenance. Only add roads intended for construction together. The schedule counts each alignment's
+full length from its opening year onward, including any overlapping segments. Its construction amount
+uses that road's covered estimate once. Where project crossing allowances are shared, only the first
+opening pays them, including that road's contingency. In a tie, the first scheduled entry pays.
+The model assumes constant prices, annual maintenance from opening and no road closures or discounting.
+
+For timber freight, add mills and annual capacities, then deliveries by origin, year and product.
+Enter an all-in price per cubic metre for each eligible destination. A blank price excludes it.
+Each year's minimum-cost flow may split a lot among eligible mills. All products share each mill's
+annual capacity. If any lot cannot be delivered in full, correct the schedule before using the
+transport tables. Check the **Mill capacity** table for spare volume and utilization. These calculations
+use the supplied rates and volumes. They do not infer harvest yields, find a route, check access or
+replace the road's earthworks haul analysis.
+
+The project file stores the transport inputs, including unfinished drafts. Removing a scheduled
+design or changing the project currency requires reviewing the inputs. Engineering reports remain
+available while the transport schedule needs work.
+
 ### One road or every road
 
 GeoJSON, the shapefile, the GeoPackage, the KMZ and the report package can hold more than one road. Save & export
@@ -1362,8 +1397,12 @@ in the project file.
 Each stream crossing point (`kind: "crossing-review"`) also carries its row of the crossing
 register, flat, with `register_format: "pgmaps-designer-crossing/v1"`: the road and its station,
 mapped, modelled or both, the structure and a culvert's diameter and length, what keeps it from
-counting as sized, the stream's riparian class and its status, a modelled flow line's catchment,
-and the skew and straight approaches (`registerExportCrossings`, written and read through the
+counting as sized, the stream's riparian class and its status, a modelled flow line's catchment
+within the drainage check's upslope buffer (`catchment_ha`, a lower bound), the drainage area the
+register labels the crossing by (`drainage_area_ha`, with `drainage_area_basis` `whole` for the
+[whole catchment](drainage.md) to the ridge on the regional DEM or `buffer` for the buffer's,
+`drainage_area_at_least`, the regional DEM's `drainage_area_cell_m`) and that label
+(`channel_likelihood`: `likely`, `possible` or `flow-path`), and the skew and straight approaches (`registerExportCrossings`, written and read through the
 shared `src/lib/forestry/designerCrossings.ts`). A modelled flow line with no mapped stream is a
 point of its own at its station on the road (`context_kind: "modelled-flow"`). Only the open road's
 drainage check is known to match its road, so only it lists modelled rows. The block planner reads

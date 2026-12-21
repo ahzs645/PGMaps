@@ -55,6 +55,14 @@ describe('permit-date evidence', () => {
     PLAN_END_DATE: '2029-07-30Z',
   }
 
+  it('keeps a current approved edition visible when the permit date lacks a supported term', () => {
+    const rows = [{ ...am14, FSP_AMENDMENT_NUMBER: 10000, PLAN_START_DATE: undefined }]
+    const history = fspHistory('684', rows, '2026-05-01', '2026-12-21')
+    expect(history.latestApproved?.number).toBe(10000)
+    expect(history.atIssue).toBeUndefined()
+    expect(fspHistory('684', rows, '2026-05-01', '2026-04-19').latestApproved).toBeUndefined()
+  })
+
   it('does not attach Amendment 14 to active CP977 or pending CP979', () => {
     expect(fspHistory('684', [am14], '2026-04-14').atIssue).toBeUndefined()
     expect(fspHistory('684', [am14], undefined).atIssue).toBeUndefined()

@@ -1,3 +1,6 @@
+import { foodTitles, hazardBands, violationBands } from '@/lib/mapApps/foodBands'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { violationWindow } from '@/lib/mapApps/foodView'
 import { useState, useMemo, useCallback, useRef } from 'react'
 import { Dices } from 'lucide-react'
 import { RestaurantMap } from './components/RestaurantMap'
@@ -14,14 +17,13 @@ import { MapScaleBar } from '@/components/ui/map'
 import { useRestaurantData } from './hooks/useRestaurantData'
 import { FACILITY_TYPE_OPTIONS, HAZARD_RATING_OPTIONS, useFoodMapFilters } from './hooks/useFoodMapFilters'
 import { stringCodec, useUrlState } from '@/hooks/useUrlState'
-import { isMobileViewport } from '@/hooks/useIsMobile'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { toggleArrayItem, useToggleArray } from '@/hooks/useToggleArray'
 import { createEmptyViolationRiskSummary, summarizeViolationRisk } from './risk'
 import { getHazardRating } from './hazard'
 import {
   criticalViolationsByMonth,
   encodeTimelineMonth,
-  endOfMonth,
   findRatingChanges,
   hazardRatingAt,
   inspectionDate,
@@ -32,19 +34,17 @@ import {
   sameMonth,
   startOfMonth,
   VIOLATION_RATE_SHIFT,
+  WINDOW_OPTIONS,
   type RatingChange,
 } from './inspectionTimeline'
 import { formatFullAddress } from './address'
 import { foodTableColumns } from './foodTable'
 import { useFoodMapWebMCP } from './foodWebMCP'
 import { useCrimeData } from '@/maps/pgdata/hooks/useCrimeData'
-import {
-  FOOD_VIOLATION_BUCKETS,
-  getViolationBucket,
-  VIOLATION_BUCKET_STYLES,
-  type FoodViolationBucket,
-} from './violationBuckets'
+import { FOOD_VIOLATION_BUCKETS, getViolationBucket, type FoodViolationBucket } from './violationBuckets'
 import type { Restaurant, RestaurantWithStats, HazardRating } from './types'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { restaurantBindings } from './state/web'
 
 type ViolationBucket = FoodViolationBucket
 
@@ -57,19 +57,11 @@ function formatMonthYear(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 }
 
-const WINDOW_OPTIONS = [
-  { value: 3, label: '3 mo' },
-  { value: 6, label: '6 mo' },
-  { value: 12, label: '1 yr' },
-  { value: 24, label: '2 yr' },
-  { value: -1, label: 'All' },
-]
-
 function plural(count: number, noun: string): string {
   return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
 }
 
-export default function FoodMap() {
+function FoodMapPage() {
   const { restaurants, loading, error, stats } = useRestaurantData()
   const { incidents: crimeIncidents, loading: crimeLoading, error: crimeError } = useCrimeData()
 
@@ -94,7 +86,9 @@ export default function FoodMap() {
   const [showRoulette, setShowRoulette] = useState(false)
   // Phones start with the legend folded: expanded, it covers a quarter of the
   // map right above the sheet. Same rule as MapLegendPanel's defaultCollapsed="mobile".
-  const [legendCollapsed, setLegendCollapsed] = useState(isMobileViewport)
+  const isMobile = useIsMobile()
+  const [legendOverride, setLegendCollapsed] = useState<boolean>()
+  const legendCollapsed = legendOverride ?? isMobile
 
   // The month is in the URL so a shared link lands on it, and such a link
   // opens with the timeline up to show where it landed.
@@ -117,15 +111,10 @@ export default function FoodMap() {
     [inspectionDateRange.end, setTimelineParam],
   )
 
-  const violationDateRange = useMemo(() => {
-    const end = endOfMonth(timelineDate)
-
-    if (timelineMonths === 0) return { start: null as Date | null, end }
-
-    const start = startOfMonth(timelineDate)
-    start.setMonth(start.getMonth() - timelineMonths + 1)
-    return { start, end }
-  }, [timelineDate, timelineMonths])
+  const violationDateRange = useMemo(
+    () => violationWindow(timelineDate, timelineMonths),
+    [timelineDate, timelineMonths],
+  )
 
   const violationTimelineLabel = useMemo(() => {
     const start = violationDateRange.start
@@ -316,18 +305,19 @@ export default function FoodMap() {
     ].join(' · ')
   }, [visualizationMode, monthRatingChanges, timelineStats, reachesSparseRecords])
 
+  const { resolvedTheme = 'light' } = useTheme()
   const violationBucketRows = useMemo(() => {
     const counts = new Map<ViolationBucket, number>()
     restaurantsWithStats.forEach((restaurant) => {
       const bucket = getViolationBucket(restaurant.violationStats)
       counts.set(bucket, (counts.get(bucket) || 0) + 1)
     })
-    return VIOLATION_BUCKET_STYLES.map((bucket) => ({
+    return violationBands(resolvedTheme).map((bucket) => ({
       ...bucket,
       count: counts.get(bucket.key) || 0,
       active: selectedViolationBuckets.includes(bucket.key),
     }))
-  }, [restaurantsWithStats, selectedViolationBuckets])
+  }, [restaurantsWithStats, selectedViolationBuckets, resolvedTheme])
   const showLegend =
     visualizationMode === 'violations' ? selectedViolationBuckets.length > 0 : selectedHazardRatings.length > 0
 
@@ -543,7 +533,7 @@ export default function FoodMap() {
       >
         <div className="relative h-full">
           <MapTableBridge table={table} />
-          <MapScaleBar position="bottom-left" className="max-md:hidden" />
+          <MapScaleBar position="bottom-left" />
           <RestaurantMap
             restaurants={geocodedRestaurants}
             selectedRestaurant={selectedRestaurant}
@@ -582,7 +572,7 @@ export default function FoodMap() {
           {showLegend && (
             <MapLegendPanel
               width="sm"
-              title={visualizationMode === 'violations' ? 'Violations' : 'Hazard rating'}
+              title={visualizationMode === 'violations' ? foodTitles.violations : foodTitles.hazard}
               collapsible
               collapsed={legendCollapsed}
               onCollapsedChange={setLegendCollapsed}
@@ -627,34 +617,16 @@ export default function FoodMap() {
               {/* Hazard rating legend with counts */}
               {visualizationMode === 'hazard' && (
                 <div className="space-y-0.5 md:space-y-1">
-                  <LegendItem
-                    color="#22c55e"
-                    label="Low"
-                    value={hazardStatsAtDate.Low}
-                    active={selectedHazardRatings.includes('Low')}
-                    onClick={() => toggleHazardRating('Low')}
-                  />
-                  <LegendItem
-                    color="#f59e0b"
-                    label="Moderate"
-                    value={hazardStatsAtDate.Moderate}
-                    active={selectedHazardRatings.includes('Moderate')}
-                    onClick={() => toggleHazardRating('Moderate')}
-                  />
-                  <LegendItem
-                    color="#ef4444"
-                    label="High"
-                    value={hazardStatsAtDate.High}
-                    active={selectedHazardRatings.includes('High')}
-                    onClick={() => toggleHazardRating('High')}
-                  />
-                  <LegendItem
-                    color="#6b7280"
-                    label="Unknown"
-                    value={hazardStatsAtDate.Unknown}
-                    active={selectedHazardRatings.includes('Unknown')}
-                    onClick={() => toggleHazardRating('Unknown')}
-                  />
+                  {hazardBands(resolvedTheme).map(({ label, color }) => (
+                    <LegendItem
+                      key={label}
+                      color={color}
+                      label={label}
+                      value={hazardStatsAtDate[label]}
+                      active={selectedHazardRatings.includes(label)}
+                      onClick={() => toggleHazardRating(label)}
+                    />
+                  ))}
                 </div>
               )}
 
@@ -687,5 +659,14 @@ export default function FoodMap() {
         />
       )}
     </>
+  )
+}
+
+/** The Food map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function FoodMap() {
+  return (
+    <ToolState initialValues={restaurantBindings}>
+      <FoodMapPage />
+    </ToolState>
   )
 }

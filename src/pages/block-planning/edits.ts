@@ -5,17 +5,18 @@
  *
  * DOM- and network-free.
  */
+import { historyCurrent, type HistoryEntry } from './review/history'
 import { withDocumentTitle } from '@/lib/documentTitle'
 import {
-  entryOf,
+  requestedEntry,
   nextId,
   type Area,
+  type BlockShape,
   type Disturbance,
   type Plan,
   type RangeReview,
   type ReviewCase,
   type Schedule,
-  type ScheduleEntry,
   type Shape,
 } from './plan'
 import type { OldForestChoices, PlanChecks } from './records'
@@ -118,35 +119,30 @@ export function setArea(plan: Plan, change: Partial<Area>): Plan {
   return { ...plan, area: { ...plan.area, ...change } }
 }
 
-/** A new block is cut at the first projection year in the schedule under review. */
-export function addBlock(plan: Plan, name: string, geometry: Shape): { plan: Plan; id: string } {
-  const id = nextId(
-    'block',
-    plan.blocks.map((b) => b.id),
-  )
-  const block = {
-    id,
-    name: name.trim() || `Block ${plan.blocks.length + 1}`,
-    shapes: [{ id: 'shape-1', name: 'As proposed', geometry }],
-  }
-  const schedules = plan.schedules.map((s) =>
-    s.id === plan.reviewSchedule ? { ...s, entries: { ...s.entries, [id]: { year: plan.area.startYear } } } : s,
-  )
-  return { plan: { ...plan, blocks: [...plan.blocks, block], schedules }, id }
-}
+export { addBlock, setStand, renameBlock, setEntry, addSchedule, type NewSchedule } from './fieldPlan'
 
-export function renameBlock(plan: Plan, id: string, name: string): Plan {
-  if (!name.trim()) return plan
-  return { ...plan, blocks: plan.blocks.map((b) => (b.id === id ? { ...b, name: name.trim() } : b)) }
-}
-
-export function setShapeGeometry(plan: Plan, blockId: string, shapeId: string, geometry: Shape): Plan {
+function editShape(plan: Plan, blockId: string, shapeId: string, update: (s: BlockShape) => BlockShape): Plan {
   return {
     ...plan,
     blocks: plan.blocks.map((b) =>
-      b.id === blockId ? { ...b, shapes: b.shapes.map((s) => (s.id === shapeId ? { ...s, geometry } : s)) } : b,
+      b.id === blockId ? { ...b, shapes: b.shapes.map((s) => (s.id === shapeId ? update(s) : s)) } : b,
     ),
   }
+}
+
+export function setCanopyNote(plan: Plan, blockId: string, shapeId: string, note: string): Plan {
+  return editShape(plan, blockId, shapeId, (s) => ({ ...s, canopyNote: note.trim() || undefined }))
+}
+
+export function setShapeGeometry(plan: Plan, blockId: string, shapeId: string, geometry: Shape): Plan {
+  return editShape(plan, blockId, shapeId, (s) => ({
+    ...s,
+    geometry,
+    canopyNote:
+      s.canopyNote && !s.canopyNote.startsWith('Earlier geometry · ')
+        ? 'Earlier geometry · ' + s.canopyNote
+        : s.canopyNote,
+  }))
 }
 
 /** Adds a reconfigured version of a block. Schedules keep the shape they had until told otherwise. */
@@ -174,7 +170,9 @@ export function removeShape(plan: Plan, blockId: string, shapeId: string): Plan 
     schedules: plan.schedules.map((s) => {
       const entry = s.entries[blockId]
       if (entry?.shape !== shapeId) return s
-      return { ...s, entries: { ...s.entries, [blockId]: { year: entry.year } } }
+      const fallback = { ...entry }
+      delete fallback.shape
+      return { ...s, entries: { ...s.entries, [blockId]: fallback } }
     }),
   }
 }
@@ -192,6 +190,7 @@ export function removeBlock(plan: Plan, id: string): Plan {
       return { ...s, entries }
     }),
     reviews,
+    history: plan.history?.filter((r) => r.block !== id),
     rangeReviews: plan.rangeReviews?.filter((review) => review.block !== id),
     groundReads: plan.groundReads?.filter((read) => read.block !== id),
     ...withCrossings(plan, (c) => c.block !== id),
@@ -234,48 +233,6 @@ export function removeDisturbance(plan: Plan, id: string): Plan {
   return { ...plan, baseline: plan.baseline.filter((d) => d.id !== id) }
 }
 
-/**
- * Sets a block's own entry in a schedule. `undefined` clears it, so a schedule that follows
- * another reads the block through it again.
- */
-export function setEntry(plan: Plan, scheduleId: string, blockId: string, entry: ScheduleEntry | undefined): Plan {
-  return {
-    ...plan,
-    schedules: plan.schedules.map((s) => {
-      if (s.id !== scheduleId) return s
-      const entries = { ...s.entries }
-      if (entry) entries[blockId] = entry.shape ? entry : { year: entry.year }
-      else delete entries[blockId]
-      return { ...s, entries }
-    }),
-  }
-}
-
-export type NewSchedule =
-  | { kind: 'empty'; name: string }
-  | { kind: 'copy'; name: string; from: string }
-  | { kind: 'follow'; name: string; from: string; years: number }
-
-export function addSchedule(plan: Plan, spec: NewSchedule): { plan: Plan; id: string } {
-  const id = nextId(
-    'schedule',
-    plan.schedules.map((s) => s.id),
-  )
-  const name = spec.name.trim() || `Schedule ${plan.schedules.length + 1}`
-  let schedule: Schedule
-  if (spec.kind === 'follow') schedule = { id, name, follows: { schedule: spec.from, years: spec.years }, entries: {} }
-  else if (spec.kind === 'copy')
-    schedule = {
-      id,
-      name,
-      entries: Object.fromEntries(
-        plan.blocks.map((b) => [b.id, entryOf(plan, spec.from, b.id)] as const).filter(([, e]) => e.year !== null),
-      ),
-    }
-  else schedule = { id, name, entries: {} }
-  return { plan: { ...plan, schedules: [...plan.schedules, schedule] }, id }
-}
-
 export function updateSchedule(
   plan: Plan,
   id: string,
@@ -305,7 +262,7 @@ export function removeSchedule(plan: Plan, id: string): Plan {
       if (s.follows?.schedule !== id) return s
       const entries: Schedule['entries'] = {}
       for (const block of plan.blocks) {
-        const entry = entryOf(plan, s.id, block.id)
+        const entry = requestedEntry(plan, s.id, block.id)
         if (entry.year !== null || s.entries[block.id]) entries[block.id] = entry
       }
       const kept = { ...s, entries }
@@ -316,6 +273,7 @@ export function removeSchedule(plan: Plan, id: string): Plan {
     ...plan,
     schedules,
     reviewSchedule: plan.reviewSchedule === id ? schedules[0].id : plan.reviewSchedule,
+    history: plan.history?.filter((r) => r.schedule !== id),
     rangeReviews: plan.rangeReviews?.filter((review) => review.schedule !== id),
     groundReads: plan.groundReads?.filter((read) => read.schedule !== id),
     ...withCrossings(plan, (c) => c.schedule !== id),
@@ -704,4 +662,17 @@ export function copyStreamAnswers(plan: Plan, key: string, library: Pack[]): Pla
     ...plan,
     crossings: plan.crossings!.map((c) => (reviews.has(c.key) ? { ...c, review: reviews.get(c.key)! } : c)),
   }
+}
+
+/** Preserve the review against the exact shape, harvest year and landscape studied. */
+export function saveHistory(plan: Plan, entry: HistoryEntry, remove = false): Plan {
+  if (!historyCurrent(plan, entry)) return plan
+  const other = (plan.history ?? []).filter(
+    (r) =>
+      r.block !== entry.block ||
+      r.schedule !== entry.schedule ||
+      r.phase !== entry.phase ||
+      r.context !== entry.context,
+  )
+  return { ...plan, history: remove ? other : [...other, entry] }
 }

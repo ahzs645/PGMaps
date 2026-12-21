@@ -1,0 +1,1724 @@
+# UNBC campus map in PGMaps
+
+Open **Dev Library → [UNBC indoor map](https://pgmaps.ahmadjalil.com/dev/indoor-maps/)**.
+The card also links to [Directions](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=directions)
+and a [five-step indoor walk](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=08-155&to=10-1060&instruction=1).
+The page is one map. It opens on the campus over the street map; zooming in shows
+the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
+instruction. Outdoor connections are walking previews.
+
+## Sport Centre and Forestry Lab visitor floors
+
+Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
+or [Enhanced Forestry Laboratory](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=efl).
+Both open in place on the campus map. Choose a level from the floor menu, then a
+room, then **Directions** or **Start here**. The main Directions search also
+accepts those room numbers. **Follow steps** moves the same map from floor to
+floor.
+
+- [Bookstore to the training track](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=07-240&to=14-304&lift=1)
+  uses L02, entrance 14-200 and reception. Check in before continuing.
+  Some areas require a fob. **Use Sport Centre elevator** selects the lobby
+  elevator instead of stairs, including on mixed trips.
+- [Lab lobby to Level 2](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=11-121&to=11-201&instruction=1)
+  uses the estimated stair. Arrange access with the lab first. Office trips
+  stop on the corridor side. The entrance is on the east edge
+  of City outline 187629, about 5.7 m from L16. No elevator is confirmed.
+
+The 32 destinations, entrance walks and ten floor connections come from
+drawings and still need field verification. Do not use them as evidence of step-free access. The strict profile rejects
+these routes. Avoiding stairs across floors works only inside the Sport Centre.
+LiDAR slopes outdoors are estimates (**Ground and slopes** below). The two buildings are endpoints only.
+
+`facility-floors.json` stores display shapes rounded to decimetres, without
+CAD entities, source labels or editing metadata. PGMaps loads this file on
+demand and generates the display walls locally. `facilityRoutes.ts` supplies
+the visitor labels and explicit links for GeoToolkit. To update the plans,
+regenerate the display file in the private workspace, check the corridor lines
+against the walls and review the public destination list separately.
+
+For the web cutaways, run `python3 scripts/indoor-maps/facility_rooms.py`
+after checking the registered floor atlas. This regenerates `facility-cells.json`
+with missing wall and doorway strokes, triangulated room tops and picking
+rings. The drawing and hit test share the same outlines. The `passages`
+triangles fill reviewed gaps at thresholds and aisle joins in millimetres.
+They remain visible with door sills hidden and grant no routing access.
+The 23 Level 1 spaces include the four separate greenhouse compartments.
+On Level 2 the
+five office labels and washroom sit inside their own boundaries. Directions
+follow the centre of the hall, branching to stops 40 cm outside the five
+office doors. On Level 1 the storage edge recedes 134 mm at corridor
+11-112 to keep the passage between both doors clear. Unlisted spaces
+can be inspected by use without adding names or destinations to the public
+directory.
+
+The July 2024 Northern Sport Centre brochure shows all three plans on PDF
+page 2. Match its Ground plan to Main. The Lower, Main and Upper levels
+have 15, 32 and 6 selectable surfaces respectively. The 14-206 selection
+follows the staff side of the counter around three separate unlisted
+offices. The check-in stop stays on the lobby side. Walks between the
+side aisles use the three cross corridors. From the Upper stair or lift,
+the track route passes through the lobby double doors. Eight additional
+stops use descriptive keys for the workout studio, weights and circuit
+training, weight room, offices, physiotherapy, two washrooms and change
+rooms. These keys identify approaches to areas. They are not assigned
+room numbers. For example, try [the walk to the studio](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?from=14-200&to=14-STUDIO).
+
+Web and Field raise the 32 Main rooms and 12 Lower change rooms to the
+60 cm cut height. Both the tops and sides respond to a tap. The field
+house, basketball courts, Upper track and training areas and the walking
+surfaces stay at slab level so routes and court lines remain visible.
+
+Run `python3 scripts/indoor-maps/prepare-sport.py` after
+`facility_rooms.py` to keep the markings on the lower slab in sync.
+`sport_markings.py` supplies the schematic field, court and track lines.
+The muted courts visible through the Main and Upper openings stay on
+the lower slab. They do not add walkable space or selectable rooms above it.
+
+## Publish or restore the visitor
+
+PGMaps builds from the pinned `scripts/indoor-maps/visitor.zip`. No sibling
+checkout, Drive credentials or source drawings are needed on GitHub Pages.
+`npm run build:deploy` runs Vite and then `scripts/write-spa-fallback.mjs`.
+The second step writes the real entry page and verifies the ZIP against
+`src/pages/dev-indoor-maps/visitor.json`. Only the module, two workers,
+six checked drawings and license notices are written to the versioned
+`dist/unbc-visitor/<sha256>/` directory. Each floor loads on demand.
+
+To refresh the package from an approved public OpenIndoorMaps revision,
+use the clean sibling checkout described below. Run these commands in PGMaps.
+
+```sh
+(cd "${OPENINDOORMAPS_DIR:-../openindoormaps}" && npm ci && npm run build:campus)
+node scripts/indoor-maps/prepare-entrances.mjs
+node scripts/indoor-maps/pack-visitor.mjs
+node --test scripts/indoor-maps/visitor.test.mjs
+npm run build:deploy
+```
+
+Commit the ZIP and its pin together. Check the built site from the
+PGMaps directory with `npx vite preview --host 127.0.0.1 --port 42174 --strictPort`. Python's
+`http.server` drops connections when the map asks for many files at once.
+In another terminal run the public browser tests.
+
+```sh
+PGMAPS_INDOOR_PUBLIC=1 PGMAPS_E2E_BASE_URL=http://127.0.0.1:42174 npx playwright test tests/e2e/indoor-maps-public.spec.ts --workers=1
+```
+
+Keep the original DWGs, source archives, Reviter drawings and working
+files outside the checkout and web root. The following reference guide
+and private review controls are available in local development only.
+
+## Explore the campus guide locally
+
+Choose **Campus guide** under **Explore**, then **Directory** (`/dev/indoor-maps?view=guide`) or
+**Site plan** (`/dev/indoor-maps?view=site`). The directory shows nine main
+buildings, 33 numbered destinations and nine lettered lecture theatres. The
+site plan places the buildings in the context of roads, residences, parking
+and the bus loop. On phones, the overview turns to use the available height.
+Pinch to zoom, or select a marker to see its detail.
+
+Select a building, marker or printed list entry. The panel also searches by
+name or key. **Focus** enlarges the selected area. **Show all** restores the
+overview. Try **Bookstore** or **07-238**. **Open 3D** shows the matching
+room or building. **Directions** fills the destination and uses the normal
+visitor routing rules. The table lists the filtered entries.
+
+**Print / PDF** and **SVG** use the entire landscape sheet (14 × 8½ inches)
+with live text, regardless of the current zoom, selection and screen size.
+Open the panel on a phone to find those actions.
+
+### How the sheets are made
+
+The UNBC *Main Building Directory* (April 2026) and *Overhead Campus Map*
+(March 2026) supplied the schematic outlines, positions, captions and keys.
+The development page reads [guide.json](../src/pages/dev-indoor-maps/guide.json).
+GeoToolkit draws its paths, type, symbols and legend from those records.
+The diagrams preserve the design of the supplied sheets, including the
+Building 14 inset. Their page coordinates have no geographic scale. They
+are independent of the City fit, current floor plans and route graph.
+
+[guide.ts](../src/pages/dev-indoor-maps/guide.ts) links the nine theatre
+numbers plus the Bookstore, Senate and Cashiers to floor-specific
+OpenIndoorMaps records. The Bookstore marker opens the Bookstore, without
+assuming a separate Parking Office location. Building 14 opens its CAD-based exterior.
+Unmatched services remain available on the diagram. Entrance stars and lift symbols add no
+connections to the walking network.
+
+To regenerate from the two supplied files, use Python with PyMuPDF and run
+
+```sh
+python3 scripts/indoor-maps/import-guide.py unbccampusmapsmainbuildingdirectory.pdf unbccampusmapssitemapbuilding-overview.pdf
+npx vitest run src/pages/dev-indoor-maps/guide.test.ts
+```
+
+The importer checks both input hashes and the drawing order. When UNBC
+issues new sheets, review the drawing order, labels and room matches before
+adapting the importer. The campus artwork remains attributed to UNBC.
+Confirm redistribution rights before including it in a public release.
+
+## Northern Sport Centre
+
+Open `/dev/indoor-maps?view=sport`, select **14** on the map, or open
+Building 14 from either guide sheet. In the room search, **NSC** and
+**14-200** open the same review. On a phone, expand the bottom sheet.
+**From Bookstore** calculates a walking preview to the proposed exterior
+door. **Directions** lets you choose a different start. The stop works in
+either direction. Exclude it from the building panel during field review.
+
+With the default fit the route from 07-240 is 476.3 m across 11 instructions.
+It uses a lift, the 06-201 exit and the bus loop path. The short
+links J16, J15 and J19 are part of the paths they join, and the last
+9.6 m from L02 under the canopy are part of the walk. Confirm that the bus loop
+path meets the exit at the intended floor before relying on this walk.
+
+### Evidence for the exterior
+
+The two files in the supplied UNBC Floorplan folder are a site drawing and
+a multi-layout building drawing. Buildings 03 through 10 already have
+visitor scenes. Building 14 is the ninth building in the main guide. The
+drawings also cover 02 Physical Plant, 11 Enhanced Forestry Laboratory,
+12 Maintenance and 19 Bioenergy. Building 11 has a visitor preview.
+Buildings 02, 12 and 19 have [separate floor plans](#separate-building-plans).
+Their placement and exterior links need field controls.
+
+The footprint of the distinctive wing and main roof in the site drawing
+matches unnamed City of Prince George Building Outlines feature 187677,
+beside the main campus footprint 187676. The six-corner rigid fit between
+the main floor and the City polygon has 0.26 m RMS residual. Leaving one
+corner out at a time gives up to 0.70 m discrepancy. Those numbers measure
+agreement of the drawings. The actual position of the door is unknown.
+
+The L02 trace ends at n0009. The provisional turn follows the orientation
+of the outer and inner swing pairs by vestibule 14-200. It stays separate
+from both the original walking graph and the indoor worker. The July 2024
+Northern Sport Centre brochure, pp. 1–2, supports the covered entrance,
+lower field house and gym, main-level squash courts, and upper 280 m
+track. The open space over the courts must stay open. An accessible
+facility designation gives no door-specific clearance, grade or opening hours.
+
+Rebuild `sport-exterior.bin` with
+[`python3 scripts/indoor-maps/prepare-sport.py`](../scripts/indoor-maps/prepare-sport.py)
+after updating the visitor floors and their placement. It needs NumPy and
+Shapely 2.1 or later. The three CAD-derived public drawings in
+`facility-floors.json` supply the walls, end stair bays, rear wing and angled
+lobby. The exterior shares the floors' local axes and fitted entrance.
+Looking down through the Upper track in 3D shows the central strip of Main
+and both halls on Lower. Only the active plan has labels and picking.
+
+City outline 187677 gives the covered approach and one overall height of
+15.09 m above its 766.83 m datum. The [UNBC viewbook, page 10](https://www.unbc.ca/sites/default/files/sections/admissions/undergraduate/viewbook2627international.pdf#page=10)
+shows the curved roof profile. The model approximates the two spans with
+a rise of one display storey (4 m) and uses the same spacing for the
+intermediate roofs. The source drawings establish the horizontal extents.
+Roof curves, eaves and intermediate heights remain schematic.
+
+Rebuild `lab-exterior.bin` with `python3 scripts/indoor-maps/prepare-lab.py`.
+The two plans define the EFL office block, laboratory and greenhouse wings.
+City outline 187629 gives a height of 7.12 m above its 775.42 m datum.
+[UNBC's greenhouse photograph](https://www.unbc.ca/office-research-and-innovation/unbc-building-names)
+provides a visual reference. The glazing, roof pitch and intermediate heights
+are illustrative. Both facilities use the same compact format and blue-grey
+roof and wall colours as the main campus.
+
+Ground beneath the entrance and paths still uses the bare-earth model.
+[`prepare-ground.py`](../scripts/indoor-maps/prepare-ground.py) also writes
+the approach samples in `trail-terrain.json`. Terrain heights use CGVD2013.
+The survey export keeps modelled terrain separate from measured elevations. Interpolation
+under roofs and the resolution of the raster preclude deriving sill heights,
+grades or a step-free classification. Contains information licensed under
+the Open Government Licence – British Columbia and the Open Government
+Licence – City of Prince George.
+
+### Local drawing review
+
+**Review floor plans** opens the lower, main and upper drawings. Select a
+room on the current floor to enlarge it. These 47, 55 and 13 distinct
+room labels are for visual checks only. The source importer reported DWG
+warnings. Compare the originals before using any measurements. Check the
+door, lobby, accessible lift landings and stair connections independently
+before relying on the visitor estimates.
+
+For an authorized local copy, use Reviter's flattened millimetre entities
+within layouts 50, 51 and 52 of the supplied floor drawing as `plan50.json`,
+`plan51.json` and `plan52.json`. Run
+[prepare-local-plans.py](../scripts/indoor-maps/prepare-local-plans.py)
+from that private working directory. The output lives in
+`../UNBC-private/sport-plans.json` beside PGMaps. Keep it outside version
+control, public data, deployment artifacts and the OpenIndoorMaps build.
+The optional endpoint checks the bound and remote addresses, host and
+same-origin browser request and disables caching. It will be unavailable
+on a LAN-bound development server. The exterior and directions still work.
+
+## Walk between rooms and outdoor stops
+
+Open **Directions** and choose a starting point and destination. Both fields
+search rooms, the bus shelter and the 48 path anchors. Select a path on
+the map to use a specific point. Choose **Walking** and turn on **Route via
+outdoors** to leave one building and enter another. Two rooms default to an
+indoor route. A trail stop always includes the outdoor network.
+
+- **Try Bus shelter → Bookstore** starts at the shelter and enters near
+  06-201. The default placement gives a 107.6 m trip.
+- **Try Bookstore → 10-1060 via outdoors** shows both transfers. The default
+  placement gives 334.9 m including 36.5 m outside between 08-156 and 10-1300.
+- **Follow steps** guides you through the trip (**Following a trip** below). Select a numbered entrance label to see
+  its indoor approach. **Overview** returns to the entire trip.
+
+Purple lines follow the indoor route worker's solved hallway geometry,
+projected onto the map across all floors. Blue lines follow the walking graph.
+The short links that join the traces were accepted on 18 December 2026: they are
+drawn, named and measured as the walking paths they join, on the web and in Field.
+The original four entrances and the Sport Centre and lab doors were accepted as placed the
+same day. The campus map shows these and the 18 additional approaches as dashed
+lines. Directions include the full distance through each estimated threshold.
+Acceptance is not a survey. These trips still cannot be called step-free, and a
+measured mismatch (07-211 below) is still shown.
+
+### Following a trip
+
+The web page and PGMaps Field follow a trip the same way, from the same three files.
+`tripGuide.ts` turns the trip's instructions into steps: the move and its picture, a
+short title, the distance on its own, the floor a lift or stair reaches, what is left
+and the step's place on the progress line. `stepCamera.ts` places the map between the
+cards with the way ahead up the screen. Each side draws its own `TripCards.tsx` and
+holds no rule of its own.
+
+- **Walking is seen from above**, indoors and out. Only a step that changes floor is
+  seen in 3D; the next step is flat again. The 3D button still works during a step.
+- **A lift or stair shows the floor it leaves, then the one it reaches** 0.9 seconds
+  later (`ARRIVE_AFTER`), while the card stays on that step.
+- **The card at the top** has the distance, what to do and what comes after it. Its
+  close button returns to the overview. **The card at the foot** has the progress line,
+  the time and distance left, and a button back and on. On the last step the second
+  button ends the trip. The legend gives way to them.
+- Field's main building is the visitor's own drawing, so GeoToolkit moves that camera
+  (`show(index, guide)`), reads the trip's floors ahead and gives each step its metres.
+  MapLibre on the phone ignores a negative bearing: keep `headingOf` between 0 and 360.
+- The layout follows Mappedin and Apple Maps by eye. Nothing was taken from either.
+
+### Reopen a route at an instruction
+
+With a route open, copy the address bar. PGMaps records indoor directory keys or
+trail references, the selected profile, outdoor preference, exclusions
+and the current one-based instruction. The page recalculates the route
+after reload and returns to the overview if the step is out of range.
+A different local placement can change the calculated instructions.
+Use the following local examples for review.
+
+- `/dev/indoor-maps?from=07-240&to=14-200&instruction=11`
+- `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=6`
+- `/dev/indoor-maps?from=08-155&to=10-1060&instruction=2`
+
+The selected outdoor line is emphasized.
+For a trip wholly inside, **Follow steps** advances through the same
+floors without adding outdoor warnings.
+
+### Entrance matches
+
+Open **About this map** and choose **Review entrances**. Select a row to
+zoom to its stretch. The indoor button opens that stop on its floor.
+Exclude an entrance to keep it out of subsequent trips. Active route links
+retain exclusions on reload.
+**Back to campus** keeps the endpoints so you can calculate a new route.
+The GeoJSON checklist contains 22 main campus entrances for the current fit.
+Blank measurement fields are intentional. The following four stops retain
+their original terrain readings and control the elevation check.
+
+| Indoor stop | Floor | Trail point | Gap | Trail point relative to City outline |
+| --- | --- | --- | --- | --- |
+| 06-201 | 2 | L11, partway along e0236 | 11.4 m | On the south outline by construction |
+| 07-211 | 1 | L18, n0313 | 1.8 m | 2.6 m inside |
+| 04-238 | 2 | L16, n0304 | 6.0 m | About 0.1 m outside |
+| 10-1314 | 1 | L04, n0079 | 10.9 m | 4.4 m outside |
+
+The four distances use the default fit to City building 187676. At 07-211 both
+endpoints fall inside the polygon. The model has an area stop
+here. The other three stops have adjoining indoor door edges. None of
+these observations establishes a public exit. The site diagram is schematic.
+The trace elevations are all zero. The model height at 10-1314 is 1 m above
+its local zero on level 1.25, displayed on Floor 1. Do not add model heights
+to the City's building-wide ground elevation.
+
+The LiDAR ground at each door gives Floor 1 a height of its own. Three doors
+agree that it is near **760.9 m** (CGVD2013), within 1.2 m of one another:
+06-201, 04-238 and 10-1314. At 07-211 the ground is 765.5 m, about 4.6 m above
+Floor 1 and level with Floor 2. Either there are stairs between the path and
+the room, or L18 meets a door on another floor. The review panel and any trip
+through 07-211 say so, and the checklist carries the estimate
+(`floor_estimate_cgvd2013_m`, `ground_above_floor_m`). The link itself is
+unchanged. Only a visit can settle it.
+
+The following links use estimated door positions between the public visitor
+stops and the walks. Their bends follow the approach to each vestibule or
+lobby. Each one needs a check in both directions. The estimated positions
+are independent of the four original ground samples.
+
+| Building | Indoor stops and outdoor walks |
+| --- | --- |
+| McCaffray Hall | 03-1052 on W24, 03-1101 on L03 |
+| Research Laboratory | 04-201 on W26 |
+| Library | 05-165 on W17, 05-180 on W21, 05-185 on W20 |
+| Conference Centre and Student Centre | 06-215 on L01, 06-260 on W25 |
+| Agora | 07-100 on W22, 07-201 on W18, 07-302 on W19 |
+| Teaching Laboratory | 08-156 on W28, 08-217 on W26, 08-267 on W27 |
+| Northern Medical | 09-201 on W11, 09-260 on W12, 09-270 on W16 |
+| Teaching and Learning Centre | 10-1300 on W29 |
+
+Pay particular attention to the grade and stairs at 07-100, the upper walk
+over the lecture rooms at 08-267, the west door to the pub at 06-260 and
+the service turnaround at 08-156 and 10-1300. The Facilities plan also
+marks emergency exits. A stair or service door alone does not establish
+a public entrance.
+
+At each location, survey the actual exterior threshold and the path on
+the same elevation datum. Record the approach, clear width, sill, steps,
+grade, curb cuts, automatic opener, posted hours and public access in both
+directions. Include the date and any obstructions. A physical route review
+and a separate data update are needed before enabling accessible trips.
+
+These are candidates for field review. The distances come from the fitted
+endpoints of the indoor routes. The matches need confirmation of door
+locations, public access, levels, grades and barriers. The level of the
+Building 8 bus loop trace remains unresolved. A portion overlaps the City
+footprint. The retired 35.7 m link at Building 4 crossed the footprint.
+Outdoor and combined trips are previews for walking only.
+
+The planner checks the venue, graph, drawing and trail revisions and rejects
+a changed indoor endpoint. It tests available indoor approaches with the visitor's
+current closures. It discards a candidate if its indoor leg fails or the
+adjusted drawing puts it over 15 m from the chosen trail point. Through
+trips use distinct vestibules. The planner prefers trips avoiding the overlapping portion of L11,
+then minimizes the combined distance. A selected stop on the overlapping portion can still
+use it with a warning. Keep room and floor matches under review when
+changing the drawing or importing new trails.
+
+To limit requests to the indoor worker, `prepare-entrances.mjs` computes
+minimum hallway distances from each public stop to the entrances. It
+allows every public graph segment in both directions, including closed
+and measured segments, then rounds down to whole metres. A missing
+estimate counts as zero. This table can only rule out longer trips. The
+planner recomputes the best choice whenever a worker rejects a leg or
+returns a longer distance. Every indoor leg still requires the live worker,
+including transfers between separate outdoor walks. If the user selects
+the exact indoor endpoint of a link, that link can be walked on its own.
+
+### Direction steps
+
+Each transfer has a door icon, an **Enter** or **Exit** action, a floor, a
+vestibule number and a trail identifier. Select it to focus the
+connection. Use the neighbouring steps to move between map and floor.
+This follows the visible door step in the [Mappedin parking to reception
+example](https://demos.mappedin.com/web/mappedin-web/bc-children-s-and-women-s-hospital-campus/bc-childrens-hospital.html#/directions?to=Emercgency%20Reception%20%28Turtle%20Bay%29&from=Valet%20%20Parking&textDirectionsVisible=true&instruction=1).
+In the example, **Enter Teck Acute Care Centre** separates the walk from
+Valet Parking and the indoor approach to Emergency Reception. The reverse
+trip labels the door **Enter BC Children's Hospital**. The UNBC instructions
+use the actual walking direction at the transfer. The
+[Mappedin wayfinding guide](https://developer.mappedin.com/web-sdk/wayfinding)
+also explains preserving doors and floor transitions during smoothing.
+PGMaps keeps the original drawing separately and preserves both ends
+of each entrance stretch. No hospital data or SDK is used.
+
+## Ground and slopes
+
+The campus map stands on 3D ground, and walking paths are coloured by how
+steep the ground under them is. A trip with an outdoor part shows its profile,
+climb and steepest stretch, and pointing at the profile marks the place on the
+map. Walking time is the whole distance at 1.2 m a second.
+
+`scripts/indoor-maps/prepare-ground.py` builds three files from LidarBC tile
+093G086 4.4.4 (13 July 2024, 1 m cells, EPSG:3157, CGVD2013), read from
+`public/data/lidar-analysis/bc-093g086`. It needs `numpy`, `shapely`,
+`pyproj`, `tifffile` and `imagecodecs`.
+
+- `campus-ground.bin` holds bare ground every 2 m. A cell under a roof or far
+  from a ground return is left out, so 86% is measured and a walk through a
+  building has no height rather than an invented one. `campus-ground.json`
+  describes the grid, the inputs' digests and the doors.
+- `trail-terrain.json` holds approach samples. The surface model masks
+  covered ground under the three City outlines. It generates no buildings.
+
+### Rebuild the main campus from Revit
+
+The model covers the main complex (03–10). The Sport Centre and lab keep
+their separate plans. No model, authoring tool or private file is needed to
+build or serve the website. All compilation happens offline.
+
+Use Node 24, Python with numpy, pyproj and shapely 2.1 or later, a local
+Reviter checkout at `41a1adab` with its dependencies installed, and a Git
+checkout of OpenIndoorMaps with the revision in `visitor.json`. Keep the
+inputs and build folders outside PGMaps and the web root.
+
+- `UNBC_VIEWER` points to the December 16 **OpenIndoorMaps 3D setup**
+  project's `UNBC.campus-viewer.zip` (digest starting `7a14cc29`). This is
+  the registered Revit dataset with the current reviewed rooms. The older
+  ZIP by the same name alongside the RVT has a different room revision.
+- `UNBC_RVT` points to the June 30 Fixed Library RVT in the registered
+  master's `model` folder. `UNBC_MASTER_ZIP` points to the matching
+  `UNBC.master.reviter.zip`. These supply the solids, physical wall
+  sections and the reviewed corrections used in the cutaways. Both
+  projects reference the same RVT. A bare RVT lacks the room reviews,
+  visitor graph and registered placement.
+
+```sh
+WORK=$(mktemp -d)
+python3 scripts/indoor-maps/prepare-floors.py "$UNBC_VIEWER" --output "$WORK/floors"
+python3 scripts/indoor-maps/prepare-exterior.py "$UNBC_RVT" --master "$UNBC_MASTER_ZIP" \
+  --floors "$WORK/floors" --output-dir "$WORK/preview" --wall-report "$WORK/room-walls.csv"
+python3 scripts/indoor-maps/test_floor_build.py
+```
+
+The first command exports the pinned OpenIndoorMaps source into a temporary
+folder, installs its locked dependencies there, prepares the native levels
+and regenerates the compact meshes and public drawings. Add
+`--prepared "/path/to/02 - Floors.zip"` to reuse the matching private
+**Compact 3D export** native preparation. Both paths rebuild the five
+public floors and outline, including the flat and stepped theatre variants.
+The site continues to use the visitor's search, selection and routing.
+
+The floor build compares the directory and every triangle against the
+current public release. Face positions matter for stair openings and
+theatre switches. The `finishes` entries in
+[`floor-patches.json`](../scripts/indoor-maps/floor-patches.json) identify
+reviewed exports with differences in flat surface triangulation. Only
+changed runs of horizontal room and walkway paint can borrow the approved
+triangles. A new source hash, changed labels or a changed wall, threshold
+or stair stops the build. The compiler reindexes the result and checks
+every expanded byte before using the visitor's compressed representation
+if local gzip differs. Each output folder contains a `comparison.json`.
+An identical build needs no new download or change to `visitor.zip`.
+
+#### Preview, apply and undo wall corrections
+
+The second command builds the exterior and cutaways in isolation. Omit
+`--floors` for a quick wall-only rebuild with the pinned public drawings.
+Without `--output-dir` it checks the result in a temporary directory.
+Use a separate copy of the patch file for changes.
+
+```sh
+cp scripts/indoor-maps/floor-patches.json "$WORK/changes.json"
+# Edit the copy, then generate a preview.
+python3 scripts/indoor-maps/prepare-exterior.py "$UNBC_RVT" --master "$UNBC_MASTER_ZIP" \
+  --floors "$WORK/floors" --patches "$WORK/changes.json" --output-dir "$WORK/changed"
+```
+
+Set `enabled` on a named correction to test it independently. For another
+measured wall, add a unique `id`, the visitor `floor` string, numeric native
+`level`, `kind` of `wall-section`, a single Revit element ID in `elements`
+and `enabled` set to true. Only real wall or column material above the
+local floor can appear. The compiler clips it against the floor plate and
+keeps room surfaces, walkways, treads and door openings clear. Room picking,
+unaffected floors, the exterior and facility cells must match the current map.
+
+To adopt a preview, repeat the command with `--output-dir "$WORK/applied" --apply`.
+It updates only the correction file and affected cutaways. To reverse it,
+use `--patches "$WORK/applied/previous/floor-patches.json"` with `--apply` and
+a fresh output folder. The previous packets are saved alongside that file.
+Check the named locations, floor switching, room selection and the zoom
+journey before publishing.
+
+#### Exterior and cutaway geometry
+
+The default reader is `../reviter/lib/reviter/convert.ts`. Pass `--reader`
+with the path to the same module in another checkout if needed. Regenerate
+after changing the model, pinned visitor, original alignment or City outline.
+Review the origin, rotation, levels, stair runs, railings and openings before
+updating the file digest in `revit-reference.mjs`. Run the campus ground
+tests and check **Campus → Agora steps** and the campus zoom journey.
+
+1. The local reader checks the RVT digest and selects native model faces.
+   Category bounding boxes can cover entire courts, so they never define
+   the shell. The reader converts project feet to visitor millimetres with
+   the same origin and rotation as the indoor drawings. It pipes selected
+   faces and opening positions to the compiler in memory. Only the
+   exterior goes into `campus-exterior.bin`.
+2. Preserve the slab tops at 4.4, 7.4, 10.4, 12.3, 13.4 and 17 m above
+   Floor 1. Add the sloping roofs, including the curved theatre roof on
+   06 and the glazed roofs on 03 and 05. The theatre roof reaches 13.85 m
+   above Floor 1. It shares the surrounding 12.3 m slab's map colour with
+   light shading on the slope. Vertical walls and supports are simplified.
+   Where the model has no roof, use the occupied visitor floor
+   below it. Close door seams at 30 cm and remove narrow drafting strokes
+   so frames and mullions do not become full-height walls.
+
+   The long glazed walk beside 04 uses the native faces of Revit roof
+   1848155, the curtain panels and their mullions. Its rectangular roof
+   reaches 7.96 m above Floor 1. Remove the visitor's drafting strokes
+   around the glazing before extruding the walls.
+
+   In `prepare-exterior.py`, `VISIBLE_FROM` maps each retained structure
+   to the first visitor floor that shows it whole. The 04 walk and the
+   two Agora skylights start on Floor 2. The 06 Conference Centre roof
+   starts on Floor 4, above its occupied floors. Add a named span of
+   exterior faces and an entry in this table to keep another structure.
+   The compiler copies those faces, at their original heights, into the
+   shared pass of each applicable floor. This avoids a separate request
+   and keeps the roof visible in either theatre mode.
+
+3. The Revit Floor 2 slab includes outdoor paving. Use the occupied plan
+   below it and the slab returns around the Agora stairs to keep the
+   Bookstore and the rooms in 04 covered. The link between 04 and 08
+   has passages on Floors 2 and 3. Leave the ground beside it open.
+   At the courtyard edges, recover missing pieces under 20 m² where the
+   native slab meets a terrace guard. This includes the notch beside 08.
+   Keep the 60 mm clearance around the 09 flights outside the slab so the
+   top landing touches the walk. Cut the actual stair footprints as before.
+   Close enclosed shaft holes smaller than 40 m² and holes at least
+   80% covered by modelled roof faces with 10 cm edge tolerance. Keep
+   the native openings in the internal floor slabs for the cutaway.
+4. The 04 stair has 13 treads, a 3 m landing and seven more treads around
+   the turn to the 4.4 m walk. The curved Agora stair has 34 horizontal
+   surfaces including the 13.84 m² central landing. Select the Revit tread
+   tops at the riser intervals and cut their footprints out of the shell.
+   The twin skylights use the glazing footprints and 7.2 m ridge elevation.
+   Beside Building 05, run 1821222 climbs 32 risers of 137.5 mm to the walk.
+   Its 17th surface is the 9.43 m² landing. Keep the turn at the top
+   and select the whole-millimetre tread nearest each rise. The two
+   exposed flights on the curved 07 terrace (1728666 and 1727073) link
+   the 3 m landing and the 4.4 m deck. At 09, runs 1523100 and 1523104
+   climb from −1 m to the deck via landings 1523106 and 1523152.
+   Sixteen exterior railing assemblies supply the posts and rails around
+   the walk and stairs, including assembly 1824743 on the
+   courtyard side of 05. The curved stair has guards on
+   either side of the upper opening and no centre rail in this model.
+   Three more assemblies (1856525, 2487911 and 2487297) follow the
+   courtyard perimeter and walkway between 08 and 09. Assembly 1896481
+   guards the terrace at 05. Draw them in both the exterior and Floor 2,
+   keeping the native gaps beside the stairs.
+   See the [Research Laboratory photograph](https://commons.wikimedia.org/wiki/File:UNBC_Research_Laboratory.JPG)
+   for context. The rail positions come from the registered Revit model.
+5. Around Agora, follow the walk slab and the low projecting bay. Project
+   the oriented bounds of Revit curtain panels, windows and doors onto
+   nearby parallel exterior walls. Clip each opening at the wall ends and
+   keep its sill and head heights. Glass colours, pane divisions, frames
+   and handles are illustrative. These details have no effect on indoor
+   routing, slope or access information.
+6. On the parking side of 03, fit glazing to each upper storey and keep
+   Revit door 293248 and the opening below lintel 2486787 on the ground
+   floor. The small projecting roof is absent from the Revit slabs.
+   Use the projecting edge of City outline 187676 and the lintel to
+   draw an open canopy at the 4.4 m slab elevation. Its 20 cm thickness
+   follows the surrounding slab. The main exterior rebuild uses no
+   LiDAR roofs, footprints or height grids.
+7. Keep the internal Revit slab surfaces at 4.4, 7.4 and 10.4 m for the
+   3D cutaway. The atrium in 03 looks down to the 4.4 m slab. Courtyard
+   ground and the actual stair openings stay clear at every level.
+8. The smoothed terrain can hide steps, walls and low roofs. The drawing
+   places exposed surfaces between `common` and `solidEnd`. The renderer
+   replaces terrain depth at those pixels and then draws the complete
+   model. Buried wall bases remain outside that range.
+9. `floor_details.py` writes a compressed `floor-details-*.bin` per
+   public drawing, including the SHA-256 of that drawing. These files
+   contain room outlines in millimetres, stair geometry below the cut,
+   guardrails at the landing and the glass between the Building 10
+   bridge mullions. The glazing follows the 610 mm cut wall. Where an
+   upper return hides a descending flight, the floor renderer omits the
+   overlapping upper triangles after the landing. The selected floor
+   and its details load together. Changing floors retains the previous
+   drawing until its replacement is ready.
+
+   At 07-301 the spiral crosses the arriving stairs midway through the
+   curve. Keep all 23 treads of run 1717004 on Floor 2. The risers join
+   the two shared endpoints of successive treads. Floors 3 and 4 show
+   only the portion of that same run above their cuts. The drawn risers
+   do not imply an additional stop.
+
+   `stair_walls.py` restores 39 stair enclosures from the low wall
+   sections on Floors 1–4. The Plaza recess is closed to the ends of
+   the two curved returns. Exclude thresholds, treads and existing
+   walls from new faces. Check the registered walking lines for
+   intersections on each slab. Some turns near the Plaza and 07-S205
+   pass close to a jamb. A clear line alone cannot establish accessible
+   width.
+
+   The 10 atrium links use the visitor projection for their continuous
+   glass cuts. Retire opaque wall triangles wholly inside the glass and
+   frame band. Preserve the ground-floor returns and doorways. At
+   10-1572 three native basement walls reach the split-level slab. The
+   ascending stair by 05-126 uses landing 1305763 and a closing riser.
+
+   On Floor 1 the unnamed finish north of 07-751 shares the staff tint.
+   `EMBEDDED_COLUMNS` lists the four reviewed partitions in that wing.
+   Replace only the adjoining room blocks, retaining jambs and updating
+   the picking rings. Preserve the route graph and structural model. The renderer skips retired triangles when assembling each
+   index range, including the flat and stepped variants.
+
+   The display build also checks for corresponding round recesses on
+   opposing room faces. It requires a supporting plate, a 90–205 mm
+   partition and a clear footprint. For a single recess the registered
+   low cut must show one column covering the indentation with walls
+   meeting both ends and no nearby door. The room mesh must separate
+   cleanly from its neighbours. An adjoining room, stair, corridor or
+   incomplete slab keeps the recess in review. Only the display finish
+   and matching pick outline change. The column remains in the model.
+   Reviewed exceptions live in `room_partitions.py`, `room_corners.py`
+   and `wall_joins.py`. The 15 joins from review `dac2af1e4331978b`
+   live in `reviewed_joins.py` (11 on Floor 1, two on Floor 2 and two
+   on Floor 4). Rebuilds check the original recess shape and room keys.
+   The Printing Office and 09-330/340 keep one surface each and all
+   selection keys. The 05-484 finish spans the existing glazing post.
+   These display changes leave the structural model, floor support,
+   openings and navigation graph intact.
+
+   Blue and red circulation finishes extend across exposed slab to an
+   opposing room or wall. The ordinary limit is 220 mm. Deeper reveals
+   up to 700 mm require a parallel overlap at least as long as the gap
+   within 5 mm. One final pass closes narrow returns between a new strip
+   and the original walk. Slab holes, stairs, walls, rooms and the opposite
+   circulation colour are excluded. On Floor 1, `room_fronts.py` aligns
+   the reviewed 07, 08 and 10 room fronts and picking outlines. Across
+   the floors, extend the adjacent walking finish over confirmed column
+   footprints on the slab. Boxed posts require a matching neutral inset
+   on the measured grid or a centred column on the level below. Where a
+   round support interrupts a straight slab edge, tint only the solid
+   section inside the line of the adjoining floor. A room hole must match
+   a native column to 15 mm on the same slab, with no overlapping barrier.
+   The sole reviewed exception is the 750 mm hole in 10-B512. The DWG
+   shows a 700 mm square against the wall return. The model sections at
+   −1000 and 0 mm both match the full cutout to 2 mm. Preserve the return.
+   Use the exact top triangles for its cap and retire the corresponding
+   pick hole. Keep the actual obstacles in the routing data.
+   At the Building 10 atrium, separate the glass cap from the top of
+   the wall by 12 mm so the two surfaces draw consistently at an angle.
+   The web map starts with **Floor → Show room doors** off and
+   **Frame passage doors** on. The first switch restores the small blue
+   room sills. The second switches hallway, stair and entrance panels
+   between wall height and flat sills. Both are display choices. The
+   same doors remain available to the route solver and room picker.
+
+   In `door_display.py` match a sill to its registered opening on the
+   same split level. Check both room records for a destination and retain
+   stair and shared circulation doors. For deep reveals match the full
+   door footprint and width before shifting the panel to the model axis.
+   Keep the geometric threshold test as the fallback. At each passage
+   use the native low wall sections within 1.4 m on each side, with short
+   110 mm display jambs for glass. Clip to the slab and exclude other
+   openings, raised rooms, stairs and existing walls. If a solid covers
+   more than a fifth of the panel, retain the flat sill. Alternate
+   indices share the cutaway vertex table with the vestibule choices.
+   At 09-200 both entrances have two doors. In `circulation_surfaces.py`
+   match all five model openings to the visitor sills. Keep 09-205 on
+   the room switch. Append the two inner doors and their short partitions
+   after `passageDoors.joinedEnd` so joining the vestibules removes only
+   those dividers. In `entrance_surfaces.py` use the verified shared
+   thresholds for the other six entrances to 09-235, 09-292, 07-212
+   and 07-238. Keep the projection booth off 09-235-2 on the room switch.
+   Field uses the same entrance sills at floor level.
+
+   On Floor 2 the visitor lacks the two thresholds at 04-238 and the
+   one between 08-216 and 08-217. Replace the continuous outer wall at
+   04-238 with the measured returns. Draw each sill in the common pass
+   and its raised panel in the optional pass. The outer double door has
+   only one confirmed indoor side. Keep the existing access rules.
+   At the library bridge to 05-306, the two thin slots in the wall
+   describe a single door. Use its full width between the jambs.
+   In the Sport Centre and Forestry Lab, test both sides of each CAD
+   opening for a room and supported floor before hiding its marker.
+   Keep exterior and stair openings visible. The six separate building
+   plans use the existing interpreted spans between labelled regions.
+
+   **Floor → Vestibules** defaults to **As drawn**. **Separate rooms**
+   raises the 36 bounded, floor-level vestibules on Floors 1–4.
+   **Join adjoining rooms** groups eight with their rooms and three with
+   adjoining corridors or a lobby. The three passages stay at walking
+   height. The other 25 remain open. Every join in `vestibules.py`
+   needs a shared door on the same level and a matching connection
+   in the native model. Each entrance
+   retains its own search and route key. The optional indices reuse the
+   cutaway vertex table and leave the original floor and theatre passes intact.
+
+   The shared cutaway follows the reviewed shaft walls at all 32 stops.
+   Lift 03 has a separate return beside the lunch room. For the other
+   eight shafts, choose the low cut at the physical lobby elevation.
+   Building 04 starts at +1 m and the conference lift changes facing.
+   Preserve the opening toward the route node.
+
+   For the cutaway, show the posts within 150 mm of doorways as simple
+   blocks. Keep rectangular faces on their own axes and align round
+   posts to the nearest door. If a new corner falls within 10 mm of
+   a walking line, try 85% of the measured width and depth. Keep the
+   original profile if the smaller block still conflicts. Join split
+   pieces only where a wall fills the gap. The cap sits 10 mm above
+   the room tops, clear of doorways and treads. Room selection and
+   routing retain their measured geometry.
+
+   Keep the three raised sections beside 07-203A. At 07-116, replace the top
+   and the matching selection ring together. The thin strip along the
+   partition belongs outside the office. Keep the two office corners
+   separate and leave the physical column in the routing model.
+   For stairs, extend the blue finish only across supported slab next
+   to the flights or around the rim of a stairwell. The 09-S301 turn
+   is a separate slab at 3 m. Project it into the visitor drawing on
+   Floor 1 and use the native flight coordinates on Floor 2. No drawing
+   addition creates a walkable edge or grants access to another storey.
+
+   The visitor puts coloured floor paint 25 mm above each slab, below
+   the raised room tops. After the display corrections, `selection_surfaces`
+   records the covered cell indices and clips partly exposed floor shapes.
+   The indices stay stable for reviewed joins. At an angle the pointer
+   intersects both the top and the vertical sides, so a tap on the front
+   of 06-397 selects the same meeting room as a tap on its label. Real
+   shared suites still resolve to the closest numbered destination.
+   Web and Field exclude stair identifiers such as 04-S102 from room
+   surfaces, point targets and place search. Keep their directory keys
+   for routing and shared links. A room containing stairs such as the
+   Plaza or the Lower Dining Hall remains selectable.
+
+   The wall cavity at 07-100 is closed and its display anchor moves
+   inside the vestibule. Both 07-100 and 08-156 can be found by searching
+   for outdoor access. Their indoor routing keys are unchanged. A new
+   exterior route would still need a checked link to the trail network.
+
+   `room_walls.py` checks all five floors against the same RVT and
+   registered native regions used for number recovery. It finds numbered
+   areas where more than half of the matched footprint is flat. It uses
+   the wall and column material 0.1 ft above each local slab and retains
+   pieces reaching the 610 mm cut. Existing blocks, thresholds, measured
+   door openings and stairs stay clear. The optional local report lists
+   1, 34, 37, 18 and 13 nearby areas respectively on B and Floors 1–4.
+   Shared walls can appear in more than one row. Some regions also
+   contain corridors or stairs and remain open.
+
+   At the outer edge a few projecting walls had a detached front face.
+   Reconnect both sides at the visitor's 190 mm width only where a
+   continuous Revit section follows each side to the facing wall.
+   For straight runs, require two opposing end faces within 225 mm
+   along the same axis and one continuous Revit section through both.
+   The standard repair covered 41 projections and 95 straight joins.
+   Four joins need a different treatment because the nominal stroke
+   would cross a stair or a room.
+
+   * At the curved Agora steps, place the front of the cut wall at
+     Revit wall 309254. Take the display thickness towards the hall
+     and allow 2 mm for the independent rounding of the wall and stair
+     run 1460781. Retire the original front in both theatre modes.
+     Where the original front stood, intersect the first two Revit
+     tread tops with the space left clear by the wall and visitor steps.
+   * Along 09-334 and 09-354 on Floor 2, replace the fragmented inner
+     wall at all three joins. Check the full span between panels 1523075
+     and 1522949 against the low Revit section, including the intervening
+     piers. Finish at the adjoining pier of wall 1521704. Keep the outer
+     wall and clip the sill to the edges of the coloured rooms.
+
+   Only whole triangles of the replaced wall components on the matching
+   storey are omitted. Check continuity along the resulting wall and
+   verify that the adjacent room tops and stair treads remain visible.
+
+   On Floor 1, 07-252, 07-249 and 07-253 share one connected native
+   region. The Printing Office uses that region as a 600 mm display
+   block. Each number can select it. Preserve the partial walls, both
+   door openings and the passages between the numbers. The web search
+   uses the existing 07-252 entrance. This changes no routing data.
+
+   The visitor draws the six side ramps of 07-150, 07-152 and 07-158
+   in both theatre modes. Move those faces to **Show theatre steps**.
+   In flat mode extend each room top across the aisles to its upper
+   entrance. Both parts select the same numbered room. Keep the original
+   cell indices for the reviewed partitions and skip the three redundant
+   landing cells when picking.
+
+   The Floor 1 lift at the end of 07-224 is a location marker with
+   **Check service**. The other stops and service are unconfirmed.
+
+   Above lobby 06-202 the local Floor 3 landing is at 9.1 m, while the
+   campus floor starts at 7.4 m. Keep both flights and the landing from
+   Floor 2 inside the registered opening on Floor 3. The depth pass
+   closes the exterior below the split level so only the opening reveals
+   the stair.
+
+   On Floor 2, Revit classifies the tiered seating as stair runs.
+   Omit runs fully covered by a slab. After clearing terrain depth,
+   restore the deck depth just below the floor tint without painting
+   over the walking path. The opening above 07-212 and 07-238 exposes
+   the lower floor, the 3 m gallery and its guards. The cut sides are
+   simplified along the slab edge. **Show theatre steps** controls the
+   curved rows in this opening. The connecting stairs stay visible.
+10. The same script rebuilds the facility rooms with `facility_rooms.py`.
+    Each reviewed interior point must fall inside exactly one piece of
+    floor after accounting for walls, openings and stairs. A revised
+    floor drawing requires a new review before the placement pin changes.
+
+`campusGround.test.ts` casts rays from above to check heights, exposed
+steps, sloping glazing and coverage of all labelled positions across the
+five visitor floors. Horizontal rays from Agora check visible door and
+window panels and gaps between posts.
+
+### Verify missing room numbers
+
+After rebuilding the cutaways, set `UNBC_MASTER_ZIP` to the authorized
+local `UNBC.master.reviter.zip` outside the web root and run
+
+```sh
+python3 scripts/indoor-maps/prepare-room-numbers.py "$UNBC_MASTER_ZIP" --report /tmp/room-number-audit.csv
+```
+
+The script checks the master, RVT and visitor digests. It compares the
+drawing labels on B and Floors 1–4 with the active annotations registered
+to Revit. The master attributes 370 matches to CAD drawings and one
+(10-1046) to a manual entry. Each automatic match requires a native region by
+room key and physical elevation on the same campus floor. The anchor
+must be inside both footprints and visible on the visitor drawing.
+For example, 04-108B is on an offset slab on Floor 1. Keep the master
+and local review report out of the deployed files.
+
+Two reviewed points on the shared 10-1040 surface follow the separate
+drawing tags for 10-1042 and 10-1046. The latter replaces the manual
+point. The generator checks the original manual record and verifies
+both points against the visible surface. Both numbers are searchable
+and selectable. Only 10-1040 has a public routing key in the suite.
+
+`model-numbers.json` holds the visitor digest, floor, number, display
+point in millimetres and any reviewed alias. The five floors gain 65,
+165, 117, 53 and 35 numbers respectively. Of these, 397 lie on room
+surfaces and 38 have point targets on shared floor tints. The visitor
+recognises 21 of the added numbers and PGMaps routes to 46 lower-floor
+stops. Four of those stops are stair connections with no room target.
+The remaining 368 are searchable map locations only.
+
+The report also identifies 43 stair or circulation records, two aliases,
+one retired label, two conflicting records for 07-400 and 13 records
+without a verified visible match. Review those against the next master
+before adding labels. The web map never infers a number from a neighbour.
+
+### Library and Building 09 lower floors
+
+Choose **Basement** or search for **Library lower** or **09 lower**.
+The Library Level 0 and Building 09 Level 1 drawings share the campus
+B view with Building 10. Building 09 Level 2 stays on campus Floor 1.
+Keep the drawing numbers, including the offsets between buildings.
+
+These two levels are absent from the pinned visitor. The PGMaps web and
+Field cutaways use the local grids in `lower_levels.py`, registered to
+the storey above by the shafts and repeated structural walls. The 17 and
+46 labels have matching outlines. The map omits the two stair targets
+on each plan. The basement datum of 758.7 m
+is a display estimate for these two levels. The steps use the same
+compressed height as the cutaway. No vertical survey is implied.
+
+The normal floor and number builds append the geometry and numbers.
+`place-floors.py` adds three check-service markers. Keep the sources
+and room uses private. The door control switches supplemental room
+thresholds using `roomSills` in the detail mesh. Passage doors and
+landings remain visible with room thresholds hidden.
+
+`lowerFloors.ts` uses the same local axes. The Library lobbies connect
+through Floor 1. In Building 09 the lower lift opens on the opposite
+side, through 09-117. The four stairs and three lifts each join an
+upper route endpoint. Routes to rooms end on the corridor side of a
+door. Only the upper leg uses the visitor worker. Keep the step lines
+on their respective floors and preserve the worker's entrance exclusions.
+Access and lift service need on-site confirmation. Avoid-stairs journeys
+use lifts and the strict profile refuses these unverified routes.
+Walking distances exclude vertical travel.
+
+Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
+with `?from=09-S202&to=09-S102`. The room-area tests sample both
+corridors and passage sills every 5 cm. Field tests check the seven
+transfers in both directions and the route between Library lobbies.
+
+### Ground samples and path grades
+
+The 3D ground is Mapterhorn (`src/lib/geo/mapterhorn.ts`, shared with the ski
+hills). Against the LidarBC ground here it differs by a median 0.03 m or less
+and 0.3 m for nine cells in ten, so a building cut from one stands on the other.
+
+The classes break at 5% (1:20, where accessible design treats a walk as a
+ramp) and 8.3% (1:12, the steepest ramp built). A grade is fitted over 8 m.
+Over 12% is usually not a slope at all: the ground drops one or two metres
+within a few metres, which is a stair, a wall or the bank beside a trace that
+is slightly off its path. The page says "stairs or bank" there and quotes no
+figure past 20%. A stair, curb or ramp narrower than the grid can also be
+missed entirely. The slopes therefore never make a route step-free, and the
+stricter profiles still refuse outdoor trips. About 301 m of the 5.38 km network
+has no reading.
+
+## Inspect the outdoor data
+
+Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
+
+- **Walk** shows 48 paths covering 5.38 km including short links.
+  Select two points, listed stops or table rows. **Use in campus directions**
+  carries the selection into the room search. Taps split only the selected
+  edge for that trip. Purple branches are new, teal lines follow the
+  edited drawing, short links included. While **Path
+  slope** is on, the paths take the slope colours instead.
+- **Original** keeps the 19 lines (4.41 km) and one shelter in the KML.
+  The table and original length figures use the supplied data.
+- **Review** shows the decisions on all 35 original proposals. Nearby P1–P4
+  codes indicate coloured areas within 3 m of the original review point.
+  A band can touch a point without covering the whole path.
+
+### Drawing decisions
+
+The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
+is tied to the SHA-256 of the trail source. Applying it preserves the
+original packet. The revised graph has 29 added paths. Interior bends were
+straightened on 14 of the existing traces. Road crossings and the deck
+keep their original placement.
+The map draws the 433 routing segments as 124 continuous lines, splitting
+at stops and junctions. The web map, Field and the slope overlay use the
+same curves through the revised vertices.
+
+West of Building 06, X03 is a single five-way junction. Its position
+comes from extending the L05 approach across L17. J09 and J10 are
+point contacts on the revised paths. Near 06-260, the short J26
+connector continues into L19. Both branches of the fork remain
+selectable and L19 ends at X04 where it rejoins L07. The original
+trace extended about 3 m past the junction in the previous revision.
+The `joins` entries in the revision identify the six retired points.
+Saved links to them or to taps along the six collapsed segments open
+at the corresponding surviving points.
+
+Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
+Each control handle spans at most one third of the shorter adjoining
+segment and extends at most 80 cm sideways. That keeps the line within
+60 cm of its original segment in the campus projection. Turns over 120
+degrees stay sharp. Preserve the 24 road crossings, three segments
+close to a road and the bus loop entrance edge as straight segments.
+The six arms that diverge by less than 10 degrees at n0087 and n0209
+also stay straight to prevent a second crossing beside either fork.
+The terrace still uses the deck drawing. A tap on a curve projects to
+the original segment fraction for links and routing. The route highlight
+uses the curve while distances and slopes use the original samples.
+
+W23 wraps around the east end of Northern Medical and joins W12 to W16.
+Its own stop is on the bend so the two ends remain distinct in search.
+
+X01 moves along the distribution walk onto the P1 approach. X04 moves with the two adjacent
+courtyard traces. The five crossings, two point contacts and 18 short
+links are accepted planning assumptions. Eight suggestions duplicate these junctions. D01
+keeps both parallel paths. Confirm the level of the bus loop route and
+passage at the residence before relying on them.
+
+M01 would run through the Research Laboratory for about 35.5 m. The
+working outdoor graph omits it. Try
+`/dev/indoor-maps?from=P01&to=L16` to enter via 06-201 and leave via
+04-238. The indoor worker must return a permitted corridor route with
+both ends matching the reviewed approaches. The two outdoor legs stay
+separate on the map. Excluding 04-238 disables the transfer. The default
+preview totals 296.2 m, including 17.4 m between the paths and the doors.
+
+The west sidewalk beside Buildings 4 and 8 (W26 and W27) and the
+turnaround between Buildings 8 and 10 (W28 and W29) also require
+indoor transfers to reach the main paths. These short walks end at
+the pedestrian approaches shown on the Facilities plans. No walking
+link follows a service drive. For all four outdoor networks, a trip
+between networks requires an available entrance at both ends of the
+indoor leg. The raw trail viewer keeps these networks separate.
+
+With the default alignment and no exclusions, the walking preview found
+all 2,352 directed trips between different outdoor stops. Of these, 456
+needed a hallway. A separate check paired each of the 49 stops with
+each of the 24 entrance destinations in both directions. Those 2,352
+trips also returned routes. An itinerary to a vestibule can use another
+door and finish indoors. To check a particular threshold, pair the
+vestibule with its own trail point and exclude the other entrances.
+These tests check connectivity. Building hours, door access and grade
+still need confirmation on site.
+
+### Optional reference layers
+
+**Campus layers** lets you compare Walk, Original or Review with these
+independent overlays. Neither layer supplies routing edges.
+
+- **Snow clearing priority** shows the four [UNBC Facilities plans](https://www.unbc.ca/facilities/snow-and-ice-removal),
+  dated September 25, 2019. P1 red covers key approaches, including stairs.
+  P2 yellow includes the west Sport Centre approach and parking sidewalks.
+  P3 green includes the bus loop sidewalk and drop-off routes. P4 cyan
+  includes other walks, fire lanes, hydrants and exits. P1 and P2 may be
+  repeated before P3. Conditions and clearing times are unknown.
+  The GeoJSON contains the approximate highlight bands, registered to
+  City of Prince George building outlines in NAD83(CSRS) / UTM zone 10N
+  (EPSG 3157) and exported as longitude and latitude. Each feature
+  records its PDF URL. The band width is a graphic convention. It cannot
+  establish a public door, crossing, surface width or step-free route.
+- **Roads and parking aisles** shows road alignments from
+  [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+  under ODbL 1.0. The separate unbc-roads.geojson contains clipped
+  linework, OSM way IDs, highway classes and available one-way tags.
+  It distinguishes parking aisles, driveways, the one-way bus loop,
+  primary campus roads and sections of Ring Road mapped as track.
+  Follow [UNBC parking and traffic rules](https://www.unbc.ca/parking/driver-responsibility).
+  Verify permitted users, signs, barriers and crossings before enabling
+  turn-by-turn driving or transfers between parking and walking.
+  In Walk, **Flag walking and road overlaps** shows 24 intersections
+  between the revised centrelines and OSM motor-vehicle lines. The
+  19 red markers meet at 45° or more. The five grey markers have a
+  shallower angle. These are geometry checks, not marked crosswalks.
+  W11 joins L04 on the Library side of Ring Road at n0053 to avoid a
+  second crossing next to the original one.
+
+To rebuild the data from the two original uploads, run from PGMaps
+
+```sh
+python3 scripts/indoor-maps/import-trails.py "UNBC Trail Map.kml" "UNBC Outdoor Paths.zip"
+npx vitest run src/pages/dev-indoor-maps
+```
+
+The importer checks the KML digest, original names and coordinates, ZIP
+data checksums and graph structure. Review the patch against any
+new baseline before changing its digest. The walking tests compare all 190 pairs of distinct supplied
+anchors with the distances and assumptions in the network verification file.
+
+## Place the campus on the map
+
+Open `/dev/indoor-maps`. The campus is at **3333 University Way, Prince George,
+BC V2N 4Z9**. Choose a building number to enter it, or search for a room.
+The web map shows the Revit-based main campus exterior with the Agora
+Courtyard (07) and the lawn west of 08 open to the same terrain as Campus
+Ring Road. Outside stairs beside Buildings 04 and 05 connect the lower court
+to the walk. The 07 terrace flights and the 09 return stair also appear
+on the exterior. The 07 badge sits on the adjacent Agora roof so the stair stays
+visible. Selecting it still opens the original indoor destination.
+The cut walls extend down into the slope. The entire exterior
+follows the same saved alignment as the floors. The [Sport Centre](#evidence-for-the-exterior)
+and Forestry Laboratory use their CAD plans.
+The web map suppresses the duplicate Protomaps footprints of the main
+wings and Buildings 11 and 14 while the models are mounted. Terrain remains active for placement.
+The street map shows hillshade only in **Paths and slopes**.
+
+The teal line past the Rotunda is the L11 walking trace. On the campus
+map, `deckWalk.ts` draws one continuous line from n0246 on the ground
+up to the grey Floor 2 deck and along it to Building 08. The deck edge
+lies 5.85 m beyond the City outline on e0236. The displayed bend near
+08 follows the paving.
+
+Both ends of L18 around Building 07 meet the same deck. The line follows
+the grey paving north of the lecture theatre to n0252 and around the
+06 vestibule to n0248 via J25. The middle of L18 stays on the terrain.
+These bends are display estimates based on the model. Taps map back to
+the original walking edges. The route distances, restrictions and warnings
+about unconfirmed levels still apply. The trace gives no vehicle access
+information.
+
+Choose **Campus → Agora steps** or open `/dev/indoor-maps?view=agora` to
+look up the curved stair from the circle. This view holds the exterior while
+you zoom in on the glazing, doors and rails. Choose a floor to enter or
+**Campus outdoors** to return to automatic indoor zoom. The camera looks
+towards the Bookstore at a bearing
+of −164° and a pitch of 52°, at zoom 18.6 (17.9 below 600 px).
+
+For each alignment, `shellGround` reads the Mapterhorn DEM already on the map.
+At the three proposed entrances with an indoor door edge it subtracts the
+door's height in the drawing from the terrain elevation. The median gives the
+shell's zero (about 761.1 m in the default view). The Agora area stop has no
+door edge. The Revit slab elevations stay fixed relative to one another. The walls extend 2 m (`SKIRT`) below
+the lowest sampled wall base so the terrain hides their buried parts on the
+slope. The first complete reading holds across zooms. Until then the shell
+uses the local estimate of 760.9 m and extends 2 m below the basement.
+The main model, its floor drawings and the walking line use MapLibre's
+Mercator altitude scale. Using the EPSG:3857 equatorial radius for altitude
+put the model about 0.85 m below the ground at the bus-loop approach.
+If the map has no elevation tiles and shows flat ground at zero, buildings,
+rooms and labels move down together. This affects only the display. The
+indoor floors and entrance review keep their original elevations.
+
+When the campus is small on screen, `campusLabels.ts` moves building numbers up to
+14 pixels apart and hides any that still have no room until you zoom in. The bus
+shelter's label gives way to them: below its stop, then as a picture alone.
+**City outline** shows the reference footprint from above, while the map is far
+enough out to show roofs. Choose **Satellite** under **Basemap** above the
+zoom buttons for imagery. The address and credits are under **About this map**.
+
+**Match points** opens the PGMaps Georeference tools. The teal image is a
+top view of the visitor model and the gold line is the City polygon. Zoom
+in on a distinctive outer corner, click it on the left and then on the right.
+Drag an existing numbered point to adjust it. Select **Use as check** to
+hold the pair out of the fit. At least two different control pairs are needed.
+Spread them across the campus. Compare **Original placement** with **Adjusted**
+before saving. **Save alignment** keeps this drawing's draft in the current
+browser. **Reset to original** followed by **Save alignment** restores the
+supplied pairs. Cancel leaves the saved version alone.
+
+### What the placement measures
+
+The address identifies the campus. Six exterior corners determine a single
+translation, rotation and uniform scale in Web Mercator. The model rotates
+approximately 0.97° counterclockwise with a ground scale near 1.000. The
+default fit has 0.66 m RMS disagreement at the controls and 0.81 m at six
+additional corners excluded from the fit. These are comparisons between
+two drawings. They do not establish survey accuracy or accessibility.
+**Match points** and the footprint comparison below use the original public
+shell, including the filled courtyards. Only the web map's exterior is cut.
+Indoor distances, floor heights and routing are unchanged.
+The City's 765.5 m ground elevation and 17.03 m height describe a single
+feature and are not floor elevations.
+
+For a separate footprint check, project each triangle of the public shell
+onto its X/Z plane, union the nonzero areas, apply the six-point fit and
+compare the two polygons in BC Albers (EPSG:3005). The fitted silhouette
+covers about 96.7% of the City polygon and extends about 8,600 m² beyond it.
+This compares an overhead silhouette against a mapped footprint. Moving
+more control points cannot resolve different shapes. For land or building
+area measurements, use the City's own feature and its reported area.
+
+The map uses the public shell only after its checksum passes. A different
+shell needs a new comparison, a new hash in `alignment.ts` and regenerated
+entrances and exterior. The top view
+uses local X and Z axes at five pixels per metre. The shared fit maps those
+same axes to map coordinates for building labels, indoor routes and place markers.
+
+Contains information licensed under the [Open Government Licence – City of
+Prince George](https://pgmapinfo.princegeorge.ca/opendata/CityofPrinceGeorge_Open_Government_License_Open_Data.pdf).
+The local [Building Outlines](https://data-cityofpg.opendata.arcgis.com/datasets/2f515830cc0843cc857ae2dea9ad5e5b_7/explore)
+reference is feature 187676, GlobalID `bbbe5f17-0f96-423e-a5ba-8615fdddf742`,
+edited December 15, 2026. The development page pins the polygon and selected
+attributes in `unbc-187676.geojson`. To refresh it, [query the City service](https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/OpenData_Cadastre/FeatureServer/7/query?where=OBJECTID%3D187676&outFields=*&outSR=4326&f=geojson)
+and review the feature identity and vertex order before replacing it. The fit
+uses the pinned ring indices. Change the draft source ID when revising the
+reference or pixel frame to avoid restoring incompatible edits.
+
+## Names, colours and dark appearance
+
+`src/pages/dev-indoor-maps/presentation.ts` holds what the web page and PGMaps
+Field share: the map's name, the three views (**Campus**, **3D**, **Plan**),
+the campus map's colours (`campusPalette`), the slope colours (`slopeColours`), the floor drawings' colours
+(`drawingColours`), the legend (`indoorLegend`) and the dark appearance of the
+drawings. It has no DOM, network or React and is in the core type check. Change
+a shared name or colour there, never in one surface.
+
+The floor drawings carry their colours: the pinned visitor's tiles have one per
+vertex and no theme option. In dark appearance the element that holds a drawing
+and its paper is drawn through one CSS filter (`drawingAppearance(dark).filter`,
+an inversion turned back to the colours' hues and slightly desaturated), on the
+web and in the phone's web views alike. `drawnColour` computes what any drawing
+colour becomes under that filter, so legend swatches, the area round a drawing
+and the campus model on the map match it. `presentation.test.ts` checks it
+against the CSS filter functions as the specification defines them; the page's
+pixels matched it exactly in Chrome. The Sport Centre and Forestry Laboratory
+floors (`interiorScene.ts`) draw with the campus drawing's own colours (paper,
+walking-area tint, two-tone walls, stairs, openings, route with its casing,
+label chips) so both read as one map, and go through the same filter.
+
+Each view has a legend from `indoorLegend`. The campus drawing's room colours
+are OpenIndoorMaps' use tints (`roomUseColor` and the scene export's own key);
+each was found in the pinned tiles. The stairs' green and a few other tints come
+from the private source drawing, not from a rule in the public code, and the
+pale blue wall segments are "connected" wall features the public code does not
+name, so the legend leaves them out. The campus map's street basemap is
+the app's own, light or dark with the appearance; Satellite is the same in both.
+
+## Finding your way round the page
+
+One button over the map says where you are: **Campus**, or the floor on show.
+Its menu lists that building's floors, highest first, and **Campus outdoors**.
+Floors a trip crosses are marked **On this route**. Beside it, **3D** and **Plan**
+set the angle, outdoors and in. Paths, routes and reviews outdoors open from above
+until you choose **3D**. PGMaps Field has the same floor button, as the system's
+popover, and one button that changes between **3D** and **2D**.
+
+Everything that is a task rather than a place opens from the panel. Common
+searches sit under the search field, each of which must have results (a browser
+test checks them). **Explore** opens the paths and slopes, the Sport Centre, the
+Forestry Laboratory and, locally, the campus guide. **About this map** folds
+away sources, limits and the entrance review. A trip leads with its time and has
+**Copy link**. The layout draws on the Mappedin, Situm and Pointr captures
+compared in OpenIndoorMaps (`docs/feature-matrix.md` there); no code or artwork
+from them is used.
+
+## Rooms on the campus map
+
+At zoom 16.8 the buildings' roofs give way to one floor of each building, drawn
+in place on the map. Zoom out below 16.6 to see the exteriors again. A search,
+a building number, a floor or a trip step moves the
+same map there. The main building, the Sport Centre and the Forestry Laboratory
+each remember their own floor; the menu follows the building nearest the middle.
+
+In 3D the selected floor sits on the lower part of its building. Windows,
+outside stairs, railings and terraces remain where they fall below that
+floor. Only the selected floor has room detail, names and directions.
+Floor 2 also retains the outdoor deck in plan view. Other plans and
+the basement show the selected drawing alone.
+
+| File | What it holds |
+| --- | --- |
+| `mapFloors.ts` | Turns a floor drawing's metres into map positions, names and lifts. No DOM |
+| `floorLayer.ts` | The MapLibre custom layer that draws one floor |
+| `floorOverlay.ts` | Room labels, lifts, the route and its ends, on a canvas over the map |
+| `roomLabels.ts` | Which rooms are labelled, with what words, and how close the map must be; shared with PGMaps Field |
+| `FloorLayers.tsx` | Loads the floors and swaps them |
+| `tripShape.ts` | Which floor and stretch each indoor step of a trip covers |
+| `tripGuide.ts`, `stepCamera.ts` | A trip as a guide walks it, and the camera that follows; shared with PGMaps Field |
+| `floor-placement.json` | Heights and placements, written by `scripts/indoor-maps/place-floors.py` |
+
+- **Files.** A main floor is the visitor's own `.bin`, checked against the hash in
+  its manifest. The visitor already reads Floor 1 on startup. The map prepares
+  its selected floors and their GPU buffers on a change of zoom at or above
+  15.9, or immediately when a floor opens. Each building keeps its exterior and current floor loaded across
+  zooms. The 220 ms fade (`FADE` in `floorLayer.ts`) reverses from its current
+  opacity. A failed read keeps that building's exterior or last floor visible
+  and offers **Retry**. See the [zoom measurements](map-layer-loading.md#unbc-campus).
+- **Cutaway.** Each exterior uses its own drawn floor's elevation. A shader
+  keeps the lower part opaque while the upper part fades. Both passes
+  use the same vertex buffer. The main campus uses its fitted ground and
+  slab heights. The other venues use their surveyed floor elevations.
+- **Depth.** The ground beside the building is higher than some floors. The layer
+  clears the depth buffer first, so terrain never hides a floor, and sets its own
+  near and far planes, because floor, tint and stairs are centimetres apart.
+- **Placement.** The main building uses the City alignment above, including a
+  locally saved draft. The other two are turned, never stretched, onto City
+  outlines 187677 and 187629 by `place-floors.py`, which fits walls to the outline
+  (median gap 0.19 m and 0.13 m, overlap 97% and 98%).
+- **Heights.** Floor 1 stands at the ground the LiDAR gives its doors and the other
+  main floors at the drawing's own heights above it. The Sport Centre's and the
+  laboratory's storeys are drawn 4 m apart for looks: nothing measured says so.
+- **Names.** `roomLabels.ts` ranks every room, because a floor has up to 444 of them.
+  Landmarks (Bookstore, Library desk, lecture theatres) show at every zoom. Washrooms
+  (**WC**), classrooms by number and lounges, then laboratories, then offices by number
+  follow as the map comes closer. Corridors, stairs and plant rooms are labelled only
+  when selected. `showsFrom` holds the steps in screen pixels to a metre of floor, so
+  the campus map and Field's orthographic drawings share them. A crowded spot goes to
+  the higher rank, the same words are not repeated nearby, a label on the map keeps its
+  place against a newcomer, and labels fade in and out. While a trip shows, only
+  landmarks and rooms within 9 m of it are labelled. An unknown name shows as its
+  number, since it may be a person's.
+- **Selecting a room.** Click a name or the coloured floor inside a room.
+  Hover lightly darkens its existing colour. A click or tap applies a deeper
+  shade. The map intersects the pointer with the drawn surface at its own
+  height and respects holes in the outline. Within a shared suite, the
+  nearest label on that surface selects the room. Shared
+  circulation areas retain their individual point targets.
+  **Find a place** also accepts verified model numbers, including 04-313
+  on Floor 3. A number without a visitor directory entry opens its location
+  and has no directions. Unnumbered rooms show their use and floor.
+- **Doorways and lifts.** On the web map the walking surface, slab and blue
+  doorway strip have distinct depths. The strip spans the opening and is at
+  most 16 cm deep. Purple arrows mark lifts. The brown badge retains its
+  meaning for uncertain service.
+- **PGMaps Field** uses the same ranks on the Sport Centre and Forestry Laboratory
+  floors (`FacilityDOM.tsx`) and `campusLabels.ts` for its building numbers. The pinned
+  OpenIndoorMaps visitor draws its main building floors, and asks `visitorLabels` in
+  `roomLabels.ts` which rooms are named and which labels show.
+- **Trip steps.** The visitor's instructions say which floor they are on but not
+  where. `tripShape.ts` asks the visitor's route worker for the same path and pairs
+  its turns and lifts with the words. Over 70 test trips it placed 1,064 of 1,103
+  steps. A step it cannot place highlights its whole floor, never a guess.
+
+The visitor's own viewer still loads, hidden, because it supplies the search, the
+directions and the checks on both. `InteriorExplorer.tsx` is only for the local
+drawing review (`?review=1`).
+
+## Run locally
+
+Use the normal PGMaps development setup with dependencies and pinned packages
+built. Place OpenIndoorMaps beside PGMaps or set `OPENINDOORMAPS_DIR` to the
+absolute path of its checkout for both Vite and the tests. From PGMaps run
+
+```sh
+(cd "${OPENINDOORMAPS_DIR:-../openindoormaps}" && npm ci && npm run build:campus)
+npx vite --host 127.0.0.1 --port 42173 --strictPort
+```
+
+Rebuild the visitor and reload the page after editing OpenIndoorMaps.
+The general “Verify access on site” reminder defaults to off. To enable it,
+run `VITE_CAMPUS_ACCESS_REMINDER=true npm run build:campus` in OpenIndoorMaps.
+Route-specific warnings continue to appear in either mode.
+
+## Try the map
+
+- Zoom in on a building until its rooms show, then change the floor from the menu.
+- Choose **Bookstore** under the search field, then switch between **3D** and **Plan**.
+- Choose **Try 08-155 → 10-1060** to see a 30.1 m walk on Floor 1.
+- Route from **10-1000** to **10-2000** with the profile that avoids steps.
+  Select the arrival instruction to see Floor 2.
+- **Open in OpenIndoorMaps** carries an indoor place or indoor route into the public
+  viewer using its opaque place keys.
+
+With the default build and the development server running, test the integration from PGMaps.
+
+```sh
+PGMAPS_E2E_BASE_URL=http://127.0.0.1:42173 npx playwright test tests/e2e/indoor-maps.spec.ts --workers=1
+```
+
+## Ownership and distribution
+
+The UNBC page uses version 2 of the visitor interface in
+[`campus.ts`](../src/pages/dev-indoor-maps/campus.ts). One visitor powers the
+indoor and outdoor directions panel.
+
+| Responsibility | Implementation |
+| --- | --- |
+| GeoToolkit `/indoor` | Room lookup and search interface, versioned drawing and graph providers, worker lifecycle, outdoor shortest paths, floor projection, routing across public hallways, doors, ramps, stairs and lifts, accessibility filters and comparison of combined journeys |
+| GeoToolkit `/indoor/rendering` | Optional Three.js scene, plan and 3D floor controls, camera, label selection, room focus and route display |
+| OpenIndoorMaps | Public room names, opaque keys and positions, native search ranking, approved drawing and graph revisions, UNBC access rules, worker entry points, asset verification and instruction text |
+| PGMaps | Development page and search fields, City alignment, trail data, point snapping, proposed entrance matches, local restrictions and map display |
+
+For **Bookstore → 10-1060 via outdoors**, PGMaps resolves each candidate
+entrance through `campus.directory.pick(number, floor)`. The visitor worker
+checks if each indoor approach is possible under the current rules. PGMaps
+passes the trace edges to GeoToolkit’s `createOutdoorRouter` with explicit
+preview access. It supplies the resulting walk and its priority to `campus.selectIndoorJourney`.
+GeoToolkit compares the valid combinations, including the estimated distance
+to each door. PGMaps shows the chosen legs in order on the same trip.
+
+To add a campus, provide its directory, drawing loader, floor projection,
+public graph and access policy through the toolkit interfaces. Configure
+the map fit, trail data and explicit entrance pairs for that site. A room
+label alone is insufficient to identify a destination or establish a door.
+
+The visitor allowlist covers the module, its two workers and the campus
+and floor binaries from `build/campus`. A separate loopback check guards
+the optional Sport Centre plans and Reviter interior packet. Keep private source models
+outside this integration. The City alignment belongs to the PGMaps development
+page. The standalone indoor viewer works independently of the basemap.
+
+PGMaps imports the outdoor router from the pinned GeoToolkit submodule
+through `@pgmaps/geo-toolkit/indoor`. After updating that revision, run
+`npm run toolkit:build` in PGMaps. Synchronize the public visitor modules
+in OpenIndoorMaps as described in its [campus build guide](https://github.com/ahzs645/openindoormaps/blob/main/docs/unbc-central-hallways.md#public-routing-and-toolkit-updates)
+and rebuild the visitor. Run `node scripts/indoor-maps/prepare-entrances.mjs`
+in PGMaps to check all 22 matches against the public projection.
+After reviewing changes, use `--write` to regenerate the ground controls
+in `entrances.json` and the additional links and distance table in
+`approaches.json`. When changing `campus-paths.json`, check the ground
+grid bounds and refresh its input digest in `campus-ground.json`.
+
+Keeping
+only the directory in OpenIndoorMaps would also require a versioned source
+for the public drawings, graph and campus policy. The downloadable atlas has
+its own planner. Keep it separate until its review modes have parity tests.
+The original links were accepted as placed on 18 December 2026. Trips through
+the additional entrances show a site check specific to each approach.
+
+## Match campus photos locally
+
+Open **Explore → Match a campus photo** on the development map, or go
+directly to `/dev/indoor-maps?view=photo`. Choose the main campus, EFL or
+Sport Centre and open one or more original photos. Photos and their
+camera estimates stay in this tab until you save them. Keep photos,
+camera files and other location metadata outside the repository.
+
+1. Each photo with a nearby GPS fix starts 1.6 m above mapped ground.
+   A photo without GPS starts a coarse search around the selected model
+   if there is enough skyline. Inspect the suggestions before choosing
+   one. Unlocated photos have no pin until you choose a view or click
+   near the camera on the model. A click on a deck
+   places the eye 1.6 m above the deck. The search considers nearby
+   positions, using the recorded heading and lens when available.
+2. Select a thumbnail, then check the suggested views. **Swipe** moves
+   the divider. **Blink** shows the model while you hold B. In **Blend**
+   or **Model**, drag to turn the camera. When zoomed in, drag to pan
+   and fit the picture again to turn. Click the plan to move the
+   camera, then **Search here** to try the adjusted location and lens.
+   In **Blend**, **Buildings only** keeps the photograph visible outside
+   the projected campus surfaces. **Outlines** traces the model silhouette,
+   roof edges and long wall corners at their projected positions. Adjust
+   **Model opacity** to compare the two, or turn off **Buildings only** to
+   blend the full scene. **Walls only** leaves photographed roofs and
+   decks clear in the building overlay. The nearest triangle still
+   blocks everything behind it. This filter does not remove a storey
+   or estimate the height of a roof. The main campus photo model uses the existing
+   ground grid to extend full walls downhill where grade falls more than
+   0.5 m below Floor 1. Sparse samples leave the base unchanged. Short
+   returns, steps and openings keep their drawing elevations.
+   Trees and vehicles in the photo can hide surfaces
+   the model shows.
+3. Inspect the sides of the building, roof steps and entrances. The
+   reported pixel difference measures the roofline only. Trees, a
+   cropped roof, repeated facades and simplified geometry can give a
+   convincing match at the wrong location.
+4. For a closer check choose **Match landmarks**. Pair at least six
+   distinct corners in the photo and on the model, spread across the
+   frame at different distances and heights. **Compare view** reports
+   the fit in pixels and leaves out one point at a time to estimate
+   the largest miss at landmark depth. Check that point before choosing
+   **Use camera**. These checks measure agreement with the model and
+   do not establish absolute camera accuracy.
+   For distant views, choose **Terrain** to check the camera against
+   the same terrain profile used by Visual Quality. This needs a network
+   connection. The solid amber line shows bare ground, the dashed line
+   assumes 25 m trees and teal lines show visible model roof edges.
+   Use **Show buildings** for the same overlay and opacity control here.
+   Drag to turn the camera. The count measures agreement with the
+   skyline at the current angle. Similar ridges can give the same score,
+   so check landmarks as well. Opening a saved camera also works for
+   aerials aimed at campus within 1.6 km of the model centre.
+5. On the main campus use **Edges** to inspect visible rooflines, corners,
+   glazing, doors or rails. Green traces have a nearby image edge. Dashed
+   amber lines lack a close match. Dotted magenta lines are strong image
+   edges on a visible surface with no nearby reference. The category comes
+   from the model. A line alone cannot identify a missing door, glass panel
+   or handrail. **Refine with edges** appears only when the small change of
+   heading and pitch improves agreement on withheld elements too.
+   The preliminary camera search gives less weight to the roofline
+   than before. Roof edges are excluded from angular refinement and
+   the alignment count. The edge review keeps repeated roof flags
+   separately under `roofContext`. The main photo overlay may include
+   approximations from floor slabs even where detail is absent in Revit.
+   Dotted grey frames are too narrow or clipped to assess. At preview
+   resolution, an opening needs two visible jambs at least eight pixels
+   apart and a visible cross edge. Each of these edges must span at least
+   eight pixels. The review saves excluded IDs in each frame's
+   `unresolved` list and leaves them out of repeated discrepancies.
+   At the Building 03 loading bay, **Compare Revit glazing** overlays the
+   original projected spans in dashed blue. Two T-shaped openings use
+   estimated exposed glass in the visitor shell. Their review source is
+   `display`. Neither these adjustments nor unresolved openings can drive
+   automatic camera refinement.
+
+   **Compare windows** checks every main campus photograph with a
+   camera estimate in one local worker. Find a Revit ID to see the same
+   window across photos. Blue dashes show original panel sides projected
+   onto the registered wall, gold shows the display adjustment and green
+   dots show detected sides. The worker looks for opposing edges around
+   dark or cool glass independently of any display adjustment. Reflections,
+   shadows and multiple panels in one opening can confuse this test.
+   A measured width estimates visible glass at the registered wall scale.
+   It cannot establish the full panel width behind cladding.
+
+   Two cameras more than a metre apart must support a comparison.
+   Widths that vary by more than 20% from the median are inconclusive.
+   A consistent width miss above 25% flags a span for inspection.
+   A common displacement across three separated, unadjusted openings
+   suggests checking the camera. A patch only wins when the widths and
+   side positions agree and the projected sides improve by more than
+   one preview pixel in every contributing view. **Save comparisons**
+   exports the findings by photo number and element ID. This comparison
+   never accepts a camera, changes the model or enables wall projection.
+
+6. **All cameras** frames the estimates together. Choose a numbered pin to
+   switch photos. In **Find photos** click a point on the 3D model to list
+   cameras with an unobstructed view of that point. The model can account
+   for a nearer wall. It cannot see a parked vehicle or tree in the photo.
+7. Review the alignment of one reference photo and select **I checked
+   the alignment**. **Match overlapping photos** checks the remaining
+   photos against that reference. Choose which estimates to apply.
+   The median and 90th percentile are in preview pixels, at most 480 px
+   on the long side. These are relative reprojection errors in regions
+   withheld during fitting. A wrong reference camera can carry its error
+   to other photos. A change of camera clears its review and projection.
+8. **Project onto walls** previews the checked photo on the visible, nearly
+   vertical faces of the model. Orbit to inspect the texture. This leaves
+   the campus model unchanged. **Save edge review** lists unresolved
+   segments by photo number and repeated discrepancies across checked
+   viewpoints more than a metre apart. Positive element IDs refer to
+   Revit. Negative IDs refer to derived shell lines. These are leads to
+   investigate. Shadows, material changes and camera offsets can all
+   produce repeated discrepancies.
+9. **Save cameras** writes a local JSON file. To resume, select the
+   JSON and original photos together in **Choose photos**. With photos
+   already open, use **Open cameras**. Use unique photo names.
+   **Copy estimate** exports a single case compatible with Visual
+   Quality's **Use a matched camera**. Saved views are review candidates.
+
+### Shared matching code
+
+`src/lib/photoMatching` supplies the EXIF reader, lens and pose maths,
+skyline readers, angular refinement, landmark solver, comparison
+gestures, XFeat detector, geometric verification, held-out transfer checks
+and camera file format for Visual Quality and indoor maps. The surface
+lookup in `photoOverlap.ts` accepts a terrain ray intersection or the
+nearest mesh hit in the source camera. Close-range views fit translation
+and rotation jointly. The terrain workflow retains its GPS and rotation
+checks. The bundled detector has a fixed descriptor grid. Keep the
+800 × 600 input, discard padded detections and map the retained points
+back to the original frame before verification.
+Terrain scoring allows for canopy. Building scoring projects the roof
+and closest facade from a 25 cm search grid, and checks the image for
+wall edges. Each search runs in a worker, with at most two photos in
+progress. The picker and the live engine use the full exterior mesh.
+SmartImposter uses the skiing and Visual Quality scene host, with a
+local WebGL fallback. Procedural vegetation and ground are excluded
+from the comparison.
+
+The existing `prepare-exterior.py` rebuild also writes `campusPhotoEdges.bin`.
+It retains exposed openings and selected railings from the pinned Revit
+export, then adds corners and eaves from the combined exterior. The
+visitor shell is simplified and includes site geometry from other sources.
+EFL and the Sport Centre use their own shells for perspective and depth.
+They have no main-campus Revit edge layer. The browser needs neither
+the private Revit file nor an upload of the photograph.
+
+## Separate building plans
+
+Choose **Explore → 02, 12, 19 · Building plans** or open
+`/dev/indoor-maps?view=buildings&building=12`. Each building has two
+levels in plan and schematic 3D. Physical Plant uses levels 0 and 1.
+Maintenance uses Main and Second. Bioenergy uses Lower and Upper. Its
+upper sheet includes both 100 and 200 numbers and a separate drawing
+of 19-110. Its orientation relative to Lower remains uncertain.
+These drawings have local axes and no surveyed elevations, geographic
+stops or directions. The 2.7 m walls and 2.1 m door panels are illustrative.
+
+**Simplified** opens the derived display. The loopback development
+server also offers **Detailed** with the full drawing strokes, original
+label descriptions and unmodified anchors. The exact extraction and
+interpretation stay in `../UNBC-private`. The development middleware
+only serves its rendering packet to same-origin, loopback requests.
+
+Run from PGMaps with Python, numpy and shapely 2.1 or later. Use the
+two original drawings and their matching Reviter CAD analysis. The
+first pass checks the drawing, intake and geometry hashes, then freezes
+the complete geometry before producing the private and display copies.
+
+```sh
+python3 scripts/indoor-maps/building_plans.py --drawings "$DWG_FOLDER" --analysis "$CAD_ANALYSIS"
+python3 scripts/indoor-maps/building_plans.py
+```
+
+The second command reads the saved geometry and `building-features.json`.
+It can run without the DWGs or recognition software. After changing
+recognition rules, use `--recognize` to refresh the interpretation.
+A different previous interpretation is backed up by content hash.
+
+The interpretation keeps the source handles of accepted swing arcs,
+leaves, jambs, the opening they define and ambiguous symbols. The display
+uses just the opening span and whether two labelled regions flank it.
+It preserves jamb extensions when removing a swing. Ambiguous arcs and
+symbols crossing continuous walls remain visible unless the original
+opening is confirmed. The confirmed 12-102 door trims the two crossing
+wall lines and the solid only between its jambs. The door toggle
+changes marker visibility without reinterpreting the plan. A matching
+run of stair lines takes precedence over wall pairs at one or two
+tread spacings. Corner repairs need two wall ends and two drawn faces.
+Only the display copy gets simplified wall outlines and centimetre
+rounding. A shared region can have multiple labels. A point without a
+defensible boundary remains selectable by number. The private ledger
+records which door thresholds, stair outlines or other drawing features
+separate the display fills. A seam between fills cannot create a wall.
+
+### Coverage and review
+
+Use a new private output directory for each run. The DWG comparison
+uses LibreDWG's `dwgread` and the installed web dependencies.
+
+```sh
+REVIEW=$(mktemp -d)
+python3 scripts/indoor-maps/audit_floors.py --drawings "$DWG_FOLDER" --plans \
+  --master "$UNBC_MASTER_ZIP" \
+  --output "$REVIEW/coverage.json" --decisions "$REVIEW/decisions.csv"
+python3 -B -m unittest discover -s scripts/indoor-maps -p 'test_*.py'
+```
+
+Omit `--drawings` for the geometry scan alone. Omit `--plans` without
+the private feature records. The audit deduplicates byte-identical
+drawings, associates block attributes and counts distinct drawing IDs
+against visitor labels, aliases and separate plans. An unmatched number
+can indicate renumbering, a private room or a missing map feature.
+Check the sheet, record a decision and add a tested rule or reviewed
+exception. The CSV never changes wall locations or grants access.
+
+### Local review map
+
+Keep the full scan from before a change as `$PREVIOUS_COVERAGE`.
+After rebuilding the display and repeating the scan, compare the two
+reports against the same drawings, visitor release and registered model.
+
+```sh
+python3 scripts/indoor-maps/review_map.py --previous "$PREVIOUS_COVERAGE" \
+  --report "$REVIEW/coverage.json" --analysis "$CAD_ANALYSIS" \
+  --drawings "$DWG_FOLDER" --master "$UNBC_MASTER_ZIP"
+```
+
+This writes `../UNBC-private/floor-review.bin` for the loopback development
+server. Open `/dev/indoor-maps?view=review` or choose **Review map decisions**.
+Use **Needs input** for unresolved labels, shared spaces and uncertain
+recesses. **Proposed** includes display-only separations and private
+proposals for outlines or levels. **Fixed** shows verified display repairs.
+**Matched** includes private links to existing rooms and stair footprints.
+The mixed layouts use the drawing titles and connected linework to
+distinguish the panels. Their local axes cannot supply geographic stops.
+
+The ring marks the selected pin. Click a blue dot, jump by label or
+step through the queue. Where there is a display version, switch between
+it and the source at the same position. Choices and notes stay in the
+browser for the exact review revision. Use **Export** before changing
+server origin or regenerating the review. The exported JSON records the
+pin, sheet, local coordinates and decision for a later checked correction.
+It does not write to the original drawing or the routing graph.
+
+To rebuild the separate vestibule review after preparing the floors, run
+`python3 scripts/indoor-maps/vestibule_review.py --master "$UNBC_MASTER_ZIP"`.
+This writes `../UNBC-private/vestibule-review.bin`. Choose **Review vestibules**
+or open `/dev/indoor-maps/?view=review&queue=vestibules` locally. **Resolved**
+shows the eight accepted decisions. Keep 09-281, 04-227, 06-207, 06-220
+and 06-388 shared, leave the stair approaches 06-308 and 06-318 open,
+and retain 10-1300 as an independent entrance. Each choice can be
+revisited locally and exported. **All statuses** also includes four new
+groupings and 17 shared or outdoor approaches. The earlier seven room
+joins are outside this queue.
+
+### Surface review
+
+Run `python3 scripts/indoor-maps/surface_review.py --master "$UNBC_MASTER_ZIP"`
+after rebuilding the display and the separate drawing plans. It compares the
+pinned tiles to the actual displayed triangles at each elevation, including
+split slabs. It also scans the facility cells and the six standalone plans.
+The local server reads `../UNBC-private/surface-review.bin` only on loopback.
+Choose **Review surfaces** or open `/dev/indoor-maps/?view=review&queue=surfaces`.
+
+- **Needs input** shows compact gaps with supporting floor and no confirmed
+  barrier. Choose **Simplify finish** for a local preview, **Keep detail** to
+  retain the cutout, or **Check drawing** for a closer look at the source.
+- **Resolved** keeps the original outlines and applied decisions for the
+  400 mm column between 03-011 and 03-015 and the 750 mm cutout in
+  10-B512. The office and meeting room retain the 140 mm divider. Their
+  original faces and the lab hole remain in the source view.
+- **Fixed** shows column marks or cutouts already covered by the display.
+  **Restore detail** brings up the source for comparison.
+- **Protected** covers interruptions at walls, stairs and openings, and gaps
+  with no verified supporting slab. A reviewer can flag these for another
+  drawing check. The preview cannot fill them.
+
+Pins are located by level, height and millimetre coordinates. The nearest
+room label is a landmark and does not establish ownership. The scanner
+checks compact interior rings, round edge supports and square slab returns.
+It cannot identify every unusual shape. Export before regenerating the scan.
+Decisions are tied to the exact scan revision. The export is a review record
+for a checked rebuild and has no effect on the source model or navigation.
+
+### Sport Centre stair bays
+
+The Northern Sport Centre uses the two lower stair bays and the return
+geometry from the upper plan. `sport_stairs.py` keeps wall runs on both
+sides of the doors, draws both flights and their landings, and leaves
+the exits separate from navigation. These depictions do not establish
+an emergency route.
+
+The diagonal break on the left flight means the stairs continue.
+Both stair bays start on the right as drawn, even though the court
+doors open from opposite sides.
+The west stair connects 14-S103 to 14-S303 and the east connects
+14-S104 to 14-S304. Each route turns around the divider at the far
+landing on Lower and the near landing on Upper. The paths meet on
+one tread visible in both plans. Its position is an estimated point
+for switching drawings. Each stair still counts as one transfer with
+no stop on Main. Stair-free trips continue to use the elevator.
+
+## Local Reviter interior review
+
+Build the private drawing packet with Reviter's `cad:import`, `cad:analyze`,
+`cad:paths` and `cad:preview` commands. Follow `docs/dwg-import.md` in Reviter.
+Store the resulting `campus-interiors.json` in `../UNBC-private/` beside
+PGMaps. The development server must listen on loopback. A direct request,
+cross-site request or forwarded request cannot fetch this file. Keep the
+analysis archive and original drawings outside the web root.
+
+- Open `/dev/indoor-maps?view=nsc&review=1` for the private Building 14 review. Select Main to inspect
+  the optional check-in sketch. Outdoor directions still stop at the
+  proposed west door. The [facility policy](https://www.unbc.ca/northern-sport-centre/facility-access)
+  requires front desk check-in. A fob controls access to some areas.
+- Open `/dev/indoor-maps?view=efl&review=1` for the private Building 11 review. The assigned number
+  follows the drawing and the campus parking map. The [lab homepage](https://www.unbc.ca/enhanced-forestry-lab)
+  uses a conflicting number. The exterior uses City outline 187629.
+  The review's exterior stop remains n0295 on L16.
+- Switch between Plan and 3D, choose a floor and select a room. A label can
+  refer to a shared area or a point with no recovered outline. These
+  selections are private to the review and never become public room
+  destinations. After walking directions, **Review destination interior**
+  opens the drawing independently.
+
+Reviter supplies the floor meshes and registration. GeoToolkit manages
+projection, camera and gestures. PGMaps keeps the local file reader,
+building choices, outdoor destinations and access notices. A new facility
+needs an explicit campus stop and a review of its access policy.
+
+### Inspect assumed connections
+
+A local packet with Reviter drawing edits displays the inferred areas in
+gold. Choose a label to read its assumption. Under **Stairs and elevators**,
+select a pair of stops and choose **Go to**. The view focuses on the other
+end in Plan or 3D. Switching floors directly clears that selection.
+Connections must have a matching return record on the same building and
+remain separate from walking links and the step-free profile. The map
+also accepts earlier review packets without connections.

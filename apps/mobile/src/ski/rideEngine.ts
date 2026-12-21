@@ -1,0 +1,31 @@
+import { chooseEngine, type EnginePlan } from '@/lib/engines/chooseEngine'
+import { SITE_CONFIG } from '@/lib/siteConfig'
+import { RIDE_ENGINES } from '@/pages/dev-ski-hills/rideEngines'
+
+export type RideDisplay = { label: string; reason?: string }
+
+// The device choice comes from native code. Expo runs the ride itself on the web platform.
+// Explicit preference lets Field try the first ride engine even on a touch screen.
+export function fieldRidePlan(ios: boolean, webGpu: boolean, online: boolean): EnginePlan {
+  const plan = chooseEngine({
+    engines: RIDE_ENGINES,
+    preference: ios ? RIDE_ENGINES[0] : 'own',
+    device: { webGpu, coarsePointer: true },
+    env: { BASE_URL: SITE_CONFIG.origin },
+  })
+  if (!plan.engine || online) return plan
+  return { engine: null, label: null, url: null, reason: `${plan.label} needs a connection to start.` }
+}
+
+/** Worker entry points must be local to the document. Import the catalogue's HTTPS
+ * module from a local entry so its relative model, shader and WASM URLs stay intact. */
+export function localWorkerEntry(plan: EnginePlan, lifetime: AbortSignal): EnginePlan {
+  if (!plan.engine) return plan
+  try {
+    const url = URL.createObjectURL(new Blob(['import ' + JSON.stringify(plan.url)], { type: 'text/javascript' }))
+    lifetime.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
+    return { ...plan, url }
+  } catch {
+    return { engine: null, label: null, url: null, reason: `${plan.label} could not start its graphics worker.` }
+  }
+}

@@ -1,12 +1,12 @@
-import { Bus, ShieldAlert, Trees } from 'lucide-react'
+import { mapLink } from '@/components/map/mini-apps/mapPresentation'
 import type { SectionTab } from '@/components/layout/SectionTabsBar'
 
 export type PGDataTab = 'crime' | 'parks' | 'transit'
 
 export const PG_DATA_TABS: Array<SectionTab<PGDataTab>> = [
-  { id: 'crime', label: 'Crime', icon: ShieldAlert },
-  { id: 'parks', label: 'Parks & Trails', icon: Trees, shortLabel: 'Parks' },
-  { id: 'transit', label: 'Transit', icon: Bus },
+  mapLink('crime'),
+  mapLink('parks', 'Parks'),
+  mapLink('transit'),
 ]
 
 export function parsePgDataTab(value: string | null): PGDataTab {

@@ -1,0 +1,93 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -124,
+              53
+            ],
+            [
+              -122,
+              53
+            ],
+            [
+              -122,
+              55
+            ],
+            [
+              -124,
+              55
+            ],
+            [
+              -124,
+              53
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "ZONE": "SBS",
+        "SUBZONE": "mk",
+        "VARIANT": null,
+        "TSA_NUMBER_DESCRIPTION": "sample",
+        "FOREST_INVENTORY_ZONE": "G",
+        "FOREST_FILE_ID": "X",
+        "LICENCEE": "test",
+        "OWN": "C",
+        "SCHEDULE": null,
+        "OWNERSHIP_DESCRIPTION": "sample",
+        "TSA_NUMBER": "2021",
+        "WHEN_UPDATED": "2021-01-01"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -124,
+              53
+            ],
+            [
+              -122,
+              53
+            ],
+            [
+              -122,
+              55
+            ],
+            [
+              -124,
+              55
+            ],
+            [
+              -124,
+              53
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "ZONE": "SBS",
+        "SUBZONE": "mk",
+        "VARIANT": null,
+        "TSA_NUMBER_DESCRIPTION": "sample",
+        "FOREST_INVENTORY_ZONE": "G",
+        "FOREST_FILE_ID": "X",
+        "LICENCEE": "test",
+        "OWN": "C",
+        "SCHEDULE": null,
+        "OWNERSHIP_DESCRIPTION": "sample",
+        "TSA_NUMBER": "2023",
+        "WHEN_UPDATED": "2023-01-01"
+      }
+    }
+  ]
+}

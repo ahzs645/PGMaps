@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { RegistryContext } from '@effect/atom-react'
 import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { expect, it, vi } from 'vitest'
@@ -8,6 +9,9 @@ import { createDemoProject } from './terrain'
 import type { Coordinate, RoadProject } from './types'
 import type { SidebarProps } from './DesignSidebarBody'
 import type { CableCoverInput, CableLayoutInput, LayoutToAnalyse } from './cableLayout/cableLayout'
+import { analyzeCableLayout } from './cableLayout/cableLayoutClient'
+import { cableLayoutClientAtom } from './state/cableLayout'
+import { testRegistry } from '@/lib/state/testing'
 
 vi.mock('./Controls', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./Controls')>()),
@@ -22,7 +26,7 @@ vi.mock('./SidebarParts', () => ({
 }))
 // The page screens lines in the cable-layout worker; the test runs the same module in-process.
 vi.mock('./cableLayout/cableLayoutClient', async () => {
-  const { instantiateCableLayout } = await import('./cableLayout/cableLayout')
+  const { instantiateCableLayout } = await import('./cableLayout/cableLayoutWasm')
   const engine = await instantiateCableLayout(readFileSync(new URL('./cableLayout/cable_layout.wasm', import.meta.url)))
   return {
     screenCoverLines: async (
@@ -87,8 +91,24 @@ it('runs the cable yarder: coverage in the shared tables, suggested lines on the
       if (message) throw Error(message)
     }),
   })
+  // The designer's registry, its support checks run by the WASM engine in this process.
+  const registry = testRegistry({
+    initialValues: [
+      [
+        cableLayoutClientAtom,
+        {
+          search: () => Promise.reject(Error('No search here.')),
+          analyze: (input: CableLayoutInput, layout: LayoutToAnalyse) => analyzeCableLayout(input, layout),
+        },
+      ],
+    ],
+  })
   const view = () =>
-    createElement(SkidReachPanel, { workspace: workspace(), onPreviewSkidReach: preview } as unknown as SidebarProps)
+    createElement(
+      RegistryContext.Provider,
+      { value: registry },
+      createElement(SkidReachPanel, { workspace: workspace(), onPreviewSkidReach: preview } as unknown as SidebarProps),
+    )
   let renderer!: ReactTestRenderer
   await act(async () => {
     renderer = create(view())

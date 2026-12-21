@@ -69,6 +69,7 @@ import type { DrawMode } from './PlanView'
 import type { Alignment, Coordinate } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import { PdfRasterDetails } from './PdfRasterDetails'
+import { GroundSourcesField, type GroundEntry } from './GroundSourcesField'
 
 const SHAPE_LABELS = { point: 'Point', line: 'Line', area: 'Area' } as const
 
@@ -124,6 +125,8 @@ export type TerrainEntry = {
   onCommand: (id: WorkspaceCommand) => void
   /** What the plan draws from the terrain (contours), each with its eye. */
   layers?: readonly MapLayerSwitch[]
+  /** The ground the road reads: the terrain, the regional DEM or both (`GroundSourcesField`). */
+  ground?: GroundEntry
 }
 
 export function ReferencePanel({
@@ -892,6 +895,7 @@ export function ReferencePanel({
                           />
                         ))}
                       </div>
+                      {terrain.ground && <GroundSourcesField ground={terrain.ground} />}
                     </div>
                     {terrain.layers && terrain.layers.length > 0 && (
                       <ul>

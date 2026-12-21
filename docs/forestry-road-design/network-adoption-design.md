@@ -3,7 +3,7 @@
 Status: design, not built. Written on 9 December 2026 as step 1 of **Connected road
 networks** in [the follow-up list](design-intent-and-networks-follow-up-2026-11-20.md). When
 it is built, describe the feature in [network planning](network-planning.md), move its rules
-into `AGENTS.md`, and delete this file.
+into `docs/agent-rules/forestry-road-design.md`, and delete this file.
 
 ## The problem in one example
 

@@ -157,12 +157,12 @@ export function streamPlanningReportSection(project: RoadProject, analysis: Road
       ({ coordinate: [x, y] }) => x < data.bounds[0] || x > data.bounds[2] || y < data.bounds[1] || y > data.bounds[3],
     )
   const province = data
-    ? `<h3>Provincial source coverage</h3><p>Retrieved ${html(data.retrievedAt)}. Complete ID inventories were fetched and rechecked for the W/S/E/N query bounds ${html(data.bounds.join(', '))}. This is a bounded source query, not an inventory of every actual watercourse. Source contents may change between requests. ${removed ? `${removed} originally loaded stream parts have since been removed from this project.` : ''}${outsideScope ? ' The active road extends outside these query bounds; load evidence for the current corridor.' : ''} Retained reaches from earlier queries carry their own retrieval dates; the counts below describe the latest query.</p><table><thead><tr><th>Source</th><th>Source records</th><th>Catalogue</th></tr></thead><tbody>${Object.entries(
+    ? `<h3>Provincial source coverage</h3><p>Retrieved ${html(data.retrievedAt)}. ${data.coverage === 'partial-query' ? 'Evidence incomplete. Missing sources remain unverified.' : 'Complete ID inventories were fetched and rechecked.'} W/S/E/N query bounds ${html(data.bounds.join(', '))}. This is a bounded source query, not an inventory of every actual watercourse. Source contents may change between requests. ${removed ? `${removed} originally loaded stream parts have since been removed from this project.` : ''}${outsideScope ? ' The active road extends outside these query bounds; load evidence for the current corridor.' : ''} Retained reaches from earlier queries carry their own retrieval dates; the counts below describe the latest query.</p><table><thead><tr><th>Source</th><th>Source records</th><th>Catalogue</th></tr></thead><tbody>${Object.entries(
         BC_STREAM_SOURCES,
       )
         .map(
           ([key, source]) =>
-            `<tr><td>${html(source.name)}</td><td>${data.sourceCounts[key as keyof typeof data.sourceCounts]}</td><td>${html(source.catalogueUrl)}</td></tr>`,
+            `<tr><td>${html(source.name)}</td><td>${data.sourceCounts[key as keyof typeof data.sourceCounts] ?? (data.coverage === 'partial-query' ? 'unavailable' : 'not queried')}</td><td>${html(source.catalogueUrl)}</td></tr>`,
         )
         .join(
           '',

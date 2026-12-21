@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { corridorFrame } from '../../src/pages/dev-forestry-roads/corridorOptimizer'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { openRoadPanel } from './road-sidebar'
+import { replaceSavedProjectWhenAsked } from './road-files'
 import { choose } from './styled-select'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1512, height: 982 }, actionTimeout: 15000 })
@@ -43,6 +44,8 @@ async function prepare(
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // prepare() reopens the project it saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   const show = page.getByRole('button', { name: 'Show road controls', exact: true })
   if (await show.isVisible()) await show.click()

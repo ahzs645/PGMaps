@@ -127,9 +127,31 @@ brand colour or built-in theme. Map symbols and reports have their own settings.
   `planLegendModel.ts`.
 - **Type.** `text-3xs` (10 px), `text-2xs` (11 px), `text-xs`, `text-sm`; no `text-[Npx]`.
   A fixed-size SVG that needs smaller text uses its `fontSize` attribute.
-- **Control heights.** `Button` sizes `xs` (28 px) for dense tool panels, `2xs` (24 px)
-  for an action inside a row, `field` (32 px) for a button sharing a row with a dense
-  form field (`roadFieldClass`), and `icon-xs`/`icon-2xs`; no `h-*` override on a `Button`.
+- **Control heights.** Use `Button size="sm"` (36 px) for map actions, `field` (32 px)
+  beside a dense form field, `xs` (28 px) in dense tool panels and `2xs` (24 px) inside
+  a row. The matching square sizes are `icon-sm`, `icon-field`, `icon-xs` and `icon-2xs`.
+  Larger actions use `default` and `icon` (40 px) or `lg` and `icon-lg` (44 px).
+  Pick one size for a row, including `FileButton`, `SaveAsButton` and the `buttonSize`
+  of a `ToolbarPopover` or table trigger. Use `iconButtonSize[size]` when a control
+  switches between a caption and an icon. On `Button`, `touchSize="sm"`, `"default"`
+  or `"lg"` raises the minimum target to 36, 40 or 44 px on touch screens. Keep
+  fixed `h-*` and `size-*` overrides off the button. Give the main action the primary
+  variant and secondary actions `outline`. Use `Button asChild` around a navigation link.
+- **Adaptive action rows.** `ResponsiveToolbar` (`responsive-toolbar.tsx`) measures the
+  available pane and the full labels. Set `iconOrder` to allow a label to collapse and
+  `menuOrder` to allow an action to move to More. Both use the same order, lowest
+  number first. Omit `menuOrder` to pin an action, as for Download results in
+  `PropertyWorkspace`. Items in More retain their original reading order. Put counts
+  and feedback in `status` so they can wrap separately. Use `to` for a destination
+  so the menu also renders a link. Use `iconOnly` for a permanent square and `pressed`
+  for a toggle. An action with its own `items` stays on the row. The parent supplies
+  the horizontal padding and gives the measured row a definite width or `min-w-0 flex-1`.
+  Use `pgmaps-toolbar-inset` on that parent to share the site header's 12 px mobile
+  and 16 px desktop edges plus safe-area padding. Below the floating phone header,
+  `pt-[var(--pgmaps-toolbar-top)]` clears the bar on scrolling pages. Embedded panes
+  use their own top clearance. Keep form fields and segmented choices outside More.
+  A one-line workspace header reserves its last square for More and keeps tools in
+  `phoneHeaderTools` order for as many squares as the measured space allows.
 - **Bordered groups.** `insetBox({ padding, tone })` (`inset-box.tsx`) on any element, or
   `<InsetBox>`: one radius and padding scale for a fieldset, details block, figure or
   bordered list inside a section. Notes and warnings use `InlineAlert`. `hoverRows` highlights
@@ -162,8 +184,8 @@ with the application. `/dev/design` and `/dev/water-temperature` share it.
 | A fold in a dialog or a panel that is not a tool sidebar | `DisclosureCard` (`disclosure.tsx`): a card that opens, with `title`, a one-line `summary` shown while folded, `help` behind an (i) and `actions`. `DisclosureRow` is the lighter fold inside a card or among a form's fields. Both are `CollapsibleSection`, so the chevron, hover and keyboard are the application's; never a native `<details>`, whose marker is the browser's (the forestry tools' lint rule rejects one; a file the app writes for download may use it).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | A removal that cannot be undone                          | `ConfirmRemoveButton` (`confirm-remove.tsx`): a bin (with a caption when given `children`) that opens a small popover with the question, a line on what goes with it (`detail`), and _Keep_ and _Remove_ at one size; only _Remove_ acts. Focus lands on _Keep_; Escape or a press outside keeps. It is the application's `Popover`, so it opens above a dialog. Use it where a dialog would be heavy and a bare button too easy to hit; a removal with an undo needs neither. The own-photo window's _Imported before_ list and _Field records_ are the references (`PhotoStrip.tsx`, `ToolFieldPanel.tsx`).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Layers switched on and off over a picture or a map       | `LayerList` (`layer-list.tsx`): titled groups of rows (switch, symbol swatch, name, a word on its state, the explanation behind an (i)), each group with its count and a switch for all of it, and an optional _Back to the usual layers_. A layer that cannot be shown says why and stays off. The list knows nothing of what the layers are: hand it groups. The own-photo window is the reference (`PhotoLayersPanel.tsx`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| A map's Layers pane, as a tree                           | `MapLayersPane` (`src/components/map-layers/MapLayersPane.tsx`) over the tree in `LayerTree.tsx`: the task pane titled _Layers_, _Hide all_ over the switches it is handed, and groups that fold, each with one eye (`LayerSwitchGroup`, `BaseMapGroup` with the basemap's _Change_, the gallery's `GalleryLayerGroup`), every row a `MapLayerSwitch` with its eye. A layer read from the network is `alone`: _Hide all_ hides it and only its own eye shows it again. The road designer's Layers (`ReferencePanel.tsx`, which adds the project's layers and roads) and the visual quality plan's are the references; never a page's own tree, and never a floating card beside it. |
-| Headline numbers                                         | `StatGroup` (`stat-group.tsx`): `variant="inline"` for a row of numbers, `variant="tiles"` with `size="sm"` (dense sidebar grid) or `size="md"` (dialogs). `StatGrid`/`StatTile` are legacy wrappers around it. Per item, `onToggle` + `pressed` (+ `pressedClassName`) turn a tile into an on/off switch, e.g. highlighting the blocks it counts. `aria-label` names a group of counts that no heading names. `wrapLabel` lets a label wrap rather than truncate in a tile too narrow for it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| A map's Layers pane, as a tree                           | `MapLayersPane` (`src/components/map-layers/MapLayersPane.tsx`) over the tree in `LayerTree.tsx`: the task pane titled _Layers_, _Hide all_ over the switches it is handed, and groups that fold, each with one eye (`LayerSwitchGroup`, `BaseMapGroup` with the basemap's _Change_, the gallery's `GalleryLayerGroup`), every row a `MapLayerSwitch` with its eye. A layer read from the network is `alone`: _Hide all_ hides it and only its own eye shows it again. The road designer's Layers (`ReferencePanel.tsx`, which adds the project's layers and roads) and the visual quality plan's are the references; never a page's own tree, and never a floating card beside it.                                                                                                                                                                                                                                                                                                                                                                        |
+| Headline numbers                                         | `StatGroup` (`stat-group.tsx`): `variant="inline"` for a row of numbers, `variant="tiles"` with `size="sm"` (dense sidebar grid) or `size="md"` (dialogs). `StatGrid`/`StatTile` are legacy wrappers around it. The PGMaps adapters apply `stat-group.css` to these grids. A row shares tracks for icons, labels, values and notes. Omit an unnecessary note and let the row size itself. Per item, `onToggle` + `pressed` (+ `pressedClassName`) turn a tile into an on/off switch, e.g. highlighting the blocks it counts. `aria-label` names a group of counts that no heading names. `wrapLabel` lets a label wrap rather than truncate in a tile too narrow for it.                                                                                                                                                                                                                                                                                                                                                                                   |
 | Pick one of 2–4 views                                    | `SegmentedControl` (`segmented-control.tsx`). `variant="solid"`, per-option `icon`/`activeClassName` for toolbars.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Switch which panel shows                                 | `TabBar` (`tab-bar.tsx`), tablist semantics and arrow keys. Opt-in: `stretch` (tabs share the width without a nested scroll area; long labels truncate), `stacked` (marker above the label, for five or so tabs in a sidebar), and per option `marker` (in place of `icon`) and `ariaLabel` (when the visible label is abbreviated). Default label-sized tabs can scroll horizontally. Keep underline borders inside the row: negative bottom margins create vertical overflow in a horizontal scroll port.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Layer / data-source on-off                               | `ToggleRow` (`toggle-row.tsx`), `layout="tile"` for grids.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -521,8 +543,9 @@ downloads through `downloadBlob`, and the button hides itself by default, since 
 would only repeat Download; `showWithoutPicker` shows it anyway. The result says
 `saved` (with the name chosen), `downloaded` or `cancelled`.
 
-It is offered beside a tool's Download button, never in place of it: the end-to-end
-suites wait for the download event. Call `saveFileAs` synchronously in the click handler
+Keep Download available beside Save as. The end-to-end suites wait for its download
+event. Both actions use the standard `Button` size (40 px) when `size` is omitted.
+In a smaller row, pass the same `size` to both. Call `saveFileAs` synchronously in the click handler
 when not using the button. `rememberFolderAs` lets the dialog reopen in the folder used
 last for that kind of file.
 
@@ -724,10 +747,25 @@ const table = useMapTable({ sources, selectedRowId, onSelectRow: selectSite })
   each kind of value its width, sort, CSV value and statistics. A CSV holds the raw
   number; `format` only changes the display. For inferred GeoJSON schemas use
   `attributeTableColumns`, which starts source ids (OBJECTID, GlobalID) hidden.
+- **Downloads:** the table's menu offers CSV and, where the labels name it
+  (`downloadXlsx`), an Excel workbook (`tableXlsxBytes`, exceljs loaded only on the click):
+  the same columns as the CSV, numbers kept as numbers, empty values as empty cells, the header
+  frozen. A column whose cells carry a unit on screen ("9,897 ha") names it for the files with
+  `exportHeader` ("Area (ha)").
+- **Word:** `exportWord` in the labels enables the setup dialog. It uses the
+  displayed rows in sort order, including rows outside the scroll window.
+  `MapTableSource.word` can set defaults or disable the action with `false`.
+  See **Word table exports** below.
 - **Button:** `MapSectionLayout table={…}` puts it in the map's top-left corner. If
-  the page already has a map toolbar there, pass `inlineButton: true` and render
-  `table.button` in that toolbar, with `buttonClassName` to match the toolbar's control
-  height (`h-8 min-w-8` beside 32 px controls). Never position it per page.
+  the page has other actions in that corner, pass `inlineButton: true` and put them
+  in `<MapTableToolbar table={table.action} actions={actions} />` from
+  `@/components/ui/map-toolbar`.
+  This keeps Table first and leaves room for the zoom controls and phone toolbar.
+  In a dedicated workbench toolbar, use `table.action` as the first `ResponsiveToolbar`
+  action as in `InventoryToolbar`. It follows the row's size and drops its caption when
+  space is tight. Standalone `table.button` uses size `sm` and shows an icon on phones.
+  Set `buttonSize` to `field` or `xs` in a denser row. Pass `buttonText: null` for an
+  icon at every width and use `buttonLabel` for the accessible name.
 - **Table as a view:** where the map is a small panel beside other content (the
   water temperature station browsers), pass `fill: true` and swap map and table
   with `MapTableSwitch` (`src/components/map/MapTableSwitch.tsx`): the
@@ -766,9 +804,9 @@ track; the others still share the spare width.
 
 Two kinds of table, one look:
 
-| Rows                                                              | Use                                                                                 |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Features on a map (search, sort, All/Visible, fly-to)             | `useMapTable` (**Table view**, above)                                               |
+| Rows                                                             | Use                                                                                |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Features on a map (search, sort, All/Visible, fly-to)            | `useMapTable` (**Table view**, above)                                              |
 | Anything else: schedules, records, results, samples, comparisons | `EngineeringTable` inside `TableFrame`, or `DataTable` when the columns say it all |
 
 `TableFrame` (`src/components/ui/table-frame.tsx`) is the frame every
@@ -809,6 +847,35 @@ cell for a row that opens something; rows themselves are not clickable.
 
 A plain `<table>` is for text laid out in a grid (a legal provision's own
 table, a key) or a picture's legend, never for data.
+
+### Word table exports
+
+The map table and CSV-enabled `DataTable` offer the same Word dialog.
+Pass `word={false}` to opt out, or supply a `WordTableOptions<Row>` object
+to enable a layout, including on a `DataTable` without CSV. For example,
+
+```ts
+word: {
+  thumbnail: (row) => row.thumbnail,
+  rowsPerPage: 3,
+  fields: [{ id: 'name', heading: 'Name', width: 2 }, { id: 'year' }],
+  blankColumns: ['Include', 'Notes'],
+}
+```
+
+Field ids are map column ids or data column keys. Widths are relative shares.
+A field can override its Word value with a function of the row. Remaining
+exportable fields start unchecked. Hidden map columns and data columns without
+a value or with `csv: false` stay out. Another view of the same data can use
+`TableWordButton` with the filtered rows and fields, as the map library does.
+
+`DocumentContents` controls headings, order, blank columns and presets. Presets
+save settings under `pgmaps.documentContents.table-word`, with no row values,
+image addresses or document title. The Word writer loads on demand. It uses
+Document Kit to write one editable table per group with a fresh header, whole
+rows and a page break before each subsequent group. Long text can require more
+pages. Only an enabled thumbnail column requests images, with credentials and
+referrer omitted. Unavailable images are counted and marked in their rows.
 
 ### Hidden panels are inert
 
@@ -911,6 +978,10 @@ In use: the own photo on `/dev/forestry/visual-quality`'s Camera tab (`PhotoWith
   a map whose markers must track it through a drag passes `deferResize={false}`;
   `resizeMap` redraws in the same frame, so it does not flash. The road design plan
   does this.
+- A dense chart inside a resizable pane can use `PaneChart` (`pane-chart.tsx`).
+  It scales the mounted chart horizontally during a pointer drag. On release
+  the chart measures its new width and redraws. Keep the chart's inputs stable
+  through unrelated map updates, as the air dashboard's history panels do.
 - Plot text is nonselectable through the application stylesheet (`svg`, `canvas`,
   `.recharts-wrapper`, `[data-chart-container]`), covering existing and future charts.
   Keep ordinary readouts, tables and form fields copyable.
@@ -953,8 +1024,14 @@ border-spacing-0`), never `border-collapse`: a collapsed border belongs to the t
   bar) is a layout entry, not new components. The page supplies one handler, one `CommandState`
   and one widget node per ID. Parse the layout file with `workspaceLayoutSchema.ts` (pure, takes
   the tool's vocabulary as an argument). `RibbonTaskPane` / `RibbonPaneHost` give a task pane
-  beside the drawing (a right-hand drawer below 900 px and a bottom sheet with no grip below
-  640 px), and `PanelCorner` (`panel-corner.tsx`) the dotted resize grip the panels share.
+  beside the drawing when the columns have room for a 400 px view, a 12 px divider and a
+  320 px panel. Measure the columns after any sidebar or guide. The panel docks at 740 px
+  and stays docked down to 732 px so small changes near the cutoff keep it stable.
+  When docking leaves less than 660 px for the working views, `useNarrowTaskViews` folds
+  the road summary and switches Timber Volume, Block Planning and Legal Review to view tabs.
+  The usual layout returns once the views have 680 px or the user closes the panel.
+  When space runs out, the toolkit anchors a drawer to the right edge or a bottom sheet
+  below 640 px. Only docked panels can have the shared `PanelCorner` resize grip.
   `/dev/forestry/road-design` is the reference; `/dev/forestry/visual-quality` the smallest
   adopter.
 - Tiled workspaces: `TiledWorkspace` (`tiled-workspace.tsx`) lays columns of panes out in nested
@@ -966,7 +1043,10 @@ border-spacing-0`), never `border-collapse`: a collapsed border belongs to the t
   (`tile-layout-picker.tsx`) is the preset dropdown with its `· edited` entry and the Screen presets
   & panels dialog (panel checklist, saved layouts). Frame a pane with `TilePane` (the
   `FullscreenPanel` title bar, optional `PanelCorner` grip) and `TilePaneClose` (pass `title` when
-  closing does something else, such as leaving a mode). The road designer
+  closing does something else, such as leaving a mode). Pass a view picker as the tile's `heading`
+  and keep `title` as its accessible name. `useTileView` stores the selected option with that
+  layout's pane sizes. Pass `viewsEdited` to the layout picker when a view no longer matches its
+  preset and restore the preset's view on selection, as in Block Planning. The road designer
   (`RoadPaneLayout.tsx`, `LayoutPicker.tsx`) and the visual-quality tool (`visualsWorkspace.ts`) are
   the references.
 - Headline measurements beside a workspace: `MetricSummary` (`metric-summary.tsx`) is a titled stack
@@ -1249,8 +1329,16 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   _More map tools_ menu under the same names. A control with no `menu` row (Layers) never folds;
   when even it and More do not fit, the stack takes a second column towards the map's middle.
   Its `zoom` draws the zoom pair as one of its items, so a touch screen, which pinches, can
-  fold it first. The visual-quality plan is the reference. Stack squares are 44 px under a
-  finger at every width (`touch:!size-11`), 32 px in a desktop workspace with a mouse.
+  fold it first. The visual-quality plan is the reference.
+- Map icon buttons use the app's `MapControls` from `@/components/ui/map`. With a mouse they
+  measure 32 px on a single map and 28 px in a comparison. With touch they measure 36 px and
+  32 px respectively, with separate 44 px tap targets at every screen width. Layers settings
+  and menu rows keep their own layout. The app counts each visible map with controls once,
+  even with several toolbars. Fullscreen counts only maps inside the fullscreen element.
+  Use `comparison` when a single stack drives multiple panes with their own controls off.
+  For a custom camera strip outside the map context, put `map-pane-controls` on the flex or grid
+  row of icon buttons. Add `map-pane-controls--comparison` when it drives multiple views. Keep
+  text buttons, menus and form fields outside the row and leave room for taps at its edges.
   In a desktop workspace a map with many tools can lay them along its top-left edge instead,
   as the road designer's plan does: `MapToolbar` and `MapToolbarGroup` (`map-toolbar.tsx`),
   rendered after the map in the element that holds it, wrap into rows and publish
@@ -1293,6 +1381,29 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   mounted timeline by itself; `elevated` is deprecated and does nothing. Don't
   render a panel that only says its layers are off: drop it, unless its rows
   are the only way to turn those layers back on.
+- Run `npm run e2e -- tests/e2e/map-legends.spec.ts` to check expanded legends
+  at 320, 926 and 1280 px, plus a 240 px touch case for Sewage. Add the URL
+  that exercises a new legend or layout to the test. It compares `scrollWidth`
+  with `clientWidth` on the panel and each scrolling list. A page can fit
+  while a legend scrolls sideways.
+  The panel positions itself relative to the map. A positioned wrapper with
+  no size leaves it no room. Its scrolling body has `p-1` for focus rings, so
+  even a row with `-m-2` can cause overflow. Keep the row and its focus ring
+  inside the body and let long legends scroll vertically.
+- For a grid with movable legends, use `LegendPlacementField` and `MapKey` from
+  `src/components/ui/map-key.tsx`. Keep one placement for the grid. Use the same
+  legend data on the map and in the sidebar and omit maps with no key. Supply
+  `items` for discrete classes, including unknown values. `MapPaneLegend` places
+  these inside a MapLibre map and collapses them on small panes. For a single
+  continuous measure, pass the scale and `overlaySize` to `MapKey` inside the
+  card. The linked atlases use this compact form with no extra panel title.
+- For an individual map in a comparison grid, `MapGradientLegendItem variant="overlay"`
+  places the ramp between its two endpoint labels and lets input pass through.
+  Pick `overlaySize` from the card size (`sm`, `md`, or `lg`). Place the key
+  inside the card and give it an accessible name with the metric and full
+  limits. If the scale needs more ticks, `ticks` keeps them below the bar.
+  Use `variant="bar"` to preview the same ramp in a labelled dataset row.
+  See `src/maps/project-linked/LinkedGrid.tsx` and `DatasetDialog.tsx`.
 - Timelines: `Timeline` (`src/components/ui/timeline.tsx`) adapts the
   toolkit's `MapTimeline` to the date props pages already pass. New pages can
   use `MapTimeline` with `buildTimelineBuckets`, `timelineBucketKey` and
@@ -1510,6 +1621,17 @@ owns its camera (a story, the visual-quality road view) or already prints a poin
 does. A map with `controls={null}` is taken for an inset or figure and goes without unless it passes
 `essentials`.
 
+**Credits on a narrow map.** Whatever `essentials` says, the application's `Map` and `SharedMap` keep
+MapLibre's compact attribution folded behind its ⓘ while the map is no wider than MapLibre's own
+compact width (640 px; `keepAttributionFoldedWhenNarrow` in `map-attribution.ts`). MapLibre opens the
+box on load and again as each credited source arrives, and folds it only on a drag: on a phone the
+floodplain page's four licences covered a sixth of the map above the bottom sheet. The ⓘ opens the
+credits and they then stay open. A wider map keeps MapLibre's look (open until the first drag); a map
+that should fold at every width also calls `keepAttributionFolded` (the road plan, the LiDAR maps,
+`WorkspaceMapControls`), and `attributionControl={false}` or `compact: false` are left alone. Keep a
+layer's own credit to its data's names and their licences' short names, and name every licence in
+full in the page's sources (`/dev/floodplains`' _Sources and licences_).
+
 `BasemapThumbnailLabel` (`basemap-thumbnail.tsx`) puts one tile over Prince George beside a
 basemap's name in `MapLayersControl`; `IMAGERY_BASEMAPS` uses it. Pass it any XYZ template, or one
 per theme.
@@ -1711,6 +1833,12 @@ in `src/lib/diagrams/storyDiagrams.ts`.
 navigation, viewport measurement and chapter navigation. See the
 [native editorial contract](native-editorial-stories.md) for JSON invocation.
 
+## Chart axis titles
+
+`ChartAxisTitles` (`src/components/ui/chart-axis-titles.tsx`) puts a chart's axis titles on rows of their own, the
+vertical axis' (and a second axis') above the plot and the horizontal one's below, where a long field name wraps
+instead of running into the tick labels. Use it round a chart in place of the chart library's own axis label.
+
 ## Chart dashboards
 
 Use toolkit `/ui` exports `DashboardToolbar` for a compact title/control row,
@@ -1726,6 +1854,18 @@ canvas, point hover and local XY zoom). `ChartViewport` measures a host-defined
 height slot. `XYPlot` also supports controlled zoom and supplied plot insets for
 custom renderers. Axis units, tooltip content, calendars and calculations belong
 to the host. See the toolkit API guide and independent consumer's `/charts` page.
+
+A dashboard that rebuilds a government viewer (the BCTS schedule, the B.C.
+air-quality maps) uses the same set: `DashboardToolbar` across the top, a
+`ResizableSplit` of list, map and side panel, `SelectableBarChart` as the linked
+filter (`orientation="horizontal"` in a side panel), `useMapTable` for the table
+and CSV, and `DashboardMapTools` (`src/components/map/DashboardMapTools.tsx`) for
+the map's Layers card, session bookmarks, fit button and table button: hand it
+the layer switches and basemaps, never a copy of the bar. Readings in published
+classes use `PeriodStrip` for an observation and its forecasts, `ScaleLegend`
+with `binLabel` and `marker` for the class scale, `TimeSeriesChart` `references`
+for objectives and `TimelineColumnChart` for an hourly index with missing hours
+hatched. `/dev/gov/air` is the worked example (`docs/gov-air-dashboard.md`).
 
 ## Scrollbars
 
@@ -1808,3 +1948,7 @@ its API.md, **Measured sizes and folds**); `src/hooks/useElementSize.ts` and
 implementation. The toolkit's own `MapTimeline` densities, `DashboardToolbar`,
 `SizedChart` and `ChartViewport` (`immediate`, re-rendering inside the resize)
 measure through them too.
+
+### Interactive planning reports
+
+Use [PlanningReportDesigner](forestry-report-designer.md#reuse-in-a-new-page) in a page's existing export dialog for typed data, filtering, pivot charts, reusable presets and document downloads. GeoToolkit also exports the individual query, pivot, chart and table controls. The host supplies domain-specific fields and navigation.

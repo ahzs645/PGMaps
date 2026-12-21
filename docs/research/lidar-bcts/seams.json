@@ -1,0 +1,128 @@
+[
+  {
+    "first": "093G086444",
+    "second": "093G086442",
+    "length_m": 1639.3095031143541,
+    "strip_cells": 61573,
+    "chm_overlap": 0,
+    "chm_missing": 15,
+    "models": {
+      "faib-watershed": {
+        "cells": 43133,
+        "disagree": 0,
+        "across_both": 154,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      },
+      "pg-mean": {
+        "cells": 42799,
+        "disagree": 0,
+        "across_both": 152,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      },
+      "pg-raw": {
+        "cells": 42812,
+        "disagree": 30,
+        "across_both": 212,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      },
+      "pg-wide": {
+        "cells": 42799,
+        "disagree": 0,
+        "across_both": 134,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      }
+    }
+  },
+  {
+    "first": "093B096444",
+    "second": "093B096443",
+    "length_m": 1394.3300948412013,
+    "strip_cells": 51774,
+    "chm_overlap": 0,
+    "chm_missing": 1,
+    "models": {
+      "faib-watershed": {
+        "cells": 46331,
+        "disagree": 33,
+        "across_both": 205,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      },
+      "pg-mean": {
+        "cells": 46308,
+        "disagree": 0,
+        "across_both": 205,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      },
+      "pg-raw": {
+        "cells": 46336,
+        "disagree": 0,
+        "across_both": 270,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      },
+      "pg-wide": {
+        "cells": 46302,
+        "disagree": 0,
+        "across_both": 186,
+        "owner_errors": 0,
+        "unowned_visible": 0,
+        "dual_cells": 0
+      }
+    }
+  },
+  {
+    "first": "093B096444",
+    "second": "093B096442",
+    "length_m": 1674.7727508186674,
+    "strip_cells": 62991,
+    "chm_overlap": 0,
+    "chm_missing": 260,
+    "models": {
+      "faib-watershed": {
+        "cells": 54846,
+        "disagree": 2404,
+        "across_both": 102,
+        "owner_errors": 0,
+        "unowned_visible": 18,
+        "dual_cells": 0
+      },
+      "pg-mean": {
+        "cells": 54812,
+        "disagree": 2737,
+        "across_both": 92,
+        "owner_errors": 0,
+        "unowned_visible": 28,
+        "dual_cells": 0
+      },
+      "pg-raw": {
+        "cells": 54852,
+        "disagree": 1101,
+        "across_both": 166,
+        "owner_errors": 0,
+        "unowned_visible": 28,
+        "dual_cells": 0
+      },
+      "pg-wide": {
+        "cells": 54812,
+        "disagree": 3022,
+        "across_both": 83,
+        "owner_errors": 0,
+        "unowned_visible": 21,
+        "dual_cells": 0
+      }
+    }
+  }
+]

@@ -6,6 +6,7 @@ import { defaults } from '@/lib/legal/library'
 import { evidenceRows } from '@/lib/legal/readingAids'
 import { newReviewCase } from '@/lib/legal/review/scopes'
 import {
+  answerOffered,
   caseOffers,
   mackenzieNeedsOriginalRecords,
   groundSignals,
@@ -104,6 +105,24 @@ describe('the offers a ground read makes to a case', () => {
     const again = suggestedAnswers(answered, library, caseOffers(answered, library, crownRead))
     expect(again[releaseKey(pack('bc.land-status'))]?.land).toBeUndefined()
     expect(suggestedAnswers(review, library, caseOffers(review, library, undefined))).toEqual({})
+  })
+
+  it('takes the reviewer’s own answer to an offered question as theirs, with no mapped evidence', () => {
+    const offers = caseOffers(review, library, crownRead)
+    const land = offers.facts.find((f) => f.fact === 'land' && f.pack.id === 'bc.land-status')!
+    const own = answerOffered(review, library, land, LAND.private, 'the legal review tool')
+    expect(valueIn(own, 'bc.land-status', 'land')?.value).toBe(LAND.private)
+    expect(valueIn(own, 'bc.land-status', 'land')?.evidence ?? '').not.toContain('Mapped on')
+    // Copied to the releases asking the same, as an answer given under the question is.
+    expect(valueIn(own, 'bc.woodlot-practices', 'land')?.value).toBe(LAND.private)
+    // The offer then differs from the answer held, and stays an offer.
+    const after = caseOffers(own, library, crownRead).facts.find(
+      (f) => f.fact === 'land' && f.pack.id === 'bc.land-status',
+    )!
+    expect(after.differs).toBe(true)
+    expect(after.answered).toBe(false)
+    // Taken back, the question is open again.
+    expect(valueIn(answerOffered(own, library, land, undefined), 'bc.land-status', 'land')).toBeUndefined()
   })
 
   it('answers only on Use, copying to the releases asking the same and keeping the basis as evidence', () => {

@@ -16,8 +16,9 @@
  * DOM- and network-free. Parsed by hand (`src/lib/jsonGuards.ts`): a file that does not read is
  * refused with the field named, never repaired.
  */
+import { parseStand, parseTreatments, type StandObservation, type Treatment } from './standDynamics'
 import { parseDocumentTitle, withDocumentTitle } from '@/lib/documentTitle'
-import type { MultiPolygon, Polygon, Position } from 'geojson'
+import type { MultiPolygon, Polygon } from 'geojson'
 import { bool, int, list, object, oneOf, optional, text, type JsonObject } from '@/lib/jsonGuards'
 import type {
   BoardCheckRecord,
@@ -35,7 +36,7 @@ import {
 } from './oldForest/representation'
 import type { FactSet } from '../../../packages/legal-rules/src/contract'
 import { districts, table } from '../forest-patches/project'
-import { parseGroundReads, type GroundRead } from './ground/record'
+import { groundReadServes, parseGroundRead, parseGroundReads, type GroundRead } from './ground/record'
 import { parseCrossings, type CrossingRecord } from './crossings/record'
 import { parseCrossingReads, type CrossingRead } from './crossings/candidates'
 import { parseAcquisition, type Acquisition } from './acquire/record'
@@ -45,16 +46,29 @@ import {
   type MackenzieOldForestChoices,
 } from './oldForest/mackenzieRecord'
 import type { ReviewCase } from '@/lib/legal/review/reviewCase'
+import { z } from 'zod'
+import { historySchema, type HistoryEntry } from './review/history'
 import { parseApprovalCase } from '@/lib/legal/review/approvalCase'
 export type { ReviewCase } from '@/lib/legal/review/reviewCase'
 
-export const PLAN_FORMAT = 'pgmaps-block-plan/v2'
+import { emptyPlan, parseShape, PLAN_FORMAT } from './fieldPlan'
+export {
+  PLAN_FORMAT,
+  emptyPlan,
+  parseShape,
+  periodYears,
+  PERIOD_STEP_YEARS,
+  PERIOD_COUNT,
+  nextId,
+  requestedEntry,
+  standWindow,
+  entryOf,
+  entryIsOwn,
+  shapeOf,
+  scheduleHarvests,
+} from './fieldPlan'
 export const YEAR_RANGE = [1600, 2250] as const
 export const START_YEAR_RANGE = [1800, 2200] as const
-/** Five-year periods over fifty years, the horizon the patch calculation reports. */
-export const PERIOD_STEP_YEARS = 5
-export const PERIOD_COUNT = 11
-
 export const disturbanceKinds = ['harvest', 'fire', 'insect', 'other', 'unspecified'] as const
 export type DisturbanceKind = (typeof disturbanceKinds)[number]
 export const disturbanceKindLabels: Record<DisturbanceKind, string> = {
@@ -113,6 +127,7 @@ export interface Disturbance {
 }
 
 export interface BlockShape {
+  canopyNote?: string
   id: string
   name: string
   geometry: Shape
@@ -123,6 +138,8 @@ export interface Block {
   name: string
   /** The first shape is the block as proposed; the others are reconfigured versions. */
   shapes: BlockShape[]
+  /** A block's dated inventory and optional user-supplied yield table, shared by its alternatives. */
+  stand?: StandObservation
   source?: string
 }
 
@@ -131,6 +148,8 @@ export interface ScheduleEntry {
   year: number | null
   /** A shape id of the block; absent means the block's first shape. */
   shape?: string
+  /** Linked entries ending at the specified year. No early treatment resets patch age. */
+  treatments?: Treatment[]
 }
 
 export interface Schedule {
@@ -286,6 +305,7 @@ export interface Plan {
   /** The schedule a review reads its landscape figures from: the proposal under review. */
   reviewSchedule: string
   reviews: Record<string, ReviewCase>
+  history?: HistoryEntry[]
   /** Grazing and silviculture evidence for one footprint and harvest entry in a schedule. */
   rangeReviews?: RangeReview[]
   landscape: LandscapeReview
@@ -321,32 +341,33 @@ export interface Plan {
   acquisition?: Acquisition
 }
 
+/** Display only. Recognise the citation written by readOrderUnit, never guess an imported file's district. */
+export function orderBoundaryInfo(area: Area) {
+  if (!area.unit) return
+  const source =
+    /^Order units, (.+) \(DataBC legal planning objectives, (\d+) polygons\), read (\d{4}-\d{2}-\d{2})$/.exec(
+      area.unit.source,
+    )
+  if (!source) return
+  const [, name, polygons, readOn] = source
+  const selected = area.district && area.ndu ? area.district + ' · ' + area.ndu : undefined
+  const warning =
+    selected && selected !== name
+      ? 'Boundary mismatch. The loaded boundary covers ' +
+        name +
+        '. The selected reporting unit is ' +
+        selected +
+        '. In Area, match the selection or replace the boundary and review the baseline.'
+      : undefined
+  return { name, polygons, readOn, warning }
+}
+
 /** The unit the patch calculation counts within, or none: the plan's unit unless patches are cut at it. */
 export const countingUnit = (plan: Pick<Plan, 'area'>) =>
   plan.area.unit && plan.area.patchExtent !== 'clipped' ? plan.area.unit.geometry : undefined
 
-export const periodYears = (start: number) =>
-  Array.from({ length: PERIOD_COUNT }, (_, i) => start + i * PERIOD_STEP_YEARS)
-
 // ---------------------------------------------------------------------------------------------
 // Making plans
-
-export function emptyPlan(startYear = new Date().getFullYear()): Plan {
-  return {
-    format: PLAN_FORMAT,
-    area: { district: '', ndu: '', startYear, source: 'Inventory and disturbance history not yet stated.' },
-    baseline: [],
-    blocks: [],
-    schedules: [
-      { id: 'none', name: 'No further harvest', entries: {} },
-      { id: 'proposed', name: 'Proposed', entries: {} },
-    ],
-    reviewSchedule: 'proposed',
-    reviews: {},
-    landscape: {},
-    packs: [],
-  }
-}
 
 function rectangle(west: number, south: number, width: number, height: number): Polygon {
   return {
@@ -396,6 +417,24 @@ export function samplePlan(): Plan {
       {
         id: 'block-1',
         name: 'Block 1',
+        stand: {
+          year: 2026,
+          age: 70,
+          source: 'Prince George · Synthetic inventory and yield curve',
+          curve: [
+            { age: 0, volume: 0 },
+            { age: 20, volume: 18 },
+            { age: 40, volume: 108 },
+            { age: 60, volume: 214 },
+            { age: 80, volume: 286 },
+            { age: 100, volume: 326 },
+            { age: 120, volume: 340 },
+          ],
+          history: [
+            { year: 1956, note: 'Stand established' },
+            { year: 2026, note: 'Sample inventory' },
+          ],
+        },
         shapes: [{ id: 'shape-1', name: 'As proposed', geometry: rectangle(-122.7701, 53.99, 0.009, 0.005) }],
       },
     ],
@@ -405,51 +444,6 @@ export function samplePlan(): Plan {
       { id: 'deferred', name: 'Deferred 10 years', follows: { schedule: 'proposed', years: 10 }, entries: {} },
     ],
   }
-}
-
-/** A short id not used by any of `taken`: `prefix-1`, `prefix-2`, … */
-export function nextId(prefix: string, taken: Iterable<string>) {
-  const used = new Set(taken)
-  let n = 1
-  while (used.has(`${prefix}-${n}`)) n++
-  return `${prefix}-${n}`
-}
-
-// ---------------------------------------------------------------------------------------------
-// Reading schedules
-
-/**
- * When and in which shape `block` is cut under `schedule`. A followed schedule's year moves by
- * its offset; a block it does not cut stays uncut. A cycle of follows is refused by the parser,
- * and guarded here as well.
- */
-export function entryOf(plan: Plan, scheduleId: string, blockId: string, seen: string[] = []): ScheduleEntry {
-  const schedule = plan.schedules.find((s) => s.id === scheduleId)
-  if (!schedule || seen.includes(scheduleId)) return { year: null }
-  const own = schedule.entries[blockId]
-  if (own) return own
-  if (!schedule.follows) return { year: null }
-  const base = entryOf(plan, schedule.follows.schedule, blockId, [...seen, scheduleId])
-  return base.year === null ? base : { ...base, year: base.year + schedule.follows.years }
-}
-
-/** Whether a block's entry in a schedule is its own, or read through the schedule it follows. */
-export function entryIsOwn(plan: Plan, scheduleId: string, blockId: string) {
-  return Boolean(plan.schedules.find((s) => s.id === scheduleId)?.entries[blockId])
-}
-
-export function shapeOf(block: Block, entry: ScheduleEntry): BlockShape {
-  return block.shapes.find((s) => s.id === entry.shape) ?? block.shapes[0]
-}
-
-/** The harvests a schedule adds to the baseline, in block order. */
-export function scheduleHarvests(plan: Plan, scheduleId: string) {
-  return plan.blocks.flatMap((block) => {
-    const entry = entryOf(plan, scheduleId, block.id)
-    if (entry.year === null) return []
-    const shape = shapeOf(block, entry)
-    return [{ block, shape, year: entry.year }]
-  })
 }
 
 /** The engine's footprint ids, so a calculated patch can be traced to what the planner named. */
@@ -465,46 +459,6 @@ export function footprintName(plan: Plan, id: string) {
 
 // ---------------------------------------------------------------------------------------------
 // Parsing
-
-const IN_BC = { west: -140, east: -114, south: 48, north: 61 }
-
-function ring(value: unknown, label: string): Position[] {
-  const points = list(value, label, 100_000, 4)
-  for (const p of points) {
-    if (
-      !Array.isArray(p) ||
-      p.length < 2 ||
-      !Number.isFinite(p[0]) ||
-      !Number.isFinite(p[1]) ||
-      p[0] < IN_BC.west ||
-      p[0] > IN_BC.east ||
-      p[1] < IN_BC.south ||
-      p[1] > IN_BC.north
-    )
-      throw Error(`${label} must hold WGS84 longitude and latitude pairs inside British Columbia.`)
-  }
-  const first = points[0] as number[],
-    last = points.at(-1) as number[]
-  if (first[0] !== last[0] || first[1] !== last[1]) throw Error(`${label} must be closed.`)
-  return points as Position[]
-}
-
-export function parseShape(value: unknown, label: string): Shape {
-  const g = object(value, label)
-  if (g.type === 'Polygon')
-    return {
-      type: 'Polygon',
-      coordinates: list(g.coordinates, label, 1000, 1).map((r, i) => ring(r, `${label} ring ${i + 1}`)),
-    }
-  if (g.type === 'MultiPolygon')
-    return {
-      type: 'MultiPolygon',
-      coordinates: list(g.coordinates, label, 10_000, 1).map((poly, j) =>
-        list(poly, `${label} part ${j + 1}`, 1000, 1).map((r, i) => ring(r, `${label} part ${j + 1} ring ${i + 1}`)),
-      ),
-    }
-  throw Error(`${label} must be a Polygon or MultiPolygon.`)
-}
 
 const optionalText = (source: JsonObject, key: string, label: string, max = 20_000) =>
   optional(source, key, (v) => {
@@ -730,6 +684,7 @@ function parseChecks(value: unknown): PlanChecks {
             shares: list(o.shares, `checks.board year ${i + 1} shares`, 10).map((s) =>
               numOrNull(s, `checks.board year ${i + 1} share`, 0, 100),
             ),
+            unclassifiedHa: optional(o, 'unclassifiedHa', (v) => num(v, 'Unclassified hectares')),
             totalHa: num(o.totalHa, `checks.board year ${i + 1} totalHa`),
           }
         }),
@@ -860,12 +815,14 @@ function parseBlock(value: unknown, i: number): Block {
         return {
           id: text(shape.id, `${label} shape ${j + 1} id`),
           name: text(shape.name, `${label} shape ${j + 1} name`),
+          canopyNote: optionalText(shape, 'canopyNote', label + ' canopy note'),
           geometry: parseShape(shape.geometry, `${label} shape ${j + 1} geometry`),
         }
       }),
       `${label} shape`,
     ),
     source: optionalText(b, 'source', `${label} source`, 2000),
+    ...(b.stand === undefined ? {} : { stand: parseStand(b.stand, `${label} stand`) }),
   }
 }
 
@@ -881,7 +838,12 @@ function parseSchedule(value: unknown, i: number, blocks: Block[]): Schedule {
     const shape = optional(e, 'shape', (v) => text(v, `${label} shape for ${blockId}`))
     if (shape !== undefined && !block.shapes.some((sh) => sh.id === shape))
       throw Error(`${label} names a shape ${shape} that block ${blockId} does not have.`)
-    entries[blockId] = shape === undefined ? { year } : { year, shape }
+    const entry: ScheduleEntry = shape === undefined ? { year } : { year, shape }
+    if (e.treatments !== undefined) {
+      if (year === null) throw Error(`${label} treatments for ${blockId} need a final year.`)
+      entry.treatments = parseTreatments(e.treatments, `${label} for ${blockId}`)
+    }
+    entries[blockId] = entry
   }
   return {
     id: text(s.id, `${label} id`),
@@ -1053,6 +1015,29 @@ export function parsePlan(value: unknown): Plan {
     schedules,
     reviewSchedule,
     reviews,
+    history: optional(p, 'history', (value) => {
+      const seen = new Set<string>()
+      return list(value, 'history', 50000).map((item, i) => {
+        const row = historySchema.parse(item)
+        const review = parseReview(object(item, 'history').review, 'event ' + (i + 1))
+        z.iso.date().parse(review.date)
+        const id = JSON.stringify([row.block, row.schedule, row.context, row.phase])
+        if (seen.has(id) || !blocks.some((b) => b.id === row.block) || !schedules.some((s) => s.id === row.schedule))
+          throw Error('Duplicate or orphaned history event.')
+        seen.add(id)
+        const value = object(item, 'history').ground
+        if (value !== undefined) {
+          try {
+            const ground = parseGroundRead(value)
+            if (ground.block === row.block && ground.schedule === row.schedule && groundReadServes(ground, review.date))
+              return { ...row, review, ground }
+          } catch {
+            // As for ordinary block reads, discard a malformed map response, keeping the review.
+          }
+        }
+        return { ...row, review }
+      })
+    }),
     rangeReviews: optional(p, 'rangeReviews', (value) => {
       const seen = new Set<string>()
       return list(value, 'rangeReviews', blocks.length * schedules.length).map((item, index) => {

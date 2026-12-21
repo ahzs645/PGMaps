@@ -15,6 +15,7 @@ export type RasterTheme =
   | 'land-cover'
   | 'forest-age'
   | 'embedding'
+  | 'terrain'
   | 'other'
 
 export const RASTER_THEME_LABELS: Record<RasterTheme, string> = {
@@ -24,6 +25,7 @@ export const RASTER_THEME_LABELS: Record<RasterTheme, string> = {
   'land-cover': 'Land cover',
   'forest-age': 'Forest age',
   embedding: 'Satellite embeddings',
+  terrain: 'Terrain',
   other: 'Other data',
 }
 

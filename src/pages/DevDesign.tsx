@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { Map as AppMap, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapControls } from '@/components/ui/map-controls'
 import {
@@ -46,8 +47,6 @@ import {
   MapClickHandler,
   MapColorPicker,
   MapEditorPanel,
-  MapToolRail,
-  MapToolRailButton,
   MarkerFlyout,
   PathFlyout,
   PATH_COLOR,
@@ -1066,7 +1065,7 @@ export default function DevDesign() {
                 onChange={(checked) => updateDesign('showTitleChip', checked)}
               />
               <ToggleRow
-                label="Tool rail"
+                label="Design toolbar"
                 checked={design.showToolRail}
                 onChange={(checked) => updateDesign('showToolRail', checked)}
               />
@@ -1137,157 +1136,235 @@ export default function DevDesign() {
         </MapSidebarShell>
       </aside>
 
-      <section className="order-1 flex min-h-[54vh] flex-1 overflow-hidden border-b border-border lg:order-2 lg:min-h-0 lg:border-b-0">
-        <div className="relative min-h-[54vh] flex-1 overflow-hidden lg:min-h-0">
-          {canUseWebGl && styles ? (
-            <AppMap
-              ref={mapRef}
-              className="h-full min-h-[54vh] lg:min-h-0"
-              styles={styles}
-              showStyleLoadingOverlay={false}
-              center={DESIGN_CENTER}
-              zoom={12}
-              minZoom={2}
-              maxZoom={14}
-              pitch={0}
-              bearing={0}
-              controls={<MapControls showCompass showFullscreen position="bottom-right" />}
-            >
-              <MapMarker
-                longitude={MARKER_COORDINATE.longitude}
-                latitude={MARKER_COORDINATE.latitude}
-                offset={[0, design.markerShape === 'pin' ? -20 : -8]}
+      <section className="order-1 flex min-w-0 min-h-[min(100dvh,max(22rem,60dvh))] flex-1 flex-col border-b border-border pt-[var(--pgmaps-toolbar-top)] md:pt-0 lg:order-2 lg:min-h-0 lg:border-b-0">
+        {design.showToolRail && (
+          <div className="pgmaps-toolbar-inset shrink-0 border-b pb-2 md:pt-2">
+            <ResponsiveToolbar
+              label="Map design tools"
+              moreLabel="More design tools"
+              tight
+              actions={[
+                {
+                  id: 'select',
+                  label: 'Select / move',
+                  icon: MousePointer2,
+                  iconOrder: 8,
+                  pressed: tool === 'select' && !openTool,
+                  onSelect: () => {
+                    setOpenTool(null)
+                    enterTool('select')
+                  },
+                },
+                {
+                  id: 'palette',
+                  label: 'Theme & colors',
+                  icon: Palette,
+                  iconOrder: 4,
+                  menuOrder: 12,
+                  pressed: openTool === 'palette',
+                  onSelect: () => setOpenTool(openTool === 'palette' ? null : 'palette'),
+                },
+                {
+                  id: 'marker',
+                  label: 'Marker tool',
+                  icon: MapPin,
+                  iconOrder: 7,
+                  menuOrder: 14,
+                  pressed: tool === 'marker',
+                  onSelect: () => {
+                    enterTool('marker')
+                    setOpenTool('marker')
+                  },
+                },
+                {
+                  id: 'path',
+                  label: 'Path tool',
+                  icon: Spline,
+                  iconOrder: 6,
+                  menuOrder: 13,
+                  pressed: tool === 'path',
+                  onSelect: () => {
+                    enterTool('path')
+                    setOpenTool('path')
+                  },
+                },
+                {
+                  id: 'shapes',
+                  label: 'Style',
+                  icon: SlidersHorizontal,
+                  iconOrder: 3,
+                  menuOrder: 11,
+                  pressed: openTool === 'shapes',
+                  onSelect: () => setOpenTool(openTool === 'shapes' ? null : 'shapes'),
+                },
+                {
+                  id: 'settings',
+                  label: 'Settings',
+                  icon: Settings,
+                  iconOrder: 2,
+                  menuOrder: 10,
+                  pressed: openTool === 'settings',
+                  onSelect: () => setOpenTool(openTool === 'settings' ? null : 'settings'),
+                },
+                {
+                  id: 'share',
+                  label: 'Copy share URL',
+                  icon: Share2,
+                  iconOrder: 1,
+                  menuOrder: 9,
+                  onSelect: () => {
+                    setOpenTool(null)
+                    copyShareUrl()
+                  },
+                },
+                {
+                  id: 'save',
+                  label: 'Download map JSON',
+                  ariaLabel: 'Download map JSON (⌘S)',
+                  title: dirty ? 'Download map JSON (⌘S) · Unsaved changes' : 'Download map JSON (⌘S)',
+                  icon: Save,
+                  iconOrder: 5,
+                  variant: dirty ? 'default' : 'outline',
+                  onSelect: () => {
+                    setOpenTool(null)
+                    exportMap()
+                  },
+                },
+              ]}
+            />
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <div className="relative min-w-0 flex-1 overflow-hidden">
+            {canUseWebGl && styles ? (
+              <AppMap
+                ref={mapRef}
+                className="h-full"
+                styles={styles}
+                showStyleLoadingOverlay={false}
+                center={DESIGN_CENTER}
+                zoom={12}
+                minZoom={2}
+                maxZoom={14}
+                pitch={0}
+                bearing={0}
+                controls={<MapControls showCompass showFullscreen position="bottom-right" />}
               >
-                <MarkerContent>
-                  <DesignerMarker design={design} />
-                </MarkerContent>
-              </MapMarker>
+                <MapMarker
+                  longitude={MARKER_COORDINATE.longitude}
+                  latitude={MARKER_COORDINATE.latitude}
+                  offset={[0, design.markerShape === 'pin' ? -20 : -8]}
+                >
+                  <MarkerContent>
+                    <DesignerMarker design={design} />
+                  </MarkerContent>
+                </MapMarker>
 
-              {design.showMarkers
-                ? markers.map((marker) => (
-                    <MapMarker
-                      key={marker.id}
-                      longitude={marker.longitude}
-                      latitude={marker.latitude}
-                      anchor={marker.variant === 'dot' ? 'center' : 'bottom'}
-                      draggable={tool === 'select'}
-                      onClick={() => selectMarker(marker.id)}
-                      onDragEnd={({ lng, lat }) => updateMarker(marker.id, { longitude: lng, latitude: lat })}
-                    >
-                      <MarkerContent>
-                        <EditorMarkerView
-                          variant={marker.variant}
-                          label={marker.label}
-                          icon={<MarkerGlyph icon={marker.icon} image={marker.image} />}
-                          color1={marker.color1}
-                          color2={marker.color2}
-                          size={marker.size}
-                          selected={selectedId === marker.id}
+                {design.showMarkers
+                  ? markers.map((marker) => (
+                      <MapMarker
+                        key={marker.id}
+                        longitude={marker.longitude}
+                        latitude={marker.latitude}
+                        anchor={marker.variant === 'dot' ? 'center' : 'bottom'}
+                        draggable={tool === 'select'}
+                        onClick={() => selectMarker(marker.id)}
+                        onDragEnd={({ lng, lat }) => updateMarker(marker.id, { longitude: lng, latitude: lat })}
+                      >
+                        <MarkerContent>
+                          <EditorMarkerView
+                            variant={marker.variant}
+                            label={marker.label}
+                            icon={<MarkerGlyph icon={marker.icon} image={marker.image} />}
+                            color1={marker.color1}
+                            color2={marker.color2}
+                            size={marker.size}
+                            selected={selectedId === marker.id}
+                          />
+                        </MarkerContent>
+                      </MapMarker>
+                    ))
+                  : null}
+
+                {design.showPath
+                  ? paths.map((path) =>
+                      path.points.length >= 2 ? (
+                        <MapCurvePath
+                          key={path.id}
+                          points={path.points}
+                          curved={path.curved}
+                          dashed={path.dashed}
+                          arrow={path.arrow}
+                          color={path.color}
+                          width={path.width}
                         />
-                      </MarkerContent>
-                    </MapMarker>
-                  ))
-                : null}
+                      ) : null,
+                    )
+                  : null}
 
-              {design.showPath
-                ? paths.map((path) =>
-                    path.points.length >= 2 ? (
-                      <MapCurvePath
-                        key={path.id}
-                        points={path.points}
-                        curved={path.curved}
-                        dashed={path.dashed}
-                        arrow={path.arrow}
-                        color={path.color}
-                        width={path.width}
-                      />
-                    ) : null,
-                  )
-                : null}
+                <MapClickHandler onClick={handleMapClick} cursor={tool === 'select' ? '' : 'crosshair'} />
+              </AppMap>
+            ) : (
+              <StaticMapPreview design={design} />
+            )}
 
-              <MapClickHandler onClick={handleMapClick} cursor={tool === 'select' ? '' : 'crosshair'} />
-            </AppMap>
-          ) : (
-            <StaticMapPreview design={design} />
-          )}
-
-          <MapLegend title="Style Layers" position="top-right" collapsible className="hidden sm:block">
-            <MapLegendItem
-              color={design.waterColor}
-              label="Water"
-              active={design.showWater}
-              onClick={() => updateDesign('showWater', !design.showWater)}
-            />
-            <MapLegendItem
-              color={design.landcoverColor}
-              label="Landcover"
-              active={design.showLandcover}
-              onClick={() => updateDesign('showLandcover', !design.showLandcover)}
-            />
-            <MapLegendItem
-              color={design.primaryColor}
-              label="Labels"
-              active={design.showLabels}
-              onClick={() => updateDesign('showLabels', !design.showLabels)}
-            />
-            <MapLegendItem
-              color={design.primaryColor}
-              label="Focus area"
-              active={design.showFocusArea}
-              onClick={() => updateDesign('showFocusArea', !design.showFocusArea)}
-              swatchShape="dot"
-            />
-          </MapLegend>
-
-          {!design.showStory ? (
-            <div
-              className={cn(
-                'pointer-events-none absolute top-4 max-w-[min(24rem,calc(100%-2rem))]',
-                design.showToolRail ? 'left-20' : 'left-4',
-              )}
-            >
-              <div
-                className="rounded-md border px-4 py-3 shadow-sm"
-                style={{ backgroundColor: design.backgroundColor, borderColor: design.primaryColor }}
-              >
-                <div className="flex items-center gap-2 text-xs font-medium" style={{ color: design.primaryColor }}>
-                  <MapPin className="h-3.5 w-3.5" />
-                  PGMaps basemap designer
-                </div>
-                <h1 className="mt-1 text-xl font-semibold leading-tight" style={{ color: design.primaryColor }}>
-                  {design.title}
-                </h1>
-                <p className="mt-1 text-sm" style={{ color: design.primaryColor }}>
-                  {design.subtitle}
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {design.showTitleChip ? (
-            <div className="absolute bottom-4 left-4 z-10">
-              <MapTitleChip title={design.title} icon={<MapPin />} badgeColor={design.primaryColor} />
-            </div>
-          ) : null}
-
-          {design.showToolRail ? (
-            <MapToolRail>
-              <MapToolRailButton
-                icon={<MousePointer2 />}
-                label="Select / move"
-                active={tool === 'select' && openTool === null}
-                onClick={() => {
-                  setOpenTool(null)
-                  enterTool('select')
-                }}
+            <MapLegend title="Style Layers" position="top-right" collapsible className="hidden sm:block">
+              <MapLegendItem
+                color={design.waterColor}
+                label="Water"
+                active={design.showWater}
+                onClick={() => updateDesign('showWater', !design.showWater)}
               />
-              <MapToolRailButton
-                icon={<Palette />}
-                label="Theme & colors"
-                active={openTool === 'palette'}
-                onClick={() => setOpenTool((current) => (current === 'palette' ? null : 'palette'))}
-                flyoutOpen={openTool === 'palette'}
-                flyout={
+              <MapLegendItem
+                color={design.landcoverColor}
+                label="Landcover"
+                active={design.showLandcover}
+                onClick={() => updateDesign('showLandcover', !design.showLandcover)}
+              />
+              <MapLegendItem
+                color={design.primaryColor}
+                label="Labels"
+                active={design.showLabels}
+                onClick={() => updateDesign('showLabels', !design.showLabels)}
+              />
+              <MapLegendItem
+                color={design.primaryColor}
+                label="Focus area"
+                active={design.showFocusArea}
+                onClick={() => updateDesign('showFocusArea', !design.showFocusArea)}
+                swatchShape="dot"
+              />
+            </MapLegend>
+
+            {!design.showStory ? (
+              <div className="pointer-events-none absolute left-[var(--pgmaps-toolbar-left)] top-4 max-w-[min(24rem,calc(100%-2rem))]">
+                <div
+                  className="rounded-md border px-4 py-3 shadow-sm"
+                  style={{ backgroundColor: design.backgroundColor, borderColor: design.primaryColor }}
+                >
+                  <div className="flex items-center gap-2 text-xs font-medium" style={{ color: design.primaryColor }}>
+                    <MapPin className="h-3.5 w-3.5" />
+                    PGMaps basemap designer
+                  </div>
+                  <h1 className="mt-1 text-xl font-semibold leading-tight" style={{ color: design.primaryColor }}>
+                    {design.title}
+                  </h1>
+                  <p className="mt-1 text-sm" style={{ color: design.primaryColor }}>
+                    {design.subtitle}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {design.showTitleChip ? (
+              <div className="absolute bottom-4 left-[var(--pgmaps-toolbar-left)] z-10 md:bottom-12">
+                <MapTitleChip title={design.title} icon={<MapPin />} badgeColor={design.primaryColor} />
+              </div>
+            ) : null}
+
+            {design.showToolRail && openTool && (
+              <div className="absolute inset-x-0 top-2 z-30 max-h-[calc(100%-1rem)] overflow-auto pgmaps-toolbar-inset py-1 w-fit max-w-full">
+                {openTool === 'palette' && (
                   <MapEditorPanel className="w-64 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-muted-foreground">Map themes</span>
@@ -1323,37 +1400,10 @@ export default function DevDesign() {
                       </button>
                     </div>
                   </MapEditorPanel>
-                }
-              />
-              <MapToolRailButton
-                icon={<MapPin />}
-                label="Marker tool"
-                active={tool === 'marker'}
-                onClick={() => {
-                  enterTool('marker')
-                  setOpenTool('marker')
-                }}
-                flyoutOpen={openTool === 'marker'}
-                flyout={<MarkerFlyout editor={editor} swatches={themeSwatches} />}
-              />
-              <MapToolRailButton
-                icon={<Spline />}
-                label="Path tool"
-                active={tool === 'path'}
-                onClick={() => {
-                  enterTool('path')
-                  setOpenTool('path')
-                }}
-                flyoutOpen={openTool === 'path'}
-                flyout={<PathFlyout editor={editor} swatches={themeSwatches} />}
-              />
-              <MapToolRailButton
-                icon={<SlidersHorizontal />}
-                label="Style"
-                active={openTool === 'shapes'}
-                onClick={() => setOpenTool((current) => (current === 'shapes' ? null : 'shapes'))}
-                flyoutOpen={openTool === 'shapes'}
-                flyout={
+                )}
+                {openTool === 'marker' && <MarkerFlyout editor={editor} swatches={themeSwatches} />}
+                {openTool === 'path' && <PathFlyout editor={editor} swatches={themeSwatches} />}
+                {openTool === 'shapes' && (
                   <ShapeToolsFlyout
                     panels={{
                       article: articlePanel,
@@ -1365,15 +1415,8 @@ export default function DevDesign() {
                       poi: poiPanel,
                     }}
                   />
-                }
-              />
-              <MapToolRailButton
-                icon={<Settings />}
-                label="Settings"
-                active={openTool === 'settings'}
-                onClick={() => setOpenTool((current) => (current === 'settings' ? null : 'settings'))}
-                flyoutOpen={openTool === 'settings'}
-                flyout={
+                )}
+                {openTool === 'settings' && (
                   <MapEditorPanel className="w-72 space-y-3">
                     <EditorToggle
                       label="Story panel"
@@ -1436,117 +1479,104 @@ export default function DevDesign() {
                       Clear all
                     </button>
                   </MapEditorPanel>
-                }
-              />
-              <MapToolRailButton
-                icon={<Share2 />}
-                label="Copy share URL"
-                onClick={() => {
-                  setOpenTool(null)
-                  copyShareUrl()
-                }}
-              />
-              <MapToolRailButton
-                icon={<Save />}
-                label="Download map JSON (⌘S)"
-                badge={dirty}
-                onClick={() => {
-                  setOpenTool(null)
-                  exportMap()
-                }}
-              />
-            </MapToolRail>
-          ) : null}
-
-          {selectedMarker ? (
-            <div className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-background/95 px-3 py-2 shadow-xl backdrop-blur">
-              <span className="text-xs font-medium text-muted-foreground">Marker</span>
-              <div className="flex items-center gap-1.5">
-                {(['pin', 'dot', 'badge'] as const).map((variant) => (
-                  <button
-                    key={variant}
-                    type="button"
-                    onClick={() => updateMarker(selectedMarker.id, { variant })}
-                    className={cn(
-                      'rounded-md border px-2 py-1 text-xs capitalize transition-colors',
-                      selectedMarker.variant === variant
-                        ? 'border-primary text-primary'
-                        : 'border-input text-muted-foreground hover:bg-accent',
-                    )}
-                  >
-                    {variant}
-                  </button>
-                ))}
+                )}
               </div>
-              <MapColorPicker
-                value={selectedMarker.color1}
-                onChange={(value) => updateMarker(selectedMarker.id, { color1: value })}
-                title="Fill color"
-                swatches={themeSwatches}
-                placement="top"
-              />
-              <MapColorPicker
-                value={selectedMarker.color2}
-                onChange={(value) => updateMarker(selectedMarker.id, { color2: value })}
-                title="Icon color"
-                swatches={themeSwatches}
-                placement="top"
-              />
-              {selectedMarker.variant === 'badge' ? (
-                <input
-                  value={selectedMarker.label}
-                  onChange={(event) => updateMarker(selectedMarker.id, { label: event.target.value })}
-                  placeholder="Label"
-                  className="h-7 w-24 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+            )}
+
+            {selectedMarker ? (
+              <div className="absolute bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100%-2rem)] flex-wrap -translate-x-1/2 items-center gap-3 rounded-xl border border-border bg-background/95 px-3 py-2 shadow-xl backdrop-blur">
+                <span className="text-xs font-medium text-muted-foreground">Marker</span>
+                <div className="flex items-center gap-1.5">
+                  {(['pin', 'dot', 'badge'] as const).map((variant) => (
+                    <button
+                      key={variant}
+                      type="button"
+                      onClick={() => updateMarker(selectedMarker.id, { variant })}
+                      className={cn(
+                        'rounded-md border px-2 py-1 text-xs capitalize transition-colors',
+                        selectedMarker.variant === variant
+                          ? 'border-primary text-primary'
+                          : 'border-input text-muted-foreground hover:bg-accent',
+                      )}
+                    >
+                      {variant}
+                    </button>
+                  ))}
+                </div>
+                <MapColorPicker
+                  value={selectedMarker.color1}
+                  onChange={(value) => updateMarker(selectedMarker.id, { color1: value })}
+                  title="Fill color"
+                  swatches={themeSwatches}
+                  placement="top"
                 />
-              ) : null}
-              <button
-                type="button"
-                onClick={() => deleteMarker(selectedMarker.id)}
-                className="text-destructive transition-colors hover:text-destructive/80"
-                aria-label="Delete marker"
+                <MapColorPicker
+                  value={selectedMarker.color2}
+                  onChange={(value) => updateMarker(selectedMarker.id, { color2: value })}
+                  title="Icon color"
+                  swatches={themeSwatches}
+                  placement="top"
+                />
+                {selectedMarker.variant === 'badge' ? (
+                  <input
+                    value={selectedMarker.label}
+                    onChange={(event) => updateMarker(selectedMarker.id, { label: event.target.value })}
+                    placeholder="Label"
+                    className="h-7 w-24 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => deleteMarker(selectedMarker.id)}
+                  className="text-destructive transition-colors hover:text-destructive/80"
+                  aria-label="Delete marker"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="text-muted-foreground transition-colors hover:text-foreground"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {design.showStory ? (
+            <MapStoryPanel
+              title={design.title}
+              eyebrow="Field guide"
+              accentColor={design.textPrimary}
+              backgroundColor={design.articleBackground}
+              textColor={design.textDefault}
+              mutedColor={design.textSecondary}
+              onClose={() => updateDesign('showStory', false)}
+            >
+              <p>{design.subtitle}</p>
+              <MapStorySection heading="The route" accentColor={design.textPrimary} textColor={design.textDefault}>
+                <p>
+                  Follow the dashed trail from the <strong>Start</strong> flag along the Fraser River, past the market,
+                  and up to the lookout. Each stop is a tasmap-style marker rendered with the shared MapLibre marker
+                  layer.
+                </p>
+              </MapStorySection>
+              <MapStorySection
+                heading="About this panel"
+                accentColor={design.textPrimary}
+                textColor={design.textDefault}
               >
-                <Trash2 className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                className="text-muted-foreground transition-colors hover:text-foreground"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+                <p>
+                  This is tasmap&rsquo;s &ldquo;classic&rdquo; story panel rebuilt on PGMaps&rsquo; own stack &mdash;
+                  drag the handle on its left edge to resize. Recolor the basemap and markers from the sidebar; the
+                  share URL captures every change.
+                </p>
+              </MapStorySection>
+            </MapStoryPanel>
           ) : null}
         </div>
-
-        {design.showStory ? (
-          <MapStoryPanel
-            title={design.title}
-            eyebrow="Field guide"
-            accentColor={design.textPrimary}
-            backgroundColor={design.articleBackground}
-            textColor={design.textDefault}
-            mutedColor={design.textSecondary}
-            onClose={() => updateDesign('showStory', false)}
-          >
-            <p>{design.subtitle}</p>
-            <MapStorySection heading="The route" accentColor={design.textPrimary} textColor={design.textDefault}>
-              <p>
-                Follow the dashed trail from the <strong>Start</strong> flag along the Fraser River, past the market,
-                and up to the lookout. Each stop is a tasmap-style marker rendered with the shared MapLibre marker
-                layer.
-              </p>
-            </MapStorySection>
-            <MapStorySection heading="About this panel" accentColor={design.textPrimary} textColor={design.textDefault}>
-              <p>
-                This is tasmap&rsquo;s &ldquo;classic&rdquo; story panel rebuilt on PGMaps&rsquo; own stack &mdash; drag
-                the handle on its left edge to resize. Recolor the basemap and markers from the sidebar; the share URL
-                captures every change.
-              </p>
-            </MapStorySection>
-          </MapStoryPanel>
-        ) : null}
       </section>
     </div>
   )

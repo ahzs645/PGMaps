@@ -1,3 +1,10 @@
+import type { EvChargingFeature, EvChargingSummaryStats, EvChargingBoundarySummary } from './evChargingModel'
+export type {
+  EvChargingFeature,
+  EvChargingFeatureCollection,
+  EvChargingSummaryStats,
+  EvChargingBoundarySummary,
+} from './evChargingModel'
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import {
@@ -38,23 +45,6 @@ export interface EvChargingManifest {
   resources: EvChargingResource[]
 }
 
-export type EvChargingFeature = GeoJSON.Feature<
-  GeoJSON.Point,
-  {
-    id?: number
-    name?: string
-    city?: string
-    province?: string
-    network?: string
-    access?: string
-    connectors?: string
-    level2?: number | null
-    dcFast?: number | null
-  }
->
-
-export type EvChargingFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, EvChargingFeature['properties']>
-
 /** The source's station id. Coordinates stand in for a station that lacks one. */
 export function evStationRowId(station: EvChargingFeature): string {
   return String(station.properties?.id ?? station.geometry.coordinates.join(','))
@@ -78,26 +68,6 @@ export const EV_STATION_COLUMNS = [
   }),
   textColumn<EvChargingFeature>('access', 'Access', (station) => station.properties?.access),
 ]
-
-export interface EvChargingSummaryStats {
-  stationCount: number
-  stationSharePercent: number
-  level2Ports: number
-  dcFastPorts: number
-  totalPorts: number
-  level2StationCount: number
-  dcFastStationCount: number
-  dcFastPortPercent: number
-  densityPer1000Km2: number | null
-  areaKm2: number | null
-  topNetwork: string
-  topNetworkCount: number
-}
-
-export interface EvChargingBoundarySummary extends EvChargingSummaryStats {
-  boundaryId: string
-  boundaryName: string
-}
 
 function formatPercent(value: number): string {
   return formatPercentValue(value, { fallback: '0%', maximumFractionDigits: value < 10 ? 1 : 0 })
@@ -241,7 +211,7 @@ export function EvChargingSidebar({
             <article key={resource.id} className="rounded border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">{resource.title}</div>
+                  <div className="text-sm font-medium text-foreground">{resource.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {resource.geometry} | {resource.format}
                   </div>

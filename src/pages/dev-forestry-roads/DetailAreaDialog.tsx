@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { GeoTIFF } from 'geotiff'
+import { desktopBridge } from '@/lib/desktop/bridge'
 import { formatBytes } from '@/lib/lidar/bcLidarIndex'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +37,7 @@ import {
 } from './demSources'
 import { GEM15_CELL_M, GEM15_MAX_CELLS, GEM15_PAGE, GEM15_VIEWER, gem15CellsFor } from './gem15Dem'
 import { findLidarBcDem, type LidarBcDemTile, type LidarBcStatus } from './lidarBcDem'
+import { lidarBcFetchPlan, type LidarBcFetchPlan } from './lidarBcFetchPlan'
 import type { LidarBcDemEvidence } from './lidarBcDemEvidence'
 import { cellFactorFor, LOCAL_DEM_MAX_CELL_FACTOR } from './localDemWindow'
 import { localMetricGrid, MAX_ROAD_RASTER_CELLS } from './terrain'
@@ -65,6 +67,7 @@ export function DetailAreaDialog({
   onDownload,
   onDownloadBoxes,
   onLoadFiles,
+  onFetchLidarBc,
   onLoadCded,
   onLoadGem15,
   initialSource,
@@ -81,6 +84,12 @@ export function DetailAreaDialog({
   onDownloadBoxes: (boxes: DemBox[]) => void
   /** LidarBC: read `area` (lon/lat, widened by its buffer) out of the downloaded files at `cellFactor` × their cell. */
   onLoadFiles: (area: { coordinates: Coordinate[]; bufferM: number }, files: File[], cellFactor: number) => void
+  /** PGMaps Desktop: download `tiles` into the app's cache, then read `area` out of them. */
+  onFetchLidarBc?: (
+    area: { coordinates: Coordinate[]; bufferM: number },
+    tiles: LidarBcDemTile[],
+    cellFactor: number,
+  ) => void
   /** BC CDED: read `area` out of the `.dem.zip` files the reader downloaded. */
   onLoadCded: (area: { coordinates: Coordinate[]; bufferM: number }, files: File[]) => void
   /** Google GEM-15: read `area` straight from its published COGs. */
@@ -182,6 +191,9 @@ export function DetailAreaDialog({
   const inBc = area ? touchesBc(area.ring) : false
   const checks = useCoverageChecks(area && !gemProblem ? area.ring : null, area ? area.ring : null)
   const lidar = useLidarBcTiles(area && inBc ? area.ring : null)
+  // In PGMaps Desktop the app downloads the tiles itself; a browser can only link them.
+  const desktop = !!onFetchLidarBc && !!desktopBridge()
+  const fetchPlan = desktop && lidar.status === 'ready' ? lidarBcFetchPlan(lidar.tiles, lidar.evidence) : null
   const found: DemAvailabilities = batch
     ? {
         hrdem: {
@@ -258,9 +270,24 @@ export function DetailAreaDialog({
                   if (files.length && loadArea) onLoadFiles(loadArea, files, cellFactor)
                 }}
               />
-              <Button size="sm" disabled={!loadArea || !!lidarProblem} onClick={() => filePicker.current?.click()}>
+              <Button
+                size="sm"
+                variant={fetchPlan ? 'outline' : 'default'}
+                disabled={!loadArea || !!lidarProblem}
+                onClick={() => filePicker.current?.click()}
+              >
                 Load downloaded files…
               </Button>
+              {fetchPlan && (
+                <Button
+                  size="sm"
+                  disabled={!loadArea || !!lidarProblem}
+                  onClick={() => loadArea && onFetchLidarBc?.(loadArea, fetchPlan.tiles, cellFactor)}
+                >
+                  Download and load
+                  {fetchPlan.estimatedBytes ? ` (about ${formatBytes(fetchPlan.estimatedBytes)})` : ''}
+                </Button>
+              )}
             </>
           ) : source === 'hrdem' ? (
             <>
@@ -371,7 +398,9 @@ export function DetailAreaDialog({
                     {s.experimental && <Badge tone="warning">Experimental</Badge>}
                   </span>
                   <span id={`${radioName}-${s.id}`} className="block text-xs text-muted-foreground">
-                    {s.cell} · {s.data} · {ACCESS_LABEL[s.access]} · {s.datum}
+                    {s.cell} · {s.data} ·{' '}
+                    {desktop && s.id === 'lidarbc' ? 'Downloads and loads in the desktop app' : ACCESS_LABEL[s.access]}{' '}
+                    · {s.datum}
                   </span>
                 </span>
                 <Badge tone={label.tone} className="mt-0.5 shrink-0" data-testid={`dem-availability-${s.id}`}>
@@ -489,7 +518,12 @@ export function DetailAreaDialog({
                 LidarBC coverage map
               </a>
             </p>
-            <LidarBcTileList state={lidar} problem={lidarProblem} />
+            <p className="text-xs text-muted-foreground" data-testid="lidarbc-purpose">
+              The 1 m DEM places the road&apos;s stream crossings and the flow paths under the trees. Drainage measures
+              each crossing&apos;s whole catchment on the regional DEM, and a stream&apos;s width comes from crews&apos;
+              measurements (Streams → Measured widths nearby).
+            </p>
+            <LidarBcTileList state={lidar} problem={lidarProblem} plan={desktop ? fetchPlan : undefined} />
           </div>
         )}
 
@@ -653,14 +687,23 @@ function useLidarBcTiles(ring: Coordinate[] | null): LidarState {
  * The tiles to download, each a plain link (the object store sends no CORS headers, so the page can
  * link to a file but never read it), then the step that reads them back.
  */
-export function LidarBcTileList({ state, problem }: { state: LidarState; problem: string | null }) {
+export function LidarBcTileList({
+  state,
+  problem,
+  plan,
+}: {
+  state: LidarState
+  problem: string | null
+  /** PGMaps Desktop's download (`null`: nothing usable); `undefined` in a browser. */
+  plan?: LidarBcFetchPlan | null
+}) {
   // A cell-limit problem stops the load, not the lookup: the status and tiles still show under it.
   if (problem && state.status === 'idle') return <InlineAlert tone="warning">{problem}</InlineAlert>
   if (problem)
     return (
       <div className="space-y-2">
         <InlineAlert tone="warning">{problem}</InlineAlert>
-        <LidarBcTileList state={state} problem={null} />
+        <LidarBcTileList state={state} problem={null} plan={plan} />
       </div>
     )
   if (state.status === 'loading' || state.status === 'idle')
@@ -680,10 +723,18 @@ export function LidarBcTileList({ state, problem }: { state: LidarState; problem
   return (
     <div className="space-y-2" data-testid="lidarbc-tiles">
       <LidarBcStatusLine acquisition={state.acquisition} />
-      <ol className="list-decimal space-y-1 pl-5 text-xs">
-        <li>Download the tiles below. They open from the LidarBC object store in a new tab.</li>
-        <li>Choose Load downloaded files… and pick them. Only this area&apos;s cells are read from them.</li>
-      </ol>
+      {plan !== undefined ? (
+        <p className="text-xs" data-testid="lidarbc-desktop-plan">
+          {plan
+            ? `Download and load fetches ${plan.tiles.length} ${plan.tiles.length === 1 ? 'tile' : 'tiles'} (${plan.label})${plan.leftOut ? `, not the ${plan.leftOut} likely empty here or from another survey` : ''}, keeps them on this computer and reads only this area's cells. A tile already downloaded is not fetched again.`
+            : 'No listed tile can hold elevations here. You can still download one below and load it.'}
+        </p>
+      ) : (
+        <ol className="list-decimal space-y-1 pl-5 text-xs">
+          <li>Download the tiles below. They open from the LidarBC object store in a new tab.</li>
+          <li>Choose Load downloaded files… and pick them. Only this area&apos;s cells are read from them.</li>
+        </ol>
+      )}
       {likelyEmpty > 0 && (
         <div data-testid="lidarbc-download-warning">
           <InlineAlert tone="warning">

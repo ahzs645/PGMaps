@@ -1,3 +1,4 @@
+import { useStoryLanguage } from '@pgmaps/geo-toolkit/stories/StoryLanguageProvider'
 import type * as MapLibreGL from 'maplibre-gl'
 import { useEffect, useState, type ComponentProps, type MutableRefObject, type ReactNode } from 'react'
 
@@ -26,7 +27,7 @@ export function StoryComparison({ enabled, children, ...comparison }: StoryCompa
     <div className="relative h-full min-h-0 w-full" data-testid="story-comparison" data-enabled={enabled}>
       {/* Reset only the optional comparison surface; the primary stays mounted. */}
       {children}
-      {enabled && <ComparisonSurface key={JSON.stringify(comparison.labels)} {...comparison} />}
+      {enabled && <ComparisonSurface {...comparison} />}
     </div>
   )
 }
@@ -38,6 +39,8 @@ function ComparisonSurface({
   styles,
   labels,
 }: Omit<StoryComparisonProps, 'enabled' | 'children'>) {
+  const { locale, messages: m } = useStoryLanguage()
+  const fr = locale.startsWith('fr')
   const [secondary, setSecondary] = useState<MapLibreGL.Map | null>(null)
   const [position, setPosition] = useState(50)
   // Synchronization belongs to one concrete map instance, rather than a flag
@@ -109,6 +112,7 @@ function ComparisonSurface({
           controls={null}
           interactive={false}
           attributionControl={false}
+          showLoadingOverlay={false}
           showStyleLoadingOverlay={false}
         >
           {resolvedLayers.map((resolved, index) => {
@@ -172,7 +176,7 @@ function ComparisonSurface({
         className="pointer-events-auto absolute bottom-8 left-1/2 z-10 -translate-x-1/2 rounded-xl border bg-background/95 p-2 shadow-lg"
         style={{ width: 'min(22rem, calc(100% - 2rem))' }}
         role="group"
-        aria-label={`Compare ${labels.left} and ${labels.right}`}
+        aria-label={`${m.compare} ${labels.left} ${m.and} ${labels.right}`}
       >
         <input
           type="range"
@@ -181,17 +185,17 @@ function ComparisonSurface({
           step={1}
           value={position}
           onChange={(event) => setPosition(Number(event.target.value))}
-          aria-label="Comparison divider"
+          aria-label={fr ? 'Curseur de comparaison' : 'Comparison divider'}
           aria-valuetext={`${position}% ${labels.left}, ${100 - position}% ${labels.right}`}
           className="block h-8 w-full cursor-ew-resize accent-primary"
         />
         <SegmentedControl
-          label="Comparison view"
+          label={fr ? 'Vue comparative' : 'Comparison view'}
           value={position === 100 ? 'left' : position === 0 ? 'right' : 'both'}
           options={[
-            { value: 'left', label: 'Show left', title: labels.left },
-            { value: 'both', label: 'Both' },
-            { value: 'right', label: 'Show right', title: labels.right },
+            { value: 'left', label: fr ? 'Gauche' : 'Show left', title: labels.left },
+            { value: 'both', label: fr ? 'Les deux' : 'Both' },
+            { value: 'right', label: fr ? 'Droite' : 'Show right', title: labels.right },
           ]}
           onChange={(value) => setPosition(value === 'left' ? 100 : value === 'right' ? 0 : 50)}
         />

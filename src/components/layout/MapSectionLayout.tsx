@@ -2,7 +2,8 @@ import {
   MapSectionLayout as ToolkitMapSectionLayout,
   type MapSectionLayoutProps,
 } from '@pgmaps/geo-toolkit/workspace/MapSectionLayout'
-import { useTheme } from 'next-themes'
+import { MapTableToolbar } from '@/components/ui/map-toolbar'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import type { MapTableController } from '@/components/map/useMapTable'
 export * from '@pgmaps/geo-toolkit/workspace/MapSectionLayout'
@@ -31,9 +32,7 @@ export function MapSectionLayout({
     >
       <ToolkitMapSectionLayout {...props} {...table?.layout}>
         {children}
-        {table?.button && !table.inlineButton && (
-          <div className="absolute left-2 top-16 z-20 md:top-2">{table.button}</div>
-        )}
+        {table && !table.inlineButton && <MapTableToolbar table={table.action} />}
       </ToolkitMapSectionLayout>
     </WorkspaceProvider>
   )

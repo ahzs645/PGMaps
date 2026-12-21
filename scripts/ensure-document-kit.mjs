@@ -1,7 +1,9 @@
-// document-kit (vendor/document-kit, docs/document-kit.md) writes the VIA report's Word file and lays it out to a PDF.
+// document-kit (vendor/document-kit, docs/document-kit.md) writes Word and Excel files and lays out Word files as PDF.
 // Its package entries point at dist/, which the submodule does not commit, so the kit is built here before the dev
 // server, the build and the checks: when dist/ is missing, or older than anything it is built from. The kit builds
 // with its own pinned tools from its own lockfile (`npm ci` inside the submodule), never with PGMaps' node_modules.
+import console from 'node:console'
+import process from 'node:process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -19,7 +21,15 @@ if (!existsSync(join(kit, 'package.json'))) {
 }
 
 /** The entries the app imports; the build is stale when one is missing or older than a source. */
-const ENTRIES = ['index.js', 'docx.js', 'layout.js', 'types/index.d.ts', 'types/layout/index.d.ts']
+const ENTRIES = [
+  'index.js',
+  'docx.js',
+  'layout.js',
+  'xlsx.js',
+  'types/index.d.ts',
+  'types/layout/index.d.ts',
+  'types/xlsx/index.d.ts',
+]
 /** What the build reads, besides src/. */
 const INPUTS = ['package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.build.json']
 

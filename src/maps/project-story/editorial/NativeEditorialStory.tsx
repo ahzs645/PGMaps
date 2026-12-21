@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import type * as MapLibre from 'maplibre-gl'

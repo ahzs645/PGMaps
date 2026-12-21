@@ -16,6 +16,7 @@ from shapely.geometry import Point, shape
 
 from audit_six_unit_transit import audit
 from audit_zoning_exhibits import ALBERS, compare, load, projected
+from cadastre import cadastral_pid
 from parcel_archive import append_observation
 
 
@@ -40,7 +41,7 @@ def query_layer(url, fields, moment=None):
     for offset in range(0, count, 1000):
         page = json.loads(read(
             url + "/query", f="geojson", where="1=1", outSR=4326, resultOffset=offset, resultRecordCount=1000,
-            outFields="OBJECTID," + fields, orderByFields="OBJECTID", **historical,
+            outFields="OBJECTID" if fields == "OBJECTID" else "OBJECTID," + fields, orderByFields="OBJECTID", **historical,
         ))
         features.extend(page["features"])
     ids = {feature["properties"]["OBJECTID"] for feature in features}
@@ -60,8 +61,8 @@ def candidate_overlaps(candidates, parcels, eligible):
         point = Point(ALBERS.transform(*stop["coordinates"]))
         for i in index.query(point, predicate="dwithin", distance=400):
             parcel = index.geometries[i]
-            pid = parcels[i]["properties"]["ParcelID"]
-            if not pid or not pid.isdecimal() or not 281 <= parcel.area <= 4050:
+            pid = cadastral_pid(parcels[i]["properties"]["ParcelID"])
+            if not pid or not 281 <= parcel.area <= 4050:
                 continue
             row = result.setdefault(pid, {"stop_ids": set(), "schedule_k_m2": 0})
             row["stop_ids"].add(stop["stop_id"])

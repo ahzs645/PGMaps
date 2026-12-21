@@ -1,3 +1,5 @@
+import { StreamScreen } from '../../components/watershed/StreamScreen'
+import { screenRouteCandidate } from './engine'
 import { useEffect, useRef, useState } from 'react'
 import { ROAD_LIMIT_MESSAGE, roadLimitReached } from './roadLimits'
 import { derivedRoadName } from './mappedRoad'
@@ -27,6 +29,7 @@ import { insetBox } from '@/components/ui/inset-box'
 export type { FileKind } from './DesignSidebarBody'
 export type SidebarProps = Omit<BodyProps, 'onOptimize'>
 type Review = {
+  streamScreen: ReturnType<typeof screenRouteCandidate>
   result: RoadOptimizationResult
   candidate: Alignment
   original: RoadProject
@@ -92,7 +95,11 @@ export function DesignSidebar(props: SidebarProps) {
         alignment.template,
         derivedRoadName(alignment) + ' · ' + objective + ' corridor',
       )
-      setReview({ result, candidate, original, source, options })
+      const streamScreen = screenRouteCandidate(candidate, source, original.context, {
+        resolutionM: original.terrain.resolutionM,
+        settings: original.drainage?.settings,
+      })
+      setReview({ result, candidate, original, source, options, streamScreen })
       w.setNotice('Candidate ready for review. Your original road has not changed.')
     } catch (cause) {
       if (abort.signal.aborted) w.setNotice('Optimization cancelled. No road was changed.')
@@ -144,6 +151,7 @@ export function DesignSidebar(props: SidebarProps) {
           constraints: review.original.context,
           result: review.result,
           candidate: review.candidate,
+          watershed_screen: review.streamScreen,
           status: 'preliminary-horizontal-candidate-not-construction-design',
         },
         null,
@@ -184,6 +192,9 @@ export function DesignSidebar(props: SidebarProps) {
               The project changed. Discard this result and run again.
             </InlineAlert>
           )}
+          <StreamScreen
+            rows={[{ id: review.candidate.id, name: review.candidate.name, report: review.streamScreen }]}
+          />
           <CorridorPreview review={review} />
           <TableFrame bordered={false} className="mt-4">
             <EngineeringTable rowHeaders>

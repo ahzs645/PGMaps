@@ -4,6 +4,8 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { NativeLidarMap } from './NativeLidarMap'
 import { NativeTransect } from './NativeTransect'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { useTransectProfile } from './state/web'
 import { TreeBenchmarks } from './TreeBenchmarks'
 import { pointKey } from './treeInspection'
 import { TreeInspector } from './TreeInspector'
@@ -26,10 +28,31 @@ const CoverageWorkspace = lazy(() =>
   import('./lidarbc/CoverageWorkspace').then((m) => ({ default: m.CoverageWorkspace })),
 )
 const ChmMapsWorkspace = lazy(() => import('./chmMaps/ChmMapsWorkspace').then((m) => ({ default: m.ChmMapsWorkspace })))
+const ForsiteWorkspace = lazy(() => import('./inventory/property/ForsiteWorkspace'))
+const CatalogueWorkspace = lazy(() =>
+  import('./stacCatalogue/CatalogueWorkspace').then((m) => ({ default: m.CatalogueWorkspace })),
+)
 const TileChmWorkspace = lazy(() => import('./tileChm/TileChmWorkspace').then((m) => ({ default: m.TileChmWorkspace })))
 const ImportWorkspace = lazy(() => import('./imports/ImportWorkspace').then((m) => ({ default: m.ImportWorkspace })))
 
+/** The transect the map draws, read here alone so the workspace does not re-render for each profile. */
+function TransectPane(props: Omit<Parameters<typeof NativeTransect>[0], 'profile'>) {
+  return <NativeTransect profile={useTransectProfile()} {...props} />
+}
+
+/**
+ * The LiDAR workspace, in its own atom registry (`docs/state-atoms.md`, **Registries**): its state
+ * starts afresh on each visit to `/dev/lidar` and goes, reads stopped, when the route is left.
+ */
 export function LidarWorkspace(props: { analysisBase: string; cloudBase: string }) {
+  return (
+    <ToolState>
+      <LidarWorkspacePage {...props} />
+    </ToolState>
+  )
+}
+
+function LidarWorkspacePage(props: { analysisBase: string; cloudBase: string }) {
   const controller = useLidarWorkspace(props)
   // The map's point-cloud control, for the toolbar's point cloud panel.
   const [pointControl, setPointControl] = useState<LidarControl | null>(null)
@@ -51,9 +74,6 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     color,
     pointRamp,
     basemap,
-    setBasemap,
-    terrain3d,
-    setTerrain3d,
     openTool,
     panelOpen,
     setPanelOpen,
@@ -71,7 +91,6 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     setPickedReturn,
     transectControl,
     setTransectControl,
-    transectProfile,
     setTransectProfile,
     benchmarkPreview,
     setBenchmarkPreview,
@@ -127,8 +146,8 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
   // Reference layers from the layer gallery, shared by every LiDAR map and kept in this browser.
   const gallery = useLayerGallery('lidar')
   const frame = useMemo<LidarFrame | null>(
-    () => (toolId ? { toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool, gallery } : null),
-    [toolId, basemap, setBasemap, terrain3d, setTerrain3d, openTool, gallery],
+    () => (toolId ? { toolId, openTool, gallery } : null),
+    [toolId, openTool, gallery],
   )
   const table = useMapTable({
     sources: tableSources,
@@ -139,6 +158,8 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
     url: false,
     flyOnSelect: false,
     inlineButton: true,
+    buttonSize: 'field',
+    buttonTouchSize: 'sm',
   })
   if (!tool || !frame)
     return (
@@ -192,6 +213,8 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         summary={summary}
         analysisBase={analysisBase}
         cloudUrl={new URL('ept.json', cloudBase).href}
+        regional={controller.regional}
+        showTops={controller.showTops}
         raster={raster}
         trees={trees}
         buildings={buildings}
@@ -243,6 +266,18 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         <CoverageWorkspace basemap={basemap} />
       </Suspense>
     )
+  else if (tool.id === 'catalogue')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening the LiDAR catalogue…
+          </InlineAlert>
+        }
+      >
+        <CatalogueWorkspace basemap={basemap} />
+      </Suspense>
+    )
   else if (tool.id === 'maps')
     workspace = (
       <Suspense
@@ -265,6 +300,18 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
         }
       >
         <TileChmWorkspace basemap={basemap} />
+      </Suspense>
+    )
+  else if (tool.id === 'forsite')
+    workspace = (
+      <Suspense
+        fallback={
+          <InlineAlert loading className="m-4">
+            Opening workshop…
+          </InlineAlert>
+        }
+      >
+        <ForsiteWorkspace basemap={basemap} />
       </Suspense>
     )
   else if (tool.id === 'inventory')
@@ -345,8 +392,7 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
                       className="h-full min-h-0 overflow-y-auto overscroll-contain border-l bg-background"
                       aria-label="Transect workspace"
                     >
-                      <NativeTransect
-                        profile={transectProfile}
+                      <TransectPane
                         data={treeProduct.data}
                         base={analysisBase}
                         control={transectControl}
@@ -378,8 +424,7 @@ export function LidarWorkspace(props: { analysisBase: string; cloudBase: string 
                           if (active) setSceneGround(null)
                         }}
                         transect={
-                          <NativeTransect
-                            profile={transectProfile}
+                          <TransectPane
                             data={treeProduct.data}
                             base={analysisBase}
                             control={transectControl}

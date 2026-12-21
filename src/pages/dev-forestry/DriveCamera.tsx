@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { useMap } from '@/components/ui/map'
+import { useEyeLevelCamera } from '@pgmaps/geo-toolkit/eye-level/react'
 import { MapOverlay } from '@/components/ui/map-panels'
 import { PlaybackControls } from '@/components/ui/playback-controls'
 import { cn } from '@/lib/utils'
@@ -117,7 +118,6 @@ const BAR_BOTTOM =
 
 export function DriveCamera(props: Props) {
   const { map, isLoaded } = useMap()
-  const controllerRef = useRef<DriveController | null>(null)
   const [status, setStatus] = useState<DriveStatus>('waiting-for-terrain')
   const [view, setView] = useState(() => props.restoredLook ?? { yaw: 0, tilt: 0 })
   // Walking off the road: an offset the render loop moves while keys are held.
@@ -170,13 +170,6 @@ export function DriveCamera(props: Props) {
   // below being torn down and rebuilt, which would restart playback per render.
   const viewRef = useRef(view)
   const propsRef = useRef(props)
-  // Wakes the camera's frame loop, which sleeps while nothing moves (`DRIVE_AWAKE_MS`).
-  const wakeRef = useRef<() => void>(() => {})
-  useEffect(() => {
-    viewRef.current = view
-    propsRef.current = props
-    wakeRef.current()
-  })
   const coordinates = useMemo(
     () => props.roadCoordinates ?? props.stations.map((p): [number, number] => [p.lng, p.lat]),
     [props.roadCoordinates, props.stations],
@@ -188,9 +181,6 @@ export function DriveCamera(props: Props) {
   useEffect(() => {
     propsRef.current.onStatusChange?.(status)
   }, [status])
-  useEffect(() => {
-    controllerRef.current?.seek(propsRef.current.seekMeters)
-  }, [props.seekVersion]) // reports do not trigger seeks
   useEffect(() => {
     if (!map || !isLoaded || !props.active || !props.verticalFovDegrees) return
     const previous = map.getVerticalFieldOfView()
@@ -222,52 +212,41 @@ export function DriveCamera(props: Props) {
       map.triggerRepaint()
     }
   }, [map, isLoaded, props.active, lensHfov])
-  useEffect(() => {
-    if (!props.active || !map || !isLoaded || !path.length) return
-    const controller = new DriveController(map as unknown as DriveMap, path, props.stations, props.elevation)
-    controllerRef.current = controller
-    controller.start(propsRef.current.seekMeters)
-    let frame = 0,
-      disposed = false
-    const budget = new PreviewFrameBudget()
+  // The camera's lifecycle and frame loop are the toolkit's eye-level view (`useEyeLevelCamera`). The loop runs every
+  // frame only while something can move the camera: playing, a walk key held, the camera not yet placed (terrain
+  // loading), or within `DRIVE_AWAKE_MS` of a change (a look, a prop, a resize, map data). A still road view then asks
+  // the page for no frames: it drew about 120 a second while an export waited on it.
+  const runRef = useRef<{ controller: DriveController; budget: PreviewFrameBudget; downgraded: boolean } | null>(null)
+  const { controllerRef, wake } = useEyeLevelCamera<DriveController>({
+    map: isLoaded ? map : null,
+    active: props.active,
+    path,
+    stations: props.stations,
+    elevation: props.elevation,
+    startDistance: props.seekMeters,
+    createController: (eyeMap, line, stations, elevation) =>
+      new DriveController(eyeMap as DriveMap, line, stations, elevation),
+    awakeMs: DRIVE_AWAKE_MS,
     // The road view may be in another window (*Open panel in a separate window or tab*): its frames and whether it is
-    // hidden are that window's, never the page's, or a road view in a tab stopped with the page behind it.
-    const view = map.getContainer().ownerDocument.defaultView ?? window
-    const started = performance.now()
-    let previousFrame = 0,
-      downgraded = false
-    // The loop runs every frame only while something can move the camera: playing, a walk key held, the camera not
-    // yet placed (terrain loading), or within `DRIVE_AWAKE_MS` of a change (a look, a prop, a resize, map data). A
-    // still road view then asks the page for no frames: it drew about 120 a second while an export waited on it.
-    let awakeUntil = performance.now() + DRIVE_AWAKE_MS
-    const wake = () => {
-      awakeUntil = performance.now() + DRIVE_AWAKE_MS
-      if (frame || disposed) return
-      // A sleep is not a slow frame, and a walker does not leap the time it slept.
-      previousFrame = 0
-      frame = view.requestAnimationFrame(render)
-    }
-    wakeRef.current = wake
-    const render = (time: number) => {
-      frame = 0
-      if (disposed) return
+    // hidden are that window's (`view`), never the page's, or a road view in a tab stopped with the page behind it.
+    frame: ({ time, dt, gapMs, startedAt, controller, view }) => {
+      if (runRef.current?.controller !== controller)
+        runRef.current = { controller, budget: new PreviewFrameBudget(), downgraded: false }
+      const run = runRef.current
       const current = propsRef.current
       if (
-        !downgraded &&
+        !run.downgraded &&
         current.onSlowFrames &&
         current.playing &&
         current.forestReady &&
         !view.document.hidden &&
-        time - started > 5000 &&
-        previousFrame &&
-        budget.push(time - previousFrame)
+        time - startedAt > 5000 &&
+        gapMs !== null &&
+        run.budget.push(gapMs)
       ) {
-        downgraded = true
+        run.downgraded = true
         current.onSlowFrames?.()
       }
-      // Up to the controller's own stall limit, so a slow frame rate does not slow the walker down.
-      const dt = previousFrame ? Math.min(0.5, (time - previousFrame) / 1000) : 0
-      previousFrame = time
       const held = heldRef.current
       if (current.playing && (walkRef.current.east || walkRef.current.north)) {
         walkRef.current = NO_WALK
@@ -292,9 +271,22 @@ export function DriveCamera(props: Props) {
       const options: DriveOptions = { ...current, ...viewRef.current, walk, onStatus: setStatus }
       controller.tick(time, options)
       if (current.liveEye) current.liveEye.current = controller.placed
-      if (current.playing || held.size > 0 || controller.currentStatus !== 'ready' || time < awakeUntil)
-        frame = view.requestAnimationFrame(render)
-    }
+      return current.playing || held.size > 0
+    },
+  })
+  // Wakes the camera's frame loop, which sleeps while nothing moves (`DRIVE_AWAKE_MS`).
+  useEffect(() => {
+    viewRef.current = view
+    propsRef.current = props
+    wake()
+  })
+  useEffect(() => {
+    controllerRef.current?.seek(propsRef.current.seekMeters)
+  }, [props.seekVersion, controllerRef]) // reports do not trigger seeks
+  // The page's own controls: pointer look, walking and keys. They wake the camera's loop.
+  useEffect(() => {
+    if (!props.active || !map || !isLoaded || !path.length) return
+    const view = map.getContainer().ownerDocument.defaultView ?? window
     const canvas = map.getCanvas()
     const oldTouchAction = canvas.style.touchAction
     canvas.style.touchAction = 'none'
@@ -361,8 +353,6 @@ export function DriveCamera(props: Props) {
     const hidden = () => {
       if (view.document.hidden) propsRef.current.onPause?.()
     }
-    map.on('data', wake)
-    map.on('resize', wake)
     canvas.addEventListener('pointerdown', down)
     canvas.addEventListener('pointermove', move)
     canvas.addEventListener('pointerup', up)
@@ -371,13 +361,7 @@ export function DriveCamera(props: Props) {
     canvas.addEventListener('keyup', release)
     canvas.addEventListener('blur', clearHeld)
     view.document.addEventListener('visibilitychange', hidden)
-    frame = view.requestAnimationFrame(render)
     return () => {
-      disposed = true
-      view.cancelAnimationFrame(frame)
-      wakeRef.current = () => {}
-      map.off('data', wake)
-      map.off('resize', wake)
       canvas.removeEventListener('pointerdown', down)
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up)
@@ -388,10 +372,9 @@ export function DriveCamera(props: Props) {
       clearHeld()
       view.document.removeEventListener('visibilitychange', hidden)
       canvas.style.touchAction = oldTouchAction
-      controller.stop()
-      controllerRef.current = null
     }
-  }, [props.active, map, isLoaded, path, props.stations, props.elevation])
+    // The same occasions as the camera's: a new line lets go of held keys.
+  }, [props.active, map, isLoaded, path, props.stations, props.elevation, wake])
   if (!props.active) return null
   const km = (metres: number) => (metres / 1000).toFixed(2)
   // Where the eye walks back to: the road, or the spot a viewpoint stands it on.
@@ -429,7 +412,8 @@ export function DriveCamera(props: Props) {
       ref={controlsToggleRef}
       variant="outline"
       size="xs"
-      className="pointer-events-auto shrink-0 self-end touch:h-10"
+      touchSize="default"
+      className="pointer-events-auto shrink-0 self-end"
       aria-label="Show road view controls"
       aria-controls={controlsId}
       aria-expanded={false}
@@ -504,11 +488,18 @@ export function DriveCamera(props: Props) {
         <div className={`${props.spot ? '' : 'mt-1.5 '}flex flex-wrap items-center gap-1.5`}>
           {/* Not the `hidden` attribute: the flex class would override it. */}
           {optionsExpanded && (
-            <div className="order-2 flex w-full flex-wrap items-center gap-1.5 sm:order-1 sm:w-auto sm:min-w-0 sm:flex-1">
+            // A narrow view keeps the actions on a row of their own, as a phone does, whatever the window's width: shared
+            // with the speed and the buttons beside it in a pane beside the plan, they were squeezed under the speed.
+            <div
+              className={cn(
+                'order-2 flex w-full flex-wrap items-center gap-1.5',
+                !narrowView && 'sm:order-1 sm:w-auto sm:min-w-0 sm:flex-1',
+              )}
+            >
               {props.actions}
             </div>
           )}
-          <div className="order-1 ml-auto flex items-center gap-1 sm:order-2">
+          <div className={cn('order-1 ml-auto flex items-center gap-1', !narrowView && 'sm:order-2')}>
             {props.onSpeedChange && !props.spot && (
               <StyledSelect
                 aria-label="Driving speed"
@@ -531,7 +522,8 @@ export function DriveCamera(props: Props) {
               // Wherever the view is narrow, a phone or a pane beside the plan, not only below `md`; and wherever the
               // options are hidden: a choice made in a narrow pane holds through Fullscreen or a pane dragged wide, and
               // a wide view without this button left Save, Image, View options and Drawn timber out of reach.
-              className={narrowView || !optionsExpanded ? 'touch:h-10' : 'md:hidden touch:h-10'}
+              touchSize="default"
+              className={!narrowView && optionsExpanded ? 'md:hidden' : undefined}
               aria-expanded={optionsExpanded}
               onClick={() => setOptionsChoice(!optionsExpanded)}
             >
@@ -545,7 +537,7 @@ export function DriveCamera(props: Props) {
               aria-controls={controlsId}
               aria-expanded={true}
               title="Hide road view controls"
-              className="touch:h-10 touch:w-10"
+              touchSize="default"
               onClick={toggleControls}
             >
               <PanelBottomClose aria-hidden="true" />
@@ -558,8 +550,9 @@ export function DriveCamera(props: Props) {
               aria-label={offRoad ? `Back to the ${home} and reset the look. ${offRoad}` : 'Reset look'}
               title={offRoad ? `${offRoad}\nClick (or R) to go back to the ${home}.` : 'Reset look (R)'}
               data-off-road={offRoadMeters > 0 ? offRoadMeters : undefined}
+              touchSize="default"
               className={cn(
-                'relative touch:h-10 touch:w-10',
+                'relative',
                 offRoadMeters > 0 &&
                   'bg-warning-surface text-warning-foreground hover:bg-warning/15 hover:text-warning-foreground',
               )}
@@ -577,7 +570,7 @@ export function DriveCamera(props: Props) {
               size="icon-xs"
               aria-label="Return to map"
               title="Return to map (Esc)"
-              className="touch:h-10 touch:w-10"
+              touchSize="default"
               onClick={props.onExit}
             >
               <X className="h-4 w-4" />
@@ -599,9 +592,8 @@ export function DriveCamera(props: Props) {
               <Button
                 key={keyName}
                 variant="outline"
-                size="sm"
+                size="icon"
                 aria-label={label}
-                className="h-10 w-10 p-0"
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId)
                   heldRef.current.add(keyName)

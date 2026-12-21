@@ -314,7 +314,7 @@ export function useAssessmentTools({
       {runner.running && (
         <InlineAlert loading>
           <p>{runner.progress || 'Starting analysis…'}</p>
-          <Button size="sm" variant="outline" className="mt-2 touch:h-10" onClick={runner.cancel}>
+          <Button size="sm" variant="outline" touchSize="default" className="mt-2" onClick={runner.cancel}>
             Cancel tool run
           </Button>
         </InlineAlert>

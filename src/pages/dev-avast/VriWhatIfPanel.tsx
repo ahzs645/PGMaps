@@ -9,7 +9,7 @@ import { ToggleRow } from '@/components/ui/toggle-row'
 import { TableFrame } from '@/components/ui/table-frame'
 import { FIELD_CLASS } from './InputsPanel'
 import { coverageClass } from './report'
-import type { VriFillState } from './useVriFill'
+import type { VriFillState } from './state/vriFill'
 import type { DeadRule, UtilizationRule, VriFillTotals, VriRules } from './vriFill'
 import type { AvastSettings, RunSummary } from './types'
 

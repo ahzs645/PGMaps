@@ -11,7 +11,7 @@ import {
 import { MapHandoffNote } from '@/components/ui/map-raster-handoff'
 import { RegionalReliefLayer } from '@/components/ui/map-regional-relief'
 import { SatelliteImagery } from '@/components/ui/map-satellite-imagery'
-import { useViewWindowRead, type ViewReadState } from '@/components/ui/map-view-read'
+import { useViewWindowRead } from '@/components/ui/map-view-read'
 import type { ViewWindow } from '@/components/ui/map-view-window'
 import { escapeHtml } from '@/lib/escapeHtml'
 
@@ -19,34 +19,38 @@ import {
   ALL_ROADS_MIN_ZOOM,
   chartSheetsOf,
   CUTBLOCK_MIN_ZOOM,
-  CUTBLOCK_READ,
-  DEPTH_BANDS,
   describeBoatLaunch,
   describeCutblock,
   describeDepthChart,
   describeDepthContour,
   describeForestRoad,
   describeStand,
-  forestRoadReads,
   FSR_MIN_ZOOM,
   huntZoneFilter,
-  MAX_READ_DETAIL_ZOOM,
-  OPENNESS_COLORS,
-  parseCoastalLaunches,
-  parseCutblocks,
-  parseDepthCharts,
-  parseDepthContours,
-  parseForestRoads,
   parseHuntZones,
-  parseRecLaunches,
-  parseStands,
-  readArcgis,
   readWfs,
   WFS_SOURCES,
   type CardText,
   type HuntZoneSpecies,
   type LayerAnswer,
 } from './bcLayers'
+import {
+  roadPaint,
+  ONE_LEVEL,
+  detailLevel,
+  OPENNESS_COLOR,
+  DEPTH_COLOR,
+  readStands,
+  readForestRoads,
+  readCutblocks,
+  readDepthCharts,
+  loadRecLaunches,
+  loadCoastalLaunches,
+  loadDepthContours,
+  statusOf,
+  type LayerStatus,
+} from './regionalReads'
+export type { LayerStatus } from './regionalReads'
 import { huntsForHuntArea, loadLehDraws, oddsText, seasonText, type LehHunt } from './leh'
 import { describeRailway, fetchRailways, RAILWAY_MIN_ZOOM } from './railways'
 import type { ImageryFeed } from '@/lib/imageryFeeds/feed'
@@ -100,13 +104,6 @@ export const DEFAULT_BASE_LAYERS: BaseLayerChoices = {
   lakeDepth: false,
 }
 
-export type LayerStatus =
-  | { state: 'off' }
-  | { state: 'zoom-in' }
-  | { state: 'loading' }
-  | { state: 'ready'; count: number; truncated: boolean }
-  | { state: 'error'; message: string }
-
 /** The layers that load data and so have something to report. */
 export type DataLayerKey = Exclude<BaseLayerKey, 'satellite' | 'dated' | 'relief'>
 export type LayerStatuses = Partial<Record<DataLayerKey, LayerStatus>>
@@ -120,21 +117,17 @@ function emptyCollection<P>(): Collection<P> {
 export const OUTDOORS_RELIEF_ID = 'outdoors-relief'
 const RELIEF_INTENSITY = { plain: 0.6, imagery: 0.35 }
 
-function cardHtml(card: CardText, extra = ''): string {
-  return `<div class="max-w-64 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
-    <div class="font-semibold">${escapeHtml(card.title)}</div>
+/** A card's text without a frame, which a click card draws itself. */
+function cardContent(card: CardText, extra = ''): string {
+  return `<div class="font-semibold">${escapeHtml(card.title)}</div>
     ${card.lines.map((line) => `<div class="mt-1 text-muted-foreground">${escapeHtml(line)}</div>`).join('')}
     ${extra}
-    ${card.caution ? `<div class="mt-1 text-warning">${escapeHtml(card.caution)}</div>` : ''}
-  </div>`
+    ${card.caution ? `<div class="mt-1 text-warning">${escapeHtml(card.caution)}</div>` : ''}`
 }
 
-/** A read's answer as the sidebar states it. A failed read keeps the last answer on the map. */
-function statusOf<P>(read: ViewReadState<LayerAnswer<P>>): LayerStatus {
-  if (read.belowMinZoom) return { state: 'zoom-in' }
-  if (read.error && !read.loading) return { state: 'error', message: read.error }
-  if (read.loading || !read.data) return { state: 'loading' }
-  return { state: 'ready', count: read.data.collection.features.length, truncated: read.data.truncated }
+/** The framed card of a hover popup. */
+function cardHtml(card: CardText): string {
+  return `<div class="max-w-64 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">${cardContent(card)}</div>`
 }
 
 function useReportStatus(status: LayerStatus, onStatus: (status: LayerStatus) => void) {
@@ -148,11 +141,6 @@ function useReportStatus(status: LayerStatus, onStatus: (status: LayerStatus) =>
   }, [key])
   useEffect(() => () => onStatusRef.current({ state: 'off' }), [])
 }
-
-/** A WFS layer reads at full detail at every zoom, so one window serves every zoom it holds. */
-const ONE_LEVEL = () => 0
-/** An ArcGIS layer is generalised to the zoom it is read at, up to `MAX_READ_DETAIL_ZOOM`. */
-const detailLevel = (_view: unknown, zoom: number) => Math.min(Math.floor(zoom), MAX_READ_DETAIL_ZOOM)
 
 /** A layer read by the view, drawn until the next answer arrives. */
 function useLayerRead<P>(
@@ -290,16 +278,26 @@ function RailwayLayer({ onStatus }: { onStatus: (status: LayerStatus) => void })
 
 const forestRoadHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeForestRoad(properties))
 
-function ForestRoadLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
-  const read = useMemo(
-    () => async (window: ViewWindow, signal: AbortSignal) => {
-      const zoom = Number(window.level)
-      const answer = await readArcgis(forestRoadReads(zoom), window.bounds, zoom, signal)
-      return { collection: parseForestRoads(answer.features), truncated: answer.truncated }
-    },
-    [],
-  )
-  const { collection, visible } = useLayerRead(true, FSR_MIN_ZOOM, read, onStatus, { level: detailLevel })
+/** Forest road lines as read for the view, for a tool that snaps to them (the route editor). */
+export type ForestRoadCollection = Collection<{ name?: string | null; fsr?: boolean }>
+
+function ForestRoadLayer({
+  onStatus,
+  onLines,
+}: {
+  onStatus: (status: LayerStatus) => void
+  onLines?: (collection: ForestRoadCollection | null) => void
+}) {
+  const { collection, visible } = useLayerRead(true, FSR_MIN_ZOOM, readForestRoads, onStatus, { level: detailLevel })
+  // The lines go to the route editor as read, and away when the layer goes or the view is too far out.
+  const onLinesRef = useRef(onLines)
+  useEffect(() => {
+    onLinesRef.current = onLines
+  })
+  useEffect(() => {
+    onLinesRef.current?.(visible ? collection : null)
+  }, [collection, visible])
+  useEffect(() => () => onLinesRef.current?.(null), [])
   if (!visible) return null
   return (
     <>
@@ -307,9 +305,9 @@ function ForestRoadLayer({ onStatus }: { onStatus: (status: LayerStatus) => void
           fades, since the road may no longer be there. */}
       <MapLineLayer
         data={collection}
-        color={['case', ['get', 'fsr'], '#ea580c', '#fbbf24']}
-        width={['case', ['get', 'fsr'], 2.6, 1.4]}
-        opacity={['case', ['get', 'retired'], 0.45, 0.95]}
+        color={roadPaint.color}
+        width={roadPaint.width}
+        opacity={roadPaint.opacity}
         interactive={false}
         layerOrder={ORDER.forestRoads}
       />
@@ -330,15 +328,9 @@ const cutblockHoverHtml = (properties: Record<string, unknown>) => cardHtml(desc
 function CutblockLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
   // One year for the whole visit, so a block's age class cannot change mid-session.
   const [currentYear] = useState(() => new Date().getFullYear())
-  const read = useMemo(
-    () => async (window: ViewWindow, signal: AbortSignal) => {
-      const zoom = Number(window.level)
-      const answer = await readArcgis([CUTBLOCK_READ], window.bounds, zoom, signal)
-      return { collection: parseCutblocks(answer.features, currentYear), truncated: answer.truncated }
-    },
-    [currentYear],
-  )
-  const { collection, visible } = useLayerRead(true, CUTBLOCK_MIN_ZOOM, read, onStatus, { level: detailLevel })
+  const { collection, visible } = useLayerRead(true, CUTBLOCK_MIN_ZOOM, readCutblocks(currentYear), onStatus, {
+    level: detailLevel,
+  })
   if (!visible) return null
   return (
     <MapFillLayer
@@ -355,10 +347,6 @@ function CutblockLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }
 }
 
 const standHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeStand(properties))
-const OPENNESS_COLOR = ['match', ['get', 'openness'], ...Object.entries(OPENNESS_COLORS).flat(), OPENNESS_COLORS.timber]
-const readStands = async (window: ViewWindow, signal: AbortSignal) =>
-  parseStands(await readWfs('stands', window.bounds, signal))
-
 /** Forest stands coloured by how far a person is likely to see through them. */
 function OpennessLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
   const { collection, visible } = useLayerRead(true, WFS_SOURCES.stands.minZoom ?? 0, readStands, onStatus)
@@ -377,9 +365,6 @@ function OpennessLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }
   )
 }
 
-const loadRecLaunches = async (signal: AbortSignal) => parseRecLaunches(await readWfs('recLaunches', undefined, signal))
-const loadCoastalLaunches = async (signal: AbortSignal) =>
-  parseCoastalLaunches(await readWfs('coastalLaunches', undefined, signal))
 const boatLaunchHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeBoatLaunch(properties))
 
 function BoatLaunchLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
@@ -426,10 +411,6 @@ function BoatLaunchLayer({ onStatus }: { onStatus: (status: LayerStatus) => void
   )
 }
 
-const readDepthCharts = async (window: ViewWindow, signal: AbortSignal) =>
-  parseDepthCharts(await readWfs('depthCharts', window.bounds, signal))
-const loadDepthContours = async (signal: AbortSignal) =>
-  parseDepthContours(await readWfs('depthContours', undefined, signal))
 const depthChartHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeDepthChart(properties))
 const depthContourHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeDepthContour(properties))
 const ignoreStatus = () => {}
@@ -450,16 +431,8 @@ const depthChartClickHtml = (properties: Record<string, unknown>) => {
         }</a>`,
     )
     .join('')
-  return cardHtml({ ...describeDepthChart(properties), lines: [] }, links)
+  return cardContent({ ...describeDepthChart(properties), lines: [] }, links)
 }
-/** `step` reads "this colour until the depth reaches the next band's start". */
-const DEPTH_COLOR = [
-  'step',
-  ['get', 'depthM'],
-  DEPTH_BANDS[0].color,
-  ...DEPTH_BANDS.slice(1).flatMap((band) => [band.fromM, band.color]),
-]
-
 function LakeDepthLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
   const { collection: charts, visible } = useLayerRead(
     true,
@@ -585,6 +558,7 @@ export function OutdoorsBaseLayers({
   onCloseDated,
   zoneSpecies,
   onStatus,
+  onForestRoads,
 }: {
   choices: BaseLayerChoices
   /** The feed the dated imagery and its timeline show. */
@@ -593,6 +567,8 @@ export function OutdoorsBaseLayers({
   onCloseDated: () => void
   zoneSpecies: HuntZoneSpecies
   onStatus: (layer: DataLayerKey, status: LayerStatus) => void
+  /** The forest road lines read for the view (null while off or zoomed out), for snapping a route to them. */
+  onForestRoads?: (collection: ForestRoadCollection | null) => void
 }) {
   // One stable reporter per layer, so a layer's effects do not restart on every render.
   const report = useMemo(
@@ -622,7 +598,7 @@ export function OutdoorsBaseLayers({
       {choices.lakeDepth && <LakeDepthLayer onStatus={report.lakeDepth} />}
       {choices.openness && <OpennessLayer onStatus={report.openness} />}
       {choices.cutblocks && <CutblockLayer onStatus={report.cutblocks} />}
-      {choices.forestRoads && <ForestRoadLayer onStatus={report.forestRoads} />}
+      {choices.forestRoads && <ForestRoadLayer onStatus={report.forestRoads} onLines={onForestRoads} />}
       {choices.rail && <RailwayLayer onStatus={report.rail} />}
       {choices.launches && <BoatLaunchLayer onStatus={report.launches} />}
     </>

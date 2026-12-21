@@ -249,6 +249,14 @@ export function placeProject(project: RoadProject, placement: Placement): Placed
   const moved: RoadProject = {
     ...project,
     alignments,
+    ...(project.streamObservations
+      ? {
+          streamObservations: project.streamObservations.map((site) => ({
+            ...site,
+            coordinate: move(site.coordinate),
+          })),
+        }
+      : {}),
     context: project.context.map((feature) => ({ ...feature, geometry: moveGeometry(feature.geometry, move) })),
     cables: project.cables.map((cable) => ({ ...cable, start: move(cable.start), end: move(cable.end) })),
     ...(project.reference

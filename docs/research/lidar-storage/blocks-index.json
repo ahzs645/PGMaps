@@ -1,0 +1,456 @@
+{
+  "schema_version": 1,
+  "block_size": 500,
+  "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+  "points": 84608005,
+  "files": [
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-511500-5971000.copc.laz",
+      "sha256": "08e1200c6297b45d1f758f3dd6162c75888e4bcc5dd2b2b3a0e153a38171f086",
+      "bytes": 82409594,
+      "points": 10203271,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        511500.97000000003,
+        5971019.48,
+        764.47
+      ],
+      "maximum": [
+        511999.99,
+        5971499.99,
+        861.61
+      ],
+      "selection_xy": [
+        511500,
+        5971000,
+        512000,
+        5971500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-511500-5971500.copc.laz",
+      "sha256": "9ec5139bbf7b1a9429831d718839044136142d617b41f21c8671ed024086e2f5",
+      "bytes": 96780025,
+      "points": 11934776,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        511500.0,
+        5971500.0,
+        767.03
+      ],
+      "maximum": [
+        511999.99,
+        5971999.99,
+        864.47
+      ],
+      "selection_xy": [
+        511500,
+        5971500,
+        512000,
+        5972000
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-511000-5971500.copc.laz",
+      "sha256": "d2135831a00d9f841b068747c333f95461bfd9854ff6bc99e6ab319fb45d867e",
+      "bytes": 13488,
+      "points": 981,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        511499.74,
+        5971894.49,
+        793.2
+      ],
+      "maximum": [
+        511499.99,
+        5971999.78,
+        829.54
+      ],
+      "selection_xy": [
+        511000,
+        5971500,
+        511500,
+        5972000
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-511000-5972000.copc.laz",
+      "sha256": "6eff556de2d69c951378dd3bee6e8eaa380a1ae28bd73f1bb2d9ae1a207a9124",
+      "bytes": 162675,
+      "points": 18474,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        511498.72000000003,
+        5972000.11,
+        775.66
+      ],
+      "maximum": [
+        511499.99,
+        5972409.88,
+        817.23
+      ],
+      "selection_xy": [
+        511000,
+        5972000,
+        511500,
+        5972500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-511500-5972000.copc.laz",
+      "sha256": "50621fb37867662b0270e583723a055ee10899051a60d4d74affca1aae4a166c",
+      "bytes": 83238690,
+      "points": 10082637,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        511500.0,
+        5972000.0,
+        747.83
+      ],
+      "maximum": [
+        511999.99,
+        5972411.15,
+        847.6800000000001
+      ],
+      "selection_xy": [
+        511500,
+        5972000,
+        512000,
+        5972500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-512000-5971000.copc.laz",
+      "sha256": "8c47d23886d04d5e913554eeea1a00724b3d789414b1cc68914a2bb8967b162d",
+      "bytes": 45668443,
+      "points": 6106812,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        512000.0,
+        5971020.87,
+        739.79
+      ],
+      "maximum": [
+        512499.99,
+        5971499.99,
+        819.9300000000001
+      ],
+      "selection_xy": [
+        512000,
+        5971000,
+        512500,
+        5971500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-512500-5971000.copc.laz",
+      "sha256": "391c485c214cba88975f56b14264ebec3feb4f0dd88a0670d87fca4d4e0f8882",
+      "bytes": 85005332,
+      "points": 10415626,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        512500.0,
+        5971022.29,
+        660.53
+      ],
+      "maximum": [
+        512999.99,
+        5971499.99,
+        814.11
+      ],
+      "selection_xy": [
+        512500,
+        5971000,
+        513000,
+        5971500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-512000-5971500.copc.laz",
+      "sha256": "e31414991bf545c339bfd5db0ac73d0751f84c64c8f2a0cf9cd0a41ac173b8c0",
+      "bytes": 45790016,
+      "points": 6230677,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        512000.0,
+        5971500.0,
+        719.99
+      ],
+      "maximum": [
+        512499.99,
+        5971999.99,
+        834.13
+      ],
+      "selection_xy": [
+        512000,
+        5971500,
+        512500,
+        5972000
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-512500-5971500.copc.laz",
+      "sha256": "f57af9c2427e42f73c2803ce35e929c47489df8f6ee33e0d580e6bd389edf12f",
+      "bytes": 81973948,
+      "points": 10136119,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        512500.0,
+        5971500.0,
+        604.48
+      ],
+      "maximum": [
+        512999.99,
+        5971999.99,
+        798.53
+      ],
+      "selection_xy": [
+        512500,
+        5971500,
+        513000,
+        5972000
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-512000-5972000.copc.laz",
+      "sha256": "e39f4609af2560de40af9bf78532667ceaabe6d4c986f463292b7cd3795f5871",
+      "bytes": 56639974,
+      "points": 7166111,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        512000.0,
+        5972000.0,
+        659.42
+      ],
+      "maximum": [
+        512499.99,
+        5972412.47,
+        820.3000000000001
+      ],
+      "selection_xy": [
+        512000,
+        5972000,
+        512500,
+        5972500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-512500-5972000.copc.laz",
+      "sha256": "aee0d21c6929c157493ab525f2ed73a4ee579383381ac69730a80d6043ecd519",
+      "bytes": 63067544,
+      "points": 7756387,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        512500.0,
+        5972000.0,
+        596.59
+      ],
+      "maximum": [
+        512999.99,
+        5972413.83,
+        756.16
+      ],
+      "selection_xy": [
+        512500,
+        5972000,
+        513000,
+        5972500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-513000-5971000.copc.laz",
+      "sha256": "4dba9259faed32b5a15e9d14ad75b87448f77be6d9ef49df3e7e63b4c6abeeed",
+      "bytes": 15335531,
+      "points": 2053773,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        513000.0,
+        5971023.71,
+        648.53
+      ],
+      "maximum": [
+        513145.21,
+        5971499.99,
+        768.72
+      ],
+      "selection_xy": [
+        513000,
+        5971000,
+        513500,
+        5971500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-513000-5971500.copc.laz",
+      "sha256": "e7a183dca12b39dee51fc57e0a5f87e64e805f015db179fdd82cb8fce5a15a43",
+      "bytes": 12393267,
+      "points": 1682248,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        513000.0,
+        5971500.0,
+        594.95
+      ],
+      "maximum": [
+        513143.87,
+        5971999.99,
+        711.32
+      ],
+      "selection_xy": [
+        513000,
+        5971500,
+        513500,
+        5972000
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    },
+    {
+      "schema_version": 1,
+      "source": "source.laz",
+      "source_sha256": "f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf",
+      "source_points": 84608005,
+      "file": "093G086444-513000-5972000.copc.laz",
+      "sha256": "74b0e7ec359f5ccbcf35a3e303f97d9b4aa5be70f62eb54addd7b8a7a73c5b4e",
+      "bytes": 4777712,
+      "points": 820113,
+      "crs": "COMPOUNDCRS[\"NAD83(CSRS) / UTM zone 10N + CGVD2013(CGG2013) height\",PROJCRS[\"NAD83(CSRS) / UTM zone 10N\",BASEGEOGCRS[\"NAD83(CSRS)\",DATUM[\"NAD83 Canadian Spatial Reference System\",ELLIPSOID[\"GRS 1980\",6378137,298.257222101,LENGTHUNIT[\"metre\",1]]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4617]],CONVERSION[\"UTM zone 10N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-123,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",3157]],VERTCRS[\"CGVD2013(CGG2013) height\",VDATUM[\"Canadian Geodetic Vertical Datum of 2013 (CGG2013)\"],CS[vertical,1],AXIS[\"gravity-related height\",up,LENGTHUNIT[\"metre\",1]],ID[\"EPSG\",6647]]]",
+      "minimum": [
+        513000.0,
+        5972000.0,
+        589.95
+      ],
+      "maximum": [
+        513142.45,
+        5972414.22,
+        650.71
+      ],
+      "selection_xy": [
+        513000,
+        5972000,
+        513500,
+        5972500
+      ],
+      "identity": [
+        "source_sha256",
+        "original_row"
+      ],
+      "row_base": 0
+    }
+  ]
+}

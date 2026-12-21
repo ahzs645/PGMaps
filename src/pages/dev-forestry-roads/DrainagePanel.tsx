@@ -1,4 +1,8 @@
+import { catchmentChangeFromFeatures } from '../../lib/watershed/catchments'
+import { CatchmentComparison } from '@/components/watershed/CatchmentComparison'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ROAD_DESIGN_DEPLOYMENT } from './deployment'
 import { Button } from '@/components/ui/button'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -128,6 +132,7 @@ export function DrainagePanel({
     setPointOptions({ ...pointOptionsNow, ...patch })
     if (pourPoint) onPourPointChange?.({ ...pourPoint, ...patch })
   }
+  const savedChange = !run && evidence ? catchmentChangeFromFeatures(evidence.features.features) : undefined
   const set = (patch: Partial<DrainageSettings>) => onSettings({ ...settings, ...patch })
   const routing = {
     streamThresholdHa: settings.streamThresholdHa,
@@ -256,6 +261,7 @@ export function DrainagePanel({
       {evidence && !run && (
         <section className={cn(insetBox(), 'space-y-2')} aria-label="Saved drainage evidence">
           <h3 className="font-medium">Saved drainage evidence</h3>
+          {savedChange && <CatchmentComparison change={savedChange} />}
           <p>
             {evidence.summary.crossings} crossings · {evidence.summary.lowPoints} cross-drain candidates ·{' '}
             {n(evidence.summary.pondingAreaM2)} m² new ponding.
@@ -353,6 +359,21 @@ export function DrainagePanel({
                   { label: 'Selected outlet', value: run.catchment.snappedCoordinate.map((v) => n(v, 6)).join(', ') },
                 ]}
               />
+              {ROAD_DESIGN_DEPLOYMENT.designerPath !== '/' && !stale && !run.catchment.feature.properties.truncated && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link
+                    to="/dev/forestry/eca/"
+                    state={{
+                      kind: 'basin',
+                      name: 'Road drainage · ' + run.catchment.feature.properties.surface,
+                      geometry: run.catchment.feature.geometry,
+                    }}
+                  >
+                    Assess upstream ECA
+                  </Link>
+                </Button>
+              )}
+              {run.catchment.change && <CatchmentComparison change={run.catchment.change} />}
               <p className={run.catchment.feature.properties.truncated ? 'text-warning' : 'text-muted-foreground'}>
                 {run.catchment.feature.properties.truncated
                   ? 'Boundary contact: contributing area may continue beyond the sampled grid or a terrain gap.'

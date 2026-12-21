@@ -11,15 +11,41 @@ import { isCommandIn, layoutIcons, resolveCommandIn, useWorkspaceKit, type Comma
 import { CommandButton } from './CommandButton'
 import { CommandMenu } from './CommandMenu'
 import type { LayoutToolbar } from './workspaceLayoutSchema'
+import { WorkspaceNoticeCard, type WorkspaceNoticeValue } from './WorkspaceNotice'
 
 export type { CommandState }
 type OpenSettings = { tab: string; sectionIndex: number; label: string; focusItem?: string }
+
+type WorkspaceToolsProps<C extends string, W extends string> = Parameters<typeof RibbonOrGuide<C, W>>[0] & {
+  /**
+   * What the workspace reports (`WorkspaceHeader`'s `notice`). A ribbon has no message area, so
+   * under one it joins the notification stack; a side guide, and a ribbon that carries the
+   * project's header, leave it to that header.
+   */
+  notice?: WorkspaceNoticeValue | null
+  noticeTestId?: string
+}
 
 /**
  * The ribbon (`dock: "top"`) or the guide (`dock: "side"`) for one layout's toolbar. It owns no
  * commands: labels and icons come from the kit's registry, behaviour and state from the workspace.
  */
 export function WorkspaceTools<C extends string, W extends string>({
+  notice,
+  noticeTestId,
+  ...props
+}: WorkspaceToolsProps<C, W>) {
+  return (
+    <>
+      {notice && props.toolbar.dock === 'top' && !props.toolbar.includeProjectHeader && (
+        <WorkspaceNoticeCard notice={notice} testId={noticeTestId} />
+      )}
+      <RibbonOrGuide {...props} />
+    </>
+  )
+}
+
+function RibbonOrGuide<C extends string, W extends string>({
   toolbar,
   disabled,
   onCommand,

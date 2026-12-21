@@ -41,8 +41,8 @@ export function NormalizationPreview({
           <div className="mt-0.5 text-sm font-semibold text-foreground">{metric?.label || metricKey}</div>
         </div>
         <div className="text-right font-mono text-xs text-muted-foreground">
-          <div>{formatMetricValue(metricKey, range.min, true)}</div>
-          <div>{formatMetricValue(metricKey, range.max, true)}</div>
+          <div>{formatMetricValue(metric ?? metricKey, range.min, true)}</div>
+          <div>{formatMetricValue(metric ?? metricKey, range.max, true)}</div>
         </div>
       </div>
       <div className="flex h-10 items-end gap-1">

@@ -1,3 +1,6 @@
+import console from 'node:console'
+import process from 'node:process'
+import { publishVisitor } from './indoor-maps/visitor.mjs'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +11,10 @@ const indexPath = join(root, 'dist', 'index.html')
 const fallbackPath = join(root, 'dist', '404.html')
 const spaRoutes = [
   'explorer',
+  'library',
+  's',
+  'mini-maps',
+  'mini-apps',
   'monitoring',
   'foodmap',
   'airquality',
@@ -23,6 +30,9 @@ const spaRoutes = [
   'correlation-lab',
   'projects',
   'dev',
+  'dev/indoor-maps',
+  'dev/trace',
+  'dev/atlas',
   'dev/view',
   'dev/georeference',
   'dev/view/edit',
@@ -40,7 +50,10 @@ const spaRoutes = [
     'compare',
     'volume',
     'inventory',
+    'forsite',
     'data',
+    'catalogue',
+    'change',
     'restoration',
   ].map((tool) => `dev/lidar/${tool}`),
   'dev/legal-rules',
@@ -49,24 +62,38 @@ const spaRoutes = [
   'dev/interface',
   ...[
     'block-planning',
+    'cutblock-editor',
+    'standards-unit-builder',
     'legal-review',
     'timber-volume',
     'patches',
     'road-design',
+    'streams',
     'roads',
     'visual-quality',
     'cciss-suitability',
+    'timber-sales',
     'avast-volume',
+    'bcts-sales',
     'drought-risk',
     'road-restoration',
     'thlb-impact',
+    'fresh',
+    'fuel-types',
+    'fish-habitat',
     'castor',
+    'eca',
     'block-sheets',
+    'airphotos',
   ].map((tool) => `dev/forestry/${tool}`),
   'dev/gov',
+  'dev/gov/air',
+  'dev/corridor',
   'dev/mmgis',
+  'dev/cloudburst',
   'dev/viewshed',
   'dev/viewshed/terrain',
+  'dev/isochrone',
   'dev/flatten',
   'dev/flatten/pg',
   'dev/boundaries',
@@ -86,13 +113,17 @@ const spaRoutes = [
   'dev/projects',
   'dev/nechako',
   'dev/nechako/portal',
+  'dev/floodplains',
   'dev/aqmap',
   'dev/aqmap/main',
   'dev/aqmap/ring',
   'dev/data',
   'dev/load',
   'dev/outdoors',
+  'dev/ski-hills',
+  'dev/cambio',
   'dev/water-temperature',
+  'dev/weather',
   'dev/bcer',
   'dev/color-palettes',
   'dev/illustrated-map',
@@ -106,6 +137,7 @@ if (!existsSync(indexPath)) {
   process.exit(1)
 }
 
+publishVisitor(join(root, 'dist'))
 copyFileSync(indexPath, fallbackPath)
 console.log('[spa] copied dist/index.html -> dist/404.html')
 
@@ -132,17 +164,16 @@ const writeEntry = (target, route) => {
 
 for (const route of spaRoutes) writeEntry(join(root, 'dist', route, 'index.html'), route)
 // Give static hosts real entry points for the registered project deep routes.
-const projectsRoot = join(root, 'public', 'data', 'projects')
-if (existsSync(projectsRoot)) {
-  for (const filename of readdirSync(projectsRoot)) {
-    if (!filename.endsWith('.json') || filename === 'index.json') continue
-    const slug = filename.slice(0, -5)
-    if (!/^[a-z0-9-]+$/.test(slug)) continue
-    // /projects/<slug> is the canonical story URL; /dev/projects/<slug> is kept for old links.
-    for (const base of [['projects'], ['dev', 'projects']]) {
-      const entry = join(root, 'dist', ...base, slug, 'index.html')
-      mkdirSync(dirname(entry), { recursive: true })
-      copyFileSync(indexPath, entry)
+const manifest = join(root, 'public', 'data', 'projects', 'index.json')
+if (existsSync(manifest)) {
+  // Nested packages (including Index Lab) have slugs that differ from their filenames.
+  for (const { catalog } of JSON.parse(readFileSync(manifest, 'utf8')).projects) {
+    const slug = catalog?.slug
+    if (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(slug))
+      throw Error('Invalid project route in ' + manifest)
+    for (const prefix of ['projects', 'dev/projects']) {
+      const route = prefix + '/' + slug
+      writeEntry(join(root, 'dist', route, 'index.html'), route)
     }
   }
 }

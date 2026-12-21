@@ -1,3 +1,4 @@
+import { StreamScreen } from '../../components/watershed/StreamScreen'
 import { Fragment, useMemo, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -297,6 +298,7 @@ export function CostBreakdown({
       contentProps={{ 'data-testid': 'road-cost-dialog' }}
     >
       <div className="space-y-2 text-xs">
+        <StreamScreen rows={[{ id: alignment.id, name: alignment.name, report: analysis.streamScreen }]} />
         <div className="flex flex-wrap items-end gap-2" data-testid="road-rate-sources">
           <div className="flex min-w-0 flex-1 flex-col gap-1 text-muted-foreground max-sm:basis-full sm:max-w-72">
             <span className="flex items-center gap-1">

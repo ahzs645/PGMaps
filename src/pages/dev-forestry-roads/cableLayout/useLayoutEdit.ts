@@ -3,7 +3,9 @@
  * edit (with a check of the found layout beside it, for the Found column), the chart's edit actions,
  * and the page's cursor following a row picked in the sidebar.
  */
+import type { AtomRegistry } from 'effect/reactivity'
 import { useEffect, useMemo, useRef } from 'react'
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 import type { CableLine, TerrainSource } from '../types'
 import {
   clearEditCheck,
@@ -35,16 +37,22 @@ import { layoutKey, startLayoutCheck, useCableLayoutEntry } from './useCableLayo
 type EditLine = (change: (line: CableLine) => CableLine) => void
 
 /** Checks `edited` on the D-line as it is now (after the delay), or records why it cannot be. */
-export function checkEdit(line: CableLine, terrain: TerrainSource, edited: EditedLayout, delayMs?: number) {
+export function checkEdit(
+  registry: AtomRegistry.AtomRegistry,
+  line: CableLine,
+  terrain: TerrainSource,
+  edited: EditedLayout,
+  delayMs?: number,
+) {
   const settings = line.supportLayout ?? DEFAULT_SUPPORT_LAYOUT
   const lineKey = layoutKey(line, terrain)
   const checkKey = editCheckKey(edited)
-  if (editCheckIsCurrent(line.id, lineKey, checkKey)) return
+  if (editCheckIsCurrent(registry, line.id, lineKey, checkKey)) return
   const prepared = layoutRun(line, terrain, settings)
-  if (!prepared.ok) return setEditCheckError(line.id, lineKey, checkKey, prepared.error)
+  if (!prepared.ok) return setEditCheckError(registry, line.id, lineKey, checkKey, prepared.error)
   const layout = editedLayoutToAnalyse(prepared.run, edited)
-  if (!layout.ok) return setEditCheckError(line.id, lineKey, checkKey, layout.error)
-  scheduleEditCheck(line.id, lineKey, checkKey, prepared.run.input, layout.layout, delayMs)
+  if (!layout.ok) return setEditCheckError(registry, line.id, lineKey, checkKey, layout.error)
+  scheduleEditCheck(registry, line.id, lineKey, checkKey, prepared.run.input, layout.layout, delayMs)
 }
 
 /**
@@ -53,6 +61,7 @@ export function checkEdit(line: CableLine, terrain: TerrainSource, edited: Edite
  * compared. Safe to call from several components for the same D-line.
  */
 export function useEditedLayoutCheck(line: CableLine | undefined, terrain: TerrainSource) {
+  const registry = useToolRegistry()
   const edited = line?.supportLayout?.edited
   const saved = line?.supportLayout?.saved
   const lineKey = line ? layoutKey(line, terrain) : ''
@@ -60,13 +69,13 @@ export function useEditedLayoutCheck(line: CableLine | undefined, terrain: Terra
   const foundStale = Boolean(edited && saved && (!entry || (entry.key !== lineKey && entry.status !== 'running')))
   useEffect(() => {
     if (!line) return
-    if (!edited) return clearEditCheck(line.id)
-    checkEdit(line, terrain, edited)
+    if (!edited) return clearEditCheck(registry, line.id)
+    checkEdit(registry, line, terrain, edited)
     if (!foundStale || !line.supportLayout?.saved) return
     const prepared = layoutRun(line, terrain, line.supportLayout)
     const found = prepared.ok ? savedLayoutToAnalyse(prepared.run, line.supportLayout.saved) : null
-    if (prepared.ok && found) startLayoutCheck(line.id, lineKey, prepared.run, found)
-  }, [line, terrain, edited, lineKey, foundStale])
+    if (prepared.ok && found) startLayoutCheck(registry, line.id, lineKey, prepared.run, found)
+  }, [registry, line, terrain, edited, lineKey, foundStale])
 }
 
 /** What the D-line chart may change in a support layout. */
@@ -113,6 +122,7 @@ export function useCableLayoutChartEdit(
   terrain: TerrainSource,
   editLine: EditLine | undefined,
 ): CableChartEdit | undefined {
+  const registry = useToolRegistry()
   useEditedLayoutCheck(line, terrain)
   return useMemo(() => {
     if (!line || !editLine || line.sagModel !== 'mechanics' || !line.rigging) return undefined
@@ -129,7 +139,7 @@ export function useCableLayoutChartEdit(
       commit: (next) => apply((l) => withEdited(l, next)),
       preview: (next) => {
         const edited = next ?? settings.edited
-        if (edited) checkEdit(line, terrain, edited)
+        if (edited) checkEdit(registry, line, terrain, edited)
       },
       addSupport: (stationM) => {
         const start = startingEdit(line, terrain)
@@ -146,7 +156,7 @@ export function useCableLayoutChartEdit(
         })
       },
     }
-  }, [line, terrain, editLine])
+  }, [registry, line, terrain, editLine])
 }
 
 /**

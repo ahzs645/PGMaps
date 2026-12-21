@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
-import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { InterfaceChooser, InterfaceSwitch } from '@/components/interfaces/InterfaceChooser'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
+import type { WorkspaceNoticeValue } from '@/components/interfaces/WorkspaceNotice'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
 import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
 import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
-import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
+import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { useLibrary } from '@/components/legal/CaseReview'
 import '@/components/legal/legal-page.css'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -33,9 +35,7 @@ import { sketchPolygon } from '@/lib/geo/mapSketch'
 import { defaults } from '@/lib/legal/library'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
 import { cn } from '@/lib/utils'
-import { CaseReleases } from './CaseReleases'
 import { ExportDialog } from './ExportDialog'
-import { FindingsTable } from './FindingsTable'
 import { REVIEW_STEPS, type ReviewCommand, type ReviewEditor } from './interface/commands'
 import {
   DEFAULT_REVIEW_HEADER_TOOLS,
@@ -61,14 +61,24 @@ import {
   removeCase,
   scenarioReviewFile,
   summarize,
-  saveCaseGroundRead,
   updateCase,
   type ReviewFile,
 } from './reviewFile'
-import { CaseReviewStep } from './steps/CaseReviewStep'
+import { CaseEvidenceStep, CaseReviewPane } from './steps/CaseReviewStep'
 import { CasesStep } from './steps/CasesStep'
 import { ReleasesStep } from './steps/ReleasesStep'
-import { storeReview } from './store'
+import {
+  fitKeyAtom,
+  newCaseScopeAtom,
+  openNotesAtom,
+  reviewFileAtom,
+  reviewStart,
+  saveErrorAtom,
+  savingAtom,
+  selectedCaseAtom,
+} from './state/review'
+import { reviewWebBindings } from './state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { REVIEW_COLUMNS, REVIEW_WORKSPACE, type ReviewPane } from './workspace'
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file could not be read.')
@@ -106,27 +116,30 @@ export interface LegalReviewToolProps {
  * review against the releases its scope starts with, on the map and in one findings table. Arranged by the shared
  * interface kit (`docs/workspace-interfaces.md`) like the road designer, visual quality and the block planner.
  */
-export default function LegalReviewTool({
-  layouts,
-  initialInterface,
-  layoutsFallback,
-  initialFile,
-  initialNotes,
-  storageBroken,
-}: LegalReviewToolProps) {
+export default function LegalReviewTool(props: LegalReviewToolProps) {
+  return (
+    <ToolState
+      initialValues={[...reviewStart(props.initialFile, props.initialNotes, props.storageBroken), ...reviewWebBindings]}
+    >
+      <LegalReviewPage {...props} />
+    </ToolState>
+  )
+}
+
+/**
+ * The page inside its registry. The review, its notes, the case chosen, the scope of new cases and the map's framing are
+ * atoms (`state/review.ts`), started from the props; keeping the review in this browser is `reviewSaveAtom`.
+ */
+function LegalReviewPage({ layouts, initialInterface, layoutsFallback, initialFile }: LegalReviewToolProps) {
   const navigate = useNavigate()
   // --- The review --------------------------------------------------------------------------------
-  const [file, setFile] = useState(initialFile)
-  const [notes, setNotes] = useState(initialNotes)
-  const [selected, setSelected] = useState<string | null>(initialFile.cases[0]?.id ?? null)
-  const [scope, setScope] = useState<ReviewScopeId>('block')
-  const [fitKey, setFitKey] = useState(0)
-  const [saveError, setSaveError] = useState(
-    storageBroken
-      ? 'The stored review could not be opened, so nothing is saved in this browser until you open or start one.'
-      : '',
-  )
-  const [saving, setSaving] = useState(!storageBroken)
+  const [file, setFile] = useAtom(reviewFileAtom)
+  const [notes, setNotes] = useAtom(openNotesAtom)
+  const [selected, setSelected] = useAtom(selectedCaseAtom)
+  const [scope, setScope] = useAtom(newCaseScopeAtom)
+  const [fitKey, setFitKey] = useAtom(fitKeyAtom)
+  const saveError = useAtomValue(saveErrorAtom)
+  const setSaving = useAtomSet(savingAtom)
   const [notice, setNotice] = useState<Notice | null>(null)
   const inform = (text: string, at: ReviewFile, undo?: () => void) => setNotice({ text, tone: 'info', at, undo })
   const fail = (e: unknown) => setNotice({ text: failure(e), tone: 'error' })
@@ -134,16 +147,6 @@ export default function LegalReviewTool({
   const library = useLibrary(defaults)
   const summaries = useMemo(() => summarize(file, library), [file, library])
   const current = file.cases.find((c) => c.id === selected)
-
-  useEffect(() => {
-    if (!saving) return
-    const timer = window.setTimeout(() => {
-      storeReview(file)
-        .then(() => setSaveError(''))
-        .catch(() => setSaveError('This browser did not keep the review. Save the review file to keep a copy.'))
-    }, 400)
-    return () => window.clearTimeout(timer)
-  }, [file, saving])
 
   const replaceFile = (next: ReviewFile, nextNotes: string[] = []) => {
     setFile(next)
@@ -166,7 +169,7 @@ export default function LegalReviewTool({
         fail(e)
       }
     },
-    [file, library],
+    [file, library, setFile, setSelected],
   )
 
   function updatePitField(id: string, field: 'recordReferences' | 'pitAnswers', key: string, value: string) {
@@ -212,7 +215,7 @@ export default function LegalReviewTool({
         return null
       }
     },
-    [file, library],
+    [file, library, setFile, setFitKey, setSelected],
   )
   /** A case moved to another of its scenario's dates: rebuilt from the scenario while it holds only its answers. */
   const replay = (id: string, date: string) => {
@@ -273,6 +276,7 @@ export default function LegalReviewTool({
     if (drawing && sketch.canFinish) return sketch.finish()
     if (drawing) return cancelDrawing()
     setDrawing(true)
+    setPhonePane('map')
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -339,7 +343,7 @@ export default function LegalReviewTool({
     collapsed,
     setCollapsed,
   } = useWorkspaceLayout(initialInterface, {
-    defaultPane: 'map' as ReviewPane,
+    defaultPane: 'review' as ReviewPane,
     storeInterface: reviewInterfaces.storeInterface,
   })
   const [choosingInterface, setChoosingInterface] = useState(false)
@@ -362,7 +366,8 @@ export default function LegalReviewTool({
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialFile.cases.length ? 'review' : 'cases') as ReviewEditor)
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
   const [savedLayouts, setSavedLayouts] = useState(() => readSavedTileLayouts(REVIEW_WORKSPACE))
   const workspaceLayout = resolveTileLayout(REVIEW_WORKSPACE, layoutSelection, savedLayouts)
   const [hiddenPanes, setHiddenPanes, restorePreset] = useTilePanels(
@@ -370,7 +375,9 @@ export default function LegalReviewTool({
     workspaceLayout.storageId,
     workspaceLayout.base,
   )
-  const [phonePane, setPhonePane] = useState<ReviewPane>('map')
+  const [phonePane, setPhonePane] = useState<ReviewPane>('review')
+  // On a phone the steps are a sheet over the views: asking for a case's review lowers it, each time it is asked.
+  const [sheetLowered, setSheetLowered] = useState(0)
   const selectLayout = (value: string, saved = savedLayouts) => {
     const next = resolveTileLayout(REVIEW_WORKSPACE, value, saved)
     setLayoutSelection(value)
@@ -490,30 +497,20 @@ export default function LegalReviewTool({
       </span>
     </div>
   )
-  /** A findings row's Review (or Enter): the case chosen and its review open. */
-  const openReview = (id: string) => {
-    setSelected(id)
+  /**
+   * A case's review brought forward: its evidence step beside it, and on a phone the sheet lowered onto the Review
+   * view. The review itself is always the main pane, so nothing has to be opened on a desktop.
+   */
+  const showReview = (id?: string) => {
+    if (id) setSelected(id)
     setCollapsed(false)
     selectWorkflow('review')
+    if (singleView) {
+      setPhonePane('review')
+      setSheetLowered((n) => n + 1)
+    }
   }
-  const InterfaceIcon = layoutIcons[active.icon]
-  const interfaceSwitch = (surface: 'header' | 'toolbar') => (
-    <CommandButton
-      id="chooseInterface"
-      surface={surface}
-      state={commandStates.chooseInterface}
-      presentation={{
-        ariaLabel: `${active.shortName ?? active.name}, switch workspace interface`,
-        title: `Switch workspace · ${active.name}`,
-        captionFrom: 'lg',
-        caption: active.shortName ?? active.name,
-        icon: (
-          <InterfaceIcon className={surface === 'toolbar' ? 'size-4' : 'size-4 lg:mr-1 lg:size-3'} aria-hidden="true" />
-        ),
-      }}
-      onRun={runCommand}
-    />
-  )
+  const interfaceSwitch = <InterfaceSwitch current={active} state={commandStates.chooseInterface} onRun={runCommand} />
   const widgets: Partial<Record<ReviewWidget, ReactNode>> = {
     projectInfo: (
       <div className="lp-project-field">
@@ -546,7 +543,7 @@ export default function LegalReviewTool({
           .map((id) => ({ value: id, label: REVIEW_SCOPES[id].label }))}
       />
     ),
-    presets: phone ? null : (
+    presets: singleView ? null : (
       <TileLayoutPicker
         config={REVIEW_WORKSPACE}
         selection={layoutSelection}
@@ -561,7 +558,7 @@ export default function LegalReviewTool({
         dialogTestId="legal-review-layouts-dialog"
       />
     ),
-    interfaceSwitch: interfaceSwitch(toolbar ? 'toolbar' : 'header'),
+    interfaceSwitch,
   }
   const presentations: Partial<Record<ReviewCommand, CommandPresentation>> = {
     controls: {
@@ -579,60 +576,24 @@ export default function LegalReviewTool({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status: { text: string; tone: Notice['tone']; undo?: () => void; dismiss?: () => void } | null = shownNotice
+  // Every notice can be put away; a failed save stays until the file saves.
+  const status: WorkspaceNoticeValue | null = shownNotice
     ? {
-        ...shownNotice,
+        text: shownNotice.text,
+        tone: shownNotice.tone,
         undo: shownNotice.tone === 'info' ? shownNotice.undo : undefined,
-        dismiss: shownNotice.tone === 'error' ? () => setNotice(null) : undefined,
+        dismiss: () => setNotice(null),
       }
     : saveError
       ? { text: saveError, tone: 'error' }
       : null
-  /** The notice with its Undo or Dismiss; `phone` is the copy under the steps' tabs, where a phone shows it. */
-  const statusLineFor = (phone = false) =>
-    status && (
-      <span className="flex min-w-0 items-center gap-1">
-        <span
-          role={status.tone === 'error' ? 'alert' : 'status'}
-          className={cn('truncate text-2xs', status.tone === 'error' ? 'text-danger' : 'text-foreground')}
-          title={status.text}
-          data-testid={phone ? 'legal-review-notice-phone' : 'legal-review-notice'}
-        >
-          {status.text}
-        </span>
-        {status.undo && (
-          <Button
-            type="button"
-            size="2xs"
-            variant="outline"
-            className="shrink-0"
-            onClick={status.undo}
-            data-testid={phone ? 'legal-review-undo-phone' : 'legal-review-undo'}
-          >
-            Undo
-          </Button>
-        )}
-        {status.dismiss && (
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            className="shrink-0 text-muted-foreground"
-            aria-label="Dismiss the message"
-            title="Dismiss"
-            onClick={status.dismiss}
-          >
-            <X className="size-3.5" aria-hidden="true" />
-          </Button>
-        )}
-      </span>
-    )
-  const statusLine = statusLineFor()
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
+        noticeTestId="legal-review-notice"
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -650,12 +611,7 @@ export default function LegalReviewTool({
         switcher={
           toolbar.dock === 'top' && (
             <>
-              {statusLine && (
-                <div className="hidden min-w-0 max-w-[26rem] shrink items-center overflow-hidden lg:flex">
-                  {statusLine}
-                </div>
-              )}
-              {interfaceSwitch('toolbar')}
+              {interfaceSwitch}
               <ThemeModeButton />
             </>
           )
@@ -681,29 +637,12 @@ export default function LegalReviewTool({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        // On a phone the site's floating menu covers the header's start, so the menu stands in for the way back and
-        // the title (as the road designer's brand does), and the review's title is in the More panel.
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <span className="hidden md:contents">
-              <ForestryBackLink />
-            </span>
-            <h1 className="truncate text-sm font-semibold max-md:sr-only">Legal review</h1>
-          </div>
-        }
-        crumb={
-          file.title && (
-            <span className="hidden min-w-0 truncate text-sm text-muted-foreground md:inline">{file.title}</span>
-          )
-        }
-        status={
-          statusLine || (
-            <span className="truncate text-2xs text-muted-foreground">
-              {current ? `${current.name} · ${current.review.date}` : 'No case chosen'}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Legal review{file.title ? ` · ${file.title}` : ''}</span>}
+        title="Legal review"
+        back={<ForestryBackLink />}
+        place={file.title}
+        status={current ? `${current.name} · ${current.review.date}` : 'No case chosen'}
+        notice={status}
+        noticeTestId="legal-review-notice"
         tools={active.headerTools ?? DEFAULT_REVIEW_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -714,6 +653,30 @@ export default function LegalReviewTool({
   )
   const sideGuide = toolbar?.dock === 'side'
   const topChrome = toolbar && !sideGuide ? headerChrome : header
+
+  // --- The selected case, as its evidence step and its review pane both take it -----------------------
+  const changeReview = (id: string, review: ReviewFile['cases'][number]['review']) =>
+    setFile((f) => updateCase(f, id, { review }))
+  const groundProps = {
+    onReference: (id: string, key: string, value: string) => updatePitField(id, 'recordReferences', key, value),
+    onPitAnswer: (id: string, key: string, value: string) => updatePitField(id, 'pitAnswers', key, value),
+    shapeCommands: sidebarCommand,
+    onAddCase: (scope: ReviewScopeId) => {
+      if (!current?.shape) return
+      try {
+        const name = `${current.name} · ${REVIEW_SCOPES[scope].label.toLowerCase()}`
+        const made = addCase(file, scope, { library, shape: current.shape, date: current.review.date, name })
+        setFile(made.file)
+        setSelected(made.id)
+        inform(
+          `Added ${nameOf(made.file, made.id)} on the same shape and date. Read its ground under From the map.`,
+          made.file,
+        )
+      } catch (e) {
+        fail(e)
+      }
+    },
+  }
 
   // --- Steps -------------------------------------------------------------------------------------
   const stepStatus = (id: ReviewEditor): 'done' | 'current' | 'todo' => {
@@ -758,8 +721,6 @@ export default function LegalReviewTool({
           }))}
           getTabProps={(option) => ({ title: REVIEW_STEPS.find((s) => s.id === option.value)?.title })}
         />
-        {/* A phone's header shows no notice, so it sits here, under the tabs that stay at the top of the sheet. */}
-        {status && <div className="px-1 pt-1 md:hidden">{statusLineFor(true)}</div>}
       </div>
       {REVIEW_STEPS.map((s) => (
         <section
@@ -800,16 +761,16 @@ export default function LegalReviewTool({
                   })
                 }
               }}
-              onReview={() => selectWorkflow('review')}
+              onReview={() => showReview()}
               onTitle={(title) => setFile((f) => ({ ...f, title: title.slice(0, 200) || undefined }))}
               unavailable={UNAVAILABLE}
               scenariosOpen={scenariosOpen}
               onScenariosOpen={setScenariosOpen}
               onAddPit={() => {
-                if (addWells(bcReviewDay())) selectWorkflow('review')
+                if (addWells(bcReviewDay())) showReview()
               }}
               onAddScenario={(sc, date) => {
-                if (addScenario(sc, date)) selectWorkflow('review')
+                if (addScenario(sc, date)) showReview()
               }}
               onLoadAllScenarios={() => {
                 if (!confirmReplace()) return
@@ -823,17 +784,33 @@ export default function LegalReviewTool({
             />
           )}
           {s.id === 'review' && (
-            <CaseReviewStep
+            <CaseEvidenceStep
               legalCase={current}
               library={library}
-              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
+              onChange={changeReview}
               scenario={caseScenario(current)}
               onReplay={replay}
-              onReference={(id, key, value) => updatePitField(id, 'recordReferences', key, value)}
-              onPitAnswer={(id, key, value) => updatePitField(id, 'pitAnswers', key, value)}
-              onGroundRead={(read) => setFile((f) => saveCaseGroundRead(f, read))}
+              {...groundProps}
+            />
+          )}
+          {s.id === 'releases' && <ReleasesStep legalCase={current} library={library} onChange={changeReview} />}
+        </section>
+      ))}
+    </MapSidebarShell>
+  )
+
+  // --- Views -------------------------------------------------------------------------------------
+  const panes = {
+    review: (
+      <TilePane title="Review">
+        {() => (
+          // Keyed by the case, so another case's review starts at its top.
+          <div key={current?.id} className="min-h-0 flex-1 overflow-auto rounded-md" data-testid="legal-review-pane">
+            <CaseReviewPane
+              legalCase={current}
+              library={library}
+              onChange={changeReview}
               landscape={current ? landscapeOf(file, current, library) : undefined}
-              shapeCommands={sidebarCommand}
               caseIndex={current ? file.cases.findIndex((c) => c.id === current.id) : undefined}
               caseCount={file.cases.length}
               onStepCase={(delta) => {
@@ -842,42 +819,12 @@ export default function LegalReviewTool({
                 const next = file.cases[(idx + delta + file.cases.length) % file.cases.length]
                 if (next) setSelected(next.id)
               }}
-              onAddCase={(scope) => {
-                if (!current?.shape) return
-                try {
-                  const name = `${current.name} · ${REVIEW_SCOPES[scope].label.toLowerCase()}`
-                  const made = addCase(file, scope, {
-                    library,
-                    shape: current.shape,
-                    date: current.review.date,
-                    name,
-                  })
-                  setFile(made.file)
-                  setSelected(made.id)
-                  inform(
-                    `Added ${nameOf(made.file, made.id)} on the same shape and date. Read its ground under From the map.`,
-                    made.file,
-                  )
-                } catch (e) {
-                  fail(e)
-                }
-              }}
+              {...groundProps}
             />
-          )}
-          {s.id === 'releases' && (
-            <ReleasesStep
-              legalCase={current}
-              library={library}
-              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
-            />
-          )}
-        </section>
-      ))}
-    </MapSidebarShell>
-  )
-
-  // --- Views -------------------------------------------------------------------------------------
-  const panes = {
+          </div>
+        )}
+      </TilePane>
+    ),
     map: (
       <TilePane title="Map · cases">
         {() => (
@@ -895,26 +842,12 @@ export default function LegalReviewTool({
         )}
       </TilePane>
     ),
-    summary: (
-      <TilePane title="Findings by case">
-        {() => <FindingsTable summaries={summaries} selected={selected} onSelect={setSelected} onOpen={openReview} />}
-      </TilePane>
-    ),
-    packages: (
-      <TilePane title={current ? `Releases · ${current.name}` : 'Releases'}>
-        {() => (
-          <div className="min-h-0 flex-1 overflow-auto rounded-md">
-            <CaseReleases
-              legalCase={current}
-              library={library}
-              onChange={(id, review) => setFile((f) => updateCase(f, id, { review }))}
-              testId="legal-review-release-pane"
-            />
-          </div>
-        )}
-      </TilePane>
-    ),
   }
+  // The map is a pane only while it has something to show or to take: a case with a shape, a block being drawn, or
+  // an empty review, which starts by drawing or importing one. A review of cases without shapes gives it to the review.
+  const mapIdle = file.cases.length > 0 && !anyShape && !drawing
+  const hiddenNow =
+    mapIdle && !hiddenPanes.includes('review') ? [...new Set([...hiddenPanes, 'map' as const])] : hiddenPanes
   const body = (
     <MapSectionLayout
       className="bg-transparent"
@@ -922,14 +855,14 @@ export default function LegalReviewTool({
       disableSidebar={inRibbon}
       showDesktopSidebar={!collapsed}
       onToggleDesktopSidebar={() => setCollapsed(!collapsed)}
-      desktopSidebarWidth={420}
+      desktopSidebarWidth={400}
       mobileInitialSheetState="full"
-      mobileSnapTo={drawing ? 'collapsed' : 'full'}
-      mobileSnapKey={drawing ? 'drawing' : 'steps'}
+      mobileSnapTo={drawing || sheetLowered ? 'collapsed' : 'full'}
+      mobileSnapKey={drawing ? 'drawing' : sheetLowered ? `review-${sheetLowered}` : 'steps'}
       mobilePeekTitle="Legal review"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="legal-review-workspace">
-        {phone && (
+        {singleView && (
           <TabBar
             label="Visible view"
             value={phonePane}
@@ -941,8 +874,8 @@ export default function LegalReviewTool({
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
             columns={REVIEW_COLUMNS}
-            hidden={phone ? [] : hiddenPanes}
-            focusedPane={phone ? phonePane : undefined}
+            hidden={singleView ? [] : hiddenNow}
+            focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(REVIEW_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
           />

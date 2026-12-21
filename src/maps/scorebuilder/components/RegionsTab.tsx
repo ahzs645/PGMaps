@@ -9,9 +9,9 @@ import { EmptyHint, ListState } from '@/components/ui/result-list'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SCORE_METRICS } from '../constants'
-import type { ScoredBoundaryRegion, ScoreMetricKey, ScoreMetricWeightMap } from '../types'
+import type { ScoredBoundaryRegion, ScoreMetricDefinition, ScoreMetricWeightMap } from '../types'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
-import { formatMetricValue, formatScore, getMetricLabel } from '../lib/metrics'
+import { formatMetricValue, formatScore } from '../lib/metrics'
 import { formatDriverDelta, getScoreDrivers, type ScoreDriver } from '../lib/scoreDrivers'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
@@ -29,6 +29,7 @@ interface RegionsTabProps {
   selectedRegionDrivers: ScoreDriver[]
   comparisonRegions: ScoredBoundaryRegion[]
   comparisonSet: Set<string>
+  metrics?: ScoreMetricDefinition[]
   weights: ScoreMetricWeightMap
   scoreSpread: { min: number; max: number; average: number }
   populationEquitySummary?: PopulationWeightedEquitySummary | null
@@ -58,6 +59,7 @@ export function RegionsTab({
   selectedRegionDrivers,
   comparisonRegions,
   comparisonSet,
+  metrics = SCORE_METRICS,
   weights,
   scoreSpread,
   populationEquitySummary = null,
@@ -80,22 +82,22 @@ export function RegionsTab({
   const visibleRows = useMemo(() => filteredRegions.slice(0, visibleCount), [filteredRegions, visibleCount])
   const remainingRows = Math.max(0, filteredRegions.length - visibleRows.length)
   const [equityOpen, setEquityOpen] = useState(false)
-  const weightedMetrics = SCORE_METRICS.filter((m) => weights[m.key] !== 0)
+  const weightedMetrics = metrics.filter((m) => !!weights[m.key])
 
   // Region cards summarize the heaviest active metric; a fixed metric would
   // read as 0 whenever its data source is switched off.
-  const topWeightedMetric = useMemo<ScoreMetricKey | null>(() => {
-    let top: ScoreMetricKey | null = null
+  const topWeightedMetric = useMemo<ScoreMetricDefinition | null>(() => {
+    let top: ScoreMetricDefinition | null = null
     let topWeight = 0
-    for (const metric of SCORE_METRICS) {
+    for (const metric of metrics) {
       const weight = Math.abs(weights[metric.key] ?? 0)
       if (weight > topWeight) {
-        top = metric.key
+        top = metric
         topWeight = weight
       }
     }
     return top
-  }, [weights])
+  }, [metrics, weights])
 
   return (
     <div className={cn('space-y-3', className)} data-score-builder-section="regions">
@@ -236,7 +238,7 @@ export function RegionsTab({
                         <td className="text-left">{m.shortLabel}</td>
                         {comparisonRegions.map((r) => (
                           <td key={r.region.id} className="font-mono">
-                            {formatMetricValue(m.key, r.metrics[m.key], true)}
+                            {formatMetricValue(m, r.metrics[m.key], true)}
                           </td>
                         ))}
                       </tr>
@@ -320,7 +322,7 @@ export function RegionsTab({
             const selected = selectedRegion?.region.id === entry.region.id
             const pinned = comparisonSet.has(entry.region.id)
             // Drivers and confidence intervals render only for the selected row to keep the list scannable.
-            const topDrivers = selected ? getScoreDrivers(entry, weights, 2) : []
+            const topDrivers = selected ? getScoreDrivers(entry, weights, 2, metrics) : []
             return (
               <IndexLabResultCard
                 key={entry.region.id}
@@ -342,8 +344,8 @@ export function RegionsTab({
                       {topWeightedMetric && (
                         <>
                           {' | '}
-                          {getMetricLabel(topWeightedMetric)}{' '}
-                          {formatMetricValue(topWeightedMetric, entry.metrics[topWeightedMetric] ?? 0, true)}
+                          {topWeightedMetric.label}{' '}
+                          {formatMetricValue(topWeightedMetric, entry.metrics[topWeightedMetric.key] ?? 0, true)}
                         </>
                       )}
                     </span>

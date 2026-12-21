@@ -1,4 +1,5 @@
 /** Terrain-only geometry. Unknown terrain is NOT an unobstructed sightline. */
+import { earthCurvatureDropMeters } from '../../lib/photoMatching/curvature'
 import type { CanopySource } from './canopy'
 import {
   EARTH_RADIUS_METERS,
@@ -6,6 +7,7 @@ import {
   mercatorToLngLat,
   type ElevationSource,
 } from '@/lib/forestry/terrain/terrain'
+export { earthCurvatureDropMeters }
 export type GeoPoint = { lng: number; lat: number }
 export type GroundPoint = GeoPoint & { groundElevationMeters: number }
 export type SightlineOptions = {
@@ -39,9 +41,6 @@ export type SightlineResult = {
    * the shape of the ground, which is the distinction a planning note makes.
    */
   occludedBy?: 'terrain' | 'canopy'
-}
-export function earthCurvatureDropMeters(distance: number, refraction = 0.13): number {
-  return ((1 - refraction) * distance * distance) / (2 * EARTH_RADIUS_METERS)
 }
 export function haversineMeters(a: GeoPoint, b: GeoPoint): number {
   const rad = Math.PI / 180

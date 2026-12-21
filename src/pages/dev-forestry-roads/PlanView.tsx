@@ -1,10 +1,12 @@
+import { riparianOverlay } from '../../lib/watershed/riparianPlan'
+import { drawRiparian, RIPARIAN_LAYER_IDS } from '../../components/watershed/riparianLayers'
 import { TerrainLayerSelect, type TerrainLayer } from './TerrainLayerSelect'
 import { useShownSection } from './roadStation'
 import { PdfClassInspector } from './PdfClassInspector'
 import type { FitRequest, usePlanDisplay } from './usePlanDisplay'
 import type { RoadSelectionRange } from './roadSelection'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import type {
   ExpressionSpecification,
   Map as MapLibreMap,
@@ -37,6 +39,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { MapIconButton } from '@/components/ui/map-icon-button'
 import { PlanLegend } from './PlanLegend'
 import { RoadMapTools } from './RoadMapTools'
+import { PlanFields } from '@/components/field-notes/PlanFields'
 import { NOTE_LAYER_IDS, NotesLayer, NotesToolbar, type NoteTool } from './PlanNotes'
 import {
   REFERENCE_FILL_OPACITY,
@@ -118,7 +121,7 @@ import {
 } from '@/components/ui/imagery-timeline'
 import { WAYBACK_FEED } from '@/lib/imageryFeeds/waybackFeed'
 import { waybackTimelineAvailable } from './WaybackTimeline'
-import { SENTINEL_ANCHOR_LAYER_ID } from './sentinel/planOrder'
+import { isPlanOverlay, SENTINEL_ANCHOR_LAYER_ID } from './sentinel/planOrder'
 import { GalleryMapLayers, type GalleryAnchor } from '@/components/layer-gallery/GalleryMapLayers'
 import { GalleryIdentifyClicks } from '@/components/layer-gallery/GalleryIdentifyClicks'
 import { LayerGalleryPanel } from '@/components/layer-gallery/LayerGalleryPanel'
@@ -135,13 +138,21 @@ import { planRasterAreas } from './planRasterAreas'
 import { CANOPY_AREA_COLOR, CANOPY_TILE_SOURCES, canopyLegendSection, canopySourceNote } from './canopy/canopyLegend'
 import { useCanopyColouring } from './canopy/useCanopyColouring'
 import { useCanopySource } from './canopy/useCanopySource'
-import { RasterViewLayer, useRasterView } from '@/components/raster-data/RasterViewLayer'
+import { RasterViewLayer, useRasterView, type WindowColouring } from '@/components/raster-data/RasterViewLayer'
+import { TERRAIN_LOOK_LABELS, terrainLegend, terrainOpacity, terrainRgba } from '@/lib/rasterSources/terrain'
+import { TerrainDataPanel } from './terrainData/TerrainDataPanel'
+import { useTerrainDataSource } from './terrainData/useTerrainDataSource'
 import { ForestDataPanel } from './forestData/ForestDataPanel'
 import { rasterLegendSection } from './forestData/forestDataLegend'
 import { useForestDataSource } from './forestData/useForestDataSource'
 
 /** The Forest data layer over the imagery: part-transparent, so the ground still reads. */
 const FOREST_DATA_OPACITY = 0.7
+/** Terrain rasters draw under every other overlay on the plan: the first one in the stack, else the anchor. */
+const TERRAIN_DATA_PREFIX = 'road-terrain-data'
+const terrainDataBeforeId = (m: MapLibreMap) =>
+  m.getStyle().layers.find((layer) => isPlanOverlay(layer.id) && !layer.id.startsWith(`${TERRAIN_DATA_PREFIX}-`))?.id ??
+  (m.getLayer(SENTINEL_ANCHOR_LAYER_ID) ? SENTINEL_ANCHOR_LAYER_ID : undefined)
 import { canopyYears, useCanopyHeight } from './canopy/useCanopyHeight'
 import { useCanopyView } from './canopy/useCanopyView'
 import { META_CHM_CREDIT, type LonLatBounds } from '@/lib/forestry/canopy/metaChm'
@@ -247,6 +258,7 @@ interface PlanProps {
   onStation: (station: number) => void
   /** Playback owns the station until a click; pointer movement must not redirect it. */
   stationHover?: boolean
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   onSelectAlignment: (id: string) => void
   mode: DrawMode
   onMode?: (mode: DrawMode) => void
@@ -674,6 +686,7 @@ function Layers(
     showEarthwork: boolean
     /** Draw the context with the block sheet's symbols (`planSheetSymbols.ts`). */
     sheetSymbols: boolean
+    useSavedSymbols: boolean
     /** The sheet layers to draw: PGMaps' symbols, or this browser's saved styles over them. */
     sheetLayerSet: PlanSheetLayerSet
     hiddenContextKinds: ContextFeature['kind'][]
@@ -1328,6 +1341,10 @@ function Layers(
       }
     return dashes
   }, [corridor, roadEdges, ditches, displayShapes, allLines])
+  const riparian = useMemo(
+    () => riparianOverlay(props.useSavedSymbols ? [] : props.visibleContext),
+    [props.visibleContext, props.useSavedSymbols],
+  )
   const context = useMemo(
     () =>
       fc([
@@ -1343,11 +1360,13 @@ function Layers(
             ...feature,
             geometry: undefined,
             ...contextHistoryProperties(feature, props.project.harvestHistoryYear ?? new Date().getFullYear()),
-            ...sheetProperties(feature),
+            ...(feature.kind === 'stream' && riparian.features.length
+              ? { riparianRendered: true }
+              : sheetProperties(feature)),
           },
         })),
       ]),
-    [props.visibleContext, props.project.harvestHistoryYear],
+    [props.visibleContext, props.project.harvestHistoryYear, riparian],
   )
   const cable = useMemo(
     () =>
@@ -1650,6 +1669,7 @@ function Layers(
     const add = (layer: Parameters<typeof map.addLayer>[0]) => {
       if (!map.getLayer(layer.id)) map.addLayer(layer)
     }
+    drawRiparian(map, riparian, props.showLabels)
     add({
       id: 'road-contours',
       type: 'line',
@@ -1717,7 +1737,7 @@ function Layers(
       id: 'road-context-line',
       type: 'line',
       source: 'road-context',
-      filter: ['!=', ['get', 'kind'], 'existing-road'],
+      filter: ['all', ['!=', ['get', 'kind'], 'existing-road'], ['!=', ['get', 'riparianRendered'], true]],
       paint: {
         'line-color': [
           'match',
@@ -2358,6 +2378,7 @@ function Layers(
       'road-context-line',
       ...ROAD_HISTORY_LAYER_IDS,
       ...sheetSet.ids,
+      ...RIPARIAN_LAYER_IDS,
       // Ground drainage is evidence under the roads, so pegging over it keeps the road on top.
       'road-ground-drainage-watershed-fill',
       'road-ground-drainage-watershed-line',
@@ -2424,6 +2445,8 @@ function Layers(
     roadEdges,
     ditches,
     context,
+    riparian,
+    props.showLabels,
     cable,
     structures,
     draft,
@@ -3058,16 +3081,40 @@ function Layers(
       {analysis.crossings
         .filter((c) => c.kind === 'stream' && !props.hiddenContextKinds.includes('stream'))
         .map((crossing) => (
-          <MapMarker key={crossing.id} longitude={crossing.coordinate[0]} latitude={crossing.coordinate[1]}>
+          <MapMarker
+            className="z-20"
+            key={crossing.id}
+            longitude={crossing.coordinate[0]}
+            latitude={crossing.coordinate[1]}
+          >
             <MarkerContent>
               <MapIconButton
                 tone="sky"
                 title={`${crossing.name} — crossing review`}
                 aria-label={`Select crossing ${crossing.name}`}
-                onClick={() => props.onStation(crossing.chainage)}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  if (props.onInspectCrossing) props.onInspectCrossing(crossing)
+                  else props.onStation(crossing.chainage)
+                }}
               >
                 <Waves aria-hidden="true" />
               </MapIconButton>
+            </MarkerContent>
+          </MapMarker>
+        ))}
+      {props.showLabels &&
+        !props.hiddenContextKinds.includes('stream') &&
+        props.project.streamObservations?.map((site) => (
+          <MapMarker key={'survey-' + site.id} longitude={site.coordinate[0]} latitude={site.coordinate[1]}>
+            <MarkerContent>
+              <span
+                data-testid="stream-survey"
+                className="block -translate-x-4 -translate-y-4 rounded-sm bg-teal-900 px-1 py-0.5 text-3xs text-white shadow-sm"
+                title={'Site ' + site.id + ' · ' + site.date + ' · field width'}
+              >
+                ◆ {site.channelWidthM} m
+              </span>
             </MarkerContent>
           </MapMarker>
         ))}
@@ -3136,6 +3183,7 @@ function Layers(
             sources: {
               roads: roadLines,
               context,
+              riparian,
               corridor,
               formation,
               edges: roadEdges,
@@ -3482,6 +3530,8 @@ export function PlanView(input: PlanProps) {
     setShowCanopy,
     showForestData,
     setShowForestData,
+    showTerrainData,
+    setShowTerrainData,
     gallery,
     galleryIdentify,
     setGalleryReadBlocked,
@@ -3591,6 +3641,23 @@ export function PlanView(input: PlanProps) {
   })
   const [forestCardClosed, setForestCardClosed] = useState(false)
   if (!showForestData && forestCardClosed) setForestCardClosed(false)
+  // The Terrain rasters layer: a bare earth, hillshade or slope GeoTIFF of the person's, read by view window.
+  const terrainData = useTerrainDataSource()
+  const terrainDataView = useRasterView(props.display.navigationMap, {
+    source: terrainData.source,
+    files: terrainData.files,
+    enabled: showTerrainData,
+  })
+  const terrainDataSource = terrainData.source
+  const terrainDataLook = terrainData.look
+  const terrainColour = useCallback<WindowColouring>(
+    (window, style) => terrainRgba(window, terrainDataSource!, terrainDataLook, style),
+    [terrainDataSource, terrainDataLook],
+  )
+  const terrainDataLegend = terrainDataSource ? terrainLegend(terrainDataSource, terrainDataLook) : null
+  const terrainDataOpacity = terrainOpacity(terrainDataSource, terrainDataLook)
+  const [terrainCardClosed, setTerrainCardClosed] = useState(false)
+  if (!showTerrainData && terrainCardClosed) setTerrainCardClosed(false)
   // Closing the canopy card keeps the layer; the legend's row opens it again, and so does turning the layer on.
   const [canopyCardClosed, setCanopyCardClosed] = useState(false)
   if (!showCanopy && canopyCardClosed) setCanopyCardClosed(false)
@@ -3769,11 +3836,15 @@ export function PlanView(input: PlanProps) {
           deferResize={false}
           controls={
             <>
-              <div className="road-plan-fit absolute right-2 top-2 z-30 flex gap-1">
+              <MapControls
+                position="top-right"
+                showZoom={false}
+                className="road-plan-fit right-2 top-2 z-30 flex-row gap-1"
+              >
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="outline"
-                  className="size-8 bg-background shadow-sm"
+                  className="bg-background shadow-sm"
                   aria-label={investigation ? 'Fit mapped study records' : 'Fit road alignments'}
                   title={investigation ? 'Fit all mapped blocks and road records' : 'Fit all road alignments'}
                   onClick={() => fit('roads')}
@@ -3781,9 +3852,9 @@ export function PlanView(input: PlanProps) {
                   <LocateFixed className="size-4" />
                 </Button>
                 <Button
-                  size="icon"
+                  size="icon-field"
                   variant="outline"
-                  className="size-8 bg-background shadow-sm"
+                  className="bg-background shadow-sm"
                   aria-label="Fit terrain coverage"
                   title="Fit the loaded DEM coverage"
                   disabled={!hasTerrainBounds}
@@ -3791,7 +3862,7 @@ export function PlanView(input: PlanProps) {
                 >
                   <Mountain className="size-4" />
                 </Button>
-              </div>
+              </MapControls>
               <MapControls position="top-right" showZoom showCompass={false} className="road-map-controls">
                 {/* The shared Map, Satellite and None. None is drawn here by covering the basemap
                   (`PLANE_BACKGROUND`), never a `styles` swap, which would drop the plan's own layers. */}
@@ -3902,6 +3973,16 @@ export function PlanView(input: PlanProps) {
             />
           )}
           {galleryIdentify.active && !plane && <GalleryIdentifyClicks identify={galleryIdentify} />}
+          {showTerrainData && !plane && (
+            <RasterViewLayer
+              idPrefix={TERRAIN_DATA_PREFIX}
+              windows={terrainDataView.windows}
+              source={terrainDataSource}
+              colour={terrainColour}
+              opacity={terrainDataOpacity}
+              beforeId={terrainDataBeforeId}
+            />
+          )}
           {showForestData && !plane && (
             <RasterViewLayer
               idPrefix="road-forest-data"
@@ -4008,6 +4089,7 @@ export function PlanView(input: PlanProps) {
             showLabels={showLabels}
             showEarthwork={showEarthwork}
             sheetSymbols={sheetSymbols}
+            useSavedSymbols={symbolStyle === 'saved-styles'}
             sheetLayerSet={sheetLayerSet}
             hiddenContextKinds={hiddenContextKinds}
             visibleContext={visibleContext}
@@ -4037,6 +4119,21 @@ export function PlanView(input: PlanProps) {
                       year: forest.year,
                       action: forestCardClosed
                         ? { label: 'Details', onClick: () => setForestCardClosed(false) }
+                        : undefined,
+                    }),
+                  ]
+                : []),
+              ...(showTerrainData && !plane && terrainDataSource
+                ? [
+                    rasterLegendSection({
+                      id: 'terrain-data',
+                      source: terrainDataSource,
+                      title: `${terrainDataSource.label} · ${TERRAIN_LOOK_LABELS[terrainDataLook]}`,
+                      style: terrainDataLegend?.style ?? null,
+                      unit: terrainDataLegend?.unit,
+                      opacity: terrainDataOpacity,
+                      action: terrainCardClosed
+                        ? { label: 'Details', onClick: () => setTerrainCardClosed(false) }
                         : undefined,
                     }),
                   ]
@@ -4207,9 +4304,9 @@ export function PlanView(input: PlanProps) {
             <TerrainLayerSelect value={terrainLayer} onChange={setTerrainLayer} />
             <Button
               ref={settingsButton}
-              size="icon"
+              size="icon-field"
               variant="outline"
-              className="size-8 bg-background/95 shadow-sm"
+              className="bg-background/95 shadow-sm"
               aria-label="Map display settings"
               aria-expanded={settingsOpen}
               aria-haspopup="dialog"
@@ -4256,6 +4353,7 @@ export function PlanView(input: PlanProps) {
                   ['Sentinel-2 imagery', showSentinel, setShowSentinel],
                   ['Canopy height', showCanopy, setShowCanopy],
                   ['Forest data', showForestData, setShowForestData],
+                  ['Terrain rasters', showTerrainData, setShowTerrainData],
                   ...(waybackAvailable
                     ? [[commandDef('waybackTimeline').label, waybackActive, props.display.setShowWayback] as const]
                     : []),
@@ -4392,9 +4490,9 @@ export function PlanView(input: PlanProps) {
             )}
             {tools.toolbar}
             <Button
-              size="icon"
+              size="icon-field"
               variant="outline"
-              className={`size-8 shrink-0 shadow-sm ${notesOpen ? 'bg-accent text-accent-foreground' : 'bg-background/95'}`}
+              className={notesOpen ? 'bg-accent text-accent-foreground' : 'bg-background/95'}
               aria-label="Map notes"
               aria-pressed={notesOpen}
               title={`Map notes${notes.length ? ` · ${notes.length}` : ''}`}
@@ -4416,6 +4514,7 @@ export function PlanView(input: PlanProps) {
               visible={notesVisible}
               onVisible={setNotesVisible}
               count={notes.length}
+              exchange={!plane && props.onNotesChange && <PlanFields notes={notes} commit={props.onNotesChange} />}
               disabled={!props.onNotesChange}
               onClose={() => setNotesOpen(false)}
             />
@@ -4424,6 +4523,7 @@ export function PlanView(input: PlanProps) {
         {(showSentinel ||
           showCanopy ||
           showForestData ||
+          showTerrainData ||
           (galleryCard && galleryShown && !galleryCardClosed) ||
           props.cornerPanel) && (
           <div className="road-plan-corner absolute right-12 z-30 flex max-w-[calc(100%-4rem)] flex-col items-end gap-2 overflow-hidden">
@@ -4482,6 +4582,18 @@ export function PlanView(input: PlanProps) {
                 viewBounds={canopyViewBounds}
                 drawing={forestDrawing}
                 drawnArea={forestDrawn}
+                onFit={fitPlanTo}
+              />
+            )}
+            {showTerrainData && !terrainCardClosed && (
+              <TerrainDataPanel
+                id={terrainData.id}
+                source={terrainDataSource}
+                look={terrainDataLook}
+                view={terrainDataView}
+                onSource={terrainData.setSource}
+                onLook={terrainData.setLook}
+                onClose={() => setTerrainCardClosed(true)}
                 onFit={fitPlanTo}
               />
             )}

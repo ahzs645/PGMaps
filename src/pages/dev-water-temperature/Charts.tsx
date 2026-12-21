@@ -1,8 +1,8 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, type ComponentProps, type ReactNode } from 'react'
 import { ticks } from 'd3'
 import {
   ChartViewport,
-  TimeSeriesChart,
+  TimeSeriesChart as ToolkitTimeSeriesChart,
   LineBandChart,
   ScatterPlot,
   type XYDomain,
@@ -27,6 +27,47 @@ const dateLabel = (time: number) =>
 const monthLabel = (time: number) => new Intl.DateTimeFormat('en-CA', { month: 'short', timeZone: 'UTC' }).format(time)
 const dateTick = (time: number) =>
   new Intl.DateTimeFormat('en-CA', { year: '2-digit', month: 'short', timeZone: 'UTC' }).format(time)
+
+/** Keep the short vertical title in its own column. SVG keeps it in chart downloads too. */
+function WaterAxis({ title, height, children }: { title?: string; height: number; children: ReactNode }) {
+  if (!title) return <>{children}</>
+  return (
+    <div className="flex min-w-0">
+      <svg width={18} height={height} className="shrink-0 text-muted-foreground" aria-hidden="true">
+        <text
+          transform="rotate(-90)"
+          x={-height / 2}
+          y={12}
+          textAnchor="middle"
+          fill="currentColor"
+          fontSize={height < 115 ? 10 : 11}
+        >
+          {title}
+        </text>
+      </svg>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
+export function TimeSeriesChart({
+  height = 330,
+  yAxis,
+  label = 'Time series',
+  ...props
+}: ComponentProps<typeof ToolkitTimeSeriesChart>) {
+  const title = props.rows.length ? yAxis?.label : undefined
+  return (
+    <WaterAxis height={height} title={title}>
+      <ToolkitTimeSeriesChart
+        {...props}
+        height={height}
+        label={title ? `${label} (${title})` : label}
+        yAxis={{ ...yAxis, label: undefined, width: yAxis?.width ?? 54 }}
+      />
+    </WaterAxis>
+  )
+}
 
 /** PG Maps owns dashboard sizing; the toolkit measures the available slot. */
 export function ChartArea({ children, fullscreen }: { children: (height: number) => ReactNode; fullscreen: boolean }) {
@@ -92,10 +133,10 @@ export function TimeChart({
       height={height}
       label={`Water temperature time series for ${series.length} stations; drag the chart or navigator to filter all plots`}
       xAxis={{ format: dateTick }}
-      yDomain={yDomain}
+      // Leave space between the lowest tick and the first date at the corner.
+      yDomain={[yDomain[0] - (yDomain[1] - yDomain[0]) * 0.05, yDomain[1]]}
       yAxis={{
         label: aggregation === 'day' ? 'Water °C' : aggregation === 'month' ? 'Monthly mean °C' : 'Seasonal mean °C',
-        width: 72,
         format: temperatureTick,
         ticks: ticks(yDomain[0], yDomain[1], Math.max(2, Math.min(4, Math.floor((height - 76) / 30)))),
       }}
@@ -175,36 +216,41 @@ export function SeasonChart({
           })),
         })
     }
-    // Keep the warmest curve inside the hover area, even at a whole-degree maximum.
-    const upperPadding = (upper - lower) * 0.04
-    return { lines, extent: [Date.UTC(2000, 0, 1), Date.UTC(2000, 11, 31), lower, upper + upperPadding] as XYDomain }
+    // Keep the extreme curves inside the hover area and clear of the month labels.
+    const padding = (upper - lower) * 0.04
+    return {
+      lines,
+      extent: [Date.UTC(2000, 0, 1), Date.UTC(2000, 11, 31), lower - padding, upper + padding] as XYDomain,
+    }
   }, [series, individual])
   return (
-    <LineBandChart
-      series={lines}
-      highlightOnHover
-      height={height}
-      extent={extent}
-      label={
-        individual
-          ? 'Water temperatures aligned by calendar date for individual years'
-          : 'Calendar-day mean water temperature with observed minimum and maximum range'
-      }
-      xAxis={{ ticks: Array.from({ length: 12 }, (_, month) => Date.UTC(2000, month, 1)), format: monthLabel }}
-      yAxis={{ label: '°C', format: temperatureTick }}
-      empty={<EmptyHint>No water-temperature observations in this date range.</EmptyHint>}
-      renderTooltip={(point, item) => (
-        <>
-          <div className="font-medium">{item.label}</div>
-          <div>
-            {point.date ??
-              new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(point.x)}
-          </div>
-          <div>{Number(point.y).toFixed(1)} °C</div>
-          {point.range && <div>Range {point.range.map((v) => v.toFixed(1)).join('–')} °C</div>}
-        </>
-      )}
-    />
+    <WaterAxis height={height} title={lines.some((line) => line.points.length) ? '°C' : undefined}>
+      <LineBandChart
+        series={lines}
+        highlightOnHover
+        height={height}
+        extent={extent}
+        label={
+          individual
+            ? 'Water temperatures (°C) aligned by calendar date for individual years'
+            : 'Calendar-day mean water temperature (°C) with observed minimum and maximum range'
+        }
+        xAxis={{ ticks: Array.from({ length: 12 }, (_, month) => Date.UTC(2000, month, 1)), format: monthLabel }}
+        yAxis={{ format: temperatureTick }}
+        empty={<EmptyHint>No water-temperature observations in this date range.</EmptyHint>}
+        renderTooltip={(point, item) => (
+          <>
+            <div className="font-medium">{item.label}</div>
+            <div>
+              {point.date ??
+                new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(point.x)}
+            </div>
+            <div>{Number(point.y).toFixed(1)} °C</div>
+            {point.range && <div>Range {point.range.map((v) => v.toFixed(1)).join('–')} °C</div>}
+          </>
+        )}
+      />
+    </WaterAxis>
   )
 }
 
@@ -249,25 +295,29 @@ export function AirWaterChart({
     }
   }, [series, minimum])
   return (
-    <ScatterPlot
-      series={points}
-      extent={extent}
-      height={height}
-      identityLine
-      label="Daily mean air temperature versus water temperature, with a one-to-one reference line"
-      xAxis={{ label: 'Air temperature (°C)', format: temperatureTick }}
-      yAxis={{ label: 'Water °C', format: temperatureTick }}
-      empty={<EmptyHint>No paired air/water observations match this date range and minimum air temperature.</EmptyHint>}
-      renderTooltip={(point) => (
-        <>
-          <div className="font-medium">
-            {point.station} · {point.date}
-          </div>
-          <div>
-            Air {point.x.toFixed(1)} °C · Water {point.y.toFixed(1)} °C
-          </div>
-        </>
-      )}
-    />
+    <WaterAxis height={height} title={points.some((line) => line.points.length) ? 'Water °C' : undefined}>
+      <ScatterPlot
+        series={points}
+        extent={extent}
+        height={height}
+        identityLine
+        label="Daily mean air temperature versus water temperature (°C), with a one-to-one reference line"
+        xAxis={{ label: 'Air temperature (°C)', format: temperatureTick }}
+        yAxis={{ format: temperatureTick }}
+        empty={
+          <EmptyHint>No paired air/water observations match this date range and minimum air temperature.</EmptyHint>
+        }
+        renderTooltip={(point) => (
+          <>
+            <div className="font-medium">
+              {point.station} · {point.date}
+            </div>
+            <div>
+              Air {point.x.toFixed(1)} °C · Water {point.y.toFixed(1)} °C
+            </div>
+          </>
+        )}
+      />
+    </WaterAxis>
   )
 }

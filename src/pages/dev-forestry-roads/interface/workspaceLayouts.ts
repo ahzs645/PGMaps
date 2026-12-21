@@ -2,7 +2,6 @@ import { ribbonFieldIds } from '@/pages/dev-forestry-roads/roadFieldDefinitions'
 import type { RoadLayout } from '@/pages/dev-forestry-roads/RoadPaneLayout'
 import { layoutIconIds, type LayoutIcon } from '@/components/interfaces/workspaceKit'
 import {
-  parseLayout,
   parseWorkspaceLayouts,
   resolveToolbar as resolveCollections,
   type LayoutConfig,
@@ -10,6 +9,7 @@ import {
   type LayoutVocabulary,
 } from '@/components/interfaces/workspaceLayoutSchema'
 import { loadLayoutCatalog } from '@/components/interfaces/layoutCatalog'
+import recoveryRibbon from './recoveryRibbon.json'
 import { DEFAULT_INTERFACE_NAME } from './interfacePreference'
 import { ribbonExports, workspaceCommandIds, type WorkspaceCommand } from './workspaceCommands'
 
@@ -72,16 +72,7 @@ export const resolveToolbar = (toolbar: WorkspaceToolbar): WorkspaceToolbar =>
   resolveCollections(toolbar, roadLayoutVocabulary)
 
 // Keep one usable view even when the editable file is missing or contains invalid JSON.
-const recoveryLayout = parseLayout(
-  {
-    id: 'workbench',
-    name: DEFAULT_INTERFACE_NAME,
-    shortName: DEFAULT_INTERFACE_NAME,
-    description: 'Open the road design tools with linked plan, profile and cross-section views.',
-    preview: 'workbench.webp',
-  },
-  roadLayoutVocabulary,
-)
+export const recoveryLayout = parseLayoutCatalog([recoveryRibbon])[0]
 
 /**
  * The served catalog is a deploy-time configuration file. The service worker fetches it

@@ -57,12 +57,15 @@ export function DesignTab(p: SidebarProps) {
   const full = roadLimitReached(project)
   if (awaitingFirstRoad(project))
     return (
-      <FirstRoadPanel
-        context={project.context}
-        commandStates={p.commandStates}
-        onCommand={(id) => p.onCommand?.(id)}
-        onLoadMappedRoad={(id) => p.onLoadMappedRoad?.(id)}
-      />
+      <>
+        <AccessReviewPanel key={project.designPlaceholderId} {...p} full={full} />
+        <FirstRoadPanel
+          context={project.context}
+          commandStates={p.commandStates}
+          onCommand={(id) => p.onCommand?.(id)}
+          onLoadMappedRoad={(id) => p.onLoadMappedRoad?.(id)}
+        />
+      </>
     )
   const mapped = !!alignment.mappedRoad
   const hasMappedRoads = project.context.some(isLoadableMappedRoad)
@@ -929,7 +932,7 @@ function VerticalAlignment(p: SidebarProps) {
                 <Button
                   variant="ghost"
                   size="icon-2xs"
-                  className="touch:size-9"
+                  touchSize="sm"
                   aria-label={`Remove PVI ${i + 1}`}
                   onClick={() => updateAlignment((a) => ({ ...a, vertical: a.vertical.filter((x) => x.id !== v.id) }))}
                 >

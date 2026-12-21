@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { ThemeProvider } from 'next-themes'
+import { ThemeProvider } from '@/lib/theme/ThemeProvider'
 import { BrowserRouter } from 'react-router-dom'
 import DevForestryCastor from '@/pages/DevForestryCastor'
 import '@pgmaps/geo-toolkit/styles.css'
@@ -16,15 +16,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      storageKey="forestry-castor-theme"
-      // This client-only entry needs no inline SSR bootstrap. Keep that script
-      // inert under the CSP; next-themes effects still apply and update themes.
-      scriptProps={{ type: 'application/x-forestrycastor-theme-bootstrap' }}
-    >
+    <ThemeProvider storageKey="forestry-castor-theme">
       <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <DevForestryCastor standalone />
       </BrowserRouter>

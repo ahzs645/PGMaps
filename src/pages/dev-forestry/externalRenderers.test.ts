@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_ENGINE_ENVIRONMENT,
-  ENGINE_CLOUDS,
   engineEnvironment,
   engineEnvironmentKey,
   engineCamera,
@@ -15,9 +14,8 @@ import {
   DEFAULT_ENGINE_BROWSER_OPTIONS,
   parseEngineBrowserOptions,
   roadRendererUrl,
-  siteTimeZone,
-  separateSiteUrl,
 } from './externalRenderers'
+import { ENGINE_CLOUDS, ENVIRONMENT_FALLBACK, siteTimeZone } from '@/lib/engines/environment'
 import { renderJobKey } from './renderJobKey'
 import { metersPerDegree } from './visibility'
 
@@ -61,13 +59,28 @@ describe('other road-view renderers', () => {
     expect(DEFAULT_ENGINE_BROWSER_OPTIONS.keepGrownTrees).toBe(false)
   })
 
+  it('keeps the light and weather it starts from equal to what the message falls back to', () => {
+    expect(DEFAULT_ENGINE_ENVIRONMENT).toMatchObject(ENVIRONMENT_FALLBACK)
+    // The fields only the engine host's conditions set never come from the road view's choice.
+    const road = engineEnvironment(DEFAULT_ENGINE_ENVIRONMENT, origin, new Date(0), 'smartimposter')
+    for (const field of ['canopySnow', 'sunColour', 'skyColour', 'exposure', 'nightLight', 'stars'])
+      expect(field in road).toBe(false)
+  })
+
   it('says why an engine cannot be chosen', () => {
     expect(roadRendererUnavailable('pgmaps', { url: null, webGpu: false })).toBeNull()
     expect(roadRendererUnavailable('worldgen', { url: null, webGpu: true })).toMatch(/Not set up/)
     // worldgen falls back to WebGL2; Nanite cannot.
     expect(roadRendererUnavailable('worldgen', { url: 'x', webGpu: false })).toBeNull()
-    expect(roadRendererUnavailable('nanite', { url: 'x', webGpu: false })).toMatch(/WebGPU/)
-    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: false })).toMatch(/WebGPU/)
+    // The shared host's decision and reason (`chooseEngine`), worded beside the option that names the engine.
+    expect(roadRendererUnavailable('nanite', { url: 'x', webGpu: false })).toBe(
+      'Needs WebGPU, which this browser does not offer.',
+    )
+    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: false })).toBe(
+      'Needs WebGPU, which this browser does not offer.',
+    )
+    // The road view offers SmartImposter on any device with WebGPU, as before.
+    expect(roadRendererUnavailable('smartimposter', { url: 'x', webGpu: true })).toBeNull()
   })
 
   it('keeps SmartImposter as a road preview without claiming analysis capture support', () => {
@@ -126,33 +139,52 @@ describe('other road-view renderers', () => {
   })
 })
 
-describe('an engine on a site of its own', () => {
-  it('moves a loopback engine to the other loopback name, so it runs in its own process', () => {
-    expect(
-      separateSiteUrl('http://127.0.0.1:8460/pgmaps-scene.html?embed', 'http://127.0.0.1:5173/dev/forestry'),
-    ).toEqual({
-      url: 'http://localhost:8460/pgmaps-scene.html?embed',
-      shared: false,
-    })
-    expect(separateSiteUrl('http://localhost:8461/x.html', 'http://localhost:5173/').url).toBe(
-      'http://127.0.0.1:8461/x.html',
-    )
-    // Already apart: left as it is.
-    expect(separateSiteUrl('http://127.0.0.1:8460/x.html', 'http://localhost:5173/')).toEqual({
-      url: 'http://127.0.0.1:8460/x.html',
-      shared: false,
-    })
-    expect(separateSiteUrl('https://engines.example.net/w.html', 'https://maps.example.org/')).toMatchObject({
-      shared: false,
-    })
-    // A same-site engine elsewhere cannot be moved, and says so.
-    expect(separateSiteUrl('https://engine.example.org/w.html', 'https://maps.example.org/')).toMatchObject({
-      shared: true,
-    })
-  })
-})
-
 describe('engine environment', () => {
+  it.each(['nanite', 'worldgen', 'smartimposter'] as const)(
+    'isolates %s material controls and resets them in place',
+    (id) => {
+      const when = new Date('2026-06-21T14:00:00Z')
+      const site = { lng: -122.75, lat: 53.9 }
+      const neutral = DEFAULT_ENGINE_ENVIRONMENT
+      const base = engineEnvironment(neutral, site, when, id)
+      expect(base.forestLight).toEqual({ canopyEV: 0, groundEV: 0, floor: null })
+      const choice = { ...neutral, canopyEV: -3, groundEV: 3, bcForestFloor: true }
+      expect(engineEnvironment(choice, site, when, id)).toEqual({
+        ...base,
+        forestLight: {
+          canopyEV: -2,
+          groundEV: 2,
+          floor: { litter: 0x67523a, moss: 0x49582e, cut: 0x835f3d },
+        },
+      })
+      expect(engineEnvironmentKey(choice, id)).toEqual(
+        engineEnvironmentKey({ ...choice, canopyEV: -2, groundEV: 2 }, id),
+      )
+      for (const change of [{ canopyEV: 1 }, { groundEV: -1 }, { bcForestFloor: true }])
+        expect(engineEnvironmentKey({ ...neutral, ...change }, id)).not.toEqual(engineEnvironmentKey(neutral, id))
+      expect(engineEnvironment({ ...neutral, canopyEV: NaN, groundEV: Infinity }, site, when, id)).toEqual(base)
+      expect(engineEnvironmentKey(choice)).toEqual(engineEnvironmentKey(neutral))
+      expect(engineEnvironment(choice, site, when)).not.toHaveProperty('forestLight')
+    },
+  )
+
+  it.each([
+    ['pgmaps', 0],
+    ['worldgen', -0.1],
+    ['nanite', 0.5],
+    ['smartimposter', -0.5],
+  ] as const)('resolves Tree Lab lighting for %s without changing the sky or stacking manual stops', (id, stops) => {
+    const when = new Date('2026-06-21T14:00:00Z')
+    const site = { lng: -122.75, lat: 53.9 }
+    const choice = { ...DEFAULT_ENGINE_ENVIRONMENT, time: '07:00', exposureStops: 'tree-lab' as const }
+    const neutral = { ...choice, exposureStops: 0 }
+    const base = engineEnvironment(neutral, site, when, id)
+    expect(engineEnvironment(choice, site, when, id)).toEqual({ ...base, exposureStops: stops })
+    expect(engineEnvironment({ ...choice, exposureStops: 1 }, site, when, id)).toEqual({ ...base, exposureStops: 1 })
+    expect(engineEnvironmentKey(choice, id)).toBe(engineEnvironmentKey({ ...choice, exposureStops: stops }, id))
+    expect(engineEnvironmentKey(choice, id) === engineEnvironmentKey(neutral, id)).toBe(id === 'pgmaps')
+  })
+
   it('sends bounded exposure compensation independently of the sun and clock', () => {
     const today = new Date('2026-11-26T20:00:00Z')
     const place = { lng: -122.7, lat: 53.9 }

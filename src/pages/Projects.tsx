@@ -1,5 +1,6 @@
 import { ProjectFolderCard, ProjectFolderRow } from '@/components/projects/ProjectFolderEntries'
 import {
+  FEATURED_PROJECT_ORDER,
   collectionMembers,
   projectCatalogDestination,
   getCollectionForProject,
@@ -73,30 +74,6 @@ const FILTER_OPTIONS: Array<{ value: CatalogFilter; label: string }> = [
   { value: 'index-preset', label: 'Index presets' },
   { value: 'research-pack', label: 'Research packs' },
 ]
-
-const FEATURED_PROJECT_SLUGS = [
-  'canada-administrative-divisions',
-  'echoscreen-climate-health',
-  'score-preset-pedestrian-network-study-mi',
-  'where-is-north-bc',
-  'nechako-watershed-research-portal',
-  'roadless-areas-bc-ecoregions',
-  'bc-big-tree-registry',
-  'inaturalist-species-at-risk-bc',
-  'inaturalist-species-at-risk-live-bc',
-  'air-quality-bylaws-bc',
-  'fine-particulate-matter-bc',
-  'ground-level-ozone-bc',
-  'nitrogen-dioxide-bc',
-  'sulphur-dioxide-bc',
-  'lidarbc-data-availability',
-  'bc-population-distribution',
-  'grizzly-bear-conservation-bc',
-  'invasive-species-bc',
-  'municipal-solid-waste-bc',
-] as const
-
-const FEATURED_PROJECT_ORDER = new Map<string, number>(FEATURED_PROJECT_SLUGS.map((slug, index) => [slug, index]))
 
 function accentClass(project: ProjectPackage): string {
   return THEME_ACCENT[project.theme]
@@ -407,15 +384,17 @@ function ProjectCatalogMobileCard({
             Enter Project
             <ArrowRight className="h-4 w-4" />
           </Button>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={onToggleExpand}
             aria-expanded={expanded}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-md border bg-muted/20 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50"
+            className="min-h-11"
           >
             {expanded ? 'Hide details' : 'Details'}
             <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -587,7 +566,7 @@ function ProjectCatalogPage({
         <section className="flex min-h-0 min-w-0 flex-col bg-card md:rounded-lg md:border md:shadow-sm">
           <header
             ref={headerRef}
-            className="sticky top-0 z-20 shrink-0 border-b bg-background p-3 pt-[calc(env(safe-area-inset-top)+4rem)] sm:p-4 sm:pt-[calc(env(safe-area-inset-top)+4rem)] md:rounded-t-lg md:pt-4 xl:static"
+            className="sticky top-0 z-20 shrink-0 border-b bg-background pgmaps-toolbar-inset pb-3 pt-[var(--pgmaps-toolbar-top)] md:rounded-t-lg md:p-4 xl:static"
           >
             {(collection || unknownCollection) && (
               <nav aria-label="Project breadcrumb" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
@@ -647,8 +626,8 @@ function ProjectCatalogPage({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="h-11 w-11 px-0 sm:h-9"
+                  size="icon-sm"
+                  className="max-sm:min-h-11 max-sm:min-w-11"
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Import project package"
                   title="Import project package"
@@ -744,21 +723,34 @@ function ProjectCatalogPage({
                           </div>
                         </td>
                         <td className="text-xs leading-5 text-muted-foreground">
-                          <div>
-                            <span className="font-medium text-foreground">
-                              {project.catalogCounts?.layers ?? project.layers.length}
-                            </span>{' '}
-                            layers
-                          </div>
-                          <div>
-                            <span className="font-medium text-foreground">
-                              {project.catalogCounts?.scenes ?? project.scenes.length}
-                            </span>{' '}
-                            scenes
-                          </div>
-                          <div>
-                            <span className="font-medium text-foreground">{project.lab ? 'Lab' : 'Story'}</span> recipe
-                          </div>
+                          {project.kind === 'research-pack' &&
+                          !(project.catalogCounts?.scenes ?? project.scenes.length) &&
+                          project.catalogMetrics.length ? (
+                            project.catalogMetrics.slice(0, 3).map((metric) => (
+                              <div key={metric.label}>
+                                <span className="font-medium text-foreground">{metric.value}</span> {metric.label}
+                              </div>
+                            ))
+                          ) : (
+                            <>
+                              <div>
+                                <span className="font-medium text-foreground">
+                                  {project.catalogCounts?.layers ?? project.layers.length}
+                                </span>{' '}
+                                layers
+                              </div>
+                              <div>
+                                <span className="font-medium text-foreground">
+                                  {project.catalogCounts?.scenes ?? project.scenes.length}
+                                </span>{' '}
+                                scenes
+                              </div>
+                              <div>
+                                <span className="font-medium text-foreground">{project.lab ? 'Lab' : 'Story'}</span>{' '}
+                                recipe
+                              </div>
+                            </>
+                          )}
                         </td>
                         <td className="text-right">
                           <Button
@@ -818,7 +810,8 @@ function ProjectCatalogPage({
                 {canToggleMoreProjects && (
                   <Button
                     variant="outline"
-                    className="h-11 flex-1 sm:h-9 sm:flex-none"
+                    size="sm"
+                    className="flex-1 max-sm:min-h-11 sm:flex-none"
                     aria-pressed={showingMoreProjects}
                     onClick={onToggleMoreProjects}
                   >
@@ -830,7 +823,8 @@ function ProjectCatalogPage({
                   <nav aria-label="Project pages" className="flex items-center gap-2">
                     <Button
                       variant="outline"
-                      className="h-11 sm:h-9"
+                      size="sm"
+                      className="max-sm:min-h-11"
                       disabled={pagination.page === 0}
                       onClick={() => changePage(pagination.page - 1)}
                     >
@@ -838,7 +832,8 @@ function ProjectCatalogPage({
                     </Button>
                     <Button
                       variant="outline"
-                      className="h-11 sm:h-9"
+                      size="sm"
+                      className="max-sm:min-h-11"
                       disabled={pagination.page + 1 >= pagination.pageCount}
                       onClick={() => changePage(pagination.page + 1)}
                     >
@@ -912,7 +907,10 @@ export default function Projects() {
       if (filter !== 'all' && project.kind !== filter) return false
       if (!normalizedQuery) return true
       const folder = getCollectionForProject(project.slug)
-      return `${project.slug} ${project.title} ${project.summary} ${project.lab?.presetKey ?? ''} ${folder?.title ?? ''}`
+      const translated = Object.values(project.translations ?? {})
+        .flatMap((fields) => Object.values(fields))
+        .join(' ')
+      return `${translated} ${project.slug} ${project.title} ${project.summary} ${project.lab?.presetKey ?? ''} ${folder?.title ?? ''}`
         .toLowerCase()
         .includes(normalizedQuery)
     })

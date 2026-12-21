@@ -1,4 +1,5 @@
 import { readBoundedText } from '@/lib/boundedText'
+import { DATABC_WFS, wfsRead } from '@/lib/forestry/wfsReads'
 import {
   BC_STREAM_SOURCES,
   MAX_PROVINCIAL_STREAM_FEATURES,
@@ -6,19 +7,23 @@ import {
   parseProvincialStreamData,
   parseProvincialStreamSource,
   parseStreamQueryBounds,
+  type ArcgisDataset,
+  type FieldWidthDataset,
   type ProvincialDataset,
+  type ProvincialFieldWidth,
   type ProvincialStreamData,
   type StreamQueryBounds,
 } from './provincialStreamData'
+import type { ProvincialProgress, StreamLoad } from './state/provincialStreams'
 import type { ContextFeature, Coordinate } from './types'
 
 export const STREAM_QUERY_PAGE_SIZE = 150
 export const MAX_STREAM_RESPONSE_BYTES = 8 * 1024 * 1024
-export const STREAM_QUERY_TIMEOUT_MS = 30_000
-const datasets: ProvincialDataset[] = ['streams', 'fish', 'watersheds']
+export const STREAM_QUERY_TIMEOUT_MS = 120_000
+const datasets: ProvincialDataset[] = ['streams', 'fish', 'watersheds', 'pscis', 'fdis']
 type SourceFeature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>
 
-export function buildProvincialQuery(dataset: ProvincialDataset, bounds: StreamQueryBounds, ids?: string[]): string {
+export function buildProvincialQuery(dataset: ArcgisDataset, bounds: StreamQueryBounds, ids?: string[]): string {
   parseStreamQueryBounds(bounds)
   const params = new URLSearchParams({ f: ids ? 'geojson' : 'json', where: '1=1' })
   if (ids) {
@@ -55,7 +60,7 @@ function responseObject(raw: unknown): Record<string, unknown> {
     throw Error('The provincial service truncated this query. No partial evidence was loaded; use a smaller extent.')
   return r
 }
-function sourceIds(raw: unknown, dataset: ProvincialDataset): string[] {
+function sourceIds(raw: unknown, dataset: ArcgisDataset): string[] {
   const r = responseObject(raw)
   // ArcGIS uses null for a successful empty ID inventory (observed on fish and watershed queries).
   if (r.objectIds === null && r.objectIdFieldName === 'OBJECTID') return []
@@ -99,8 +104,8 @@ async function readJson(url: string, signal: AbortSignal, fetcher: typeof fetch,
   }
 }
 
-async function loadDataset(
-  dataset: ProvincialDataset,
+async function loadArcgisDataset(
+  dataset: ArcgisDataset,
   bounds: StreamQueryBounds,
   signal: AbortSignal,
   fetcher: typeof fetch,
@@ -121,11 +126,105 @@ async function loadDataset(
   return result
 }
 
+/**
+ * PSCIS from DataBC's WFS view in one query sorted by OBJECTID: every record in the box, or an error
+ * when there are more than the limit (asked for one more to tell). No partial evidence is returned.
+ */
+async function loadPscis(bounds: StreamQueryBounds, signal: AbortSignal, fetcher: typeof fetch) {
+  const source = BC_STREAM_SOURCES.pscis
+  const [w, s, e, n] = bounds
+  const { features, truncated } = await wfsRead({
+    fetch: fetcher,
+    signal,
+    layer: source.wfsLayer,
+    filter: `BBOX(GEOMETRY,${w},${s},${e},${n},'EPSG:4326')`,
+    propertyName: `${source.fields},GEOMETRY`,
+    sortBy: 'OBJECTID',
+    cap: source.limit + 1,
+  })
+  if (truncated || features.length > source.limit)
+    throw Error(`Too many ${source.name} records. Use a shorter active road; no partial data was loaded.`)
+  const result = features.map((f): SourceFeature => {
+    if (!f || !f.geometry || !f.properties) throw Error('A provincial feature is malformed.')
+    return { type: 'Feature', geometry: f.geometry, properties: f.properties }
+  })
+  const ids = result.map((f) => recordId(f.properties.OBJECTID))
+  if (new Set(ids).size !== ids.length) throw Error('The provincial ID inventory contains duplicate records.')
+  return result
+}
+
+function loadDataset(
+  dataset: ProvincialDataset,
+  bounds: StreamQueryBounds,
+  signal: AbortSignal,
+  fetcher: typeof fetch,
+) {
+  return dataset === 'pscis' ? loadPscis(bounds, signal, fetcher) : loadArcgisDataset(dataset, bounds, signal, fetcher)
+}
+
+/** A field width's source record: PSCIS by its crossing ID on the WFS view, FDIS by OBJECTID on ArcGIS. */
+export function fieldWidthRecordUrl(width: Pick<ProvincialFieldWidth, 'dataset' | 'id' | 'recordId'>): string | null {
+  if (width.dataset === 'pscis') {
+    if (!width.recordId) return null
+    const source = BC_STREAM_SOURCES.pscis
+    return `${DATABC_WFS}?${new URLSearchParams({
+      service: 'WFS',
+      version: '2.0.0',
+      request: 'GetFeature',
+      typeNames: source.wfsLayer,
+      outputFormat: 'json',
+      srsName: 'EPSG:4326',
+      propertyName: source.fields,
+      CQL_FILTER: `STREAM_CROSSING_ID=${recordId(width.recordId)}`,
+    })}`
+  }
+  return `${BC_STREAM_SOURCES.fdis.serviceUrl}/query?${new URLSearchParams({
+    f: 'pjson',
+    objectIds: width.id,
+    outFields: BC_STREAM_SOURCES.fdis.fields,
+    returnGeometry: 'false',
+  })}`
+}
+
 const sourceText = (value: unknown, max = 300): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null
 const sourceNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 const optionalId = (value: unknown) => (value == null ? null : recordId(value))
+/** ArcGIS dates come as epoch milliseconds, WFS dates as text (`2006-08-21Z`): the day, or null. */
+function sourceDay(value: unknown): string | null {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?!\d)/.test(value)) return value.slice(0, 10)
+  const date = typeof value === 'number' || typeof value === 'string' ? new Date(value) : null
+  return date && Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : null
+}
+/** "Y"/"Yes" and "N"/"No"; anything else is not recorded. */
+function sourceFlag(value: unknown): boolean | null {
+  const v = typeof value === 'string' ? value.trim().toUpperCase() : ''
+  return v === 'Y' || v === 'YES' ? true : v === 'N' || v === 'NO' ? false : null
+}
+const sourceWidth = (value: unknown): number | null => {
+  const n = sourceNumber(value)
+  return n !== null && n > 0 && n <= 1000 ? n : null
+}
+
+function fieldWidthOf(dataset: FieldWidthDataset, f: SourceFeature): ProvincialFieldWidth {
+  const p = f.properties
+  if (f.geometry.type !== 'Point') throw Error('Measured channel widths must be point geometry.')
+  const pscis = dataset === 'pscis'
+  return {
+    dataset,
+    id: recordId(p.OBJECTID),
+    recordId: optionalId(pscis ? p.STREAM_CROSSING_ID : p.STREAM_SAMPLE_SITE_ID),
+    coordinate: f.geometry.coordinates as Coordinate,
+    widthM: sourceWidth(pscis ? p.DOWNSTREAM_CHANNEL_WIDTH : p.CHANNEL_WIDTH),
+    measuredOn: sourceDay(pscis ? p.ASSESSMENT_DATE : p.SURVEY_DATE),
+    visibleChannel: pscis ? null : sourceFlag(p.VISIBLE_CHANNEL_IND),
+    intermittent: pscis ? null : sourceFlag(p.INTERMITTENT_IND),
+    gradientPercent: pscis ? null : sourceNumber(p.GRADIENT),
+    fishObserved: pscis ? sourceFlag(p.FISH_OBSERVED_IND) : null,
+    locationConfident: pscis ? sourceFlag(p.LOCATION_CONFIDENCE_IND) : null,
+  }
+}
 
 export function normalizeProvincialContext(
   raw: Record<ProvincialDataset, SourceFeature[]>,
@@ -172,6 +271,9 @@ export function normalizeProvincialContext(
           streamOrder: sourceNumber(p.STREAM_ORDER),
           featureCode: sourceText(p.FEATURE_CODE),
           featureSource: sourceText(p.FEATURE_SOURCE),
+          // A measure locates a point only along a single line: a second part starts elsewhere.
+          downstreamRouteMeasure: parts.length === 1 ? sourceNumber(p.DOWNSTREAM_ROUTE_MEASURE) : null,
+          watershedGroup: sourceGroup(p.WATERSHED_GROUP_CODE),
         }),
       })
     })
@@ -211,42 +313,122 @@ export function normalizeProvincialContext(
     streamFeatureIds: streams.map((f) => f.id),
     fish,
     watersheds,
+    fieldWidths: [...raw.pscis.map((f) => fieldWidthOf('pscis', f)), ...raw.fdis.map((f) => fieldWidthOf('fdis', f))],
   })
   return { streams, data }
 }
 
-/** Atomic bounded load: no project mutation until all three sources pass their completeness checks. */
-export async function loadBcStreamContext(
-  bounds: StreamQueryBounds,
-  signal?: AbortSignal,
+/**
+ * Start the five inventories together. The checked stream inventory anchors the query. Publish
+ * only whole, normalized sources, with no count for any source that has not passed its checks.
+ * Retrying a partial query asks for only its missing sources, over the identical bounds.
+ */
+export async function loadProvincialSources(
+  { bounds, resume, publish }: StreamLoad,
+  signal: AbortSignal,
+  report: (status: ProvincialProgress) => void,
   fetcher: typeof fetch = fetch,
 ) {
   parseStreamQueryBounds(bounds)
+  signal.throwIfAborted()
+  if (resume && (resume.coverage !== 'partial-query' || resume.bounds.some((v, i) => v !== bounds[i])))
+    throw Error('Retry requires the same incomplete stream query.')
+  const pending = new Set(datasets.filter((d) => resume?.sourceCounts[d] === undefined))
+  const failures: ProvincialProgress['failures'] = {}
+  const progress = () => report({ pending: [...pending], failures: { ...failures } })
   const controller = new AbortController()
-  const cancel = () => controller.abort(signal?.reason)
-  if (signal?.aborted) cancel()
-  signal?.addEventListener('abort', cancel, { once: true })
-  const timeout = setTimeout(
-    () => controller.abort(new Error('The provincial stream query timed out. Try a smaller extent.')),
-    STREAM_QUERY_TIMEOUT_MS,
-  )
-  try {
-    const loaded = await Promise.all(
-      datasets.map(
-        async (dataset) => [dataset, await loadDataset(dataset, bounds, controller.signal, fetcher)] as const,
-      ),
+  const stop = () => controller.abort(signal.reason)
+  signal.addEventListener('abort', stop, { once: true })
+  const retrievedAt = resume?.retrievedAt ?? new Date().toISOString()
+  const counts = { ...resume?.sourceCounts }
+  let fish = resume?.fish ?? []
+  let watersheds = resume?.watersheds ?? []
+  let widths = resume?.fieldWidths ?? []
+  let ids = resume?.streamFeatureIds
+  const read = async (dataset: ProvincialDataset) => {
+    const timer = new AbortController()
+    const cancel = () => timer.abort(controller.signal.reason)
+    controller.signal.addEventListener('abort', cancel, { once: true })
+    const timeout = setTimeout(
+      () => timer.abort(Error('The source timed out. Retry the query.')),
+      STREAM_QUERY_TIMEOUT_MS,
     )
-    controller.signal.throwIfAborted()
-    return normalizeProvincialContext(
-      Object.fromEntries(loaded) as Record<ProvincialDataset, SourceFeature[]>,
-      bounds,
-      new Date().toISOString(),
-    )
-  } catch (error) {
-    controller.abort()
-    throw error
-  } finally {
-    clearTimeout(timeout)
-    signal?.removeEventListener('abort', cancel)
+    try {
+      const features = await loadDataset(dataset, bounds, timer.signal, fetcher)
+      timer.signal.throwIfAborted()
+      const part = normalizeProvincialContext(
+        { streams: [], fish: [], watersheds: [], pscis: [], fdis: [], [dataset]: features },
+        bounds,
+        retrievedAt,
+      )
+      if (dataset === 'streams') ids = part.data.streamFeatureIds
+      if (dataset === 'fish') fish = part.data.fish
+      if (dataset === 'watersheds') watersheds = part.data.watersheds
+      if (dataset === 'pscis' || dataset === 'fdis') widths = [...widths, ...(part.data.fieldWidths ?? [])]
+      counts[dataset] = features.length
+      if (ids) {
+        const data = parseProvincialStreamData({
+          schema: 'bc-stream-context-v1',
+          bounds,
+          retrievedAt,
+          coverage: datasets.every((d) => counts[d] !== undefined) ? 'complete-query' : 'partial-query',
+          sourceCounts: counts,
+          streamFeatureIds: ids,
+          fish,
+          watersheds,
+          ...(counts.pscis !== undefined || counts.fdis !== undefined ? { fieldWidths: widths } : {}),
+        })
+        publish(data, dataset === 'streams' ? part.streams : undefined)
+      }
+    } catch (cause) {
+      if (controller.signal.aborted) return
+      const error = timer.signal.reason ?? cause
+      failures[dataset] = error instanceof Error ? error.message : 'Source unavailable.'
+      if (dataset === 'streams') controller.abort()
+    } finally {
+      clearTimeout(timeout)
+      controller.signal.removeEventListener('abort', cancel)
+      pending.delete(dataset)
+      if (!signal.aborted) progress()
+    }
   }
+  try {
+    progress()
+    await Promise.all([...pending].map(read))
+    signal.throwIfAborted()
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+// For callers that need a complete snapshot, use exactly the same inventory and timeout checks.
+export async function loadBcStreamContext(
+  bounds: StreamQueryBounds,
+  signal = new AbortController().signal,
+  fetcher: typeof fetch = fetch,
+) {
+  let streams: ContextFeature[] = []
+  let data: ProvincialStreamData | undefined
+  let failure: string | undefined
+  await loadProvincialSources(
+    {
+      bounds,
+      publish: (next, lines) => {
+        if (lines) streams = lines
+        data = next
+      },
+    },
+    signal,
+    ({ failures }) => {
+      failure = failures.streams ?? Object.values(failures)[0]
+    },
+    fetcher,
+  )
+  if (!data || data.coverage !== 'complete-query') throw Error(failure ?? 'Stream evidence incomplete.')
+  return { streams, data }
+}
+
+function sourceGroup(value: unknown): string | null {
+  const text = sourceText(value)
+  return text && /^[A-Z]{4}$/.test(text) ? text : null
 }

@@ -67,10 +67,11 @@
       "bearsOn": "Removal of more than 10% of an OGMA under 50 ha, or 5% of one over 50 ha, needs written notification and a qualified professional’s evaluation, and a replacement OGMA if it fails.",
       "review": "rule",
       "coveredBy": [
-        "bc.omineca.old-growth@1.3.0:rv-kiwa-canoe-removal"
+        "bc.omineca.old-growth@1.4.0:rv-kiwa-canoe-removal",
+        "bc.omineca.old-growth@1.4.0:rv-kiwa-canoe-boundary"
       ],
       "gapPriority": "low",
-      "gapNote": "The order says neither for an OGMA of exactly 50 ha; the rule raises nothing there. The office it names no longer exists, so the finding asks for its successor.",
+      "gapNote": "Exactly 50 hectares is outside both printed tiers. Release 1.4 flags it for interpretation and leaves the notice requirement undecided.",
       "topics": [
         "old-growth",
         "salvage-and-forest-health",

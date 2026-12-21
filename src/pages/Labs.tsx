@@ -4,14 +4,8 @@ import { Activity, ArrowRight, Calculator, Flame, type LucideIcon } from 'lucide
 import { TextButton } from '@/components/ui/text-button'
 import { BOUNDARY_SOURCE_OPTIONS, getLevelOptionsForSource, type BoundarySource } from '@/lib/studyArea'
 import { cn } from '@/lib/utils'
-import {
-  SCORE_LABS,
-  forgetLabStudyArea,
-  labHref,
-  recallLabStudyArea,
-  type LabStudyArea,
-  type ScoreLabKind,
-} from '@/maps/scorebuilder/lib/labs'
+import { SCORE_LABS, labHref, type LabStudyArea, type ScoreLabKind } from '@/maps/scorebuilder/lib/labs'
+import { forgetLabStudyArea, recallLabStudyArea } from '@/maps/scorebuilder/lib/labStudyArea'
 
 const LAB_CARDS: Record<ScoreLabKind, { icon: LucideIcon; color: string; detail: string }> = {
   index: {
@@ -50,7 +44,7 @@ export default function Labs() {
 
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
-      <div className="container mx-auto px-4 pb-8 pt-20 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <div className="mb-6 text-center sm:mb-10">
           <h1 className="mb-3 text-3xl font-bold tracking-tight sm:text-5xl">Labs</h1>
           <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">

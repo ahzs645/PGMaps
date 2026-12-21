@@ -76,7 +76,7 @@ test('MSP virtual results expose facilities beyond index 80 and retain selection
   page,
 }) => {
   const errors = await stubSources(page)
-  await page.goto('/dev/health/msp')
+  await page.goto('/projects/msp')
   await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
   const scroll = page.locator('[data-map-sidebar-scroll="true"]:visible')
   const list = page.getByRole('list', { name: 'MSP facilities', exact: true })
@@ -124,7 +124,7 @@ test.describe('MSP shared results on a phone', () => {
     page,
   }) => {
     const errors = await stubSources(page)
-    await page.goto('/dev/health/msp')
+    await page.goto('/projects/msp')
     const handle = page.locator('[data-map-mobile-sheet-handle]')
     await handle.press('End')
     await expect(handle).toHaveAttribute('aria-valuenow', '2')
@@ -146,6 +146,10 @@ test.describe('MSP shared results on a phone', () => {
     const detail = page.getByRole('button', { name: 'Close details', exact: true }).locator('xpath=../../..')
     await expect(detail).toContainText('114 Test Street')
     await page.getByRole('button', { name: 'Show timeline', exact: true }).click()
+    // Opening the map timeline collapses the sheet. Reopen it to use its year picker.
+    await expect(handle).toHaveAttribute('aria-valuenow', '0')
+    await handle.press('End')
+    await expect(handle).toHaveAttribute('aria-valuenow', '2')
     await expect(last).toContainText('Prince George · $1K')
     await scroll.getByRole('combobox').click()
     await page.getByRole('option', { name: '2023', exact: true }).click()

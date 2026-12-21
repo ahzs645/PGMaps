@@ -1,3 +1,4 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type * as MapLibreGL from 'maplibre-gl'
 import type { FeatureCollection, Geometry } from 'geojson'
@@ -16,7 +17,6 @@ import {
   Satellite,
   Search,
   Settings2,
-  Table2,
   Undo2,
   X,
 } from 'lucide-react'
@@ -33,6 +33,7 @@ import { featureCollectionBounds } from '@pgmaps/geo-toolkit/calculations'
 import { readGeoFiles, parseGeoJsonText } from '@/lib/geoFileImport'
 import { AddDataDialog } from './dev-data/AddDataDialog'
 import type { CatalogEntry } from './dev-data/catalog'
+import { DataMapLegend } from './dev-data/LayerLegend'
 import { dataLayerTableSource } from './dev-data/layerTableSource'
 import {
   effectiveStyle,
@@ -494,8 +495,9 @@ export default function DevMmgis() {
     // `select` eases the camera to the feature itself.
     flyOnSelect: false,
     url: false,
-    // The workbench toolbar has its own table button, and the corner holds the active tool.
     inlineButton: true,
+    buttonLabel: 'Open attribute table',
+    defaultSourceId: selectedLayer?.id ?? mission.layers.find((layer) => layer.visible)?.id,
     onSelectRow: (feature: DataFeature, source) => select(source.id, feature.properties[FEATURE_ID_KEY]),
   })
   const inspect = useCallback(
@@ -936,6 +938,7 @@ export default function DevMmgis() {
       />
       <ViewportTracker onChange={setBounds} />
       <MapTableBridge table={mapTable} />
+      <DataMapLegend layers={mission.layers} getLayer={getLayer} />
       {overlays}
     </Map>
   )
@@ -977,24 +980,27 @@ export default function DevMmgis() {
           </span>
           <h1>{mission.name}</h1>
         </div>
-        <div className="mm-header-actions">
-          <Button size="sm" variant="outline" aria-label="Add data" onClick={() => setLibrary(true)}>
-            <Plus size={14} />
-            <span>Add data</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label="Configure mission"
-            onClick={() => {
-              setPanel('workspace')
-              showPanel('full')
-            }}
-          >
-            <Settings2 size={14} />
-            <span>Configure</span>
-          </Button>
-        </div>
+        <ResponsiveToolbar
+          label="Mission actions"
+          moreLabel="More mission actions"
+          tight
+          className="min-w-0 flex-1 justify-end max-w-xs"
+          actions={[
+            { id: 'add', label: 'Add data', icon: Plus, iconOrder: 2, onSelect: () => setLibrary(true) },
+            {
+              id: 'configure',
+              label: 'Configure',
+              ariaLabel: 'Configure mission',
+              icon: Settings2,
+              iconOrder: 1,
+              menuOrder: 3,
+              onSelect: () => {
+                setPanel('workspace')
+                showPanel('full')
+              },
+            },
+          ]}
+        />
       </header>
       <MapSectionLayout
         className="mm-layout"
@@ -1013,79 +1019,97 @@ export default function DevMmgis() {
       >
         <FileDropTarget onFiles={(f) => void files(f)} className="h-full min-h-0">
           <div className="mm-map-space">
-            <div className="mm-map-toolbar">
-              <div className="mm-toolbar-group">
-                <button
-                  aria-label="Inspect features"
-                  aria-pressed={tool === 'inspect'}
-                  onClick={() => activate('inspect')}
-                >
-                  <MousePointer2 size={16} />
-                  <span>Inspect</span>
-                </button>
-                <button
-                  aria-label="Draw and measure"
-                  aria-pressed={panel === 'draw'}
-                  onClick={() => {
-                    setPanel('draw')
-                    showPanel('full')
-                  }}
-                >
-                  <Pencil size={16} />
-                </button>
-                <button aria-label="Undo mission edit" disabled={!canUndo} onClick={undo}>
-                  <Undo2 size={16} />
-                </button>
-                <button aria-label="Redo mission edit" disabled={!canRedo} onClick={redo}>
-                  <Redo2 size={16} />
-                </button>
-              </div>
-              <div className="mm-toolbar-group" role="group" aria-label="Map views">
-                {(
+            <div className="pgmaps-toolbar-inset flex shrink-0 items-center gap-2 border-b bg-background py-1.5">
+              <ResponsiveToolbar
+                label="Mission map actions"
+                moreLabel="More map actions"
+                tight
+                className="min-w-0 flex-1"
+                actions={[
+                  mapTable.action,
+                  {
+                    id: 'inspect',
+                    label: 'Inspect',
+                    ariaLabel: 'Inspect features',
+                    icon: MousePointer2,
+                    iconOrder: 3,
+                    menuOrder: 7,
+                    pressed: tool === 'inspect',
+                    variant: tool === 'inspect' ? 'secondary' : 'outline',
+                    onSelect: () => activate('inspect'),
+                  },
+                  {
+                    id: 'draw',
+                    label: 'Draw and measure',
+                    icon: Pencil,
+                    iconOrder: 2,
+                    menuOrder: 6,
+                    pressed: panel === 'draw',
+                    variant: panel === 'draw' ? 'secondary' : 'outline',
+                    onSelect: () => {
+                      setPanel('draw')
+                      showPanel('full')
+                    },
+                  },
+                  {
+                    id: 'undo',
+                    label: 'Undo mission edit',
+                    icon: Undo2,
+                    iconOnly: true,
+                    menuOrder: 8,
+                    disabled: !canUndo,
+                    onSelect: undo,
+                  },
+                  {
+                    id: 'redo',
+                    label: 'Redo mission edit',
+                    icon: Redo2,
+                    iconOnly: true,
+                    menuOrder: 5,
+                    disabled: !canRedo,
+                    onSelect: redo,
+                  },
+                  {
+                    id: 'time',
+                    label: 'Toggle time control',
+                    icon: Clock3,
+                    iconOnly: true,
+                    pressed: mission.time.enabled,
+                    variant: mission.time.enabled ? 'secondary' : 'outline',
+                    onSelect: () => change((m) => ({ ...m, time: { ...m.time, enabled: !m.time.enabled } })),
+                  },
+                  {
+                    id: 'png',
+                    label: 'Export map PNG',
+                    icon: Download,
+                    iconOrder: 1,
+                    menuOrder: 4,
+                    disabled: !map,
+                    onSelect: () => void snapshot(),
+                  },
+                ]}
+              />
+              <ResponsiveToolbar
+                label="Map views"
+                moreLabel="More map views"
+                tight
+                className="min-w-[8.75rem] basis-1/4 shrink-0 justify-end"
+                actions={(
                   [
                     ['map', '2D', MapIcon],
                     ['split', 'Split', Layers3],
                     ['globe', 'Globe', Globe2],
                   ] as const
-                ).map(([v, label, Icon]) => (
-                  <button
-                    key={v}
-                    aria-label={label}
-                    aria-pressed={mission.view === v}
-                    onClick={() => change((m) => ({ ...m, view: v }))}
-                  >
-                    <Icon size={15} />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="mm-toolbar-group">
-                <button
-                  aria-label="Toggle time control"
-                  aria-pressed={mission.time.enabled}
-                  onClick={() => change((m) => ({ ...m, time: { ...m.time, enabled: !m.time.enabled } }))}
-                >
-                  <Clock3 size={16} />
-                </button>
-                <button
-                  aria-label="Open attribute table"
-                  disabled={!mission.layers.length}
-                  onClick={() =>
-                    setTable(
-                      table ??
-                        selectedLayer?.id ??
-                        mission.layers.find((l) => l.visible)?.id ??
-                        mission.layers[0]?.id ??
-                        null,
-                    )
-                  }
-                >
-                  <Table2 size={16} />
-                </button>
-                <button aria-label="Export map PNG" disabled={!map} onClick={() => void snapshot()}>
-                  <Download size={16} />
-                </button>
-              </div>
+                ).map(([view, label, icon], index) => ({
+                  id: view,
+                  label,
+                  icon,
+                  iconOrder: mission.view === view ? 4 : index,
+                  pressed: mission.view === view,
+                  variant: mission.view === view ? 'default' : 'outline',
+                  onSelect: () => change((m) => ({ ...m, view })),
+                }))}
+              />
             </div>
             {(tool !== 'inspect' || editing) && (
               <div className="mm-map-tool-actions" role="group" aria-label="Active map tool">

@@ -5,7 +5,15 @@ import {
   type FindingsReportEntry,
 } from '@ahzs645/legalkit/rules'
 import type { Pack } from '../../../packages/legal-rules/src/contract'
-import { findingKey, parseKey, type Comparison, type ThresholdReadingsFile, type ThresholdVerdict } from './thresholds'
+import {
+  thresholdTreatment,
+  type ClassTableReading,
+  findingKey,
+  parseKey,
+  type Comparison,
+  type ThresholdReadingsFile,
+  type ThresholdVerdict,
+} from './thresholds'
 
 const holds: Record<Comparison, (a: number, b: number) => boolean> = {
   lt: (a, b) => a < b,
@@ -25,7 +33,7 @@ export function thresholdFindingsReport(
   verdicts: ThresholdVerdict[],
   packs: Pack[],
   readings: ThresholdReadingsFile,
-  classProblems: { key: string; note: string }[],
+  classProblems: ClassTableReading[],
 ): FindingsReport {
   const raised = new Map<string, ThresholdVerdict>()
   for (const v of verdicts) if (!v.agrees && !raised.has(findingKey(v))) raised.set(findingKey(v), v)
@@ -35,8 +43,12 @@ export function thresholdFindingsReport(
   const issues: { subject: string; message: string }[] = []
   for (const [key, v] of raised) {
     const r = reading(key)
+    const guidance = r ? thresholdTreatment(r) : { level: 'unresolved', detail: 'No interpretation recorded.' }
     if (v.printed === null) {
-      issues.push({ subject: key, message: r?.note ?? v.reason ?? 'Not printed with comparator words.' })
+      issues.push({
+        subject: key,
+        message: guidance.level + ' · ' + guidance.detail + (r?.note && r.note !== guidance.detail ? ' ' + r.note : ''),
+      })
       continue
     }
     const pack = packs.find((p) => p.id === v.pack && p.version === v.version)
@@ -57,6 +69,8 @@ export function thresholdFindingsReport(
       id: key,
       subject: `${v.fact} at exactly ${v.value}${v.unit ? ` ${v.unit}` : ''}`,
       details: [
+        { label: 'Evidence level', value: guidance.level },
+        { label: 'Treatment', value: guidance.detail },
         { label: 'Check', value: v.reason ?? '' },
         { label: 'Rule places the value', value: v.placement },
         { label: 'Printed words place the value', value: v.printed },
@@ -89,7 +103,10 @@ export function thresholdFindingsReport(
       }),
     })
   }
-  for (const p of classProblems) issues.push({ subject: p.key, message: p.note })
+  for (const p of classProblems) {
+    const guidance = thresholdTreatment(p)
+    issues.push({ subject: p.key, message: guidance.level + ' · ' + guidance.detail })
+  }
   return {
     format: FINDINGS_REPORT_FORMAT,
     producer: 'pgmaps',

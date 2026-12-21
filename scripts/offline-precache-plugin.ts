@@ -72,6 +72,9 @@ function publicFiles(publicDir: string, paths: readonly string[], fail: (message
   return found
 }
 
+/** A string only Effect's atom module carries, kept through minification. */
+const EFFECT_ATOM_MARK = '~effect/reactivity/Atom'
+
 export function offlinePrecache(options: OfflinePrecacheOptions): Plugin {
   let publicDir = ''
   return {
@@ -91,6 +94,7 @@ export function offlinePrecache(options: OfflinePrecacheOptions): Plugin {
       const files: BuiltFile[] = []
       const entries: string[] = []
       const sizes = new Map<string, { raw: number; gzip: () => number }>()
+      const chunkCode = new Map<string, string>()
       for (const output of outputs) {
         if (output.fileName.endsWith('.map')) continue
         if (output.fileName.endsWith('.html')) {
@@ -114,6 +118,7 @@ export function offlinePrecache(options: OfflinePrecacheOptions): Plugin {
           for (const name of statics) lazy.delete(name)
           files.push({ fileName: output.fileName, bytes, chunk: true, staticRefs: [...statics], lazyRefs: [...lazy] })
           sizes.set(output.fileName, { raw: bytes, gzip: () => gzipSync(output.code, { level: 9 }).length })
+          chunkCode.set(output.fileName, output.code)
           if (output.isEntry) entries.push(output.fileName)
           continue
         }
@@ -155,6 +160,15 @@ export function offlinePrecache(options: OfflinePrecacheOptions): Plugin {
       })
 
       const code = manifest.shell.filter((name) => /\.(?:js|mjs|css)$/.test(name))
+      // Effect's state atoms (about 54 KB gzipped) belong in a tool's own chunk, never the shell
+      // (`docs/state-atoms.md`, **Bundle cost**). They fit under the budget, so it would not say.
+      const withAtoms = code.filter((name) => chunkCode.get(name)?.includes(EFFECT_ATOM_MARK))
+      if (withAtoms.length) {
+        this.error(
+          `Effect's state atoms reached the shell (${withAtoms.join(', ')}). A tool's state is imported ` +
+            'only from its lazy chunk: load the module that imports effect/reactivity with import() instead.',
+        )
+      }
       const raw = code.reduce((sum, name) => sum + sizes.get(name)!.raw, 0)
       const gzip = code.reduce((sum, name) => sum + sizes.get(name)!.gzip(), 0)
       if (raw > options.shellBudget.rawBytes || gzip > options.shellBudget.gzipBytes) {

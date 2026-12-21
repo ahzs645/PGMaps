@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchJson } from '@/lib/fetchJson'
-import { BCER_DATA_BASE } from './data'
+import { BCER_DATA_BASE, readWellDetail } from './data'
 import type { BcerWell, BcerWellDetail } from './types'
 
 // One request per file for the life of the page: the views share the 1.6 MB well index and any
@@ -22,17 +22,8 @@ export function loadWells(): Promise<BcerWell[]> {
   return loadBcer<BcerWell[]>('wells/search')
 }
 
-interface DetailManifest {
-  batches: Array<{ index: number; minWa: number; maxWa: number }>
-}
-
-/** A well's full record, from the batch of 50 that holds its WA number. */
-export async function loadWellDetail(waNum: number): Promise<BcerWellDetail | null> {
-  const manifest = await loadBcer<DetailManifest>('wells/detail/manifest')
-  const batch = manifest.batches.find((entry) => waNum >= entry.minWa && waNum <= entry.maxWa)
-  if (!batch) return null
-  const records = await loadBcer<Record<string, BcerWellDetail>>(`wells/detail/batch-${batch.index}`)
-  return records[String(waNum)] ?? null
+export function loadWellDetail(waNum: number): Promise<BcerWellDetail | null> {
+  return readWellDetail(waNum, loadBcer)
 }
 
 export interface BcerResource<T> {

@@ -6,7 +6,8 @@
  * `writeError`, never thrown, while the change lasts as long as the page is open. Entries that no
  * longer read are kept as stored and listed in `unreadable`.
  */
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { Atom } from 'effect/reactivity'
+import { useMemo } from 'react'
 
 import {
   readSavedContents,
@@ -14,6 +15,7 @@ import {
   withoutSavedContents,
   type SavedContents,
 } from '@/lib/documentContents/savedContents'
+import { appRegistry, useAppAtomValue } from '@/lib/state/web/appRegistry'
 
 export const SAVED_CONTENTS_KEY_PREFIX = 'pgmaps.documentContents.'
 
@@ -24,60 +26,52 @@ export type SavedContentsState = {
   writeError: string | null
 }
 
-type Store = {
-  key: string
-  raw: unknown[]
-  snapshot: SavedContentsState
-  loaded: boolean
-  listeners: Set<() => void>
+/** What one list keeps: the entries as stored, and what they read as. */
+type Kept = { raw: unknown[]; state: SavedContentsState }
+
+function keptOf(raw: unknown[], writeError: string | null): Kept {
+  const read = readSavedContents(raw)
+  return { raw, state: { saved: read.saved, unreadable: read.unreadable, writeError } }
 }
 
-const stores = new Map<string, Store>()
-
-function storeFor(listId: string): Store {
-  let store = stores.get(listId)
-  if (!store) {
-    store = {
-      key: `${SAVED_CONTENTS_KEY_PREFIX}${listId}`,
-      raw: [],
-      snapshot: { saved: [], unreadable: [], writeError: null },
-      loaded: false,
-      listeners: new Set(),
-    }
-    stores.set(listId, store)
-  }
-  return store
-}
-
-function rebuild(store: Store, writeError: string | null) {
-  const read = readSavedContents(store.raw)
-  store.snapshot = { saved: read.saved, unreadable: read.unreadable, writeError }
-  store.listeners.forEach((listener) => listener())
-}
-
-function load(store: Store) {
-  if (store.loaded) return
-  store.loaded = true
+function readRaw(key: string): unknown[] {
   try {
-    const text = window.localStorage.getItem(store.key)
+    const text = window.localStorage.getItem(key)
     const parsed: unknown = text ? JSON.parse(text) : []
-    store.raw = Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed : []
   } catch {
-    store.raw = []
+    return []
   }
-  rebuild(store, null)
 }
 
-function write(store: Store, next: unknown[]) {
-  store.raw = next
-  let writeError: string | null = null
-  try {
-    window.localStorage.setItem(store.key, JSON.stringify(next))
-  } catch (error) {
-    writeError = `This browser did not keep your presets (${error instanceof Error ? error.message : 'storage refused'}): they last while the page is open.`
-  }
-  rebuild(store, writeError)
-}
+/**
+ * One list's presets, an atom of the web app's registry (`docs/state-atoms.md`, **Stores**). Read
+ * from this browser on first use and again when another tab writes them; writing the raw entries
+ * keeps them, or keeps them for the visit with `writeError` when the browser refuses.
+ */
+export const savedContentsAtom = Atom.family((listId: string) => {
+  const key = `${SAVED_CONTENTS_KEY_PREFIX}${listId}`
+  return Atom.writable(
+    (get): Kept => {
+      if (typeof window === 'undefined') return keptOf([], null)
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === key) get.setSelf(keptOf(readRaw(key), null))
+      }
+      window.addEventListener('storage', onStorage)
+      get.addFinalizer(() => window.removeEventListener('storage', onStorage))
+      return keptOf(readRaw(key), null)
+    },
+    (ctx, raw: unknown[]) => {
+      let writeError: string | null = null
+      try {
+        window.localStorage.setItem(key, JSON.stringify(raw))
+      } catch (error) {
+        writeError = `This browser did not keep your presets (${error instanceof Error ? error.message : 'storage refused'}): they last while the page is open.`
+      }
+      ctx.setSelf(keptOf(raw, writeError))
+    },
+  ).pipe(Atom.keepAlive, Atom.withLabel(`pgmaps:saved-contents:${listId}`))
+})
 
 function newId() {
   try {
@@ -89,9 +83,9 @@ function newId() {
 }
 
 /** The raw entries with the readable ones replaced by `saved`, keeping unreadable entries where they were. */
-function rawWith(store: Store, saved: readonly SavedContents[]): unknown[] {
-  const unreadable = new Set(store.snapshot.unreadable.map((entry) => entry.index))
-  return [...store.raw.filter((_, index) => unreadable.has(index)), ...saved]
+function rawWith(kept: Kept, saved: readonly SavedContents[]): unknown[] {
+  const unreadable = new Set(kept.state.unreadable.map((entry) => entry.index))
+  return [...kept.raw.filter((_, index) => unreadable.has(index)), ...saved]
 }
 
 export type SavedContentsStore = SavedContentsState & {
@@ -108,51 +102,25 @@ export type SavedContentsStore = SavedContentsState & {
 
 /** The saved presets of the contents list `listId`, kept current across tabs. */
 export function useSavedContents(listId: string): SavedContentsStore {
-  const store = storeFor(listId)
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      load(store)
-      store.listeners.add(listener)
-      const onStorage = (event: StorageEvent) => {
-        if (event.key !== store.key) return
-        store.loaded = false
-        load(store)
-      }
-      window.addEventListener('storage', onStorage)
-      return () => {
-        store.listeners.delete(listener)
-        window.removeEventListener('storage', onStorage)
-      }
-    },
-    [store],
-  )
-  const getSnapshot = useCallback(() => {
-    if (typeof window !== 'undefined') load(store)
-    return store.snapshot
-  }, [store])
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  return useMemo(
-    () => ({
-      ...state,
+  const atom = savedContentsAtom(listId)
+  const kept = useAppAtomValue(atom)
+  return useMemo(() => {
+    const latest = () => appRegistry.get(atom)
+    const write = (raw: unknown[]) => appRegistry.set(atom, raw)
+    return {
+      ...kept.state,
       save: (name, states, order) => {
-        load(store)
-        const result = withSavedContents(store.snapshot.saved, { id: newId(), name, states, order })
+        const now = latest()
+        const result = withSavedContents(now.state.saved, { id: newId(), name, states, order })
         if ('error' in result) return result
-        write(store, rawWith(store, result.saved))
+        write(rawWith(now, result.saved))
         return { preset: result.preset }
       },
       remove: (id) => {
-        load(store)
-        write(store, rawWith(store, withoutSavedContents(store.snapshot.saved, id)))
+        const now = latest()
+        write(rawWith(now, withoutSavedContents(now.state.saved, id)))
       },
-      removeUnreadable: (index) => {
-        load(store)
-        write(
-          store,
-          store.raw.filter((_, at) => at !== index),
-        )
-      },
-    }),
-    [state, store],
-  )
+      removeUnreadable: (index) => write(latest().raw.filter((_, at) => at !== index)),
+    }
+  }, [kept, atom])
 }

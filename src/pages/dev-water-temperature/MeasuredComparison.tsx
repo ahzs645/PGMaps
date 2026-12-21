@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { ChartViewport, TimeSeriesChart } from '@pgmaps/geo-toolkit/visualizations/react'
+import { ChartViewport } from '@pgmaps/geo-toolkit/visualizations/react'
+import { TimeSeriesChart } from './Charts'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { Button } from '@/components/ui/button'
 import { DAY, isoDate, normalizeObservations, normalizeStations, timestamp, type DateRange } from './data'

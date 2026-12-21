@@ -17,7 +17,8 @@ import {
   updateSchedule,
   type NewSchedule,
 } from '../edits'
-import { entryIsOwn, entryOf, YEAR_RANGE, type Plan, type Schedule } from '../plan'
+import { entryIsOwn, entryOf, requestedEntry, YEAR_RANGE, type Plan, type Schedule } from '../plan'
+import { StandSection, type StandPlacement } from './StandSection'
 import type { StepProps } from './types'
 
 function ScheduleSettings({ plan, schedule, edit }: { plan: Plan; schedule: Schedule; edit: StepProps['edit'] }) {
@@ -163,7 +164,7 @@ function TimingCell({
 }) {
   const block = plan.blocks.find((b) => b.id === blockId)!
   const own = entryIsOwn(plan, schedule.id, blockId)
-  const entry = entryOf(plan, schedule.id, blockId)
+  const entry = requestedEntry(plan, schedule.id, blockId)
   const inherited = schedule.follows && !own ? entry : null
   const [text, setText] = useState<string | null>(null)
   const shown = text ?? (own && entry.year !== null ? String(entry.year) : '')
@@ -174,7 +175,7 @@ function TimingCell({
     if (!value) return edit((p) => setEntry(p, schedule.id, blockId, undefined))
     const year = Number(value)
     if (!Number.isInteger(year) || year < YEAR_RANGE[0] || year > YEAR_RANGE[1]) return
-    edit((p) => setEntry(p, schedule.id, blockId, { year, shape: entry.shape }))
+    edit((p) => setEntry(p, schedule.id, blockId, { ...entry, year }))
   }
   return (
     <td className="align-top">
@@ -196,6 +197,15 @@ function TimingCell({
           if (e.key === 'Escape') setText(null)
         }}
       />
+      {entry.treatments && (
+        <span className="block text-2xs font-medium">
+          {entryOf(plan, schedule.id, blockId).year === null
+            ? 'Deferred'
+            : entry.treatments.length === 1
+              ? '1 activity'
+              : entry.treatments.length + ' activities'}
+        </span>
+      )}
       {schedule.follows && (own || entry.year !== null) && (
         <TextButton
           className="block text-2xs"
@@ -209,7 +219,7 @@ function TimingCell({
           aria-label={`Shape ${schedule.name} cuts of ${block.name}`}
           className="mt-1 h-7 w-20 px-1 text-2xs"
           value={entry.shape ?? block.shapes[0].id}
-          onValueChange={(shape) => edit((p) => setEntry(p, schedule.id, blockId, { year: entry.year, shape }))}
+          onValueChange={(shape) => edit((p) => setEntry(p, schedule.id, blockId, { ...entry, shape }))}
           options={block.shapes.map((s) => ({ value: s.id, label: s.name }))}
         />
       )}
@@ -218,9 +228,11 @@ function TimingCell({
 }
 
 /** Step 3: the schedules, and the year each one cuts each block. */
-export function SchedulesStep({ plan, edit, shown, setShown }: StepProps) {
+export function SchedulesStep(props: StepProps & { placement: StandPlacement }) {
+  const { plan, edit, shown, setShown } = props
   return (
     <>
+      <StandSection {...props} />
       <ToolSection
         title="Schedules"
         help="Each schedule is one way of cutting the blocks. Compare at least the proposal, no further harvest and a practicable alternative: the D.5 pathways ask why the chosen one reaches the objective soonest."
@@ -236,7 +248,7 @@ export function SchedulesStep({ plan, edit, shown, setShown }: StepProps) {
       </ToolSection>
       <ToolSection
         title="When each block is cut"
-        help="Type a year, or leave it blank. In a schedule that follows another, a blank reads the other schedule’s year moved by its offset (shown in italics)."
+        help="Enter the stand-replacing cut year. Changing it shifts the entire treatment package. Clearing it removes the package. In a schedule that follows another, a blank reads the other schedule’s year moved by its offset (shown in italics)."
         summary={`${plan.blocks.length} blocks × ${plan.schedules.length} schedules`}
         defaultOpen
       >

@@ -1,5 +1,6 @@
-import { useTheme } from 'next-themes'
-import { LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { ChartViewport, LineBandChart, type XYDomain } from '@pgmaps/geo-toolkit/visualizations/react'
+import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { bins, table } from '../forest-patches/project'
 import { MAX_COLOURED_SCHEDULES, scheduleColour } from './colors'
@@ -62,7 +63,10 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
   })
   const overflow = plan.schedules.length > MAX_COLOURED_SCHEDULES
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2" data-testid="block-planning-trend">
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2 [container-type:inline-size]"
+      data-testid="block-planning-trend"
+    >
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-foreground" aria-label="Schedules">
         {plan.schedules.map((s, i) => (
           <li key={s.id} className="flex items-center gap-1.5">
@@ -76,11 +80,17 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-px w-4" style={{ background: TARGET_COLOUR }} />
           <span>Order target</span>
+          <InfoTip label="About patch trends">
+            Each chart shows the share of young forest (ages 0–20) in one patch class. PGMaps compares all four shares
+            with Table 7 by summing their absolute differences in percentage points. The order does not prescribe a
+            numerical trend test. Method pg-2005-buffer-v1.
+            {published && ' The Board used different inventories. Its figures are separate from the projection.'}
+          </InfoTip>
         </li>
         {published && (
           <li className="flex items-center gap-1.5">
             <span className="inline-block h-0.5 w-4 rounded" style={{ background: observedColour }} />
-            <span>Published 2015 and 2018 (Forest Practices Board)</span>
+            <span>Published 2015 and 2018 (Forest Practices Board) · 2018 used revised 2017 guidance</span>
           </li>
         )}
       </ul>
@@ -89,45 +99,46 @@ export function TrendChart({ plan, result, year }: { plan: Plan; result: PlanAna
           Schedules past the eighth are drawn in grey. Compare them in the period table.
         </InlineAlert>
       )}
-      <div className="grid shrink-0 gap-3 sm:grid-cols-2">
+      <div className="grid grow shrink-0 auto-rows-fr gap-3 [@container(min-width:28rem)]:grid-cols-2">
         {panels.map((panel) => (
-          <figure key={panel.bin} className="min-w-0">
+          <figure key={panel.bin} className="flex min-w-0 flex-col">
             <figcaption className="text-xs font-medium text-foreground">
               Patches {panel.label}
               <span className="font-normal text-muted-foreground">
                 {panel.target === null ? ' · no target' : ` · target ${percent(panel.target)}`}
               </span>
             </figcaption>
-            <LineBandChart<Point>
-              series={panel.series}
-              height={150}
-              extent={panel.extent}
-              label={`Share of young forest in patches ${panel.label}, ${plan.area.ndu}, ${years[0]}–${years.at(-1)}, by schedule`}
-              xAxis={{
-                format: (v) => String(Math.round(v)),
-                ticks: [...(published ? [published.observations[0].year] : []), ...years.filter((_, i) => i % 2 === 0)],
-              }}
-              yAxis={{ width: 56, format: (v) => `${Math.round(v)}%` }}
-              highlightOnHover
-              renderTooltip={(point, series) => (
-                <>
-                  <div className="font-medium">
-                    {series.label} · {point.x}
-                    {point.x === year ? ' (on the map)' : ''}
-                  </div>
-                  <div>{point.y === null ? 'No young forest' : percent(point.y)}</div>
-                </>
+            <ChartViewport className="min-h-[150px] flex-1 [contain:size]" minHeight={150} initialHeight={150}>
+              {(height) => (
+                <LineBandChart<Point>
+                  series={panel.series}
+                  height={height}
+                  extent={panel.extent}
+                  label={`Share of young forest in patches ${panel.label}, ${plan.area.ndu}, ${years[0]}–${years.at(-1)}, by schedule`}
+                  xAxis={{
+                    format: (v) => String(Math.round(v)),
+                    ticks: [
+                      ...(published ? [published.observations[0].year] : []),
+                      ...years.filter((_, i) => i % 2 === 0),
+                    ],
+                  }}
+                  yAxis={{ width: 56, format: (v) => `${Math.round(v)}%` }}
+                  highlightOnHover
+                  renderTooltip={(point, series) => (
+                    <>
+                      <div className="font-medium">
+                        {series.label} · {point.x}
+                        {point.x === year ? ' (on the map)' : ''}
+                      </div>
+                      <div>{point.y === null ? 'No young forest' : percent(point.y)}</div>
+                    </>
+                  )}
+                />
               )}
-            />
+            </ChartViewport>
           </figure>
         ))}
       </div>
-      <p className="shrink-0 text-2xs text-muted-foreground">
-        Share of young forest (0–20 years) in each patch size class, method pg-2005-buffer-v1. The order’s test is the
-        trend of the four together toward Table 7 (their summed distance, in the review); each chart shows one class.
-        {published &&
-          ` The published 2015 and 2018 shares are the Board’s, from other inventories; 2018 used the revised 2017 guidance, so the two years and this projection are not one series.`}
-      </p>
     </div>
   )
 }

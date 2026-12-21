@@ -43,7 +43,7 @@ async function fileIdentity(file: DemInput) {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
 }
 
-interface OpenedDem {
+export interface OpenedDem {
   file: DemInput
   image: Awaited<ReturnType<Awaited<ReturnType<typeof blobTiff>>['getImage']>>
   epsg: number
@@ -53,7 +53,7 @@ interface OpenedDem {
   noData: number | null
 }
 
-async function openDem(file: DemInput): Promise<OpenedDem> {
+export async function openDem(file: DemInput): Promise<OpenedDem> {
   const image = await (isDemTiff(file) ? file.tiff : await blobTiff(file)).getImage()
   const keys = image.getGeoKeys() ?? {}
   if (image.getSamplesPerPixel() !== 1) throw Error(`${file.name}: use a single-band bare-earth DEM.`)
@@ -93,6 +93,9 @@ export interface LocalDemWindow {
   outside: string[]
 }
 
+/** Native cells read at once: a window larger than this is read in strips of rows. */
+export const LOCAL_DEM_STRIP_CELLS = 4_194_304
+
 /** Coarsest cell a window may be read at, as a multiple of the files' own cell. */
 export const LOCAL_DEM_MAX_CELL_FACTOR = 4
 
@@ -111,7 +114,7 @@ export const cellFactorFor = (nativeCells: number) =>
  */
 export async function readLocalDemWindow(
   files: readonly DemInput[],
-  area: { coordinates: readonly Coordinate[]; bufferM: number },
+  area: { coordinates: readonly Coordinate[]; bufferM: number } | { box: readonly [number, number, number, number] },
   options: {
     name: string
     verticalReference: string
@@ -126,7 +129,7 @@ export async function readLocalDemWindow(
 ): Promise<LocalDemWindow> {
   if (!files.length) throw Error('Choose the downloaded DEM files.')
   if (files.length > LOCAL_DEM_MAX_FILES) throw Error(`Load at most ${LOCAL_DEM_MAX_FILES} files at once.`)
-  if (!area.coordinates.length) throw Error('Choose an area.')
+  if ('coordinates' in area && !area.coordinates.length) throw Error('Choose an area.')
   const factor = options.cellFactor ?? 1
   if (!Number.isInteger(factor) || factor < 1 || factor > LOCAL_DEM_MAX_CELL_FACTOR)
     throw Error(`Choose a cell multiple from 1 to ${LOCAL_DEM_MAX_CELL_FACTOR}.`)
@@ -143,12 +146,20 @@ export async function readLocalDemWindow(
       )
   const [sx, sy] = first.cell
   const projection = roadProjection(first.epsg)
-  const points = area.coordinates.map((c) => projection.forward([...c]) as [number, number])
-  const buffer = Math.max(0, area.bufferM)
-  const minX = Math.min(...points.map((p) => p[0])) - buffer,
-    maxX = Math.max(...points.map((p) => p[0])) + buffer,
-    minY = Math.min(...points.map((p) => p[1])) - buffer,
-    maxY = Math.max(...points.map((p) => p[1])) + buffer
+  // A box is already in the files' own projection (a person's own file, read whole or by piece).
+  const [minX, minY, maxX, maxY] =
+    'box' in area
+      ? area.box
+      : (() => {
+          const points = area.coordinates.map((c) => projection.forward([...c]) as [number, number])
+          const buffer = Math.max(0, area.bufferM)
+          return [
+            Math.min(...points.map((p) => p[0])) - buffer,
+            Math.min(...points.map((p) => p[1])) - buffer,
+            Math.max(...points.map((p) => p[0])) + buffer,
+            Math.max(...points.map((p) => p[1])) + buffer,
+          ]
+        })()
   // The window, in whole cells of the first file's grid, rounded out to whole output cells.
   const [ox, oy] = first.corner
   const c0 = Math.floor((minX - ox) / sx + EPS),
@@ -187,30 +198,35 @@ export async function readLocalDemWindow(
       outside.push(dem.file.name)
       continue
     }
-    options.signal?.throwIfAborted()
-    const pixels = (await dem.image.readRasters({
-      window: [left, top, right, bottom],
-      samples: [0],
-      interleave: true,
-      signal: options.signal,
-    })) as unknown as ArrayLike<number>
-    const noData = dem.noData !== null && pixels instanceof Float32Array ? Math.fround(dem.noData) : dem.noData
     let hadData = false
     const xOffset = left + Math.round(dc) - c0,
       yOffset = top + Math.round(dr) - r0
-    for (let row = 0; row < bottom - top; row++)
-      for (let col = 0; col < right - left; col++) {
-        const v = Number(pixels[row * (right - left) + col])
-        if (!Number.isFinite(v) || v === noData || v < -12000 || v > 12000) continue
-        hadData = true
-        const x = col + xOffset,
-          y = row + yOffset
-        if (taken[y * width + x]) continue
-        taken[y * width + x] = 1
-        const at = Math.floor(y / factor) * outWidth + Math.floor(x / factor)
-        sums[at] += v
-        counts[at]++
-      }
+    // Read in strips of rows, so a whole file read at coarser cells never holds its native cells at once.
+    const stripRows = Math.max(1, Math.floor(LOCAL_DEM_STRIP_CELLS / (right - left)))
+    for (let stripTop = top; stripTop < bottom; stripTop += stripRows) {
+      const stripBottom = Math.min(bottom, stripTop + stripRows)
+      options.signal?.throwIfAborted()
+      const pixels = (await dem.image.readRasters({
+        window: [left, stripTop, right, stripBottom],
+        samples: [0],
+        interleave: true,
+        signal: options.signal,
+      })) as unknown as ArrayLike<number>
+      const noData = dem.noData !== null && pixels instanceof Float32Array ? Math.fround(dem.noData) : dem.noData
+      for (let row = 0; row < stripBottom - stripTop; row++)
+        for (let col = 0; col < right - left; col++) {
+          const v = Number(pixels[row * (right - left) + col])
+          if (!Number.isFinite(v) || v === noData || v < -12000 || v > 12000) continue
+          hadData = true
+          const x = col + xOffset,
+            y = row + stripTop - top + yOffset
+          if (taken[y * width + x]) continue
+          taken[y * width + x] = 1
+          const at = Math.floor(y / factor) * outWidth + Math.floor(x / factor)
+          sums[at] += v
+          counts[at]++
+        }
+    }
     read.push({ name: dem.file.name, hadData })
     used.push(dem)
   }

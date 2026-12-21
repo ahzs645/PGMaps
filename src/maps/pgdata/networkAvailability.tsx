@@ -1,3 +1,8 @@
+import {
+  CRTC_WIRELESS_COVERAGE_GEOJSON_URL,
+  prepareWirelessCoverage,
+  type NetworkAvailabilityFeatureCollection,
+} from '../networks/wirelessCoverage'
 import { useEffect, useState } from 'react'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -52,32 +57,13 @@ export interface NetworkAvailabilityManifest {
   carrierFindings: NetworkAvailabilityCarrierFinding[]
 }
 
-export type NetworkAvailabilityProperties = {
-  id?: string | number
-  OBJECTID?: string | number
-  Year?: string | number
-  Speed?: string
-  year?: string | number
-  technology?: string
-  title?: string
-  source?: string
-  sourceLayer?: string
-  category?: string
-}
-
-export type NetworkAvailabilityFeature = GeoJSON.Feature<
-  GeoJSON.Polygon | GeoJSON.MultiPolygon,
-  NetworkAvailabilityProperties
->
-
-export type NetworkAvailabilityFeatureCollection = GeoJSON.FeatureCollection<
-  GeoJSON.Polygon | GeoJSON.MultiPolygon,
-  NetworkAvailabilityProperties
->
-
-export const NETWORK_AVAILABILITY_MANIFEST_URL = '/data/network-availability/manifest.json'
-export const CRTC_WIRELESS_COVERAGE_PATH = 'crtc-wireless-coverage-current.geojson.gz'
-const CRTC_WIRELESS_COVERAGE_GEOJSON_URL = `/data/network-availability/${CRTC_WIRELESS_COVERAGE_PATH}`
+export {
+  CRTC_WIRELESS_COVERAGE_PATH,
+  NETWORK_AVAILABILITY_MANIFEST_URL,
+  type NetworkAvailabilityProperties,
+  type NetworkAvailabilityFeature,
+  type NetworkAvailabilityFeatureCollection,
+} from '../networks/wirelessCoverage'
 
 export function networkAvailabilityTooltipHtml(properties: Record<string, unknown>): string {
   const technology = String(properties.technology ?? properties.title ?? 'Network coverage')
@@ -104,24 +90,7 @@ export function useNetworkAvailabilityLayer(enabled: boolean, version?: string |
       try {
         setError(null)
         const geojson = await fetchJson<NetworkAvailabilityFeatureCollection>(url, controller.signal)
-        setData({
-          ...geojson,
-          features: geojson.features
-            .map((feature, index) => ({
-              ...feature,
-              properties: {
-                ...(feature.properties ?? {}),
-                id: feature.properties?.id ?? feature.properties?.OBJECTID ?? index,
-              },
-            }))
-            .sort((a, b) => {
-              const order = { LTE: 0, '5G': 1 } as Record<string, number>
-              return (
-                (order[String(a.properties?.technology ?? '')] ?? 2) -
-                (order[String(b.properties?.technology ?? '')] ?? 2)
-              )
-            }),
-        })
+        if (!controller.signal.aborted) setData(prepareWirelessCoverage(geojson))
       } catch (err) {
         if ((err as Error).name === 'AbortError') return
         setError((err as Error).message || 'Unable to load network availability geometry')
@@ -166,7 +135,7 @@ export function NetworkAvailabilitySources({
             <article key={dataset.id} className="rounded border border-border bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">{dataset.title}</div>
+                  <div className="text-sm font-medium text-foreground">{dataset.title}</div>
                   <div className="text-xs text-muted-foreground">
                     {dataset.source} | {dataset.geometry} | {dataset.formats.join(', ')}
                   </div>

@@ -59,6 +59,17 @@
         "plans",
         "administration"
       ]
+    },
+    {
+      "n": "Table 2 (2010)",
+      "relevance": "landscape",
+      "bearsOn": "Sets the minimum share of the Crown forest land base to retain as old forest by landscape unit, emphasis option and biogeoclimatic group.",
+      "review": "code",
+      "gapNote": "The amended table on pages 2–4 supplies the targets in mackenzie.ts. A reviewer provides the applicable margins.",
+      "topics": [
+        "old-growth",
+        "landscape-biodiversity"
+      ]
     }
   ]
 }

@@ -51,6 +51,8 @@ const appOwnedDataPaths = [
   // User-supplied Flatten SF graph and hillshade, owned by this dev page.
   'flatten-sf',
   'flatten-pg',
+  // App-owned USGS repeat surveys for /dev/lidar/change.
+  'lidar/plumas',
   // Stable demo/AQMap fallback snapshots owned by PGMaps.
   'smoke',
 ]
@@ -86,6 +88,9 @@ const pathMappings = [
   ['datascrapers/bc/ecolens/output', 'ecolens'],
   ['datascrapers/bc/laep/output', 'bc/laep'],
   ['datascrapers/bc/mhcca-cvi/output', 'climate-vulnerability'],
+  ['datascrapers/climate/climatedata-ca/bc-climate-areas/output', 'climate-areas'],
+  ['datascrapers/health/climate-health-vulnerability/output', 'climate-health'],
+  ['datascrapers/census/commuting-flows/output', 'commuting'],
   ['datascrapers/manual/output/acknowledgement', 'acknowledgement'],
   ['datascrapers/manual/output/indicators', 'indicators'],
   ['data-sources/healthdata/bc_wait_times/output/bc-wait-specialists.json', 'bc-wait-specialists.json'],
@@ -119,6 +124,7 @@ const pathMappings = [
     'datascrapers/bc/environmental-reporting/output/aquatic_invasive_species_by_edu.geojson',
     'boundaries/BCEcology/ecological_drainage_units_aquatic_invasive_species.geojson',
   ],
+  ['datascrapers/bc/lidar/output/bcts_operating_area_lidar.json', 'bc/lidar/bcts_operating_area_lidar.json'],
   ['datascrapers/bc/snow-survey/output', 'snow-survey'],
   ['datascrapers/bc/assessment/output', 'bc-assessment'],
   ['datascrapers/bc/outdoors/output', 'bc/outdoors'],

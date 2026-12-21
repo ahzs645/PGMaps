@@ -1,0 +1,24 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.framstead.2013",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule B",
+      "relevance": "block",
+      "bearsOn": "Check ECA below 25% in Units 2–11. In each sensitive site 12–44 retain at least 90% of defined riparian area undisturbed. Screen crossings throughout for sediment and channel form.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

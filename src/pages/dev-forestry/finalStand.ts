@@ -20,12 +20,12 @@
 
 import { PACKAGE_SPECIES_IDS, packageSpecies } from './forest'
 import { forestBands, forestPatches, growForestPatch } from './forestPatches'
-import type { ForestConfiguration } from './ForestOverlay'
+import type { ForestConfiguration } from './forestConfiguration'
 import type { FrameCamera } from './figureFraming'
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { metersPerDegree } from './visibility'
-import { SCENE_TREE_FIELDS } from './scenePackage'
-import { treeComponents } from './sceneComponents'
+import { SCENE_TREE_FIELDS } from '@/lib/engines/scenePackage'
+import { treeComponents } from '@/lib/engines/sceneComponents'
 
 /** Most stems a final stand carries; appended metadata is transferred with its numeric buffer. A clipped stand is named
  * on the sheet (`illustrationLine`). */

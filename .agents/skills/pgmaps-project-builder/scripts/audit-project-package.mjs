@@ -2,6 +2,7 @@
 import { validateImportedStory } from '../../../../src/maps/project-story/editorial/model/validateImport.mjs'
 /* global process, console, URL */
 
+import { gunzipSync } from 'node:zlib'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +17,24 @@ if (!packagePath) {
 }
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+// Resolve the hosted story against the same vendor mappings used by the local data sync.
+// The Prague files are deliberately absent from public/data in an ordinary checkout.
+function storyFile(url) {
+  const path = url.slice('/data/'.length)
+  if (path.startsWith('story-documents/prague/') && !path.split('/').includes('..')) {
+    const root = resolve(repoRoot, 'vendor/pgmaps-story-prague')
+    const config = resolve(root, 'pages/site.json')
+    if (existsSync(config)) {
+      for (const [source, target] of JSON.parse(readFileSync(config, 'utf8')).mappings) {
+        if (path === target || path.startsWith(target + '/')) {
+          return resolve(root, source, path.slice(target.length + 1))
+        }
+      }
+    }
+  }
+  return resolve(repoRoot, 'public', '.' + url)
+}
+
 const absolutePackagePath = resolve(process.cwd(), packagePath)
 const errors = []
 const warnings = []
@@ -146,7 +165,45 @@ const featureRegistry = {
 const coverage = []
 let mode = 'catalog-only'
 
-if (project.workspace?.type === 'map-explorer') {
+if (project.workspace?.type === 'linked-maps') {
+  const { schema, initial, data } = project.workspace
+  mode = 'linked-maps-v1'
+  if (schema !== mode) errors.push('workspace.schema must be linked-maps-v1')
+  const component = 'src/maps/project-linked/ProjectLinkedMaps.tsx'
+  const reference = 'docs/project-linked-maps.md'
+  const componentExists = existsSync(resolve(repoRoot, component))
+  const referenceExists = existsSync(resolve(repoRoot, reference))
+  coverage.push({ type: mode, component, reference, componentExists, referenceExists })
+  if (!componentExists || !referenceExists) errors.push('Missing linked map renderer or documentation')
+  if (
+    !Array.isArray(initial) ||
+    !initial.length ||
+    initial.length > 16 ||
+    new Set(initial).size !== initial.length ||
+    !initial.every((id) => typeof id === 'string' && /^[a-z0-9-]+$/.test(id))
+  ) {
+    errors.push('workspace.initial needs 1–16 unique dataset IDs')
+  }
+  if (typeof data !== 'string' || !/^\/data\/linked-maps\/[a-z0-9-]+\.json(?:\.gz)?$/.test(data)) {
+    errors.push('Expected a local linked-maps JSON dataset')
+  } else {
+    try {
+      const bytes = readFileSync(resolve(repoRoot, 'public' + data))
+      const source = JSON.parse((data.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString())
+      const ids = new Set(source.metrics.map((m) => m.id))
+      if (
+        source.schema !== 'linked-areas-v1' ||
+        !source.features.length ||
+        ids.size !== source.metrics.length ||
+        !source.features.every((f) => f.values.length === ids.size) ||
+        !initial.every((id) => ids.has(id))
+      )
+        errors.push('The linked area data and package disagree')
+    } catch {
+      errors.push('Missing or unreadable linked area data. Build it before auditing with npm run projects:linked.')
+    }
+  }
+} else if (project.workspace?.type === 'map-explorer') {
   mode = project.workspace.schema ?? 'map-explorer (missing schema)'
   if (project.workspace.schema !== 'map-explorer-v1') errors.push('workspace.schema must be map-explorer-v1')
   const source = project.workspace.data
@@ -276,8 +333,10 @@ if (project.workspace?.type === 'map-explorer') {
           validateTemplate(feature.modalDescription, `${scope}.modalDescription`)
           break
         case 'aggregate-boundary':
-          for (const key of ['title', 'data', 'idProperty', 'featureId', 'description']) requireString(feature, key, scope)
-          if (!(typeof feature.data === 'string' && feature.data.startsWith('/data/')) && !isHttpsUrl(feature.data)) errors.push(`${scope}.data must be a /data/ path or HTTPS URL`)
+          for (const key of ['title', 'data', 'idProperty', 'featureId', 'description'])
+            requireString(feature, key, scope)
+          if (!(typeof feature.data === 'string' && feature.data.startsWith('/data/')) && !isHttpsUrl(feature.data))
+            errors.push(`${scope}.data must be a /data/ path or HTTPS URL`)
           break
         case 'search': {
           requireString(feature, 'placeholder', scope)
@@ -321,16 +380,25 @@ if (project.workspace?.type === 'map-explorer') {
     if (typeof document?.data !== 'string' || !(document.data.startsWith('/data/') || isHttpsUrl(document.data)))
       errors.push('workspace.document.data must be a /data/ path or HTTPS URL')
     else if (document.data.startsWith('/data/')) {
-      const documentPath = resolve(repoRoot, 'public', '.' + document.data)
+      const documentPath = storyFile(document.data)
       try {
         const graph = JSON.parse(readFileSync(documentPath, 'utf8'))
         if (document.schema === 'pgmaps-editorial-v1') {
           errors.push(...validateEditorialDocument(graph))
           const checkFiles = (value) => {
-            if(Array.isArray(value)) { value.forEach(checkFiles); return }
-            if(!value || typeof value !== 'object') return
-            for(const [key,child] of Object.entries(value)) {
-              if(['src','poster','video','data'].includes(key) && typeof child === 'string' && child.startsWith('/data/') && !existsSync(resolve(repoRoot,'public','.'+child))) errors.push(`Native story file missing: ${child}`)
+            if (Array.isArray(value)) {
+              value.forEach(checkFiles)
+              return
+            }
+            if (!value || typeof value !== 'object') return
+            for (const [key, child] of Object.entries(value)) {
+              if (
+                ['src', 'poster', 'video', 'data'].includes(key) &&
+                typeof child === 'string' &&
+                child.startsWith('/data/') &&
+                !existsSync(storyFile(child))
+              )
+                errors.push(`Native story file missing: ${child}`)
               checkFiles(child)
             }
           }
@@ -371,8 +439,7 @@ if (project.workspace?.type === 'map-explorer') {
           }
           for (const resource of Object.values(graph.resources ?? {})) {
             const url = resource.data?.url
-            if (url?.startsWith('/data/') && !existsSync(resolve(repoRoot, 'public', '.' + url)))
-              errors.push(`Editorial media missing: ${url}`)
+            if (url?.startsWith('/data/') && !existsSync(storyFile(url))) errors.push(`Editorial media missing: ${url}`)
           }
         }
       } catch (error) {
@@ -550,6 +617,18 @@ if (project.workspace?.type === 'map-explorer') {
   if (!Array.isArray(project.scenes) || project.scenes.length === 0) {
     errors.push('package.scenes must contain at least one scene')
   } else {
+    if (
+      project.defaultLocale !== undefined ||
+      project.translations !== undefined ||
+      project.scenes.some((scene) => scene?.id !== undefined)
+    ) {
+      try {
+        const { identifyScenes, readStoryLanguages } = await import('@pgmaps/geo-toolkit/stories/storyLanguage')
+        readStoryLanguages({ ...project, scenes: identifyScenes(project.scenes) }, project)
+      } catch (error) {
+        errors.push(error.message)
+      }
+    }
     project.scenes.forEach((scene, index) => {
       const scope = `package.scenes[${index}]`
       for (const key of ['label', 'title', 'text', 'focus']) requireString(scene, key, scope)
@@ -636,9 +715,13 @@ if (project.workspace?.type === 'map-explorer') {
         else
           for (const item of block.items) {
             requireString(item, 'label', `${scope}.interaction item`)
-            const targets = project.scenes.filter((s) => s.label === item?.sceneLabel)
+            const targets = project.scenes.filter((s) =>
+              item?.sceneId ? s.id === item.sceneId : s.label === item?.sceneLabel,
+            )
             if (targets.length !== 1)
-              errors.push(`${scope}.interaction target must resolve to exactly one scene: ${item?.sceneLabel}`)
+              errors.push(
+                `${scope}.interaction target must resolve to exactly one scene: ${item?.sceneId ?? item?.sceneLabel}`,
+              )
             if (block.type === 'bars' && (!Number.isFinite(item?.share) || item.share < 0 || item.share > 1))
               errors.push(`${scope}.interaction share must be between 0 and 1`)
           }
@@ -721,6 +804,118 @@ if (project.workspace?.type === 'map-explorer') {
       }
     })
   }
+} else if (project.workspace?.type === 'area-explorer') {
+  mode = project.workspace.schema ?? 'area-explorer (missing schema)'
+  const workspace = project.workspace
+  if (workspace.schema !== 'area-explorer-v1') errors.push('workspace.schema must be area-explorer-v1')
+  const map = workspace.map
+  const center = map?.center
+  if (
+    !Array.isArray(center) ||
+    center.length !== 2 ||
+    !center.every((coordinate) => typeof coordinate === 'number' && Number.isFinite(coordinate))
+  )
+    errors.push('workspace.map.center must be a valid [longitude, latitude] pair')
+  requireFiniteNumber(map, 'zoom', 'workspace.map')
+  // A path on this site, or HTTPS; a template's {keys} are filled with a placeholder first.
+  const isAreaUrl = (value) =>
+    typeof value === 'string' &&
+    ((value.startsWith('/') && !value.startsWith('//')) || isHttpsUrl(value.replace(/\{[^{}]+\}/g, '0')))
+  const checkDataPath = (value, scope) => {
+    if (!isAreaUrl(value)) {
+      errors.push(`${scope} must be a site path or an HTTPS URL`)
+      return
+    }
+    if (value.startsWith('/data/') && !existsSync(resolve(repoRoot, 'public', value.slice(1).split('?')[0])))
+      warnings.push(`${scope} ${value} is not in public/data (run the data sync if a scraper writes it)`)
+  }
+  const levels = Array.isArray(workspace.levels) ? workspace.levels : []
+  if (levels.length === 0) errors.push('workspace.levels must contain at least one level')
+  const levelIds = new Set()
+  levels.forEach((level, index) => {
+    const scope = `workspace.levels[${index}]`
+    for (const key of ['id', 'label', 'idProperty', 'nameProperty']) requireString(level, key, scope)
+    if (levelIds.has(level?.id)) errors.push(`${scope}.id ${level.id} is used twice`)
+    levelIds.add(level?.id)
+    checkDataPath(level?.data, `${scope}.data`)
+    if (level?.attributes !== undefined) {
+      checkDataPath(level.attributes.data, `${scope}.attributes.data`)
+      requireString(level.attributes, 'boundaryProperty', `${scope}.attributes`)
+      requireString(level.attributes, 'attributeProperty', `${scope}.attributes`)
+    }
+    if (!Array.isArray(level?.colourBy) || level.colourBy.length === 0)
+      errors.push(`${scope}.colourBy must contain at least one colouring`)
+    else
+      level.colourBy.forEach((colour, colourIndex) => {
+        const colourScope = `${scope}.colourBy[${colourIndex}]`
+        for (const key of ['id', 'label', 'property']) requireString(colour, key, colourScope)
+        if (!Array.isArray(colour?.classes) || colour.classes.length === 0)
+          errors.push(`${colourScope}.classes must not be empty`)
+        else
+          for (const item of colour.classes)
+            if (typeof item?.value !== 'string' || !/^#[0-9a-f]{6}$/i.test(item?.color ?? ''))
+              errors.push(
+                `${colourScope} class ${JSON.stringify(item?.value)} needs a string value and a #rrggbb colour`,
+              )
+        if (colour?.focusView !== undefined && !['tiles', 'flights', 'density'].includes(colour.focusView))
+          errors.push(`${colourScope}.focusView must be tiles, flights or density`)
+        if (colour?.hatch !== undefined) {
+          requireString(colour.hatch, 'label', `${colourScope}.hatch`)
+          if (!/^#[0-9a-f]{6}$/i.test(colour.hatch?.color ?? ''))
+            errors.push(`${colourScope}.hatch.color must be a #rrggbb colour`)
+          const where = colour.hatch?.where
+          if (
+            !Array.isArray(where) ||
+            !where.length ||
+            !where.every((item) => typeof item?.property === 'string' && item.property && Number.isFinite(item.min))
+          )
+            errors.push(`${colourScope}.hatch.where needs a property and a finite min in every condition`)
+        }
+      })
+    if (!Array.isArray(level?.fields) || level.fields.length === 0)
+      errors.push(`${scope}.fields must contain at least one field`)
+    else
+      for (const field of level.fields) {
+        requireString(field, 'property', `${scope}.fields`)
+        requireString(field, 'label', `${scope}.fields`)
+        if (
+          field?.format !== undefined &&
+          !['text', 'number', 'percent', 'hectares', 'year', 'years'].includes(field.format)
+        )
+          errors.push(`${scope}.fields ${field.property} has an unsupported format ${field.format}`)
+        if (field?.amount !== undefined && !(field.format === 'percent' && typeof field.amount === 'string'))
+          errors.push(`${scope}.fields ${field.property} amount needs a property name and the percent format`)
+        if (field?.of !== undefined && !(field.format === 'number' && typeof field.of === 'string'))
+          errors.push(`${scope}.fields ${field.property} of needs a property name and the number format`)
+      }
+    if (
+      level?.parts !== undefined &&
+      !(
+        Number.isInteger(level.parts) &&
+        level.parts >= 2 &&
+        level.parts <= 12 &&
+        /^https:\/\/[^?]+\/(MapServer|FeatureServer)\/\d+\/query(\?|$)/.test(String(level.data))
+      )
+    )
+      errors.push(`${scope}.parts must be 2–12 and its data an HTTPS ArcGIS /query URL`)
+    for (const link of level?.links ?? [])
+      if (!isAreaUrl(link?.href))
+        errors.push(`${scope}.links ${JSON.stringify(link?.label)} must be a site path or HTTPS`)
+    for (const list of level?.lists ?? [])
+      if (list?.href !== undefined && !isAreaUrl(list.href))
+        errors.push(`${scope}.lists ${JSON.stringify(list?.label)} href must be a site path or HTTPS`)
+    if (level?.focus !== undefined) {
+      if (level.focus.type !== 'lidarbc-tiles') errors.push(`${scope}.focus.type must be lidarbc-tiles`)
+      if (level.focus.flown !== undefined)
+        for (const key of ['label', 'unflownLabel']) requireString(level.focus.flown, key, `${scope}.focus.flown`)
+      if (level.focus.outline !== undefined && !isAreaUrl(level.focus.outline))
+        errors.push(`${scope}.focus.outline must be a site path or HTTPS`)
+    }
+  })
+  levels.forEach((level, index) => {
+    if (level?.drill !== undefined && !levelIds.has(level.drill.level))
+      errors.push(`workspace.levels[${index}].drill.level references unknown level ${String(level.drill.level)}`)
+  })
 } else if (project.kind === 'index-preset') {
   mode = 'index-preset'
   if (!project.lab || typeof project.lab !== 'object') errors.push('index-preset packages require a lab recipe')

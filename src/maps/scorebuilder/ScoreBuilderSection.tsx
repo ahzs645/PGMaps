@@ -1,6 +1,8 @@
+import { indexExportMetrics } from '@/lib/mapApps/labReport'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Redo2, Undo2 } from 'lucide-react'
+import { LABS_HOME_PATH } from './lib/labs'
+import { ChevronLeft, Redo2, Undo2 } from 'lucide-react'
 import {
   DESKTOP_SIDEBAR_MAX_WIDTH,
   DESKTOP_SIDEBAR_MIN_WIDTH,
@@ -9,10 +11,10 @@ import {
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import type { MapRef } from '@/components/ui/map'
 import { Notification } from '@/components/ui/notification'
-import { COLOR_SCALES } from '@/components/ui/map-styles'
+import { correlationImageLegend, densityImageLegend, indexImageLegend } from '@/lib/mapApps/labMapImage'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { ScoreBuilderBuildView } from './components/ScoreBuilderBuildView'
-import { IndexLabHeader, LabsBackLink } from './components/IndexLabHeader'
+import { IndexLabHeader } from './components/IndexLabHeader'
 import { ScoreBuilderEquationBar } from './components/ScoreBuilderEquationBar'
 import { RecipesDialog } from './components/RecipesDialog'
 import { SCORE_PRESETS } from './constants'
@@ -21,6 +23,7 @@ import { LensLabSidebar } from './components/LensLabSidebar'
 import { ScoreBuilderLeftPanel } from './components/ScoreBuilderLeftPanel'
 import { ScoreBuilderMap } from './components/ScoreBuilderMap'
 import { ScoreBuilderCoverageNotice } from './components/ScoreBuilderCoverageNotice'
+import { BELOW_MAP_TOOLBAR, MapTableToolbar } from '@/components/ui/map-toolbar'
 import { ScoreBuilderMapLegend } from './components/ScoreBuilderMapLegend'
 import { ScoreBuilderMobileRegionCard } from './components/ScoreBuilderMobileRegionCard'
 import { ScoreBuilderRegionInsightDialog } from './components/ScoreBuilderRegionInsightDialog'
@@ -29,11 +32,17 @@ import { ScoreBuilderSettingsDialog } from './components/ScoreBuilderSettingsDia
 import { ScoreBuilderSidebar } from './components/ScoreBuilderSidebar'
 import { ScoreBuilderWalkabilitySurfacePanel } from './components/ScoreBuilderWalkabilitySurfacePanel'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
+import { RelativeLensControl } from './components/RelativeLensControl'
+import { useCommutingData } from './hooks/useCommutingData'
+import { useRelativeLens } from './hooks/useRelativeLens'
+import { COMMUTE_LEVELS } from './lib/commuteLens'
+import { isCommuteMode, type RelativeLensMode } from './lib/relativeLens'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useScoreBuilderDatasets } from './hooks/useScoreBuilderDatasets'
 import { useScoreBuilderMapColors } from './hooks/useScoreBuilderMapColors'
 import { useScoreBuilderMetricRows } from './hooks/useScoreBuilderMetricRows'
 import { useScoreBuilderPointRecords } from './hooks/useScoreBuilderPointRecords'
+import { showsIndexMonitors } from './lib/indexMonitors'
 import { useScoreBuilderResults } from './hooks/useScoreBuilderResults'
 import { useScoreBuilderState } from './hooks/useScoreBuilderState'
 import { useUserDatasets } from './hooks/useUserDatasets'
@@ -59,11 +68,7 @@ import {
   buildBcEnviroScreenMapView,
   type BcEnviroScreenMapVariable,
 } from './lib/bcEnviroScreenMapView'
-import {
-  buildProjectPackageFromShareState,
-  downloadProjectPackage,
-  findProjectPackageBySlug,
-} from '@/lib/projectPackages'
+import { buildProjectPackageFromShareState, downloadProjectPackage } from '@/lib/projectPackages'
 import {
   formatMetricValue,
   formatRegionCount,
@@ -72,10 +77,14 @@ import {
   latestObservationMonth,
   metricHasCoverage,
 } from './lib/metrics'
-import { getScoreLab, type ScoreLabKind } from './lib/labs'
+import { getScoreLab, labExportDetails, type ScoreLabKind } from './lib/labs'
 import { regionsBounds } from './lib/spatial'
-import { BIVARIATE_3X3_PALETTE, RESIDUAL_GRADIENT } from './lib/correlationColors'
 import { MINIMUM_DATA_COVERAGE, type ScoredBoundaryRegion, type ScoreMetricKey } from './types'
+import { useAtomValue } from '@effect/atom-react'
+import { AsyncResult } from 'effect/reactivity'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { projectSlugAtom, projectTitleAtom } from './state/reads'
+import { labBindings } from './state/web'
 
 /** Each lab keeps its own panel layout; the lens labs have a single sidebar. */
 function layoutStorageKey(lab: ScoreLabKind): string {
@@ -151,7 +160,7 @@ function writeLayoutPrefs(lab: ScoreLabKind, prefs: StoredLayoutPrefs) {
  * - `useScoreBuilderResults` — scoring, ranking, filtering, and derived analysis;
  * - `useScoreBuilderMapColors` — map fill colors for the active lens.
  */
-export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabKind }) {
+function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
   const sb = useScoreBuilderState(lab)
   const { state } = sb
   const isDesktop = !useIsMobile()
@@ -159,16 +168,17 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
   const labInfo = getScoreLab(lab)
 
   // Build/Explore split: same state, two layouts. The choice is linkable via `view=`.
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [, setSearchParams] = useSearchParams()
   const [viewMode, setViewModeState] = useState<LabViewMode>(() => initialLabViewMode(lab))
   const setViewMode = useCallback(
     (mode: LabViewMode) => {
       setViewModeState(mode)
-      const next = new URLSearchParams(searchParams)
+      // Built on the address as it stands: the router's params can lag it.
+      const next = new URLSearchParams(window.location.search)
       next.set('view', mode)
       setSearchParams(next, { replace: true })
     },
-    [searchParams, setSearchParams],
+    [setSearchParams],
   )
 
   // Panel visibility: explicit user choice (localStorage) wins; otherwise default to open,
@@ -224,6 +234,8 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
     boundarySource: state.boundarySource,
     selectedRegionLevel: sb.selectedRegionLevel,
     customMetricRecipes: state.customMetricRecipes,
+    climateHealthRegion:
+      state.methodSettings.aggregation === 'climateHealthCategories' ? state.methodSettings.climateHealth.region : null,
   })
 
   // User-uploaded datasets (Dexie/IndexedDB) join the recipe pipeline as `user.*` sources.
@@ -277,6 +289,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
     activeMetricDefinitions: sb.activeMetricDefinitions,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
+    climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
   })
 
   const results = useScoreBuilderResults({
@@ -339,6 +352,32 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
     boundarySurface: !sb.showWalkabilitySourceSurface,
   })
 
+  // The "compare to" lens: only on the Index Lab's own score map (not the density, correlation
+  // or cluster views, nor the walkability source surface, which recolour the map themselves).
+  const [relativeLensMode, setRelativeLensMode] = useState<RelativeLensMode>('off')
+  const relativeLensAvailable =
+    isIndexLab &&
+    !state.densityMode &&
+    !state.correlateMode &&
+    !spatial.clusterShown &&
+    !sb.showWalkabilitySourceSurface
+  // Commuting flows are per census subdivision: offered where the regions map to one.
+  const commuteAvailable = COMMUTE_LEVELS.has(results.scoredRegions[0]?.region.level ?? '')
+  const effectiveLensMode =
+    !relativeLensAvailable || (isCommuteMode(relativeLensMode) && !commuteAvailable) ? 'off' : relativeLensMode
+  const commuting = useCommutingData(isCommuteMode(effectiveLensMode))
+  const lens = useRelativeLens({
+    mode: effectiveLensMode,
+    regions: results.scoredRegions,
+    weights: state.weights,
+    pinnedId: state.selectedRegionId,
+    commuting: commuting.data,
+  })
+  const relativeLens = useMemo(
+    () => (lens.classes ? { featureState: lens.featureState, classes: lens.classes } : null),
+    [lens.classes, lens.featureState],
+  )
+
   const resolvedMapRegionFillColors =
     spatial.fillColors ?? bcEnviroScreenMapView?.regionFillColors ?? mapRegionFillColors
 
@@ -369,20 +408,8 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
   // Deep links from a project package carry a `project` param (read once at mount — the
   // URL-persistence effect strips it). Once the recipe's data is fully scored, pin the
   // project as the baseline so edits are compared against the published version.
-  const [projectContextSlug] = useState(() =>
-    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('project'),
-  )
-  const [projectContextTitle, setProjectContextTitle] = useState<string | null>(null)
-  useEffect(() => {
-    if (!projectContextSlug) return
-    let cancelled = false
-    findProjectPackageBySlug(projectContextSlug).then((pkg) => {
-      if (!cancelled) setProjectContextTitle(pkg?.title ?? projectContextSlug)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [projectContextSlug])
+  const projectContextSlug = useAtomValue(projectSlugAtom)
+  const projectContextTitle = AsyncResult.getOrElse(useAtomValue(projectTitleAtom), () => null)
   const projectBaselinePinned = useRef(false)
   useEffect(() => {
     if (!projectContextSlug || !projectContextTitle || projectBaselinePinned.current) return
@@ -467,56 +494,25 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
 
   // Exports carry what the view shows; every other metric would be a column of zeros
   // from a switched-off source.
-  const exportMetrics = useMemo(() => {
-    const { demographicMetric, environmentMetric } = state.methodSettings.healthyPlanPriority
-    const healthyPlan = state.methodSettings.aggregation === 'healthyPlanPairwisePriority'
-    return sb.activeMetricDefinitions.filter((metric) =>
+  const exportMetrics = useMemo(
+    () =>
       isIndexLab
-        ? (state.weights[metric.key] ?? 0) !== 0 ||
-          (healthyPlan && (metric.key === demographicMetric || metric.key === environmentMetric))
-        : lensMetrics.includes(metric.key),
-    )
-  }, [isIndexLab, lensMetrics, sb.activeMetricDefinitions, state.methodSettings, state.weights])
+        ? indexExportMetrics(sb.activeMetricDefinitions, state.methodSettings, state.weights)
+        : sb.activeMetricDefinitions.filter((metric) => lensMetrics.includes(metric.key)),
+    [isIndexLab, lensMetrics, sb.activeMetricDefinitions, state.methodSettings, state.weights],
+  )
 
   const mapImageLegend = useMemo<MapImageLegend | null>(() => {
     if (spatial.imageLegend) return spatial.imageLegend
-    if (lab === 'correlate') {
-      if (state.correlateVisStyle === 'residual') {
-        return {
-          kind: 'gradient',
-          title: `${getMetricLabel(state.correlateMetricY)} against fit`,
-          colors: RESIDUAL_GRADIENT,
-          minLabel: 'Below fit',
-          maxLabel: 'Above fit',
-        }
-      }
-      return {
-        kind: 'bivariate',
-        title: 'Bivariate map',
-        palette: BIVARIATE_3X3_PALETTE,
-        xLabel: getMetricLabel(state.correlateMetricX),
-        yLabel: getMetricLabel(state.correlateMetricY),
-      }
-    }
-    if (lab === 'density') {
-      const range = metricRanges[state.densityMetric]
-      return {
-        kind: 'gradient',
-        title: getMetricLabel(state.densityMetric),
-        colors: COLOR_SCALES.amber,
-        minLabel: range ? formatMetricValue(state.densityMetric, range.min, true) : 'Lower',
-        maxLabel: range ? formatMetricValue(state.densityMetric, range.max, true) : 'Higher',
-      }
-    }
+    if (lab === 'correlate')
+      return correlationImageLegend(
+        state.correlateMetricX,
+        state.correlateMetricY,
+        state.correlateVisStyle === 'residual',
+      )
+    if (lab === 'density') return densityImageLegend(state.densityMetric, metricRanges)
     if (bcEnviroScreenMapActive || sb.canUseWalkabilitySourceSurface) return null
-    const absolute = state.methodSettings.mapColorScale === 'absolute'
-    return {
-      kind: 'gradient',
-      title: results.scorePaletteProfile.label,
-      colors: results.scorePaletteProfile.colors,
-      minLabel: absolute ? '0' : results.scoreSpread.min.toFixed(0),
-      maxLabel: absolute ? '100' : results.scoreSpread.max.toFixed(0),
-    }
+    return indexImageLegend(results.scorePaletteProfile, state.methodSettings, results.scoreSpread)
   }, [
     bcEnviroScreenMapActive,
     lab,
@@ -529,7 +525,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
     state.correlateMetricY,
     state.correlateVisStyle,
     state.densityMetric,
-    state.methodSettings.mapColorScale,
+    state.methodSettings,
   ])
 
   const [exportError, setExportError] = useState<string | null>(null)
@@ -538,7 +534,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
       setExportError(null)
       const reportFailure = (cause: unknown) =>
         setExportError(cause instanceof Error ? cause.message : 'The export failed. Try again.')
-      const stem = isIndexLab ? 'index-lab' : `${lab === 'density' ? 'density' : 'correlation'}-lab`
+      const { stem, subtitle } = labExportDetails(lab)
       if (format === 'png') {
         const map = mapInstanceRef.current
         if (!map) {
@@ -547,7 +543,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
         }
         exportMapImage(map, {
           title: isIndexLab ? activeRecipeLabel : labInfo.title,
-          subtitle: `PGMaps ${labInfo.title} · ${new Date().toISOString().slice(0, 10)}`,
+          subtitle,
           legend: mapImageLegend,
           filename: `${stem}-map.png`,
         }).catch(reportFailure)
@@ -637,6 +633,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
     return { covered, total }
   }, [datasets.loading, isIndexLab, lensMetrics, results.unfilteredScoredRegions])
 
+  const mapMonitors = !isIndexLab || showsIndexMonitors(state.weights) ? points.filteredMonitors : []
   const sensorDataDate = useMemo(
     () => latestObservationMonth(points.filteredMonitors.map((monitor) => monitor.dateObserved)),
     [points.filteredMonitors],
@@ -748,6 +745,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
 
   const desktopRightPanel = (
     <ScoreBuilderRightPanel
+      metrics={sb.activeMetricDefinitions}
       loading={datasets.loading}
       dataErrors={datasets.dataErrors}
       weights={state.weights}
@@ -926,7 +924,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
       baselineComparison={baselineComparison}
       onPinBaseline={pinBaseline}
       onClearBaseline={clearBaseline}
-      monitors={points.filteredMonitors}
+      monitors={mapMonitors}
       showPoints={state.showPoints}
       regionFillColors={mapRegionFillColors}
       onSwitchToExplore={() => setViewMode('explore')}
@@ -945,9 +943,6 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
       onRemoveUserDataset={userDatasets.removeDataset}
     />
   )
-
-  const mobileIconButtonClass =
-    'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-border bg-background/95 text-foreground shadow-sm backdrop-blur transition-colors disabled:opacity-40'
 
   return (
     <>
@@ -1011,7 +1006,7 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
                   <ScoreBuilderMap
                     regions={results.scoredRegions}
                     selectedRegionId={state.selectedRegionId}
-                    monitors={points.filteredMonitors}
+                    monitors={mapMonitors}
                     showPoints={state.showPoints}
                     onRegionClick={sb.handleMapRegionClick}
                     regionFillColors={resolvedMapRegionFillColors}
@@ -1025,29 +1020,50 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
                     regionTooltips={regionTooltips}
                     table={table}
                     foodRiskPoints={foodRisk?.collection ?? null}
+                    relativeLens={relativeLens}
+                    onRegionHover={relativeLens ? lens.onRegionHover : undefined}
                   />
 
-                  {isDesktop && table.button && <div className="absolute left-3 top-3 z-20">{table.button}</div>}
+                  {isDesktop && <MapTableToolbar table={table.action} />}
 
-                  {bcEnviroScreenMapActive && !spatial.clusterShown && (
-                    <BcEnviroScreenMapControls
-                      variable={bcEnviroScreenMapVariable}
-                      onVariableChange={setBcEnviroScreenMapVariable}
-                      colorBins={bcEnviroScreenColorBins}
-                      onColorBinsChange={setBcEnviroScreenColorBins}
-                      isDesktop={isDesktop}
-                    />
-                  )}
+                  {/* Keep cards below the measured actions and out of the zoom column. */}
+                  <div
+                    className={`pointer-events-none absolute left-2 z-20 flex max-h-[calc(100%_-_var(--map-toolbar-bottom,0px)_-_1rem)] w-[min(18rem,calc(100%_-_4rem))] flex-col gap-2 overflow-y-auto empty:hidden max-md:left-[var(--pgmaps-toolbar-left)] max-md:max-w-[calc(100%_-_var(--pgmaps-toolbar-left)_-_var(--pgmaps-toolbar-right)_-_3rem)] [&>*]:pointer-events-auto [&>*]:shrink-0 ${BELOW_MAP_TOOLBAR}`}
+                  >
+                    {showCoverageNotice && (
+                      <ScoreBuilderCoverageNotice
+                        excludedCount={lowCoverageCount}
+                        rankedCount={rankedCount}
+                        onShowAnyway={() => sb.toggleScoreFilter('requireCoverage')}
+                        onDismiss={rankedCount > 0 ? () => setDismissedCoverageNotice(studyAreaKey) : undefined}
+                        className="static w-full translate-x-0"
+                      />
+                    )}
 
-                  {showCoverageNotice && (
-                    <ScoreBuilderCoverageNotice
-                      excludedCount={lowCoverageCount}
-                      rankedCount={rankedCount}
-                      onShowAnyway={() => sb.toggleScoreFilter('requireCoverage')}
-                      onDismiss={rankedCount > 0 ? () => setDismissedCoverageNotice(studyAreaKey) : undefined}
-                      className="max-md:top-[calc(env(safe-area-inset-top)+7rem)]"
-                    />
-                  )}
+                    {bcEnviroScreenMapActive && !spatial.clusterShown && (
+                      <BcEnviroScreenMapControls
+                        variable={bcEnviroScreenMapVariable}
+                        onVariableChange={setBcEnviroScreenMapVariable}
+                        colorBins={bcEnviroScreenColorBins}
+                        onColorBinsChange={setBcEnviroScreenColorBins}
+                        isDesktop={isDesktop}
+                        inline
+                      />
+                    )}
+
+                    {relativeLensAvailable && (
+                      <RelativeLensControl
+                        mode={effectiveLensMode}
+                        onModeChange={setRelativeLensMode}
+                        classes={lens.classes}
+                        commuteAvailable={commuteAvailable}
+                        commuteFocus={lens.commuteFocus}
+                        commuteStatus={commuting.loading ? 'loading' : commuting.missing ? 'missing' : 'ready'}
+                        activeName={lens.activeRegion?.region.name ?? null}
+                        pinned={lens.pinned}
+                      />
+                    )}
+                  </div>
 
                   {exportError && (
                     <Notification
@@ -1071,36 +1087,39 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
 
                   {/* Phone strip: back to Labs, plus undo/redo in the Index Lab. Build, Recipes, and Settings live in the sheet. */}
                   {!isDesktop && (
-                    <div
-                      className="absolute left-2 right-2 top-[calc(env(safe-area-inset-top)+3.75rem)] z-20 flex items-center gap-1.5"
+                    <MapTableToolbar
+                      table={table.action}
                       data-score-builder-mobile-actions="true"
-                    >
-                      <LabsBackLink size="lg" />
-                      {/* Beside the back link: the right edge belongs to the map's zoom controls. */}
-                      {table.button}
-                      {isIndexLab && (
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={sb.undo}
-                            disabled={!sb.canUndo}
-                            aria-label="Undo"
-                            className={mobileIconButtonClass}
-                          >
-                            <Undo2 className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={sb.redo}
-                            disabled={!sb.canRedo}
-                            aria-label="Redo"
-                            className={mobileIconButtonClass}
-                          >
-                            <Redo2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                      actions={[
+                        {
+                          id: 'labs',
+                          label: 'Labs',
+                          ariaLabel: 'Back to Labs',
+                          icon: ChevronLeft,
+                          to: LABS_HOME_PATH,
+                          iconOrder: 3,
+                          menuOrder: 6,
+                        },
+                        isIndexLab && {
+                          id: 'undo',
+                          label: 'Undo',
+                          icon: Undo2,
+                          iconOrder: 2,
+                          menuOrder: 5,
+                          disabled: !sb.canUndo,
+                          onSelect: sb.undo,
+                        },
+                        isIndexLab && {
+                          id: 'redo',
+                          label: 'Redo',
+                          icon: Redo2,
+                          iconOrder: 1,
+                          menuOrder: 4,
+                          disabled: !sb.canRedo,
+                          onSelect: sb.redo,
+                        },
+                      ]}
+                    />
                   )}
 
                   {!isDesktop && isIndexLab && results.selectedRegion && (
@@ -1115,29 +1134,33 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
                     />
                   )}
 
-                  <ScoreBuilderMapLegend
-                    correlateMode={state.correlateMode}
-                    correlateMetricX={state.correlateMetricX}
-                    correlateMetricY={state.correlateMetricY}
-                    correlateVisStyle={state.correlateVisStyle}
-                    correlationResult={correlationResult}
-                    densityMode={state.densityMode}
-                    densityMetric={state.densityMetric}
-                    densityRange={metricRanges[state.densityMetric]}
-                    showWalkabilitySourceSurface={sb.showWalkabilitySourceSurface}
-                    canUseWalkabilitySourceSurface={sb.canUseWalkabilitySourceSurface}
-                    methodSettings={state.methodSettings}
-                    scorePaletteProfile={results.scorePaletteProfile}
-                    scoreSpread={results.scoreSpread}
-                    enabledDataSourceCount={state.enabledDataSources.length}
-                    regionCount={datasets.regions.length}
-                    thinCoverageCount={results.thinCoverageCount}
-                    lowCoverageExcludedCount={results.lowCoverageExcludedCount}
-                    bcEnviroScreenMapView={bcEnviroScreenMapView}
-                    sensorDataDate={sensorDataDate}
-                    clusterLegend={spatial.legend}
-                    foodRiskCounts={foodRisk?.counts ?? null}
-                  />
+                  {/* While the compare lens recolours the map, its panel is the key: one legend at a time. */}
+                  {!relativeLens && (
+                    <ScoreBuilderMapLegend
+                      correlateMode={state.correlateMode}
+                      correlateMetricX={state.correlateMetricX}
+                      correlateMetricY={state.correlateMetricY}
+                      correlateVisStyle={state.correlateVisStyle}
+                      correlationResult={correlationResult}
+                      densityMode={state.densityMode}
+                      densityMetric={state.densityMetric}
+                      densityRange={metricRanges[state.densityMetric]}
+                      showWalkabilitySourceSurface={sb.showWalkabilitySourceSurface}
+                      canUseWalkabilitySourceSurface={sb.canUseWalkabilitySourceSurface}
+                      methodSettings={state.methodSettings}
+                      scorePaletteProfile={results.scorePaletteProfile}
+                      scoreSpread={results.scoreSpread}
+                      enabledDataSourceCount={state.enabledDataSources.length}
+                      regionCount={datasets.regions.length}
+                      thinCoverageCount={results.thinCoverageCount}
+                      lowCoverageExcludedCount={results.lowCoverageExcludedCount}
+                      bcEnviroScreenMapView={bcEnviroScreenMapView}
+                      sensorDataDate={sensorDataDate}
+                      clusterLegend={spatial.legend}
+                      foodRiskCounts={foodRisk?.counts ?? null}
+                      showMonitors={state.showPoints && mapMonitors.length > 0}
+                    />
+                  )}
                 </div>
               </div>
             </MapSectionLayout>
@@ -1191,5 +1214,19 @@ export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabK
         robustnessResults={results.robustnessResults}
       />
     </>
+  )
+}
+
+/**
+ * The score builder and its labs, each mount in its own registry (`docs/state-atoms.md`,
+ * **Registries**), started from the address it opens on (`labBindings`).
+ */
+export default function ScoreBuilderSection({ lab = 'index' }: { lab?: ScoreLabKind }) {
+  const [searchParams] = useSearchParams()
+  const [initialValues] = useState(() => labBindings(searchParams, lab))
+  return (
+    <ToolState initialValues={initialValues}>
+      <ScoreBuilderPage lab={lab} />
+    </ToolState>
   )
 }

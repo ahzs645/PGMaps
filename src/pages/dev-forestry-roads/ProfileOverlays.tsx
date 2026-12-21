@@ -1,8 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import {
   curvePointDetail,
-  curvePointLabel,
-  curvePointShortLabel,
+  curvePointLabelTexts,
   curvePointPriority,
   earthworkText,
   isGradeTrouble,
@@ -47,7 +46,10 @@ const signedPct = (value: number | null) => (value === null ? '—' : signedValu
 const inView = (chainage: number, domain: readonly [number, number]) =>
   chainage >= domain[0] - 1e-6 && chainage <= domain[1] + 1e-6
 
-/** The design line drawn over each tangent that breaks a grade limit, red; an allowed short pitch amber. */
+/**
+ * The design line drawn over each tangent that breaks a grade limit, red; an allowed short pitch amber.
+ * The chart's line tips (`ProfileChart`) say which limit on hover.
+ */
 export function ProfileGradeTrouble({
   tangents,
   stations,
@@ -89,13 +91,51 @@ export function ProfileGradeTrouble({
             strokeDasharray={trouble ? undefined : '6 3'}
             opacity={0.85}
             data-grade-verdict={tangent.verdict}
-          >
-            <title>{tangent.message}</title>
-          </path>
+          />
         )
       })}
     </g>
   )
+}
+
+/** The box of a rotated curve-point label on that side of its mark. */
+const rotatedLabelBox = (x: number, y: number, length: number, side: 'above' | 'below'): LabelBox => ({
+  left: x - 6,
+  right: x + 4,
+  top: side === 'above' ? y - 9 - length : y + 9,
+  bottom: side === 'above' ? y - 9 : y + 9 + length,
+})
+
+/** The boxes `ProfileCurvePoints` draws its labels in, for labels that must keep clear of them. */
+export function curveLabelBoxes(
+  points: readonly CurvePoint[],
+  frame: ProfilePlotFrame,
+  plan: { curveLabels: ReadonlySet<string>; crowded?: boolean },
+  obstacles: readonly LabelBox[],
+): LabelBox[] {
+  return points.flatMap((point) => {
+    if (!plan.curveLabels.has(point.id)) return []
+    const x = frame.x(point.chainage),
+      y = frame.y(point.elevation)
+    const label = fittedCurveLabel(point, x, y, frame, !!plan.crowded, obstacles)
+    return label ? [rotatedLabelBox(x, y, label.text.length * CHAR_PX, label.side)] : []
+  })
+}
+
+/** The longest text of a curve point's label that fits inside the plot, and the side it reads on; null for none. */
+function fittedCurveLabel(
+  point: CurvePoint,
+  x: number,
+  y: number,
+  frame: Pick<ProfilePlotFrame, 'top' | 'bottom'>,
+  crowded: boolean,
+  obstacles: readonly LabelBox[],
+) {
+  for (const text of curvePointLabelTexts(point, crowded)) {
+    const side = rotatedLabelSide(x, y, text.length * CHAR_PX, frame, obstacles)
+    if (side) return { text, side }
+  }
+  return null
 }
 
 /**
@@ -112,14 +152,11 @@ export function rotatedLabelSide(
 ): 'above' | 'below' | null {
   const clear = (box: LabelBox) =>
     !obstacles.some((o) => box.left < o.right && o.left < box.right && box.top < o.bottom && o.top < box.bottom)
-  const left = x - 6,
-    right = x + 4
-  const above: LabelBox = { left, right, top: y - 9 - length, bottom: y - 9 }
+  const above = rotatedLabelBox(x, y, length, 'above')
   if (above.top >= frame.top && clear(above)) return 'above'
-  const below: LabelBox = { left, right, top: y + 9, bottom: y + 9 + length }
+  const below = rotatedLabelBox(x, y, length, 'below')
   if (below.bottom <= frame.bottom && clear(below)) return 'below'
-  // Neither side clears a VC label: keep the old placement only when nothing is in the way of it.
-  if (!obstacles.length) return above.top >= frame.top ? 'above' : 'below'
+  // Never past the plot's edge: a clipped label loses its station, and covers the axis numbers.
   return null
 }
 
@@ -175,10 +212,9 @@ export function ProfileCurvePoints({
           : point.kind === 'bvc' || point.kind === 'evc'
             ? '#7c3aed'
             : '#0f766e'
-        const text = plan?.crowded ? curvePointShortLabel(point) : curvePointLabel(point)
-        const side = labelled.has(point.id) ? rotatedLabelSide(x, y, text.length * CHAR_PX, frame, obstacles) : null
+        const label = labelled.has(point.id) ? fittedCurveLabel(point, x, y, frame, !!plan?.crowded, obstacles) : null
         // Above the line when the label fits under the plot's top and clears the VC labels, else below.
-        const above = side !== 'below'
+        const above = label?.side !== 'below'
         const labelY = above ? y - 9 : y + 9
         const interactive = point.kind === 'high' || point.kind === 'low'
         return (
@@ -214,7 +250,7 @@ export function ProfileCurvePoints({
             ) : (
               <line x1={x} x2={x} y1={y - 5} y2={y + 5} stroke={color} strokeWidth={1.6} />
             )}
-            {side !== null && (
+            {label && (
               <text
                 x={x + 3}
                 y={labelY}
@@ -228,7 +264,7 @@ export function ProfileCurvePoints({
                 pointerEvents="none"
                 data-curve-point-label
               >
-                {text}
+                {label.text}
               </text>
             )}
             <title>{curvePointDetail(point)}</title>

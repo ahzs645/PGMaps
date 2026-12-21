@@ -1,3 +1,4 @@
+import { RIPARIAN_KEY, type RiparianSymbol } from '../../lib/watershed/riparianPlan'
 /** Legend entries derived from the same visible GeoJSON collections used by the plan renderer. */
 import { CLEARING_LINE_COLOR } from './preparationFootprint'
 import { lookSymbol, lookSymbolKey } from './planDisplayLook'
@@ -40,6 +41,7 @@ export interface PlanLegendRamp {
 }
 export interface PlanLegendSources {
   roads: GeoJSON.FeatureCollection
+  riparian?: GeoJSON.FeatureCollection
   context: GeoJSON.FeatureCollection
   corridor: GeoJSON.FeatureCollection
   formation: GeoJSON.FeatureCollection
@@ -308,6 +310,7 @@ export function buildPlanLegend({
       continue
     }
     const kind = feature.properties?.kind as ContextFeature['kind']
+    if (kind === 'stream' && sources.riparian?.features.length) continue
     const style = PLAN_CONTEXT_STYLES[kind]
     if (!style) continue
     const area = feature.geometry.type === 'Polygon' || feature.geometry.type === 'MultiPolygon'
@@ -337,6 +340,12 @@ export function buildPlanLegend({
     })
   }
   context.finish()
+  const streams = section('riparian', 'Riparian classes · horizontal screen')
+  for (const f of sources.riparian?.features ?? []) {
+    const symbol = f.properties?.symbol as RiparianSymbol
+    if (RIPARIAN_KEY[symbol]) streams.add({ id: 'class-' + symbol, ...RIPARIAN_KEY[symbol] })
+  }
+  streams.finish()
   const earthwork = section('earthwork', 'Earthwork')
   // Each feature carries its look and name (`styledRoadFeatures`); features drawn before the plan
   // display (and tests' plain collections) fall back to the plan's old colours and names.

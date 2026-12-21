@@ -1,0 +1,34 @@
+# Start on an online map. The table can change size without starting a new search.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 30000
+- tapOn: "Map table"
+- tapOn: "Visible"
+- tapOn: "Sort by Violations"
+- waitForAnimationToEnd
+- takeScreenshot: visible
+- tapOn:
+    id: table-row-0
+- assertVisible: "Table"
+- takeScreenshot: detail
+- tapOn: "Table"
+- assertVisible: "Sort by Violations"
+- takeScreenshot: returned
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- tapOn: "Table options"
+- tapOn: "Show beside map"
+- waitForAnimationToEnd
+- assertVisible: "Sort by Name"
+- assertNotVisible: "Add"
+- takeScreenshot: split
+- tapOn: "Table options"
+- tapOn: "Full-width table"
+- waitForAnimationToEnd
+- assertVisible: "Sort by Hazard rating"
+- tapOn: "Close"
+- setOrientation: PORTRAIT

@@ -22,13 +22,17 @@ import {
 } from 'lucide-react'
 import type { CommandDef } from '@/components/interfaces/workspaceKit'
 
-/** The tool's three steps, each a workflow editor: a sidebar tab in Guided mode, a ribbon tab's task pane in Ribbon. */
+/**
+ * The tool's three steps, each a workflow editor: a sidebar tab in Guided mode, a ribbon tab's task pane in Ribbon.
+ * The second keeps the id `review` (layout files and stored preferences name it) and holds the selected case's
+ * evidence; the review itself is the workspace's main pane, in view at every step.
+ */
 export const REVIEW_EDITORS = ['cases', 'review', 'releases'] as const
 export type ReviewEditor = (typeof REVIEW_EDITORS)[number]
 
 export const REVIEW_STEPS: { id: ReviewEditor; number: number; label: string; title: string }[] = [
   { id: 'cases', number: 1, label: 'Cases', title: 'What is reviewed: blocks, crossings, views, roads' },
-  { id: 'review', number: 2, label: 'Review', title: 'Questions and findings for the selected case' },
+  { id: 'review', number: 2, label: 'Evidence', title: 'What the selected case’s answers rest on: the map, plans' },
   { id: 'releases', number: 3, label: 'Releases', title: 'Which law each case is read against, and its dates' },
 ]
 
@@ -70,7 +74,12 @@ export const reviewCommands = {
       'Add an example case: public back-test cases on their own dates, a date check, or a worked block, crossing, view or road. The legal rules workbench loads the same scenarios.',
   },
   cases: editor('Cases', FileStack, 'cases', 'Add, import, name and choose the cases reviewed.'),
-  review: editor('Review', Scale, 'review', 'Questions and findings for the selected case.'),
+  review: editor(
+    'Evidence',
+    Scale,
+    'review',
+    'What the selected case’s answers rest on: its ground read, site evidence and the plans mapped over it.',
+  ),
   releases: editor('Releases', ListChecks, 'releases', 'The releases each case reads, their windows and dates.'),
   addBlock: {
     label: 'Add block',

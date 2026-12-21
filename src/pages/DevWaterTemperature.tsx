@@ -1,6 +1,7 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { FormField as Field, StyledSelect } from '@/components/ui/form-field'
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Check, Download, Droplets, Info, Library, CloudSun, Waves, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { DashboardToolbar, RangeControls, SelectedSeriesList, SeriesLegend } from '@pgmaps/geo-toolkit/ui'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -66,7 +67,7 @@ export default function DevWaterTemperature() {
   const boundary = useNechakoBoundary()
 
   return (
-    <div className="flex min-h-full flex-col bg-background pt-20 md:pt-3 lg:h-full lg:min-h-0 lg:overflow-hidden">
+    <div className="flex min-h-full flex-col bg-background pt-[var(--pgmaps-toolbar-top)] md:pt-3 lg:h-full lg:min-h-0 lg:overflow-hidden">
       <TabBar
         value={view}
         options={views}
@@ -300,58 +301,62 @@ function WaterStations({
     <div
       ref={dashboardRef}
       data-fullscreen={dashboardFullscreen || undefined}
-      className="flex min-h-full flex-col gap-2 bg-background px-3 pb-3 pt-2 lg:h-full lg:min-h-0 lg:overflow-hidden [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-overlay [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:pt-3 max-lg:[&[data-fullscreen]]:block"
+      className="flex min-h-full flex-col gap-2 bg-background pgmaps-toolbar-inset pb-3 md:pt-2 lg:h-full lg:min-h-0 lg:overflow-hidden [&[data-fullscreen]]:fixed [&[data-fullscreen]]:inset-0 [&[data-fullscreen]]:z-overlay [&[data-fullscreen]]:h-dvh [&[data-fullscreen]]:overflow-y-auto [&[data-fullscreen]]:pt-3 max-lg:[&[data-fullscreen]]:block"
     >
-      <DashboardToolbar className="rounded-xl border bg-card p-2" title="Nechako water temperature">
+      <DashboardToolbar
+        className="rounded-xl border bg-card p-2 [&>div]:min-w-0 [&[data-inline=false]>div]:w-full [&[data-inline=true]>div]:max-w-[80%]"
+        title="Nechako water temperature"
+      >
         <>
           {rangeControls}
           {collapsed && renderSeriesLegend(true)}
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-1 [&>button]:touch:size-11">
             <a
               href={UNBC}
               target="_blank"
               rel="noreferrer"
               title={sourceDetails}
               aria-label={sourceDetails}
-              className="inline-flex size-7 items-center justify-center text-muted-foreground"
+              className="inline-flex size-8 shrink-0 touch:size-11 items-center justify-center text-muted-foreground"
             >
               <Info className="size-4" aria-hidden="true" />
             </a>
-            <Button
-              variant="outline"
-              size="sm"
-              className="size-8 px-0"
-              aria-label={collapsed ? 'Show stations' : 'Hide stations'}
-              title={collapsed ? 'Show stations' : 'Hide stations'}
-              aria-expanded={!collapsed}
-              aria-controls="water-station-browser"
-              onClick={() => setCollapsed(!collapsed)}
-            >
-              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-            </Button>
+            <ResponsiveToolbar
+              size="field"
+              tight
+              label="Temperature actions"
+              moreLabel="More dashboard actions"
+              className="min-w-0 flex-1 justify-end"
+              actions={[
+                {
+                  id: 'stations',
+                  label: collapsed ? 'Show stations' : 'Hide stations',
+                  icon: collapsed ? PanelLeftOpen : PanelLeftClose,
+                  expanded: !collapsed,
+                  controls: 'water-station-browser',
+                  iconOrder: 2,
+                  onSelect: () => setCollapsed(!collapsed),
+                },
+                { id: 'library', label: 'Dev library', icon: Library, iconOnly: true, menuOrder: 3, to: '/dev' },
+                {
+                  id: 'csv',
+                  label: 'CSV',
+                  ariaLabel: 'Download daily CSV',
+                  title: 'Download daily CSV',
+                  icon: Download,
+                  iconOrder: 1,
+                  menuOrder: 4,
+                  onSelect: exportCsv,
+                  disabled: !data.series.length || data.loading,
+                },
+              ]}
+            />
             <FullscreenButton
               title="dashboard"
               fullscreen={dashboardFullscreen}
               onClick={toggleDashboardFullscreen}
               compact
             />
-            <Button asChild variant="outline" size="sm" className="size-8 px-0">
-              <Link to="/dev" aria-label="Dev library" title="Dev library">
-                <Library className="size-4" />
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1 px-2"
-              aria-label="Download daily CSV"
-              title="Download daily CSV"
-              onClick={exportCsv}
-              disabled={!data.series.length || data.loading}
-            >
-              <Download className="size-4" />
-              CSV
-            </Button>
           </div>
         </>
       </DashboardToolbar>

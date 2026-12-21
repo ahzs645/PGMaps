@@ -56,27 +56,32 @@ function Heading({ title, count, help }: { title: string; count?: number; help?:
   )
 }
 
-const SHOWN_RULES = 3
-
-/** The rules a question decides, the first few named: what answering it is worth. */
+/**
+ * The rules a question decides: what answering it is worth. The count stays in view; the rules' names, and the other
+ * instruments some of them sit under, are behind the (i), since a list of titles under every question tripled the
+ * column's length.
+ */
 function Decides({ rules, pack }: { rules: DecidedRule[]; pack: Pack }) {
-  const [all, setAll] = useState(false)
   if (!rules.length) return null
-  const shown = all ? rules : rules.slice(0, SHOWN_RULES)
   const elsewhere = new Set(rules.filter((r) => r.pack !== pack).map((r) => r.pack.title))
+  const count = `Decides ${plural(rules.length, 'rule')}`
   return (
-    <p className="text-xs text-muted-foreground" data-testid="question-decides">
-      <span className="font-medium text-foreground">Decides {plural(rules.length, 'rule')}</span>
-      {elsewhere.size > 0 && <>, some under {[...elsewhere].join(' and ')}</>}: {shown.map((r) => r.title).join(' · ')}
-      {rules.length > SHOWN_RULES && (
-        <>
-          {' '}
-          <TextButton onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `and ${rules.length - SHOWN_RULES} more`}
-          </TextButton>
-        </>
-      )}
-    </p>
+    <span className="flex items-center gap-1 text-xs text-muted-foreground" data-testid="question-decides">
+      <span>{count}</span>
+      <InfoTip label={`${count}: which ones`} bubbleClassName="w-80">
+        <span className="block font-medium">
+          {count}
+          {elsewhere.size > 0 && <>, some under {[...elsewhere].join(' and ')}</>}
+        </span>
+        <span className="mt-1 block max-h-64 overflow-y-auto">
+          {rules.map((r) => (
+            <span key={`${releaseKey(r.pack)}:${r.rule}`} className="block">
+              {r.title}
+            </span>
+          ))}
+        </span>
+      </InfoTip>
+    </span>
   )
 }
 
@@ -85,6 +90,8 @@ export interface AnswerOptions {
   prominent?: boolean
   /** Called as the reviewer changes the answer, before the review changes. */
   onAnswered?: () => void
+  /** What stands at the end of the line under the control, beside any offer: the rules the question decides. */
+  aside?: ReactNode
 }
 
 /** What the review stood at just before an answer, to say what the answer did. */
@@ -438,7 +445,7 @@ export function ReviewWorklist({
                     </span>
                   </button>
                 </h5>
-                <div id={bodyId} className={cn('space-y-3 p-2.5', !isOpen && 'hidden')}>
+                <div id={bodyId} className={cn('space-y-2 p-2.5', !isOpen && 'hidden')}>
                   {shown.map((id, i) => {
                     const work = open.find((w) => w.question.fact.id === id)
                     const question = work?.question ?? questionOf(pack, id)
@@ -446,16 +453,15 @@ export function ReviewWorklist({
                     return (
                       <div
                         key={id}
-                        className={cn('space-y-1.5', i > 0 && 'border-t border-border pt-3')}
+                        className={cn('space-y-1', i > 0 && 'border-t border-border pt-2')}
                         data-question={id}
                       >
                         {answer(pack, question, valueOf(pack, question), {
                           prominent: true,
                           onAnswered: () => noteAnswer(key, id, ids),
+                          aside: work ? <Decides rules={work.decides} pack={pack} /> : undefined,
                         })}
-                        {work ? (
-                          <Decides rules={work.decides} pack={pack} />
-                        ) : (
+                        {work ? null : (
                           <p
                             className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground"
                             data-testid="question-answered"

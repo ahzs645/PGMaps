@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { withStructure } from './structure'
 import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestInstance } from 'react-test-renderer'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
+import { ResultRow } from '@/components/ui/result-list'
 import { TabBar } from '@/components/ui/tab-bar'
 import { InventoryViews } from './InventoryWorkspace'
 import { downloadText } from '@/lib/download'
@@ -64,7 +67,10 @@ vi.mock('./useInventoryPoints', () => ({
   useInventoryPoints: () => ({ core: null, crop: null, error: '', retry: vi.fn() }),
   returnMetrics: () => null,
 }))
-const data: InventoryData = JSON.parse(readFileSync(new URL('./inventory.generated.json', import.meta.url), 'utf8'))
+const data: InventoryData = withStructure(
+  JSON.parse(readFileSync(new URL('./inventory.generated.json', import.meta.url), 'utf8')),
+  JSON.parse(gunzipSync(readFileSync(new URL('../regional/data/structure.grid', import.meta.url))).toString()),
+)
 /** Text inside a node, through icons and nested components. */
 const textOf = (node: ReactTestInstance | string): string =>
   typeof node === 'string' ? node : node.children.map(textOf).join('')
@@ -95,6 +101,52 @@ describe('inventory workflow interactions', () => {
         root()
           .findByProps({ 'aria-label': 'Inventory method' })
           .props.onChange({ target: { value: 'sat' } }),
+      )
+      const browse = async (id: string) => {
+        await act(async () =>
+          root()
+            .findAllByType(TabBar)
+            .find((n) => n.props.label === 'Inventory panel tab')!
+            .props.onChange('list'),
+        )
+        await act(async () =>
+          root()
+            .findByProps({ 'aria-label': 'Inventory tree search' })
+            .props.onChange({ target: { value: id } }),
+        )
+      }
+      const jump = data.crowns.features.find((t) => t.properties.local_id === 'foresttools-base:7-25:82')!.properties
+      await browse(jump.id)
+      await act(async () => button('Open foresttools-base · 7-25 · #82').props.onClick())
+      expect(root().findByProps({ 'aria-label': 'Inventory area preset' }).props.value).toBe('7-25')
+      expect(root().findByProps({ 'aria-label': 'Inventory method' }).props.value).toBe('foresttools-base')
+      expect(textOf(root())).toContain(jump.id)
+      await browse('sat:1-19:6')
+      await act(async () => button('Open sat · 1-19 · #6').props.onClick())
+      expect(textOf(root())).toContain('Of 412 upper returns around one peak, #6 has 263 and #11 has 93.')
+      await act(async () => button('Inspect partner #11').props.onClick())
+      expect(textOf(root())).toContain('Inspect partner #6')
+      await browse('')
+      const splits = root()
+        .findAllByType('button')
+        .find((b) => textOf(b).startsWith('Possible splits ('))!
+      await act(async () => splits.props.onClick())
+      expect(root().findByProps({ 'aria-label': 'Inventory tree search' }).props.value).toBe('possible split')
+      await act(async () =>
+        root()
+          .findAllByType(TabBar)
+          .find((n) => n.props.label === 'Inventory panel tab')!
+          .props.onChange('tree'),
+      )
+      expect(textOf(root())).toContain('Reviewing possible splits')
+      await act(async () => button('Exit queue').props.onClick())
+      expect(textOf(root())).not.toContain('Reviewing possible splits')
+      await browse('sat:1-19:0')
+      await act(async () =>
+        root()
+          .findAllByType(ResultRow)
+          .find((r) => r.props.title.startsWith('#0 · 1-19'))!
+          .props.onClick(),
       )
       const before = map().props['data-features'].features.length
       const first = map().props['data-features'].features[0].properties.id
@@ -146,6 +198,13 @@ describe('inventory workflow interactions', () => {
           .findAllByProps({ role: 'status' })
           .some((n) => textOf(n).includes('Polygon')),
       ).toBe(true)
+      await browse(jump.id)
+      expect(
+        root()
+          .findAllByProps({ role: 'status' })
+          .some((n) => n.children.join('').includes('Outside the drawn boundary')),
+      ).toBe(true)
+      expect(root().findByProps({ 'aria-label': 'Inventory area preset' }).props.value).toBe('custom')
       await act(async () => button('Save reviews').props.onClick())
       expect(JSON.parse(vi.mocked(downloadText).mock.calls.at(-1)![0]).reviews[first].status).toBe('excluded')
       await act(async () => renderer!.unmount())

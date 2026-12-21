@@ -68,7 +68,7 @@ describe('block planning exports', () => {
     }
     const both = [...library, parsePack(fppr)]
     const summary = buildExport('summary', claimed, result, both, 'today')
-    expect(summary).toContain('<h2>Exceptions relied on</h2>')
+    expect(summary).toContain('<h2>Claimed exceptions</h2>')
     expect(summary).toContain('Exception pending a decision')
     expect(summary).toContain('The FSP sets patch size by landscape unit.')
     expect(summary).toContain('FSP 123')
@@ -77,7 +77,7 @@ describe('block planning exports', () => {
     const sizeClaim = claimed.reviews[block.id].sets['bc.fppr@1.3.0'].claims[0]
     sizeClaim.exception = 'salvage-or-natural'
     const manual = buildExport('summary', claimed, result, both, 'today')
-    expect(manual).toContain('Claim recorded; check conditions')
+    expect(manual).toContain('Proposed · check conditions')
     expect(manual).toContain('spatial and temporal distribution')
     expect(manual).toContain('verify the post-harvest structure')
     expect(manual).not.toContain('Exception pending a decision')

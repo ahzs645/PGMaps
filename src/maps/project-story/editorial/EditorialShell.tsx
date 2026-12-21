@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode, type ComponentProps } from 'react'
-import { useTheme } from 'next-themes'
+import { type ReactNode, type ComponentProps, useEffect, useState } from 'react'
+import { readStoryLocation } from '@/lib/mapApps/links'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { WorkspaceProvider, useWorkspace } from '@pgmaps/geo-toolkit/workspace/workspace-context'
 import { ProjectBackButton } from '@/components/projects/ProjectBackButton'
-import { StoryChapterNavigation } from './components/StoryChapterNavigation'
+import { StoryChapterNavigation, useChapterNavigation } from './components/StoryChapterNavigation'
 import { useSectionUrl } from './components/useSectionUrl'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import './EditorialStory.css'
@@ -29,38 +30,20 @@ function EditorialShellContent({
     sectionUrl,
     chapters.map((chapter) => chapter.id),
   )
-  const [chapter, setChapter] = useState('')
+  const { active: chapter, scroll } = useChapterNavigation(scrollRoot, chapters)
+  const [section] = useState(() =>
+    !sectionUrl && typeof window !== 'undefined' ? readStoryLocation('', window.location.hash).section : undefined,
+  )
+  const linkedChapter = chapters.some((chapter) => chapter.id === section)
+  // A link from Field can target an authored stop even when automatic
+  // URL updates are disabled. Never scroll to an unrelated page element.
   useEffect(() => {
     const root = scrollRoot.current
-    if (!root) return
-    const measure = () => root.style.setProperty('--editorial-viewport', `${root.clientHeight}px`)
-    measure()
-    const size = new ResizeObserver(measure)
-    size.observe(root)
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setChapter(e.target.id)
-      },
-      { root, rootMargin: '-100px 0px -60% 0px', threshold: 0 },
-    )
-    for (const ch of chapters) {
-      const el = Array.from(root.querySelectorAll('[id]')).find((el) => el.id === ch.id)
-      if (el) observer.observe(el)
-    }
-    return () => {
-      size.disconnect()
-      observer.disconnect()
-    }
-  }, [scrollRoot, chapters])
-  const scroll = (id?: string) => {
-    const root = scrollRoot.current
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-    if (id)
-      Array.from(root?.querySelectorAll('[id]') ?? [])
-        .find((el) => el.id === id)
-        ?.scrollIntoView({ behavior, block: 'start' })
-    else root?.scrollTo({ top: 0, behavior })
-  }
+    if (!root || !section || sectionUrl) return
+    const target = document.getElementById(section)
+    if (target && root.contains(target) && (target.hasAttribute('data-story-section') || linkedChapter))
+      target.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [scrollRoot, sectionUrl, section, linkedChapter])
   return (
     <div className="editorial-workspace">
       <div className="editorial-project-toolbar" aria-label="Project navigation">
@@ -72,6 +55,8 @@ function EditorialShellContent({
       <div
         ref={scrollRoot}
         className="editorial-story"
+        data-field-article
+        data-field-section={sectionUrl ? undefined : chapter}
         data-theme={workspace?.theme}
         data-testid="editorial-story"
         aria-label={title}

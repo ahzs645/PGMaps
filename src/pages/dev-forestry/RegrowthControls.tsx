@@ -67,7 +67,8 @@ export function RegrowthControls({ drive, update, year, loading, data, stands, u
           <Button
             variant="outline"
             size="sm"
-            className="mt-2 touch:h-10"
+            touchSize="default"
+            className="mt-2"
             onClick={() => {
               update({ playing: false })
               retry()

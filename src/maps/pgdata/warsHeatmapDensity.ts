@@ -1,3 +1,4 @@
+import { DEFAULT_WARS_HEATMAP, warsRecordWeight, type WarsHeatmapSettings } from './warsDensity'
 export interface HeatmapScreenPoint {
   x: number
   y: number
@@ -62,4 +63,24 @@ export function warsHeatmapRadius(radius: number, zoom: number): number {
   if (zoom <= 8) return radius * 0.53
   if (zoom <= 11) return radius * (0.53 + ((zoom - 8) / 3) * 0.47)
   return radius * (1 + (Math.min(3, zoom - 11) / 3) * 0.53)
+}
+
+export function warsWeight(weighting: WarsHeatmapSettings['weighting'], quantity: number) {
+  return weighting === 'animals' && Number.isFinite(quantity)
+    ? Math.max(1, quantity) * warsRecordWeight
+    : warsRecordWeight
+}
+
+export function relativeWarsIntensity(
+  points: readonly HeatmapScreenPoint[],
+  width: number,
+  height: number,
+  zoom: number,
+  radius: number,
+  intensity: number,
+) {
+  const peak = estimateHeatmapPeak(points, width, height, warsHeatmapRadius(radius, zoom))
+  // Keep individual kernels above MapLibre's shader cutoff. The default
+  // intensity places the estimated peak at the top of the color ramp.
+  return Math.max(0.003, peak > 0 ? intensity / DEFAULT_WARS_HEATMAP.intensity / peak : 1)
 }

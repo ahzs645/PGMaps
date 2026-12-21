@@ -13,7 +13,7 @@ from urllib.request import urlopen
 from audit_parcels import normalize_pid, polygons
 
 SERVICE = "https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_cadastre/MapServer/0/query"
-CUTOFFS = (280, 281, 4050)
+CUTOFFS = (280, 281, 4000, 4050)
 NEARBY_METRES = 2
 VERIFIED_IDS = {"A0000MQVHB", "D0000GLEQ0", "A0000MQV0F"}
 
@@ -34,7 +34,7 @@ def fetch(pids):
 
 
 def thresholds(area):
-    return (area <= 280, area >= 281, area < 4050, area <= 4050)
+    return (area <= 280, area >= 281, area < 4000, area < 4050, area <= 4050)
 
 
 def audit(assessment, date):
@@ -46,6 +46,8 @@ def audit(assessment, date):
             assessment_rows.append((attrs, area, normalize_pid(attrs.get("pid"))))
 
     pids = sorted({pid for _, _, pid in assessment_rows if pid})
+    if not pids:
+        raise ValueError("No usable PIDs in the sample. Use the enriched PGMaps assessment export.")
     batches = [pids[index:index + 25] for index in range(0, len(pids), 25)]
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows = sorted((row for batch in pool.map(fetch, batches) for row in batch), key=lambda row: row["OBJECTID"])
@@ -53,7 +55,7 @@ def audit(assessment, date):
     for row in rows:
         by_pid[row["PID"]].append(row)
 
-    counts = Counter({"near_280_m2": 0, "near_281_m2": 0, "near_4050_m2": 0, "any_cutoff_differs": 0})
+    counts = Counter({f"near_{cutoff}_m2": 0 for cutoff in CUTOFFS}, any_cutoff_differs=0)
     examples = {key: [] for key in ("any_cutoff_differs", "verified_examples")}
     for attrs, area, pid in assessment_rows:
         if not pid:

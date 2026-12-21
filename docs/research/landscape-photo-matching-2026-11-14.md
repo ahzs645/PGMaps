@@ -299,7 +299,7 @@ In order, each a self-contained step. The bench in `scripts/forestry/photo-match
 7. **Photo to map**: trace in the photo and ray-cast to a polygon, kept as a candidate the reviewer adopts, with its along-view uncertainty shown.
 8. **A model view beside the photo**: the road view's map standing at the fitted camera is the natural place, since it already draws the stand, blocks and imagery.
 
-Constraints from `AGENTS.md` that apply:
+Constraints from `AGENTS.md` (now `docs/agent-rules/forestry-visual-quality.md`) that apply:
 - Keep the geometry (`photoPose.ts`, `skylineFit.ts`, `exifPose.ts` and any new pose solver) free of DOM and network access.
 - Any pitch handed to the drive camera goes through `horizonSafePitch`.
 - An airborne eye may sit far from the road line and outside the road view's loaded terrain, so it cannot reuse `standAt`'s 2 km walk.

@@ -1,0 +1,56 @@
+{
+ "release": "budget-gavfs334",
+ "sha256": {
+  "rs_tile": "07dd2038473e0537cf47717844cde465cbe22792954a92303eebb0b1e21e70f8",
+  "area_products_job.py": "5d089d30d62914e246bab1c80dd508b5dfcd21e4394188840f1145a11cc0cc98",
+  "area_rs_job.py": "0234c0a3bb7b1d8ff7424b402ccb891b81d14fa5f0f6ca411dbd01f26689f041",
+  "sources.py": "e1cb51c855b62329c9eb2584cbe044af9992d8187205747825480bf113018509",
+  "outlines.py": "a86bc6a73e133507a56589a191f1abb84a1036d95c0b3ed79fead590ff7596fc",
+  "canopy_only.py": "d6c7729b314797b0a073f378e140f2b727108ed1c22feb406d1b8e2f33a11712",
+  "production_tiles.py": "e734d61a57934cc47f956a4c98d637ae47bfb71c92d2a0b1578b6a28c49796e9",
+  "checked_mosaic.py": "d731b1c6226592eb083d6a21278247df1b0320fa716651e683e466f551f1d4a9",
+  "shared_workers.py": "f4310e6f176ef81a3b32afe70c60b36dbea3ce9c7f6ba17c99603f8ff6b1bec1",
+  "parallel.py": "e1961eccdbc84b42dd912aa430494feb30403f644efca8bf81eab8d6adb7a070",
+  "return_store.py": "22c71f11ecd621d6a8cf8dbdb220d9790a5cd1669832b3a2f038f72e0217330a"
+ },
+ "format": {
+  "name": "lerc-deflate",
+  "compress": "LERC_DEFLATE",
+  "max_z_error": 0.005,
+  "lossless": false,
+  "says": "LERC within 5 mm, then DEFLATE (Esri's codec; ArcGIS, QGIS and PGMaps read it)",
+  "gdal": "3.10.3",
+  "rasterio_gdal": "3.10.3"
+ },
+ "started": "2026-12-16T21:39:33+00:00",
+ "previous_sha256": "c27a3cc7ff6d171573b7d599e0ac620f9906350f6795cb19b5c778293ddf8447",
+ "source_sha256": "1f4288955481946d53be9c6d3cc040fd86441797a650bd1b80826a0dc9c0b2f7",
+ "rust_sources": {
+  "Cargo.toml": "f803bae7cb70b442fd469735ea55afa789df7213b1083af68586585c5ffe9d18",
+  "Cargo.lock": "aab865316b71ddb58299248e3e1509d95f5358fef796e22e6ddaa461a52857ae",
+  "src/direct_returns.rs": "f2ee88bd333994a604aa061c4a2b71342b8000131e0b880f58f0c8593217ee82",
+  "src/gpu.rs": "f22f7c3379cc906a9abee9d513e6e9c4f5019ee256c64ff07605b8f3426ac548",
+  "src/heights.wgsl": "53661f4e9efd87d76929164014a1c398eccd5edfcab5ff80c0f57fc81fe2e8af",
+  "src/main.rs": "1f4288955481946d53be9c6d3cc040fd86441797a650bd1b80826a0dc9c0b2f7",
+  "src/metrics.rs": "4dd3011f3281071b8e465c7ca0966929fa860729d3cb8e5bdf202e736a4db9e1",
+  "src/utm_cache.rs": "e75f551f727b76f05b97dc973fdeaa1fbb3955b99785f290d7e53a42a21a05c5",
+  "src/guarded_cm.rs": "11d885b8c2f4745e70cefc1edb2b3fdc4ec711909c87e51146acb8d3544513d7",
+  "src/canopy_bounds.rs": "ee5ca3343212b112940e4d69502ae53b490ae0ceb14573f2c1a1352fb0f3b0ec"
+ },
+ "validation": {
+  "checkpoint.py": "c6022095eed1775b1d1b6f0074becca915976d96df5891cedb101ff4f3503298",
+  "checkpoint.json": "2a0209dcaa1b8bed6433c0f0ce2027a0dc9f25aae966ffe591f2617219e5b43c",
+  "activate_release.py": "55a109c171ae11125942203ac20024189680a7c0e85edc2230ee4f366a96af9e",
+  "activate_budget.py": "579b21d52ba19e698278462ee1a63e54fc992644c7216afea7235a4d939361cf",
+  "stage_pool.py": "d6a70c55db84b35b21cdd604c8dca841a92cbeba778b292aa329d110accbd5be",
+  "check_faib.py": "e4e6275eacd64e4d98f4688545593a6cdb3942676a43326df62c522e62ee2fdb",
+  "budget_trial.py": "95dcfa242290b6b97ad2bde3c0a4ba9b76d966c24d87a35907e8bd0657487007",
+  "budget-results.json": "950c6390e0c196a86a616a617d52e15650f6b1047c8c4c8f4e150421ea44840e",
+  "replay.json": "fcd286b32948d6ceceac741b7a6adb9d970def903bbd04385b326fed57eb5fe0",
+  "faib.json": "b738e36ef65431ab1471d8fe1f57df16104869660807fcfa255f9210861f824c",
+  "selection.json": "6302c66033706bc24a4765792252e15e6a2b91e4f3bd5b77ac6c8605871edd2e",
+  "start.sh": "e71a8cbc656e0ff2bfae19ad55b508bdc4349e94fe8f214af830da0968c8c122",
+  "report.py": "baea0b410a20b3024ee868798ad6f5ae2646f9736367c812943659577ac0f79b",
+  "make_notebook.py": "b7c17dc2441bb0737050c858180e95e7e08a4eeea013635e9e6613086339b256"
+ }
+}

@@ -175,7 +175,7 @@ The slowest read left is the forest development units (3–11 s, 1–5 MB), a la
 
 ### Cost and currency
 
-- **Space.** bcdatamapper's Pages site uses 541 MB of its 1 GB limit (`AGENTS.md`, **Data hosts**).
+- **Space.** bcdatamapper's Pages site uses 541 MB of its 1 GB limit (`docs/agent-rules/data.md`, **Data hosts**).
   - The visual inventory alone is about 0.5 GB for three districts as GeoJSON: its polygons are detailed. That is more than the site has left, and the site has a policy of publishing only what the app loads.
   - The other stable layers the ground read uses come to about 160 MB of GeoJSON for three districts, about 110 MB as FlatGeobuf, before the winter ranges.
   - Province-wide is several times that. PMTiles would be smaller but generalised, and the ground read measures areas on the source geometry, so tiles cannot answer it.

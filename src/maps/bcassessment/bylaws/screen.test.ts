@@ -74,6 +74,7 @@ describe('parcel bylaw screen', () => {
     expect(result.outsideCity).toBe(false)
     expect(result.notes.join(' ')).toContain('different outline')
     expect(overlay('zoning')?.status).toBe('review')
+    expect(result.cityZoning).toEqual({ attribute: ['C2'], mapped: ['P3'], records: 1 })
     expect(overlay('zoning')?.notes.join(' ')).toContain('City footprint · P3')
     expect(overlay('zoning')?.notes.join(' ')).toContain('Schedule A shows P3 and the cadastre zoning field lists C2')
     expect(overlay('servicing')?.notes.join(' ')).toContain('§ 7.1.2 mapped OCP matches')
@@ -197,7 +198,9 @@ describe('parcel bylaw screen', () => {
     expect(areaCutoffsDiffer(280.99, 281)).toBe(true)
     expect(areaCutoffsDiffer(4049.99, 4050)).toBe(true)
     expect(areaCutoffsDiffer(4050, 4050.01)).toBe(true)
-    expect(areaCutoffsDiffer(281.01, 4049.99)).toBe(false)
+    expect(areaCutoffsDiffer(3999.99, 4000)).toBe(true)
+    expect(areaCutoffsDiffer(281.01, 3999.99)).toBe(false)
+    expect(areaCutoffsDiffer(4000, 4049.99)).toBe(false)
   })
 
   it('measures the published Schedule J tiers without counting the inner tier twice', () => {

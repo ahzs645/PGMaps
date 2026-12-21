@@ -18,6 +18,7 @@ import {
 } from '@/lib/geoFileImport'
 import { AddDataDialog } from './dev-data/AddDataDialog'
 import type { CatalogEntry } from './dev-data/catalog'
+import { DataMapLegend } from './dev-data/LayerLegend'
 import { DataMapLayers } from './dev-data/DataMapLayers'
 import { dataLayerTableSource } from './dev-data/layerTableSource'
 import { FeatureCard, FeaturePopup, type SelectedFeature } from './dev-data/FeaturePopup'
@@ -248,6 +249,7 @@ function DevData() {
       <PointerTracker onPointer={handlePointer} />
       <MapInstance onReady={handleMapReady} />
       <MapTableBridge table={table} />
+      {!pair && <DataMapLegend layers={state.layers} getLayer={getLayer} />}
       <FitToBounds bounds={fit.bounds} nonce={fit.nonce} />
       <DataMapLayers
         layers={pair ? state.layers.filter((layer) => layer.id !== pair.right.id) : state.layers}

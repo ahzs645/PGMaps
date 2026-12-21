@@ -6,6 +6,7 @@ import type { assess } from '../../../packages/legal-rules/engine/evaluate'
 import { releaseKey, type Fact, type FactSet, type Pack, type Scalar } from '../../../packages/legal-rules/src/contract'
 import { releaseWindow } from '../../../packages/legal-rules/src/releaseWindow'
 import { REVIEW_SCOPES } from '@/lib/legal/review/scopes'
+import { STANDING_WORDS } from '@/lib/legal/review/wording'
 import { EXPECT_WORDS, scenarioDates, type LegalScenario } from '@/lib/legal/scenarios/scenarios'
 import { Pill, STATUS_TONE, longDate } from './parts'
 import { reviewToolLink } from './ScenariosPanel'
@@ -306,7 +307,7 @@ export function ReviewPanel({
                     <span className="lw-muted lw-small lw-mono">{row.provision}</span>
                     {'exception' in row && row.exception && (
                       <Pill tone="accent">
-                        Exception {row.exception.standing.replace('_', ' ')}: {row.exception.label}
+                        {STANDING_WORDS[row.exception.standing]} · {row.exception.label}
                       </Pill>
                     )}
                   </summary>

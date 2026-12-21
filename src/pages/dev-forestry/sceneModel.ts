@@ -32,7 +32,7 @@ import { hexColor, type MeshPart, type Model3d, type ModelFormat, type Rgb } fro
 import { writeModel, type ModelExport } from '@/lib/model3d/writeModel'
 import { TREE_SPECIES_IDS, treeDrawing, type TreeDrawingId, type TreeSpeciesId } from './forest'
 import { drawingPalette, TREE_DRAWINGS } from './impostor'
-import { SCENE_TREATED_KINDS, type ScenePackage } from './scenePackage'
+import { SCENE_TREATED_KINDS, type ScenePackage } from '@/lib/engines/scenePackage'
 import { SCENE_COVER } from './sceneCover'
 
 /** Triangles the whole model may hold: about 45 MB of `.glb`, which Blender and SketchUp still open readily. */

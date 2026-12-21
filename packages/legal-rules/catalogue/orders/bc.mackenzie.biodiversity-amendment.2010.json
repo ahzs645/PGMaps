@@ -34,7 +34,6 @@
       "heading": "Table 2 replaced (January 10, 2010)",
       "page": 1,
       "quotes": [
-        "Selwyn | High | 3 | 28",
         "Old Forest Retention Requirements by Landscape Unit (or Landscape Unit Group) for the Mackenzie Forest District is repealed",
         "Old Forest Retention Requirements by Landscape Unit (or Landscape Unit Group) for the Mackenzie Forest District dated"
       ]
@@ -53,6 +52,14 @@
       "page": 1,
       "quotes": [
         "The applicable period under 8(2)(b) is 12 months starting on the date this order comes into effect."
+      ]
+    },
+    {
+      "id": "Table 2 (2010)",
+      "heading": "Old forest retention by landscape unit and biogeoclimatic group",
+      "page": 4,
+      "quotes": [
+        "Selwyn | High | 3 | 28"
       ]
     }
   ]

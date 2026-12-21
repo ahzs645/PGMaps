@@ -73,7 +73,7 @@ const aborted = (signal?: AbortSignal) => {
 }
 
 /** A cell's ground size, metres, for a CRS and a cell in it, at a latitude. */
-function groundCellM(epsg: number, cell: number, lat: number) {
+export function groundCellM(epsg: number, cell: number, lat: number) {
   if (epsg === 4326) return cell * 111_320 * Math.cos((lat * Math.PI) / 180)
   if (epsg === 3857) return cell * Math.cos((lat * Math.PI) / 180)
   return cell
@@ -441,4 +441,50 @@ export async function sourceLonLatBounds(
     }
   }
   return [w, s, e, n]
+}
+
+/** Cells read at most to find a file's range of values: its coarsest overview must fit. */
+export const VALUE_RANGE_MAX_CELLS = 4_000_000
+/** The share of cells left out at each end of a value range, so a few spikes do not stretch it. */
+export const VALUE_RANGE_TAIL = 0.01
+
+/**
+ * The range a source's values mostly fall in (its 1st to 99th percentile), read from the coarsest
+ * overview of a link or of the first picked file, or null where none is small enough to read whole
+ * or it holds no values. The overview's cells are averages, so a lone pit or peak finer than it can
+ * fall outside the range.
+ */
+export async function sourceValueRange(
+  source: RasterSource,
+  deps: ReadDeps,
+  files: readonly (Blob & { name: string })[] = [],
+): Promise<[number, number] | null> {
+  let tiff: TiffFile | null = null
+  let name = source.label
+  if (source.access.kind === 'cog') tiff = await deps.openUrl(source.access.url, deps.signal)
+  else if (source.access.kind === 'files' && files[0]) {
+    tiff = await deps.openFile(files[0])
+    name = files[0].name
+  }
+  if (!tiff) return null
+  const file = await describeTiff(tiff, name)
+  const coarsest = file.images[file.images.length - 1].image
+  const [width, height] = [coarsest.getWidth(), coarsest.getHeight()]
+  if (width * height > VALUE_RANGE_MAX_CELLS) return null
+  aborted(deps.signal)
+  const cells = await coarsest.readRasters({
+    window: [0, 0, width, height],
+    samples: [0],
+    interleave: true,
+    signal: deps.signal,
+  })
+  const values: number[] = []
+  for (let i = 0; i < cells.length; i++) {
+    const v = cells[i]
+    if (Number.isFinite(v) && v !== file.nodata) values.push(v)
+  }
+  if (!values.length) return null
+  values.sort((a, b) => a - b)
+  const at = (share: number) => values[Math.min(values.length - 1, Math.floor(share * values.length))]
+  return [at(VALUE_RANGE_TAIL), at(1 - VALUE_RANGE_TAIL)]
 }

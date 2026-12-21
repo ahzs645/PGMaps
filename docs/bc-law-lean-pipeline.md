@@ -170,6 +170,10 @@ marks one `read`, which only a reviewer does, with the reading, who and when. `-
 findings as `legalkit-findings/v1`. Each is evaluated at exactly its boundary value, so the trace shows which
 comparisons hold there.
 
+**Update, 11 December 2026.** See [Legal release verification](legal-verification.md) for the current
+counts and review procedure. Old growth 1.4.0 now raises a separate finding for exactly 50 ha.
+The table below describes the original rules.
+
 First run, 9 December 2026: 116 distinct thresholds across 96 releases, 49 agreeing with the printed words.
 
 | Finding | What the law prints | Status |
@@ -228,6 +232,11 @@ Read against the Act (a2aj snapshot of 28 November 2026; drafts in `docs/bc-law-
 
 ## Solver checks (L3)
 
+**Update, 11 December.** The [updated legal checks](legal-verification.md) supersede
+the original comparison counts below. The solver now checks both outcomes and the effect of each
+fact, then replays examples through the evaluator. Run `npm run legal:date -- YYYY-MM-DD` separately
+to check the stored dates for a review.
+
 `npm run legal:solver` (`src/lib/legal/solverChecks.ts`, `scripts/legal-rules/check-solver.mts`) compiles
 every release to QF_LRA: a boolean fact is a Bool, a number fact a Real within its min and max, a choice fact
 one Bool per choice with exactly one true. It asks, for answered cases:
@@ -235,9 +244,11 @@ one Bool per choice with exactly one true. It asks, for answered cases:
 | Question | Expected | A fault means |
 | --- | --- | --- |
 | `fires`: can scope ∧ when hold? | sat | the rule can never raise a finding |
+| Can the trigger stay off (`quiet`)? | sat | every fully answered case raises it |
+| Can one answer change the trigger or the standing of a claimed exception (`sensitive`)? | sat for at least one relevant output | changing the input has no effect on either output |
 | `supportable`: can an exception's conditions hold while its rule fires? | sat | a claim of it is always "not supported" |
 | `swallowed`: can a by-law exception fail while its rule fires? | sat | the exception excuses every finding, so the rule never reaches a reviewer |
-| `changed` (`--changes`): does a case flip the rule between a release and the one before it? | either | not a fault: a change log with a concrete case for the reviewer |
+| Does a case valid in both releases flip the trigger (`changed`, with `--changes`)? | either | a change log with a concrete example for the reviewer when one exists |
 
 Result on 9 December 2026: 1,620 queries over 96 releases (1,327 rules, 147 exceptions with conditions),
 **no faults**. With `--changes`, 52 rules changed between consecutive releases, each with a case that flips.

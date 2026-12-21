@@ -1,3 +1,5 @@
+import { registeredRecipe, initialRecipeWeight, recipeSources } from '../lib/customRecipes'
+import { openingViews } from '@/lib/mapApps/defaults'
 import { setMetricWeight } from '@pgmaps/geo-toolkit/index-lab/state'
 import type {
   BoundaryLevel,
@@ -14,8 +16,8 @@ import type {
   RegionalDistrictBoundaryLevel,
   RegionLevel,
   WatershedBoundaryLevel,
-} from '@/maps/airquality'
-import { toggleArrayItem } from '@/hooks/useToggleArray'
+} from '@/maps/airquality/types'
+import { toggleArrayItem } from '@/lib/toggleArrayItem'
 import {
   DENSITY_METRIC_OPTIONS,
   SCORE_BUILDER_EXAMPLES,
@@ -23,6 +25,7 @@ import {
   SCORE_PRESETS,
   createDefaultWeights,
   decodeWeightsFromParams,
+  additionalMetricSources,
   getScoreDataSourcesForWeights,
 } from '../constants'
 import { metricToDataSource } from '../lib/metrics'
@@ -43,6 +46,8 @@ import {
   parseAggregationMethod,
   parseBcEnviroScreenComponentWeight,
   parseBcEnviroScreenFormulaSettings,
+  parseClimateHealthCategoryWeight,
+  parseClimateHealthRegion,
   parseBcerBoundaryLevel,
   parseBoundarySource,
   parseCensusBoundaryLevel,
@@ -320,6 +325,7 @@ function enableDataForMetric(
   state: ScoreBuilderControlState,
   metric: ScoreMetricKey,
   allNetworks: string[],
+  showPoints = true,
 ): ScoreBuilderControlState {
   const definition = activeMetricDefinitionsFor(state).find((entry) => entry.key === metric)
   const source = definition ? metricToDataSource(definition.category) : null
@@ -332,11 +338,13 @@ function enableDataForMetric(
   if (source === 'airQuality') {
     if (!next.selectedNetworks.length) next = { ...next, selectedNetworks: allNetworks }
     if (allNetworks.length === 0) next = { ...next, pendingNetworkSelectAll: true }
-    next = { ...next, showPoints: true }
+    if (showPoints) next = { ...next, showPoints: true }
   }
-  if (metric === 'foodRiskScore') next = { ...next, showPoints: true }
-  if (metric === 'crimePerCapita' && !next.enabledDataSources.includes('census')) {
-    next = { ...next, enabledDataSources: [...next.enabledDataSources, 'census'] }
+  if (showPoints && metric === 'foodRiskScore') next = { ...next, showPoints: true }
+  for (const dependency of additionalMetricSources(metric)) {
+    if (!next.enabledDataSources.includes(dependency)) {
+      next = { ...next, enabledDataSources: [...next.enabledDataSources, dependency] }
+    }
   }
   return next
 }
@@ -356,11 +364,12 @@ function pruneOrphanedDataSource(
   if (!removedSource || !state.enabledDataSources.includes(removedSource)) return state
 
   const stillNeeded = definitions.some(
-    (entry) => (state.weights[entry.key] ?? 0) !== 0 && metricToDataSource(entry.category) === removedSource,
+    (entry) =>
+      (state.weights[entry.key] ?? 0) !== 0 &&
+      (metricToDataSource(entry.category) === removedSource ||
+        additionalMetricSources(entry.key).includes(removedSource)),
   )
-  // Per-capita crime borrows census population, so census outlives its own metrics.
-  const borrowed = removedSource === 'census' && (state.weights.crimePerCapita ?? 0) !== 0
-  if (stillNeeded || borrowed) return state
+  if (stillNeeded) return state
 
   return {
     ...state,
@@ -423,25 +432,12 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
       return next
     }
     case 'addMetric': {
-      let next: ScoreBuilderControlState = {
+      const next = {
         ...state,
         activeExampleKey: null,
         weights: setMetricWeight(state.weights, action.metric, action.value),
       }
-      const definition = activeMetricDefinitionsFor(state).find((entry) => entry.key === action.metric)
-      const source = definition ? metricToDataSource(definition.category) : null
-      if (!source) return next
-      if (!next.enabledDataSources.includes(source)) {
-        next = { ...next, enabledDataSources: [...next.enabledDataSources, source] }
-      }
-      if (source === 'airQuality' && !next.selectedNetworks.length) {
-        next = {
-          ...next,
-          selectedNetworks: action.allNetworks,
-          pendingNetworkSelectAll: action.allNetworks.length === 0,
-        }
-      }
-      return next
+      return enableDataForMetric(next, action.metric, action.allNetworks, false)
     }
     case 'applyExample': {
       const example = SCORE_BUILDER_EXAMPLES.find((entry) => entry.key === action.exampleKey)
@@ -509,31 +505,14 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
       return next
     }
     case 'createCustomMetric': {
-      const existingIds = new Set(state.customMetricRecipes.map((entry) => entry.id))
-      const baseId = action.recipe.id || `custom_metric_${state.customMetricRecipes.length + 1}`
-      let registeredId = baseId
-      let suffix = 2
-      while (existingIds.has(registeredId) || SCORE_METRICS.some((metric) => metric.key === registeredId)) {
-        registeredId = `${baseId}_${suffix}`
-        suffix += 1
-      }
+      const registered = registeredRecipe(action.recipe, state.customMetricRecipes)
       const next: ScoreBuilderControlState = {
         ...state,
         activeExampleKey: null,
-        customMetricRecipes: [...state.customMetricRecipes, { ...action.recipe, id: registeredId }],
-        weights: { ...state.weights, [registeredId]: action.recipe.direction === 'higherIsWorse' ? -35 : 35 },
+        customMetricRecipes: [...state.customMetricRecipes, registered],
+        weights: { ...state.weights, [registered.id]: initialRecipeWeight(registered) },
       }
-      if (action.recipe.source === 'census') {
-        if (!next.enabledDataSources.includes('census')) {
-          next.enabledDataSources = [...next.enabledDataSources, 'census']
-        }
-      } else if (
-        action.recipe.source.startsWith('healthyplanPg.') &&
-        !next.enabledDataSources.includes('healthyPlanPg')
-      ) {
-        // User-uploaded (`user.*`) and formula sources need no remote data source toggled on.
-        next.enabledDataSources = [...next.enabledDataSources, 'healthyPlanPg']
-      }
+      next.enabledDataSources = [...new Set([...next.enabledDataSources, ...recipeSources(next.customMetricRecipes)])]
       return next
     }
     case 'removeCustomMetric':
@@ -567,13 +546,16 @@ function reduce(state: ScoreBuilderControlState, action: ScoreBuilderAction): Sc
     case 'setSelectedNetworks':
       return { ...state, selectedNetworks: action.networks, pendingNetworkSelectAll: false }
     case 'networksLoaded': {
+      // The first render has no monitor catalogue yet. Keep explicit networks
+      // from the project URL until there are names to validate them against.
+      if (!action.allNetworks.length) return state
       let selectedNetworks = state.selectedNetworks
       if (selectedNetworks.length) {
         const valid = selectedNetworks.filter((network) => action.allNetworks.includes(network))
         if (valid.length !== selectedNetworks.length) selectedNetworks = valid
       }
       let pendingNetworkSelectAll = state.pendingNetworkSelectAll
-      if (pendingNetworkSelectAll && action.allNetworks.length > 0) {
+      if (pendingNetworkSelectAll) {
         selectedNetworks = action.allNetworks
         pendingNetworkSelectAll = false
       }
@@ -774,6 +756,14 @@ export function createInitialScoreBuilderState(
       searchParams.get('bcFormulaMode'),
       searchParams.get('bcFormula'),
     ),
+    climateHealth: {
+      region: parseClimateHealthRegion(searchParams.get('chRegion')),
+      categoryWeights: {
+        exposure: parseClimateHealthCategoryWeight(searchParams.get('chExp')),
+        sensitivity: parseClimateHealthCategoryWeight(searchParams.get('chSens')),
+        adaptiveCapacity: parseClimateHealthCategoryWeight(searchParams.get('chAc')),
+      },
+    },
     metricModuleOverrides: {},
   }
 
@@ -801,11 +791,11 @@ export function createInitialScoreBuilderState(
     mapSurface: parseMapSurface(searchParams.get('surface')),
     walkabilitySurfaceTuning: parseWalkabilitySurfaceTuning(searchParams.get('wsurf')),
     showPoints: true,
-    densityMetric: 'overallDensity',
+    densityMetric: openingViews.labs.density,
     densityMode: false,
     correlateMode: false,
-    correlateMetricX: 'populationDensity',
-    correlateMetricY: 'crimeDensity',
+    correlateMetricX: openingViews.labs.x,
+    correlateMetricY: openingViews.labs.y,
     correlateVisStyle: 'bivariate',
     correlateClusterVariable: 'y',
     clusterMap: searchParams.get(LAB_URL_PARAMS.clusterMap) === 'clusters',

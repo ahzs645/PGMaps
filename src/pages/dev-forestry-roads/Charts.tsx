@@ -38,6 +38,7 @@ import { axisTicks } from './chartScale'
 import { averageSlopePercent } from './chartSlope'
 import { EngineeringBands, profileGradeSpans, type SightBandInput } from './EngineeringBands'
 import {
+  curveLabelBoxes,
   ProfileCurvePoints,
   ProfileGradeTrouble,
   PviDragReadoutBox,
@@ -76,15 +77,29 @@ import {
 } from './ProfileEditing'
 import {
   CROSSING_CLUSTER_PX,
+  clearFirst,
   clusterByPixels,
+  fittingText,
+  gradeLabelSpots,
   junctionDifferenceShown,
   junctionLabelNames,
+  lineBoxes,
+  lineLevelAt,
   placeLabels,
   rotatedTextBox,
   textBox,
+  textWidthPx,
   type LabelBox,
   type LabelCandidate,
 } from './profileLabelLayout'
+import {
+  DITCH_END_MARK_MIN_PX,
+  DITCH_LABEL_MIN_PX,
+  ditchEndLabels,
+  ditchGradeLabel,
+  ditchStretches,
+  ditchTips,
+} from './profileDitches'
 import { JUNCTION_SNAP_M } from './junctionTurn'
 import type { ProfileJunction } from './profileJunctions'
 import { classifySectionOffset, sectionCodePoints, sectionSampleAt } from './sectionGeometry'
@@ -115,6 +130,7 @@ import {
 import { BalanceLineOverlay, BalanceWhatIfPanel, useBalanceWhatIf } from './MassHaulBalanceLine'
 import { MassHaulTables } from './MassHaulTables'
 import { ProfileGroundLayers } from './ProfileGroundLayers'
+import type { GroundJoin, GroundStretch } from './groundLayers'
 import { ProfileSearchBandLayer, SEARCH_BAND_COLOR } from './ProfileSearchBandLayer'
 import type { SearchBandSample } from './profileSearchBand'
 import {
@@ -281,6 +297,21 @@ function linePath(points: Point[], key: 'ground' | 'design', x: (n: number) => n
     .join(' ')
 }
 
+/** The points from `start` to `end`, ends included; `points` run along the road. */
+function pointsWithin(points: Point[], start: number, end: number) {
+  const first = (value: number) => {
+    let low = 0,
+      high = points.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (points[mid].x < value) low = mid + 1
+      else high = mid
+    }
+    return low
+  }
+  return points.slice(first(start - 1e-4), first(end + 1e-4))
+}
+
 /** Hatches road lengths with something missing, at least two pixels wide so a short one still shows. */
 function HatchedSpans({
   spans,
@@ -350,6 +381,76 @@ function TerrainGapBands({
       height={height}
       title={(start, end) => `Missing terrain between ${format(start, 2)} and ${format(end, 2)} m`}
     />
+  )
+}
+
+/**
+ * Shades the road lengths whose ground the regional DEM gives (`groundStretches`): coarse ground read
+ * where the terrain has none, or ahead of it when the person listed it first. Shaded, never hatched,
+ * because the ground there is known, only coarser.
+ */
+function RegionalGroundBands({
+  stretches,
+  joins = [],
+  cellM,
+  x,
+  top,
+  height,
+}: {
+  stretches: readonly GroundStretch[]
+  /** Where the ground passes between the terrain and the regional DEM, with the step there (`groundJoins`). */
+  joins?: readonly GroundJoin[]
+  cellM?: number
+  x: (value: number) => number
+  top: number
+  height: number
+}) {
+  const id = `regional-ground-${useId().replace(/:/g, '')}`
+  const spans = stretches.filter((stretch) => stretch.layer === 'regional')
+  if (!spans.length) return null
+  const size = cellM && Number.isFinite(cellM) ? ` (about ${Math.round(cellM)} m cells)` : ''
+  return (
+    <g pointerEvents="none" data-testid="road-profile-regional-ground">
+      <defs>
+        <pattern id={id} width={5} height={5} patternUnits="userSpaceOnUse">
+          <circle cx={2.5} cy={2.5} r={0.7} fill="#2563eb" opacity={0.35} />
+        </pattern>
+      </defs>
+      {spans.map(({ start, end }) => (
+        <rect
+          key={start}
+          data-regional-ground
+          x={x(start)}
+          y={top}
+          width={Math.max(2, x(end) - x(start))}
+          height={height}
+          fill={`url(#${id})`}
+        >
+          <title>{`Ground from the regional DEM${size} between ${format(start, 2)} and ${format(end, 2)} m`}</title>
+        </rect>
+      ))}
+      {joins.map(({ chainage, stepM }) => {
+        const step = `${stepM > 0 ? '+' : stepM < 0 ? '−' : ''}${Math.abs(stepM).toFixed(1)} m`
+        return (
+          <g key={`join-${chainage}`} data-ground-join={stepM.toFixed(2)}>
+            <line
+              x1={x(chainage)}
+              x2={x(chainage)}
+              y1={top}
+              y2={top + height}
+              stroke="#2563eb"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+              opacity={0.7}
+            />
+            <text x={x(chainage) + 3} y={top + 10} fontSize={9} fill="#2563eb">
+              {step}
+            </text>
+            <title>{`At ${format(chainage, 2)} m the ground passes between the terrain and the regional DEM: the regional DEM is ${Math.abs(stepM).toFixed(1)} m ${stepM < 0 ? 'lower' : 'higher'} there. Neither is moved to meet the other.`}</title>
+          </g>
+        )
+      })}
+    </g>
   )
 }
 
@@ -530,9 +631,10 @@ function Grid({
 /**
  * A chart's key. Each swatch looks like what it names: a `line` (the default), a `dashed` line, or an
  * `area` for a shaded region, drawn at the chart's own fill opacity with its edge. A `title` heads a
- * group of items, and `detail` is quieter text after the label (a range or a volume).
+ * group of items, `detail` is quieter text after the label (a range or a volume), and `note` explains
+ * the item on hover.
  */
-type LegendItem = { label: string; color: string; swatch?: 'line' | 'dashed' | 'area'; detail?: string }
+type LegendItem = { label: string; color: string; swatch?: 'line' | 'dashed' | 'area'; detail?: string; note?: string }
 function Legend({ items, title, testId }: { items: LegendItem[]; title?: string; testId?: string }) {
   return (
     <div
@@ -543,7 +645,7 @@ function Legend({ items, title, testId }: { items: LegendItem[]; title?: string;
     >
       {title && <span className="font-medium text-foreground">{title}</span>}
       {items.map((item) => (
-        <span className="inline-flex items-center gap-1.5" key={item.label}>
+        <span className="inline-flex items-center gap-1.5" key={item.label} title={item.note}>
           {item.swatch === 'area' ? (
             <span
               aria-hidden
@@ -803,7 +905,8 @@ function ChartSlot({
       align="end"
       width={320}
       variant="ghost"
-      buttonClassName="size-8 text-muted-foreground"
+      buttonSize="field"
+      buttonClassName="text-muted-foreground"
     >
       {/* minmax(0, 1fr): a grid row's minimum is otherwise its label's full width, which pushed the rows past the
           panel and cut them off instead of ellipsizing. */}
@@ -905,6 +1008,20 @@ function ChartSlot({
 /** Screen length a tangent needs for its "grade · length" label, and for the grade alone. */
 const FULL_GRADE_LABEL_PX = 100
 const GRADE_ONLY_LABEL_PX = 40
+/** How far along its tangent a grade label may slide from the middle, in order of preference. */
+const GRADE_LABEL_SLIDES_PX = [0, 10, -10, 18, -18]
+/** The PVI callouts' font size, px. */
+const CALLOUT_FONT_PX = 8.5
+/** The unseen band round a thin profile line that opens its tooltip, px wide. */
+const LINE_HOVER_PX = 10
+/** The ditch labels' font size, px, and a grade label's distances off its ditch line, under it first. */
+const DITCH_FONT_PX = 8.5
+const DITCH_LABEL_OFFSETS_PX = [-12, 5]
+/** Least drawn length of one straight ditch grade for its label, px. */
+const DITCH_GRADE_MIN_PX = 60
+/** Why the profile's ditch lines stop and start (`sectionCodePoints`). */
+const DITCH_GAP_NOTE =
+  'A ditch is built only where the ground at the road edge is above the road (cut). Gaps are fill, a template with no ditch there, or missing terrain.'
 
 const nearestOf = (stations: RoadStation[], chainage: number) =>
   stations.reduce<RoadStation | undefined>(
@@ -942,6 +1059,7 @@ export function ProfileChart({
   station,
   selectedStation,
   onStation,
+  onInspectCrossing,
   onVerticalChange,
   onViewRangeChange,
   selectedCulvertId,
@@ -959,6 +1077,9 @@ export function ProfileChart({
   searchBand,
   onClearSearchBand,
   sheets,
+  groundStretches,
+  groundJoins,
+  regionalCellM,
 }: {
   selectedRange?: RoadSelectionRange
   analysis: RoadAnalysis
@@ -969,6 +1090,7 @@ export function ProfileChart({
   /** The selected station's record, when it was typed and lies between calculated stations. */
   selectedStation?: RoadStation
   onStation: (chainage: number) => void
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   onVerticalChange?: (points: VerticalPoint[]) => void
   onViewRangeChange?: (range: [number, number]) => void
   selectedCulvertId?: string
@@ -995,9 +1117,16 @@ export function ProfileChart({
   /** The last profile search's band (`shownSearchBand`), drawn behind the ground and formation. */
   searchBand?: readonly SearchBandSample[] | null
   onClearSearchBand?: () => void
+  /** Where the ground comes from which layer, when the road reads more than its terrain (`groundStretches`). */
+  groundStretches?: readonly GroundStretch[]
+  /** The steps where the ground passes between the terrain and the regional DEM (`groundJoins`). */
+  groundJoins?: readonly GroundJoin[]
+  /** The regional DEM's cell size, for the shaded stretches' titles. */
+  regionalCellM?: number
 }) {
   const id = useId().replace(/:/g, '')
   const editable = !terrainOnly && !!onVerticalChange
+  const regionalGround = !!groundStretches?.some((stretch) => stretch.layer === 'regional')
   const ownMeasurement = useChartMeasurement(`${alignment.id}:${analysis.length}:${terrainOnly}:${!!rangePick}`)
   const measurement = sharedMeasurement ?? ownMeasurement
   // Under the plot only a hair of room when the strip below carries the station axis.
@@ -1064,6 +1193,11 @@ export function ProfileChart({
       }),
     }))
   }, [analysis, alignment.template, terrainOnly])
+  const ditchRuns = useMemo(
+    () => (ditches.length ? ditchStretches(ditches[0].points, ditches[1].points) : []),
+    [ditches],
+  )
+  const ditchTipTexts = useMemo(() => ditchTips(ditchRuns, formatRoadStation), [ditchRuns])
   const [low, high] = extent([
     ...ditches.flatMap((ditch) =>
       ditch.points.filter((p) => p.x >= visibleStart && p.x <= visibleEnd).map((p) => p.design),
@@ -1208,7 +1342,7 @@ export function ProfileChart({
     first && last
       ? `Elev diff ${format(((terrainOnly ? last.groundElevation : last.designElevation) ?? 0) - ((terrainOnly ? first.groundElevation : first.designElevation) ?? 0))} m`
       : null,
-    profileGrades.length ? `Min grade ${format(Math.min(...profileGrades.map(Math.abs)))}%` : null,
+    profileGrades.length ? `Min grade ${format(Math.min(...profileGrades.map(Math.abs)), 2)}%` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -1444,15 +1578,33 @@ export function ProfileChart({
                       ...(hasTerrainGround || !fileGround
                         ? [{ label: 'Ground', color: ROAD_CHART_COLORS.ground }]
                         : []),
-                      ...(fileGround ? [{ label: 'Ground · design file', color: ROAD_CHART_COLORS.ground }] : []),
+                      ...(fileGround
+                        ? [
+                            {
+                              label: 'Ground · design file',
+                              color: ROAD_CHART_COLORS.ground,
+                              swatch: 'dashed' as const,
+                            },
+                          ]
+                        : []),
+                      ...(regionalGround
+                        ? [{ label: 'Ground · regional DEM (dotted)', color: '#2563eb', swatch: 'area' as const }]
+                        : []),
                       {
                         label: alignment.vertical.length ? 'Formation' : 'Formation · follows ground',
                         color: ROAD_CHART_COLORS.design,
                       },
-                      { label: 'Cut', color: ROAD_CHART_COLORS.cut },
-                      { label: 'Fill', color: ROAD_CHART_COLORS.fill },
+                      { label: 'Cut', color: ROAD_CHART_COLORS.cut, swatch: 'area' as const },
+                      { label: 'Fill', color: ROAD_CHART_COLORS.fill, swatch: 'area' as const },
                       ...(ditches.some((ditch) => ditch.points.some((p) => finite(p.design)))
-                        ? [{ label: 'L/R ditch bottoms', color: ROAD_CHART_COLORS.ditch }]
+                        ? [
+                            {
+                              label: 'L/R ditch bottoms (cut only)',
+                              color: ROAD_CHART_COLORS.ditch,
+                              swatch: 'dashed' as const,
+                              note: `Left dashed, right dotted. ${DITCH_GAP_NOTE}`,
+                            },
+                          ]
                         : []),
                       ...(searchBand ? [{ label: 'Search band', color: SEARCH_BAND_COLOR }] : []),
                     ]
@@ -1580,6 +1732,7 @@ export function ProfileChart({
           | { kind: 'grade'; x: number; y: number; angle: number; text: string }
           | { kind: 'junction'; placement: JunctionLabelPlacement }
           | { kind: 'culvert'; x: number; y: number; anchor: 'start' | 'end'; text: string }
+          | { kind: 'ditch'; x: number; y: number; angle: number; anchor: 'start' | 'middle' | 'end'; text: string }
         const labelCandidates: LabelCandidate<PlacedLabel>[] = [
           {
             id: 'station',
@@ -1598,6 +1751,55 @@ export function ProfileChart({
             ],
           },
         ]
+        // Vertical-curve labels sit over their PVI outside this pass; culvert tags and the rotated
+        // BVC/EVC labels (`ProfileCurvePoints`) keep clear of them.
+        const vcLabelBoxes = curves.flatMap((curve) => {
+          if (!labelledCurves.has(curve.pviId)) return []
+          const p = sorted.find((item) => item.id === curve.pviId)
+          if (!p || p.chainage < displayedDomain[0] || p.chainage > displayedDomain[1]) return []
+          const text = `${curve.valid ? 'VC' : 'Unfitted VC'} ${format(curve.length, 0)}${curve.k === null ? '' : ` K=${format(curve.k)}`}`
+          return [textBox(f.x(p.chainage), Math.max(f.top + 10, f.y(p.elevation) - 13), text, 9, 'middle')]
+        })
+        const annotationFrame = {
+          x: f.x,
+          y: f.y,
+          top: f.top,
+          bottom: height - f.bottom,
+          left: f.left,
+          right: width - f.right,
+        }
+        // A PVI callout reads up from the station axis: a PVI low on the plot leaves room for its
+        // station only, or for nothing, before the text runs behind its own handle.
+        const callouts = sorted
+          .filter((p) => calloutIds.has(p.id))
+          .map((p) => ({
+            p,
+            // Left of its line, but right of it at the plot's left edge, where the axis numbers are.
+            textX: f.x(p.chainage) - 3 - CALLOUT_FONT_PX < f.left ? f.x(p.chainage) + 10 : f.x(p.chainage) - 3,
+            label: fittingText(
+              [`${formatRoadStation(p.chainage)} · ${format(p.elevation, 2)}`, formatRoadStation(p.chainage)],
+              CALLOUT_FONT_PX,
+              height - f.bottom - 4 - Math.max(f.top, f.y(p.elevation) + handleRadius + 2),
+            ),
+          }))
+        // The upright labels, which are placed outside this pass: grade and ditch labels keep clear
+        // of them, and a red grade does when it can.
+        const uprights: LabelBox[] = [
+          ...curveLabelBoxes(curvePointList, annotationFrame, marks, vcLabelBoxes),
+          ...callouts.flatMap(({ label, textX }) =>
+            label
+              ? [
+                  {
+                    left: textX - CALLOUT_FONT_PX,
+                    right: textX + 3,
+                    top: height - f.bottom - 4 - textWidthPx(label, CALLOUT_FONT_PX),
+                    bottom: height - f.bottom,
+                  },
+                ]
+              : [],
+          ),
+        ]
+        const gradeLine = terrainOnly ? ('ground' as const) : ('design' as const)
         for (const span of gradeSpans) {
           // Label the part of the span on screen, so a long tangent keeps its grade when zoomed in.
           const from = Math.max(span.start, displayedDomain[0]),
@@ -1605,7 +1807,10 @@ export function ProfileChart({
           const spanPx = f.x(to) - f.x(from)
           // A tangent too short on screen for "grade · length" still shows its grade.
           if (spanPx <= GRADE_ONLY_LABEL_PX) continue
+          // On the line as drawn: the nearest station's level put a steep tangent's label off its line.
           const level = (chainage: number) => {
+            const drawn = lineLevelAt(points, gradeLine, chainage)
+            if (drawn !== null) return drawn
             const nearest = nearestOf(analysis.stations, chainage)
             return terrainOnly ? nearest?.groundElevation : nearest?.designElevation
           }
@@ -1617,26 +1822,29 @@ export function ProfileChart({
           // Label along the drawn tangent, as on a plotted profile sheet.
           const angle =
             finite(a) && finite(b)
-              ? clamp(
-                  (Math.atan2(f.y(b) - f.y(a), f.x(from + (to - from) * 0.75) - f.x(from + (to - from) * 0.25)) * 180) /
-                    Math.PI,
-                  -60,
-                  60,
-                )
+              ? (Math.atan2(f.y(b) - f.y(a), f.x(from + (to - from) * 0.75) - f.x(from + (to - from) * 0.25)) * 180) /
+                Math.PI
               : 0
-          const x = f.x(midpoint)
-          const above = Math.max(f.top + 10, f.y(elevation) - 7),
-            below = Math.min(height - f.bottom - 4, f.y(elevation) + 15)
+          // The middle of the tangent, then a little along it either way, off an upright label at its end.
+          const along = (angle * Math.PI) / 180
+          const spots = GRADE_LABEL_SLIDES_PX.flatMap((slide) =>
+            gradeLabelSpots(f.x(midpoint) + slide * Math.cos(along), f.y(elevation) + slide * Math.sin(along), angle),
+          ).map((spot) => ({ x: spot.x, y: clamp(spot.y, f.top + 10, height - f.bottom - 4) }))
           const short = span.label.split(' · ')[0]
           const texts = spanPx > FULL_GRADE_LABEL_PX && short !== span.label ? [span.label, short] : [short]
           labelCandidates.push({
             id: span.id,
             priority: troubleIds.has(span.id) ? 90 : 70,
-            options: texts.flatMap((text) =>
-              [above, below].map((y) => ({
-                box: rotatedTextBox(x, y, text, 9, angle),
-                value: { kind: 'grade' as const, x, y, angle, text },
-              })),
+            // Under an upright label a grade can lose its sign: better left to the line's tooltip. A red one stays.
+            avoid: troubleIds.has(span.id) ? undefined : uprights,
+            options: clearFirst(
+              texts.flatMap((text) =>
+                spots.map(({ x, y }) => ({
+                  box: rotatedTextBox(x, y, text, 9, angle),
+                  value: { kind: 'grade' as const, x, y, angle, text },
+                })),
+              ),
+              uprights,
             ),
           })
         }
@@ -1730,15 +1938,84 @@ export function ProfileChart({
               ),
             })
           })
-        // Vertical-curve labels sit over their PVI outside this pass; culvert tags and the rotated
-        // BVC/EVC labels (`ProfileCurvePoints`) keep clear of them.
-        const vcLabelBoxes = curves.flatMap((curve) => {
-          if (!labelledCurves.has(curve.pviId)) return []
-          const p = sorted.find((item) => item.id === curve.pviId)
-          if (!p || p.chainage < displayedDomain[0] || p.chainage > displayedDomain[1]) return []
-          const text = `${curve.valid ? 'VC' : 'Unfitted VC'} ${format(curve.length, 0)}${curve.k === null ? '' : ` K=${format(curve.k)}`}`
-          return [textBox(f.x(p.chainage), Math.max(f.top + 10, f.y(p.elevation) - 13), text, 9, 'middle')]
-        })
+        // Ditch grades and ends go last of all, and only on a stretch drawn long enough to read them:
+        // zooming in brings the rest. Its tooltip always has them.
+        const shownDitches = ditchRuns.filter((d) => d.end >= displayedDomain[0] && d.start <= displayedDomain[1])
+        const visiblePx = (start: number, end: number) =>
+          f.x(Math.min(end, displayedDomain[1])) - f.x(Math.max(start, displayedDomain[0]))
+        const labelledDitches = shownDitches.filter((d) => visiblePx(d.start, d.end) >= DITCH_LABEL_MIN_PX)
+        if (labelledDitches.length) {
+          const rangeSpan = displayedDomain[1] - displayedDomain[0]
+          const along = (line: readonly Point[], key: 'ground' | 'design') =>
+            lineBoxes(
+              (px) => {
+                const level = lineLevelAt(line, key, displayedDomain[0] + ((px - f.left) / f.plotWidth) * rangeSpan)
+                return level === null ? null : f.y(level)
+              },
+              f.left,
+              f.left + f.plotWidth,
+            )
+          const lines = [
+            ...along(points, 'design'),
+            ...along(knownGround, 'ground'),
+            ...ditches.flatMap((ditch) => along(ditch.points, 'design')),
+          ]
+          for (const ditch of labelledDitches) {
+            ditch.pieces.forEach((piece, index) => {
+              if (visiblePx(piece.start, piece.end) < DITCH_GRADE_MIN_PX) return
+              const middle = (Math.max(piece.start, displayedDomain[0]) + Math.min(piece.end, displayedDomain[1])) / 2
+              const level =
+                piece.startLevel +
+                ((piece.endLevel - piece.startLevel) * (middle - piece.start)) / (piece.end - piece.start)
+              const angle =
+                (Math.atan2(f.y(piece.endLevel) - f.y(piece.startLevel), f.x(piece.end) - f.x(piece.start)) * 180) /
+                Math.PI
+              const text = ditchGradeLabel(ditch.side, piece.gradePercent)
+              labelCandidates.push({
+                id: `ditch-${ditch.id}-grade-${index}`,
+                priority: 52,
+                avoid: uprights,
+                options: gradeLabelSpots(f.x(middle), f.y(level), angle, DITCH_LABEL_OFFSETS_PX).map(({ x, y }) => ({
+                  box: rotatedTextBox(x, y, text, DITCH_FONT_PX, angle),
+                  value: { kind: 'ditch' as const, x, y, angle, anchor: 'middle' as const, text },
+                })),
+              })
+            })
+            // An end's label goes into the gap beyond it first, where there is no ditch line to cover.
+            for (const [end, chainage, level] of [
+              ['start', ditch.start, ditch.startLevel],
+              ['end', ditch.end, ditch.endLevel],
+            ] as const) {
+              if (chainage < displayedDomain[0] || chainage > displayedDomain[1]) continue
+              const out = end === 'start' ? -1 : 1
+              const outward = end === 'start' ? ('end' as const) : ('start' as const),
+                inward = end === 'start' ? ('start' as const) : ('end' as const)
+              labelCandidates.push({
+                id: `ditch-${ditch.id}-${end}`,
+                priority: 50,
+                avoid: [...uprights, ...lines],
+                options: ditchEndLabels(chainage, level, formatRoadStation).flatMap((text) =>
+                  (
+                    [
+                      [out * 6, 3, outward],
+                      [out * 4, 13, outward],
+                      [out * -2, 15, inward],
+                      [out * 4, -7, outward],
+                      [out * -2, 25, inward],
+                    ] as const
+                  ).map(([dx, dy, anchor]) => {
+                    const x = f.x(chainage) + dx,
+                      y = f.y(level) + dy
+                    return {
+                      box: textBox(x, y, text, DITCH_FONT_PX, anchor),
+                      value: { kind: 'ditch' as const, x, y, angle: 0, anchor, text },
+                    }
+                  }),
+                ),
+              })
+            }
+          }
+        }
         const placedLabels = placeLabels(labelCandidates, {
           bounds: plotBox,
           obstacles: [
@@ -1776,14 +2053,6 @@ export function ProfileChart({
           (crossing) => f.x(crossing.chainage),
           CROSSING_CLUSTER_PX,
         )
-        const annotationFrame = {
-          x: f.x,
-          y: f.y,
-          top: f.top,
-          bottom: height - f.bottom,
-          left: f.left,
-          right: width - f.right,
-        }
         return (
           <>
             <svg
@@ -1888,6 +2157,16 @@ export function ProfileChart({
                   top={f.top}
                   height={f.plotHeight}
                 />
+                {groundStretches && (
+                  <RegionalGroundBands
+                    stretches={groundStretches}
+                    joins={groundJoins}
+                    cellM={regionalCellM}
+                    x={f.x}
+                    top={f.top}
+                    height={f.plotHeight}
+                  />
+                )}
                 <SelectionBand range={selectedRange} frame={f} />
                 {!terrainOnly && searchBand && <ProfileSearchBandLayer samples={searchBand} x={f.x} y={f.y} id={id} />}
                 {rangePick?.range && (
@@ -1981,15 +2260,80 @@ export function ProfileChart({
                     strokeWidth={1.3}
                     strokeDasharray={ditch.side === 'left' ? '5 3' : '2 2'}
                     pointerEvents="none"
-                  >
-                    <title>
-                      {ditch.side === 'left' ? 'Left' : 'Right'} ditch-bottom elevation from calculated cut sections;
-                      gaps remain open.
-                    </title>
-                  </path>
+                  />
                 ))}
+                {/* Where each ditch starts and stops, so a gap reads as no ditch. A ditch at one station
+                    alone has no line to draw: a dot, or it would not show at all. */}
+                <g stroke={ROAD_CHART_COLORS.ditch} pointerEvents="none" data-testid="road-profile-ditch-ends">
+                  {shownDitches.map((ditch) =>
+                    !ditch.pieces.length ? (
+                      <circle
+                        key={ditch.id}
+                        data-ditch-dot={ditch.side}
+                        cx={f.x(ditch.start)}
+                        cy={f.y(ditch.startLevel)}
+                        r={1.3}
+                        fill={ROAD_CHART_COLORS.ditch}
+                        strokeWidth={0}
+                      />
+                    ) : f.x(ditch.end) - f.x(ditch.start) >= DITCH_END_MARK_MIN_PX ? (
+                      <path
+                        key={ditch.id}
+                        data-ditch-ends={ditch.side}
+                        d={(
+                          [
+                            [ditch.start, ditch.startLevel],
+                            [ditch.end, ditch.endLevel],
+                          ] as const
+                        )
+                          .map(([chainage, level]) => `M${f.x(chainage).toFixed(1)},${(f.y(level) - 3).toFixed(1)} v6`)
+                          .join(' ')}
+                        fill="none"
+                        strokeWidth={1.4}
+                      />
+                    ) : null,
+                  )}
+                </g>
+                {/* What the lines say on hover, on unseen bands wide enough to point at. Over the drawn lines
+                    and under everything that can be pressed; a press here still reaches the chart. */}
+                <g data-testid="road-profile-line-tips" fill="none" stroke="transparent" strokeWidth={LINE_HOVER_PX}>
+                  {shownDitches.map((ditch) => (
+                    <path
+                      key={ditch.id}
+                      d={ditch.points
+                        .map((p, i) => `${i ? 'L' : 'M'}${f.x(p.x).toFixed(2)},${f.y(p.design).toFixed(2)}`)
+                        // A dot's band: a line of no length is not there to point at.
+                        .concat(ditch.pieces.length ? [] : ['h0.01'])
+                        .join(' ')}
+                      strokeLinecap={ditch.pieces.length ? undefined : 'round'}
+                      pointerEvents="stroke"
+                      data-line-tip={`ditch-${ditch.id}`}
+                    >
+                      <title>{`${ditchTipTexts.get(ditch.id)}\n${DITCH_GAP_NOTE}`}</title>
+                    </path>
+                  ))}
+                  {gradeSpans
+                    .filter((span) => span.end >= displayedDomain[0] && span.start <= displayedDomain[1])
+                    .map((span) => {
+                      const flagged = tangents.find((t) => t.id === span.id && t.verdict !== 'ok')
+                      return (
+                        <path
+                          key={span.id}
+                          d={linePath(pointsWithin(points, span.start, span.end), gradeLine, f.x, f.y)}
+                          pointerEvents="stroke"
+                          data-line-tip={span.id}
+                        >
+                          <title>{flagged ? `${flagged.message} ${span.detail}` : span.detail}</title>
+                        </path>
+                      )
+                    })}
+                </g>
                 {crossingGroups.map((group) => {
                   const [crossing] = group
+                  const inspect = () => {
+                    if (crossing.kind === 'stream' && onInspectCrossing) onInspectCrossing(crossing)
+                    else onStation(crossing.chainage)
+                  }
                   const x = f.x(crossing.chainage)
                   const names =
                     group.length === 1
@@ -2012,13 +2356,13 @@ export function ProfileChart({
                       className="cursor-pointer"
                       onPointerDown={(event) => {
                         event.stopPropagation()
-                        onStation(crossing.chainage)
+                        inspect()
                       }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
                           event.stopPropagation()
-                          onStation(crossing.chainage)
+                          inspect()
                         }
                       }}
                     >
@@ -2220,10 +2564,33 @@ export function ProfileChart({
                       data-grade-trouble={troubleIds.has(span.id) || undefined}
                     >
                       {label.text}
-                      <title>{span.detail}</title>
                     </text>
                   )
                 })}
+                {[...placedLabels].map(([id, label]) =>
+                  label.kind === 'ditch' ? (
+                    <text
+                      key={id}
+                      x={label.x}
+                      y={label.y}
+                      transform={
+                        label.angle
+                          ? `rotate(${label.angle.toFixed(1)} ${label.x.toFixed(1)} ${label.y.toFixed(1)})`
+                          : undefined
+                      }
+                      textAnchor={label.anchor}
+                      fontSize={DITCH_FONT_PX}
+                      fill={ROAD_CHART_COLORS.ditch}
+                      stroke="hsl(var(--background))"
+                      strokeWidth={2.5}
+                      paintOrder="stroke"
+                      pointerEvents="none"
+                      data-ditch-label={id}
+                    >
+                      {label.text}
+                    </text>
+                  ) : null,
+                )}
                 <ProfileCurvePoints
                   points={curvePointList}
                   frame={annotationFrame}
@@ -2232,37 +2599,37 @@ export function ProfileChart({
                   plan={marks}
                   obstacles={vcLabelBoxes}
                 />
-                {sorted
-                  .filter((p) => calloutIds.has(p.id))
-                  .map((p) => {
-                    const x = f.x(p.chainage),
-                      bottom = height - f.bottom
-                    return (
-                      <g key={`callout-${p.id}`} pointerEvents="none" data-pvi-callout>
-                        <line
-                          x1={x}
-                          x2={x}
-                          y1={clamp(f.y(p.elevation), f.top, bottom)}
-                          y2={bottom}
-                          stroke={ROAD_CHART_COLORS.design}
-                          strokeWidth={0.8}
-                          opacity={0.55}
-                        />
+                {callouts.map(({ p, label, textX }) => {
+                  const x = f.x(p.chainage),
+                    bottom = height - f.bottom
+                  return (
+                    <g key={`callout-${p.id}`} pointerEvents="none" data-pvi-callout>
+                      <line
+                        x1={x}
+                        x2={x}
+                        y1={clamp(f.y(p.elevation), f.top, bottom)}
+                        y2={bottom}
+                        stroke={ROAD_CHART_COLORS.design}
+                        strokeWidth={0.8}
+                        opacity={0.55}
+                      />
+                      {label && (
                         <text
-                          x={x - 3}
+                          x={textX}
                           y={bottom - 4}
-                          transform={`rotate(-90 ${(x - 3).toFixed(1)} ${(bottom - 4).toFixed(1)})`}
-                          fontSize="8.5"
+                          transform={`rotate(-90 ${textX.toFixed(1)} ${(bottom - 4).toFixed(1)})`}
+                          fontSize={CALLOUT_FONT_PX}
                           fill={ROAD_CHART_COLORS.design}
                           stroke="hsl(var(--background))"
                           strokeWidth={2.5}
                           paintOrder="stroke"
                         >
-                          {formatRoadStation(p.chainage)} · {format(p.elevation, 2)}
+                          {label}
                         </text>
-                      </g>
-                    )
-                  })}
+                      )}
+                    </g>
+                  )
+                })}
               </g>
               {!terrainOnly &&
                 (alignment.verticalControls ?? [])
@@ -2276,7 +2643,7 @@ export function ProfileChart({
                     const level = nearestOf(analysis.stations, c.chainage)?.designElevation
                     const gradeY = c.elevation ?? level
                     return (
-                      <g key={`control-${c.id}`} pointerEvents="none" data-vertical-control={failed ? 'fail' : 'pass'}>
+                      <g key={`control-${c.id}`} data-vertical-control={failed ? 'fail' : 'pass'}>
                         {c.elevation !== null && c.bound === 'minimum' && (
                           // A floor: a bar at the minimum with a short arrow up, since the line may run anywhere above it.
                           <g data-vertical-minimum="">
@@ -2394,9 +2761,7 @@ export function ProfileChart({
                       stroke={ROAD_CHART_COLORS.design}
                       strokeWidth={2}
                       aria-keyshortcuts={editable ? 'Delete Backspace Alt+ArrowLeft Alt+ArrowRight' : undefined}
-                      className={
-                        editable ? 'cursor-ns-resize outline-none focus-visible:stroke-[4]' : 'pointer-events-none'
-                      }
+                      className={editable ? 'cursor-ns-resize outline-none focus-visible:stroke-[4]' : undefined}
                       tabIndex={editable ? 0 : undefined}
                       role={editable ? 'slider' : undefined}
                       aria-label={`PVI ${index + 1} elevation`}
@@ -2882,8 +3247,8 @@ export function CrossSectionChart({
                       ...(hasPreparation ? [{ label: 'Prepared ground', color: '#a16207' }] : []),
                       ...(hasRockTop ? [{ label: 'Top of rock', color: ROCK_COLOR }] : []),
                       ...(hasBlastLevel ? [{ label: 'Blasting level', color: BLAST_COLOR }] : []),
-                      { label: 'Cut', color: ROAD_CHART_COLORS.cut },
-                      { label: 'Fill', color: ROAD_CHART_COLORS.fill },
+                      { label: 'Cut', color: ROAD_CHART_COLORS.cut, swatch: 'area' as const },
+                      { label: 'Fill', color: ROAD_CHART_COLORS.fill, swatch: 'area' as const },
                     ]
               }
             />
@@ -3080,7 +3445,7 @@ export function CrossSectionChart({
             <g clipPath={`url(#section-${id})`}>
               <TerrainGapBands points={points} x={f.x} top={f.top} height={f.plotHeight} />
               {pinned && (
-                <g data-testid="road-section-pinned" pointerEvents="none" opacity={0.45}>
+                <g data-testid="road-section-pinned" opacity={0.45}>
                   <path
                     d={linePath(pinned.points, 'ground', f.x, f.y)}
                     fill="none"
@@ -3338,7 +3703,7 @@ export function CrossSectionChart({
               {codePoints
                 .filter((p) => p.code.endsWith('ditch-bottom') && finite(p.design))
                 .map((p) => (
-                  <g key={p.code} data-section-code={p.code} pointerEvents="none">
+                  <g key={p.code} data-section-code={p.code}>
                     <circle
                       cx={f.x(p.offset + shiftPreview)}
                       cy={f.y(p.design!)}
@@ -3351,6 +3716,7 @@ export function CrossSectionChart({
                       x={f.x(p.offset + shiftPreview) + (p.offset < 0 ? -6 : 6)}
                       y={f.y(p.design!) + 12}
                       textAnchor={p.offset < 0 ? 'end' : 'start'}
+                      pointerEvents="none"
                       fontSize="9"
                       fill={ROAD_CHART_COLORS.ditch}
                       stroke="hsl(var(--background))"

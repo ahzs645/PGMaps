@@ -1,0 +1,45 @@
+# Online client on a portrait phone. Exercise long text before crossing the reading line.
+appId: com.pgmaps.mobile.dev
+---
+- openLink: "pgmaps-field-dev://map/projects"
+- waitForAnimationToEnd
+- tapOn: "Search names and details"
+- inputText: "Population Size"
+- tapOn: "B.C. Population Size.*"
+- assertVisible:
+    id: story-legend
+- waitForAnimationToEnd
+- takeScreenshot: overview
+- swipe:
+    start: 50%,77%
+    end: 50%,55%
+    duration: 720
+- waitForAnimationToEnd
+- takeScreenshot: start
+- swipe:
+    start: 50%,85%
+    end: 50%,62%
+    duration: 520
+- waitForAnimationToEnd
+- takeScreenshot: scroll
+- swipe:
+    start: 50%,84%
+    end: 50%,71%
+    duration: 490
+- waitForAnimationToEnd
+- assertVisible: "2 of 4.*"
+- takeScreenshot: chapter-two
+- tapOn:
+    id: previous-chapter
+- assertVisible: "1 of 4.*"
+- swipe:
+    start: 85%,72%
+    end: 18%,72%
+    duration: 450
+- assertVisible: "2 of 4.*"
+- swipe:
+    start: 18%,72%
+    end: 85%,72%
+    duration: 450
+- assertVisible: "1 of 4.*"
+- tapOn: Close

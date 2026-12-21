@@ -3,7 +3,7 @@ import { nativeWmsResource, type NativeWmsReference } from './nativeLayers'
 import { checkedCategoryStyle, checkedSldUrl, type CategoryStyle } from './vectorStyle'
 import { checkedVectorStyle, type VectorStyle } from './vectorRules'
 import type { FeatureCollection, Geometry, Position } from 'geojson'
-import type { PortalSource, WmsLayer } from '@/lib/nechakoPortal'
+import type { PortalSource, WmsLayer } from './portalTypes'
 
 proj4.defs(
   'EPSG:3005',

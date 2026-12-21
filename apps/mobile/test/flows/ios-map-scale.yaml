@@ -1,0 +1,49 @@
+# Start from an online map in the development client at the standard text size.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: "Map table"
+    timeout: 30000
+- assertVisible: "Map information"
+- assertVisible: "Map layers"
+- assertVisible: "Map scale, 1 km"
+- takeScreenshot: portrait
+- tapOn: "Map information"
+- assertVisible: "MapLibre Native iOS"
+- takeScreenshot: sources
+- tapOn:
+    point: 20%,30%
+- assertNotVisible: "MapLibre Native iOS"
+- openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=16"
+- assertVisible: "Map scale, 50 m"
+- takeScreenshot: zoomed
+- tapOn: "Map table"
+- assertVisible: "Sort by Name"
+- waitForAnimationToEnd
+- assertVisible: "Map scale, 50 m"
+- takeScreenshot: aboveTable
+- swipe:
+    start: 50%,48%
+    end: 50%,55%
+    duration: 480
+- waitForAnimationToEnd
+- assertVisible: "Sort by Name"
+- assertVisible: "Map scale, 50 m"
+- tapOn: "Close"
+- waitForAnimationToEnd
+- assertVisible: "Map scale, 50 m"
+- takeScreenshot: afterTable
+- openLink: "pgmaps-field-dev://map/canue?lng=-122.764593&lat=53.909784&z=12"
+- assertVisible: "CANUE.*"
+- assertVisible: "Map scale, 1 km"
+- takeScreenshot: canue
+- setOrientation: LANDSCAPE_RIGHT
+- waitForAnimationToEnd
+- assertVisible: "Map layers"
+- assertVisible: "Map information"
+- assertVisible:
+    id: map-scale
+- takeScreenshot: landscape
+- setOrientation: PORTRAIT

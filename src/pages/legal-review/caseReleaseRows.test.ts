@@ -21,7 +21,7 @@ describe('the releases a case is read against', () => {
     expect(view.uncovered.length).toBeGreaterThan(0)
     for (const row of view.uncovered) expect(['before', 'after', 'between', 'other']).toContain(row.coverage.kind)
     for (const row of view.covered) expect(row.releases.find((r) => r.inUse)?.holds).toBe(true)
-    // The same figure Findings by case prints as not assessed.
+    // The same figure the Cases list prints as not assessed.
     const file: ReviewFile = {
       format: 'pgmaps-legal-review/v1',
       cases: [{ id: 'case-1', name: 'Dry Creek', scope: 'block', review }],

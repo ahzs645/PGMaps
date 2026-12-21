@@ -1,9 +1,20 @@
+import {
+  workbookSheetName,
+  workbookColumnWidth,
+  orderRows,
+  type MapFeatureTableSortDirection,
+} from '@/lib/mapApps/table'
 import type { ReactNode } from 'react'
 import { toCsv } from '@pgmaps/geo-toolkit/export'
 import { columnStats, type ColumnStats } from '@/lib/featureAttributes'
 
 export type MapFeatureTableColumnType = 'text' | 'numeric' | 'datetime'
-export type MapFeatureTableSortDirection = 'asc' | 'desc'
+export {
+  searchRows,
+  compareSortValues,
+  nextSortDirection,
+  type MapFeatureTableSortDirection,
+} from '@/lib/mapApps/table'
 
 export interface MapFeatureTableColumn<TRow> {
   id: string
@@ -19,6 +30,11 @@ export interface MapFeatureTableColumn<TRow> {
   getSortValue?: (row: TRow) => number | string | null
   /** Value written to a CSV download. Defaults to the search value, so return the raw number here. */
   getExportValue?: (row: TRow) => unknown
+  /**
+   * The column's name in a CSV or workbook, where it differs from `header`: a cell that reads "9,897 ha"
+   * on screen is 9897 in a file, so the file's header names the unit ("Area (ha)").
+   */
+  exportHeader?: string
   /** Starts hidden; people can turn it on from the table's options menu. */
   defaultHidden?: boolean
   /** Formats this column's min, max and other numeric statistics. */
@@ -36,11 +52,6 @@ export type ColumnWidths = Readonly<Record<string, number>>
 
 export function clampColumnWidth(width: number): number {
   return Math.round(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width)))
-}
-
-/** A header click steps through ascending, descending and unsorted. */
-export function nextSortDirection(current: MapFeatureTableSortDirection | null): MapFeatureTableSortDirection | null {
-  return current === null ? 'asc' : current === 'asc' ? 'desc' : null
 }
 
 /** Plain text of a cell. Non-text React content has none: give that column a `getSearchValue`. */
@@ -68,24 +79,6 @@ export function buildSearchIndex<TRow>(
   )
 }
 
-/** Every whitespace-separated term must appear somewhere in the row. */
-export function searchRows<TRow>(rows: TRow[], index: readonly string[], query: string): TRow[] {
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  if (terms.length === 0) return rows
-  return rows.filter((_, position) => {
-    const text = index[position]
-    return terms.every((term) => text.includes(term))
-  })
-}
-
-export function compareSortValues(a: number | string | null, b: number | string | null): number {
-  if (a === b) return 0
-  if (a === null) return 1
-  if (b === null) return -1
-  if (typeof a === 'number' && typeof b === 'number') return a - b
-  return String(a).localeCompare(String(b), undefined, { numeric: true })
-}
-
 /** Stable sort; empty cells stay at the bottom in both directions. */
 export function sortTableRows<TRow>(
   rows: readonly TRow[],
@@ -93,13 +86,7 @@ export function sortTableRows<TRow>(
   direction: MapFeatureTableSortDirection,
 ): TRow[] {
   const valueOf = column.getSortValue ?? ((row: TRow) => columnText(column, row))
-  const keyed = rows.map((row, index) => ({ row, index, value: valueOf(row) }))
-  keyed.sort((a, b) => {
-    if (a.value === null || b.value === null) return compareSortValues(a.value, b.value) || a.index - b.index
-    const order = compareSortValues(a.value, b.value)
-    return (direction === 'asc' ? order : -order) || a.index - b.index
-  })
-  return keyed.map((entry) => entry.row)
+  return orderRows(rows, valueOf, direction)
 }
 
 /** Columns hidden until someone turns them on. */
@@ -129,16 +116,62 @@ export function tableGridLayout<TRow>(
   }
 }
 
+/** Keep rich screen markup out of a file. All three downloads use the same raw cell values. */
+export function tableExportFields<Row>(columns: readonly MapFeatureTableColumn<Row>[]) {
+  return columns.map((column) => ({
+    id: column.id,
+    label: column.exportHeader ?? column.header,
+    value: column.getExportValue ?? ((row: Row) => columnText(column, row)),
+  }))
+}
+
 /** CSV of the rows and columns as shown. The byte order mark lets Excel read accented names. */
 export function tableCsvText<TRow>(rows: readonly TRow[], columns: ReadonlyArray<MapFeatureTableColumn<TRow>>): string {
   return toCsv(
-    columns.map((column) => ({
-      header: column.header,
-      value: (row: TRow) => (column.getExportValue ? column.getExportValue(row) : columnText(column, row)),
-    })),
+    tableExportFields(columns).map(({ label, value }) => ({ header: label, value })),
     rows,
     { bom: true },
   )
+}
+
+/** exceljs, passed in so the table loads it only when a person asks for a workbook. */
+export type TableExcelModule = Pick<typeof import('exceljs'), 'Workbook'>
+
+/**
+ * The rows as shown, as an Excel workbook of one sheet: the same columns and order as the CSV, with
+ * numbers kept as numbers (each column's sort value) so a sum or a chart works in Excel, and the
+ * header row frozen.
+ */
+export async function tableXlsxBytes<TRow>(
+  rows: readonly TRow[],
+  columns: ReadonlyArray<MapFeatureTableColumn<TRow>>,
+  sheetName: string,
+  excel: TableExcelModule,
+): Promise<Uint8Array> {
+  const workbook = new excel.Workbook()
+  const name = workbookSheetName(sheetName)
+  const sheet = workbook.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] })
+  sheet.columns = columns.map((column) => ({
+    header: column.exportHeader ?? column.header,
+    key: column.id,
+    width: workbookColumnWidth(column.width ?? DEFAULT_COLUMN_WIDTH),
+  }))
+  sheet.getRow(1).font = { bold: true }
+  for (const row of rows) {
+    sheet.addRow(
+      columns.map((column) => {
+        if (column.type === 'numeric') {
+          const value = column.getSortValue?.(row)
+          if (typeof value === 'number' && Number.isFinite(value)) return value
+        }
+        const value = column.getExportValue ? column.getExportValue(row) : columnText(column, row)
+        // An empty cell stays empty, so Excel's counts and averages leave it out.
+        if (value == null || value === '') return null
+        return typeof value === 'number' || typeof value === 'string' ? value : String(value)
+      }),
+    )
+  }
+  return new Uint8Array(await workbook.xlsx.writeBuffer())
 }
 
 /** "Civic facilities" → "civic-facilities.csv". */
@@ -148,6 +181,11 @@ export function tableCsvFileName(label: string): string {
     .replace(/[^\p{Letter}\p{Number}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
   return `${slug || 'table'}.csv`
+}
+
+/** "Civic facilities" → "civic-facilities.xlsx". */
+export function tableXlsxFileName(label: string): string {
+  return tableCsvFileName(label).replace(/\.csv$/, '.xlsx')
 }
 
 /** Column statistics read through the column's own values, so any table can show them. */

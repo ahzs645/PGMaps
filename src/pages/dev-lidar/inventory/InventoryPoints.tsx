@@ -1,5 +1,6 @@
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { DEFAULT_PROFILE, inProfile, sliceOverlay, profileCoordinates } from '../treeInspection'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -25,8 +26,27 @@ export function InventoryPoints({
   retry: () => void
 }) {
   const [angle, setAngle] = useState(0),
+    [slice, setSlice] = useState(false),
+    [width, setWidth] = useState(2),
+    [offset, setOffset] = useState(0),
     [pointColour, setPointColour] = useState<'black' | 'height'>('black'),
     [picked, setPicked] = useState<IsolatedPoint | null>(null)
+  const section = useMemo(() => {
+    if (!crop || !slice) return null
+    const settings = {
+      ...DEFAULT_PROFILE,
+      mode: 'slice' as const,
+      angle,
+      width,
+      offset,
+      minHeight: 0,
+      maxHeight: Infinity,
+    }
+    return {
+      crop: { ...crop, points: crop.points.filter((p) => inProfile(p, crop, settings)) },
+      overlay: sliceOverlay(crop, settings),
+    }
+  }, [crop, slice, angle, width, offset])
   if (!crop)
     return (
       <div className="space-y-2 p-3" role="status">
@@ -51,8 +71,26 @@ export function InventoryPoints({
           ),
         ),
       ) + 1
+  const profile = section?.crop ?? crop
+  const save = () => {
+    const columns = 'longitude,latitude,elevation_m,height_m,original_row'
+    const header = slice ? columns + ',along_m,across_m,angle_deg,width_m,offset_m' : columns
+    const rows = profile.points.map((p) => {
+      const values = [p.lon, p.lat, p.z, p.height, p.index]
+      if (slice) {
+        const { horizontal, depth } = profileCoordinates(p, crop.centre, angle)
+        values.push(horizontal, depth - offset, angle, width, offset)
+      }
+      return [...values, crop.id, crop.source_sha256].join(',')
+    })
+    downloadText(
+      [header + ',candidate_id,source_sha256', ...rows].join('\n'),
+      slice ? 'inventory-section.csv' : 'inventory-tree-points.csv',
+      'text/csv',
+    )
+  }
   return (
-    <div className="flex h-full min-h-[340px] flex-col overflow-hidden border-l" aria-label="Inventory point inspector">
+    <div className="flex h-full min-h-[340px] flex-col overflow-y-auto border-l" aria-label="Inventory point inspector">
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b p-2 text-xs">
         <h2 className="flex items-center gap-1 font-semibold">
           {neural ? 'Assigned tree points' : 'Crown-column points'}
@@ -77,6 +115,17 @@ export function InventoryPoints({
             { value: 'height', label: 'Height' },
           ]}
         />
+        <Button
+          size="sm"
+          variant="outline"
+          aria-pressed={slice}
+          onClick={() => {
+            setSlice(!slice)
+            setOffset(0)
+          }}
+        >
+          Cross-section
+        </Button>
         <NumericRangeField
           label="Rotate"
           aria-label="Inventory profile rotation"
@@ -92,45 +141,68 @@ export function InventoryPoints({
           value={angle}
           onChange={setAngle}
         />
-        <Button
-          size="sm"
-          variant="outline"
-          className="ml-auto"
-          onClick={() =>
-            downloadText(
-              'longitude,latitude,elevation_m,height_m,original_row\n' +
-                crop.points.map((p) => [p.lon, p.lat, p.z, p.height, p.index].join(',')).join('\n'),
-              'inventory-tree-points.csv',
-              'text/csv',
-            )
-          }
-        >
+        <Button size="sm" variant="outline" className="ml-auto" onClick={save} disabled={!profile.points.length}>
           <Download aria-hidden="true" />
-          Point CSV
+          {slice ? 'Section CSV' : 'Point CSV'}
         </Button>
+        {slice && (
+          <>
+            <NumericRangeField
+              label="Width"
+              aria-label="Cross-section width in metres"
+              unit="m"
+              className="w-full space-y-0"
+              min={0.25}
+              max={10}
+              step={0.25}
+              value={width}
+              onChange={setWidth}
+            />
+            <NumericRangeField
+              label="Offset"
+              aria-label="Cross-section offset in metres"
+              unit="m"
+              className="w-full space-y-0"
+              min={-20}
+              max={20}
+              step={0.25}
+              value={offset}
+              onChange={setOffset}
+            />
+            <span role="status">
+              {profile.points.length.toLocaleString(DEFAULT_LOCALE)} returns in section · 0° east, 90° north · positive
+              offset to the left
+            </span>
+          </>
+        )}
       </div>
       <div className="min-h-[140px] flex-1">
         <ComparisonMap
-          label="Inventory selected tree 3D"
+          label={slice ? 'Inventory section plan' : 'Inventory selected tree 3D'}
+          features={section?.overlay}
           centre={crop.centre}
-          focusKey={crop.id}
-          zoom={Math.max(17.5, Math.min(21, 21 - Math.log2(Math.max(height, radius * 2, 8) / 8)))}
-          view="3d"
+          focusKey={crop.id + (slice ? '-section' : '')}
+          zoom={
+            slice
+              ? Math.min(21, 21 - Math.log2(radius / 2.5))
+              : Math.max(17.5, Math.min(21, 21 - Math.log2(Math.max(height, radius * 2, 8) / 8)))
+          }
+          view={slice ? 'top' : '3d'}
           basemap={basemap}
           crop={crop}
           pointColour={pointColour}
         />
       </div>
-      <div className="min-h-[140px] flex-1 border-t">
+      <div className="min-h-[180px] flex-1 border-t">
         <ComparisonProfile
-          crop={crop}
+          crop={profile}
           assignments={{}}
           angle={angle}
           height={Math.ceil(height / 5) * 5}
           radius={radius}
           minHeight={0}
           colour={pointColour}
-          picked={picked}
+          picked={picked && profile.points.includes(picked) ? picked : null}
           onPick={setPicked}
         />
       </div>

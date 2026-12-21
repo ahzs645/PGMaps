@@ -11,22 +11,23 @@ import { strToU8, zipSync } from 'fflate'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import exampleUrl from '../dev-lidar/volume/vri.generated.json?url'
 import { takeHandedArea } from '@/components/forestry-volume/handoff'
-import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
+import type { CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
-import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { InterfaceChooser, InterfaceSwitch } from '@/components/interfaces/InterfaceChooser'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
 import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
 import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
-import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
+import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { StyledSelect } from '@/components/ui/form-field'
-import { InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
+import { MapSidebarShell } from '@/components/ui/map-panels'
 import { useMapSketch } from '@/components/ui/map-sketch'
 import { PanelCorner } from '@/components/ui/panel-corner'
 import { StepMarker } from '@/components/ui/step-section'
@@ -51,18 +52,27 @@ import {
 import { EstimatesPane, MethodsPane } from './Panes'
 import { AreaStep, SettingsStep, SourcesStep, UTILIZATION_OPTIONS } from './Steps'
 import { useTimberVolume } from './useTimberVolume'
+import { timberVolumeBindings } from './state/web'
+import { ToolState } from '@/lib/state/web/ToolState'
 import { HEAT_MAP_MIN_ZOOM, VolumeMap, type HeatMapStatus } from './VolumeMap'
 import { VOLUME_COLUMNS, VOLUME_WORKSPACE, type VolumePane } from './workspace'
 
-export default function TimberVolumeTool({
-  layouts,
-  initialInterface,
-  layoutsFallback,
-}: {
+interface ToolProps {
   layouts: VolumeInterface[]
   initialInterface: VolumeInterface
   layoutsFallback: boolean
-}) {
+}
+
+/** The tool's lazy entry: its reads' registry (`docs/state-atoms.md`, **Registries**) round the page. */
+export default function TimberVolumeTool(props: ToolProps) {
+  return (
+    <ToolState initialValues={timberVolumeBindings}>
+      <TimberVolumePage {...props} />
+    </ToolState>
+  )
+}
+
+function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolProps) {
   const state = useTimberVolume()
   const [heatMap, setHeatMap] = useState(true)
   const [heat, setHeat] = useState<HeatMapStatus | null>(null)
@@ -82,6 +92,7 @@ export default function TimberVolumeTool({
       return
     }
     setDrawing(true)
+    setPhonePane('map')
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -200,7 +211,8 @@ export default function TimberVolumeTool({
     attachEditor,
   } = useWorkflowPlacement(active, false, 'area' as VolumeEditor)
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
   const [savedLayouts, setSavedLayouts] = useState(() => readSavedTileLayouts(VOLUME_WORKSPACE))
   const workspaceLayout = resolveTileLayout(VOLUME_WORKSPACE, layoutSelection, savedLayouts)
   const [hiddenPanes, setHiddenPanes, restorePreset] = useTilePanels(
@@ -260,24 +272,7 @@ export default function TimberVolumeTool({
     chooseInterface: { hidden: layouts.length < 2 },
     fullscreen: { label: workspaceRoot.fullscreen ? 'Exit full screen' : undefined, pressed: workspaceRoot.fullscreen },
   }
-  const InterfaceIcon = layoutIcons[active.icon]
-  const interfaceSwitch = (surface: 'header' | 'toolbar') => (
-    <CommandButton
-      id="chooseInterface"
-      surface={surface}
-      state={commandStates.chooseInterface}
-      presentation={{
-        ariaLabel: `${active.shortName ?? active.name}, switch workspace interface`,
-        title: `Switch workspace · ${active.name}`,
-        captionFrom: 'lg',
-        caption: active.shortName ?? active.name,
-        icon: (
-          <InterfaceIcon className={surface === 'toolbar' ? 'size-4' : 'size-4 lg:mr-1 lg:size-3'} aria-hidden="true" />
-        ),
-      }}
-      onRun={runCommand}
-    />
-  )
+  const interfaceSwitch = <InterfaceSwitch current={active} state={commandStates.chooseInterface} onRun={runCommand} />
   const widgets: Partial<Record<VolumeWidget, ReactNode>> = {
     projectInfo: (
       <div className="lp-project-field">
@@ -314,7 +309,7 @@ export default function TimberVolumeTool({
         options={UTILIZATION_OPTIONS}
       />
     ),
-    presets: phone ? null : (
+    presets: singleView ? null : (
       <TileLayoutPicker
         config={VOLUME_WORKSPACE}
         selection={layoutSelection}
@@ -329,7 +324,7 @@ export default function TimberVolumeTool({
         dialogTestId="timber-volume-layouts-dialog"
       />
     ),
-    interfaceSwitch: interfaceSwitch(toolbar ? 'toolbar' : 'header'),
+    interfaceSwitch,
   }
   const presentations: Partial<Record<VolumeCommand, CommandPresentation>> = {
     controls: {
@@ -347,12 +342,13 @@ export default function TimberVolumeTool({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status = state.notice
+  const status = workspaceNotice(state.notice, { dismiss: () => state.setNotice(null) })
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -370,7 +366,7 @@ export default function TimberVolumeTool({
         switcher={
           toolbar.dock === 'top' && (
             <>
-              {interfaceSwitch('toolbar')}
+              {interfaceSwitch}
               <ThemeModeButton />
             </>
           )
@@ -396,29 +392,11 @@ export default function TimberVolumeTool({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <ForestryBackLink />
-            <h1 className="truncate text-sm font-semibold">Timber volume</h1>
-          </div>
-        }
-        crumb={state.area && <span className="min-w-0 truncate text-sm text-muted-foreground">{state.area.name}</span>}
-        status={
-          status ? (
-            <span
-              role={status.error ? 'alert' : 'status'}
-              className={cn('truncate text-2xs', status.error ? 'text-danger' : 'text-foreground')}
-              title={status.text}
-            >
-              {status.text}
-            </span>
-          ) : (
-            <span className="truncate text-2xs text-muted-foreground">
-              {state.best ? `Best available: ${state.best.estimate.label}` : 'No area chosen'}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Timber volume</span>}
+        title="Timber volume"
+        back={<ForestryBackLink />}
+        place={state.area?.name}
+        status={state.best ? `Best available: ${state.best.estimate.label}` : 'No area chosen'}
+        notice={status}
         tools={active.headerTools ?? DEFAULT_VOLUME_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -437,14 +415,6 @@ export default function TimberVolumeTool({
   }
   const steps = (
     <MapSidebarShell title="Volume steps" headerClassName="sr-only" density="compact" data-testid="timber-volume-steps">
-      {status && (
-        <InlineAlert tone={status.error ? 'error' : 'info'}>
-          <span>{status.text}</span>{' '}
-          <button type="button" className="underline" onClick={() => state.setNotice(null)}>
-            Dismiss
-          </button>
-        </InlineAlert>
-      )}
       <div hidden={inRibbon} className="sticky top-0 z-10 border-b border-border bg-background/95 p-1.5 backdrop-blur">
         <TabBar
           label="Volume steps"
@@ -544,7 +514,7 @@ export default function TimberVolumeTool({
       mobilePeekTitle="Timber volume"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="timber-volume-workspace">
-        {phone && (
+        {singleView && (
           <TabBar
             label="Visible view"
             value={phonePane}
@@ -556,8 +526,8 @@ export default function TimberVolumeTool({
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
             columns={VOLUME_COLUMNS}
-            hidden={phone ? [] : hiddenPanes}
-            focusedPane={phone ? phonePane : undefined}
+            hidden={singleView ? [] : hiddenPanes}
+            focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(VOLUME_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
           />

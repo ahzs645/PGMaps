@@ -495,13 +495,13 @@ export function SpeciesPanel({
           unvalidated. No species-model retraining occurs when changing views or saving notes.
         </p>
         <div className="mt-3 flex flex-col items-start gap-2">
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="max-w-full min-h-max whitespace-normal text-left">
             <a href={speciesUrl} download="species-model-experiment.json">
               <Download className="size-3.5" aria-hidden="true" />
               Download predictions, folds & provenance
             </a>
           </Button>
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm" variant="outline" className="max-w-full min-h-max whitespace-normal text-left">
             <a href={contextUrl} download="species-plot-context.json">
               <Download className="size-3.5" aria-hidden="true" />
               Download plot links & review coordinates

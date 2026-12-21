@@ -46,40 +46,18 @@ export function getScoreLab(kind: ScoreLabKind): ScoreLabInfo {
   return SCORE_LABS.find((lab) => lab.kind === kind) ?? SCORE_LABS[0]
 }
 
-const STUDY_AREA_STORAGE_KEY = 'pgmaps.labs.studyArea'
+/** An export date describes the file. Field can also identify the snapshot
+ * its measurements came from, even when the device is offline. */
+export function labExportDetails(kind: ScoreLabKind, snapshot?: string) {
+  const { title } = getScoreLab(kind)
+  const stem = (kind === 'correlate' ? 'correlation' : kind) + '-lab'
+  const date = snapshot ? 'Inputs ' + snapshot : 'Exported ' + new Date().toISOString().slice(0, 10)
+  return { title, stem: snapshot ? stem + '-' + snapshot : stem, subtitle: 'PGMaps ' + title + ' · ' + date }
+}
 
 export interface LabStudyArea {
   source: string
   level: string
-}
-
-/** Remembers the study area for the session, so the Labs cards can reopen on it. */
-export function rememberLabStudyArea(area: LabStudyArea) {
-  try {
-    window.sessionStorage.setItem(STUDY_AREA_STORAGE_KEY, JSON.stringify(area))
-  } catch {
-    // Private browsing or full storage: labs simply open on their default study area.
-  }
-}
-
-export function recallLabStudyArea(): LabStudyArea | null {
-  try {
-    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(STUDY_AREA_STORAGE_KEY) ?? 'null')
-    const area = parsed as Partial<LabStudyArea> | null
-    return typeof area?.source === 'string' && typeof area.level === 'string'
-      ? { source: area.source, level: area.level }
-      : null
-  } catch {
-    return null
-  }
-}
-
-export function forgetLabStudyArea() {
-  try {
-    window.sessionStorage.removeItem(STUDY_AREA_STORAGE_KEY)
-  } catch {
-    // Nothing was stored.
-  }
 }
 
 /** A lab's path, opening on `area` when one is remembered. */

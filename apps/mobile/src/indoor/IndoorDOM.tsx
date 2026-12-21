@@ -1,0 +1,358 @@
+'use dom'
+
+import { useEffect, useRef, useState, type Ref } from 'react'
+import { useDOMImperativeHandle, type DOMProps } from 'expo/dom'
+import type { Floor, Visitor } from '@/pages/dev-indoor-maps/campus'
+import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
+import { findModelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
+import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
+import { indoors, type Journey } from '@/pages/dev-indoor-maps/campusJourney'
+import { groundReader, networkSlopes, type GroundHeight } from '@/pages/dev-indoor-maps/campusGround'
+import grid from '@/pages/dev-indoor-maps/campus-ground.json'
+import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
+import { visitorLabels } from '@/pages/dev-indoor-maps/roomLabels'
+import { campusData, itinerary, loadCampus, located, solve } from './campus'
+import { toByteArray } from 'base64-js'
+import { journeyFloors } from '@/pages/dev-indoor-maps/tripShape'
+import { isMainFloor, type SceneEvent, type Command, type Level } from './model'
+import { floorScene, nativeFloor, nativeRoute, numberedRoom, visitorDrawing, visitorNumbers } from './nativeFloor'
+import { useLiveAction } from '../components/useLiveAction'
+import { openVisitor } from './visitor'
+import { floorCanvas, type MeshOptions } from './floorCanvas'
+import { floorCamera, screenPoint, type FloorHandle } from './meshCamera'
+import type { FloorHit } from '@/pages/dev-indoor-maps/floorOverlay'
+
+type Props = {
+  dom?: DOMProps
+  ref?: Ref<FloorHandle>
+  mesh: MeshOptions
+  rendered(level: Level | null): Promise<void>
+  hit(target: FloorHit): Promise<void>
+  plan: boolean
+  /** Dark appearance draws the whole drawing, paper included, through the shared filter. */
+  dark: boolean
+  query: string
+  command?: { id: number; action: Command }
+  level: Level
+  drawing: boolean
+  slopes: boolean
+  loadGround(): Promise<string>
+  loadDetails(level: Floor): Promise<string>
+  load(): Promise<string>
+  report(event: SceneEvent): Promise<void>
+}
+
+function mount(
+  host: HTMLElement,
+  bundle: Awaited<ReturnType<typeof openVisitor>>,
+  send: (event: SceneEvent) => void,
+  surface: ReturnType<typeof floorCanvas>,
+  loadGround: Props['loadGround'],
+) {
+  const { drawings, routeWorker } = bundle
+  const campus = loadCampus(bundle.campus)
+  send({ type: 'ready', data: campusData(campus, visitorDrawing(drawings.campus)) })
+  const locations = visitorNumbers(campus)
+  // Keep just the active scene. Switching theatre detail or returning from
+  // the optional drawing reuses the decoded triangles without a second read.
+  let prepared: ReturnType<typeof floorScene> | undefined
+  let heights: Promise<GroundHeight | undefined> | undefined
+  // Floor-only visits never open the ground file. A missing grid must not disable directions.
+  function ground() {
+    return (heights ??= loadGround()
+      .then((bytes) => groundReader(grid, toByteArray(bytes)))
+      .catch(() => {
+        heights = undefined
+        return undefined
+      }))
+  }
+  let view: Visitor | undefined
+  let drawing = false
+  let rooms = false
+  let route: Journey | undefined
+  let request: AbortController | undefined
+  let level: Floor = '1'
+  let plan = false
+  let guiding = false
+  /** A followed step brings its own angle; the drawing's returns with the end of it. */
+  function follow(next: boolean) {
+    if (guiding === next) return
+    guiding = next
+    if (!next) view?.setPlan(plan)
+  }
+  // Directions are a method of the pinned visitor. Browsing the native map
+  // and searching its directory do not need its WebGL context or scene worker.
+  function visitor() {
+    if (view) return view
+    view = campus.mount(
+      host,
+      (status) => send({ type: 'status', status }),
+      (place) => send({ type: 'pick', place: located(place) }),
+      (next) => {
+        level = next
+        if (drawing) send({ type: 'floor', level })
+      },
+      () => {},
+      visitorLabels((floor, number) => campus.directory.pick(number, floor)?.description),
+    )
+    view.setPlan(plan)
+    return view
+  }
+  // The visitor marks its host `data-layer="interior"` once rooms are drawn rather than the outline.
+  const layers = new MutationObserver(() => {
+    const drawn = (host.querySelector<HTMLElement>('[data-layer]') ?? host).dataset.layer === 'interior'
+    if (drawn !== rooms) send({ type: 'rooms', drawn: (rooms = drawn) })
+  })
+  layers.observe(host, { attributes: true, subtree: true, attributeFilter: ['data-layer'] })
+
+  function clear() {
+    request?.abort()
+    request = undefined
+    route = undefined
+    surface.route()
+    view?.clearRoute()
+    follow(false)
+  }
+  return {
+    dispose() {
+      layers.disconnect()
+      request?.abort()
+      view?.dispose()
+      host.replaceChildren()
+    },
+    async slopes() {
+      const height = await ground()
+      send({ type: 'slopes', lines: height ? networkSlopes(campus.network, height).lines : undefined })
+    },
+    drawing(value: boolean, floor: Level) {
+      drawing = value
+      if (!drawing || !isMainFloor(floor)) return
+      const drawingView = visitor()
+      if (floor !== level && !route) drawingView.setFloor(floor)
+    },
+    async prepare(floor: Level, steps: boolean, load: Props['loadDetails'], signal: AbortSignal) {
+      try {
+        if (prepared?.storey !== floor) {
+          const bytes = isMainFloor(floor) ? toByteArray(await load(floor)) : undefined
+          if (signal.aborted) return
+          prepared = floorScene(campus, floor, drawings, bytes, locations)
+        }
+        const vector = nativeFloor(prepared, steps)
+        surface.prepare(prepared)
+        send({ type: 'native', level: floor, floor: vector })
+      } catch {
+        if (!signal.aborted) send({ type: 'native', level: floor })
+      }
+    },
+    mode(value: boolean) {
+      plan = value
+      if (!guiding) view?.setPlan(value)
+    },
+    search(query: string) {
+      send({
+        type: 'results',
+        query,
+        places: query.trim() ? searchMapPlaces(campus, query.trim()).slice(0, 35).map(located) : [],
+        locations: findModelRooms(locations, query),
+      })
+    },
+    async run({ id, action }: NonNullable<Props['command']>) {
+      switch (action.type) {
+        case 'route': {
+          clear()
+          const controller = new AbortController()
+          request = controller
+          try {
+            const trip = await solve(
+              campus,
+              { directions: (...args) => visitor().directions(...args) },
+              action.input,
+              controller.signal,
+            )
+            if (controller.signal.aborted) return
+            if (!trip.steps.length) throw Error('Choose two different destinations.')
+            const [floors, height] = await Promise.all([
+              journeyFloors(trip, routeWorker, controller.signal),
+              trip.overview?.walks.length ? ground() : undefined,
+            ])
+            if (controller.signal.aborted) return
+            route = trip
+            surface.route(floors)
+            trip.show()
+            send({ type: 'route', id, trip: { ...itinerary(trip, action.input, height), floors: nativeRoute(floors) } })
+          } catch (error) {
+            if (!controller.signal.aborted)
+              send({ type: 'route', id, error: error instanceof Error ? error.message : 'No route available.' })
+          }
+          break
+        }
+        case 'show':
+          route?.show(action.index, action.guide)
+          follow(!!action.guide)
+          break
+        case 'clear':
+          clear()
+          break
+        case 'room': {
+          const place = numberedRoom(campus, action.level, action.number)
+          if (place) send({ type: 'pick', place: located(place) })
+          else {
+            const location = locations.find((r) => r.floor === action.level && r.number === action.number)
+            if (location) send({ type: 'location', location })
+          }
+          break
+        }
+        case 'path':
+          send({ type: 'pick', place: campus.network.onEdge(action.edge, action.point) })
+          break
+        case 'fit':
+          if (drawing) visitor().fit()
+          break
+        case 'floor':
+          clear()
+          // The floor already open may still be under the roofs, when only a closer view shows it.
+          if (drawing) {
+            if (action.level === level && !rooms) visitor().zoom(2)
+            visitor().setFloor(action.level)
+          }
+          break
+        case 'building':
+          clear()
+          if (drawing) visitor().focusBuilding(action.id)
+          break
+        case 'focus':
+          clear()
+          if (drawing && indoors(action.place) && !lowerHall(action.place)) visitor().focus(action.place.key)
+          break
+      }
+    },
+  }
+}
+
+export default function IndoorDOM({
+  ref,
+  load,
+  loadDetails,
+  loadGround,
+  slopes,
+  report,
+  plan,
+  dark,
+  query,
+  command,
+  level,
+  drawing,
+  mesh,
+  rendered,
+  hit,
+}: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const overlay = useRef<HTMLCanvasElement>(null)
+  const surface = useRef<ReturnType<typeof floorCanvas> | null>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const show = useLiveAction(rendered)
+  const choose = useLiveAction(hit)
+  useDOMImperativeHandle<FloorHandle>(
+    ref ?? null,
+    () => ({
+      camera: (frame) => surface.current?.camera(floorCamera(frame) ? frame : null),
+      tap: (point) => {
+        if (screenPoint(point)) surface.current?.tap(point)
+      },
+    }),
+    [],
+  )
+  useEffect(() => {
+    const layer = floorCanvas(
+      canvas.current!,
+      overlay.current!,
+      (level) => void show(level ?? null),
+      (item) => void choose(item),
+    )
+    surface.current = layer
+    return () => {
+      layer.dispose()
+      surface.current = null
+    }
+  }, [show, choose])
+  const { enabled, steps, selected, following, dark: mapDark } = mesh
+  useEffect(() => {
+    surface.current?.update({ enabled, steps, selected, following, dark: mapDark })
+  }, [enabled, steps, selected, following, mapDark])
+  const [scene, setScene] = useState<ReturnType<typeof mount>>()
+  // The DOM bridge creates new prop wrappers for each update. A new query
+  // must not reopen the visitor, decode a floor or repeat a route request.
+  const read = useLiveAction(load)
+  const details = useLiveAction(loadDetails)
+  const ground = useLiveAction(loadGround)
+  const latest = useLiveAction(report)
+  const fail = useLiveAction(
+    (error: unknown) =>
+      void latest({
+        type: 'failure',
+        message: error instanceof Error ? error.message : 'Unable to load the campus map.',
+      }),
+  )
+  useEffect(() => {
+    const lifetime = new AbortController()
+    let current: ReturnType<typeof mount> | undefined
+    const send = (event: SceneEvent) => {
+      if (!lifetime.signal.aborted) void latest(event)
+    }
+    void read()
+      .then((data) => openVisitor(data, lifetime.signal))
+      .then((bundle) => {
+        if (lifetime.signal.aborted) return
+        current = mount(host.current!, bundle, send, surface.current!, ground)
+        send({ type: 'notices', text: bundle.notices })
+        setScene(current)
+      })
+      .catch((error) => {
+        if (!lifetime.signal.aborted) fail(error)
+      })
+    return () => {
+      current?.dispose()
+      lifetime.abort()
+    }
+  }, [latest, read, fail, ground])
+  useEffect(() => {
+    if (scene && slopes) void scene.slopes().catch(() => latest({ type: 'slopes' }))
+  }, [scene, slopes, latest])
+  useEffect(() => {
+    if (!scene) return
+    try {
+      scene.drawing(drawing, level)
+    } catch (error) {
+      fail(error)
+    }
+  }, [scene, drawing, level, fail])
+  useEffect(() => {
+    if (!scene || drawing) return
+    const request = new AbortController()
+    void scene.prepare(level, steps, details, request.signal)
+    return () => request.abort()
+  }, [scene, level, steps, drawing, details])
+  useEffect(() => scene?.mode(plan), [scene, plan])
+  useEffect(() => scene?.search(query), [scene, query])
+  const id = command?.id
+  const dispatch = useLiveAction((current: ReturnType<typeof mount>) => {
+    if (command) void current.run(command).catch(fail)
+  })
+  useEffect(() => {
+    if (scene && id !== undefined) dispatch(scene)
+  }, [scene, id, dispatch])
+  const { paper, filter } = drawingAppearance(dark)
+  return (
+    <>
+      <style>{`html,body,#root {margin:0;overflow:hidden;background:transparent}
+        .floor-canvas {position:fixed;inset:0;width:100%;height:100%;visibility:hidden;pointer-events:none}`}</style>
+      <canvas className="floor-canvas" ref={canvas} aria-hidden />
+      <canvas className="floor-canvas" ref={overlay} aria-hidden />
+      <div
+        style={{ position: 'fixed', inset: 0, background: paper, filter, visibility: drawing ? 'visible' : 'hidden' }}
+      >
+        <div ref={host} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} />
+      </div>
+    </>
+  )
+}

@@ -1,8 +1,10 @@
 # How fast an area run can go: the measuring scripts
 
-The tests behind `docs/research/lidar-pipeline-speed-2026-12-06.md`. Every one runs on a Google
-Colab VM; point clouds and results stay on the VM. Nothing here is part of the area run itself
-(`../area-run/`); it measures what changing it would do.
+The [PAVICS canopy queue](pavics/README.md) uses the Rust processor here for the provincial BCTS run.
+Its guide covers the source mirror, the dense tile comparisons and the restart checks.
+
+The earlier tests below support `docs/research/lidar-pipeline-speed-2026-12-06.md`. They ran on
+Google Colab with the point clouds and results on the VM, separately from `../area-run/`.
 
 | File                                                                 | What it measures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

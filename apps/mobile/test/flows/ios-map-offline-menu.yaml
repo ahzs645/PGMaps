@@ -1,0 +1,108 @@
+# Check adjacent tiles individually. A menu applied to a whole row can preview the wrong map.
+# Start on the online map with the default icon view. Cancel all previews before saving.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12"
+- extendedWaitUntil:
+    visible: Map table
+    timeout: 30000
+- tapOn:
+    id: map-tab-maps
+- assertVisible: Search maps
+- assertNotVisible: Close
+- waitForAnimationToEnd
+- takeScreenshot: mapsForDownload
+- scrollUntilVisible:
+    element:
+      id: mode-transit
+    direction: DOWN
+- longPressOn:
+    id: mode-transit
+- assertVisible: Download data
+- waitForAnimationToEnd
+- takeScreenshot: menutransit
+- tapOn: Download data
+- extendedWaitUntil:
+    visible:
+      id: area-name
+    timeout: 22000
+- waitForAnimationToEnd
+- assertVisible: Transit
+- takeScreenshot: previewtransit
+- tapOn: Close
+- assertVisible: Search maps
+- scrollUntilVisible:
+    element:
+      id: mode-ev
+    direction: DOWN
+- longPressOn:
+    id: mode-ev
+- assertVisible: Download data
+- waitForAnimationToEnd
+- takeScreenshot: menuev
+- tapOn: Download data
+- extendedWaitUntil:
+    visible:
+      id: area-name
+    timeout: 22000
+- waitForAnimationToEnd
+- assertVisible: EV Chargers
+- takeScreenshot: previewev
+- tapOn: Close
+- assertVisible: Search maps
+- scrollUntilVisible:
+    element:
+      id: mode-food
+    direction: DOWN
+- longPressOn:
+    id: mode-food
+- assertVisible: Download data
+- waitForAnimationToEnd
+- takeScreenshot: menufood
+- tapOn: Download data
+- extendedWaitUntil:
+    visible:
+      id: area-name
+    timeout: 22000
+- waitForAnimationToEnd
+- assertVisible: Food Safety
+- assertVisible: Entire dataset
+- assertVisible: 'Data size .*records.*'
+- assertNotVisible: Basemap detail
+- takeScreenshot: previewfood
+- tapOn:
+    id: data-coverage
+- tapOn: Named boundary
+- extendedWaitUntil:
+    visible: Choose an area
+    timeout: 30000
+- tapOn: Choose an area
+- scrollUntilVisible:
+    element:
+      id: pick-0
+    direction: DOWN
+- tapOn:
+    id: pick-0
+- waitForAnimationToEnd
+- assertVisible: Preview boundary on map
+- assertNotVisible: Basemap detail
+- tapOn: Close
+- assertVisible: Search maps
+- tapOn: Search maps
+- tapOn: Find a map
+- inputText: "parcel"
+- waitForAnimationToEnd
+- longPressOn:
+    id: mode-parcelmap
+- assertVisible: Download basemap only
+- takeScreenshot: basemapMenu
+- tapOn: Download basemap only
+- assertVisible: Download basemap
+- assertVisible: "This map supports basemap downloads only."
+- waitForAnimationToEnd
+- takeScreenshot: basemap
+- tapOn: Close
+- tapOn:
+    id: map-tab-explore
+- assertVisible: "Food Safety.*"

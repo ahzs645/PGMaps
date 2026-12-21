@@ -1,3 +1,4 @@
+import { WINTER_RANGE_SPECIES, WINTER_RANGE_FALLBACK } from '@/lib/mapApps/wildlifeLegend'
 import RBush, { type BBox } from 'rbush'
 
 export interface WinterRangeSourceProperties extends Record<string, unknown> {
@@ -85,17 +86,6 @@ export interface ProcessedWinterRange {
  * UWR `SPECIES_1` values are scientific-name codes, sometimes with a herd
  * suffix (`M-RATA-01`), so lookups match on the leading genus/species code.
  */
-const WINTER_RANGE_SPECIES: Array<{ code: string; label: string; color: string }> = [
-  { code: 'M-ALAM', label: 'Moose', color: '#92400e' },
-  { code: 'M-ODHE', label: 'Mule Deer', color: '#d97706' },
-  { code: 'M-RATA', label: 'Caribou', color: '#0d9488' },
-  { code: 'M-ORAM', label: 'Mountain Goat', color: '#0369a1' },
-  { code: 'M-OVCA', label: 'Bighorn Sheep', color: '#7c3aed' },
-  { code: 'M-CEEL', label: 'Elk', color: '#dc2626' },
-]
-
-const WINTER_RANGE_FALLBACK = { label: 'Other ungulate', color: '#64748b' }
-
 export const WARS_WINTER_RANGE_MOOSE_CODE = 'M-ALAM'
 
 function resolveSpecies(rawCode: string) {
@@ -248,7 +238,11 @@ export function isInsideFootprint(lon: number, lat: number, footprint: WinterRan
 }
 
 /** True when the point sits inside the bounding envelope the polygons occupy. */
-export function isWithinFootprintExtent(lon: number, lat: number, footprint: WinterRangeFootprint): boolean {
+export function isWithinFootprintExtent(
+  lon: number,
+  lat: number,
+  footprint: Omit<WinterRangeFootprint, 'index'>,
+): boolean {
   return lon >= footprint.minLon && lon <= footprint.maxLon && lat >= footprint.minLat && lat <= footprint.maxLat
 }
 
@@ -349,4 +343,51 @@ export function getWinterRangeBounds(
     [minLon, minLat],
     [maxLon, maxLat],
   ]
+}
+
+/** The mobile reader already streams the provincial layer to MapLibre. Index
+ * the much smaller set of report coordinates and test each arriving polygon
+ * against it. This reverses the same containment test used by the web worker
+ * without retaining 200,000 GeoJSON objects on the phone. */
+export function winterRangeSampler(points: readonly GeoJSON.Position[]) {
+  const index = new RBush<BBox & { point: GeoJSON.Position }>()
+  index.load(points.map((point) => ({ minX: point[0], maxX: point[0], minY: point[1], maxY: point[1], point })))
+  const inside = new Set<GeoJSON.Position>()
+  let minLon = Infinity,
+    minLat = Infinity,
+    maxLon = -Infinity,
+    maxLat = -Infinity
+  function add(feature: WinterRangeSource['features'][number]) {
+    if (
+      resolveSpecies(String(feature.properties?.SPECIES_1 ?? '')).speciesCode !== WARS_WINTER_RANGE_MOOSE_CODE ||
+      !isUsableWinterRangeGeometry(feature.geometry)
+    )
+      return
+    for (const rings of toPolygons(feature.geometry)) {
+      const polygon = indexPolygon(rings)
+      if (!polygon) continue
+      minLon = Math.min(minLon, polygon.minX)
+      minLat = Math.min(minLat, polygon.minY)
+      maxLon = Math.max(maxLon, polygon.maxX)
+      maxLat = Math.max(maxLat, polygon.maxY)
+      for (const { point } of index.search(polygon)) {
+        if (!inside.has(point) && isInsidePolygon(point[0], point[1], polygon)) inside.add(point)
+      }
+    }
+  }
+  function finish() {
+    if (!Number.isFinite(minLon)) return null
+    const extent = { minLon, minLat, maxLon, maxLat }
+    return (filtered: readonly GeoJSON.Position[]): WinterRangeOverlap => {
+      let withinExtent = 0,
+        insideRange = 0
+      for (const point of filtered) {
+        if (!isWithinFootprintExtent(point[0], point[1], extent)) continue
+        withinExtent++
+        if (inside.has(point)) insideRange++
+      }
+      return { withinExtent, insideRange }
+    }
+  }
+  return { add, finish }
 }

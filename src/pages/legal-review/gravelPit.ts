@@ -26,13 +26,15 @@ export const pitRecordSources = [
   },
 ]
 
-export const bcReviewDay = () =>
+/** The day in British Columbia (`YYYY-MM-DD`, Pacific time) at `millis`. */
+export const bcDayOf = (millis: number) =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Vancouver',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(new Date())
+  }).format(new Date(millis))
+export const bcReviewDay = () => bcDayOf(Date.now())
 
 export type PitPart = 'pit' | 'access'
 export const pitNames = { pit: 'Gravel pit', access: 'Access road' } as const

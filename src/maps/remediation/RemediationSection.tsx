@@ -1,17 +1,12 @@
+import { remediationSite } from '@/lib/mapApps/legend'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Map, MapClusterLayer, MapPopup, MapScaleBar, useMap } from '@/components/ui/map'
+import { Map, MapClusterLayer, MapPopup, MapScaleBar } from '@/components/ui/map'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable, type MapTableController } from '@/components/map/useMapTable'
+import { RegionMapToolbar } from '@/components/map/RegionMapToolbar'
 import { Button } from '@/components/ui/button'
-import {
-  KeyValueRows,
-  LegendItem,
-  MapLegendPanel,
-  MapOverlay,
-  MapSidebarShell,
-  SearchInput,
-} from '@/components/ui/map-panels'
+import { KeyValueRows, LegendItem, MapLegendPanel, MapSidebarShell, SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -19,6 +14,7 @@ import { ExternalLink } from '@/components/ui/text-button'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { DATASETS } from '@/lib/dataCatalog'
+import { SITE_RECORDS_URL } from './snapshot'
 import { formatDate, formatNumber } from '@/lib/format'
 import {
   filterSites,
@@ -30,10 +26,7 @@ import {
 } from './data'
 
 const EMPTY: SiteCollection = { type: 'FeatureCollection', features: [] }
-const SITE_COLOR = '#d97706'
-const SITE_RECORDS_URL =
-  'https://www2.gov.bc.ca/gov/content/environment/air-land-water/site-remediation/site-information'
-
+const SITE_COLOR = remediationSite.color
 const siteTitle = (site: Site) => site.properties.name || `Site ${site.properties.siteId}`
 const siteRowId = (site: Site) => String(site.properties.siteId)
 
@@ -76,7 +69,6 @@ function SiteMap({
   table: MapTableController
   onSelect: (site: Site | null) => void
 }) {
-  const { map } = useMap()
   useFlyToSelection(
     selected ? { longitude: selected.geometry.coordinates[0], latitude: selected.geometry.coordinates[1] } : null,
     { zoom: 15 },
@@ -91,39 +83,11 @@ function SiteMap({
         clusterThresholds={[50, 500]}
         onPointClick={onSelect}
       />
-      <MapOverlay position="top-left" className="top-16 flex gap-2 p-2 md:top-3">
-        {table.button}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onSelect(null)
-            map?.fitBounds(
-              [
-                [-139.1, 48.2],
-                [-114, 60.1],
-              ],
-              { padding: 45, duration: 700 },
-            )
-          }}
-        >
-          All BC
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onSelect(null)
-            map?.flyTo({ center: [-122.75, 53.915], zoom: 11 })
-          }}
-        >
-          Prince George
-        </Button>
-      </MapOverlay>
+      <RegionMapToolbar table={table.action} onClear={() => onSelect(null)} cityZoom={11} />
       <MapScaleBar position="bottom-left" />
       <MapLegendPanel title="Legend" width="sm" defaultCollapsed="mobile" collapsible>
         <div className="space-y-1 text-xs">
-          <LegendItem color={SITE_COLOR} label="Registry site location" active />
+          <LegendItem color={SITE_COLOR} label={remediationSite.label} active />
           <p className="text-muted-foreground">
             Numbered circles group nearby sites. Click a cluster to zoom or a site for details.
           </p>

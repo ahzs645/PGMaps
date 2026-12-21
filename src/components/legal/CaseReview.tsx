@@ -63,6 +63,8 @@ export interface CaseReviewProps {
   defaultView?: ReviewView
   /** A line under the date, where a tool has another date it could be taken for (the year on a map). */
   dateNote?: ReactNode
+  /** The timeline owns this date. */
+  fixedDate?: boolean
   /** Signature of the geometry this case reviews. Omit for reviews without an approval pathway. */
   approvalFootprint?: string
   testId?: string
@@ -94,6 +96,7 @@ export function CaseReview({
   measures,
   defaultView = 'law',
   dateNote,
+  fixedDate,
   approvalFootprint,
   testId,
 }: CaseReviewProps) {
@@ -126,7 +129,7 @@ export function CaseReview({
     pack: Pack,
     q: Question,
     value: Scalar | null,
-    { prominent = false, onAnswered }: AnswerOptions = {},
+    { prominent = false, onAnswered, aside }: AnswerOptions = {},
   ) => {
     const shared = links.linked(pack, q)
     const dateCheck =
@@ -192,15 +195,24 @@ export function CaseReview({
           instrument={pack.id}
           value={value}
           prominent={prominent}
+          // One line under the control: what a tool or the map offers, the other instruments the answer reaches
+          // (named behind their (i)), and at its end what answering is worth. Each stood on a line of its own.
           hint={
-            also ? (
-              <>
-                {hint}
-                {hint ? ' ' : ''}Also answers {also}, which asks the same.
-              </>
-            ) : (
-              hint
-            )
+            hint || also || aside ? (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                {hint && <span className="min-w-0">{hint}</span>}
+                {/* Beside what the answer decides, whose (i) names those instruments, it would say so twice. */}
+                {also && !aside && (
+                  <InfoTip
+                    showLabel
+                    label={`Also answers ${shared!.also.length === 1 ? '1 other' : `${shared!.also.length} others`}`}
+                  >
+                    Also answers {also}, which {shared!.also.length === 1 ? 'asks' : 'ask'} the same.
+                  </InfoTip>
+                )}
+                {aside && <span className="ml-auto shrink-0">{aside}</span>}
+              </span>
+            ) : undefined
           }
           onChange={(v) => change(v)}
         />
@@ -292,7 +304,6 @@ export function CaseReview({
                 </ol>
               </InfoTip>
             </p>
-            <p className="text-xs text-muted-foreground">{outcome.next[0]}</p>
           </div>
           <StatGroup
             variant="tiles"
@@ -320,6 +331,7 @@ export function CaseReview({
             type="date"
             className={FORM_INPUT_CLASS}
             value={review.date}
+            readOnly={fixedDate}
             onChange={(e) =>
               e.target.value && onChange(changeReviewDate(review, e.target.value, PROFILE_RELEASES, library))
             }

@@ -70,7 +70,8 @@ export function GradeAverageOptions({
       count={Number(settings.enabled)}
       align="end"
       width={232}
-      {...(inHeader ? ({ variant: 'ghost', buttonClassName: 'size-8' } as const) : { buttonClassName: 'size-6' })}
+      variant={inHeader ? 'ghost' : 'outline'}
+      buttonSize={inHeader ? 'field' : '2xs'}
     >
       <div role="group" aria-label="Rolling average" className="grid gap-2 p-2 text-xs">
         <div className="flex items-center justify-between gap-1 px-0.5 text-2xs text-muted-foreground">

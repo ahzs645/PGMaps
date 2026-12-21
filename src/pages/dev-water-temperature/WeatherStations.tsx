@@ -536,10 +536,9 @@ function WeatherObservations({
               series={[{ id: 'reading', label, color: MARKER_COLORS.selected }]}
               range={zoom}
               onRange={setZoom}
-              label={`${station.name} ${label} time series at the original interval`}
+              label={`${station.name} ${label}${unit ? ` (${unit})` : ''} time series at the original interval`}
               // The zone is printed above the chart: an axis label here sits under the navigator.
               xAxis={{ format: (time) => dateFormat.format(time + axisOffset) }}
-              yAxis={{ label: unit }}
               showPoints={filter !== 'all' || points.length <= 100}
               formatTooltipX={(time) => displayStamps.get(time) ?? new Date(time).toISOString()}
               formatValue={(value) => (unit ? `${value} ${unit}` : String(value))}

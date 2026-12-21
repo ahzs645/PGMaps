@@ -30,6 +30,13 @@ const orderSource = z.strictObject({
   textLayer: z.boolean(),
   quotes: z.number().int().nonnegative(),
   quotesFound: z.number().int().nonnegative(),
+  scanReview: z
+    .strictObject({
+      transcriptionSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      reviewSha256: z.string().regex(/^[a-f0-9]{64}$/),
+      reviewedOn: date,
+    })
+    .optional(),
 })
 const notRead = z.strictObject({ notRead: z.string().min(1) })
 const releaseResult = z.union([
@@ -57,6 +64,16 @@ export function parseCurrentChecks(raw: unknown): CurrentChecks {
   const record = currentChecksSchema.parse(raw)
   for (let i = 1; i < record.checks.length; i++)
     if (record.checks[i].on <= record.checks[i - 1].on) throw Error('Current-law checks must be in date order.')
+  // Keep the original receipts on disk. Four legacy PG TSA checks resolved the shared
+  // PDF as guidance and never read the order. Never use those entries to extend coverage.
+  for (const check of record.checks) {
+    const key = 'bc.pgtsa.biodiversity@1.3.0'
+    const order = check.sources['bc.pgtsa.2004']
+    if (check.releases[key]?.confirmed && !(order && 'pdfSha256' in order)) {
+      if (check.on > '2026-12-04') throw Error('Missing Prince George TSA order receipt.')
+      check.releases[key] = { confirmed: false, why: ['Legacy check omitted the binding Prince George TSA order.'] }
+    }
+  }
   return record
 }
 

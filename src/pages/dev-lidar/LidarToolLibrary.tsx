@@ -1,3 +1,4 @@
+import { surveyLinks } from './change/demos'
 import { Layers3, Sprout } from 'lucide-react'
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { DevLibraryBackLink } from '@/components/dev/PageBackLink'
@@ -9,8 +10,10 @@ import { LIDAR_TOOLS, toolPath, type LidarToolId } from './workspaceTools'
 /** Each tool's tile colour: data and coverage slate, forest emerald, terrain cyan, buildings amber. */
 const TOOL_COLORS: Record<LidarToolId, string> = {
   coverage: 'bg-slate-700',
+  catalogue: 'bg-slate-700',
   data: 'bg-slate-700',
   inventory: 'bg-emerald-700',
+  forsite: 'bg-teal-700',
   volume: 'bg-green-800',
   compare: 'bg-teal-700',
   canopy: 'bg-emerald-700',
@@ -28,6 +31,7 @@ const RESTORATION_PATH = '/dev/lidar/restoration'
 /** The LiDAR hub: every LiDAR page as a card, on the same frame as /dev and /dev/forestry. */
 const LIDAR_ENTRIES: DevEntry[] = [
   ...LIDAR_TOOLS.map((tool) => ({
+    subpages: tool.id === 'compare' ? surveyLinks : undefined,
     title: tool.title,
     description: tool.description,
     detail: tool.outputs,
@@ -54,7 +58,7 @@ export function LidarToolLibrary({ valid = true }: { valid?: boolean }) {
       className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-background to-muted/30"
       aria-label="LiDAR tool library"
     >
-      <div className="container mx-auto px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <ToolPageHeader
           size="lg"
           className="mb-8 sm:mb-10"

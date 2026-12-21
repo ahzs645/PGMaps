@@ -6,7 +6,8 @@
 import { safeAnalyzeRoad } from './analysisResult'
 import { blockLandings, nearestBlockEdge, steepestGrades } from './blockAccess'
 import type { FsrConnectionTarget } from './fsrConnections'
-import { nearestExistingRoadPoint, nearestFsrConnections } from './fsrNetwork'
+import { nearestExistingRoadPoint, nearestRoadConnections, isActiveRoad } from './fsrNetwork'
+import { searchHaulGrades } from './designStandards'
 import { groundTrendTerrain } from './groundTrend'
 import {
   junctionCandidates,
@@ -26,7 +27,13 @@ import {
 } from './routeComparison'
 import { suggestRoutes } from './routing'
 import { alignmentLength } from './engine'
+import { optimizeVerticalProfileAsync } from './verticalOptimizer'
 import type { Alignment, ContextFeature, Coordinate, RoadTemplate } from './types'
+
+import { accessReach } from './accessReach'
+import type { SkidReachSummary } from './skidReach'
+
+export { isActiveRoad } from './fsrNetwork'
 
 /** Starts tried per review; each is a terrain search plus one comparison run per goal. */
 export const MAX_ACCESS_STARTS = 4
@@ -34,7 +41,7 @@ export const MAX_ACCESS_STARTS = 4
 export const ACCESS_START_COLORS = ['#2563eb', '#db2777', '#16a34a', '#9333ea']
 
 export type AccessEnd = { kind: 'point'; coordinate: Coordinate } | { kind: 'block'; block: ContextFeature }
-export type AccessStartMode = { kind: 'nearest'; count: number } | { kind: 'road'; roadId: string }
+export type AccessStartMode = { kind: 'nearest' | 'mapped'; count: number } | { kind: 'road'; roadId: string }
 
 /** Where a new road would leave an existing road (`target`) and where it ends (`landing`). */
 export interface AccessStart {
@@ -53,6 +60,7 @@ export interface AccessRow extends RouteRow {
   emptyUphillPercent: number | null
   /** Goals this road leads across every start, not only among its own road's variants. */
   overallBest: RouteGoal[]
+  skidReach?: SkidReachSummary
   /**
    * With an orientation: the loaded truck's turn onto the host toward the destination (null where
    * the way there is unknown), and whether this start's junction was moved and its heading held.
@@ -66,17 +74,7 @@ export interface AccessAttempt {
 export interface AccessReview {
   rows: AccessRow[]
   attempts: AccessAttempt[]
-}
-
-/** A road that can carry traffic now: mapped, not closed, and active where the source says so. */
-export function isActiveRoad(feature: ContextFeature) {
-  const evidence = feature.roadEvidence
-  return (
-    feature.kind === 'existing-road' &&
-    feature.geometry.type === 'LineString' &&
-    evidence?.condition !== 'closed' &&
-    (!evidence?.lifecycleStatus || evidence.lifecycleStatus === 'ACTIVE')
-  )
+  reachError?: string
 }
 
 /** The end's reference point: the clicked point, or the block's vertex centroid. */
@@ -108,7 +106,8 @@ export function accessStarts(end: AccessEnd, context: ContextFeature[], mode: Ac
   if (mode.kind === 'road') {
     const road = context.find((feature) => feature.id === mode.roadId)
     if (!road || road.kind !== 'existing-road') throw Error('The picked road is no longer in the project.')
-    if (!isActiveRoad(road)) throw Error(`${road.name} is closed or not active. Pick an active road.`)
+    if (!isActiveRoad(road))
+      throw Error(`${road.name} is closed or not active, or needs geometry or deactivation review. Pick another road.`)
     const first = nearestExistingRoadPoint(accessEndPoint(end), road)
     if (!first) throw Error(`${road.name} has no line to join.`)
     const landing = end.kind === 'point' ? end.coordinate : nearestBlockEdge(end.block, first.coordinate).coordinate
@@ -116,12 +115,20 @@ export function accessStarts(end: AccessEnd, context: ContextFeature[], mode: Ac
     return [{ target: { ...junction, featureId: road.id, name: road.name }, landing }]
   }
   const count = Math.max(1, Math.min(MAX_ACCESS_STARTS, Math.round(mode.count)))
-  if (end.kind === 'block') return blockLandings(end.block, context, count, 'fsr')
-  return nearestFsrConnections(end.coordinate, context, count).map((target) => ({ target, landing: end.coordinate }))
+  if (end.kind === 'block')
+    return blockLandings(end.block, context, count, mode.kind === 'nearest' ? 'fsr' : 'mapped-roads')
+  return nearestRoadConnections(end.coordinate, context, count, mode.kind === 'nearest').map((target) => ({
+    target,
+    landing: end.coordinate,
+  }))
 }
 
 export interface AccessReviewInput extends Omit<RouteComparisonInput, 'base' | 'baseAnalysis'> {
   starts: AccessStart[]
+  /** A harvest comparison also ranks the guide itself, so it needs a fitted profile. */
+  fitGuideProfile?: boolean
+  /** Whole block for a common interior end. Edge-only and point runs skip skid reach. */
+  harvestBlock?: GeoJSON.Polygon
   /** Names the end in each road's name, e.g. "Block 3" or "Picked end". */
   endName: string
   template: RoadTemplate
@@ -138,7 +145,7 @@ export async function compareAccessRoutes(
   input: AccessReviewInput,
   control: RouteComparisonControl = {},
 ): Promise<AccessReview> {
-  const { starts, endName, template, orientation, ...shared } = input
+  const { starts, endName, template, orientation, harvestBlock, fitGuideProfile, ...shared } = input
   if (!starts.length)
     throw Error(
       'No active FSR is loaded near this end. Load BC FSRs, import an FSR network, or start from a road you pick.',
@@ -146,11 +153,16 @@ export async function compareAccessRoutes(
   const ground = groundTrendTerrain(shared.terrain, shared.options.groundWindowM ?? 0)
   // Roads run junction → end, and loaded trucks the other way, so any haul-direction grade limits
   // apply from the end back to the start.
+  const standards = shared.analysisOptions?.gradeStandards
+  const haul = shared.routeOptions.haulGrades
   const routeOptions = {
     ...shared.routeOptions,
-    ...(shared.routeOptions.haulGrades && {
-      haulGrades: { ...shared.routeOptions.haulGrades, loadedDirection: 'end-to-start' as const },
-    }),
+    groundWindowM: shared.options.groundWindowM,
+    haulGrades: searchHaulGrades(
+      haul ? { ...haul, loadedDirection: 'end-to-start' } : null,
+      shared.settings,
+      standards?.loadedDirection === 'end-to-start' ? standards : undefined,
+    ).haul,
   }
   const rows: AccessRow[] = []
   const attempts: AccessAttempt[] = []
@@ -208,6 +220,23 @@ export async function compareAccessRoutes(
         vertical: [],
         template: { ...template },
         overrides: [],
+      }
+      if (fitGuideProfile) {
+        try {
+          const fit = await optimizeVerticalProfileAsync(
+            base,
+            alignmentLength(base),
+            shared.terrain,
+            shared.settings,
+            { context: shared.context, ...shared.analysisOptions, objective: 'total' },
+            { signal: control.signal },
+          )
+          base.vertical = fit.vertical.map((p) => ({ ...p, id: newId() }))
+        } catch (cause) {
+          if (control.signal?.aborted) throw cause
+          // A failed guide can still seed a fitted variant. The harvest gate
+          // excludes an unfitted guide even if it wins a route goal.
+        }
       }
       const baseAnalysis = safeAnalyzeRoad(
         base,
@@ -284,6 +313,27 @@ export async function compareAccessRoutes(
       .filter((row) => measure(row) !== null)
       .sort((a, b) => measure(a)! - measure(b)! || a.totalCost! - b.totalCost!)[0]
     leader?.overallBest.push(goal)
+  }
+  if (harvestBlock && rows.length) {
+    try {
+      const summaries = await accessReach(
+        {
+          routes: rows,
+          block: harvestBlock,
+          ground,
+          context: shared.context,
+          resolutionM: shared.resolutionM,
+          ...shared.gridAt(starts[0].landing),
+        },
+        control.signal,
+      )
+      rows.forEach((row, i) => {
+        row.skidReach = summaries[i]
+      })
+    } catch (error) {
+      if (control.signal?.aborted) throw error
+      return { rows, attempts, reachError: error instanceof Error ? error.message : 'Skid reach unavailable.' }
+    }
   }
   return { rows, attempts }
 }

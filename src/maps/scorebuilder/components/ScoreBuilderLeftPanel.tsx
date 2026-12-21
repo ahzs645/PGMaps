@@ -1,3 +1,13 @@
+import {
+  pointFilters,
+  pointFilterOperators,
+  pointFilterDraft,
+  type PointFilterDraft,
+  slugifyMetricId,
+  pointOperations,
+  compileCustomFormula,
+  recipeKeys,
+} from '../lib/customRecipes'
 import { useMemo, useRef, useState } from 'react'
 import { Layers, Plus, Trash2, Upload } from 'lucide-react'
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
@@ -15,7 +25,7 @@ import { DataSourceToggleList } from './DataSourceToggleList'
 import { InactiveTermNotice } from './WeightRow'
 import { MetricLibraryPanel } from './MetricLibrary'
 import { SCORE_BUILDER_DATASETS, type DatasetProfile } from '../lib/datasetCatalog'
-import type { MetricRecipe, MetricRecipeFilter, MetricRecipeOperation, MetricRecipeSource } from '../lib/metricRecipes'
+import type { MetricRecipe, MetricRecipeOperation, MetricRecipeSource } from '../lib/metricRecipes'
 import { isUserDatasetSource, userDatasetSourceId, type UserDatasetSummary } from '../lib/userDatasets'
 import type { UserDatasetUploadResult } from '../hooks/useUserDatasets'
 import { CENSUS_COMPOSER_PRESETS, censusPresetToMetricRecipe } from '../lib/censusComposer'
@@ -234,39 +244,8 @@ export function ScoreBuilderLeftPanel({
   )
 }
 
-function slugifyMetricId(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 48)
-}
-
-function parseFilterValue(value: string, operator: string) {
-  if (operator === 'exists') return undefined
-  if (operator === 'in' || operator === 'notIn') {
-    return value
-      .split(',')
-      .map((entry) => parseFilterScalar(entry.trim()))
-      .filter((entry) => entry !== '')
-  }
-  return parseFilterScalar(value.trim())
-}
-
-function parseFilterScalar(value: string): string | number | boolean {
-  if (value === 'true') return true
-  if (value === 'false') return false
-  const numeric = Number(value)
-  return value !== '' && Number.isFinite(numeric) ? numeric : value
-}
-
 const metricSelectTriggerClass = 'h-8 border-input bg-background px-2 py-1.5 text-xs text-foreground'
-const filterOperatorOptions = [
-  { value: 'equals', label: '=' },
-  { value: 'in', label: 'in' },
-  { value: 'exists', label: 'exists' },
-]
+const filterOperatorOptions = pointFilterOperators.map(({ value, symbol }) => ({ value, label: symbol }))
 
 export function CustomMetricBuilder({
   recipes,
@@ -288,13 +267,12 @@ export function CustomMetricBuilder({
   const [label, setLabel] = useState('School access 800m')
   const [source, setSource] = useState<MetricRecipeSource>('healthyplanPg.educationFacilities')
   const [operation, setOperation] = useState<MetricRecipeOperation>('countWithinCentroidRadius')
+  const [propertyField, setPropertyField] = useState('')
   const [radiusMeters, setRadiusMeters] = useState(800)
   const [filterField, setFilterField] = useState('category')
-  const [filterOperator, setFilterOperator] = useState<'equals' | 'in' | 'exists'>('equals')
+  const [filterOperator, setFilterOperator] = useState<PointFilterDraft['operator']>('equals')
   const [filterValue, setFilterValue] = useState('school_k12')
-  const [extraFilters, setExtraFilters] = useState<
-    Array<{ field: string; operator: 'equals' | 'in' | 'exists'; value: string }>
-  >([])
+  const [extraFilters, setExtraFilters] = useState<PointFilterDraft[]>([])
   const [expression, setExpression] = useState('shadeGap * cimdComposite')
   const [censusPresetId, setCensusPresetId] = useState(CENSUS_COMPOSER_PRESETS[0]?.id ?? '')
   const [direction, setDirection] = useState<'higherIsBetter' | 'higherIsWorse'>('higherIsBetter')
@@ -315,6 +293,21 @@ export function CustomMetricBuilder({
   const metricId = slugifyMetricId(label || 'custom_metric')
   const selectedIsFormula = source === 'custom' || operation === 'derivedExpression'
   const selectedIsCensus = source === 'census'
+  const issue = useMemo(() => {
+    if (selectedIsFormula) {
+      try {
+        if (!compileCustomFormula({ expression }, recipeKeys(recipes)).variables.length)
+          return 'Add at least one factor to the formula.'
+      } catch (error) {
+        return error instanceof Error ? error.message : 'Check the formula.'
+      }
+    }
+    if (operation === 'averagePropertyInPolygon' && !propertyField.trim())
+      return 'Choose a numeric field for the average.'
+    if (operation === 'countWithinCentroidRadius' || operation === 'accessWithinCentroidRadius') {
+      if (!Number.isFinite(radiusMeters) || radiusMeters <= 0) return 'Enter a positive radius in metres.'
+    }
+  }, [selectedIsFormula, expression, operation, radiusMeters, propertyField, recipes])
   const selectedCensusPreset =
     CENSUS_COMPOSER_PRESETS.find((preset) => preset.id === censusPresetId) ?? CENSUS_COMPOSER_PRESETS[0]
   const sourceOptions = [
@@ -458,8 +451,9 @@ export function CustomMetricBuilder({
                 } else if (operation === 'derivedExpression' || operation === 'censusVariable') {
                   setOperation('pointCountInPolygon')
                 }
-                if (isUserDatasetSource(next)) {
-                  // The prefilled education filter would silently zero out uploaded data.
+                if (next !== source) {
+                  // The prefilled education filter would silently zero out unrelated data.
+                  setExtraFilters([])
                   setFilterField('')
                   setFilterValue('')
                 }
@@ -516,17 +510,26 @@ export function CustomMetricBuilder({
               <>
                 <AppSelect
                   value={operation}
-                  onValueChange={(nextValue) => setOperation(nextValue as MetricRecipeOperation)}
-                  options={[
-                    { value: 'pointCountInPolygon', label: 'Count inside boundary' },
-                    { value: 'pointDensityInPolygon', label: 'Density inside boundary' },
-                    { value: 'countWithinCentroidRadius', label: 'Count within centroid radius' },
-                    { value: 'accessWithinCentroidRadius', label: 'Access within centroid radius' },
-                    { value: 'averagePropertyInPolygon', label: 'Average property inside boundary' },
-                  ]}
+                  onValueChange={(nextValue) => {
+                    const action = pointOperations.find((entry) => entry.value === nextValue)
+                    if (action) {
+                      setOperation(action.value)
+                      setFormat(action.format)
+                    }
+                  }}
+                  options={pointOperations.map(({ value, label }) => ({ value, label }))}
                   triggerClassName={metricSelectTriggerClass}
                   triggerAriaLabel="Metric operation"
                 />
+                {operation === 'averagePropertyInPolygon' && (
+                  <input
+                    value={propertyField}
+                    onChange={(event) => setPropertyField(event.target.value)}
+                    className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground"
+                    placeholder="Numeric field"
+                    aria-label="Numeric field"
+                  />
+                )}
                 {(operation === 'countWithinCentroidRadius' || operation === 'accessWithinCentroidRadius') && (
                   <input
                     type="number"
@@ -613,9 +616,7 @@ export function CustomMetricBuilder({
                 ))}
                 <button
                   type="button"
-                  onClick={() =>
-                    setExtraFilters((current) => [...current, { field: '', operator: 'equals', value: '' }])
-                  }
+                  onClick={() => setExtraFilters((current) => [...current, pointFilterDraft()])}
                   className="text-left text-xs font-medium text-cyan-700 hover:text-cyan-800 dark:text-cyan-300"
                 >
                   Add another filter
@@ -655,8 +656,10 @@ export function CustomMetricBuilder({
                 triggerAriaLabel="Metric format"
               />
             </div>
+            {issue && <InlineAlert tone="error">{issue}</InlineAlert>}
             <button
               type="button"
+              disabled={!!issue}
               onClick={() => {
                 if (selectedIsCensus && selectedCensusPreset) {
                   onCreate(
@@ -667,37 +670,27 @@ export function CustomMetricBuilder({
                   )
                   return
                 }
-                const filters: MetricRecipeFilter[] = []
-                if (!selectedIsFormula && filterField.trim()) {
-                  filters.push({
-                    field: filterField.trim(),
-                    operator: filterOperator,
-                    value: parseFilterValue(filterValue, filterOperator),
-                  })
-                }
-                extraFilters.forEach((filter) => {
-                  if (!filter.field.trim()) return
-                  filters.push({
-                    field: filter.field.trim(),
-                    operator: filter.operator,
-                    value: parseFilterValue(filter.value, filter.operator),
-                  })
-                })
                 onCreate({
                   id: metricId || `custom_metric_${recipes.length + 1}`,
                   label: label.trim() || 'Custom metric',
                   source,
                   operation: selectedIsFormula ? 'derivedExpression' : operation,
                   radiusMeters,
+                  propertyField: operation === 'averagePropertyInPolygon' ? propertyField.trim() : undefined,
                   expression: selectedIsFormula ? expression : undefined,
-                  filters: filters.length ? filters : undefined,
+                  filters: selectedIsFormula
+                    ? undefined
+                    : pointFilters([
+                        { field: filterField, operator: filterOperator, value: filterValue },
+                        ...extraFilters,
+                      ]),
                   direction,
                   format,
                   proxyLevel: 'experimental',
                   sourcePath: dataset?.path,
                 })
               }}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-700 disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" />
               Add recipe metric

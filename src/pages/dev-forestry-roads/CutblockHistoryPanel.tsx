@@ -323,9 +323,8 @@ export function CutblockHistoryPanel({
                       />
                     </div>
                     <Button
-                      size="icon"
+                      size="icon-field"
                       variant="ghost"
-                      className="size-8 shrink-0"
                       aria-label="Locate cutblock on plan"
                       title="Locate on plan"
                       disabled={!onLocate || busy}
@@ -334,9 +333,8 @@ export function CutblockHistoryPanel({
                       <LocateFixed className="size-4" />
                     </Button>
                     <Button
-                      size="icon"
+                      size="icon-field"
                       variant="ghost"
-                      className="size-8 shrink-0"
                       aria-label="Remove selected cutblock"
                       title="Remove this block from the project"
                       disabled={busy}

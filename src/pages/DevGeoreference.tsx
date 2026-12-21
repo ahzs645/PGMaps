@@ -1,6 +1,7 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Download, Redo2, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeft, Download, FileImage, Redo2, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
@@ -764,7 +765,7 @@ export default function DevGeoreference() {
     <fieldset
       disabled={Boolean(busy)}
       aria-busy={Boolean(busy)}
-      className="mx-auto min-h-full min-w-0 max-w-[1700px] border-0 bg-background px-3 pb-12 pt-5 sm:px-6 sm:pt-7"
+      className="mx-auto min-h-full min-w-0 max-w-[1700px] border-0 bg-background pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-7"
     >
       <ToolPageHeader
         title="Georeference a map"
@@ -987,35 +988,39 @@ export default function DevGeoreference() {
             </p>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!history.current.past.length || Boolean(busy)}
-            onClick={() => undo()}
-          >
-            <Undo2 className="size-4" />
-            Undo
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!history.current.future.length || Boolean(busy)}
-            onClick={() => undo(true)}
-          >
-            <Redo2 className="size-4" />
-            Redo
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!source?.placement || Boolean(project?.points.length) || Boolean(busy) || recoveredActive}
-            onClick={useCorners}
-          >
-            <RotateCcw className="size-4" />
-            Start from current corners
-          </Button>
-        </div>
+        <ResponsiveToolbar
+          label="Alignment edits"
+          moreLabel="More alignment edits"
+          className="min-w-0 flex-1 basis-96 justify-end"
+          actions={[
+            {
+              id: 'undo',
+              label: 'Undo',
+              icon: Undo2,
+              iconOrder: 3,
+              disabled: !history.current.past.length || Boolean(busy),
+              onSelect: () => undo(),
+            },
+            {
+              id: 'redo',
+              label: 'Redo',
+              icon: Redo2,
+              iconOrder: 2,
+              menuOrder: 5,
+              disabled: !history.current.future.length || Boolean(busy),
+              onSelect: () => undo(true),
+            },
+            {
+              id: 'corners',
+              label: 'Start from current corners',
+              icon: RotateCcw,
+              iconOrder: 1,
+              menuOrder: 4,
+              disabled: !source?.placement || Boolean(project?.points.length) || Boolean(busy) || recoveredActive,
+              onSelect: useCorners,
+            },
+          ]}
+        />
       </div>
       {project?.recoveredPlacement && (
         <InlineAlert className="mb-3" title={recoveredActive ? 'Recovered placement' : 'New fit from recovered source'}>
@@ -1286,40 +1291,53 @@ export default function DevGeoreference() {
           Save the edit file to reopen these points and settings. Export a rectified GeoTIFF for GIS, or a smaller
           georeferenced preview.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            disabled={!project}
-            onClick={() => {
-              if (project) {
-                download(new Blob([serializeProject(project)], { type: 'application/json' }), projectFilename(project))
-                // A downloaded copy lets the user leave a working branch that cannot replace an existing local draft.
-                if (dirtyProject.current === project) dirtyProject.current = null
-                setDraftStatus('Edit file downloaded for this working copy.')
-                setDraftProblem('')
-                refreshDrafts()
-              }
-            }}
-          >
-            <Save className="size-4" />
-            Download edit file
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!source || !fit || fit.diagnostics.folded || Boolean(busy)}
-            onClick={() => void exportNative()}
-          >
-            <Download className="size-4" />
-            Download rectified GeoTIFF
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!preview || previewBusy || Boolean(busy)}
-            onClick={() => void exportPreview()}
-          >
-            <Download className="size-4" />
-            Download preview + world file
-          </Button>
-        </div>
+        <ResponsiveToolbar
+          label="Alignment downloads"
+          moreLabel="More alignment downloads"
+          className="mt-3"
+          size="default"
+          actions={[
+            {
+              id: 'edit',
+              label: 'Download edit file',
+              icon: Save,
+              iconOrder: 3,
+              variant: 'default',
+              disabled: !project,
+              onSelect: () => {
+                if (project) {
+                  download(
+                    new Blob([serializeProject(project)], { type: 'application/json' }),
+                    projectFilename(project),
+                  )
+                  // A downloaded copy lets the user leave a working branch that cannot replace an existing local draft.
+                  if (dirtyProject.current === project) dirtyProject.current = null
+                  setDraftStatus('Edit file downloaded for this working copy.')
+                  setDraftProblem('')
+                  refreshDrafts()
+                }
+              },
+            },
+            {
+              id: 'rectified',
+              label: 'Download rectified GeoTIFF',
+              icon: Download,
+              iconOrder: 2,
+              menuOrder: 5,
+              disabled: !source || !fit || fit.diagnostics.folded || Boolean(busy),
+              onSelect: () => void exportNative(),
+            },
+            {
+              id: 'preview',
+              label: 'Download preview + world file',
+              icon: FileImage,
+              iconOrder: 1,
+              menuOrder: 4,
+              disabled: !preview || previewBusy || Boolean(busy),
+              onSelect: () => void exportPreview(),
+            },
+          ]}
+        />
         {project && (
           <label className="mt-4 block text-xs text-muted-foreground">
             Notes and assumptions

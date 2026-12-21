@@ -1,4 +1,4 @@
-import type { ImageryBasemap } from '@/components/ui/map-satellite-imagery'
+import type { ImageryBasemap } from '@/components/ui/imagery-basemap'
 
 import type { PhotoPlanSymbolId } from './photoPlanStyle'
 import type { AssessmentMaskKind } from './types'
@@ -13,7 +13,7 @@ import type { VisualQualityClassId } from './vqo'
  *
  * Kept free of DOM access: the legend, the layers and the tests share it.
  */
-/** The shared Map / Satellite choice (`map-satellite-imagery.tsx`); a type import only, so this file stays DOM-free. */
+/** The shared Map / Satellite choice (`imagery-basemap.ts`, which `map-satellite-imagery.tsx` re-exports). */
 export type PlanBasemap = ImageryBasemap
 
 /** One legend row's switch. Grouped rows (`mask:`, `unit:`, …) filter one layer's features. */

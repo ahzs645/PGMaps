@@ -1,4 +1,4 @@
-import { openWorkbench } from './road-workbench'
+import { isPlanReliefTile, openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose, optionEntries, optionLabels } from './styled-select'
@@ -68,6 +68,7 @@ test('the connected-access library scenario previews and generates a chosen FSR 
     const url = new URL(route.request().url())
     if (url.hostname === 'basemaps.cartocdn.com')
       return route.fulfill({ json: { version: 8, sources: {}, layers: [] } })
+    if (isPlanReliefTile(url)) return route.abort()
     if (['http:', 'https:'].includes(url.protocol) && url.origin !== appOrigin) {
       publicDataRequests.push(url.toString())
       return route.abort()

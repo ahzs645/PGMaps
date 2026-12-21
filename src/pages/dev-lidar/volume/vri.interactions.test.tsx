@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { act, create } from 'react-test-renderer'
 import { MemoryRouter } from 'react-router-dom'
+import { RegistryContext } from '@effect/atom-react'
 import { describe, expect, it, vi } from 'vitest'
+import { testRegistry } from '@/lib/state/testing'
 import { StatGroup } from '@/components/ui/stat-group'
 import { VriVolumeWorkspace } from './VriVolumeWorkspace'
 import type { VriVolumeData } from './vri'
@@ -25,6 +27,8 @@ vi.mock('../comparisons/ComparisonMap', () => ({
 }))
 const data: VriVolumeData = JSON.parse(readFileSync(new URL('./vri.generated.json', import.meta.url), 'utf8'))
 const summary = { source_sha256: data.source_sha256 } as AnalysisSummary
+/** The page's reads take `fetch` from the tool's registry: here, the stubbed global. */
+const withReads = () => testRegistry({ fetch: (url, init) => fetch(url, init) })
 describe('VRI estimates through the interface', () => {
   it('shows the baseline, switches rules, retains missing data and exports the selected scenario', async () => {
     vi.stubGlobal(
@@ -35,9 +39,11 @@ describe('VRI estimates through the interface', () => {
     try {
       await act(async () => {
         renderer = create(
-          <MemoryRouter>
-            <VriVolumeWorkspace summary={summary} basemap="none" />
-          </MemoryRouter>,
+          <RegistryContext.Provider value={withReads()}>
+            <MemoryRouter>
+              <VriVolumeWorkspace summary={summary} basemap="none" />
+            </MemoryRouter>
+          </RegistryContext.Provider>,
         )
       })
       const root = () => renderer!.root,
@@ -104,9 +110,11 @@ describe('VRI estimates through the interface', () => {
     try {
       await act(async () => {
         renderer = create(
-          <MemoryRouter>
-            <VriVolumeWorkspace summary={{ source_sha256: 'different' } as AnalysisSummary} basemap="none" />
-          </MemoryRouter>,
+          <RegistryContext.Provider value={withReads()}>
+            <MemoryRouter>
+              <VriVolumeWorkspace summary={{ source_sha256: 'different' } as AnalysisSummary} basemap="none" />
+            </MemoryRouter>
+          </RegistryContext.Provider>,
         )
       })
       expect(renderer!.root.findAllByProps({ 'aria-label': 'BC VRI volume map' })).toHaveLength(0)

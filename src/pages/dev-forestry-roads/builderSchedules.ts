@@ -3,7 +3,7 @@
  * §5.6.5, Table 5-10) and the station-by-station clearing-width schedule (§3.5.3 asks for clearing
  * widths "generally tabular"). Their rows and CSVs; no DOM or network access.
  */
-import { csvRows } from '@pgmaps/geo-toolkit/export'
+import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
 import { horizontalCurveSummary, nearestStation, verticalCurveSummary } from './engine'
 import { refuseInvalidResults } from './inputErrors'
 import { formatStationLabel, hasStationing, type RoadStationing } from './roadStationing'

@@ -57,6 +57,6 @@ export async function loadBcPlannedBlockScenario({
   return {
     project,
     source: loaded.source,
-    notice: `Opened FTEN block ${label} with ${block.roads.length} nearby FTEN road segment part(s) on regional terrain. The block has no RESULTS opening ID; peg or sketch the access road. Nearby roads are candidates only.`,
+    notice: `Opened FTEN block ${label} with ${block.roads.length} nearby FTEN road segment part(s) on regional terrain. This block has no RESULTS opening ID. Choose Plan block access to compare routes into the block. Nearby roads are candidates only.`,
   }
 }

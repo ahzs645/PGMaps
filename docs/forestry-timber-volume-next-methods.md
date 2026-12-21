@@ -137,7 +137,7 @@ clip must be reprojected.
    densities, not to be smoothed), write a Cloud Optimized GeoTIFF with internal overviews (Float32
    with predictor 3, or UInt16 at 0.1 m³/ha, which holds the 2,352.6 maximum), and record the source
    ETag, size and SHA-256.
-2. Publish it on the project's data host (AGENTS.md, **Data hosts**) and add a raster source file
+2. Publish it on the project's data host (`docs/agent-rules/data.md`, **Data hosts**) and add a raster source file
    `src/lib/rasterSources/sources/ntems-gsv-2022.json` (`access: cog`, unit m³/ha, the density
    classes), so the shared raster reader, the save-for-GIS path and the page all read it like ESA CCI.
 3. In the page: NTEMS becomes a live national estimate (`quantity: gross-stem`,

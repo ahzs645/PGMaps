@@ -133,14 +133,14 @@ describe('dated old growth orders', () => {
 
   it('keeps an earlier date outside coverage until the Land Act whole text is indexed', () => {
     const before = selected(id, '2014-05-29')
-    expect(before.version).toBe('1.3.0')
+    expect(before.version).toBe('1.4.0')
     expect(
       run(before, '2014-05-29', { 'ogma-order': 'Another order' }).findings.every(
         (finding) => finding.status === 'outside_source_window',
       ),
     ).toBe(true)
     const on = selected(id, '2014-05-30')
-    expect(on.version).toBe('1.3.20140530')
+    expect(on.version).toBe('1.4.20140530')
     expect(raised(on, '2014-05-30', { 'ogma-order': 'Another order' })).toContain('ogma-other-order')
     expect(on.sources.find((source) => source.id === 'land-act')?.url).toContain('/consol26/consol26/')
   })
@@ -158,7 +158,7 @@ describe('dated old growth orders', () => {
 
   it('introduces COFA on the letter’s date, retaining the order as the legal citation and the letter as context', () => {
     const pack = selected(id, '2022-12-21')
-    expect(pack.version).toBe('1.3.20221221')
+    expect(pack.version).toBe('1.4.20221221')
     expect(raised(pack, '2022-12-21', { 'pg-tsa': true, cofa: true })).toContain('cofa-old-forest')
     const rule = pack.rules.find((item) => item.id === 'cofa-old-forest')!
     expect(pack.sources.find((source) => source.id === rule.source)?.url).toContain('princegeorge_tsa_fpc_20oct2004')
@@ -175,7 +175,7 @@ describe('dated old growth orders', () => {
       false,
     )
     const after = selected(id, '2018-01-01')
-    expect(after.version).toBe('1.3.20180101')
+    expect(after.version).toBe('1.4.20180101')
     expect(
       after.rules.find((rule) => rule.id === 'ogma-other-order')?.context?.map((context) => context.source),
     ).toEqual(['og-protocol'])

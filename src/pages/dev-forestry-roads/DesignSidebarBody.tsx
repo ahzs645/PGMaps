@@ -30,6 +30,8 @@ export type FileKind =
   | 'alignment'
   | 'context'
   | 'cutblocks'
+  /** The own large GeoTIFF a terrain was read from, chosen again to read more of it (`ownDem.ts`). */
+  | 'own-dem'
   | 'mapped-roads'
   /** A LandXML alignment brought in as a road (`landXmlImport.ts`). */
   | 'landxml'
@@ -64,6 +66,7 @@ export interface SidebarProps {
   embedded?: boolean
   workflowTab?: SidebarTab
   onWorkflowTabChange?: (tab: SidebarTab) => void
+  onInspectCrossing?: import('./state/crossingContext').InspectCrossing
   roadReviewRequest?: { id?: string; sequence: number }
   mode: DrawMode
   onMode: (mode: DrawMode) => void
@@ -94,6 +97,8 @@ export interface SidebarProps {
   onFindTerrain?: (alignmentId: string) => void
   /** Widens a contour terrain to every road, taking the ground it lacks from the regional DEM. */
   onFillTerrainFromRegional?: () => void
+  /** Reads more of the own large GeoTIFF a terrain was read from, under every road (`ownDem.ts`). */
+  onReadMoreOwnDem?: () => void
   /** Loads a mapped road from context as a road whose formation follows the ground. */
   onLoadMappedRoad?: (featureId: string) => void
   /** Loads every mapped road with a part in the plan's view, each as its own road. */
@@ -295,7 +300,7 @@ export function DesignSidebar(p: SidebarProps) {
             />
           </div>
           <div data-workflow-editor="engineering" hidden={tab !== 'engineering'}>
-            <StreamCrossingsPanel workspace={p.workspace} />
+            <StreamCrossingsPanel workspace={p.workspace} onInspectCrossing={p.onInspectCrossing} />
             <EngineeringControls
               workspace={p.workspace}
               onPreviewTemplate={p.onPreviewTemplate}

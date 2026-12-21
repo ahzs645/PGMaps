@@ -14,7 +14,7 @@ The actual collection capability URLs are **not committed to this public reposit
 
 Collection links open a scrolling image library, including older links that contain a `map` identifier. All raster representations are available by default; a separate selections tab shows curated stories. Search and the virtualized preview grid keep large catalogues usable without fetching every image or opening a basemap.
 
-The library is one scrolling page at every width (`MapLibrary.tsx`). The title row (collection name, **Copy link**, a **More** menu) scrolls away; the search row below it stays pinned, with the scope switch beside it from 640 px and scrolling out from under it on a phone. The collection's description, its counts and **Open another map URL** are in the **More** menu, not above the maps. The phone's floating navigation covers the band above the scroller, so the scroller starts below it and nothing scrolls behind it.
+The library is one scrolling page at every width (`MapLibrary.tsx`). The title row (collection name, **Word**, **Copy link**, a **More** menu) scrolls away; the search row below it stays pinned, with the scope switch beside it from 640 px and scrolling out from under it on a phone. The collection's description, its counts and **Open another map URL** are in the **More** menu, not above the maps. The phone's floating navigation covers the band above the scroller, so the scroller starts below it and nothing scrolls behind it.
 
 Filters are one row of dropdowns from 1024 px. Below that a **Filters** button opens the same dropdowns in a bottom sheet, and each filter in use shows as a removable chip beside the count, so a narrowed list always says why. Filters apply as they are chosen. The count line names what the scope lists ("126 of 902 maps").
 
@@ -23,6 +23,24 @@ Cards are sized from the page's own width (`libraryColumns`): two across on any 
 The image opens in the shared `DialogShell`, a bottom sheet on a phone, with **Open on map** and **Notes & sources** in a footer that stays in view. The larger preview is assembled on demand from existing raster tiles (up to 1,800 pixels on its longest side); it is a display derivative, not a replacement for the native GeoTIFF. Full source sheets, available legend crops, source notes and original downloads remain accessible from the image preview.
 
 Map links explicitly add `&view=map&map=<map id>`. The map's **Library** button returns to browsing with the current search and scroll position retained. The map's sidebar leads with the selected map (opacity, basemap, source image, notes, share link) and lists the rest of the collection below it. The mobile map title sits below the main navigation, has a dismiss button, and can be restored with **Map info**. Loading background imagery does not block its controls or the historic overlay.
+
+## Offline review sheets
+
+Choose **Word** in the library to export the current scope and filters, including
+records beyond the visible cards. In map view, use **Table → Table options →
+Export to Word** to apply the table's search, sort, visible area and column choices too.
+
+The default landscape sheet has three rows per page. It pairs each thumbnail
+with the catalogue title of the item, the source date when known, the provisional
+subject and a blank **Select for presentation** cell. Multi-page sources include
+the page label under the title. Type in the last cell in Word or mark a paper copy.
+Rename its heading to **Top 50**, or add blank columns for ranks or notes.
+**Save as preset** keeps the layout in this browser for the next export.
+
+The document embeds small copies of the thumbnails. Missing images leave a marked
+cell and the rest of the row intact. The viewer never adds the share link, original
+scans or tiles. Anyone with the file can still see the images and text after the
+link is disabled. Limit copies to people authorized to review the collection.
 
 ## What the viewer accepts
 

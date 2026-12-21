@@ -1,19 +1,34 @@
 import type { ContextFeature, Coordinate } from './types'
 
 export type StreamQueryBounds = [number, number, number, number]
-export type ProvincialDataset = 'streams' | 'fish' | 'watersheds'
+export type ProvincialDataset = 'streams' | 'fish' | 'watersheds' | 'pscis' | 'fdis'
+/** The sources read from DataBC's ArcGIS services; PSCIS is read from its WFS. */
+export type ArcgisDataset = Exclude<ProvincialDataset, 'pscis'>
+/** The sources of crew-measured channel widths, loaded since they were added: older projects have none. */
+export type FieldWidthDataset = 'pscis' | 'fdis'
+export const FIELD_WIDTH_DATASETS: readonly FieldWidthDataset[] = ['pscis', 'fdis']
 export const MAX_STREAM_QUERY_SPAN = 0.12
 export const MAX_PROVINCIAL_STREAM_FEATURES = 450
 export const MAX_PROVINCIAL_FISH = 1000
 export const MAX_PROVINCIAL_WATERSHEDS = 40
 export const MAX_PROVINCIAL_VERTICES = 50_000
+export const MAX_PROVINCIAL_FIELD_WIDTHS = 1000
+
+export const STREAM_SOURCE_LABELS: Record<ProvincialDataset, string> = {
+  streams: 'Streams',
+  fish: 'Fish observations',
+  watersheds: 'Community watersheds',
+  pscis: 'PSCIS widths',
+  fdis: 'FDIS widths',
+}
 
 export const BC_STREAM_SOURCES = {
   streams: {
     name: 'Freshwater Atlas stream network',
     serviceUrl: 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/mpcm/bcgwpub/MapServer/56',
     catalogueUrl: 'https://catalogue.data.gov.bc.ca/dataset/92344413-8035-4c08-b996-65a9b3f62fca',
-    fields: 'OBJECTID,GNIS_NAME,EDGE_TYPE,BLUE_LINE_KEY,FWA_WATERSHED_CODE,STREAM_ORDER,FEATURE_CODE,FEATURE_SOURCE',
+    fields:
+      'OBJECTID,GNIS_NAME,EDGE_TYPE,BLUE_LINE_KEY,FWA_WATERSHED_CODE,STREAM_ORDER,FEATURE_CODE,FEATURE_SOURCE,DOWNSTREAM_ROUTE_MEASURE,WATERSHED_GROUP_CODE',
     limit: MAX_PROVINCIAL_STREAM_FEATURES,
   },
   fish: {
@@ -31,6 +46,23 @@ export const BC_STREAM_SOURCES = {
     fields: 'OBJECTID,WLS_CW_SYSID,CW_CODE,CW_NAME,CW_LEGISLATION,CW_STATUS',
     limit: MAX_PROVINCIAL_WATERSHEDS,
   },
+  // Measured fields only: no stream, road, crew, consultant or funding names. Read from DataBC's WFS
+  // view: its ArcGIS layer (bcgw_pub_whse_fish/MapServer/15) served 10,000 of 19,905 assessments.
+  pscis: {
+    name: 'PSCIS culvert assessments',
+    wfsLayer: 'pub:WHSE_FISH.PSCIS_ASSESSMENT_SVW',
+    catalogueUrl: 'https://catalogue.data.gov.bc.ca/dataset/7ecfafa6-5e18-48cd-8d9b-eae5b5ea2881',
+    fields:
+      'OBJECTID,STREAM_CROSSING_ID,ASSESSMENT_DATE,LOCATION_CONFIDENCE_IND,DOWNSTREAM_CHANNEL_WIDTH,FISH_OBSERVED_IND',
+    limit: MAX_PROVINCIAL_FIELD_WIDTHS,
+  },
+  fdis: {
+    name: 'Stream inventory sample sites (FDIS)',
+    serviceUrl: 'https://delivery.maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_fish/MapServer/0',
+    catalogueUrl: 'https://catalogue.data.gov.bc.ca/dataset/e616864b-8991-42d1-a2f9-4d4402c32be8',
+    fields: 'OBJECTID,STREAM_SAMPLE_SITE_ID,SURVEY_DATE,CHANNEL_WIDTH,GRADIENT,VISIBLE_CHANNEL_IND,INTERMITTENT_IND',
+    limit: MAX_PROVINCIAL_FIELD_WIDTHS,
+  },
 } as const
 
 export interface ProvincialStreamSource {
@@ -45,6 +77,10 @@ export interface ProvincialStreamSource {
   streamOrder: number | null
   featureCode: string | null
   featureSource: string | null
+  /** The segment's route measure at its downstream end (its first vertex), m; absent in older projects. */
+  downstreamRouteMeasure?: number | null
+  /** Its FWA watershed group (four letters); absent in older projects. */
+  watershedGroup?: string | null
 }
 
 export interface ProvincialFishObservation {
@@ -67,16 +103,45 @@ export interface ProvincialWatershed {
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
 }
 
+/**
+ * A channel width a crew measured: the channel downstream of a PSCIS culvert assessment, or the
+ * channel at an FDIS stream sample site. Kept at its published point: it is not assigned to a reach.
+ */
+export interface ProvincialFieldWidth {
+  dataset: FieldWidthDataset
+  /** Service OBJECTID: for PSCIS, the WFS view's (projects loaded before 2026-12-17 hold the ArcGIS layer's). */
+  id: string
+  /** PSCIS stream crossing ID or FDIS stream sample site ID. */
+  recordId: string | null
+  coordinate: Coordinate
+  widthM: number | null
+  /** The assessment or survey date, YYYY-MM-DD. */
+  measuredOn: string | null
+  /** FDIS: whether the crew found a visible channel. */
+  visibleChannel: boolean | null
+  /** FDIS: whether the crew judged it intermittent. */
+  intermittent: boolean | null
+  /** FDIS: the reach's gradient, %. */
+  gradientPercent: number | null
+  /** PSCIS: whether the crew saw fish. Not a fish determination. */
+  fishObserved: boolean | null
+  /** PSCIS: whether the crossing's location was recorded with confidence. */
+  locationConfident: boolean | null
+}
+
 export interface ProvincialStreamData {
   schema: 'bc-stream-context-v1'
   bounds: StreamQueryBounds
   retrievedAt: string
   /** All IDs in the scoped service query were fetched and checked again after retrieval. */
-  coverage: 'complete-query'
-  sourceCounts: Record<ProvincialDataset, number>
+  coverage: 'complete-query' | 'partial-query'
+  /** The field-width sources are absent from a query made before they were loaded. */
+  sourceCounts: { streams: number } & Partial<Record<ProvincialDataset, number>>
   streamFeatureIds: string[]
   fish: ProvincialFishObservation[]
   watersheds: ProvincialWatershed[]
+  /** Present when the query loaded the field-width sources. */
+  fieldWidths?: ProvincialFieldWidth[]
 }
 
 function object(value: unknown, label: string): Record<string, unknown> {
@@ -161,7 +226,21 @@ export function parseProvincialStreamSource(raw: unknown): ProvincialStreamSourc
     streamOrder: finiteOrNull(r.streamOrder, 'Stream order'),
     featureCode: nullableText(r.featureCode, 'Feature code'),
     featureSource: nullableText(r.featureSource, 'Feature source'),
+    ...(r.downstreamRouteMeasure == null
+      ? {}
+      : { downstreamRouteMeasure: nonNegative(r.downstreamRouteMeasure, 'Downstream route measure') }),
+    ...(r.watershedGroup == null ? {} : { watershedGroup: watershedGroup(r.watershedGroup) }),
   }
+}
+
+function nonNegative(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw Error(`${label} is not a measure.`)
+  return value
+}
+
+function watershedGroup(value: unknown): string {
+  if (typeof value !== 'string' || !/^[A-Z]{4}$/.test(value)) throw Error('Watershed group is not four letters.')
+  return value
 }
 
 function polygon(raw: unknown, budget: { vertices: number }): ProvincialWatershed['geometry'] {
@@ -188,17 +267,25 @@ function polygon(raw: unknown, budget: { vertices: number }): ProvincialWatershe
 
 export function parseProvincialStreamData(raw: unknown): ProvincialStreamData {
   const r = object(raw, 'Provincial stream context')
-  if (r.schema !== 'bc-stream-context-v1' || r.coverage !== 'complete-query')
-    throw Error('Provincial stream context requires a complete scoped query.')
+  const partial = r.coverage === 'partial-query'
+  if (r.schema !== 'bc-stream-context-v1' || (!partial && r.coverage !== 'complete-query'))
+    throw Error('Unknown provincial stream coverage.')
   const counts = object(r.sourceCounts, 'Provincial source counts')
+  const widthsLoaded = r.fieldWidths !== undefined
   const sourceCounts = Object.fromEntries(
-    Object.entries(BC_STREAM_SOURCES).map(([key, source]) => {
+    Object.entries(BC_STREAM_SOURCES).flatMap(([key, source]) => {
       const count = counts[key]
+      if (partial && key !== 'streams' && count === undefined) return []
+      if (count === undefined && !widthsLoaded && FIELD_WIDTH_DATASETS.includes(key as FieldWidthDataset)) return []
       if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > source.limit)
         throw Error(`${source.name} record count is invalid.`)
-      return [key, count]
+      return [[key, count]]
     }),
-  ) as Record<ProvincialDataset, number>
+  ) as ProvincialStreamData['sourceCounts']
+  if (partial && Object.keys(sourceCounts).length === Object.keys(BC_STREAM_SOURCES).length)
+    throw Error('Partial coverage requires at least one missing source.')
+  if (widthsLoaded !== FIELD_WIDTH_DATASETS.some((d) => sourceCounts[d] !== undefined))
+    throw Error('Measured widths require a checked source.')
   const streamFeatureIds = list(r.streamFeatureIds, 'Provincial stream parts', MAX_PROVINCIAL_STREAM_FEATURES).map(
     (v) => text(v, 'Provincial stream ID', 100),
   )
@@ -238,9 +325,18 @@ export function parseProvincialStreamData(raw: unknown): ProvincialStreamData {
       }
     },
   )
+  const fieldWidths = widthsLoaded
+    ? list(r.fieldWidths, 'Measured channel widths', MAX_PROVINCIAL_FIELD_WIDTHS * 2).map(parseFieldWidth)
+    : undefined
   if (
-    fish.length !== sourceCounts.fish ||
-    watersheds.length !== sourceCounts.watersheds ||
+    fieldWidths &&
+    (FIELD_WIDTH_DATASETS.some((d) => fieldWidths.filter((w) => w.dataset === d).length !== (sourceCounts[d] ?? 0)) ||
+      new Set(fieldWidths.map((w) => `${w.dataset}-${w.id}`)).size !== fieldWidths.length)
+  )
+    throw Error('Measured channel width counts or identities do not match the retained records.')
+  if (
+    fish.length !== (sourceCounts.fish ?? 0) ||
+    watersheds.length !== (sourceCounts.watersheds ?? 0) ||
     new Set(fish.map((f) => f.id)).size !== fish.length ||
     new Set(watersheds.map((w) => w.id)).size !== watersheds.length ||
     new Set(streamFeatureIds.map((id) => id.split('-')[2])).size !== sourceCounts.streams
@@ -250,11 +346,40 @@ export function parseProvincialStreamData(raw: unknown): ProvincialStreamData {
     schema: 'bc-stream-context-v1',
     bounds: parseStreamQueryBounds(r.bounds),
     retrievedAt: timestamp(r.retrievedAt, 'Provincial retrieval time'),
-    coverage: 'complete-query',
+    coverage: partial ? 'partial-query' : 'complete-query',
     sourceCounts,
     streamFeatureIds,
     fish,
     watersheds,
+    ...(fieldWidths ? { fieldWidths } : {}),
+  }
+}
+
+function flag(value: unknown, label: string): boolean | null {
+  if (value == null) return null
+  if (typeof value !== 'boolean') throw Error(`${label} is invalid.`)
+  return value
+}
+
+function parseFieldWidth(raw: unknown): ProvincialFieldWidth {
+  const w = object(raw, 'Measured channel width')
+  if (w.dataset !== 'pscis' && w.dataset !== 'fdis') throw Error('Unknown measured channel width source.')
+  const measuredOn = nullableText(w.measuredOn, 'Measurement date', 10)
+  if (measuredOn && !/^\d{4}-\d{2}-\d{2}$/.test(measuredOn)) throw Error('Measurement date is invalid.')
+  const widthM = finiteOrNull(w.widthM, 'Measured channel width')
+  if (widthM !== null && (widthM <= 0 || widthM > 1000)) throw Error('Measured channel width is invalid.')
+  return {
+    dataset: w.dataset,
+    id: positiveId(w.id, 'Measured width source ID'),
+    recordId: w.recordId == null ? null : positiveId(w.recordId, 'Measured width record ID'),
+    coordinate: coordinate(w.coordinate),
+    widthM,
+    measuredOn,
+    visibleChannel: flag(w.visibleChannel, 'Visible channel'),
+    intermittent: flag(w.intermittent, 'Intermittent'),
+    gradientPercent: finiteOrNull(w.gradientPercent, 'Gradient'),
+    fishObserved: flag(w.fishObserved, 'Fish observed'),
+    locationConfident: flag(w.locationConfident, 'Location confidence'),
   }
 }
 
@@ -293,6 +418,28 @@ export function provincialEvidenceGeoJson(data: ProvincialStreamData): GeoJSON.F
             waterbody: f.waterbody,
             report_url: f.reportUrl,
             source_url: BC_STREAM_SOURCES.fish.catalogueUrl,
+            retrieved_at: data.retrievedAt,
+            query_bounds: data.bounds,
+          },
+        }),
+      ),
+      ...(data.fieldWidths ?? []).map(
+        (w): GeoJSON.Feature<GeoJSON.Point> => ({
+          type: 'Feature',
+          id: `bc-${w.dataset}-${w.id}`,
+          geometry: { type: 'Point', coordinates: w.coordinate },
+          properties: {
+            kind: 'measured-channel-width',
+            source: w.dataset,
+            record_id: w.recordId,
+            width_m: w.widthM,
+            measured_on: w.measuredOn,
+            visible_channel: w.visibleChannel,
+            intermittent: w.intermittent,
+            gradient_percent: w.gradientPercent,
+            fish_observed: w.fishObserved,
+            location_confident: w.locationConfident,
+            source_url: BC_STREAM_SOURCES[w.dataset].catalogueUrl,
             retrieved_at: data.retrievedAt,
             query_bounds: data.bounds,
           },

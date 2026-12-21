@@ -1,13 +1,26 @@
 import { useContext, useEffect, useState, type ComponentProps } from 'react'
 import { SectionOpenReporterContext } from './section-open-reporter'
 import {
+  MapLegendSection as ToolkitLegendSection,
+  StatGrid as ToolkitStatGrid,
+  StatTile as ToolkitStatTile,
   SidebarSection as ToolkitSidebarSection,
   CollapsibleSection as ToolkitCollapsibleSection,
   MapSidebarShell as ToolkitMapSidebarShell,
   type MapSidebarShellProps as ToolkitMapSidebarShellProps,
 } from '@pgmaps/geo-toolkit/ui/map-panels'
+import { cn } from '@/lib/utils'
 import { DatasetInfo, type DatasetInfoRecord } from '@/components/DatasetInfo'
 export * from '@pgmaps/geo-toolkit/ui/map-panels'
+
+// Older pages use the same tiles through the map-panel exports.
+export function StatGrid({ className, ...props }: ComponentProps<typeof ToolkitStatGrid>) {
+  return <ToolkitStatGrid {...props} className={cn('pg-stat-tiles', className)} />
+}
+export function StatTile({ className, ...props }: ComponentProps<typeof ToolkitStatTile>) {
+  return <ToolkitStatTile {...props} className={cn('pg-stat-tile', className)} />
+}
+
 type MapSidebarShellProps = ToolkitMapSidebarShellProps & { dataset?: DatasetInfoRecord }
 export function MapSidebarShell({ dataset, metadata, ...props }: MapSidebarShellProps) {
   return (
@@ -60,6 +73,20 @@ export function SidebarSection(props: ComponentProps<typeof ToolkitSidebarSectio
       tabIndex={-1}
       data-workflow-section={typeof props.title === 'string' ? props.title : undefined}
       {...props}
+    />
+  )
+}
+
+// The rule is adjacent-sibling based so a hidden first group leaves no divider.
+export function MapLegendSection({ className, ...props }: ComponentProps<typeof ToolkitLegendSection>) {
+  return (
+    <ToolkitLegendSection
+      {...props}
+      data-legend-section=""
+      className={cn(
+        '[&+[data-legend-section]]:border-t [&+[data-legend-section]]:border-border [&+[data-legend-section]]:pt-2',
+        className,
+      )}
     />
   )
 }

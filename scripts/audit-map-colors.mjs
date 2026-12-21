@@ -136,11 +136,11 @@ for (const args of [
   ['src/maps/scorebuilder/constants/palettes.ts', 'SCORE_PALETTE_PROFILES', true],
   ['src/maps/foodmap/risk.ts', 'RISK_BAND_COLORS', true],
   ['src/maps/bcassessment/constants.ts', 'CATEGORY_COLORS'],
-  ['src/maps/bcassessment/constants.ts', 'VALUE_STOPS'],
+  ['src/lib/mapApps/assessmentLegend.ts', 'VALUE_STOPS'],
   ['src/maps/bcassessment/constants.ts', 'YEAR_STOPS'],
   ['src/maps/aqmap/lib/aqhiScale.ts', 'AQHI_LEVELS'],
   ['src/maps/pgdata/walkabilityMiBands.ts', 'WALKABILITY_MI_BANDS'],
-  ['src/maps/scorebuilder/lib/correlationColors.ts', 'BIVARIATE_3X3_PALETTE'],
+  ['src/lib/mapApps/defaults.ts', 'BIVARIATE_3X3_PALETTE'],
   ['src/maps/pgdata/WarsHeatmapControls.tsx', 'WARS_HEATMAP_PALETTES', true],
 ])
   extract(...args)

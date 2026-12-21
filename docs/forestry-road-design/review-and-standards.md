@@ -64,10 +64,10 @@ and `readinessVerdict`, `readiness.ts`):
 
 | Row                                                 | Met when                                                                                                                                                                                                                                                                                                                                                                                                                                 | Not assessed when                                                                                                                                                                                       |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Terrain fit for site quantities                     | Imported terrain at 2 m cells or finer (a contour surface refined from a hillshade, `terrain.relief`, says its ground between contours is an estimate); a RoadEng TIN kept as the ground (`tinGround.ts`) by its median point spacing, stated as such, not the grid drawn from it                                                                                                                                                                                                                                                                        | the terrain records no cell size. Synthetic or coarse terrain, or a grid whose missing cells a coarser source filled (`terrain.fill`: a contour terrain widened with the regional DEM), needs attention |
+| Terrain fit for site quantities                     | Imported terrain at 2 m cells or finer (a contour surface refined from a hillshade, `terrain.relief`, says its ground between contours is an estimate); a RoadEng TIN kept as the ground (`tinGround.ts`) by its median point spacing, stated as such, not the grid drawn from it                                                                                                                                                        | the terrain records no cell size. Synthetic or coarse terrain, or a grid whose missing cells a coarser source filled (`terrain.fill`: a contour terrain widened with the regional DEM), needs attention |
 | Ground and design known at every section            | Coverage is complete (`hasCompleteCoverage`)                                                                                                                                                                                                                                                                                                                                                                                             | no sections were calculated                                                                                                                                                                             |
 | Ground as steep as the slope sheet shows            | No 200 m stretch of a ±20 m strip has the imported slope sheet showing 15 points more ground at 60%+ than the estimate's own sections (`slopeSheetCheck.ts`); the row appears only when the project has a slope sheet, and a stretch that differs is a to-do, never a limit                                                                                                                                                              | the slope sheet does not reach the road                                                                                                                                                                 |
-| Terrain at the height ICESat-2 measures             | The median of terrain − ICESat-2 ground over 20 m bins of snow-free passes is within ±1 m (`canopy/icesat2Check.ts`, [guide](canopy-and-satellite-ground.md)); the row appears only after **Check against ICESat-2** has run this session, and a median past it is a to-do, never a limit | fewer than 10 bins fall on the terrain |
+| Terrain at the height ICESat-2 measures             | The median of terrain − ICESat-2 ground over 20 m bins of snow-free passes is within ±1 m (`canopy/icesat2Check.ts`, [guide](canopy-and-satellite-ground.md)); the row appears only after **Check against ICESat-2** has run this session, and a median past it is a to-do, never a limit                                                                                                                                                | fewer than 10 bins fall on the terrain                                                                                                                                                                  |
 | Design standards confirmed                          | A person pressed **Confirm standards**                                                                                                                                                                                                                                                                                                                                                                                                   | never                                                                                                                                                                                                   |
 | Profile designed                                    | The road has two or more PVIs                                                                                                                                                                                                                                                                                                                                                                                                            | the road is a mapped road                                                                                                                                                                               |
 | Grade within the standard                           | No station breaks the grade rule and no station-range grade limit fails                                                                                                                                                                                                                                                                                                                                                                  | no grades were calculated                                                                                                                                                                               |
@@ -92,8 +92,8 @@ and `readinessVerdict`, `readiness.ts`):
 | Modelled streams cross the road in a culvert        | The current drainage check finds no modelled stream without a culvert and no stream carried along the road. How many culverts fall below the modelled peak is printed as evidence, never as the rule (Engineering Manual §3.5.5.6: a defined watercourse is a stream crossing, not a cross-drain)                                                                                                                                        | the check was not run or is out of date                                                                                                                                                                 |
 | Cross-drain spacing within the limit                | No run between culverts, or from a road end, is longer than the limit                                                                                                                                                                                                                                                                                                                                                                    | no spacing limit is entered                                                                                                                                                                             |
 | Cross-drain spacing within the manual’s table       | No run between culverts, or from a road end, is longer than Engineering Manual Table 3-14 allows for the ditch soil’s erosion hazard, each run held to the shortest limit of any grade band it passes through (`crossDrainSpacingGuidance`, [culverts](culverts.md#cross-drain-spacing-guide)). Low points and switchbacks in a run are listed to place by site; they do not decide the row                                              | the ditch soil’s erosion hazard is not entered (every project saved before it existed), no sections were calculated, or part of a run has no design grade and the rest does not already put it over     |
-| Culverts meet the manual’s rules                    | Every calculated culvert has the Engineering Manual’s cover and gradient, any entered embedment meets the Guidebook’s depth, no assessed inlet or governing (HDS-5 inlet or outlet control) headwater is over the diameter, its headwater stays below the road over it, a stream culvert with a recorded channel width is at least as wide as the channel, and none is a major culvert ([culverts](culverts.md))                                                                                                                                                                                                     | no culvert is entered, or a culvert has no inverts                                                                                                                                                      |
-| Excluded and conditional areas kept clear           | No part of the footprint between stations, nor any centreline station, lies inside a constraint area                                                                                                                                                                                                                                                                                                                                                                              | no constraint areas are in the project, or no sections were calculated                                                                                                                                  |
+| Culverts meet the manual’s rules                    | Every calculated culvert has the Engineering Manual’s cover and gradient, any entered embedment meets the Guidebook’s depth, no assessed inlet or governing (HDS-5 inlet or outlet control) headwater is over the diameter, its headwater stays below the road over it, a stream culvert with a recorded channel width is at least as wide as the channel, and none is a major culvert ([culverts](culverts.md))                         | no culvert is entered, or a culvert has no inverts                                                                                                                                                      |
+| Excluded and conditional areas kept clear           | No part of the footprint between stations, nor any centreline station, lies inside a constraint area                                                                                                                                                                                                                                                                                                                                     | no constraint areas are in the project, or no sections were calculated                                                                                                                                  |
 | Unit rates entered                                  | No base rate with a quantity is still the starting value or zero                                                                                                                                                                                                                                                                                                                                                                         | no quantity was calculated                                                                                                                                                                              |
 | Haul, borrow and waste priced                       | Haul allocation is on and no haul prompt remains                                                                                                                                                                                                                                                                                                                                                                                         | no earthwork was calculated, or the material plan was not solved                                                                                                                                        |
 | Structures priced                                   | Every culvert and current crossing record has a price                                                                                                                                                                                                                                                                                                                                                                                    | no structures are entered, or no structure cost was calculated                                                                                                                                          |
@@ -253,6 +253,44 @@ presses **Confirm standards**. Confirming records the date; it does not lock the
 - Roads added after the project is created start from the workspace's starting template, not the
   running-surface width. The Review template row raises the difference.
 
+## Comparing mapped crossings
+
+**Review → Compare roads** counts mapped stream intersections on each alignment.
+A road can cross one reach twice. That gives two structure sites and one stream review.
+The review count includes reaches with an unreviewed or stale class, or a blocked route
+treatment. Select the count to open the first outstanding site on that road.
+
+Structure estimates use a placed culvert or current crossing record first. Otherwise
+the table uses a site check from this visit at the same stream and location. Stream order
+six or higher can flag a likely bridge before the check. Smaller streams also have bridges,
+so the table leaves them open. Select **Check structure** to read the next unchecked site in
+that group, or **Check waterbody** when area could change the result under the
+[pond rule](streams-and-constraints.md#at-the-crossing-fwa). A partial estimate flags missing
+structure evidence. Checking one site leaves the other sites alone.
+No structure is added or priced by this comparison. Verify the terrain, channel and
+fish passage requirements in the field. The drainage check can identify additional sites.
+
+### Why small streams need a structure check
+
+A screening test on 18 December 2026 used [bcfishpass](https://github.com/smnorris/bcfishpass)
+road crossings sourced from [PSCIS](https://catalogue.data.gov.bc.ca/dataset/7ecfafa6-5e18-48cd-8d9b-eae5b5ea2881).
+The sample covered 1,177 distinct crossing IDs in BOWR, LCHL, MCGR, QUES, THOM and WILL.
+The blue line key and downstream measure matched each site to one Freshwater Atlas arc.
+Only its order and edge type went into the initial comparison. All records and site
+lookups were withheld.
+
+| Recorded subtype | Sites | High-order bridge flag | Check structure | Check waterbody |
+| --- | ---: | ---: | ---: | ---: |
+| Bridge | 127 | 5 | 117 | 5 |
+| Round culvert | 1,050 | 0 | 1,039 | 11 |
+
+Defaulting the **Check structure** column to culverts would have missed 117 bridges.
+The sample is geographically uneven and excludes other structure types. A separate
+live retrieval check at PSCIS sites 6411, 195611, 126185 and 199228 found the expected
+three bridges and one round culvert. Those lookups use the assessment itself. For a
+test of the [full rule with PSCIS withheld](../research/crossing-reads-prince-george-2026-12-17.md),
+see the Prince George study.
+
 ## The crossing register
 
 Review → **Crossing register** lists every place water crosses the active road, once
@@ -265,8 +303,28 @@ Review → **Crossing register** lists every place water crosses the active road
   with the distance between the two stations. Pairs are made nearest first, and a flow line is
   never paired twice. Everything else is listed as mapped only or modelled only.
 
+Selecting a mapped row opens its stream at that road and station. A modelled-only row
+moves the station without opening an unrelated stream.
 Each row gives the station, the structure and what stops it counting as sized, and the riparian
 class of a mapped stream. A modelled-only crossing has no reach to classify.
+
+Each row also says how likely its water runs in a channel, by the area that drains to it:
+
+| Label                         | Drainage area | Crews found a visible channel on |
+| ----------------------------- | ------------- | -------------------------------- |
+| Likely channel                | 40 ha or more | 70 % of reaches                  |
+| Possible channel              | 10 to 40 ha   | 46 %                             |
+| Flow path, check in the field | under 10 ha   | 21 to 26 %                       |
+
+The shares are from 1,181 FDIS stream sample reaches round Prince George
+([research note](../research/lidar-water-features-2026-12-16.md#field-truth-at-scale-550-tiles-fdis-reaches-and-pscis-culverts)).
+The area is the whole catchment to the ridge where the drainage check measured one on the
+regional DEM ([Drainage](drainage.md#whole-catchments-at-the-crossings)), else the check's own
+area within its upslope buffer. An area that stops at an edge reads "at least", and a label under
+**Likely channel** from it may belong higher. A label is a prompt for the field visit: it is not a
+class and writes nothing. Neither source alone finds the crossings: of 474 PSCIS culverts on a
+mapped road, the FWA stream lines came within 30 m of 68 %, modelled flow lines of 1 ha of 56 %,
+and one or the other of 84 %.
 
 Route comparison prices crossings from its own coarser flow model. Its stream and drain counts are
 a pricing allowance and are not expected to equal the register.
@@ -279,6 +337,7 @@ a pricing allowance and are not expected to equal the register.
 | Earthwork counted as balanced                | within 2 % of the larger of usable cut and fill, or 10 m³ | `BALANCE_TOLERANCE_FRACTION`, `BALANCE_TOLERANCE_M3`, `readiness.ts`    |
 | Grade break that needs a vertical curve      | 0.5 % or more                                             | `MIN_GRADE_BREAK_PERCENT`, `readiness.ts`                               |
 | Mapped and modelled crossings treated as one | 25 m along the road                                       | `CROSSING_MATCH_DISTANCE_M`, `crossingRegister.ts`                      |
+| Channel labels by drainage area              | 40 ha (likely), 10 ha (possible)                          | `CHANNEL_LIKELIHOOD_HA`, `crossingRegister.ts`                          |
 | Straight road each side of a crossing        | 15 m                                                      | `CROSSING_APPROACH_TANGENT_M`, `streamCrossingReview.ts`                |
 | Crossing angle flagged                       | more than 45° off square (a screen, not a BC rule)        | `CROSSING_SKEW_SCREEN_DEG`, `streamCrossingReview.ts`                   |
 | Culvert taken to serve a modelled crossing   | 15 m along the road                                       | `DEFAULT_CULVERT_SEARCH_M`, `hydrology.ts`                              |

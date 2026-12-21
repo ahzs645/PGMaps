@@ -6,6 +6,7 @@
  * Quantities use average end areas; mass is compacted available cut minus fill.
  * They are covered subtotals, never estimates silently bridged across DEM holes.
  */
+import { screenCorridor, type ScreeningOptions } from '../../lib/watershed/corridorScreen'
 import { incompleteReasonSummary, incompleteReasonText } from './sectionCompleteness'
 import { checkVerticalDesign } from './verticalStandards'
 import { gradeRule, gradeRuleText, gradeSpanOf, reviewGrades, type DesignStandards } from './designStandards'
@@ -197,7 +198,7 @@ export function spiralTangent(radius: number, deflection: number, spiralLength: 
   return { trim: (radius + p) * Math.tan(deflection / 2) + k, thetaS }
 }
 
-function compile(alignment: Alignment): Path {
+function compile(alignment: Pick<Alignment, 'points'>): Path {
   if (alignment.points.length > 2000) throw new Error('Use at most 2,000 horizontal control points per alignment.')
   const warnings: string[] = []
   const valid = alignment.points.filter(
@@ -1519,6 +1520,34 @@ function avoidanceLookup(features: ReturnType<typeof projectedContext>) {
  * mapped road was loaded from: the thinned road weaves across its own record, and each weave is not
  * a crossing (one mapped road counted 55 crossings of itself, each a station and a profile line).
  */
+/** Use the engine's exact intersection rules on the verified route vertices before ranking them. */
+export function screenRouteCandidate(
+  proposal: Coordinate[] | Alignment,
+  terrain: TerrainSource,
+  context: ContextFeature[],
+  options: ScreeningOptions,
+) {
+  const alignment = Array.isArray(proposal)
+    ? { points: proposal.map((coordinate, i) => ({ id: String(i), coordinate, radiusM: 0 })) }
+    : proposal
+  const path = compile(alignment)
+  const flat = flattened(path)
+  const { crossings } = contextGeometry(
+    context.filter((f) => f.kind === 'stream'),
+    path,
+    flat,
+  )
+  return screenCorridor({
+    pipes: Array.isArray(proposal) ? undefined : proposal.engineering?.culverts,
+    features: context,
+    intersections: crossings,
+    line: flat.map((p) => p.xy),
+    toLonLat: path.frame.fromXY,
+    terrain,
+    options,
+  })
+}
+
 function contextGeometry(
   context: ContextFeature[],
   path: Path,
@@ -1700,6 +1729,7 @@ function analyzeRoadInChainage(
   settings: RoadSettings,
   context: ContextFeature[] = [],
   options?: {
+    watershed?: ScreeningOptions
     referenceSurfaces?: Record<string, TerrainSource>
     verticalReference?: string
     sharedCrossingCosts?: readonly CrossingCostItem[]
@@ -1916,7 +1946,19 @@ function analyzeRoadInChainage(
   if (stations.some((s) => s.flags.some((v) => v.startsWith('Avoidance area:'))))
     warnings.push('The alignment enters a supplied avoidance area.')
   const balanceM3 = cutVolumeM3 * settings.shrinkFactor - fillVolumeM3
+  const streamScreen = options?.watershed
+    ? screenCorridor({
+        features: context,
+        intersections: crossings,
+        pipes: alignment.engineering?.culverts,
+        line: flat.map((p) => p.xy),
+        toLonLat: path.frame.fromXY,
+        terrain,
+        options: options.watershed,
+      })
+    : undefined
   const result: RoadAnalysis = {
+    ...(streamScreen ? { streamScreen } : {}),
     stations,
     centerline: flat.map((p) => path.frame.fromXY(p.xy)),
     crossings,

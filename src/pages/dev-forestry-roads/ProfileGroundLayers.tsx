@@ -47,7 +47,7 @@ export const ProfileGroundLayers = memo(function ProfileGroundLayers({
       if (!present.has(id) && run.parts.at(-1)?.at(-1)?.c === stations[i - 1]?.chainage) run.parts.push([])
   })
   return (
-    <g data-testid="road-profile-ground-layers" pointerEvents="none">
+    <g data-testid="road-profile-ground-layers">
       {[...runs.entries()].map(([id, run]) =>
         run.parts
           .filter((part) => part.length > 1)

@@ -161,7 +161,8 @@ test('road panes adapt across desktop, short, tablet and phone viewports without
       expect(await canvas.evaluate((element, original) => element === original, originalCanvas)).toBe(true)
       expect(await controls.evaluate((element, original) => element === original, originalControls)).toBe(true)
       await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport()
-      if (viewport.width < 768) {
+      // The one-line header (a phone, or a short screen such as 1366 × 400) keeps Open in its More panel.
+      if ((await page.getByTestId('road-workspace-header').getAttribute('data-one-line')) !== null) {
         await page.getByRole('button', { name: 'More workspace commands', exact: true }).click()
         const open = page
           .getByRole('dialog', { name: 'More workspace commands' })
@@ -364,10 +365,16 @@ test('map legend and scale stay bottom aligned and map buttons share the setting
           const bounds = (await map.boundingBox())!
           const panel = (await legend.boundingBox())!
           const scale = (await map.locator('[data-map-scale]').boundingBox())!
+          // The scale stands on the map's bottom-left stack (the status bar), as all bottom-left chrome does.
+          const stack = await map
+            .locator('.geo-map')
+            .evaluate(
+              (el) => parseFloat(getComputedStyle(el).getPropertyValue('--map-bottom-left-controls-height')) || 0,
+            )
           return {
             bottom: Math.abs(bounds.y + bounds.height - panel.y - panel.height - 8) <= 2,
             right: Math.abs(bounds.x + bounds.width - panel.x - panel.width - 8) <= 2,
-            scaleBottom: Math.abs(bounds.y + bounds.height - scale.y - scale.height - 8) <= 2,
+            scaleBottom: Math.abs(bounds.y + bounds.height - stack - scale.y - scale.height - 8) <= 2,
             scaleLeft: Math.abs(scale.x - bounds.x - 8) <= 2,
             within:
               panel.x >= bounds.x &&
@@ -384,7 +391,7 @@ test('map legend and scale stay bottom aligned and map buttons share the setting
     }
     await legend.getByRole('button', { name: 'Collapse legend', exact: true }).click()
     const attribution = map.locator('.maplibregl-ctrl-attrib-button')
-    const credit = map.getByText('Map attribution test', { exact: true })
+    const credit = map.getByText('Map attribution test')
     await expect(attribution).toBeVisible()
     const attributionBox = (await attribution.boundingBox())!
     const scaleBox = (await map.locator('[data-map-scale]').boundingBox())!

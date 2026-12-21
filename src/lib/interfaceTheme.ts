@@ -20,6 +20,17 @@ type Palette = Partial<Record<ThemeRole, string>>
 export type InterfaceTheme = Record<ThemeMode, Palette> & { radius: number | null }
 
 const storageKey = 'pgmaps-interface-colours-v1'
+/**
+ * The variables the applied theme set, kept for each entry page's boot script (`index.html`,
+ * `src/lib/theme/colourScheme.ts`), which puts them on `<html>` before the first paint: the theme is
+ * computed here, in the app's module, which runs after the browser has painted once. Only ever a
+ * copy of what `applyInterfaceTheme` set; the module replaces it whatever it holds.
+ */
+export const INTERFACE_PAINT_STORAGE_KEY = 'pgmaps-interface-paint-v1'
+export interface InterfacePaint {
+  variables: Record<string, string>
+  themed: boolean
+}
 export const radiusLimits = { min: 4, max: 24 } as const
 export const defaultInterfaceTheme: InterfaceTheme = { light: {}, dark: {}, radius: null }
 export const themePresets: Record<string, InterfaceTheme> = {
@@ -317,10 +328,19 @@ function applyInterfaceTheme(theme: InterfaceTheme) {
   for (const property of Array.from(style)) {
     if (property.startsWith('--interface-')) style.removeProperty(property)
   }
-  for (const [property, value] of Object.entries(interfaceThemeVariables(theme))) style.setProperty(property, value)
+  const variables = interfaceThemeVariables(theme)
+  for (const [property, value] of Object.entries(variables)) style.setProperty(property, value)
   // Opts into the theme-only surface rules in index.css (fields on a card take the card colour,
   // a selected card takes the highlight). The built-in theme leaves them off and looks as before.
-  document.documentElement.toggleAttribute('data-interface-theme', isCustomTheme(theme))
+  const themed = isCustomTheme(theme)
+  document.documentElement.toggleAttribute('data-interface-theme', themed)
+  try {
+    const paint: InterfacePaint = { variables, themed }
+    if (Object.keys(variables).length === 0 && !themed) window.localStorage.removeItem(INTERFACE_PAINT_STORAGE_KEY)
+    else window.localStorage.setItem(INTERFACE_PAINT_STORAGE_KEY, JSON.stringify(paint))
+  } catch {
+    // Without storage the theme still applies, a frame later.
+  }
   for (const listener of themeListeners) listener()
 }
 

@@ -357,6 +357,8 @@ export type FoliageBuild = 'solid' | 'cards'
 export type DetailedTreeOptions = {
   /** Omit foliage sprays and draw bark-only stems, limbs and fine branch stubs (grey-attack / dead). */
   bare?: boolean
+  /** Bent boughs and tapered lateral forks on mature SmartImposter spruce, fir, pine and Douglas-fir. */
+  branchlets?: boolean
 }
 
 export function detailedTreeMesh(
@@ -572,18 +574,27 @@ export function detailedTreeMesh(
   } else {
     const mature = DETAILED_SPECIES[species as ConiferSpeciesId]
     const spec = drawing === species ? mature : youngConifer(mature)
+    const branchlets =
+      options.branchlets &&
+      !bare &&
+      (drawing === 'spruce' || drawing === 'fir' || drawing === 'douglasFir' || drawing === 'pine')
+    // Lower limbs on the sheltered side of a stem share a shorter reach. Vary the
+    // live crown base from tree to tree while retaining each species' characteristic taper.
+    const keepScaffold = drawing === 'pine' || drawing === 'douglasFir'
+    const shortSide = branchlets && !keepScaffold ? random() * Math.PI * 2 : 0
+    const crownBase = spec.crownBase + (branchlets && !keepScaffold ? (random() - 0.5) * 0.085 : 0)
     const limbBark = bare ? 1 : foliage === 'cards' ? LIMB_BARK : 1
     const size = SOLID_SPRAY_SIZE[drawing]
     // The leader, bark all the way up; a conifer keeps one stem to the top.
     tube([0, 0, 0], [0, 0, 1], 0.042, 0.006, 8)
-    const crownCentre = [0, 0, spec.crownBase + (1 - spec.crownBase) * 0.35]
-    let height = spec.crownBase
-    const step = (0.97 - spec.crownBase) / spec.whorls
+    const crownCentre = [0, 0, crownBase + (1 - crownBase) * 0.35]
+    let height = crownBase
+    const step = (0.97 - crownBase) / spec.whorls
     for (let whorl = 0; whorl < spec.whorls; whorl += 1) {
       // Uneven annual extension: some years grew more than others.
       height += step * (0.7 + random() * 0.6)
       if (height > 0.97) break
-      const t = (height - spec.crownBase) / (1 - spec.crownBase)
+      const t = (height - crownBase) / (1 - crownBase)
       // A cone, or a cone with its top rounded off (pine, Douglas-fir).
       const cone = Math.pow(1 - t, 0.95)
       const rounded = Math.sin(Math.min(1, (1 - t) * 1.6) * Math.PI * 0.5) * (0.65 + 0.35 * (1 - t))
@@ -596,12 +607,67 @@ export function detailedTreeMesh(
       for (let b = 0; b < count; b += 1) {
         if (random() < spec.gaps * (1 - t * 0.6)) continue
         const angle = phase + (b / count) * Math.PI * 2 + (random() - 0.5) * 0.5
-        const length = radius * (0.72 + random() * 0.3)
+        const suppression = branchlets && !keepScaffold ? Math.max(0, Math.cos(angle - shortSide)) ** 3 * (1 - t) : 0
+        const length = radius * (0.72 + random() * 0.3) * (1 - 0.27 * suppression)
         // A drooping lower limb still hangs within reach of the crown base.
-        const tipHeight = Math.max(Math.max(0.01, spec.crownBase - 0.06), height - droop * length + length * 0.08)
+        const tipHeight = Math.max(Math.max(0.01, crownBase - 0.06), height - droop * length + length * 0.08)
         const tip = [Math.cos(angle) * length, Math.sin(angle) * length, tipHeight]
         const base = [0, 0, height]
-        tube(base, tip, 0.01 * (0.4 + profile), 0.003, 3, limbBark)
+        const rootRadius = 0.01 * (0.4 + profile)
+        if (branchlets && length > 0.08) {
+          // Keep pine and Douglas-fir whorls, branch lengths and gaps at the
+          // original seed. The finer forks use an independent random stream.
+          const saved = state
+          if (keepScaffold) state ^= 0x9e3779b9
+          // Older limbs sag between the trunk and the upturned growing tip.
+          // Two straight tube segments share a bend. The sprays follow each
+          // segment and fan out to either side, lower on spruce than on fir.
+          const bend = [
+            tip[0] * 0.62,
+            tip[1] * 0.62,
+            height + (tipHeight - height) * 0.62 - length * (0.045 + 0.08 * (1 - t)) * (0.5 + random()),
+          ]
+          tube(base, bend, rootRadius, rootRadius * 0.6, 3, limbBark)
+          tube(bend, tip, rootRadius * 0.6, 0.002, 3, limbBark)
+          // Spruce hangs in curtains. Pine carries shorter forks that turn up
+          // towards the light. Give the longer Douglas-fir boughs a flatter fan.
+          const pine = drawing === 'pine'
+          const fall = (pine ? -0.12 : drawing === 'spruce' ? 0.55 : drawing === 'douglasFir' ? 0.39 : 0.29) * (1 - t)
+          for (const side of [-1, 1]) {
+            for (let k = 0; k < 3; k++) {
+              const u = (pine ? 0.42 + k * 0.185 : 0.32 + k * 0.215) + random() * 0.1
+              const [start, end, along]: [number[], number[], number] =
+                u < 0.62 ? [base, bend, u / 0.62] : [bend, tip, (u - 0.62) / 0.38]
+              const at = start.map((v, i) => v + along * (end[i] - v))
+              const az = angle + side * (0.5 + 0.52 * (1 - u) + random() * 0.25)
+              const direction = [Math.cos(az), Math.sin(az), -fall * (0.55 + random()) + (k === 2 ? 0.18 : 0)]
+              const reach = length * (0.22 - 0.063 * u) * (0.82 + random() * 0.36)
+              // Carry each spray on a fine, tapered woody fork. The card
+              // extends 0.6 lengths behind its centre so the joint stays covered.
+              const fork = (0.32 + 0.18 * (1 - u)) * reach
+              const joint = at.map((v, i) => v + direction[i] * fork)
+              if (length > 0.15 && k < 2) {
+                tube(at, joint, 0.0026 * (1 - u * 0.45), 0.00085, 3, limbBark)
+              }
+              const turn = side * (pine ? 0.29 : 0.16) * (1 - u)
+              const growth = [Math.cos(az - turn), Math.sin(az - turn), direction[2] + 0.12 * u]
+              spray(joint, growth, reach, Math.max(0.017, reach * 0.6), crownCentre)
+            }
+          }
+          spray(
+            tip,
+            [Math.cos(angle), Math.sin(angle), 0.16 + 0.24 * t],
+            length * 0.105,
+            Math.max(0.014, length * 0.068),
+            crownCentre,
+          )
+          if (keepScaffold) {
+            state = saved
+            for (let k = 0; k < spec.sprays; k++) random()
+          }
+          continue
+        }
+        tube(base, tip, rootRadius, 0.003, 3, limbBark)
         // Sprays from about a third of the way out: the inner crown of a
         // conifer is bare, shaded-out wood.
         for (let k = 0; k < spec.sprays; k += 1) {

@@ -57,7 +57,7 @@ export default function DevColorPalettes() {
     )
   }, [literalQuery])
   return (
-    <div className="mx-auto max-w-[1500px] space-y-7 px-4 pb-12 pt-24 sm:px-6 md:pt-10">
+    <div className="mx-auto max-w-[1500px] space-y-7 pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-10">
       <ToolPageHeader
         className="mb-0"
         back={<InterfaceBackLink />}

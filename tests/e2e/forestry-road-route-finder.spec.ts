@@ -95,10 +95,11 @@ test('the review checklist reports the road and links to the next step', async (
   await page.getByRole('tab', { name: 'Review', exact: true }).click()
   const checks = page.getByTestId('road-readiness-checks')
   await expect(checks.locator('[data-check="grade"]')).toContainText('Steepest')
-  // A check that was never run reads as not assessed, never as met.
-  await expect(checks.locator('[data-check="drainage"]')).toHaveAttribute('data-state', 'not-assessed')
+  // A check that was never run reads as not assessed, never as met. The drainage check's first row is
+  // ditch relief since 9d1e017b split it from stream crossings.
+  await expect(checks.locator('[data-check="ditch-relief"]')).toHaveAttribute('data-state', 'not-assessed')
   await page.getByTestId('road-readiness-not-assessed-toggle').click()
-  await checks.locator('[data-check="drainage"]').getByRole('button', { name: 'Run check', exact: true }).click()
+  await checks.locator('[data-check="ditch-relief"]').getByRole('button', { name: 'Run check', exact: true }).click()
   await expect(page.getByRole('heading', { name: /Drainage/ })).toBeVisible()
   await openRoadPanel(page, 'Sampling')
   await expect(page.getByRole('spinbutton', { name: 'Station spacing (m)', exact: true })).toBeVisible()

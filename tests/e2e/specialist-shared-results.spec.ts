@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import type { SpecialistFacility, SpecialistMapData } from '../../src/pages/dev-wait/specialistData'
+import type { SpecialistFacility, SpecialistMapData } from '../../src/maps/project-workspace/wait-times/specialistData'
 
 test.use({ serviceWorkers: 'block' })
 test.setTimeout(90_000)
@@ -102,7 +102,7 @@ for (const mobile of [false, true]) {
   }) => {
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1280, height: 860 })
     const errors = await prepare(page)
-    await page.goto('/dev/health/wait/specialist')
+    await page.goto('/projects/wait-times?view=specialist')
     await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
     const handle = page.locator('[data-map-mobile-sheet-handle]')
     if (mobile) await handle.press('End')

@@ -4,6 +4,7 @@ import { createEngineeringDesign } from '../../src/pages/dev-forestry-roads/engi
 import { createTrainingScenario } from '../../src/pages/dev-forestry-roads/scenarios'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { dialogsClosed } from './road-dialogs'
+import { openRoadProjectFile } from './road-files'
 import { choose } from './styled-select'
 
 test.setTimeout(180_000)
@@ -51,12 +52,11 @@ function fixture(): RoadProject {
 }
 
 async function importProject(page: Page, bytes: Buffer, activeAlignmentId: string) {
-  await activate(page.getByRole('button', { name: 'Open', exact: true }))
-  await page.getByTestId('road-file-input').setInputFiles({
-    name: 'material-factor-provenance.road.json',
-    mimeType: 'application/json',
-    buffer: bytes,
-  })
+  await openRoadProjectFile(
+    page,
+    { name: 'material-factor-provenance.road.json', mimeType: 'application/json', buffer: bytes },
+    { tap: (page.viewportSize()?.width ?? 0) < 1000 },
+  )
   const save = page.getByRole('button', { name: 'Save', exact: true })
   await expect
     .poll(

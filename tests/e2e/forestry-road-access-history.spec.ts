@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { choose } from './styled-select'
 import { openRoadPanel } from './road-sidebar'
+import { openProjectLibrary, openRoadProjectFile, replaceSavedProjectWhenAsked } from './road-files'
 import {
   createAccessHistoryTrainingProject,
   ACCESS_HISTORY_TRAINING_IDS,
@@ -40,8 +41,10 @@ async function prepare(page: Page, baseURL: string) {
     return route.continue()
   })
   await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // The tests reopen projects they saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-  await page.getByRole('button', { name: 'Projects', exact: true }).click()
+  await openProjectLibrary(page)
   await page.getByRole('button', { name: /Browse \d+ example scenarios/ }).click()
   await page.getByRole('button', { name: `Load ${scenario}`, exact: true }).click()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
@@ -134,11 +137,7 @@ test.describe('source-only access investigation', () => {
     await page.addInitScript(() => localStorage.setItem('pgmaps-road-layout', 'engineering'))
     const { errors } = await prepare(page, baseURL!)
     const open = async (project: RoadProject) => {
-      const picker = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: 'Open', exact: true }).click()
-      await (
-        await picker
-      ).setFiles({
+      await openRoadProjectFile(page, {
         name: 'access-study.json',
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(project)),
@@ -279,11 +278,7 @@ for (const phone of [false, true]) {
       expect(saved.context.find((feature) => feature.id === 'history-example-bridge-road')?.roadEvidence).toMatchObject(
         { forestFileId: '009900', roadSectionId: '002' },
       )
-      const picker = page.waitForEvent('filechooser')
-      await page.getByRole('button', { name: 'Open', exact: true }).click()
-      await (
-        await picker
-      ).setFiles({
+      await openRoadProjectFile(page, {
         name: 'access-history.road.json',
         mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(saved)),

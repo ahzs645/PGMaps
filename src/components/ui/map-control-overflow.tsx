@@ -9,7 +9,8 @@
  * begins (the same CSS variables that chrome stacks on), so a legend opened, a sheet dragged or a pane resized
  * folds or unfolds tools at once. The rule is `mapControlOverflow.ts`.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { MapControlLayout } from './map-control-layout'
 import { createPortal } from 'react-dom'
 import { Ellipsis, Minus, Plus, type LucideIcon } from 'lucide-react'
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
@@ -47,7 +48,7 @@ export type MapControlOverflowItem = {
 const BOTTOM_RESERVE =
   'calc(var(--map-mobile-sheet-visible-height, 0px) + var(--map-safe-bottom-offset, 0px) + var(--map-timeline-height, 0px) + var(--map-legend-panel-visible-height, 0px) + var(--map-bottom-right-controls-height, 0px) + 0.5rem)'
 
-/** The stack's square: 44 px on a phone, 32 px in a desktop workspace, 44 px there too under a finger. */
+/** Fallback for tools outside the adaptive map stack. */
 export const MAP_CONTROL_SQUARE = 'size-11 workspace-desktop:size-8 touch:!size-11'
 
 /** One control square's size and the stack's gap, read from what is drawn. */
@@ -129,6 +130,7 @@ export function MapControlOverflow({
 }) {
   const { map } = useMap()
   const container = map?.getContainer() ?? null
+  const comparing = useContext(MapControlLayout)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
   const reserve = useElementSize(sentinelRef as RefObject<HTMLElement>)
@@ -182,7 +184,7 @@ export function MapControlOverflow({
       slots,
     )
     if (next !== slots) setSlots(next)
-  }, [container, reserve.height, legendSize.height, settled, items.length, stack.size, stack.gap, slots])
+  }, [container, comparing, reserve.height, legendSize.height, settled, items.length, stack.size, stack.gap, slots])
 
   const fold = foldControls(
     items.map((item) => ({ id: item.id, priority: item.priority, slots: item.slots, pinned: !item.menu })),
@@ -253,7 +255,7 @@ export function MapControlOverflow({
                 items={menuItems}
                 width={248}
                 trigger={
-                  <span className={cn('relative flex items-center justify-center', MAP_CONTROL_SQUARE)}>
+                  <span className="relative flex size-full items-center justify-center">
                     <Ellipsis className="size-4" aria-hidden="true" />
                     {pressed && (
                       <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" aria-hidden="true" />

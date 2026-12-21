@@ -112,6 +112,7 @@ import {
   LibraryBig,
   Library,
   Mountain,
+  SunDim,
   PencilLine,
   Route,
   Satellite,
@@ -346,6 +347,13 @@ export const workspaceCommands = {
       'Biomass, forest loss and land cover over the plan, or a raster of your own, from the shared source catalogue. Evidence only.',
     investigation: true,
   },
+  terrainData: {
+    label: 'Terrain rasters',
+    icon: SunDim,
+    description:
+      'A bare earth, hillshade or slope GeoTIFF of your own over the plan, drawn as shaded relief, a hillshade or slope classes. Display only: the project terrain is not changed.',
+    investigation: true,
+  },
   layerGallery: {
     label: 'Layer gallery',
     icon: Library,
@@ -424,9 +432,10 @@ export const workspaceCommands = {
   alignment: { label: 'Alignment tools', icon: Route, kind: 'editor', editor: 'design' },
   findRoute: {
     label: 'Find best route',
+    altLabels: ['Plan block access'],
     icon: Signpost,
     description:
-      "Opens Find the best route in the road's design tools: search and price routes between the road's ends.",
+      'Compare access to a block or point before the first road, or compare routes between an existing design’s ends.',
   },
   section: { label: 'Road template', icon: RulerDimensionLine, kind: 'editor', editor: 'template' },
   review: { label: 'Design checks', icon: ClipboardCheck, kind: 'editor', editor: 'review' },

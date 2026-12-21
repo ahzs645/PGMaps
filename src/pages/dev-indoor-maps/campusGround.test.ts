@@ -1,0 +1,804 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { gunzipSync, unzipSync } from 'fflate'
+import * as maplibregl from 'maplibre-gl'
+import { describe, expect, it } from 'vitest'
+import { fitCampus, original, pixel } from './alignment'
+import grid from './campus-ground.json'
+import { photoWallBases } from './campusPhoto'
+import placement from './floor-placement.json'
+import { deckWalk, walkStrip } from './deckWalk'
+import { destinations } from './facilityRoutes'
+import { storeyElevation, venueFrame } from './mapFloors'
+import { readDetails } from './roomAreas'
+import {
+  FLOOR_AGREES,
+  floorOffset,
+  groundReader,
+  joinProfiles,
+  networkSlopes,
+  slopeClass,
+  slopeLegend,
+  slopeRuns,
+  walkingMinutes,
+  walkProfile,
+  type GroundHeight,
+} from './campusGround'
+import { createWalking, type XY } from './walking'
+import { SPORT_SKIRT } from './sportCentre'
+
+const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
+const json = (name: string) => JSON.parse(read(name).toString('utf8'))
+const bytes = new Uint8Array(read('campus-ground.bin'))
+const heightAt = groundReader(grid, bytes)
+const network = createWalking(json('trails.json'), json('campus-paths.json'))
+
+const metre = 1 / 111_320
+/** A straight walk north with a point every 10 m. */
+const north = (metres: number): XY[] =>
+  Array.from({ length: metres / 10 + 1 }, (_, i): XY => [-122.81, 53.89 + i * 10 * metre])
+const along = ([, lat]: readonly number[]) => (lat - 53.89) / metre
+
+describe('campus ground file', () => {
+  it('is the file its description names, for the trails and the placement in use', () => {
+    const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
+    expect(digest(bytes)).toBe(grid.sha256)
+    expect(grid.trails).toBe(network.walks.sourceSha256)
+    expect(grid.paths).toBe(digest(read('campus-paths.json')))
+    expect(() => groundReader(grid, bytes.subarray(2))).toThrow()
+    // The door samples and the 03 canopy use the original City fit.
+    for (const name of ['prepare-ground.py', 'prepare-exterior.py']) {
+      const script = readFileSync(new URL('../../../scripts/indoor-maps/' + name, import.meta.url), 'utf8')
+      const near = [...script.matchAll(/-?\d+\.\d{6,}/g)].map((m) => Number(m[0]))
+      for (const value of fitCampus(original).matrix3857!.flat())
+        expect(near.some((n) => Math.abs(n - value) <= Math.abs(value) * 1e-9)).toBe(true)
+    }
+  })
+  it('puts three of the four doors on their own floor and 07-211 a storey off', () => {
+    const offsets = Object.fromEntries(grid.doors.map((d) => [d.room, floorOffset(d, grid.floor1)]))
+    expect(Object.keys(offsets)).toHaveLength(4)
+    for (const room of ['06-201', '04-238', '10-1314']) expect(Math.abs(offsets[room])).toBeLessThan(FLOOR_AGREES)
+    expect(offsets['07-211']).toBeCloseTo(4.6, 1)
+  })
+  it('has no height away from the campus', () => {
+    expect(heightAt([-122.9, 53.89])).toBeNull()
+    expect(heightAt(network.anchor('P01').coordinate)).toBeGreaterThan(750)
+  })
+})
+
+function exteriorHits(file: string) {
+  return drawingHits(decodeOpenIndoorDrawing(gunzipSync(read(file))))
+}
+
+function drawingHits(drawing: ReturnType<typeof decodeOpenIndoorDrawing>) {
+  const { positions, colors, indices, common, solidEnd } = drawing
+
+  // Look down from a cut height, or horizontally from Agora or the parking area.
+  // Interpolate on the projected triangle to pick the first visible face.
+  function hit(x: number, v: number, view: 'above' | 'agora' | 'parking', detailsOnly = false, cut = Infinity) {
+    const front = view !== 'above'
+    const axis = front ? 1 : 2
+    const depth = front ? 2 : 1
+    let nearest: { distance: number; color: number } | undefined
+    const side = (a: number, b: number) =>
+      (positions[b] - positions[a]) * (v - positions[a + axis]) -
+      (positions[b + axis] - positions[a + axis]) * (x - positions[a])
+    for (let i = detailsOnly ? common : 0; i < (detailsOnly ? solidEnd : indices.length); i += 3) {
+      const a = indices[i] * 3
+      const b = indices[i + 1] * 3
+      const c = indices[i + 2] * 3
+      if (
+        x < Math.min(positions[a], positions[b], positions[c]) ||
+        x > Math.max(positions[a], positions[b], positions[c])
+      )
+        continue
+      const ab = side(a, b)
+      const bc = side(b, c)
+      const ca = side(c, a)
+      const area = ab + bc + ca
+      if (Math.abs(area) < 1e-8 || (Math.min(ab, bc, ca) < 0 && Math.max(ab, bc, ca) > 0)) continue
+      const origin = positions[a + depth]
+      const distance = origin + (ca * (positions[b + depth] - origin) + ab * (positions[c + depth] - origin)) / area
+      if (front ? distance < (view === 'agora' ? 75 : 123) : distance > cut) continue
+      if (!nearest || (front ? distance < nearest.distance : distance > nearest.distance)) {
+        nearest = { distance, color: (colors[a] << 16) | (colors[a + 1] << 8) | colors[a + 2] }
+      }
+    }
+    return nearest
+  }
+  return { drawing, hit }
+}
+
+const files = unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
+  filter: ({ name }) => /^assets\/[B1-4]-.*\.bin$/.test(name),
+})
+
+describe('Building 07 cutaways', () => {
+  function cutaway(floor: 'B' | '1' | '2' | '3' | '4') {
+    const tile = files[Object.keys(files).find((path) => path.startsWith('assets/' + floor + '-'))!]
+    const {
+      mesh,
+      depth = 0,
+      overhead,
+    } = readDetails(read('floor-details-' + floor + '.bin'), createHash('sha256').update(tile).digest('hex'))
+    if (!mesh) throw Error('Missing cutaway')
+    const sample = (start: number, end: number) => {
+      const { hit } = drawingHits({ ...mesh, indices: mesh.indices.subarray(start, end) })
+      return (x: number, z: number, cut?: number) => hit(x, z, 'above', false, cut)?.distance
+    }
+    return {
+      retainedSurface() {
+        const drawing = decodeOpenIndoorDrawing(gunzipSync(tile))
+        for (const start of overhead) drawing.indices.fill(0, start, start + 3)
+        const { hit } = drawingHits(drawing)
+        return (x: number, z: number) => hit(x, z, 'above')?.distance
+      },
+      mask: sample(0, depth),
+      permanent: sample(depth, mesh.common),
+      flat: sample(mesh.common, mesh.solidEnd),
+      seating: sample(mesh.solidEnd, mesh.indices.length),
+    }
+  }
+
+  it('closes the three 07-203A plinths and preserves the gaps between them', () => {
+    const { permanent, retainedSurface } = cutaway('1')
+    const visitor = retainedSurface()
+    for (const [x, z] of [
+      [16.6, 25.43],
+      [18.9, 27],
+      [24, 27.5],
+      [25.9, 27.85],
+    ]) {
+      expect(permanent(x, z)).toBeCloseTo(0.61)
+      expect(visitor(x, z) ?? 0).toBeLessThan(1.61)
+    }
+    expect(permanent(20.8, 26.5)).toBeUndefined()
+  })
+
+  it('encloses Lift 03 on all four stops and leaves the entrance open', () => {
+    for (const [level, top] of [
+      ['1', 0.61],
+      ['2', 5.01],
+      ['3', 8.01],
+      ['4', 11.01],
+    ] as const) {
+      const { permanent } = cutaway(level)
+      expect(permanent(58.416, 126.38)).toBeCloseTo(top)
+      expect(permanent(56.35, 126.95)).toBeUndefined()
+    }
+  })
+
+  it('finishes the slab at 05-126 and shows the same 09-S301 landing from both floors', () => {
+    const first = cutaway('1')
+    // The restored stair enclosure sits on the finished slab. Sample
+    // both the visible wall cap and the floor finish under it.
+    for (const [x, z] of [
+      [54.6, -43.81],
+      [56.38, -41.98],
+    ]) {
+      expect(first.permanent(x, z)).toBeCloseTo(0.61, 4)
+      expect(first.permanent(x, z, 0.1)).toBeCloseTo(0.026, 4)
+    }
+    for (const floor of [first, cutaway('2')]) {
+      expect(floor.permanent(38.4, -65.1)).toBeCloseTo(3)
+    }
+  })
+
+  it('keeps the Printing Office walls above its shared top and the doors open on Floor 1', () => {
+    const { permanent } = cutaway('1')
+    expect(permanent(42.94, 101.4)).toBeCloseTo(0.61)
+    expect(permanent(41.25, 103.6)).toBeCloseTo(0.61)
+    expect(permanent(36.54, 104.62)).toBeCloseTo(0.61)
+    expect(permanent(28.17, 103.49)).toBeCloseTo(0.61)
+    expect(permanent(42.69, 103.04)).toBeCloseTo(0.026, 4) // blue floor beneath the 07-252 side door
+    expect(permanent(28.19, 109.95)).toBeUndefined() // 07-253 double door
+    expect(permanent(40.1, 102.2)).toBeCloseTo(0.6) // 07-252 to 07-249
+    expect(permanent(37.835, 106.05)).toBeCloseTo(0.6) // 07-249 to 07-253
+  })
+
+  it('joins both sides of the projecting walls on Plaza Street and the upper floors', () => {
+    const { permanent } = cutaway('1')
+    for (const [x, z] of [
+      [19.969, 37.149],
+      [19.201, 37.372],
+      [24.763, 35.753],
+      [23.997, 35.976],
+      [29.559, 34.357],
+      [28.792, 34.581],
+      [5.58, 50.436],
+      [5.804, 51.204],
+      [6.976, 55.232],
+      [7.2, 56],
+      // The two ends beside the curved steps have different offsets.
+      [38.045, 83.17],
+      [37.279, 83.392],
+      [42.879, 81.654],
+      [42.069, 81.976],
+      // Straight wall under the same native section on both sides.
+      [31.01, 84.48],
+      [31.74, 84.69],
+    ])
+      expect(permanent(x, z)).toBeCloseTo(0.61)
+    // The inside of the projection stays open to the hall.
+    expect(permanent(24.38, 35.865)).toBeUndefined()
+    for (const [level, top] of [
+      ['2', 5.01],
+      ['3', 8.01],
+      ['4', 11.01],
+    ] as const) {
+      const upper = cutaway(level)
+      expect(upper.permanent(-15.518, 13.791)).toBeCloseTo(top)
+      expect(upper.permanent(-15.355, 14.347)).toBeCloseTo(top)
+    }
+  })
+
+  it('turns the Agora wall behind the first tread and keeps both steps visible', () => {
+    const { permanent, retainedSurface } = cutaway('1')
+    const surface = retainedSurface()
+    expect(permanent(19.117, 80.512)).toBeCloseTo(0.61)
+    expect(permanent(19.365, 80.667)).toBeCloseTo(0.61)
+    expect(permanent(19.37, 80.774)).toBeCloseTo(0.61)
+    // The exposed ends of the first two Revit treads reach the new wall.
+    expect(permanent(19.027, 80.366)).toBeCloseTo(0.126)
+    expect(permanent(19.287, 80.44)).toBeCloseTo(0.251)
+    // Visitor heights on this split level are relative to a base 1 m below the datum.
+    expect(surface(19.172, 80.317)).toBeCloseTo(1.126)
+    expect(surface(19.489, 80.635)).toBeCloseTo(1.377)
+    expect(permanent(19.172, 80.317)).toBeUndefined()
+    expect(permanent(19.489, 80.635)).toBeUndefined()
+  })
+
+  it('connects the three Building 09 sill breaks without intruding into the room tops', () => {
+    const { permanent, retainedSurface } = cutaway('2')
+    const surface = retainedSurface()
+    // The approved joins redraw the shared 09-330/340 block in the cutaway.
+    // Its top is 600 mm above the 4.4 m datum, 10 mm below the wall.
+    for (const [x, z, roomX, roomZ] of [
+      [72.685, -75.528, 72.443, -75.612],
+      [76.105, -76.523, 75.863, -76.607],
+    ]) {
+      expect(permanent(x, z)).toBeCloseTo(5.01)
+      expect(surface(roomX, roomZ)).toBeCloseTo(0.025, 3)
+      expect(permanent(roomX, roomZ)).toBeCloseTo(5)
+    }
+    // The third sill borders 09-354, still in the original visitor tile.
+    expect(permanent(78.954, -77.353)).toBeCloseTo(5.01)
+    expect(surface(78.712, -77.437)).toBeCloseTo(0.6)
+    expect(permanent(78.712, -77.437)).toBeUndefined()
+  })
+
+  it('follows local Revit elevations in the basement and on split floors', () => {
+    expect(cutaway('B').permanent(43.175, -151.168)).toBeCloseTo(-1.59)
+    const first = cutaway('1')
+    expect(first.permanent(72.107, -83.521)).toBeCloseTo(-0.39)
+    expect(first.permanent(-19.038, -19.758)).toBeCloseTo(1.61)
+    expect(cutaway('3').permanent(-76.346, 126.369)).toBeCloseTo(9.71)
+  })
+
+  it('switches the lecture theatre aisles between the entrance height and the actual slopes', () => {
+    const { permanent, flat, seating } = cutaway('1')
+    for (const [x, z] of [
+      [-13.181, -1.269],
+      [-7.297, 19.07],
+      [-6.261, 22.742],
+    ]) {
+      expect(permanent(x, z)).toBeUndefined()
+      expect(flat(x, z)).toBeCloseTo(0.6)
+      expect(seating(x, z)).toBeCloseTo(-0.475, 1)
+    }
+  })
+
+  it('hides covered seating and keeps real stairs separate from the optional theatre rows on Floor 2', () => {
+    const { mask, permanent, seating } = cutaway('2')
+    for (const [x, z] of [
+      [-5.06, 26.91],
+      [-8.52, 14.94],
+      [-12, 2.9],
+    ]) {
+      expect(mask(x, z)).toBeCloseTo(4.39)
+      expect(permanent(x, z)).toBeUndefined()
+      expect(seating(x, z)).toBeUndefined()
+    }
+    for (const [x, z] of [
+      [-12.68, 53.4],
+      [-2.8, 87.35],
+    ]) {
+      expect(mask(x, z)).toBeUndefined()
+      expect(permanent(x, z)).toBe(0)
+      expect(seating(x, z)).toBeCloseTo(1.125)
+    }
+    expect(permanent(-10.63, 68.32)).toBeCloseTo(1.5)
+    expect(permanent(-12, 63)).toBeCloseTo(3)
+    expect(permanent(-3.91, 55.37)).toBeCloseTo(3.817)
+  })
+})
+
+describe('Revit campus exterior', () => {
+  const { drawing, hit } = exteriorHits('campus-exterior.bin')
+
+  it('keeps the courtyard, 08–09 walk and Library terrace guards in the exterior', () => {
+    // Inside the top rails of 1856525, 2487911, 2487297 and 1896481.
+    for (const [x, z] of [
+      [28.882, -45.409],
+      [19.129, -60.878],
+      [35.708, -58.17],
+      [85.945, -4.31],
+    ]) {
+      expect(hit(x, z, 'above', true)).toMatchObject({ distance: 5.5, color: 0x274654 })
+    }
+    expect(hit(22, -56, 'above')?.distance).toBeCloseTo(4.4)
+  })
+
+  it('carries the native deck to the 08 wall, court posts and 09 landing without capping the stairs', () => {
+    for (const [x, z] of [
+      [11.7, -60.5],
+      [12.91, -59.59],
+      [13.75, -58.64],
+      [14.5, -58.9],
+      [29.0915, -42.745],
+      [24.9256, -41.982],
+      [-1.5007, -36.5975],
+      [-0.1035, -31.797],
+      [1.294, -26.996],
+      [36.5973, -38.5265],
+      [36.5725, -55.1195],
+    ]) {
+      const slab = hit(x, z, 'above', true, 4.405)
+      expect(slab?.distance, String([x, z])).toBeCloseTo(4.4)
+      expect(slab?.color).toBe(0xd5dedf)
+    }
+    expect(hit(11.55, 38.75, 'above', true, 4.405)?.distance).toBeCloseTo(3)
+    expect(hit(39, -52, 'above', true, 4.405)?.distance).toBeCloseTo(3.32)
+  })
+
+  const { indices, common, solidEnd, positions } = drawing
+  const roofAt = (x: number, z: number, detailsOnly = false) => hit(x, z, 'above', detailsOnly)?.distance
+
+  it('exposes measured ground through Agora to Campus Ring Road and beside 08', () => {
+    const fit = fitCampus(original)
+    for (const [x, z] of [
+      [20, 60],
+      [30, 60],
+      [70, 55],
+      [5, 140],
+      [-40, -100],
+      [-18, -61.6],
+    ]) {
+      expect(heightAt(fit.forward(pixel(x, z)))).not.toBeNull()
+      expect(roofAt(x, z)).toBeUndefined()
+    }
+  })
+
+  it('covers the labelled spaces on every public floor, including the stair towers', () => {
+    const missing: string[] = []
+    for (const [key, { elevation }] of Object.entries(placement.main)) {
+      const name = Object.keys(files).find((path) => path.startsWith('assets/' + key + '-'))!
+      const { labels } = decodeOpenIndoorDrawing(gunzipSync(files[name]))
+      expect(labels.length).toBeGreaterThan(0)
+      for (const [id, x, , z] of labels) {
+        const roof = roofAt(x / 1000, z / 1000)
+        if (roof === undefined || roof <= elevation - grid.floor1) missing.push(key + '/' + id)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('keeps the 04 vestibule and Bookstore under the walk and turns at the 04 landing', () => {
+    expect(roofAt(-11.4, -10.8)).toBeCloseTo(4.4)
+    expect(roofAt(20.6, 94.6)).toBeCloseTo(4.4)
+    expect(roofAt(12, 100)).toBeCloseTo(4.4)
+    // The first flight reaches a 3 m landing. The second turns left up to 4.4 m.
+    expect(roofAt(12.1, 49.33)).toBeUndefined()
+    for (let i = 0; i < 13; i++) {
+      expect(roofAt(12.131 - 0.112 * i, 49.109 - 0.384 * i)).toBeCloseTo(((i + 1) * 3) / 14, 2)
+    }
+    expect(roofAt(10.73, 44.1)).toBeCloseTo(3)
+    for (let i = 0; i < 7; i++) {
+      expect(roofAt(7.25 - 0.64 * i, 42.89 + 0.18 * i, true)).toBeCloseTo(3 + (i + 1) * 0.175)
+    }
+    expect(roofAt(2.42, 44.05)).toBeCloseTo(4.4)
+    expect(hit(16.5, 29.6, 'above', true, 4.405)?.distance).toBeCloseTo(4.4)
+    expect(hit(10.1, 30.5, 'above', true, 4.405)?.distance).toBeCloseTo(4.4)
+  })
+
+  it('opens the 05 wall over Revit run 1821222, its wide landing and the court-side railing', () => {
+    // Sample the centre of the 400 mm treads from the court to the landing.
+    for (let i = 0; i < 16; i++) {
+      expect(roofAt(63.962 - 0.385 * i, 28.714 - 0.109 * i, true)).toBeCloseTo(((i + 1) * 4.4) / 32, 2)
+    }
+    for (const [x, z, step] of [
+      [56.426, 28.39, 17],
+      [55.135, 28.026, 18],
+      [52.826, 27.373, 24],
+      [50.281, 27.513, 29],
+      [49.161, 28.086, 31],
+    ]) {
+      expect(roofAt(x, z)).toBeCloseTo((step * 4.4) / 32, 2)
+    }
+    expect(roofAt(48.1, 28.1)).toBeCloseTo(4.4)
+    // Top of the sloping rail on assembly 1824743.
+    expect(roofAt(56.71, 30.588, true)).toBeCloseTo(3.19, 2)
+    expect(roofAt(61.76, 32.012, true)).toBeCloseTo(1.654, 2)
+  })
+
+  it('exposes the paired 07 terrace flights and the return below the 09 landing', () => {
+    for (const [x, z, height] of [
+      [9.83, 62.19, 3.233],
+      [8.57, 62.02, 4.167],
+      [11.49, 67.91, 3.233],
+      [10.53, 68.74, 4.167],
+      [14, 65, 3],
+      [37.2, -55.15, 4.4],
+      [39, -52, 3.32],
+      [39.18, -54.63, 1.7],
+    ])
+      expect(roofAt(x, z, true), String([x, z])).toBeCloseTo(height, 2)
+  })
+
+  it('keeps the native slope and curtain panels of Revit roof 1848155 beside 04', () => {
+    // The rectangular roof ends at the glazing. The deck and stairs
+    // beyond it stay exposed, including the former survey overhangs.
+    for (const [x, z, height] of [
+      [5.833, 12.883, 6.44],
+      [7.753, 12.324, 7.04],
+      [9.674, 11.765, 7.65],
+      [10.54, 11.51, 7.92],
+    ]) {
+      expect(roofAt(x, z, true)).toBeCloseTo(height, 2)
+    }
+    expect(hit(10.1, 30.5, 'above')?.color).toBe(0x83b4bf)
+    expect(hit(16.5, 29.6, 'above')?.color).toBe(0x83b4bf)
+    expect(roofAt(0, 0)).toBeCloseTo(4.4)
+    expect(roofAt(-4.472, -15.362)).toBeCloseTo(4.4)
+    expect(roofAt(10.62, 36.486)).toBeCloseTo(4.4)
+    expect(roofAt(13, 45.7)).toBeCloseTo(1.929)
+  })
+
+  it('keeps both levels of the 04–08 link and the open strip beside it', () => {
+    for (const cut of [4.4, 7.4, 10.4]) {
+      expect(hit(-22, -69.8, 'above', true, cut + 0.005)?.distance).toBeCloseTo(cut)
+    }
+    expect(roofAt(-12.6, -65.1)).toBeUndefined()
+    expect(roofAt(-20, -67)).toBeUndefined()
+    expect(roofAt(-7.5, -28)).toBeCloseTo(4.4)
+  })
+
+  it.each([
+    ['L11 bus loop', 0, 'n0246', 765],
+    ['L18 beside 07', 1, 'n0316', 765.5],
+    ['L18 beside 06', 2, 'n0329', 765.3],
+  ] as const)(
+    'joins %s to the deck and keeps every raised segment on exposed grey paving',
+    (_name, index, node, altitude) => {
+      const walk = deckWalk(network)!.approaches[index]
+      const frame = venueFrame('main', fitCampus(original))
+      expect(walk.start).toEqual(network.point(node))
+      const strip = walkStrip(frame, walk, 765.5, altitude)
+      const ground = maplibregl.MercatorCoordinate.fromLngLat(walk.start, altitude)
+      expect(Math.abs(strip[2] - ground.z) / frame.metre).toBeLessThan(0.03)
+      for (let i = 36; i < strip.length; i += 36) {
+        // Both triangles at a join must share exactly the same two positions.
+        expect(strip.slice(i, i + 6)).toEqual(strip.slice(i - 18, i - 12))
+        expect(strip.slice(i + 6, i + 12)).toEqual(strip.slice(i - 6, i))
+      }
+      for (let i = 1; i < walk.points.length; i++) {
+        const [x, z] = walk.points[i - 1],
+          [u, v] = walk.points[i]
+        const samples = Math.ceil(Math.hypot(u - x, v - z) / 0.25)
+        for (let j = 1; j <= samples; j++) {
+          const face = hit(x + ((u - x) * j) / samples, z + ((v - z) * j) / samples, 'above')
+          expect(face?.color).toBe(0xd5dedf)
+          expect(face?.distance).toBeCloseTo(4.4)
+        }
+      }
+    },
+  )
+
+  it('ties both L18 ends to their L11 junctions and keeps the outdoor part on the map', () => {
+    const { approaches, segments } = deckWalk(network)!
+    const [main, north, south] = approaches
+    expect(segments.size).toBe(22)
+    expect(north.points.at(-1)).toEqual(main.points[6])
+    expect(south.points.at(-1)).toEqual(main.points[2])
+    expect(segments.get('e0299')![0]).toEqual(segments.get('e0242')![0])
+    expect(segments.get('e0340')!.at(-1)).toEqual(segments.get('e0238')![0])
+    expect(segments.has('e0303')).toBe(false)
+    expect(segments.has('e0315')).toBe(false)
+    expect(network.walkBetween(network.busLoopEntry, network.anchor('L11'), true)).toBeNull()
+  })
+
+  it.each(['e0248', 'e0299', 'e0300', 'e0302', 'e0316', 'e0318', 'e0340'])(
+    'round trips taps on every displayed part of %s through the original routing edge',
+    (id) => {
+      const walk = deckWalk(network)!
+      const line = walk.segments.get(id)!
+      let last = 0
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1],
+          b = line[i]
+        const midway: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+        const stop = walk.pick(id, midway)
+        expect(stop.split?.edge.id).toBe(id)
+        expect(stop.split!.t).toBeGreaterThan(last)
+        last = stop.split!.t
+        if (line.length === 2) expect(last).toBeCloseTo(0.5)
+        expect(walk.pin(stop)[0]).toBeCloseTo(midway[0], 8)
+        expect(walk.pin(stop)[1]).toBeCloseTo(midway[1], 8)
+      }
+      expect(walk.pin(network.anchor('P01'))).toEqual(network.anchor('P01').coordinate)
+    },
+  )
+
+  it('keeps the terraces and closes the covered stair and atrium openings in the main wings', () => {
+    expect(roofAt(-8, 71)).toBeCloseTo(12.32)
+    expect(roofAt(65, 88)).toBeCloseTo(4.4)
+    expect(roofAt(52, -3)).toBeCloseTo(15.03)
+    expect(roofAt(-3, -85)).toBeCloseTo(17)
+    expect(roofAt(-15.9, 38.2)).toBeCloseTo(13.4)
+    expect(roofAt(50.2, 178.3)).toBeCloseTo(13.4)
+    expect(roofAt(51.6, 81.3)).toBeCloseTo(14.69)
+  })
+
+  it('carries the 06 roof across the enclosed stairs and the curved theatre', () => {
+    for (const [x, z] of [
+      [-51.3, 123.9],
+      [-27.6, 124.8],
+      [-7.6, 116.8],
+      [9.9, 105.4],
+    ])
+      expect(roofAt(x, z)).toBeCloseTo(12.3)
+    expect(roofAt(-18.9, 117.7)).toBeCloseTo(13.18)
+    // A slight change of light on the theatre slope keeps the slab's hue.
+    const flat = hit(-27.6, 124.8, 'above')!.color
+    const pitched = hit(-18.9, 117.7, 'above')!.color
+    expect(pitched).toBe(flat - 2 * 0x010101)
+  })
+
+  it('shows both pitched skylights above the walk, with a level ridge away from the stairs', () => {
+    for (const [x, z] of [
+      [18.656, 92.287],
+      [27.248, 94.783],
+    ]) {
+      for (const d of [-1.4, 0, 1.4]) {
+        expect(roofAt(x - 0.272 * d, z + 0.962 * d, true)).toBeCloseTo(7.2, 2)
+      }
+      for (const side of [-1, 1]) {
+        const slope = roofAt(x + side * 0.87, z + side * 0.246)
+        expect(slope).toBeGreaterThan(5.6)
+        expect(slope).toBeLessThan(5.9)
+      }
+    }
+    expect(roofAt(23.2, 92.9)).toBeCloseTo(4.4)
+  })
+
+  it('shows the courtyard glazing, door and transom in front of their walls', () => {
+    expect(hit(16.7, 1, 'agora')).toEqual({ distance: expect.closeTo(80.612, 2), color: 0x83b4bf })
+    expect(hit(39.5, 1, 'agora')).toEqual({ distance: expect.closeTo(83.35, 2), color: 0x4e8794 })
+    expect(hit(39.5, 3.2, 'agora')).toEqual({ distance: expect.closeTo(83.35, 2), color: 0x9ccbd2 })
+  })
+
+  it('retains the low canopy, door, tall opening and upper glazing on the parking side of 03', () => {
+    expect(roofAt(70.812, 125.199)).toBeCloseTo(4.4)
+    expect(roofAt(74, 124.2)).toBeUndefined()
+    expect(roofAt(73, 130.68)).toBeUndefined()
+    expect(hit(67.44, 1, 'parking')).toEqual({ distance: expect.closeTo(126.059, 2), color: 0x4e8794 })
+    expect(hit(68.11, 1, 'parking')?.distance).toBeCloseTo(128.362, 2)
+    for (const [x, y] of [
+      [78.73, 5],
+      [77.4, 8],
+      [77.4, 11],
+    ]) {
+      expect(hit(x, y, 'parking')?.color).toBe(0x83b4bf)
+    }
+  })
+
+  it('shows the lower slab through the 03 atrium while the surrounding floors rise', () => {
+    for (const cut of [4.4, 7.4, 10.4]) {
+      expect(hit(65, 150, 'above', true, cut + 0.005)?.distance).toBeCloseTo(cut)
+      expect(hit(58.596, 154.792, 'above', true, cut + 0.005)?.distance).toBeCloseTo(4.4)
+      expect(hit(70.812, 125.199, 'above', true, cut + 0.005)?.distance).toBeCloseTo(4.4)
+    }
+  })
+
+  it('follows both 04 flights and the open guards either side of the Agora stairs', () => {
+    expect(roofAt(13.94, 46.21, true)).toBeCloseTo(2.642, 2)
+    expect(roofAt(5.98, 45.66, true)).toBeCloseTo(4.891, 2)
+    expect(roofAt(22, 81.99, true)).toBeCloseTo(5.5)
+    expect(roofAt(30, 84.273, true)).toBeCloseTo(5.5)
+    // The apron must leave both short slab returns under the guards intact.
+    expect(roofAt(19.1, 81)).toBeCloseTo(4.4)
+    expect(roofAt(33.5, 85.1)).toBeCloseTo(4.4)
+    expect(hit(22, 5, 'agora')?.distance).toBeCloseTo(82, 2)
+    expect(hit(22.07, 5, 'agora')?.distance ?? Infinity).toBeGreaterThan(83)
+  })
+
+  it('shows the two curved flights, landing and frontage above the smoothed terrain without filling the circle', () => {
+    expect(roofAt(26, 70)).toBeUndefined()
+    // Walk the centreline from the court to the Bookstore. Both the depth
+    // pass and the visible model must follow each step, without a roof above.
+    const heights = new Set<number>()
+    for (let i = 0; i <= 48; i++) {
+      const d = 7.7 - 0.3 * i
+      const x = 25.97 + 0.267 * d
+      const z = 83.44 - 0.9637 * d
+      const height = roofAt(x, z)
+      if (i < 48) {
+        expect(roofAt(x, z, true)).toBe(height)
+        if (height !== undefined) heights.add(height)
+      } else expect(height).toBeCloseTo(4.4)
+    }
+    expect([...heights]).toEqual(Array.from({ length: 34 }, (_, i) => expect.closeTo(((i + 1) * 4.4) / 35, 2)))
+    expect(roofAt(26, 83.4, true)).toBeCloseTo(2.514)
+    expect(indices.subarray(common, solidEnd).some((index) => positions[index * 3 + 1] === 0)).toBe(false)
+  })
+})
+
+describe('slope of a walk', () => {
+  it('reads an even grade, its climb and its direction', () => {
+    const ramp: GroundHeight = (at) => 700 + along(at) * 0.08
+    const up = walkProfile(north(100), ramp)
+    expect(up.metres).toBeCloseTo(100, 0)
+    expect(up.climb).toBeGreaterThan(7.4)
+    expect(up.descent).toBe(0)
+    expect(up.steepest?.grade).toBeCloseTo(8, 0)
+    const down = walkProfile([...north(100)].reverse(), ramp)
+    expect(down.climb).toBe(0)
+    expect(down.steepest?.grade).toBeCloseTo(-8, 0)
+  })
+  it('does not add up the LiDAR’s own noise', () => {
+    const noisy: GroundHeight = (at) => 700 + 0.04 * Math.sin(along(at))
+    const flat = walkProfile(north(400), noisy)
+    expect(flat.climb).toBe(0)
+    expect(flat.points.every((p) => slopeClass(p.grade) === 'gentle')).toBe(true)
+  })
+  it('leaves an unmeasured stretch empty instead of bridging it', () => {
+    const roofed: GroundHeight = (at) => (along(at) > 40 && along(at) < 60 ? null : 700)
+    const { points, measured, metres } = walkProfile(north(100), roofed)
+    expect(metres - measured).toBeGreaterThan(18)
+    expect(slopeRuns(points).map((r) => r.slope)).toEqual(['gentle', 'unmeasured', 'gentle'])
+  })
+  it('keeps two legs of a trip on one axis', () => {
+    const leg = walkProfile(north(50), (at) => 700 + along(at) * 0.1)
+    const both = joinProfiles([leg, leg])
+    expect(both.metres).toBeCloseTo(leg.metres * 2)
+    expect(both.climb).toBeCloseTo(leg.climb * 2)
+    expect(both.points.at(-1)!.distance).toBeCloseTo(both.metres)
+    expect(joinProfiles([]).points).toEqual([])
+  })
+  it('classes grades at the accessible-design breaks and keys every class', () => {
+    expect([0, -4.9, 5, 8.4, -13, null].map(slopeClass)).toEqual([
+      'gentle',
+      'gentle',
+      'ramp',
+      'steep',
+      'very-steep',
+      'unmeasured',
+    ])
+    expect(slopeLegend()).toHaveLength(4)
+    expect([10, 72 * 5].map(walkingMinutes)).toEqual([1, 5])
+  })
+  it('covers the whole walking network', () => {
+    const { lines, metres, steepest } = networkSlopes(network, heightAt)
+    const original = networkSlopes({ walks: network.walks }, heightAt)
+    expect(metres).toEqual(original.metres)
+    expect(steepest).toEqual(original.steepest)
+    const bend = network.curves.get('e0102')!
+    const coloured = lines.features.filter((f) => f.properties.id === 'L07').flatMap((f) => f.geometry.coordinates)
+    for (const point of bend) expect(coloured).toContainEqual(point)
+    const drawn = Object.values(metres).reduce((a, b) => a + b, 0)
+    const mapped = network.walks.edges.reduce((sum, e) => sum + (e.sourceRoute ? e.lengthMetres : 0), 0)
+    expect(drawn / mapped).toBeCloseTo(1, 2)
+    expect(metres.unmeasured / drawn).toBeLessThan(0.08)
+    expect(new Set(lines.features.map((f) => f.properties.id))).toEqual(
+      new Set(network.choices.filter((id) => id !== 'P01')),
+    )
+    expect(steepest.get('L12')).toBeLessThan(12)
+  })
+})
+
+describe('Forestry Laboratory CAD exterior', () => {
+  const { drawing, hit } = exteriorHits('lab-exterior.bin')
+
+  it('covers both floor plans, including every visitor stop, and steps down beyond the offices', () => {
+    const base = storeyElevation('11-1')
+    for (const { at, level, id } of destinations.filter((d) => d.level.startsWith('11-'))) {
+      expect(hit(...at, 'above')?.distance, id).toBeGreaterThan(storeyElevation(level) - base)
+    }
+    expect(hit(2, -12, 'above')?.distance).toBeCloseTo(7.09)
+    expect(hit(2, 5, 'above')?.distance).toBeCloseTo(3.88)
+    expect(hit(2, -12, 'above')?.color).toBe(0xc6dbe1)
+    expect(hit(2, 5, 'above')?.color).toBe(0xb6cfd9)
+    expect(hit(-9, -15, 'above')).toBeUndefined()
+    expect(hit(-10, 5, 'above')!.distance).toBeGreaterThan(hit(-14, 5, 'above')!.distance)
+    expect(hit(-10, 5, 'above', false, 4)?.distance).toBeCloseTo(3.88)
+    expect(drawing.indices.subarray(drawing.common).some((i) => drawing.positions[i * 3 + 1] === 0)).toBe(false)
+  })
+})
+
+describe('Northern Sport Centre CAD exterior', () => {
+  const { drawing, hit } = exteriorHits('sport-exterior.bin')
+  const base = storeyElevation('14-1')
+
+  it('uses the campus roof palette on the central spine and curved hall crowns', () => {
+    expect(hit(0, 7, 'above')?.color).toBe(0xc6dbe1)
+    for (const x of [-40, 25]) expect(hit(x, 7, 'above')?.color).toBe(0xb6cfd9)
+  })
+
+  it('covers the named stops on each floor and both projecting stair bays', () => {
+    const stops = destinations.filter((stop) => stop.level.startsWith('14-'))
+    expect(stops.some((stop) => stop.id === '14-304')).toBe(true)
+    for (const { at, level, id } of stops) {
+      const roof = hit(at[0], at[1], 'above')
+      expect(roof?.distance, id).toBeGreaterThan(storeyElevation(level) - base)
+    }
+    for (const x of [-71, 46]) expect(hit(x, 7, 'above')?.distance).toBeCloseTo(12)
+    expect(hit(-23, 62, 'above')?.distance).toBeCloseTo(7.8)
+    expect(hit(-23, 62, 'above', false, 7)).toBeUndefined()
+  })
+
+  it('keeps both halls open below the roof and the wall skirt below terrain', () => {
+    const { indices, common, solidEnd, positions } = drawing
+    const visible = indices.subarray(common, solidEnd)
+    expect(visible.some((index) => positions[index * 3 + 1] === 0)).toBe(false)
+    // Without the buried part of the end walls in the depth mask, a strip
+    // of terrain runs between the visible wall and the court in 3D.
+    for (const end of [-72.2, 47.4]) {
+      expect(visible.some((i) => Math.abs(positions[i * 3] - end) < 0.01 && positions[i * 3 + 1] === 4)).toBe(true)
+    }
+    for (const x of [-40, 25]) {
+      expect(hit(x, 7, 'above')?.distance).toBeGreaterThan(hit(x, 30, 'above')!.distance)
+      for (const level of ['14-2', '14-3'] as const)
+        expect(hit(x, 7, 'above', false, storeyElevation(level) - base)?.distance).toBeCloseTo(-0.12)
+    }
+    expect(hit(0, 7, 'above', false, storeyElevation('14-3') - base)?.distance).toBeCloseTo(3.88)
+  })
+
+  it('shows the muted court markings on Lower through both upper cutaways', () => {
+    for (const level of ['14-2', '14-3'] as const) {
+      const cut = storeyElevation(level) - base
+      for (const [x, z, color] of [
+        [-40, 7, 0xeaf2f1],
+        [-40, 9, 0x8eb9ad],
+        [27, 7, 0xeaf2f1],
+        [25, 9, 0xcdbd9b],
+      ]) {
+        const floor = hit(x, z, 'above', false, cut)
+        expect(floor?.distance).toBeCloseTo(-0.12)
+        expect(floor?.color).toBe(color)
+      }
+    }
+  })
+
+  it('gives the Sport Centre walls that reach the ground round it', () => {
+    const { geometry } = json('unbc-187677.geojson') as GeoJSON.Feature<GeoJSON.Polygon>
+    const ground = geometry.coordinates[0].map(heightAt).filter((h) => h !== null)
+    expect(ground.length).toBeGreaterThan(10)
+    expect(Math.min(...ground)).toBeGreaterThan(base - SPORT_SKIRT)
+  })
+})
+
+it('follows measured downhill grade only at the feet of full campus walls in the photo model', () => {
+  const shell = decodeOpenIndoorDrawing(gunzipSync(read('campus-exterior.bin')))
+  const { positions, indices, common } = shell
+  const frame = venueFrame('main', fitCampus(original))
+  const grades = (ground: GroundHeight) => photoWallBases(shell, frame.at, ground, grid.floor1, storeyElevation('2'))
+  expect(grades(() => null).size).toBe(0)
+  expect(grades(() => grid.floor1 + 1).size).toBe(0)
+  const low = grades(heightAt)
+  const exterior = new Set(indices.subarray(0, common))
+  let front = 0
+  for (const [index, height] of low) {
+    const i = index * 3
+    expect(exterior.has(index)).toBe(true)
+    expect(positions[i + 1]).toBe(0)
+    expect(height).toBeLessThan(grid.floor1)
+    if (positions[i + 2] < -70 && positions[i] > 35 && height < grid.floor1 - 2) front++
+  }
+  expect(front).toBeGreaterThan(0)
+  const all = grades(() => grid.floor1 - 2)
+  for (let i = 0; i < common; i += 3) {
+    const face = indices.subarray(i, i + 3)
+    if (face.every((index) => positions[index * 3 + 1] < 1)) expect(face.some((index) => all.has(index))).toBe(false)
+  }
+})

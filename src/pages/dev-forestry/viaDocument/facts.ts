@@ -8,7 +8,7 @@
 import { countClasses, type FigureCounts } from '@/lib/forestry/viaFigure/composeFigure'
 import { TIMBER_ABSENT, type TimberMeasure } from '@/lib/forestry/viaFigure/timberScreen'
 
-import type { SavedFigure } from '../FigureSheetPanel'
+import type { SavedFigure } from '../savedFigure'
 import { terrainDetailNote } from '../figureFraming'
 import { capturedSightline, type CapturedSightlineRecord } from '../runFigures'
 import type { AlterationBreakdown } from '../types'

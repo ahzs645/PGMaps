@@ -1,112 +1,69 @@
-import type { ReactNode } from 'react'
-import { Badge } from '@/components/ui/badge'
+import { Check } from 'lucide-react'
+import { useState } from 'react'
+import { SearchInput } from '@/components/ui/map-panels'
+import { EmptyHint } from '@/components/ui/result-list'
 import { cn } from '@/lib/utils'
-import { SCORE_BUILDER_EXAMPLES } from '../constants'
-import { getDataSourceLabel } from './scoreBuilderPanelUtils'
+import { exampleGroups } from '../lib/recipeCatalogue'
 
 interface ExamplesTabProps {
-  className?: string
   activeExampleKey: string | null
   onApplyExample: (key: string) => void
-  children?: ReactNode
 }
 
-export function ExamplesTab({ className, activeExampleKey, onApplyExample, children }: ExamplesTabProps) {
-  const selectedExampleKey = activeExampleKey || SCORE_BUILDER_EXAMPLES[0]?.key || null
-  const selectedExample = SCORE_BUILDER_EXAMPLES.find((example) => example.key === selectedExampleKey) || null
-
+export function ExamplesTab({ activeExampleKey, onApplyExample }: ExamplesTabProps) {
+  const [query, setQuery] = useState('')
+  const groups = exampleGroups(query)
+  const count = groups.reduce((total, group) => total + group.items.length, 0)
   return (
-    <div className={cn('space-y-3 p-4', className)} data-score-builder-section="examples">
-      <div className="rounded-lg border border-border bg-background p-3">
-        <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          {['Goal', 'Data', 'Tune', 'Results'].map((step, index) => (
-            <div key={step} className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'flex h-5 w-5 items-center justify-center rounded-full border text-xs',
-                  index === 0
-                    ? 'border-cyan-500 bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-200'
-                    : 'border-border',
-                )}
-              >
-                {index + 1}
-              </span>
-              <span>{step}</span>
-              {index < 3 && <span className="h-px w-4 bg-border" />}
-            </div>
-          ))}
+    <div className="px-4 pb-4 sm:px-6" data-score-builder-section="examples">
+      <div className="sticky top-0 z-10 flex items-center gap-3 bg-background py-3">
+        <div className="min-w-0 flex-1">
+          <SearchInput
+            icon
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery('')}
+            placeholder="Search examples"
+            aria-label="Search examples"
+            className="min-w-0"
+          />
         </div>
-        {selectedExample && (
-          <div className="space-y-2">
-            <div>
-              <div className="text-sm font-semibold text-foreground">{selectedExample.label}</div>
-              <div className="text-xs text-cyan-700 dark:text-cyan-300">{selectedExample.question}</div>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {selectedExample.dataSources.map((ds) => (
-                <Badge key={ds} pill>
-                  {getDataSourceLabel(ds)}
-                </Badge>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => onApplyExample(selectedExample.key)}
-              className="w-full rounded-md bg-cyan-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-700"
-            >
-              Start tuning
-            </button>
-          </div>
-        )}
+        <span role="status" className="shrink-0 text-xs tabular-nums text-muted-foreground">
+          {count}
+          <span className="sr-only"> examples</span>
+        </span>
       </div>
-
-      {[
-        { source: 'census' as const, title: 'Census Boundaries (Prince George)' },
-        { source: 'bcHealth' as const, title: 'Health Boundaries (CHSA)' },
-      ].map(({ source, title }) => {
-        const group = SCORE_BUILDER_EXAMPLES.filter((e) => e.boundarySource === source)
-        if (!group.length) return null
-        return (
-          <div key={source}>
-            <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</div>
-            <div className="space-y-2">
-              {group.map((example) => {
-                const levelLabel =
-                  { ct: 'CT', da: 'DA', chsa: 'CHSA' }[example.boundaryLevel as 'ct' | 'da' | 'chsa'] ||
-                  example.boundaryLevel
-                return (
-                  <button
-                    key={example.key}
-                    type="button"
-                    onClick={() => onApplyExample(example.key)}
-                    className={cn(
-                      'w-full rounded-lg border p-3 text-left transition-colors',
-                      selectedExampleKey === example.key
-                        ? 'border-cyan-500 bg-cyan-50 ring-1 ring-cyan-500/30 dark:bg-cyan-950/40 dark:ring-cyan-400/20'
-                        : 'border-border bg-background hover:border-cyan-300 hover:bg-accent dark:hover:border-cyan-800',
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-sm font-semibold text-foreground">{example.label}</div>
-                      <Badge className="font-semibold">{levelLabel}</Badge>
-                    </div>
-                    <div className="mt-1 text-xs font-medium text-cyan-700 dark:text-cyan-300">{example.question}</div>
-                    <div className="mt-1 text-xs text-muted-foreground line-clamp-2">{example.description}</div>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {example.dataSources.map((ds) => (
-                        <Badge key={ds} pill>
-                          {getDataSourceLabel(ds)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
+      {!groups.length && <EmptyHint>No examples found. Try a topic like parks or a boundary like CT.</EmptyHint>}
+      {groups.map(({ boundary, items }) => (
+        <section key={boundary} className="mb-4 last:mb-0">
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{boundary}</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {items.map(({ example, sources }) => {
+              const active = activeExampleKey === example.key
+              return (
+                <button
+                  type="button"
+                  key={example.key}
+                  data-example-key={example.key}
+                  aria-current={active || undefined}
+                  onClick={() => onApplyExample(example.key)}
+                  className={cn(
+                    'flex min-w-0 flex-col gap-1 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                    active ? 'border-primary bg-accent' : 'border-border hover:bg-accent',
+                  )}
+                >
+                  <span className="flex w-full items-start justify-between gap-2 text-sm font-semibold text-foreground">
+                    {example.label}
+                    {active && <Check aria-hidden className="h-4 w-4 shrink-0 text-primary" />}
+                  </span>
+                  <span className="text-xs leading-relaxed text-foreground">{example.question}</span>
+                  <span className="mt-auto pt-1 text-xs text-muted-foreground">{sources.join(' · ')}</span>
+                </button>
+              )
+            })}
           </div>
-        )
-      })}
-      {children}
+        </section>
+      ))}
     </div>
   )
 }

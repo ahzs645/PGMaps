@@ -192,11 +192,14 @@ export function ParcelComparisonPanel({
       ]
       if (overlaySource) linked.push(overlaySource)
       const clauses = [...new Map(linked.map((source) => [source.url, source])).values()]
+      // The report is written after its writer loads: a failure there is said like one in building it.
       downloadParcelReport(
         { address, pid, share, comparison: displayed, review, clauses, madeAt: date.format(new Date()), overlayLabel },
         overlay,
+      ).then(
+        () => setDownloadError(false),
+        () => setDownloadError(true),
       )
-      setDownloadError(false)
     } catch {
       setDownloadError(true)
     }

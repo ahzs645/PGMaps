@@ -176,7 +176,8 @@ export function UndoHistoryButton({ quiet = false, ...props }: UndoHistoryProps 
       align={quiet ? 'start' : 'end'}
       width={300}
       variant={quiet ? 'ghost' : 'outline'}
-      buttonClassName={quiet ? 'text-foreground/80 hover:text-foreground' : 'size-8'}
+      buttonSize={quiet ? 'xs' : 'field'}
+      buttonClassName={quiet ? 'text-foreground/80 hover:text-foreground' : undefined}
     >
       <UndoHistoryPanel {...props} />
     </ToolbarPopover>

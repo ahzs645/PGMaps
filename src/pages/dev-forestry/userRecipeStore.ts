@@ -4,7 +4,11 @@
  * (`viaReport/userRecipes.ts`). Every stored recipe is checked again on read; one this PGMaps can no longer build (a part
  * since removed) is listed with why, never built or dropped silently.
  */
-import { useSyncExternalStore } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import { Atom, type AtomRegistry } from 'effect/reactivity'
+import { useMemo } from 'react'
+
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 
 import type { ReportRecipe } from './viaReport/recipes'
 import { readOwnRecipe, storedRecipe } from './viaReport/userRecipes'
@@ -19,12 +23,10 @@ export type OwnRecipes = {
   writeError: string | null
 }
 
-const listeners = new Set<() => void>()
-let raw: unknown[] = []
-let snapshot: OwnRecipes = { recipes: [], unreadable: [], writeError: null }
-let loaded = false
+/** The entries as stored, and what they read as. */
+type Kept = { raw: unknown[]; own: OwnRecipes }
 
-function rebuild(writeError: string | null) {
+function keptOf(raw: unknown[], writeError: string | null): Kept {
   const recipes: ReportRecipe[] = []
   const unreadable: Array<{ index: number; error: string }> = []
   raw.forEach((entry, index) => {
@@ -32,77 +34,80 @@ function rebuild(writeError: string | null) {
     if (read.recipe) recipes.push(read.recipe)
     else unreadable.push({ index, error: read.error })
   })
-  snapshot = { recipes, unreadable, writeError }
-  listeners.forEach((listener) => listener())
+  return { raw, own: { recipes, unreadable, writeError } }
 }
 
-function load() {
-  if (loaded) return
-  loaded = true
+function readRaw(): unknown[] {
   try {
     const text = window.localStorage.getItem(STORAGE_KEY)
     const parsed: unknown = text ? JSON.parse(text) : []
-    raw = Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed : []
   } catch {
-    raw = []
-  }
-  rebuild(null)
-}
-
-function save(next: unknown[]) {
-  raw = next
-  let writeError: string | null = null
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-  } catch (error) {
-    writeError = `This browser did not keep your recipes (${error instanceof Error ? error.message : 'storage refused'}): they last while the page is open. Share each one as a file to keep it.`
-  }
-  rebuild(writeError)
-}
-
-function subscribe(listener: () => void) {
-  load()
-  listeners.add(listener)
-  // Another tab changed them: read them again.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== STORAGE_KEY) return
-    loaded = false
-    load()
-  }
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener('storage', onStorage)
+    return []
   }
 }
 
-const getSnapshot = () => {
-  load()
-  return snapshot
+/**
+ * Your own recipes, an atom of the page's registry (`docs/state-atoms.md`, **`useSyncExternalStore` stores**): read
+ * from this browser on first use and again when another tab writes them. Writing the raw entries keeps them, or keeps
+ * them for the visit with `writeError` when the browser refuses. A web binding: it is kept in `localStorage`.
+ */
+export const ownRecipesAtom = Atom.writable(
+  (get): Kept => {
+    if (typeof window === 'undefined') return keptOf([], null)
+    // Another tab changed them: read them again.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) get.setSelf(keptOf(readRaw(), null))
+    }
+    window.addEventListener('storage', onStorage)
+    get.addFinalizer(() => window.removeEventListener('storage', onStorage))
+    return keptOf(readRaw(), null)
+  },
+  (ctx, raw: unknown[]) => {
+    let writeError: string | null = null
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw))
+    } catch (error) {
+      writeError = `This browser did not keep your recipes (${error instanceof Error ? error.message : 'storage refused'}): they last while the page is open. Share each one as a file to keep it.`
+    }
+    ctx.setSelf(keptOf(raw, writeError))
+  },
+).pipe(Atom.keepAlive, Atom.withLabel('visual-quality:own-recipes'))
+
+/** Adds a recipe, or replaces the stored one with its id; deletes one by id, or an unreadable entry by its place. */
+export type OwnRecipeEdits = {
+  put: (recipe: ReportRecipe) => void
+  remove: (target: { id: string } | { index: number }) => void
 }
 
-/** Adds `recipe`, or replaces the stored one with its id. */
-export function putOwnRecipe(recipe: ReportRecipe) {
-  load()
-  const value = storedRecipe(recipe)
-  const at = raw.findIndex((entry) => (entry as { id?: unknown } | null)?.id === recipe.id)
-  save(at < 0 ? [...raw, value] : raw.map((entry, index) => (index === at ? value : entry)))
+/** The edits, over the registry's recipes as they stand when each is made. */
+export function ownRecipeEdits(registry: AtomRegistry.AtomRegistry): OwnRecipeEdits {
+  const raw = () => registry.get(ownRecipesAtom).raw
+  return {
+    put: (recipe) => {
+      const value = storedRecipe(recipe)
+      const entries = raw()
+      const at = entries.findIndex((entry) => (entry as { id?: unknown } | null)?.id === recipe.id)
+      registry.set(
+        ownRecipesAtom,
+        at < 0 ? [...entries, value] : entries.map((entry, index) => (index === at ? value : entry)),
+      )
+    },
+    remove: (target) =>
+      registry.set(
+        ownRecipesAtom,
+        raw().filter((entry, index) =>
+          'id' in target ? (entry as { id?: unknown } | null)?.id !== target.id : index !== target.index,
+        ),
+      ),
+  }
 }
-
-/** Deletes the recipe with `id`, or the unreadable entry at `index`. */
-export function deleteOwnRecipe(target: { id: string } | { index: number }) {
-  load()
-  save(
-    raw.filter((entry, index) =>
-      'id' in target ? (entry as { id?: unknown } | null)?.id !== target.id : index !== target.index,
-    ),
-  )
-}
-
-/** Your own recipes as stored in this browser now, read once outside React (a project's open receipt). */
-export const ownRecipesNow = (): OwnRecipes => getSnapshot()
 
 /** Your own recipes, as stored in this browser, kept current across tabs. */
-export function useOwnRecipes(): OwnRecipes {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+export const useOwnRecipes = (): OwnRecipes => useAtomValue(ownRecipesAtom).own
+
+/** The edits to your own recipes; the same object on every render. */
+export function useOwnRecipeEdits(): OwnRecipeEdits {
+  const registry = useToolRegistry()
+  return useMemo(() => ownRecipeEdits(registry), [registry])
 }

@@ -1,3 +1,4 @@
+import { monitorDensity } from '../density'
 import { useMemo } from 'react'
 import { MapHeatmapLayer } from '@/components/ui/map-layers'
 import type { AirMonitor } from '../types'
@@ -20,23 +21,5 @@ export function AirQualityHeatmapLayer({ monitors, visible }: AirQualityHeatmapL
     [monitors],
   )
 
-  return (
-    <MapHeatmapLayer
-      data={data}
-      visible={visible}
-      intensityStops={[
-        [0, 0.4],
-        [9, 1.2],
-      ]}
-      radiusStops={[
-        [0, 8],
-        [9, 26],
-      ]}
-      opacity={[
-        [0, 0.65],
-        [9, 0.9],
-      ]}
-      colorRamp="air"
-    />
-  )
+  return <MapHeatmapLayer data={data} visible={visible} {...monitorDensity} />
 }

@@ -15,7 +15,7 @@ export interface BoardCheckRecord {
   key: string
   /** Fires left out of the check (harvests only, as the Board's figures were built). */
   firesLeftOut?: number
-  years: { year: number; shares: (number | null)[]; totalHa: number }[]
+  years: { year: number; shares: (number | null)[]; totalHa: number; unclassifiedHa?: number }[]
 }
 
 export interface OldForestYear {
@@ -164,7 +164,8 @@ export const oldForestKey = (plan: Pick<Plan, 'area' | 'baseline' | 'blocks' | '
       startYear: plan.area.startYear,
       baseline: baselineSignature(plan),
       blocks: plan.blocks.map(
-        (b) => `${b.id}|${b.shapes.map((s) => `${s.id}:${shapeSignature(s.geometry)}`).join(',')}`,
+        (b) =>
+          `${b.id}|${b.stand ? b.stand.year + '/' + b.stand.age + '|' : ''}${b.shapes.map((s) => `${s.id}:${shapeSignature(s.geometry)}`).join(',')}`,
       ),
       schedules: plan.schedules,
     }),

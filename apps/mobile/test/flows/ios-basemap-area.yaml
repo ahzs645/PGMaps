@@ -1,0 +1,86 @@
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: 'pgmaps-field-dev://map/food?lng=-122.764593&lat=53.909784&z=12'
+- extendedWaitUntil:
+    visible: Map table
+    timeout: 30000
+- tapOn:
+    id: map-tab-maps
+- assertVisible: Search maps
+- assertNotVisible: Close
+- waitForAnimationToEnd
+- takeScreenshot: current
+- swipe:
+    start: 45%,77%
+    end: 45%,39%
+    duration: 520
+- waitForAnimationToEnd
+- takeScreenshot: scroll
+- scrollUntilVisible:
+    element: Current map
+    direction: UP
+- tapOn: Map options
+- tapOn: Download basemap
+- assertVisible: Basemap area
+- tapOn:
+    id: basemap-area
+- tapOn: BC overview
+- assertVisible: 'Estimated size .*118 tiles.*'
+- assertNotVisible: Adjust area on map
+- waitForAnimationToEnd
+- takeScreenshot: basemapOptions
+- tapOn:
+    id: basemap-area
+- tapOn: Named boundary
+- extendedWaitUntil:
+    visible: Choose an area
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: named
+- tapOn: Choose an area
+- scrollUntilVisible:
+    element:
+      id: pick-0
+    direction: DOWN
+- tapOn:
+    id: pick-0
+- waitForAnimationToEnd
+- takeScreenshot: boundary
+- scrollUntilVisible:
+    element:
+      id: basemap-area
+    direction: UP
+- tapOn:
+    id: basemap-area
+- tapOn: Custom polygon
+- tapOn:
+    id: draw-download
+- waitForAnimationToEnd
+- takeScreenshot: drawing
+- tapOn:
+    point: 31%,40%
+- tapOn:
+    point: 71%,44%
+- tapOn:
+    point: 51%,62%
+- waitForAnimationToEnd
+- takeScreenshot: triangle
+- tapOn: Use area
+- assertVisible: Custom polygon
+- waitForAnimationToEnd
+- takeScreenshot: polygon
+- scrollUntilVisible:
+    element:
+      id: preview-download
+    direction: UP
+- tapOn:
+    id: preview-download
+- assertVisible: Custom polygon
+- waitForAnimationToEnd
+- takeScreenshot: polygonPreview
+- tapOn: Cancel
+- assertVisible: Custom polygon
+- tapOn: Close
+- tapOn:
+    id: map-tab-explore

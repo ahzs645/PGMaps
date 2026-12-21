@@ -50,7 +50,8 @@ describe('the Mackenzie order’s tables', () => {
       )
     expect(quotes(order2008, 'Table 2 (2008)')).toContain('Kennedy High 3 28')
     expect(has2008('Kennedy', 'High', '3', 28)).toBe(true)
-    expect(quotes(amendment2010, '1(b)')).toContain('Selwyn | High | 3 | 28')
+    expect(amendment2010.provisions.find((p) => p.id === 'Table 2 (2010)')?.page).toBe(4)
+    expect(quotes(amendment2010, 'Table 2 (2010)')).toContain('Selwyn | High | 3 | 28')
     expect(t2010.some((r) => r.unitsAsPrinted === 'Selwyn' && r.groupsAsPrinted === '3' && r.oldPercent === 28)).toBe(
       true,
     )

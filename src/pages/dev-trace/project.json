@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "collection",
+  "name": "Horizonte collection day",
+  "date": "2026-12-01",
+  "cooperative": {
+    "id": "coop-horizonte-demo",
+    "name": "Cooperativa Horizonte",
+    "lat": -23.543,
+    "lng": -46.661
+  },
+  "stops": [
+    {
+      "id": "s01",
+      "name": "Mosaic Market",
+      "neighborhood": "Vila Madalena",
+      "kind": "Market",
+      "lat": -23.553,
+      "lng": -46.69,
+      "material": "paper",
+      "estimatedKg": 180,
+      "selected": true,
+      "serviceMinutes": 12,
+      "independent": false
+    },
+    {
+      "id": "s02",
+      "name": "Riverbend Apartments",
+      "neighborhood": "Bom Retiro",
+      "kind": "Residential",
+      "lat": -23.525,
+      "lng": -46.638,
+      "material": "plastic",
+      "estimatedKg": 140,
+      "selected": true,
+      "serviceMinutes": 10,
+      "independent": false
+    },
+    {
+      "id": "s03",
+      "name": "Cedar Printworks",
+      "neighborhood": "Pinheiros",
+      "kind": "Small business",
+      "lat": -23.566,
+      "lng": -46.687,
+      "material": "paper",
+      "estimatedKg": 200,
+      "selected": true,
+      "serviceMinutes": 15,
+      "independent": false
+    },
+    {
+      "id": "s04",
+      "name": "Sunrise Café",
+      "neighborhood": "Pari",
+      "kind": "Food business",
+      "lat": -23.53,
+      "lng": -46.617,
+      "material": "glass",
+      "estimatedKg": 120,
+      "selected": true,
+      "serviceMinutes": 10,
+      "independent": false
+    },
+    {
+      "id": "s05",
+      "name": "Northstar Workshop",
+      "neighborhood": "Pompeia",
+      "kind": "Workshop",
+      "lat": -23.526,
+      "lng": -46.689,
+      "material": "metal",
+      "estimatedKg": 160,
+      "selected": true,
+      "serviceMinutes": 15,
+      "independent": true
+    },
+    {
+      "id": "s06",
+      "name": "Garden Community Hub",
+      "neighborhood": "Bela Vista",
+      "kind": "Community",
+      "lat": -23.56,
+      "lng": -46.646,
+      "material": "plastic",
+      "estimatedKg": 100,
+      "selected": true,
+      "serviceMinutes": 8,
+      "independent": false
+    },
+    {
+      "id": "s07",
+      "name": "Willow Office Centre",
+      "neighborhood": "Lapa",
+      "kind": "Office",
+      "lat": -23.519,
+      "lng": -46.708,
+      "material": "paper",
+      "estimatedKg": 180,
+      "selected": true,
+      "serviceMinutes": 12,
+      "independent": false
+    },
+    {
+      "id": "s08",
+      "name": "Eastbank Retail",
+      "neighborhood": "Mooca",
+      "kind": "Retail",
+      "lat": -23.553,
+      "lng": -46.601,
+      "material": "plastic",
+      "estimatedKg": 140,
+      "selected": true,
+      "serviceMinutes": 12,
+      "independent": false
+    },
+    {
+      "id": "s09",
+      "name": "Lantern Food Hall",
+      "neighborhood": "Liberdade",
+      "kind": "Food business",
+      "lat": -23.561,
+      "lng": -46.633,
+      "material": "glass",
+      "estimatedKg": 150,
+      "selected": true,
+      "serviceMinutes": 10,
+      "independent": false
+    },
+    {
+      "id": "s10",
+      "name": "Meadow Learning Centre",
+      "neighborhood": "Perdizes",
+      "kind": "Education",
+      "lat": -23.536,
+      "lng": -46.674,
+      "material": "paper",
+      "estimatedKg": 170,
+      "selected": true,
+      "serviceMinutes": 12,
+      "independent": false
+    },
+    {
+      "id": "s11",
+      "name": "Bridge Repair Studio",
+      "neighborhood": "Santa Cecília",
+      "kind": "Workshop",
+      "lat": -23.538,
+      "lng": -46.648,
+      "material": "metal",
+      "estimatedKg": 120,
+      "selected": true,
+      "serviceMinutes": 10,
+      "independent": true
+    },
+    {
+      "id": "s12",
+      "name": "Orchard Packing House",
+      "neighborhood": "Belém",
+      "kind": "Small business",
+      "lat": -23.539,
+      "lng": -46.593,
+      "material": "paper",
+      "estimatedKg": 140,
+      "selected": true,
+      "serviceMinutes": 12,
+      "independent": false
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "vehicle-01",
+      "name": "Vehicle 01",
+      "capacityKg": 1100,
+      "color": "#137a69",
+      "enabled": true
+    },
+    {
+      "id": "vehicle-02",
+      "name": "Vehicle 02",
+      "capacityKg": 1000,
+      "color": "#5458d3",
+      "enabled": true
+    }
+  ],
+  "batches": [
+    {
+      "id": "batch-paper-01",
+      "material": "paper",
+      "source": "Mosaic Market",
+      "declared": {
+        "value": 0.5,
+        "unit": "t"
+      },
+      "received": {
+        "value": 480,
+        "unit": "kg"
+      },
+      "receiptRef": "DEMO-R-001",
+      "date": "2026-11-30",
+      "notes": "",
+      "manifest": "SP-2601",
+      "systems": [
+        "SIGOR"
+      ],
+      "cdf": null,
+      "stopId": null
+    },
+    {
+      "id": "batch-plastic-01",
+      "material": "plastic",
+      "source": "Riverbend Apartments",
+      "declared": {
+        "value": 260,
+        "unit": "kg"
+      },
+      "received": {
+        "value": 245,
+        "unit": "kg"
+      },
+      "receiptRef": "DEMO-R-002",
+      "date": "2026-11-30",
+      "notes": "",
+      "manifest": "SP-2602",
+      "systems": [
+        "SINIR"
+      ],
+      "cdf": null,
+      "stopId": null
+    },
+    {
+      "id": "batch-glass-01",
+      "material": "glass",
+      "source": "Sunrise Café",
+      "declared": {
+        "value": 220,
+        "unit": "kg"
+      },
+      "received": {
+        "value": 220,
+        "unit": "kg"
+      },
+      "receiptRef": "DEMO-R-003",
+      "date": "2026-11-30",
+      "notes": "",
+      "manifest": "SP-2603",
+      "systems": [
+        "SIGOR"
+      ],
+      "cdf": "DEMO-CDF-03",
+      "stopId": null
+    },
+    {
+      "id": "batch-metal-01",
+      "material": "metal",
+      "source": "Northstar Workshop",
+      "declared": {
+        "value": 160,
+        "unit": "kg"
+      },
+      "received": null,
+      "receiptRef": null,
+      "date": "2026-11-30",
+      "notes": "",
+      "manifest": "SP-2604",
+      "systems": [
+        "SINIR"
+      ],
+      "cdf": null,
+      "stopId": null
+    },
+    {
+      "id": "batch-paper-02",
+      "material": "paper",
+      "source": "Willow Office Centre",
+      "declared": {
+        "value": 100,
+        "unit": "kg"
+      },
+      "received": {
+        "value": 100,
+        "unit": "kg"
+      },
+      "receiptRef": "DEMO-R-004",
+      "date": "2026-11-30",
+      "notes": "",
+      "manifest": "SP-2605",
+      "systems": [
+        "SIGOR"
+      ],
+      "cdf": null,
+      "stopId": null
+    },
+    {
+      "id": "batch-plastic-02",
+      "material": "plastic",
+      "source": "Garden Community Hub",
+      "declared": {
+        "value": 60,
+        "unit": "kg"
+      },
+      "received": null,
+      "receiptRef": null,
+      "date": "2026-11-30",
+      "notes": "",
+      "manifest": "SP-2606",
+      "systems": [
+        "SINIR"
+      ],
+      "cdf": null,
+      "stopId": null
+    }
+  ],
+  "buyers": [
+    {
+      "id": "buyer-paper-local",
+      "name": "Nearby Paper Mill",
+      "material": "paper",
+      "lat": -23.515,
+      "lng": -46.665,
+      "pricePerKg": 0.8,
+      "deliveryCost": 55,
+      "minimumKg": 200,
+      "paymentDays": 7
+    },
+    {
+      "id": "buyer-paper-network",
+      "name": "Circular Paper Works",
+      "material": "paper",
+      "lat": -23.486,
+      "lng": -46.725,
+      "pricePerKg": 0.92,
+      "deliveryCost": 150,
+      "minimumKg": 500,
+      "paymentDays": 14
+    },
+    {
+      "id": "buyer-paper-regional",
+      "name": "Regional Fibre Hub",
+      "material": "paper",
+      "lat": -23.447,
+      "lng": -46.821,
+      "pricePerKg": 1.05,
+      "deliveryCost": 280,
+      "minimumKg": 900,
+      "paymentDays": 30
+    },
+    {
+      "id": "buyer-plastic-local",
+      "name": "Loop Polymer Studio",
+      "material": "plastic",
+      "lat": -23.515,
+      "lng": -46.612,
+      "pricePerKg": 1.75,
+      "deliveryCost": 70,
+      "minimumKg": 100,
+      "paymentDays": 7
+    },
+    {
+      "id": "buyer-plastic-regional",
+      "name": "Newform Plastics",
+      "material": "plastic",
+      "lat": -23.47,
+      "lng": -46.541,
+      "pricePerKg": 2.2,
+      "deliveryCost": 200,
+      "minimumKg": 400,
+      "paymentDays": 21
+    },
+    {
+      "id": "buyer-glass-local",
+      "name": "Clearcycle Glass",
+      "material": "glass",
+      "lat": -23.572,
+      "lng": -46.612,
+      "pricePerKg": 0.15,
+      "deliveryCost": 45,
+      "minimumKg": 200,
+      "paymentDays": 7
+    },
+    {
+      "id": "buyer-glass-regional",
+      "name": "Glassworks Collective",
+      "material": "glass",
+      "lat": -23.65,
+      "lng": -46.585,
+      "pricePerKg": 0.24,
+      "deliveryCost": 180,
+      "minimumKg": 1000,
+      "paymentDays": 30
+    },
+    {
+      "id": "buyer-metal-local",
+      "name": "Alloy Return Workshop",
+      "material": "metal",
+      "lat": -23.512,
+      "lng": -46.694,
+      "pricePerKg": 4.2,
+      "deliveryCost": 90,
+      "minimumKg": 100,
+      "paymentDays": 7
+    },
+    {
+      "id": "buyer-metal-regional",
+      "name": "Metal Renewal Works",
+      "material": "metal",
+      "lat": -23.455,
+      "lng": -46.765,
+      "pricePerKg": 5.2,
+      "deliveryCost": 190,
+      "minimumKg": 350,
+      "paymentDays": 21
+    }
+  ],
+  "settings": {
+    "roadFactor": 1.25,
+    "speedKmh": 24,
+    "costPerKm": 3.8
+  },
+  "selectedBuyerId": "buyer-paper-local"
+}

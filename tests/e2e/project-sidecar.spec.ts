@@ -35,9 +35,11 @@ async function mapStates(page: Page) {
             ([, value]) => (value as { type?: string }).type === 'geojson',
           )
           return {
-          // Polygon sources only set promoteId when feature-state hover needs
-          // it. The shared-source key carries the authored identity property.
-          sourceIds: sources.map(([id]) => id.startsWith('fill-shared-') ? JSON.parse(id.slice('fill-shared-'.length))[1] : id).sort(),
+            // Polygon sources only set promoteId when feature-state hover needs
+            // it. The shared-source key carries the authored identity property.
+            sourceIds: sources
+              .map(([id]) => (id.startsWith('fill-shared-') ? JSON.parse(id.slice('fill-shared-'.length))[1] : id))
+              .sort(),
             populated: sources.every(
               ([, value]) => ((value as { data?: { features?: unknown[] } }).data?.features?.length ?? 0) > 0,
             ),
@@ -151,11 +153,13 @@ for (const variant of VARIANTS) {
       try {
         await page.goto(`/projects/example-sidecar-${variant}`, { waitUntil: 'domcontentloaded' })
         await expect(page.getByTestId('sidecar-cover')).toBeVisible()
+        await expect(page.getByTestId('sidecar-narrative')).toBeHidden()
         await expect(page.locator('.maplibregl-canvas')).toHaveCount(1)
         const primaryCanvas = await page.locator('.maplibregl-canvas').elementHandle()
         expect(primaryCanvas).not.toBeNull()
         await page.getByRole('button', { name: 'Start reading', exact: true }).click()
         await expect(page.getByTestId('sidecar-cover')).toHaveCount(0)
+        await expect(page.getByTestId('sidecar-narrative')).toBeVisible()
         await expect(page.getByTestId('sidecar-narrative')).not.toHaveAttribute('inert', '')
 
         for (let index = 0; index < example.scenes.length; index++) await selectChapter(page, example, index)
@@ -214,3 +218,39 @@ for (const variant of VARIANTS) {
     })
   }
 }
+
+test('a partial translation keeps a stable chapter through keyboard switch, resize and reload', async ({ page }) => {
+  const pkg = JSON.parse(
+    readFileSync(new URL('../../public/data/projects/example/sidecar-docked.json', import.meta.url), 'utf8'),
+  )
+  pkg.slug = 'local-translation-example'
+  pkg.defaultLocale = 'en'
+  pkg.workspace.options.storyCover = false
+  pkg.scenes[1].id = 'census'
+  pkg.scenes[2].id = 'health'
+  pkg.translations = { fr: { 'scenes/census/label': 'Recensement', 'scenes/health/label': 'Santé' } }
+  pkg.scenes[1].interaction = {
+    type: 'choices',
+    title: 'Destinations',
+    items: [{ label: 'Health', sceneLabel: pkg.scenes[2].label }],
+  }
+  await page.addInitScript((project) => localStorage.setItem('pgmaps.projects.local', JSON.stringify([project])), pkg)
+  await page.goto('/projects/local-translation-example?lang=en&scene=census')
+  const active = page.getByTestId('sidecar-chapters').locator('[aria-current="step"]')
+  await expect(active).toContainText('The census path', { timeout: 60_000 })
+  await page.getByRole('combobox', { name: 'Language' }).press('Enter')
+  const french = page.getByRole('option', { name: 'français' })
+  await expect(french).toBeVisible()
+  await french.press('Enter')
+  await expect(active).toContainText('Recensement')
+  await expect(page.getByTestId('sidecar-chapter-1')).toContainText(pkg.scenes[1].title)
+  await expect(page).toHaveURL(/lang=fr&scene=census/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByTestId('sidecar-chapter-1')).toBeInViewport()
+  await expect(active).toContainText('Recensement')
+  await page.reload()
+  await expect(active).toContainText('Recensement', { timeout: 60_000 })
+  await page.getByTestId('sidecar-chapter-1').getByRole('button', { name: 'Health', exact: true }).click()
+  await expect(active).toContainText('Santé')
+  await expect(page).toHaveURL(/scene=health/)
+})

@@ -1,0 +1,12 @@
+# Tested with Python 3.12. Poppler's pdftotext and Node with PGMaps dependencies are also required.
+matplotlib==3.10.8
+numpy==2.3.5
+pandas==2.2.3
+pillow==12.3.0
+pypdf==6.10.0
+pyproj==3.8.0
+rasterio==1.5.2
+rdata==1.1.0
+scipy==1.17.0
+shapely==2.2.0
+xarray==2026.12.0

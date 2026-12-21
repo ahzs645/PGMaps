@@ -67,7 +67,7 @@ export function reviewOutcome(list: Pick<Worklist, 'counts'>, date: string): Rev
         `Act on what each raised rule asks: an approval to obtain, a document to submit, a design to change or a figure to check.`,
         ...(exception
           ? [
-              `${plural(exception, 'raised rule relies', 'raised rules rely')} on an exception: it stays your claim until the decision-maker it names accepts it.`,
+              `${plural(exception, 'raised rule has', 'raised rules have')} a claimed exception. Review its evidence and any required decision.`,
             ]
           : []),
         ...appliesStep,

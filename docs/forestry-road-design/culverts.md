@@ -30,11 +30,11 @@ editor sits under a hairline in the section rather than in a box of its own.
 
 Its figures and checks answer three different questions, kept apart:
 
-| Line                    | Question it answers                                                    | Where it comes from                                                                 |
-| ----------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| **Construction cost**   | What does the estimate say it costs to build?                          | Installed cost per metre × barrel length × barrels, plus the fixed cost             |
-| **Appraisal treatment** | How does the appraisal manual cost it for stumpage?                    | The manual for the project's cost location (`culverts/culvertAppraisal.ts`)         |
-| **Class** and **Design checks** | Is it a major culvert, and does it meet the Engineering Manual's rules? | `culverts/culvertClass.ts`, `culverts/culvertChecks.ts`                             |
+| Line                            | Question it answers                                                     | Where it comes from                                                         |
+| ------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Construction cost**           | What does the estimate say it costs to build?                           | Installed cost per metre × barrel length × barrels, plus the fixed cost     |
+| **Appraisal treatment**         | How does the appraisal manual cost it for stumpage?                     | The manual for the project's cost location (`culverts/culvertAppraisal.ts`) |
+| **Class** and **Design checks** | Is it a major culvert, and does it meet the Engineering Manual's rules? | `culverts/culvertClass.ts`, `culverts/culvertChecks.ts`                     |
 
 The same rows are the **Culvert schedule** in the report, the **Culvert schedule** CSV in
 Save & export, and the **Culverts meet the manual's rules** row in Review
@@ -62,12 +62,12 @@ Read from the manuals effective 2026 on 16 November 2026 (`culverts/appraisalPac
 
 ### Interior (Interior Appraisal Manual, effective 1 July 2026)
 
-| Culvert                                                              | Treatment                                             | Where                                             |
-| -------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
-| Round pipe under 0.95 m, up to 20 m long                             | In the tabular subgrade allowance; no separate figure | IAM 4.3.2.1(1)(i), 4.3.3(1)                       |
-| Round pipe 0.95 m to 1.8 m, up to 20 m long                          | Table 4-3, Part A: one installed total by length and diameter | IAM 4.3.3.1, Table 4-3, pp. 4-17 to 4-18  |
-| Over 1.8 m in diameter, or over 20 m long at any diameter            | Engineered cost estimate                              | IAM 4.3.3.1(4), 4.3.6(8)(m); ECE Procedures Item M |
-| More than one barrel, a box or arch, or an embedded culvert, any size | Engineered cost estimate (special structure)          | IAM 4.3.6(8)(p); ECE Procedures Item P            |
+| Culvert                                                               | Treatment                                                     | Where                                              |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------- |
+| Round pipe under 0.95 m, up to 20 m long                              | In the tabular subgrade allowance; no separate figure         | IAM 4.3.2.1(1)(i), 4.3.3(1)                        |
+| Round pipe 0.95 m to 1.8 m, up to 20 m long                           | Table 4-3, Part A: one installed total by length and diameter | IAM 4.3.3.1, Table 4-3, pp. 4-17 to 4-18           |
+| Over 1.8 m in diameter, or over 20 m long at any diameter             | Engineered cost estimate                                      | IAM 4.3.3.1(4), 4.3.6(8)(m); ECE Procedures Item M |
+| More than one barrel, a box or arch, or an embedded culvert, any size | Engineered cost estimate (special structure)                  | IAM 4.3.6(8)(p); ECE Procedures Item P             |
 
 Exactly 1.8 m and exactly 20 m stay in the table. The manual attaches no length limit to the
 subgrade inclusion itself; a small pipe over 20 m long is an engineered estimate because of the
@@ -125,18 +125,18 @@ three years apart. The line turns amber and Review's row needs attention.
 
 ## Design checks
 
-| Check                    | Rule                                                                                                   | Source                                  | State when it cannot be made            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------- | --------------------------------------- |
-| Barrel length            | Horizontal span at least the centred daylight span at this station and skew                            | Road section                            | Not assessed: daylight unresolved       |
-| Cover                    | Stream culvert: the greater of 600 mm and half the diameter. Cross-drain: the greater of 300 mm and half | EM 3.5.5.2 p. 171; EM 5.8.6 p. 244      | Not assessed: an invert missing         |
-| Gradient                 | Stream culvert at most 10 %. Cross-drain at least 1 %. Over 3 %: "consider outlet protection" is added | EM 3.5.5.2 p. 171; EM 5.8.6 p. 244      | Not assessed: an invert missing         |
-| Skew (cross-drains)      | 3° for each 1 % of road grade over 3 %, to 45°. A note: the suggestion beside the entered skew         | EM 3.5.5.6 p. 181                       | Not assessed: road grade unknown        |
-| Run to the next culvert  | A note: the longer run beside the culvert, against the spacing table for all three soil classes        | EM 3.5.5.6, Table 3-14, p. 180          | Not assessed: road grade unknown        |
-| Stock size               | A note when a round diameter is not in Table 3-13 (400 to 1800 mm)                                     | EM Table 3-13 p. 166                    | —                                       |
-| Capacity                 | Barrel-full Manning capacity of every barrel together at least the modelled peak                       | Drainage check                          | Not assessed: no current check; embedded |
-| Inlet headwater          | Headwater depth over diameter at most 1.0 at the modelled peak                                         | EM 3.5.5.1.3 pp. 167-169                | Not assessed: no current check; not a round pipe; embedded |
-| Embedment (when entered) | Round pipe: the greater of 40 % of the diameter and 0.6 m. Box or pipe arch: 20 % of the rise          | Fish-stream Crossing Guidebook 4.2.1.3  | Not assessed: no depth entered          |
-| Design flood             | A note: Q100 for a permanent culvert, Q10 for one on site three years or less                          | FPPR s. 74; EM 3.5.4.3.2                | —                                       |
+| Check                    | Rule                                                                                                     | Source                                 | State when it cannot be made                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| Barrel length            | Horizontal span at least the centred daylight span at this station and skew                              | Road section                           | Not assessed: daylight unresolved                          |
+| Cover                    | Stream culvert: the greater of 600 mm and half the diameter. Cross-drain: the greater of 300 mm and half | EM 3.5.5.2 p. 171; EM 5.8.6 p. 244     | Not assessed: an invert missing                            |
+| Gradient                 | Stream culvert at most 10 %. Cross-drain at least 1 %. Over 3 %: "consider outlet protection" is added   | EM 3.5.5.2 p. 171; EM 5.8.6 p. 244     | Not assessed: an invert missing                            |
+| Skew (cross-drains)      | 3° for each 1 % of road grade over 3 %, to 45°. A note: the suggestion beside the entered skew           | EM 3.5.5.6 p. 181                      | Not assessed: road grade unknown                           |
+| Run to the next culvert  | A note: the longer run beside the culvert, against the spacing table for all three soil classes          | EM 3.5.5.6, Table 3-14, p. 180         | Not assessed: road grade unknown                           |
+| Stock size               | A note when a round diameter is not in Table 3-13 (400 to 1800 mm)                                       | EM Table 3-13 p. 166                   | —                                                          |
+| Capacity                 | Barrel-full Manning capacity of every barrel together at least the modelled peak                         | Drainage check                         | Not assessed: no current check; embedded                   |
+| Inlet headwater          | Headwater depth over diameter at most 1.0 at the modelled peak                                           | EM 3.5.5.1.3 pp. 167-169               | Not assessed: no current check; not a round pipe; embedded |
+| Embedment (when entered) | Round pipe: the greater of 40 % of the diameter and 0.6 m. Box or pipe arch: 20 % of the rise            | Fish-stream Crossing Guidebook 4.2.1.3 | Not assessed: no depth entered                             |
+| Design flood             | A note: Q100 for a permanent culvert, Q10 for one on site three years or less                            | FPPR s. 74; EM 3.5.4.3.2               | —                                                          |
 
 Review's **Culverts meet the manual's rules** row judges cover, gradient, embedment and inlet
 headwater, and names major culverts. Capacity stays with Review's crossing rows; the drainage
@@ -188,11 +188,11 @@ figure, so a culvert reads exactly as it did before. The figures come from
 `ROADWAY_OVERTOPPING` and `GOVERNING_CONTROL_LOCATOR` in `culverts/engineeringManual.ts`.
 The sources were read from FHWA HDS-5, third edition (FHWA-HIF-12-026, 2012), on 17 November 2026.
 
-| Check | Rule | Source | State when it cannot be made |
-| --- | --- | --- | --- |
-| Governing headwater | The higher of the inlet- and outlet-control headwater, over the diameter, at most 1.0 at the modelled peak | EM 3.5.5.1.3; HDS-5 3.1.4, DG 1.2 Step 5 | Not assessed: no current check; inverts missing; no Manning n; not a round pipe; embedded; no inlet coefficients; outlet control under 0.75D and its backwater profile could not be worked out |
-| Headwater stays below the road | The inlet invert plus the governing headwater is below the lowest road surface over the barrel. The freeboard is stated, and no minimum is set | HDS-5 3.1.5 p. 3.15 | Not assessed: the governing headwater is not known; no point of the barrel lies under the road formation |
-| Smallest stock size by headwater | A note: the smallest EM Table 3-13 size whose governing HW/D is at most 1.0 at the same peak, inverts, material, inlet and barrels | EM Table 3-13 p. 166 | Not assessed when the governing headwater cannot be worked out |
+| Check                            | Rule                                                                                                                                           | Source                                   | State when it cannot be made                                                                                                                                                                   |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Governing headwater              | The higher of the inlet- and outlet-control headwater, over the diameter, at most 1.0 at the modelled peak                                     | EM 3.5.5.1.3; HDS-5 3.1.4, DG 1.2 Step 5 | Not assessed: no current check; inverts missing; no Manning n; not a round pipe; embedded; no inlet coefficients; outlet control under 0.75D and its backwater profile could not be worked out |
+| Headwater stays below the road   | The inlet invert plus the governing headwater is below the lowest road surface over the barrel. The freeboard is stated, and no minimum is set | HDS-5 3.1.5 p. 3.15                      | Not assessed: the governing headwater is not known; no point of the barrel lies under the road formation                                                                                       |
+| Smallest stock size by headwater | A note: the smallest EM Table 3-13 size whose governing HW/D is at most 1.0 at the same peak, inverts, material, inlet and barrels             | EM Table 3-13 p. 166                     | Not assessed when the governing headwater cannot be worked out                                                                                                                                 |
 
 - **Outlet control** uses HDS-5's full-flow energy method (Eq. 3.5 and 3.6b, pp. 3.10-3.12),
   in SI units throughout: H = (1 + ke + 19.63·n²·L/R^1.33)·V²/2g with g = 9.81 m/s²,
@@ -261,11 +261,10 @@ The editor and the report print the same figures on one **Hydraulics** line
 
 Stream culverts only, and only where a channel is known: the culvert schedule, report, CSV and Review read the stream width ratio from the crossing stream's recorded **Channel width**; the 3 × area screen needs a section read from the terrain, so it prints under that reading in the stream's panel ([Streams and constraints](streams-and-constraints.md#channel-read-from-the-terrain)) and not in the schedule (`culvertChannels.ts`).
 
-
-| Check                          | Rule                                                                                                            | Source                                                   | State when it cannot be made |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------- |
-| 3 × bankfull area (stream)     | Opening (every barrel) at least 3 × the candidate bankfull area. A note on a major culvert                       | Engineering Manual (rev. 2018) s. 3.6.7, p. 79, Fig. 3-4  | Not assessed: no usable channel reading; embedded |
-| Stream width ratio (stream)    | Channel width ÷ culvert width (barrels add): under 1.0 low (0 points), 1.0-1.3 moderate (3), over 1.3 high (6)   | BC MoE (2011) closed-bottom fish passage field assessment | Not assessed: no width; a note on an open-bottom arch |
+| Check                       | Rule                                                                                                                | Source                                                    | State when it cannot be made                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3 × bankfull area (stream)  | Opening (every barrel) at least 3 × the candidate bankfull area. A note on a major culvert                          | Engineering Manual (rev. 2018) s. 3.6.7, p. 79, Fig. 3-4  | Not assessed: no usable channel reading (from 1 m LiDAR none is: see [Streams and constraints](streams-and-constraints.md#channel-read-from-the-terrain)); embedded |
+| Stream width ratio (stream) | Channel width ÷ culvert width (barrels add): under 1.0 low (0 points), 1.0 to below 1.3 moderate (3), ≥1.3 high (6) | BC MoE (2011) closed-bottom fish passage field assessment | Not assessed: no width; a note on an open-bottom arch                                                                                                               |
 
 - **The area check is the manual's high-water estimation method,** which takes the high-water
   (mean annual flood, Q2) cross-section as A = (W1 + W2)/2 × D and the Q100 opening as 3 × A, for
@@ -281,7 +280,7 @@ Stream culverts only, and only where a channel is known: the culvert schedule, r
 - **Where the bands came from.** The ratio's definition (channel width ÷ culvert width) and the
   example "1.2 scores 3" are from the Ministry of Environment's own paper on the method (Thompson,
   "Assessing Fish Passage at Culverts"); the band edges 1.0 and 1.3 are from a secondary listing of
-  the 2011 protocol's table. Confirm them against the protocol before relying on a score.
+  the 2011 protocol's table. The six round structures with ratio exactly 1.30 in the Prince George PSCIS sample all scored 6. The high band includes 1.30 on that evidence. Verify the current field protocol before relying on a score.
 - **The Engineering Manual edition.** The section numbers are from the 1 August 2018 revision
   (s. 3.6.7). The checks above cite a later revision's numbering (s. 3.5.5); find the method's
   section in that edition before printing both together.
@@ -306,7 +305,7 @@ places no culvert and never changes the road standards' own spacing limit.
   governs and, where it differs, what the steepest grade alone would read.
 - **Grades are the design grades at the calculated stations.** Each interval is split at its middle,
   each half taking its own station's grade, so no grade is invented between two that were
-  calculated. A run with part of its length ungraded is *not determined* unless the graded part
+  calculated. A run with part of its length ungraded is _not determined_ unless the graded part
   already puts it over.
 - **Placed by site.** Sag low points in the profile (`curvePoints`) and switchbacks (a curve turning
   `SWITCHBACK_TURN_DEG` or more, the route search's own hairpin angle) are listed in their run: the
@@ -318,12 +317,12 @@ places no culvert and never changes the road standards' own spacing limit.
 - **For the batch preview**, `crossDrainStretchGuidance` reads any one stretch (start, end, stations,
   hazard) the same way.
 
-| Rule                                   | What is held                                                                                       | Source                        |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Maximum spacing between watercourses   | 0–3, 3–6, 6–9, 9–12 and 12+ % by slight, moderate and high hazard; over 12 % on high: rock-line the ditch | EM 3.5.5.6, Table 3-14, p. 180 |
-| Spacing reduced below the table        | Junctions, steep uphill side slopes, seepage or piping in cuts, switchbacks (by site)              | EM 3.5.5.6, p. 180            |
-| Cross-drain whatever the spacing       | Top of steep sections, seepage zones, low points, ditchline bedrock, before cut instability, before large through cuts | EM 3.5.5.6, pp. 180-181 |
-| Cross-drain or stream crossing         | A defined channel is a stream crossing, not a cross-drain                                          | EM 3.5.5.6, pp. 179-180       |
+| Rule                                 | What is held                                                                                                           | Source                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Maximum spacing between watercourses | 0–3, 3–6, 6–9, 9–12 and 12+ % by slight, moderate and high hazard; over 12 % on high: rock-line the ditch              | EM 3.5.5.6, Table 3-14, p. 180 |
+| Spacing reduced below the table      | Junctions, steep uphill side slopes, seepage or piping in cuts, switchbacks (by site)                                  | EM 3.5.5.6, p. 180             |
+| Cross-drain whatever the spacing     | Top of steep sections, seepage zones, low points, ditchline bedrock, before cut instability, before large through cuts | EM 3.5.5.6, pp. 180-181        |
+| Cross-drain or stream crossing       | A defined channel is a stream crossing, not a cross-drain                                                              | EM 3.5.5.6, pp. 179-180        |
 
 Provenance: read on 17 November 2026 from the Engineering Manual, 25 May 2026 edition. The table is
 printed as Table 3-14; the text around it calls it Table 3-15. The table prints its rows with shared
@@ -334,16 +333,16 @@ boundaries (3, 6, 9, 12 %) and does not say which row a boundary takes.
 Each is optional. A culvert with none of them is one round pipe and calculates exactly as before
 they existed; a field put back to its first choice is removed from the project file.
 
-| Field        | Choices                                           | What it changes                                                                                         |
-| ------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Shape        | Round pipe, box, pipe arch, open-bottom arch      | End area, capacity, class, appraisal treatment. The **diameter** field is then the opening's rise       |
-| Span         | Width of a box or arch, m                         | End area and class. Blank: equal to the rise                                                            |
-| End area     | An arch's end area as its supplier states it, m²  | Blank: an ellipse of span and rise, which every line that uses it calls approximate                     |
-| Barrels      | 1 to 6                                            | Capacity and installed cost (per-metre cost × barrels); the peak is shared for headwater                |
-| Material     | Corrugated steel 0.024, smooth-wall plastic 0.010, concrete 0.012 (EM 3.5.5.7 p. 183) | Its Manning n replaces the drainage check's for this culvert. Not set: the check's |
-| Inlet        | Projecting, mitered, headwall                     | The headwater check only                                                                                |
-| Embedment    | Depth of streambed inside a closed-bottom culvert | Adds the embedment check; capacity and headwater become not assessed; an engineered estimate (Interior) |
-| Time on site | Permanent, or temporary (three years or less)     | The design-flood note only                                                                              |
+| Field        | Choices                                                                               | What it changes                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Shape        | Round pipe, box, pipe arch, open-bottom arch                                          | End area, capacity, class, appraisal treatment. The **diameter** field is then the opening's rise       |
+| Span         | Width of a box or arch, m                                                             | End area and class. Blank: equal to the rise                                                            |
+| End area     | An arch's end area as its supplier states it, m²                                      | Blank: an ellipse of span and rise, which every line that uses it calls approximate                     |
+| Barrels      | 1 to 6                                                                                | Capacity and installed cost (per-metre cost × barrels); the peak is shared for headwater                |
+| Material     | Corrugated steel 0.024, smooth-wall plastic 0.010, concrete 0.012 (EM 3.5.5.7 p. 183) | Its Manning n replaces the drainage check's for this culvert. Not set: the check's                      |
+| Inlet        | Projecting, mitered, headwall                                                         | The headwater check only                                                                                |
+| Embedment    | Depth of streambed inside a closed-bottom culvert                                     | Adds the embedment check; capacity and headwater become not assessed; an engineered estimate (Interior) |
+| Time on site | Permanent, or temporary (three years or less)                                         | The design-flood note only                                                                              |
 
 - **Capacity of a box** uses its own wetted perimeter. **An arch** is read as the round pipe of the
   same end area, and says so.
@@ -430,43 +429,44 @@ culverts and haul_ section.
 
 ## Limits and budgets
 
-| Limit                                 | Value                               | Enforcement                                          |
-| ------------------------------------- | ----------------------------------- | ---------------------------------------------------- |
-| Barrels per culvert                   | 1 to 6, whole                       | `MAX_CULVERT_BARRELS`, `CULVERT_OPTION_LIMITS`       |
-| Span                                  | 0.1 to 20 m                         | `CULVERT_OPTION_LIMITS.spanM`                        |
-| End area                              | 0.01 to 400 m²                      | `CULVERT_OPTION_LIMITS.openingAreaM2`                |
-| Embedment                             | Up to 5 m, and less than the rise   | `CULVERT_OPTION_LIMITS.embedmentM`, `culvertOptionProblems` |
-| A size or length "is" a table entry   | Within 0.5 mm                       | `ENTRY_TOLERANCE_M`                                  |
-| Interior subgrade line                | Under 0.95 m                        | `BC_INTERIOR_2026.inSubgradeBelowDiameterM`          |
-| Engineered estimate, diameter         | Over 1.8 m (both manuals)           | `engineeredAboveDiameterM`                           |
-| Engineered estimate, length           | Over 20 m (Interior only)           | `engineeredAboveLengthM`                             |
-| Major culvert                         | 2.0 m; span 2.13 m; 3 m²; 6 m³/s    | `MAJOR_CULVERT`                                      |
-| Cover floors                          | 0.6 m stream, 0.3 m cross-drain     | `COVER_RULES`                                        |
-| Headwater limit                       | HW/D 1.0                            | `HEADWATER_LIMIT`                                    |
-| Inlet-control equation ranges         | Unsubmerged to 3.5, submerged from 4.0, a straight line between | `INLET_CONTROL`          |
-| Same-station culverts in the plan card | Within 2 m along the road          | `CULVERTS_TOGETHER_M`                                |
-| 3D barrel drawn as a line             | Opening under 5 px across           | `BARREL_MIN_OPENING_PX`                              |
-| Profile opening drawn at least        | 6 px either way, dashed when not to scale | `CULVERT_PROFILE_MIN_PX`                       |
-| Plan flow arrow shaft                 | 0.2 × span, 1.5 to 4 m              | `FLOW_ARROW_SHARE`, `FLOW_ARROW_MIN_M`, `FLOW_ARROW_MAX_M` |
-| Outlet-control friction constant | Ku 19.63 (SI) | `OUTLET_CONTROL.kuSI` |
-| Entrance loss ke | 0.2 to 0.9 by material and inlet (Table C.2) | `OUTLET_CONTROL.entranceLoss` |
-| Outlet approximation not read | Below HW/D 0.75: a backwater profile is read instead | `OUTLET_CONTROL.approximateFloorHwOverD` |
-| Backwater profile steps | 60 along the barrel | `BACKWATER_STEPS` |
-| Outlet approximation, caution | Below HW/D 1.2 | `OUTLET_CONTROL.cautionBelowHwOverD` |
-| Suggested sizes | EM Table 3-13, 400 to 1800 mm | `STOCK_DIAMETERS_M`, `HEADWATER_LIMIT` |
-| Section upstream of the crossing    | 20 m along the stream line     | `NATURAL_CHANNEL.upstreamM`                  |
-| Section half-width                  | 20 m                           | `NATURAL_CHANNEL.halfWidthM`                 |
-| Sample spacing                      | The terrain's cell, never finer; at most 401 samples | `sampleChannelSection`, `maxSamples` |
-| Thalweg window and tie              | ±8 m; 3 cm                     | `thalwegSearchM`, `thalwegTieM`              |
-| Stage step and ceiling              | 0.05 m to 4 m                  | `stageStepM`, `maxDepthM`                    |
-| Least bankfull depth                | 0.15 m                         | `minBankfullDepthM`                          |
-| Bench                               | 20 m/m and 3 × the median below | `benchIndexMin`, `benchIndexFactor`         |
-| Level bed                           | 1 cm over 2 m and 3 samples    | `levelToleranceM`, `levelRunMinM`, `levelRunMinSamples` |
-| Too coarse                          | Under 4 cells across; unread over 2 m cells | `coarseCellsAcross`, `coarseCellM` |
-| Area factor                         | 3                              | `HIGH_WATER_AREA_RULE`                       |
-| Stream width ratio bands            | 1.0, 1.3                       | `STREAM_WIDTH_RATIO`                         |
-| Switchback in the spacing guide       | A curve turning 110° or more        | `SWITCHBACK_TURN_DEG`, `crossDrainSpacing.ts`        |
-| Curves read as one turn               | Tangent between them under 20 m     | `SWITCHBACK_JOIN_M`, `crossDrainSpacing.ts`          |
+| Limit                                  | Value                                                           | Enforcement                                                 |
+| -------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------- |
+| Barrels per culvert                    | 1 to 6, whole                                                   | `MAX_CULVERT_BARRELS`, `CULVERT_OPTION_LIMITS`              |
+| Span                                   | 0.1 to 20 m                                                     | `CULVERT_OPTION_LIMITS.spanM`                               |
+| End area                               | 0.01 to 400 m²                                                  | `CULVERT_OPTION_LIMITS.openingAreaM2`                       |
+| Embedment                              | Up to 5 m, and less than the rise                               | `CULVERT_OPTION_LIMITS.embedmentM`, `culvertOptionProblems` |
+| A size or length "is" a table entry    | Within 0.5 mm                                                   | `ENTRY_TOLERANCE_M`                                         |
+| Interior subgrade line                 | Under 0.95 m                                                    | `BC_INTERIOR_2026.inSubgradeBelowDiameterM`                 |
+| Engineered estimate, diameter          | Over 1.8 m (both manuals)                                       | `engineeredAboveDiameterM`                                  |
+| Engineered estimate, length            | Over 20 m (Interior only)                                       | `engineeredAboveLengthM`                                    |
+| Major culvert                          | 2.0 m; span 2.13 m; 3 m²; 6 m³/s                                | `MAJOR_CULVERT`                                             |
+| Cover floors                           | 0.6 m stream, 0.3 m cross-drain                                 | `COVER_RULES`                                               |
+| Headwater limit                        | HW/D 1.0                                                        | `HEADWATER_LIMIT`                                           |
+| Inlet-control equation ranges          | Unsubmerged to 3.5, submerged from 4.0, a straight line between | `INLET_CONTROL`                                             |
+| Same-station culverts in the plan card | Within 2 m along the road                                       | `CULVERTS_TOGETHER_M`                                       |
+| 3D barrel drawn as a line              | Opening under 5 px across                                       | `BARREL_MIN_OPENING_PX`                                     |
+| Profile opening drawn at least         | 6 px either way, dashed when not to scale                       | `CULVERT_PROFILE_MIN_PX`                                    |
+| Plan flow arrow shaft                  | 0.2 × span, 1.5 to 4 m                                          | `FLOW_ARROW_SHARE`, `FLOW_ARROW_MIN_M`, `FLOW_ARROW_MAX_M`  |
+| Outlet-control friction constant       | Ku 19.63 (SI)                                                   | `OUTLET_CONTROL.kuSI`                                       |
+| Entrance loss ke                       | 0.2 to 0.9 by material and inlet (Table C.2)                    | `OUTLET_CONTROL.entranceLoss`                               |
+| Outlet approximation not read          | Below HW/D 0.75: a backwater profile is read instead            | `OUTLET_CONTROL.approximateFloorHwOverD`                    |
+| Backwater profile steps                | 60 along the barrel                                             | `BACKWATER_STEPS`                                           |
+| Outlet approximation, caution          | Below HW/D 1.2                                                  | `OUTLET_CONTROL.cautionBelowHwOverD`                        |
+| Suggested sizes                        | EM Table 3-13, 400 to 1800 mm                                   | `STOCK_DIAMETERS_M`, `HEADWATER_LIMIT`                      |
+| Section upstream of the crossing       | 20 m along the stream line                                      | `NATURAL_CHANNEL.upstreamM`                                 |
+| Section half-width                     | 20 m                                                            | `NATURAL_CHANNEL.halfWidthM`                                |
+| Sample spacing                         | The terrain's cell, never finer; at most 401 samples            | `sampleChannelSection`, `maxSamples`                        |
+| Thalweg window and tie                 | ±8 m; 3 cm                                                      | `thalwegSearchM`, `thalwegTieM`                             |
+| Stage step and ceiling                 | 0.05 m to 4 m                                                   | `stageStepM`, `maxDepthM`                                   |
+| Least bankfull depth                   | 0.15 m                                                          | `minBankfullDepthM`                                         |
+| Bench                                  | 20 m/m and 3 × the median below                                 | `benchIndexMin`, `benchIndexFactor`                         |
+| Level bed                              | 1 cm over 2 m and 3 samples                                     | `levelToleranceM`, `levelRunMinM`, `levelRunMinSamples`     |
+| Too coarse                             | Under 4 cells across; unread over 2 m cells                     | `coarseCellsAcross`, `coarseCellM`                          |
+| Width offered                          | From cells of 0.5 m or finer                                    | `resolvedCellM`                                             |
+| Area factor                            | 3                                                               | `HIGH_WATER_AREA_RULE`                                      |
+| Stream width ratio bands               | 1.0, 1.3                                                        | `STREAM_WIDTH_RATIO`                                        |
+| Switchback in the spacing guide        | A curve turning 110° or more                                    | `SWITCHBACK_TURN_DEG`, `crossDrainSpacing.ts`               |
+| Curves read as one turn                | Tangent between them under 20 m                                 | `SWITCHBACK_JOIN_M`, `crossDrainSpacing.ts`                 |
 
 These bounds keep inputs sane and state the manuals' thresholds; they are not design tolerances.
 

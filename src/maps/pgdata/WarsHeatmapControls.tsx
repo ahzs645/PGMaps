@@ -1,86 +1,23 @@
+import { densityScale } from '@/lib/mapApps/thematicLegends'
 import { AppSelect } from '@/components/ui/select'
 import { MapGradientLegendItem } from '@/components/ui/map-panels'
-import { HEATMAP_COLOR_RAMPS } from '@/components/ui/map-styles'
+import { DEFAULT_WARS_HEATMAP, WARS_HEATMAP_PALETTES, type WarsHeatmapSettings } from './warsDensity'
+export {
+  DEFAULT_WARS_HEATMAP,
+  WARS_HEATMAP_PALETTES,
+  type WarsHeatmapSettings,
+  parseWarsHeatmapSettings,
+  serializeWarsHeatmapSettings,
+} from './warsDensity'
 
-export const WARS_HEATMAP_PALETTES = {
-  spectrum: { label: 'Blue → red', stops: HEATMAP_COLOR_RAMPS.crime },
-  viridis: {
-    label: 'Purple → yellow',
-    stops: [
-      [0, 'rgba(68,1,84,0)'],
-      [0.15, '#440154'],
-      [0.35, '#3b528b'],
-      [0.55, '#21918c'],
-      [0.75, '#5ec962'],
-      [1, '#fde725'],
-    ],
-  },
-  fire: {
-    label: 'Yellow → red',
-    stops: [
-      [0, 'rgba(255,255,178,0)'],
-      [0.15, '#ffffb2'],
-      [0.35, '#fecc5c'],
-      [0.55, '#fd8d3c'],
-      [0.75, '#f03b20'],
-      [1, '#bd0026'],
-    ],
-  },
-} as const
-
-export interface WarsHeatmapSettings {
-  scale: 'relative' | 'fixed'
-  palette: keyof typeof WARS_HEATMAP_PALETTES
-  weighting: 'records' | 'animals'
-  intensity: number
-  radius: number
-  opacity: number
-}
-
-export const DEFAULT_WARS_HEATMAP: WarsHeatmapSettings = {
-  scale: 'relative',
-  palette: 'spectrum',
-  weighting: 'records',
-  intensity: 35,
-  radius: 20,
-  opacity: 65,
-}
-
-export function parseWarsHeatmapSettings(value: string | null): WarsHeatmapSettings {
-  const [palette, weighting, intensity, radius, opacity, scale] = (value ?? '').split(',')
-  const bounded = (raw: string | undefined, fallback: number, min: number, max: number) => {
-    const n = Number(raw)
-    return raw?.trim() && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
-  }
-  return {
-    // Older shared links retain their manual scale; new maps use relative density.
-    scale: scale === 'fixed' || (value && !scale) ? 'fixed' : 'relative',
-    palette: palette === 'viridis' || palette === 'fire' ? palette : 'spectrum',
-    weighting: weighting === 'animals' ? 'animals' : 'records',
-    intensity: bounded(intensity, DEFAULT_WARS_HEATMAP.intensity, 1, 200),
-    radius: bounded(radius, DEFAULT_WARS_HEATMAP.radius, 5, 60),
-    opacity: bounded(opacity, DEFAULT_WARS_HEATMAP.opacity, 0, 100),
-  }
-}
-
-export function serializeWarsHeatmapSettings(settings: WarsHeatmapSettings): string {
-  return [
-    settings.palette,
-    settings.weighting,
-    settings.intensity,
-    settings.radius,
-    settings.opacity,
-    settings.scale,
-  ].join(',')
-}
-
-export function WarsHeatmapGradient({ palette }: { palette: WarsHeatmapSettings['palette'] }) {
+export function WarsHeatmapGradient({ palette, weighting }: Pick<WarsHeatmapSettings, 'palette' | 'weighting'>) {
   const stops = WARS_HEATMAP_PALETTES[palette].stops
+  const density = densityScale(weighting === 'animals' ? 'animals' : 'reports', stops)
   return (
     <MapGradientLegendItem
       colors={stops.map(([density, color]) => `${color} ${density * 100}%`)}
-      minLabel="Lower density"
-      maxLabel="Higher density"
+      minLabel={density.minLabel}
+      maxLabel={density.maxLabel}
     />
   )
 }
@@ -135,7 +72,7 @@ export function WarsHeatmapControls({
           triggerClassName="h-8 text-xs"
         />
       </label>
-      <WarsHeatmapGradient palette={settings.palette} />
+      <WarsHeatmapGradient palette={settings.palette} weighting={settings.weighting} />
       <label className="block text-xs font-medium">
         Count by
         <AppSelect

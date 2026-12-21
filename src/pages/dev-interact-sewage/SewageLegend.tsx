@@ -24,7 +24,7 @@ export function SewageLegend({
 
   return (
     <div role="listitem" data-legend="item" data-legend-row="true" className={cnRow(visible)}>
-      <div data-legend-row-frame="true" className="flex items-start justify-between gap-2">
+      <div data-legend-row-frame="true" className="flex flex-wrap items-start gap-2">
         <div data-legend-content="true" className="flex items-end gap-4 pl-1 pt-1">
           {stops.map((value, index) => {
             const radius = radiusFor(value, domain, 5, maxRadius)
@@ -46,7 +46,7 @@ export function SewageLegend({
             )
           })}
         </div>
-        <div data-legend-end-overlay="true" className="flex shrink-0 items-center gap-0.5">
+        <div data-legend-end-overlay="true" className="ml-auto flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted touch:p-2.5"

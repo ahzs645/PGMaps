@@ -17,7 +17,7 @@ import { RIDGE_LAYER_DEFAULTS, VISIBLE_FACE_DEFAULTS, visibleFaceLandform } from
 import { TERRAIN_LANDFORM_DEFAULTS } from './landformFromTerrain'
 import { activeLandform } from './integrity'
 import type { ForestryScene } from './scene'
-import type { TerrainCandidate } from './TerrainLandformFinder'
+import type { TerrainCandidate } from './terrainCandidate'
 import type { TargetPolygon } from './types'
 import { metersPerDegree, polygonBounds, type PolygonGeometry } from './visibility'
 import type { ViewOfInterest } from './viewsOfInterest'

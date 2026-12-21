@@ -146,11 +146,19 @@ for (const width of [1440, 390]) {
     await choose(page.getByLabel('Primary measurement', { exact: true }), 'temp')
     await choose(page.getByLabel('Secondary measurement', { exact: true }), 'level')
     await page.getByLabel('Primary unit', { exact: true }).fill('°C')
-    await page.getByLabel('Secondary unit', { exact: true }).fill('m')
+    const secondaryUnit = 'cubic metres per second'
+    await page.getByLabel('Secondary unit', { exact: true }).fill(secondaryUnit)
     await expect(
       page.getByText('54 valid observations · 1 rejected rows · 0 duplicate station/timestamps'),
     ).toBeVisible()
-    await expect(page.getByLabel('line monitoring chart')).toBeVisible()
+    const chart = page.getByLabel('line monitoring chart')
+    await expect(chart).toBeVisible()
+    const unit = chart.locator('..').getByText(secondaryUnit, { exact: true })
+    await expect(unit).toBeVisible()
+    const labelBox = (await unit.boundingBox())!
+    const plotBox = (await chart.boundingBox())!
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(plotBox.y)
+    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(plotBox.x + plotBox.width + 1)
     await choose(page.getByLabel('Monitoring chart type'), 'bar')
     await expect(page.getByLabel('bar monitoring chart')).toBeVisible()
     await page.getByRole('button', { name: 'Next observations', exact: true }).click()

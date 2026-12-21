@@ -1,0 +1,32 @@
+{
+ "previous": "c27a3cc7ff6d171573b7d599e0ac620f9906350f6795cb19b5c778293ddf8447",
+ "controller": "e1961eccdbc84b42dd912aa430494feb30403f644efca8bf81eab8d6adb7a070",
+ "binary": "07dd2038473e0537cf47717844cde465cbe22792954a92303eebb0b1e21e70f8",
+ "baseline": {
+  "seconds": 980.358,
+  "tiles_s": 968.838,
+  "peak": 2,
+  "rss": 8.1,
+  "cpu": 64.74,
+  "account_mean": 5.62,
+  "account_peak": 6.7,
+  "throttled": 0,
+  "samples": 486
+ },
+ "candidate": {
+  "seconds": 574.636,
+  "tiles_s": 562.627,
+  "peak": 10,
+  "rss": 22.6,
+  "cpu": 64.45,
+  "account_mean": 9.05,
+  "account_peak": 9.98,
+  "throttled": 99,
+  "samples": 284
+ },
+ "identical_tiles": 32,
+ "identical_areas": 2,
+ "inputs": "2f4d4dd4b045274b55dc422d004a7cfe9e13541f86560f96499d4d2c76ed7374",
+ "reference": "609827d794a3cfbc43ef17a71d6c2bba994f3c1c16b35217273b6bf3e1c6fe1b",
+ "replay": "fcd286b32948d6ceceac741b7a6adb9d970def903bbd04385b326fed57eb5fe0"
+}

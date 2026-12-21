@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { InfoTip } from '@/components/ui/info-tip'
@@ -81,9 +81,29 @@ export function MethodTable({
   reviews: Record<string, TreeReview>
   polygon: InventoryPolygon | null
 }) {
-  const left = inventoryRows(data, method, rules, reviews, polygon).filter((r) => r.review.status !== 'excluded')
+  const groups = useMemo(
+    () =>
+      new Map(
+        data.methods.map((m) => [
+          m.id,
+          inventoryRows(data, m.id, rules, reviews, polygon).filter(
+            (r) =>
+              r.review.status !== 'excluded' &&
+              (!data.experimental || data.experimental.cores.includes(r.tree.properties.chunk)),
+          ),
+        ]),
+      ),
+    [data, rules, reviews, polygon],
+  )
+  const left = groups.get(method) ?? []
   return (
     <div>
+      {data.experimental && (
+        <p className="mb-2 text-xs">
+          Comparisons cover six common forest cores. Core 0-28 lacks sufficient surface data. PGMaps adds crown outlines
+          to FAIB-style peaks. F1 is twice the matches divided by both counts combined.
+        </p>
+      )}
       <TableCaption
         label="About the method comparison"
         about="Greedy nearest canopy-apex matching within 5 m, one-to-one, within each common core. This is cross-method agreement, not accuracy. ForestTools uses 16 m CHM buffers; neural results use their inference buffers; FORA uses core-only returns. Surface crowns and 3D instances are different objects."
@@ -98,15 +118,15 @@ export function MethodTable({
               <ColumnHeader label="Candidates" />
               <ColumnHeader label="Matched to selected" />
               <ColumnHeader label="Unmatched selected / other" />
+              <ColumnHeader label="F1" />
+              <ColumnHeader label="Height MAE" unit="m" />
               <ColumnHeader label="Mean distance" unit="m" />
               <ColumnHeader label="Other − selected height" unit="m" />
             </tr>
           </thead>
           <tbody>
             {data.methods.map((m) => {
-              const right = inventoryRows(data, m.id, rules, reviews, polygon).filter(
-                  (r) => r.review.status !== 'excluded',
-                ),
+              const right = groups.get(m.id) ?? [],
                 match = matchInventories(left, right)
               return (
                 <tr key={m.id} aria-selected={method === m.id}>
@@ -119,6 +139,8 @@ export function MethodTable({
                   <td>
                     {match.unmatched_left} / {match.unmatched_right}
                   </td>
+                  <td>{number(match.f1, 3)}</td>
+                  <td>{number(match.heightMae, 2)}</td>
                   <td>{number(match.mean_distance, 2)}</td>
                   <td>{number(match.height_difference, 2)}</td>
                 </tr>

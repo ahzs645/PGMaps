@@ -58,15 +58,7 @@ function useExtras(alignment: Alignment, analysis: RoadAnalysis, terrain?: Terra
 
 function CsvButton({ title, disabled, onClick }: { title: string; disabled: boolean; onClick: () => void }) {
   return (
-    <Button
-      size="icon"
-      variant="outline"
-      className="size-8 shrink-0"
-      aria-label={title}
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-    >
+    <Button size="icon-field" variant="outline" aria-label={title} title={title} disabled={disabled} onClick={onClick}>
       <Download className="size-3.5" />
     </Button>
   )

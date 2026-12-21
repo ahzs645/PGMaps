@@ -1,4 +1,5 @@
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
+import { MapBivariateLegend } from '@/components/ui/map-bivariate-legend'
 import { COLOR_SCALES } from '@/components/ui/map-styles'
 import { HEALTHYPLAN_EQUITY_PRIORITY_RAMP } from '@/lib/healthyplan'
 import { useWalkabilityMiBands } from '@/maps/pgdata/useWalkabilityMiBands'
@@ -13,7 +14,7 @@ import type { ScoreMethodSettings, ScoreMetricKey } from '../types'
 import { formatMetricValue, formatRegionCount } from '../lib/metrics'
 import type { BcEnviroScreenMapView } from '../lib/bcEnviroScreenMapView'
 import { BcEnviroScreenMapLegend } from './BcEnviroScreenMapLegend'
-import { FoodRiskLegendKey } from './FoodRiskLegendKey'
+import { IndexPointLegend } from './IndexPointLegend'
 import type { FoodRiskPoints } from '../lib/foodRiskPoints'
 
 interface ScoreBuilderMapLegendProps {
@@ -42,6 +43,7 @@ interface ScoreBuilderMapLegendProps {
   sensorDataDate?: string | null
   /** Rating counts of the restaurant points on the map, when they are drawn. */
   foodRiskCounts?: FoodRiskPoints['counts'] | null
+  showMonitors?: boolean
 }
 
 /**
@@ -74,6 +76,7 @@ export function ScoreBuilderMapLegend({
   sensorDataDate = null,
   clusterLegend = null,
   foodRiskCounts = null,
+  showMonitors = false,
 }: ScoreBuilderMapLegendProps) {
   const walkabilityBands = showWalkabilitySourceSurface || canUseWalkabilitySourceSurface
   // Same resolved MI bands the raster paints with, so a regenerated grid moves
@@ -166,7 +169,7 @@ export function ScoreBuilderMapLegend({
           )}
         </>
       )}
-      {foodRiskCounts && <FoodRiskLegendKey counts={foodRiskCounts} />}
+      <IndexPointLegend counts={foodRiskCounts} monitors={showMonitors} />
       {sensorDataDate && <div className="mt-1 text-xs text-muted-foreground">Sensor data: {sensorDataDate}</div>}
     </MapLegendPanel>
   )
@@ -204,22 +207,7 @@ function CorrelationMapLegend({ visStyle, result }: { visStyle: CorrelateVisStyl
   return (
     <>
       {visStyle === 'bivariate' ? (
-        <div className="flex items-center gap-2">
-          <div
-            className="grid h-12 w-12 shrink-0 grid-cols-3 grid-rows-3 overflow-hidden rounded border border-border"
-            aria-label="Bivariate legend grid"
-          >
-            {BIVARIATE_3X3_PALETTE.slice()
-              .reverse()
-              .flatMap((row, rowIdx) =>
-                row.map((color, colIdx) => <div key={`bv-${rowIdx}-${colIdx}`} style={{ backgroundColor: color }} />),
-              )}
-          </div>
-          <div className="text-xs leading-tight text-muted-foreground">
-            <div>Up = higher Y</div>
-            <div className="mt-1">Right = higher X</div>
-          </div>
-        </div>
+        <MapBivariateLegend palette={BIVARIATE_3X3_PALETTE} xLabel="X" yLabel="Y" />
       ) : (
         <MapGradientLegendItem colors={RESIDUAL_GRADIENT} minLabel="Below fit" maxLabel="Above fit" />
       )}

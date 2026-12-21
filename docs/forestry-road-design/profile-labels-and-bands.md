@@ -15,7 +15,8 @@ readout) and `profileBands.ts` (band values and the curvature diagram). The scre
 
 - **Grade trouble.** On the profile, a design tangent over the project's grade limit is drawn red
   over the design line and its grade label turns red. A tangent over the sustained limit but within
-  the short-pitch allowance is drawn amber and dashed. Hover the line for the limit it breaks.
+  the short-pitch allowance is drawn amber and dashed. Hover the line for the limit it breaks; every
+  other tangent gives its grade, length and stations.
 - **While dragging a PVI.** A box beside the handle shows the PVI's station and elevation, the
   grade in and out (red when that tangent breaks a limit) and the deepest centreline cut and fill
   on the tangent each side, with the station. The two deepest points are also marked on the
@@ -25,6 +26,10 @@ readout) and `profileBands.ts` (band values and the curvature diagram). The scre
   label at its PVI and in every curve point's tooltip. A sag low point with no culvert within
   15 m is red and reads "no culvert". High and low points are buttons: click, or Tab to one and
   press Enter, to select its station.
+- **Ditch bottoms.** Blue lines under the road, dashed on the left and dotted on the right, drawn
+  only where the section has a ditch, with a short upright mark where each one starts and stops.
+  Zoomed in, each grade reads like "L −1.54% →" (the arrow points the way water runs) and each end
+  gives its station and level (see [Ditch lines and their gaps](#ditch-lines-and-their-gaps)).
 - **Value bands.** The profile header's **Value bands** button (next to the grade, curve,
   template and material bands) opens numeric rows under the plot. This browser remembers whether
   they are open. Click a value, or focus the bands and use ← and →, to select its station.
@@ -61,6 +66,35 @@ readout) and `profileBands.ts` (band values and the curvature diagram). The scre
   entered, every sag is flagged.
 - **Cut and fill depths are at the centreline**, ground minus design, from the analysed stations.
   They follow the analysis, so on a slow machine they can trail a fast drag by a frame.
+
+## Ditch lines and their gaps
+
+The ditch lines are the calculated sections' ditch bottoms (`sectionCodePoints`,
+`sectionGeometry.ts`), joined station to station. A ditch is built only where the ground at the
+road edge is above the road, so a line stops where that side goes into fill: the gaps on a road's
+crests and over its dips are expected. A template with no ditch there and missing terrain leave a
+gap too. A ditch at one station alone has no line to draw and shows as a dot.
+
+`profileDitches.ts` reads each side as stretches, one for each run of stations with a ditch:
+
+- **Ends.** A mark at the first and the last calculated station with a ditch. The real end lies
+  somewhere before the next station, so an end is only as fine as the station spacing.
+- **Grades.** A stretch splits where its bottom bends more than 5 cm off a straight grade. The arrow
+  points downhill on the drawn profile: right is towards higher stations. Both sides at the same
+  levels from end to end are one stretch, "L+R".
+- **Labels only when there is room.** A stretch needs 120 px on screen for its labels, and a grade
+  60 px of its own. They are placed after every other label and never cover a line, a curve-point
+  label or a PVI callout; one with no room is left out. Zooming in brings the rest.
+- **Tooltip.** Always there, at any zoom: both ends with their levels, every grade with the way
+  water runs, and a low point inside the ditch where both ends stand over 5 cm above it. Where both
+  sides share a line for part of the way, it tells of both.
+
+The marks and labels are on screen only, not on the plot book's sheets. They describe the ditch
+bottom as drawn; nothing here checks whether the ditch has an outlet or carries its flow.
+
+The cut and fill shading is judged at the centreline and the ditch at each road edge, so on a side
+slope a ditch can show under blue fill shading. The legend reads "cut only", and hovering the
+legend or a line says why the gaps are there.
 
 ## The bands
 
@@ -150,6 +184,10 @@ points, then curve ends), each label is kept only if no label already kept is cl
 Zoomed out, BVC and EVC labels go first and their ticks thin; a flagged sag keeps its label longest.
 The tooltip always has the full text.
 
+A label never runs past the plot's edge. Where neither side of its mark has the height, it drops its
+elevation, then "no culvert" (a flagged sag stays red), so the station goes last; a flagged sag keeps
+"LP" alone before nothing (`curvePointLabelTexts`).
+
 On screen, curve-point labels and PVI callouts are one row (`planProfileMarks`,
 `profileAnnotations.ts`): every rotated label competes for the same room, 24 px apart, a flagged
 sag first, then high and low points, PVI callouts, curve ends. A vertical curve narrower than 16 px
@@ -185,9 +223,16 @@ real gaps in a terrain that covers part of the road.
   labels, junctions whose level differs by 0.05 m or more, other grade labels, then other
   junctions. Each takes the first spot that stays inside the plot and clears every label placed
   before it, every junction diamond and every PVI handle: a grade label above its line, then below,
-  then grade only; a junction label right of its diamond, then left, then with a shorter name. A
-  label with no room is left out and its tooltip keeps the text. Curve-point labels and PVI
-  callouts keep their own thinning (below).
+  then grade only, offset across the line rather than straight up so a steep tangent's label clears
+  the line and its grip (`gradeLabelSpots`); a junction label right of its diamond, then left, then
+  with a shorter name. A label with no room is left out and its tooltip keeps the text; a grade's is
+  on its line. Curve-point labels and PVI callouts keep their own thinning (below). A grade label
+  keeps clear of those upright labels, sliding up to 18 px along its tangent first: under one it can
+  lose its minus sign. A red grade stays even when nowhere is clear.
+- **PVI callouts stop short of their handle.** A callout reads up from the station axis. Where the
+  PVI sits too low on the plot for "station · elevation", it prints its station only, then nothing
+  (`fittingText`); the handle's tooltip has both. At the plot's left edge it reads right of its line,
+  clear of the elevation numbers.
 - **Crowded PVI handles thin out.** Where PVIs sit closer than `PVI_HANDLE_MIN_GAP_PX` (28 px)
   on screen, a handle is drawn only every 28 px, plus both ends and the selected PVI; the grade line
   is drawn whole, and zooming in brings every handle back to drag. A road full-benched from the
@@ -212,6 +257,10 @@ real gaps in a terrain that covers part of the road.
 | Values per band across one window            | 400                                                                             | `MAX_BAND_VALUES`, `profileBands.ts`                                            |
 | Gap between rotated labels on screen         | 24 screen px, curve points and PVI callouts together; 15 on sheets              | `ROTATED_LABEL_SPACING_PX`, `profileAnnotations.ts`; `SHEET_LABEL_GAP_PX`       |
 | Curve ends shown                             | a curve 16 screen px wide or more                                               | `CURVE_ENDS_MIN_PX`, `profileAnnotations.ts`                                    |
+| Ditch bend that splits a grade               | 5 cm off the stretch's straight grade; also the least depth of a low point      | `DITCH_BEND_M`, `profileDitches.ts`                                             |
+| Ditch sides drawn as one, "L+R"              | within 5 mm at every station                                                    | `DITCH_SIDES_MATCH_M`, `profileDitches.ts`                                      |
+| Ditch end marks shown                        | a stretch 10 screen px long or more                                             | `DITCH_END_MARK_MIN_PX`, `profileDitches.ts`                                    |
+| Ditch labels shown                           | a stretch 120 screen px long or more on screen; a grade 60 px or more           | `DITCH_LABEL_MIN_PX`, `profileDitches.ts`; `DITCH_GRADE_MIN_PX`, `Charts.tsx`   |
 | Gap between curve-point markers              | 5 screen px                                                                     | `CURVE_MARK_GAP_PX`, `profileAnnotations.ts`                                    |
 | Design-file ground points                    | 10,000 a road                                                                   | `parseFileGround`, `project.ts`                                                 |
 | Screen band rows                             | 9 × 16 px, 10 with a Clearing row, + 30 px curvature + 34 px superelevation     | `bandsHeight`, `ProfileValueBands.tsx`                                          |

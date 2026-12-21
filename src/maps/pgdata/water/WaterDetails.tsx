@@ -4,9 +4,8 @@ import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { formatDate } from '../shared'
-import { getNoticeDetail, getNoticeDetailsUrl, getNoticeSourceDetail, noticeSourceNames } from './utils'
+import { waterNoticeDetails } from './records'
 import { noticeKindColor } from './noticeKinds'
-import { INTERIOR_HEALTH } from './noticeMerge'
 import type { WaterNoticeRow } from './types'
 
 export function WaterDetailSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -26,16 +25,16 @@ export function EmptyWaterDetail({ label }: { label: string }) {
 }
 
 export function WaterNoticeCard({ notice, compact = false }: { notice: WaterNoticeRow; compact?: boolean }) {
-  const underlyingProblems = getNoticeDetail(notice, 'underlying_problems')
-  const stepsTaken = getNoticeDetail(notice, 'steps_taken_to_remedy')
-  const correctiveActions = getNoticeDetail(notice, 'corrective_actions_remaining')
-  const interiorHealthReason = getNoticeSourceDetail(notice, INTERIOR_HEALTH, 'details')
-  const waterTodayDetails = interiorHealthReason
-    ? getNoticeSourceDetail(notice, 'WaterToday', 'details')
-    : getNoticeDetail(notice, 'details') || getNoticeDetail(notice, 'map_details')
-  const population = typeof notice.source.population === 'number' ? notice.source.population : null
-  const detailsUrl = getNoticeDetailsUrl(notice.source)
-  const sourceNames = noticeSourceNames(notice.source)
+  const {
+    underlyingProblems,
+    stepsTaken,
+    correctiveActions,
+    interiorHealthReason,
+    waterTodayDetails,
+    population,
+    detailsUrl,
+    sourceNames,
+  } = waterNoticeDetails(notice)
 
   return (
     <div className={cn('rounded border border-border bg-background', compact ? 'p-2' : 'p-3 text-sm')}>

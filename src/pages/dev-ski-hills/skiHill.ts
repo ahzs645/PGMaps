@@ -1,0 +1,510 @@
+/** A ski hill's file, and what the page reads out of it. DOM-free. */
+import type { LegendEntry, LegendSection } from '@/lib/mapApps/legend'
+import { formatNumber } from '@/lib/format'
+import { groundMetres, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
+import { runPieces, type RunReport } from './runReport'
+
+export type Rating = 'easy' | 'intermediate' | 'advanced' | 'expert'
+export type LiftKind = 'gondola' | 'chair' | 'surface' | 'carpet'
+export type AreaKind = 'glade' | 'park' | 'slope'
+
+export interface SkiRun {
+  id: string
+  name: string | null
+  /** Shaded as a slow area, end to end, on the resort's trail map. */
+  slow: boolean
+  park: boolean
+  gladed: boolean
+  groomed: boolean | null
+  /** Along the longest way down, joined across the parts. */
+  lengthM: number
+  dropM: number
+  topM: number
+  bottomM: number
+  averageGrade: number
+  /** Over the steepest 100 m; null on a shorter run. */
+  steepestGrade: number | null
+  /** The longest way down when the run has several parts; otherwise its one part. */
+  profile: GroundPoint[] | null
+  /** OpenStreetMap cuts a run where its rating changes, so each part keeps its own. */
+  parts: Array<{ way: number; rating: Rating | null; line: GroundPoint[] }>
+}
+
+export interface SkiLift {
+  id: string
+  /** Its OpenStreetMap way, which a ride package's lift carries too. */
+  way?: number
+  name: string | null
+  kind: LiftKind
+  seats: number | null
+  /** People an hour, minutes to the top and the outline of the station at each end, as mapped: the ride's lifts run by them. */
+  perHour?: number | null
+  rideMinutes?: number | null
+  stations?: { bottom?: [number, number][]; top?: [number, number][] }
+  /** Bottom to top. */
+  line: GroundPoint[]
+  lengthM: number
+  topM: number
+  bottomM: number
+  /** Runs that start near the top of the lift. */
+  runs: string[]
+}
+
+export interface SkiArea {
+  id: string
+  name: string | null
+  kind: AreaKind
+  rating: Rating | null
+  /** Each piece's outline, then its holes; the largest piece first. */
+  polygons: GroundPoint[][][]
+}
+
+export interface SkiHill {
+  id: string
+  osmDate: string
+  licence: string
+  boundary: GroundPoint[]
+  runs: SkiRun[]
+  lifts: SkiLift[]
+  areas: SkiArea[]
+}
+
+/** Canadian signs: green circle, blue square, black diamond, two black diamonds. */
+export const RATINGS: ReadonlyArray<{ id: Rating; label: string; color: string }> = [
+  { id: 'easy', label: 'Easier', color: '#2f9e1b' },
+  { id: 'intermediate', label: 'More difficult', color: '#1272b6' },
+  { id: 'advanced', label: 'Most difficult', color: '#111111' },
+  { id: 'expert', label: 'Experts only', color: '#111111' },
+]
+export const UNRATED_COLOR = '#6b7280'
+export const LIFT_COLOR = '#d81e28'
+export const BOUNDARY_COLOR = '#e8850c'
+export const SLOW_COLOR = '#f2dc3c'
+export const ROUTE_COLOR = '#7c3aed'
+/** The native trail map and the 3D scene reveal the same names at the same scales. */
+export const LABEL_ZOOM = 12.7
+export const NUMBER_ZOOM = 15
+export const SLOW_OPACITY = 0.7
+export const AREA_OPACITY = 0.2
+export const AREA_COLORS: Record<AreaKind, string> = { glade: '#8b6fd1', park: '#e0559a', slope: '#64748b' }
+
+export const ratingColor = (rating: Rating | null) => RATINGS.find((r) => r.id === rating)?.color ?? UNRATED_COLOR
+export const ratingLabel = (rating: Rating | null) => RATINGS.find((r) => r.id === rating)?.label ?? 'Not rated'
+
+const LIFT_LABELS: Record<LiftKind, string> = {
+  gondola: 'Gondola',
+  chair: 'Chairlift',
+  surface: 'Surface lift',
+  carpet: 'Magic carpet',
+}
+export const AREA_LABELS: Record<AreaKind, string> = { glade: 'Gladed area', park: 'Terrain park', slope: 'Open slope' }
+
+/** Use each part of a run, including changes in difficulty along the way. */
+export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
+  const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
+  const runs: LegendEntry[] = RATINGS.filter(({ id }) => ratings.has(id)).map(({ label, color, id }) => ({
+    label,
+    color,
+    symbol: id === 'easy' ? 'point' : id === 'intermediate' ? 'area' : id === 'advanced' ? 'diamond' : 'double-diamond',
+  }))
+  if (ratings.has(null)) runs.push({ label: ratingLabel(null), color: UNRATED_COLOR, symbol: 'line' })
+  const features: LegendEntry[] = []
+  if (hill.lifts.length) features.push({ label: 'Lift', color: LIFT_COLOR, symbol: 'line', dashed: true })
+  for (const kind of new Set(hill.areas.map((area) => area.kind))) {
+    features.push({ label: AREA_LABELS[kind], color: AREA_COLORS[kind], symbol: 'area' })
+  }
+  if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
+  if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
+  if (hill.boundary.length)
+    features.push({ label: 'Ski area boundary', color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
+  return [
+    { title: 'Trail difficulty', entries: runs },
+    { title: 'On the hill', entries: features },
+  ]
+}
+
+export function liftLabel(lift: SkiLift): string {
+  return lift.kind === 'chair' && lift.seats ? `${lift.seats}-seat chairlift` : LIFT_LABELS[lift.kind]
+}
+
+/** A run is listed under its hardest part, the one that decides whether to take it. */
+export function hardestRating(run: SkiRun): Rating | null {
+  const order = RATINGS.map((r) => r.id)
+  return run.parts.reduce<Rating | null>(
+    (worst, part) =>
+      part.rating && (!worst || order.indexOf(part.rating) > order.indexOf(worst)) ? part.rating : worst,
+    null,
+  )
+}
+
+export type SkiItem =
+  | { type: 'run'; id: string; title: string; subtitle: string; points: GroundPoint[]; run: SkiRun }
+  | { type: 'lift'; id: string; title: string; subtitle: string; points: GroundPoint[]; lift: SkiLift }
+  | { type: 'area'; id: string; title: string; subtitle: string; points: GroundPoint[]; area: SkiArea }
+  | { type: 'boundary'; id: 'boundary'; title: string; subtitle: string; points: GroundPoint[] }
+
+/** Everything on the hill that can be chosen, in the order Previous and Next step through. */
+const PLAIN_RATING: Record<Rating, string> = {
+  easy: 'Easy',
+  intermediate: 'Intermediate',
+  advanced: 'Advanced',
+  expert: 'Expert',
+}
+
+/** Runs and lifts without a name are told apart by a number, in the order of their OpenStreetMap ways so it stays theirs. */
+function numbered<T>(unnamed: readonly T[], kind: (one: T) => string, way: (one: T) => number): Map<T, string> {
+  const counts = new Map<string, number>()
+  return new Map(
+    [...unnamed]
+      .sort((a, b) => way(a) - way(b))
+      .map((one) => {
+        const count = (counts.get(kind(one)) ?? 0) + 1
+        counts.set(kind(one), count)
+        return [one, `${kind(one)} ${count}`]
+      }),
+  )
+}
+
+export function hillItems(hill: SkiHill, name: string): SkiItem[] {
+  const runNames = numbered(
+    hill.runs.filter((run) => !run.name),
+    (run) => {
+      const rating = hardestRating(run)
+      return rating ? `${PLAIN_RATING[rating]} run` : 'Unrated run'
+    },
+    (run) => run.parts[0].way,
+  )
+  const liftNames = numbered(
+    hill.lifts.filter((lift) => !lift.name),
+    (lift) => LIFT_LABELS[lift.kind],
+    (lift) => Number(lift.id.replace('lift-', '')),
+  )
+  return [
+    ...hill.lifts.map<SkiItem>((lift) => ({
+      type: 'lift',
+      id: lift.id,
+      title: lift.name ?? liftNames.get(lift) ?? LIFT_LABELS[lift.kind],
+      subtitle: liftLabel(lift),
+      points: lift.line,
+      lift,
+    })),
+    ...hill.runs.map<SkiItem>((run) => {
+      const ratings = RATINGS.filter((r) => run.parts.some((part) => part.rating === r.id)).map((r) => r.label)
+      return {
+        type: 'run',
+        id: run.id,
+        title: run.name ?? runNames.get(run) ?? 'Unnamed run',
+        subtitle: ratings.length ? ratings.join(', ') : 'Not rated',
+        points: run.parts.flatMap((part) => part.line),
+        run,
+      }
+    }),
+    ...hill.areas.map<SkiItem>((area) => ({
+      type: 'area',
+      id: area.id,
+      title: area.name ?? `Unnamed ${AREA_LABELS[area.kind].toLowerCase()}`,
+      subtitle: AREA_LABELS[area.kind],
+      points: area.polygons.flatMap(([outline]) => outline),
+      area,
+    })),
+    { type: 'boundary', id: 'boundary', title: name, subtitle: 'Ski area boundary', points: hill.boundary },
+  ]
+}
+
+/** Keep the chart, the scrub marker and the printed statistics on the same path. */
+export function itemProfile(item: SkiItem) {
+  if (item.type !== 'lift' && item.type !== 'run') return
+  const line = item.type === 'lift' ? item.lift.line : (item.run.profile ?? item.run.parts[0].line)
+  const color = item.type === 'lift' ? LIFT_COLOR : ratingColor(hardestRating(item.run))
+  return { ...evenProfile(line), line, color }
+}
+
+export function connections(item: SkiItem, hill: SkiHill, byId: ReadonlyMap<string, SkiItem>) {
+  const ids =
+    item.type === 'lift'
+      ? item.lift.runs
+      : item.type === 'run'
+        ? hill.lifts.filter((lift) => lift.runs.includes(item.id)).map((lift) => lift.id)
+        : []
+  return ids.flatMap((id) => byId.get(id) ?? [])
+}
+
+/** The whole hill faces up its lifts, the long ones counting most; a boundary's own low corner can be off to a side. */
+export function hillView(hill: SkiHill): { bearing: number | null; pitch: number } {
+  if (!hill.lifts.length) return uphillView(hill.boundary)
+  let east = 0
+  let north = 0
+  for (const lift of hill.lifts) {
+    const bottom = lift.line[0]
+    const top = lift.line[lift.line.length - 1]
+    const rise = Math.max(1, lift.topM - lift.bottomM)
+    const { bearing } = uphillView([bottom, top])
+    if (bearing == null) continue
+    const radians = (bearing * Math.PI) / 180
+    east += Math.sin(radians) * rise
+    north += Math.cos(radians) * rise
+  }
+  if (!east && !north) return uphillView(hill.boundary)
+  return { bearing: ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360, pitch: 55 }
+}
+
+/**
+ * Panning stops well outside the boundary, and has to: MapLibre holds the whole screen inside these
+ * limits as if the map faced north and lay flat, so tight ones shove a run the camera has just
+ * framed off to one side. Two and a half hills each way is clear of that on a phone.
+ */
+export function panLimits(hill: SkiHill): [[number, number], [number, number]] {
+  const lngs = hill.boundary.map((p) => p[0])
+  const lats = hill.boundary.map((p) => p[1])
+  const west = Math.min(...lngs)
+  const east = Math.max(...lngs)
+  const south = Math.min(...lats)
+  const north = Math.max(...lats)
+  const metresPerDegree = 111_195
+  const shrink = Math.cos((north * Math.PI) / 180)
+  const room = Math.max(4000, 2.5 * metresPerDegree * Math.max(north - south, (east - west) * shrink))
+  const up = room / metresPerDegree
+  const across = up / shrink
+  return [
+    [west - across, south - up],
+    [east + across, north + up],
+  ]
+}
+
+/** Heights at equal steps along a line, which is what the profile draws. */
+export function evenProfile(line: readonly GroundPoint[], steps = 80): { samples: number[]; distance: number } {
+  const at = [0]
+  for (let i = 1; i < line.length; i++) at.push(at[i - 1] + groundMetres(line[i - 1], line[i]))
+  const distance = at[at.length - 1]
+  let next = 1
+  const samples = Array.from({ length: steps + 1 }, (_, i) => {
+    const want = (distance * i) / steps
+    while (next < line.length - 1 && at[next] < want) next++
+    const span = at[next] - at[next - 1] || 1
+    const part = Math.min(1, Math.max(0, (want - at[next - 1]) / span))
+    return Math.round((line[next - 1][2] + (line[next][2] - line[next - 1][2]) * part) * 10) / 10
+  })
+  return { samples, distance }
+}
+
+/** The place a share of the way along a line. */
+export function pointAlong(line: readonly GroundPoint[], fraction: number): [number, number] {
+  const lengths = line.slice(1).map((p, i) => groundMetres(line[i], p))
+  let left = lengths.reduce((a, b) => a + b, 0) * Math.min(1, Math.max(0, fraction))
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1) {
+      const t = lengths[i] ? Math.min(1, left / lengths[i]) : 0
+      return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t]
+    }
+    left -= lengths[i]
+  }
+  return [line[0][0], line[0][1]]
+}
+
+const lngLat = (line: readonly GroundPoint[]) => line.map((p) => [p[0], p[1]])
+
+/** How wide a run is drawn on the snow, in metres: the widths the ride grooms. Glades and ungroomed runs have none. */
+const GROOMED_WIDTH: Record<Rating, number> = { easy: 16, intermediate: 14, advanced: 11, expert: 9 }
+const groomedWidth = (run: SkiRun, rating: Rating | null) =>
+  run.groomed === false || run.gladed ? 0 : GROOMED_WIDTH[rating ?? 'intermediate']
+
+/** `titles` names the runs and lifts that have no name of their own; the map shows those only close up. */
+export function runFeatures(
+  hill: SkiHill,
+  report: RunReport | null = null,
+  titles: ReadonlyMap<string, string> = new Map(),
+): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  return {
+    type: 'FeatureCollection',
+    features: hill.runs.flatMap((run) =>
+      runPieces(run, report).map(({ rating, line, state, label }) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: run.id,
+          label: label || (titles.get(run.id) ?? ''),
+          named: label !== '',
+          rating: rating ?? 'none',
+          width: groomedWidth(run, rating),
+          closed: state === 'closed',
+          slow: run.slow,
+        },
+        geometry: { type: 'LineString' as const, coordinates: lngLat(line) },
+      })),
+    ),
+  }
+}
+
+export function liftFeatures(
+  hill: SkiHill,
+  titles: ReadonlyMap<string, string> = new Map(),
+): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  return {
+    type: 'FeatureCollection',
+    features: hill.lifts.map((lift) => ({
+      type: 'Feature',
+      properties: { id: lift.id, name: lift.name ?? titles.get(lift.id) ?? '', named: lift.name != null },
+      geometry: { type: 'LineString', coordinates: lngLat(lift.line) },
+    })),
+  }
+}
+
+/** Where each lift is boarded and left. */
+export function stationFeatures(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: 'FeatureCollection',
+    features: hill.lifts.flatMap((lift) =>
+      [true, false].map((boards) => {
+        const [lng, lat] = boards ? lift.line[0] : lift.line[lift.line.length - 1]
+        return {
+          type: 'Feature' as const,
+          properties: { id: lift.id, boards },
+          geometry: { type: 'Point' as const, coordinates: [lng, lat] },
+        }
+      }),
+    ),
+  }
+}
+
+export function areaFeatures(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.MultiPolygon> {
+  return {
+    type: 'FeatureCollection',
+    features: hill.areas.map((area) => ({
+      type: 'Feature',
+      properties: { id: area.id, name: area.name ?? '', kind: area.kind },
+      geometry: { type: 'MultiPolygon', coordinates: area.polygons.map((rings) => rings.map(lngLat)) },
+    })),
+  }
+}
+
+const SIGNS = 16
+/** The order signs join in, so that however many show they are spread round the hill. */
+const SIGN_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]
+
+/** Where the boundary's signs stand: evenly round it and just outside, so they cover no run. */
+export function boundarySigns(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  const ring = hill.boundary
+  const [lng0, lat0] = ring[0]
+  const north = 111_195
+  const east = north * Math.cos((lat0 * Math.PI) / 180)
+  const flat = ring.map(([lng, lat]) => ({ x: (lng - lng0) * east, y: (lat - lat0) * north }))
+  const { size } = hillScale(hill)
+  const out = size * 0.045
+  const sides = flat.map((a, i) => {
+    const b = flat[(i + 1) % flat.length]
+    return { a, b, length: Math.hypot(b.x - a.x, b.y - a.y) }
+  })
+  const around = sides.reduce((sum, side) => sum + side.length, 0)
+  const clockwise = sides.reduce((sum, { a, b }) => sum + a.x * b.y - b.x * a.y, 0) < 0 ? 1 : -1
+  const fromLine = (x: number, y: number) =>
+    Math.min(
+      ...sides.map(({ a, b, length }) => {
+        const t = length
+          ? Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / length ** 2))
+          : 0
+        return Math.hypot(a.x + (b.x - a.x) * t - x, a.y + (b.y - a.y) * t - y)
+      }),
+    )
+  const features = SIGN_ORDER.flatMap((place, rank): GeoJSON.Feature<GeoJSON.Point>[] => {
+    let left = (around * (place + 0.5)) / SIGNS
+    const side = sides.find(({ length }) => (left -= length) <= 0) ?? sides[0]
+    const along = side.length + left
+    const ux = (side.b.x - side.a.x) / side.length
+    const uy = (side.b.y - side.a.y) / side.length
+    const x = side.a.x + ux * along - uy * out * clockwise
+    const y = side.a.y + uy * along + ux * out * clockwise
+    // In a notch of the boundary the way out leads back to it.
+    if (fromLine(x, y) < out * 0.8) return []
+    const coordinates = [lng0 + x / east, lat0 + y / north]
+    return [{ type: 'Feature', properties: { id: 'boundary', rank }, geometry: { type: 'Point', coordinates } }]
+  })
+  return { type: 'FeatureCollection', features }
+}
+
+/** The boundary's extent corner to corner in metres, and the zoom at which that is 800 px. */
+export function hillScale(hill: SkiHill): { size: number; zoom: number } {
+  const lngs = hill.boundary.map((p) => p[0])
+  const lats = hill.boundary.map((p) => p[1])
+  const size = groundMetres([Math.min(...lngs), Math.min(...lats), 0], [Math.max(...lngs), Math.max(...lats), 0])
+  const perPixel = 78_271.5 * Math.cos((lats[0] * Math.PI) / 180)
+  return { size, zoom: Math.log2((perPixel * 800) / size) }
+}
+
+/** How many of the signs show: four for the whole hill, more as it spreads past the screen. */
+export const signsAt = (zoom: number, hillZoom: number) => (zoom < hillZoom + 1 ? 4 : zoom < hillZoom + 2 ? 8 : SIGNS)
+
+export function boundaryFeature(hill: SkiHill): GeoJSON.Feature<GeoJSON.LineString> {
+  return {
+    type: 'Feature',
+    properties: { id: 'boundary' },
+    geometry: { type: 'LineString', coordinates: lngLat(hill.boundary) },
+  }
+}
+
+/** How far a screen point is from a drawn line, in pixels. */
+export function screenDistance(point: { x: number; y: number }, line: ReadonlyArray<{ x: number; y: number }>): number {
+  let best = Infinity
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]
+    const dx = line[i].x - a.x
+    const dy = line[i].y - a.y
+    const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    best = Math.min(best, Math.hypot(point.x - a.x - dx * t, point.y - a.y - dy * t))
+  }
+  return best
+}
+
+/** Runs the list and the map keep at full strength. No rating chosen means all of them. */
+export function runMatches(run: SkiRun, ratings: ReadonlySet<Rating>): boolean {
+  return ratings.size === 0 || run.parts.some((part) => part.rating != null && ratings.has(part.rating))
+}
+
+/** Whether most of a line lies within the boundary. OpenStreetMap also has lines skiers take beyond it. */
+export function mostlyInside(line: readonly GroundPoint[], ring: readonly GroundPoint[]): boolean {
+  const inside = line.filter(([x, y]) => {
+    let odd = false
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[i]
+      const [bx, by] = ring[j]
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd
+    }
+    return odd
+  })
+  return inside.length * 2 >= line.length
+}
+
+/** An area's ground: its pieces less their holes. */
+export const areaHectares = (area: SkiArea) =>
+  area.polygons.reduce(
+    (sum, [outline, ...holes]) =>
+      sum + ringHectares(outline) - holes.reduce((cut, hole) => cut + ringHectares(hole), 0),
+    0,
+  )
+
+/** Ground inside a ring, in hectares, on a plane through its first point: good to a fraction of a percent here. */
+export function ringHectares(ring: readonly GroundPoint[]): number {
+  if (ring.length < 3) return 0
+  const metresPerDegree = 111_195
+  const across = metresPerDegree * Math.cos((ring[0][1] * Math.PI) / 180)
+  let twice = 0
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]
+    const b = ring[(i + 1) % ring.length]
+    twice += (a[0] - ring[0][0]) * (b[1] - ring[0][1]) - (b[0] - ring[0][0]) * (a[1] - ring[0][1])
+  }
+  return Math.abs((twice * across * metresPerDegree) / 2) / 10_000
+}
+
+/** A length as it is said: metres, then kilometres. The unit never wraps off its number. */
+export const metres = (value: number) =>
+  value >= 1000
+    ? `${formatNumber(value / 1000, { maximumFractionDigits: 1 })}\u00a0km`
+    : `${formatNumber(Math.round(value))}\u00a0m`
+
+/** A difference in height, always in metres, as a hill's vertical is said. */
+export const rise = (value: number) => `${formatNumber(Math.round(value))}\u00a0m`
+
+/** The same reference point for the forecast, clock and sun on both platforms. */
+export function skiHillPlace(hill: SkiHill) {
+  const mean = (axis: 0 | 1) => hill.boundary.reduce((sum, point) => sum + point[axis], 0) / hill.boundary.length
+  return { lng: mean(0), lat: mean(1) }
+}

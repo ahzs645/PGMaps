@@ -134,6 +134,38 @@
         "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
       },
       "description": "Dated release: 1.1.0's rules as the law stood from 2021-11-25 to 2023-06-25, read in BC Laws' archived consolidations. The Forest Act then said a woodlot licence \"give[s]\" and a tree farm licence \"grant[s]\" the exclusive right (\"must\" came in 2024), with the same effect."
+    },
+    {
+      "version": "1.1.20230901",
+      "file": "bc-land-status-v1.1.20230901.json",
+      "coverage": {
+        "from": "2023-09-01",
+        "through": "2023-11-29"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2023-09-01_2023-11-29",
+        "forest-act": "bc.forest-act.2023-09-01_2023-11-29",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2023-07-15_2024-03-10",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release for 2023-09-01 to 2023-11-29. The Forest Act then used “give” and “grant” for the exclusive woodlot and tree farm rights. The changes to the definitions do not alter the land categories used here."
+    },
+    {
+      "version": "1.1.20240715",
+      "file": "bc-land-status-v1.1.20240715.json",
+      "coverage": {
+        "from": "2024-07-15",
+        "through": "2025-12-31"
+      },
+      "texts": {
+        "frpa": "bc.frpa.2024-07-15_2025-12-31",
+        "forest-act": "bc.forest-act.2024-07-15_2026-05-20",
+        "wlppr": "bc.wlppr.2017-12-31_2023-06-25",
+        "instrument": "bc.fppr.2024-07-15_2025-10-26",
+        "pmfla": "bc.pmfla.2017-11-02_2024-04-24"
+      },
+      "description": "Dated release for 2024-07-15 to 2025-12-31. The FPPR definition of declared area and the later Forest Act definition of contract logging authorization do not change the land categories assessed here."
     }
   ]
 }

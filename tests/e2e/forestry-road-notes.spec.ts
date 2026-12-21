@@ -153,9 +153,11 @@ async function roadState(page: Page) {
           | Map
           | undefined
         if (typeof map?.getTerrain !== 'function') continue
+        // Existing roads draw on the history layers with the road-plan symbols and on the sheet's
+        // existing-road layers with the block-sheet symbols, the plan's default since bb8710be.
         const layers = map
           .getStyle()
-          .layers.filter((layer) => layer.id.startsWith('road-history-'))
+          .layers.filter((layer) => /^road-(history-|sheet-existingRoad-)/.test(layer.id))
           .map((l) => l.id)
         const hit = map
           .queryRenderedFeatures({ layers })
@@ -202,5 +204,55 @@ test('an existing road clicked on the plan is highlighted, summarised there, and
     'data-value',
     before!.id!,
   )
+  expect(errors).toEqual([])
+})
+
+test('Field editors attach a template to an imported pin and export it with the same id', async ({ page }) => {
+  test.setTimeout(120000)
+  const errors = await prepare(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
+  await button('Map notes').click()
+  await button('Field forms').click()
+  await button('New form').click()
+  await page.getByLabel('Form title', { exact: true }).fill('Road walk')
+  await page.getByLabel('Form ID', { exact: true }).fill('road_walk')
+  await button('Use form').click()
+  const raw = {
+    type: 'FeatureCollection',
+    pgmaps: 'pgmaps-field-notes/v1',
+    features: [
+      {
+        type: 'Feature',
+        id: 'road-1',
+        geometry: { type: 'Point', coordinates: [0, 1] },
+        properties: { kind: 'point', note: 'Check', at: '2026-12-11T00:00:00.000Z' },
+      },
+    ],
+  }
+  await page.locator('input[aria-label="Import field notes"]').setInputFiles({
+    name: 'sample.geojson',
+    mimeType: 'application/geo+json',
+    buffer: Buffer.from(JSON.stringify(raw)),
+  })
+  await button('Merge notes').click()
+  await button('Edit note').click()
+  await page.getByLabel('Field form', { exact: true }).first().click()
+  await page.getByRole('option', { name: 'Road walk · v1' }).click()
+  await page.getByLabel('Site ID *', { exact: true }).fill('Training')
+  await page.getByLabel('Condition *', { exact: true }).click()
+  await page.getByRole('option', { name: 'Fair', exact: true }).click()
+  await button('Save note').click()
+  const pending = page.waitForEvent('download')
+  await button('Download notes').click()
+  const chunks: Buffer[] = []
+  for await (const chunk of (await (await pending).createReadStream())!) chunks.push(Buffer.from(chunk))
+  const fc = JSON.parse(Buffer.concat(chunks).toString())
+  expect(fc.features[0]).toMatchObject({
+    id: 'road-1',
+    properties: { submission: { form: { id: 'road_walk' }, answers: { site_id: 'Training', condition: 'Fair' } } },
+  })
+  await page.keyboard.press('Escape')
+  const project = await saveProject(page)
+  expect(project.notes?.find((n) => n.id === 'road-1')?.field?.submission?.answers.condition).toBe('Fair')
   expect(errors).toEqual([])
 })

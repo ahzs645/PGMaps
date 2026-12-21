@@ -8,7 +8,7 @@ import { Field, NumberField, OptionalNumberField, roadFieldClass, RoadSelect } f
 import { formatRoadStation } from './Charts'
 import { horizontalCurveSummary } from './engine'
 import { RoadSection } from './SidebarParts'
-import { setPlanSightlines } from './planSightlines'
+import { usePlanSightlinesSetter } from './planSightlines'
 import { SightStationLooks } from './SightStationLooks'
 import { sightPlanFeatures, stationRowProps } from './sightPresentation'
 import { TurnoutSightTable } from './TurnoutSightTable'
@@ -305,10 +305,11 @@ function SightAtStation({
     () => sightAtStation({ analysis, alignment, standards: project.standards, chainage: station }),
     [analysis, alignment, project.standards, station],
   )
+  const setPlanSightlines = usePlanSightlinesSetter()
   useEffect(() => {
     if (!showOnPlan) return
     setPlanSightlines(sightPlanFeatures(stationView, turnouts))
     return () => setPlanSightlines(null)
-  }, [showOnPlan, stationView, turnouts])
+  }, [showOnPlan, stationView, turnouts, setPlanSightlines])
   return stationView ? <SightStationLooks view={stationView} /> : null
 }

@@ -1,11 +1,27 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { BookOpen, Database, FolderOpen, HelpCircle, Library, List, Search, Upload, Waves } from 'lucide-react'
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
+import {
+  Link2,
+  Layers,
+  Map as MapIcon,
+  Wrench,
+  UserRound,
+  Settings,
+  BookOpen,
+  Database,
+  FolderOpen,
+  HelpCircle,
+  Library,
+  List,
+  Search,
+  Upload,
+  Waves,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { fetchJson } from '@/lib/fetchJson'
-import { errorText, NECHAKO_PORTAL } from '@/lib/nechakoPortal'
+import { NECHAKO_PORTAL } from '@/lib/nechakoPortal'
 import { PortalLayers } from '@/maps/nechako/PortalLayers'
 import { PortalResearchMap } from '@/maps/nechako/PortalResearch'
 import { PortalSearch } from '@/maps/nechako/PortalChecks'
@@ -13,9 +29,7 @@ import { PortalMonitoring } from '@/maps/nechako/PortalMonitoring'
 import { PortalFiles } from '@/maps/nechako/PortalFiles'
 import { PortalSourceLayers } from '@/maps/nechako/PortalSourceLayers'
 import { PortalLocalWorkbench } from '@/maps/nechako/PortalLocalWorkbench'
-import { SHOWCASE_BASE } from '@/maps/nechako/data/showcase'
-import { loadNechakoBoundary } from '@/maps/nechako/data/boundary'
-import { importWorkspace, type VectorData, type Workspace } from '@/maps/nechako/data/workspace'
+import { type VectorData, type Workspace } from '@/maps/nechako/data/workspace'
 import { PortalInventory } from '@/maps/nechako/PortalInventory'
 import { PortalCollections, EMPTY_COLLECTION_SESSION, type CollectionSession } from '@/maps/nechako/PortalCollections'
 import { PortalOptions } from '@/maps/nechako/PortalOptions'
@@ -34,6 +48,11 @@ import { PortalProjectManager } from '@/maps/nechako/PortalProjectManager'
 import { PortalFormReports } from '@/maps/nechako/PortalFormReports'
 import { portalWrite } from '@/lib/nechakoPortal'
 import { usePortalWorkspace } from '@/maps/nechako/data/usePortalWorkspace'
+import { NechakoState, portalStartMessage } from '@/maps/nechako/state/web'
+import { initialBoundsAtom, portalStartAtom } from '@/maps/nechako/state/workspace'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { useAtom } from '@effect/atom-react'
+import { AsyncResult } from 'effect/reactivity'
 import { TabBar } from '@/components/ui/tab-bar'
 
 const ProjectWorkspace = lazy(() => import('@/maps/project-workspace/ProjectWorkspace'))
@@ -62,6 +81,25 @@ const PANELS = [
   'map-export',
 ] as const
 type Panel = (typeof PANELS)[number]
+// Keep discovery and search available longest on a phone.
+const portalCommands = [
+  { id: 'inventory', label: 'Data inventory', icon: Database, priority: 15 },
+  { id: 'collections', label: 'Community projects', icon: Library, priority: 13 },
+  { id: 'stories', label: 'Stories', icon: BookOpen, priority: 10 },
+  { id: 'search', label: 'Search', icon: Search, priority: 14 },
+  { id: 'reports', label: 'Reports', icon: Waves, priority: 9 },
+  { id: 'links', label: 'Links', icon: Link2, priority: 4 },
+  { id: 'projects', label: 'Projects', icon: FolderOpen, priority: 12 },
+  { id: 'files', label: 'Import', icon: Upload, priority: 7 },
+  { id: 'source-layers', label: 'Source layers', icon: Layers, priority: 8 },
+  { id: 'local-workbench', label: 'Local workbench', icon: Wrench, priority: 5 },
+  { id: 'research-map', label: 'Research map', icon: MapIcon, priority: 6 },
+  { id: 'account', label: 'Login / Sign-up', icon: UserRound, priority: 3 },
+  { id: 'options', label: 'All options', icon: List, priority: 11 },
+  { id: 'administration', label: 'Administration', icon: Settings, priority: 1 },
+  { id: 'about', label: 'About this preview', icon: HelpCircle, priority: 2 },
+] as const
+
 const TITLES: Record<Panel, string> = {
   'source-layers': 'Source layers and local queries',
   'local-workbench': 'Local workbench and project packages',
@@ -85,7 +123,16 @@ const TITLES: Record<Panel, string> = {
   'map-export': 'Export map image',
 }
 
+/** The route's lazy entry: one Nechako registry for this visit (`state/web.tsx`). */
 export default function DevNechakoPortal() {
+  return (
+    <NechakoState>
+      <DevNechakoPortalPage />
+    </NechakoState>
+  )
+}
+
+function DevNechakoPortalPage() {
   const [reportsView, setReportsView] = useState<'forms' | 'monitoring'>('forms')
   const [monitoringContext, setMonitoringContext] = useState<{
     submissionId: string
@@ -99,10 +146,7 @@ export default function DevNechakoPortal() {
   const adminView = parsePortalAdministrationView(params.get('admin'))
   const { workspace, setWorkspace, session, addLocalVectors: appendLocalVectors } = usePortalWorkspace()
   const [bounds, setBounds] = useState<[number, number, number, number]>()
-  const [initialBounds, setInitialBounds] = useState<[number, number, number, number]>()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
+  const [initialBounds, setInitialBounds] = useAtom(initialBoundsAtom)
   const [collectionSession, setCollectionSession] = useState<CollectionSession>(EMPTY_COLLECTION_SESSION)
   const [selectedProject, setSelectedProject] = useState<ProjectPackage | null>(learningProject)
   const [requestedPane, setRequestedPane] = useState<{ pane: 'tools' | 'layers'; revision: number }>()
@@ -117,41 +161,12 @@ export default function DevNechakoPortal() {
     [setParams],
   )
 
-  useEffect(() => {
-    const controller = new AbortController()
-    let timedOut = false
-    const timeout = setTimeout(() => {
-      timedOut = true
-      controller.abort()
-    }, 30000)
-    const initialize = async () => {
-      const [saved, boundary] = await Promise.all([
-        fetchJson(`${SHOWCASE_BASE}research-workspace.json`, controller.signal),
-        loadNechakoBoundary(controller.signal),
-      ])
-      const initial = importWorkspace(saved)
-      const researchLocations = initial.vectors.find((vector) => vector.id === 'nechako-research-locations')
-      if (researchLocations) researchLocations.visible = false
-      initial.vectors.push(boundary.vector)
-      if (!controller.signal.aborted) {
-        setInitialBounds(boundary.bounds)
-        setWorkspace(initial)
-      }
-    }
-    void initialize()
-      .catch((reason) => {
-        if (!controller.signal.aborted) setError(errorText(reason))
-        else if (timedOut) setError('The bundled map data took too long to load. Retry to open the preview.')
-      })
-      .finally(() => {
-        clearTimeout(timeout)
-        if (!controller.signal.aborted || timedOut) setLoading(false)
-      })
-    return () => {
-      clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [retry, setWorkspace])
+  // The bundled research workspace and the outline, read on entering and again on Retry
+  // (`state/workspace.ts`); leaving the page aborts the read.
+  const [start, readStart] = useOwnedRun(portalStartAtom)
+  useEffect(() => readStart(undefined), [readStart])
+  const loading = AsyncResult.isInitial(start) || start.waiting
+  const error = AsyncResult.isFailure(start) && !start.waiting ? portalStartMessage(start.cause) : ''
 
   const showAdministration = (view: PortalAdministrationView) =>
     setParams((current) => {
@@ -174,11 +189,12 @@ export default function DevNechakoPortal() {
     await appendLocalVectors(vectors)
     close()
   }
-  const toolbarClass =
-    'h-10 shrink-0 gap-1.5 rounded-sm border border-white/20 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white'
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#075747] pt-16 md:pt-0" data-nechako-native-portal>
-      <header className="shrink-0 bg-gradient-to-r from-[#238eab] to-[#075747] px-4 py-4 sm:px-6">
+    <div
+      className="flex h-full min-h-0 flex-col bg-[#075747] pt-[var(--pgmaps-toolbar-top)] md:pt-0"
+      data-nechako-native-portal
+    >
+      <header className="shrink-0 bg-gradient-to-r from-[#238eab] to-[#075747] pgmaps-toolbar-inset py-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-4xl">Nechako Watershed Portal</h1>
@@ -189,60 +205,23 @@ export default function DevNechakoPortal() {
           </Link>
         </div>
       </header>
-      <nav
-        aria-label="Watershed portal"
-        className="flex shrink-0 gap-1 overflow-x-auto border-y border-white/20 px-2 py-1.5"
-      >
-        <Button className={toolbarClass} onClick={() => showPanel('inventory')}>
-          <Database className="h-4 w-4" /> Data inventory
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('collections')}>
-          <Library className="h-4 w-4" /> Community projects
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('stories')}>
-          <BookOpen className="h-4 w-4" /> Stories
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('search')}>
-          <Search className="h-4 w-4" />
-          Search
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('reports')}>
-          <Waves className="h-4 w-4" />
-          Reports
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('links')}>
-          Links
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('projects')}>
-          <FolderOpen className="h-4 w-4" />
-          Projects
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('files')}>
-          <Upload className="h-4 w-4" />
-          Import
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('source-layers')}>
-          Source layers
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('local-workbench')}>
-          Local workbench
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('research-map')}>
-          <BookOpen className="h-4 w-4" />
-          Research map
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('account')}>
-          Login / Sign-up
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('options')}>
-          <List className="h-4 w-4" /> All options
-        </Button>
-        <Button className={toolbarClass} onClick={() => showPanel('administration')}>
-          Administration
-        </Button>
-        <Button className={toolbarClass} aria-label="About this preview" onClick={() => showPanel('about')}>
-          <HelpCircle className="h-4 w-4" />
-        </Button>
+      <nav aria-label="Watershed portal" className="pgmaps-toolbar-inset shrink-0 border-y border-white/20 py-1.5">
+        <ResponsiveToolbar
+          label="Portal commands"
+          moreLabel="More portal actions"
+          size="default"
+          tight
+          className="[&>button]:border-white/20 [&>button]:bg-white/10 [&>button]:text-white [&>button:hover]:bg-white/20"
+          actions={portalCommands.map(({ id, label, icon, priority }) => ({
+            id,
+            label,
+            icon,
+            iconOnly: id === 'about',
+            iconOrder: priority,
+            menuOrder: priority + portalCommands.length,
+            onSelect: () => showPanel(id),
+          }))}
+        />
       </nav>
       <div className="relative min-h-0 flex-1 bg-background">
         {loading || error ? (
@@ -254,15 +233,7 @@ export default function DevNechakoPortal() {
             >
               {error || 'Loading research locations and the watershed catalogue…'}
               {error && (
-                <Button
-                  className="ml-2"
-                  variant="outline"
-                  onClick={() => {
-                    setLoading(true)
-                    setError('')
-                    setRetry((value) => value + 1)
-                  }}
-                >
+                <Button className="ml-2" variant="outline" onClick={() => readStart(undefined)}>
                   Retry preview
                 </Button>
               )}

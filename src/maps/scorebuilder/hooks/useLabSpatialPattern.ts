@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
 import type { CorrelationPoint } from '../lib/correlation'
-import type { MapImageLegend } from '../lib/exportRegions'
 import type { CorrelateClusterVariable, CorrelateVisStyle, ScoreLabKind } from '../lib/labs'
 import { getMetricLabel } from '../lib/metrics'
 import type { RegionMetricRow } from '../lib/scoring'
@@ -22,6 +21,8 @@ export interface LabSpatialPatternOptions {
   regionMetricRows: RegionMetricRow[]
   /** The regions the map draws, in the Index Lab with their scores. */
   scoredRegions: ScoredBoundaryRegion[]
+  /** Clients drawing raw metrics do not score the regions just to obtain their ids. */
+  drawnRegionIds?: readonly string[]
   correlationPoints: CorrelationPoint[]
   densityMetric: ScoreMetricKey
   correlateMetricX: ScoreMetricKey
@@ -116,7 +117,10 @@ export function useLabSpatialPattern(options: LabSpatialPatternOptions) {
     fdr: false,
   })
 
-  const drawnIds = useMemo(() => scoredRegions.map((entry) => entry.region.id), [scoredRegions])
+  const drawnIds = useMemo(
+    () => options.drawnRegionIds ?? scoredRegions.map((entry) => entry.region.id),
+    [options.drawnRegionIds, scoredRegions],
+  )
   const clusterById = summary?.clusterById
   const map = useMemo(() => {
     if (!clusterShown) return null
@@ -125,10 +129,10 @@ export function useLabSpatialPattern(options: LabSpatialPatternOptions) {
     return { fillColors: clusterFillColors(drawnIds, byId), counts: clusterMapCounts(drawnIds, byId) }
   }, [clusterById, clusterShown, drawnIds])
 
-  const imageLegend = useMemo<MapImageLegend | null>(() => {
+  const imageLegend = useMemo(() => {
     if (!map) return null
     return {
-      kind: 'categories',
+      kind: 'categories' as const,
       title: `Clusters: ${variable.label}`,
       items: CLUSTER_MAP_CLASSES.filter((cluster) => cluster !== 'none' || map.counts.none > 0).map((cluster) => ({
         color: CLUSTER_COLORS[cluster],

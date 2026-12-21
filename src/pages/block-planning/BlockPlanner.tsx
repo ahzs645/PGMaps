@@ -1,29 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
-import { CommandButton, type CommandPresentation } from '@/components/interfaces/CommandButton'
+import type { CommandPresentation } from '@/components/interfaces/CommandButton'
 import { CustomizeRibbonPane } from '@/components/interfaces/CustomizeRibbonPane'
-import { InterfaceChooser } from '@/components/interfaces/InterfaceChooser'
-import { RibbonPaneColumns, RibbonPaneHost } from '@/components/interfaces/RibbonTaskPane'
+import { InterfaceChooser, InterfaceSwitch } from '@/components/interfaces/InterfaceChooser'
+import { RibbonPaneColumns, RibbonPaneHost, useNarrowTaskViews } from '@/components/interfaces/RibbonTaskPane'
 import { ThemeModeButton } from '@/components/interfaces/ThemeModeButton'
 import { WorkspaceHeader } from '@/components/interfaces/WorkspaceHeader'
 import { WorkspaceTools } from '@/components/interfaces/WorkspaceTools'
+import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { useRibbonPreferences } from '@/components/interfaces/ribbonPreferences'
 import { useWorkflowPlacement } from '@/components/interfaces/useWorkflowPlacement'
 import { useWorkspaceLayout } from '@/components/interfaces/useWorkspaceLayout'
 import { workspaceFrameProps } from '@/components/interfaces/workspaceFrame'
-import { layoutIcons, type CommandState } from '@/components/interfaces/workspaceKit'
+import type { CommandState } from '@/components/interfaces/workspaceKit'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { useElementFullscreen } from '@/components/ui/fullscreen-panel'
 import { PanelCorner } from '@/components/ui/panel-corner'
 import { StyledSelect } from '@/components/ui/form-field'
 import { InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { useMapSketch } from '@/components/ui/map-sketch'
+import { ProjectionSlot } from '@/components/ui/movable-content'
 import { PlaybackControls } from '@/components/ui/playback-controls'
 import { StepMarker } from '@/components/ui/step-section'
 import { TabBar } from '@/components/ui/tab-bar'
-import { TilePane, TiledWorkspace, tilePaneKey, useTilePanels } from '@/components/ui/tiled-workspace'
+import {
+  TilePane,
+  TilePaneClose,
+  TiledWorkspace,
+  tilePaneKey,
+  useTilePanels,
+  useTileView,
+} from '@/components/ui/tiled-workspace'
 import { TileLayoutPicker, readSavedTileLayouts, resolveTileLayout } from '@/components/ui/tile-layout-picker'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
@@ -43,6 +53,8 @@ import {
   type PlanningWidget,
 } from './interface/layouts'
 import { openPlanFile } from './migrate'
+import { MethodResults } from './patchMethods/Results'
+import { usePatchMethods, type CompareMode } from './patchMethods/usePatchMethods'
 import { PeriodTable } from './PeriodTable'
 import { emptyPlan, periodYears, samplePlan, type Plan } from './plan'
 import { crossingMapFeatures } from './crossings/mapFeatures'
@@ -59,6 +71,10 @@ import { BaseMapGroup, LayerSwitchGroup, type BasemapChoice } from '@/components
 import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
 import { storePlan } from './store'
+import { planAtom } from './state/plan'
+import { shownAtom, shownChoiceAtom, shownFor } from './state/shown'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { plannerWorkers } from './state/web'
 import { AreaStep } from './steps/AreaStep'
 import { BlocksStep } from './steps/BlocksStep'
 import { CompareStep } from './steps/CompareStep'
@@ -68,8 +84,7 @@ import type { Drawing, ImportKind, StepProps } from './steps/types'
 import { TrendChart } from './TrendChart'
 import { shownResult, usePlanAnalysis } from './usePlanAnalysis'
 import { useOldForestMap } from './useOldForestMap'
-import { stopOldForest } from './oldForest/oldForestClient'
-import { PLANNING_COLUMNS, PLANNING_WORKSPACE, type PlanningPane } from './workspace'
+import { PLANNING_WORKSPACE, STAND_VIEWS, planningColumns, presetStandView, type PlanningPane } from './workspace'
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'The file could not be read.')
 
@@ -83,7 +98,21 @@ export interface BlockPlannerProps {
   storageBroken: boolean
 }
 
-export default function BlockPlanner({
+/**
+ * The planner's state lives in its own atom registry (`docs/state-atoms.md`), mounted here in the
+ * page's lazy chunk so Effect never reaches the shell, and started with the plan read from this browser.
+ */
+export default function BlockPlanner(props: BlockPlannerProps) {
+  return (
+    <ToolState
+      initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, shownFor(props.initialPlan)], ...plannerWorkers]}
+    >
+      <BlockPlannerPage {...props} />
+    </ToolState>
+  )
+}
+
+function BlockPlannerPage({
   layouts,
   initialInterface,
   layoutsFallback,
@@ -92,8 +121,8 @@ export default function BlockPlanner({
   storageBroken,
 }: BlockPlannerProps) {
   // --- The plan and what is shown ------------------------------------------------------------
-  const [plan, setPlan] = useState(initialPlan)
-  const edit = useCallback((change: (plan: Plan) => Plan) => setPlan((current) => change(current)), [])
+  const [plan, setPlan] = useAtom(planAtom)
+  const edit = useCallback((change: (plan: Plan) => Plan) => setPlan((current) => change(current)), [setPlan])
   const [notes, setNotes] = useState(initialNotes)
   const [saveError, setSaveError] = useState(
     storageBroken
@@ -102,22 +131,17 @@ export default function BlockPlanner({
   )
   const [saving, setSaving] = useState(!storageBroken)
   const [selectedBlock, setSelectedBlock] = useState<string | null>(initialPlan.blocks[0]?.id ?? null)
-  const [shownState, setShownState] = useState({
-    schedule: initialPlan.reviewSchedule,
-    year: initialPlan.area.startYear,
-  })
+  const setShownState = useAtomSet(shownChoiceAtom)
+  const shown = useAtomValue(shownAtom)
   const years = periodYears(plan.area.startYear)
-  const shown = {
-    schedule: plan.schedules.some((s) => s.id === shownState.schedule) ? shownState.schedule : plan.reviewSchedule,
-    year: years.includes(shownState.year) ? shownState.year : years[0],
-  }
   const setShown = useCallback(
     (next: { schedule?: string; year?: number }) => setShownState((current) => ({ ...current, ...next })),
-    [],
+    [setShownState],
   )
   const [fitKey, setFitKey] = useState(0)
+  const [comparison, setComparison] = useState<CompareMode>('schedules')
   const [playing, setPlaying] = useState(false)
-  const analysis = usePlanAnalysis(plan, shown)
+  const analysis = usePlanAnalysis()
   // The old forest layer is the session's: never written to the plan or its record.
   const [oldForestMapOn, setOldForestMapOn] = useState(false)
   const oldForestMap = useOldForestMap(plan, shown, oldForestMapOn)
@@ -129,8 +153,6 @@ export default function BlockPlanner({
   const gallery = useLayerGallery('block-planning')
   const [galleryOpen, setGalleryOpen] = useState(false)
   const galleryIdentify = useGalleryIdentify(gallery.entries)
-  // The page's one old forest worker (panel and map) goes with the page.
-  useEffect(() => () => stopOldForest(), [])
   const result = shownResult(analysis)
   const patches =
     result?.shown.schedule === shown.schedule && result.shown.year === shown.year ? result.shown.patches : undefined
@@ -147,6 +169,7 @@ export default function BlockPlanner({
 
   const replacePlan = (next: Plan, nextNotes: string[] = []) => {
     setPlan(next)
+    setComparison('schedules')
     setNotes(nextNotes)
     setSaving(true)
     setSelectedBlock(next.blocks[0]?.id ?? null)
@@ -168,6 +191,8 @@ export default function BlockPlanner({
     }
     if (kind === 'shape' && !selectedBlock) return
     setDrawing(kind)
+    setPhonePane('map')
+    setSheetRequest({ key: 0, collapsed: false })
     sketch.start('polygon')
   }
   useEffect(() => {
@@ -283,8 +308,13 @@ export default function BlockPlanner({
     editorHost,
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialPlan.blocks.length ? 'compare' : 'area') as PlanningEditor)
+  const methodsActive = comparison !== 'schedules' && step === 'compare'
+  const methods = usePatchMethods(methodsActive ? comparison : 'schedules', selectedBlock)
+  const methodTitle = methods.impact ? 'Block impact' : 'Patch methods'
+  const methodMap = methodsActive ? methods.map : undefined
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
-  const phone = useMediaQuery('(max-width: 767px)')
+  const narrowViews = useNarrowTaskViews(paneHost, taskPaneDocked)
+  const singleView = useMediaQuery('(max-width: 767px)') || narrowViews
   const [savedLayouts, setSavedLayouts] = useState(() => readSavedTileLayouts(PLANNING_WORKSPACE))
   const workspaceLayout = resolveTileLayout(PLANNING_WORKSPACE, layoutSelection, savedLayouts)
   const [hiddenPanes, setHiddenPanes, restorePreset] = useTilePanels(
@@ -293,10 +323,42 @@ export default function BlockPlanner({
     workspaceLayout.base,
   )
   const [phonePane, setPhonePane] = useState<PlanningPane>('map')
+  const requestedStandView = presetStandView(workspaceLayout.base)
+  const [standView, chooseStandView] = useTileView(
+    PLANNING_WORKSPACE.namespace,
+    workspaceLayout.storageId,
+    'stand',
+    STAND_VIEWS,
+    requestedStandView ?? 'overview',
+  )
+  // A graph-only layout keeps the trend chart visible. Method comparisons can require a table.
+  const methodsInTrend = methodsActive && (singleView || workspaceLayout.base !== 'graphs')
+  const standSlot = useId()
+  const standTiled = singleView ? phonePane === 'stand' : !hiddenPanes.includes('stand')
+  const standBlock = plan.blocks.find((block) => block.id === selectedBlock) ?? plan.blocks[0]
+  // A sidebar action snaps the mobile sheet. Switching view tabs preserves the user's sheet height.
+  const [sheetRequest, setSheetRequest] = useState({ key: 0, collapsed: false })
+  const toggleStand = () => {
+    if (singleView) {
+      setPhonePane(standTiled ? 'map' : 'stand')
+      setSheetRequest((previous) => ({ key: previous.key + 1, collapsed: !standTiled }))
+      return
+    }
+    if (!standTiled) setHiddenPanes(hiddenPanes.filter((id) => id !== 'stand'))
+    else {
+      // A custom layout may have just the stand. Keep the map available when closing its last pane.
+      const onlyStand = hiddenPanes.length === PLANNING_WORKSPACE.panes.length - 1
+      setHiddenPanes([...hiddenPanes.filter((id) => !onlyStand || id !== 'map'), 'stand'])
+    }
+  }
   const selectLayout = (value: string, saved = savedLayouts) => {
     const next = resolveTileLayout(PLANNING_WORKSPACE, value, saved)
     setLayoutSelection(value)
-    if (!value.startsWith('saved:')) restorePreset(next.base)
+    if (!value.startsWith('saved:')) {
+      restorePreset(next.base)
+      const view = presetStandView(next.base)
+      if (view) chooseStandView(view, next.storageId)
+    }
   }
 
   // Playback steps through the periods; it stops at the last.
@@ -313,7 +375,7 @@ export default function BlockPlanner({
       })
     }, 900)
     return () => window.clearInterval(timer)
-  }, [playing, years])
+  }, [playing, years, setShownState])
 
   const { active: galleryIdentifying, setActive: setGalleryIdentifying } = galleryIdentify
   // A drawing takes the map's clicks: *What's here?* stands down for it.
@@ -337,11 +399,16 @@ export default function BlockPlanner({
       case 'export':
         setExportStart(undefined)
         return setExportOpen(true)
+      case 'patchMethods':
+        setComparison('methods')
+        setCollapsed(false)
+        return selectWorkflow('compare')
       case 'area':
       case 'blocks':
       case 'schedules':
       case 'compare':
       case 'review':
+        if (id === 'compare') setComparison('schedules')
         setCollapsed(false)
         return selectWorkflow(id)
       case 'drawBlock':
@@ -385,7 +452,8 @@ export default function BlockPlanner({
     area: { pressed: step === 'area' },
     blocks: { pressed: step === 'blocks' },
     schedules: { pressed: step === 'schedules' },
-    compare: { pressed: step === 'compare' },
+    compare: { pressed: step === 'compare' && comparison === 'schedules' },
+    patchMethods: { pressed: methodsActive && comparison === 'methods' },
     review: { pressed: step === 'review' },
     drawBlock: {
       pressed: drawing === 'block',
@@ -417,24 +485,7 @@ export default function BlockPlanner({
     chooseInterface: { hidden: layouts.length < 2 },
     fullscreen: { label: workspaceRoot.fullscreen ? 'Exit full screen' : undefined, pressed: workspaceRoot.fullscreen },
   }
-  const InterfaceIcon = layoutIcons[active.icon]
-  const interfaceSwitch = (surface: 'header' | 'toolbar') => (
-    <CommandButton
-      id="chooseInterface"
-      surface={surface}
-      state={commandStates.chooseInterface}
-      presentation={{
-        ariaLabel: `${active.shortName ?? active.name}, switch workspace interface`,
-        title: `Switch workspace · ${active.name}`,
-        captionFrom: 'lg',
-        caption: active.shortName ?? active.name,
-        icon: (
-          <InterfaceIcon className={surface === 'toolbar' ? 'size-4' : 'size-4 lg:mr-1 lg:size-3'} aria-hidden="true" />
-        ),
-      }}
-      onRun={runCommand}
-    />
-  )
+  const interfaceSwitch = <InterfaceSwitch current={active} state={commandStates.chooseInterface} onRun={runCommand} />
   const scheduleName = plan.schedules.find((s) => s.id === shown.schedule)?.name ?? ''
   const widgets: Partial<Record<PlanningWidget, ReactNode>> = {
     projectInfo: (
@@ -463,7 +514,7 @@ export default function BlockPlanner({
         options={years.map((y) => ({ value: String(y), label: String(y) }))}
       />
     ),
-    presets: phone ? null : (
+    presets: singleView ? null : (
       <TileLayoutPicker
         config={PLANNING_WORKSPACE}
         selection={layoutSelection}
@@ -472,13 +523,14 @@ export default function BlockPlanner({
         onSaved={setSavedLayouts}
         hiddenPanels={hiddenPanes}
         onHiddenPanels={setHiddenPanes}
+        viewsEdited={!!requestedStandView && requestedStandView !== standView}
         size={toolbar ? 'ribbon' : 'toolbar'}
         showButtonLabel={!!toolbar}
         selectLabel="Block planning layout"
         dialogTestId="block-planning-layouts-dialog"
       />
     ),
-    interfaceSwitch: interfaceSwitch(toolbar ? 'toolbar' : 'header'),
+    interfaceSwitch,
   }
   const presentations: Partial<Record<PlanningCommand, CommandPresentation>> = {
     controls: {
@@ -495,12 +547,20 @@ export default function BlockPlanner({
       icon: workspaceRoot.fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />,
     },
   }
-  const status = notice ?? (saveError ? { text: saveError, error: true } : null)
+  // A notice is dismissed; a failed save stays until the plan saves.
+  // The mobile workspace notice would cover the action row of the review sheet.
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const status = historyOpen
+    ? undefined
+    : notice
+      ? workspaceNotice(notice, { dismiss: () => setNotice(null) })
+      : workspaceNotice(saveError ? { text: saveError, error: true } : null)
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
         key={active.id}
         toolbar={toolbar}
+        notice={status}
         groupName={groupName}
         folded={folded}
         onToggleFold={toggleFold}
@@ -519,7 +579,7 @@ export default function BlockPlanner({
         switcher={
           toolbar.dock === 'top' && (
             <>
-              {interfaceSwitch('toolbar')}
+              {interfaceSwitch}
               <ThemeModeButton />
             </>
           )
@@ -545,35 +605,11 @@ export default function BlockPlanner({
   const header = (
     <div className="px-3">
       <WorkspaceHeader
-        heading={
-          <div className="flex min-w-0 items-center gap-1">
-            <ForestryBackLink />
-            <h1 className="truncate text-sm font-semibold">Block planning</h1>
-          </div>
-        }
-        crumb={
-          plan.area.ndu && (
-            <span className="min-w-0 truncate text-sm text-muted-foreground">
-              {plan.area.district} · {plan.area.ndu}
-            </span>
-          )
-        }
-        status={
-          status ? (
-            <span
-              role={status.error ? 'alert' : 'status'}
-              className={cn('truncate text-2xs', status.error ? 'text-danger' : 'text-foreground')}
-              title={status.text}
-            >
-              {status.text}
-            </span>
-          ) : (
-            <span className="truncate text-2xs text-muted-foreground">
-              {scheduleName} · {shown.year}
-            </span>
-          )
-        }
-        projectInfo={<span className="text-xs">Block planning</span>}
+        title="Block planning"
+        back={<ForestryBackLink />}
+        place={plan.area.ndu && `${plan.area.district} · ${plan.area.ndu}`}
+        status={`${scheduleName} · ${shown.year}`}
+        notice={status}
         tools={active.headerTools ?? DEFAULT_PLANNING_HEADER_TOOLS}
         widgets={widgets}
         states={commandStates}
@@ -588,6 +624,7 @@ export default function BlockPlanner({
 
   // --- Steps -----------------------------------------------------------------------------------
   const stepProps: StepProps = {
+    onHistoryOpenChange: setHistoryOpen,
     plan,
     edit,
     selectedBlock,
@@ -612,7 +649,10 @@ export default function BlockPlanner({
       blocks: plan.blocks.length > 0,
       schedules: plan.schedules.length > 1 && plan.blocks.length > 0,
       compare: analysis.status === 'ready',
-      review: Object.keys(plan.reviews).length > 0 || Boolean(plan.rangeReviews?.length || plan.landscape.rationale),
+      review:
+        Boolean(plan.history?.length) ||
+        Object.keys(plan.reviews).length > 0 ||
+        Boolean(plan.rangeReviews?.length || plan.landscape.rationale),
     }[id]
     return id === step ? 'current' : done ? 'done' : 'todo'
   }
@@ -674,8 +714,21 @@ export default function BlockPlanner({
         <section key={s.id} hidden={step !== s.id} aria-label={s.title} data-planning-step={s.id} className="space-y-1">
           {s.id === 'area' && <AreaStep {...stepProps} />}
           {s.id === 'blocks' && <BlocksStep {...stepProps} />}
-          {s.id === 'schedules' && <SchedulesStep {...stepProps} />}
-          {s.id === 'compare' && <CompareStep {...stepProps} />}
+          {s.id === 'schedules' && (
+            <SchedulesStep
+              {...stepProps}
+              placement={{ slot: standSlot, tiled: standTiled, toggle: toggleStand, view: standView }}
+            />
+          )}
+          {s.id === 'compare' && (
+            <CompareStep
+              {...stepProps}
+              methods={methods}
+              comparison={comparison}
+              setComparison={setComparison}
+              inlineResults={!singleView && (hiddenPanes.includes('trend') || !methodsInTrend)}
+            />
+          )}
           {s.id === 'review' && <ReviewStep {...stepProps} />}
         </section>
       ))}
@@ -691,9 +744,10 @@ export default function BlockPlanner({
     ) : (
       <InlineAlert loading>Calculating the young-forest patches…</InlineAlert>
     )
+  const comparisonTitle = methodTitle + ' · ' + scheduleName + ' · ' + shown.year
   const panes = {
     map: (
-      <TilePane title={`Map · ${scheduleName} · ${shown.year}`}>
+      <TilePane title={`${methodMap ? methodMap.title : 'Map'} · ${scheduleName} · ${shown.year}`}>
         {() => (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1">
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-md">
@@ -702,6 +756,7 @@ export default function BlockPlanner({
                 schedule={shown.schedule}
                 year={shown.year}
                 patches={patches}
+                methodMap={methodMap}
                 selectedBlock={selectedBlock}
                 onSelectBlock={setSelectedBlock}
                 sketch={sketch}
@@ -732,10 +787,57 @@ export default function BlockPlanner({
         )}
       </TilePane>
     ),
+    stand: standTiled && (
+      <TilePane
+        title="Stand dynamics"
+        heading={
+          <StyledSelect
+            aria-label="Stand view"
+            className="h-8 w-40 min-w-0 text-xs font-medium"
+            options={STAND_VIEWS}
+            value={standView}
+            onValueChange={chooseStandView}
+          />
+        }
+        actions={
+          <>
+            {standBlock && (
+              <StyledSelect
+                aria-label="Block in stand tile"
+                className="h-8 w-24 text-xs"
+                value={standBlock.id}
+                onValueChange={setSelectedBlock}
+                options={plan.blocks.map((block) => ({ value: block.id, label: block.name }))}
+              />
+            )}
+            {!singleView && (
+              <TilePaneClose label="stand dynamics" title="Return stand dynamics to Schedules" onClose={toggleStand} />
+            )}
+          </>
+        }
+      >
+        {() => (
+          <div
+            className="min-h-0 flex-1 overflow-auto p-2 [container-type:size] max-md:pb-[calc(0.5rem_+_var(--map-mobile-sheet-visible-height,0px))]"
+            data-testid="block-planning-stand"
+          >
+            {standBlock ? (
+              <ProjectionSlot id={standSlot} />
+            ) : (
+              <InlineAlert tone="info">Draw or import a block to view stand dynamics.</InlineAlert>
+            )}
+          </div>
+        )}
+      </TilePane>
+    ),
     trend: (
-      <TilePane title="Patch classes over time">
+      <TilePane title={methodsInTrend ? comparisonTitle : 'Patch classes over time'}>
         {() =>
-          result ? (
+          methodsInTrend ? (
+            <div className="min-h-0 flex-1 overflow-auto p-3">
+              {(singleView || !hiddenPanes.includes('trend')) && <MethodResults methods={methods} />}
+            </div>
+          ) : result ? (
             <TrendChart plan={plan} result={result} year={shown.year} />
           ) : (
             <div className="p-2">{resultsPlaceholder}</div>
@@ -744,7 +846,7 @@ export default function BlockPlanner({
       </TilePane>
     ),
     table: (
-      <TilePane title="Periods and schedules">
+      <TilePane title={methodsActive ? 'Planner · periods and schedules' : 'Periods and schedules'}>
         {() =>
           result ? (
             <PeriodTable plan={plan} result={result} year={shown.year} />
@@ -755,7 +857,16 @@ export default function BlockPlanner({
       </TilePane>
     ),
   }
-  const phoneOptions = PLANNING_WORKSPACE.panes.map((p) => ({ value: p.id, label: p.label }))
+  const phoneOptions = PLANNING_WORKSPACE.panes.map((p) => ({
+    value: p.id,
+    label: {
+      map: 'Map',
+      trend: methodsActive ? (methods.impact ? 'Impact' : 'Methods') : 'Classes',
+      table: 'Periods',
+      stand: 'Stand',
+    }[p.id],
+    ariaLabel: methodsActive && p.id === 'trend' ? methodTitle : p.label,
+  }))
   const body = (
     <MapSectionLayout
       className="bg-transparent"
@@ -765,12 +876,12 @@ export default function BlockPlanner({
       onToggleDesktopSidebar={() => setCollapsed(!collapsed)}
       desktopSidebarWidth={400}
       mobileInitialSheetState="full"
-      mobileSnapTo={drawing ? 'collapsed' : 'full'}
-      mobileSnapKey={drawing ? 'drawing' : 'steps'}
+      mobileSnapTo={drawing || sheetRequest.collapsed ? 'collapsed' : 'full'}
+      mobileSnapKey={drawing ? 'drawing' : sheetRequest.key}
       mobilePeekTitle="Block planning"
     >
       <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:pt-0" data-testid="block-planning-workspace">
-        {phone && (
+        {singleView && (
           <TabBar
             label="Visible view"
             value={phonePane}
@@ -781,9 +892,9 @@ export default function BlockPlanner({
         )}
         <div className="flex min-h-0 flex-1">
           <TiledWorkspace
-            columns={PLANNING_COLUMNS}
-            hidden={phone ? [] : hiddenPanes}
-            focusedPane={phone ? phonePane : undefined}
+            columns={planningColumns(!singleView && standTiled && hiddenPanes.includes('map'))}
+            hidden={singleView ? [] : hiddenPanes}
+            focusedPane={singleView ? phonePane : undefined}
             storageKey={(split) => tilePaneKey(PLANNING_WORKSPACE.namespace, workspaceLayout.storageId, split)}
             contents={panes}
           />
@@ -792,14 +903,19 @@ export default function BlockPlanner({
     </MapSectionLayout>
   )
 
-  const planLayers = planLayerSwitches(plan, crossingMap, hiddenLayers, (key, visible) =>
-    setHiddenLayers((current) => {
-      if (current.has(key) === !visible) return current
-      const next = new Set(current)
-      if (visible) next.delete(key)
-      else next.add(key)
-      return next
-    }),
+  const planLayers = planLayerSwitches(
+    plan,
+    crossingMap,
+    hiddenLayers,
+    (key, visible) =>
+      setHiddenLayers((current) => {
+        if (current.has(key) === !visible) return current
+        const next = new Set(current)
+        if (visible) next.delete(key)
+        else next.add(key)
+        return next
+      }),
+    methodMap?.title,
   )
   const basemapChoice: BasemapChoice = {
     value: basemap,
@@ -840,6 +956,13 @@ export default function BlockPlanner({
           running={analysis.status === 'running'}
           library={library}
           onTitle={(title) => edit((p) => setTitle(p, title))}
+          methods={methodsActive ? methods : undefined}
+          onShow={(schedule, year) => {
+            setPlaying(false)
+            setComparison('schedules')
+            setShown({ schedule, year })
+            setExportOpen(false)
+          }}
           startAt={exportStart}
         />
         {choosingInterface && (

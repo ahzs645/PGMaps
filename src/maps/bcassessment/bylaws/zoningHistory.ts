@@ -1,7 +1,7 @@
 import rows from '../../../../packages/legal-rules/spatial/prince-george-zoning-amendments.json'
 import { normalizePid } from './cityLayers'
 import type { BylawLink } from './sources'
-import { MAPPED_AMENDMENT_NUMBERS, ZONING_EXHIBITS } from './zoningExhibits'
+import { MAPPED_AMENDMENT_NUMBERS, ZONING_EXHIBITS } from './zoningInventory'
 
 const bylaw = 'https://www.princegeorge.ca/sites/default/files/2026-12/BL7850_CONSOLIDATED_2026-11-30.pdf'
 const statute = 'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/r15001_14'
@@ -188,4 +188,17 @@ export function constructionTiming(yearBuilt: number | null, adopted: string) {
   if (!yearBuilt || !Number.isInteger(yearBuilt) || yearBuilt < 1800) return 'unknown'
   const adoptionYear = Number(adopted.slice(0, 4))
   return yearBuilt < adoptionYear ? 'earlier' : yearBuilt > adoptionYear ? 'later' : 'same-year'
+}
+
+export const basisLabel = {
+  'legal-description': 'Legal description match',
+  'published-pid': 'Published PID match',
+  address: 'Civic address match · verify the legal parcel',
+  exhibit: 'Published exhibit overlaps the selected parcel',
+}
+export const timingLabel = {
+  earlier: 'Assessment construction year predates adoption.',
+  later: 'Assessment construction year follows adoption.',
+  'same-year': 'Assessment construction year is the adoption year. The sequence needs dated records.',
+  unknown: 'Assessment construction year unavailable.',
 }

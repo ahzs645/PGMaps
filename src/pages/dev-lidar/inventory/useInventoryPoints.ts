@@ -3,35 +3,14 @@ import type { TreeCrop } from '../treeIsolation'
 import type { InventoryData, InventoryTree } from './types'
 import { containsTree } from './geometry'
 import type { InventoryPolygon } from './geometry'
-const assets = import.meta.glob('./points/*.json', { query: '?url', import: 'default', eager: true }) as Record<
+import { assignedPoints, type CorePoints } from './pointIndex'
+import { readCore } from './pointCodec'
+export { assignedPoints, type CorePoints } from './pointIndex'
+const assets = import.meta.glob('./points/*.{grid,json}', { query: '?url', import: 'default', eager: true }) as Record<
   string,
   string
 >
-export interface CorePoints {
-  source_sha256: string
-  run_id: string
-  chunk: string
-  points: number[][]
-}
 const cache = new Map<string, Promise<CorePoints>>()
-async function loadCore(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(45000) })
-  if (!response.ok) throw Error(`Original core points unavailable (${response.status})`)
-  const packed = await response.json()
-  if (packed.encoding !== 'gzip-base64') throw Error('Unsupported core point encoding')
-  const bytes = Uint8Array.from(atob(packed.data), (c) => c.charCodeAt(0))
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  const core = (await new Response(stream).json()) as CorePoints
-  if (
-    !Array.isArray(core.points) ||
-    core.points.length > 2000000 ||
-    !core.points.every(
-      (p) => Array.isArray(p) && p.length === 11 && p.every(Number.isFinite) && Number.isInteger(p[4]) && p[4] >= 0,
-    )
-  )
-    throw Error('Invalid original core point data')
-  return core
-}
 export function useInventoryPoints(data: InventoryData, tree: InventoryTree | null) {
   const [core, setCore] = useState<CorePoints | null>(null),
     [error, setError] = useState(''),
@@ -40,7 +19,8 @@ export function useInventoryPoints(data: InventoryData, tree: InventoryTree | nu
   useEffect(() => {
     if (!chunk) return
     let active = true
-    const url = assets[`./points/${chunk}.json`]
+    const grid = assets[`./points/${chunk}.grid`]
+    const url = grid ?? assets[`./points/${chunk}.json`]
     if (!url) {
       queueMicrotask(() => {
         if (active) setError('No cached point core for this area')
@@ -53,10 +33,12 @@ export function useInventoryPoints(data: InventoryData, tree: InventoryTree | nu
       if (cache.size > 3) cache.clear()
       cache.set(
         url,
-        loadCore(url).catch((e) => {
-          cache.delete(url)
-          throw e
-        }),
+        fetch(url, { signal: AbortSignal.timeout(45000) })
+          .then((response) => readCore(response, !grid))
+          .catch((e) => {
+            cache.delete(url)
+            throw e
+          }),
       )
     }
     cache
@@ -76,25 +58,14 @@ export function useInventoryPoints(data: InventoryData, tree: InventoryTree | nu
       active = false
     }
   }, [chunk, data.source_sha256, data.run_id, attempt])
-  const current = core && core.chunk === chunk && core.run_id === data.run_id ? core : null
+  const current =
+    core && core.chunk === chunk && core.run_id === data.run_id && core.source_sha256 === data.source_sha256
+      ? core
+      : null
   const crop = useMemo<TreeCrop | null>(() => {
     if (!current || !tree) return null
-    const p = tree.properties,
-      col =
-        p.method === 'sat'
-          ? 5
-          : p.method === 'forainet'
-            ? 6
-            : p.method === 'fora-fixed'
-              ? 9
-              : p.method === 'fora-variable'
-                ? 10
-                : -1
-    const rows = current.points.filter((q) =>
-      col >= 0
-        ? q[col] === p.label
-        : q[3] >= 2 && containsTree(tree.geometry.type === 'Point' ? null : (tree as InventoryPolygon), q[0], q[1]),
-    )
+    const p = tree.properties
+    const rows = assignedPoints(current, tree)
     if (!rows.length) return null
     return {
       id: p.id,

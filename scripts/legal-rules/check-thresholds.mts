@@ -21,6 +21,7 @@ import {
   parseKey,
   judge,
   thresholdKey,
+  thresholdTreatment,
   thresholdUses,
   type ThresholdVerdict,
 } from '../../src/lib/legal/thresholds'
@@ -80,6 +81,14 @@ for (const v of raised) {
 }
 for (const [k, n] of [...kinds].sort((a, b) => b[1] - a[1])) console.log(`  ${n}  ${k}`)
 const open = readings.thresholds.filter((r) => r.status === 'open')
+const treatments = [...open, ...readings.classTables.filter((r) => r.status === 'open')].map(thresholdTreatment)
+const provisional = treatments.filter((row) => row.level === 'provisional').length
+console.log(
+  provisional +
+    ' provisional readings and ' +
+    (treatments.length - provisional) +
+    ' unresolved boundaries. All require independent review.',
+)
 const disagreements = raised.filter((v) => v.printed !== null)
 if (disagreements.length) {
   console.log('\nWhere the rule and the printed words disagree:')
@@ -92,6 +101,13 @@ for (const t of classTables)
 console.log(
   `\nOpen readings: ${open.length} thresholds, ${readings.classTables.filter((r) => r.status === 'open').length} class tables.`,
 )
+if (
+  process.argv.includes('--require-reviewed') &&
+  (open.length || readings.classTables.some((r) => r.status === 'open'))
+) {
+  console.error('Independent readings still required. See catalogue/threshold-readings.json.')
+  process.exitCode = 1
+}
 const problems = compareReadings(verdicts, classTables, readings)
 if (problems.length) {
   console.log(`\n${problems.length} not recorded in catalogue/threshold-readings.json (run with --seed):`)

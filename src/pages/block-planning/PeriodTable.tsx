@@ -29,16 +29,21 @@ export function PeriodTable({ plan, result, year }: { plan: Plan; result: PlanAn
     [result],
   )
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-2" data-testid="block-planning-table">
+    <div className="flex min-h-0 flex-1 flex-col p-2" data-testid="block-planning-table">
       <CalculationTable
+        fill
         caption={`Young forest by period and schedule · ${plan.area.district} · ${plan.area.ndu}`}
         rows={rows}
         rowKey={(r) => r.key}
         columns={[
           {
             label: 'Schedule · year',
-            render: (r) =>
-              `${names[r.run.schedule] ?? r.run.schedule} · ${r.period.year}${r.period.year === year ? ' ◂' : ''}`,
+            render: (r) => (
+              <span className="block w-32 break-words">
+                {names[r.run.schedule] ?? r.run.schedule} · {r.period.year}
+                {r.period.year === year ? ' ◂' : ''}
+              </span>
+            ),
           },
           { label: 'Young ha', render: (r) => fmt(r.period.totalHa) },
           { label: 'Patches', render: (r) => r.period.patches },

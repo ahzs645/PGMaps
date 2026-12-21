@@ -4,6 +4,8 @@
  * edge, and never uses missing elevations as zero. This is neither an equipment
  * feasibility model nor a continuous/global road-optimization algorithm.
  */
+import { screenRouteCandidate } from './engine'
+import { screeningSummary, type ScreeningOptions, type CorridorScreen } from '../../lib/watershed/corridorScreen'
 import { groundTrendTerrain, MAX_GROUND_WINDOW_M } from './groundTrend'
 import { blockedRouteEndMessage, routingContext } from './riparian'
 import { deactivatedRoadNeedsReview } from './roadHistory'
@@ -124,6 +126,7 @@ export const DEFAULT_ROUTE_OPTIONS: RouteSearchOptions = {
   haulGrades: null,
 }
 export interface RouteCandidate {
+  streamScreen?: CorridorScreen
   coordinates: Coordinate[]
   /** Cost under the search's own model, CAD, excluding nonfinancial avoidance penalties. */
   cost: number
@@ -344,6 +347,7 @@ export function suggestRoutes(
   settings: RoadSettings,
   context: ContextFeature[] = [],
   input: Partial<RouteSearchOptions> = {},
+  watershed?: ScreeningOptions,
 ): { routes: RouteCandidate[]; message: string; visited: number } {
   const options = parseRouteSearchOptions(input)
   const terrain = groundTrendTerrain(sourceTerrain, options.groundWindowM ?? 0)
@@ -848,13 +852,27 @@ export function suggestRoutes(
           b = i === kept.length - 1 ? target : position(path[kept[i]])
         lengthM += Math.hypot(b[0] - a[0], b[1] - a[1])
       }
-      return { coordinates, cost: searchScore - avoidancePenalty, searchScore, avoidancePenalty, lengthM, crossings }
+      const streamScreen = screenRouteCandidate(
+        coordinates,
+        sourceTerrain,
+        context,
+        watershed ?? { resolutionM: spacing },
+      )
+      return {
+        streamScreen,
+        coordinates,
+        cost: searchScore - avoidancePenalty,
+        searchScore,
+        avoidancePenalty,
+        lengthM,
+        crossings,
+      }
     })
     .sort((a, b) => a.searchScore - b.searchScore)
   const money = (n: number) => `$${Math.round(n).toLocaleString('en-CA')}`
   return {
     routes,
-    message: `${routes.length > 1 ? `${routes.length} terrain-cost routes, ranked by search score (${routes.map((r) => money(r.cost)).join(', ')})` : `One terrain-cost route (search score ${money(routes[0].cost)})`}, found on a ${spacing.toFixed(1)} m grid${options.groundWindowM ? ` reading a ${options.groundWindowM} m ground trend` : ''}; ${totalVisited.toLocaleString('en-CA')} nodes explored. The score is the search's own ranking figure, not an estimate. Every leg was checked at ≤1 m spacing against the ${settings.maxGradePercent}% grade limit${options.groundWindowM ? ' on that trend, so the raw ground under a road with no profile reads steeper' : ''}.${options.haulGrades ? ` ${haulGradeText(options.haulGrades)}` : ''} Exclusions use ${options.exclusionBufferM} m centreline clearance; stream crossings are ${options.allowStreamCrossings ? 'priced' : `blocked with ${options.streamBufferM} m clearance`}.${options.maxTerrainSlopePercent === null ? '' : ` Sampled terrain gradient ≤${options.maxTerrainSlopePercent}% over ±${options.terrainSlopeSampleM} m.`}${reusableRoads.length ? ` Reviewed road corridors within ${options.roadSnapDistanceM} m use ${options.existingRoadCostFactor}× road cost; proximity does not establish connection or usability.` : ''} Additional-cost zones add their entered allowances. Avoidance penalties rank the search separately from these costs${routes.some((r) => r.avoidancePenalty > 0) ? ` (CAD-equivalent ${routes.map((r) => money(r.avoidancePenalty)).join(', ')})` : ''}. Curves, earthworks and engineering feasibility require review.`,
+    message: `${routes.length > 1 ? `${routes.length} terrain-cost routes, ranked by search score (${routes.map((r) => money(r.cost)).join(', ')})` : `One terrain-cost route (search score ${money(routes[0].cost)})`}, found on a ${spacing.toFixed(1)} m grid${options.groundWindowM ? ` reading a ${options.groundWindowM} m ground trend` : ''}; ${totalVisited.toLocaleString('en-CA')} nodes explored. The score is the search's own ranking figure, not an estimate. Every leg was checked at ≤1 m spacing against the ${settings.maxGradePercent}% grade limit${options.groundWindowM ? ' on that trend, so the raw ground under a road with no profile reads steeper' : ''}.${options.haulGrades ? ` ${haulGradeText(options.haulGrades)}` : ''} Exclusions use ${options.exclusionBufferM} m centreline clearance; stream crossings are ${options.allowStreamCrossings ? 'priced' : `blocked with ${options.streamBufferM} m clearance`}.${options.maxTerrainSlopePercent === null ? '' : ` Sampled terrain gradient ≤${options.maxTerrainSlopePercent}% over ±${options.terrainSlopeSampleM} m.`}${reusableRoads.length ? ` Reviewed road corridors within ${options.roadSnapDistanceM} m use ${options.existingRoadCostFactor}× road cost; proximity does not establish connection or usability.` : ''} Additional-cost zones add their entered allowances. Avoidance penalties rank the search separately from these costs${routes.some((r) => r.avoidancePenalty > 0) ? ` (CAD-equivalent ${routes.map((r) => money(r.avoidancePenalty)).join(', ')})` : ''}. Curves, earthworks and engineering feasibility require review. Watershed screening · ${routes.map((r, i) => '#' + (i + 1) + ' ' + screeningSummary(r.streamScreen)).join(' / ')}.`,
     visited: totalVisited,
   }
 }

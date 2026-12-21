@@ -13,7 +13,8 @@ const boundaryMatrix = {
   census: [
     // Prince George extracts — the province-wide bc-da-simplified set froze the pipeline.
     { level: 'cd', label: 'Census Division', count: 1 },
-    { level: 'csd', label: 'Census Subdivision', count: 1 },
+    { level: 'csd', label: 'Census Subdivision', count: 751 },
+    { level: 'northSouthCsd', label: 'North / South CSDs', count: 751 },
     { level: 'ct', label: 'Census Tract', count: 23 },
     { level: 'da', label: 'Dissemination Area', count: 135 },
     { level: 'db', label: 'Dissemination Block', count: 1011 },
@@ -22,7 +23,7 @@ const boundaryMatrix = {
     { level: 'healthAuthority', label: 'Health Authority', count: 5 },
     { level: 'hsda', label: 'HSDA', count: 16 },
     { level: 'lha', label: 'LHA', count: 89 },
-    { level: 'chsa', label: 'CHSA', count: 229 },
+    { level: 'chsa', label: 'CHSA', count: 231 },
   ],
   cityPG: [
     { level: 'elementarySchoolCatchment', label: 'Elementary School Catchment', count: 20 },
@@ -56,6 +57,11 @@ function dataSourceButton(page: Page, label: string) {
   )
 }
 
+/** The data-source list's switch for drawing the sources' points over the map. */
+function pointsToggle(page: Page) {
+  return page.getByRole('button', { name: /^Source points on map/ })
+}
+
 function requiredSourcesForWeights(weights: Record<string, number>): ScoreDataSource[] {
   const sources = new Set<ScoreDataSource>()
   SCORE_METRICS.forEach((metric) => {
@@ -86,6 +92,28 @@ async function chooseBoundarySource(page: Page, source: string) {
   const studyArea = page.locator('[data-score-builder-left-panel="true"]')
   await studyArea.getByRole('button', { name: 'Add', exact: true }).click()
   await page.locator(`[data-score-builder-boundary-source="${source}"]`).click()
+}
+
+/**
+ * Every region the study area loaded: the ranked ones in the region list and those the
+ * data-coverage floor leaves unranked (thin data), which the map legend counts.
+ */
+async function expectStudyAreaRegions(page: Page, count: number, timeout = 30_000) {
+  const stats = page.locator('[data-score-builder-region-stats="true"]')
+  const unranked = page.getByText(/^\d[\d,]* regions? unranked \(thin data\)\.$/).first()
+  const readCount = (text: string | null, pattern: RegExp) => Number(text?.match(pattern)?.[1]?.replace(/,/g, '') ?? 0)
+  await expect
+    .poll(
+      async () => {
+        const statsText = await stats.textContent()
+        // The list's own count of what it shows is ranked of ranked: no search is typed.
+        const ranked = readCount(statsText, /([\d,]+) of [\d,]+ regions/)
+        const thin = (await unranked.count()) ? readCount(await unranked.textContent(), /^([\d,]+)/) : 0
+        return ranked + thin
+      },
+      { timeout },
+    )
+    .toBe(count)
 }
 
 /** Loading a URL with weights collapses both side panels; reopen them so controls are reachable. */
@@ -197,19 +225,18 @@ test.describe('Score Builder desktop interface', () => {
 
   test('boundary levels stay focused and keep region scores available', async ({ page }) => {
     const levelTrigger = levelSelectTrigger(page)
-    const regionStats = page.locator('[data-score-builder-region-stats="true"]')
     const loadingMessage = page.getByText('Building region scores...')
     const errorMessage = page.getByText('Unable to build scores')
 
-    await page.locator('[data-score-builder-tab="regions"]').click()
     // Cold start lands on the 31 CityPG community polygons.
-    await expect(regionStats).toContainText('31 of 31 regions', { timeout: 20_000 })
+    await expectStudyAreaRegions(page, 31)
 
     await chooseBoundarySource(page, 'census')
-    await expect(regionStats).toContainText('23 of 23 regions', { timeout: 20_000 })
+    await expectStudyAreaRegions(page, 23)
     await expectLevelOptions(page, [
       'Census Division',
       'Census Subdivision',
+      'North / South CSDs',
       'Census Tract',
       'Dissemination Area',
       'Dissemination Block',
@@ -219,24 +246,21 @@ test.describe('Score Builder desktop interface', () => {
     await expect(levelTrigger).toContainText('Dissemination Area')
     await expect(loadingMessage).toBeHidden({ timeout: 30_000 })
     await expect(errorMessage).toHaveCount(0)
-    await expect(regionStats).toContainText('135 of 135 regions')
+    await expectStudyAreaRegions(page, 135)
 
     await chooseBoundarySource(page, 'bcHealth')
     await expectLevelOptions(page, ['Health Authority', 'HSDA', 'LHA', 'CHSA'])
     await expect(levelTrigger).toContainText('CHSA')
     await expect(loadingMessage).toBeHidden({ timeout: 30_000 })
     await expect(errorMessage).toHaveCount(0)
-    await expect(regionStats).toContainText('229 of 229 regions')
+    await expectStudyAreaRegions(page, 231)
   })
 
   test('all boundary levels update options, URL state, and region counts', async ({ page }) => {
     test.slow() // Iterates every boundary level with a data load + region-count wait apiece.
     const levelTrigger = levelSelectTrigger(page)
-    const regionStats = page.locator('[data-score-builder-region-stats="true"]')
     const loadingMessage = page.getByText('Building region scores...')
     const errorMessage = page.getByText('Unable to build scores')
-
-    await page.locator('[data-score-builder-tab="regions"]').click()
 
     for (const [source, levels] of Object.entries(boundaryMatrix)) {
       await chooseBoundarySource(page, source)
@@ -250,8 +274,7 @@ test.describe('Score Builder desktop interface', () => {
         await expect(levelTrigger).toContainText(entry.label)
         await expect(loadingMessage).toBeHidden({ timeout: 30_000 })
         await expect(errorMessage).toHaveCount(0)
-        const formattedCount = entry.count.toLocaleString()
-        await expect(regionStats).toContainText(`${formattedCount} of ${formattedCount} regions`, { timeout: 30_000 })
+        await expectStudyAreaRegions(page, entry.count)
         await expect(page).toHaveURL(new RegExp(`src=${source}.*level=${entry.level}`))
       }
     }
@@ -267,13 +290,11 @@ test.describe('Score Builder desktop interface', () => {
     await expect(page.locator('[data-score-builder-results-preview="true"]')).toBeVisible({ timeout: 20_000 })
     await openPanels(page)
 
-    const regionStats = page.locator('[data-score-builder-region-stats="true"]')
     const errorMessage = page.getByText('Unable to build scores')
 
-    await page.locator('[data-score-builder-tab="regions"]').click()
     await expect(levelSelectTrigger(page)).toContainText('CHSA')
     await expect(errorMessage).toHaveCount(0)
-    await expect(regionStats).toContainText('229 of 229 regions', { timeout: 30_000 })
+    await expectStudyAreaRegions(page, 231)
     await expect(page).toHaveURL(/src=bcHealth.*level=chsa/)
   })
 
@@ -356,8 +377,8 @@ test.describe('Score Builder desktop interface', () => {
 
     await applyPresetFromDialog(page, 'Balanced Coverage')
 
-    await expect(page.getByRole('button', { name: /Air Quality/i })).toContainText('ON')
-    await expect(page.getByRole('button', { name: /BC Assessment/i })).toContainText('OFF')
+    await expect(dataSourceButton(page, 'Air Quality')).toContainText('ON')
+    await expect(dataSourceButton(page, 'BC Assessment')).toContainText('OFF')
     // Monitors load asynchronously; the preset selects every network once they arrive.
     await expect(page.getByText('0 networks')).toHaveCount(0, { timeout: 30_000 })
     await expect(page).toHaveURL(/ds=airQuality/)
@@ -373,22 +394,24 @@ test.describe('Score Builder desktop interface', () => {
     )
     await expect(page.locator('[data-score-builder-results-preview="true"]')).toBeVisible({ timeout: 20_000 })
     await openPanels(page)
-    await expect(page.getByRole('button', { name: 'Hide points' })).toBeVisible()
+    await expect(pointsToggle(page)).toHaveAttribute('aria-pressed', 'true')
 
     await applyPresetFromDialog(page, 'Housing Affordability')
 
-    await expect(page.getByRole('button', { name: 'Show points' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Air Quality/i })).toContainText('OFF')
-    await expect(page.getByRole('button', { name: /BC Assessment/i })).toContainText('ON')
+    await expect(pointsToggle(page)).toHaveAttribute('aria-pressed', 'false')
+    await expect(dataSourceButton(page, 'Air Quality')).toContainText('OFF')
+    await expect(dataSourceButton(page, 'BC Assessment')).toContainText('ON')
     await expect(page).toHaveURL(/ds=bcAssessment%2Ccensus|ds=census%2CbcAssessment/)
 
     await applyPresetFromDialog(page, 'Balanced Coverage')
 
-    await expect(page.getByRole('button', { name: 'Hide points' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Air Quality/i })).toContainText('ON')
+    await expect(pointsToggle(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(dataSourceButton(page, 'Air Quality')).toContainText('ON')
   })
 
   test('transit and school presets apply source and boundary intent', async ({ page }) => {
+    // The cold-start community polygons are not a transit preset's study area; census is.
+    await chooseBoundarySource(page, 'census')
     await applyPresetFromDialog(page, 'Transit Access')
 
     await expect(dataSourceButton(page, 'Transit')).toContainText('ON')
@@ -436,6 +459,9 @@ test.describe('Score Builder desktop interface', () => {
 })
 
 test.describe('Score Builder mobile interface', () => {
+  // A phone: `touch:` controls size themselves to a coarse pointer, not to the width.
+  test.use({ hasTouch: true, isMobile: true })
+
   const MOBILE_URL =
     '/score-builder?src=census&level=ct&w=0%2C0%2C0%2C0%2C0%2C0%2C0%2C22%2C28%2C20%2C15%2C0%2C0%2C0%2C0%2C15%2C0%2C0%2C0%2C0%2C0%2C0%2C0%2C0%2C0%2C0%2C0&ds=parks%2Ccensus'
 

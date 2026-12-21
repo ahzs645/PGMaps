@@ -26,6 +26,15 @@
       ],
       "@pgmaps/geo-toolkit/*": [
         "./packages/geo-toolkit/src/*"
+      ],
+      "@firstform/spinnerwheel": [
+        "./vendor/spinnerwheel/packages/spinner-wheel/src/index.ts"
+      ],
+      "@hart-ski-hill": [
+        "./vendor/hart-ski-hill/src/index.ts"
+      ],
+      "@hart-ski-hill/ride": [
+        "./vendor/hart-ski-hill/src/game/rideView.ts"
       ]
     }
   },

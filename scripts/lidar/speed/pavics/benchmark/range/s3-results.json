@@ -1,0 +1,54 @@
+{
+ "source": "bc5981996b0c964ec0edd2046735b93612da80a2c7f00029cd89959a73a7ceb7",
+ "boto3": "1.42.70",
+ "samples": [
+  {
+   "block": 0,
+   "mode": "https",
+   "seconds": 209.712,
+   "retries": 0,
+   "files": 12,
+   "bytes": 14797812718
+  },
+  {
+   "block": 0,
+   "mode": "s3",
+   "seconds": 209.151,
+   "retries": 0,
+   "files": 12,
+   "bytes": 14797812718
+  },
+  {
+   "block": 0,
+   "mode": "split",
+   "seconds": 216.767,
+   "retries": 0,
+   "files": 12,
+   "bytes": 14797812718
+  },
+  {
+   "block": 1,
+   "mode": "split",
+   "seconds": 177.674,
+   "retries": 0,
+   "files": 12,
+   "bytes": 12561071589
+  },
+  {
+   "block": 1,
+   "mode": "s3",
+   "seconds": 174.142,
+   "retries": 0,
+   "files": 12,
+   "bytes": 12561071589
+  },
+  {
+   "block": 1,
+   "mode": "https",
+   "seconds": 172.433,
+   "retries": 0,
+   "files": 12,
+   "bytes": 12561071589
+  }
+ ]
+}

@@ -1,6 +1,13 @@
+import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
+import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Waves,
+  RadioTower,
+  Recycle,
   Beaker,
-  CircleDollarSign,
+  Building2,
+  CloudRain,
+  CloudSun,
   CircleDot,
   Clock3,
   Compass,
@@ -10,18 +17,63 @@ import {
   MapPinned,
   Palette,
   PanelsTopLeft,
-  ShieldAlert,
   TreePine,
   Wind,
+  Footprints,
   Globe2,
+  MountainSnow,
 } from 'lucide-react'
 
 import { DevCard, type DevEntry } from '@/components/dev/DevCard'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './forestryLinks'
 
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Cloudburst',
+    description: 'Make it rain on a 3D relief map and follow runoff downhill in Prince George or around the world.',
+    href: '/dev/cloudburst',
+    label: '/dev/cloudburst',
+    icon: CloudRain,
+    color: 'bg-teal-700',
+  },
+  {
+    title: 'UNBC indoor map',
+    description:
+      'Find a room, explore each floor in 3D and follow indoor directions. Preview walks to the bus shelter and campus trails.',
+    href: INDOOR_PATH,
+    icon: Building2,
+    color: 'bg-sky-700',
+    label: INDOOR_PATH,
+    subpages: [
+      { label: 'Directions', href: INDOOR_PATH + '?view=directions' },
+      { label: 'Try an indoor route', href: INDOOR_PATH + '?from=08-155&to=10-1060&instruction=1' },
+      { label: 'Northern Sport Centre', href: INDOOR_PATH + '?view=nsc' },
+      { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
+      { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
+    ],
+  },
+  {
+    title: 'Corridor watch',
+    description:
+      'Fly along 25 mapped towers near Prince George, inspect LiDAR wire profiles and replay simulated alerts over satellite terrain.',
+    href: '/dev/corridor',
+    icon: RadioTower,
+    color: 'bg-slate-800',
+    label: '/dev/corridor',
+  },
+  {
+    title: 'Trace',
+    description:
+      'Plan recycling pickups in São Paulo, reconcile manifests and weigh-ins, compare offers and prepare a municipal summary. Includes a guided demo in English and Portuguese.',
+    href: '/dev/trace',
+    icon: Recycle,
+    color: 'bg-teal-700',
+    label: '/dev/trace',
+    subpages: [{ label: 'Demonstração em português', href: '/dev/trace?lang=pt&tour=1' }],
+  },
   {
     title: 'Georeference maps',
     description:
@@ -34,11 +86,15 @@ const devEntries: DevEntry[] = [
   {
     title: 'Government map catalog',
     description:
-      'B.C. air-monitoring maps, source data streams, tested access limits and options for native PGMaps recreations.',
+      'B.C. air-monitoring maps, their data streams and access limits, each with its native view on the air-quality dashboard.',
     href: '/dev/gov',
     icon: Landmark,
     color: 'bg-sky-700',
     label: '/dev/gov',
+    subpages: [
+      { label: 'Air-quality dashboard', href: '/dev/gov/air' },
+      { label: 'PM2.5 (24 h)', href: '/dev/gov/air?view=pm25-24hr' },
+    ],
   },
   {
     title: 'Mission workbench',
@@ -57,6 +113,7 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-cyan-700',
     label: '/dev/lidar',
+    subpages: surveyLinks,
   },
   {
     title: 'Viewshed',
@@ -84,6 +141,15 @@ const devEntries: DevEntry[] = [
     ],
   },
   {
+    title: 'Stream explorer',
+    description:
+      'Follow streams, trace drainage areas and inspect flow gauges in this Cambio-inspired map. Open GeoJSON for other regions.',
+    href: '/dev/cambio',
+    icon: Waves,
+    color: 'bg-teal-700',
+    label: '/dev/cambio',
+  },
+  {
     title: 'Nechako water, weather and streamflow',
     description:
       'Explore UNBC water temperatures and weather observations, and compare daily streamflow with water temperature.',
@@ -95,6 +161,15 @@ const devEntries: DevEntry[] = [
       { label: 'Weather stations', href: '/dev/water-temperature?view=weather' },
       { label: 'Streamflow', href: '/dev/water-temperature?view=flow' },
     ],
+  },
+  {
+    title: 'Weather radar, lightning and alerts',
+    description:
+      'ECCC radar (rain and snow), lightning, GOES-West satellite and weather alerts, live from MSC GeoMet, with radar colour tables from wxtools.org or your own .pal file.',
+    href: '/dev/weather',
+    icon: CloudSun,
+    color: 'bg-sky-700',
+    label: '/dev/weather',
   },
   {
     title: 'BCER oil and gas wells',
@@ -110,6 +185,15 @@ const devEntries: DevEntry[] = [
       { label: 'Areas', href: '/dev/bcer?view=areas' },
       { label: 'Formations', href: '/dev/bcer?view=formations' },
     ],
+  },
+  {
+    title: 'Walking distance',
+    description:
+      'Drag from the blue dot to light up walkable streets, then search for places within that time in San Francisco or Prince George.',
+    href: '/dev/isochrone',
+    icon: Footprints,
+    color: 'bg-amber-600',
+    label: '/dev/isochrone',
   },
   {
     title: 'Flatten',
@@ -133,15 +217,6 @@ const devEntries: DevEntry[] = [
     color: 'bg-emerald-700',
     label: '/dev/illustrated-map',
   },
-  {
-    title: 'Climate vulnerability',
-    description:
-      'MHCCA input explorer, 80-variable source audit, and index reproducibility checks using shared FSA boundaries.',
-    href: '/dev/climate-vulnerability',
-    icon: MapPinned,
-    color: 'bg-teal-700',
-    label: '/dev/climate-vulnerability',
-  },
   ...(import.meta.env.DEV
     ? [
         {
@@ -164,31 +239,12 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Main variant', href: '/dev/aqmap/main' }],
   },
   {
-    title: 'Boundaries',
-    description:
-      'Study-area comparison page for community, school, health, regional, census, watershed, and NR boundaries.',
-    href: '/dev/boundaries',
+    title: 'BCER raw vs optimized',
+    description: 'Compare the original BCER administrative zones with the optimized map geometry.',
+    href: '/dev/boundaries/bcer',
     icon: MapPinned,
     color: 'bg-teal-600',
-    label: '/dev/boundaries',
-    subpages: [{ label: 'BCER raw vs optimized', href: '/dev/boundaries/bcer' }],
-  },
-  {
-    title: 'ER Wait Times',
-    description: 'ERStat-style emergency wait-time labels with live, predicted, no-data, and closed marker states.',
-    href: '/dev/health/wait',
-    icon: Clock3,
-    color: 'bg-red-600',
-    label: '/dev/health/wait',
-    subpages: [{ label: 'Specialist', href: '/dev/health/wait/specialist' }],
-  },
-  {
-    title: 'MSP Facility Payments',
-    description: 'BC MSP Blue Book payees joined to hospital, clinic, and lab provider locations across BC.',
-    href: '/dev/health/msp',
-    icon: CircleDollarSign,
-    color: 'bg-rose-600',
-    label: '/dev/health/msp',
+    label: '/dev/boundaries/bcer',
   },
   {
     title: 'Transit Travel Times',
@@ -207,6 +263,15 @@ const devEntries: DevEntry[] = [
     icon: Compass,
     color: 'bg-green-700',
     label: '/dev/outdoors',
+  },
+  {
+    title: 'Ski Hills',
+    description:
+      'Runs, lifts and the boundary of a ski hill on a winter map in 3D or flat: choosing a run turns the map to face up it and fits it clear of the panels. Hart Ski Hill also has a drawn trail map, a route planner and a ride on skis or a snowboard.',
+    href: '/dev/ski-hills',
+    icon: MountainSnow,
+    color: 'bg-sky-700',
+    label: '/dev/ski-hills',
   },
   {
     title: 'Interface',
@@ -228,14 +293,19 @@ const devEntries: DevEntry[] = [
   {
     title: 'Forestry tools',
     description:
-      'Castor forest scenarios, drought risk, visual quality viewsheds, AVAST block volume, CCISS suitability and LiDAR forestry views, gathered on one page.',
+      'Explore forest districts and timber sales alongside Castor scenarios, drought risk, visual quality, AVAST block volume, CCISS suitability and LiDAR forestry views.',
     href: '/dev/forestry',
     icon: TreePine,
     color: 'bg-emerald-700',
     label: '/dev/forestry',
+    relatedLink: { label: 'Timber Sale Licences', href: TIMBER_SALE_LICENCES },
     subpages: [
+      { label: 'Cutblock editor', href: '/dev/forestry/cutblock-editor' },
+      { label: 'Standards unit builder', href: '/dev/forestry/standards-unit-builder' },
       { label: 'Block planning', href: '/dev/forestry/block-planning' },
       { label: 'Legal rules workbench', href: '/dev/legal-rules' },
+      { label: 'FRESH harvest lab', href: '/dev/forestry/fresh' },
+      { label: 'Watershed ECA', href: '/dev/forestry/eca/' },
       { label: 'Castor scenarios', href: '/dev/forestry/castor' },
       { label: 'Drought risk', href: '/dev/forestry/drought-risk' },
       { label: 'Road restoration', href: '/dev/forestry/road-restoration' },
@@ -243,6 +313,9 @@ const devEntries: DevEntry[] = [
       { label: 'AVAST volume', href: '/dev/forestry/avast-volume' },
       { label: 'THLB impact', href: '/dev/forestry/thlb-impact' },
       { label: 'CCISS suitability', href: '/dev/forestry/cciss-suitability' },
+      { label: 'BC Timber Sales', href: TIMBER_SALES_MAP },
+      { label: 'BCTS sales schedule', href: '/dev/forestry/bcts-sales' },
+      { label: 'Forest district map', href: FOREST_DISTRICT_MAP },
       { label: 'LiDAR forestry', href: '/dev/lidar/forestry/' },
     ],
   },
@@ -253,15 +326,6 @@ const devEntries: DevEntry[] = [
     icon: FileText,
     color: 'bg-sky-700',
     label: '/dev/contract-review',
-  },
-  {
-    title: 'Fallout Sites',
-    description:
-      'Canadian fallout reporting posts, nuclear shelter references, and communication lines imported from KML.',
-    href: '/dev/fallout',
-    icon: ShieldAlert,
-    color: 'bg-red-700',
-    label: '/dev/fallout',
   },
   {
     title: 'Acknowledgement Builder',
@@ -277,7 +341,7 @@ const devEntries: DevEntry[] = [
 export default function DevLibrary() {
   return (
     <div className="min-h-full bg-gradient-to-b from-background to-muted/30">
-      <div className="container mx-auto px-4 pb-8 pt-24 sm:px-6 sm:pb-12 sm:pt-28 md:py-12">
+      <div className="container mx-auto pgmaps-toolbar-inset pb-8 pt-[var(--pgmaps-toolbar-top)] sm:pb-12 md:py-12">
         <ToolPageHeader
           size="lg"
           className="mb-8 sm:mb-10"

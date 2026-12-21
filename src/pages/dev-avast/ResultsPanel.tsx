@@ -11,7 +11,7 @@ import { TableFrame } from '@/components/ui/table-frame'
 import { COVERAGE_COLORS } from './AvastMap'
 import { FIELD_CLASS } from './InputsPanel'
 import { slopeClassLabel } from './slope'
-import type { RunState } from './useAvastRun'
+import type { RunState } from './state/run'
 import type { AvastSettings, CandidateSummary, RunSummary } from './types'
 
 const m3 = (value: number | null | undefined) =>

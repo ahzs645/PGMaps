@@ -1,0 +1,37 @@
+{
+  "cli": {
+    "version": ">= 18.0.0",
+    "appVersionSource": "remote",
+    "promptToConfigurePushNotifications": false
+  },
+  "build": {
+    "development": {
+      "env": { "APP_VARIANT": "development" },
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development"
+    },
+    "development-simulator": {
+      "extends": "development",
+      "ios": { "simulator": true }
+    },
+    "preview": {
+      "env": { "APP_VARIANT": "preview" },
+      "distribution": "internal",
+      "channel": "preview",
+      "android": { "buildType": "apk" }
+    },
+    "testflight": {
+      "distribution": "store",
+      "environment": "production",
+      "env": { "APP_VARIANT": "production", "PGMAPS_FIELD_TESTFLIGHT": "1" },
+      "ios": { "simulator": false, "buildConfiguration": "Release", "autoIncrement": true }
+    },
+    "production": {
+      "env": { "APP_VARIANT": "production" },
+      "channel": "production",
+      "autoIncrement": true
+    }
+  },
+  "submit": { "testflight": { "ios": { "ascAppId": "6846574919", "appleTeamId": "6347A46LMY" } } }
+}

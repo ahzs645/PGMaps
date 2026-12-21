@@ -28,6 +28,18 @@ The plugin's default UI is disabled. `src/updates/useAppUpdate.ts` listens for `
 
 The version endpoint is always network-only in `public/sw.js`. The plugin also adds a timestamp to its request. Both protections are intentional: a cached version response would make the update detector ineffective.
 
+## A tab open across a deploy
+
+Each deploy replaces the hashed files under `/assets/`. A tab opened before it still names the old ones, and its next lazy `import()` (a page, a dialog, a library) asks for a file that is gone: GitHub Pages answers with its 404 page, and the browser keeps that failed import for the life of the document, so trying again in the same page cannot work.
+
+`installChunkReload` (`src/lib/offline/chunkReloadBrowser.ts`, called from `main.tsx`) catches Vite's `vite:preloadError`, and `ErrorBoundary` catches the same failure when React meets it. Both ask one decision a document (`decideChunkFailure`, `src/lib/offline/chunkReload.ts`, DOM-free), which reloads the page once, never more:
+
+- It stores the time of the reload in session storage (`pgmaps.chunk-reload-at`). A second failure within a minute (`CHUNK_RELOAD_WINDOW_MS`) does not reload: the page says it could not load its files, with a **Reload page** button. A marker from the future counts as recent.
+- Where session storage cannot be written, nothing could stop a loop, so it does not reload either; it says what happened and offers the button.
+- With no network it never reloads. It asks the site for the version file, which the service worker answers from the network only; when that fetch throws (or the browser reports itself offline), the page is running from what the worker holds, and a reload would bring back only the stored page. It says the part is not stored offline and to reconnect. A tool kept offline (**Offline tools**) holds every file of its group, so it does not meet this.
+
+The error it is told apart by is a failed dynamic import in each browser's words, or Vite's "Unable to preload CSS"; any other error keeps the old screen and its **Try again**. The reload is `location.reload()`, so a page's own `beforeunload` handler still runs. No shared signal says a tool holds unsaved work: the tools that keep work write it to IndexedDB a moment after it changes (**Work kept in this browser**; the block planner after 400 ms), so a reload loses at most that moment, and only the georeferencer registers `beforeunload`, to keep its draft.
+
 ## Service-worker update lifecycle
 
 Production registers the base-relative `sw.js` with `updateViaCache: 'none'` and immediately calls `registration.update()`. If the worker source changed, `skipWaiting()` and `clients.claim()` activate it without waiting for every old PGMaps tab to close. Base-relative registration and precache URLs keep this working for both the custom-domain root deployment and a Vite subpath deployment.
@@ -55,7 +67,7 @@ The hashed-asset rule matches the folder, not a list of extensions. An earlier r
 
 Every lookup ignores the response's `Vary` header (`ANY_VARIANT`). A `crossorigin` script or stylesheet sends an `Origin` header even to its own site, and a server that answers `Vary: Origin` (Vite's preview does) then hides a stored file from it.
 
-The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-tiles-` and `pgmaps-offline-state-`. Activation deletes superseded versions of those and nothing else. Other code keeps caches under `pgmaps-` too (`pgmaps-terrarium-png-v1` for terrain tiles, `pgmaps-photo-depth-v1` for the downloaded depth models); deleting by the bare prefix discarded both each time `sw.js` changed. Never name another module's cache inside one of the four families.
+The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-tiles-` and `pgmaps-offline-state-`. Activation deletes superseded versions of those and nothing else. Other code keeps caches under `pgmaps-` too (`pgmaps-terrarium-png-v1` for terrain tiles, `pgmaps-packs-v1` for downloaded offline areas, `pgmaps-photo-depth-v1` for the downloaded depth models); deleting by the bare prefix discarded both each time `sw.js` changed. Never name another module's cache inside one of the four families.
 
 ## Offline tools
 
@@ -109,11 +121,15 @@ The shell budget exists because the shell is downloaded by every visitor to ever
 | AWS Terrain Tiles (`s3.amazonaws.com/elevation-tiles-prod`) | 90 days | Open data, and S3 sends no `Cache-Control`. MapLibre's 3D terrain, hillshade and contours ask for these directly, outside the terrain loader's own store. |
 | CARTO basemap (`*.cartocdn.com`) | 7 days | Style, sprite, glyphs and vector tiles of the default basemap. |
 
-A copy younger than its limit is served without asking. An older one is refreshed when the network answers and served as it is when it does not. With no copy of its own and no network, the worker serves a tile from the terrain loader's cache if that holds one. The cache keeps the newest 4,000 entries (`MAX_TILE_ENTRIES`); the data cache keeps 1,500 (`MAX_DATA_ENTRIES`).
+A copy younger than its limit is served without asking. Without one, a downloaded area's copy (below) answers before the network. An older copy is refreshed when the network answers and served as it is when it does not. With no copy of its own and no network, the worker serves a tile from the terrain loader's cache if that holds one. The cache keeps the newest 4,000 entries (`MAX_TILE_ENTRIES`); the data cache keeps 1,500 (`MAX_DATA_ENTRIES`).
 
 Add a host only when its terms allow keeping tiles. Esri World Imagery is not listed: its service reports `exportTilesAllowed: false`. Only a readable `200` is ever kept: an opaque response is charged megabytes of quota each, and a `206` is not the tile.
 
-Only tiles a person has viewed are kept. There is no "download this area" step: fetching a region ahead is bulk download, which each host's terms have to allow first.
+Otherwise only tiles a person has viewed are kept: fetching a region ahead is bulk download, which each host's terms have to allow first.
+
+### Downloaded areas
+
+The one exception is **Offline area** on `/dev/outdoors` and `/dev/ski-hills` (`src/components/ui/offline-packs.tsx`; `docs/offline-packs.md`, **The web**), which fetches an area's AWS Terrain Tiles ahead: open data, which may be kept. The tiles go into `pgmaps-packs-v1`, a cache of its own outside the worker's four families, each under its own AWS address, with a record per area in the IndexedDB database of the same name. The worker only reads that cache (`packTile`), after its own fresh copy and before the network; it never writes, trims or deletes it, so neither the 4,000-entry limit nor storage pressure touches a downloaded area. The download asks with `cache: 'no-store'`, and the worker does not copy a `no-store` request into the tile cache, so a downloaded tile is stored once. CARTO's basemap is not downloaded ahead.
 
 ## Work kept in this browser
 
@@ -134,7 +150,7 @@ The rule is `src/lib/offline/keptReads.ts` (DOM-free) and its browser binding `i
 - how much of the browser's allowance is in use, and whether the browser has agreed to keep it (**Protect** asks);
 - the offline tools: whether each is ready, with **Keep offline** and **Remove**;
 - **Keep inventory copies**, on or off;
-- what was downloaded or worked out, each with its size and a **Clear** that first says what clearing costs;
+- what was downloaded or worked out, each with its size and a **Clear** that first says what clearing costs; **Offline map packs** also lists each downloaded area with its size and its own remove;
 - a person's own work, listed with its size and where it is managed. Nothing in that list is removed from this panel.
 
 It reads one catalogue, `STORE_CATALOGUE` in `src/lib/storage/siteStorage.ts` (DOM-free). Every Cache Storage cache and IndexedDB database the app opens has an entry there, with a role:
@@ -155,12 +171,13 @@ What bounds storage without anyone opening the dialog:
 | Tile cache | Newest 4,000 entries | `MAX_TILE_ENTRIES`, `public/sw.js` |
 | Data cache | Newest 1,500 entries | `MAX_DATA_ENTRIES`, `public/sw.js` |
 | Both, when the site is at 80% of its allowance or a cache write is refused for room | Cut to a quarter of those | `STORAGE_PRESSURE_SHARE`, `PRESSURE_KEEP_SHARE`, `public/sw.js` |
+| Downloaded areas | 80 MB each, and not started when the estimate times 1.25 would pass the browser's allowance; removed only by a person | `PACK_MAX_BYTES` (`src/lib/offlinePacks/model.ts`), `QUOTA_MARGIN` (`webPacks.ts`) |
 | Built files no list names | Dropped after 30 days | `STALE_ASSET_MS`, `public/sw.js` |
 | Terrain loader's own tiles | 128 tiles, 7 days | `MAX_STORED_TILES`, `MAX_AGE_MS`, the toolkit's `terrainTileCache.ts` |
 | Photo depth estimates | Pruned to the photos still in the set | `prunePhotoDepth`, `toolsStorage.ts` |
 | RoadEng terrain files | Removed with the last project that names one | `projectLibrary.ts` |
 
-Under pressure only tiles and data files give way. They can be fetched again; the projects and photos in IndexedDB beside them cannot, and a browser that runs out of room clears a site's storage all together. A cache write that fails never fails the request it was copying.
+Under pressure only tiles and data files give way, not downloaded areas, which someone asked to keep. Tiles and data files can be fetched again; the projects and photos in IndexedDB beside them cannot, and a browser that runs out of room clears a site's storage all together. A cache write that fails never fails the request it was copying.
 
 ## Project index generation
 

@@ -112,14 +112,21 @@ describe('candidate bankfull', () => {
     expect(r.flags.map((f) => f.id)).toEqual([])
   })
 
-  it('places each bank within a cell on 1 m cells', () => {
+  it('places each bank within a cell on 1 m cells, but offers no width from them', () => {
     // Interpolating across the cell that holds the bank top widens the channel: 5.95 m for 4.85 m.
     const r = readBankfull(sectionOver(trapezoid, 1))
     expect(r.state).toBe('read')
     expect(Math.abs(r.leftBankOffsetM! + 2.425)).toBeLessThan(1)
     expect(Math.abs(r.rightBankOffsetM! - 2.425)).toBeLessThan(1)
     expect(r.widthM!).toBeGreaterThan(4.85)
-    expect(r.usable).toBe(true)
+    // On real 1 m LiDAR the bench is usually the valley floor: the width is shown, never offered.
+    expect(r.usable).toBe(false)
+    expect(r.flags.find((f) => f.id === 'unresolved')?.text).toMatch(/valley floor/)
+  })
+
+  it('offers a width from terrain of half a metre or finer', () => {
+    expect(readBankfull(sectionOver(trapezoid, 0.5)).usable).toBe(true)
+    expect(readBankfull(sectionOver(trapezoid, 0.5)).flags.map((f) => f.id)).not.toContain('unresolved')
   })
 
   it('reads a V-notch', () => {

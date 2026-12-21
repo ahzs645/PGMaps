@@ -31,7 +31,8 @@ function scaleColor(scale: CanueColorScale, value: unknown) {
  * keeping opacity a plain number is what lets a layer appear without a re-parse.
  */
 function hasGridValue(property: string) {
-  return ['all', ['has', property], ['!=', ['get', property], null]]
+  // The native MapLibre bridge rejects null literals, including inside expressions.
+  return ['!=', ['typeof', ['get', property]], 'null']
 }
 
 const boundaryValue = ['feature-state', 'value']

@@ -1,4 +1,4 @@
-import type { BoundarySource } from '@/lib/studyArea'
+import type { BoundarySource } from '@/lib/studyArea/types'
 import type {
   ScoreIndexDomain,
   ScoreIndexModule,
@@ -12,6 +12,7 @@ import type {
   ScoreUncertaintyLevel,
 } from '../types'
 import { BC_ENVIRO_SCREEN_METRICS } from './bcEnviroScreenMetrics'
+import { CLIMATE_HEALTH_METRICS } from './climateHealthMetrics'
 
 type ScoreMetricBaseDefinition = Omit<
   ScoreMetricDefinition,
@@ -1264,7 +1265,12 @@ const CORE_SCORE_METRICS: ScoreMetricDefinition[] = SCORE_METRIC_BASES.map((metr
       : 'experimental',
 }))
 
-export const SCORE_METRICS: ScoreMetricDefinition[] = [...CORE_SCORE_METRICS, ...BC_ENVIRO_SCREEN_METRICS]
+// New metrics go at the end: the `w=` URL parameter lists weights by position.
+export const SCORE_METRICS: ScoreMetricDefinition[] = [
+  ...CORE_SCORE_METRICS,
+  ...BC_ENVIRO_SCREEN_METRICS,
+  ...CLIMATE_HEALTH_METRICS,
+]
 
 const RECIPE_CREATED_METRIC_KEYS = new Set<ScoreMetricKey>([
   'healthyFoodOutletAccess1km',

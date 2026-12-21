@@ -1,0 +1,156 @@
+{
+  "revision": "70a58ae9f7f058fcdc980b93207aafc6a1b51cfe",
+  "packages": {
+    "hart-highlands": {
+      "boundary.geojson": {
+        "bytes": 1078,
+        "sha256": "6e46f531c98f8180f5933a0c53e3ff70c5bdc7964c1934a5d3af235b1ac01a21"
+      },
+      "buildings.geojson": {
+        "bytes": 45292,
+        "sha256": "055eefe156056edc32cb234a268a04ce120de2fb71664c943e2a8dc0c835bc1d"
+      },
+      "forest.geojson": {
+        "bytes": 1798,
+        "sha256": "d41dd05ad9dd2fefdd41b832f3e490a329da38e906c369576000936c73c61756"
+      },
+      "hill.json": {
+        "bytes": 3569,
+        "sha256": "fc10ccb9404757f188aa3ee9611dd53c6c71963edb0c18fdce0326b21bb37efc"
+      },
+      "lifts.geojson": {
+        "bytes": 1132,
+        "sha256": "0b59aa8a1412cd0295820d7fb81c333192567a64ac350e2e3f6a1bf61c3dc242"
+      },
+      "neighbourhood.json": {
+        "bytes": 80538,
+        "sha256": "b75df8255c0b907678e8ceb5ced2bfee9f102b01a0ba11795db042663b7c127e"
+      },
+      "roads.geojson": {
+        "bytes": 8907,
+        "sha256": "8352835c429fec83db2189573ebf53c39c0f7479885d1a11a619891d42349d2e"
+      },
+      "runs.geojson": {
+        "bytes": 6472,
+        "sha256": "62d281d3cc3333560cd515601e8d152706016f96ae63dddb5915ebdaa290c6dc"
+      },
+      "surroundings.bin": {
+        "bytes": 518400,
+        "sha256": "9d748e6b99257ed452cd0d18a99ea4f4e3fe3eb7633eda8a87059eb63c78b8bc"
+      },
+      "terrain.bin": {
+        "bytes": 166800,
+        "sha256": "86b14da4bfca4c3d386cadca0603cf2f3de1c42cc5021bc400355c1e77697564"
+      },
+      "trees.bin": {
+        "bytes": 176664,
+        "sha256": "c198f744d51c70082e4fbfc4bd34fd3fea0fa48599974cf1e078d2387d864cf6"
+      }
+    },
+    "revelstoke": {
+      "areas.geojson": {
+        "bytes": 31539,
+        "sha256": "443ebb065666c0d53a078d65ed8119b85f24df0ba72feedd4d9058d705187cb7"
+      },
+      "boundary.geojson": {
+        "bytes": 2587,
+        "sha256": "124623997c1006a24921f45e8dd72353ee8022b0ce56021a27450b7e0a9e24d6"
+      },
+      "buildings.geojson": {
+        "bytes": 25566,
+        "sha256": "91ac2a7a7aeb35d0ac2cef53017b6c8dc7e546a7e1853fc97000f36f4fda4eda"
+      },
+      "forest.geojson": {
+        "bytes": 5954,
+        "sha256": "a3a5510061465c297b8a75bb67400d0fa8a68f0bcc82277c818d78708d7cc021"
+      },
+      "hill.json": {
+        "bytes": 4282,
+        "sha256": "9469ed1fc45bdd241498b021e49f23c218d2186c1aff81a291181911dcef84d0"
+      },
+      "lifts.geojson": {
+        "bytes": 4893,
+        "sha256": "63401f90f47eaca0e4ef7e34967e77c9ddd5d521a0d589dbc1ba4b0e29d9c2a8"
+      },
+      "neighbourhood.json": {
+        "bytes": 36767,
+        "sha256": "25f897a5b798a6568d94b1eba9daef24f949b5cfa10443d12ebf3cc731d41536"
+      },
+      "roads.geojson": {
+        "bytes": 203470,
+        "sha256": "8fac209770653f5d91de5a290ed7e69a19c1df21ae8a5a51fd079751aa6137fd"
+      },
+      "runs.geojson": {
+        "bytes": 79426,
+        "sha256": "7817e183ea7df67b9ed3b33c7471121d5120515f06bd53175d1fcc0a667f34e3"
+      },
+      "surroundings.bin": {
+        "bytes": 921600,
+        "sha256": "88b6f57ce2a4e25aa9bae635ba9a4068d2a1dd54d64aec07a3913ce8c5cc0c3c"
+      },
+      "terrain.bin": {
+        "bytes": 3488352,
+        "sha256": "0e83f90ee53dec5bd15073c43688ac650e4391e922efcdaf59666315680d3d36"
+      },
+      "trees.bin": {
+        "bytes": 2040888,
+        "sha256": "3eeb3914470ab26eee3c83cc6be711b14e1e664582a46a9b5c3d719016093d9c"
+      }
+    }
+  },
+  "credits": {
+    "hart-highlands": [
+      {
+        "id": "osm",
+        "name": "OpenStreetMap contributors",
+        "data": "Ski runs, lifts, hill boundary, forest, buildings and surrounding roads",
+        "licence": "Open Database License (ODbL) 1.0",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      {
+        "id": "lidarbc",
+        "name": "LiDARBC 2024 1 m DEM",
+        "data": "Bare-earth terrain elevation (downsampled to 2 m grid)",
+        "licence": "Open Government Licence – British Columbia",
+        "url": "https://www2.gov.bc.ca/gov/content/data/geographic-data-services/lidarbc"
+      },
+      {
+        "id": "hrdem",
+        "name": "Natural Resources Canada HRDEM mosaic",
+        "data": "Surrounding ground, and trees found in the 1 m surface minus ground",
+        "licence": "Open Government Licence - Canada",
+        "url": "https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b"
+      }
+    ],
+    "revelstoke": [
+      {
+        "id": "osm",
+        "name": "OpenStreetMap contributors",
+        "data": "Ski runs, lifts, glades, hill boundary, forest, buildings and surrounding roads",
+        "licence": "Open Database License (ODbL) 1.0",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      {
+        "id": "hrdem-ground",
+        "name": "Natural Resources Canada HRDEM mosaic",
+        "data": "Bare-earth terrain elevation (1 m ground averaged to a 4 m grid)",
+        "licence": "Open Government Licence - Canada",
+        "url": "https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b"
+      },
+      {
+        "id": "hrdem",
+        "name": "Natural Resources Canada HRDEM mosaic",
+        "data": "Surrounding ground, and trees found in the 1 m surface minus ground",
+        "licence": "Open Government Licence - Canada",
+        "url": "https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b"
+      },
+      {
+        "id": "mrdem",
+        "name": "Natural Resources Canada MRDEM 30 m",
+        "data": "Ground of the land around the hill where HRDEM has no LiDAR",
+        "licence": "Open Government Licence - Canada",
+        "url": "https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da"
+      }
+    ]
+  }
+}

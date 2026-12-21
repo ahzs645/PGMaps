@@ -6,7 +6,7 @@
 import { groupIdForName } from '../viewGroups'
 import { savedViewEyeElevation, viewCaptureCamera } from '../viewCamera'
 import type { TimberMeasure } from '@/lib/forestry/viaFigure/timberScreen'
-import type { SavedFigure } from '../FigureSheetPanel'
+import type { SavedFigure } from '../savedFigure'
 import { assessmentAlterationClipper } from '../assessmentMaskGeometry'
 import { assessmentScope, type ScopeInput } from '../assessmentScope'
 import { unitValues, type BadgeUnit } from '../inventoryBadge'

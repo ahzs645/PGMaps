@@ -1,0 +1,8 @@
+{
+  "name": "pgmaps-cable-layout",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The road designer's cable-layout crate (crates/cable-layout) as a native Expo module.",
+  "license": "MIT",
+  "main": "index.ts"
+}

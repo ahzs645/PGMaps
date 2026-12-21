@@ -3,7 +3,12 @@ import type { Map as MapLibreMap, MapOptions } from 'maplibre-gl'
 import type { LidarControl } from 'maplibre-gl-lidar'
 import type { GalleryLayer } from '@/lib/layerGallery/types'
 import { captureMapImage } from '@pgmaps/geo-toolkit/map/map-capture'
-import { ImageDown, Layers, Layers3, Mountain } from 'lucide-react'
+import { PanelPortalProvider } from '@pgmaps/geo-toolkit/ui/panel-portal'
+import { Compass, Ellipsis, ImageDown, Layers, Layers3, Maximize, Minus, Mountain, Plus } from 'lucide-react'
+import { useElementSize } from '@/hooks/useElementSize'
+import { useSizeFold } from '@/hooks/useSizeFold'
+import { keepAttributionFolded } from '@/components/ui/map-attribution'
+import { ActionMenu } from '@/components/ui/action-menu'
 import {
   GalleryLayerGroup,
   galleryLayerSwitches,
@@ -33,7 +38,14 @@ import {
 } from '@/components/ui/map-satellite-imagery'
 import { MAX_DEM_ZOOM, TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
 import { applyBasemapLabels, IMAGERY_ANCHOR, installLidarAnchors, RELIEF_ANCHOR, type Basemap } from './basemaps'
-import { useLidarFrame } from './lidarFrame'
+import {
+  useLidarBasemap,
+  useLidarFrame,
+  useLidarLastShownBasemap,
+  useLidarLayersPaneOpen,
+  useLidarTerrain3d,
+  useLidarTerrain3dOn,
+} from './lidarFrame'
 
 const MAX_PITCH = 75
 
@@ -119,8 +131,8 @@ const NO_GALLERY: GalleryLayersEntry['state']['entries'] = []
 export const lidarDrawsGalleryLayer = (layer: GalleryLayer) => layer.access.kind !== 'categorical-blocks'
 
 /**
- * The workspace's gallery layers on this map. `LidarLayersControl` draws them on the map it sits on; a map without the
- * control (a side-by-side panel) renders this to draw them too. *What's here?* is off on these maps, so picks go nowhere.
+ * The workspace's gallery layers on this map. `LidarLayersPane` draws them on the map it sits on; a map without the
+ * pane (a side-by-side panel) renders this to draw them too. *What's here?* is off on these maps, so picks go nowhere.
  */
 export function LidarGalleryLayers() {
   const frame = useLidarFrame()
@@ -136,38 +148,107 @@ export function LidarGalleryLayers() {
 }
 const ignorePick = () => undefined
 
-/**
- * The LiDAR maps' Layers: a button in the map's control stack that opens the shared Layers pane (`MapLayersPane`,
- * docs/shared-ui.md, **Layers lists**) beside the map, fed from the workspace's choices so every tool's map follows
- * them: the basemap (Map, Satellite, or hidden to a plain background), the map's own `overlays`, the gallery's
- * reference layers (drawn here too, `GalleryMapLayers`) and 3D terrain, which *Hide all* leaves alone.
- * Outside the workspace it shows nothing.
- */
-export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
-  const frame = useLidarFrame()
+function useLayersButton() {
   const { map } = useMap()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useLidarLayersPaneOpen()
+  function toggle() {
+    // The shared Layers pane lives outside the fullscreen map element.
+    if (document.fullscreenElement === map?.getContainer()) void document.exitFullscreen()
+    setOpen(!open)
+  }
+  return { open, toggle }
+}
+
+/**
+ * The LiDAR maps' Layers button, in the map's control stack: opens and closes the workspace's Layers pane
+ * (`LidarLayersPane`, a child of the same map). The two are apart because the map unmounts its controls while a new
+ * style loads, and hiding or changing the basemap, or the theme, loads one: a pane inside the controls closed, and
+ * then blinked out and took the focus with it. Outside the workspace it shows nothing.
+ */
+export function LidarLayersControl() {
+  const frame = useLidarFrame()
+  const { open, toggle } = useLayersButton()
+  if (!frame) return null
+  return (
+    <MapControlButton label="Layers" pressed={open} testId="lidar-map-layers-button" onClick={toggle}>
+      <Layers className="size-4" aria-hidden="true" />
+    </MapControlButton>
+  )
+}
+
+/** Keep a single full-size touch target on small comparison maps. */
+function PaneTools({ label }: { label?: string }) {
+  const { map } = useMap()
+  const frame = useLidarFrame()
+  const { open, toggle } = useLayersButton()
+  if (!map) return null
+  const container = map.getContainer()
+  const zoom = (step: number) => map.zoomTo(map.getZoom() + step, { duration: 250 })
+  return (
+    <ActionMenu
+      label={'Map tools · ' + (label ?? 'LiDAR')}
+      trigger={<Ellipsis className="size-4" />}
+      triggerClassName="flex items-center justify-center rounded-md border bg-background shadow-sm hover:bg-accent"
+      items={[
+        { id: 'in', label: 'Zoom in', icon: <Plus className="size-4" />, keepOpen: true, onSelect: () => zoom(1) },
+        { id: 'out', label: 'Zoom out', icon: <Minus className="size-4" />, keepOpen: true, onSelect: () => zoom(-1) },
+        {
+          id: 'north',
+          label: 'Reset bearing to north',
+          icon: <Compass className="size-4" />,
+          onSelect: () => map.resetNorthPitch(),
+        },
+        document.fullscreenEnabled && {
+          id: 'full',
+          label: document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen',
+          icon: <Maximize className="size-4" />,
+          onSelect: () => void (document.fullscreenElement ? document.exitFullscreen() : container.requestFullscreen()),
+        },
+        !!frame && {
+          id: 'layers',
+          label: 'Layers',
+          checked: open,
+          icon: <Layers className="size-4" />,
+          onSelect: toggle,
+        },
+      ]}
+    />
+  )
+}
+
+/**
+ * The LiDAR maps' Layers pane: the shared `MapLayersPane` (docs/shared-ui.md, **Layers lists**) beside the map, open
+ * while the workspace's `layersPaneOpenAtom` says, fed from the workspace's choices so every tool's map follows them:
+ * the basemap (Map, Satellite, or hidden to a plain background), the map's own `overlays`, the gallery's reference
+ * layers (drawn here too, `GalleryMapLayers`) and 3D terrain, which *Hide all* leaves alone. A child of the map, never
+ * of its controls (`LidarLayersControl`). Outside the workspace it shows nothing.
+ */
+export function LidarLayersPane({ overlays }: { overlays?: ReadonlyArray<MapLayersOverlay> }) {
+  const frame = useLidarFrame()
+  const [shownBasemap, setBasemap] = useLidarBasemap()
+  const [terrain3d, setTerrain3d] = useLidarTerrain3d()
+  const { map } = useMap()
+  const [open, setOpen] = useLidarLayersPaneOpen()
   const [galleryOpen, setGalleryOpen] = useState(false)
   const identify = useGalleryIdentify(frame?.gallery.entries ?? NO_GALLERY)
   // The basemap hidden is *None*; showing it again goes back to the one last shown.
-  const [lastShown, setLastShown] = useState<ImageryBasemap>('map')
+  const lastShown = useLidarLastShownBasemap()
   // A pick in *Change* shows the basemap it picks, which the row asks for right after the pick.
   const picked = useRef<ImageryBasemap | null>(null)
-  if (frame && frame.basemap !== 'none' && frame.basemap !== lastShown) setLastShown(frame.basemap)
   if (!frame) return null
   const basemap: BasemapChoice = {
-    value: frame.basemap === 'none' ? lastShown : frame.basemap,
+    value: shownBasemap === 'none' ? lastShown : shownBasemap,
     options: IMAGERY_BASEMAPS,
     onChange: (value) => {
       picked.current = value as ImageryBasemap
-      frame.setBasemap(value as ImageryBasemap)
+      setBasemap(value as ImageryBasemap)
     },
-    shown: frame.basemap !== 'none',
+    shown: shownBasemap !== 'none',
     onShownChange: (shown) => {
       const choice = picked.current
       picked.current = null
-      if (!shown) frame.setBasemap('none')
-      else if (!choice && frame.basemap === 'none') frame.setBasemap(lastShown)
+      if (!shown) setBasemap('none')
+      else if (!choice && shownBasemap === 'none') setBasemap(lastShown)
     },
   }
   const mapLayers: MapLayerSwitch[] = (overlays ?? []).map((overlay) => ({
@@ -176,7 +257,7 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
     description: typeof overlay.description === 'string' ? overlay.description : '',
     visible: overlay.checked,
     unavailable: overlay.disabled
-      ? frame.basemap === 'none'
+      ? shownBasemap === 'none'
         ? 'Not drawn while the basemap is hidden'
         : 'Not available on this map now'
       : undefined,
@@ -186,8 +267,8 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
     key: 'terrain3d',
     name: '3D terrain',
     description: 'Light regional terrain (about 20 m), on every LiDAR map',
-    visible: frame.terrain3d,
-    onVisibleChange: frame.setTerrain3d,
+    visible: terrain3d,
+    onVisibleChange: setTerrain3d,
   }
   const gallery: GalleryLayersEntry = {
     state: frame.gallery,
@@ -199,14 +280,6 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
   return (
     <>
       <LidarGalleryLayers />
-      <MapControlButton
-        label="Layers"
-        pressed={open}
-        testId="lidar-map-layers-button"
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Layers className="size-4" aria-hidden="true" />
-      </MapControlButton>
       {open && (
         <MapLayersPane
           onClose={() => setOpen(false)}
@@ -253,9 +326,8 @@ export function LidarLayersControl({ overlays }: { overlays?: ReadonlyArray<MapL
  * tilts the map so the relief shows. Outside the workspace it draws nothing.
  */
 export function LidarTerrain() {
-  const frame = useLidarFrame()
+  const on = useLidarTerrain3dOn()
   const { map, isLoaded } = useMap()
-  const on = !!frame?.terrain3d
   useEffect(() => {
     if (on && map && isLoaded && map.getPitch() < 20) map.easeTo({ pitch: 55, duration: 600 })
   }, [on, map, isLoaded])
@@ -301,8 +373,12 @@ function SaveMapImage({ overlays }: { overlays?: () => Promise<CanvasImageSource
 /** The look the map status bar has, for every chip stacked above it. */
 export const MAP_CHIP = 'rounded-md border border-border bg-background/85 shadow-sm backdrop-blur'
 
+/** A single map owns its layers. Linked maps share the primary map's Layers pane. */
+export type LidarPane = 'single' | 'primary' | 'secondary'
+
 export function LidarMap({
   basemap,
+  pane,
   labels = true,
   overlays,
   label,
@@ -316,6 +392,8 @@ export function LidarMap({
   ...options
 }: {
   basemap: Basemap
+  /** Comparison panes share a single Layers pane and already clear the outer toolbar and sheet. */
+  pane?: LidarPane
   /** Draw the basemap's labels. */
   labels?: boolean
   /** Extra switches for the map's Layers pane. */
@@ -338,9 +416,25 @@ export function LidarMap({
   })
   const mapRef = useRef<MapLibreMap | null>(null)
   const [styleLoads, setStyleLoads] = useState(0)
+  const [container, setContainer] = useState<HTMLElement | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const { width, height } = useElementSize(container)
+  const folded = useSizeFold(Math.min(width, height * 1.3), { foldBelow: 440, unfoldFrom: 465 }, true)
+  const compact = !!pane && folded
+  useEffect(() => {
+    if (!container) return
+    const release = keepAttributionFolded(container)
+    const changed = () => setFullscreen(document.fullscreenElement === container)
+    container.addEventListener('fullscreenchange', changed)
+    return () => {
+      release()
+      container.removeEventListener('fullscreenchange', changed)
+    }
+  }, [container])
 
   const create = (map: MapLibreMap) => {
     mapRef.current = map
+    if (pane) setContainer(map.getContainer())
     let loaded = false
     const ready = () => {
       installLidarAnchors(map)
@@ -379,9 +473,22 @@ export function LidarMap({
       maxPitch={MAX_PITCH}
       renderWorldCopies
       showLoadingOverlay={false}
+      essentials={compact ? { statusBar: false } : undefined}
       controls={
-        <MapControls position="top-right" showZoom showCompass draggableCompass showFullscreen>
-          <LidarLayersControl overlays={overlays} />
+        <MapControls
+          position="top-right"
+          showZoom={!compact}
+          showCompass={!compact}
+          draggableCompass
+          showFullscreen={!compact}
+        >
+          {compact ? (
+            <PanelPortalProvider value={fullscreen ? container : null}>
+              <PaneTools label={label} />
+            </PanelPortalProvider>
+          ) : (
+            <LidarLayersControl />
+          )}
           {saveImage && <SaveMapImage overlays={imageOverlays} />}
         </MapControls>
       }
@@ -390,20 +497,32 @@ export function LidarMap({
       onCreateError={onCreateError}
     >
       {/*
-        One stack above the status bar, on its left edge and in its look: the scale bar (never
-        hidden, as MapLibre's scale control stayed on at any pitch) and the page's status note.
+        Keep the scale at the bottom edge. Very short comparison panes only
+        have room for the title, tools and attribution.
       */}
       <MapFloatingPanel
         position="bottom-left"
+        data-pane-scale={pane}
         reserveLegendSpace={false}
-        className="pointer-events-none left-2.5 flex max-w-[calc(100%-1.25rem)] flex-col items-start gap-2 md:max-w-[calc(100%-17rem)]"
+        className={
+          compact
+            ? 'pointer-events-none left-2 flex flex-col items-start'
+            : 'pointer-events-none left-2.5 flex max-w-[calc(100%-1.25rem)] flex-col items-start gap-2 md:max-w-[calc(100%-17rem)]'
+        }
       >
-        <MapScaleBar hideAbovePitch={MAX_PITCH} className={`static ${MAP_CHIP}`} />
+        {(!compact || height >= 120) && (
+          <MapScaleBar
+            maxWidth={compact ? Math.max(35, Math.min(78, Math.floor(width * 0.25))) : undefined}
+            hideAbovePitch={MAX_PITCH}
+            className={`static ${MAP_CHIP}`}
+          />
+        )}
         {status}
       </MapFloatingPanel>
       {/* Under the relief and the LiDAR layers: the anchor is put back on every style load. */}
       <SatelliteImagery visible={basemap === 'satellite'} beforeId={IMAGERY_ANCHOR} />
       <LidarTerrain />
+      {pane === 'secondary' ? <LidarGalleryLayers /> : <LidarLayersPane overlays={overlays} />}
       {children}
     </ToolkitMap>
   )

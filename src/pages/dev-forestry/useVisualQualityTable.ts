@@ -173,6 +173,7 @@ export function useVisualQualityTable({
   return useMapTable({
     sources,
     inlineButton,
+    buttonSize: inlineButton ? 'xs' : 'sm',
     buttonClassName,
     selectedRowId: selectedTargetId,
     onSelectRow: (row: TargetPolygon | ViewpointRow | StationRow, source) => {

@@ -10,7 +10,7 @@
  * plan's end-haul class. A section is a run of calculation intervals that send material that way,
  * joined across gaps shorter than `END_HAUL_JOIN_M`.
  */
-import { csvRows } from '@pgmaps/geo-toolkit/export'
+import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
 import type { HaulMovement } from './engineeringTypes'
 import type { AssumedEquipment } from './quantitySchedule'
 import type { Alignment, RoadAnalysis } from './types'

@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import { useElementSize } from '@/hooks/useElementSize'
+import { SelectField } from './form-field'
+import { useMap } from './map-context'
+import { MapGradientLegendItem, MapLegendPanel, MapSwatch } from './map-panels'
+import { cn } from '@/lib/utils'
+
+export type LegendPlacement = 'map' | 'sidebar' | 'hidden'
+
+export function LegendPlacementField({
+  value,
+  onChange,
+}: {
+  value: LegendPlacement
+  onChange: (value: LegendPlacement) => void
+}) {
+  return (
+    <SelectField label="Legends" value={value} onChange={(e) => onChange(e.target.value as LegendPlacement)}>
+      <option value="map">On each map</option>
+      <option value="sidebar">Together in sidebar</option>
+      <option value="hidden">Hidden</option>
+    </SelectField>
+  )
+}
+
+export interface KeyItem {
+  label: string
+  color: string
+  shape?: 'dot' | 'line' | 'square'
+}
+
+export interface MapKeyData {
+  title: string
+  items: KeyItem[]
+  /** Only continuous measures use a blended ramp. Class breaks stay discrete. */
+  scale?: {
+    colors: readonly string[]
+    minLabel: string
+    maxLabel: string
+    description: string
+  }
+}
+
+/** A lone scale fits directly on the map without a heading or a panel. */
+export function MapKey({ legend, overlaySize }: { legend: MapKeyData; overlaySize?: 'sm' | 'md' | 'lg' }) {
+  const { scale, items } = legend
+  const singleScale = overlaySize && !items.length
+  return (
+    <>
+      {scale && (
+        <MapGradientLegendItem
+          variant={singleScale ? 'overlay' : 'stacked'}
+          overlaySize={overlaySize}
+          colors={scale.colors}
+          minLabel={scale.minLabel}
+          maxLabel={scale.maxLabel}
+          role="img"
+          aria-label={scale.description}
+          className={singleScale ? 'bg-background/95 text-foreground shadow-sm' : undefined}
+        />
+      )}
+      {!!items.length && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs tabular-nums" role="list" aria-label={legend.title}>
+          {items.map(({ label, color, shape }) => (
+            <span role="listitem" key={label} className="flex min-w-0 items-center gap-1">
+              <MapSwatch shape={shape} color={color} />
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Fit the legend to the pane even when a wide screen contains several small maps. */
+export function MapPaneLegend({ legend }: { legend: MapKeyData }) {
+  const { map } = useMap()
+  const { width, height } = useElementSize(map?.getContainer() ?? null)
+  const [choice, setChoice] = useState<boolean>()
+  const count = legend.items.length + Number(!!legend.scale)
+  if (!count) return null
+  const inset = width >= 440 && height >= 338 && 'right-16'
+  if (count === 1) {
+    return (
+      <MapLegendPanel
+        width="fit"
+        className={cn(
+          'pointer-events-none shadow-sm',
+          inset,
+          legend.scale && 'border-0 bg-transparent p-0 workspace-desktop:p-0',
+        )}
+      >
+        <MapKey legend={legend} overlaySize={width < 340 ? 'sm' : 'md'} />
+      </MapLegendPanel>
+    )
+  }
+  const small = width < 340 || height < 285
+  const collapsed = choice ?? (small || legend.items.length > 8)
+  return (
+    <MapLegendPanel
+      width="fit"
+      role="group"
+      aria-label={legend.title + ' legend'}
+      title={
+        collapsed && width >= 150 ? (
+          <span className="flex items-center gap-1.5">
+            Legend
+            <span aria-hidden className="flex overflow-hidden rounded-sm">
+              {legend.items.slice(0, 6).map(({ color, label }) => (
+                <span key={label} className="h-2 w-1.5" style={{ backgroundColor: color }} />
+              ))}
+            </span>
+          </span>
+        ) : (
+          'Legend'
+        )
+      }
+      collapsible
+      collapsed={collapsed}
+      onCollapsedChange={setChoice}
+      className={cn(
+        'max-h-[max(4rem,calc(100%_-_7rem))] shadow-sm',
+        inset,
+        height < 200 &&
+          !collapsed &&
+          'max-h-[max(3.25rem,calc(100%_-_6rem))] px-1.5 py-1 workspace-desktop:px-1.5 workspace-desktop:py-1',
+      )}
+    >
+      <MapKey legend={legend} />
+    </MapLegendPanel>
+  )
+}

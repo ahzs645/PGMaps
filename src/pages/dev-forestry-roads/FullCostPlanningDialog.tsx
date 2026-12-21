@@ -18,14 +18,10 @@ import type { Alignment, RoadProject, TerrainSource } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import { insetBox } from '@/components/ui/inset-box'
 import { cn } from '@/lib/utils'
+import type { FullCostPreview } from './fullCostPreview'
 
 type Review = { run: FullCostRun; project: RoadProject; source: TerrainSource }
-export type FullCostPreview = {
-  alignment: Alignment
-  overlay: GeoJSON.FeatureCollection
-  totalCost: number | null
-  status: 'feasible' | 'infeasible' | 'unpriced'
-}
+export type { FullCostPreview } from './fullCostPreview'
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 const money = (value: number | null) =>
   value === null ? 'Unpriced' : `$${value.toLocaleString('en-CA', { maximumFractionDigits: 0 })}`

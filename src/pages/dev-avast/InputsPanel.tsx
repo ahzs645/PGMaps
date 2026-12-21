@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import type { SourceFile } from './gdal'
-import type { InputEntry, InputRole } from './useAvastInputs'
+import type { InputEntry, InputRole } from './inputEntries'
 
 export const FIELD_CLASS =
   'mt-1 w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm touch:py-2'
@@ -102,8 +102,8 @@ function EntryCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="h-7 w-7 shrink-0"
+          size="icon-xs"
+          className="shrink-0"
           aria-label={`Remove ${entry.dataset.label}`}
           onClick={onRemove}
         >

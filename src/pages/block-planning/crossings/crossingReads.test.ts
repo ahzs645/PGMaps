@@ -256,6 +256,49 @@ describe('crossings from the road designer', () => {
     expect(read.candidates[0].evidence[0].summary).toContain('Riparian class S4 (reviewed)')
   })
 
+  it('says what drainage area the designer labelled each crossing by, and on what ground', () => {
+    const plan = samplePlan()
+    const text = designerFile([
+      {
+        id: 'mapped:x1',
+        point: [-122.765, 53.9925],
+        patch: {
+          catchmentHa: 3.1,
+          drainageArea: { areaHa: 425.2, atLeast: false, basis: 'whole', cellM: 22.5 },
+          channelLikelihood: 'likely',
+        },
+      },
+      {
+        id: 'modelled:f2',
+        point: [-122.7651, 53.9925],
+        patch: {
+          source: 'modelled',
+          catchmentHa: 2.69,
+          drainageArea: { areaHa: 2.69, atLeast: true, basis: 'buffer' },
+        },
+      },
+      // An export from before the whole catchment travelled: only the buffer's area.
+      { id: 'modelled:f3', point: [-122.7652, 53.9925], patch: { source: 'modelled', catchmentHa: 1.4 } },
+    ])
+    const { read } = designerRead(text, 'spur3.geojson', at(plan), TODAY)
+    const byId = (id: string) => read.candidates.find((c) => c.id === `designer:road-1:${id}`)!.evidence[0]
+    expect(byId('mapped:x1').summary).toContain(
+      'Drainage area 425 ha to the ridge (whole catchment, regional DEM at 22.5 m): likely channel.',
+    )
+    expect(byId('mapped:x1').values).toMatchObject({
+      drainage_area_ha: 425.2,
+      drainage_area_basis: 'whole',
+      drainage_area_at_least: false,
+      channel_likelihood: 'likely',
+    })
+    expect(byId('modelled:f2').summary).toContain(
+      "Drainage area at least 2.7 ha (the drainage check's upslope buffer only).",
+    )
+    expect(byId('modelled:f3').summary).toContain(
+      "Modelled catchment at least 1.4 ha (the drainage check's upslope buffer only).",
+    )
+  })
+
   it('adds a row only on the click, once, as origin designer with the sizing as evidence and offers', () => {
     let plan = samplePlan()
     const { read } = designerRead(

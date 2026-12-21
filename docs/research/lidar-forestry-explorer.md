@@ -27,10 +27,10 @@ seedling stocking, leaf area, biomass or fuel load.
 ## Actual run
 
 - Source: the same SHA-256 verified 84,608,005-point LAZ.
-- Accepted normalized returns: **82,613,315**; **39,899,959** are first returns.
-- Excluded returns: **1,994,690**, including excluded source classes, withheld,
+- Accepted normalized returns: **82,612,832**; **39,899,658** are first returns.
+- Excluded returns: **1,995,173**, including excluded source classes, withheld,
   unsupported/outside-grid coordinates, roof-buffer cells and implausible heights.
-- Eligible source cells: **2,246,943 m²**; taller-canopy proxy: **1,599,142 m²**.
+- Eligible source cells: **2,246,913 m²**; taller-canopy proxy: **1,599,109 m²**.
 - Output: **924** tile-origin 50 m plots, including partial plots.
 - Default filters: at least 95% eligible plot area and 40% taller-canopy proxy,
   leaving **640** plots in all three modes for this run.
@@ -65,9 +65,9 @@ and return distribution; they have not been checked against a field inventory.
 | Plot             | Return entropy (all) | Surface P95 | Mean local SD | 2–5 m share of returns ≥2 m | 20 m interior proxy |
 | ---------------- | -------------------: | ----------: | ------------: | --------------------------: | ------------------: |
 | `forest-50-6-25` |              0.80052 |     38.25 m |       4.516 m |                      7.185% |              1.787% |
-| `forest-50-25-7` |              0.50135 |     11.12 m |       1.734 m |                     37.353% |                  0% |
-| `forest-50-23-2` |              0.73152 |     28.29 m |       6.657 m |                     20.687% |                  0% |
-| `forest-50-12-1` |              0.62585 |     21.87 m |       1.187 m |                      3.814% |             67.522% |
+| `forest-50-25-7` |              0.50135 |     11.12 m |       1.734 m |                     37.358% |                  0% |
+| `forest-50-23-2` |              0.73153 |     28.29 m |       6.657 m |                     20.683% |                  0% |
+| `forest-50-12-1` |              0.62585 |     21.87 m |       1.187 m |                      3.813% |             67.522% |
 
 The first two contrast broad tall-return distributions with lower vegetation.
 The third illustrates a highly varied canopy surface. The fourth illustrates

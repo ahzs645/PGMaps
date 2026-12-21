@@ -1,3 +1,4 @@
+import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useCallback, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { useSearchParams } from 'react-router-dom'
@@ -5,7 +6,6 @@ import { useUrlParamSync } from '@/hooks/useUrlState'
 import { formatNumber } from '@/lib/format'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
-import { HEATMAP_COLOR_RAMPS } from '@/components/ui/map-styles'
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
 import { CrimeMap } from './components/CrimeMap'
 import { CrimeSidebar } from './components/CrimeSidebar'
@@ -16,7 +16,6 @@ import { useCrimeData } from './hooks/useCrimeData'
 import type { CrimeIncident, CrimeCategory } from './types'
 
 const ALL_CATEGORIES = Object.keys(CRIME_CATEGORY_COLORS) as CrimeCategory[]
-const HEATMAP_LEGEND_COLORS = HEATMAP_COLOR_RAMPS.crime.slice(1).map(([, color]) => color)
 
 export default function CrimeDataSection() {
   const [searchParams] = useSearchParams()
@@ -266,12 +265,12 @@ export default function CrimeDataSection() {
         {/* Legend */}
         {showLegend && (
           <MapLegendPanel
-            title={showCrimeLayer && showHeatmap ? 'Heatmap (Crime Density)' : 'Legend'}
+            title={showCrimeLayer && showHeatmap ? pointDensityKeys.crime.title : 'Legend'}
             collapsible
             defaultCollapsed="mobile"
           >
             {showCrimeLayer && showHeatmap ? (
-              <MapGradientLegendItem colors={HEATMAP_LEGEND_COLORS} minLabel="Low" maxLabel="High" />
+              <MapGradientLegendItem {...pointDensityKeys.crime.gradient} />
             ) : (
               <div className="space-y-2">
                 {/* Point legends */}

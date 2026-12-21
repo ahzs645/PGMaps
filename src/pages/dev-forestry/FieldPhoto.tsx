@@ -33,7 +33,7 @@ import { photoNearDrive } from './mapillary'
 import { formatKm } from './measureFormat'
 import { OwnFieldPhoto, type OwnPhotoActions } from './OwnFieldPhoto'
 import { photoLayerSymbol, photoStrokes, photoSymbolScale, roleSymbol } from './photoLayers'
-import { pathData, photoOverlay } from './photoOverlay'
+import { pathData, photoOverlay, visiblePhotoLines } from './photoOverlay'
 import type { FieldPhotoState } from './useFieldPhoto'
 
 function Credit({ photo }: { photo: { creator: string | null; pageUrl: string } }) {
@@ -88,7 +88,7 @@ export function FieldPhotoPanel({
               onChange={(event) => photo.setInput(event.target.value)}
             />
           </FormField>
-          <Button type="submit" variant="outline" size="sm" className="touch:h-10" disabled={photo.status.loading}>
+          <Button type="submit" variant="outline" size="sm" touchSize="default" disabled={photo.status.loading}>
             {photo.status.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Load'}
           </Button>
         </form>
@@ -96,7 +96,8 @@ export function FieldPhotoPanel({
           type="button"
           variant="outline"
           size="sm"
-          className="w-full touch:h-10"
+          touchSize="default"
+          className="w-full"
           disabled={search.status === 'loading'}
           onClick={() => void photo.findPhotos()}
         >
@@ -194,7 +195,14 @@ export function FieldPhotoPanel({
               </InlineAlert>
             )}
             <div className="flex gap-2">
-              <Button type="button" size="sm" className="flex-1 touch:h-10" disabled={!canLineUp} onClick={onLineUp}>
+              <Button
+                type="button"
+                size="sm"
+                touchSize="default"
+                className="flex-1"
+                disabled={!canLineUp}
+                onClick={onLineUp}
+              >
                 <Camera className="h-4 w-4" />
                 Line up the road view
               </Button>
@@ -202,7 +210,7 @@ export function FieldPhotoPanel({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label="Clear photo"
                 onClick={photo.clearStreetPhoto}
               >
@@ -300,7 +308,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="ghost"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             onClick={() => photo.setMatch(null)}
             aria-label="Stop comparing"
           >
@@ -352,7 +360,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Turn left"
             onClick={() => nudge(-0.5, 0)}
           >
@@ -362,7 +370,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Turn right"
             onClick={() => nudge(0.5, 0)}
           >
@@ -372,7 +380,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Tilt up"
             onClick={() => nudge(0, 0.25)}
           >
@@ -382,7 +390,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
             type="button"
             variant="outline"
             size="xs"
-            className="touch:h-10"
+            touchSize="default"
             aria-label="Tilt down"
             onClick={() => nudge(0, -0.25)}
           >
@@ -394,7 +402,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
                 type="button"
                 variant="outline"
                 size="xs"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label="Narrower field of view"
                 onClick={() => photo.setOwnPose({ hfov: own.pose.hfov - 1 })}
               >
@@ -404,7 +412,7 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
                 type="button"
                 variant="outline"
                 size="xs"
-                className="touch:h-10"
+                touchSize="default"
                 aria-label="Wider field of view"
                 onClick={() => photo.setOwnPose({ hfov: own.pose.hfov + 1 })}
               >
@@ -412,7 +420,14 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
               </Button>
             </>
           )}
-          <Button type="button" variant="ghost" size="xs" className="text-2xs touch:h-10" onClick={photo.resetNudge}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            touchSize="default"
+            className="text-2xs"
+            onClick={photo.resetNudge}
+          >
             Reset
           </Button>
         </div>
@@ -420,7 +435,8 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
           type="button"
           variant="outline"
           size="xs"
-          className="w-full text-2xs touch:h-10"
+          touchSize="default"
+          className="w-full text-2xs"
           disabled={!photo.skylineReady || photo.alignment.status === 'working'}
           onClick={() => void photo.autoAlign()}
         >
@@ -446,8 +462,8 @@ export function PhotoOverlay({ photo }: { photo: FieldPhotoState }) {
           {match.nudge.bearing || match.nudge.pitch
             ? `Nudged ${match.nudge.bearing >= 0 ? '+' : ''}${match.nudge.bearing.toFixed(1)}° heading, ${match.nudge.pitch >= 0 ? '+' : ''}${match.nudge.pitch.toFixed(2)}° pitch. `
             : ''}
-          Dashed: terrain skyline{photo.skylineReady ? ' to 25 km' : ' (loading terrain…)'}. Outline: proposed block,
-          dotted where nearer ground hides it{photo.hitBuffer ? '' : ' (hidden parts not told apart yet)'}.
+          The dashed skyline shows terrain{photo.skylineReady ? ' to 25 km' : ' (loading…)'}.
+          {own ? ' Visible block outlines fade with distance.' : ' The outline shows the proposed block.'}
           {airborne
             ? ' The seen-ground dots are left out: they are the road station’s sight, not the aircraft’s.'
             : ' Dots: block ground this station sees.'}
@@ -487,8 +503,7 @@ function StrokedPath({ d, strokes }: { d: string; strokes: StrokeStyle[] }) {
 }
 
 /**
- * The proposed blocks' outlines in the proposed-block symbol, with their hidden parts dotted where the own photo's hit
- * buffer says nearer ground hides them; drawn whole, as the comparison always has, until it is ready.
+ * An own photo waits for its ground before showing the visible parts of proposed blocks.
  */
 function BlockOutlines({
   photo,
@@ -519,14 +534,14 @@ function BlockOutlines({
       .map((target) => ({ layer: 'proposedBlocks', id: target.id, geometry: target.geometry }))
     return photoOverlay(pose!, buffer!, features, { ground: ground! })
   }, [usable, pose, buffer, ground, blocks])
+  if (!runs && photo.own) return null
   if (!runs)
     return drawing.outlines.map((path, index) => <StrokedPath key={index} d={path} strokes={photoStrokes(symbol, k)} />)
-  return runs.flatMap((feature, index) => [
-    ...feature.hidden.map((d, j) => (
-      <StrokedPath key={`h${index}-${j}`} d={d} strokes={photoStrokes(symbol, k, true)} />
+  return runs.flatMap((feature, index) =>
+    visiblePhotoLines(feature).map(({ points, opacity }, j) => (
+      <StrokedPath key={`v${index}-${j}`} d={pathData(points)} strokes={photoStrokes(symbol, k, false, opacity)} />
     )),
-    ...feature.visible.map((d, j) => <StrokedPath key={`v${index}-${j}`} d={d} strokes={photoStrokes(symbol, k)} />),
-  ])
+  )
 }
 
 /**

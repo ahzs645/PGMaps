@@ -309,8 +309,9 @@ line in 0.5 s, about 40 spans each.
 ## The build
 
 - `crates/cable-layout` is a plain `cdylib` with a small C ABI (`cl_alloc`, `cl_begin`, `cl_step`,
-  `cl_finish`, `cl_analyze`, `cl_cover`, `cl_result_ptr`) over `f64` buffers, and no dependencies,
-  so the build needs no binding generator. `cableLayout/cableLayout.ts` encodes the input and
+  `cl_finish`, `cl_analyze`, `cl_cover`, `cl_result_ptr`) over `f64` buffers, and no dependencies
+  in the WebAssembly build (the native builds take the vendored libm below), so the build needs no
+  binding generator. `cableLayout/cableLayout.ts` encodes the input and
   decodes the result (`codec.rs` documents the format; change both together and bump the version,
   now 2). The worker takes a `cover` request of several batches and reports progress after each.
 - `rust-toolchain.toml` pins Rust 1.98.0 with the `wasm32-unknown-unknown` target.
@@ -323,6 +324,34 @@ line in 0.5 s, about 40 spans each.
   the committed bytes differ, uploading the rebuilt file as `cable-layout-wasm-rebuilt` to commit.
 - The page loads the file with `new URL(..., import.meta.url)` inside `cableLayout.worker.ts`, only
   when **Find supports** or **Check saved layout** is pressed; Vitest reads it from disk.
+- **The phone app** (`apps/mobile/modules/cable-layout`) does not build the crate: it runs this
+  `.wasm` translated to C by wabt's `wasm2c` (`apps/mobile/scripts/generate-cable-wasm2c.mjs`,
+  committed under `native/generated`), which Xcode and the Android NDK compile, so its answers are
+  the WebAssembly's by construction and a build needs no Rust (`apps/mobile/README.md`, **The
+  cable-layout module**). After rebuilding the `.wasm`, run `npm --prefix apps/mobile run
+  native:cable-c` and commit its output with it; `native:cable-c:check` and the app's unit test
+  fail until then.
+- **Native builds** (no longer used by the phone app). Off `wasm32` the crate also
+  has a one-call C interface, `cl_native_call(op, input, len, &out_len)` and `cl_native_free`
+  (`src/native.rs`, declared with the stepped interface in `include/cable_layout.h`): no state, any
+  thread. `npm run native:cable` builds static libraries with the same toolchain, profile and path
+  remapping (`scripts/build-cable-native.mjs`): the host's, iOS device and simulator as an
+  XCFramework on macOS, and Android (arm64-v8a, x86_64) when `ANDROID_NDK_HOME` is set. Nothing it
+  writes is committed.
+- **Same bytes natively.** `npm run native:cable-parity` (`scripts/cable-native/parity.ts`) sends the
+  crate's test vectors, every request the TypeScript tests make (recorded through
+  `scripts/cable-native/record.setup.ts`) and 300 seeded generated requests to the WebAssembly in
+  Node and to the host library, one-call and stepped, and fails on any bit that differs. The first
+  run found 160 of 381 replies different: Apple's `atan`, `atan2`, `sin`, `cos`, `hypot` and
+  `log1p` round differently in the last bits from the libm Rust builds into WebAssembly. Off
+  `wasm32` the crate therefore calls that same libm, vendored unedited in `crates/cable-layout/libm`
+  (`PROVENANCE.md` names the toolchain it came from; recopy it when the toolchain moves), through
+  `src/math.rs`; `tests/native.rs` fails on a direct platform call. With it every reply is
+  identical. The WebAssembly embeds panic locations, so `math.rs`'s method names have the length of
+  the ones they replace and their import sits on each file's last line: moving a line in
+  `analysis.rs`, `catenary.rs`, `context.rs` or `span.rs` changes the committed `.wasm`. With the
+  `rust-src` component installed rustc maps the standard library's paths differently and
+  `npm run wasm:cable -- --check` fails; remove it and clear `target/` before checking.
 
 ## Provenance
 

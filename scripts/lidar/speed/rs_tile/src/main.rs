@@ -6,9 +6,14 @@
 //!   [--neighbours a.laz,b.border,...] [--metrics [--cells x0,y1,w,h]] [--border-out FILE] [--dump-returns FILE]
 //!   [--read-only]`, or `rs_tile --returns FILE <out dir> ...` in place of the LAZ
 //!
+//! - `--cache-utm` caches exact per-axis Krüger terms for dense files.
+//!   On PAVICS, `PGMAPS_GUARDED_CM=1` filters UTM points away from centimetre
+//!   rounding boundaries and `PGMAPS_CANOPY_BOUNDS=1` prunes non-winning returns.
+//!   Both are opt-in and fall back to the original calculation outside their supported modes.
+//!   `--direct-returns` loads a saved .ret file directly into its final arrays.
 //! - The LAZ is read a batch of chunks at a time (`READ_BATCH_POINTS`, 8 million returns by default)
 //!   and each batch decompressed in parallel (laz-rs), only the fields used (XY, returns, Z,
-//!   classification and its flags) unless `--fields all`. Returns are kept as f32 offsets from the
+//!   classification and its flags) unless `--fields all`. Returns are kept as i32 offsets from the
 //!   tile's centre with a flags byte, 13 bytes a return, so the largest LidarBC tile (488 million
 //!   returns) fits in about 8 GB. Peak memory at each step is written to `rs_tile.json`.
 //! - `--albers` moves every return from NAD83(CSRS) UTM to BC Albers (EPSG:3153) in closed form, the
@@ -66,6 +71,10 @@ use std::time::Instant;
 #[cfg(feature = "gpu")]
 mod gpu;
 mod metrics;
+mod utm_cache;
+mod direct_returns;
+mod guarded_cm;
+mod canopy_bounds;
 
 const CHUNK: f64 = 250.0;
 const DEFAULT_BUFFER: f64 = 20.0;
@@ -127,6 +136,10 @@ impl Albers {
 
     fn from_utm(&self, x: f64, y: f64, zone: i32) -> (f64, f64) {
         let (phi, lam) = if tm_snyder() { utm_inverse_snyder(x, y, zone) } else { self.utm_inverse(x, y, zone) };
+        self.project(phi, lam)
+    }
+
+    fn project(&self, phi: f64, lam: f64) -> (f64, f64) {
         let s = phi.sin();
         let e2 = self.e2;
         let q = (1.0 - e2) * (s / (1.0 - e2 * s * s) - (1.0 / (2.0 * self.e)) * ((1.0 - self.e * s) / (1.0 + self.e * s)).ln());
@@ -146,6 +159,10 @@ impl Albers {
             xp -= b * (k * xi).sin() * (k * eta).cosh();
             ep -= b * (k * xi).cos() * (k * eta).sinh();
         }
+        self.finish_utm(xp, ep, zone)
+    }
+
+    fn finish_utm(&self, xp: f64, ep: f64, zone: i32) -> (f64, f64) {
         let chi = (xp.sin() / ep.cosh()).asin();
         let lam = ((-183 + 6 * zone) as f64).to_radians() + ep.sinh().atan2(xp.cos());
         let mut phi = chi;
@@ -231,6 +248,7 @@ impl Returns {
         self.on_quantum(self.yf(i))
     }
     fn on_quantum(&self, v: f64) -> f64 {
+        if !self.round_after { return v; }
         let q = quantum();
         if self.round_after && q > 0.0 { (v / q).round() * q } else { v }
     }
@@ -341,7 +359,6 @@ fn note_memory(at: &str) {
 const GROUND: u8 = 1; // class 2, not withheld
 const METRIC: u8 = 2; // classes 1, 3, 4, 5: what FAIB's lascanopy commands keep
 const FIRST: u8 = 4; // return number 1
-const KEPT: u8 = 16; // while reading only: the return is kept (never stored; metrics::HELD is 8)
 const OVER: u8 = 32; // the overlap flag or class 12, kept when `DROP_OVERLAP=chm`
 const NOCHM: u8 = 64; // a class `CHM_DROP_CLASSES` leaves out of the CHM (kept in the ground)
 
@@ -357,7 +374,7 @@ fn read_bytes(f: &mut std::fs::File, at: u64, len: usize) -> Vec<u8> {
 /// and the decompressed records of one batch are held at once, and each return is parsed into the
 /// arrays as its batch is done. Withheld returns are kept, flagged `HELD`: never ground, never in
 /// the CHM, counted only in the metrics' `chm_all`. `keep` (Albers or UTM metres: x0, x1, y0, y1) drops returns outside a box as they are read.
-fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step: f64, keep: Option<(f64, f64, f64, f64)>, origin: Option<(f64, f64)>, t: &mut Vec<(String, f64)>) -> (Returns, Header) {
+fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step: f64, cache_utm: bool, keep: Option<(f64, f64, f64, f64)>, origin: Option<(f64, f64)>, t: &mut Vec<(String, f64)>) -> (Returns, Header) {
     let t0 = Instant::now();
     let mut file = std::fs::File::open(path).expect("open laz");
     let file_len = file.metadata().unwrap().len();
@@ -450,8 +467,24 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         };
         (cx.round(), cy.round())
     });
+    let header_s = t0.elapsed().as_secs_f64();
+    let table_start = Instant::now();
+    let axes = match albers {
+        Some(a) if cache_utm && lattice.is_none() => utm_cache::Cache::new(a, scale, offset,
+            [f64_at(&data, 187), f64_at(&data, 203), f64_at(&data, 179), f64_at(&data, 195)], n),
+        _ => None,
+    };
+    if axes.is_some() { t.push(("utm_table_s".into(), table_start.elapsed().as_secs_f64())); }
+    let filter = match albers {
+        Some(a) if cache_utm && lattice.is_none() && quantum == 0.01 && !after
+            && shift == (0.0, 0.0) && std::env::var("PGMAPS_GUARDED_CM").as_deref() == Ok("1") =>
+            guarded_cm::Filter::new(a, zone,
+                [f64_at(&data,187), f64_at(&data,203), f64_at(&data,179), f64_at(&data,195)]),
+        _ => None,
+    };
+    if filter.is_some() { t.push(("guarded_cm_setup_s".into(),table_start.elapsed().as_secs_f64())); }
     let mut r = Returns::new(ox, oy);
-    let (mut read_s, mut decompress_s, mut parse_s) = (t0.elapsed().as_secs_f64(), 0.0, 0.0);
+    let (mut read_s, mut decompress_s, mut parse_s) = (header_s, 0.0, 0.0);
     let (mut held, mut noise, mut outside) = (0usize, 0usize, 0usize);
     let mut lattice_error_m: f64 = 0.0;
     let mut raw: Vec<u8> = Vec::new();
@@ -479,58 +512,81 @@ fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step:
         // formats 6-10: X Y Z at 0, 4, 8; return number in byte 14's low bits; flags in byte 15
         // (withheld bit 2); class in byte 16. Formats 0-5: return number in byte 14's low 3 bits,
         // class in byte 15's low 5 bits, withheld its bit 7.
-        let parsed: Vec<Option<(f64, f64, f64, u8)>> = raw
-            .par_chunks_exact(item_size)
-            .map(|p| {
-                let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
-                let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
-                if cls == 7 || cls == 18 || (drop_overlap && over) {
-                    return Some((f64::NAN, 0.0, 0.0, 1));
-                }
-                let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
-                let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
-                let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
-                let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
-                let (x, y) = match (&lattice, albers) {
-                    (Some(l), _) => l.at(x, y),
-                    (None, Some(a)) => a.from_utm(x, y, zone),
-                    (None, None) => (x, y),
+        // Quantize and pack on the worker that parsed each block. Indexed collection
+        // preserves LAS order, including ties that affect the ground triangulation.
+        #[derive(Default)]
+        struct Block {
+            x: Vec<i32>,
+            y: Vec<i32>,
+            z: Vec<i32>,
+            flags: Vec<u8>,
+            held: usize,
+            noise: usize,
+            outside: usize,
+        }
+        let blocks: Vec<_> = raw
+            .par_chunks(item_size * 8192)
+            .map(|bytes| {
+                let n = bytes.len() / item_size;
+                let mut part = Block {
+                    x: Vec::with_capacity(n),
+                    y: Vec::with_capacity(n),
+                    z: Vec::with_capacity(n),
+                    flags: Vec::with_capacity(n),
+                    ..Block::default()
                 };
-                let (x, y) = (x + shift.0, y + shift.1);
-                let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
-                let (x, y) = if after { (x, y) } else { (xq, yq) };
-                if let Some((bx0, bx1, by0, by1)) = keep {
-                    if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
-                        return None;
+                for p in bytes.chunks_exact(item_size) {
+                    let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
+                    let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
+                    if cls == 7 || cls == 18 || (drop_overlap && over) {
+                        part.noise += 1;
+                        continue;
                     }
+                    let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
+                    let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
+                    let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
+                    let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
+                    // Only an unambiguous centimetre is used here. The original
+                    // rounding and packing below are common to both paths.
+                    let (x, y) = filter.as_ref().and_then(|f| f.interior(x,y)).unwrap_or_else(|| match (&lattice, &axes, albers) {
+                        (Some(l), _, _) => l.at(x, y),
+                        (_, Some(table), Some(a)) => table.project(a, [i32_at(p,0), i32_at(p,4)], x, y, zone),
+                        (_, _, Some(a)) => a.from_utm(x, y, zone),
+                        (_, _, None) => (x, y),
+                    });
+                    let (x, y) = (x + shift.0, y + shift.1);
+                    let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
+                    let (x, y) = if after { (x, y) } else { (xq, yq) };
+                    if let Some((bx0, bx1, by0, by1)) = keep {
+                        if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
+                            part.outside += 1;
+                            continue;
+                        }
+                    }
+                    let f = if cls == 2 && !held { GROUND } else { 0 }
+                        | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
+                        | if ret == 1 { FIRST } else { 0 }
+                        | if held { metrics::HELD } else { 0 }
+                        | if mark_overlap && over { OVER } else { 0 }
+                        | if chm_drop.contains(&cls) { NOCHM } else { 0 };
+                    part.x.push(r.units(x - ox));
+                    part.y.push(r.units(y - oy));
+                    part.z.push(z_units(z));
+                    part.flags.push(f & (15 | OVER | NOCHM));
+                    part.held += usize::from(f & metrics::HELD != 0);
                 }
-                let f = if cls == 2 && !held { GROUND } else { 0 }
-                    | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
-                    | if ret == 1 { FIRST } else { 0 }
-                    | if held { metrics::HELD } else { 0 }
-                    | if mark_overlap && over { OVER } else { 0 }
-                    | if chm_drop.contains(&cls) { NOCHM } else { 0 };
-                Some((x, y, z, f | KEPT))
+                part
             })
             .collect();
-        for p in &parsed {
-            match p {
-                None => outside += 1,
-                Some((x, y, z, f)) if f & KEPT == KEPT => {
-                    let (xu, yu) = (r.units(*x - ox), r.units(*y - oy));
-                    r.x.push(xu);
-                    r.y.push(yu);
-                    r.z.push(z_units(*z));
-                    r.flags.push(f & (15 | OVER | NOCHM));
-                    if f & metrics::HELD != 0 {
-                        held += 1;
-                    }
-                }
-                Some((_, _, _, 1)) => noise += 1,
-                Some(_) => held += 1,
-            }
+        for part in blocks {
+            r.x.extend_from_slice(&part.x);
+            r.y.extend_from_slice(&part.y);
+            r.z.extend_from_slice(&part.z);
+            r.flags.extend_from_slice(&part.flags);
+            held += part.held;
+            noise += part.noise;
+            outside += part.outside;
         }
-        drop(parsed);
         if let (Some(l), Some(a)) = (&lattice, albers) {
             let worst = raw
                 .par_chunks_exact(item_size)
@@ -661,6 +717,10 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
     let (kill_chm, kill_bem, edges) = (kill("KILL_M"), kill("BEM_KILL_M"), edge_out());
     let q = quantum();
     let f32_abs = std::env::var("TIN_F32_ABS").map(|v| v == "1").unwrap_or(false);
+    let bounded = cells.is_none() && !edges && kill_chm == f64::INFINITY
+        && !f32_abs && edge_up && res == 1.0 && q == 0.01
+        && r.exact && !r.round_after && r.u == q
+        && std::env::var("PGMAPS_CANOPY_BOUNDS").as_deref() == Ok("1");
     (0..ground_in.len())
         .into_par_iter()
         .map(|k| {
@@ -697,6 +757,10 @@ fn cpu_chunks(r: &Returns, ground_in: &[Vec<u32>], returns_in: &[Vec<u32>], held
                         }
                     }
                 }
+            }
+            if bounded && canopy_bounds::fill(&tri, r, &returns_in[k], ox, oy, cw, &mut o.chm) {
+                o.heights_s = tt.elapsed().as_secs_f64();
+                return o;
             }
             for &i in &returns_in[k] {
                 let i = i as usize;
@@ -956,6 +1020,7 @@ fn main() {
     let start = Instant::now();
     let mut t: Vec<(String, f64)> = vec![];
     // `--albers-lattice M`: interpolate Albers from exact nodes every M metres (0, the default: exact)
+    let cache_utm = args.iter().any(|a| a == "--cache-utm");
     let lattice_step: f64 = opt("--albers-lattice").map(|b| b.parse().unwrap()).unwrap_or(0.0);
     let (mut r, hdr) = if let Some(dims) = opt("--synthetic") {
         let d: Vec<f64> = dims.split('x').map(|v| v.parse().unwrap()).collect();
@@ -965,12 +1030,16 @@ fn main() {
         (r, Header { scale: [0.01; 3], offset: [0.0; 3], zone: 10, lattice_error_m: 0.0, total: 0, held: 0, noise: 0, outside: 0, format: 6 })
     } else if let Some(path) = opt("--returns") {
         let t0 = Instant::now();
-        let r = load_returns(&path);
+        let r = if args.iter().any(|a| a == "--direct-returns") {
+            direct_returns::load(&path).expect("load return arrays")
+        } else {
+            load_returns(&path)
+        };
         t.push(("load_returns_s".into(), t0.elapsed().as_secs_f64()));
         note_memory("read");
         (r, Header { scale: [0.01; 3], offset: [0.0; 3], zone: 10, lattice_error_m: 0.0, total: 0, held: 0, noise: 0, outside: 0, format: 0 })
     } else {
-        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, None, None, &mut t)
+        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, None, None, &mut t)
     };
     let own = r.x.len();
     // heights for the metrics on the file's z lattice, as FAIB's are (`HEIGHT_STEP=0`: unrounded)
@@ -1009,7 +1078,7 @@ fn main() {
             let nr = if p.ends_with(".border") {
                 read_border(p, bbox, (r.ox, r.oy))
             } else {
-                read_laz(p, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, Some(bbox), Some((r.ox, r.oy)), &mut tn).0
+                read_laz(p, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, Some(bbox), Some((r.ox, r.oy)), &mut tn).0
             };
             neighbour_returns += nr.x.len();
             r.x.extend_from_slice(&nr.x);
@@ -1045,21 +1114,39 @@ fn main() {
                 boxes.iter().any(|b| x >= b[0] && x < b[2] && y > b[1] && y <= b[3])
             }
         };
-        let mut b: Vec<u8> = Vec::new();
-        let mut kept = 0usize;
-        for i in 0..own {
-            let (x, y) = (r.xf(i), r.yf(i));
-            if wanted(x, y) {
-                b.extend_from_slice(&x.to_le_bytes());
-                b.extend_from_slice(&y.to_le_bytes());
-                b.extend_from_slice(&r.zf(i).to_le_bytes());
-                b.push(r.flags[i]);
-                kept += 1;
+        // Assemble borders in parallel, writing each bounded batch in input order.
+        // A wide overlap should never require a second full-tile buffer.
+        use std::io::Write;
+        let mut file = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&path).unwrap());
+        let mut bytes = 0usize;
+        const BLOCK: usize = 65536;
+        for base in (0..own).step_by(32 * BLOCK) {
+            let blocks: Vec<_> = (0..32)
+                .into_par_iter()
+                .map(|j| {
+                    let first = base + j * BLOCK;
+                    let mut out = Vec::new();
+                    for i in first..own.min(first + BLOCK) {
+                        let (x, y) = (r.xf(i), r.yf(i));
+                        if wanted(x, y) {
+                            out.extend_from_slice(&x.to_le_bytes());
+                            out.extend_from_slice(&y.to_le_bytes());
+                            out.extend_from_slice(&r.zf(i).to_le_bytes());
+                            out.push(r.flags[i]);
+                        }
+                    }
+                    out
+                })
+                .collect();
+            for block in blocks {
+                file.write_all(&block).unwrap();
+                bytes += block.len();
             }
         }
-        std::fs::write(&path, &b).unwrap();
+        file.flush().unwrap();
+        let kept = bytes / BORDER_RECORD;
         t.push(("border_out_s".into(), t0.elapsed().as_secs_f64()));
-        border_out = serde_json::json!({"returns": kept, "share_of_tile": kept as f64 / own.max(1) as f64, "bytes": b.len()});
+        border_out = serde_json::json!({"returns": kept, "share_of_tile": kept as f64 / own.max(1) as f64, "bytes": bytes});
     }
     // `--dump-returns FILE`: this tile's returns as read, for a later `--returns FILE` run, so a
     // reader can decode the next tiles while a worker makes this one's products

@@ -1,8 +1,9 @@
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
-import { PACKAGE_SPECIES_IDS, packageSpecies } from './forest'
+import { DEFAULT_SPECIES_MIX, PACKAGE_SPECIES_IDS, packageSpecies } from './forest'
 import { forestBands, forestPatches, growForestPatch } from './forestPatches'
-import { SCENE_TREE_FIELDS, treeComponents } from './sceneComponents'
-import type { ScenePackage, ScenePackageInput } from './scenePackage'
+import { SCENE_TREE_FIELDS, treeComponents } from '@/lib/engines/sceneComponents'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
+import type { ScenePackageInput } from './scenePackage'
 import { metersPerDegree } from './visibility'
 
 export const TREE_TILE_CAPABILITY = 'live-tree-tiles-v1'
@@ -19,6 +20,21 @@ type Point = { lng: number; lat: number }
 type Cell = { x: number; y: number }
 const cellKey = ({ x, y }: Cell) => `${x}/${y}`
 type Tile = Cell & { data: Float64Array }
+
+/** Nanite bakes four crown widths per name in the empty background table.
+ * Cover every tile that might arrive in this generation, including the regional
+ * fallback (also aspen for shrubs). Tile updates carry their own full species
+ * table and Nanite resolves those indices by name, so no stem changes IDs. */
+export function liveTreeSpecies(forest: ScenePackageInput['forest']) {
+  const needed = new Set(DEFAULT_SPECIES_MIX.map(({ species }) => species))
+  for (const stand of forest.inventory ?? []) {
+    if (stand.species) needed.add(stand.species)
+    for (const entry of stand.speciesMix ?? []) needed.add(entry.species)
+  }
+  for (const thinning of forest.thinnings ?? [])
+    for (const tree of thinning.prescribed?.replace ?? []) needed.add(tree.species)
+  return PACKAGE_SPECIES_IDS.filter((id) => needed.has(id))
+}
 
 export function roadTreeArea(route: ReadonlyArray<readonly number[]>, fallback: Point) {
   let west = Infinity,
@@ -41,6 +57,25 @@ export function roadTreeArea(route: ReadonlyArray<readonly number[]>, fallback: 
   const coversRoute = half <= 9000 && offset <= half + 1500
   const radius = coversRoute ? Math.max(3000, Math.ceil((half + 3000) / 256) * 256) : 6000
   return { origin: coversRoute ? origin : fallback, radius, spacing: Math.max(15, Math.ceil(radius / 320)) }
+}
+
+/**
+ * Keep distant ridges already in the road mosaic. The worker sizes its land-cover mask to the widest
+ * grid, so sending a largely empty 8 km grid would cost near-shore detail for no gain. Probe in
+ * 1 km steps, outside in. Partial mosaics keep nulls in the actual scene grid.
+ */
+export function smartImposterHorizon(origin: Point, innerMeters: number, ground: ElevationSource) {
+  const scale = metersPerDegree(origin.lat)
+  for (let radius = 8000; radius > innerMeters; radius -= 1000) {
+    for (const x of [-1, 0, 1]) {
+      for (const y of [-1, 0, 1]) {
+        if (!x && !y) continue
+        const z = ground.elevationAt(origin.lng + (x * radius) / scale.lng, origin.lat + (y * radius) / scale.lat)
+        if (Number.isFinite(z)) return { farTerrainRadiusMeters: radius, farTerrainSpacingMeters: 64 }
+      }
+    }
+  }
+  return {}
 }
 
 export function treeTileCandidates(
@@ -184,16 +219,15 @@ export function createLiveTreeTiles(
       const wanted = treeTileCandidates(eye, bearing, fov, sent, heightAt, radius)
       const keys = new Set(wanted.map(cellKey))
       const remove = [...sent].filter((key) => !keys.has(key))
-      const add = wanted
-        .filter((cell) => !sent.has(cellKey(cell)))
-        .slice(0, 2)
-        .map(grow)
+      const missing = wanted.filter((cell) => !sent.has(cellKey(cell)))
+      const add = missing.slice(0, 2).map(grow)
       const transfer = add.map(({ data }) => data.slice())
       return add.length || remove.length
         ? {
             message: {
               type: 'pgmaps-tree-tiles',
               generation: scene.liveTreeTiles?.generation,
+              more: missing.length > add.length,
               fields: SCENE_TREE_FIELDS,
               species: PACKAGE_SPECIES_IDS,
               remove,

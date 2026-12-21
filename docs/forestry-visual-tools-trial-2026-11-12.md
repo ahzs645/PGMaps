@@ -328,6 +328,8 @@ all draw the same evidence. Details and run instructions:
   geometry generator is MIT. Its bark textures were collected from texture sites,
   and its leaf textures state no source. Using its geometry with textures of our
   own would be fine; shipping its bundled textures would not (`AGENTS.md`).
+  A pine made this way was baked by SmartImposter on 10 December 2026 and
+  compared in the road view: [`smartimposter-ez-tree-pine.md`](forestry-visual-tools-trial/smartimposter-ez-tree-pine.md).
 - **Forks on GitHub.** This session's GitHub access covers only PGMaps and
   geo-toolkit, so creating the forks was refused. The patches and their base
   commits are in the repository instead. Forking the two upstreams and running

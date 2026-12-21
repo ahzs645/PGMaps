@@ -1,4 +1,4 @@
-import type { CastorReportProgress } from '@/features/forestry-castor/outputs'
+import type { CastorReportProgress } from './state/report'
 import type { CastorConfig, CastorProgress, CastorProject } from '@/features/forestry-castor/types'
 import type { CastorChunk } from './chunks'
 import type { ExportBrand, UploadedLogo } from '@/branding/model'

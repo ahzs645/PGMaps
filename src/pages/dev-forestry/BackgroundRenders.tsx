@@ -4,17 +4,21 @@
  * the browser from throttling it), the progress of the job running and the time left for the queue
  * (`renderEstimate.ts`). The page supplies what a job does (`run`: build the view's capture scene and ask the
  * engine through the handle this host provides); the host times each phase, records finished renders in this
- * browser's history, and forgets the engine page once the queue is empty, which frees its GPU memory.
+ * browser's history, and forgets the engine page once the queue is empty, which frees its GPU memory. The bridge talks
+ * to the engine only through an `EngineSession` (`src/lib/engines/engineSession.ts`); captures, their progress and the
+ * engine's trace go through its `post` and `on`.
  */
 
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Loader2, X } from 'lucide-react'
 
+import { EngineSurface } from '@/components/ui/engine-surface'
 import { TextButton } from '@/components/ui/text-button'
+import type { EngineChannel } from '@/lib/engines/engineChannel'
+import { createEngineSession, type SceneSentAs } from '@/lib/engines/engineSession'
 
 import type { EngineCaptureHandle } from './ExternalRoadRenderer'
-import type { EngineChannel } from './engineChannel'
-import { EngineSurface } from './EngineSurface'
 import {
   captureTransfer,
   readCaptureProgress,
@@ -22,75 +26,36 @@ import {
   withTraceLine,
   type EngineTraceLine,
 } from './engineCapture'
-import {
-  engineCamera,
-  engineEnvironment,
-  readEngineMessage,
-  roadRendererInfo,
-  type EngineEnvironmentChoice,
-} from './externalRenderers'
+import { engineCamera, engineEnvironment, roadRendererInfo, type EngineEnvironmentChoice } from './externalRenderers'
 import {
   estimateRender,
   formatRemaining,
-  parseRenderHistory,
   queueRemainingMs,
   recordRender,
   remainingMs,
   type RenderEngineId,
-  type RenderEstimate,
-  type RenderHistory,
   type RenderPhase,
-  type RenderWork,
 } from './renderEstimate'
-import type { ScenePackage } from './scenePackage'
-import {
-  ACCEPTS_NARROW_ARRAYS,
-  ACCEPTS_PACKED_ARRAYS,
-  ACCEPTS_SCENE_KEYS,
-  engineAccepts,
-  packScene,
-} from './scenePosting'
-import { sceneForEngine } from './sceneComponents'
+import type { ScenePackage } from '@/lib/engines/scenePackage'
 import { captureForEngine } from './engineRequests'
+import { DEFAULT_ENGINE_RENDER_OPTIONS, type EngineRenderOptions } from './engineRenderOptions'
 import {
-  ACCEPTS_RENDER_OPTIONS,
-  DEFAULT_ENGINE_RENDER_OPTIONS,
-  parseEngineRenderOptions,
-  type EngineRenderOptions,
-} from './engineRenderOptions'
+  patchedJob,
+  queueEngine,
+  queuedJobs,
+  renderHistoryAtom,
+  renderJobsAtom,
+  unfinished,
+  withoutWaiting,
+  type RenderJob,
+  type RenderJobState,
+} from './state/renders'
 
-export type RenderJob = {
-  /** Unique per view, engine and scene: a finished render is kept under it. */
-  key: string
-  viewId: string
-  viewName: string
-  engine: RenderEngineId
-  /**
-   * `before`: the view drawn again in its framing with the proposal's blocks not harvested, a VIA report's before
-   * picture by the same engine as its after (the scene package and stand are built before harvest; the engines draw
-   * what the package holds). Absent: the view's figure, in the harvest phase it was saved in.
-   */
-  phase?: 'before'
-  work: RenderWork
-  /** Frozen when enqueued; changing live quality does not alter a queued final image. */
-  renderOptions?: EngineRenderOptions
-}
-
-export type RenderJobState = {
-  job: RenderJob
-  status: 'waiting' | 'running' | 'done' | 'error'
-  phase: RenderPhase | null
-  estimate: RenderEstimate
-  startedAt: number | null
-  phaseAt: number | null
-  steps: { done: number; total: number; firstAt: number } | null
-  error: string | null
-}
+export type { RenderJob, RenderJobState }
 
 /** What a job does with the engine: the host times the phases from the engine's own messages. */
 export type RenderRunner = (job: RenderJob, engine: EngineCaptureHandle) => Promise<void>
 
-const HISTORY_KEY = 'pgmaps.forestryVisuals.renderHistory'
 /** An engine page that has not said hello by now is not running. */
 /**
  * Development only: every queue event (asked, started, scene and request sent, drawn, put back, failed) with its
@@ -153,21 +118,6 @@ const RESET_RETRIES = 2
  */
 export class EngineSilentError extends Error {}
 
-function loadHistory(): RenderHistory {
-  try {
-    return parseRenderHistory(JSON.parse(window.localStorage.getItem(HISTORY_KEY) ?? '[]'))
-  } catch {
-    return []
-  }
-}
-function saveHistory(history: RenderHistory) {
-  try {
-    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history))
-  } catch {
-    // Storage may be blocked: the estimates then stay on the library priors.
-  }
-}
-
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = () => {}
   const promise = new Promise<void>((done) => (resolve = done))
@@ -205,13 +155,21 @@ function useCaptureBridge(
     const info = roadRendererInfo(engine)
     const hello = (helloRef.current ??= deferred())
     const resolveHello = hello.resolve
+    // One session for this engine page. Its errors fail the capture in flight and never end it; its hello wait is the
+    // job's (`HELLO_TIMEOUT_MS`, with a restart); a page that says hello again is sent only the options, the next job
+    // its scene (`resendOnHello`); and the tray's camera goes with each scene (`keepCamera`).
+    const session = createEngineSession(channel, {
+      label: info.label,
+      needs: [],
+      helloWaitMs: HELLO_TIMEOUT_MS,
+      keepWaiting: true,
+      endsOn: () => false,
+      resendOnHello: false,
+      keepCamera: false,
+    })
     let readyWaiter: (() => void) | null = null
-    // What this engine page takes (its hello), and the key of the package it was last sent: a page that says hello
-    // again has loaded again and holds nothing.
-    let accepts: unknown = null
-    let heldKey: string | null = null
-    // Sends the capture's package whole, for an engine that answers a key with "scene needed".
-    let sendWhole: ((key: unknown) => void) | null = null
+    // How the capture's scene last went, for the render log: by its key alone until the engine asks for it whole.
+    let sentAs: SceneSentAs | null = null
     let progress: ((p: { done: number; total: number }) => void) | null = null
     const replies = new Map<string, (data: unknown) => void>()
     let failure: ((message: string) => void) | null = null
@@ -219,42 +177,40 @@ function useCaptureBridge(
     let abandon: (() => void) | null = null
     // A handle taken before the bridge was torn down must not post into a bridge nothing listens to any more.
     let closed = false
-    const post = channel.post
+    // Sent only to an engine that takes them (`render-options-v1`), which the session checks.
     const postOptions = () => {
-      if (engineAccepts(accepts, ACCEPTS_RENDER_OPTIONS))
-        post({ type: 'pgmaps-render-options', options: renderOptionsRef.current })
+      if (session.accepted) session.setRenderOptions(renderOptionsRef.current)
     }
     postOptionsRef.current = postOptions
-    const onMessage = (message: unknown) => {
-      const raw = message as { type?: unknown; id?: unknown } | null
-      if (raw?.type === 'pgmaps-engine-capture' && typeof raw.id === 'string') {
-        const reply = replies.get(raw.id)
-        replies.delete(raw.id)
-        reply?.(raw)
-        return
-      }
+    session.on('pgmaps-engine-capture', (raw) => {
+      if (typeof raw.id !== 'string') return
+      const reply = replies.get(raw.id)
+      replies.delete(raw.id)
+      reply?.(raw)
+    })
+    session.on('pgmaps-engine-trace', (message) => {
       const line = readEngineTrace(message)
-      if (line) {
-        keepTraceLine(line)
-        renderLog('trace', line)
-        return
-      }
+      if (!line) return
+      keepTraceLine(line)
+      renderLog('trace', line)
+    })
+    session.on('pgmaps-capture-progress', (message) => {
       const step = readCaptureProgress(message)
-      if (step) {
-        if (replies.has(step.id)) progress?.(step)
-        return
-      }
-      const data = readEngineMessage(message)
-      if (data?.type === 'pgmaps-engine-hello') {
-        accepts = data.accepts
-        heldKey = null
-        postOptions()
-        resolveHello()
-      } else if (data?.type === 'pgmaps-engine-scene-needed') sendWhole?.(data.key)
-      else if (data?.type === 'pgmaps-engine-ready') readyWaiter?.()
-      else if (data?.type === 'pgmaps-engine-error') failure?.(data.message ?? 'The engine stopped.')
-    }
-    const unlisten = channel.listen(onMessage)
+      if (step && replies.has(step.id)) progress?.(step)
+    })
+    session.on('pgmaps-engine-hello', () => {
+      postOptions()
+      resolveHello()
+    })
+    session.on('pgmaps-engine-scene-needed', () => {
+      if (sentAs !== 'key' || session.sceneSentAs !== 'packed') return
+      sentAs = 'packed'
+      renderLog('scene', { sent: 'packed', asked: true })
+    })
+    session.onReady(() => readyWaiter?.())
+    session.on('pgmaps-engine-error', (data) =>
+      failure?.((data.message as string | undefined) ?? 'The engine stopped.'),
+    )
     const capture: EngineCaptureHandle['capture'] = (
       scene: ScenePackage,
       makeRequest,
@@ -297,7 +253,7 @@ function useCaptureBridge(
             .then(
               (request) => {
                 if (closed || finished) return
-                request = captureForEngine(request, accepts, options)
+                request = captureForEngine(request, session.accepted, options)
                 id = request.id
                 replies.set(request.id, (data) => {
                   finished = true
@@ -310,7 +266,7 @@ function useCaptureBridge(
                 const standStems =
                   (request as { final?: { stand?: { count?: number } | null } }).final?.stand?.count ?? 0
                 tracePageStep('post-request', { standStems })
-                post(request, captureTransfer(request))
+                session.post(request, captureTransfer(request))
                 tracePageStep('posted-request')
               },
               (error: unknown) => {
@@ -322,38 +278,22 @@ function useCaptureBridge(
               },
             )
         }
-        post(engineEnvironment(environmentRef.current, scene.origin, new Date()))
+        // The queued engine can differ from the live one. Keep the scene and the separate light message in sync.
+        const light = engineEnvironment(environmentRef.current, scene.origin, new Date(), engine)
+        scene = { ...scene, environment: light }
+        session.setEnvironment(light)
         // The package's numbers go as buffers handed over, not copied, and a page that still draws this very
         // package is sent its key alone (`scenePosting.ts`); an engine that takes neither gets the plain package.
-        const compatible = sceneForEngine(scene, accepts)
-        const packed = engineAccepts(accepts, ACCEPTS_PACKED_ARRAYS)
-          ? packScene(compatible, { narrow: engineAccepts(accepts, ACCEPTS_NARROW_ARRAYS) })
-          : null
-        const keyOnly = packed !== null && engineAccepts(accepts, ACCEPTS_SCENE_KEYS) && heldKey === packed.key
+        session.setScene(scene)
+        sentAs = session.sceneSentAs
         renderLog('scene', {
           stems: scene.trees?.count ?? null,
           water: scene.water?.length ?? 0,
-          sent: keyOnly ? 'key' : packed ? 'packed' : 'plain',
+          sent: sentAs ?? 'held',
         })
-        if (!packed) post({ type: 'pgmaps-scene', scene: compatible })
-        else {
-          const whole = () => {
-            sendWhole = null
-            post({ type: 'pgmaps-scene', scene: packed.scene, key: packed.key }, packed.transfer)
-          }
-          heldKey = packed.key
-          if (keyOnly) {
-            sendWhole = (key) => {
-              if (key !== packed.key) return
-              renderLog('scene', { sent: 'packed', asked: true })
-              whole()
-            }
-            post({ type: 'pgmaps-scene', key: packed.key })
-          } else whole()
-        }
         // A still camera at the package's eye: the engine's live picture in the tray. The capture sets its own.
         const eye = { lng: scene.origin.lng, lat: scene.origin.lat, elevationMeters: scene.camera.position[2] }
-        post(
+        session.setCamera(
           engineCamera(scene.origin, eye, {
             bearingDegrees: scene.camera.bearingDegrees ?? 0,
             pitchDegrees: 0,
@@ -370,12 +310,11 @@ function useCaptureBridge(
     }
     return () => {
       closed = true
-      unlisten()
+      session.dispose()
       abandon?.()
       abandon = null
       replies.clear()
       readyWaiter = null
-      sendWhole = null
       handleRef.current = null
       postOptionsRef.current = null
       // A restart (`restartEngine`) has already put a new hello in its place for the next page to answer.
@@ -391,16 +330,18 @@ export function useBackgroundRenders(input: {
   renderOptions?: Record<RenderEngineId, EngineRenderOptions>
   run: RenderRunner
 }) {
-  const [jobs, setJobs] = useState<RenderJobState[]>([])
-  const [history, setHistory] = useState<RenderHistory>(loadHistory)
+  // The queue and this browser's timed renders are the page's atoms (`state/renders.ts`); the runner, the engine's
+  // bridge and the tray are here.
+  const jobs = useAtomValue(renderJobsAtom)
+  const setJobs = useAtomSet(renderJobsAtom)
+  const history = useAtomValue(renderHistoryAtom)
+  const setHistory = useAtomSet(renderHistoryAtom)
   const [, setTick] = useState(0)
-  const running = jobs.find((entry) => entry.status === 'running') ?? null
-  const next = jobs.find((entry) => entry.status === 'waiting') ?? null
+  const { running, next, engine: queued } = queueEngine(jobs)
   // The engine page lives while its jobs do: the running one's, else the next one's. After the last job it stays for
   // `ENGINE_IDLE_MS` while the tray is still shown, so a second export a moment later finds it running, its
   // pipelines compiled and its tree models grown (a cold page cost 1.5 s on a quiet machine and 10-15 s on a busy one).
   const [lingering, setLingering] = useState<RenderEngineId | null>(null)
-  const queued = running?.job.engine ?? next?.job.engine ?? null
   useEffect(() => {
     if (queued) {
       setLingering(queued)
@@ -418,7 +359,7 @@ export function useBackgroundRenders(input: {
   const { helloRef, handleRef } = useCaptureBridge(
     channel,
     engine,
-    input.environment,
+    (running ?? next)?.job.environment ?? input.environment,
     (engine ? input.renderOptions?.[engine] : null) ?? DEFAULT_ENGINE_RENDER_OPTIONS,
   )
   const runRef = useRef(input.run)
@@ -433,8 +374,10 @@ export function useBackgroundRenders(input: {
     historyRef.current = history
   }, [history])
 
-  const update = (key: string, patch: Partial<RenderJobState>) =>
-    setJobs((current) => current.map((entry) => (entry.job.key === key ? { ...entry, ...patch } : entry)))
+  const update = useCallback(
+    (key: string, patch: Partial<RenderJobState>) => setJobs((current) => patchedJob(current, key, patch)),
+    [setJobs],
+  )
 
   // One job at a time, in order.
   const busy = useRef(false)
@@ -538,7 +481,6 @@ export function useBackgroundRenders(input: {
           },
         }
         const nextHistory = recordRender(historyRef.current, timing)
-        saveHistory(nextHistory)
         setHistory(nextHistory)
         renderLog('done', { key: job.key, ms: timing.ms })
         update(job.key, { status: 'done', phase: null })
@@ -562,7 +504,7 @@ export function useBackgroundRenders(input: {
         if (restartPending.current) applyRestart()
       }
     })()
-  }, [running, next, url, helloRef, handleRef, applyRestart])
+  }, [running, next, url, helloRef, handleRef, applyRestart, update, setHistory])
 
   // A queue with nothing left to run lets the engine page go (and with it the GPU memory it holds).
   useEffect(() => {
@@ -576,38 +518,18 @@ export function useBackgroundRenders(input: {
     return () => window.clearInterval(timer)
   }, [running])
 
-  const enqueue = useCallback((add: RenderJob[]) => {
-    setJobs((current) => {
-      const keys = new Set(current.filter((entry) => entry.status !== 'error').map((entry) => entry.job.key))
-      const fresh = add.filter((job) => !keys.has(job.key))
-      if (fresh.length) renderLog('asked', { keys: fresh.map((job) => job.key) })
-      return [
-        // A failed job asked again is tried again.
-        ...current.filter((entry) => !(entry.status === 'error' && fresh.some((job) => job.key === entry.job.key))),
-        ...fresh.map(
-          (job): RenderJobState => ({
-            job: {
-              ...job,
-              ...(job.renderOptions ? { renderOptions: parseEngineRenderOptions(job.renderOptions) } : {}),
-            },
-            status: 'waiting',
-            phase: null,
-            estimate: estimateRender(job.engine, job.work, historyRef.current, false),
-            startedAt: null,
-            phaseAt: null,
-            steps: null,
-            error: null,
-          }),
-        ),
-      ]
-    })
-  }, [])
-  /** Drops the waiting jobs; the running one finishes (an engine cannot be stopped mid-frame). */
-  const cancel = useCallback(() => setJobs((current) => current.filter((entry) => entry.status !== 'waiting')), [])
-  const clearFinished = useCallback(
-    () => setJobs((current) => current.filter((entry) => entry.status === 'waiting' || entry.status === 'running')),
-    [],
+  const enqueue = useCallback(
+    (add: RenderJob[]) =>
+      setJobs((current) => {
+        const queued = queuedJobs(current, add, historyRef.current)
+        if (queued.added.length) renderLog('asked', { keys: queued.added })
+        return queued.jobs
+      }),
+    [setJobs],
   )
+  /** Drops the waiting jobs; the running one finishes (an engine cannot be stopped mid-frame). */
+  const cancel = useCallback(() => setJobs(withoutWaiting), [setJobs])
+  const clearFinished = useCallback(() => setJobs(unfinished), [setJobs])
 
   const now = Date.now()
   const runningLeft =

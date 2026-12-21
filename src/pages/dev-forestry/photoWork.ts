@@ -14,6 +14,8 @@
  */
 import { demTileRange, type DemTileRange, type ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { PhotoCache } from './photoCache'
+import type { PhotoWater } from './photoFeatures'
+import { matchPhotoWater, type WaterMatch } from './photoWater'
 import { buildHitBuffer, photoPoseKey, type HitBuffer } from './photoHitBuffer'
 import { photoOverlay, type PhotoFeature, type PhotoFeaturePaths, type PhotoOverlayOptions } from './photoOverlay'
 import type { PhotoPose } from './photoPose'
@@ -132,6 +134,7 @@ export type PhotoWorkJob =
       maxMeters?: number
     }
   | { kind: 'drape'; pose: PhotoPose; terrain: PhotoTerrainSpec; photo: string; options?: DrapeOptions }
+  | { kind: 'water'; cameras: PhotoPose[]; terrain: PhotoTerrainSpec; photo: string; water: PhotoWater[] }
   | {
       /**
        * What a camera comparison reads for one candidate camera (`comparePhotoCameras`): how well imagery seen from
@@ -176,6 +179,7 @@ export type PhotoWorkResult =
   | { kind: 'modelView'; image: Rgba; agreement: ModelAgreement | null }
   | { kind: 'drape'; drape: Drape | null }
   | { kind: 'cameraCues'; appearance: number | null; depth: DepthGrid }
+  | { kind: 'water'; result: WaterMatch }
   | { kind: 'overlay'; paths: PhotoFeaturePaths[] }
   | { kind: 'horizon'; profile: ProfilePoint[] }
 
@@ -258,7 +262,7 @@ export function createPhotoWorkHost({
     if (resources.photo && 'photo' in job && job.photo) photos.set(job.photo, resources.photo)
     const imaged = job.kind === 'modelView' || job.kind === 'cameraCues'
     if (resources.imagery && imaged) imagery.set(job.imagery, resources.imagery)
-    const photoKey = job.kind === 'drape' || imaged ? job.photo : null
+    const photoKey = 'photo' in job ? job.photo : null
     const photo = photoKey ? (resources.photo ?? photos.get(photoKey)) : undefined
     const layers = imaged ? (resources.imagery ?? imagery.get(job.imagery)) : undefined
     if (resources.features && job.kind === 'overlay') layerFeatures.set(job.features, resources.features)
@@ -363,6 +367,11 @@ export function createPhotoWorkHost({
       }
       const paths = photoOverlay(job.pose, hits, laid!, { ...job.options, ground: terrain })
       post({ type: 'done', id, result: { kind: 'overlay', paths } })
+      return
+    }
+    if (job.kind === 'water') {
+      const result = await matchPhotoWater(photo!, terrain, job.water, job.cameras, checkpoint)
+      post({ type: 'done', id, result: { kind: 'water', result } })
       return
     }
     if (job.kind === 'cameraCues') {

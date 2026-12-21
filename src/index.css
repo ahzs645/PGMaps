@@ -60,10 +60,15 @@ canvas,
      them. Zero on a phone, where the header is a floating button bar of no height (`Navbar.tsx`). */
   :root {
     --app-top-inset: 0px;
+    --pgmaps-toolbar-top: calc(env(safe-area-inset-top) + 4rem);
+    --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 0.75rem);
+    --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 0.75rem);
   }
   @media (min-width: 768px) {
     :root {
       --app-top-inset: 56px;
+      --pgmaps-toolbar-left: calc(env(safe-area-inset-left) + 1rem);
+      --pgmaps-toolbar-right: calc(env(safe-area-inset-right) + 1rem);
     }
   }
 
@@ -340,6 +345,47 @@ canvas,
   --background: var(--popover);
   --foreground: var(--popover-foreground);
 }
+/* Map sidebars can be much narrower than the window. Let their headings, row labels
+   and summaries use their full height, keeping the action or count alongside them. */
+[data-map-sidebar-wrapper] :is(h1, h2, h3, dt, p, label, [role='group'], section),
+[data-map-legend-panel] {
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] :is(h1, h2, h3, dt, span.block, span.flex-1).truncate,
+[data-map-legend-panel] .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] [role='tablist'].overflow-visible {
+  flex-wrap: wrap;
+}
+[data-map-sidebar-wrapper] [role='tablist'].overflow-visible > [role='tab'] {
+  padding-inline: 0.375rem;
+  min-width: min-content;
+}
+[data-map-sidebar-wrapper] [data-score-builder-metric] .line-clamp-2,
+[data-map-sidebar-wrapper] [data-index-lab-result] .line-clamp-1 {
+  display: block;
+}
+[data-map-sidebar-wrapper] button[data-select-trigger] > span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-map-sidebar-wrapper] [data-select-trigger] {
+  min-height: max-content;
+}
+
+/* With the sheet fully open only the site header remains above it. Otherwise the
+   sheet offset lifts the legend and scale into the menu and search buttons. */
+@media (max-width: 767px) {
+  .geo-map-layout-left:not(.hidden):has([data-map-mobile-sheet-handle][aria-valuenow='2'])
+    ~ [data-map-content]
+    :is([data-map-legend-panel], [data-map-scale]) {
+    visibility: hidden;
+  }
+}
+
 /* A map's side panel (and the tab that folds it) is a card under a theme too. Its shell and
    sections paint `bg-background`, which is right for the built-in theme, where page and card
    are both white; under a theme with a page colour of its own the whole panel took that tint
@@ -468,6 +514,19 @@ canvas,
   overflow: hidden;
 }
 
+/* Keep the phone header and the map actions below it on the same safe-area edges. */
+@layer components {
+  .pgmaps-toolbar-inset {
+    padding-left: var(--pgmaps-toolbar-left);
+    padding-right: var(--pgmaps-toolbar-right);
+  }
+  @media (max-width: 767px) {
+    .container.pgmaps-toolbar-inset {
+      max-width: none;
+    }
+  }
+}
+
 /* Mobile touch optimizations */
 button,
 a,
@@ -493,6 +552,70 @@ a,
   .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
     width: 44px !important;
     height: 44px !important;
+  }
+}
+
+/* MapControls, including its overflow rows and grouped toolkit buttons.
+   Custom map toolbars use the same class on the row of icon actions.
+   Exclude the settings panel nested inside a Layers control. */
+.map-pane-controls {
+  --pane-button: 2rem;
+  --pane-target: var(--pane-button);
+}
+.map-pane-controls--comparison {
+  --pane-button: 1.75rem;
+}
+/* Linked project panels render their expand control as a React Native Web Pressable. */
+.map-pane-controls :is(button, [role='button']):not([data-map-layers-control] [role='group'] *) {
+  /* The shared touch utility sets both dimensions with !important. */
+  width: var(--pane-button) !important;
+  height: var(--pane-button) !important;
+}
+@media (pointer: coarse) {
+  .map-pane-controls {
+    --pane-button: 2.25rem;
+    --pane-target: 2.75rem;
+  }
+  .map-pane-controls--comparison {
+    --pane-button: 2rem;
+  }
+  /* Leave space for the hit areas in both columns of an overflow stack. */
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-overflow], .map-pane-controls [data-map-control-item]) {
+    gap: calc(var(--pane-target) - var(--pane-button));
+  }
+  /* Keep the overflow rows and positioners intact. Only unpack the small
+     groups around buttons (including the zoom pair and tooltip triggers). */
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-item], .map-pane-controls [data-map-layers-control])
+    > .overflow-hidden {
+    gap: calc(var(--pane-target) - var(--pane-button));
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  :is(.map-pane-controls, .map-pane-controls [data-map-control-item], .map-pane-controls [data-map-layers-control])
+    > .overflow-hidden
+    > button,
+  .map-pane-controls .overflow-hidden > .contents > button {
+    @apply rounded-md border border-border shadow-sm;
+    &:not([aria-pressed='true'], [aria-expanded='true'], .bg-accent) {
+      background-color: hsl(var(--background));
+    }
+    &:hover {
+      background-color: hsl(var(--accent));
+    }
+  }
+  .map-pane-controls button:not(:where([data-map-layers-control] [role='group'] *)) {
+    position: relative;
+  }
+  .map-pane-controls :is(button, [role='button']):not(:where([data-map-layers-control] [role='group'] *))::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--pane-target);
+    height: var(--pane-target);
+    transform: translate(-50%, -50%);
   }
 }
 
@@ -545,6 +668,12 @@ a,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  /* A popover is measured while hidden. Even a 0.01 ms visibility transition
+     leaves its children hidden when keyboard focus moves to the first item. */
+  .geo-motion-popover * {
+    transition-property: none !important;
+  }
 }
 
 /* MapPopup's arrow (.mapcn-popup / .mapcn-tooltip) is styled by @pgmaps/geo-toolkit/styles.css. */
@@ -556,6 +685,10 @@ a,
 }
 .map-handle-dragging .maplibregl-canvas {
   cursor: grabbing !important;
+}
+.placing-field-vertex .maplibregl-marker,
+.placing-field-vertex .maplibregl-marker * {
+  pointer-events: none !important;
 }
 
 /* Hover popup styling - more subtle and lightweight */

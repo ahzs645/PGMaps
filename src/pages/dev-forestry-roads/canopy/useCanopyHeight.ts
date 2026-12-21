@@ -2,45 +2,34 @@
  * The plan's Meta CHM v2 layer, as its card reads it: the tiles' progress and failures in the view
  * (the tiles themselves are MapLibre's, `chmTileProtocol.ts`), the cell size and imagery years of the
  * view at rest and, on request, the active road's corridor at full resolution. The maths is
- * `src/lib/forestry/canopy/`; this file only fetches.
+ * `src/lib/forestry/canopy/`; the reads are atoms (`state/canopy.ts`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  chmImageryDates,
-  CHM_CORRIDOR_MAX_PIXELS,
-  corridorSummary,
-  stationBounds,
-  type ChmTileDates,
-  type CorridorCanopySummary,
-} from '@/lib/forestry/canopy/chmView'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import * as Option from 'effect/Option'
+import { Atom, AsyncResult } from 'effect/reactivity'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { chmTileCellM, chmTilesIn, CHM_TILE_MAX_ZOOM } from '@/lib/forestry/canopy/chmTiles'
-import { readMetaChm } from '@/lib/forestry/canopy/metaChm'
 import type { CorridorStation } from '@/lib/forestry/canopy/corridor'
-import { openChmTiff } from './chmFiles'
+import {
+  canopyCorridorAtom,
+  canopyDatesAskAtom,
+  canopyDatesAtom,
+  corridorReadAtom,
+  type CanopyCorridor,
+  type CanopyDates,
+} from '../state/canopy'
 import { chmTileStatus } from './chmTileProtocol'
 import type { CanopyView } from './useCanopyView'
 
 /** The card shows "loading" only once tiles have been reading this long, and drops it this long after. */
 export const CANOPY_LOADING_HOLD_MS = 250
 
-export interface CanopyDates {
-  from: string
-  to: string
-  tiles: number
-  listed: number
-}
+export type { CanopyCorridor, CanopyDates } from '../state/canopy'
 
 /** An imagery span as years: `2016–2020`, or one year. */
 export const canopyYears = (d: Pick<CanopyDates, 'from' | 'to'>) => {
   const [a, b] = [d.from.slice(0, 4), d.to.slice(0, 4)]
   return a === b ? a : `${a}–${b}`
-}
-
-export interface CanopyCorridor {
-  key: string
-  summary: CorridorCanopySummary
-  dates: CanopyDates | null
-  cellM: number
 }
 
 export interface CanopyHeightState {
@@ -56,16 +45,6 @@ export interface CanopyHeightState {
   corridorError: string | null
   readCorridor: () => void
 }
-
-let datesTable: Promise<ChmTileDates> | null = null
-/** The imagery dates of every BC tile, loaded once a page. */
-export const loadDates = () =>
-  (datesTable ??= import('@/lib/forestry/canopy/metaChmDates.bc.generated.json').then(
-    (m) => m.default as unknown as ChmTileDates,
-  ))
-
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : 'The canopy height map could not be read from Source Cooperative.'
 
 /** True once `on` has held for `holdMs`, false once it has been off for `holdMs`: no blink on quick loads. */
 function useHeld(on: boolean, holdMs: number) {
@@ -118,69 +97,43 @@ export function useCanopyHeight({
       : null
   const cellM = bounds && tileZoom !== null ? chmTileCellM(tileZoom, (bounds[1] + bounds[3]) / 2) : null
 
-  const [dates, setDates] = useState<CanopyDates | null>(null)
-  useEffect(() => {
-    if (!visible || !bounds) return
-    let cancelled = false
-    loadDates().then(
-      (table) => {
-        if (!cancelled) setDates(chmImageryDates(bounds, table))
-      },
-      () => {},
-    )
-    return () => {
-      cancelled = true
-    }
+  // The imagery years of the view at rest, read while the layer shows; the last ones stay meanwhile.
+  const setDatesAsk = useAtomSet(canopyDatesAskAtom)
+  useLayoutEffect(() => {
+    if (visible && bounds) setDatesAsk({ bounds, key: boundsKey })
     // `bounds` is keyed by `boundsKey`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, boundsKey])
+  }, [visible, boundsKey, setDatesAsk])
+  const dates = Option.getOrNull(AsyncResult.value(useAtomValue(canopyDatesAtom)))
 
-  // A corridor read belongs to the road it was read for.
-  const [corridor, setCorridor] = useState<CanopyCorridor | null>(null)
-  const [corridorStatus, setCorridorStatus] = useState<CanopyHeightState['corridorStatus']>('idle')
-  const [corridorError, setCorridorError] = useState<string | null>(null)
+  // A corridor read belongs to the road it was read for. It is asked for on a click and read while the
+  // layer shows: hiding the layer interrupts it, and showing it again reads it again.
+  const read = useAtomValue(corridorReadAtom)
+  const runCorridor = useAtomSet(canopyCorridorAtom)
   const latest = useRef({ stations, roadKey })
   latest.current = { stations, roadKey }
   const [readFor, setReadFor] = useState<string | null>(null)
-  if (corridor && corridor.key !== roadKey) {
-    setCorridor(null)
-    setCorridorStatus('idle')
-  }
   const readCorridor = useCallback(() => setReadFor(latest.current.roadKey), [])
   useEffect(() => {
     if (!visible || readFor === null || readFor !== latest.current.roadKey) return
     const { stations: road, roadKey: key } = latest.current
     if (road.length < 2) return
-    let cancelled = false
-    setCorridorStatus('loading')
-    setCorridorError(null)
-    ;(async () => {
-      try {
-        const box = stationBounds(road.map((s) => s.coordinate))
-        const [grid, table] = await Promise.all([
-          readMetaChm(box, openChmTiff, { overview: 0, maxPixels: CHM_CORRIDOR_MAX_PIXELS }),
-          loadDates(),
-        ])
-        if (cancelled) return
-        setCorridor({
-          key,
-          summary: corridorSummary(road, grid),
-          dates: chmImageryDates(box, table),
-          cellM: grid.cellM,
-        })
-        setCorridorStatus('idle')
-      } catch (e) {
-        if (cancelled) return
-        setCorridorStatus('error')
-        setCorridorError(message(e))
-      } finally {
-        if (!cancelled) setReadFor(null)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [visible, readFor])
+    runCorridor({ key, stations: road })
+    return () => runCorridor(Atom.Interrupt)
+  }, [visible, readFor, runCorridor])
+  if (
+    readFor !== null &&
+    (read.status === 'done' ? read.corridor.key : read.status === 'error' ? read.key : null) === readFor
+  )
+    setReadFor(null)
+  const corridor = read.status === 'done' && read.corridor.key === roadKey ? read.corridor : null
+  const corridorStatus: CanopyHeightState['corridorStatus'] =
+    read.status === 'loading' && read.key === roadKey
+      ? 'loading'
+      : read.status === 'error' && read.key === roadKey
+        ? 'error'
+        : 'idle'
+  const corridorError = read.status === 'error' && read.key === roadKey ? read.message : null
 
   return {
     loading: visible && loading,

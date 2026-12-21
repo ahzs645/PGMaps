@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Individual tree review • PGMaps</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff3ef;color:#16352e;font:14px/1.45 system-ui,sans-serif}
+main{max-width:1370px;margin:auto;padding:24px}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.2;letter-spacing:-.04em;margin:6px 0 7px}
+h2{font-size:18px;margin:0 0 6px;letter-spacing:-.02em}
+header,.cap{font-size:11px;letter-spacing:.11em;font-weight:750;text-transform:uppercase;color:#3a7260}
+p{margin:0 0 10px}.note{color:#50695f;font-size:13px}
+select,button,input{font:inherit;accent-color:#117558}
+select,button{padding:8px 10px;border:1px solid #b8c8c0;color:inherit;border-radius:7px;background:#fff;max-width:100%}
+button{cursor:pointer;font-weight:600}
+button:hover{background:#e3f1eb}
+button.primary{background:#115b4b;color:#fff;border-color:#115b4b}
+.filters{display:grid;grid-template-columns:1fr 2.3fr 1.4fr 1.5fr auto;align-items:end;gap:10px;margin:18px 0 14px}
+.filters label{min-width:0;font-weight:600;font-size:12px}
+select{display:block;width:100%;font-size:14px;margin-top:4px}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.board{display:grid;grid-template-columns:1.05fr 1.1fr 1fr;gap:14px}
+article{background:white;border:1px solid #dbe3dd;border-radius:12px;overflow:hidden;min-width:0}
+.pad{padding:15px}
+canvas{display:block;background:#10252c;width:100%;touch-action:none}
+#plan{cursor:crosshair}#view{cursor:grab}#view:active{cursor:grabbing}
+#pill{border-radius:20px;padding:5px 10px;font-weight:650;display:inline-block;background:#daf0e4;color:#0d5239}
+#pill.warn{background:#ffebc6;color:#734315}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#stats div{background:#f2f6f3;padding:10px;border-radius:7px;font-size:12px;color:#4e675e}
+#stats b{display:block;color:#143931;font-size:17px;font-variant-numeric:tabular-nums}
+#reasons{margin:6px 0 12px;padding-left:18px}
+#reasons li{margin-bottom:4px}
+#other{border-top:1px solid #e3ece4;padding-top:10px}
+#other button{font-size:12px;margin:2px 2px 4px 0}
+#rollup{margin:9px 0;color:#36554c}
+#legend{border-radius:3px;display:inline-block;width:70px;height:9px;background:linear-gradient(to right,#59aaff,#32eaba,#ffe85c)}
+#listing{max-height:300px;overflow:auto}
+table{width:100%;text-align:right;font-size:13px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+thead{position:sticky;top:0;background:#e4eee8}
+td,th{padding:7px 12px;border-bottom:1px solid #e5eae7;white-space:nowrap}
+th:first-child,td:first-child,th:last-child,td:last-child{text-align:left}
+tr.selected{background:#d5f0e2}
+tbody tr:hover{background:#edf4f0;cursor:pointer}
+td button{border:0;background:transparent;padding:0;color:#116849;text-decoration:underline}
+details{padding-top:14px;max-width:1040px}summary{cursor:pointer;font-weight:bold}
+@media(max-width:980px){.board{grid-template-columns:1fr 1fr}.board article:last-child{grid-column:1/-1}#stats{grid-template-columns:repeat(4,1fr)}.filters{grid-template-columns:1fr 2fr}}
+@media(max-width:650px){main{padding:12px}.board{grid-template-columns:100%}#stats{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr 1fr}.filters label:nth-child(2){grid-row:1;grid-column:1/-1}.tools{gap:6px}.pad{padding:12px}}
+</style>
+<main>
+<header>PGMaps &nbsp; / &nbsp; 093G086444 &nbsp; / &nbsp; Airborne LiDAR</header>
+<h1>Individual tree review</h1>
+<p class="note">Choose a crown on the map or in the table. Rotate its returns, check the measurements and compare the same location under different methods.</p>
+<div class="filters">
+<label>50 m block<select id="core"></select></label>
+<label>Inventory method<select id="method"></select></label>
+<label>Point-cloud check<select id="status"><option value="">All candidates</option><option>Supported</option><option>Review</option><option>Insufficient</option><option value="conflict">Model disagreement</option></select></label>
+<label>Candidate<select id="tree"></select></label>
+<div class="tools"><button id="prev" aria-label="Previous candidate">←</button><button id="next" aria-label="Next candidate">→</button></div>
+</div>
+<p id="rollup" role="status">Loading original returns…</p>
+<div class="board" id="board">
+<article>
+<div class="pad"><h2>Block map</h2><span class="note">North up · 50 m across · click a dot to select</span></div>
+<canvas id="plan" width="800" height="800" aria-label="50 metre block map"></canvas>
+<div class="pad">
+<p><strong>Gold</strong> marks the selected top. The highlighted returns belong to the selected crown.</p>
+<p class="note" id="location"></p>
+<section id="splitBox" hidden>
+<h2>Compare crown boundaries</h2>
+<p class="note">Select a method to colour the original returns by proposed crown. Choose a numbered group to inspect it on its own.</p>
+<div class="tools" id="splitMode"></div>
+<div id="groups" class="tools" style="margin:10px 0"></div>
+<p id="splitNote" class="note"></p>
+</section>
+<label><input id="only" type="checkbox"> Hide surrounding returns</label>
+</div>
+</article>
+<article>
+<div class="pad"><h2>Isolated returns</h2><span class="note">Drag to rotate · height above terrain in metres</span></div>
+<canvas id="view" width="800" height="800" aria-label="Rotatable view of the selected tree"></canvas>
+<div class="pad">
+<div class="tools"><span id="heightKey">Low <i id="legend"></i> High</span><span id="groupKey" hidden>Colours show proposed groups</span><span style="margin-left:auto" id="angle"></span></div>
+<div class="tools" style="padding:10px 0"><button id="side">Side</button><button id="oblique">3D</button><button id="top">Top</button><button id="save" class="primary">Points CSV</button></div>
+<p class="note" id="source"></p><label><input type="checkbox" id="screen"> Show only class-filtered canopy in 3D</label>
+</div>
+</article>
+<article class="pad">
+<div class="tools"><h2 id="title"></h2><span id="pill"></span></div>
+<div id="stats"></div>
+<aside id="advice"><h2 id="action"></h2><p id="note"></p></aside>
+<h2>Automated checks</h2><ul id="reasons"></ul>
+<div id="other"></div>
+</article>
+</div>
+<article style="margin-top:14px">
+<div class="pad tools"><h2>Candidate register</h2><span class="note">Heights and spans in metres</span><button style="margin-left:auto" id="csv">Export filtered rows</button></div>
+<div id="listing"><table><thead><tr><th>ID</th><th>Check</th><th>Visual review</th><th>Canopy points</th><th>Top</th><th>P99</th><th>P95</th><th>Long span</th><th>Short span</th><th>Connected</th><th>Flags</th></tr></thead><tbody id="rows"></tbody></table></div>
+</article>
+<details><summary>How to interpret these assessments</summary>
+<p>Conservative and balanced are separate PGMaps experiments. Both retain the original top and look for secondary peaks within large crowns. Neither changes the original treetops. The groups are provisional. A colour change does not establish another stem.</p>
+<p>The 37 visual reviews refer to FAIB-style peaks with PGMaps crown boundaries in block 7-25. Marked interiors refer to 15 patches chosen from unlabeled canopy returns before comparing methods. Keep top retains a preliminary location. Check grouping means inspect adjacent crowns for merges or splits. Hold means too little evidence to count a separate candidate.</p>
+<p>Each row is a model candidate. Several methods can represent the same tree. These are structural checks from one acquisition. They cannot establish health, species, stem count or safety.</p>
+<p>The filtered maximum uses non-withheld LAS classes 1, 3, 4 and 5 inside the core. Noise counts use classes 7 and 18. The point export retains source classifications. Other measurements and automated checks use the original assignments. Visual notes may also cite the full-sheet check, which uses buffered crowns and separately normalized heights.</p>
+<p>The canopy includes assigned points ≥2 m above the local terrain. P99 and P95 are the 99th and 95th height percentiles. Upper returns start at half of P99. Upper spans cover the middle 90% of those points along two perpendicular principal axes. The connected percentage measures how many upper returns belong to the largest touching group of occupied 0.5 × 0.5 × 1 m voxels, including diagonal neighbours.</p>
+<p>A second top needs two groups of returns within the upper band starting 2 m below P99. Each must contain ≥10 points and ≥15% of that band. Their centres must be ≥2 m apart. A forked tree can also meet this test. Edges may cut a crown. A sparse group receives priority over other warnings.</p>
+<p>Supported means sufficient points and no structural alert. Review means an alert needs inspection. Insufficient means fewer than 50 canopy points or fewer than 20 upper returns. The separate model disagreement filter shows cases where at least two labels from another 3D model each cover ≥20% of the selected canopy points. IoU is shared returns divided by the union, using original point identities. All point exports use EPSG 3157 metres, CGVD2013 elevation and zero-based LAZ row numbers.</p>
+</details>
+</main>
+<script>
+const data=__ASSESSMENT__
+const $=id=>document.getElementById(id)
+const core=$('core'),method=$('method'),statusFilter=$('status'),tree=$('tree')
+const {names,blocks,rows,flags}=data
+let display='pg-conservative', groupColours=null
+const baseMethod='faib-watershed', splitMethods=['pg-conservative','pg-balanced']
+const palette=['#33e0c9','#ffb85c','#c78dff','#72aafa','#fc7790','#ead54b']
+const indexes=new Map()
+for(const [key,b] of Object.entries(blocks)){
+ const list=rows.filter(r=>r.core===key)
+ let offset=0
+ for(const r of list){indexes.set(r,offset);offset+=r.returns}
+ b.length=offset
+ core.add(new Option(key,key))
+}
+core.value='7-25'
+let list=[],selected=null,classes,pts,members,block,local,focus,az=0,el=0,token=0
+const conflict=r=>Math.max(r.sat_groups??0,r.forainet_groups??0)>=2
+const fmt=(x,d=2)=>x===null?'—':Number(x).toFixed(d)
+const num=v=>v.toLocaleString('en-CA')
+const teal=Array.from({length:101},(_,i)=>'hsl('+(211-160*i/100)+' 85% 63%)')
+const colour=(h,m)=>teal[Math.min(100,Math.max(0,Math.round(100*h/m)))]
+const csv=(filename,lines)=>{
+ const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}))
+ const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+async function unpack(encoded){
+ const stream=new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
+ return new Int32Array(await new Response(stream).arrayBuffer())
+}
+async function openBlock(){
+ const generation=++token
+ const key=core.value,b=blocks[key],prior=method.value||'faib-watershed'
+ $('rollup').textContent='Reading block '+key+'…'
+ $('board').style.visibility='hidden'
+ const [p,m,c]=await Promise.all([unpack(b.points),unpack(b.members),unpack(b.classes)])
+ if(generation!==token)return
+ if(b.length!==m.length||p.length%5||p.length!==c.length*5)throw Error('Inconsistent point inventory')
+ pts=p;members=m;classes=c;block=b
+ method.replaceChildren()
+ for(const id of Object.keys(names))if(rows.some(r=>r.core===key&&r.method===id))method.add(new Option(names[id],id))
+ if(Array.from(method.options).some(o=>o.value===prior))method.value=prior
+ statusFilter.value='';focus=null;selected=null
+ $('board').style.visibility='visible'
+ rebuild()
+}
+function rebuild(label){
+ const all=rows.filter(r=>r.core===core.value&&r.method===method.value)
+ list=all.filter(r=>!statusFilter.value||(statusFilter.value==='conflict'?conflict(r):r.status===statusFilter.value))
+ list.sort((a,b)=>a.label-b.label)
+ $('rollup').textContent=all.length+' candidates   ·   '+['Supported','Review','Insufficient'].map(s=>all.filter(r=>r.status===s).length+' '+s.toLowerCase()).join('   ·   ')+'   ·   '+all.filter(conflict).length+' with model disagreement   ·   '+list.length+' shown'
+ tree.replaceChildren();$('rows').replaceChildren()
+ for(const r of list){
+  tree.add(new Option('#'+r.label+' · '+fmt(r.max_m,1)+' m',r.label))
+  const tr=document.createElement('tr')
+  const jump=document.createElement('button');jump.textContent='#'+r.label
+  tr.insertCell().append(jump);tr.onclick=()=>choose(r)
+  for(const value of [r.status,r.action??"—",num(r.canopy_n),fmt(r.max_m),fmt(r.p99_m),fmt(r.p95_m),fmt(r.width_long_m),fmt(r.width_short_m),fmt(r.main_pct,1)+'%',(r.flags||'—')+(conflict(r)?' • disagreement':'')])tr.insertCell().textContent=value
+  $('rows').append(tr)
+ }
+ $('board').style.display=list.length?'':'none'
+ for(const k of ['next','prev','csv'])$(k).disabled=!list.length
+ if(!list.length){selected=null;return}
+ const dist=r=>focus?Math.hypot(r.easting-focus[0],r.northing-focus[1]):0
+ choose(list.find(r=>r.label===label)??(focus?list.reduce((a,b)=>dist(a)<=dist(b)?a:b):list.find(r=>r.label===(core.value==='7-25'&&rows.some(q=>q.method==='pg-conservative')?52:34))??list[0]))
+}
+function choose(r){
+ selected=r;focus=[r.easting,r.northing];tree.value=r.label
+ Array.from($('rows').children).forEach((tr,i)=>tr.classList.toggle('selected',list[i]===r))
+ const start=indexes.get(r)
+ local=members.subarray(start,start+r.returns)
+ $('advice').hidden=!r.action
+ $('action').textContent='Visual review · '+r.action
+ $('note').textContent=r.note
+ $('title').textContent='Candidate #'+r.label
+ $('pill').textContent=r.status;$('pill').className=r.status==='Supported'?'':'warn'
+ $('location').textContent='UTM 10N  ·  '+r.easting+' E  /  '+r.northing+' N.  Nearest top '+(r.nearest_id===null?'unavailable':'#'+r.nearest_id+' at '+r.nearest_m+' m')+'.'
+ $('source').textContent=num(r.returns)+' returns. '+(r.assignment==='point'?'Each point carries the model’s instance label.':'This footprint includes all returns ≥2 m within its columns. Neighbouring branches or lower vegetation can be present.')
+ $('stats').replaceChildren()
+ for(const [name,value] of [['Canopy points',num(r.canopy_n)],['Inventory height',fmt(r.inventory_height_m)+' m'],['Raw maximum',fmt(r.max_m)+' m'],['Filtered maximum',fmt(r.screened_max_m)+' m'],['Noise points',num(r.noise_n)],['P99 height',fmt(r.p99_m)+' m'],['P95 height',fmt(r.p95_m)+' m'],['Upper connected',fmt(r.main_pct,1)+'%'],['Upper spans',r.width_long_m===null?'—':fmt(r.width_long_m,1)+' × '+fmt(r.width_short_m,1)+' m'],['Upper centre shift',fmt(r.upper_shift_m)+' m']]){
+  const node=document.createElement('div'),big=document.createElement('b')
+  big.textContent=value;node.append(big,name);$('stats').append(node)
+ }
+ const add=message=>{const el=document.createElement('li');el.textContent=message;$('reasons').append(el)}
+ $('reasons').replaceChildren()
+ if(!r.flags)add('No structural alert in the assigned returns.')
+ else for(const code of r.flags.split('|'))add(flags[code]+'.')
+ if(conflict(r))add('Another model divides this cloud across multiple labels. Check for neighbouring crowns.')
+ if(r.breast_band_n!==null)add(r.breast_band_n+' returns between 0.8 and 1.8 m. Stem diameter cannot be established from this count.')
+ $('other').replaceChildren()
+ const intro=document.createElement('p');intro.textContent='Closest matching point sets';intro.className='cap';$('other').append(intro)
+ for(const name of ['sat','forainet']){
+  if(name===r.method)continue
+  const id=r[name+'_id']
+  if(id===null){const note=document.createElement('p');note.textContent=names[name]+' · no shared canopy points';$('other').append(note);continue}
+  const b=document.createElement('button');b.textContent=names[name]+' #'+id+' · '+fmt(100*r[name+'_iou'],1)+'% IoU'
+  b.onclick=()=>{method.value=name;statusFilter.value='';rebuild(id)};$('other').append(b)
+ }
+ compareSplits()
+ drawPlan();drawTree()
+}
+function compareSplits(){
+ const r=selected
+ groupColours=null
+ $('heightKey').hidden=false
+ $('groupKey').hidden=true
+ $('splitBox').hidden=true
+ if (r.method!==baseMethod&&!splitMethods.includes(r.method))return
+ const id=r.method===baseMethod?r.label:r.parent_label
+ if(id==null)return
+ const family=rows.filter(q=>q.core===r.core&&((q.method===baseMethod&&q.label===id)||(q.parent_label===id&&splitMethods.includes(q.method))))
+ const original=family.find(q=>q.method===baseMethod)
+ if(!original||!family.some(q=>q.parent_label===id&&(q.sheet_id!==q.parent_sheet_id||q.returns!==original.returns)))return
+ $('splitBox').hidden=false
+ $('splitMode').replaceChildren();$('groups').replaceChildren()
+ for (const [key,name] of [[baseMethod,'Original'],['pg-conservative','Conservative'],['pg-balanced','Balanced']]){
+   const b=document.createElement('button')
+   b.textContent=name;b.className=r===original&&display===key?'primary':''
+   b.onclick=()=>{display=key;method.value=baseMethod;statusFilter.value='';rebuild(id)}
+   $('splitMode').append(b)
+ }
+ const mode=r===original?display:r.method
+ if(mode===baseMethod){
+   $('splitNote').textContent='Original footprint. The other views keep this footprint and propose groups within it.'
+   return
+ }
+ const parts=family.filter(q=>q.method===mode).sort((a,b)=>a.label-b.label)
+ if(r===original){
+  groupColours=new Map()
+  $('heightKey').hidden=true;$('groupKey').hidden=false
+ }
+ for(const [i,part] of parts.entries()){
+   const b=document.createElement('button'),color=palette[i%palette.length]
+   b.textContent='#'+part.label+' · '+num(part.returns)
+   b.style.borderLeft='10px solid '+color
+   b.onclick=()=>{method.value=mode;statusFilter.value='';rebuild(part.label)}
+   $('groups').append(b)
+   if (groupColours){
+     const start=indexes.get(part)
+     for (const j of members.subarray(start,start+part.returns))groupColours.set(j,color)
+   }
+ }
+ const missing=groupColours?local.reduce((n,j)=>n+Number(!groupColours.has(j)),0):0
+ $('splitNote').textContent= r===original?parts.length+' groups with tops in the core. Measurements and export refer to the original selection.'+(missing?' Grey marks '+missing+' returns outside the visible groups. Check for tops beyond the core or local and regional boundary differences.':''):'Viewing a proposed part of #'+id+'. Click Original to return to its full footprint.'
+}
+function drawPlan(){
+ if(!selected)return
+ const ctx=$('plan').getContext('2d')
+ ctx.fillStyle='#10252c';ctx.fillRect(0,0,800,800)
+ if(!$('only').checked){
+  ctx.fillStyle='#506872'
+  for(let i=0;i<pts.length;i+=5)if(pts[i+2]>=200)ctx.fillRect(pts[i]*.16,800-pts[i+1]*.16,1.9,1.9)
+ }
+ for(const j of local){
+  const i=j*5;ctx.fillStyle=groupColours?(groupColours.get(j)??"#7b8a98"):colour(pts[i+2],selected.max_m*100);ctx.fillRect(pts[i]*.16-2,798-pts[i+1]*.16,4,4)
+ }
+ for(const r of [...list,selected]){
+  const x=16*(r.easting-block.origin[0]),y=800-16*(r.northing-block.origin[1])
+  ctx.beginPath();ctx.arc(x,y,r===selected?10:5,0,Math.PI*2)
+  ctx.fillStyle=r===selected?'#ffe576':'#edf6f4';ctx.fill()
+  ctx.strokeStyle='#10252c';ctx.lineWidth=2;ctx.stroke()
+ }
+}
+function drawTree(){
+ if(!selected)return
+ const ctx=$('view').getContext('2d')
+ ctx.fillStyle='#10252c';ctx.fillRect(0,0,800,800)
+ const a=az*Math.PI/180,b=el*Math.PI/180
+ const xyz=[]
+ let span=2,up=1,low=0
+ for(const j of local){
+  if($('screen').checked&&(![1,3,4,5].includes(classes[j])||pts[j*5+2]<200))continue
+  const i=j*5,x=pts[i]/100+block.origin[0]-selected.easting,y=pts[i+1]/100+block.origin[1]-selected.northing,h=pts[i+2]/100
+  const r=x*Math.cos(a)-y*Math.sin(a),d=x*Math.sin(a)+y*Math.cos(a),s=h*Math.cos(b)+d*Math.sin(b)
+  xyz.push([r,s,h,h*Math.sin(b)-d*Math.cos(b),j])
+  span=Math.max(span,Math.abs(r));up=Math.max(up,s);low=Math.min(low,s)
+ }
+ const scale=Math.min(338/span,678/(up-low)),base=735+low*scale
+ ctx.font='20px system-ui';ctx.fillStyle='#adc5cc';ctx.strokeStyle='#29414a';ctx.lineWidth=1
+ if(el===0)for(let h=0;h<=up;h+=up>27?5:2){
+   const y=base-h*scale;ctx.fillText(h+' m',8,y+6);ctx.beginPath();ctx.moveTo(71,y);ctx.lineTo(784,y);ctx.stroke()
+ }
+ xyz.sort((p,q)=>p[3]-q[3])
+ for(const [r,s,h,,j] of xyz){
+  ctx.fillStyle=groupColours?(groupColours.get(j)??"#7b8a98"):colour(h,selected.max_m);const w=xyz.length<150?7:4
+  ctx.fillRect(400+r*scale-w/2,base-s*scale-w/2,w,w)
+ }
+ ctx.fillStyle='#e0edee';const metres=scale>90?1:5;ctx.fillRect(52,769,metres*scale,3);ctx.fillText(metres+' m',60+metres*scale,777)
+ $('angle').textContent='Turn '+Math.round(az)+'°  ·  tilt '+Math.round(el)+'°'
+}
+let drag=null
+$('view').onpointerdown=e=>{drag=[e.clientX,e.clientY,az,el];e.target.setPointerCapture(e.pointerId)}
+$('view').onpointermove=e=>{if(drag){az=(drag[2]+(e.clientX-drag[0])*.7+360)%360;el=Math.max(0,Math.min(90,drag[3]+(e.clientY-drag[1])*.4));drawTree()}}
+$('view').onlostpointercapture=()=>drag=null
+$('plan').onclick=e=>{
+ if(!list.length)return
+ const x=block.origin[0]+50*e.offsetX/e.target.clientWidth,y=block.origin[1]+50-50*e.offsetY/e.target.clientHeight
+ const d=r=>Math.hypot(r.easting-x,r.northing-y)
+ choose(list.reduce((a,b)=>d(a)<d(b)?a:b))
+}
+for(const [id,angle] of [['side',0],['oblique',28],['top',90]])$(id).onclick=()=>{el=angle;az=0;drawTree()}
+$('screen').onchange=drawTree
+$('only').onchange=drawPlan
+$('prev').onclick=()=>choose(list[(list.indexOf(selected)+list.length-1)%list.length])
+$('next').onclick=()=>choose(list[(list.indexOf(selected)+1)%list.length])
+tree.onchange=()=>choose(list[tree.selectedIndex])
+method.onchange=statusFilter.onchange=()=>rebuild()
+$('csv').onclick=()=>csv(core.value+'-'+method.value+'-assessment.csv',[Object.keys(list[0]).join(','),...list.map(r=>Object.values(r).map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(','))])
+$('save').onclick=()=>{
+ const lines=['laz_row,easting_3157_m,northing_3157_m,elevation_cgvd2013_m,height_m,las_class,withheld']
+ for(const j of local){
+  const i=j*5
+  lines.push([pts[i+4],block.origin[0]+pts[i]/100,block.origin[1]+pts[i+1]/100,pts[i+3]/100,pts[i+2]/100,classes[j]%256,Number(classes[j]>=256)].join(','))
+ }
+ csv(core.value+'-'+method.value+'-'+selected.label+'.csv',lines)
+}
+function fail(e){$('rollup').textContent='Unable to load point data. Use a current browser. '+e.message}
+core.onchange=()=>openBlock().catch(fail)
+openBlock().catch(fail)
+</script>
+</html>

@@ -19,136 +19,41 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { parseArgs } from 'node:util'
+import * as manifest from './manifest.mjs'
+import * as graph from './graph.mjs'
 import {
-  boundaryProblems,
-  installedVersion,
-  isShared,
-  packageDependencies,
-  toolStarts,
-  trackedFiles,
-  walk,
-} from './graph.mjs'
-import {
-  AGENT_SECTIONS,
-  CLOUDFLARE,
-  ALIAS_ENTRIES,
-  ALIASED_PACKAGES,
-  DEV_PACKAGES,
-  EXTRAS,
-  OWN,
-  PACKAGE_SCRIPTS,
-  PUBLIC,
-  SHARED_TESTS_LEFT_OUT,
-  SUBMODULES,
-  TEST_DATA_FOLDERS,
-} from './manifest.mjs'
+  RECORD,
+  agentSections,
+  exportOptions,
+  packageVersions,
+  selectFiles,
+  sourceRevision,
+  submodulePins,
+  writeExport,
+} from '../standalone/export.mjs'
 
+const { AGENT_SECTIONS, CLOUDFLARE, PACKAGE_SCRIPTS, SUBMODULES } = manifest
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const RECORD = 'EXPORTED-FROM.json'
 const SCHEMA = 'pgmaps-road-design-export-v1'
 
-const { values: options } = parseArgs({
-  options: {
-    out: { type: 'string', default: process.env.ROAD_DESIGN_EXPORT_DIR },
-    commit: { type: 'boolean', default: false },
-    push: { type: 'string', default: process.env.ROAD_DESIGN_EXPORT_REMOTE },
-    branch: { type: 'string', default: process.env.ROAD_DESIGN_EXPORT_BRANCH ?? 'main' },
-    'allow-dirty': { type: 'boolean', default: false },
-    'dry-run': { type: 'boolean', default: false },
-    lock: { type: 'boolean', default: true },
-    name: { type: 'string', default: process.env.ROAD_DESIGN_EXPORT_NAME ?? 'forestry-road-design' },
-  },
-  allowNegative: true,
-})
-
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
-const fail = (message) => {
-  console.error(message)
-  process.exit(1)
-}
-
-if (!options.out) fail('Name the export folder: --out <dir> (or ROAD_DESIGN_EXPORT_DIR).')
-if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(options.name))
-  fail('--name must be lower-case letters, digits and hyphens (a package and a Cloudflare Worker name).')
-if (options.push && !options.commit) fail('--push sends a commit: add --commit.')
-const out = path.resolve(options.out)
-if (out === root || out.startsWith(root + path.sep)) fail('Export outside the PGMaps checkout, not into it.')
+const options = exportOptions(root, { envPrefix: 'ROAD_DESIGN_EXPORT', defaultName: 'forestry-road-design' })
 
 // --- What PGMaps is at ---------------------------------------------------------------------------
 
-const revision = git(root, 'rev-parse', 'HEAD')
-const dirty = !!git(root, 'status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=dirty')
-if (dirty && !options['allow-dirty'])
-  fail(
-    'PGMaps has uncommitted changes. Commit them first, so the export names the commit it came from (or pass --allow-dirty).',
-  )
+const { revision, dirty } = sourceRevision(root, options['allow-dirty'])
 
 // --- Which files go ------------------------------------------------------------------------------
 
-const dependencies = packageDependencies(root)
-const graph = walk(root, toolStarts(root))
-const problems = boundaryProblems(root, graph, dependencies)
-if (problems.length)
-  fail(`The road designer's boundary is broken; run npm run road-design:check-boundary.\n- ${problems.join('\n- ')}`)
-
-const tracked = new Set(trackedFiles(root, ['.']))
-const files = new Set()
-const packages = new Map(graph.packages)
-// Packages the aliased submodule files import (brandkit's fonts read opentype.js) are the build's too.
-for (const [pkg, from] of walk(root, ALIAS_ENTRIES).packages) if (!packages.has(pkg)) packages.set(pkg, from)
-const add = (rel) => tracked.has(rel) && files.add(rel)
-
-for (const rel of trackedFiles(root, OWN)) add(rel)
-for (const rel of graph.reached.keys()) add(rel)
-for (const rel of trackedFiles(root, EXTRAS)) add(rel)
-for (const rel of trackedFiles(
-  root,
-  PUBLIC.map((entry) => `public/${entry}`),
-))
-  add(rel)
-
-// Ambient declarations (`declare module 'brandkit/consumer'`) are never imported: take those beside the files that go.
-const folders = new Set([...files].map((rel) => path.posix.dirname(rel)))
-for (const rel of tracked) if (rel.endsWith('.d.ts') && folders.has(path.posix.dirname(rel))) files.add(rel)
-
-// A shared file's own tests go too, when everything they reach can go as well.
-let sharedTests = 0
-for (const rel of [...graph.reached.keys()].filter(isShared)) {
-  for (const ext of ['.test.ts', '.test.tsx', '.test.mjs']) {
-    const test = rel.replace(/\.(tsx?|m?js)$/, ext)
-    if (test === rel || !tracked.has(test) || files.has(test) || test in SHARED_TESTS_LEFT_OUT) continue
-    const testGraph = walk(root, [test])
-    if (boundaryProblems(root, testGraph, dependencies).length) continue
-    for (const reached of testGraph.reached.keys()) add(reached)
-    for (const [pkg, from] of testGraph.packages) if (!packages.has(pkg)) packages.set(pkg, from)
-    sharedTests++
-  }
-}
-
-// Files a test reads by path (`testdata/`, `fixtures/` beside it) rather than by import.
-const testFolders = new Set(
-  [...files]
-    .filter((rel) => /\.test\.(tsx?|m?js)$/.test(rel))
-    .flatMap((rel) => TEST_DATA_FOLDERS.map((name) => `${path.posix.dirname(rel)}/${name}/`)),
-)
-for (const rel of tracked) if ([...testFolders].some((folder) => rel.startsWith(folder))) files.add(rel)
+const { files, packages, sharedTests, dependencies } = selectFiles(root, manifest, graph, {
+  name: 'The road designer',
+  checkCommand: 'npm run road-design:check-boundary',
+})
 
 // --- What is generated ---------------------------------------------------------------------------
 
 const rootPackage = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-const builtin = (pkg) => pkg.startsWith('node:') || (!installedVersion(root, pkg) && !dependencies.has(pkg))
-const versionOf = (pkg) => dependencies.get(pkg) ?? `^${installedVersion(root, pkg)}`
-
-const runtime = {}
-for (const pkg of [...packages.keys()].sort()) {
-  if (ALIASED_PACKAGES.includes(pkg) || builtin(pkg) || DEV_PACKAGES.includes(pkg)) continue
-  runtime[pkg] = versionOf(pkg)
-}
-const development = Object.fromEntries(DEV_PACKAGES.map((pkg) => [pkg, versionOf(pkg)]))
-for (const pkg of Object.keys(development)) delete runtime[pkg]
+const { runtime, development } = packageVersions(root, packages, dependencies, manifest)
 
 const generated = new Map()
 generated.set(
@@ -161,7 +66,8 @@ generated.set(
       type: 'module',
       description: 'The forestry road designer, exported from PGMaps.',
       scripts: {
-        prepare: 'npm run toolkit:build && node scripts/ensure-tourkit.mjs && npm run legalkit:build',
+        prepare:
+          'npm run toolkit:build && node scripts/ensure-tourkit.mjs && node scripts/ensure-document-kit.mjs && npm run legalkit:build',
         dev: 'vite --config vite.road-design.config.ts',
         build:
           'vite build --config vite.road-design.config.ts && node standalone/forestry-road-design/verify-build.mjs',
@@ -231,15 +137,8 @@ dist
 `,
 )
 
-const pins = SUBMODULES.map((sub) => {
-  const [, , sha] = git(root, 'ls-tree', 'HEAD', sub).split(/\s+/)
-  const url = git(root, 'config', '-f', '.gitmodules', `submodule.${sub}.url`)
-  return { path: sub, url, sha }
-})
-generated.set(
-  '.gitmodules',
-  pins.map((pin) => `[submodule "${pin.path}"]\n\tpath = ${pin.path}\n\turl = ${pin.url}\n`).join(''),
-)
+const { pins, gitmodules } = submodulePins(root, SUBMODULES)
+generated.set('.gitmodules', gitmodules)
 
 generated.set(
   'wrangler.jsonc',
@@ -340,12 +239,6 @@ jobs:
 `,
 )
 
-const agents = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8')
-const sections = agents
-  .split(/^(?=## )/m)
-  .filter((part) => AGENT_SECTIONS.some((heading) => part.startsWith(`## ${heading}\n`)))
-if (sections.length !== AGENT_SECTIONS.length)
-  fail(`AGENTS.md is missing one of the sections the export carries: ${AGENT_SECTIONS.join(', ')}.`)
 generated.set(
   'AGENTS.md',
   `# Forestry road designer: agent instructions
@@ -355,7 +248,7 @@ replaced file by file at each export. Make lasting changes in PGMaps; a change m
 overwritten. Files the export does not list in \`${RECORD}\` are this repository's own and are kept.
 These sections are PGMaps' own instructions for the files exported here; paths are the same.
 
-${sections.join('').trim()}
+${agentSections(root, AGENT_SECTIONS)}
 `,
 )
 
@@ -418,7 +311,7 @@ npm run deploy
 
 **From Cloudflare's dashboard** (Workers & Pages → Create → Import a repository): build command
 \`npm run build\`, deploy command \`npx wrangler deploy\`. The build needs the submodules
-(\`packages/geo-toolkit\`, \`vendor/brandkit\`, and \`vendor/legalkit\`); if the dashboard build cannot find them, use
+(\`packages/geo-toolkit\`, \`vendor/brandkit\`, \`vendor/legalkit\` and \`vendor/document-kit\`); if the dashboard build cannot find them, use
 GitHub Actions instead. Set the variables above under the Worker's build variables to change them.
 
 Set \`ROAD_DESIGN_DEPLOY_PAGES\` to \`true\` to deploy to GitHub Pages from \`main\` as well.
@@ -434,103 +327,16 @@ Full guide: \`docs/forestry-road-design/standalone-build.md\`.
 
 // --- Writing ---------------------------------------------------------------------------------------
 
-const written = new Map()
-for (const rel of [...files].sort()) written.set(rel, fs.readFileSync(path.join(root, rel)))
-for (const [rel, text] of generated) written.set(rel, Buffer.from(text))
-const record = {
+writeExport({
+  root,
+  options,
   schema: SCHEMA,
-  source: { repository: 'https://github.com/ahzs645/PGMaps', revision, dirty },
-  submodules: pins,
-  files: [...written.keys(), RECORD, ...(options.lock ? ['package-lock.json'] : [])].sort(),
-}
-written.set(RECORD, Buffer.from(`${JSON.stringify(record, null, 2)}\n`))
-
-const summary = `${written.size} files (${files.size} from PGMaps, ${sharedTests} shared tests, ${generated.size + 1} generated), ${Object.keys(runtime).length} packages, submodules ${pins.map((pin) => `${pin.path}@${pin.sha.slice(0, 7)}`).join(', ')}`
-if (options['dry-run']) {
-  console.log(`Would export ${summary} to ${out}.`)
-  process.exit(0)
-}
-
-fs.mkdirSync(out, { recursive: true })
-if (!fs.existsSync(path.join(out, '.git'))) {
-  if (fs.readdirSync(out).length) fail(`${out} is not a git repository and is not empty.`)
-  git(out, 'init', '--quiet', '--initial-branch', options.branch)
-}
-
-const previous = (() => {
-  try {
-    const old = JSON.parse(fs.readFileSync(path.join(out, RECORD), 'utf8'))
-    return old.schema === SCHEMA ? old : null
-  } catch {
-    return null
-  }
-})()
-
-const removed = []
-for (const rel of previous?.files ?? []) {
-  if (written.has(rel) || (options.lock && rel === 'package-lock.json')) continue
-  const abs = path.join(out, rel)
-  if (fs.existsSync(abs)) {
-    fs.rmSync(abs)
-    removed.push(rel)
-    // Drop folders the removal emptied, up to the target's root.
-    for (let dir = path.dirname(abs); dir !== out && fs.readdirSync(dir).length === 0; dir = path.dirname(dir))
-      fs.rmdirSync(dir)
-  }
-}
-let changed = 0
-for (const [rel, bytes] of written) {
-  const abs = path.join(out, rel)
-  if (fs.existsSync(abs) && fs.readFileSync(abs).equals(bytes)) continue
-  fs.mkdirSync(path.dirname(abs), { recursive: true })
-  fs.writeFileSync(abs, bytes)
-  // Keep scripts runnable as they are in PGMaps.
-  if (fs.statSync(path.join(root, rel), { throwIfNoEntry: false })?.mode & 0o111) fs.chmodSync(abs, 0o755)
-  changed++
-}
-// Submodules are recorded at PGMaps' pinned commits, as gitlinks: the other repository builds what PGMaps tested.
-for (const pin of pins) {
-  const abs = path.join(out, pin.path)
-  if (fs.existsSync(abs) && !fs.existsSync(path.join(abs, '.git')) && fs.readdirSync(abs).length)
-    fail(`${pin.path} in ${out} holds files but is not a submodule checkout; remove it and export again.`)
-  git(out, 'update-index', '--add', '--cacheinfo', `160000,${pin.sha},${pin.path}`)
-}
-
-// PGMaps' lockfile, pruned by npm to what the exported package.json names: the same tested versions.
-if (options.lock) {
-  const missing = ['packages/geo-toolkit', 'vendor/legalkit'].filter(
-    (dir) => !fs.existsSync(path.join(out, dir, 'package.json')),
-  )
-  if (missing.length) execFileSync('git', ['submodule', 'update', '--init', ...missing], { cwd: out, stdio: 'inherit' })
-  fs.copyFileSync(path.join(root, 'package-lock.json'), path.join(out, 'package-lock.json'))
-  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], {
-    cwd: out,
-    stdio: 'inherit',
-  })
-  written.set('package-lock.json', fs.readFileSync(path.join(out, 'package-lock.json')))
-}
-
-console.log(`Exported ${summary} to ${out}: ${changed} written, ${removed.length} removed.`)
-
-if (options.commit) {
-  git(out, 'add', '--', ...written.keys())
-  if (removed.length) git(out, 'rm', '--cached', '--quiet', '--ignore-unmatch', '--', ...removed)
-  const staged = git(out, 'diff', '--cached', '--name-only')
-  if (!staged) console.log('Nothing changed since the last export; no commit made.')
-  else {
-    git(
-      out,
-      'commit',
-      '--quiet',
-      '-m',
-      `Export the road designer from PGMaps ${revision.slice(0, 12)}${dirty ? ' (dirty)' : ''}`,
-      '-m',
-      `Source: https://github.com/ahzs645/PGMaps/commit/${revision}`,
-    )
-    console.log(`Committed ${git(out, 'rev-parse', '--short', 'HEAD')} in ${out}.`)
-  }
-  if (options.push) {
-    execFileSync('git', ['push', options.push, `HEAD:${options.branch}`], { cwd: out, stdio: 'inherit' })
-    console.log(`Pushed to ${options.push} ${options.branch}.`)
-  }
-}
+  source: { revision, dirty },
+  files,
+  generated,
+  pins,
+  lockSubmodules: ['packages/geo-toolkit', 'vendor/legalkit', 'vendor/document-kit'],
+  sharedTests,
+  packageCount: Object.keys(runtime).length,
+  message: 'Export the road designer from PGMaps',
+})

@@ -162,6 +162,10 @@ test('archive vectors retain colours and exact picks, traverse scenes, and recov
     fail ? route.fulfill({ status: 503 }) : route.continue(),
   )
   await page.getByRole('button', { name: /^Future Heat/ }).click()
+  // Successful manifests are shared for the lifetime of the page. The
+  // warmed scene should still be available, then a fresh page exercises retry.
+  await ready(page, 'hot-days-future')
+  await page.reload()
   await expect(page.getByTestId('project-vector-status')).toHaveAttribute('data-status', 'error')
   fail = false
   await page.getByRole('button', { name: 'Retry climate layer' }).click()

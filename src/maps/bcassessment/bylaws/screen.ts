@@ -1,3 +1,4 @@
+import { readCityCadastre } from './cadastre'
 import { cityLegalParcel, type LegalParcel } from './parcelRecords'
 import type { Shape } from '@/lib/geo/albersOverlay'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
@@ -18,7 +19,6 @@ import {
   BIA_APPENDIX_ID,
   BIA_LEGACY_ID,
   CITY_BOUNDARY,
-  CITY_CADASTRE,
   DELETED_ZONING_SCHEDULE_G,
   GISCOME_REZONING,
   OCP_LAND_USE_ID,
@@ -38,6 +38,7 @@ export interface ParcelInput {
 }
 
 export interface OverlayResult {
+  zoneDiscrepancy?: string[]
   id: string
   status: 'mapped' | 'review' | 'no-overlap' | 'unavailable'
   squareMetres: number | null
@@ -47,6 +48,8 @@ export interface OverlayResult {
   links?: BylawLink[]
 }
 export interface ParcelScreen {
+  cityZoning?: { attribute: string[]; mapped: string[]; records: number }
+  capturedAt?: string
   parcelArea: number
   outsideCity: boolean
   notes: string[]
@@ -106,14 +109,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
     notes.push('Municipal boundary data is unavailable. City jurisdiction needs review.')
   }
 
-  const cadastre = pid
-    ? queryCityPolygons(
-        CITY_CADASTRE,
-        ['Zoning', 'CivicAddress', 'LotID', 'DistrictLotID', 'LegalPlanID', 'BlockID'],
-        signal,
-        { pid },
-      ).catch(() => null)
-    : Promise.resolve(null)
+  const cadastre = pid ? readCityCadastre(pid, signal).catch(() => null) : Promise.resolve(null)
   const parcelMap = pid
     ? readParcelMapArea(pid, signal).catch((): ParcelMapArea => ({ status: 'unavailable' }))
     : Promise.resolve(undefined)
@@ -186,6 +182,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   )
 
   const cityParcels = await cadastre
+  let cityZoning: ParcelScreen['cityZoning']
   let cityGeometry: ReturnType<typeof toAlbers> | null = null
   let cityFootprint: Shape | null = null
   if (!pid) {
@@ -197,6 +194,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   } else {
     try {
       const { differentArea, cityZones, city } = checkCadastre(parcel, cityParcels)
+      cityZoning = { attribute: cityZones, mapped: [], records: cityParcels.length }
       if (city) {
         cityFootprint = toLngLat(city)
         // Use the City footprint for service evidence only when the PID resolves to one record.
@@ -210,6 +208,7 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
       if (city && zoning && zoning.status !== 'unavailable') {
         const citySchedule = measure(city, await zoningFeatures, ZONING_SOURCE.field)
         const cityCodes = materialCodes(citySchedule.labels, alignmentTolerance(area(city)))
+        cityZoning.mapped = cityCodes
         const assessmentCodes = materialCodes(zoning.labels, threshold)
         if (cityCodes.length && materiallyDifferent(cityCodes, assessmentCodes)) {
           zoning.status = 'review'
@@ -316,6 +315,8 @@ export async function screenParcel(input: ParcelInput, signal: AbortSignal): Pro
   ])
   const legalAttributes = cityParcels?.length === 1 ? cityParcels[0].properties : null
   return {
+    capturedAt: new Date().toISOString(),
+    cityZoning,
     parcelArea,
     outsideCity: false,
     notes,

@@ -1,5 +1,9 @@
+import { Table2 } from 'lucide-react'
+import type { ToolbarAction } from '@/components/ui/responsive-toolbar'
+import type { WordTableOptions } from '@/lib/tableWord/layout'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import type { ButtonProps } from '@/components/ui/button'
 import { ColumnStatsSummary } from '@/components/ui/column-stats'
 import type { LayerSwatchShape } from '@/components/ui/layer-list-item'
 import { useMap } from '@/components/ui/map'
@@ -7,7 +11,8 @@ import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { setPaneResizing } from '@/components/ui/pane-resize'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useSetUrlParams } from '@/hooks/useUrlState'
-import { boundsOverlap, type ViewportBounds } from '@/lib/featureBounds'
+import type { ViewportBounds } from '@/lib/featureBounds'
+import { rowsInView } from '@/lib/mapApps/table'
 import { DEFAULT_LOCALE, formatDate } from '@/lib/format'
 import {
   DEFAULT_TABLE_LABELS,
@@ -17,6 +22,7 @@ import {
   type MapFeatureTableColumn,
   type MapFeatureTableLabels,
   type MapFeatureTableLayer,
+  type MapTableButtonSize,
 } from './MapFeatureTable'
 import { tableColumnStats } from './mapTableModel'
 
@@ -47,6 +53,7 @@ export interface MapTableSource<TRow = unknown> {
   status?: 'loading' | 'error' | 'ready'
   emptyMessage?: string
   exportFileName?: string
+  word?: WordTableOptions<TRow> | false
 }
 
 /** Keeps a page's differently typed sources in one array. */
@@ -158,14 +165,17 @@ export interface MapTableOptions {
    * page's own switch) and `layout.bottomPane` fills its container rather than docking.
    */
   fill?: boolean
-  /** Sizes an inline Table button to the toolbar it sits in, e.g. `h-8 min-w-8` beside 32 px controls. */
+  /** Match the surrounding Button size. Defaults to sm. */
+  buttonSize?: MapTableButtonSize
+  buttonTouchSize?: ButtonProps['touchSize']
+  /** Additional styling for a custom host such as a ribbon. */
   buttonClassName?: string
   /** The table's own words, for a page in another language. */
   labels?: MapFeatureTableLabels
   /** Accessible name of the Table button, for a page in another language. */
   buttonLabel?: string
-  /** What the Table button shows from tablet width up. */
-  buttonText?: string
+  /** What the Table button shows from tablet width up, or null to keep just the icon. */
+  buttonText?: string | null
 }
 
 export interface MapTableController {
@@ -180,6 +190,8 @@ export interface MapTableController {
   /** Pass to `Map` so a drag does not reallocate the canvas every frame. */
   deferResize: boolean
   button: ReactNode
+  /** Same visibility, wording and handler as button, for an adaptive row. */
+  action?: Extract<ToolbarAction, { onSelect: () => void }>
   inlineButton: boolean
   flyTarget: { center: [number, number] | null; zoom: number; nonce: number }
 }
@@ -193,13 +205,6 @@ function formatColumnStat(column: MapFeatureTableColumn<unknown>, value: number)
   return column.type === 'datetime'
     ? formatDate(value)
     : value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })
-}
-
-function rowInView(source: MapTableSource, row: unknown, bounds: ViewportBounds): boolean {
-  const box = source.getRowBounds?.(row)
-  if (box) return boundsOverlap(box, bounds)
-  const center = source.getRowCenter?.(row)
-  return center ? boundsOverlap([center[0], center[1], center[0], center[1]], bounds) : false
 }
 
 /**
@@ -218,6 +223,8 @@ export function useMapTable({
   flyOnSelect = true,
   inlineButton = false,
   fill = false,
+  buttonSize,
+  buttonTouchSize,
   buttonClassName,
   labels,
   buttonLabel,
@@ -247,7 +254,7 @@ export function useMapTable({
   const inViewOnly = showOnlyInView && !fill
   const rows = useMemo(() => {
     if (!activeSource || !inViewOnly || !bounds) return allRows
-    return allRows.filter((row) => rowInView(activeSource, row, bounds))
+    return rowsInView(allRows, bounds, activeSource)
   }, [activeSource, allRows, bounds, inViewOnly])
 
   const onSelectRowRef = useRef(onSelectRow)
@@ -361,6 +368,7 @@ export function useMapTable({
       onClose={state.close}
       onSelect={handleSelect}
       exportFileName={activeSource.exportFileName}
+      word={activeSource.word}
       labels={labels}
       viewModeToggle
       resizable={!fill}
@@ -371,6 +379,7 @@ export function useMapTable({
     />
   ) : null
 
+  const showButton = sources.length > 0 && !activeSource && !fill
   return {
     state,
     activeSource,
@@ -383,10 +392,27 @@ export function useMapTable({
       bottomPaneResizing: resizing,
     },
     deferResize: resizing,
-    button:
-      sources.length > 0 && !activeSource && !fill ? (
-        <MapTableButton label={buttonLabel} text={buttonText} className={buttonClassName} onClick={() => open()} />
-      ) : null,
+    action: showButton
+      ? {
+          id: 'table',
+          label: buttonText ?? 'Table',
+          ariaLabel: buttonLabel ?? 'Open table',
+          icon: Table2,
+          iconOrder: 0,
+          iconOnly: buttonText === null,
+          onSelect: () => open(),
+        }
+      : undefined,
+    button: showButton ? (
+      <MapTableButton
+        label={buttonLabel}
+        text={buttonText}
+        size={buttonSize}
+        touchSize={buttonTouchSize}
+        className={buttonClassName}
+        onClick={() => open()}
+      />
+    ) : null,
     inlineButton,
     flyTarget: fly,
   }

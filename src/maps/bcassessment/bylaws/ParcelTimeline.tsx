@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { parcelLineage, parcelRecordConflict } from './parcelLineage'
+import { parcelEvents, recordKeys } from './parcelEvents'
+import { parcelLineage } from './parcelLineage'
 import {
   readCivicCandidates,
   readParcelRecords,
@@ -40,8 +41,7 @@ export function ParcelTimeline({
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
-    const legal = [cityParcel?.legal, parcelLineage(pid)?.earlierLegal].filter((item) => item != null)
-    const addresses = [address, ...(cityParcel?.addresses ?? [])]
+    const { legal, addresses } = recordKeys(pid, address, cityParcel)
     void readCivicCandidates(addresses, controller.signal).then(
       (candidates) => {
         if (!controller.signal.aborted) setCivic(candidates)
@@ -56,47 +56,38 @@ export function ParcelTimeline({
     return () => controller.abort()
   }, [address, cityParcel, enabled, pid, retry])
 
-  const cityRecords = feeds.flatMap((feed) =>
-    feed.records.flatMap((record): DatedTimelineItem[] => {
-      const conflict = parcelRecordConflict(pid, record)
-      const events = record.events.length ? record.events : [{ label: 'Date unavailable', date: null }]
-      const mostRecent = record.events.filter((event) => event.label !== 'Expiry listed').at(-1) ?? events[0]
-      return events.map(
-        (event): DatedTimelineItem => ({
-          id: `${record.kind}-${record.id}-${event.label}`,
-          date: event.date,
-          content: (
-            <>
-              <p>
-                <span className="font-medium">{record.id}</span> · {record.type}
-                {record.status && ` · ${record.status}`}
-              </p>
-              <p>
-                {record.basis === 'legal-description'
-                  ? 'Legal description match'
-                  : 'Civic address match · verify parcel'}
-                {record.address && ` · ${record.address}`}
-              </p>
-              <p>
-                {event.label}
-                {event.date && ` ${displayDate.format(new Date(event.date))}`}
-              </p>
-              <a className="text-primary underline" href={record.source.url} target="_blank" rel="noreferrer">
-                {record.source.label}
+  const cityRecords = parcelEvents(pid, feeds).map(
+    ({ id, date, record, event, conflict }): DatedTimelineItem => ({
+      id,
+      date,
+      content: (
+        <>
+          <p>
+            <span className="font-medium">{record.id}</span> · {record.type}
+            {record.status && ` · ${record.status}`}
+          </p>
+          <p>
+            {record.basis === 'legal-description' ? 'Legal description match' : 'Civic address match · verify parcel'}
+            {record.address && ` · ${record.address}`}
+          </p>
+          <p>
+            {event.label}
+            {event.date && ` ${displayDate.format(new Date(event.date))}`}
+          </p>
+          <a className="text-primary underline" href={record.source.url} target="_blank" rel="noreferrer">
+            {record.source.label}
+          </a>
+          {conflict && (
+            <div className="space-y-1">
+              <Badge tone="warning">Review required</Badge>
+              <p>{conflict.detail}</p>
+              <a className="text-primary underline" href={conflict.source.url} target="_blank" rel="noreferrer">
+                {conflict.source.label}
               </a>
-              {conflict && event === mostRecent && (
-                <div className="space-y-1">
-                  <Badge tone="warning">Review required</Badge>
-                  <p>{conflict.detail}</p>
-                  <a className="text-primary underline" href={conflict.source.url} target="_blank" rel="noreferrer">
-                    {conflict.source.label}
-                  </a>
-                </div>
-              )}
-            </>
-          ),
-        }),
-      )
+            </div>
+          )}
+        </>
+      ),
     }),
   )
   const items = [...amendments, ...cityRecords].sort(

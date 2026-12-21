@@ -1,6 +1,7 @@
 // ISED spectrum-licence sites, scraped by vendor/canadadatamapper
 // (datascrapers/ised/cell-sites) and synced to /data/canada/cell-sites.
 
+export const CELL_SITE_CLUSTER_RADIUS = 52
 export const CELL_SITES_URL = '/data/canada/cell-sites/cell-sites.geojson.gz'
 export const CELL_SITES_MANIFEST_URL = '/data/canada/cell-sites/manifest.json'
 
@@ -57,15 +58,53 @@ export function operatorGroupId(operator: string) {
   return NAMED_GROUPS.has(operator) ? operator : 'other'
 }
 
-/** Visible groups present at a site, in draw-priority order. */
-export function visibleGroupsAtSite(properties: CellSiteProperties, visible: ReadonlySet<string>) {
-  const present = new Set(properties.operators.map(operatorGroupId))
-  return CELL_SITE_OPERATOR_GROUPS.filter((group) => visible.has(group.id) && present.has(group.id))
+export type SiteFilter = {
+  province?: string
+  technology?: string
+  band?: string
+  structure?: string
+  siteType?: string
 }
 
-export function filterCellSites(collection: CellSiteCollection | null, visible: ReadonlySet<string>) {
-  if (!collection || !visible.size) return []
-  return collection.features.filter((feature) => visibleGroupsAtSite(feature.properties, visible).length > 0)
+/** Match radio details within one licence holder. A shared tower cannot lend
+ * another operator a band or technology, even in the Other licensees group. */
+export function visibleGroupsAtSite(properties: CellSiteProperties, visible: ReadonlySet<string>, filter?: SiteFilter) {
+  if (filter?.province && properties.province !== filter.province) return []
+  if (filter?.structure && !properties.structureTypes?.includes(filter.structure)) return []
+  if (filter?.siteType && !properties.siteTypes?.includes(filter.siteType)) return []
+  const present = new Set<string>()
+  for (const operator of properties.operators) {
+    const group = operatorGroupId(operator)
+    if (!visible.has(group)) continue
+    const detail = properties.byOperator?.[operator] ?? (properties.operators.length === 1 ? properties : undefined)
+    if (filter?.technology && !detail?.technologies?.includes(filter.technology)) continue
+    if (filter?.band && !detail?.bands?.includes(filter.band)) continue
+    present.add(group)
+  }
+  return CELL_SITE_OPERATOR_GROUPS.filter((group) => present.has(group.id))
+}
+
+export function siteBandCounts(groups: readonly string[]) {
+  return CELL_SITE_OPERATOR_GROUPS.map((group) => (groups.includes(group.id) ? 1 : 0))
+}
+
+/** Count the very same wedges used by the pie markers, including shared sites. */
+export function selectCellSites(
+  collection: CellSiteCollection | null,
+  visible: ReadonlySet<string>,
+  filter?: SiteFilter,
+) {
+  const counts = new Map<string, number>()
+  const sites: CellSiteFeature[] = []
+  if (collection && visible.size) {
+    for (const feature of collection.features) {
+      const groups = visibleGroupsAtSite(feature.properties, visible, filter)
+      if (!groups.length) continue
+      sites.push(feature)
+      for (const { id } of groups) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+  }
+  return { sites, counts }
 }
 
 /** Wedge colours for MapPieClusterLayer, in CELL_SITE_OPERATOR_GROUPS order. */
@@ -82,19 +121,19 @@ export const CELL_SITE_BAND_COLORS = CELL_SITE_OPERATOR_GROUPS.map(
 export function cellSitePieData(
   sites: readonly CellSiteFeature[],
   visible: ReadonlySet<string>,
+  filter?: SiteFilter,
 ): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
     features: sites.map((site, siteIndex) => {
-      const groups = visibleGroupsAtSite(site.properties, visible)
-      const present = new Set(groups.map((group) => group.id))
+      const groups = visibleGroupsAtSite(site.properties, visible, filter)
       return {
         type: 'Feature',
         geometry: site.geometry,
         properties: {
           siteIndex,
           count: 1,
-          bandCounts: CELL_SITE_OPERATOR_GROUPS.map((group) => (present.has(group.id) ? 1 : 0)),
+          bandCounts: siteBandCounts(groups.map((group) => group.id)),
           color: CELL_SITE_BAND_COLORS[CELL_SITE_OPERATOR_GROUPS.indexOf(groups[0])],
           spiderTitle: site.properties.operators.join(' · '),
           spiderSubtitle: [site.properties.location, site.properties.technologies.join(', ')]
@@ -152,4 +191,39 @@ export function cellSiteTooltipRows(properties: CellSiteProperties): Array<[stri
     ['Last changed', properties.lastChanged],
     ['ISED records', properties.records],
   ]
+}
+
+/** Derive choices from the public extract, keeping unfamiliar ISED codes intact. */
+export function siteFilterChoices(sites: Iterable<CellSiteProperties | undefined>) {
+  const fields = [
+    ['province', 'Province or territory'],
+    ['technology', 'Technology'],
+    ['band', 'Spectrum band'],
+    ['siteType', 'Site type'],
+    ['structure', 'Structure'],
+  ] as const
+  const values: Record<keyof SiteFilter, Set<string>> = {
+    province: new Set(),
+    technology: new Set(),
+    band: new Set(),
+    structure: new Set(),
+    siteType: new Set(),
+  }
+  for (const site of sites) {
+    if (!site) continue
+    if (site.province) values.province.add(site.province)
+    for (const item of site.technologies ?? []) values.technology.add(item)
+    for (const item of site.bands ?? []) values.band.add(item)
+    for (const item of site.siteTypes ?? []) values.siteType.add(item)
+    for (const item of site.structureTypes ?? []) values.structure.add(item)
+  }
+  return fields.flatMap(([key, label]) => {
+    const labels: Record<string, string> =
+      key === 'siteType' ? SITE_TYPE_LABELS : key === 'structure' ? STRUCTURE_LABELS : {}
+    const options = [...values[key]]
+      .filter(Boolean)
+      .sort()
+      .map((value) => ({ value, label: labels[value] ?? value }))
+    return options.length ? [{ key, label, options }] : []
+  })
 }

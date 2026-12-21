@@ -5,7 +5,7 @@ import { LidarControl } from 'maplibre-gl-lidar'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import 'maplibre-gl-lidar/style.css'
 import type { Basemap } from '../basemaps'
-import { useLidarFrame } from '../lidarFrame'
+import { useLidarTerrain3dOn } from '../lidarFrame'
 import { rasterPreview, rasterValue } from './raster'
 import { featureName } from './vector'
 import { hideNativeLoadSection } from './las'
@@ -56,7 +56,7 @@ export function ImportMap(props: Props) {
     // Counts style loads: a theme or basemap change drops the layers, and the effects add them again.
     [styleRevision, setStyleRevision] = useState(0)
   // On 3D terrain an imported cloud stands at its own elevations; flat, GeoLibre lowers it.
-  const onTerrain = useLidarFrame()?.terrain3d ?? false
+  const onTerrain = useLidarTerrain3dOn()
   const terrainRef = useRef(onTerrain)
   useLayoutEffect(() => {
     latest.current = props

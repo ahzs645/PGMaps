@@ -1,27 +1,31 @@
+import { WatershedChecks } from '@/components/legal/WatershedChecks'
+import { caseWatersheds } from '../reviewFile'
 import { PitRecords } from './PitRecords'
-import { bcReviewDay, pitCatalogue } from '../gravelPit'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Check, Pencil } from 'lucide-react'
+import * as Option from 'effect/Option'
+import { AsyncResult, Atom } from 'effect/reactivity'
+import { useOwnedRun } from '@/lib/state/web/hooks'
 import type { CommandPresentation } from '@/components/interfaces/CommandButton'
-import { GroundSourceLinks } from '@/components/legal/GroundOffers'
+import { OfferBasis } from '@/components/legal/GroundOffers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisclosureCard, DisclosureRow } from '@/components/ui/disclosure'
+import { StyledSelect } from '@/components/ui/form-field'
 import { InfoTip } from '@/components/ui/info-tip'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { TextButton } from '@/components/ui/text-button'
 import { groundInstrument, groundLayer } from '@/lib/legal/groundInstruments'
 import { reviewedElsewhere, type CaseOffers, type FactOffer } from '@/lib/legal/ground/caseOffers'
-import type { GroundStage } from '@/lib/legal/ground/groundRead'
-import {
-  asOfLines,
-  failedByReason,
-  groundReadDate,
-  groundReadFor,
-  type GroundRead,
-} from '@/lib/legal/ground/groundRecord'
+import { asOfLines, failedByReason, groundReadDate } from '@/lib/legal/ground/groundRecord'
 import { plainQuestion } from '@/lib/legal/review/questionWording'
 import { REVIEW_SCOPES, type ReviewScopeId } from '@/lib/legal/review/scopes'
+import { formatValue } from '@/lib/legal/review/wording'
 import { splitQuestion } from '@/lib/legal/review/worklist'
-import { caseFootprint, caseGroundKey, caseGroundState, CASE_SCHEDULE, type LegalCase } from '../reviewFile'
+import { cn } from '@/lib/utils'
+import { releaseKey, type Scalar } from '../../../../packages/legal-rules/src/contract'
+import { caseFootprint, caseGroundState, type LegalCase } from '../reviewFile'
+import { caseGroundReadAtom, IDLE_GROUND_READ, type CaseGroundReadState } from '../state/ground'
 
 /**
  * Draws one of the tool's shape commands (`drawBlock`, `importShapes`) as a sidebar `CommandButton`, with the page's
@@ -29,63 +33,175 @@ import { caseFootprint, caseGroundKey, caseGroundState, CASE_SCHEDULE, type Lega
  */
 export type ShapeCommands = (id: 'drawBlock' | 'importShapes', presentation?: CommandPresentation) => ReactNode
 
-type State = { status: 'idle' } | { status: 'reading'; stage: string } | { status: 'failed'; error: string }
-
 const today = () => new Date().toISOString().slice(0, 10)
-const stageText = (stage: GroundStage) =>
-  stage.kind === 'layer'
-    ? `Reading ${stage.layer.title.toLowerCase()}… (${stage.done} of ${stage.total} layers)`
-    : `Reading RESULTS precedent: ${stage.step}…`
 
-/** One mapped answer: the question, what the map shows and what that rests on, and **Use**. */
-function OfferRow({ item, onUse }: { item: FactOffer; onUse: () => void }) {
+/** The answer the case holds under an offer's release, if any. */
+const heldValue = (legalCase: LegalCase, item: FactOffer): Scalar | undefined =>
+  legalCase.review.sets[releaseKey(item.pack)]?.facts.find((f) => f.id === item.fact)?.value ?? undefined
+
+/**
+ * One mapped answer on one row: the question (two lines at most; whole in its tooltip and under *Questions to
+ * answer*, where the same offer sits), what the map shows, and between that and its (i) the two things to do with it.
+ * The tick uses the map's answer, recording what it rests on. The pencil answers the question here with the reviewer's
+ * own choice, as answering it in the review does. Nothing is answered until one of them is pressed.
+ */
+function OfferRow({
+  item,
+  held,
+  readOn,
+  onUse,
+  onAnswer,
+}: {
+  item: FactOffer
+  /** The answer the case holds for this question, when it holds one. */
+  held: Scalar | undefined
+  readOn?: string
+  onUse: () => void
+  onAnswer: (value: Scalar | undefined) => void
+}) {
+  const [editing, setEditing] = useState(false)
   const offer = item.offer!
+  const fact = item.pack.facts.find((f) => f.id === item.fact)
   const ask = plainQuestion(item.pack.id, item.fact) ?? splitQuestion(item.label).ask
+  const choices =
+    fact?.type === 'boolean'
+      ? [
+          { value: 'true', label: 'Yes' },
+          { value: 'false', label: 'No' },
+        ]
+      : (fact?.choices ?? []).map((c) => ({ value: c, label: c }))
   return (
-    <li
-      // In a narrow pane the answer and its button wrap under the question rather than squeezing it
-      // to a word a line.
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/60 py-1.5 first:border-t-0 first:pt-0"
-      data-testid={`case-offer-${item.fact}`}
-    >
-      <span className="min-w-0 grow basis-52">
-        <span className="block text-foreground">{ask}</span>
-        <span className="block truncate text-2xs text-muted-foreground">
-          {item.differs ? 'Your answer differs from the map · ' : ''}
-          {item.pack.title}
+    <li className="flex items-center gap-2 py-1.5" data-testid={`case-offer-${item.fact}`}>
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-foreground" title={ask}>
+          {ask}
         </span>
+        {item.differs && fact && held !== undefined && (
+          <span className="block text-2xs text-warning">You answered {formatValue(fact, held)}</span>
+        )}
       </span>
-      <span className="ml-auto flex shrink-0 items-center gap-2">
-        <strong className="text-foreground">{offer.shown}</strong>
-        <InfoTip label="What the mapped answer rests on">{offer.basis}.</InfoTip>
+      <span className="flex max-w-[60%] shrink-0 items-center gap-1">
+        {editing ? (
+          <StyledSelect
+            aria-label={`Your answer: ${ask}`}
+            className="h-7 w-40 text-xs"
+            value={held === undefined ? '' : String(held)}
+            options={[{ value: '', label: 'Not answered' }, ...choices]}
+            onValueChange={(v) => {
+              setEditing(false)
+              onAnswer(v === '' ? undefined : fact?.type === 'boolean' ? v === 'true' : v)
+            }}
+          />
+        ) : (
+          <strong className={cn('min-w-0 text-right', item.answered ? 'text-muted-foreground' : 'text-foreground')}>
+            {offer.shown}
+          </strong>
+        )}
         {item.answered ? (
           <Badge tone="neutral" size="sm">
             Used
           </Badge>
         ) : (
-          <Button size="sm" variant="outline" onClick={onUse}>
-            {item.differs ? 'Use instead' : 'Use'}
+          <Button
+            size="icon-2xs"
+            variant="outline"
+            aria-label={item.differs ? 'Use the map’s answer instead' : 'Use this answer'}
+            title={item.differs ? 'Use the map’s answer instead' : 'Use this answer'}
+            onClick={onUse}
+          >
+            <Check className="size-3.5" aria-hidden="true" />
           </Button>
         )}
+        {choices.length > 0 && (
+          <Button
+            size="icon-2xs"
+            variant="ghost"
+            aria-label={editing ? 'Keep the answer as it is' : 'Answer differently'}
+            title={editing ? 'Keep the answer as it is' : 'Answer differently'}
+            aria-pressed={editing}
+            onClick={() => setEditing(!editing)}
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
+          </Button>
+        )}
+        <OfferBasis item={item} readOn={readOn} />
       </span>
-      <GroundSourceLinks sources={item.sources} />
     </li>
+  )
+}
+
+/** The offers under the instrument that asks them, in the order the read lists them. */
+function byInstrument(offered: FactOffer[]) {
+  const groups: { title: string; items: FactOffer[] }[] = []
+  for (const item of offered) {
+    const group = groups.find((g) => g.title === item.pack.title)
+    if (group) group.items.push(item)
+    else groups.push({ title: item.pack.title, items: [item] })
+  }
+  return groups
+}
+
+/**
+ * A read in progress: a bar that moves as each layer's read ends, the count, and what is being read now. After the
+ * layers, what RESULTS records nearby is read with the bar full.
+ */
+function ReadProgress({
+  state,
+  onCancel,
+}: {
+  state: Extract<CaseGroundReadState, { status: 'reading' }>
+  onCancel?: () => void
+}) {
+  // Empty until the first layer is asked for, full once the last is read.
+  const { done, total } = state.layers ?? { done: state.layersRead ? 1 : 0, total: 1 }
+  return (
+    <div className="space-y-1" role="status" data-testid="case-ground-progress">
+      <div
+        role="progressbar"
+        aria-label="Layers read"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        className="h-1 overflow-hidden rounded-full bg-muted"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${total > 0 ? Math.min(100, (done / total) * 100) : 0}%` }}
+        />
+      </div>
+      <p className="flex gap-2 text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate" title={state.stage}>
+          {state.stage}
+        </span>
+        {state.layers && (
+          <span className="shrink-0 tabular-nums">
+            {done} of {total} layers
+          </span>
+        )}
+        {onCancel && (
+          <TextButton className="shrink-0" onClick={onCancel}>
+            Cancel
+          </TextButton>
+        )}
+      </p>
+    </div>
   )
 }
 
 /**
  * The ground under a case's shape, read on the reviewer's click with the block planner's reader
- * (`readGroundInstruments`, the ground catalogue's layers from DataBC), kept on the case, and what
- * it offers the review's questions. Each offer is used only by the reviewer's **Use**; a read for
- * another shape or date offers nothing and says so.
+ * (`readGroundInstruments`, the ground catalogue's layers from DataBC, run by `caseGroundReadAtom`),
+ * kept on the case, and what it offers the review's questions. Each offer is used only by the
+ * reviewer's **Use**; a read for another shape or date offers nothing and says so. The read belongs
+ * to this panel: it is keyed by case, so choosing another case or leaving the step stops it.
  */
 export function CaseGround({
   legalCase,
   offers,
   onReference,
   onAnswer,
-  onRead,
   onUse,
+  onOwnAnswer,
   onAddCase,
   shapeCommands,
 }: {
@@ -93,16 +209,18 @@ export function CaseGround({
   onAnswer: (key: string, value: string) => void
   onReference: (key: string, value: string) => void
   offers: CaseOffers
-  onRead: (read: GroundRead) => void
   onUse: (item: FactOffer) => void
+  /** The reviewer's own answer to a question the map offers one for; `undefined` takes it back. */
+  onOwnAnswer: (item: FactOffer, value: Scalar | undefined) => void
   /** Adds a case in another scope on this case's shape and date. */
   onAddCase?: (scope: ReviewScopeId) => void
   /** Draw block and Import GeoJSON, offered while the case has no shape. */
   shapeCommands?: ShapeCommands
 }) {
-  const [state, setState] = useState<State>({ status: 'idle' })
-  const abort = useRef<AbortController | null>(null)
-  useEffect(() => () => abort.current?.abort(), [legalCase.id])
+  const [groundRun, setGroundRun] = useOwnedRun(caseGroundReadAtom)
+  const state = Option.getOrElse(AsyncResult.value(groundRun), () => IDLE_GROUND_READ)
+  const start = () => setGroundRun(legalCase)
+  const cancel = () => setGroundRun(Atom.Reset)
 
   const footprint = caseFootprint(legalCase)
   if (!footprint && legalCase.shape)
@@ -150,57 +268,27 @@ export function CaseGround({
   const elsewhere = ground.kind === 'current' ? reviewedElsewhere(read, legalCase.scope) : []
   const date = legalCase.review.date
 
-  async function run() {
-    abort.current?.abort()
-    const controller = new AbortController()
-    abort.current = controller
-    const key = caseGroundKey(legalCase)
-    if (!key || !footprint) return
-    setState({ status: 'reading', stage: 'Starting the read…' })
-    try {
-      const [{ groundOverlay }, { readGroundInstruments }] = await Promise.all([
-        import('@/lib/geo/albersOverlay'),
-        import('@/lib/legal/ground/groundRead'),
-      ])
-      const readOn = legalCase.pitPart ? bcReviewDay() : today()
-      const result = await readGroundInstruments({
-        ...(legalCase.pitPart ? { catalogue: pitCatalogue, withPrecedent: false } : {}),
-        footprint,
-        block: key.block,
-        schedule: CASE_SCHEDULE,
-        shape: key.shape,
-        signature: key.signature,
-        fetch: (url, init) => fetch(url, init),
-        signal: controller.signal,
-        overlay: groundOverlay,
-        readOn,
-        asOf: groundReadFor(date, readOn),
-        onProgress: (stage) => setState({ status: 'reading', stage: stageText(stage) }),
-      })
-      if (controller.signal.aborted) return
-      onRead(result)
-      setState({ status: 'idle' })
-    } catch (e) {
-      if (controller.signal.aborted) return setState({ status: 'idle' })
-      setState({ status: 'failed', error: e instanceof Error ? e.message : 'The read failed.' })
-    } finally {
-      if (abort.current === controller) abort.current = null
-    }
-  }
-
   if (legalCase.pitPart)
     return (
       <section className="space-y-2 rounded border p-3">
         <h4 className="font-semibold">Land, mining and access review</h4>
-        <Button size="sm" onClick={run} disabled={state.status === 'reading'}>
+        <Button size="sm" onClick={start} disabled={state.status === 'reading'}>
           Check this footprint
         </Button>
-        {state.status === 'reading' && <p role="status">{state.stage}</p>}
+        {state.status === 'reading' && <ReadProgress state={state} />}
         {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
         {ground.kind === 'stale' && <InlineAlert tone="warning">{ground.why}Check this footprint again.</InlineAlert>}
         <PitRecords legalCase={legalCase} onReference={onReference} onAnswer={onAnswer} />
       </section>
     )
+
+  // The read's control stands in the card's body, as the planner's does and as the cards beside this one keep their
+  // headers to a title, a chevron and an (i): a 36 px button in a folding header read as the header's own control.
+  const readButton = (label: string) => (
+    <Button size="xs" onClick={start} data-testid="case-ground-read">
+      {label}
+    </Button>
+  )
 
   const summary =
     state.status === 'reading'
@@ -225,42 +313,58 @@ export function CaseGround({
             on.
           </>
         }
-        actions={
-          state.status === 'reading' ? (
-            <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>
-              Cancel
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant={ground.kind === 'current' ? 'outline' : 'default'}
-              onClick={run}
-              data-testid="case-ground-read"
-            >
-              {ground.kind === 'none' ? 'Read the ground' : 'Read again'}
-            </Button>
-          )
-        }
       >
-        {state.status === 'reading' && <p className="text-muted-foreground">{state.stage}</p>}
+        {state.status === 'reading' && <ReadProgress state={state} onCancel={cancel} />}
         {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
         {ground.kind === 'none' && state.status !== 'reading' && (
-          <p className="text-muted-foreground">
-            {date < today()
-              ? `The ground is read as it stood on ${date} where each layer’s dates allow, and as today’s map where they do not.`
-              : 'The ground is read as today’s map.'}
-          </p>
+          <>
+            <p className="text-muted-foreground">
+              {date < today()
+                ? `The ground is read as it stood on ${date} where each layer’s dates allow, and as today’s map where they do not.`
+                : 'The ground is read as today’s map.'}
+            </p>
+            {readButton('Read the ground')}
+          </>
         )}
         {ground.kind === 'stale' && (
-          <InlineAlert tone="warning">{ground.why}Read again to be offered answers.</InlineAlert>
+          <>
+            <InlineAlert tone="warning">{ground.why}Read again to be offered answers.</InlineAlert>
+            {state.status !== 'reading' && readButton('Read again')}
+          </>
         )}
         {ground.kind === 'current' && (
           <>
-            <p className="text-muted-foreground">
-              Read on {read!.readOn}
-              {read!.asOf ? ` for ${groundReadDate(read!)}` : ''} · {read!.footprintHa.toFixed(1)} ha ·{' '}
-              {found.length ? `on it: ${found.join(', ')}` : 'no catalogued instrument mapped on it'}.
-            </p>
+            <div className="space-y-1.5" data-testid="case-ground-found">
+              <p className="flex items-baseline gap-2 text-muted-foreground">
+                <span className="min-w-0 flex-1">
+                  Read on {read!.readOn}
+                  {read!.asOf ? ` for ${groundReadDate(read!)}` : ''} · {read!.footprintHa.toFixed(1)} ha
+                  {found.length ? ' · mapped on it:' : ' · no catalogued instrument mapped on it.'}
+                </span>
+                {state.status !== 'reading' && (
+                  <TextButton className="shrink-0" onClick={start} data-testid="case-ground-read">
+                    Read again
+                  </TextButton>
+                )}
+              </p>
+              <WatershedChecks
+                rows={caseWatersheds(legalCase)}
+                read={ground.read}
+                date={legalCase.review.date}
+                subject={legalCase.name}
+              />
+              {found.length > 0 && (
+                <ul className="flex flex-wrap gap-1">
+                  {found.map((label) => (
+                    <li key={label}>
+                      <Badge tone="neutral" size="sm" className="whitespace-normal text-left">
+                        {label}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {elsewhere.map((e) => (
               <div
                 key={e.instrument}
@@ -281,7 +385,7 @@ export function CaseGround({
                 </span>
                 {onAddCase &&
                   e.scopes.map((s) => (
-                    <Button key={s} size="sm" variant="outline" className="ml-auto" onClick={() => onAddCase(s)}>
+                    <Button key={s} size="xs" variant="outline" className="ml-auto" onClick={() => onAddCase(s)}>
                       Add a {REVIEW_SCOPES[s].label.toLowerCase()} case here
                     </Button>
                   ))}
@@ -289,21 +393,50 @@ export function CaseGround({
             ))}
             {failed.length > 0 && (
               <InlineAlert tone="warning">
-                {failedByReason(failed)
-                  .map(
-                    ({ reason, ids }) =>
-                      `Not read: ${ids.map((id) => groundInstrument(id)?.label ?? id).join(', ')} (${reason})`,
-                  )
-                  .join(' ')}{' '}
-                Their questions are not offered an answer.
+                <span data-testid="case-ground-failed">
+                  Not read: {failed.map((r) => groundInstrument(r.instrument)?.label ?? r.instrument).join(', ')}.{' '}
+                  {failed.length === 1 ? 'Its' : 'Their'} questions are offered no answer; read again to retry.{' '}
+                  <InfoTip label="Why they were not read" bubbleClassName="w-80">
+                    {failedByReason(failed).map(({ reason, ids }) => (
+                      <span key={reason} className="block break-words">
+                        <span className="font-medium">
+                          {ids.map((id) => groundInstrument(id)?.label ?? id).join(', ')}:
+                        </span>{' '}
+                        {reason}
+                      </span>
+                    ))}
+                  </InfoTip>
+                </span>
               </InlineAlert>
             )}
             {offered.length ? (
-              <ul className="space-y-0" data-testid="case-ground-offers">
-                {offered.map((item) => (
-                  <OfferRow key={`${item.pack.id}:${item.fact}`} item={item} onUse={() => onUse(item)} />
+              <div className="space-y-2" data-testid="case-ground-offers">
+                <p className="flex items-baseline justify-between gap-2">
+                  <span className="font-medium text-foreground">Answers the map offers</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {offered.length - toUse.length} of {offered.length} used
+                  </span>
+                </p>
+                {byInstrument(offered).map((group) => (
+                  <section key={group.title} aria-label={group.title}>
+                    <h5 className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {group.title}
+                    </h5>
+                    <ul className="divide-y divide-border/60">
+                      {group.items.map((item) => (
+                        <OfferRow
+                          key={`${item.pack.id}:${item.fact}`}
+                          item={item}
+                          held={heldValue(legalCase, item)}
+                          readOn={read!.readOn}
+                          onUse={() => onUse(item)}
+                          onAnswer={(value) => onOwnAnswer(item, value)}
+                        />
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
+              </div>
             ) : (
               <p className="text-muted-foreground">The read offers no answer to this case’s questions.</p>
             )}

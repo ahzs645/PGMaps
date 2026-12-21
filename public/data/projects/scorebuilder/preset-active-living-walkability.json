@@ -3,7 +3,7 @@
   "slug": "score-preset-active-living-walkability",
   "title": "Active Living / Walkability",
   "kind": "index-preset",
-  "theme": "blue",
+  "theme": "amber",
   "owner": "PGMaps Index Lab",
   "updated": "Generated",
   "region": "Prince George DA",
@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Parks, Transit, Walkability"
+      "detail": "Parks, Heat, Transit, Walkability"
     }
   ],
   "lab": {

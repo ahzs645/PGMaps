@@ -1,0 +1,12 @@
+appId: com.pgmaps.mobile.dev
+---
+- tapOn: Measurements
+- assertNotVisible: Background track
+- takeScreenshot: menu
+- tapOn: Draw a line
+- tapOn: Cancel
+- tapOn: Measurements
+- tapOn: GPS and saved measurements
+- assertVisible: Background track
+- takeScreenshot: advanced
+- tapOn: Close

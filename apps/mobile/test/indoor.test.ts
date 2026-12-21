@@ -1,0 +1,735 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
+import { unzipSync } from 'fflate'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
+import { minimumHallway, reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
+import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
+import { searchCampus } from '@/pages/dev-indoor-maps/campusJourney'
+import { floorMesh } from '@/pages/dev-indoor-maps/floorMesh'
+import { pointed } from '@/pages/dev-indoor-maps/floorOverlay'
+import { storeyElevation } from '@/pages/dev-indoor-maps/mapFloors'
+import { floorMatrix } from '../src/indoor/meshCamera'
+import { floorPick, nearbyRooms, routeBadges } from '../src/indoor/floorInteractions'
+import { drawingColours } from '@/pages/dev-indoor-maps/presentation'
+import { groundReader, networkSlopes, STEEPEST_WALKED } from '@/pages/dev-indoor-maps/campusGround'
+import grid from '@/pages/dev-indoor-maps/campus-ground.json'
+import { facilityPlace } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { readRoute } from '@/pages/dev-indoor-maps/routeLink'
+import pin from '@/pages/dev-indoor-maps/visitor.json'
+import { campusData, itinerary, loadCampus, located, solve } from '../src/indoor/campus'
+import {
+  floorGroups,
+  instructionLink,
+  levelTitle,
+  matchesCampus,
+  slopeChart,
+  stepAngle,
+  stepView,
+  type RouteInput,
+} from '../src/indoor/model'
+import {
+  indoorEntry,
+  isIndoorDefault,
+  miniDefault,
+  readDefaultMap,
+  readRecentMaps,
+  shownRecents,
+  withRecent,
+} from '../src/indoor/catalogue'
+import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
+import {
+  floorScene,
+  nativeFloor,
+  nativeRoute,
+  numberedRoom,
+  visitorDrawing,
+  visitorNumbers,
+} from '../src/indoor/nativeFloor'
+import { journeyFloors } from '@/pages/dev-indoor-maps/tripShape'
+import { findModelRooms, placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
+import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
+import { levels, type FacilityLevel } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { floors, isMainFloor } from '../src/indoor/model'
+import { visitorModule } from '../src/indoor/visitor'
+
+it('keeps the UNBC worker scripts local and all six verified drawings readable on a Release file origin', () => {
+  const archive = readFileSync(new URL('../../../scripts/indoor-maps/visitor.zip', import.meta.url))
+  const scripts: string[] = []
+  const { source } = visitorModule(
+    archive,
+    (_, mime) => {
+      scripts.push(mime)
+      return 'blob:local/' + scripts.length
+    },
+    'file:',
+  )
+  expect(scripts).toEqual(['text/javascript', 'text/javascript'])
+  const drawings = [...source.matchAll(/data:application\/octet-stream;base64,([\w+/=]+)/g)]
+  expect(drawings).toHaveLength(6)
+  const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
+  const files = Object.entries(unzipSync(archive)).filter(([name]) => name.endsWith('.bin'))
+  expect(drawings.map(([, bytes]) => hash(Buffer.from(bytes, 'base64'))).sort()).toEqual(
+    files.map(([, data]) => hash(data)).sort(),
+  )
+})
+
+describe('the floor popover', () => {
+  const names = (view: Parameters<typeof floorGroups>[0]) =>
+    floorGroups(view).map((g) => [g.title, ...g.floors.map((f) => levelTitle(f.level) + (f.selected ? '*' : ''))])
+
+  it('lists the building on show, highest floor first, and the main building from outdoors', () => {
+    const main = ['Main building', 'Floor 4', 'Floor 3', 'Floor 2', 'Floor 1', 'Basement']
+    expect(names({ mode: '3d', level: '2' })).toEqual([main.map((n) => (n === 'Floor 2' ? n + '*' : n))])
+    expect(names({ mode: 'plan', level: '14-1' })).toEqual([['Northern Sport Centre', 'Upper', 'Main', 'Lower*']])
+    expect(names({ mode: 'campus', level: '14-1' })).toEqual([main])
+  })
+
+  it('lists only the floors a trip crosses, with the step that reaches each', () => {
+    const steps = [
+      { message: 'a', level: '1' },
+      { message: 'b', level: '2' },
+      { message: 'c' },
+      { message: 'd', level: '14-2' },
+      { message: 'e', level: '14-2' },
+    ] as const
+    const trip = { steps: [...steps], guide: [], warnings: [], distance: '', extent: [], link: '' }
+    expect(floorGroups({ mode: '3d', level: '1', trip }).map((g) => g.floors.map((f) => [f.level, f.step]))).toEqual([
+      [
+        ['2', 1],
+        ['1', 0],
+      ],
+      [['14-2', 3]],
+    ])
+  })
+})
+
+describe('UNBC visitor in Field', () => {
+  let campus: ReturnType<typeof loadCampus>
+  let drawings: Record<string, Uint8Array>
+  const signal = new AbortController().signal
+  // These tests use the real directory and walking graph. Only a campus
+  // hallway request needs a mounted WebGL visitor and its route worker.
+  const view = {
+    directions: () => {
+      throw Error('Unexpected hallway request')
+    },
+  } as unknown as Visitor
+  beforeAll(async () => {
+    const archive = readFileSync(new URL('../../../scripts/indoor-maps/visitor.zip', import.meta.url))
+    expect(createHash('sha256').update(archive).digest('hex')).toBe(pin.sha256)
+    const assets: string[] = []
+    const assetsBundle = visitorModule(archive, (bytes, mime) => {
+      expect(bytes.length).toBeGreaterThan(0)
+      assets.push(mime)
+      return 'blob:local/' + assets.length
+    })
+    const { source, notices, routeWorker } = assetsBundle
+    drawings = assetsBundle.drawings
+    expect(routeWorker).toMatch(/^blob:local/)
+    expect(assets.filter((m) => m === 'text/javascript')).toHaveLength(2)
+    expect(assets.filter((m) => m === 'application/octet-stream')).toHaveLength(6)
+    expect(source).not.toContain('assets/')
+    expect(notices.length).toBeGreaterThan(0)
+    const url = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64')
+    const module = (await import(/* @vite-ignore */ url)) as { campus: Campus }
+    campus = loadCampus(module.campus)
+  })
+
+  it('opens the campus catalogue from the signed outline without starting WebGL', () => {
+    const data = campusData(campus, visitorDrawing(drawings.campus))
+    expect(data.buildings.map((b) => b.id)).toEqual(expect.arrayContaining(['07', '14', '11', 'P01']))
+    expect(data.buildings.find((b) => b.id === '07')?.floors).toContain('1')
+    const roofs = data.paths.features.filter((f) => f.properties?.kind === 'roof')
+    expect(roofs.length).toBeGreaterThan(1)
+    expect(roofs.every((f) => f.geometry.type === 'MultiPolygon' && f.geometry.coordinates.length > 0)).toBe(true)
+    const facilities = data.paths.features.filter((f) => f.properties?.kind === 'building' && f.properties.height)
+    expect(facilities.map((f) => f.properties?.height)).toEqual([15.09, 7.12])
+  })
+
+  it.each([
+    ['05-003', '05-143', 'lift'],
+    ['05-010', '05-130', 'lift'],
+    ['09-104', '09-218-1', 'lift'],
+    ['05-S001', '05-143', 'stairs'],
+    ['05-S003', '05-S103', 'stairs'],
+    ['09-S101', '09-S201', 'stairs'],
+    ['09-S102', '09-S202', 'stairs'],
+  ] as const)('connects %s and %s by %s on separate native levels', async (number, upper, move) => {
+    const from = located(numberedRoom(campus, 'B', number)!)
+    const to = located(numberedRoom(campus, '1', upper)!)
+    const input: RouteInput = { from, to, profile: move === 'lift' ? 'nosteps' : 'walk', outside: false, lift: false }
+    const trip = await solve(campus, view, input, signal)
+    const reverse = await solve(campus, view, { ...input, from: to, to: from }, signal)
+    const forward = nativeRoute(await journeyFloors(trip, undefined, signal))
+    const back = nativeRoute(await journeyFloors(reverse, undefined, signal))
+    expect(forward.lines.map((l) => l.level)).toEqual(['B', '1'])
+    expect(forward.steps[1]?.arrival?.level).toBe('1')
+    expect(back.steps[1]?.arrival?.level).toBe('B')
+    expect(back.lines).toEqual([...forward.lines].reverse().map((l) => ({ ...l, path: [...l.path].reverse() })))
+    const route = itinerary(trip, input)
+    expect(route.guide[1].move).toBe(move)
+    expect(route.warnings.join(' ')).toMatch(/permission/)
+    expect(readRoute(campus, route.link)?.from.name).toBe(number)
+    const results = searchMapPlaces(campus, number.replace('-', ' '))
+    if (move === 'stairs') expect(results.map((r) => r.name)).not.toContain(number)
+    else expect(results[0].name).toBe(number)
+    await expect(solve(campus, view, { ...input, profile: 'strict' }, signal)).rejects.toThrow(/verified/)
+  })
+
+  it('uses the basement corridor within 09 and the upper floor between Library lobbies', async () => {
+    const at = (id: string) => located(numberedRoom(campus, 'B', id)!)
+    const input: RouteInput = { from: at('09-117'), to: at('09-104'), profile: 'walk', outside: false, lift: false }
+    const same = await solve(campus, view, input, signal)
+    expect(same.steps.map((s) => s.floor)).toEqual(['B'])
+    // The lower door faces away from the main corridor. Go around the shaft via the east door.
+    expect(same.metres).toBeCloseTo(4.14 + 5.75 + 4.14, 2)
+    const directions = vi.fn(async () => ({
+      metres: 55,
+      line: [],
+      steps: [{ floor: '1' as const, message: 'Follow the corridor' }],
+      warnings: [],
+      show: vi.fn(),
+    }))
+    const across = await solve(
+      campus,
+      { directions },
+      { ...input, profile: 'nosteps', from: at('05-003'), to: at('05-010') },
+      signal,
+    )
+    expect(directions).toHaveBeenCalledWith(
+      numberedRoom(campus, '1', '05-143')!.key,
+      numberedRoom(campus, '1', '05-130')!.key,
+      'nosteps',
+      signal,
+    )
+    expect(across.steps.filter((s) => s.arrival).map((s) => s.arrival?.storey)).toEqual(['1', 'B'])
+    expect(across.steps.filter((s) => s.message.includes('stairs'))).toHaveLength(0)
+    expect(across.metres).toBeGreaterThan(55)
+  })
+
+  it('keeps lower room numbers, unverified lifts and the existing basement together in Field', () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-B.bin', import.meta.url))
+    const scene = floorScene(campus, 'B', drawings, bytes)
+    const map = nativeFloor(scene)
+    expect(scene.lifts.filter((l) => l.uncertain)).toHaveLength(3)
+    for (const id of ['05', '09', '10']) {
+      expect(campus.manifest.buildings?.find((b) => b.id === id)?.floors).toContain('B')
+      expect(Object.keys(map.anchors).some((n) => n.startsWith(id + '-'))).toBe(true)
+    }
+    expect(numberedRoom(campus, 'B', '05-007')).toBeUndefined()
+    expect(map.anchors['05-007']).toBeDefined()
+    expect(searchMapPlaces(campus, 'Library lower').some((p) => p.name === '05-010')).toBe(true)
+  })
+
+  it('keeps native split levels, individual stair treads, doors and optional theatre geometry', () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-1.bin', import.meta.url))
+    const scene = floorScene(campus, '1', drawings, bytes)
+    const flat = nativeFloor(scene)
+    const stepped = nativeFloor(scene, true)
+    const features = (JSON.parse(flat.source) as GeoJSON.FeatureCollection).features
+    const heights = (colour: string) =>
+      new Set(features.filter((f) => f.properties?.colour === colour).map((f) => f.properties?.height))
+    expect(heights(drawingColours.wallTop).size).toBeGreaterThan(1)
+    expect(heights(drawingColours.walkway).size).toBeGreaterThan(1)
+    expect(heights(drawingColours.treads).size).toBeGreaterThan(50)
+    expect(heights(drawingColours.opening).size).toBeGreaterThan(0)
+    expect(stepped.source).not.toBe(flat.source)
+    expect(stepped.source.length).toBeLessThan(2_000_000)
+    expect(stepped.anchors).toEqual(flat.anchors)
+    expect(stepped.bounds).toEqual(flat.bounds)
+    const room = (id: string) => ({ properties: { kind: 'room', id } })
+    const at = (x: number, z: number) => {
+      const point: GeoJSON.Point = { type: 'Point', coordinates: scene.frame.at(x, z) }
+      return features.filter(
+        ({ geometry }) =>
+          (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') && booleanPointInPolygon(point, geometry),
+      )
+    }
+    const office = scene.frame.at(28.395, -3.655)
+    expect(floorPick(flat, at(28.395, -3.655), office)).toBe('07-116')
+    expect(at(58.416, 126.38).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(56.35, 126.95).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    // The first 04 lift stop belongs to the raised slab, with a clear lobby.
+    expect(at(-30.98, -19.533).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(-28.013, -17.977).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    expect(at(53.507, 18.175).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(51.201, 16.393).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    // The square corner of the 07-750 post and the adjacent double door.
+    expect(at(11.918, 11.817).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(12.446, 12.748).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    expect(at(12.446, 12.748).some((f) => f.properties?.colour === drawingColours.opening)).toBe(true)
+    expect(
+      at(38.4, -65.1).some((f) => f.properties?.colour === drawingColours.stairs && f.properties.height === 4),
+    ).toBe(true)
+    for (const [x, z] of [
+      [20.86, -56.32],
+      [21.5, -54.19],
+      [34.08, -60.17],
+      [34.7, -58.04],
+      [36.972, -85.697],
+      [45.942, -89.181],
+      [54.437, -78.695],
+      [38.655, -74.106],
+      [5.608, 91.126],
+      [-7.613, 45.686],
+    ]) {
+      expect(at(x, z).some((f) => f.properties?.colour === drawingColours.opening)).toBe(true)
+    }
+    const point = flat.anchors['07-253']
+    expect(floorPick(flat, [room('07-252'), room('07-253')], point)).toBe('07-253')
+    expect(floorPick(flat, [room('07-253'), { properties: { kind: 'label', id: '07-252' } }], point)).toBe('07-252')
+    const [id, unlisted] = Object.entries(flat.unlisted)[0]
+    expect(floorPick(flat, [room(id)], unlisted.at)).toBe(id)
+    expect(numberedRoom(campus, '1', id)).toBeUndefined()
+    const near = nearbyRooms(flat, { lines: [{ level: '1', path: [point] }], steps: [] })
+    expect(near).toContain('07-253')
+    expect(near).not.toContain('10-1000')
+  })
+
+  it('uses the shared cutaway matrix for drawing, room taps and transfer labels after camera motion', () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-1.bin', import.meta.url))
+    const scene = floorScene(campus, '1', drawings, bytes)
+    const layer = floorMesh(scene, () => ({ clientWidth: 393, clientHeight: 852 }))
+    // Record the draw calls without a GPU. The buffers, projection and hit tests
+    // are the same ones as in the packaged document.
+    const draw = vi.fn()
+    const gl = new Proxy(
+      { getProgramParameter: () => true, drawElements: draw },
+      {
+        get: (target, name) => Reflect.get(target, name) ?? (() => ({})),
+      },
+    ) as unknown as WebGL2RenderingContext
+    const book = scene.labels.find((label) => label.id === '07-240')!
+    expect(layer.project(book.at, 393, 852)).toBeNull()
+    layer.upload(gl)
+    for (const bearing of [0, 42, -107]) {
+      const matrix = floorMatrix(
+        { center: scene.frame.at(20, 96), pitch: 42, bearing, zoom: 19, pixelRatio: 1, anchor: [205, 437] },
+        393,
+        852,
+      )
+      layer.draw(gl, matrix, -storeyElevation('1'), 1, false)
+      const [x, y] = layer.project(book.at, 393, 852)!
+      const floors = [{ scene, layer }]
+      const box = { x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 }
+      expect(pointed([], floors, { x, y })).toMatchObject({ room: '07-240', storey: '1' })
+      expect(pointed([{ box, drawn: true, hit: { go: '2' } }], floors, { x, y })).toEqual({ go: '2' })
+      expect(pointed([{ box, drawn: false, hit: { go: '2' } }], floors, { x, y })).toMatchObject({ room: '07-240' })
+    }
+    expect(draw).toHaveBeenCalled()
+    layer.dispose(gl)
+    expect(layer.project(book.at, 393, 852)).toBeNull()
+  })
+
+  it.each([...floors, ...(Object.keys(levels) as FacilityLevel[])])(
+    'draws %s with the web floor geometry, room labels and alignment',
+    (level) => {
+      const bytes = isMainFloor(level)
+        ? readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-' + level + '.bin', import.meta.url))
+        : undefined
+      const scene = floorScene(campus, level, drawings, bytes)
+      const map = nativeFloor(scene)
+      const { features } = JSON.parse(map.source) as GeoJSON.FeatureCollection
+      const rooms = features.filter((f) => f.properties?.kind === 'room')
+      for (const f of features) {
+        if (f.geometry.type !== 'MultiPolygon') continue
+        expect(
+          f.geometry.coordinates.every((polygon) =>
+            polygon.every(
+              (ring) => ring.length >= 4 && ring[0][0] === ring.at(-1)?.[0] && ring[0][1] === ring.at(-1)?.[1],
+            ),
+          ),
+        ).toBe(true)
+      }
+      expect(map.source.length).toBeLessThan(2_000_000)
+      expect(rooms).toHaveLength(scene.rooms.size)
+      if (isMainFloor(level)) {
+        expect([...Object.keys(map.anchors), ...Object.keys(map.footprints)].filter((id) => id.includes('-S'))).toEqual(
+          [],
+        )
+      }
+      if (level === '14-2') {
+        expect(rooms.find((r) => r.properties?.id === '14-268')?.properties?.height).toBe(0.6)
+        expect(rooms.every((r) => r.properties?.height === 0.6)).toBe(true)
+      }
+      if (level === '14-1') {
+        for (const id of ['14-102', '14-104', '14-142'])
+          expect(rooms.find((r) => r.properties?.id === id)?.properties?.height).toBe(0.015)
+        expect(rooms.filter((r) => r.properties?.height === 0.6)).toHaveLength(12)
+      }
+      if (level === '14-3') expect(rooms.every((r) => r.properties?.height === 0.015)).toBe(true)
+      expect(features.some((f) => f.properties?.kind === 'wall')).toBe(true)
+      expect(features.some((f) => f.properties?.kind === 'surface')).toBe(true)
+      expect(Object.keys(map.anchors)).toHaveLength(scene.labels.length)
+      expect(map.bounds[0]).toBeGreaterThan(-122.82)
+      expect(map.bounds[2]).toBeLessThan(-122.8)
+      expect(map.bounds[1]).toBeGreaterThan(53.88)
+      expect(map.bounds[3]).toBeLessThan(53.9)
+      if (level === '1') {
+        const book = numberedRoom(campus, level, '07-240')!
+        expect(book.name).toBe('07-240')
+        expect(map.footprints['07-253']).toBe(map.footprints['07-252'])
+        expect(map.titles['07-240']).toBe('Bookstore · 07-240')
+        expect(map.titles['07-253']).toBe('Printing Office · 07-253')
+        expect(map.titles['07-100']).toBe('Entrance / exit · 07-100')
+        expect(map.titles['08-156']).toBe('Entrance / exit · 08-156')
+        expect(rooms.find((f) => f.properties?.id === '07-751')?.properties?.colour).toBe('#dfb6bd')
+        expect(features.some((f) => f.properties?.kind === 'surface' && f.properties.colour === '#dfb6bd')).toBe(true)
+        for (const id of ['07-240', '07-253']) {
+          const room = rooms.find((r) => r.properties?.id === id)?.properties
+          expect(room?.chosen).not.toEqual(room?.colour)
+          expect(room?.chosenDark).not.toEqual(room?.dark)
+        }
+        expect(features.some((f) => f.properties?.text === 'Bookstore')).toBe(true)
+        expect(rooms.find((f) => f.properties?.id === '07-240')?.properties?.colour).toBe('#eab9d4')
+        expect(numberedRoom(campus, level, 'cell-1')).toBeUndefined()
+        expect(() => floorScene(campus, '2', drawings, bytes)).toThrow(/Rebuild/)
+      }
+    },
+  )
+
+  it('finds the two exterior vestibules by purpose and retains their existing indoor keys', () => {
+    for (const term of ['vestibule', 'outdoor access', 'exit']) {
+      const found = searchMapPlaces(campus, term)
+      for (const [i, id] of ['07-100', '08-156'].entries()) {
+        const door = campus.directory.pick(id, '1')!
+        expect(found[i]).toEqual(door)
+        expect(placeDescription(door)).toBe('Vestibule · Exterior entrance and exit')
+      }
+    }
+  })
+
+  it('shares the Printing Office entrance, model numbers and aliases without inventing routes', () => {
+    expect(searchMapPlaces(campus, '04-S102')).toEqual([])
+    expect(searchMapPlaces(campus, '07-301')[0]).toMatchObject({ name: '07-301' })
+    const entrance = searchMapPlaces(campus, 'Printing Office')
+    expect(entrance).toMatchObject([{ name: '07-252' }])
+    const rooms = visitorNumbers(campus)
+    const [location] = findModelRooms(rooms, '03-1059')
+    expect(location.number).toBe('03-1058')
+    expect(placeDescription(location)).toContain('Directions unavailable')
+    expect(numberedRoom(campus, location.floor, location.number)).toBeUndefined()
+  })
+
+  it('uses the published places, search and projection in the native catalogue', () => {
+    expect(matchesCampus('UNBC indoor')).toBe(true)
+    expect(matchesCampus('trails and parks')).toBe(false)
+    const data = campusData(campus, {
+      positions: new Float32Array(),
+      indices: new Uint32Array(),
+      colors: new Uint8Array(),
+      labels: [],
+    })
+    expect(data.count).toBe(1562)
+    expect(data.examples.flat().every((p) => p.coordinate.every(Number.isFinite))).toBe(true)
+    const bookstore = located(searchCampus(campus, 'Bookstore')[0])
+    expect(bookstore).toMatchObject({ name: '07-240', floor: '1' })
+    expect(data.examples[1][1]).toEqual(bookstore)
+    expect(bookstore.coordinate[0]).toBeCloseTo(-122.814, 2)
+    expect(bookstore.coordinate[1]).toBeCloseTo(53.89, 2)
+  })
+
+  function sport(): RouteInput {
+    return {
+      from: facilityPlace(campus.network, '14-206')!,
+      to: facilityPlace(campus.network, '14-304')!,
+      profile: 'nosteps',
+      outside: false,
+      lift: false,
+    }
+  }
+  it('projects the Sport Centre trip one floor at a time without drawing across a transfer', async () => {
+    const trip = await solve(campus, view, sport(), signal)
+    const route = nativeRoute(await journeyFloors(trip, undefined, signal))
+    expect(route.lines.map((line) => line.level)).toEqual(['14-2', '14-3'])
+    expect(route.steps[1]?.path).toHaveLength(1)
+    expect(route.lines[0].path[0][0]).toBeCloseTo(-122.81, 2)
+    expect(routeBadges('14-2', route)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: 'A' }),
+        expect.objectContaining({ label: 'B · Upper level', go: '14-3' }),
+        expect.objectContaining({ label: '↑ To Upper level', go: '14-3' }),
+      ]),
+    )
+    expect(routeBadges('1', route)).toHaveLength(0)
+    expect(routeBadges('11-1', route)).toHaveLength(0)
+  })
+
+  it('joins the west court stair on the same tread when Field switches levels', async () => {
+    const trip = await solve(
+      campus,
+      view,
+      {
+        ...sport(),
+        from: facilityPlace(campus.network, '14-104')!,
+        to: facilityPlace(campus.network, '14-312')!,
+        profile: 'walk',
+      },
+      signal,
+    )
+    const route = nativeRoute(await journeyFloors(trip, undefined, signal))
+    const step = route.steps[1]!
+    expect(route.lines.map((line) => line.level)).toEqual(['14-1', '14-3'])
+    expect(step.path.length).toBeGreaterThan(2)
+    expect(step.arrival?.level).toBe('14-3')
+    expect(step.arrival?.path[0]).toEqual(step.path.at(-1))
+    expect(route.lines[0].path.slice(-step.path.length)).toEqual(step.path)
+    expect(route.lines[1].path.slice(0, step.arrival?.path.length)).toEqual(step.arrival?.path)
+    expect(routeBadges('14-1', route)).toContainEqual(
+      expect.objectContaining({ label: '↑ To Upper level', go: '14-3' }),
+    )
+  })
+
+  it('retries the next entrance when the preferred hallway is closed and never routes on an estimate', async () => {
+    const entries = reviewEntrances(campus, fitCampus(original))
+    const first = entries.find((e) => e.room === '06-201')!
+    const next = entries.find((e) => e.room === '07-211')!
+    expect(minimumHallway(campus.network, next.door.key, first.room)).toBeGreaterThan(0)
+    expect(minimumHallway(campus.network, 'unknown', first.room)).toBe(0)
+    const directions = vi.fn<Visitor['directions']>().mockRejectedValue(Error('Hallway closed'))
+    const input = {
+      ...sport(),
+      from: campus.network.anchor('P01'),
+      to: located(next.door),
+      profile: 'walk' as const,
+      excluded: entries.filter((e) => e !== first && e !== next).map((e) => e.room),
+    }
+    const result = await solve(campus, { directions }, input, signal)
+    expect(directions).toHaveBeenCalledExactlyOnceWith(first.door.key, next.door.key, 'walk', signal)
+    expect(result.overview?.doors.map((d) => d.name)).toEqual([next.room])
+    expect(result.overview?.indoorMetres).toBe(0)
+    // The shorter trace crosses the building footprint. Use the exterior detour.
+    const outside = campus.network.walkBetween(input.from, next.stop, true)!
+    expect(outside.metres).toBeGreaterThan(campus.network.walkBetween(input.from, next.stop)!.metres)
+    expect(result.metres).toBeCloseTo(outside.metres + next.gap)
+  })
+  it('walks each entrance in either direction along the reviewed threshold, including a direct trip with no hallway', async () => {
+    const data = campusData(campus, visitorDrawing(drawings.campus))
+    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(24)
+    expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
+    expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
+      campus.network.walks.edges.length,
+    )
+    for (const e of reviewEntrances(campus, fitCampus(original))) {
+      const from = located(e.door),
+        to = e.stop
+      const input = { ...sport(), from, to, profile: 'walk' as const }
+      const a = await solve(campus, view, input, signal)
+      const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
+      expect(a.overview?.approaches).toEqual([e.approach])
+      expect(b.overview?.approaches).toEqual([[...e.approach].reverse()])
+      expect(a.metres).toBeCloseTo(e.gap)
+      expect(b.metres).toBeCloseTo(e.gap)
+      expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
+      expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
+      await expect(solve(campus, view, { ...input, excluded: [e.room] }, signal)).rejects.toThrow(
+        'No supported indoor approach',
+      )
+      for (const profile of ['nosteps', 'strict'] as const)
+        await expect(solve(campus, view, { ...input, profile }, signal)).rejects.toThrow('Outdoor grades')
+    }
+  })
+  it('honours excluded entrances for both the visitor and the Sport Centre and preserves them on the web', async () => {
+    const data = campusData(campus, visitorDrawing(drawings.campus))
+    expect(data.entranceError).toBeUndefined()
+    const excluded = data.entrances.map((row) => row.room)
+    expect(excluded).toHaveLength(23)
+    expect(excluded).toEqual(
+      expect.arrayContaining(['06-201', '07-211', '04-238', '10-1314', '07-100', '08-156', '09-270', '14-200']),
+    )
+    const [from, to] = data.examples[1]
+    const input = { ...sport(), from, profile: 'walk' as const, excluded }
+    await expect(solve(campus, view, { ...input, to }, signal)).rejects.toThrow('All entrances are excluded')
+    await expect(solve(campus, view, input, signal)).rejects.toThrow('Sport Centre approach is excluded')
+    const allowed = { ...input, excluded: excluded.filter((id) => id !== '14-200') }
+    const trip = itinerary(await solve(campus, view, allowed, signal), allowed)
+    expect(readRoute(campus, instructionLink(trip, 1))?.excluded).toEqual(new Set(allowed.excluded))
+    // A journey entirely within the same facility does not cross a closed entrance.
+    expect((await solve(campus, view, { ...sport(), excluded }, signal)).steps.length).toBeGreaterThan(1)
+  })
+
+  it('picks and follows the same rounded Trail 07 line in both directions on the campus map', async () => {
+    const { network } = campus
+    const features = campusData(campus, visitorDrawing(drawings.campus)).paths.features
+    const bend = network.curves.get('e0102')!
+    const target = features.find((f) => f.properties?.edge === 'e0102')
+    expect(target?.geometry).toEqual({ type: 'LineString', coordinates: bend })
+    expect(
+      features.some(
+        (f) =>
+          f.properties?.kind === 'walk' && f.geometry.type === 'LineString' && f.geometry.coordinates.includes(bend[1]),
+      ),
+    ).toBe(true)
+    const from = network.anchor('L07')
+    const to = network.onEdge('e0102', bend.at(-1)!)
+    const input = { ...sport(), from, to, profile: 'walk' as const }
+    const a = await solve(campus, view, input, signal)
+    const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
+    expect(a.overview?.drawnWalks).toEqual([bend])
+    expect(b.overview?.drawnWalks).toEqual([[...bend].reverse()])
+    expect(a.overview?.walks).toEqual([[from.coordinate, to.coordinate]])
+    expect(a.metres).toBeCloseTo(b.metres)
+  })
+  it('draws and picks the same five-way crossing and three-way fork as the web map', async () => {
+    const { network } = campus
+    const targets = campusData(campus, visitorDrawing(drawings.campus)).paths.features.filter(
+      (f) => f.properties?.kind === 'walk-target',
+    )
+    for (const [node, count] of [
+      ['n0103', 5],
+      ['n0112', 3],
+    ] as const) {
+      const joint = network.point(node)
+      const arms = targets.filter(
+        (f) =>
+          f.geometry.type === 'LineString' &&
+          (f.geometry.coordinates[0] === joint || f.geometry.coordinates.at(-1) === joint),
+      )
+      expect(arms).toHaveLength(count)
+      for (const arm of arms) expect(network.onEdge(arm.properties!.edge, joint).node).toBe(node)
+    }
+    const from = network.onEdge('e0096', network.point('n0096'))
+    const to = network.onEdge('e0093', network.point('n0099'))
+    const trip = await solve(campus, view, { ...sport(), from, to, profile: 'walk' }, signal)
+    expect(trip.overview?.walks).toEqual([[from.coordinate, network.point('n0103'), to.coordinate]])
+    expect(readRoute(campus, '?from=n0097&to=e0322@0.5')).toMatchObject({
+      from: { node: 'n0096' },
+      to: { node: 'n0112' },
+    })
+  })
+  it('profiles only the outdoor path and keeps routing independent of terrain availability', async () => {
+    const bytes = readFileSync(new URL('../../../src/pages/dev-indoor-maps/campus-ground.bin', import.meta.url))
+    const height = groundReader(grid, bytes)
+    const { lines } = networkSlopes(campus.network, height)
+    expect(lines.features.some((f) => f.properties.slope === 'steep')).toBe(true)
+    const input = { ...sport(), from: campus.network.anchor('P01'), profile: 'walk' as const, lift: true }
+    const journey = await solve(campus, view, input, signal)
+    const trip = itinerary(journey, input, height)
+    const withoutGrid = itinerary(journey, input)
+    expect(withoutGrid.slope).toBeUndefined()
+    expect(withoutGrid.steps).toEqual(trip.steps)
+    expect(withoutGrid.link).toEqual(trip.link)
+    expect(trip.slope!.measured).toBeGreaterThan(0)
+    expect(trip.slope!.metres).toBeLessThan(journey.metres)
+    const chart = slopeChart(JSON.parse(JSON.stringify(trip.slope)))!
+    expect(chart.first[chart.initial]).toEqual(trip.slope!.steepest!.height)
+    expect(chart.first.at(-1)).toEqual(trip.slope!.points.at(-1)!.height)
+    expect(chart.maximum - chart.minimum).toBeGreaterThanOrEqual(6)
+    expect(slopeChart(itinerary(journey, input, () => null).slope!)).toBeUndefined()
+    expect(itinerary(await solve(campus, view, sport(), signal), sport(), height).slope).toBeUndefined()
+    const steepest = { ...trip.slope!.points[0], grade: 55 }
+    expect(slopeChart({ ...trip.slope!, steepest })?.caption).toContain('over ' + STEEPEST_WALKED + '%')
+  })
+
+  it('preserves the transfer, warning and selected instruction through a web share', async () => {
+    const input = sport()
+    const trip = itinerary(await solve(campus, view, input, signal), input)
+    expect(trip.steps.map((s) => s.level)).toEqual(['14-2', '14-2', '14-3'])
+    expect(trip.steps[1].message).toContain('elevator')
+    expect(trip.steps[1].facility?.transfer).toBeTruthy()
+    expect(trip.warnings.join(' ')).toContain('reception')
+    expect(stepView(trip, undefined, 'plan')).toBe('plan')
+    expect(readRoute(campus, instructionLink(trip, 1))).toMatchObject({
+      index: 1,
+      profile: 'nosteps',
+      from: { id: '14-206' },
+      to: { id: '14-304' },
+    })
+    expect(readRoute(campus, instructionLink(trip))?.index).toBeUndefined()
+  })
+
+  it('switches to the campus path and back into the preferred floor view', async () => {
+    const input = { ...sport(), from: campus.network.anchor('P01'), profile: 'walk' as const, lift: true }
+    const trip = itinerary(await solve(campus, view, input, signal), input)
+    const reception = trip.steps.findIndex((s) => s.level === '14-2')
+    expect(reception).toBeGreaterThan(0)
+    expect(stepView(trip, undefined, '3d')).toBe('campus')
+    expect(stepView(trip, reception - 1, 'plan')).toBe('campus')
+    expect(trip.overview?.sections[reception - 1]).toBeTruthy()
+    expect(stepView(trip, reception, 'plan')).toBe('plan')
+    expect(stepView(trip, reception, '3d')).toBe('3d')
+    expect(trip.steps.at(-1)?.level).toBe('14-3')
+  })
+
+  it('walks from above and shows only a change of floor in 3D', async () => {
+    const input = { ...sport(), from: campus.network.anchor('P01'), profile: 'walk' as const, lift: true }
+    const trip = itinerary(await solve(campus, view, input, signal), input)
+    const angled = trip.guide.flatMap((step, i) =>
+      stepAngle(trip, i) === '3d' ? [[step.move, step.storey, step.to]] : [],
+    )
+    expect(angled).toEqual([['lift', '14-2', '14-3']])
+    expect(trip.guide).toHaveLength(trip.steps.length)
+    expect(trip.guide.at(-1)).toMatchObject({ move: 'arrive', at: 1 })
+  })
+
+  it('rejects unverified accessible routes and respects cancellation', async () => {
+    const input = sport()
+    await expect(solve(campus, view, { ...input, from: campus.network.anchor('P01') }, signal)).rejects.toThrow(
+      'unverified',
+    )
+    await expect(
+      solve(
+        campus,
+        view,
+        { ...input, from: facilityPlace(campus.network, '11-121')!, to: facilityPlace(campus.network, '11-201')! },
+        signal,
+      ),
+    ).rejects.toThrow('No stair-free connection')
+    await expect(solve(campus, view, input, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+describe('UNBC in the Maps catalogue', () => {
+  const mini = '65603588-09a2-4350-8242-aa881920ab32'
+  const validMini = (key: string) => key === mini
+
+  it('names the card from the shared presentation and is found by search', () => {
+    expect(indoorEntry).toMatchObject({ id: 'unbc', title: 'UNBC campus', topic: 'Indoor maps' })
+    for (const search of ['', 'UNBC', 'indoor maps', 'campus rooms', 'sport centre'])
+      expect(matchesCampus(search)).toBe(true)
+    for (const search of ['food', 'unbc food']) expect(matchesCampus(search)).toBe(false)
+  })
+
+  it('keeps the indoor map as a launch map and drops what it does not know', () => {
+    expect(readDefaultMap({ indoor: 'unbc' }, validMini)).toEqual({ indoor: 'unbc' })
+    expect(readDefaultMap({ indoor: 'sfu' }, validMini)).toBeUndefined()
+    expect(readDefaultMap({ mini, indoor: 'unbc' }, validMini)).toEqual({ mini })
+    expect(readDefaultMap('food', validMini)).toBe('food')
+    expect(readDefaultMap('unbc', validMini)).toBeUndefined()
+    expect(isIndoorDefault({ indoor: 'unbc' })).toBe(true)
+    expect(isIndoorDefault('explorer')).toBe(false)
+    expect(miniDefault({ indoor: 'unbc' })).toBeUndefined()
+    expect(miniDefault({ mini })).toBe(mini)
+    const saved = { ...EMPTY_STATE, defaultMap: { indoor: 'unbc' as const } }
+    expect(parseAppState(serializeAppState(saved)).defaultMap).toEqual({ indoor: 'unbc' })
+  })
+
+  it('records visits once, newest first, and never lists the map on screen', () => {
+    expect(readRecentMaps(['unbc', 'food', 'unbc', 'nowhere', 3, 'transit', 'parks', 'ev', 'crime'])).toEqual([
+      'unbc',
+      'food',
+      'transit',
+      'parks',
+      'ev',
+    ])
+    expect(readRecentMaps('unbc')).toEqual([])
+    const recent = withRecent(withRecent(['food', 'unbc', 'transit'], 'explorer'), 'unbc')
+    expect(recent).toEqual(['unbc', 'explorer', 'food', 'transit'])
+    expect(withRecent(['a', 'b', 'c', 'd', 'e'] as never, 'unbc')).toHaveLength(5)
+    expect(shownRecents(recent, { inField: false, indoor: true, active: 'explorer' })).toEqual([
+      'explorer',
+      'food',
+      'transit',
+    ])
+    expect(shownRecents(recent, { inField: false, indoor: false, active: 'explorer' })).toEqual([
+      'unbc',
+      'food',
+      'transit',
+    ])
+    expect(shownRecents(recent, { inField: true, indoor: false, active: 'explorer' })).toEqual(recent)
+    const stored = parseAppState(serializeAppState({ ...EMPTY_STATE, recentMaps: recent })).recentMaps
+    expect(stored).toEqual(recent)
+  })
+})

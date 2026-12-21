@@ -56,7 +56,7 @@ export const ALIAS_ENTRIES = [
  * Submodules the tool builds against. The export records each at PGMaps' pinned commit, so the other
  * repository builds exactly what PGMaps tested.
  */
-export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/legalkit']
+export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/legalkit', 'vendor/document-kit']
 
 /**
  * Everything else the tool owns that no import reaches: the cable optimizer's Rust source and its
@@ -65,12 +65,18 @@ export const SUBMODULES = ['packages/geo-toolkit', 'vendor/brandkit', 'vendor/le
 export const EXTRAS = [
   'crates/cable-layout/',
   'scripts/build-cable-wasm.mjs',
+  // The crate's native build and its parity check with the WebAssembly (`cable-supports.md`).
+  'scripts/build-cable-native.mjs',
+  'scripts/cable-native/',
+  'scripts/ensure-document-kit.mjs',
   'scripts/ensure-legalkit.mjs',
   'scripts/ensure-tourkit.mjs',
   'scripts/postcss/',
   'scripts/forestry/cost-evidence/',
   'scripts/forestry/cable-equipment/',
   'scripts/road-design/',
+  // The import graph and export machinery every standalone tool shares.
+  'scripts/standalone/',
   // The unit tests' setup (`vitest.config.ts`): no test imports it, so the graph never reaches it.
   'src/lib/testing/reactAct.setup.ts',
   'docs/forestry-road-design.md',
@@ -105,6 +111,8 @@ export const PACKAGE_SCRIPTS = [
   'toolkit:build',
   'legalkit:build',
   'wasm:cable',
+  'native:cable',
+  'native:cable-parity',
   'cost-evidence:build',
   'cost-evidence:check',
   'cable-equipment:build',
@@ -132,8 +140,8 @@ export const DEV_PACKAGES = [
   'vitest',
 ]
 
-/** The `AGENTS.md` sections that hold for the tool on its own (by `##` heading). */
-export const AGENT_SECTIONS = ['Forestry road design', 'MapLibre 6', 'Shared UI']
+/** The agent rule sections that hold for the tool on its own (by `##` heading, in `AGENTS.md` or `docs/agent-rules/`). */
+export const AGENT_SECTIONS = ['Forestry road design', 'MapLibre 6', 'Shared UI', 'Licences and private data']
 
 /**
  * Cloudflare deployment of an export (Workers static assets, `wrangler.jsonc`). The compatibility date

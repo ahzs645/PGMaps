@@ -49,32 +49,53 @@ export function nearestExistingRoadPoint(origin: Coordinate, road: ContextFeatur
   return nearest
 }
 
-/** Current mapped FSR sections only; road condition and access remain review inputs. */
-export function nearestFsrConnections(origin: Coordinate, context: ContextFeature[], limit = 3): FsrConnectionPoint[] {
+/** Candidate geometry only. An active record does not establish condition or permission to haul. */
+export function isActiveRoad(feature: ContextFeature) {
+  const evidence = feature.roadEvidence
+  return (
+    feature.kind === 'existing-road' &&
+    feature.geometry.type === 'LineString' &&
+    evidence?.condition !== 'closed' &&
+    evidence?.network?.access !== 'closed' &&
+    !evidence?.geometryReviewRequired &&
+    !deactivatedRoadNeedsReview(evidence) &&
+    (!evidence?.lifecycleStatus || evidence.lifecycleStatus === 'ACTIVE')
+  )
+}
+
+export function roadSectionKey(road: ContextFeature) {
+  const evidence = road.roadEvidence
+  return evidence?.sourceId ? `source:${evidence.source}:${evidence.sourceId}` : `feature:${road.id}`
+}
+
+/** Closest point on each distinct section. Multipart source records compete for one place. */
+export function nearestRoadConnections(
+  origin: Coordinate,
+  context: ContextFeature[],
+  limit: number,
+  fsrOnly: boolean,
+): FsrConnectionPoint[] {
   checkOrigin(origin)
-  if (!Number.isInteger(limit) || limit < 1 || limit > 10) throw Error('Compare between 1 and 10 nearest FSR sections.')
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10)
+    throw Error('Compare between 1 and 10 nearest road sections.')
   const candidates = new Map<string, FsrConnectionPoint>()
   for (const road of context) {
     const evidence = road.roadEvidence
-    if (
-      road.kind !== 'existing-road' ||
-      evidence?.roadClass !== 'fsr' ||
-      evidence.condition === 'closed' ||
-      evidence.geometryReviewRequired ||
-      deactivatedRoadNeedsReview(evidence) ||
-      (evidence.lifecycleStatus && evidence.lifecycleStatus !== 'ACTIVE')
-    )
-      continue
+    if (!isActiveRoad(road) || (fsrOnly && evidence?.roadClass !== 'fsr')) continue
     const point = nearestExistingRoadPoint(origin, road)
     if (!point) continue
     const candidate = { ...point, featureId: road.id, name: road.name }
-    const sectionId = evidence.sourceId ? `${evidence.source}:${evidence.sourceId}` : road.id
+    const sectionId = roadSectionKey(road)
     const previous = candidates.get(sectionId)
     if (!previous || candidate.distanceM < previous.distanceM) candidates.set(sectionId, candidate)
   }
   return [...candidates.values()]
     .sort((a, b) => a.distanceM - b.distanceM || a.featureId.localeCompare(b.featureId))
     .slice(0, limit)
+}
+
+export function nearestFsrConnections(origin: Coordinate, context: ContextFeature[], limit = 3): FsrConnectionPoint[] {
+  return nearestRoadConnections(origin, context, limit, true)
 }
 
 /** Expands only until a nearest mapped section is found; this never downloads the province's full network. */

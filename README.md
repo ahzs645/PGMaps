@@ -1,6 +1,41 @@
 # PGMaps
 
-PGMaps is the frontend map app. Data scraper tooling and scraper-related source documentation live in the `bcdatamapper` submodule:
+PGMaps includes a React and MapLibre website, PGMaps Field for phones, and an experimental desktop client. The [agent guide](AGENTS.md) directs contributors to the rules for each area.
+
+## Local setup
+
+From the checkout root use Node 22 (see `.nvmrc`) and npm. A fresh checkout needs the pinned submodules. Field has its own lockfile and installation.
+
+```sh
+git submodule update --init --recursive
+npm ci
+npm --prefix apps/mobile ci
+npm run setup:check
+```
+
+On an existing checkout, start with `npm run setup:check`. It reads the local setup without changing it. Check for edits inside submodules before updating them. If you work only on the website you can omit the Field install and expect the combined check to flag it.
+
+- **Website** — `npm run dev` prepares the toolkit and data, then runs Vite. This first preparation can take time, write generated files and access the network. Use the URL Vite prints.
+- **Field** — Follow [Run it](apps/mobile/README.md#run-it) for a development client with the project's native modules. With a compatible client already installed, run `npm --prefix apps/mobile start` in another terminal for Metro. Run Metro from the checkout being edited.
+- **Data** — Collectors and their source notes live in [bcdatamapper](vendor/bcdatamapper). For collector work install its dependencies with `npm --prefix vendor/bcdatamapper ci`. See [data ownership](docs/agent-rules/data.md) before regenerating outputs.
+
+### Optional local data
+
+- **Network** — To review authorized archives, run `python3 scripts/prepare-network-tiles.py /path/to/archive-directory` with `telus-output.zip`, `bell-output.zip` and `rogers-output.zip` in that directory. The script stages verified tiles under ignored `.vite/pgmaps-network`. Keep those files out of public assets and source control. Vite serves the inventory at `/__dev_network_data/catalog.json` on loopback. The iOS development client uses port 5173 on the simulator host. For a remote simulator, forward its loopback port to the Vite port on the editing machine. Production clients share [one service setting and release process](scripts/carrier-worker/README.md). A service must have redistribution rights for each carrier it offers. Public CRTC coverage combines carriers.
+- **Early Learning** — Without a local EDI release, development shows school districts without scores. For authorized local review, use the [collector instructions](vendor/bcdatamapper/datascrapers/bc/early-learning/README.md), Python 3 and uv. Run `npm run early-learning-boundaries:sync` for the historical workbook, then `npm run early-learning:sync:local -- --capture YYYY-MM-DD --workers 3` with the capture date. Check validation and coverage before interpreting the dashboard. Keep restricted values and derived releases local.
+- **Remediation** — Development uses the local manifest and its matching resource when present. With no local manifest it requests the published snapshot. A partial local release needs repair.
+- **Nechako** — Public layers work in direct mode. Use the connection check when testing the optional local portal.
+
+### Changing a map on both clients
+
+Check which parts of a feature apply to the website, PGMaps Desktop and Field. Desktop runs the website’s React pages in Electron. Keep common behaviour in one portable module and use platform adapters for capabilities such as file access, networking and native controls. For example, [Mini map downloads](src/lib/mapApps/miniMapDownload.ts) share link handling and size checks while Field writes to disk and the website and Desktop use a Blob.
+
+1. Locate the web route and page in `src/App.tsx`, `src/pages` or `src/maps`. Follow the [Field catalogue](src/lib/mapApps/catalogue.ts) to `apps/mobile/src/maps`, the feature inspector and the map's controls. Indoor and ski maps also have dedicated workspaces.
+2. Share the dataset reader, units, date and filter rules, history calculations, styling choices and link parameters in a DOM-free module in `src/lib` or the relevant `src/maps` folder. Use thin platform adapters for MapLibre GL and MapLibre Native, gestures, storage and device permissions. Check [shared paths](apps/mobile/shared-paths.json) and [the core type check](AGENTS.md#core-type-check).
+3. Add a regression test with the same input and expected outcome for both clients. Check a known feature, a changed filter or date, and missing data. A successful page load alone cannot establish that a graph responds, an overlay draws or selection survives a shared link.
+4. Run `npm run check:changed` and [Field checks](apps/mobile/README.md#checks-that-need-no-native-build). For live data changes run `PGMAPS_LIVE_MAPS=1 npm --prefix apps/mobile test -- liveMaps` with network access. Open the changed page in a browser and an installed Field client. Compare the same place, year, record count, value and interaction. Record any untested platform, optional data or online-only step.
+
+With Vite already running, `npm run test:field-pages` visits the web routes in the Field catalogue and specialist routes in a phone-sized browser. It checks the carrier and remediation responses, EDI availability and assessment year selection. It needs Playwright Chromium or `CHROME_PATH` pointing to an installed Chrome executable. Set `PGMAPS_DEV_URL` for a different local base URL. The script starts no build and saves no screenshots.
 
 ## Desktop application (experimental)
 
@@ -9,6 +44,10 @@ application. It includes native procedural tree-atlas generation, GPU diagnostic
 and host-platform packaging. See [desktop setup and testing](apps/desktop/README.md)
 and the [SmartImposter integration plan](docs/desktop-smartimposter.md).
 The web deployment is unchanged.
+
+## Phone application (experimental)
+
+[PGMaps Field](apps/mobile/README.md) uses Expo and React Native for live maps, offline areas, the personal library, field observations and road reviews. Its README describes device requirements, testing and the KML/KMZ workflow with the road designer.
 
 ## Agent-native maps with WebMCP
 
@@ -116,12 +155,16 @@ rebuilding, coverage checks and the configuration refactor needed for other citi
 
 `checks.yml` (typecheck, lint, formatting and unit tests) and `deploy.yml` (the
 Pages build on pull requests; build and deploy on `main`) run automatically.
+The checks run as parallel jobs (types, lint, and the unit suite in three parts)
+under one `checks` result. Before pushing, `npm run check:changed` runs the lint,
+format and tests a change touches; the whole type check and suite stay CI's job.
 Feature suites with browser or R reference runs — forest drought, forestry roads,
 roads vs native R, forestry Castor, MMGIS, Nechako and viewshed — run only when
 started by hand: Actions → the workflow → Run workflow, choosing the branch (or
 `gh workflow run <file>.yml --ref <branch>`). Run the suite for the area a change
 touches before merging it. [AGENTS.md](AGENTS.md) records the same policy for
-coding agents.
+coding agents; it is a short set of rules for every task and a table that sends
+each area's work to its rules file under [`docs/agent-rules/`](docs/agent-rules/).
 
 ## Terrain viewshed
 

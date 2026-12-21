@@ -295,7 +295,7 @@ describe('one answer set per crossing', () => {
     expect(ca.exceptions).toBe(1)
     expect(ca.raised.find((r) => r.finding.rule === 'culvert-cover')?.finding).toMatchObject({
       status: 'review_required',
-      exception: { standing: 'relied_on' },
+      exception: { standing: 'proposed' },
     })
     expect(cb.exceptions).toBe(0)
     expect(plan.crossings![1].review.sets[releaseKey(water)].claims).toBeUndefined()

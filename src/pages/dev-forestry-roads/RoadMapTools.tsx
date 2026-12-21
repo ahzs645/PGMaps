@@ -30,15 +30,15 @@ export function RoadMapTools({
     <div
       role="group"
       aria-label="Road map tool"
-      className="road-map-mode flex shrink-0 border border-input bg-background/95 shadow-sm"
+      className="road-map-mode flex shrink-0 bg-background/95 shadow-sm ring-1 ring-inset ring-input"
     >
       {tools.map(({ mode: toolMode, label, icon: Icon, title }) => (
         <Button
           key={toolMode}
           type="button"
-          size="icon"
+          size="icon-field"
           variant="ghost"
-          className="size-[1.875rem] shrink-0 rounded-none focus-visible:z-10 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          className="rounded-none focus-visible:z-10 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
           aria-label={label}
           aria-pressed={mode === toolMode}
           title={title}

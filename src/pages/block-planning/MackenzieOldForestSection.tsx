@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { DownloadCloud } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
@@ -11,7 +10,7 @@ import {
 } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { ToolDisclosure, ToolSection } from '@/components/ui/tool-section'
-import { setCheck, setMackenzieOldForest } from './edits'
+import { setMackenzieOldForest } from './edits'
 import { heldOld, mackenzieShortfallText, type MackenzieRowYear } from './oldForest/mackenzie'
 import { mackenzieOldForestCurrent, mackenzieOldForestKey, mackenzieYoungerProblem } from './oldForest/mackenzieRecord'
 import {
@@ -22,14 +21,13 @@ import {
   rowName,
   type MackenzieUnit,
 } from './oldForest/mackenzieUnits'
-import { calculateMackenzieOldForest, OldForestStopped, stopOldForest } from './oldForest/oldForestClient'
+import { mackenzieCalculationAtom } from './state/oldForest'
+import { useOldForestRun } from './state/web'
 import { EXCLUDED_LABELS } from './oldForest/landBase'
 import type { StepProps } from './steps/types'
 
 const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-
-type RunState = { status: 'idle' } | { status: 'running'; progress: string } | { status: 'failed'; error: string }
 
 function Held({ have, need }: { have: number | null; need: number | null }) {
   if (have === null || need === null) return <span className="text-muted-foreground">—</span>
@@ -59,32 +57,11 @@ export function MackenzieOldForestSection({ plan, edit }: Pick<StepProps, 'plan'
   const recordUnit = record ? mackenzieUnit(record.unit) : null
   const current = mackenzieOldForestCurrent(plan)
   const youngerProblem = mackenzieYoungerProblem(choices?.younger)
-  const [run, setRun] = useState<RunState>({ status: 'idle' })
+  // The page's one old forest worker: the map layer draws from the same session reads.
+  const { run, calculate: ask, cancel } = useOldForestRun(mackenzieCalculationAtom)
   const names = Object.fromEntries(plan.schedules.map((s) => [s.id, s.name]))
 
-  function calculate() {
-    setRun({ status: 'running', progress: 'Starting…' })
-    calculateMackenzieOldForest(
-      {
-        plan: { ...plan, reviews: {}, landscape: {}, packs: [], zones: undefined, checks: undefined },
-        key: mackenzieOldForestKey(plan),
-        ranOn: new Date().toISOString().slice(0, 10),
-      },
-      (progress) => setRun({ status: 'running', progress }),
-    )
-      .then((result) => {
-        edit((p) => setCheck(p, 'mackenzieOldForest', result))
-        setRun({ status: 'idle' })
-      })
-      .catch((e: unknown) => {
-        if (e instanceof OldForestStopped && e.message === 'Stopped.') return
-        setRun({ status: 'failed', error: e instanceof Error ? e.message : 'The calculation failed.' })
-      })
-  }
-  function cancel() {
-    stopOldForest()
-    setRun({ status: 'idle' })
-  }
+  const calculate = () => ask({ plan, key: mackenzieOldForestKey(plan) })
 
   const review = record?.schedules.find((s) => s.schedule === plan.reviewSchedule) ?? record?.schedules[0]
   const tableRows = recordUnit && review ? review.years.flatMap((y) => y.rows.map((r) => ({ year: y.year, r }))) : []

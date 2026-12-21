@@ -1,0 +1,35 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'pgmaps'
+version = '0.1.0'
+
+// CMakeLists.txt compiles the engine's C (../native: the wasm2c translation of cable_layout.wasm,
+// committed) with the JNI glue (src/main/cpp/cable_layout_jni.c) into one shared library. Nothing
+// is built beforehand. Never built yet: this Mac has no Android SDK or NDK.
+android {
+  namespace "expo.modules.pgmapscablelayout"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+    def requestedArchitectures = project.findProperty('reactNativeArchitectures')
+    if (requestedArchitectures) {
+      ndk {
+        abiFilters(*requestedArchitectures.split(','))
+      }
+    }
+    externalNativeBuild {
+      cmake {
+        arguments "-DANDROID_STL=none", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+      }
+    }
+  }
+  externalNativeBuild {
+    cmake {
+      path "CMakeLists.txt"
+      version "3.22.1"
+    }
+  }
+}

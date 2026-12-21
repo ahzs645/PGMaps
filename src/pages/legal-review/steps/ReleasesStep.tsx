@@ -5,8 +5,8 @@ import type { LegalCase } from '../reviewFile'
 
 /**
  * Step 3: the releases the selected case reads, each instrument's release in use along a time axis, whether it holds
- * the case's date and what to do when it does not. The same list as the Releases pane beside the map
- * (`CaseReleases`), here for a layout that hides that pane and for the phone.
+ * the case's date and what to do when it does not (`CaseReleases`). The review's own *Releases in use* changes one
+ * release in place; this step shows them all on their dates.
  */
 export function ReleasesStep({
   legalCase,

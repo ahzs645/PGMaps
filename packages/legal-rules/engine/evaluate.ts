@@ -8,6 +8,8 @@ import {
   releaseKey,
   type Expression,
   type FactSet,
+  type Claim,
+  type RuleException,
   type Pack,
   type Rule,
 } from '../src/contract'
@@ -19,17 +21,30 @@ function test(expression: Expression, p: Pack, facts: FactSet) {
     (predicate) => operand(p, predicate),
   )
 }
-/** 1.1.1 dates a recorded decision against the assessment; older inputs still import and recalculate. */
-export const ENGINE_VERSION = '1.1.1'
-export const READABLE_ENGINE_VERSIONS = ['1.0.0', '1.1.0', '1.1.1']
+// 1.2 distinguishes proposed exceptions, supporting answers and a reviewer's dated evidence check.
+export const ENGINE_VERSION = '1.2.0'
+export const READABLE_ENGINE_VERSIONS = ['1.0.0', '1.1.0', '1.1.1', ENGINE_VERSION]
 
-/**
- * Where a claimed exception stands. `not_supported`: the answers contradict its own conditions;
- * `unanswered`: its conditions wait on an answer; `pending`: it needs a decision not yet on file;
- * `decided`: that decision is recorded on or before the assessment date; `relied_on`: an exception that holds by law, with nothing
- * contradicting it. The reviewer's claim and the evidence decide; the finding is never cleared.
- */
-export type ExceptionStanding = 'relied_on' | 'unanswered' | 'not_supported' | 'pending' | 'decided'
+export type ExceptionStanding =
+  | 'proposed'
+  | 'supported'
+  | 'relied_on'
+  | 'unanswered'
+  | 'not_supported'
+  | 'pending'
+  | 'decided'
+
+/** The pack's evidence headings are a review checklist, never additional legal conditions.
+ * A dated reference cannot establish that the reviewer checked it. Supplementary records
+ * may come later and never fill a different row or a missing date. */
+export function claimEvidence(exception: Pick<RuleException, 'evidence'>, claim: Claim, date: string) {
+  const rows = exception.evidence?.length ? exception.evidence : ['Other evidence']
+  const missing = rows.filter(
+    (label) => !claim.evidence?.some((e) => e.label === label && e.reference?.trim() && e.date && e.date <= date),
+  )
+  const ready = !!claim.rationale?.trim() && !missing.length
+  return { missing, ready, checked: ready && claim.reviewedFor === date }
+}
 
 function claimedException(r: Rule, p: Pack, facts: FactSet, date: string) {
   const claim = facts.claims?.find((c) => c.rule === r.id)
@@ -46,7 +61,11 @@ function claimedException(r: Rule, p: Pack, facts: FactSet, date: string) {
           ? decided
             ? 'decided'
             : 'pending'
-          : 'relied_on'
+          : claimEvidence(exception, claim, date).checked
+            ? 'relied_on'
+            : condition
+              ? 'supported'
+              : 'proposed'
   return { ...exception, source: p.sources.find((s) => s.id === exception.source)!, claim, condition, standing }
 }
 

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { PanelWindowControls as ToolkitPanelWindowControls } from '@pgmaps/geo-toolkit/ui/panel-window-workspace'
 
 const toolbarVisibility = (open: boolean) =>

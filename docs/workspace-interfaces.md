@@ -74,6 +74,47 @@ come from the defaults.
   (`vite.config.ts`, `extras`). An entry that fails validation makes the whole file fall back to
   the tool's built-in layout, with the reason in the console.
 
+## The header's name, place, status and notice
+
+The header draws a tool's name and what it reports, so a fix made there reaches every tool on the
+kit. It has two forms: two lines (a project line over a toolbar strip) from the tablet width up,
+and the phone's one icon row below it **and on any short screen** (`ONE_LINE_HEADER_QUERY`,
+`(max-width: 767px), (max-height: 480px)`). At 844 × 320, a phone on its side, the site's bar and
+the two lines left the road plan 70 px tall. "On a phone" below means the one-line form. Its styles
+key to the form the header chose (`[data-one-line]`), never to a width; a tool whose own `heading`
+changes with the form reads `useOneLineHeader()`, as the road designer does. A tool's page layout
+(a sheet or panes) still follows the width: only the header changes on a short screen.
+
+A tool inside the site passes words, never markup of its own:
+
+- `title` and `back` (the way out, `ForestryBackLink` for the forestry tools) are the heading from
+  the tablet width up. On a phone the site's menu floats over the header's start and stands in for
+  them, so the title is only announced there (`sr-only`), as the road designer's brand stands in
+  for its name. The road designer, whose phone header keeps its brand and road switcher, passes
+  `heading` and `crumb` instead.
+- `place` is what the tool has open (a plan's unit, an area, a site, a review's title), after a
+  chevron. On a phone the tool's name, `place` and a text `status` head the More panel.
+- `status` is where the work stands when nothing is being reported (a schedule's year, the
+  rating), in the strip's quiet type when it is text.
+- `notice` (`WorkspaceNoticeValue`, `WorkspaceNotice.tsx`) is what the workspace reports about
+  the last thing it did, with its Undo and close button. From the tablet width up it takes the
+  strip's message area; on a phone, where the header's line has no room, it joins the
+  application's notification stack (`Notification`), full width along the bottom and above the
+  sheet. Pass the same value to `WorkspaceTools`: a top ribbon has no message area, so under one it
+  joins the stack too; a side guide and a ribbon carrying the project's header leave it to the
+  header. `workspaceNotice({ text, error })` turns a page's notice into one (a text ending in an
+  ellipsis is a job under way), and `noticeTestId` names its line and its card alike.
+
+On a phone the header also keeps its own buttons clear of the site's floating menu and search
+(`useClearOfSiteToolbar`, which measures the row marked `data-map-mobile-toolbar`): a header that
+shares that row had its More button under the site's search. A tool renders the header first in
+its interface root, the page's top row, on a phone as on a desktop: never inside a map's content.
+A phone sheet opened all the way stops just below the site's row, so a header drawn in the map
+under that row was covered by it (visual quality's was, until it took the top row like the rest).
+
+Never hand-build a heading, a notice line or a copy of the notice for the phone in a page: the
+phone overlap and the missing phone notices were each fixed once, here, for every tool.
+
 ## Adding an interface to a tool
 
 Add an entry to the tool's layout file. A ribbon (`toolbar.dock: "top"`) with `header: "controls"`

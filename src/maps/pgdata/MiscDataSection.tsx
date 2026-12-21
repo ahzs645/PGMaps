@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { readWalkabilityLink, writeWalkabilityModel } from './walkabilityLink'
+import { writeCanueGrid } from './canue/grid'
+import { SurfaceControls, SurfaceLayer, SurfaceKey, useSurfaceLayer } from './SurfaceControls'
+import { defaultSurface } from './surfaceTemperature'
+import { writeDroughtRange } from '../drought/constants'
+import { useAtomSet } from '@effect/atom-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { miscTabAtom } from './state/reads'
+import { PgDataState } from './state/web'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSearchParams } from 'react-router-dom'
-import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
-import { point } from '@turf/helpers'
+import { evScope, evDensityFill, EV_AREA_PAINT } from './evChargingModel'
 import { Layers, Satellite, Trees } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import {
@@ -15,7 +22,6 @@ import {
 } from '@/components/map/useMapTable'
 import { Map as PgMap, MapClusterLayer, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
 import { MapFillLayer, MapHeatmapLayer } from '@/components/ui/map-layers'
-import { SectionTabsBar } from '@/components/layout/SectionTabsBar'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { PG_CENTER } from '@/components/ui/map-styles'
@@ -28,7 +34,6 @@ import {
   useStudyAreaRegions,
   type BoundarySource,
   type RegionLevel,
-  type StudyAreaRegion,
 } from '@/lib/studyArea'
 import {
   InlineAlert,
@@ -56,17 +61,15 @@ import {
   EV_STATION_COLUMNS,
   EvChargingSidebar,
   evStationRowId,
-  type EvChargingBoundarySummary,
   type EvChargingFeature,
   type EvChargingFeatureCollection,
   type EvChargingManifest,
-  type EvChargingSummaryStats,
 } from './evCharging'
 import { CanueGraphDrawer, MobileCanueBoundaryFeatureCard } from './CanueGraphDrawer'
 import { CanueGridLayers } from './CanueGridLayers'
 import { CanueSidebar } from './CanueSidebar'
 import { useCanueController } from './useCanueController'
-import { MISC_LEGEND_TITLES, MISC_TABS, parseMiscDataTab, type MiscDataTab } from './miscDataTabs'
+import { MISC_LEGEND_TITLES, type MiscDataTab } from './miscDataTabs'
 import {
   CANUE_TIMELINE_WINDOW_OPTIONS,
   MISC_LAYERS,
@@ -97,6 +100,7 @@ import {
   MobileIcbcFeatureCard,
   useIcbcData,
 } from './icbc'
+import { icbcParams } from './icbcData'
 import {
   WARS_TIMELINE_WINDOW_OPTIONS,
   WarsLayer,
@@ -271,103 +275,26 @@ function EvChargingLegend({
   )
 }
 
-type EvBoundaryFeatureProperties = EvChargingBoundarySummary &
-  Record<string, unknown> & {
-    code: string
-    name: string
-    metricValue: number
-  }
-
-type EvBoundaryFeatureCollection = GeoJSON.FeatureCollection<
-  GeoJSON.Polygon | GeoJSON.MultiPolygon,
-  EvBoundaryFeatureProperties
->
-
-function getEvPortCount(value: number | null | undefined): number {
-  return Number.isFinite(value) ? Number(value) : 0
+interface MiscDataSectionProps {
+  activeTab: Exclude<MiscDataTab, 'boundaries'>
+  tabsBar: ReactNode
 }
 
-function summarizeEvChargingFeatures(
-  features: EvChargingFeature[],
-  totalStationCount: number,
-  areaKm2: number | null,
-): EvChargingSummaryStats {
-  const networkCounts = new Map<string, number>()
-  let level2Ports = 0
-  let dcFastPorts = 0
-  let level2StationCount = 0
-  let dcFastStationCount = 0
-
-  for (const feature of features) {
-    const level2 = getEvPortCount(feature.properties?.level2)
-    const dcFast = getEvPortCount(feature.properties?.dcFast)
-    level2Ports += level2
-    dcFastPorts += dcFast
-    if (level2 > 0) level2StationCount += 1
-    if (dcFast > 0) dcFastStationCount += 1
-
-    const network = feature.properties?.network?.trim() || 'Unknown'
-    networkCounts.set(network, (networkCounts.get(network) ?? 0) + 1)
-  }
-
-  let topNetwork = 'n/a'
-  let topNetworkCount = 0
-  for (const [network, count] of networkCounts) {
-    if (count > topNetworkCount) {
-      topNetwork = network
-      topNetworkCount = count
-    }
-  }
-
-  const totalPorts = level2Ports + dcFastPorts
-  return {
-    stationCount: features.length,
-    stationSharePercent: totalStationCount > 0 ? (features.length / totalStationCount) * 100 : 0,
-    level2Ports,
-    dcFastPorts,
-    totalPorts,
-    level2StationCount,
-    dcFastStationCount,
-    dcFastPortPercent: totalPorts > 0 ? (dcFastPorts / totalPorts) * 100 : 0,
-    densityPer1000Km2: areaKm2 && areaKm2 > 0 ? (features.length / areaKm2) * 1000 : null,
-    areaKm2,
-    topNetwork,
-    topNetworkCount,
-  }
+/** `/misc`: its tabs' reads are atoms of one registry for the visit (`state/`). */
+export default function MiscDataSection(props: MiscDataSectionProps) {
+  return (
+    <PgDataState>
+      <MiscDataTabs {...props} />
+    </PgDataState>
+  )
 }
 
-function getEvStationsInRegion(features: EvChargingFeature[], region: StudyAreaRegion): EvChargingFeature[] {
-  return features.filter((feature) => {
-    const [longitude, latitude] = feature.geometry.coordinates
-    if (
-      longitude < region.bounds[0] ||
-      longitude > region.bounds[2] ||
-      latitude < region.bounds[1] ||
-      latitude > region.bounds[3]
-    ) {
-      return false
-    }
-
-    return booleanPointInPolygon(point([longitude, latitude]), region.feature)
-  })
-}
-
-export default function MiscDataSection() {
+function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobileViewport = useIsMobile()
-  const activeTab = parseMiscDataTab(searchParams.get('tab'))
-  const setActiveTab = useCallback(
-    (tab: MiscDataTab) => {
-      const params = new URLSearchParams(searchParams)
-      if (tab === 'canue') params.delete('tab')
-      else params.set('tab', tab)
-      // An open table belongs to the tab it was opened on.
-      params.delete('table')
-      params.delete('row')
-      setSearchParams(params)
-    },
-    [searchParams, setSearchParams],
-  )
+  // A tab's read follows the address's tab: mirror it before the tab's hooks read it.
+  const setMiscTab = useAtomSet(miscTabAtom)
+  useLayoutEffect(() => setMiscTab(activeTab), [activeTab, setMiscTab])
   const [activeLayers, setActiveLayers] = useState<MiscLayerId[]>(['trees', 'forests', 'facilities'])
   const [evShowPoints, setEvShowPoints] = useState(() => searchParams.get('evPoints') !== '0')
   const [evShowHeatmap, setEvShowHeatmap] = useState(() => searchParams.get('evHeatmap') === '1')
@@ -489,6 +416,8 @@ export default function MiscDataSection() {
       : 0
   const canueSharedScale = showCanueBoundaries ? canueTimelinePrefetch.scale : canueTimelineGridScale
   const { trees, forests, facilities, loading, error } = useHeatShadeData(activeTab === 'heatShade')
+  const [surface, setSurface] = useState(defaultSurface)
+  const thermal = useSurfaceLayer(activeTab === 'heatShade', surface)
   const heatShadeManifest = useJsonManifest<HeatShadeManifest>(
     activeTab === 'heatShade' ? '/data/heat-shade/manifest.json' : null,
   )
@@ -532,15 +461,20 @@ export default function MiscDataSection() {
     searchParams.get('walkability') || WALKABILITY_DEFAULT_VARIANT,
     searchParams.get('walkabilityMode') || WALKABILITY_DEFAULT_DISPLAY_MODE,
     searchParams.get('walkabilityHeatmap'),
+    readWalkabilityLink(searchParams).tuning,
   )
   const water = useWaterData(activeTab === 'water')
   const flood = useFloodData(activeTab === 'flood')
   const bcer = useBcerData(activeTab === 'bcer')
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams)
+    // A dataset can finish loading after a tab click but before the router renders the new tab.
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('tab') !== searchParams.get('tab')) return
+    const currentSearch = params.toString()
     if (activeTab !== 'canue') params.set('tab', activeTab)
     else params.delete('tab')
+    writeCanueGrid(params, activeTab === 'canue' && !showCanueBoundaries)
     if (activeTab === 'canue') {
       if (selectedCanueDatasetId) params.set('dataset', selectedCanueDatasetId)
       else params.delete('dataset')
@@ -576,12 +510,12 @@ export default function MiscDataSection() {
       params.delete('property')
       params.delete('boundary')
     }
-    if (activeTab === 'icbc' && icbc.selectedDatasetId) params.set('icbcDataset', icbc.selectedDatasetId)
-    else params.delete('icbcDataset')
-    if (activeTab === 'icbc' && !icbc.showPoints) params.set('icbcPoints', '0')
-    else params.delete('icbcPoints')
-    if (activeTab === 'icbc' && icbc.showHeatmap) params.set('icbcHeatmap', '1')
-    else params.delete('icbcHeatmap')
+    icbcParams(
+      params,
+      activeTab === 'icbc' ? icbc.selectedDatasetId : null,
+      activeTab === 'icbc' && icbc.showPoints,
+      activeTab !== 'icbc' || icbc.showHeatmap,
+    )
     if (activeTab === 'wars' && wars.selectedSpecies !== 'all') params.set('warsSpecies', wars.selectedSpecies)
     else params.delete('warsSpecies')
     if (activeTab === 'wars' && !wars.showPoints) params.set('warsPoints', '0')
@@ -635,6 +569,16 @@ export default function MiscDataSection() {
     } else {
       params.delete('walkabilityHeatmap')
     }
+    writeWalkabilityModel(
+      params,
+      activeTab === 'walkability' && walkability.displayMode === 'heatmap'
+        ? {
+            enabled: true,
+            options: walkability.heatmapOptionState,
+            factorWeights: walkability.heatmapFactorWeights,
+          }
+        : undefined,
+    )
     if (activeTab === 'ev' && !evShowPoints) params.set('evPoints', '0')
     else params.delete('evPoints')
     if (activeTab === 'ev' && evShowHeatmap) params.set('evHeatmap', '1')
@@ -650,13 +594,15 @@ export default function MiscDataSection() {
     }
     if (activeTab !== 'drought') {
       params.delete('droughtYear')
+      writeDroughtRange(params)
     }
-    if (params.toString() !== searchParams.toString()) {
+    if (params.toString() !== currentSearch) {
       setSearchParams(params, { replace: true })
     }
   }, [
     activeTab,
     canueBoundaryLevel,
+    showCanueBoundaries,
     canueYearMode,
     searchParams,
     selectedCanueDatasetId,
@@ -683,6 +629,8 @@ export default function MiscDataSection() {
     openLitterMap.showHexes,
     openLitterMap.showPoints,
     walkability.displayMode,
+    walkability.heatmapOptionState,
+    walkability.heatmapFactorWeights,
     walkability.selectedHeatmapVariantId,
     walkability.selectedVariantId,
     evBoundarySource,
@@ -740,78 +688,14 @@ export default function MiscDataSection() {
       [Infinity, Infinity, -Infinity, -Infinity],
     )
   }, [activeEvStudyAreaRegions])
-  const filteredEvStations = useMemo<EvChargingFeatureCollection>(() => {
-    if (activeEvStudyAreaRegions.length === 0 || !evStudyAreaBounds) {
-      return { type: 'FeatureCollection', features: allEvStationFeatures }
-    }
-
-    const filtered = allEvStationFeatures.filter((feature) => {
-      const [longitude, latitude] = feature.geometry.coordinates
-      if (
-        longitude < evStudyAreaBounds[0] ||
-        longitude > evStudyAreaBounds[2] ||
-        latitude < evStudyAreaBounds[1] ||
-        latitude > evStudyAreaBounds[3]
-      ) {
-        return false
-      }
-
-      const stationPoint = point([longitude, latitude])
-      return activeEvStudyAreaRegions.some(
-        (region) =>
-          longitude >= region.bounds[0] &&
-          longitude <= region.bounds[2] &&
-          latitude >= region.bounds[1] &&
-          latitude <= region.bounds[3] &&
-          booleanPointInPolygon(stationPoint, region.feature),
-      )
-    })
-
-    return { type: 'FeatureCollection', features: filtered }
-  }, [activeEvStudyAreaRegions, allEvStationFeatures, evStudyAreaBounds])
-  const evCurrentScopeAreaKm2 = useMemo(
-    () =>
-      activeEvStudyAreaRegions.length > 0
-        ? activeEvStudyAreaRegions.reduce((sum, region) => sum + region.areaKm2, 0)
-        : null,
-    [activeEvStudyAreaRegions],
-  )
-  const evSummaryStats = useMemo(
-    () => summarizeEvChargingFeatures(filteredEvStations.features, allEvStationFeatures.length, evCurrentScopeAreaKm2),
-    [allEvStationFeatures.length, evCurrentScopeAreaKm2, filteredEvStations.features],
-  )
-  const evStudyAreaFeatureCollection = useMemo<EvBoundaryFeatureCollection | null>(() => {
-    if (activeEvStudyAreaRegions.length === 0) return null
-    return {
-      type: 'FeatureCollection',
-      features: activeEvStudyAreaRegions.map((region) => {
-        const stations = getEvStationsInRegion(allEvStationFeatures, region)
-        const summary = summarizeEvChargingFeatures(stations, allEvStationFeatures.length, region.areaKm2)
-        const boundaryId = region.code
-        const boundaryName = region.name
-        const properties: EvBoundaryFeatureProperties = {
-          ...(region.feature.properties ?? {}),
-          ...summary,
-          id: boundaryId,
-          code: boundaryId,
-          name: boundaryName,
-          boundaryId,
-          boundaryName,
-          metricValue: summary.densityPer1000Km2 ?? 0,
-        }
-
-        return {
-          ...region.feature,
-          id: boundaryId,
-          properties,
-        }
-      }),
-    }
-  }, [activeEvStudyAreaRegions, allEvStationFeatures])
-  const evBoundaryMaxDensity = useMemo(
-    () =>
-      Math.max(1, ...(evStudyAreaFeatureCollection?.features ?? []).map((feature) => feature.properties.metricValue)),
-    [evStudyAreaFeatureCollection],
+  const {
+    stations: filteredEvStations,
+    stats: evSummaryStats,
+    data: evStudyAreaFeatureCollection,
+    max: evBoundaryMaxDensity,
+  } = useMemo(
+    () => evScope(allEvStationFeatures, activeEvStudyAreaRegions),
+    [allEvStationFeatures, activeEvStudyAreaRegions],
   )
   const selectedEvBoundary = useMemo(
     () =>
@@ -1214,7 +1098,8 @@ export default function MiscDataSection() {
             )}
           </SidebarSection>
 
-          <SidebarSection title="Remote Sensing Queue" icon={Satellite} iconClassName="text-violet-600">
+          <SurfaceControls choice={surface} change={setSurface} />
+          <SidebarSection title="Landsat scene catalogue" icon={Satellite} iconClassName="text-violet-600">
             <div className="rounded-md border border-border p-3 text-sm">
               <div className="font-medium text-foreground">{landsatSource?.name ?? 'Landsat warm-season scenes'}</div>
               <div className="mt-1 text-xs text-muted-foreground">
@@ -1327,8 +1212,6 @@ export default function MiscDataSection() {
     </MapSidebarShell>
   )
 
-  const tabsBar = <SectionTabsBar tabs={MISC_TABS} activeTab={activeTab} onTabChange={setActiveTab} />
-
   if (
     activeTab === 'drought' ||
     activeTab === 'remediation' ||
@@ -1427,6 +1310,7 @@ export default function MiscDataSection() {
           <div className="relative h-full">
             <PgMap key={mapKey} center={mapCenter} zoom={mapZoom} loading={mapLoading} deferResize={table.deferResize}>
               <MapTableBridge table={table} />
+              {activeTab === 'heatShade' && <SurfaceLayer handoff={thermal} opacity={surface.opacity} />}
               <MapScaleBar position="bottom-left" className="max-md:hidden" />
               <MapFillLayer
                 data={forestGeojson}
@@ -1501,21 +1385,11 @@ export default function MiscDataSection() {
               {activeTab === 'ev' && evStudyAreaFeatureCollection && (
                 <MapFillLayer
                   data={evStudyAreaFeatureCollection}
-                  fillColor={[
-                    'interpolate',
-                    ['linear'],
-                    ['coalesce', ['to-number', ['get', 'metricValue']], 0],
-                    0,
-                    '#e0f2fe',
-                    evBoundaryMaxDensity * 0.5,
-                    '#38bdf8',
-                    evBoundaryMaxDensity,
-                    '#0369a1',
-                  ]}
-                  fillOpacity={0.24}
-                  lineColor="#0284c7"
-                  lineWidth={1}
-                  lineOpacity={0.7}
+                  fillColor={evDensityFill(evBoundaryMaxDensity)}
+                  fillOpacity={EV_AREA_PAINT.opacity}
+                  lineColor={EV_AREA_PAINT.line}
+                  lineWidth={EV_AREA_PAINT.width}
+                  lineOpacity={EV_AREA_PAINT.lineOpacity}
                   idProperty="boundaryId"
                   selectedId={selectedEvBoundaryId}
                   selectionColor="#0f172a"
@@ -1752,18 +1626,7 @@ export default function MiscDataSection() {
                 width="sm"
               >
                 {activeTab === 'heatShade' && (
-                  <div className="w-full space-y-1 text-xs text-muted-foreground">
-                    {MISC_LAYERS.map((layer) => (
-                      <LegendItem
-                        key={layer.id}
-                        color={layer.color}
-                        label={layer.label}
-                        active={activeLayers.includes(layer.id)}
-                        swatchShape={layer.id === 'forests' ? 'square' : 'circle'}
-                        onClick={() => toggleLayer(layer.id)}
-                      />
-                    ))}
-                  </div>
+                  <SurfaceKey shown={thermal.shown} activeLayers={activeLayers} toggleLayer={toggleLayer} />
                 )}
                 {activeTab === 'canue' && (
                   <div className="w-full space-y-2 text-xs text-muted-foreground">

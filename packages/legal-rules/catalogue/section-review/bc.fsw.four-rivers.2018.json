@@ -1,0 +1,72 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.fsw.four-rivers.2018",
+  "reviewedOn": "2026-12-20",
+  "method": "Machine-assisted reading of selected watershed provisions and tables for spatial screening. Legal review remains outstanding.",
+  "sections": [
+    {
+      "n": "Schedule 2, Table 1",
+      "relevance": "block",
+      "bearsOn": "Check Missinka watershed ECA up to 40%, Units 8–10 combined up to 41%, and each listed unit separately. Review riparian disturbance, sediment, crossings, fans, floodplains, road density, lacustrine access and coupled slopes.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule 2, Table 2",
+      "relevance": "block",
+      "bearsOn": "Check Hominka watershed ECA up to 49%, Units 6–8 combined up to 25%, and each listed unit separately. Review riparian disturbance, sediment, crossings, fans, floodplains, road density, lacustrine access and coupled slopes.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule 2, Table 3",
+      "relevance": "block",
+      "bearsOn": "Check Table watershed ECA up to 30%, and each listed unit separately. Review riparian disturbance, sediment, crossings, fans, floodplains, road density, lacustrine access and coupled slopes.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    },
+    {
+      "n": "Schedule 2, Table 4",
+      "relevance": "block",
+      "bearsOn": "Check Anzac watershed ECA up to 27%, Units 6–8 combined up to 23%, and each listed unit separately. Review riparian disturbance, sediment, crossings, fans, floodplains, road density, lacustrine access and coupled slopes.",
+      "review": "screen",
+      "coveredBy": [
+        "ground:fisheries-sensitive-watershed"
+      ],
+      "gapPriority": "high",
+      "gapNote": "Confirm the legal map, operating plan, exceptions, cumulative disturbance and professional assessment. The ground screen does not determine compliance.",
+      "topics": [
+        "fish-habitat",
+        "riparian",
+        "stream-crossings-and-culverts"
+      ]
+    }
+  ]
+}

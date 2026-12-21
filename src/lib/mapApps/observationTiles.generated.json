@@ -1,0 +1,33 @@
+{
+  "/data/forest/species-at-risk/inaturalist_species_at_risk.geojson": {
+    "file": "inaturalist-species-at-risk-bc-ba43149b0e93611f.pmtiles",
+    "count": 17939,
+    "bytes": 3774036,
+    "fields": [
+      "observation_id",
+      "title",
+      "display",
+      "taxon_id",
+      "taxon_group",
+      "observation_period",
+      "accuracy_band",
+      "observation_frequency_band",
+      "details"
+    ]
+  },
+  "/data/forest/species-at-risk/inaturalist_species_at_risk_live_2026-08-28.geojson.gz": {
+    "file": "inaturalist-species-at-risk-live-bc-df5bb5934bc0885c.pmtiles",
+    "count": 118350,
+    "bytes": 8796411,
+    "fields": [
+      "observation_id",
+      "title",
+      "display",
+      "taxon_id",
+      "taxon_group",
+      "observation_period",
+      "accuracy_band",
+      "observation_frequency_band"
+    ]
+  }
+}

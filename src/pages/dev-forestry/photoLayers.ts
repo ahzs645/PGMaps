@@ -40,6 +40,7 @@ export type PhotoLayerId =
   | 'horizon'
   | 'bearingTicks'
   | 'distanceContours'
+  | 'hiddenLines'
 
 /** How the popover groups its rows. */
 export type PhotoLayerGroup = 'scene' | 'inventory' | 'features' | 'candidates' | 'markers' | 'reading'
@@ -62,7 +63,7 @@ export type PhotoLayer = {
   geometry: 'area' | 'line' | 'point' | 'aid'
   /** A terrain candidate: drawn, never adopted into the scene and never offered by a click. */
   candidate: boolean
-  /** A click on the photo names the feature of this layer under the pixel (`photoPick.ts`). */
+  /** A click can name a polygon under the pixel or a nearby visible line. */
   pickable: boolean
   /** Where its features come from. */
   source: string
@@ -138,6 +139,12 @@ export function photoLayerSymbol(
       return catalogueEntry('photo-level-line').symbol
     case 'distanceContours':
       return catalogueEntry('photo-distance-contour').symbol
+    case 'hiddenLines':
+      return {
+        kind: 'line',
+        label: 'Hidden lines',
+        layers: photoStrokes(catalogueEntry('photo-level-line').symbol, 1, true),
+      }
     case 'bearingTicks':
       return catalogueEntry('photo-bearing-tick').symbol
   }
@@ -277,7 +284,7 @@ export const PHOTO_LAYERS: readonly PhotoLayer[] = [
     defaultOn: false,
     geometry: 'line',
     candidate: false,
-    pickable: false,
+    pickable: true,
     source: "Freshwater Atlas streams of order 2 and up, read for the photo's view",
   },
   {
@@ -287,7 +294,7 @@ export const PHOTO_LAYERS: readonly PhotoLayer[] = [
     defaultOn: false,
     geometry: 'line',
     candidate: false,
-    pickable: false,
+    pickable: true,
     source: "FTEN road sections, read for the photo's view",
   },
   {
@@ -349,6 +356,16 @@ export const PHOTO_LAYERS: readonly PhotoLayer[] = [
     candidate: false,
     pickable: false,
     source: 'Distance along each pixel’s ray to the ground it meets',
+  },
+  {
+    id: 'hiddenLines',
+    label: 'Lines behind terrain',
+    group: 'reading',
+    defaultOn: false,
+    geometry: 'aid',
+    candidate: false,
+    pickable: false,
+    source: 'Show dotted lines where nearer terrain blocks the view. Visible lines fade with distance',
   },
 ]
 
@@ -431,13 +448,12 @@ export const photoSymbolScale = (photoWidth: number) => photoWidth / PHOTO_SYMBO
  * The strokes an overlay run is drawn with, scaled to the photo: a line's layers, an area's outline (or its fill
  * colour as a line, for a style that marks blocks by fill alone), a marker's colour. The overlay's runs are open
  * pieces of an outline, so an area's fill and hatches are not drawn by these; a tint goes through `pixelsInFeature`.
- * Hidden runs are dotted, as the photo-matching bench draws them: the same colour and width, a round dot every two
- * widths.
+ * The optional hidden-line aid uses a round dot every two widths.
  */
 /** Width a run takes from a symbol with no stroke of its own: the A sheets' outline width, points. */
 const RUN_WIDTH_POINTS = 0.96
 
-export function photoStrokes(symbol: SheetSymbol, k: number, hidden = false): StrokeStyle[] {
+export function photoStrokes(symbol: SheetSymbol, k: number, hidden = false, opacity = 1): StrokeStyle[] {
   const base: StrokeStyle[] =
     symbol.kind === 'line'
       ? symbol.layers.map(({ offset: _offset, ...stroke }) => stroke)
@@ -452,7 +468,7 @@ export function photoStrokes(symbol: SheetSymbol, k: number, hidden = false): St
           : [{ color: symbol.color, width: RUN_WIDTH_POINTS, opacity: symbol.opacity }]
   return base.map((stroke) => {
     const scaled = scaleStroke(stroke, k)
-    if (!hidden) return scaled
+    if (!hidden) return opacity === 1 ? scaled : { ...scaled, opacity: (scaled.opacity ?? 1) * opacity }
     return { ...scaled, dash: [0, scaled.width * 2], cap: 'round' }
   })
 }

@@ -1,0 +1,216 @@
+.geo-toolkit .assembly-shell {
+  --background: 217 13% 10%;
+  --border: 216 11% 22%;
+  --secondary: 216 14% 19%;
+  --muted-foreground: 214 11% 69%;
+  color: #f2f4f7;
+}
+.geo-toolkit .assembly-shell .assembly-body {
+  padding: 0;
+}
+.assembly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: #15181d;
+}
+.assembly button {
+  cursor: pointer;
+}
+.assembly button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.assembly-stage {
+  position: relative;
+  min-width: 0;
+  min-height: min(63vh, 560px);
+  background: radial-gradient(ellipse at 48% 45%, #2d3945 0%, #1c2631 48%, #11171e 98%);
+  border-right: 1px solid #ffffff18;
+}
+.assembly-stage canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.assembly-stage canvas:active {
+  cursor: grabbing;
+}
+.assembly-toolbar,
+.assembly-section,
+.assembly-play,
+.assembly-part,
+.assembly-part button,
+.assembly-export,
+.assembly-reset,
+.assembly-play button {
+  display: flex;
+  align-items: center;
+}
+.assembly-toolbar,
+.assembly-section,
+.assembly-part {
+  justify-content: space-between;
+}
+.assembly-toolbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  pointer-events: none;
+}
+.assembly-toolbar > * {
+  pointer-events: auto;
+}
+.assembly .assembly-reset {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ffffff23;
+  border-radius: 8px;
+  justify-content: center;
+  background: #11171ebd;
+}
+.assembly-hint,
+.assembly-error {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: #d6e2ed;
+  background: #10151cd9;
+  font-size: 12px;
+  padding: 6px 12px;
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+.assembly-error {
+  bottom: 40%;
+  white-space: normal;
+  width: 80%;
+}
+.assembly-panel {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.assembly-measures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.assembly-measures span,
+.assembly-note,
+.assembly-section span {
+  color: #b9c2cc;
+  font-size: 12px;
+}
+.assembly-measures strong {
+  margin-top: 3px;
+  font-size: 22px;
+  letter-spacing: -0.5px;
+  display: block;
+  font-weight: 500;
+}
+.assembly-steps {
+  padding: 14px 0;
+  border-block: 1px solid #ffffff1f;
+}
+.assembly-section strong {
+  font-weight: 600;
+}
+.assembly-play {
+  margin-top: 10px;
+  gap: 14px;
+}
+.assembly-play button {
+  justify-content: center;
+  background: #f6d395;
+  color: #161616;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.assembly .assembly-play input {
+  accent-color: #f6d395;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.assembly-section button {
+  font-size: 12px;
+  color: #f6d395;
+}
+.assembly-part {
+  gap: 4px;
+}
+.assembly .assembly-part button {
+  padding: 7px;
+  height: 36px;
+  border-radius: 6px;
+  gap: 10px;
+}
+.assembly .assembly-part button:hover:not(:disabled),
+.assembly-reset:hover {
+  background: #ffffff10;
+}
+.assembly .assembly-part button[aria-pressed='true'] {
+  color: #f8d28f;
+  background: #ffcc761b;
+}
+.assembly-part button:first-child {
+  flex: 1;
+}
+.assembly-part i {
+  height: 9px;
+  width: 9px;
+  border-radius: 3px;
+}
+.assembly-part span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #c1c8ce;
+}
+.assembly-note {
+  line-height: 1.55;
+  margin-top: auto;
+}
+.assembly .assembly-export {
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  background: #f3f4f5;
+  color: #1b2027;
+  padding: 11px;
+  border-radius: 8px;
+}
+.assembly .assembly-export:hover {
+  background: #f6d395;
+}
+@media (max-width: 740px) {
+  .assembly {
+    grid-template-columns: 1fr;
+  }
+  .assembly-stage {
+    min-height: clamp(310px, 44dvh, 470px);
+    border-right: 0;
+  }
+  .assembly-hint {
+    bottom: 8px;
+    font-size: 11px;
+  }
+  .assembly-panel {
+    padding: 16px;
+  }
+  .assembly-toolbar {
+    top: 9px;
+    left: 10px;
+    right: 10px;
+  }
+}

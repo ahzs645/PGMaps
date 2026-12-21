@@ -20,6 +20,7 @@ export type WaterBoundaryLevel =
 export type WaterLayerMode = 'facilities' | 'samples' | 'notices'
 export type WaterBoundaryMetric = 'facilities' | 'sampleRows' | 'avgSamplesPerFacility' | 'activeNotices'
 export type WaterPointCategory = 'facility' | 'samples' | 'notice'
+export const WATER_POINT_CATEGORIES: WaterPointCategory[] = ['facility', 'samples', 'notice']
 export type WaterSampleKindFilter = 'all' | WaterSampleRow['kind']
 
 export type BoundaryFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon>

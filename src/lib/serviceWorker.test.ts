@@ -203,6 +203,7 @@ function offlineWorker({ search = '' }: { search?: string } = {}) {
       })
     },
     keys: async () => [...stores.keys()],
+    has: async (name: string) => stores.has(name),
     delete: async (name: string) => stores.delete(name),
     match: async (request: string | { url: string }, options?: object) => {
       state.matchOptions.push(options)
@@ -268,6 +269,13 @@ function offlineWorker({ search = '' }: { search?: string } = {}) {
       const settled = await dispatch('fetch', {
         request: { method: 'GET', url: new URL(url, ORIGIN).href, mode, headers: new Headers(headers) },
       })
+      if (!settled) return undefined
+      if ('error' in settled) throw settled.error
+      return settled.value
+    },
+    /** A request with fields of its own (`cache`). */
+    async request(request: object) {
+      const settled = await dispatch('fetch', { request })
       if (!settled) return undefined
       if ('error' in settled) throw settled.error
       return settled.value
@@ -363,6 +371,7 @@ describe('service worker activation', () => {
       'pgmaps-terrarium-png-v1',
       'pgmaps-photo-depth-v1',
       'geo-toolkit-terrarium-png-v1',
+      'pgmaps-packs-v1',
     ]) {
       await worker.cacheOf(name).put('/kept', new Response('x'))
     }
@@ -370,6 +379,7 @@ describe('service worker activation', () => {
     expect([...worker.stores.keys()].sort()).toEqual(
       expect.arrayContaining([
         'geo-toolkit-terrarium-png-v1',
+        'pgmaps-packs-v1',
         'pgmaps-photo-depth-v1',
         'pgmaps-shell-v3',
         'pgmaps-terrarium-png-v1',
@@ -644,12 +654,15 @@ describe('service worker storage management', () => {
     await fill(worker)
     const terrain = worker.cacheOf('pgmaps-terrarium-png-v1')
     const shell = worker.cacheOf('pgmaps-shell-v3')
+    const packs = worker.cacheOf('pgmaps-packs-v1')
     for (let i = 0; i < 50; i++) await terrain.put(`https://terrain.example/${i}.png`, new Response('t'))
     for (let i = 0; i < 50; i++) await shell.put(`/assets/chunk-${i}.js`, new Response('c'))
+    for (let i = 0; i < 50; i++) await packs.put(`https://terrain.example/pack/${i}.png`, new Response('p'))
     worker.state.estimate = { usage: 95, quota: 100 }
     await worker.message({ type: 'pgmaps-offline', groups: [] })
     expect(terrain.entries.size).toBe(50)
     expect(shell.entries.size).toBe(50)
+    expect(packs.entries.size).toBe(50)
   })
 })
 
@@ -683,6 +696,38 @@ describe('service worker map tiles', () => {
     await worker.cacheOf('pgmaps-terrarium-png-v1').put(TERRAIN, new Response('validated tile'))
     worker.state.online = false
     expect(await (await worker.get(TERRAIN))!.text()).toBe('validated tile')
+  })
+
+  it('answers a downloaded area’s tile without the network, online or not', async () => {
+    const worker = offlineWorker()
+    await worker.cacheOf('pgmaps-packs-v1').put(TERRAIN, new Response('pack tile'))
+    expect(await (await worker.get(TERRAIN))!.text()).toBe('pack tile')
+    worker.state.online = false
+    expect(await (await worker.get(TERRAIN))!.text()).toBe('pack tile')
+    expect(worker.state.requests).toEqual([])
+    // Nothing is copied out of the pack into the tile cache, which the worker trims.
+    expect(worker.cacheOf('pgmaps-tiles-v1').entries.size).toBe(0)
+  })
+
+  it('does not copy a tile into its cache when the request asks not to be stored', async () => {
+    const worker = offlineWorker()
+    worker.network.set(TERRAIN, () => new Response('tile'))
+    const settled = await worker.request({
+      method: 'GET',
+      url: TERRAIN,
+      mode: 'cors',
+      cache: 'no-store',
+      headers: new Headers(),
+    })
+    expect(await settled!.text()).toBe('tile')
+    expect(worker.cacheOf('pgmaps-tiles-v1').entries.size).toBe(0)
+  })
+
+  it('creates no pack cache in a browser that never downloaded an area', async () => {
+    const worker = offlineWorker()
+    worker.network.set(TERRAIN, () => new Response('tile'))
+    await worker.get(TERRAIN)
+    expect(worker.stores.has('pgmaps-packs-v1')).toBe(false)
   })
 
   it('does not keep an unsuccessful or partial tile', async () => {

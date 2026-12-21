@@ -1,3 +1,5 @@
+import { CORRECTION_MODEL_OPTIONS, DEFAULT_CORRECTION_MODEL } from '../lib/corrections'
+import { openingViews } from '@/lib/mapApps/defaults'
 import { useCallback, useMemo } from 'react'
 import { useToggleArray } from '@/hooks/useToggleArray'
 import {
@@ -88,7 +90,7 @@ export interface UseAirQualityStateResult {
 }
 
 const BASEMAPS = ['light', 'topographic', 'dark'] as const
-const CORRECTION_MODELS = ['rawPurpleAir', 'epaBarkjohn', 'nilsonLocal', 'wildfireSmoke', 'siteSpecific'] as const
+const CORRECTION_MODELS = CORRECTION_MODEL_OPTIONS.map((option) => option.value)
 const BOUNDARY_COLOR_METRICS = [
   'sensorCount',
   'overallDensity',
@@ -119,12 +121,12 @@ const BOUNDARY_SOURCES = [
   'mineralTenure',
 ] as const satisfies readonly BoundarySource[]
 
-const DEFAULT_BOUNDARY_SOURCE: BoundarySource = 'bcHealth'
-const DEFAULT_REGION_LEVEL: RegionLevel = 'lha'
+const DEFAULT_BOUNDARY_SOURCE: BoundarySource = openingViews.air.source
+const DEFAULT_REGION_LEVEL: RegionLevel = openingViews.air.level
 
 /** Level used when a shared URL names a source but no (valid) level. */
 function getUrlFallbackLevel(source: BoundarySource): RegionLevel {
-  if (source === 'bcHealth') return 'lha'
+  if (source === 'bcHealth') return openingViews.air.level
   if (source === 'census') return 'da'
   return getDefaultLevelForSource(source)
 }
@@ -133,8 +135,11 @@ const searchCodec = stringCodec('')
 const heatmapCodec = booleanCodec(false)
 const pointsCodec = booleanCodec(true)
 const basemapCodec = stringUnionCodec<AirQualityBasemap>(BASEMAPS, 'light')
-const correctionModelCodec = stringUnionCodec<AirQualityCorrectionModel>(CORRECTION_MODELS, 'epaBarkjohn')
-const boundaryColorMetricCodec = stringUnionCodec<AirQualityBoundaryColorMetric>(BOUNDARY_COLOR_METRICS, 'sensorCount')
+const correctionModelCodec = stringUnionCodec<AirQualityCorrectionModel>(CORRECTION_MODELS, DEFAULT_CORRECTION_MODEL)
+const boundaryColorMetricCodec = stringUnionCodec<AirQualityBoundaryColorMetric>(
+  BOUNDARY_COLOR_METRICS,
+  openingViews.air.boundaryMetric,
+)
 const observationLayersCodec = stringArrayCodec<AirQualityObservationLayer>(OBSERVATION_LAYERS, OBSERVATION_LAYERS)
 
 const monitorIdCodec: UrlCodec<string | null> = {

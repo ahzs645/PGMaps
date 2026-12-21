@@ -57,3 +57,66 @@ changing it and comparing outputs, not by the exit code.
 
 Whitebox D8 pointers are 1 NE, 2 E, 4 SE, 8 S, 16 SW, 32 W, 64 NW, 128 N (0 no flow); PGMaps'
 directions are 0 E … 7 NE, so PGMaps = (log2(pointer) + 7) mod 8.
+
+## Water features: thresholds, probability, wet ground, crossings
+
+`water-features.ts` asks what 1 m LiDAR says beyond the designer's single 1 ha network. Findings:
+[`docs/research/lidar-water-features-2026-12-16.md`](../../../docs/research/lidar-water-features-2026-12-16.md).
+It measures:
+
+- networks at 0.25–8 ha against FWA streams;
+- incision and filled ponds along the 1 ha network;
+- a DEM-error probability (the 1 ha network over perturbed DEMs, agreement within 2 m);
+- depth to water, height above the nearest drainage and TWI against FWA wetland polygons;
+- along mapped roads: crossings against FWA crossings and PSCIS field assessments (filled and
+  burned surfaces), wet road length, and the gradient above each crossing.
+
+The grid algorithms (DTW, HAND, incision, distance transforms, rasterising, rank statistics) are in
+`water-lib.ts`, free of file and DOM access.
+
+```sh
+# After fetch-inputs.ts: FWA wetland, lake and river polygons and PSCIS points (no names) per tile.
+node --import tsx scripts/forestry/drainage-bench/fetch-water.ts $OUT/*
+node --max-old-space-size=8000 --import tsx scripts/forestry/drainage-bench/water-features.ts \
+  $OUT out/water --mc 16 --png
+```
+
+It writes `water-features.json` and, with `--png`, three maps per tile:
+
+- `-streams`: 0.25, 1 and 4 ha networks light to dark blue, FWA red, lakes and rivers navy;
+- `-wet`: DTW under 0.5 m blue and under 1 m cyan, FWA wetland edges magenta, roads yellow;
+- `-probability`: the 1 ha network dark blue where at least 90 % of runs agree, light blue from
+  50 %, orange under 50 %.
+
+Eleven tiles take about 7 minutes, most of it the 16 perturbed runs a tile. The PNGs show mapped
+roads: keep them with the inputs, outside the repository.
+
+## Field truth: FDIS reaches and PSCIS culverts
+
+`field-truth.ts` scores one tile against field records and prints one JSON line: FDIS stream
+sample sites (a crew recorded whether a mapped stream had a channel) per reach, and PSCIS
+closed-bottom culverts through the designer's own rules (modelled crossing, Rational size,
+`readCrossingChannel`). `full-catchments.ts` gives points their whole catchment from MRDEM 30 m,
+since a 1:2,500 tile cuts catchments at about 2 km². `closed-catchments.ts` asks whether a culvert's
+catchment on the 1 m LiDAR is right where the tile holds all of it: the road fill cut at the culvert
+(and, with `--burn`, every mapped road lowered where a mapped stream crosses it), the culvert
+snapped to the largest flow or the nearest 1 m stream, its catchment walked upstream and marked
+closed when it never meets the tile's edge or missing ground. Findings: the same research note.
+
+```sh
+WFS='https://openmaps.gov.bc.ca/geo/pub/wfs?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&srsName=EPSG:4326&count=50000'
+BOX="CQL_FILTER=BBOX(GEOMETRY,-124.5,53.3,-120.0,54.6,'EPSG:4326')"
+# Only measured fields: both layers also carry stream, road, crew and company names.
+curl -s -o $OUT/fdis.json "$WFS&typeName=WHSE_FISH.FISS_STREAM_SAMPLE_SITES_SP&$BOX&propertyName=GEOMETRY,VISIBLE_CHANNEL_IND,INTERMITTENT_IND,GRADIENT,CHANNEL_WIDTH,SURVEY_DATE"
+curl -s -o $OUT/pscis.json "$WFS&typeName=WHSE_FISH.PSCIS_ASSESSMENT_SVW&$BOX&propertyName=GEOMETRY,STREAM_CROSSING_ID,ASSESSMENT_DATE,LOCATION_CONFIDENCE_IND,CROSSING_TYPE_CODE,DIAMETER_OR_SPAN,LENGTH_OR_WIDTH,DOWNSTREAM_CHANNEL_WIDTH,STREAM_SLOPE,CULVERT_SLOPE,STREAM_WIDTH_RATIO,BARRIER_RESULT_CODE,RECOMMENDED_DIAMETER_OR_SPAN,FISH_OBSERVED_IND"
+# Per tile (after fetch-inputs.ts), then delete the tile: 550 tiles took about 15 minutes at 6 at once.
+node --import tsx scripts/forestry/drainage-bench/field-truth.ts $OUT/093j050_1_1_2 $OUT/fdis.json $OUT/pscis.json
+# 1 m catchments and whether the tile closes them (add --burn to breach mapped road crossings first).
+node --import tsx scripts/forestry/drainage-bench/closed-catchments.ts $OUT/093j050_1_1_2 $OUT/pscis.json
+# Whole catchments for [{ id, lon, lat }]: 507 points in about 3 minutes.
+node --import tsx scripts/forestry/drainage-bench/full-catchments.ts points.json catchments.json
+```
+
+Tiles are picked from the LidarBC index (`LiDAR_BC_S3_Public/FeatureServer/5`, 1,000 features a
+page) by the sites they hold. The tile folders and results hold licensee road lines: keep them
+outside the repository.

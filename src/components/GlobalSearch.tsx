@@ -1,19 +1,10 @@
+import { miniMapMatches } from '@/lib/mapApps/miniMapPresentation'
+import { useSavedMaps } from '@/components/map/mini-apps/savedMaps'
+import { mapDestination } from '@/components/map/mini-apps/mapPresentation'
+import { findMaps, type MapAppId } from '@/lib/mapApps/catalogue'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import {
-  FolderKanban,
-  Search,
-  UtensilsCrossed,
-  Trees,
-  BarChart3,
-  ShieldAlert,
-  Wind,
-  MapPin,
-  Database,
-  Building2,
-  PawPrint,
-  Droplets,
-} from 'lucide-react'
+import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen } from 'lucide-react'
 import { fetchJson } from '@/lib/fetchJson'
 import { requestMapSearch } from '@/lib/mapSearch'
 import { CANUE_V2_CATALOG_URL, type CanueV2Catalog } from '@/maps/pgdata/canueV2'
@@ -33,6 +24,8 @@ interface SearchItem {
   icon: React.ElementType
   iconColor: string
   params?: Record<string, string>
+  savedMiniMap?: number
+  miniMapSearch?: string
 }
 
 interface GlobalSearchProps {
@@ -47,6 +40,7 @@ const mapSearchPaths = new Set([
   '/explorer',
   '/foodmap',
   '/misc',
+  '/mini-maps',
   '/pgdata',
   '/score-builder',
   '/density-lab',
@@ -55,121 +49,57 @@ const mapSearchPaths = new Set([
 
 function staticSearchIndex(): SearchItem[] {
   const items: SearchItem[] = []
-  const addDatasetItem = (
-    id: string,
-    label: string,
-    datasetKey: keyof typeof DATASETS,
-    sectionPath: string,
-    icon: React.ElementType,
-    iconColor: string,
-    params?: Record<string, string>,
-  ) => {
+  const addDatasetItem = (id: string, label: string, datasetKey: keyof typeof DATASETS, mapId: MapAppId) => {
     const dataset = DATASETS[datasetKey]
     items.push({
       id,
       label,
       sublabel: `${dataset.source} | ${dataset.coverage} | ${dataset.formats.join(', ')}`,
       section: 'Open Data',
-      sectionPath,
-      icon,
-      iconColor,
-      params,
+      ...mapDestination(mapId),
     })
   }
 
-  addDatasetItem(
-    'dataset-food',
-    'Food safety inspections dataset',
-    'foodSafety',
-    '/foodmap',
-    UtensilsCrossed,
-    'text-orange-500',
-  )
-  addDatasetItem('dataset-air', 'Air monitoring stations dataset', 'airQuality', '/airquality', Wind, 'text-sky-500')
-  addDatasetItem(
-    'dataset-census',
-    '2021 Census variables catalogue',
-    'census',
-    '/misc?tab=census',
-    BarChart3,
-    'text-amber-600',
-  )
-  addDatasetItem(
-    'dataset-parks',
-    'Parks, trails, and amenities datasets',
-    'parks',
-    '/pgdata',
-    Trees,
-    'text-green-500',
-    { tab: 'parks' },
-  )
-  addDatasetItem('dataset-crime', 'Property crime incidents API', 'crime', '/pgdata', ShieldAlert, 'text-red-500', {
-    tab: 'crime',
-  })
-  addDatasetItem('dataset-canue', 'CANUE BC annual extracts', 'canue', '/misc', Database, 'text-violet-600')
-  addDatasetItem('dataset-heat-shade', 'Heat and shade proxy layers', 'heatShade', '/misc', Database, 'text-violet-600')
-  addDatasetItem('dataset-wars', 'Wildlife accident records', 'wars', '/misc', PawPrint, 'text-amber-700', {
-    tab: 'wars',
-  })
-  addDatasetItem(
-    'dataset-water',
-    'Drinking water facilities, samples, and notices',
-    'water',
-    '/misc',
-    Database,
-    'text-sky-600',
-    { tab: 'water' },
-  )
-  addDatasetItem(
-    'dataset-assessment',
-    'BC Assessment parcels dataset',
-    'bcAssessment',
-    '/bc-assessment',
-    Building2,
-    'text-slate-500',
-  )
-  addDatasetItem('dataset-drought', 'B.C. drought levels time lapse', 'drought', '/misc', Droplets, 'text-amber-600', {
-    tab: 'drought',
-  })
+  addDatasetItem('dataset-food', 'Food safety inspections dataset', 'foodSafety', 'food')
+  addDatasetItem('dataset-air', 'Air monitoring stations dataset', 'airQuality', 'air')
+  addDatasetItem('dataset-census', '2021 Census variables catalogue', 'census', 'census')
+  addDatasetItem('dataset-parks', 'Parks, trails, and amenities datasets', 'parks', 'parks')
+  addDatasetItem('dataset-crime', 'Property crime incidents API', 'crime', 'crime')
+  addDatasetItem('dataset-canue', 'CANUE BC annual extracts', 'canue', 'canue')
+  addDatasetItem('dataset-heat-shade', 'Heat and shade proxy layers', 'heatShade', 'heatShade')
+  addDatasetItem('dataset-wars', 'Wildlife accident records', 'wars', 'wars')
+  addDatasetItem('dataset-water', 'Drinking water facilities, samples, and notices', 'water', 'water')
+  addDatasetItem('dataset-assessment', 'BC Assessment parcels dataset', 'bcAssessment', 'assessment')
+  addDatasetItem('dataset-drought', 'B.C. drought levels time lapse', 'drought', 'drought')
 
-  // Add map section quick links
+  // Browser collection pages sit alongside the shared, individually addressable maps.
   const sections: SearchItem[] = [
     {
-      id: 'nav-foodmap',
-      label: 'Food Safety Map',
-      sublabel: 'Restaurant health inspections',
+      id: 'nav-mini-maps',
+      label: 'Mini maps',
+      sublabel: 'Open a ZIP, a map link or a saved map',
       section: 'Maps',
-      sectionPath: '/foodmap',
-      icon: UtensilsCrossed,
-      iconColor: 'text-orange-500',
+      sectionPath: '/mini-maps',
+      icon: PackageOpen,
+      iconColor: 'text-teal-600',
     },
     {
-      id: 'nav-airquality',
-      label: 'Air Quality Map',
-      sublabel: 'Air monitoring stations',
+      id: 'nav-census-atlas',
+      label: 'Prince George Census Atlas',
+      sublabel: 'Compare income, age, housing and travel from the 2021 Census',
       section: 'Maps',
-      sectionPath: '/airquality',
-      icon: Wind,
-      iconColor: 'text-sky-500',
+      sectionPath: '/projects/prince-george-census',
+      icon: LayoutGrid,
+      iconColor: 'text-cyan-600',
     },
     {
-      id: 'nav-parks',
-      label: 'Parks & Trails',
-      sublabel: 'Parks, trails, and amenities',
+      id: 'nav-boundaries',
+      label: 'Boundaries',
+      sublabel: 'Search and compare study areas',
       section: 'Maps',
-      sectionPath: '/pgdata',
-      icon: Trees,
-      iconColor: 'text-green-500',
-      params: { tab: 'parks' },
-    },
-    {
-      id: 'nav-census',
-      label: 'Census Data',
-      sublabel: 'Choropleth census patterns',
-      section: 'Maps',
-      sectionPath: '/misc?tab=census',
-      icon: BarChart3,
-      iconColor: 'text-amber-600',
+      sectionPath: '/misc?tab=boundaries',
+      icon: MapPin,
+      iconColor: 'text-teal-600',
     },
     {
       id: 'nav-pgdata',
@@ -190,47 +120,11 @@ function staticSearchIndex(): SearchItem[] {
       iconColor: 'text-violet-600',
     },
     {
-      id: 'nav-projects',
-      label: 'Projects',
-      sublabel: 'Map stories, project folders, and Index Lab presets',
-      section: 'Maps',
-      sectionPath: '/projects',
-      icon: FolderKanban,
-      iconColor: 'text-cyan-600',
-    },
-    {
       id: 'nav-labs',
       label: 'Labs',
       sublabel: 'Index, Density, and Correlation labs',
       section: 'Maps',
       sectionPath: '/labs',
-      icon: MapPin,
-      iconColor: 'text-cyan-600',
-    },
-    {
-      id: 'nav-scorebuilder',
-      label: 'Index Lab',
-      sublabel: 'Transparent weighted civic indices',
-      section: 'Maps',
-      sectionPath: '/score-builder',
-      icon: MapPin,
-      iconColor: 'text-cyan-600',
-    },
-    {
-      id: 'nav-density-lab',
-      label: 'Density Lab',
-      sublabel: 'Map one metric across a study area',
-      section: 'Maps',
-      sectionPath: '/density-lab',
-      icon: MapPin,
-      iconColor: 'text-amber-600',
-    },
-    {
-      id: 'nav-correlation-lab',
-      label: 'Correlation Lab',
-      sublabel: 'Compare two metrics across regions',
-      section: 'Maps',
-      sectionPath: '/correlation-lab',
       icon: MapPin,
       iconColor: 'text-cyan-600',
     },
@@ -257,41 +151,31 @@ const SEARCH_SOURCES: SearchSource[] = [
   {
     key: 'restaurants',
     section: 'Food Safety',
-    sectionPath: '/foodmap',
-    icon: UtensilsCrossed,
-    iconColor: 'text-orange-500',
+    ...mapDestination('food'),
     load: localIndex('restaurants'),
   },
   {
     key: 'parks',
     section: 'Parks & Trails',
-    sectionPath: '/pgdata',
-    icon: Trees,
-    iconColor: 'text-green-500',
+    ...mapDestination('parks'),
     load: localIndex('parks'),
   },
   {
     key: 'census',
     section: 'Census Variables',
-    sectionPath: '/misc?tab=census',
-    icon: BarChart3,
-    iconColor: 'text-amber-600',
+    ...mapDestination('census'),
     load: localIndex('census'),
   },
   {
     key: 'properties',
     section: 'Properties',
-    sectionPath: '/bc-assessment',
-    icon: Building2,
-    iconColor: 'text-slate-500',
+    ...mapDestination('assessment'),
     load: localIndex('properties'),
   },
   {
     key: 'projects',
     section: 'Projects',
-    sectionPath: '/projects',
-    icon: FolderKanban,
-    iconColor: 'text-cyan-600',
+    ...mapDestination('projects'),
     load: async () => {
       // Metadata-only catalog summaries (one index fetch); the package module
       // is loaded on demand so the navbar bundle stays small.
@@ -320,9 +204,7 @@ const SEARCH_SOURCES: SearchSource[] = [
   {
     key: 'canue',
     section: 'Open Data',
-    sectionPath: '/misc',
-    icon: Database,
-    iconColor: 'text-violet-600',
+    ...mapDestination('canue'),
     load: async (signal) => {
       const catalog = await fetchJson<CanueV2Catalog>(CANUE_V2_CATALOG_URL, signal)
       return catalog.families.map((family) => ({
@@ -336,9 +218,7 @@ const SEARCH_SOURCES: SearchSource[] = [
   {
     key: 'crime',
     section: 'Crime Incidents',
-    sectionPath: '/pgdata',
-    icon: ShieldAlert,
-    iconColor: 'text-red-500',
+    ...mapDestination('crime'),
     load: async (signal) => {
       const params = new URLSearchParams({
         where: '1=1',
@@ -400,9 +280,26 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
       mountedRef.current = false
     }
   }, [])
+  const { maps: savedMaps } = useSavedMaps(open)
   const index = useMemo(
-    () => [...STATIC_INDEX, ...SEARCH_SOURCES.flatMap((source) => sourceItems[source.key] ?? [])],
-    [sourceItems],
+    () => [
+      ...savedMaps.map(
+        ({ key, title, search }): SearchItem => ({
+          id: 'mini-map-' + key,
+          label: title,
+          sublabel: 'Mini map saved in this browser',
+          section: 'Maps',
+          sectionPath: '/mini-maps',
+          savedMiniMap: key,
+          miniMapSearch: search,
+          icon: PackageOpen,
+          iconColor: 'text-teal-600',
+        }),
+      ),
+      ...STATIC_INDEX,
+      ...SEARCH_SOURCES.flatMap((source) => sourceItems[source.key] ?? []),
+    ],
+    [sourceItems, savedMaps],
   )
   const includeProperties = query.trim().length >= 2
   const includeCrime = /crime|theft|break|mischief/i.test(query)
@@ -410,17 +307,17 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   const failed = Object.values(sourceStatus).includes('error')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
-  const location = useLocation()
-  const useMapSearch = mapSearchPaths.has(location.pathname)
+  // GitHub Pages redirects direct map visits to the directory URL.
+  const pathname = useLocation().pathname.replace(/\/+$/, '')
 
   const openSearch = useCallback(() => {
-    if (location.pathname === '/dev/interact') {
+    if (pathname === '/dev/interact') {
       window.dispatchEvent(new CustomEvent('pgmaps:open-map-search'))
       return
     }
-    if (useMapSearch && requestMapSearch()) return
+    if (mapSearchPaths.has(pathname) && requestMapSearch()) return
     setOpen(true)
-  }, [location.pathname, useMapSearch])
+  }, [pathname])
 
   // Sources publish independently. Static navigation never waits on data or live APIs.
   useEffect(() => {
@@ -464,13 +361,24 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) {
-      // Show section quick links when no query
-      return index.filter((i) => i.section === 'Maps')
-    }
-    const matches = index
-      .filter((i) => i.label.toLowerCase().includes(q) || i.sublabel.toLowerCase().includes(q))
-      .slice(0, 20)
+    const maps = findMaps(q).map(
+      (app): SearchItem => ({
+        id: 'nav-' + app.id,
+        label: app.title + (app.id === 'air' || app.id === 'food' ? ' Map' : app.id === 'census' ? ' Data' : ''),
+        sublabel: app.summary,
+        section: 'Maps',
+        ...mapDestination(app.id),
+      }),
+    )
+    if (!q) return [...maps, ...index.filter((i) => i.section === 'Maps')]
+    const matches = [
+      ...maps,
+      ...index.filter((i) =>
+        i.miniMapSearch
+          ? miniMapMatches(i.miniMapSearch, q)
+          : i.label.toLowerCase().includes(q) || i.sublabel.toLowerCase().includes(q),
+      ),
+    ].slice(0, 20)
     // Render order and keyboard selection must agree when sections interleave.
     const groups = new Map<string, SearchItem[]>()
     for (const item of matches) groups.set(item.section, [...(groups.get(item.section) ?? []), item])
@@ -484,7 +392,10 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
       const params = new URLSearchParams(sectionQuery)
       for (const [key, value] of Object.entries(item.params ?? {})) params.set(key, value)
       const query = params.toString()
-      navigate(query ? `${pathname}?${query}` : pathname)
+      navigate(
+        query ? `${pathname}?${query}` : pathname,
+        item.savedMiniMap ? { state: { savedMiniMap: item.savedMiniMap } } : undefined,
+      )
       setQuery('')
     },
     [navigate],
@@ -552,6 +463,9 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
         className={cn(
           'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-input bg-background/80 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
           className,
+          // The open viewer has its own search button. Keep the shell shortcut
+          // active and the normal search button available in the ZIP library.
+          pathname === '/mini-maps' && '[body:has([data-mini-map-viewer])_&]:hidden',
         )}
       >
         <Search className="h-4 w-4" />

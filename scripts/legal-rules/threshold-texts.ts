@@ -83,6 +83,26 @@ export function loadThresholdInputs() {
     const own = exception
       ? cited(pack, exception.source, exception.provision)
       : cited(pack, rule.source, rule.provision)
+    // FPPR s. 65(2)(b) incorporates s. 64(1). Read that subsection in this
+    // release's edition. A percent under s. 64(3) must never supply a hectare limit.
+    if (pack.id === 'bc.fppr' && !exception && use.where === 'when') {
+      const linkedSize =
+        rule.id === 'adjacency' &&
+        use.fact === 'combined-area' &&
+        own.some((t) => /cutblock size set out in section 64\s*\(1\)/i.test(t))
+      const sizeException =
+        rule.id === 'size-exception' &&
+        use.fact === 'nar' &&
+        rule.provision.startsWith('64(2)') &&
+        own.some((t) => /subsection \(1\) does not apply/i.test(t))
+      if (linkedSize || sizeException) own.push(...cited(pack, rule.source, '64(1)'))
+      if (
+        rule.id === 'adjacency' &&
+        use.fact === 'basal-retained' &&
+        own.some((t) => /section 64 \(2\), \(3\) or \(4\)/.test(t))
+      )
+        own.push(...cited(pack, rule.source, '64(3)'))
+    }
     return [...own, ...quotesFor(quotes, pack.id, key, pack.version).map((q) => q.quote)]
   }
 

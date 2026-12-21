@@ -1,10 +1,13 @@
-import { useCallback, useState } from 'react'
+import { useContext, useCallback, useState, type ReactNode } from 'react'
 
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MapCameraKeys, MapShortcutsDialog } from '@/components/ui/map-camera-keys'
 import { MapContextMenu, type MapMenuPoint } from '@/components/ui/map-context-menu'
 import { MapStatusBar } from '@/components/ui/map-status-bar'
+import type { BearingReference } from '@pgmaps/geo-toolkit/calculations/bearings'
 import { MapWhatsHere } from '@/components/ui/map-whats-here'
+import { DEFAULT_MAP_CONTROLS } from './map-controls'
+import { MapExtras } from './map-extras'
 
 /**
  * What every PGMaps map gets without asking (`docs/shared-ui.md`, **Map essentials**): the
@@ -21,11 +24,23 @@ export interface MapEssentialsOptions {
   contextMenu?: boolean
   /** The bottom-left readout. Default on, except on phones, which have no pointer to follow. */
   statusBar?: boolean
+  /** How the status bar labels the map's bearing: true or magnetic north (`docs/map-options.md`). Left out, it prints an unlabelled bearing as before. */
+  bearingReference?: BearingReference
   /** N, U, R and ?. Default on. */
   cameraKeys?: boolean
+  /** Keep the notebook mounted when the narrative temporarily covers a map. */
+  toolsHidden?: boolean
 }
 
-export function MapEssentials({ contextMenu = true, statusBar = true, cameraKeys = true }: MapEssentialsOptions) {
+export function MapEssentials({
+  contextMenu = true,
+  statusBar = true,
+  bearingReference,
+  cameraKeys = true,
+  toolsHidden = false,
+  controls = DEFAULT_MAP_CONTROLS,
+}: MapEssentialsOptions & { controls?: ReactNode }) {
+  const extras = useContext(MapExtras)
   const isMobile = useIsMobile()
   const [whatsHere, setWhatsHere] = useState<MapMenuPoint | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -33,7 +48,8 @@ export function MapEssentials({ contextMenu = true, statusBar = true, cameraKeys
 
   return (
     <>
-      {statusBar && !isMobile && <MapStatusBar />}
+      {extras?.tools(controls, toolsHidden)}
+      {statusBar && !isMobile && <MapStatusBar bearingReference={bearingReference} />}
       {cameraKeys && <MapCameraKeys onHelp={showShortcuts} />}
       {contextMenu && <MapContextMenu onWhatsHere={setWhatsHere} onShowShortcuts={showShortcuts} />}
       {whatsHere && (

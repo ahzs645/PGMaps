@@ -5,8 +5,9 @@
  * settled* is a 2×2 shown: the photo, the model view for the camera, the one for the runner-up, and their difference.
  * See docs/forestry-visual-quality-own-photo-redesign-2026-11-17.md, §2.5.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { ChevronsLeftRight, Loader2, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { PhotoDivider, usePhotoComparison, type CompareMode as Mode } from '@/lib/photoMatching/PhotoComparison'
+import { Loader2, SlidersHorizontal } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -18,55 +19,27 @@ import { cn } from '@/lib/utils'
 import { PhotoFineTune, type FineTuneStart, type FineTuneStep } from './PhotoFineTune'
 import { photoModelViews, type FieldPhotoState, type ModelViewImage } from './useFieldPhoto'
 
-type Mode = 'swipe' | 'blink' | 'blend' | 'side'
-
 /** For a mark that keeps its size on screen while the pictures are enlarged under it (`ZoomPan`). */
 const KEEP_SIZE = 'calc(1 / var(--zoom-pan-scale, 1))'
 /** Between the two pictures set side by side, pixels. */
 const SIDE_GAP_PX = 8
 
-/** Whether a key event comes from somewhere typing happens, where B is a letter, not a blink. */
-const typing = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-
 export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active: boolean }) {
   const own = photo.own
   const [mode, setMode] = useState<Mode>('swipe')
-  const [split, setSplit] = useState(50)
-  const [opacity, setOpacity] = useState(50)
-  const [blink, setBlink] = useState(false)
+  const comparison = usePhotoComparison()
+  const { opacity, setOpacity, blink, setBlink } = comparison
   const [fineTune, setFineTune] = useState<FineTuneStart | null>(null)
   const [step, setStep] = useState<FineTuneStep>('fine')
   const [previewFailure, setPreviewFailure] = useState<string | null>(null)
   const [retryPreview, setRetryPreview] = useState(0)
-  const box = useRef<HTMLDivElement>(null)
   // The space the picture may take: what the column has left over its controls, as the photo's own viewer does.
   const stage = useRef<HTMLDivElement>(null)
   const stageSize = useElementSize(stage)
-  const dragging = useRef(false)
   // One view for whatever is shown: the overlaid pair, or both pictures side by side, which zoom and move together.
   const [zoomView, setZoomView] = useState<ZoomPanView>(FIT_VIEW)
   // Where the pointer is over either picture set side by side, as a share of the picture: marked on both.
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)
-
-  useEffect(() => {
-    const down = (event: globalThis.KeyboardEvent) => {
-      if ((event.key === 'b' || event.key === 'B') && !typing(event.target) && !event.metaKey && !event.ctrlKey)
-        setBlink(true)
-    }
-    const up = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'b' || event.key === 'B') setBlink(false)
-    }
-    const away = () => setBlink(false)
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    window.addEventListener('blur', away)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', away)
-    }
-  }, [])
 
   // Reuse an existing model only when it was drawn for this exact pose.
   const { activePoseKey, previewCamera } = photo
@@ -103,16 +76,6 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
   const failed = !currentView && !!activePoseKey && previewFailure === activePoseKey
   const view = currentView ?? held ?? work.previewModel ?? photoModelViews(work)[0] ?? null
 
-  const setFrom = (event: PointerEvent<HTMLDivElement>) => {
-    const rect = box.current?.getBoundingClientRect()
-    if (!rect?.width) return
-    setSplit(Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)))
-  }
-  const nudgeSplit = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowLeft') setSplit((value) => Math.max(0, value - 5))
-    if (event.key === 'ArrowRight') setSplit((value) => Math.min(100, value + 5))
-  }
-
   const zoomed = zoomView.scale > 1.001
   const shape = own.width / own.height
   const changeMode = (next: Mode) => {
@@ -133,7 +96,8 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
       type="button"
       variant={fineTune ? 'secondary' : 'outline'}
       size="sm"
-      className="ml-auto touch:h-10"
+      touchSize="default"
+      className="ml-auto"
       aria-expanded={!!fineTune}
       disabled={own.pose.lng == null || own.pose.lat == null}
       onClick={() => {
@@ -217,7 +181,6 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
               onViewChange={setZoomView}
             >
               <div
-                ref={box}
                 className={cn(
                   'relative shrink-0 overflow-hidden rounded-sm bg-muted',
                   mode === 'swipe' && view && !zoomed && 'cursor-ew-resize touch-none',
@@ -225,17 +188,7 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
                 // The photo's own shape and the size its viewer shows it at, from the first frame and whether or not
                 // a view has been drawn, so nothing moves when one arrives or the camera changes.
                 style={fitBox(stageSize, shape)}
-                onPointerDown={(event) => {
-                  if (mode !== 'swipe' || !view) return
-                  // Enlarged, a drag moves the pictures: the divider is then moved by its own handle.
-                  if (zoomed && !(event.target as Element).closest('[data-swipe-handle]')) return
-                  dragging.current = true
-                  event.currentTarget.setPointerCapture(event.pointerId)
-                  setFrom(event)
-                }}
-                onPointerMove={(event) => dragging.current && setFrom(event)}
-                onPointerUp={() => (dragging.current = false)}
-                onPointerCancel={() => (dragging.current = false)}
+                {...comparison.bindings(mode, !!view, zoomed)}
               >
                 <img src={own.src} alt="Your photo" className="absolute inset-0 h-full w-full" draggable={false} />
                 {view && (
@@ -244,36 +197,10 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
                     alt={`Model view at heading ${view.bearing.toFixed(0)}°`}
                     className="absolute inset-0 h-full w-full bg-muted"
                     draggable={false}
-                    style={
-                      mode === 'swipe'
-                        ? { clipPath: `inset(0 0 0 ${split}%)` }
-                        : { opacity: mode === 'blend' ? opacity / 100 : blink ? 1 : 0, transition: 'none' }
-                    }
+                    style={comparison.layerStyle(mode)}
                   />
                 )}
-                {mode === 'swipe' && view && (
-                  <div
-                    role="slider"
-                    tabIndex={0}
-                    aria-label="Divider between the photo and the model view"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(split)}
-                    onKeyDown={nudgeSplit}
-                    data-swipe-handle
-                    data-zoom-pan-ignore
-                    className="absolute inset-y-0 w-6 -translate-x-1/2 cursor-ew-resize touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    style={{ left: `${split}%` }}
-                  >
-                    <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-background shadow" />
-                    <span
-                      className="absolute left-1/2 top-1/2 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background text-foreground shadow"
-                      style={{ scale: KEEP_SIZE }}
-                    >
-                      <ChevronsLeftRight className="h-3.5 w-3.5" aria-hidden />
-                    </span>
-                  </div>
-                )}
+                {mode === 'swipe' && view && <PhotoDivider {...comparison} />}
               </div>
             </ZoomPan>
           )}
@@ -297,7 +224,7 @@ export function PhotoCompare({ photo, active }: { photo: FieldPhotoState; active
               type="button"
               variant="outline"
               size="xs"
-              className="touch:h-10"
+              touchSize="default"
               onPointerDown={() => setBlink(true)}
               onPointerUp={() => setBlink(false)}
               onPointerLeave={() => setBlink(false)}

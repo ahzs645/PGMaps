@@ -1,4 +1,21 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * The one-line header (a phone, or a short screen) keeps the interface switch in its More panel; the two-line header
+ * shows it as its own button.
+ */
+async function switchFromHeader(page: Page) {
+  if ((await page.getByTestId('road-workspace-header').getAttribute('data-one-line')) !== null) {
+    await page
+      .getByTestId('road-workspace-header')
+      .getByRole('button', { name: 'More workspace commands', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: 'More workspace commands', exact: true })
+      .getByRole('button', { name: 'Switch interface', exact: true })
+      .click()
+  } else await page.getByRole('button', { name: 'Switch workspace interface' }).click()
+}
 
 for (const width of [390, 1108, 1440]) {
   test(`choose and switch interfaces with the same road and station at ${width}px`, async ({ page }) => {
@@ -11,7 +28,7 @@ for (const width of [390, 1108, 1440]) {
     // The designer opens straight into the named interface: no chooser stands in front of it.
     await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'workbench')
     await expect(page.getByRole('heading', { name: 'Choose your workspace' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Switch workspace interface' }).click()
+    await switchFromHeader(page)
     for (const preview of await page.locator('.lp-preview img').all()) {
       await expect.poll(() => preview.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     }
@@ -75,10 +92,10 @@ for (const width of [390, 1108, 1440]) {
     await page.getByRole('button', { name: 'Road profile', exact: true }).click()
     await expect(page.getByTestId('road-profile-chart')).toBeVisible()
     await expect(station).toHaveValue('200')
-    await switchMode.click()
+    await switchFromHeader(page)
     await page.keyboard.press('Escape')
     await expect(steps).toBeVisible()
-    await switchMode.click()
+    await switchFromHeader(page)
     await page.getByRole('button', { name: 'Open Guided mode', exact: true }).click()
     await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'workbench')
     await expect(station).toHaveValue('200')
@@ -174,11 +191,12 @@ test('a fresh browser opens the Ribbon on the linked panels', async ({ page }) =
   await expect(page.getByTestId('road-connected-layout')).toHaveAttribute('data-layout', 'linked')
 })
 
-test('an invalid layout configuration opens the built-in workbench and says so', async ({ page }) => {
+test('an invalid layout configuration opens the built-in Ribbon and says so', async ({ page }) => {
   await page.route('**/workspace-layouts.json', (route) => route.fulfill({ json: [{ id: 'unknown' }] }))
   await page.goto('/dev/forestry/road-design')
-  await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'workbench')
-  await expect(page.getByTestId('road-workspace-header')).toContainText('built-in Guided mode')
+  await expect(page.getByTestId('road-workspace')).toHaveAttribute('data-interface', 'ribbon')
+  await expect(page.getByRole('region', { name: 'Command ribbon' })).toBeVisible()
+  await expect(page.getByText(/built-in Ribbon/)).toBeVisible()
 })
 
 test('a link or the last choice opens its interface directly', async ({ page }) => {
@@ -249,7 +267,7 @@ for (const width of [390, 1440]) {
     })
     await page.goto('/dev/forestry/road-design?interface=ribbon&example=training')
     const ribbon = page.getByRole('region', { name: 'Command ribbon' })
-    const pane = (name: string) => page.getByRole(width < 900 ? 'dialog' : 'complementary', { name, exact: true })
+    const pane = (name: string) => page.getByRole(width === 390 ? 'dialog' : 'complementary', { name, exact: true })
     const tabs = ribbon.getByRole('tablist', { name: 'Ribbon tabs' })
     const tab = (name: string) => tabs.getByRole('tab', { name, exact: true })
     await tab('Terrain').click()
@@ -322,7 +340,7 @@ for (const width of [390, 1440]) {
     await sidebar.getByRole('tab', { name: 'Design', exact: true }).click()
     await sidebar.getByRole('button', { name: /^Crossing screening allowances/ }).click()
     await sidebar.getByRole('textbox', { name: 'New cost group', exact: true }).fill('Unpriced crossing survey')
-    await page.getByRole('button', { name: 'Switch workspace interface' }).click()
+    await switchFromHeader(page)
     await page.getByRole('button', { name: 'Open Ribbon', exact: true }).click()
     await tab('Route editing').click()
     await ribbon.getByRole('button', { name: 'All settings' }).click()

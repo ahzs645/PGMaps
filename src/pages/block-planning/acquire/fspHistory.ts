@@ -23,6 +23,8 @@ export interface FspHistory {
   firstHeld?: number
   /** A mapped candidate whose approval and term cover the stated permit issue date. */
   atIssue?: FspAmendment
+  /** Latest approved edition in the current read, separate from any historical permit. */
+  latestApproved?: FspAmendment
 }
 
 const date = (v: unknown) => {
@@ -32,13 +34,18 @@ const date = (v: unknown) => {
 }
 
 /** Each plan's amendments as mapped; a dated candidate is not a finding of legal applicability. */
-export function fspHistory(fspId: string, rows: readonly Record<string, unknown>[], permitIssued?: string): FspHistory {
+export function fspHistory(
+  fspId: string,
+  rows: readonly Record<string, unknown>[],
+  permitIssued?: string,
+  today?: string,
+): FspHistory {
   const byNumber = new Map<number, FspAmendment[]>()
   const rank = (status: string) => (status === 'APPROVED' ? 2 : status === 'PREVIOUS' ? 1 : 0)
   for (const p of rows) {
     if (field(p.FSP_ID) !== fspId) continue
     const number = field(p.FSP_AMENDMENT_NUMBER)
-    if (!number || !/^\d{1,4}$/.test(number)) continue
+    if (!number || !/^\d{1,5}$/.test(number)) continue
     const n = Number(number)
     const status = field(p.LIFE_CYCLE_STATUS_CODE) ?? 'UNKNOWN'
     const held = byNumber.get(n)
@@ -59,7 +66,7 @@ export function fspHistory(fspId: string, rows: readonly Record<string, unknown>
   const amendments = [...byNumber.values()].map(([row]) => row).sort((a, b) => a.number - b.number)
   const numbers = amendments.map((a) => a.number)
   const skipped: number[] = []
-  for (let n = numbers[0]; n < numbers[numbers.length - 1]; n++) if (!numbers.includes(n)) skipped.push(n)
+  for (let n = numbers[0]; n < numbers[numbers.length - 1]; n++) if (!byNumber.has(n)) skipped.push(n)
   const first = numbers[0]
   const issue = date(permitIssued)
   const approval = (a: FspAmendment) => a.approved ?? (a.number === 0 ? a.decided : undefined)
@@ -93,8 +100,19 @@ export function fspHistory(fspId: string, rows: readonly Record<string, unknown>
       break
     }
   }
+  // Keep the current edition selector independent of the historical candidate. A
+  // current read may have an approval date even where the full term is unavailable.
+  const latestApproved = amendments
+    .filter(
+      (a) =>
+        a.status === 'APPROVED' &&
+        a.approved &&
+        (!today || (a.approved <= today && (!a.starts || a.starts <= today) && (!a.ends || a.ends >= today))),
+    )
+    .sort((a, b) => b.approved!.localeCompare(a.approved!) || b.number - a.number)[0]
   return {
     fspId,
+    ...(latestApproved ? { latestApproved } : {}),
     amendments,
     skipped,
     ...(first !== undefined && first > 0 ? { firstHeld: first } : {}),

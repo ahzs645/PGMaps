@@ -6,6 +6,10 @@ does to its time and its products, measured on cloud VMs with a T4 or an L4 GPU 
 (`092k004_2_1_1`, 86 million returns; `093b097_4_3_3`), Eaglet's median tile (108 million returns)
 and a 3 × 3 block of Eaglet's tiles. FAIB's products were read from its own distribution.
 
+The [11 December PAVICS benchmark](lidar-pavics-scaling-2026-12-11.md) follows the Rust CPU engine
+and 20 m border hand-over across eight operating areas. It compares 4, 6, 8 and 10 workers on the
+same inputs and checks each output against its production tile.
+
 ## Short version
 
 - **Downloads: LidarBC's object store gives about 85–110 MB/s in all, however many VMs ask.** One VM

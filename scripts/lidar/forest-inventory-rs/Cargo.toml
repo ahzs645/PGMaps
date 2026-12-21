@@ -1,0 +1,12 @@
+[package]
+name = "pgmaps-forest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "pgmaps-forest"
+description = "Offline BC stem mensuration and experimental mixed-product bucking"
+
+[dependencies]
+
+[features]
+gdal = []

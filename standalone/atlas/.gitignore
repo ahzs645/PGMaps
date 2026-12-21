@@ -1,0 +1,5 @@
+.expo/
+dist/
+dist-native/
+node_modules/
+src/pg.generated.json

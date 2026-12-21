@@ -223,9 +223,9 @@ export const StationTable = memo(function StationTable({
   const scheduleRow = useScheduleToolbar()
   const headerControls = panelHeader ?? scheduleRow
   const popover = panelHeader
-    ? ({ variant: 'ghost', buttonClassName: 'size-8', align: 'end' } as const)
+    ? ({ variant: 'ghost', buttonSize: 'field', align: 'end' } as const)
     : scheduleRow
-      ? ({ buttonClassName: 'size-8', align: 'end' } as const)
+      ? ({ buttonSize: 'field', align: 'end' } as const)
       : ({} as const)
   const csvName = `${
     (roadName ?? '')

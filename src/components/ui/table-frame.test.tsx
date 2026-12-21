@@ -102,6 +102,17 @@ describe('DataTable', () => {
     expect(html).toContain('2 rows')
   })
 
+  it('offers Word alongside CSV, on its own with defaults, or leaves it out when disabled', () => {
+    const props = { rows, columns, label: 'Wells', rowKey: (row: Row) => row.id }
+    const html = renderToStaticMarkup(<DataTable {...props} csvFileName="wells" />)
+    expect(html).toContain('Download Wells as CSV')
+    expect(html).toContain('Export Wells to Word')
+    expect(renderToStaticMarkup(<DataTable {...props} csvFileName="wells" word={false} />)).not.toContain('to Word')
+    expect(renderToStaticMarkup(<DataTable {...props} word={{ blankColumns: ['Notes'] }} />)).toContain(
+      'Export Wells to Word',
+    )
+  })
+
   it('makes the first column a row header when asked', () => {
     const html = renderToStaticMarkup(<DataTable rows={rows} columns={columns} rowKey={(row) => row.id} rowHeaders />)
     expect(html).toContain('<th scope="row" class="text-left">A</th>')

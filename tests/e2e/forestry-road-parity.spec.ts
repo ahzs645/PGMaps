@@ -170,7 +170,7 @@ test('shapefile and plot book exports, template components, spirals and LAS terr
   expect(Object.keys(archive.files)).toEqual(
     expect.arrayContaining(['road_centrelines.shp', 'road_centrelines.dbf', 'road_stations.shp', 'road_stations.prj']),
   )
-  const book = await download(page, await chooseExport(page, 'Plot book'))
+  const book = await download(page, await chooseExport(page, 'Plot book HTML'))
   expect(book.text.match(/<section class="sheet">/g)!.length).toBeGreaterThan(1)
   expect(book.text).toContain('Mass haul (m³)')
 

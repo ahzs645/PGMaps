@@ -160,6 +160,6 @@ describe('tenure record signals', () => {
     )
     const finding = report.releases[0].findings.find((f) => f.rule === 'limit-60')!
     expect(finding.status).toBe('review_required')
-    expect('exception' in finding && finding.exception?.standing).toBe('relied_on')
+    expect('exception' in finding && finding.exception?.standing).toBe('proposed')
   })
 })

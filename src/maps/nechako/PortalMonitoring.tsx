@@ -5,6 +5,7 @@ import { PortalLiveMonitoring, type PortalMonitoringProps } from './PortalLiveMo
 import { PortalCachedMonitoring } from './PortalCachedMonitoring'
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartAxisTitles } from '@/components/ui/chart-axis-titles'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
@@ -66,15 +67,14 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
           dataKey="time"
           type="number"
           domain={['dataMin', 'dataMax']}
+          height={40}
+          tickMargin={8}
+          minTickGap={12}
+          tick={{ fontSize: 11 }}
           tickFormatter={(value: number) => new Date(value).toISOString().slice(0, 10)}
         />
-        <YAxis yAxisId="left" label={{ value: mapping.primaryUnit, angle: -90, position: 'insideLeft' }} />
-        <YAxis
-          yAxisId="right"
-          orientation="right"
-          hide={!mapping.secondary}
-          label={{ value: mapping.secondaryUnit, angle: 90, position: 'insideRight' }}
-        />
+        <YAxis yAxisId="left" width="auto" tick={{ fontSize: 11 }} />
+        <YAxis yAxisId="right" orientation="right" hide={!mapping.secondary} width="auto" tick={{ fontSize: 11 }} />
         <Tooltip labelFormatter={(value) => new Date(Number(value)).toISOString()} />
       </>
     )
@@ -477,11 +477,13 @@ export function PortalMonitoring(props: PortalMonitoringProps = {}) {
                 </EngineeringTable>
               </TableFrame>
               {canChart ? (
-                <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    {plot(chart)}
-                  </ResponsiveContainer>
-                </div>
+                <ChartAxisTitles y={mapping.primaryUnit} right={mapping.secondary ? mapping.secondaryUnit : undefined}>
+                  <div className="h-80 min-w-0" aria-label={`${chart} monitoring chart`}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      {plot(chart)}
+                    </ResponsiveContainer>
+                  </div>
+                </ChartAxisTitles>
               ) : (
                 <InlineAlert>
                   {filtered.length > 10000

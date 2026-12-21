@@ -26,6 +26,8 @@ export interface LibraryEntry {
   roadRecords?: number
   /** SHA-256 of each RoadEng terrain file the project names (`roadEngTerrainStore.ts`). */
   roadEngTer?: string[]
+  /** Fingerprint of the own large GeoTIFF the project's terrain was read from (`ownDemStore.ts`). */
+  ownDem?: string[]
   updatedAt: number
 }
 
@@ -48,6 +50,7 @@ export function libraryEntry(id: string, project: RoadProject, updatedAt = Date.
     blocks: project.context.filter((feature) => feature.kind === 'harvest').length,
     roadRecords: mappedRoadRecordCount(project),
     ...(project.terrain.roadEngSource?.original ? { roadEngTer: [project.terrain.roadEngSource.original.sha256] } : {}),
+    ...(project.terrain.ownDem ? { ownDem: [project.terrain.ownDem.fingerprint] } : {}),
     updatedAt,
   }
 }
@@ -152,6 +155,12 @@ export async function deleteProject(id: string, entries: readonly LibraryEntry[]
     await pruneRoadEngOriginals(next.flatMap((e) => e.roadEngTer ?? []))
   } catch {
     // Pruning is housekeeping; the project is deleted either way.
+  }
+  try {
+    const { pruneOwnDems } = await import('./ownDemStore')
+    await pruneOwnDems(next.flatMap((e) => e.ownDem ?? []))
+  } catch {
+    // As above.
   }
   return saved
 }

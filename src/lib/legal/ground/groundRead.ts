@@ -28,6 +28,7 @@ import {
   rowsAsOf,
   type LayerAsOfTally,
 } from '@/lib/legal/groundAsOf'
+import { inLanes } from '@/lib/inLanes'
 import { GROUND_CATALOGUE, type GroundCatalogue, type GroundLayer } from '@/lib/legal/groundInstruments'
 import {
   isLine,
@@ -271,8 +272,9 @@ export function measureInstrument(
 export type GroundStage =
   | {
       kind: 'layer'
+      /** A layer being read: the one just started, or, as a read ends, the one that has been running longest. */
       layer: GroundLayer
-      /** Layers whose read had ended when this one started, of `total`. */
+      /** Layers whose read had ended when this was said, of `total`. */
       done: number
       total: number
     }
@@ -284,30 +286,6 @@ export type GroundStage =
  * a browser's six connections to one host.
  */
 export const GROUND_READ_CONCURRENCY = 4
-
-/**
- * `run` over every item, at most `limit` at once, the results in the items' order. The first
- * rejection (a cancel: `run` keeps every other failure as a result) stops new items starting and is
- * thrown once the items started have settled.
- */
-export async function inLanes<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length)
-  let next = 0
-  const failures: unknown[] = []
-  const lane = async () => {
-    while (!failures.length && next < items.length) {
-      const i = next++
-      try {
-        out[i] = await run(items[i])
-      } catch (error) {
-        failures.push(error)
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane))
-  if (failures.length) throw failures[0]
-  return out
-}
 
 type LayerOutcome = { answer: LayerAnswer<Shape | Lines | Points>; note?: string } | { message: string }
 
@@ -373,7 +351,11 @@ export async function readGroundInstruments({
       ? datedInstruments(layer, layerInstruments(layer, catalogue))
       : layerInstruments(layer, catalogue)
   const tallies = new Map<string, LayerAsOfTally>()
+  // The layers in flight, oldest first. Progress is said as each read ends as well as when it starts: said only at
+  // the start, the count stopped at the last layer started while the slowest four were still being read.
+  const running: GroundLayer[] = []
   const outcomes = await inLanes(catalogue.layers, concurrency, async (layer): Promise<LayerOutcome> => {
+    running.push(layer)
     onProgress?.({ kind: 'layer', layer, done, total })
     try {
       const instruments = instrumentsOf(layer)
@@ -411,6 +393,8 @@ export async function readGroundInstruments({
       return { message: e instanceof Error && e.message ? e.message.slice(0, 2000) : 'The read failed.' }
     } finally {
       done++
+      running.splice(running.indexOf(layer), 1)
+      if (running.length && !signal?.aborted) onProgress?.({ kind: 'layer', layer: running[0], done, total })
     }
   })
   catalogue.layers.forEach((layer, k) => {

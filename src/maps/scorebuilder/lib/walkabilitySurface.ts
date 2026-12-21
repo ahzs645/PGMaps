@@ -243,9 +243,15 @@ function clampFactorWeight(value: number): number {
 }
 
 /** Encodes the tuning for the URL, or null when direct control is off. */
-export function encodeWalkabilitySurfaceTuning(tuning: WalkabilitySurfaceTuning): string | null {
+export function encodeWalkabilitySurfaceTuning(tuning: WalkabilitySurfaceTuning, exact = false): string | null {
   if (!tuning.enabled) return null
   const optionBits = SURFACE_OPTION_ORDER.map((key) => (tuning.options[key] ? '1' : '0')).join('')
+  // The Network emphasis preset contains 1.6 and 0.45. Preserve non-slider
+  // values in shared map links. Existing quarter-step Lab tokens stay byte-identical.
+  if (exact) {
+    const values = WALKABILITY_REPORT_FACTOR_REFS.map((ref) => clampFactorWeight(tuning.factorWeights[ref] ?? 1))
+    if (values.some((v) => !Number.isInteger(v * 4))) return optionBits + '~' + values.join(',')
+  }
   const factorDigits = WALKABILITY_REPORT_FACTOR_REFS.map((ref) =>
     Math.round(clampFactorWeight(tuning.factorWeights[ref] ?? 1) * 4).toString(16),
   ).join('')
@@ -265,6 +271,18 @@ export function parseWalkabilitySurfaceTuning(raw: string | null): WalkabilitySu
 
   const factorDigits = raw.slice(SURFACE_OPTION_ORDER.length)
   const factorWeights = { ...HEATMAP_DEFAULT_FACTOR_WEIGHTS }
+  if (factorDigits.startsWith('~')) {
+    const values = factorDigits.slice(1).split(',').map(Number)
+    if (
+      values.length !== WALKABILITY_REPORT_FACTOR_REFS.length ||
+      values.some((v) => !Number.isFinite(v) || v < 0 || v > 2)
+    )
+      return fallback
+    WALKABILITY_REPORT_FACTOR_REFS.forEach((ref, i) => {
+      factorWeights[ref] = values[i]
+    })
+    return { enabled: true, options: normalizeHeatmapOptions(options), factorWeights }
+  }
   WALKABILITY_REPORT_FACTOR_REFS.forEach((ref, index) => {
     const digit = factorDigits[index]
     if (digit == null) return

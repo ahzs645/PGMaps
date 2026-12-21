@@ -695,3 +695,19 @@ export function explorerSeries(data: BcerProductionExplorer, wells: readonly Bce
     value: sums[index],
   }))
 }
+
+interface DetailManifest {
+  batches: Array<{ index: number; minWa: number; maxWa: number }>
+}
+
+/** A well's full record, from the batch of 50 that holds its WA number. */
+export async function readWellDetail(
+  waNum: number,
+  read: <T>(path: string) => Promise<T>,
+): Promise<BcerWellDetail | null> {
+  const manifest = await read<DetailManifest>('wells/detail/manifest')
+  const batch = manifest.batches.find((entry) => waNum >= entry.minWa && waNum <= entry.maxWa)
+  if (!batch) return null
+  const records = await read<Record<string, BcerWellDetail>>(`wells/detail/batch-${batch.index}`)
+  return records[String(waNum)] ?? null
+}

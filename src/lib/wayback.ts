@@ -1,4 +1,4 @@
-import { xyzTileTemplate } from '@pgmaps/geo-toolkit/map'
+import { xyzTileTemplate } from '@pgmaps/geo-toolkit/map/raster-tile-template'
 
 /** How long the release catalog may take before the request gives up, ms. */
 export const WAYBACK_CATALOG_TIMEOUT_MS = 20_000
@@ -60,12 +60,30 @@ export function waybackReleases(catalog: unknown): WaybackRelease[] {
   return releases.sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** Works in Hermes as well as browsers. Keep cancellation active while reading the response. */
+export async function readWaybackJson(
+  url: string,
+  signal: AbortSignal,
+  timeout: number,
+  fetcher: typeof fetch,
+): Promise<unknown> {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  if (signal.aborted) cancel()
+  else signal.addEventListener('abort', cancel)
+  const timer = setTimeout(cancel, timeout)
+  try {
+    const response = await fetcher(url, { signal: controller.signal })
+    if (!response.ok) throw new Error(`Esri returned HTTP ${response.status}.`)
+    return await response.json()
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
 export async function loadWaybackReleases(signal: AbortSignal, fetcher: typeof fetch = fetch) {
-  const response = await fetcher(WAYBACK_CATALOG, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(WAYBACK_CATALOG_TIMEOUT_MS)]),
-  })
-  if (!response.ok) throw new Error(`Esri returned HTTP ${response.status}.`)
-  return waybackReleases(await response.json())
+  return waybackReleases(await readWaybackJson(WAYBACK_CATALOG, signal, WAYBACK_CATALOG_TIMEOUT_MS, fetcher))
 }
 
 export function waybackCredit(release: WaybackRelease) {
@@ -121,7 +139,7 @@ export async function waybackLocalChanges(
   const index = new Map(newestFirst.map((release, i) => [release.id, i]))
   const changes: WaybackRelease[] = []
   for (let i = 0; i < newestFirst.length; ) {
-    signal?.throwIfAborted()
+    if (signal?.aborted) throw signal.reason ?? new Error('Cancelled')
     const { exists, from } = await read(newestFirst[i])
     if (!exists) break
     // A `select` that is not in the catalog, or not older, counts as this release's own tile.

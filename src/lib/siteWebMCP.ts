@@ -14,12 +14,30 @@ export interface MapExperience {
 
 export const MAP_EXPERIENCES: MapExperience[] = [
   {
+    id: 'bc-air-quality',
+    title: 'B.C. air quality',
+    description:
+      'Live AQHI, forecasts and pollutant readings from B.C. air monitoring stations, with 30-day histories, objectives and CAAQS status.',
+    path: '/dev/gov/air',
+    stage: 'lab',
+    tags: ['air quality', 'aqhi', 'pm2.5', 'ozone', 'no2', 'so2', 'smoke', 'forecast', 'stations'],
+  },
+  {
     id: 'government-map-catalog',
     title: 'Government map catalog',
     description: 'B.C. air-monitoring source maps, data-stream proposals, access findings and native recreation plans.',
     path: '/dev/gov',
     stage: 'lab',
     tags: ['government', 'air monitoring', 'aqhi', 'pollutants', 'data streams', 'catalog'],
+  },
+  {
+    id: 'isochrone',
+    title: 'Walking distance',
+    description:
+      'Drag to explore streets and search for places within a walking time in San Francisco or Prince George.',
+    path: '/dev/isochrone',
+    stage: 'lab',
+    tags: ['walking', 'isochrone', 'travel time', 'places', 'prince george', 'san francisco'],
   },
   {
     id: 'flatten',
@@ -115,8 +133,8 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'boundary-explorer',
     title: 'Boundary explorer',
     description: 'Search and compare administrative, health, census, watershed, and planning boundaries.',
-    path: '/dev/boundaries',
-    stage: 'lab',
+    path: '/misc?tab=boundaries',
+    stage: 'primary',
     tags: ['boundaries', 'census', 'health', 'watershed', 'administrative'],
   },
   {
@@ -147,8 +165,8 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'health-services',
     title: 'Health services access',
     description: 'Explore health-service locations and wait-time views for regional access research.',
-    path: '/dev/health/wait',
-    stage: 'lab',
+    path: '/projects/wait-times',
+    stage: 'primary',
     tags: ['health', 'services', 'wait times', 'access'],
   },
 ]

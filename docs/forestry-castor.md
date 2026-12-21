@@ -56,7 +56,7 @@ landform as a `zone:vqo` zone. See [the visual quality contract](forestry-visual
 | Harvest unit | Pixel selection or complete eligible block units; an oversized priority unit can leave a shortfall. This is a priority queue, not a global optimizer. |
 | Cover constraints | `ge`, `le`, no-harvest zones, structured multiple conditions, explicit denominator predicates and start/stop windows. |
 | ECA | Aggregate equivalent clearcut area by zone, with an incremental budget check on proposed harvest. |
-| Disturbance distance | Constraints on imported distance and optional proximity updates from newly harvested cells. Road recovery and disturbanceCastor's time windows are not reproduced. |
+| Disturbance distance | Constraints on imported distance and optional proximity updates from newly harvested cells. Road recovery and disturbanceCastor's time windows are reported afterwards, not fed back into the run (see Disturbance indicators). |
 | Adjacency | Supplied block adjacency and a height-based green-up threshold; relationships must be supplied for actual blocks. |
 | Growing stock | Retains the configured fraction of initial merchantable stock and checks the current compartment's remaining reserve before removal. |
 | Salvage | Dead-volume targets, selected cells/blocks, and per-period available/harvested/remaining balances. |
@@ -319,6 +319,51 @@ is no silent reprojection, interpolation, downsampling or coastline masking.
 An explicit raster schedule changes the run mode to `schedule` and extends the
 horizon if needed; it does not shorten an existing horizon.
 
+## Disturbance indicators
+
+The Reports tab's **Cumulative disturbance** section recomputes disturbanceCastor's
+`distAnalysis` for every period of a finished run, in a worker
+(`src/features/forestry-castor/disturbance.ts`, `disturbanceReport.ts`; source
+disturbanceCastor `d3201b5`, Apache-2.0). Per compartment and critical-habitat zone
+it counts treed cells and hectares in 22 indicators: `road50`..`road750` (within
+0/250/500/750 m of a road), `cut20`, `cut40`, `cut80`, `cut10_40` (cutblocks by age)
+and their unions with the road buffers (`c20r50`..`c80r750`, `c10_40r*`). A road
+counts while `elapsed - roadstatus < recovery` (40 years, upstream's default) or
+when it is permanent (`roadtype = 0`). Distances are exact nearest neighbours, as
+upstream's `RANN::nn2`.
+
+Columns read from the pixels: `treed`, `roadtype`, `roadstatus`, `perm_dist` and the
+chosen zone column. Without `treed`, cells with an age count as treed (a note says
+so); without road columns there are no roads (roadCastor is not ported) and only
+cutblock indicators are non-zero.
+
+Kept upstream quirks, with switches: `c20r250`..`c20r750` use a strict `<` where the
+other buffers use `<=` (**Buffer rule**: consistent); `perm_dist` is selected but
+never counted (option `countPermanent`); cutblocks are `blockid > 0` (**Cutblocks**:
+or harvested in this run, since the example's blocks are placeholders). Changed:
+a group with no cells in an indicator is 0 (upstream NA); with no road or block at
+all the distance is infinite (upstream's `nn2` errors).
+
+**Ignition escape** (fireCastor `010df7e`, `fireEscape.ts`, `fireExposure.ts`): the
+logistic escape model of fireCastor's escape event with its embedded coefficients,
+training means and standard deviations, and its vegetation classes (conifer, mixed,
+deciduous by deciduous share, height >= 4 m and basal area >= 8 m2/ha; young/open;
+vegetated; non-vegetated scores 0). Inputs per cell: distance to the nearest road
+(from the indicators above), age, the yield curve's basal area and deciduous share,
+the fire regime type (`frt` column or the panel's choice) and climate anomalies
+(cmi_min, cmi_04_05_diff, ppt_06_diff), which default to the model's training means:
+ClimateBC is not read. Reported as the mean probability over cells with a road
+distance; without roads it is blank. Upstream quirks: a NULL vegetation class scores
+as conifer; there is no spread model for FRT 15 and FRT 9's uses a misnamed column.
+Spread, occurrence (lavaf3r) and fire size are not ported.
+
+Verification: `scripts/forestry-castor/disturbance-reference/generate.py` runs the
+SQL extracted from the pinned R in SQLite with brute-force distances (16x16 grid,
+three times; 264 counts and 1536 distances, matched exactly by
+`disturbance.test.ts`), and `fire-reference/generate.py` evaluates the R escape
+expression on 117 cases and the vegetation SQL on 135 stands (matched to 1e-10).
+Neither repo publishes output numbers to compare with.
+
 ## Deliberate model differences
 
 The source is a collection of SpaDES events and SQL, with several incomplete or
@@ -346,8 +391,9 @@ not be presented as an interchangeable R execution.
   plan. It does not recalibrate the growth curves, rerun scheduling or implement
   a fitted gamma model.
 - Optional distance updating uses proximity to new clearcuts and the supplied
-  starting distances. It does not replace disturbanceCastor's road and recovery
-  calculations, fireCastor, caribouSurvivalCastor or roadCastor.
+  starting distances. disturbanceCastor's indicators are a report on the run's
+  snapshots (below), not a constraint input; fireCastor's spread and occurrence
+  models, caribouSurvivalCastor and roadCastor are not ported.
 
 The optional `runCoCela` hook calls an external Java class that is not bundled
 with forestryCastor and is not scheduled by its normal event dispatcher. It is

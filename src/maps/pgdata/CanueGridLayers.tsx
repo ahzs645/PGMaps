@@ -4,8 +4,8 @@ import { MapPmtilesFillLayer } from '@/components/ui/map-layers'
 import { CANUE_GRID_FILL_OPACITY, canueV2Paint, selectionsAround, type CanueColorScale } from './canueCore'
 import type { CanueVariableSelection } from './canueV2'
 
-/** Every CANUE archive starts here; below it a source has no tiles to draw. */
-const CANUE_GRID_MIN_ZOOM = 5
+import { CANUE_GRID_MIN_ZOOM, CANUE_GRID_LAYER, CANUE_GRID_LINE } from './canue/grid'
+
 /** Archives kept loaded on each side of the shown period while on a timeline. */
 const CANUE_GRID_PRELOAD_RADIUS = 2
 /** Outlasts MapLibre's default 300 ms paint transition, so the fade can finish. */
@@ -125,12 +125,12 @@ export function CanueGridLayers({ selection, timelineSelections, scale }: CanueG
           <MapPmtilesFillLayer
             key={entry.pmtilesUrl}
             url={entry.pmtilesUrl}
-            sourceLayer="canue"
+            sourceLayer={CANUE_GRID_LAYER}
             fillColor={canueV2Paint(entry, timelineSelections.includes(entry) ? scale : null)}
             fillOpacity={visible ? CANUE_GRID_FILL_OPACITY : 0}
-            lineColor="#0f172a"
-            lineWidth={0.18}
-            lineOpacity={visible ? 0.22 : 0}
+            lineColor={CANUE_GRID_LINE.color}
+            lineWidth={CANUE_GRID_LINE.width}
+            lineOpacity={visible ? CANUE_GRID_LINE.opacity : 0}
           />
         )
       })}

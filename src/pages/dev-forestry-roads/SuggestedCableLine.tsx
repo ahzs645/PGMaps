@@ -1,3 +1,4 @@
+import { useToolRegistry } from '@/lib/state/web/ToolState'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
@@ -55,6 +56,7 @@ export function SuggestedCableLine({
     }
   }, [line, source])
   const key = line ? layoutKey(line, source) : ''
+  const registry = useToolRegistry()
   const entry = useCableLayoutEntry(line?.id)
   const overlay = useCableLayoutOverlay(line ?? undefined, source)
   const [cursor, setCursor] = useState<number | null>(null)
@@ -67,11 +69,11 @@ export function SuggestedCableLine({
   }, [line, source])
   useEffect(() => {
     if (!line || !('run' in prepared)) return
-    const existing = layoutEntryFor(line.id, layoutKey(line, source))
+    const existing = layoutEntryFor(registry, line.id, layoutKey(line, source))
     if (existing && existing.status !== 'error') return
-    startLayoutCheck(line.id, layoutKey(line, source), prepared.run, prepared.saved)
-    return () => cancelLayout(line.id)
-  }, [line, prepared, source])
+    startLayoutCheck(registry, line.id, layoutKey(line, source), prepared.run, prepared.saved)
+    return () => cancelLayout(registry, line.id)
+  }, [registry, line, prepared, source])
   const refused = 'error' in prepared ? prepared.error : ''
 
   if (!line || !analysis)

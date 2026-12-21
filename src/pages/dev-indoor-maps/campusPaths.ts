@@ -1,0 +1,268 @@
+import { simplifyPath } from '../../lib/library/geometry'
+import type { TrailPacket, XY } from './walking'
+
+// Edits are explicitly noded, never snapped by proximity. Geometry for the
+// snow-removal and motor-vehicle overlays is deliberately absent from this API.
+export type CampusPaths = {
+  sourceSha256: string
+  coordinates: Record<string, XY>
+  /** Trace ends consolidated onto a specific surviving point. */
+  joins: Record<string, string>
+  additions: { id: string; name: string; nodes: string[]; lastEdge?: string; anchor?: string }[]
+  nearby: Record<string, number[]>
+}
+export function revisePaths(original: TrailPacket, patch: CampusPaths) {
+  if (patch.sourceSha256 !== original.sourceSha256)
+    throw Error('The campus paths need to be realigned with the new trail source.')
+  const nodes = { ...original.nodes }
+  const anchors = { ...original.anchors }
+  for (const [id, coordinate] of Object.entries(patch.coordinates)) nodes[id] = { ...nodes[id], coordinate }
+  // Collapse only the reviewed stubs. A saved tap on a retired node or
+  // connector should still take the visitor to the junction it became.
+  const redirects = new Map(Object.entries(patch.joins))
+  for (const id of redirects.keys()) delete nodes[id]
+  const { x_m_per_degree: mx, y_m_per_degree: my } = original.projection
+  function distance(from: string, to: string) {
+    const [x, y] = nodes[from].coordinate
+    const [u, v] = nodes[to].coordinate
+    return Math.hypot((u - x) * mx, (v - y) * my)
+  }
+  // The old 35.7 m straight segment crosses the Research Laboratory. Leave
+  // L16 reachable via the actual indoor graph and the 04-238 transfer only.
+  const edges: TrailPacket['edges'] = []
+  for (const edge of original.edges) {
+    if (edge.assumptionId === 'M01') continue
+    const from = patch.joins[edge.from] ?? edge.from
+    const to = patch.joins[edge.to] ?? edge.to
+    if (from === to) {
+      redirects.set(edge.id, from)
+      // J09 and J10 are now point contacts, with no extra distance to walk.
+      if (edge.assumptionId) {
+        const node = nodes[from]
+        nodes[from] = { ...node, assumptionIds: [...(node.assumptionIds ?? []), edge.assumptionId] }
+      }
+      continue
+    }
+    const moved = from !== edge.from || to !== edge.to || patch.coordinates[from] || patch.coordinates[to]
+    edges.push(moved ? { ...edge, from, to, lengthMetres: distance(from, to) } : edge)
+  }
+  for (const branch of patch.additions) {
+    anchors[branch.id] = branch.anchor ?? branch.nodes.at(-1)!
+    branch.nodes.slice(1).forEach((to, i) => {
+      const from = branch.nodes[i]
+      edges.push({
+        // A branch can rejoin a path whose destination already names another edge.
+        id: branch.lastEdge && i === branch.nodes.length - 2 ? branch.lastEdge : 'e' + to.slice(1),
+        from,
+        to,
+        lengthMetres: distance(from, to),
+        sourceRoute: branch.id,
+        assumptionId: null,
+      })
+    })
+  }
+  const review = original.review.map((d) => {
+    const nearby = patch.nearby[d.id]
+    if (d.id === 'J27')
+      return { ...d, nearby, outcome: 'Trimmed at X04', reason: 'Trail 19 ends where it joins Trail 07.' }
+    if (d.id === 'X03' || d.id === 'J09' || d.id === 'J10')
+      return {
+        ...d,
+        nearby,
+        outcome: 'Accepted for planning',
+        reason: 'Trails 05, 06, 07 and 17 meet at one five-way junction west of Building 06.',
+      }
+    if (d.id === 'M01')
+      return {
+        ...d,
+        nearby,
+        outcome: 'Indoor route required',
+        reason: 'The proposed line cuts through Building 4. Use campus directions via 04-238 to reach the EFL path.',
+      }
+    if (d.status !== 'assumed_applied')
+      return {
+        ...d,
+        nearby,
+        outcome: d.status === 'superseded' ? 'Duplicate • existing link used' : 'Both paths retained',
+      }
+    const reason =
+      d.id === 'X01'
+        ? 'Moved along the distribution path to the Priority 1 sidewalk.'
+        : d.id === 'X04'
+          ? 'Realigned both traces to meet on the Priority 4 approach.'
+          : d.floorSensitive
+            ? 'Use this junction for planning only. The bus loop level still needs a site check.'
+            : d.kind === 'crossing'
+              ? 'Assume these paths meet at the same level.'
+              : 'Join the short gap in the tracing.'
+    return { ...d, nearby, outcome: 'Accepted for planning', reason }
+  })
+  return { walks: { ...original, review, nodes, anchors, edges }, redirects }
+}
+
+// Preserve the 24 road intersections and three segments within the curve
+// tolerance of a road. L08 otherwise appears to cross the road two extra times.
+const roadEdges = new Set([
+  'e0013',
+  'e0027',
+  'e0031',
+  'e0050',
+  'e0060',
+  'e0068',
+  'e0069',
+  'e0091',
+  'e0113',
+  'e0115',
+  'e0129',
+  'e0135',
+  'e0142',
+  'e0156',
+  'e0157',
+  'e0160',
+  'e0161',
+  'e0162',
+  'e0167',
+  'e0196',
+  'e0204',
+  'e0233',
+  'e0271',
+  'e0281',
+  'e0284',
+  'e2201',
+  'e2602',
+])
+
+// These arms diverge by less than 10 degrees at n0087 and n0209.
+// Rounding them creates a second, false crossing beside the junction.
+const narrowForks = new Set(['e0083', 'e0331', 'e0200', 'e1501', 'e0201', 'e2501'])
+
+/** A cubic through the original vertices. The two handles at a bend share
+ * a tangent, even when a stop or a crossing splits the line on screen.
+ * Continue through a short connector only where there's no choice of exit. */
+export function pathCurves({ nodes, edges, projection }: TrailPacket, splitEdge?: string) {
+  const { x_m_per_degree: mx, y_m_per_degree: my } = projection
+  const curves = new Map<string, XY[]>()
+  const incident = new Map<string, TrailPacket['edges']>()
+  for (const edge of edges) {
+    for (const node of [edge.from, edge.to]) {
+      const list = incident.get(node) ?? []
+      list.push(edge)
+      incident.set(node, list)
+    }
+  }
+  function neighbour(edge: TrailPacket['edges'][number], node: string) {
+    const list = incident.get(node)!
+    const other = list.find(
+      (e) => e !== edge && (list.length === 2 || (e.sourceRoute && e.sourceRoute === edge.sourceRoute)),
+    )
+    if (other && other.id !== splitEdge) return nodes[other.to === node ? other.from : other.to].coordinate
+  }
+  function handle(a: XY, b: XY, other?: XY): XY {
+    const x = (b[0] - a[0]) * mx
+    const y = (b[1] - a[1]) * my
+    const length = Math.hypot(x, y)
+    if (!other || !length) return [x / 3, y / 3]
+    const u = (a[0] - other[0]) * mx
+    const v = (a[1] - other[1]) * my
+    const adjacent = Math.hypot(u, v)
+    if (!adjacent) return [x / 3, y / 3]
+    const dx = x / length + u / adjacent
+    const dy = y / length + v / adjacent
+    const norm = Math.hypot(dx, dy)
+    if (norm < 1) return [x / 3, y / 3] // Keep switchbacks sharp.
+    // The interior Bézier weights sum to at most 3/4. Limiting each
+    // handle's perpendicular offset to 80 cm bounds the curve to 60 cm.
+    const sine = Math.abs(dx * y - dy * x) / (norm * length)
+    const scale = Math.min(length / 3, adjacent / 3, sine ? 0.8 / sine : Infinity) / norm
+    return [dx * scale, dy * scale]
+  }
+  for (const edge of edges) {
+    const { id, from, to } = edge
+    if (id === splitEdge || roadEdges.has(id) || narrowForks.has(id)) continue
+    const before = neighbour(edge, from)
+    const after = neighbour(edge, to)
+    if (!before && !after) continue
+    const a = nodes[from].coordinate
+    const b = nodes[to].coordinate
+    const [x, y] = handle(a, b, before)
+    const [u, v] = handle(b, a, after)
+    const line: XY[] = [a]
+    for (let k = 1; k < 12; k++) {
+      const t = k / 12
+      const s = 1 - t
+      const w = t * t * (3 - 2 * t)
+      line.push([
+        a[0] + w * (b[0] - a[0]) + (3 * s * t * (s * x + t * u)) / mx,
+        a[1] + w * (b[1] - a[1]) + (3 * s * t * (s * y + t * v)) / my,
+      ])
+    }
+    line.push(b)
+    // Simplification only removes samples, so the two-coordinate tuples are preserved.
+    const reduced = simplifyPath(line, 0.02) as XY[]
+    if (reduced.length > 2) curves.set(id, reduced)
+  }
+  return curves
+}
+
+/** Clip the drawn line at fractions of the original straight edge. The
+ * handles point forward and occupy at most a third of the edge, so these
+ * projected fractions increase along the curve. */
+export function curveSection(curve: XY[], from: number, to: number, projection: TrailPacket['projection']): XY[] {
+  if (from > to) return curveSection(curve, to, from, projection).slice().reverse()
+  if (from === 0 && to === 1) return curve
+  const { x_m_per_degree: mx, y_m_per_degree: my } = projection
+  const a = curve[0],
+    b = curve.at(-1)!
+  const dx = (b[0] - a[0]) * mx * mx,
+    dy = (b[1] - a[1]) * my * my
+  const d = (b[0] - a[0]) * dx + (b[1] - a[1]) * dy
+  const out: XY[] = []
+  let low = 0
+  for (let i = 1; i < curve.length; i++) {
+    const p = curve[i - 1],
+      q = curve[i]
+    const high = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / d
+    const at = (t: number): XY => {
+      const w = (t - low) / (high - low)
+      return [p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1])]
+    }
+    if (low <= from && from < high) out.push(at(from))
+    if (from < high && high < to) out.push(q)
+    if (high >= to) {
+      out.push(at(to))
+      break
+    }
+    low = high
+  }
+  return out
+}
+
+/** Draw continuous stretches. Preserve the exact graph for distances,
+ * profiles and saved links, including close parallel walks. */
+export function pathLines(
+  { walks, curves }: { walks: TrailPacket; curves: ReadonlyMap<string, XY[]> },
+  hidden?: ReadonlyMap<string, unknown>,
+) {
+  const ends = new Set(Object.values(walks.anchors))
+  const degree = new Map<string, number>()
+  for (const { from, to } of walks.edges) {
+    for (const id of [from, to]) degree.set(id, (degree.get(id) ?? 0) + 1)
+  }
+  const runs: { id: string; coordinates: XY[] }[] = []
+  let previous: string | undefined
+  for (const edge of walks.edges) {
+    if (hidden?.has(edge.id)) {
+      previous = undefined
+      continue
+    }
+    const { from, to } = edge
+    const id = edge.sourceRoute ?? edge.assumptionId!
+    const last = runs.at(-1)
+    const line = curves.get(edge.id) ?? [walks.nodes[from].coordinate, walks.nodes[to].coordinate]
+    if (last?.id === id && previous === from && degree.get(from) === 2 && !ends.has(from))
+      last.coordinates.push(...line.slice(1))
+    else runs.push({ id, coordinates: [...line] })
+    previous = to
+  }
+  return runs
+}

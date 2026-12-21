@@ -25,8 +25,9 @@ import {
   savableMapping,
   type ImportMapping,
   type MappingRole,
+  type SavedMapping,
 } from './importMapping'
-import { forgetSavedMapping, readSavedMappings, rememberImportMappings } from './importMappingStore'
+import { useSavedMappings } from './importMappingStore'
 import { ImportMappingFields, type MappingOrigin } from './ImportMappingFields'
 import { GENERIC_PROFILE_LABEL } from '@/lib/geoPdf/profiles'
 
@@ -78,11 +79,14 @@ export function LayerImportDialog({
     }),
   )
   const [error, setError] = useState('')
+  const savedMappings = useSavedMappings()
   // How each GIS layer's fields map to what the project keeps: a mapping saved in this browser for
   // files of the same fields, else the guess from the field names. Changeable before importing.
   const [mappings, setMappings] = useState<Record<string, MappingState>>(() =>
     Object.fromEntries(
-      choices.flatMap(({ file, role }) => (file.pdf ? [] : [[file.fileName, startMapping(file, mappingRole(role))]])),
+      choices.flatMap(({ file, role }) =>
+        file.pdf ? [] : [[file.fileName, startMapping(savedMappings.saved, file, mappingRole(role))]],
+      ),
     ),
   )
   const setMapping = (fileName: string, next: MappingState) =>
@@ -153,7 +157,7 @@ export function LayerImportDialog({
         refineWithHillshade: refineWithHillshade && !!hillshade,
         ...(assumed && useAssumedDatum ? { verticalReference: assumedDatumReference(assumed.reference) } : {}),
       })
-      rememberImportMappings(remembered)
+      savedMappings.remember(remembered)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not import the layers.')
     }
@@ -199,7 +203,8 @@ export function LayerImportDialog({
           onChange={(event) => {
             const role = event.target.value as LayerImportRole
             const state = mappings[file.fileName]
-            if (state && role !== 'terrain') setMapping(file.fileName, remapForRole(file, state, mappingRole(role)))
+            if (state && role !== 'terrain')
+              setMapping(file.fileName, remapForRole(savedMappings.saved, file, state, mappingRole(role)))
             setChoices((previous) =>
               previous.map((choice, i) => {
                 if (i === index) return { file, role, buffer: role === 'planned-block' ? choice.buffer : undefined }
@@ -278,7 +283,7 @@ export function LayerImportDialog({
                 })
               }
               onForget={() => {
-                forgetSavedMapping(mappingKey(file, mappingRole(role)))
+                savedMappings.forget(mappingKey(file, mappingRole(role)))
                 setMapping(file.fileName, {
                   mapping: guessImportMapping(file, mappingRole(role)),
                   origin: { kind: 'guess' },
@@ -578,9 +583,9 @@ interface MappingState {
 const mappingRole = (role: LayerImportRole): MappingRole => (role === 'terrain' ? 'reference' : role)
 
 /** A layer's first mapping: one saved in this browser for files of the same fields, else the guess. */
-function startMapping(file: SpatialFile, role: MappingRole): MappingState {
+function startMapping(savedMappings: readonly SavedMapping[], file: SpatialFile, role: MappingRole): MappingState {
   const key = mappingKey(file, role)
-  const saved = readSavedMappings().find((item) => item.key === key)
+  const saved = savedMappings.find((item) => item.key === key)
   return saved
     ? { mapping: saved.mapping, origin: { kind: 'saved', savedAt: saved.savedAt }, saved: saved.mapping }
     : { mapping: guessImportMapping(file, role), origin: { kind: 'guess' } }
@@ -590,8 +595,13 @@ function startMapping(file: SpatialFile, role: MappingRole): MappingState {
  * The mapping after the layer's role changes: the person's own choices of name and rows are kept,
  * and the targets the new role adds or drops (a block's status, year and opening) follow its guess.
  */
-function remapForRole(file: SpatialFile, state: MappingState, role: MappingRole): MappingState {
-  if (state.origin.kind !== 'edited') return startMapping(file, role)
+function remapForRole(
+  savedMappings: readonly SavedMapping[],
+  file: SpatialFile,
+  state: MappingState,
+  role: MappingRole,
+): MappingState {
+  if (state.origin.kind !== 'edited') return startMapping(savedMappings, file, role)
   const guess = guessImportMapping(file, role)
   const own: ImportMapping = {
     nameFields: state.mapping.nameFields,

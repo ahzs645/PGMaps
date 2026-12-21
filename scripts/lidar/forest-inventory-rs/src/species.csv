@@ -1,0 +1,207 @@
+MBPSP,,AE,white elm
+MBTSP,,AE,white elm
+MBPSP,,E,white elm
+MBTSP,,E,white elm
+MBPSP,,WE,white elm
+MBTSP,,WE,white elm
+MBPSP,,GA,red ash
+MBTSP,,GA,red ash
+MBPSP,,WP,white pine
+MBTSP,,WP,white pine
+MBPSP,,RP,red pine
+MBTSP,,RP,red pine
+MBPSP,,JP,jack pine
+MBTSP,,JP,jack pine
+MBPSP,,jp,jack pine
+MBTSP,,jp,jack pine
+MBPSP,,SP,scots pine
+MBTSP,,SP,scots pine
+MBPSP,,BS,black spruce
+MBTSP,,BS,black spruce
+MBPSP,,bs,black spruce
+MBTSP,,bs,black spruce
+MBPSP,, BS,black spruce
+MBTSP,, BS,black spruce
+MBPSP,,WS,white spruce
+MBTSP,,WS,white spruce
+MBPSP,,ws,white spruce
+MBTSP,,ws,white spruce
+MBPSP,,BF,balsam fir
+MBTSP,,BF,balsam fir
+MBPSP,,bf,balsam fir
+MBTSP,,bf,balsam fir
+MBPSP,,TL,tamarack larch
+MBTSP,,TL,tamarack larch
+MBPSP,,tl,tamarack larch
+MBTSP,,tl,tamarack larch
+MBPSP,,EC,eastern redcedar
+MBTSP,,EC,eastern redcedar
+MBPSP,,TA,trembling aspen
+MBTSP,,TA,trembling aspen
+MBPSP,,ta,trembling aspen
+MBTSP,,ta,trembling aspen
+MBPSP,,LA,largetooth aspen
+MBTSP,,LA,largetooth aspen
+MBPSP,,BA,balsam poplar
+MBTSP,,BA,balsam poplar
+MBPSP,,ba,balsam poplar
+MBTSP,,ba,balsam poplar
+MBPSP,,CO,eastern cottonwood
+MBTSP,,CO,eastern cottonwood
+MBPSP,,W,willow
+MBTSP,,W,willow
+MBPSP,,WB,white birch
+MBTSP,,WB,white birch
+MBPSP,,wb,white birch
+MBTSP,,wb,white birch
+MBPSP,,B,basswood
+MBTSP,,B,basswood
+MBPSP,,BW,basswood
+MBTSP,,BW,basswood
+MBPSP,,HB,hackberry
+MBTSP,,HB,hackberry
+MBPSP,,MM,manitoba maple
+MBTSP,,MM,manitoba maple
+MBPSP,,AS,black ash
+MBTSP,,AS,black ash
+MBPSP,,HH,hop-hornbeam
+MBTSP,,HH,hop-hornbeam
+MBPSP,,BO,white oak
+MBTSP,,BO,white oak
+BCPSP,,SB,black spruce
+BCPSP,,LT,tamarack larch
+BCPSP,,SW,white spruce
+BCPSP,,EP,white birch
+BCPSP,,PLI,lodgepole pine
+BCPSP,,ACB,balsam poplar
+BCPSP,,S,black spruce
+BCPSP,,PL,lodgepole pine
+BCPSP,,ACT,black cottonwood
+BCPSP,,AT,trembling aspen
+BCPSP,,E,white birch
+BCPSP,,BL,alpine fir
+BCPSP,,EA,white birch
+BCPSP,,AC,balsam poplar
+BCPSP,,B,fir
+BCPSP,,W,willow
+BCPSP,,DR,red alder
+BCPSP,,DM,mountain alder
+BCPSP,,PJ,jack pine
+BCPSP,,ZH,hardwood
+BCPSP,,SXW,white spruce
+BCPSP,,XH,hardwood
+BCPSP,,SX,white spruce
+BCPSP,,A,trembling aspen
+BCPSP,,P,lodgepole pine
+BCPSP,,MR,red maple
+BCPSP,,SE,engelmann spruce
+BCPSP,,FD,douglas-fir
+BCPSP,,BA,amabalis fir
+BCPSP,,CW,western redcedar
+BCPSP,,HW,western hemlock
+BCPSP,,FDI,douglas-fir
+BCPSP,,D,red alder
+BCPSP,,H,western hemlock
+BCPSP,,MV,vine maple
+BCPSP,,HM,mountain hemlock
+BCPSP,,EXP,white birch
+BCPSP,,WS,scoulers willow
+BCPSP,,AX,trembling aspen
+ABPSP,,AW,trembling aspen
+ABPSP,,BW,white birch
+ABPSP,,FA,alpine fir
+ABPSP,,FB,balsam fir
+ABPSP,,FD,douglas-fir
+ABPSP,,LA,alpine larch
+ABPSP,,LT,tamarack larch
+ABPSP,,PB,balsam poplar
+ABPSP,,PF,limber pine
+ABPSP,,PJ,jack pine
+ABPSP,,PL,lodgepole pine
+ABPSP,,PW,whitebark pine
+ABPSP,,SB,black spruce
+ABPSP,,SE,engelmann spruce
+ABPSP,,SW,white spruce
+SKPSP,,BF,balsam fir
+SKTSP,,BF,balsam fir
+SKPSP,,BP,balsam poplar
+SKTSP,,BP,balsam poplar
+SKPSP,,BS,black spruce
+SKTSP,,BS,black spruce
+SKPSP,,GA,green ash
+SKTSP,,GA,green ash
+SKPSP,,JP,jack pine
+SKTSP,,JP,jack pine
+SKPSP,,MM,manitoba maple
+SKTSP,,MM,manitoba maple
+SKPSP,,TA,trembling aspen
+SKTSP,,TA,trembling aspen
+SKPSP,,TL,tamarack larch
+SKTSP,,TL,tamarack larch
+SKPSP,,WB,white birch
+SKTSP,,WB,white birch
+SKPSP,,WE,white elm
+SKTSP,,WE,white elm
+SKPSP,,WS,white spruce
+SKTSP,,WS,white spruce
+NWTTSP,,A,trembling aspen
+NWTTSP,,BW,white birch
+NWTTSP,,Bw,white birch
+NWTTSP,,F,balsam fir
+NWTTSP,,FB,balsam fir
+NWTTSP,,L,tamarack larch
+NWTTSP,,LT,tamarack larch
+NWTTSP,,PB,balsam poplar
+NWTTSP,,Pj,jack pine
+NWTTSP,,PJ,jack pine
+NWTTSP,,Pl,lodgepole pine
+NWTTSP,,PL,lodgepole pine
+NWTTSP,,Po,balsam poplar
+NWTTSP,,PO,balsam poplar
+NWTTSP,,Sb,black spruce
+NWTTSP,,SB,black spruce
+NWTTSP,,sw,white spruce
+NWTTSP,,Sw,white spruce
+NWTTSP,,SW,white spruce
+NWTTSP,,W,willow
+NFIPSP,ABIE,BAL,balsam fir
+NFIPSP,ABIE,LAS,subalpine fir
+NFIPSP,ACER,SPI,mountain maple
+NFIPSP,ALNU,SPP,alder
+NFIPSP,ALNU,INC,gray alder
+NFIPSP,ALNU,RUB,red alder
+NFIPSP,ALNU,CRI,alder
+NFIPSP,ALNU,VIR,sitka alder
+NFIPSP,AMEL,ALN,saskatoon-berry
+NFIPSP,BETU,GLA,birch
+NFIPSP,BETU,NAN,birch
+NFIPSP,BETU,NEO,white birch
+NFIPSP,BETU,OCC,white birch
+NFIPSP,BETU,PAP,white birch
+NFIPSP,BETU,PUM,birch
+NFIPSP,BETU,SPP,birch
+NFIPSP,CORN,STO,redosier dogwood
+NFIPSP,CORY,COR,unknown
+NFIPSP,FRAX,PEN,red ash
+NFIPSP,GENC,SPP,softwood
+NFIPSP,GENH,SPP,hardwood
+NFIPSP,LARI,LAR,tamarack larch
+NFIPSP,LARI,OCC,western larch
+NFIPSP,PICE,ENG,engelmann spruce
+NFIPSP,PICE,GLA,white spruce
+NFIPSP,PICE,MAR,black spruce
+NFIPSP,PICE,SPP,spruce
+NFIPSP,PINU,BAN,jack pine
+NFIPSP,PINU,CON,lodgepole pine
+NFIPSP,POPU,BAL,balsam poplar
+NFIPSP,POPU,SPP,poplar
+NFIPSP,POPU,TRE,trembling aspen
+NFIPSP,PRUN,PEN,pin cherry
+NFIPSP,PRUN,VIR,choke cherry
+NFIPSP,QUER,MAC,bur oak
+NFIPSP,SALI,PED,willow
+NFIPSP,SALI,PLA,willow
+NFIPSP,SALI,SCO,scouler willow
+NFIPSP,SALI,SPP,willow
+NFIPSP,SHEP,CAN,berry
+NFIPSP,UNKN,SPP,unknown

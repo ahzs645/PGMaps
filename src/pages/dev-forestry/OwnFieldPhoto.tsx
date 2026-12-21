@@ -85,7 +85,8 @@ export function OwnFieldPhoto({ photo, actions }: { photo: FieldPhotoState; acti
           type="button"
           variant="outline"
           size="sm"
-          className="w-full touch:h-10"
+          touchSize="default"
+          className="w-full"
           onClick={() => photo.openOwnDialog('photos')}
         >
           {ownStatus.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
@@ -161,7 +162,8 @@ export function OwnFieldPhoto({ photo, actions }: { photo: FieldPhotoState; acti
               type="button"
               variant="outline"
               size="sm"
-              className="flex-1 touch:h-10"
+              touchSize="default"
+              className="flex-1"
               onClick={() => photo.openOwnDialog(reading.next === 'line-up' ? undefined : reading.next)}
             >
               <SlidersHorizontal className="h-4 w-4" />
@@ -170,7 +172,8 @@ export function OwnFieldPhoto({ photo, actions }: { photo: FieldPhotoState; acti
             <Button
               type="button"
               size="sm"
-              className="flex-1 touch:h-10"
+              touchSize="default"
+              className="flex-1"
               disabled={!!blocked}
               onClick={() => {
                 if (own.pose.lng !== null && own.pose.lat !== null)
@@ -208,12 +211,13 @@ export function OwnFieldPhoto({ photo, actions }: { photo: FieldPhotoState; acti
               <Button
                 type="button"
                 size="sm"
-                className="flex-1 touch:h-10"
+                touchSize="default"
+                className="flex-1"
                 onClick={() => photo.openOwnDialog('check')}
               >
                 Back to the camera
               </Button>
-              <Button type="button" variant="outline" size="sm" className="touch:h-10" onClick={photo.hideDrape}>
+              <Button type="button" variant="outline" size="sm" touchSize="default" onClick={photo.hideDrape}>
                 Take it off
               </Button>
             </div>

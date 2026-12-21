@@ -1,3 +1,4 @@
+import { readCanueGrid } from './canue/grid'
 import { useCallback, useMemo, useState } from 'react'
 import { PG_CENTER } from '@/components/ui/map-styles'
 import { useJsonManifest } from './shared'
@@ -22,6 +23,7 @@ import {
   getDefaultCanueBoundaryLevel,
   parseCanueBoundaryLevel,
   resolveCanueV2AssetUrl,
+  renderCanueDisplayLabel,
   useCanueBoundaryData,
   type BoundaryFeatureCollection,
   type CanueBoundaryLevel,
@@ -43,7 +45,7 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
   const [canueBoundarySource, setCanueBoundarySource] = useState<CanueBoundarySource>(
     () => CANUE_BOUNDARY_LEVEL_TO_SOURCE[parseCanueBoundaryLevel(searchParams.get('boundary'))],
   )
-  const [showCanueBoundaries, setShowCanueBoundaries] = useState(true)
+  const [showCanueBoundaries, setShowCanueBoundaries] = useState(() => !readCanueGrid(searchParams))
   const [selectedCanueBoundarySelection, setSelectedCanueBoundarySelection] = useState<{
     id: string
     scope: string
@@ -129,7 +131,12 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     selectedCanueV2Layer,
     selectedCanueV2Selection,
     selectedCanueV2DatasetHelp,
-  } = useCanueV2Selection({ catalog: canueV2Catalog.data, metadata: canueV2Metadata.data, searchParams })
+  } = useCanueV2Selection({
+    renderLabel: renderCanueDisplayLabel,
+    catalog: canueV2Catalog.data,
+    metadata: canueV2Metadata.data,
+    searchParams,
+  })
   const {
     canueTimelineEnabled,
     setCanueTimelineEnabled,

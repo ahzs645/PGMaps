@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { connectFrame, separateSiteUrl } from './engineChannel'
+import { startEngineSession } from './engineSession'
+
+// The frame's window and the page's `message` listeners, stubbed: messages are dispatched by hand.
+type Listener = (event: { source: unknown; origin: string; data: unknown }) => void
+let listeners: Set<Listener>
+const engineWindow = { postMessage: vi.fn() }
+const frame = { contentWindow: engineWindow } as unknown as HTMLIFrameElement
+const send = (data: unknown, source: unknown = engineWindow, origin = 'http://127.0.0.1:8461') =>
+  listeners.forEach((listener) => listener({ source, origin, data }))
+
+beforeEach(() => {
+  listeners = new Set()
+  engineWindow.postMessage.mockReset()
+  vi.stubGlobal('window', {
+    addEventListener: (type: string, listener: Listener) => type === 'message' && listeners.add(listener),
+    removeEventListener: (type: string, listener: Listener) => type === 'message' && listeners.delete(listener),
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('engine channel', () => {
+  it('hands an engine’s early messages to the first listener, then passes them through', () => {
+    const { channel, dispose } = connectFrame(frame, 'http://127.0.0.1:8461')
+    send({ type: 'pgmaps-engine-hello' })
+    const seen: unknown[] = []
+    const stop = channel.listen((data) => seen.push(data))
+    expect(seen).toEqual([{ type: 'pgmaps-engine-hello' }])
+    send({ type: 'pgmaps-engine-ready' })
+    expect(seen).toHaveLength(2)
+    stop()
+    send({ type: 'pgmaps-engine-stats' })
+    expect(seen).toHaveLength(2)
+    dispose()
+    expect(listeners.size).toBe(0)
+  })
+
+  it('listens only to its own frame at its own origin, and posts there', () => {
+    const { channel, dispose } = connectFrame(frame, 'http://127.0.0.1:8461')
+    const seen: unknown[] = []
+    channel.listen((data) => seen.push(data))
+    send({ type: 'pgmaps-engine-hello' }, {}, 'http://127.0.0.1:8461')
+    send({ type: 'pgmaps-engine-hello' }, engineWindow, 'http://evil.example')
+    expect(seen).toEqual([])
+    const buffer = new ArrayBuffer(8)
+    channel.post({ type: 'pgmaps-scene' }, [buffer])
+    expect(engineWindow.postMessage).toHaveBeenCalledWith(
+      { type: 'pgmaps-scene' },
+      { targetOrigin: 'http://127.0.0.1:8461', transfer: [buffer] },
+    )
+    dispose()
+  })
+})
+
+describe('starting a graphics worker', () => {
+  function start(transfer?: () => unknown) {
+    const remove = vi.fn()
+    const canvas = { style: {}, setAttribute: vi.fn(), transferControlToOffscreen: transfer, remove }
+    vi.stubGlobal('document', { createElement: () => canvas })
+    vi.stubGlobal('window', { location: { href: 'https://maps.example/' }, devicePixelRatio: 1 })
+    const box = { appendChild: vi.fn() } as unknown as HTMLElement
+    const session = startEngineSession('/engine.js', box, { label: 'Test engine' })
+    const fallback = vi.fn()
+    session.onFailure(fallback)
+    return { session, fallback, remove }
+  }
+
+  it('reports an unavailable offscreen canvas to the session before starting a worker', () => {
+    const worker = vi.fn()
+    vi.stubGlobal('Worker', worker)
+    const { session, fallback, remove } = start()
+    expect(worker).not.toHaveBeenCalled()
+    expect(fallback).toHaveBeenCalledWith(expect.stringContaining('background drawing'))
+    expect(remove).toHaveBeenCalledOnce()
+    session.dispose()
+  })
+
+  it('terminates a worker when the browser refuses to transfer the canvas', () => {
+    const terminate = vi.fn()
+    vi.stubGlobal(
+      'Worker',
+      class {
+        terminate = terminate
+        postMessage() {
+          throw new Error('DataCloneError')
+        }
+      },
+    )
+    const { session, fallback, remove } = start(() => ({}))
+    expect(fallback).toHaveBeenCalledWith(expect.stringContaining('graphics worker'))
+    session.dispose()
+    expect(terminate).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledOnce()
+  })
+})
+
+describe('an engine on a site of its own', () => {
+  it('moves a loopback engine to the other loopback name, so it runs in its own process', () => {
+    expect(
+      separateSiteUrl('http://127.0.0.1:8460/pgmaps-scene.html?embed', 'http://127.0.0.1:5173/dev/forestry'),
+    ).toEqual({
+      url: 'http://localhost:8460/pgmaps-scene.html?embed',
+      shared: false,
+    })
+    expect(separateSiteUrl('http://localhost:8461/x.html', 'http://localhost:5173/').url).toBe(
+      'http://127.0.0.1:8461/x.html',
+    )
+    // Already apart: left as it is.
+    expect(separateSiteUrl('http://127.0.0.1:8460/x.html', 'http://localhost:5173/')).toEqual({
+      url: 'http://127.0.0.1:8460/x.html',
+      shared: false,
+    })
+    expect(separateSiteUrl('https://engines.example.net/w.html', 'https://maps.example.org/')).toMatchObject({
+      shared: false,
+    })
+    // A same-site engine elsewhere cannot be moved, and says so.
+    expect(separateSiteUrl('https://engine.example.org/w.html', 'https://maps.example.org/')).toMatchObject({
+      shared: true,
+    })
+  })
+})

@@ -1,3 +1,4 @@
+import { crimeWeight, crimeDensity } from '../crimeData'
 import { useMemo } from 'react'
 import { MapClusterLayer, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
@@ -30,11 +31,7 @@ type CrimeFeatureProperties = {
 }
 
 function CrimeHeatmapLayer({ incidents }: { incidents: CrimeIncident[] }) {
-  const heatmapWeight = useMemo(() => {
-    if (incidents.length === 0) return 0
-    return Math.min(0.75, Math.max(0.12, 3600 / incidents.length))
-  }, [incidents.length])
-
+  const heatmapWeight = crimeWeight(incidents.length)
   const geojson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
       type: 'FeatureCollection',
@@ -47,27 +44,7 @@ function CrimeHeatmapLayer({ incidents }: { incidents: CrimeIncident[] }) {
     [incidents, heatmapWeight],
   )
 
-  return (
-    <MapHeatmapLayer
-      data={geojson}
-      intensityStops={[
-        [8, 0.45],
-        [12, 1],
-        [15, 1.6],
-      ]}
-      radiusStops={[
-        [8, 8],
-        [12, 18],
-        [15, 28],
-      ]}
-      opacity={[
-        [10, 0.76],
-        [14, 0.68],
-        [16, 0.45],
-      ]}
-      colorRamp="crime"
-    />
-  )
+  return <MapHeatmapLayer data={geojson} {...crimeDensity} />
 }
 
 export function CrimeMap({

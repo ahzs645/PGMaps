@@ -3,16 +3,14 @@
  * (volume GeoTIFFs, polygon layers with an m³/ha field), the inventory rules, and for the area in
  * hand the reads (VRI live from DataBC, ESA CCI biomass from CEDA, the brought rasters) and every
  * estimate made from them, compared and ranked. Reads follow the area: a new area aborts the last.
- * Kept for the session only.
+ * Kept for the session only. The reads are atoms (`state/`); the page's choices stay its own state.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useAreaVolume } from '@/components/forestry-volume/useAreaVolume'
-import { rasterDeps } from '@/components/raster-data/rasterDeps'
 import { blockNames } from '@/lib/featureNames'
 import { readGeoFiles } from '@/lib/geoFileImport'
 import { area as albersArea, joinShapes, SQ_M_PER_HA, toAlbers, type Shape } from '@/lib/geo/albersOverlay'
 import { commonFootprint, type CommonFootprint } from '@/lib/forestry/timberVolume/compare'
-import { VOLUME_DENSITY_STYLE } from '@/lib/forestry/timberVolume/densityClasses'
 import { bestAvailable, methodStates, setAsideReason } from '@/lib/forestry/timberVolume/methods'
 import { polygonEstimate, volumeFieldCandidates } from '@/lib/forestry/timberVolume/polygonArea'
 import {
@@ -35,9 +33,8 @@ import type { VolumeEstimate, VolumeEvidence, VolumeQuantity } from '@/lib/fores
 import type { VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
 import { VRI_BASELINE_RULES, type VriVolumeRules } from '@/lib/forestry/vriVolume'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
-import { readSourceWindows } from '@/lib/rasterSources/read'
-import type { RasterSource } from '@/lib/rasterSources/types'
-import { shapeBounds, type RasterWindow } from '@/lib/rasterSources/window'
+import type { RasterWindow } from '@/lib/rasterSources/window'
+import { fileSource, useBiomassRead, useRasterReads } from './state/web'
 
 export interface FieldOptions extends CompileOptions {
   /** What a file of plot volumes measures; trees are always compiled to gross merchantable. */
@@ -122,9 +119,6 @@ export interface BiomassScenario {
   year: number
 }
 
-/** Cells read for one area from a brought raster or the biomass map. */
-export const AREA_MAX_CELLS = 32_000_000
-
 const guessKind = (name: string): ImportKind =>
   /ntems|gross[_ -]?stem|\bgsv\b|CA_.*volume/i.test(name)
     ? 'ntems'
@@ -140,25 +134,6 @@ const polygonsOf = (collection: GeoJSON.FeatureCollection) =>
   collection.features.filter(
     (f): f is GeoJSON.Feature<Shape> => f.geometry?.type === 'Polygon' || f.geometry?.type === 'MultiPolygon',
   )
-
-/** A raster source over picked files, in the page's density classes. */
-const fileSource = (name: string): RasterSource => ({
-  id: `volume-file:${name}`,
-  label: name,
-  theme: 'other',
-  detail: 'A volume raster you brought',
-  page: 'https://pgmaps.ahmadjalil.com/',
-  credit: name,
-  licence: 'As its owner licenses it',
-  access: { kind: 'files' },
-  values: { unit: 'm³/ha', type: 'float32' },
-  style: VOLUME_DENSITY_STYLE,
-})
-
-type Read<T> = { key: string; value: T | null; error: string | null; loading: boolean }
-const idle = <T>(): Read<T> => ({ key: '', value: null, error: null, loading: false })
-const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
-const aborted = (e: unknown) => (e as { name?: string })?.name === 'AbortError'
 
 export function useTimberVolume() {
   const [areas, setAreas] = useState<VolumeArea[]>([])
@@ -191,55 +166,8 @@ export function useTimberVolume() {
   const { vri, result: vriResult } = useAreaVolume(area?.shape ?? null, areaKey, rules)
 
   const cci = useMemo(() => rasterSource('esa-cci-biomass'), [])
-  const [biomassRead, setBiomassRead] = useState<Read<RasterWindow[]>>(idle)
-  useEffect(() => {
-    if (!area || !biomass.enabled || !cci) return setBiomassRead(idle())
-    const controller = new AbortController()
-    const key = `${areaKey}|${biomass.year}`
-    setBiomassRead({ key, value: null, error: null, loading: true })
-    readSourceWindows(
-      cci,
-      shapeBounds(area.shape),
-      { maxCells: AREA_MAX_CELLS, year: biomass.year },
-      rasterDeps(controller.signal),
-    )
-      .then((value) => setBiomassRead({ key, value, error: null, loading: false }))
-      .catch((e) => {
-        if (!aborted(e))
-          setBiomassRead({ key, value: null, error: message(e, 'ESA CCI biomass could not be read.'), loading: false })
-      })
-    return () => controller.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaKey, biomass.enabled, biomass.year, cci])
-
-  const rasterKey = rasters.map((r) => r.id).join(',')
-  const [rasterReads, setRasterReads] = useState<Record<string, Read<RasterWindow[]>>>({})
-  useEffect(() => {
-    if (!area || !rasters.length) return setRasterReads({})
-    const controller = new AbortController()
-    setRasterReads(
-      Object.fromEntries(rasters.map((r) => [r.id, { key: areaKey, value: null, error: null, loading: true }])),
-    )
-    for (const r of rasters)
-      readSourceWindows(
-        fileSource(r.name),
-        shapeBounds(area.shape),
-        { maxCells: AREA_MAX_CELLS, files: r.files },
-        rasterDeps(controller.signal),
-      )
-        .then((value) =>
-          setRasterReads((p) => ({ ...p, [r.id]: { key: areaKey, value, error: null, loading: false } })),
-        )
-        .catch((e) => {
-          if (!aborted(e))
-            setRasterReads((p) => ({
-              ...p,
-              [r.id]: { key: areaKey, value: null, error: message(e, `${r.name} could not be read.`), loading: false },
-            }))
-        })
-    return () => controller.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [areaKey, rasterKey])
+  const biomassRead = useBiomassRead(cci ? (area?.shape ?? null) : null, areaKey, biomass.year, biomass.enabled)
+  const rasterReads = useRasterReads(area?.shape ?? null, areaKey, rasters)
 
   // --- Estimates -----------------------------------------------------------------------------------
   const fieldCompiled = useMemo(() => {

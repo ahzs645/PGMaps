@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useAtomValue } from '@effect/atom-react'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -7,6 +7,7 @@ import { ToolSection } from '@/components/ui/tool-section'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import { releaseKey } from '../../../../packages/legal-rules/src/contract'
 import { defaults } from '@/lib/legal/library'
+import { HistoryDialog } from '../review/HistoryDialog'
 import { saveRangeReview } from '../edits'
 import { entryOf, periodYears, shapeOf, type Plan, type RangeReview, type ReviewCase } from '../plan'
 import { extraPacks } from '@/lib/legal/review/caseEdits'
@@ -39,7 +40,10 @@ import { currentBlockRead, landOfferHints, landSignals, landSuggestions } from '
 import { readTexts, useFspTexts } from '@/components/legal/useFspTexts'
 import { fspSignals } from '@/lib/legal/ground/fspSignals'
 import { unitsFromGroundRead } from '@/lib/legal/ground/fspUnits'
-import { currentTenureRead, TenureRecords, type KeptTenureRead } from '../review/TenureRecords'
+import { currentTenureRead, TenureRecords } from '../review/TenureRecords'
+import { keptTenureReadAtom } from '../state/tenure'
+import { currentHarvestRestrictions, HarvestRestrictions } from '../review/HarvestRestrictions'
+import { keptHarvestRestrictionsAtom } from '../state/harvestRestrictions'
 
 /** The Prince George order is reviewed once for the landscape; every other instrument per block. */
 export const ORDER_INSTRUMENT = 'bc.pgtsa.biodiversity'
@@ -51,13 +55,23 @@ export const landscapeCase = (plan: Plan) =>
 export const blockCase = (plan: Plan, id: string) => plan.reviews[id] ?? newReviewCase('block')
 
 /** Step 5: the order's landscape review with its two D.5 pathways, then the selected block's rules. */
-export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, openExport }: StepProps) {
+export function ReviewStep({
+  onHistoryOpenChange,
+  plan,
+  edit,
+  selectedBlock,
+  selectBlock,
+  analysis,
+  openExport,
+}: StepProps) {
   const library = useLibrary(defaults)
   const result = shownResult(analysis)
   const block = plan.blocks.find((b) => b.id === selectedBlock) ?? null
   // The block's tenure records, read on the reviewer's click and kept for the session only.
-  const [tenure, setTenure] = useState<KeptTenureRead | null>(null)
+  const tenure = useAtomValue(keptTenureReadAtom)
   const tenureRead = block ? currentTenureRead(plan, block, plan.reviewSchedule, tenure) : null
+  const restrictions = useAtomValue(keptHarvestRestrictionsAtom)
+  const restrictionsRead = block ? currentHarvestRestrictions(plan, block, plan.reviewSchedule, restrictions) : null
   // The plans the block's current ground read maps, whose text a §12.4 or §12.5 claim may cite.
   const groundRead = block
     ? currentBlockRead({ plan, block: block.id, schedule: plan.reviewSchedule, review: blockCase(plan, block.id) })
@@ -84,6 +98,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
       [
         landscapeCase(next),
         ...Object.values(next.reviews),
+        ...(next.history ?? []).map((e) => e.review),
         ...(next.rangeReviews ?? []).map((r) => r.review),
         ...(next.crossings ?? []).map((c) => c.review),
       ],
@@ -114,6 +129,26 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
   }
   return (
     <>
+      {plan.blocks.length > 0 && (
+        <SelectField label="Block to review" value={block?.id ?? ''} onValueChange={(id) => selectBlock(id || null)}>
+          <option value="">Choose a block for historical or current review…</option>
+          {plan.blocks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      {block && (
+        <HistoryDialog
+          onHistoryOpenChange={onHistoryOpenChange}
+          key={JSON.stringify([block.id, plan.reviewSchedule])}
+          plan={plan}
+          block={block}
+          library={library}
+          edit={(change) => edit((p) => keepPacks(change(p)))}
+        />
+      )}
       <ToolSection
         title="Landscape · Prince George order"
         help="Objective C is a landscape trend, so the order is reviewed once for the plan, reading the patch trend of the schedule under review. A pathway's determinations are the reviewer's; the model only measures."
@@ -158,14 +193,6 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
         summary={block ? 'FPPR and other instruments' : 'Select a block'}
         defaultOpen
       >
-        <SelectField label="Block" value={block?.id ?? ''} onValueChange={(id) => selectBlock(id || null)}>
-          <option value="">Choose…</option>
-          {plan.blocks.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </SelectField>
         {block ? (
           <CaseReview
             dateNote="Separate from the year on the map."
@@ -216,7 +243,13 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
                 },
                 blockCase(plan, block.id).date,
               ),
-              ...fspSignals(fspUnits, readTexts(fspTexts, planIds), library, groundRead?.readOn),
+              ...fspSignals(
+                fspUnits,
+                readTexts(fspTexts, planIds),
+                library,
+                groundRead?.readOn,
+                recordIdsOf(plan, block.id).fsp,
+              ),
             ]}
             testId="block-planning-block-review"
           />
@@ -235,7 +268,21 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           }
           help="The harvesting authorities, cut blocks and RESULTS openings on the block's ground, and what they record about a catastrophic or salvage harvest, a permit's issue date or a site plan exemption. Each is offered beside the exception it bears on; none answers a question or claims one."
         >
-          <TenureRecords plan={plan} block={block} schedule={plan.reviewSchedule} kept={tenure} onRead={setTenure} />
+          <TenureRecords plan={plan} block={block} schedule={plan.reviewSchedule} />
+        </ToolSection>
+      )}
+      {block && (
+        <ToolSection
+          key={JSON.stringify(['harvest-restrictions', block.id, plan.reviewSchedule])}
+          title="Harvest restrictions"
+          summary={
+            restrictionsRead
+              ? `${area.format(restrictionsRead.summary.footprintHa - restrictionsRead.summary.byClass[5].ha)} ha under a designation`
+              : 'Not read'
+          }
+          help="The province's Generalized Forest Harvesting Restrictions method run on the block from DataBC's live layers: each hectare in the class of its highest-ranked designation, every overlap kept. A strategic screen, never a legal determination."
+        >
+          <HarvestRestrictions plan={plan} block={block} schedule={plan.reviewSchedule} />
         </ToolSection>
       )}
       {block && (
@@ -344,7 +391,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
               }}
             />
           </FormField>
-          <GrazingEvidence plan={plan} edit={edit} block={block} schedule={grazing.record.schedule} library={library} />
+          <GrazingEvidence plan={plan} block={block} schedule={grazing.record.schedule} library={library} />
           <CaseReview
             dateNote="Separate from the year on the map."
             library={library}
@@ -394,7 +441,7 @@ export function ReviewStep({ plan, edit, selectedBlock, selectBlock, analysis, o
           })()}
           help="Which legal instruments are mapped on the block shape under review, and what each can reach for harvest, replanting, roads and grazing, with the provision each answer rests on. A screen to plan the review, never a legal determination."
         >
-          <GroundInstruments plan={plan} edit={edit} block={block} schedule={plan.reviewSchedule} library={library} />
+          <GroundInstruments plan={plan} block={block} schedule={plan.reviewSchedule} library={library} />
         </ToolSection>
       )}
     </>

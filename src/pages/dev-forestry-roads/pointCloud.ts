@@ -11,7 +11,8 @@
  */
 type Whitebox = typeof import('whitebox-wasm')
 type WhiteboxTools = typeof import('whitebox-wasm/tools')
-type WasmSource = BufferSource | URL | string
+/** What whitebox's `init` takes: the bytes (the DOM's `BufferSource`, written out), a URL or a path. */
+type WasmSource = ArrayBufferView<ArrayBuffer> | ArrayBuffer | URL | string
 import { readPointCloudHeader, asBytes, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 export { readPointCloudHeader, isLaz, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 import { strategicPointIndices, type PointPreservation } from './terrainPreparation'

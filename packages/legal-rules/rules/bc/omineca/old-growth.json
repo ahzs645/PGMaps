@@ -483,6 +483,44 @@
     ]
   },
   {
+    "id": "rv-kinbasket-boundary",
+    "title": "Review the missing 50 ha tier",
+    "source": "rv-kinbasket",
+    "provision": "Objective 1.0(b)",
+    "scope": [
+      [
+        {
+          "fact": "ogma-order",
+          "op": "eq",
+          "value": "Robson Valley: East or West Kinbasket, Hugh Allan, Foster or Dawson (2005 order)"
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "ogma-forest-health",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "ogma-area",
+          "op": "eq",
+          "value": {
+            "parameter": "small-ogma"
+          }
+        }
+      ]
+    ],
+    "finding": "This order specifies removal shares for OGMAs smaller or larger than 50 hectares. It does not specify a share at exactly 50 hectares. The notice question remains open.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the unrounded OGMA area and seek a documented interpretation from the responsible office before relying on either tier."
+      }
+    ]
+  },
+  {
     "id": "rv-kinbasket-road",
     "title": "Road in a Robson Valley OGMA",
     "source": "rv-kinbasket",
@@ -641,6 +679,44 @@
     ]
   },
   {
+    "id": "rv-north-boundary",
+    "title": "Review the missing 50 ha tier",
+    "source": "rv-north",
+    "provision": "Objective 1.0(b)",
+    "scope": [
+      [
+        {
+          "fact": "ogma-order",
+          "op": "eq",
+          "value": "Robson Valley: Crescent Spur, Lower Morkill/Cushing, Forgetmenot, Upper Morkill, North Trench or Goat (2006 order)"
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "ogma-forest-health",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "ogma-area",
+          "op": "eq",
+          "value": {
+            "parameter": "small-ogma"
+          }
+        }
+      ]
+    ],
+    "finding": "This order specifies removal shares for OGMAs smaller or larger than 50 hectares. It does not specify a share at exactly 50 hectares. The notice question remains open.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the unrounded OGMA area and seek a documented interpretation from the responsible office before relying on either tier."
+      }
+    ]
+  },
+  {
     "id": "rv-north-road",
     "title": "Road in a Robson Valley OGMA",
     "source": "rv-north",
@@ -795,6 +871,44 @@
         "source": "og-protocol",
         "provision": "5.4",
         "note": "The province’s old growth assessment protocol counts as an incursion into an OGMA any permitted alteration, such as a cutblock or road, that permanently alters the forested land base or turns the forest cover to young forest under 20 years old. It is policy, binds nobody, and decides nothing here: the order’s own words decide."
+      }
+    ]
+  },
+  {
+    "id": "rv-kiwa-canoe-boundary",
+    "title": "Review the missing 50 ha tier",
+    "source": "rv-kiwa-canoe",
+    "provision": "Objective 1.0(b)",
+    "scope": [
+      [
+        {
+          "fact": "ogma-order",
+          "op": "eq",
+          "value": "Robson Valley: Kiwa-Tete or Canoe (2006 order)"
+        }
+      ]
+    ],
+    "when": [
+      [
+        {
+          "fact": "ogma-forest-health",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "fact": "ogma-area",
+          "op": "eq",
+          "value": {
+            "parameter": "small-ogma"
+          }
+        }
+      ]
+    ],
+    "finding": "This order specifies removal shares for OGMAs smaller or larger than 50 hectares. It does not specify a share at exactly 50 hectares. The notice question remains open.",
+    "actions": [
+      {
+        "kind": "review",
+        "description": "Check the unrounded OGMA area and seek a documented interpretation from the responsible office before relying on either tier."
       }
     ]
   },

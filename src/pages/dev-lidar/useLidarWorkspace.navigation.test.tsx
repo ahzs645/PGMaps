@@ -1,4 +1,6 @@
+import { RegistryContext } from '@effect/atom-react'
 import { useEffect } from 'react'
+import { testRegistry } from '@/lib/state/testing'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -121,14 +123,19 @@ function Harness() {
   })
   return null
 }
+// The workspace's registry (`LidarWorkspace` mounts one in `ToolState`), fresh for each test.
+let registry = testRegistry()
 function content(initial: string) {
   return (
-    <MemoryRouter initialEntries={[initial]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Harness />
-    </MemoryRouter>
+    <RegistryContext.Provider value={registry}>
+      <MemoryRouter initialEntries={[initial]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Harness />
+      </MemoryRouter>
+    </RegistryContext.Provider>
   )
 }
 beforeEach(() => {
+  registry = testRegistry()
   source.summary = summary
   source.tree = tree
   source.mobile = false

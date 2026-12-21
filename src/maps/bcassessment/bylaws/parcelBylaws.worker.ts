@@ -1,6 +1,7 @@
+import type { ParcelWorkerReply as Reply } from './parcelProtocol'
 import { screenParcel, type ParcelInput, type ParcelScreen } from './screen'
 
-export type ParcelWorkerReply = { result: ParcelScreen; error?: never } | { result?: never; error: string }
+export type ParcelWorkerReply = Reply<ParcelScreen>
 
 self.addEventListener('message', (event: MessageEvent<ParcelInput>) => {
   // Each parcel owns its worker. The view terminates it when the selection changes.

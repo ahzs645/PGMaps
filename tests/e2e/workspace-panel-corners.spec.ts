@@ -114,7 +114,7 @@ test('the served layout controls margins and corner handles', async ({ page }) =
 for (const width of [1440, 390]) {
   test.describe(`Ribbon panels at ${width}px`, () => {
     const phone = width === 390
-    test.use({ viewport: { width, height: 900 }, hasTouch: phone, reducedMotion: 'reduce' })
+    test.use({ viewport: { width, height: 900 }, hasTouch: phone, contextOptions: { reducedMotion: 'reduce' } })
 
     test('the plan resize grip follows the panel corner and clears the map', async ({ page }) => {
       await openWorkspace(page, 'Ribbon')
@@ -231,6 +231,110 @@ for (const width of [1440, 390]) {
     })
   })
 }
+
+test.describe('responsive task pane', () => {
+  test.use({ viewport: { width: 820, height: 1024 }, hasTouch: true, contextOptions: { reducedMotion: 'reduce' } })
+
+  test('timber volume switches between views beside settings and restores the tiles', async ({ page }) => {
+    await page.goto('/dev/forestry/timber-volume?interface=ribbon')
+    const bar = page.locator('.lp-ribbon')
+    await bar.getByRole('tab', { name: 'Area', exact: true }).tap()
+    await bar.getByRole('button', { name: 'All settings' }).tap()
+    const panel = page.getByRole('complementary', { name: /Step 1 · Area/ })
+    const tabs = page.getByRole('tablist', { name: 'Visible view' })
+    const map = page.getByTestId('timber-volume-workspace').locator('.maplibregl-canvas')
+    await expect(panel).toBeVisible()
+    await expect(tabs).toBeVisible()
+    await expect.poll(async () => (await map.boundingBox())?.width ?? 0).toBeGreaterThan(360)
+    await tabs.getByRole('tab', { name: 'Estimates' }).tap()
+    await expect(map).toBeHidden()
+    await panel.getByRole('button', { name: 'Draw area', exact: true }).tap()
+    await expect(map).toBeVisible()
+    await expect(panel).toBeVisible()
+    await tabs.getByRole('tab', { name: 'Estimates' }).tap()
+    await panel.getByRole('button', { name: /^Close / }).tap()
+    await expect(tabs).toBeHidden()
+    await expect(map).toBeVisible()
+  })
+
+  test('Trace keeps the map when Layers docks again after a phone resize', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/dev/trace')
+    const canvas = page.locator('.maplibregl-canvas')
+    await expect(canvas).toBeVisible()
+    await page.getByRole('button', { name: 'Layers', exact: true }).first().tap()
+    const pane = page.getByRole('complementary', { name: 'Layers', exact: true })
+    await expect(pane).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByRole('dialog', { name: 'Layers', exact: true })).toBeVisible()
+    await expect.poll(async () => (await canvas.boundingBox())!.width).toBeLessThan(390)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(pane).toBeVisible()
+    await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(390)
+    expect(errors).toEqual([])
+  })
+
+  test('a tablet keeps the map active and only a narrow workspace needs a sheet', async ({ page }) => {
+    test.setTimeout(90_000)
+    await openWorkspace(page, 'Ribbon')
+    const ribbon = page.getByRole('region', { name: 'Command ribbon' })
+    await ribbon.getByRole('tab', { name: 'Terrain', exact: true }).tap()
+    const launcher = ribbon.getByRole('button', { name: 'All settings' })
+    await launcher.tap()
+    const title = { name: 'Terrain settings', exact: true }
+    const pane = page.getByRole('complementary', title)
+    const dialog = page.getByRole('dialog', title)
+    const split = page.getByRole('separator', { name: 'Resize road views and task panel' })
+    const views = page.locator('[data-pane="road-views"]')
+    const backdrop = page.locator('.lp-task-backdrop')
+    await expect(pane).toBeVisible()
+    await expect(backdrop).toHaveCount(0)
+    await expect(split).toBeVisible()
+    const initial = (await pane.boundingBox())!
+    expect(initial.width).toBeGreaterThanOrEqual(320)
+    const map = (await page.getByTestId('road-plan-view').boundingBox())!
+    expect(map.width).toBeGreaterThan(360)
+    expect(map.x + map.width).toBeLessThanOrEqual(initial.x)
+    expect(initial.y).toBe((await views.boundingBox())!.y)
+    // The summary stays accessible from the plan while settings are open.
+    await page.getByRole('button', { name: 'Show road summary', exact: true }).tap()
+    await page.getByRole('button', { name: 'Hide road summary', exact: true }).tap()
+    await expect(pane).toBeVisible()
+    await split.press('ArrowLeft')
+    await expect.poll(async () => Math.round((await pane.boundingBox())!.width)).toBe(Math.round(initial.width) + 16)
+
+    // The same panel follows the available space without closing or covering a second copy.
+    for (const width of [700, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(dialog).toBeVisible()
+      await expect(split).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: 'Resize settings panel' })).toHaveCount(0)
+      await expect(backdrop).toHaveCSS('backdrop-filter', 'none')
+      await expect
+        .poll(async () => {
+          const box = (await dialog.boundingBox())!
+          return [
+            Math.round(box.x + box.width),
+            Math.round(box.y + box.height),
+            Math.round(width === 700 ? box.y : box.x),
+          ]
+        })
+        .toEqual([width, 844, 0])
+    }
+    // A saved divider position from the wider tablet must leave enough room for both sides.
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await expect(pane).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await expect(backdrop).toHaveCount(0)
+    await expect.poll(async () => (await views.boundingBox())!.width).toBeGreaterThanOrEqual(400)
+    await page.setViewportSize({ width: 820, height: 1024 })
+    await expect.poll(async () => Math.round((await pane.boundingBox())!.width)).toBe(Math.round(initial.width) + 16)
+    await pane.getByRole('button', { name: 'Close Terrain settings' }).press('Escape')
+    await expect(pane).toHaveCount(0)
+    await expect(launcher).toBeFocused()
+  })
+})
 
 test('workbench controls and engineering views each have an independent corner', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

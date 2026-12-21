@@ -21,6 +21,14 @@
   border-radius: 9999px;
 }
 
+/* At the smallest wheel scale (0.57), leave about 70 CSS pixels for a finger.
+   Only the invisible hit area grows. */
+@media (any-pointer: coarse) {
+  .spin-btn-wrap .spinner-wheel-spin-button::before {
+    inset: -32px;
+  }
+}
+
 /* Bigger "Press ► to spin the wheel" prompt. Keep a FIXED width (wider than
    the library's 312px to fit the larger font, but still narrower than the
    512px wheel) so the pill never resizes — long restaurant names shown while

@@ -106,7 +106,13 @@ test('a road-only scene previews, caches scrubbing and plays the existing road c
   expect(host.requests).toBe(requests)
   await page.getByRole('button', { name: 'Open route overview', exact: true }).click()
   const controls = page.getByRole('region', { name: 'Road view controls' })
+  // The status chip names the overview; its popover says the camera is raised 150 m.
+  const overview = page.getByRole('group', { name: 'Road view status' }).getByRole('button', { name: 'Route overview' })
+  await expect(overview).toContainText('Overview · 150 m up')
+  await overview.click()
   await expect(page.getByText('Route overview · raised 150 m', { exact: true })).toBeVisible()
+  await overview.click()
+  await expect(page.getByText('Route overview · raised 150 m', { exact: true })).toHaveCount(0)
   await expect(controls.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 60000 })
   expect((await state(page))?.terrain).toBe(true)
   await controls.getByRole('button', { name: 'Play', exact: true }).click({ timeout: 60000 })

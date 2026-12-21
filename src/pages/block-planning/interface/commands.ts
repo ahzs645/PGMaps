@@ -19,6 +19,7 @@ import {
   PenLine,
   Scale,
   Shapes,
+  SlidersHorizontal,
   SquareDashed,
   TreePine,
   Trees,
@@ -98,6 +99,11 @@ export const planningCommands = {
     'When each schedule cuts each block, or that it does not.',
   ),
   compare: editor('Compare', ChartLine, 'compare', 'Young-forest patch classes over time, schedule by schedule.'),
+  patchMethods: {
+    label: 'Patch methods',
+    icon: SlidersHorizontal,
+    description: 'Compare patch rules on the current map, adjust stages and save custom presets.',
+  },
   review: editor('Review', Scale, 'review', 'Rule packs, evidence for each block and the D.5 pathway.'),
   drawBlock: {
     label: 'Draw block',

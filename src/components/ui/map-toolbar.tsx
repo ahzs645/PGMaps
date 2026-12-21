@@ -10,6 +10,7 @@
  */
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { useElementSize } from '@/hooks/useElementSize'
+import { ResponsiveToolbar, type ToolbarAction, type ToolbarActions } from './responsive-toolbar'
 import { cn } from '@/lib/utils'
 
 /**
@@ -21,7 +22,7 @@ export const BELOW_MAP_TOOLBAR =
 
 export function MapToolbar({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
-  const { height } = useElementSize(element)
+  const { height, width } = useElementSize(element)
   useLayoutEffect(() => {
     const host = element?.parentElement
     if (!element || !host) return
@@ -29,7 +30,7 @@ export function MapToolbar({ label, children, className }: { label: string; chil
     return () => {
       host.style.removeProperty('--map-toolbar-bottom')
     }
-  }, [element, height])
+  }, [element, height, width])
   return (
     <div
       ref={setElement}
@@ -47,10 +48,46 @@ export function MapToolbar({ label, children, className }: { label: string; chil
   )
 }
 
+/** Keep the table first in the same corner, including on maps with additional actions. */
+export function MapTableToolbar({
+  table,
+  actions = [],
+  status,
+  moreLabel = 'More map actions',
+  ...attributes
+}: {
+  table?: ToolbarAction
+  actions?: ToolbarActions
+  status?: ReactNode
+  moreLabel?: string
+}) {
+  if (!table && !actions.some(Boolean) && !status) return null
+  return (
+    <MapToolbar
+      label="Map actions"
+      className="top-[var(--pgmaps-toolbar-top)] z-20 w-full max-md:left-[var(--pgmaps-toolbar-left)] max-md:max-w-[calc(100%_-_var(--pgmaps-toolbar-left)_-_var(--pgmaps-toolbar-right)_-_3.25rem)] md:top-2"
+    >
+      {/* Only the buttons take pointer events. Leave the unused part of the row draggable. */}
+      <ResponsiveToolbar
+        {...attributes}
+        label="Map commands"
+        moreLabel={moreLabel}
+        actions={[table, ...actions]}
+        className="w-full [&>button]:pointer-events-auto [&>a]:pointer-events-auto"
+        status={status}
+      />
+    </MapToolbar>
+  )
+}
+
 /** One group of a `MapToolbar`'s tools: a gap sets it apart from the next. */
 export function MapToolbarGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="pointer-events-auto flex flex-wrap items-center gap-1">
+    <div
+      role="group"
+      aria-label={label}
+      className="map-pane-controls pointer-events-auto flex flex-wrap items-center gap-1"
+    >
       {children}
     </div>
   )

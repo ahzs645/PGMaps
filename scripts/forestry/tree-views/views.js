@@ -196,7 +196,7 @@ export async function measureViews(tag, scene, views = PURDEN_VIEWS) {
 
 /** Moves the road view to a distance along the road, metres, by its position slider. */
 export async function seek(metres) {
-  const slider = document.querySelector(`${PANE} input[type="range"]`)
+  const slider = document.querySelector(`${PANE} input[aria-label="Route position"]`)
   if (!slider) return false
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, String(metres))
   slider.dispatchEvent(new Event('input', { bubbles: true }))

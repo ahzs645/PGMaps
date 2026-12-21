@@ -217,7 +217,8 @@ const sightFinding = (chainage: number, direction: 'ahead' | 'back', count: numb
   label: `Stopping sight distance short looking ${direction}${stationsWord(count)}`,
 })
 
-type KeyInput = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>
+/** The members of a `KeyboardEvent` the jump keys read. */
+type KeyInput = { readonly key: string; readonly metaKey: boolean; readonly ctrlKey: boolean; readonly altKey: boolean }
 
 /**
  * `]` jumps forward and `[` back. ⌘[ and Ctrl+[ belong to the browser (back, and Escape on some

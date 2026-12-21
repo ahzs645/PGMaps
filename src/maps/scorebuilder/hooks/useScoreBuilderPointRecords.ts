@@ -15,6 +15,7 @@ import {
   type ParkBufferRecord,
 } from '../lib/spatial'
 import type { ScoreDataSource } from '../types'
+import { monitorsInNetworks } from '../lib/indexMonitors'
 import type { CimdRecord } from './useCimdData'
 import type { ScoreBuilderDatasets } from './useScoreBuilderDatasets'
 
@@ -92,13 +93,11 @@ function useAirQualityRecords(enabledSourceSet: SourceSet, monitors: AirMonitor[
   }, [monitors])
 
   const allNetworks = useMemo(() => networkCounts.map(([network]) => network), [networkCounts])
-  const selectedNetworkSet = useMemo(() => new Set(selectedNetworks), [selectedNetworks])
-  const hasActiveNetworks = enabledSourceSet.has('airQuality') && selectedNetworks.length > 0
-
-  const filteredMonitors = useMemo(() => {
-    if (!hasActiveNetworks) return []
-    return monitors.filter((monitor) => selectedNetworkSet.has(monitor.network))
-  }, [hasActiveNetworks, monitors, selectedNetworkSet])
+  const airEnabled = enabledSourceSet.has('airQuality')
+  const filteredMonitors = useMemo(
+    () => monitorsInNetworks(monitors, airEnabled ? selectedNetworks : undefined),
+    [airEnabled, monitors, selectedNetworks],
+  )
 
   const monitorPointRecords = useMemo<MonitorPointRecord[]>(() => {
     return filteredMonitors.map((monitor) => ({

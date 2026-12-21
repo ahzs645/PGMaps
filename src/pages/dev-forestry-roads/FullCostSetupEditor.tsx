@@ -14,11 +14,13 @@ export function FullCostSetupEditor({
   onChange,
   workspace: w,
   onReviewRoads,
+  blockAccess = false,
 }: {
   planning: TotalCostPlanning
   onChange: (planning: TotalCostPlanning) => void
   workspace: RoadWorkspace
   onReviewRoads: () => void
+  blockAccess?: boolean
 }) {
   const network = (patch: Partial<RoadNetworkPolicy>) =>
     onChange({ ...planning, networkPolicy: { ...planning.networkPolicy, ...patch } })
@@ -28,44 +30,48 @@ export function FullCostSetupEditor({
   const structures = w.alignment.engineering?.culverts ?? []
   return (
     <div className="space-y-4" data-testid="full-cost-setup">
-      <InlineAlert>
-        Compare new connectors from the active road's start to existing-road tie-ins. Reused access continues through
-        the reviewed network to your outlet. Candidates retain separate construction quantities; no existing road is
-        charged as a newly excavated road.
-      </InlineAlert>
-      <Field label="Active connector road attachment">
-        <RoadSelect
-          ariaLabel="Active connector road attachment"
-          className={roadFieldClass}
-          value={w.alignment.networkEntryRoadId ?? w.alignment.fsrConnection?.targetFeatureId ?? ''}
-          onValueChange={(value) =>
-            w.updateAlignment((road) => {
-              const { networkEntryRoadId: _old, ...rest } = road
-              void _old
-              return {
-                ...rest,
-                ...(value ? { networkEntryRoadId: value } : {}),
-                ...(road.fsrConnection && value !== road.fsrConnection.targetFeatureId
-                  ? { fsrConnection: undefined }
-                  : {}),
+      {!blockAccess && (
+        <>
+          <InlineAlert>
+            Compare new connectors from the active road's start to existing-road tie-ins. Reused access continues
+            through the reviewed network to your outlet. Candidates retain separate construction quantities; no existing
+            road is charged as a newly excavated road.
+          </InlineAlert>
+          <Field label="Active connector road attachment">
+            <RoadSelect
+              ariaLabel="Active connector road attachment"
+              className={roadFieldClass}
+              value={w.alignment.networkEntryRoadId ?? w.alignment.fsrConnection?.targetFeatureId ?? ''}
+              onValueChange={(value) =>
+                w.updateAlignment((road) => {
+                  const { networkEntryRoadId: _old, ...rest } = road
+                  void _old
+                  return {
+                    ...rest,
+                    ...(value ? { networkEntryRoadId: value } : {}),
+                    ...(road.fsrConnection && value !== road.fsrConnection.targetFeatureId
+                      ? { fsrConnection: undefined }
+                      : {}),
+                  }
+                })
               }
-            })
-          }
-        >
-          <option value="">Determine from unambiguous geometry</option>
-          {w.project.context
-            .filter((feature) => feature.kind === 'existing-road')
-            .map((road) => (
-              <option key={road.id} value={road.id}>
-                {road.name}
-              </option>
-            ))}
-        </RoadSelect>
-      </Field>
-      <p className="text-2xs text-muted-foreground">
-        The connector's end must meet this section within the entered tie-in tolerance. This choice distinguishes
-        overlapping roads and bridge levels; it does not add a missing driveway.
-      </p>
+            >
+              <option value="">Determine from unambiguous geometry</option>
+              {w.project.context
+                .filter((feature) => feature.kind === 'existing-road')
+                .map((road) => (
+                  <option key={road.id} value={road.id}>
+                    {road.name}
+                  </option>
+                ))}
+            </RoadSelect>
+          </Field>
+          <p className="text-2xs text-muted-foreground">
+            The connector's end must meet this section within the entered tie-in tolerance. This choice distinguishes
+            overlapping roads and bridge levels; it does not add a missing driveway.
+          </p>
+        </>
+      )}
       <Field label="Planning assessment date">
         <input
           className={roadFieldClass}
@@ -103,13 +109,15 @@ export function FullCostSetupEditor({
         </RoadSelect>
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onChange({ ...planning, outlet: [...w.alignment.points.at(-1)!.coordinate] })}
-        >
-          Use active road end as reviewed outlet
-        </Button>
+        {!blockAccess && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onChange({ ...planning, outlet: [...w.alignment.points.at(-1)!.coordinate] })}
+          >
+            Use active road end as reviewed outlet
+          </Button>
+        )}
         <Button size="sm" variant="outline" onClick={onReviewRoads}>
           Review network roads and evidence
         </Button>
@@ -198,10 +206,12 @@ export function FullCostSetupEditor({
         />
       </div>
       <p className="text-2xs text-muted-foreground">
-        Haul uses actual directed loaded and empty-return paths plus distributed distances along the new road. Enter
-        zero for empty return only when your loaded-leg quote already includes it. One design vehicle's conservative
-        restrictions are used for all trips. Entered engineering mobilization remains in construction costs. Enter zero
-        additional setup when no separate allowance is needed.
+        {blockAccess
+          ? 'Haul uses the selected deck and both directed trips to the outlet. A spur uses the longer deck haul for all timber.'
+          : 'Haul uses actual directed loaded and empty-return paths plus distributed distances along the new road.'}{' '}
+        Enter zero for empty return only when your loaded-leg quote already includes it. One design vehicle's
+        conservative restrictions are used for all trips. Entered engineering mobilization remains in construction
+        costs. Enter zero additional setup when no separate allowance is needed.
       </p>
       <fieldset className={cn(insetBox({ padding: 'lg' }), 'space-y-2')}>
         <legend className="px-1 text-xs font-semibold">Network review policy</legend>
@@ -231,20 +241,24 @@ export function FullCostSetupEditor({
       </fieldset>
       <fieldset className={cn(insetBox({ padding: 'lg' }), 'space-y-3')}>
         <legend className="px-1 text-xs font-semibold">Final fitted connector checks</legend>
-        <Field label="Loaded timber travel direction">
-          <RoadSelect
-            ariaLabel="Loaded timber travel direction"
-            className={roadFieldClass}
-            value={planning.connectorChecks.loadedDirection ?? ''}
-            onValueChange={(value) =>
-              checks({ loadedDirection: (value as ConnectorCheckOptions['loadedDirection']) || null })
-            }
-          >
-            <option value="">Unknown — cannot adopt</option>
-            <option value="start-to-end">Road start to end</option>
-            <option value="end-to-start">Road end to start</option>
-          </RoadSelect>
-        </Field>
+        {blockAccess ? (
+          <p>Loaded trucks travel from the deck to the start of the connector.</p>
+        ) : (
+          <Field label="Loaded timber travel direction">
+            <RoadSelect
+              ariaLabel="Loaded timber travel direction"
+              className={roadFieldClass}
+              value={planning.connectorChecks.loadedDirection ?? ''}
+              onValueChange={(value) =>
+                checks({ loadedDirection: (value as ConnectorCheckOptions['loadedDirection']) || null })
+              }
+            >
+              <option value="">Unknown — cannot adopt</option>
+              <option value="start-to-end">Road start to end</option>
+              <option value="end-to-start">Road end to start</option>
+            </RoadSelect>
+          </Field>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <OptionalNumberField
             label="Loaded adverse grade limit (%)"
@@ -313,103 +327,114 @@ export function FullCostSetupEditor({
           continuous section strips against the supplied exclusions and streams. Inbound material and outward waste
           truck grades are also checked. Missing or coarse terrain cannot pass final checks.
         </p>
-        {planning.connectorChecks.approvedCrossings.map((window, index) => (
-          <div key={index} className={cn(insetBox(), 'space-y-2')}>
-            <Field label={`Crossing ${index + 1} stream`}>
-              <RoadSelect
-                ariaLabel={`Crossing ${index + 1} stream`}
-                className={roadFieldClass}
-                value={window.featureId}
-                onValueChange={(value) =>
-                  checks({
-                    approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
-                      i === index ? { ...row, featureId: value } : row,
-                    ),
-                  })
-                }
-              >
-                {streams.map((stream) => (
-                  <option key={stream.id} value={stream.id}>
-                    {stream.name}
-                  </option>
-                ))}
-              </RoadSelect>
-            </Field>
-            <Field label={`Crossing ${index + 1} entered structure`}>
-              <RoadSelect
-                ariaLabel={`Crossing ${index + 1} entered structure`}
-                className={roadFieldClass}
-                value={window.structureId}
-                onValueChange={(value) =>
-                  checks({
-                    approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
-                      i === index ? { ...row, structureId: value } : row,
-                    ),
-                  })
-                }
-              >
-                {structures.map((structure) => (
-                  <option key={structure.id} value={structure.id}>
-                    {structure.name}
-                  </option>
-                ))}
-              </RoadSelect>
-            </Field>
-            <div className="grid grid-cols-2 gap-2">
-              <NumberField
-                label={`Crossing ${index + 1} start (m)`}
-                value={window.startM}
-                onChange={(startM) =>
-                  checks({
-                    approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
-                      i === index ? { ...row, startM } : row,
-                    ),
-                  })
-                }
-              />
-              <NumberField
-                label={`Crossing ${index + 1} end (m)`}
-                value={window.endM}
-                onChange={(endM) =>
-                  checks({
-                    approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
-                      i === index ? { ...row, endM } : row,
-                    ),
-                  })
-                }
-              />
-            </div>
+        {blockAccess ? (
+          <p>
+            Generated lines have no reviewed structures. A crossing needs an independently checked structure on the
+            fitted alignment.
+          </p>
+        ) : (
+          <>
+            {planning.connectorChecks.approvedCrossings.map((window, index) => (
+              <div key={index} className={cn(insetBox(), 'space-y-2')}>
+                <Field label={`Crossing ${index + 1} stream`}>
+                  <RoadSelect
+                    ariaLabel={`Crossing ${index + 1} stream`}
+                    className={roadFieldClass}
+                    value={window.featureId}
+                    onValueChange={(value) =>
+                      checks({
+                        approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
+                          i === index ? { ...row, featureId: value } : row,
+                        ),
+                      })
+                    }
+                  >
+                    {streams.map((stream) => (
+                      <option key={stream.id} value={stream.id}>
+                        {stream.name}
+                      </option>
+                    ))}
+                  </RoadSelect>
+                </Field>
+                <Field label={`Crossing ${index + 1} entered structure`}>
+                  <RoadSelect
+                    ariaLabel={`Crossing ${index + 1} entered structure`}
+                    className={roadFieldClass}
+                    value={window.structureId}
+                    onValueChange={(value) =>
+                      checks({
+                        approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
+                          i === index ? { ...row, structureId: value } : row,
+                        ),
+                      })
+                    }
+                  >
+                    {structures.map((structure) => (
+                      <option key={structure.id} value={structure.id}>
+                        {structure.name}
+                      </option>
+                    ))}
+                  </RoadSelect>
+                </Field>
+                <div className="grid grid-cols-2 gap-2">
+                  <NumberField
+                    label={`Crossing ${index + 1} start (m)`}
+                    value={window.startM}
+                    onChange={(startM) =>
+                      checks({
+                        approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
+                          i === index ? { ...row, startM } : row,
+                        ),
+                      })
+                    }
+                  />
+                  <NumberField
+                    label={`Crossing ${index + 1} end (m)`}
+                    value={window.endM}
+                    onChange={(endM) =>
+                      checks({
+                        approvedCrossings: planning.connectorChecks.approvedCrossings.map((row, i) =>
+                          i === index ? { ...row, endM } : row,
+                        ),
+                      })
+                    }
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    checks({
+                      approvedCrossings: planning.connectorChecks.approvedCrossings.filter((_, i) => i !== index),
+                    })
+                  }
+                >
+                  Remove crossing window
+                </Button>
+              </div>
+            ))}
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
+              disabled={!streams.length || !structures.length}
               onClick={() =>
-                checks({ approvedCrossings: planning.connectorChecks.approvedCrossings.filter((_, i) => i !== index) })
+                checks({
+                  approvedCrossings: [
+                    ...planning.connectorChecks.approvedCrossings,
+                    { featureId: streams[0].id, structureId: structures[0].id, startM: 0, endM: 10 },
+                  ],
+                })
               }
             >
-              Remove crossing window
+              Add reviewed crossing window
             </Button>
-          </div>
-        ))}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!streams.length || !structures.length}
-          onClick={() =>
-            checks({
-              approvedCrossings: [
-                ...planning.connectorChecks.approvedCrossings,
-                { featureId: streams[0].id, structureId: structures[0].id, startM: 0, endM: 10 },
-              ],
-            })
-          }
-        >
-          Add reviewed crossing window
-        </Button>
-        {!structures.length && (
-          <p className="text-2xs text-muted-foreground">
-            Enter culvert geometry in Engineering → Drainage before reviewing a crossing window. Stationed structures
-            are never copied onto a different generated road.
-          </p>
+            {!structures.length && (
+              <p className="text-2xs text-muted-foreground">
+                Enter culvert geometry in Engineering → Drainage before reviewing a crossing window. Stationed
+                structures are never copied onto a different generated road.
+              </p>
+            )}
+          </>
         )}
       </fieldset>
     </div>

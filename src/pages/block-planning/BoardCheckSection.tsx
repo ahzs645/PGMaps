@@ -1,31 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { AsyncResult, Atom } from 'effect/reactivity'
+import { useOwnedRun } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
 import { CalculationTable } from '@/components/ui/calculation-results'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { table } from '../forest-patches/project'
-import type { BoardCheck } from './boardCheck'
-import { setCheck } from './edits'
 import { publishedUnit } from './observations'
 import type { Plan } from './plan'
-import { boardCheckCurrent, boardCheckKey, type BoardCheckRecord } from './records'
-import type { StepProps } from './steps/types'
+import { boardCheckCurrent } from './records'
+import { boardCheckRunAtom } from './state/boardCheck'
+import { failureText, settledSuccess } from '@/lib/state/results'
 
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const signed = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, signDisplay: 'exceptZero' })
-
-type State = { status: 'idle' } | { status: 'running' } | { status: 'failed'; error: string } | { status: 'none' }
-
-/** What the plan keeps of a check: each year's modelled shares and young hectares. */
-export const boardCheckRecord = (check: BoardCheck, key: string, ranOn: string): BoardCheckRecord => ({
-  ranOn,
-  key,
-  firesLeftOut: check.firesLeftOut,
-  years: check.years.map((y) => ({
-    year: y.year,
-    shares: y.modelled.classes.map((c) => c.percent),
-    totalHa: y.modelled.totalHa,
-  })),
-})
 
 /**
  * The patch calculation run on the baseline alone at 2015 and 2018, beside the Board's figures. Run
@@ -33,37 +19,14 @@ export const boardCheckRecord = (check: BoardCheck, key: string, ranOn: string):
  * assessment record and the printed summary carry it and say when it is out of date. Its answer is
  * evidence to weigh, never a gate on the projections.
  */
-export function BoardCheckSection({ plan, edit }: { plan: Plan; edit: StepProps['edit'] }) {
-  const [state, setState] = useState<State>({ status: 'idle' })
-  const worker = useRef<Worker | null>(null)
-  useEffect(() => () => worker.current?.terminate(), [])
+export function BoardCheckSection({ plan }: { plan: Plan }) {
+  const [run, check] = useOwnedRun(boardCheckRunAtom)
+  const running = AsyncResult.isWaiting(run)
+  const error = failureText(run, 'The check could not be run.')
+  const none = settledSuccess(run) === 'none'
   const record = plan.checks?.board
   const current = boardCheckCurrent(plan)
   const published = publishedUnit(plan.area.district, plan.area.ndu)
-
-  function run() {
-    worker.current?.terminate()
-    const w = new Worker(new URL('./boardCheck.worker.ts', import.meta.url), { type: 'module' })
-    worker.current = w
-    const key = boardCheckKey(plan)
-    const ranOn = new Date().toISOString().slice(0, 10)
-    setState({ status: 'running' })
-    w.onmessage = ({ data }: MessageEvent<{ result?: BoardCheck | null; error?: string }>) => {
-      w.terminate()
-      worker.current = null
-      if (data.error) return setState({ status: 'failed', error: data.error })
-      if (!data.result) return setState({ status: 'none' })
-      const kept = boardCheckRecord(data.result, key, ranOn)
-      edit((p) => setCheck(p, 'board', kept))
-      setState({ status: 'idle' })
-    }
-    w.onerror = (e) => {
-      w.terminate()
-      worker.current = null
-      setState({ status: 'failed', error: e.message || 'The check could not start.' })
-    }
-    w.postMessage({ plan: { ...plan, reviews: {}, landscape: {}, packs: [], zones: undefined, checks: undefined } })
-  }
 
   const neededFrom = 2015 - 20
   const gap =
@@ -91,26 +54,18 @@ export function BoardCheckSection({ plan, edit }: { plan: Plan; edit: StepProps[
         projections keep them. A difference tests the method and today’s records together: the Board used other
         inventories, and 2018 the revised 2017 guidance.
       </p>
-      {state.status === 'running' ? (
+      {running ? (
         <div className="flex items-center gap-2">
           <InlineAlert loading>
             Calculating 2015 and 2018 from {plan.baseline.length.toLocaleString()} disturbances. A whole unit takes a
             few minutes.
           </InlineAlert>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              worker.current?.terminate()
-              worker.current = null
-              setState({ status: 'idle' })
-            }}
-          >
+          <Button size="sm" variant="outline" onClick={() => check(Atom.Reset)}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button size="sm" variant="outline" disabled={!plan.baseline.length} onClick={run}>
+        <Button size="sm" variant="outline" disabled={!plan.baseline.length} onClick={() => check(plan)}>
           {record ? 'Run it again' : 'Run the check'}
         </Button>
       )}
@@ -122,22 +77,29 @@ export function BoardCheckSection({ plan, edit }: { plan: Plan; edit: StepProps[
           The area or baseline changed since this check ({record.ranOn}). Run it again before relying on it.
         </InlineAlert>
       )}
-      {state.status === 'failed' && <InlineAlert tone="error">{state.error}</InlineAlert>}
-      {state.status === 'none' && (
-        <InlineAlert tone="info">The Board published nothing for this district and sub-unit.</InlineAlert>
-      )}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {none && <InlineAlert tone="info">The Board published nothing for this district and sub-unit.</InlineAlert>}
       {years.length > 0 && (
         <>
           {gap && <InlineAlert tone="warning">{gap}</InlineAlert>}
           <CalculationTable
             caption={`Share of young forest by patch size · modelled (Board, difference in points) · run ${record!.ranOn}`}
-            rows={table.labels.map((label, b) => ({ label, b }))}
+            rows={[...table.labels, 'Unclassified'].map((label, b) => ({ label, b }))}
             rowKey={(r) => r.label}
             columns={[
               { label: 'Patch size', render: (r) => r.label },
               ...years.map((y) => ({
                 label: String(y.year),
                 render: (r: { b: number }) => {
+                  if (r.b === table.labels.length)
+                    return y.unclassifiedHa === undefined
+                      ? 'Rerun to measure'
+                      : y.totalHa
+                        ? y.unclassifiedHa.toFixed(2) +
+                          ' ha · ' +
+                          ((100 * y.unclassifiedHa) / y.totalHa).toFixed(2) +
+                          '%'
+                        : '—'
                   const modelled = y.shares[r.b]
                   return modelled === null
                     ? `— (${pct.format(y.board[r.b])}%)`
@@ -147,7 +109,8 @@ export function BoardCheckSection({ plan, edit }: { plan: Plan; edit: StepProps[
             ]}
           />
           <p className="text-2xs text-muted-foreground">
-            Young forest modelled from harvests: {years.map((y) => `${y.year} ${pct.format(y.totalHa)} ha`).join(' · ')}
+            The printed gaps (50 to below 51 ha and above 100 to below 101 ha) stay in the denominator. Young forest
+            modelled from harvests · {years.map((y) => `${y.year} ${pct.format(y.totalHa)} ha`).join(' · ')}
             {record?.firesLeftOut ? ` (${record.firesLeftOut.toLocaleString()} fires left out)` : ''}
             {diffs.length > 0 && ` · largest class difference ${pct.format(Math.max(...diffs))} points`}. A close match
             supports the inputs and method together; a wide one is a question to answer before relying on the

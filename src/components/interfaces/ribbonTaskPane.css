@@ -30,10 +30,7 @@
   height: clamp(min(100%, 12rem), var(--corner-height, 100%), 100%);
   padding-bottom: 22px;
 }
-/* Below the docked width the pane is the toolkit dialog's `sheet` with `sheetWide="end"`: a bottom sheet
-   on a phone, which drops the edge it rests on and the corner grip, and a drawer at the right edge above
-   it, which the grip sizes from the workspace's panel inset. */
-/* Its corners follow the workspace panels' radius, like the docked pane's. */
+/* Sheets sit flush against their edge. Only the docked panel has a resize grip. */
 .geo-motion-dialog-root[data-workspace-max-sm='true'] .lp-task-sheet {
   border-bottom: 0;
   border-radius: var(--lp-task-radius) var(--lp-task-radius) 0 0;
@@ -41,20 +38,9 @@
 .geo-motion-dialog-root[data-workspace-sm='true'] .lp-task-sheet {
   border-radius: var(--lp-task-radius) 0 0 var(--lp-task-radius);
 }
-.geo-motion-dialog-root[data-workspace-max-sm='true'] .lp-task-sheet > .lp-panel-grip {
-  display: none;
-}
-.geo-motion-dialog-root[data-workspace-sm='true'] .lp-task-sheet:has(> .lp-panel-grip) {
-  --sheet-inset: min(var(--workspace-panel-inset, 0px), 4vw);
-  --sheet-width: min(24rem, calc(100vw - max(24px, 2 * var(--sheet-inset))));
-  inset: 0 auto auto calc(100vw - var(--sheet-inset) - var(--sheet-width));
-  width: clamp(min(15.5rem, var(--sheet-width)), var(--corner-width, var(--sheet-width)), var(--sheet-width));
-  height: clamp(min(12rem, 100dvh), var(--corner-height, 100dvh), 100dvh);
-  border-radius: var(--lp-task-radius);
-  padding-bottom: max(28px, env(safe-area-inset-bottom));
-}
-.lp-task-backdrop {
+.geo-motion-dialog-overlay.lp-task-backdrop {
   background: hsl(var(--lp-shadow-color, 0 0% 0%) / 0.3);
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 .lp-task-heading {

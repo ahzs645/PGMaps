@@ -34,7 +34,7 @@ for (const width of [1440, 390]) {
     await open()
     const bar = page.getByRole('region', { name: 'Command ribbon' })
     const customize = bar.getByRole('button', { name: 'Customize ribbon', exact: true })
-    const paneRole = width < 900 ? 'dialog' : 'complementary'
+    const paneRole = width === 390 ? 'dialog' : 'complementary'
     const pane = page.getByRole(paneRole, { name: 'Customize ribbon', exact: true })
     const group = bar.getByRole('group', { name: 'Cartography', exact: true })
     const labels = () =>

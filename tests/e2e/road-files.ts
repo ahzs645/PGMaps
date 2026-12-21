@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { choose } from './styled-select'
 
 /**
@@ -96,4 +96,52 @@ export async function dismissExampleNoticeWhenShown(page: Page) {
   await page.addLocatorHandler(page.getByTestId('road-example-start'), async (card) => {
     await card.getByRole('button', { name: 'Dismiss the example notice', exact: true }).click()
   })
+}
+
+/**
+ * Opens a project file the way the header offers it: its Open button where the header has one, else
+ * the phone's one-line header, which keeps Open under its overflow menu ("More workspace commands").
+ */
+export async function openRoadProjectFile(
+  page: Page,
+  file: { name: string; mimeType: string; buffer: Buffer },
+  { tap = false } = {},
+) {
+  const press = (locator: Locator) => (tap ? locator.tap() : locator.click())
+  const open = page.getByRole('button', { name: 'Open', exact: true })
+  const more = page.getByRole('button', { name: 'More workspace commands', exact: true })
+  // Wait for the header to show one of the two, so a dialog still closing never sends a desktop to the menu.
+  await expect(open.or(more).first()).toBeVisible()
+  if (await open.isVisible()) {
+    await press(open)
+    await page.getByTestId('road-file-input').setInputFiles(file)
+    return
+  }
+  await press(more)
+  const chooser = page.waitForEvent('filechooser')
+  await press(
+    page
+      .getByRole('dialog', { name: 'More workspace commands', exact: true })
+      .getByRole('button', { name: 'Open project file', exact: true }),
+  )
+  await (await chooser).setFiles(file)
+}
+
+/**
+ * Opens the project library: the header's Projects button where the header has one, else the phone's one-line
+ * header's overflow menu, where it is "Project library".
+ */
+export async function openProjectLibrary(page: Page) {
+  const projects = page.getByRole('button', { name: 'Projects', exact: true })
+  const more = page.getByRole('button', { name: 'More workspace commands', exact: true })
+  await expect(projects.or(more).first()).toBeVisible()
+  if (await projects.isVisible()) {
+    await projects.click()
+    return
+  }
+  await more.click()
+  await page
+    .getByRole('dialog', { name: 'More workspace commands', exact: true })
+    .getByRole('button', { name: 'Project library', exact: true })
+    .click()
 }

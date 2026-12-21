@@ -41,6 +41,54 @@ export interface CasesStepProps {
   scenariosRef?: (el: HTMLDivElement | null) => void
 }
 
+/** A case's rules by where they stand, in the order and colours of its bar; `not assessed` has no standing colour. */
+const SHARES = [
+  { key: 'raised', word: 'raised', colour: CASE_COLOURS.raised },
+  { key: 'open', word: 'waiting', colour: CASE_COLOURS.open },
+  { key: 'settled', word: 'settled', colour: CASE_COLOURS.settled },
+  { key: 'notAssessed', word: 'not assessed', colour: 'hsl(var(--muted-foreground) / 0.45)' },
+] as const
+
+/**
+ * Where a case's rules stand, under its name: one bar and the counts that are not zero, each led by its colour, so the
+ * counts are the bar's legend. It is what the *Findings by case* table printed beside the map, here in the list a case
+ * is chosen from. A gravel pit's footprint has records to get in place of rules.
+ */
+function CaseCounts({ s }: { s: CaseSummary }) {
+  if (s.recordsNeeded !== undefined)
+    return <span className="block text-muted-foreground">{recordStatus(s.recordsNeeded)}</span>
+  if (s.error) return <span className="block text-muted-foreground">Could not be evaluated: {s.error}</span>
+  const total = SHARES.reduce((n, share) => n + s[share.key], 0)
+  if (!total) return null
+  return (
+    <span className="block space-y-1" data-testid="legal-review-case-counts">
+      <span className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        {SHARES.map(
+          (share) =>
+            s[share.key] > 0 && (
+              <i
+                key={share.key}
+                className="block h-full"
+                style={{ width: `${((100 * s[share.key]) / total).toFixed(2)}%`, background: share.colour }}
+              />
+            ),
+        )}
+      </span>
+      <span className="flex flex-wrap gap-x-2.5 text-muted-foreground">
+        {SHARES.map(
+          (share) =>
+            s[share.key] > 0 && (
+              <span key={share.key} className="inline-flex items-center gap-1 tabular-nums">
+                <i aria-hidden="true" className="size-1.5 rounded-full" style={{ background: share.colour }} />
+                {s[share.key]} {share.word}
+              </span>
+            ),
+        )}
+      </span>
+    </span>
+  )
+}
+
 /** Step 1: what is reviewed. Each case is one thing reviewed in one scope, with its own answers. */
 export function CasesStep({
   file,
@@ -97,19 +145,6 @@ export function CasesStep({
               {visibleCases.map((c) => {
                 const s = byId.get(c.id)
                 const standing = s ? caseStanding(s) : 'notAssessed'
-                const countsHint = !s
-                  ? ''
-                  : s.recordsNeeded !== undefined
-                    ? recordStatus(s.recordsNeeded)
-                    : s.error
-                      ? 'could not be evaluated'
-                      : s.raised
-                        ? `${s.raised} raised`
-                        : s.open
-                          ? `${s.open} ${s.open === 1 ? 'rule' : 'rules'} open`
-                          : s.notAssessed
-                            ? `${s.notAssessed} not assessed`
-                            : 'settled'
                 return (
                   <li key={c.id}>
                     <button
@@ -117,24 +152,25 @@ export function CasesStep({
                       onClick={() => onSelect(c.id)}
                       aria-pressed={c.id === selected}
                       className={cn(
-                        'flex w-full items-center gap-2 rounded border border-border px-2 py-1 text-left text-xs',
+                        'block w-full space-y-1 rounded border border-border px-2 py-1.5 text-left text-xs',
                         c.id === selected ? 'border-primary bg-muted' : 'hover:bg-muted/50',
                       )}
                       data-case={c.id}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="size-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: CASE_COLOURS[standing] }}
-                      />
-                      <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                      <span className="shrink-0 text-muted-foreground">
-                        {c.scenario ? 'Example · ' : ''}
-                        {caseScopeLabel(c)}
-                        {countsHint ? ` · ${countsHint}` : ''}
-                        {c.shape ? '' : ' · no shape'}
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: CASE_COLOURS[standing] }}
+                        />
+                        <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                        <span className="shrink-0 text-muted-foreground">
+                          {c.scenario ? 'Example · ' : ''}
+                          {caseScopeLabel(c)} · <span className="tabular-nums">{c.review.date}</span>
+                        </span>
+                        <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
                       </span>
-                      <span className="sr-only">{CASE_STANDING_WORDS[standing]}</span>
+                      {s && <CaseCounts s={s} />}
                     </button>
                   </li>
                 )
@@ -157,12 +193,12 @@ export function CasesStep({
             {caseScenario(current) && (
               <p className="text-xs text-muted-foreground">
                 From the example scenario “{caseScenario(current)!.title}”, on {current.review.date}. Its answers are
-                the scenario’s; Review shows what to look for and its other dates.
+                the scenario’s; Evidence shows what to look for and its other dates.
               </p>
             )}
             <div className="flex flex-wrap gap-1.5">
               <Button type="button" size="sm" onClick={onReview}>
-                Review this case
+                Evidence for this case
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => onRemove(current.id)}>
                 <Trash2 className="size-3.5" />

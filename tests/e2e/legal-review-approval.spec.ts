@@ -18,7 +18,7 @@ test('routes the same proposed road by responsible party and carries evidence in
     buffer: Buffer.from(JSON.stringify({ type: 'Feature', geometry: shape, properties: { name: 'Test road' } })),
   })
   await page
-    .getByRole('tab', { name: /Review/ })
+    .getByRole('tab', { name: /Evidence/ })
     .first()
     .click()
   const review = page.getByTestId('legal-review-case')

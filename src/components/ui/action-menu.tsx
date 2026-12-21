@@ -1,5 +1,7 @@
+import { Link } from 'react-router-dom'
+import { Slot } from '@radix-ui/react-slot'
 import { Check, MoreHorizontal } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +14,8 @@ export type ActionMenuItem =
       /** A second line under the label: what the action does, or why it is off. Read as the item's description. */
       description?: string
       icon?: ReactNode
+      /** Visual sample beside the label, independent of the radio or checkbox indicator. */
+      preview?: ReactNode
       /** Draw the icon after the label, for a forward action such as "Next". The shortcut then leads. */
       iconPosition?: 'start' | 'end'
       /**
@@ -23,6 +27,8 @@ export type ActionMenuItem =
       keyShortcuts?: string
       /** Two consecutive half-width actions share a row. */
       width?: 'half'
+      /** Keep browser link actions (new tabs, copy link) available in overflow. */
+      to?: string
       onSelect: () => void
       disabled?: boolean
       tone?: 'default' | 'danger'
@@ -46,8 +52,10 @@ export function ActionMenu({
   items,
   trigger,
   triggerClassName,
+  triggerTitle,
   align = 'end',
   width = 224,
+  openOnContextMenu = false,
   onOpenChange,
 }: {
   /** Accessible name of the trigger and the menu, e.g. "Options for Sidewalks". */
@@ -55,18 +63,22 @@ export function ActionMenu({
   items: readonly (ActionMenuItem | false | null | undefined)[]
   trigger?: ReactNode
   triggerClassName?: string
+  triggerTitle?: string
   align?: 'start' | 'end'
   width?: number
+  openOnContextMenu?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const menuId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const [container, setContainer] = useState<Element | null>(null)
   const [open, setOpenState] = useState(false)
   const visibleItems = items.filter((item): item is ActionMenuItem => Boolean(item))
 
   const setOpen = useCallback(
     (next: boolean) => {
+      if (next) setContainer(triggerRef.current?.closest('[data-fullscreen="true"]') ?? null)
       setOpenState(next)
       onOpenChange?.(next)
     },
@@ -75,11 +87,9 @@ export function ActionMenu({
   const close = useCallback(() => setOpen(false), [setOpen])
 
   const focusItem = (direction: 1 | -1 | 'first' | 'last') => {
-    const options = [
-      ...(panelRef.current?.querySelectorAll<HTMLButtonElement>('[data-menu-item]:not(:disabled)') ?? []),
-    ]
+    const options = [...(panelRef.current?.querySelectorAll<HTMLElement>('[data-menu-item]:not(:disabled)') ?? [])]
     if (options.length === 0) return
-    const current = options.indexOf(panelRef.current?.ownerDocument.activeElement as HTMLButtonElement)
+    const current = options.indexOf(panelRef.current?.ownerDocument.activeElement as HTMLElement)
     const next =
       direction === 'first'
         ? 0
@@ -89,17 +99,12 @@ export function ActionMenu({
     options[next]?.focus()
   }
 
-  useEffect(() => {
-    if (!open) return
-    const frame = requestAnimationFrame(() => focusItem('first'))
-    return () => cancelAnimationFrame(frame)
-  }, [open])
-
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowDown') focusItem(1)
     else if (event.key === 'ArrowUp') focusItem(-1)
     else if (event.key === 'Home') focusItem('first')
     else if (event.key === 'End') focusItem('last')
+    else if (event.key === ' ' && event.target instanceof HTMLAnchorElement) event.target.click()
     else if (event.key === 'Tab') close()
     else return
     event.preventDefault()
@@ -111,7 +116,7 @@ export function ActionMenu({
         ref={triggerRef}
         type="button"
         aria-label={label}
-        title={trigger ? undefined : label}
+        title={triggerTitle ?? (trigger ? undefined : label)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -122,6 +127,15 @@ export function ActionMenu({
           open && !trigger && 'bg-muted text-foreground',
           triggerClassName,
         )}
+        onContextMenu={
+          openOnContextMenu
+            ? (event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setOpen(true)
+              }
+            : undefined
+        }
         onClick={(event) => {
           event.stopPropagation()
           setOpen(!open)
@@ -136,8 +150,10 @@ export function ActionMenu({
         {trigger ?? <MoreHorizontal className="size-4" aria-hidden="true" />}
       </button>
       <AnchoredPopover
+        container={container}
         anchorRef={triggerRef}
         panelRef={panelRef}
+        initialFocus
         open={open}
         onClose={close}
         align={align}
@@ -176,10 +192,41 @@ export function ActionMenu({
                 {item.shortcut}
               </kbd>
             ) : null
+            const link = !item.disabled && item.to
+            const Item = link ? Slot : 'button'
+            const content = (
+              <>
+                {checkable ? (
+                  <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+                    {item.checked && <Check className="size-4" />}
+                  </span>
+                ) : item.icon && !iconAtEnd ? (
+                  menuIcon
+                ) : null}
+                {iconAtEnd && shortcut}
+                {item.description ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{item.label}</span>
+                    <span id={`${menuId}-${item.id}-description`} className="block text-xs text-muted-foreground">
+                      {item.description}
+                    </span>
+                  </span>
+                ) : (
+                  <span className={cn('min-w-0 flex-1 truncate', iconAtEnd && 'text-right')}>{item.label}</span>
+                )}
+                {item.preview && (
+                  <span className="shrink-0" aria-hidden="true">
+                    {item.preview}
+                  </span>
+                )}
+                {!iconAtEnd && shortcut}
+                {iconAtEnd && menuIcon}
+              </>
+            )
             return (
-              <button
+              <Item
                 key={item.id}
-                type="button"
+                type={link ? undefined : 'button'}
                 data-menu-item=""
                 role={checkable ? (item.radio ? 'menuitemradio' : 'menuitemcheckbox') : 'menuitem'}
                 aria-label={item.ariaLabel}
@@ -201,27 +248,8 @@ export function ActionMenu({
                   }
                 }}
               >
-                {checkable ? (
-                  <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
-                    {item.checked && <Check className="size-4" />}
-                  </span>
-                ) : item.icon && !iconAtEnd ? (
-                  menuIcon
-                ) : null}
-                {iconAtEnd && shortcut}
-                {item.description ? (
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{item.label}</span>
-                    <span id={`${menuId}-${item.id}-description`} className="block text-xs text-muted-foreground">
-                      {item.description}
-                    </span>
-                  </span>
-                ) : (
-                  <span className={cn('min-w-0 flex-1 truncate', iconAtEnd && 'text-right')}>{item.label}</span>
-                )}
-                {!iconAtEnd && shortcut}
-                {iconAtEnd && menuIcon}
-              </button>
+                {link ? <Link to={link}>{content}</Link> : content}
+              </Item>
             )
           })}
         </div>

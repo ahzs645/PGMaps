@@ -1,41 +1,23 @@
 /**
  * Shares a D-line's support search between the sidebar section that runs it and the profile chart
  * that draws it. A result is shown only while the D-line, its rigging, its support settings and
- * the terrain are the ones it was found with (`layoutKey`).
+ * the terrain are the ones it was found with (`layoutKey`). The searches and checks are atoms in the
+ * designer's registry (`state/cableLayout.ts`); a newer one, or Cancel, interrupts the one running
+ * and terminates its worker.
  */
-import { useMemo, useSyncExternalStore } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import type { AtomRegistry } from 'effect/reactivity'
+import { useMemo } from 'react'
+import { layoutEntriesAtom, layoutEntryAtom, layoutRunAtom, type CableLayoutEntry } from '../state/cableLayout'
 import type { CableLine, TerrainSource } from '../types'
 import type { CableLayoutResult, LayoutToAnalyse } from './cableLayout'
-import { analyzeCableLayout, searchCableLayout } from './cableLayoutClient'
 import { drawnEditResult, getEditCheck, useEditCheck, useLayoutFocus } from './editStore'
 import { focusMarks } from './layoutCompare'
 import { editCheckKey, placementIssues } from './layoutEdit'
 import { layoutOverlay, type CableLayoutOverlay } from './overlay'
 import { DEFAULT_SUPPORT_LAYOUT, layoutRun, lineFrame, type LayoutRun } from './settings'
 
-export interface CableLayoutEntry {
-  key: string
-  kind: 'search' | 'check'
-  status: 'running' | 'done' | 'error'
-  /** Share of spans checked. */
-  progress: number
-  spans: number
-  result?: CableLayoutResult
-  error?: string
-  abort?: AbortController
-}
-
-const entries = new Map<string, CableLayoutEntry>()
-const listeners = new Set<() => void>()
-let version = 0
-const emit = () => {
-  version++
-  for (const l of listeners) l()
-}
-const subscribe = (l: () => void) => {
-  listeners.add(l)
-  return () => listeners.delete(l)
-}
+export { cancelLayout, type CableLayoutEntry } from '../state/cableLayout'
 
 const terrainIds = new WeakMap<object, number>()
 let nextTerrain = 1
@@ -52,8 +34,12 @@ export function layoutKey(line: CableLine, terrain: TerrainSource): string {
 }
 
 /** The layout result current for the line on this terrain, outside React (an export reads it on click). */
-export function currentLayoutResult(line: CableLine, terrain: TerrainSource): CableLayoutResult | null {
-  const entry = entries.get(line.id)
+export function currentLayoutResult(
+  registry: AtomRegistry.AtomRegistry,
+  line: CableLine,
+  terrain: TerrainSource,
+): CableLayoutResult | null {
+  const entry = registry.get(layoutEntriesAtom).get(line.id)
   return entry?.status === 'done' && entry.key === layoutKey(line, terrain) ? (entry.result ?? null) : null
 }
 
@@ -63,10 +49,14 @@ export function currentLayoutResult(line: CableLine, terrain: TerrainSource): Ca
  * while an edit is open, else the found layout's result**. Null while that check is pending or
  * failed; `dLineSupports` then lists the shown layout's stations without forces.
  */
-export function shownLayoutResult(line: CableLine, terrain: TerrainSource): CableLayoutResult | null {
+export function shownLayoutResult(
+  registry: AtomRegistry.AtomRegistry,
+  line: CableLine,
+  terrain: TerrainSource,
+): CableLayoutResult | null {
   const edited = line.supportLayout?.edited
-  if (!edited) return currentLayoutResult(line, terrain)
-  const entry = getEditCheck(line.id)
+  if (!edited) return currentLayoutResult(registry, line, terrain)
+  const entry = getEditCheck(registry, line.id)
   return entry?.status === 'done' &&
     entry.lineKey === layoutKey(line, terrain) &&
     entry.checkKey === editCheckKey(edited) &&
@@ -76,77 +66,39 @@ export function shownLayoutResult(line: CableLine, terrain: TerrainSource): Cabl
 }
 
 /** Whether a check or search for this key is running or done (so a caller need not start another). */
-export function layoutEntryFor(cableId: string, key: string): CableLayoutEntry | undefined {
-  const entry = entries.get(cableId)
+export function layoutEntryFor(
+  registry: AtomRegistry.AtomRegistry,
+  cableId: string,
+  key: string,
+): CableLayoutEntry | undefined {
+  const entry = registry.get(layoutEntriesAtom).get(cableId)
   return entry?.key === key ? entry : undefined
 }
 
 export function useCableLayoutEntry(cableId: string | undefined): CableLayoutEntry | undefined {
-  useSyncExternalStore(subscribe, () => version)
-  return cableId ? entries.get(cableId) : undefined
-}
-
-function start(
-  cableId: string,
-  key: string,
-  kind: CableLayoutEntry['kind'],
-  call: (signal: AbortSignal, onProgress: (done: number, spans: number) => void) => Promise<CableLayoutResult>,
-  onDone?: (result: CableLayoutResult) => void,
-) {
-  entries.get(cableId)?.abort?.abort()
-  const abort = new AbortController()
-  const entry: CableLayoutEntry = { key, kind, status: 'running', progress: 0, spans: 0, abort }
-  entries.set(cableId, entry)
-  emit()
-  const mine = () => entries.get(cableId) === entry
-  call(abort.signal, (done, spans) => {
-    if (!mine()) return
-    entries.set(cableId, { ...entry, progress: done, spans })
-    emit()
-  })
-    .then((result) => {
-      if (entries.get(cableId)?.abort !== abort) return
-      entries.set(cableId, { key, kind, status: 'done', progress: 1, spans: result.spansTotal, result })
-      emit()
-      onDone?.(result)
-    })
-    .catch((error: unknown) => {
-      if (entries.get(cableId)?.abort !== abort) return
-      if (error instanceof DOMException && error.name === 'AbortError') entries.delete(cableId)
-      else
-        entries.set(cableId, {
-          key,
-          kind,
-          status: 'error',
-          progress: 0,
-          spans: 0,
-          error: error instanceof Error ? error.message : 'The support search failed.',
-        })
-      emit()
-    })
+  return useAtomValue(layoutEntryAtom(cableId ?? ''))
 }
 
 /** Finds supports for the D-line; `onDone` gets the result so the caller can save the layout. */
 export function startLayoutSearch(
+  registry: AtomRegistry.AtomRegistry,
   cableId: string,
   key: string,
   run: LayoutRun,
   onDone: (r: CableLayoutResult) => void,
 ) {
-  start(cableId, key, 'search', (signal, onProgress) => searchCableLayout(run.input, { signal, onProgress }), onDone)
+  registry.set(layoutRunAtom(cableId), { kind: 'search', key, input: run.input, onDone })
 }
 
 /** Re-checks a saved layout against the D-line as it is now. */
-export function startLayoutCheck(cableId: string, key: string, run: LayoutRun, layout: LayoutToAnalyse) {
-  start(cableId, key, 'check', (signal) => analyzeCableLayout(run.input, layout, { signal }))
-}
-
-export function cancelLayout(cableId: string) {
-  const entry = entries.get(cableId)
-  if (entry?.status !== 'running') return
-  entry.abort?.abort()
-  entries.delete(cableId)
-  emit()
+export function startLayoutCheck(
+  registry: AtomRegistry.AtomRegistry,
+  cableId: string,
+  key: string,
+  run: LayoutRun,
+  layout: LayoutToAnalyse,
+) {
+  registry.set(layoutRunAtom(cableId), { kind: 'check', key, input: run.input, layout })
 }
 
 /**

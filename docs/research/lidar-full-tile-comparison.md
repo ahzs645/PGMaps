@@ -1,16 +1,18 @@
 # Full-sample SegmentAnyTree / ForAINet comparison
 
+**December update.** The [full-tile GPU run](lidar-faib-regional.md#what-was-timed) finished for SegmentAnyTree. All 84,608,005 returns received predictions in 38,095.558 seconds on a single T4. The [final records](lidar-faib-regional.json) include per-worker counts and merge hashes. Only smaller paired tests were completed for ForAINet. The remainder of this page records the October CPU experiment.
+
 The earlier completed tests covered 19,585 original returns in three 8 m radius crops, about 0.023% of the sample's 84,608,005 returns. They were not a full-tile comparison. Both full-source CPU jobs were started on **21 October 2026 at 06:45 UTC**. They are asynchronous and were still running when this record was written; no completed full-tile counts or accuracy results are claimed here.
 
-## Running job
+## October launch record
 
 - Coordinator PID at launch: `54619`.
-- Live status: `/workspace/scratch/full-tile-pointgroup/production/job-status.json`.
+- Status file in the original workspace was `production/job-status.json`.
 - Individual progress: `production/sat/progress.json` and `production/forainet/progress.json` beneath that directory's parent.
 - Logs: `production/coordinator.log`, `production/sat.log`, `production/forainet.log`.
 - Initial status snapshot: [initial-job-status.json](hf-tree-model-tests/full-tile-start/initial-job-status.json). This is a historical snapshot, not a live status endpoint.
 
-The processes run in the current workspace, with lower scheduling priority than foreground work. Work advances while this workspace remains running. Completed chunks persist and can be resumed with the same code, weights and parameters; stopping/replacing the environment can interrupt computation. No paid cloud job was submitted. Hugging Face Jobs still returned `UNAVAILABLE: MCP tool hf_jobs was not returned by tools/list`.
+The launch used background processes in the October workspace. Its paths and PID are historical. Check the retained inputs, code, weights, run identifiers and output manifests before attempting a resume. There is no final CPU timing in this record.
 
 ## What is being processed
 
@@ -54,7 +56,7 @@ No new results have been published to the live site by this processing start. Th
 
 Sources are modular: `prepare_full_tile.py`, `pointgroup_full_runtime.py`, `run_full_pointgroup.py`, `merge_full_pointgroup.py`, `export_full_pointgroup_comparison.py` and `run_full_pointgroup_comparison.py` under `scripts/lidar/`. The last script orchestrates both workers and their exports. Six tests in `test_full_pointgroup.py` cover edge/corner window coverage, overlapping/disjoint objects, transitive tile stitching, full source-row preservation, duplicate-owner rejection, and preservation of original LAS fields and prediction joins through compressed LAZ export.
 
-After the running coordinator and its workers have stopped, resume from PGMaps with the same source checkout and runtime:
+Use the paths in the following command only in the original workspace. Substitute the equivalent local paths elsewhere and ensure there is no active writer to the same directory.
 
 ```bash
 /workspace/scratch/hf-model-tests/cpu-venv/bin/python scripts/lidar/run_full_pointgroup_comparison.py \

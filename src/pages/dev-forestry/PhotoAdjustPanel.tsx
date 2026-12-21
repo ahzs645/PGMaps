@@ -162,7 +162,7 @@ export function PhotoAdjustPanel({
               type="button"
               variant="outline"
               size="sm"
-              className="touch:h-10"
+              touchSize="default"
               onClick={() =>
                 startPick(([lng, lat]) => moveTo({ lng, lat }), 'Click where the photo was taken on the plan')
               }
@@ -274,7 +274,7 @@ export function PhotoAdjustPanel({
             type="button"
             variant={align ? 'default' : 'outline'}
             size="sm"
-            className="touch:h-10"
+            touchSize="default"
             aria-pressed={align}
             disabled={!photo.ownSkyline}
             onClick={() => onAlign(!align)}
@@ -318,7 +318,7 @@ export function PhotoAdjustPanel({
           accept=".json,application/json"
           multiple
           size="sm"
-          className="touch:h-10"
+          className="touch:min-h-10"
           onFiles={(files) => {
             if (files.length) void applyMatchedFiles(files)
           }}

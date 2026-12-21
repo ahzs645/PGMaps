@@ -42,7 +42,7 @@ Built on 27 November 2026 and moved into [On this ground](forestry-ground-instru
 
 Built on 27 November 2026 and moved into the planner contract, **Getting the records a review lacks**, from sections 1, 5 and 6 of [Getting the records a harvested block's review lacks](research/acquiring-missing-records-2026-11-27.md): a channel catalogue (`packages/legal-rules/acquire/channels.json`), gaps derived from each block's and crossing's open facts, one drafted request per channel per block with its freedom of information version, each request's status with its due date, received records kept as the reviewer's transcription and used only on the reviewer's click, and a forest stewardship plan panel. What is left:
 
-1. **Dating a crossing from imagery, the rest.** Sightings, the bracket and its `built-after-1995` candidate are built (the planner contract's **Crossings read from the road designer and the map**), with PSCIS and TRIM sightings read and the rest entered. Left: list the air photo frames (`AIMG_PHOTO_CENTROIDS_SP`) whose footprint holds the crossing, with their thumbnails at the frame's scale, for the reviewer to mark present or absent; the imagery timeline's *Mark present / absent here*; and harvest sightings, which need the reviewer to say which block is reached only across the crossing.
+1. **Dating a crossing from imagery, the rest.** Sightings, the bracket and its `built-after-1995` candidate are built (the planner contract's **Crossings read from the road designer and the map**), with PSCIS and TRIM sightings read and the rest entered. The air photo frames over the crossing are built (the contract's **Air photos at a crossing**; `docs/research/ng-airphoto.md`), with the footprint still sized on flat ground (fly measured that a median 14% too small: an elevation-model sizing is left) and rotation measured for 57 film rolls only. Left: the imagery timeline's *Mark present / absent here*; and harvest sightings, which need the reviewer to say which block is reached only across the crossing.
 2. **The Forest Operations Map's `fspId`.** Its API sends no CORS headers, so the panel links to the map; a bcdatamapper snapshot of `publicSummary` cut to `id`, `fspId` and the point (no project or client names) would let the panel name the plan for blocks since 2022.
 3. **A LiDAR flow screen for small streams**, where a 1 m DEM is published, through the road designer's drainage, as places for the field survey to check.
 
@@ -141,7 +141,7 @@ Sized in [Prepared tables for the block planner](research/block-planning-prepare
 - old forest possible for units past 30,000 stands (A13 and the large E and D units), alone or pooled under D.2 (A3 printed "combined with A13");
 - a sub-unit's baseline read take 1–2 s instead of 20–66 s.
 
-Build them in `vendor/bcdatamapper` under AGENTS.md's **Updating submodule data**, publish through `pages/site.json` and `src/config/data-hosts.json`, and read them through `withBase`. Keep the live reads as the fallback and say which one a figure came from.
+Build them in `vendor/bcdatamapper` under `docs/agent-rules/data.md`'s **Updating submodule data**, publish through `pages/site.json` and `src/config/data-hosts.json`, and read them through `withBase`. Keep the live reads as the fallback and say which one a figure came from.
 
 ### The Board check on the other ten sub-units
 
@@ -166,7 +166,8 @@ The next thing to try is the LLOWG's own records; do not change the method befor
 3. The land base: the VRI vintage and the date its ages were projected to, the CFLB and its netdowns (private land, parks, TFLs, woodlots, community forests), and the NDU and mBEC boundaries as used.
 4. The patch method as run: the young window and the date it was measured from; the join and buffer distances at each stage (the 2005 policy's for 2015, the 2017 guidance's for 2018); whether patches were cut at the NDU, district or TSA boundary; any minimum patch or record size.
 5. The software and settings (tool, version, model or script), and the output patch layer with each patch's size class.
-6. The September 2017 chief forester's guidance itself, _Omineca Region Guidance – Stand and Landscape-Level Retention for Harvesting in Response to Spruce Beetle Outbreaks_, which was not found online.
+
+The [September 2017 Omineca guidance, Appendix 4, p. 18](https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/forestry/forest-health/bark-beetles/retentionguidance_spruce_beetle_20sept2017.pdf#page=18) gives the same five size tests and buffers as the 2005 implementation policy. Item 4 still matters because the published steps leave the working group's inputs, timing and implementation settings open. [Patch methods](forestry-patch-scenarios.md#patch-methods) can test those assumptions separately.
 
 **Who holds it.** The LLOWG is a group of licensees, not a public body: reach it through its members. The Ministry of Forests holds the reports it received (Omineca Region; Prince George and Stuart Nechako natural resource districts). BC Timber Sales Prince George is a licensee in the group (FPB/IRC/235 footnote 8). The Forest Practices Board holds what it was given for complaint investigation 18042.
 
@@ -184,4 +185,4 @@ Done on 30 November 2026: the whole 2018 and 2019 releases were read and run (th
 
 ### Offline old-forest reads
 
-Old-forest reads are kept only for the session. Their result travels with the plan, but a reviewer offline cannot change a setting and recalculate. Keeping a unit's reads would need a `download` entry in `STORE_CATALOGUE` and **Offline and storage**'s rules (AGENTS.md, **Offline and caching**). Decide this once the prepared tables exist, since they may make it unnecessary.
+Old-forest reads are kept only for the session. Their result travels with the plan, but a reviewer offline cannot change a setting and recalculate. Keeping a unit's reads would need a `download` entry in `STORE_CATALOGUE` and **Offline and storage**'s rules (`docs/agent-rules/app-shell-and-offline.md`, **Offline and caching**). Decide this once the prepared tables exist, since they may make it unnecessary.

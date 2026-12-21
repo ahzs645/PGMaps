@@ -277,6 +277,7 @@ function denseRun(
       toGrid,
       toLonLat,
       burned.surface.values,
+      result.existing.directions,
     ),
     watersheds: delineateWatersheds(existing, result.design.directions, toLonLat, { minAreaHa: 0.5 }),
   }

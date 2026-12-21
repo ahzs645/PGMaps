@@ -2,6 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Light or dark and the Appearance theme before the first paint (src/lib/theme/colourScheme.ts). -->
+    <script>
+      (function () {
+        try {
+          var scheme = localStorage.getItem('forestry-road-design-theme')
+          if (scheme !== 'light' && scheme !== 'dark')
+            scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          var root = document.documentElement
+          root.classList.remove('light', 'dark')
+          root.classList.add(scheme)
+          root.style.colorScheme = scheme
+          // The Appearance theme's colours, as src/lib/interfaceTheme.ts last applied them.
+          var paint = JSON.parse(localStorage.getItem('pgmaps-interface-paint-v1') || 'null')
+          if (paint && paint.variables) {
+            for (var name in paint.variables)
+              if (name.indexOf('--interface-') === 0) root.style.setProperty(name, paint.variables[name])
+            if (paint.themed) root.setAttribute('data-interface-theme', '')
+          }
+        } catch (error) {}
+      })()
+    </script>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%brand/access.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0ea5e9" />

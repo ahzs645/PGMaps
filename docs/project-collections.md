@@ -9,9 +9,9 @@ a unique URL-safe `slug`, a `title`, a `description`, and an ordered list of
 project in at most one folder and use registered package slugs. The unit tests
 validate membership, uniqueness, and the climate collection's completeness.
 
-The initial **B.C. Climate & Health** folder contains the Northern Health
-resilience narrative, EchoScreen, and all 18 climate-category stories. Counts are
-derived from loaded catalog summaries, not hard-coded in the UI.
+The **B.C. Climate & Health** folder contains the Northern Health resilience
+narrative, EchoScreen, Climate Vulnerability and 18 climate-category stories.
+The UI derives counts from loaded catalog summaries.
 
 - Share a folder with `/projects?collection=bc-climate-health`.
 - The root catalog lists folders as ordinary entries, pinned ahead of the

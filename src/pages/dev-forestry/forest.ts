@@ -14,6 +14,7 @@
  * MapLibre's terrain.
  */
 
+import { distanceToPolygon } from './landformCandidates'
 import { pointInPolygon, preparePolygons, type PolygonGeometry } from './visibility'
 import type { TargetPolygon } from './types'
 
@@ -277,6 +278,8 @@ export function crownWidthForClosure(crownClosurePercent: number, stemsPerSquare
 }
 
 export type TreeInstance = {
+  /** Regional preview model when the inventory identifies a more specific taxon. */
+  inventoryModel?: string
   /** Stable geographic or imported source identity; independent of array order and harvest. */
   id?: string
   /** Supplied diameter, centimetres, where known; absent is not a measured zero. */
@@ -744,6 +747,7 @@ export function blockThinning(
 
 /** A surveyed stand, reduced to what the drawing needs. */
 export type InventoryStand = {
+  inventoryModel?: string
   geometry: PolygonGeometry
   species: TreeSpeciesId | null
   heightMeters: number | null
@@ -1143,6 +1147,7 @@ export function placeTrees({
         id: `g:${Math.round(anchorLat * 1e6).toString(36)}:${seed.toString(36)}:${cellX.toString(36)}:${cellY.toString(36)}`,
         expansion: Math.max(1, standStems / ((keep * 10_000) / (spacing * spacing))),
         source: surveyed ? 'inventory' : 'regional',
+        ...(!mixEntry && !thicket && surveyed?.inventoryModel ? { inventoryModel: surveyed.inventoryModel } : {}),
         lng,
         lat,
         elevationMeters: 0,
@@ -1219,7 +1224,9 @@ export function viewingGapToward(
   block: PolygonGeometry,
   { maxLengthMeters = 1500, marginDegrees = 3, edgeMeters = 30 } = {},
 ): ViewingGap | null {
-  if (pointInPolygon(block, eye.lng, eye.lat)) return null
+  // A long block can be beside the road even when its corners are distant.
+  const nearest = distanceToPolygon(eye, block)
+  if (!Number.isFinite(nearest) || nearest === 0 || nearest < edgeMeters * 2) return null
   const rings = block.type === 'Polygon' ? [block.coordinates[0]] : block.coordinates.map((polygon) => polygon[0])
   const latScale = Math.cos((eye.lat * Math.PI) / 180)
   // Each ring without its closing vertex, which would count its first point twice.
@@ -1228,13 +1235,12 @@ export function viewingGapToward(
     .map(([lng, lat]) => {
       const east = (lng - eye.lng) * METERS_PER_DEGREE_LAT * latScale
       const north = (lat - eye.lat) * METERS_PER_DEGREE_LAT
-      return { east, north, distance: Math.hypot(east, north) }
+      return { east, north }
     })
   if (!toEye.length) return null
   const east = toEye.reduce((sum, p) => sum + p.east, 0) / toEye.length
   const north = toEye.reduce((sum, p) => sum + p.north, 0) / toEye.length
-  const nearest = Math.min(...toEye.map((p) => p.distance))
-  if (nearest < edgeMeters * 2 || Math.hypot(east, north) < 1) return null
+  if (Math.hypot(east, north) < 1) return null
   const bearing = (Math.atan2(east, north) * 180) / Math.PI
   const spread = Math.max(
     ...toEye.map((p) =>

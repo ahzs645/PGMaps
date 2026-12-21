@@ -11,7 +11,7 @@ local source so package edits and compatibility tests are checked together.
 
 Implement shared behavior in the package. Existing paths under
 `src/components/ui`, `src/lib` and editorial components are compatibility exports
-or adapters, not second implementations. PG Maps adapters supply `next-themes`,
+or adapters, not second implementations. PG Maps adapters supply the colour scheme (`src/lib/theme/ThemeProvider.tsx`),
 PG/BC camera defaults, DatasetInfo, navbar/dialog callbacks, toolbar references
 and the legacy window event bridge. The toolkit cannot import PG Maps source,
 `@/` aliases, `import.meta.env`, scraper submodules or application data paths.

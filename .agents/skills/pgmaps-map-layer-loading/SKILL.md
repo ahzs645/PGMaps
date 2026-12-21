@@ -80,7 +80,7 @@ Run the same command with `--label after`. The run fails by itself when the laye
 
 - The layer's own guide: the behaviour in a sentence, every limit with its constant.
 - `docs/map-layer-loading.md`: a row in **What was measured**; move anything fixed out of **Not built**, and add what you found and left.
-- `AGENTS.md`: one bullet for the layer's rule and the thing never to go back to, with the reason.
+- `docs/agent-rules/map-layers.md` (the agent rules for map layers): one bullet for the layer's rule and the thing never to go back to, with the reason.
 - The report: before and after numbers, requests to each host, what does not work, what was left out.
 
 ## Traps already paid for

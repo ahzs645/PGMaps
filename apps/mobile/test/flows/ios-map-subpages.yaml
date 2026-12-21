@@ -1,0 +1,63 @@
+# Open with a development client on the map. No stored project is required.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: 'pgmaps-field-dev://map/projects'
+- extendedWaitUntil:
+    visible: Search names and details
+    timeout: 30000
+- assertVisible:
+    id: BackButton
+- tapOn:
+    id: BackButton
+- assertVisible: Search maps
+- waitForAnimationToEnd
+- tapOn:
+    id: mode-projects
+- assertVisible: Search names and details
+- waitForAnimationToEnd
+- takeScreenshot: pushed
+- swipe:
+    start: 1%,46%
+    end: 17%,46%
+    duration: 850
+- waitForAnimationToEnd
+- assertVisible: Search names and details
+- takeScreenshot: cancel
+- swipe:
+    start: 1%,46%
+    end: 87%,46%
+    duration: 850
+- waitForAnimationToEnd
+- takeScreenshot: popped
+- assertVisible: Search maps
+- assertNotVisible:
+    id: BackButton
+- assertNotVisible: Find a map
+- tapOn: Search maps
+- extendedWaitUntil:
+    visible: Find a map
+    timeout: 4000
+- assertNotVisible:
+    id: BackButton
+- inputText: 'prov'
+- assertVisible: Clear search
+- tapOn: Clear search
+- assertNotVisible: Clear search
+- inputText: 'food'
+- assertVisible:
+    id: mode-food
+- tapOn: Close search
+- assertNotVisible: Find a map
+- assertVisible: Search maps
+- assertVisible: Current map
+- assertNotVisible:
+    id: BackButton
+- tapOn:
+    id: map-tab-explore
+- tapOn: Search this map
+- assertVisible: Search places and layers
+- assertVisible: Close
+- assertNotVisible:
+    id: BackButton
+- tapOn: Close

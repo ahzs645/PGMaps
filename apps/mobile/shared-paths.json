@@ -1,0 +1,130 @@
+{
+  "about": "What PGMaps Field takes from outside apps/mobile, as paths from the repository root. metro.config.js and vitest.config.mts read this file; tsconfig.json's paths and the repository's .easignore cannot, so scripts/check-shared-paths.mjs (npm run paths:check, and test/sharedPaths.test.ts) holds them to it. README, Shared code.",
+  "modules": [
+    { "id": "@/maps/bcassessment/bylaws/scheduleKMap", "file": "apps/mobile/src/tools/scheduleKMap.ts" },
+    { "id": "@hart-ski-hill", "file": "vendor/hart-ski-hill/src/index.ts" },
+    { "id": "@hart-ski-hill/loader", "file": "vendor/hart-ski-hill/src/hill/loadHill.ts" },
+    { "id": "@hart-ski-hill/ride", "file": "vendor/hart-ski-hill/src/game/rideView.ts" },
+    { "id": "@pgmaps/geo-toolkit/indoor", "file": "packages/geo-toolkit/src/indoor/index.ts" },
+    { "id": "@pgmaps/geo-toolkit/local-scene", "file": "packages/geo-toolkit/src/local-scene.ts" },
+    { "id": "@pgmaps/geo-toolkit/hydrology-analysis", "file": "packages/geo-toolkit/src/hydrology-analysis.ts" },
+    { "id": "@pgmaps/geo-toolkit/rendererPreference", "file": "packages/geo-toolkit/src/rendererPreference.ts" },
+    { "id": "@pgmaps/atlas/model", "file": "standalone/atlas/src/model.ts" },
+    { "id": "@pgmaps/geo-toolkit/projects", "file": "packages/geo-toolkit/src/projects/index.ts" },
+    { "id": "@/components/map/cloudburst", "file": "src/components/map/cloudburst/index.tsx" },
+    { "id": "@/components/map/TrailProfile", "file": "src/components/map/TrailProfile.tsx" },
+    { "id": "@/components/map/TrackGraph", "file": "src/components/map/TrackGraph.tsx" },
+    { "id": "@/components/map/WeatherChart", "file": "src/components/map/WeatherChart.tsx" },
+    { "id": "@/components/map/useTrailCursor", "file": "src/components/map/useTrailCursor.ts" },
+    { "id": "@/components/map/useLoopPlanner", "file": "src/components/map/useLoopPlanner.ts" },
+    { "id": "@/components/map/mini-apps/useImportReview", "file": "src/components/map/mini-apps/useImportReview.ts" },
+    { "id": "@/components/ui/map-styles", "file": "src/components/ui/map-styles.ts" },
+    { "id": "@pgmaps/geo-toolkit/scales/color", "file": "packages/geo-toolkit/src/scales/color.ts" },
+    { "id": "@pgmaps/geo-toolkit/map-scale", "file": "packages/geo-toolkit/src/map/map-scale.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/wms-time", "file": "packages/geo-toolkit/src/map/wms-time.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/map-styles", "file": "packages/geo-toolkit/src/map/map-styles.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/map/raster-tile-template",
+      "file": "packages/geo-toolkit/src/map/raster-tile-template.ts"
+    },
+    { "id": "@pgmaps/geo-toolkit/map/tile-prefetch", "file": "packages/geo-toolkit/src/map/tile-prefetch.ts" },
+    { "id": "@pgmaps/geo-toolkit/map/view-window", "file": "packages/geo-toolkit/src/map/view-window.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/map/map-layer-handoff",
+      "file": "packages/geo-toolkit/src/map/map-layer-handoff.ts"
+    },
+    { "id": "@pgmaps/geo-toolkit/index-lab/scoring", "file": "packages/geo-toolkit/src/index-lab/scoring.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/index-lab/metricRecipes",
+      "file": "packages/geo-toolkit/src/index-lab/metricRecipes.ts"
+    },
+    { "id": "@pgmaps/geo-toolkit/format", "file": "packages/geo-toolkit/src/format/index.ts" },
+    { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
+    { "id": "@pgmaps/geo-toolkit/stories/storyScene", "file": "packages/geo-toolkit/src/stories/storyScene.ts" },
+    { "id": "@pgmaps/geo-toolkit/stories/storyLanguage", "file": "packages/geo-toolkit/src/stories/storyLanguage.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/stories/readableStoryColor",
+      "file": "packages/geo-toolkit/src/stories/readableStoryColor.ts"
+    },
+    { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/timeline", "file": "packages/geo-toolkit/src/calculations/timeline.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/bearings", "file": "packages/geo-toolkit/src/calculations/bearings.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/geomagnetism",
+      "file": "packages/geo-toolkit/src/calculations/geomagnetism.ts"
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/travel-time",
+      "file": "packages/geo-toolkit/src/calculations/travel-time.ts"
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/route-camera",
+      "file": "packages/geo-toolkit/src/calculations/route-camera.ts"
+    },
+    { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain/analysis", "file": "packages/geo-toolkit/src/terrain/analysis.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain", "file": "packages/geo-toolkit/src/terrain/index.ts" },
+    {
+      "id": "bc-climate/deckgl.mjs",
+      "file": "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate/deckgl.mjs",
+      "only": "runtime",
+      "why": "Typed by src/maps/project-story/adapters/nativeClimate.d.ts, which tsconfig.json includes."
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/stories/model/types",
+      "file": "packages/geo-toolkit/src/stories/model/types.ts",
+      "only": "types",
+      "why": "Imported with import type; nothing of it is bundled or run."
+    },
+    {
+      "id": "@pgmaps/geo-toolkit/projects/storyTypes",
+      "file": "packages/geo-toolkit/src/projects/storyTypes.ts",
+      "only": "types",
+      "why": "Imported with import type; nothing of it is bundled or run."
+    },
+    {
+      "id": "react-native",
+      "file": "apps/mobile/node_modules/react-native/types_generated/index.d.ts",
+      "only": "types",
+      "why": "Match Metro's app-local types for shared React components."
+    },
+    {
+      "id": "react",
+      "file": "apps/mobile/node_modules/@types/react/index.d.ts",
+      "only": "types",
+      "why": "Match Metro's app-local types for shared React components."
+    },
+    {
+      "id": "react-native-svg",
+      "file": "apps/mobile/node_modules/react-native-svg/lib/typescript/index.d.ts",
+      "only": "types",
+      "why": "Match Metro's app-local types for shared React components."
+    }
+  ],
+  "prefixes": [
+    {
+      "id": "@/",
+      "dir": "src"
+    }
+  ],
+  "watch": [
+    "packages/legal-rules/spatial",
+    "vendor/hart-ski-hill/public/hills",
+    "vendor/hart-ski-hill/src",
+    "scripts/indoor-maps",
+    "packages/geo-toolkit/src",
+    "standalone/atlas/src",
+    "src",
+    "packages/map-apps/src",
+    "public/media",
+    "vendor/spinnerwheel/packages/spinner-wheel/src",
+    "vendor/bcdatamapper/datascrapers/climate/climatedata-ca/bc-climate"
+  ],
+  "packagesFromApp": [
+    "vendor/hart-ski-hill/src",
+    "packages/geo-toolkit/src",
+    "src",
+    "vendor/spinnerwheel/packages/spinner-wheel/src",
+    "standalone/atlas/src"
+  ]
+}

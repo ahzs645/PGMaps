@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  FileText,
   Hash,
   Maximize2,
   Minimize2,
@@ -20,15 +21,18 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import type { CSSProperties, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import type { WordTableOptions } from '@/lib/tableWord/layout'
+import { useWordTable } from '@/components/ui/table-word'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { AnchoredPopover } from '@/components/ui/anchored-popover'
+import { Button, iconButtonSize, type ButtonProps } from '@/components/ui/button'
 import { useDismissLayer } from '@/components/ui/dismiss-layer'
 import { LayerSwatch, type LayerSwatchShape } from '@/components/ui/layer-list-item'
 import { SearchInput } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { downloadText } from '@/lib/download'
+import { downloadBlob, downloadText } from '@/lib/download'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MOTION_DURATION, MOTION_EASING, useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
@@ -44,6 +48,9 @@ import {
   sortTableRows,
   tableCsvFileName,
   tableCsvText,
+  tableExportFields,
+  tableXlsxBytes,
+  tableXlsxFileName,
   tableGridLayout,
   type ColumnWidths,
   type MapFeatureTableColumn,
@@ -83,6 +90,9 @@ export interface MapFeatureTableLabels {
   searchPlaceholder: string
   options: string
   downloadCsv: (count: string) => string
+  /** Pages with translated labels opt into each additional format. */
+  exportWord?: (count: string) => string
+  downloadXlsx?: (count: string) => string
   columns: string
   sortAscending: string
   sortDescending: string
@@ -113,6 +123,8 @@ export const DEFAULT_TABLE_LABELS: MapFeatureTableLabels = {
   searchPlaceholder: 'Type to search…',
   options: 'Table options',
   downloadCsv: (count) => `Download CSV (${count} ${count === '1' ? 'row' : 'rows'})`,
+  exportWord: (count) => `Export to Word (${count} ${count === '1' ? 'row' : 'rows'})…`,
+  downloadXlsx: (count) => `Download Excel (${count} ${count === '1' ? 'row' : 'rows'})`,
   columns: 'Columns',
   sortAscending: 'Sort ascending',
   sortDescending: 'Sort descending',
@@ -192,6 +204,8 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   exportable?: boolean
   /** File name for the CSV download. Defaults to the layer's label. */
   exportFileName?: string
+  /** Layout for Word, or false to hide the option. */
+  word?: WordTableOptions<TRow> | false
   /** Adds column show/hide to the table's options menu. On by default. */
   columnPicker?: boolean
   /** Replaces the table's own words, for a page in another language. */
@@ -203,35 +217,41 @@ interface TableSort {
   direction: MapFeatureTableSortDirection
 }
 
+export type MapTableButtonSize = 'sm' | 'field' | 'xs'
+
 /** The map's "Table" button: labelled from tablet width up, an icon on phones. */
 export function MapTableButton({
   label = 'Open table',
   text = 'Table',
+  size = 'sm',
+  touchSize,
   className,
   onClick,
 }: {
   /** Accessible name. */
   label?: string
-  /** What the button shows from tablet width up. */
-  text?: string
+  /** What the button shows from tablet width up, or null for an icon at every width. */
+  text?: string | null
+  size?: MapTableButtonSize
+  touchSize?: ButtonProps['touchSize']
   className?: string
   onClick: () => void
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size={text ? size : iconButtonSize[size]}
+      touchSize={touchSize}
       aria-label={label}
       title={label}
       data-map-chrome=""
-      className={cn(
-        'flex h-9 min-w-9 shrink-0 items-center justify-center gap-2 rounded-md border border-border bg-background text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted md:px-2.5',
-        className,
-      )}
+      className={cn('shrink-0 text-foreground', text && 'max-md:aspect-square max-md:px-0', className)}
       onClick={onClick}
     >
-      <Table2 className="size-4" aria-hidden="true" />
-      <span className="hidden md:inline">{text}</span>
-    </button>
+      <Table2 aria-hidden="true" />
+      {text && <span className="hidden md:inline">{text}</span>}
+    </Button>
   )
 }
 
@@ -264,6 +284,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   renderColumnStats,
   exportable = true,
   exportFileName,
+  word,
   columnPicker = true,
   labels = DEFAULT_TABLE_LABELS,
 }: MapFeatureTablePanelProps<TRow, TLayerId>) {
@@ -335,9 +356,21 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     return sort && column ? sortTableRows(filteredRows, column, sort.direction) : filteredRows
   }, [filteredRows, shownColumns, sort])
 
+  const wordTable = useWordTable()
   const exportCsv = useCallback(() => {
     const fileName = tableCsvFileName(exportFileName ?? activeLayer?.label ?? title)
     downloadText(tableCsvText(sortedRows, shownColumns), fileName, 'text/csv')
+  }, [activeLayer?.label, exportFileName, shownColumns, sortedRows, title])
+
+  /** The same rows and columns as the CSV, as a workbook; exceljs loads only on this click. */
+  const exportXlsx = useCallback(async () => {
+    const label = exportFileName ?? activeLayer?.label ?? title
+    const { default: ExcelJS } = await import('exceljs')
+    const bytes = await tableXlsxBytes(sortedRows, shownColumns, activeLayer?.label ?? title, ExcelJS)
+    downloadBlob(
+      new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      tableXlsxFileName(label),
+    )
   }, [activeLayer?.label, exportFileName, shownColumns, sortedRows, title])
 
   /**
@@ -356,7 +389,19 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       exportable={exportable}
       labels={labels}
       onToggleColumn={toggleColumn}
+      onExportWord={
+        word === false
+          ? undefined
+          : () =>
+              wordTable.open({
+                title: activeLayer?.label ?? title,
+                rows: sortedRows,
+                fields: tableExportFields(shownColumns),
+                options: word,
+              })
+      }
       onExportCsv={exportCsv}
+      onExportXlsx={exportXlsx}
       layers={layers}
       activeLayer={activeLayer}
       selectedLayer={selectedLayer}
@@ -388,12 +433,14 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
     return (
       <div role="region" aria-label={title} className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
         {renderBody()}
+        {wordTable.dialog}
       </div>
     )
   }
 
   return (
     <>
+      {wordTable.dialog}
       {mobileCard ? (
         /* Rendered as a MobileFeatureCard so the table joins the same mobile card
            stack as a focused feature, instead of colliding with it. Mounted on
@@ -406,7 +453,9 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
             /* Opening another layer's table from the controls brings this card forward. */
             focusKey={selectedLayer}
             /* No subtitle: the layer picker in the toolbar below already names the layer. */
-            contentClassName="px-0 py-0"
+            /* Constrain the virtualizer to the card's height. In a block wrapper it measures
+               the full spacer (over a million pixels for Monitoring) and mounts every row. */
+            contentClassName="flex flex-col overflow-hidden px-0 py-0"
             collapseOnMapInteraction={false}
             closeOnBlankMapClick={false}
             onClose={onClose}
@@ -628,7 +677,9 @@ function TableBody<TRow, TLayerId extends string>({
   exportable,
   labels,
   onToggleColumn,
+  onExportWord,
   onExportCsv,
+  onExportXlsx,
   layers,
   activeLayer,
   selectedLayer,
@@ -663,7 +714,9 @@ function TableBody<TRow, TLayerId extends string>({
   exportable: boolean
   labels: MapFeatureTableLabels
   onToggleColumn: (columnId: string) => void
+  onExportWord?: () => void
   onExportCsv: () => void
+  onExportXlsx: () => Promise<void>
   layers: Array<MapFeatureTableLayer<TLayerId>>
   activeLayer: MapFeatureTableLayer<TLayerId> | undefined
   selectedLayer: TLayerId
@@ -696,27 +749,30 @@ function TableBody<TRow, TLayerId extends string>({
      name is just the pane's heading. */
   const pickerShowsOnlyInView = showOnlyInViewEnabled && !showViewModeToggle
   const canPickLayer = layers.length > 1 || pickerShowsOnlyInView
-  const headingClass = paneActions ? 'max-w-[18rem] text-base font-semibold' : 'max-w-[13rem] text-sm font-medium'
+  const headingClass = cn(
+    'h-9 touch:h-12',
+    paneActions ? 'max-w-[18rem] text-base font-semibold' : 'max-w-[13rem] text-sm font-medium',
+  )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 border-b border-border px-3 py-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-wrap">
           {activeLayer && !canPickLayer && (
-            <h2 className={cn('flex items-center gap-2 px-2 py-1.5', headingClass)}>
+            <h2 className={cn('flex min-w-0 items-center gap-2 px-2 max-sm:flex-1', headingClass)}>
               <LayerSwatch color={activeLayer.color} shape={activeLayer.shape ?? 'fill'} />
               <span className="truncate">{activeLayer.label}</span>
             </h2>
           )}
           {activeLayer && canPickLayer && (
-            <div className="relative" data-layer-picker-root="true">
+            <div className="relative min-w-0 max-sm:flex-1" data-layer-picker-root="true">
               {/* Doubles as the pane heading, the way Felt's table titles its layer. */}
               <button
                 ref={layerPickerAnchorRef}
                 type="button"
                 role="heading"
                 aria-level={2}
-                className={cn('flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted', headingClass)}
+                className={cn('flex w-full items-center gap-2 rounded-md px-2 hover:bg-muted', headingClass)}
                 aria-haspopup="listbox"
                 aria-expanded={layerPickerOpen}
                 onClick={() => onLayerPickerOpenChange(!layerPickerOpen)}
@@ -745,7 +801,7 @@ function TableBody<TRow, TLayerId extends string>({
 
           {showViewModeToggle && (
             <>
-              <span className="h-5 w-px shrink-0 bg-border" aria-hidden="true" />
+              <span className="hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden="true" />
               <ViewModeToggle
                 labels={labels}
                 showOnlyInView={showOnlyInView}
@@ -754,7 +810,7 @@ function TableBody<TRow, TLayerId extends string>({
             </>
           )}
 
-          <div className="min-w-0 flex-1" />
+          <div className="hidden min-w-0 flex-1 sm:block" />
 
           <span className="hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline">
             {rows.length === totalRowCount
@@ -768,7 +824,7 @@ function TableBody<TRow, TLayerId extends string>({
           {showOnlyInViewEnabled && !showViewModeToggle && (
             <button
               type="button"
-              className={cn('rounded-md p-2 hover:bg-muted', showOnlyInView && 'bg-muted')}
+              className={cn(tableIconClass, showOnlyInView && 'bg-muted')}
               aria-label="Show only features in view"
               onClick={() => onShowOnlyInViewChange?.(!showOnlyInView)}
             >
@@ -781,6 +837,7 @@ function TableBody<TRow, TLayerId extends string>({
           {(exportable || columnPicker) && (
             <ActionMenu
               label={labels.options}
+              triggerClassName={tableIconClass}
               width={260}
               items={[
                 exportable && {
@@ -790,6 +847,23 @@ function TableBody<TRow, TLayerId extends string>({
                   disabled: rows.length === 0,
                   onSelect: onExportCsv,
                 },
+                exportable &&
+                  labels.downloadXlsx && {
+                    id: 'export-xlsx',
+                    label: labels.downloadXlsx(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                    icon: <Download className="size-4" />,
+                    disabled: rows.length === 0,
+                    onSelect: () => void onExportXlsx(),
+                  },
+                exportable &&
+                  onExportWord &&
+                  labels.exportWord && {
+                    id: 'export-word',
+                    label: labels.exportWord(rows.length.toLocaleString(labels.locale ?? DEFAULT_LOCALE)),
+                    icon: <FileText className="size-4" />,
+                    disabled: rows.length === 0,
+                    onSelect: onExportWord,
+                  },
                 exportable && columnPicker && { type: 'separator', id: 'columns-separator' },
                 columnPicker && { type: 'label', id: 'columns-label', label: labels.columns },
                 ...(columnPicker
@@ -815,7 +889,7 @@ function TableBody<TRow, TLayerId extends string>({
               {paneActions.expandable && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-md p-2 hover:bg-muted"
+                  className={tableIconClass}
                   onClick={paneActions.onToggleExpanded}
                   aria-label={paneActions.expanded ? labels.collapse : labels.expand}
                   aria-pressed={paneActions.expanded}
@@ -823,12 +897,7 @@ function TableBody<TRow, TLayerId extends string>({
                   {paneActions.expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                 </button>
               )}
-              <button
-                type="button"
-                className="shrink-0 rounded-md p-2 hover:bg-muted"
-                onClick={paneActions.onClose}
-                aria-label={labels.close}
-              >
+              <button type="button" className={tableIconClass} onClick={paneActions.onClose} aria-label={labels.close}>
                 <X className="size-4" />
               </button>
             </>
@@ -862,6 +931,11 @@ function TableBody<TRow, TLayerId extends string>({
   )
 }
 
+// Keep the search trigger, menu and pane actions level with the regular
+// segmented control including its larger touch target on coarse pointers.
+const tableSearchClass = 'h-9 rounded-md border-border py-0 focus:ring-1 touch:h-12'
+const tableIconClass = 'inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted touch:size-12'
+
 /** Felt-style All/Visible segmented control. Maps onto the showOnlyInView flag. */
 function ViewModeToggle({
   labels,
@@ -875,7 +949,7 @@ function ViewModeToggle({
   return (
     <SegmentedControl
       label="View mode"
-      size="sm"
+      size="md"
       fullWidth={false}
       className="shrink-0"
       value={showOnlyInView ? 'visible' : 'all'}
@@ -910,19 +984,14 @@ function TableSearch({
 
   if (!expanded) {
     return (
-      <button
-        type="button"
-        className="shrink-0 rounded-md p-2 hover:bg-muted"
-        aria-label={labels.search}
-        onClick={() => setOpen(true)}
-      >
+      <button type="button" className={tableIconClass} aria-label={labels.search} onClick={() => setOpen(true)}>
         <Search className="size-4" />
       </button>
     )
   }
 
   return (
-    <div className="w-[min(15rem,42vw)] max-w-52 shrink-0">
+    <div className="order-last w-full sm:order-none sm:max-w-52">
       <SearchInput
         ref={inputRef}
         icon
@@ -942,7 +1011,7 @@ function TableSearch({
         }}
         placeholder={labels.searchPlaceholder}
         aria-label={labels.search}
-        className="h-9 rounded-md border-border py-0 focus:ring-1"
+        className={tableSearchClass}
       />
     </div>
   )
@@ -1073,6 +1142,7 @@ function TableGrid<TRow>({
                     <ColumnResizeHandle
                       label={labels.resizeColumn(column.header)}
                       width={columnWidths[column.id]}
+                      last={columnIndex === columns.length - 1}
                       onWidthChange={(width) => onColumnWidthChange(column.id, width)}
                     />
                   </div>
@@ -1258,11 +1328,14 @@ function ColumnHeaderControls<TRow>({
 function ColumnResizeHandle({
   label,
   width,
+  last,
   onWidthChange,
 }: {
   label: string
   /** The width a person set, or undefined while the column is flexible. */
   width: number | undefined
+  /** The last column's grip sits inside its cell: straddling the edge, it widened the table and the pane scrolled. */
+  last: boolean
   onWidthChange: (width: number | null) => void
 }) {
   const [dragging, setDragging] = useState(false)
@@ -1279,9 +1352,10 @@ function ColumnResizeHandle({
       tabIndex={0}
       title={label}
       className={cn(
-        'absolute inset-y-0 -right-1 z-[3] w-2 cursor-col-resize touch-none select-none outline-none',
+        'absolute inset-y-0 z-[3] w-2 cursor-col-resize touch-none select-none outline-none',
         'after:absolute after:inset-y-1.5 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-transparent after:transition-colors',
         'group-hover/headrow:after:bg-border hover:after:w-0.5 hover:after:bg-primary/60 focus-visible:after:w-0.5 focus-visible:after:bg-primary',
+        last ? 'right-0' : '-right-1',
         dragging && 'after:w-0.5 after:bg-primary',
       )}
       onClick={(event) => event.stopPropagation()}
@@ -1439,16 +1513,14 @@ function LayerPicker<TLayerId extends string>({
       }}
     >
       <div className="shrink-0 border-b border-border p-2">
-        <div className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5">
-          <Search className="size-4 shrink-0 text-muted-foreground" />
-          <input
-            value={layerQuery}
-            onChange={(event) => setLayerQuery(event.target.value)}
-            placeholder="Search layers…"
-            aria-label="Search layers"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-        </div>
+        <SearchInput
+          icon
+          value={layerQuery}
+          onChange={(event) => setLayerQuery(event.target.value)}
+          placeholder="Search layers…"
+          aria-label="Search layers"
+          className={tableSearchClass}
+        />
       </div>
       <div role="listbox" aria-label="Table layer" className="min-h-0 flex-1 overflow-auto py-1">
         {visibleLayers.map((item) => (

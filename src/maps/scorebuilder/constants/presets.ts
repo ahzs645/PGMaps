@@ -1,6 +1,7 @@
 import { METRIC_CATEGORY_LABELS } from '../types'
 import type {
   ScoreDataSource,
+  ScoreMetricKey,
   ScoreMetricWeightMap,
   ScoreMethodSettings,
   ScorePreset,
@@ -866,6 +867,7 @@ function formatPresetNormalization(method: Partial<ScoreMethodSettings> | undefi
   if (method?.aggregation === 'bcEnviroScreenProduct') return 'BC EnviroScreen percentile product'
   if (method?.aggregation === 'modulePercentileRankedSum') return 'EJI-style module percentile ranks'
   if (method?.aggregation === 'accessThreshold') return 'Access threshold count'
+  if (method?.aggregation === 'climateHealthCategories') return 'Z-score + climate-health category weights'
   if (method?.aggregation === 'cumulativeBurden') return 'Percentile + cumulative burden'
   if (method?.normalization === 'winsorizedMinMax') return 'Winsorized min-max'
   if (method?.normalization === 'zScore') return 'Z-score'
@@ -959,6 +961,7 @@ const SCORE_DATA_SOURCE_ORDER: ScoreDataSource[] = [
   'deprivation',
   'healthyPlanPg',
   'bcEnviroScreen',
+  'climateHealth',
 ]
 
 function metricCategoryToDataSource(category: string): ScoreDataSource | null {
@@ -974,7 +977,22 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   if (category === 'deprivation') return 'deprivation'
   if (category === 'healthyPlanPg') return 'healthyPlanPg'
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
+  if (category === 'climateHealth') return 'climateHealth'
   return null
+}
+
+// A metric's catalogue category only identifies its primary dataset.
+export function additionalMetricSources(key: ScoreMetricKey): readonly ScoreDataSource[] {
+  switch (key) {
+    case 'crimePerCapita':
+      return ['census']
+    case 'parkTransit20Access':
+      return ['transit']
+    case 'serviceAccessComposite':
+      return ['parks', 'heatShade']
+    default:
+      return []
+  }
 }
 
 export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): ScoreDataSource[] {
@@ -984,7 +1002,7 @@ export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): Sc
     if ((weights[metric.key] ?? 0) === 0) return
     const source = metricCategoryToDataSource(metric.category)
     if (source) sources.add(source)
-    if (metric.key === 'crimePerCapita') sources.add('census')
+    for (const dependency of additionalMetricSources(metric.key)) sources.add(dependency)
   })
 
   return SCORE_DATA_SOURCE_ORDER.filter((source) => sources.has(source))

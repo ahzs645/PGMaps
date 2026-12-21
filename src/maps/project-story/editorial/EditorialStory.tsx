@@ -212,7 +212,8 @@ function Tour({ id, storyNode }: { id: string; storyNode: StoryNode }) {
           {
             id: text(place.featureId),
             coordinates: [point.long, point.lat] as [number, number],
-            label: `${index + 1}`,
+            number: index + 1,
+            label: plain(node(document, place.title).data?.text).trim(),
             scale: Number(record(geometries[text(place.featureId)]).scale ?? mapData.defaultScale) || undefined,
           },
         ]

@@ -19,10 +19,10 @@ test('the workbench loads a back-test case and replays it on its recorded dates'
   await expect(banner).toContainText('Dry Creek')
   const fppr = page.locator('[data-release="bc.fppr@1.3.2014063001"]')
   await expect(fppr.getByText('Cutblock size · 40 ha regions · Review required', { exact: true })).toBeVisible()
-  await expect(fppr.getByText(/Exception relied on/)).toBeVisible()
+  await expect(fppr.getByText(/Proposed · conditions untested/)).toBeVisible()
   // The recorded start: no FPPR release holds it, so its rules are not assessed and say so.
   await banner.getByRole('button', { name: /Recorded start/ }).click()
-  const current = page.locator('[data-release="bc.fppr@1.4.0"]')
+  const current = page.locator('[data-release="bc.fppr@1.5.0"]')
   await expect(current.getByText(/Not assessed on June 24, 2013/)).toBeVisible()
   await expect(current.getByText('Cutblock size · 40 ha regions · Review required', { exact: true })).toHaveCount(0)
 })
@@ -48,7 +48,7 @@ test('a scenario opened from the workbench becomes a case in the legal review to
   await provision.getByRole('button', { name: 'Close provision' }).click()
   // The complete record, under its kinds of law, is one press away and counts the same release.
   await review.getByRole('button', { name: 'All rules, by law' }).click()
-  const fppr = review.locator('[data-release="bc.fppr@1.4.0"]').first()
+  const fppr = review.locator('[data-release="bc.fppr@1.5.0"]').first()
   await expect(fppr).toContainText('1 need review')
   await review.getByRole('button', { name: 'To do', exact: true }).click()
   // The review tool's own list adds another scenario beside it.
@@ -57,6 +57,22 @@ test('a scenario opened from the workbench becomes a case in the legal review to
   await expect(page.getByTestId('case-scenario')).toContainText('fish passage')
   await page.getByRole('tab', { name: /Cases/ }).click()
   await expect(page.getByTestId('legal-review-cases').getByRole('button')).toHaveCount(2)
+})
+
+test('a different size exception requires its own decision', async ({ page }) => {
+  await page.goto('/dev/forestry/legal-review?scenario=omineca-block')
+  const claim = page.locator('[data-raised="limit-60"] [data-exception-claim="limit-60"]')
+  const select = claim.getByRole('combobox')
+  await select.click()
+  for (const name of [/Recovery of damaged timber/, /Sanitation treatment/, /Natural disturbance design/])
+    await expect(page.getByRole('option', { name })).toBeVisible()
+  await page.getByRole('option', { name: /approved forest stewardship plan/ }).click()
+  const date = claim.getByLabel('Decision date')
+  await date.fill('2026-10-01')
+  await expect(date).toHaveValue('2026-10-01')
+  await select.click()
+  await page.getByRole('option', { name: /ministerial exemption for a forest operations plan/ }).click()
+  await expect(date).toHaveValue('')
 })
 
 test('the legal review tool opens every scenario as one review, each with its findings', async ({ page }) => {
@@ -69,7 +85,7 @@ test('the legal review tool opens every scenario as one review, each with its fi
     .getByRole('button', { name: /A view over Partial retention/ })
     .click()
   await page
-    .getByRole('tab', { name: /Review/ })
+    .getByRole('tab', { name: /Evidence/ })
     .first()
     .click()
   await expect(page.getByTestId('case-scenario')).toContainText('above Partial retention')
@@ -79,11 +95,11 @@ test('packages show their releases and rules, and the coverage map opens a secti
   await page.goto('/dev/legal-rules?tab=packages')
   const fppr = page.locator('[data-instrument="bc.fppr"]')
   // The workbench starts on the landscape releases, the FPPR's current one among them.
-  const current = fppr.getByRole('checkbox', { name: /Forest Planning and Practices Regulation · 1\.4\.0$/ })
+  const current = fppr.getByRole('checkbox', { name: /Forest Planning and Practices Regulation · 1\.5\.0$/ })
   await expect(current).toBeChecked()
   await current.uncheck()
   await page.getByRole('tab', { name: /^Review/ }).click()
-  await expect(page.locator('[data-release="bc.fppr@1.4.0"]')).toHaveCount(0)
+  await expect(page.locator('[data-release="bc.fppr@1.5.0"]')).toHaveCount(0)
   await page.getByRole('tab', { name: /^Packages/ }).click()
   await fppr.getByRole('button', { name: 'Details' }).first().click()
   const dialog = page.getByTestId('lw-package-dialog')
@@ -141,8 +157,13 @@ test('the review tool lists what is left to do, keeps an answered question in pl
   await expect(gaps.locator('[data-gap^="bc.land-status@"]')).toContainText('No stored release holds 2014-09-17')
   await review.getByRole('button', { name: 'Show everything' }).click()
 
-  // The Releases pane says the same of the same instruments, and moves a case to the release that holds its date.
-  const pane = page.getByTestId('legal-review-release-pane')
+  // The Releases step says the same of the same instruments, and moves a case to the release that holds its date.
+  // The review stays in view beside it.
+  await page
+    .getByRole('tab', { name: /Releases/ })
+    .first()
+    .click()
+  const pane = page.getByTestId('legal-review-releases')
   const instrumentCount = new Set(profile.blockReleases.map((release) => release.split('@')[0])).size
   await expect(pane.getByTestId('case-releases-summary')).toContainText(
     new RegExp(`\\d+ of ${instrumentCount} instruments read on this date · \\d+ rules not assessed`),

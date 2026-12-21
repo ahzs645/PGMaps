@@ -8,9 +8,10 @@ import {
   type TileColumnSpec,
   type TiledWorkspaceConfig,
 } from '@/components/ui/tiled-workspace'
+import type { RoadPaneId } from './roadPaneId'
 
 export type RoadLayout = 'linked' | 'engineering' | 'pegging' | 'split' | 'plan'
-export type RoadPaneId = 'plan' | 'profile' | 'detail' | 'data'
+export type { RoadPaneId } from './roadPaneId'
 
 const FOUR_PANES: RoadPaneId[] = ['plan', 'profile', 'detail', 'data']
 const THREE_PANES: RoadPaneId[] = ['plan', 'profile', 'detail']

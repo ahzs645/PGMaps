@@ -1,0 +1,11 @@
+# Optional benchmark environment. Production builds do not import these scripts.
+numpy==2.5.4
+laspy==2.7.0
+lazrs==0.8.2
+laszip==0.3.0
+pyproj==3.8.0
+rasterio==1.5.2
+brotli==1.2.1
+lz4==4.4.5
+zstandard==0.25.0
+pyarrow==26.0.1

@@ -224,6 +224,22 @@ export function takeOffer(
   })
 }
 
+/**
+ * The review with the reviewer's own answer to a question the map offers one for (the offer row's pencil): set under
+ * its release and copied to the releases asking the same, as an answer given under the question is. It records no
+ * mapped evidence, because the answer is the reviewer's and not the map's; `undefined` takes the answer back.
+ */
+export function answerOffered(
+  review: ReviewCase,
+  library: readonly Pack[],
+  offer: Pick<FactOffer, 'pack' | 'fact'>,
+  value: Scalar | undefined,
+  enteredIn?: string,
+): ReviewCase {
+  const packs = library.filter((p) => review.selected.includes(releaseKey(p)))
+  return setLinkedFact(review, packs, offer.pack, offer.fact, value, enteredIn ? { enteredIn } : {})
+}
+
 /** What the map would answer, by release key and fact id, with the evidence **Use** would record. */
 export type SuggestedAnswers = Record<string, Record<string, { value: Scalar; evidence: string }>>
 

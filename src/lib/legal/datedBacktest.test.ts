@@ -11,7 +11,7 @@ const dir = new URL('../../../packages/legal-rules/packs/', import.meta.url)
 const library = readdirSync(dir)
   .filter((n) => n.endsWith('.json'))
   .map((n) => parsePack(JSON.parse(readFileSync(new URL(n, dir), 'utf8'))))
-const fppr = library.find((p) => p.id === 'bc.fppr' && p.version === '1.4.0')!
+const fppr = library.find((p) => p.id === 'bc.fppr' && p.version === '1.5.0')!
 const synthetic = () => ({
   format: 'pgmaps-dated-backtest/v1',
   cases: [
@@ -265,7 +265,7 @@ describe('replaying externally held block cases on their recorded dates', () => 
     const harvest = result.rows.find((r) => r.dateKind === 'harvest')!
     for (const [index, key] of [
       'bc.forest-permits@1.4.20140530',
-      'bc.omineca.old-growth@1.3.20140530',
+      'bc.omineca.old-growth@1.4.20140530',
       'bc.mackenzie.biodiversity@1.2.20101007',
       'bc.block-crossings@1.1.20160907',
       'bc.fppr@1.3.2014063001',

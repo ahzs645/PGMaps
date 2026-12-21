@@ -125,7 +125,7 @@ async function openReview(page: Page, contents: Buffer) {
     .getByLabel('Open a review file')
     .setInputFiles({ name: 'wells.json', mimeType: 'application/json', buffer: contents })
   await page
-    .getByRole('tab', { name: /Review/ })
+    .getByRole('tab', { name: /Evidence/ })
     .first()
     .click()
   return page.getByTestId('pit-records')
@@ -256,18 +256,23 @@ test('checks both Wells footprints, retries failed layers and carries the eviden
   const summary = page.getByTestId('legal-review-summary')
   await summary.getByText('Every case (2)', { exact: true }).click()
   const frame = summary.frameLocator('iframe')
+  // The summary is a document-kit page: each case is a section of the document, and so a sheet of the page.
   const pit = frame
-    .locator('section.case')
+    .locator('section.dk-sheet')
     .filter({ has: frame.getByRole('heading', { name: 'Gravel pit', exact: true }) })
   const road = frame
-    .locator('section.case')
+    .locator('section.dk-sheet')
     .filter({ has: frame.getByRole('heading', { name: 'Access road', exact: true }) })
   await expect(pit).toContainText(titleReference)
   await expect(pit).toContainText(ownershipReference)
   await expect(pit).toContainText(
     'Mines Act permit and approved pit plan, or the documented basis for an exemption · Still needed',
   )
-  await expect(pit.locator('[data-pit-check="pit-ea-capacity"]')).toContainText('500000 t/year')
+  // Under the check's own heading: the kit's blocks carry no attribute of this tool's to find the check by.
+  await expect(
+    pit.getByRole('heading', { name: 'Environmental assessment of sand and gravel production' }),
+  ).toBeVisible()
+  await expect(pit).toContainText('500000 t/year')
   await expect(road).toContainText('surface-access terms for Tenure 111 · Still needed')
   await expect(road).toContainText('Ownership requires title evidence')
   await expect(road).not.toContainText(titleReference)
@@ -350,7 +355,7 @@ test('reopens a two-layer review, distinguishes unqueried layers and keeps recor
       .click()
     await page.getByLabel('Legal assessment date').first().fill(day)
     await page
-      .getByRole('tab', { name: /Review/ })
+      .getByRole('tab', { name: /Evidence/ })
       .first()
       .click()
   }

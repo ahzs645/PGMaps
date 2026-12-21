@@ -9,6 +9,12 @@ rasters from Colab to Google Drive.
 Keep an area's polygons, tile list, results and pictures outside the repository: they are a
 licensee's or BCTS's. Only the method and the timings below live here.
 
+For the province-wide canopy queue, see [BCTS canopy processing on PAVICS](research/lidar-pavics-chm-2026-12-15.md)
+for the deployed Rust change, validation, progress checks and restart procedure.
+The [earlier PAVICS benchmark](research/lidar-pavics-scaling-2026-12-11.md) measures
+1 m bare-earth and canopy tiles with shared neighbour borders at 16–40 threads.
+The Colab timings below include different products and stages.
+
 ## The pathway
 
 ### 1. The tile list

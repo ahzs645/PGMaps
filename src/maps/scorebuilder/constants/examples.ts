@@ -1,19 +1,21 @@
+import { openingViews } from '@/lib/mapApps/defaults'
 import type { ScoreExample, ScoreMethodSettings } from '../types'
 import { MODULE_PERCENTILE_METHOD, PERCENTILE_METHOD, WINSORIZED_METHOD, Z_SCORE_METHOD } from './methodSettings'
 import { ZERO_WEIGHTS } from './weights'
+import { CLIMATE_HEALTH_EXAMPLES } from './climateHealthExamples'
 
 export const SCORE_EXAMPLES: ScoreExample[] = [
   // ── Community polygons ───────────────────────────────────────────────
 
   // 31 CityPG community areas — the default cold-start recipe
   {
-    key: 'greenestNeighbourhoods',
-    label: 'Greenest Neighbourhoods',
+    key: openingViews.labs.recipe,
+    label: openingViews.labs.index,
     question: 'Which parts of PG have the best park and trail access?',
     description:
       'Scores each of the 31 CityPG communities by park coverage, trail density, and amenity access. High-scoring areas have more green space per resident.',
     boundarySource: 'cityCommunity',
-    boundaryLevel: 'communityPolygon',
+    boundaryLevel: openingViews.labs.level,
     dataSources: ['parks', 'census'],
     networkFilter: 'none',
     weights: {
@@ -177,10 +179,10 @@ export const SCORE_EXAMPLES: ScoreExample[] = [
   },
   {
     key: 'pgClimateHealthVulnerabilityDa',
-    label: 'PG Climate + Health Vulnerability Proxy (DA)',
+    label: 'PG Local Climate-Health Screen (DA, city datasets)',
     question: 'Which small areas have higher cumulative climate and community-health vulnerability?',
     description:
-      'Research-backed starter index that combines exposure proxies, population sensitivity, property vulnerability, and adaptive capacity. High scores mark areas needing closer review.',
+      'A quick local screen built only from Prince George city datasets (parks, tree cover, cooling sites, assessments, crime): exposure proxies, sensitivity, property vulnerability and adaptive capacity with hand-set weights. It does not follow the VCH/Fraser Health method; for that, open the four "(Prince George, DA)" heat, flood, smoke and ozone examples. High scores mark areas needing closer review.',
     boundarySource: 'census',
     boundaryLevel: 'da',
     dataSources: ['airQuality', 'parks', 'heatShade', 'restaurants', 'census', 'bcAssessment', 'crime'],
@@ -642,6 +644,9 @@ export const SCORE_EXAMPLES: ScoreExample[] = [
       monitorCount: 7,
     },
   },
+
+  // ── Climate-health vulnerability (census dissemination areas) ───────
+  ...CLIMATE_HEALTH_EXAMPLES,
 ]
 
 function getRecommendedExampleMethodSettings(example: ScoreExample): Partial<ScoreMethodSettings> {
@@ -658,6 +663,9 @@ export const SCORE_BUILDER_EXAMPLES: ScoreExample[] = SCORE_EXAMPLES.map((exampl
 })).filter(
   (example) =>
     example.boundarySource === 'cityCommunity' ||
-    (example.boundarySource === 'census' && (example.boundaryLevel === 'ct' || example.boundaryLevel === 'da')) ||
+    (example.boundarySource === 'census' &&
+      (example.boundaryLevel === 'ct' ||
+        example.boundaryLevel === 'da' ||
+        example.boundaryLevel === 'bcDaSimplified')) ||
     example.boundarySource === 'bcHealth',
 )
