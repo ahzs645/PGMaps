@@ -15,6 +15,7 @@ The editor takes a snapshot when opened. Editing labels, grid, series visibility
 | Corridor watch | Pin a reading, then open the chart icon on the card. The pinned reading survives closing the editor. |
 | LiDAR change | Open the grouped height histogram and compare the two survey series. |
 | Trace | Select a material slice or its legend entry. Inspect the declared and measured weights by grouping. |
+| Viewshed and legal review | Compare the terrain skyline with the sun. Filter legal cases and export the visible findings by case. |
 | Block planning, visual quality and road design | Inspect patch trends, visible ground by zone, profiles, grade histograms, haul cost and earthwork. The application keeps the engineering annotations and calculations. |
 
 ## Rendering and ownership
@@ -28,6 +29,6 @@ The editor takes a snapshot when opened. Editing labels, grid, series visibility
 
 From the repository root run `node scripts/graphkit/audit.mjs` for the route table or add `--json` for component paths, import edges and UI names. The script follows value imports and literal dynamic imports from the dev routes and reports redirects and common shell components separately. A module can be shared by many routes. A nonzero count means a module is reachable in the source. It can be behind a tab, dialog, data requirement or another exported function in the same file. Zero means the scan found no matching component. Inline SVGs and canvases are candidates for review, including map graphics and icons.
 
-At review time the router contained 67 dev route entries and 15 redirects. The scan found shared drawing code reachable from 43 entries and figure controls from 44. The forestry landing page reaches a planning report with a figure through its report dialog. The inventory includes 266 files hosting panels or other UI surfaces, of which 142 use dialog, drawer, sheet, modal, popup or popover components. These are source counts. They do not measure unique charts or opened dialogs.
+At review time the router contained 67 dev route entries and 15 redirects. The scan found shared drawing code reachable from 45 entries and figure controls from 46. The forestry landing page reaches a planning report with a figure through its report dialog. The inventory includes 266 files hosting panels or other UI surfaces, of which 142 use dialog, drawer, sheet, modal, popup or popover components. These are source counts. They do not measure unique charts or opened dialogs.
 
 The focused browser cases live in `tests/e2e/graphkit.spec.ts`, `corridor.spec.ts`, `gov-air.spec.ts` and `water-temperature.spec.ts`. Use the normal Playwright setup with a built toolkit and the pinned submodules. Browser suites remain manual.
