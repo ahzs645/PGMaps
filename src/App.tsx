@@ -82,7 +82,6 @@ const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
 const Library = lazy(() => import('@/pages/Library'))
 const DevSkiHills = lazy(() => import('@/pages/DevSkiHills'))
-const DevAtlas = lazy(() => import('@/pages/DevAtlas'))
 const MiniApps = lazy(() => import('@/pages/MiniApps'))
 const Projects = lazy(() => import('@/pages/Projects'))
 const DevBctsSales = lazy(() => import('@/pages/DevBctsSales'))
@@ -179,6 +178,7 @@ function Application() {
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectSlug" element={<Projects />} />
             {/* Projects graduated from the dev library; old links keep working. */}
+            <Route path="/dev/atlas" element={<LegacyRedirect to="/projects/prince-george-census" />} />
             <Route path="/dev/fallout" element={<LegacyRedirect to="/projects/fallout" />} />
             <Route path="/dev/health/msp" element={<LegacyRedirect to="/projects/msp" />} />
             <Route
@@ -206,7 +206,6 @@ function Application() {
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
-            <Route path="/dev/atlas" element={<DevAtlas />} />
             <Route path="/dev/gov" element={<DevGov />} />
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />

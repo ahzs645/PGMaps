@@ -139,7 +139,7 @@ const mapProjects: MapCardProps[] = [
   },
   {
     title: 'Prince George Census Atlas',
-    description: 'Compare up to 16 linked census maps. Explore income, age, housing and travel across Prince George.',
+    description: 'Compare up to 16 linked maps of Prince George using 40 indicators from the 2021 Census.',
     icon: LayoutGrid,
     href: '/projects/prince-george-census',
     color: 'bg-cyan-700',

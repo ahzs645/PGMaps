@@ -75,14 +75,6 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Demonstração em português', href: '/dev/trace?lang=pt&tour=1' }],
   },
   {
-    title: 'Atlanta Atlas',
-    description: 'Compare 16 demographic maps of Atlanta using the linked maps project view.',
-    href: '/dev/atlas',
-    icon: Globe2,
-    color: 'bg-teal-700',
-    label: '/dev/atlas',
-  },
-  {
     title: 'Georeference maps',
     description:
       'Match image and map landmarks, preview scale and local warp adjustments, and download editable projects or rectified GeoTIFFs.',

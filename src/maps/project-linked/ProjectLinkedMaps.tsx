@@ -28,7 +28,7 @@ import { MapKey, LegendPlacementField, type LegendPlacement } from '@/components
 import { legendProps } from '../../../standalone/atlas/src/drawing'
 import { lightAtlas } from './atlasTheme'
 
-type ProjectInfo = Pick<ProjectPackage, 'title' | 'region' | 'links'> & { backLabel?: string }
+type ProjectInfo = Pick<ProjectPackage, 'title' | 'region' | 'links'>
 type Props = { config: ProjectLinkedMapsWorkspaceDef; project: ProjectInfo; onBack: () => void }
 
 export default function ProjectLinkedMaps({ config, project, onBack }: Props) {
@@ -90,7 +90,7 @@ function AreaReadout({
     : format(model.metrics[index], area?.values[index] ?? null)
 }
 
-export function LinkedMaps({
+function LinkedMaps({
   model: source,
   project,
   onBack,
@@ -162,7 +162,7 @@ export function LinkedMaps({
       subtitle={project.region + ' · ' + model.period}
       titleClassName="whitespace-normal text-base leading-5"
       density="compact"
-      back={<ProjectBackButton onBack={onBack} label={project.backLabel} />}
+      back={<ProjectBackButton onBack={onBack} />}
     >
       <SidebarSection title="Compare maps" icon={LayoutGrid}>
         <p className="mb-3 text-xs leading-5 text-muted-foreground">

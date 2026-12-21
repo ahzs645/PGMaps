@@ -86,7 +86,7 @@ function staticSearchIndex(): SearchItem[] {
     {
       id: 'nav-census-atlas',
       label: 'Prince George Census Atlas',
-      sublabel: 'Compare income, age, housing and travel on linked maps',
+      sublabel: 'Compare income, age, housing and travel from the 2021 Census',
       section: 'Maps',
       sectionPath: '/projects/prince-george-census',
       icon: LayoutGrid,
