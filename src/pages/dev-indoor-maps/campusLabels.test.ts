@@ -53,7 +53,7 @@ it('keeps the shelter label off the building numbers', () => {
 })
 
 it('stays where it is until it really has to move', () => {
-  const near = [{ x: 200 + 50 + 14.5 + 2, y: 186 }]
+  const near = [{ x: 200 + 15 + 14.5 + 2, y: 186 }]
   expect(labelSpot(stop, near, labelSpots[0])).toBe(labelSpots[0])
   expect(labelSpot(stop, near, labelSpots[1])).toBe(labelSpots[1])
 })

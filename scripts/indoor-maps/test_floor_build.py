@@ -139,17 +139,54 @@ class FloorBuild(unittest.TestCase):
         entrance = sh.LineString([(-14962, 35992), (-14620, 37164)])
         self.assertGreater(rail.distance(entrance), 50)
 
-    def test_each_exterior_path_ends_in_an_opening_in_the_combined_drawing(self):
+    def test_06_352_has_a_continuous_top_across_both_equipment_recesses(self):
+        faces, _ = self.cutaway('3')
+        finish = slab_top(faces[faces[:, 0, 3] == 0xffdb95], 9700)
+        self.assertTrue(finish.covers(sh.LineString([(-31000, 134200), (-27800, 134800)])))
+        self.assertFalse(sh.contains_xy(finish, -26000, 134800))
+
+    def test_09_260_passes_through_both_doors_beside_09_267(self):
+        entries = json.loads((PAGE / 'approaches.json').read_bytes())['candidates']
+        entry, = [e for e in entries if e['room'] == '09-260']
+        faces = self.combined_cutaway('1', -1000)
+        doors = slab_top(faces[faces[:, 0, 3] == 0x83b9eb], -390)
+        walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], -390)
+        line = sh.LineString(np.array([[entry['x'], entry['z']], *entry['via']]) * 1000)
+        for centre in [(75591, -86660), (83972, -89115)]:
+            self.assertTrue(doors.contains(sh.Point(centre)))
+            self.assertLess(line.distance(sh.Point(centre)), 1)
+        self.assertGreater(line.distance(walls), 600)
+        # Preserve the separate stair doors and the landing to the lower floor.
+        for centre in [(74323, -89922), (82492, -90804)]:
+            self.assertTrue(doors.contains(sh.Point(centre)))
+            self.assertGreater(walls.distance(sh.Point(centre)), 440)
+        self.assertTrue(walls.contains(sh.Point(75000, -88200)))
+        self.assertTrue(walls.contains(sh.Point(83500, -90920)))
+        self.assertGreater(walls.distance(sh.LineString([(75856, -90473), (73706, -89843)])), 400)
+
+    def test_each_exterior_path_clears_the_walls_and_ends_in_an_opening(self):
         entries = [e for packet in ['entrances', 'approaches']
                    for e in json.loads((PAGE / f'{packet}.json').read_bytes())['candidates']]
         self.assertEqual([e['room'] for e in entries if 'sill' not in e], ['07-211'])
         for level, base in [('1', -1000), ('2', 4400), ('3', 7400)]:
             faces = self.combined_cutaway(level, base)
+            # Check the entire indoor approach, including the optional
+            # jambs. A line can hit the correct sill through a partition.
+            data = gzip.decompress((PAGE / f'floor-details-{level}.bin').read_bytes())
+            count = HEADER.unpack_from(data, 4)[1]
+            points = np.frombuffer(data, '<i4', count * 4, 4 + HEADER.size).reshape(4, count).T
+            frames = points[payload(data)['passageDoors']['indices']].reshape(-1, 3, 4)
+            grey = np.vstack([group[group[:, 0, 3] == 0xdeded9] for group in (faces, frames)])
+            walls_by_height = {}
             for entry in entries:
                 if entry['floor'] != level or 'sill' not in entry:
                     continue
                 x, z = np.rint(np.array(entry['via'][entry['sill'] - 1]) * 1000)
                 y = round(entry['height'] * 1000)
+                line = sh.LineString(np.array([[entry['x'], entry['z']], *entry['via'][:entry['sill']]]) * 1000)
+                if y not in walls_by_height:
+                    walls_by_height[y] = slab_top(grey, y + 610).union(slab_top(grey, y + 600))
+                self.assertGreater(line.distance(walls_by_height[y]), 400, entry['room'])
                 # Include the existing flat sill on the optional passage switch.
                 local = faces[(np.abs(faces[:, :, 0].mean(1) - x) < 3000)
                               & (np.abs(faces[:, :, 2].mean(1) - z) < 3000)]

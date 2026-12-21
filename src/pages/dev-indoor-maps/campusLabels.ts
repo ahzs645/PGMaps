@@ -69,19 +69,15 @@ export interface LabelSpot {
   /** The middle of the label, from the stop. */
   x: number
   y: number
-  words: boolean
 }
-const WORDS = { x: 100, y: 28 }
 const PICTURE = { x: 30, y: 28 }
 const GAP = 4
 /** The shelter's label, in the order its places are preferred. */
 export const labelSpots: readonly LabelSpot[] = [
-  { x: 0, y: -WORDS.y / 2, words: true },
-  { x: 0, y: GAP + WORDS.y / 2, words: true },
-  { x: 0, y: -PICTURE.y / 2, words: false },
-  { x: 0, y: GAP + PICTURE.y / 2, words: false },
-  { x: -GAP - PICTURE.x / 2, y: 0, words: false },
-  { x: GAP + PICTURE.x / 2, y: 0, words: false },
+  { x: 0, y: -PICTURE.y / 2 },
+  { x: 0, y: GAP + PICTURE.y / 2 },
+  { x: -GAP - PICTURE.x / 2, y: 0 },
+  { x: GAP + PICTURE.x / 2, y: 0 },
 ]
 
 /**
@@ -90,12 +86,11 @@ export const labelSpots: readonly LabelSpot[] = [
  */
 export function labelSpot(stop: Point, numbers: readonly Point[], shown?: LabelSpot): LabelSpot | undefined {
   return labelSpots.find((spot) => {
-    const size = spot.words ? WORDS : PICTURE
     const room = spot === shown ? 0 : 4
     return numbers.every(
       (n) =>
-        Math.abs(n.x - stop.x - spot.x) >= (size.x + NUMBER.x) / 2 + room ||
-        Math.abs(n.y - stop.y - spot.y) >= (size.y + NUMBER.y) / 2 + room,
+        Math.abs(n.x - stop.x - spot.x) >= (PICTURE.x + NUMBER.x) / 2 + room ||
+        Math.abs(n.y - stop.y - spot.y) >= (PICTURE.y + NUMBER.y) / 2 + room,
     )
   })
 }

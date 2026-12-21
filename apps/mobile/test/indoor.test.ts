@@ -345,6 +345,15 @@ describe('UNBC visitor in Field', () => {
       }
       expect(map.source.length).toBeLessThan(2_000_000)
       expect(rooms).toHaveLength(scene.rooms.size)
+      if (level === '3') {
+        const room = rooms.find((f) => f.properties?.id === '06-352')!.geometry
+        if (room.type !== 'Polygon') throw Error('Missing 06-352 surface')
+        const inside = (x: number, z: number) =>
+          booleanPointInPolygon({ type: 'Point', coordinates: scene.frame.at(x, z) }, room)
+        expect(inside(-31, 134.2)).toBe(true)
+        expect(inside(-27.8, 134.8)).toBe(true)
+        expect(inside(-26, 134.8)).toBe(false)
+      }
       if (isMainFloor(level)) {
         expect([...Object.keys(map.anchors), ...Object.keys(map.footprints)].filter((id) => id.includes('-S'))).toEqual(
           [],

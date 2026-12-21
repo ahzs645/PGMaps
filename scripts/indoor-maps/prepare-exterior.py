@@ -21,6 +21,7 @@ from floor_patches import DEFAULT, apply_changes, changed_floors, compare, read_
 from floor_tiles import HERE, PAGE, build_tiles, public_tiles
 from photo_edges import photo_edges
 from room_master import FLOORS, read_master
+from surface_depth import resolve_shell_overlaps
 
 
 GRID = 0.001  # visitor coordinates are integer millimetres
@@ -597,6 +598,10 @@ def exterior(faces, plans, model):
 
     # Same indexed format as decodeOpenIndoorDrawing. Rooms, labels and
     # picking still use the original visitor drawings.
+    # Record named spans before splitting faces. Each occupied floor also
+    # resolves the retained faces against its own walls and stair geometry.
+    roofs = retained(vertices, indices + surfaces, len(indices), structures, bands[12300][0])
+    resolve_shell_overlaps(vertices, indices, surfaces)
     common = len(indices)
     indices.extend(surfaces)
     n = len(indices)
@@ -604,7 +609,6 @@ def exterior(faces, plans, model):
     points = np.array(list(vertices), dtype='<i4').T.tobytes()
     deltas = np.diff(indices, prepend=0).astype('<i4').tobytes()
     print(f'{len(vertices)} vertices, {n // 3} faces')
-    roofs = retained(vertices, indices, common, structures, bands[12300][0])
     return gzip.compress(header + points + deltas + b'[]', mtime=0), wall_bands, roofs
 
 

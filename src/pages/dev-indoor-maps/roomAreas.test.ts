@@ -291,6 +291,13 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(rooms, -24, -9)).toBeUndefined()
   })
 
+  it('includes both former equipment cutouts inside 06-352 and stops at the wall', () => {
+    const { rooms } = mainFloorScene('3', load('3'), directory, frame, false)
+    expect(pick(rooms, -31, 134.2)).toBe('06-352')
+    expect(pick(rooms, -27.8, 134.8)).toBe('06-352')
+    expect(pick(rooms, -26, 134.8)).not.toBe('06-352')
+  })
+
   it('ends 03-015 at the partition and keeps its label on the room', () => {
     const { rooms, labels } = mainFloorScene('1', load('1'), directory, frame, false)
     const label = labels.find((item) => item.id === '03-015')!

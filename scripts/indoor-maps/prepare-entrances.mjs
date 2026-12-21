@@ -209,11 +209,30 @@ const additional = [
     medical,
     'Check the double doors at the east end of the theatre corridor.',
     [
-      [34.1, -60.2],
-      [38.5, -61.1],
+      // Stay on the hall through the east lobby. The south branch goes
+      // into the theatre sound lock, behind a full-height partition.
+      [29.897, -61.362],
+      [33.38, -62.376],
+      [35.526, -63],
+      [35.753, -62.218],
+      // Continue W11 through the centre of the paired doors to its
+      // intersection with the existing walk to the stair.
+      [37.145, -62.623],
+      [38.745, -61.558],
     ],
   ],
-  ['09-260', '1', 'W12', 'n2205', medical, 'Check the east lobby and steps under the upper storey.', [[75.6, -86.7]]],
+  [
+    '09-260',
+    '1',
+    'W12',
+    'n2205',
+    medical,
+    'Check the steps between the east lobby and the double doors beside 09-267. Confirm re-entry.',
+    [
+      [75.591, -86.66],
+      [83.972, -89.115],
+    ],
+  ],
   [
     '09-270',
     '1',
@@ -331,7 +350,8 @@ console.log('Checked ' + stops.length + ' hallway stops and trail targets. Exter
 
 // Public routing geometry for the Developer overlay. Keep the worker's intermediate
 // points and split-level rises. No private drawing, room names or element IDs.
-const paths = [...db.e, ...db.checkedEdges].map(({ a, b, via = [], z }) => {
+const edges = [...db.e, ...db.checkedEdges]
+const paths = edges.map(({ a, b, via = [], z }) => {
   const [x, y, start] = db.v[a]
   const [u, v, end] = db.v[b]
   const [from, low] = db.levels[start]
@@ -343,8 +363,81 @@ const paths = [...db.e, ...db.checkedEdges].map(({ a, b, via = [], z }) => {
   })
   return [from, to, mm]
 })
+// Classify the public graph before discarding its node IDs. The last
+// approach to a room usually ends *before* the leaf and is a walk edge.
+const atDoor = new Set(db.places.flatMap((p) => (p.doors ?? []).map(([node]) => node)))
+const terminal = (id) => atDoor.has(id) && adjacency[id].length === 1
+const links = db.v.map(() => new Map())
+const doors = []
+for (const [i, { a, b, k, flags, change }] of edges.entries()) {
+  if (k === 'door' || k === 'sill' || (k === 'walk' && (terminal(a) || terminal(b)))) doors.push(i)
+  else if (k === 'walk' && !flags && change == null && db.v[a][2] === db.v[b][2]) {
+    links[a].set(b, i)
+    links[b].set(a, i)
+  }
+}
+
+// Only simplify the review overlay. Keep both ends reachable along plain
+// walks on the same level, including when several small loops touch.
+const alternate = new Set()
+function omitBranch(nodes) {
+  const segment = nodes.slice(1).map((b, i) => links[nodes[i]].get(b))
+  if (segment.includes(undefined) || nodes.slice(1, -1).some((id) => adjacency[id].length !== 2 || atDoor.has(id)))
+    throw Error('Review the Agora path branches.')
+  for (const i of segment) {
+    const { a, b } = edges[i]
+    links[a].delete(b)
+    links[b].delete(a)
+    alternate.add(i)
+  }
+}
+// 07-168 diagonal and the return between 07-149 and 07-153. The end
+// stops retain their own independent approaches from the main hall.
+omitBranch([2954, 122, 124])
+omitBranch([5022, 5085, 5086, 5087, 5088, 5089, 173])
+// Prefer the two short sides of a small triangle over the diagonal.
+for (const [a, adjacent] of links.entries()) {
+  for (const [b, i] of adjacent) {
+    if (a >= b || edges[i].m > 10) continue
+    for (const [c, j] of links[b]) {
+      const k = adjacent.get(c)
+      if (k !== undefined && edges[i].m > Math.max(edges[j].m, edges[k].m)) {
+        omitBranch([a, b])
+        break
+      }
+    }
+  }
+}
+for (const [first, last] of [
+  [2954, 124],
+  [5022, 173],
+]) {
+  const seen = new Set([first])
+  for (const x of seen) for (const y of links[x].keys()) seen.add(y)
+  if (!seen.has(last)) throw Error('Simplification disconnected an Agora stop.')
+}
+
+// Measured door and landing approaches in the Conference Centre. End
+// at the opening. These lines grant neither entry nor a floor change.
+function passage(start, ...points) {
+  const level = 1487353
+  if (
+    !paths.some(
+      ([from, , mm]) =>
+        from === level &&
+        [0, mm.length - 3].some((i) => mm[i] === start[0] && mm[i + 1] === start[1] && mm[i + 2] === 9100),
+    )
+  )
+    throw Error('Recheck the Conference Centre landing.')
+  doors.push(paths.length)
+  paths.push([level, level, [start, ...points].flatMap(([x, z]) => [x, z, 9100])])
+}
+passage([-2479, 110561], [-2994, 110254], [-4274, 109391], [-5645, 108968])
+passage([-35698, 123794], [-35536, 123217], [-35000, 121800], [-34574, 120478])
+passage([-33450, 124429], [-33287, 123852], [-32973, 122738])
+passage([-55513, 120134], [-56140, 122585], [-55220, 122848])
 const pathFile = resolve(host, 'indoor-paths.bin')
-const body = JSON.stringify({ graph: db.graph, outline: scene.outline, paths })
+const body = JSON.stringify({ graph: db.graph, outline: scene.outline, paths, doors, alternate: [...alternate] })
 if (process.argv.includes('--write')) await writeFile(pathFile, gzipSync(body))
 else if (gunzipSync(await readFile(pathFile)).toString() !== body) throw Error('Rebuild the indoor path overlay.')
 console.log('Checked ' + paths.length + ' public indoor segments.')

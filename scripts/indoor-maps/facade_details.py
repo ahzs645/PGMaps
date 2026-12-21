@@ -16,7 +16,7 @@ ROTUNDA = (-23760, -8890)
 # describes an opening only. Routing still requires an explicit walk-up.
 DOORS = {
     '1': {
-        -1000: {1974947: 1521243, 1964672: 1522174},
+        -1000: {1974947: 1521243, 1964672: 1522174, 1521298: 1521295, 1972265: 1522129, 1981521: 1981520},
         0: {327843: 327839, 629151: 334463, 1836575: 325646, 1836726: 325646,
             1836914: 325646, 1837482: 325646, 307338: 307337, 307343: 307337},
         1000: {1500735: 1500732, 1501554: 1501553, 1514622: 1514621, 2445555: 2021202},
@@ -256,6 +256,27 @@ def meeting_room(faces, detail, rooms, cells, hidden, replaced, cap, edge):
     edge(cavity, 25, 600, SIDE)
 
 
+def production_room(faces, hidden, cells, cap, edge):
+    """06-352. The plan has no partitions where the visitor cut out two groups of fixtures."""
+    # This room is numbered by the separate model overlay. Keep its cell
+    # identity and the measured door recess in the north wall.
+    i, = [i for i, (x, y, z, colour, _) in enumerate(cells)
+          if y == 2300 and colour == 0xffdb95 and (x, z) == (-29863, 134676)]
+    x, y, z, tint, shape = cells[i]
+    room = polygon(shape)
+    corners = {(-30484, 133392), (-31032, 135334), (-29081, 135388), (-28595, 133667)}
+    outline = sh.Polygon([p for p in room.exterior.coords if p not in corners])
+    if not outline.is_valid or not 5.49e6 < outline.area - room.area < 5.51e6:
+        raise ValueError('Recheck the two cutouts in 06-352.')
+    old = np.flatnonzero(~hidden & np.isin(faces[:, 0, 3], [tint, 0xdabb7e])
+                         & (faces[:, :, 1].max(1) == y))
+    xy = faces[old][:, :, [0, 2]]
+    hidden[old[sh.contains_xy(room.buffer(4), *xy.mean(1).T)]] = True
+    cells[i] = [x, y, z, tint, [np.asarray(outline.exterior.coords[:-1], int).ravel().tolist()]]
+    cap(outline, 9700, tint)
+    edge(outline, 9100, 9700, 0xdabb7e)
+
+
 def facade_details(level, master, faces, omit, vertices, order, common, plain, rooms, cells, drawing_xy, mesh_writer):
     if level == 'B':
         return vertices, order, common, plain
@@ -268,6 +289,8 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
     hidden[np.array(omit, dtype=int) // 3] = True
     prior = hidden.copy()
     base = {'1': -1000, '2': 4400, '3': 7400, '4': 10400}[level]
+    if level == '3':
+        production_room(faces, hidden, cells, cap, edge)
     if level == '1':
         meeting_room(faces, detail, rooms, cells, hidden, replaced, cap, edge)
         # The visitor puts the landmark label on the boundary with 04-133.
@@ -285,7 +308,18 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
             cuts.append(cut)
         clear = rotunda_landings(height)
         returns = sh.Polygon()
-        if height == 0:
+        if height == -1000:
+            # The W12 passage from 09-260 has two double doors. The two
+            # single doors on 09-S202 belong to the adjacent stair.
+            # Keep the shared post solid and the four openings distinct.
+            enclosure = (1521314, 1521315, 1521316, 1521317)
+            parts = sections_at(master, 1450417, height,
+                                {1522129, 1522128, 1522130, 1522162, 1522168, 1522174, 1522180,
+                                 1522186, 1522200, 1521294, 1521306, 1521309, 1981520, *enclosure}, drawing_xy)
+            post = sh.union_all([parts.pop(k) for k in enclosure]).convex_hull
+            returns = sh.difference(sh.union_all([post, *parts.values()], grid_size=1),
+                                    sh.union_all(cuts[:len(axes)]), grid_size=1)
+        elif height == 0:
             # Remove the old stepped joint before joining the two curves
             # with the measured short return rather than projecting it twice.
             clear = sh.box(38200, 155600, 39300, 156550)

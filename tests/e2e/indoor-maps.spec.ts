@@ -263,25 +263,44 @@ test('Developer draws indoor paths on the displayed floor only when requested', 
   const pixels = () =>
     page.getByTestId('floor-overlay').evaluate((canvas: HTMLCanvasElement) => {
       const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-      let count = 0
-      // The 1.8px stroke can be thinner than one device pixel. Allow its
-      // white antialiasing fringe, excluding the darker lift badges.
+      let coverage = 0
+      // Repeated canvas reads can change Chromium's antialiasing. Count
+      // fractional coverage of #7733ad against its white halo. Blending
+      // scales both channel differences equally, unlike the lift colour.
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i],
           g = data[i + 1],
-          b = data[i + 2]
-        if (r >= 118 && r < 150 && g >= 50 && g < 100 && b >= 172 && b < 196 && b - g > 96) count++
+          b = data[i + 2],
+          contrast = b - g
+        if (contrast > 32 && Math.abs((b - r) / contrast - 54 / 122) < 0.04)
+          coverage += (contrast / 122) * (data[i + 3] / 255)
       }
-      return count
+      return coverage
     })
   expect(reads).toBe(0)
   await toggle.click()
   await showsInside(page, '1')
   await expect(page.getByText(/Floor 1 · Purple lines/)).toBeVisible()
   await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
+  const types = page.getByRole('group', { name: 'Indoor path type' })
+  const full = await pixels()
+  for (const name of ['Doors', 'Main', 'Entrances']) {
+    const filter = types.getByRole('button', { name, exact: true })
+    await filter.click()
+    await expect(filter).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(pixels).toBeLessThan(full)
+    await expect.poll(pixels).toBeGreaterThan(0)
+  }
+  await expect(page.getByText(/connections to exterior doors/)).toBeVisible()
+  await types.getByRole('button', { name: 'All', exact: true }).click()
+  const alternatives = page.getByRole('button', { name: 'Show alternate paths' })
+  await expect(alternatives).toHaveAttribute('aria-pressed', 'false')
+  await alternatives.click()
+  await expect(alternatives).toHaveAttribute('aria-pressed', 'true')
   await pickFloor(page, 'Floor 2')
   await showsInside(page, '2')
   await expect(page.getByText(/Floor 2 · Purple lines/)).toBeVisible()
+  await expect(alternatives).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(pixels, { timeout: 50000 }).toBeGreaterThan(5)
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -385,6 +404,7 @@ test('UNBC trails retain the raw traces and review decisions beside the connecte
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/dev/indoor-maps?view=trails')
   await expect(page.getByRole('list', { name: 'Path slope' })).toContainText('Under 5%')
+  await expect(button('Bus shelter')).toHaveText('')
   await button('Bus shelter').click()
   await choose(page.getByRole('combobox', { name: 'Walk to' }), 'L12')
   await expect(page.getByRole('status').getByText('559.6 m', { exact: true })).toBeVisible()

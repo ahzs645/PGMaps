@@ -385,7 +385,10 @@ export function facilityJourney(code: Facility, from: string, to: string, profil
 }
 
 /** Expose the same bends and split flights the facility router uses for directions. */
-export function facilityPaths(): FacilityPath[] {
+export function facilityPaths(): (FacilityPath & { kind?: 'doors' | 'entrances' })[] {
+  const degree = new Map<string, number>()
+  for (const { from, to } of edges) for (const id of [from, to]) degree.set(id, (degree.get(id) ?? 0) + 1)
+  const terminal = (id: string) => nodes.get(id)?.name && degree.get(id) === 1
   return edges.flatMap((edge) => {
     if (edge.flights)
       return edge.flights.flatMap((flight) => [
@@ -393,7 +396,15 @@ export function facilityPaths(): FacilityPath[] {
         { level: flight.level, points: flight.points.slice(-1), rise: flight.rise?.slice(-1) },
       ])
     const a = nodes.get(edge.from)!
-    if (!edge.transfer) return [{ level: a.level, points: edge.points }]
+    if (!edge.transfer) {
+      const kind =
+        edge.from === sportRoom || edge.from === 'entry'
+          ? ('entrances' as const)
+          : terminal(edge.from) || terminal(edge.to)
+            ? ('doors' as const)
+            : undefined
+      return [{ level: a.level, points: edge.points, kind }]
+    }
     return [a, nodes.get(edge.to)!].map(({ level, at }) => ({ level, points: [at] }))
   })
 }

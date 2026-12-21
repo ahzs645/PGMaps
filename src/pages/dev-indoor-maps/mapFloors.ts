@@ -136,6 +136,8 @@ export interface FloorScene {
   frame: Frame
   positions: Float32Array
   colours: Uint8Array
+  /** Signed priority for coincident faces, assigned before night colours are applied. */
+  depthOrder: Int8Array
   indices: Uint32Array
   /** Initial indices that restore the deck's depth without drawing over outdoor paths. */
   depth?: number
@@ -159,6 +161,39 @@ export function floorColours(colours: Uint8Array, dark: boolean) {
     out.set(rgb, i)
   }
   return out
+}
+
+// Static overlaps are cut in surface_depth.py. A panel, vestibule or row
+// switched on at runtime can still share a plane with another surface.
+// Use the drawing's original material codes on both clients. A wall wins
+// at a jamb and the door remains visible across the actual opening.
+function materialOrder(rgb: number) {
+  switch (rgb) {
+    case 0xa3a3a0: // wall side, including the return against the auditorium
+      return 2
+    case 0xdeded9: // wall cap
+    case 0xdab069: // auditorium edge against an optional vestibule
+    case 0xc9b9ed: // office top beside the theatre
+      return 1
+    case 0x83b9eb: // exterior doors
+    case 0x9ecbf1: // sills
+    case 0x84abcb: // passage sides
+    case 0x85abca: // facility door sides
+    case 0xaac3ce: // lower slab below stepped seating
+    case 0xd49b50: // alternate riser shades in the stepped theatre
+    case 0xd6a661:
+    case 0xd8b070:
+      return -1
+    default:
+      return 0
+  }
+}
+
+export function floorPaint(colours: Uint8Array, dark: boolean) {
+  const depthOrder = new Int8Array(colours.length / 3)
+  for (let i = 0; i < colours.length; i += 3)
+    depthOrder[i / 3] = materialOrder((colours[i] << 16) | (colours[i + 1] << 8) | colours[i + 2])
+  return { colours: floorColours(colours, dark), depthOrder }
 }
 
 // Local ground samples at the proposed doors estimate the drawing's zero. Leave a skirt below the
@@ -353,7 +388,7 @@ export function mainFloorScene(
     storey: floor,
     frame,
     positions,
-    colours: floorColours(colours, dark),
+    ...floorPaint(colours, dark),
     indices,
     depth: details?.depth,
     common,
@@ -537,7 +572,7 @@ export function facilityFloorScene(
     storey: level,
     frame,
     positions: new Float32Array(positions),
-    colours: floorColours(new Uint8Array(colours), dark),
+    ...floorPaint(new Uint8Array(colours), dark),
     indices: Uint32Array.from({ length: count }, (_, i) => i),
     common: count,
     plain: count,

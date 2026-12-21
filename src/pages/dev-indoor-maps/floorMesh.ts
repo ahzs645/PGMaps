@@ -2,11 +2,16 @@ import type { FloorScene } from './mapFloors'
 import { floorPoint, roomAt } from './roomAreas'
 
 const VERTEX = `#version 300 es
-in vec3 position; in vec3 colour; uniform mat4 matrix; uniform vec2 depth; out vec3 tint;
+in vec3 position; in vec3 colour; in float priority;
+uniform mat4 matrix; uniform vec4 depth; out vec3 tint;
 void main(){
   gl_Position = matrix * vec4(position, 1.);
   // Its own near and far planes: floor, tint and stairs are centimetres apart.
   gl_Position.z = depth.x * gl_Position.w + depth.y;
+  // Break a depth tie without moving the outline or the picking plane.
+  // For depth A + B/w, the clip-space change for 1 mm is |B| * dw / w.
+  float w = gl_Position.w;
+  if (w > 0.) gl_Position.z -= priority * max(depth.z / w, depth.w * w);
   tint = colour;
 }`
 const FRAGMENT = `#version 300 es
@@ -33,6 +38,7 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
         program: WebGLProgram
         vao: WebGLVertexArrayObject
         buffers: WebGLBuffer[]
+        precisionStep: number
         uniforms: Record<'matrix' | 'depth' | 'alpha', WebGLUniformLocation | null>
       }
     | undefined
@@ -64,13 +70,19 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
         throw Error(gl.getProgramInfoLog(program) ?? 'The floor could not be drawn')
       const vao = gl.createVertexArray()!
       gl.bindVertexArray(vao)
-      const attribute = (name: string, data: Float32Array | Uint8Array, type: number, normalized: boolean) => {
+      const attribute = (
+        name: string,
+        data: Float32Array | Uint8Array | Int8Array,
+        type: number,
+        normalized: boolean,
+        size = 3,
+      ) => {
         const buffer = gl.createBuffer()!
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
         const location = gl.getAttribLocation(program, name)
         gl.enableVertexAttribArray(location)
-        gl.vertexAttribPointer(location, 3, type, normalized, 0, 0)
+        gl.vertexAttribPointer(location, size, type, normalized, 0, 0)
         return buffer
       }
       const order = gl.createBuffer()!
@@ -79,6 +91,7 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
       const buffers = [
         attribute('position', positions, gl.FLOAT, false),
         attribute('colour', colours, gl.UNSIGNED_BYTE, true),
+        attribute('priority', scene.depthOrder, gl.BYTE, false, 1),
         order,
       ]
       gl.bindVertexArray(null)
@@ -87,6 +100,9 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
         program,
         vao,
         buffers,
+        // NDC spans two units. Allow for vertex rounding at 24 bits
+        // and keep at least two distinct depth values at 16 bits.
+        precisionStep: gl.getParameter(gl.DEPTH_BITS) === 16 ? 4 / 2 ** 16 : 16 / 2 ** 24,
         uniforms: { matrix: uniform('matrix'), depth: uniform('depth'), alpha: uniform('alpha') },
       }
     },
@@ -104,7 +120,9 @@ export function floorMesh(scene: FloorScene, canvas: () => { clientWidth: number
       const near = Math.max(Math.min(...corners.map(distance)) * 0.99, far / 400)
       gl.useProgram(gpu.program)
       gl.uniformMatrix4fv(gpu.uniforms.matrix, false, matrix)
-      gl.uniform2f(gpu.uniforms.depth, (far + near) / (far - near), (-2 * far * near) / (far - near))
+      const b = (-2 * far * near) / (far - near)
+      const millimetre = Math.hypot(matrix[3], matrix[7], matrix[11]) * frame.metre * 0.001
+      gl.uniform4f(gpu.uniforms.depth, (far + near) / (far - near), b, -b * millimetre, gpu.precisionStep)
       gl.uniform1f(gpu.uniforms.alpha, alpha)
       gl.enable(gl.DEPTH_TEST)
       gl.depthFunc(gl.LEQUAL)
