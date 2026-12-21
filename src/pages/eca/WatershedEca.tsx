@@ -1,0 +1,473 @@
+import { historyWorker } from './state/web'
+import { basemapStyles } from '@/components/ui/map-satellite-imagery'
+import { useMemo } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useAtom } from '@effect/atom-react'
+import { Atom } from 'effect/reactivity'
+import { Droplets, Download } from 'lucide-react'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { useRead, useOwnedRun } from '@/lib/state/web/hooks'
+import { failureText, settledSuccess } from '@/lib/state/results'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { ToolPageHeader } from '@/components/ui/tool-page-header'
+import { Button } from '@/components/ui/button'
+import { SelectField, NumberField, NullableNumberField } from '@/components/ui/form-field'
+import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
+import { MapFillLayer } from '@/components/ui/map-layers'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { downloadText } from '@/lib/download'
+import { estimate, footprint, reference, orders, orderLink, exceeds, type Basin, type Transfer } from './model'
+import {
+  examplesAtom,
+  historyAtom,
+  nearbyAtom,
+  choiceAtom,
+  settingsAtom,
+  bounds,
+  showMapAtom,
+  workerAtom,
+} from './state/assessment'
+
+const number = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
+const ha = (x: number) => number.format(x) + ' ha'
+const pct = (x: number) => x.toFixed(2) + '%'
+const panel = 'rounded-xl border bg-card p-4 space-y-4'
+const muted = 'text-sm text-muted-foreground'
+const palette = { basin: '#087f8c', harvest: '#c88522', fire: '#b34639', block: '#713ac5' }
+function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
+  const [showMap, toggle] = useAtom(showMapAtom)
+  const data = useMemo((): GeoJSON.FeatureCollection => {
+    const shapes = [
+      { geometry: basin.geometry, color: palette.basin },
+      ...basin.rows.map((r) => ({ geometry: r.geometry, color: r.kind === 'fire' ? palette.fire : palette.harvest })),
+      ...(block ? [{ geometry: block.geometry, color: palette.block }] : []),
+    ]
+    return {
+      type: 'FeatureCollection',
+      features: shapes.map(({ geometry, color }, id) => ({
+        type: 'Feature',
+        geometry,
+        properties: { id, color, opacity: id === 0 ? 0.12 : 0.65 },
+      })),
+    }
+  }, [basin, block])
+  return (
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="h-80 sm:h-[420px]">
+        <Map
+          key={basin.name}
+          styles={basemapStyles(showMap ? 'map' : 'none')}
+          bounds={bounds(basin.geometry)}
+          fitBoundsOptions={{ padding: 30 }}
+          controls={WORKSPACE_MAP_CONTROLS}
+        >
+          <MapFillLayer
+            data={data}
+            fillColor={['get', 'color']}
+            fillOpacity={['get', 'opacity']}
+            lineColor={['get', 'color']}
+            lineWidth={1}
+            idProperty="id"
+          />
+        </Map>
+      </div>
+      <div className="flex flex-wrap gap-4 p-3 text-xs">
+        <Button size="sm" variant="outline" aria-pressed={showMap} onClick={() => toggle(!showMap)}>
+          {showMap ? 'Hide basemap' : 'Show basemap'}
+        </Button>
+        {Object.entries(palette)
+          .filter(([k]) => k !== 'block' || block)
+          .map(([k, v]) => (
+            <span key={k} className="flex items-center gap-1.5 capitalize">
+              <span className="size-3 rounded-sm" style={{ background: v }} />
+              {k}
+            </span>
+          ))}
+      </div>
+    </div>
+  )
+}
+
+function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
+  const [settings, set] = useAtom(settingsAtom)
+  const { years, fire, target } = settings
+  const mapped = useMemo(() => footprint(basin, block?.geometry), [basin, block])
+  const proposal = mapped?.ha ?? settings.proposal
+  const limit = reference(basin.ref)
+  const rows = [0, 5, 10, 20, 30, 40, 60, 100].map((offset) => ({
+    year: 2026 + offset,
+    ...estimate(basin, years, fire, proposal, offset, mapped),
+  }))
+  const now = rows[0]
+  const valid = proposal <= basin.ha && now.after <= basin.ha + 1e-6 && (!block || proposal > 0)
+  function comparison(value: number, strict: boolean, label: string) {
+    const delta = (basin.ha * value) / 100 - now.after
+    return (
+      <div className="rounded-lg bg-muted p-3 text-sm">
+        <strong>
+          {label} {strict ? ' < ' : ' ≤ '}
+          {value}%
+        </strong>
+        {valid && (
+          <p>
+            {exceeds(now.percent, value, strict) ? 'At or beyond the excluded range' : 'Within the numerical range'} ·{' '}
+            {ha(Math.abs(delta))} {delta < 0 ? 'above' : 'to'} the line. {strict && 'Equality is excluded.'}
+          </p>
+        )}
+      </div>
+    )
+  }
+  return (
+    <>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(20rem,1fr)]">
+        <div className="min-w-0 space-y-3">
+          <BasinMap basin={basin} block={block} />
+          <p className={muted}>
+            {basin.source ?? 'BC Data Catalogue · 20 Dec 2026 snapshot · simplified outlines'} · {basin.rows.length}{' '}
+            disturbance groups by year and type.
+          </p>
+          {basin.rows.length === 0 && (
+            <InlineAlert tone="warning">
+              No mapped cutblocks or historical fires returned. Other disturbances may exist.
+            </InlineAlert>
+          )}
+        </div>
+        <section className={panel}>
+          <h2 className="font-semibold">Harvest scenario · 2026</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {mapped ? (
+              <div className="text-sm">
+                Block in basin<strong className="block">{ha(mapped.ha)}</strong>
+              </div>
+            ) : (
+              <NumberField
+                label="New clearing"
+                unit="ha"
+                min={0}
+                max={basin.ha}
+                step={0.1}
+                value={proposal}
+                onValueChange={(proposal) => set({ ...settings, proposal })}
+              />
+            )}
+            <NullableNumberField
+              label="Planning target"
+              unit="%"
+              min={0}
+              max={100}
+              step={0.1}
+              value={target}
+              placeholder="Optional"
+              onValueChange={(target) => set({ ...settings, target })}
+            />
+            <NumberField
+              label="Full recovery"
+              min={1}
+              max={100}
+              unit="yr"
+              value={years}
+              onValueChange={(years) => set({ ...settings, years })}
+            />
+            <NumberField
+              label="Initial fire effect"
+              min={0}
+              max={100}
+              unit="%"
+              value={fire}
+              onValueChange={(fire) => set({ ...settings, fire })}
+            />
+          </div>
+          <p className={muted}>
+            {mapped
+              ? 'The block is clipped to the basin. Its prior modeled disturbance is replaced. Verify boundaries before use.'
+              : 'Enter net new hectares on recovered ground, excluding any existing disturbance.'}{' '}
+            Clearing starts at 100%. Both disturbance types recover linearly.
+          </p>
+          {!valid && (
+            <InlineAlert tone="warning">
+              {mapped?.ha === 0
+                ? 'Block outside this basin. Select an intersecting watershed.'
+                : 'Proposed clearing exceeds the available area.'}
+            </InlineAlert>
+          )}
+          {limit ? (
+            comparison(limit.limit, limit.strict, 'Order reference')
+          ) : (
+            <p className={muted}>No numeric objective linked to this boundary. Check applicable orders and plans.</p>
+          )}
+          {target !== null && comparison(target, false, 'User target')}
+          <p className={muted}>
+            Screening estimate only. A difference in ECA hectares does not authorize that much harvest.
+          </p>
+        </section>
+      </div>
+      <section className={panel}>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {[
+            ['Basin area', ha(basin.ha)],
+            ['Baseline ECA', pct(now.before)],
+            ['With clearing', valid ? pct(now.percent) : '—'],
+            ['Net ECA change', valid ? ha(now.after - now.base) : '—'],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <div className={muted}>{k}</div>
+              <strong className="text-xl tabular-nums">{v}</strong>
+            </div>
+          ))}
+        </div>
+        <p className={muted}>
+          Baseline {ha(now.base)} equivalent · {ha(now.harvest)} from harvest and {ha(now.burn)} from fire.{' '}
+          {valid && 'After clearing ' + ha(now.after) + ' equivalent.'}
+        </p>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold">Recovery without further disturbance</h2>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!valid}
+            onClick={() =>
+              downloadText(
+                JSON.stringify(
+                  {
+                    basin: basin.name,
+                    source: basin.source ?? 'BC snapshot 2026-12-20',
+                    basinHa: basin.ha,
+                    orderReference: basin.ref,
+                    limit,
+                    planningTarget: target,
+                    years,
+                    firePercent: fire,
+                    proposalHa: proposal,
+                    block: block?.name,
+                    method: 'Linear screening only. Latest recorded disturbance wins. No legal determination.',
+                    rows,
+                  },
+                  null,
+                  2,
+                ),
+                'watershed-eca.json',
+                'application/json',
+              )
+            }
+          >
+            <Download className="size-4" />
+            Export
+          </Button>
+        </div>
+        {rows.map((r) => (
+          <div
+            key={r.year}
+            className="grid grid-cols-[3rem_1fr_4rem_4rem] items-center gap-2 text-right text-xs tabular-nums"
+          >
+            <span className="text-left">{r.year}</span>
+            <div className="space-y-1">
+              <div className="h-1.5 rounded bg-muted">
+                <div className="h-full rounded bg-slate-500" style={{ width: r.before + '%' }} />
+              </div>
+              {valid && (
+                <div className="h-1.5 rounded bg-muted">
+                  <div className="h-full rounded bg-teal-600" style={{ width: r.percent + '%' }} />
+                </div>
+              )}
+            </div>
+            <span>{pct(r.before)}</span>
+            <strong>{valid ? pct(r.percent) : '—'}</strong>
+          </div>
+        ))}
+        <p className={muted}>
+          Grey and first column show the baseline. Teal and second column include clearing. Bars span 0–100% of the
+          basin.
+        </p>
+      </section>
+    </>
+  )
+}
+function Orders() {
+  return (
+    <details className={panel}>
+      <summary className="cursor-pointer font-semibold">
+        Fisheries-sensitive watershed objectives · six Prince George district examples
+      </summary>
+      <p className={muted}>
+        Check every overlapping unit, combined headwater area and entire watershed. Open the signed orders for maps,
+        other objectives and applicability. Confirm amendments, the applicable forest stewardship plan and hydrologist’s
+        method in{' '}
+        <Link className="underline" to="/dev/forestry/legal-review">
+          Legal review
+        </Link>{' '}
+        and with the district.
+      </p>
+      {orders.map((o) => (
+        <div key={o.id} className="border-t pt-3 text-sm">
+          <a className="font-medium underline" href={orderLink(o)} target="_blank" rel="noreferrer">
+            {o.name} · F-7-{o.id}
+          </a>{' '}
+          · Entire watershed {o.strict ? '<' : '≤'} {o.whole}%
+          {o.group && (
+            <p>
+              Units {o.group[0].join(', ')} combined ≤ {o.group[1]}%
+            </p>
+          )}
+          <p>
+            {Object.entries(o.units)
+              .map(([u, n]) => 'Unit ' + u + (o.strict ? ' < ' : ' ≤ ') + n + '%')
+              .join(' · ')}
+          </p>
+        </div>
+      ))}
+      <p className={muted}>
+        This selection is incomplete. Community water supply, fish habitat and a designated fisheries-sensitive
+        watershed are separate checks. No province-wide percentage is assumed.{' '}
+        <a className="underline" href="https://www.env.gov.bc.ca/wld/frpa/fsw/approved.html">
+          Provincial orders
+        </a>
+      </p>
+    </details>
+  )
+}
+function Workbench() {
+  const input = useLocation().state as Transfer | null
+  const block = input?.kind === 'block' ? input : undefined
+  const examples = useRead(examplesAtom)
+  const [index, choose] = useAtom(choiceAtom)
+  const [, set] = useAtom(settingsAtom)
+  const [history, load] = useOwnedRun(historyAtom)
+  const [nearby, search] = useOwnedRun(nearbyAtom)
+  const result = settledSuccess(history)
+  const places = settledSuccess(nearby)
+  const basin = index < 0 ? result : examples.data?.[index]
+  function select(i: number) {
+    choose(i)
+    set({ years: 40, fire: 100, proposal: 0, target: null })
+  }
+  function assess(b: Pick<Basin, 'geometry' | 'name' | 'ref'>) {
+    select(-1)
+    load(b)
+  }
+  const error = failureText(history, 'History unavailable') || failureText(nearby, 'Watershed lookup failed')
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
+      <ToolPageHeader
+        title="Watershed ECA"
+        back={<ForestryBackLink variant="text" />}
+        eyebrow="Forest hydrology"
+        eyebrowIcon={Droplets}
+        description="Estimate equivalent clearcut area from recorded harvests and fires, then compare proposed clearing with recovery over time."
+      />
+      <div className="flex flex-wrap gap-3 text-sm font-medium underline">
+        <Link to="/dev/forestry/block-planning">Block planning</Link>
+        <Link to="/dev/forestry/road-design">Road design · Drainage</Link>
+        <Link to="/dev/forestry/castor">Castor</Link>
+      </div>
+      {input && (
+        <section className={panel}>
+          <h2 className="font-semibold">
+            {block ? 'Proposed block' : 'Upstream catchment'} · {input.name}
+          </h2>
+          <p className={muted}>
+            Search sends the bounding box to DataBC for fisheries-sensitive and community watersheds and named basins up
+            to stream order 5. Reading history requests public cutblocks and fire perimeters around the boundary. No
+            plan names are sent.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {!block && (
+              <Button disabled={history.waiting} onClick={() => assess(input)}>
+                Read catchment history
+              </Button>
+            )}
+            <Button variant="outline" disabled={nearby.waiting} onClick={() => search(input)}>
+              {nearby.waiting ? 'Searching…' : 'Find overlapping watersheds'}
+            </Button>
+          </div>
+          {places && (
+            <>
+              <p className={muted}>
+                {places.matches.length} overlapping boundaries returned. Check every relevant scale. A missing match
+                does not establish absence.
+              </p>
+              {places.missing.length > 0 && (
+                <InlineAlert tone="warning">
+                  Incomplete lookup · {places.missing.join(', ')} unavailable or search too broad.
+                </InlineAlert>
+              )}
+              {places.matches.map((m, i) => (
+                <div key={i} className="flex items-center justify-between gap-2 border-t pt-2 text-sm">
+                  <span>
+                    {m.name} · {ha(m.inside)} overlap
+                  </span>
+                  <Button size="sm" variant="outline" disabled={history.waiting} onClick={() => assess(m)}>
+                    Read history
+                  </Button>
+                </div>
+              ))}
+            </>
+          )}
+        </section>
+      )}
+      {examples.error && (
+        <InlineAlert tone="error">
+          {examples.error}
+          <Button onClick={examples.retry}>Retry</Button>
+        </InlineAlert>
+      )}
+      {examples.loading && <p role="status">Loading provincial examples…</p>}
+      {examples.data && (
+        <SelectField label="Assessment boundary" value={index} onChange={(e) => select(Number(e.target.value))}>
+          {input && <option value={-1}>{result?.name ?? 'Choose a boundary above'}</option>}
+          {examples.data.map((b, i) => (
+            <option key={b.name} value={i}>
+              {b.name} · {ha(b.ha)}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      {index < 0 && history.waiting && (
+        <p role="status">
+          Reading and clipping harvest and fire history…{' '}
+          <Button variant="outline" onClick={() => load(Atom.Interrupt)}>
+            Cancel
+          </Button>
+        </p>
+      )}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
+      {basin && <Assessment key={basin.name} basin={basin} block={block} />}
+      <Orders />
+      <details className={panel}>
+        <summary className="cursor-pointer font-semibold">Data, assumptions and limitations</summary>
+        <p>
+          For each year, divide unrecovered equivalent hectares by the whole basin area, including non-harvestable land.
+          The latest event takes priority where polygons overlap, with harvest first for ties. The 40-year linear
+          default is an editable scenario, not the Omineca monitoring method.
+        </p>
+        <p>
+          BC consolidated cutblocks and historical fire perimeters, 1926–2026. Full cutblock footprints and fire bounds
+          can overstate disturbance. This screen omits actual stand height, fire severity, insects, roads, partial
+          retention and other land uses. Check current inventory, recovery curves and coverage before relying on it.
+        </p>
+        <p>
+          Seebach uses mapped fisheries-sensitive units. Bouchie uses the Freshwater Atlas named boundary. Troll is a
+          designated community watershed. Example areas were measured in BC Albers before simplifying the displayed
+          polygons. Block overlaps with examples are approximate.
+        </p>
+        <a className="underline" href="https://www2.gov.bc.ca/gov/content/data/open-data/open-government-licence-bc">
+          Contains information licensed under the Open Government Licence – British Columbia
+        </a>
+      </details>
+    </div>
+  )
+}
+export default function WatershedEca() {
+  useDocumentTitle('Watershed ECA · PGMaps')
+  const input = useLocation().state
+  return (
+    <ToolState
+      initialValues={[
+        [workerAtom, historyWorker],
+        [choiceAtom, input ? -1 : 0],
+      ]}
+    >
+      <Workbench />
+    </ToolState>
+  )
+}

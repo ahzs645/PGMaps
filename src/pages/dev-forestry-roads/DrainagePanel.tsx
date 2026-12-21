@@ -1,6 +1,8 @@
 import { catchmentChangeFromFeatures } from '../../lib/watershed/catchments'
 import { CatchmentComparison } from '@/components/watershed/CatchmentComparison'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ROAD_DESIGN_DEPLOYMENT } from './deployment'
 import { Button } from '@/components/ui/button'
 import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
@@ -357,6 +359,20 @@ export function DrainagePanel({
                   { label: 'Selected outlet', value: run.catchment.snappedCoordinate.map((v) => n(v, 6)).join(', ') },
                 ]}
               />
+              {ROAD_DESIGN_DEPLOYMENT.designerPath !== '/' && !stale && !run.catchment.feature.properties.truncated && (
+                <Button size="sm" variant="outline" asChild>
+                  <Link
+                    to="/dev/forestry/eca/"
+                    state={{
+                      kind: 'basin',
+                      name: 'Road drainage · ' + run.catchment.feature.properties.surface,
+                      geometry: run.catchment.feature.geometry,
+                    }}
+                  >
+                    Assess upstream ECA
+                  </Link>
+                </Button>
+              )}
               {run.catchment.change && <CatchmentComparison change={run.catchment.change} />}
               <p className={run.catchment.feature.properties.truncated ? 'text-warning' : 'text-muted-foreground'}>
                 {run.catchment.feature.properties.truncated
