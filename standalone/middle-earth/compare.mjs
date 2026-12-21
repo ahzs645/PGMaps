@@ -15,6 +15,7 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-accelerated-2d-canvas'],
 })
 const views = new Map()
+const detail = process.env.DETAIL === '1'
 
 // The reference paints its scale on a canvas. At this viewport the mountain
 // hatching covers about 20% of the central area at the pause, versus 5% on
@@ -41,9 +42,88 @@ async function capturePass(page) {
   } while (Date.now() < end)
   throw new Error('The live map did not reach the expected stone giants view')
 }
-async function capture(url, portrait, motion = false) {
+// Recorded cursor positions in CSS pixels. Keep the focus on the ridge
+// as the browser rounds wheel coordinates at each successive magnification.
+async function detailViews(page, shot, wide) {
+  let scale = wide ? 1323 / 1430 : 800 / 1430
+  async function wheel(x, y, z) {
+    const deltaY = -Math.log(z / scale) / 0.0024
+    await page.evaluate(
+      ({ clientX, clientY, deltaY }) => {
+        const target =
+          globalThis.document.querySelector('.maplibregl-canvas') ??
+          globalThis.document.elementFromPoint(globalThis.innerWidth / 2, globalThis.innerHeight / 2)
+        target.dispatchEvent(
+          new globalThis.WheelEvent('wheel', {
+            bubbles: true,
+            cancelable: true,
+            clientX,
+            clientY,
+            deltaY,
+          }),
+        )
+      },
+      { clientX: x, clientY: y, deltaY },
+    )
+    scale = z
+  }
+  if (wide) {
+    // Same 1280 × 800 crop size as the detail pages, without rescaling.
+    await shot(
+      'Mirkwood and the pass',
+      'Check the initials, forest openings, mountain caption and dotted road.',
+      undefined,
+      { x: 595, y: 103 },
+    )
+    await shot('The Sundering Seas', 'Follow the contours up to the cleared rectangle behind the whole name.', 0, {
+      x: 0,
+      y: 301,
+    })
+    await shot('Umbar', 'Check the regional lettering behind the lower controls.', 0, { x: 429, y: 523 })
+    await wheel(414, 657, 1.37)
+    await shot('The Sundering Seas · 1.37×', 'Compare the ends of the contours again after zooming.', undefined, {
+      x: 0,
+      y: 264,
+    })
+    return
+  }
+  await shot('Fitted map', 'Compare the western coast and the lake in the east.')
+  for (const [x, y, z] of [
+    [745, 190, 1.05],
+    [746, 190, 1.5],
+    [746, 191, 2],
+    [746, 191, 3],
+    [747, 191, 4.85],
+    [747, 192, 7.5],
+    [747, 192, 11],
+    [747, 192, 18],
+    [747, 192, 32],
+  ]) {
+    await wheel(x, y, z)
+    await shot(
+      'Mirkwood · ' + z + '×',
+      'Watch the changes in lettering, trees, webs, road dots and relief across zoom levels.',
+    )
+  }
+  await wheel(640, 400, 800 / 1430)
+  await page.waitForTimeout(1400)
+  for (const z of [1.1, 2.5]) {
+    await wheel(906, 312, z)
+    await shot(
+      'Sea of Rhûn · ' + z + '×',
+      'Check where the innermost ring stops and resumes beside each line of lettering.',
+    )
+  }
+}
+
+async function capture(url, portrait, motion = false, wide = false) {
   const page = await browser.newPage({
-    viewport: portrait ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    colorScheme: detail ? 'dark' : 'light',
+    viewport: wide
+      ? { width: 2093, height: 1323 }
+      : portrait
+        ? { width: 390, height: 844 }
+        : { width: 1280, height: 800 },
     reducedMotion: motion ? 'no-preference' : 'reduce',
     hasTouch: portrait,
     isMobile: portrait,
@@ -58,7 +138,7 @@ async function capture(url, portrait, motion = false) {
   else await page.route('**/_vercel/insights/**', (route) => route.abort())
   const pick = (title) => page.getByText(title, { exact: true }).first().click()
   const next = (name) => page.getByRole('button', { name, exact: true }).click()
-  async function shot(title, note, delay = url === local ? 600 : 1800) {
+  async function shot(title, note, delay = url === local ? 600 : 1800, crop) {
     const name = (portrait ? 'Phone · ' : '') + title
     const view = views.get(name) ?? { name, portrait, note }
     await page.mouse.move(0, 0)
@@ -84,7 +164,11 @@ async function capture(url, portrait, motion = false) {
     const bytes =
       url === reference && title === 'Stone giants'
         ? await capturePass(page)
-        : await page.screenshot({ type: 'jpeg', quality: 92 })
+        : await page.screenshot({
+            type: 'jpeg',
+            quality: detail ? 98 : 92,
+            clip: crop && { ...crop, width: 1280, height: 800 },
+          })
     const side = url === local ? 'b' : 'a'
     view[side] = 'data:image/jpeg;base64,' + bytes.toString('base64')
     views.set(name, view)
@@ -123,6 +207,11 @@ async function capture(url, portrait, motion = false) {
     }
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     if (url === reference) await page.locator('a[data-shown=true]').first().waitFor()
+    if (detail) {
+      if (url === local) await page.locator('.player').first().waitFor()
+      await detailViews(page, shot, wide)
+      return
+    }
     await page.getByText('Journeys', { exact: true }).first().waitFor()
     await shot('Overview', 'Compare the coast, forests, mountain strokes and lettering.')
     await pick('Journeys')
@@ -148,15 +237,22 @@ async function capture(url, portrait, motion = false) {
   }
 }
 try {
-  for (const phone of [false, true]) {
-    await capture(reference, phone)
-    await capture(local, phone)
+  if (detail) {
+    for (const wide of [true, false]) {
+      await capture(reference, false, false, wide)
+      await capture(local, false, false, wide)
+    }
+  } else {
+    for (const phone of [false, true]) {
+      await capture(reference, phone)
+      await capture(local, phone)
+    }
+    await capture(reference, false, true)
+    await capture(local, false, true)
   }
-  await capture(reference, false, true)
-  await capture(local, false, true)
   if ([...views.values()].some((v) => !v.a || !v.b)) throw Error('Incomplete comparison')
   await writeFile(
-    new URL('./dist/Comparison.html', import.meta.url),
+    new URL(detail ? './dist/Details.html' : './dist/Comparison.html', import.meta.url),
     template.replace('__DATA__', () => JSON.stringify([...views.values()])),
   )
 } finally {

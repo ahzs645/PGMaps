@@ -22,14 +22,15 @@ async function image(src: string) {
   return img
 }
 export async function loadAtlas(signal: AbortSignal) {
-  const [atlas, plate, texture, peaks, trees, fontData] = await Promise.all([
+  const [atlas, plate, texture, peaks, trees, detail, fontData] = await Promise.all([
     getJson<Atlas>('/atlas.json', signal),
     image(asset('/overview.png')),
     image(asset('/paper.jpg')),
     image(asset('/relief.png')),
     image(asset('/woods.png')),
+    image(asset('/detail.webp')),
     Promise.all(
-      ['WynnBook', 'WynnBold', 'WynnUprightBook'].map(async (name) => {
+      ['WynnBook', 'WynnBold', 'WynnUprightBook', 'WynnFine'].map(async (name) => {
         const res = await fetch(asset('/' + name + '.woff2'), { signal })
         if (!res.ok) throw Error('Missing ' + name)
         return res.arrayBuffer()
@@ -37,11 +38,26 @@ export async function loadAtlas(signal: AbortSignal) {
     ),
     ...['400 16px Wynn', '700 16px Wynn', '400 16px Upright'].map((face) => document.fonts.load(face)),
   ])
-  const [background, relief, woods, overview] = await Promise.all(
-    [texture, peaks, trees, plate].map((img) => createImageBitmap(img)),
+  const [background, relief, woods, overview, plates] = await Promise.all(
+    [texture, peaks, trees, plate, detail].map((img) => createImageBitmap(img)),
   )
+  const measure = document.createElement('canvas').getContext('2d')!
   const source: TerrainSource = {
     overview,
+    plates,
+    seas: atlas.features.flatMap((label) => {
+      if (
+        label.kind !== 'label' ||
+        !label.base ||
+        label.style !== 'water' ||
+        (!label.along && !label.text.includes('\n')) ||
+        (label.along && !label.bold)
+      )
+        return []
+      measure.font = (label.bold ? '700' : '400') + ' 32px Wynn'
+      const pieces = label.along ? Array.from(label.text) : label.text.split('\n')
+      return [{ label, advances: pieces.map((text) => measure.measureText(text).width / 32) }]
+    }),
     survey: atlas.overview,
     background,
     features: atlas.features
@@ -53,7 +69,7 @@ export async function loadAtlas(signal: AbortSignal) {
     ratios: atlas.peakRatios,
     dark: darkMode,
   }
-  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods, overview])
+  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods, overview, plates])
   const illustrations = Promise.all(
     atlas.landmarks.map(async ({ svg, ...mark }) => {
       const src = svg.replace(/var\(--paper\)/g, paper).replace(/currentColor/g, ink)

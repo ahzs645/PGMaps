@@ -64,6 +64,8 @@ async function extract() {
   try {
     const tab = await browser.newPage({
       offline: true,
+      // Bake settled engraving styles, skipping the 280 ms crossfade between zooms.
+      reducedMotion: 'reduce',
       serviceWorkers: 'block',
     })
     await tab.route('**/*', (route) => route.abort())
@@ -226,7 +228,12 @@ async function extract() {
       geography.makeTerrain()
       const terrain = geography.terrain
       if (!terrain.ok) throw Error('WebGL2 is required to prepare the overview artwork')
-      const mountains = outlines
+      // Only these specimens in the pinned engraving pass the survey’s
+      // shape and text exclusions. Their area order selects each peak.
+      const mountains = [
+        656, 2485, 209, 2490, 173, 1489, 177, 1901, 1898, 2538, 1880, 2519, 371, 153, 2486, 581, 2153, 1391, 529, 334,
+        1965, 2415, 1436,
+      ]
         .map((i) => {
           const [x, y, r, b, d] = paths[i]
           return { path: new globalThis.Path2D(d), w: r - x, h: b - y, cx: (x + r) / 2, by: b }
@@ -241,8 +248,89 @@ async function extract() {
       const camera = { x: x + w / 2, y: y + h / 2, z: 1 }
       const brushwork = overview.getContext('2d')
       terrain.draw(brushwork, camera, w, h, 2, 1, 1, (c) => geography.cutWater(c, 2, -2 * x, -2 * y))
-      brushwork.setTransform(2, 0, 0, 2, -2 * x, -2 * y)
-      geography.cutChannels(brushwork, [x, y, x + w, y + h], 1, 1)
+      // The densest canopy and the ridge inside it need different levels of
+      // detail. Pack transparent, isolated survey symbols for these areas.
+      // The viewer cuts the road and water channels at the current zoom.
+      const plates = []
+      const packed = globalThis.document.createElement('canvas')
+      packed.width = 3520
+      const art = globalThis.document.createElement('canvas')
+      const items = geography.items
+      function plate(selected, zooms, margin) {
+        const points = selected.flatMap(({ f }) => f.poly)
+        const xs = points.map((p) => p[0]),
+          ys = points.map((p) => p[1])
+        const x = Math.floor(Math.min(...xs)) - margin,
+          y = Math.floor(Math.min(...ys)) - margin
+        const w = Math.ceil(Math.max(...xs)) + margin - x,
+          h = Math.ceil(Math.max(...ys)) + margin - y
+        plates.push({
+          ids: selected.map(({ f }) => f.id),
+          bounds: [x, y, w, h],
+          levels: zooms.map((z) => ({ z, rect: [0, 0, Math.round(w * z), Math.round(h * z)] })),
+        })
+      }
+      plate(
+        items.filter(({ f }) => f.type === 'forest' && globalThis.catalog.forest(f.id) === 'mirkwood'),
+        [2, 3.2, 5, 8],
+        10,
+      )
+      plate(
+        items.filter(({ f }) => f.id === 'base-rhov-mountains-of-mirkwood'),
+        [2.4, 4.8, 7.5, 11, 17, 28],
+        15,
+      )
+      plate(
+        items.filter(({ f }) => f.id === 'base-rhov-rhun-wood' || f.id === 'base-rhov-rhun-mountains-1'),
+        [2.4, 4],
+        11,
+      )
+      // Place the tallest drawings first, fitting smaller ones beside them.
+      const heights = new Uint16Array(packed.width)
+      for (const { rect } of plates.flatMap((p) => p.levels).sort((a, b) => b.rect[2] - a.rect[2])) {
+        const [, , w, h] = rect
+        if (w > packed.width) throw Error('Survey illustration exceeds the packing width')
+        let low = Infinity
+        for (let left = 0; left + w <= packed.width; left++) {
+          if (left > 0 && heights[left] >= heights[left - 1]) continue
+          const top = Math.max(...heights.subarray(left, left + w))
+          if (top < low) {
+            low = top
+            rect[0] = left
+            rect[1] = top
+          }
+        }
+        heights.fill(low + h + 2, rect[0], rect[0] + w + 2)
+      }
+      packed.height = Math.max(...heights)
+      for (const {
+        ids,
+        bounds: [x, y, w, h],
+        levels,
+      } of plates) {
+        const isolated = new Survey(
+          features.filter((f) => ids.includes(f.id)),
+          baseSheet,
+        )
+        isolated.makeTerrain()
+        const layer = isolated.terrain
+        layer.blocker = (x, y, r) => geography.onSite(x, y, r)
+        if (!layer.ok) throw Error('Could not prepare survey detail')
+        // Keep the paper in a peak’s silhouette. Its transparent ink-only pass
+        // relies on a shared framebuffer to erase trees beneath the ridge.
+        if (ids.includes('base-rhov-mountains-of-mirkwood')) layer.layerPeaks = layer.layerEnd
+        layer.setLibrary({ marks: { mountains } })
+        for (const {
+          z,
+          rect: [left, top, width, height],
+        } of levels) {
+          art.width = width
+          art.height = height
+          const view = { x: x + w / 2, y: y + h / 2, z }
+          layer.draw(art.getContext('2d'), view, width, height, 1, 1, Survey.markZr(z))
+          packed.getContext('2d').drawImage(art, left, top)
+        }
+      }
       // Join the survey's overlapping polyline chunks. The viewer strokes
       // these paths in screen pixels at the current zoom and pixel ratio.
       const bands = contours.get(geography).lines.map(({ k, lake, chunks }) => {
@@ -298,13 +386,27 @@ async function extract() {
         if (f.kind === 'area' && f.type === 'forest') return { ...f, wood: woods.indexOf(forest(f.id)) }
         if (f.base && f.kind === 'area' && f.type === 'water')
           return { ...f, poly: roundPoints(geometry.get(f.id).area.smooth) }
-        if (f.base && f.kind === 'line' && ['coast', 'river', 'stream'].includes(f.type)) {
-          const { pts } = geography.lineGeo(geometry.get(f.id))
-          return { ...f, pts: roundPoints(pts) }
+        if (f.kind === 'area' && f.type === 'webs') {
+          const item = geometry.get(f.id)
+          geography.drawWebs(art.getContext('2d'), item, 5)
+          return { ...f, webs: geography.webCache.get(item) }
+        }
+        if (f.kind === 'label' && f.base) return { ...f, capLimit: geometry.get(f.id)?.tgt }
+        if (f.kind === 'line' && ['road', 'path', 'coast', 'river', 'stream'].includes(f.type)) {
+          const item = geometry.get(f.id)
+          if (!item) return f
+          const { pts } = geography.lineGeo(item)
+          const route = f.type === 'road' || f.type === 'path'
+          return {
+            ...f,
+            pts: roundPoints(pts),
+            ...(route && { major: styles.g.ids.test(f.id), unit: item.u, seed: item.seed % 997 }),
+          }
         }
         return f
       })
       return {
+        detail: packed.toDataURL('image/webp', 0.86).split(',')[1],
         overview: overview.toDataURL('image/png').split(',')[1],
         trees: sheet.toDataURL('image/png').split(',')[1],
         relief: canvas.toDataURL('image/png').split(',')[1],
@@ -316,7 +418,7 @@ async function extract() {
             landmarks,
             glossary,
             peakRatios: shapes,
-            overview: { bounds, bands },
+            overview: { bounds, bands, plates },
           },
           (_, v) => (v instanceof Set ? [...v] : v),
         ),
@@ -327,7 +429,7 @@ async function extract() {
   }
 }
 
-const { catalog, relief, trees, overview } = await extract()
+const { catalog, relief, trees, overview, detail } = await extract()
 const { features, journeys, books, landmarks } = JSON.parse(catalog)
 const stops = journeys.flatMap((j) => j.stops)
 const chapters = books.flatMap((b) => b.chapters)
@@ -354,6 +456,7 @@ const plate = page
 await save('plate.svg', plate)
 await save('atlas.json', catalog)
 await save('overview.png', Buffer.from(overview, 'base64'))
+await save('detail.webp', Buffer.from(detail, 'base64'))
 await save('relief.png', Buffer.from(relief, 'base64'))
 await save('woods.png', Buffer.from(trees, 'base64'))
 await save('paper.jpg', asset(/\/paper\.jpg:/))

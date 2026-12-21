@@ -39,6 +39,16 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
   expect(data.overview.bands.every((b) => b.path.startsWith('M') && b.alpha > 0 && b.width > 0)).toBe(true)
   expect(data.peakRatios).toHaveLength(27)
   expect(data.peakRatios.every((r) => r > 0 && Number.isFinite(r))).toBe(true)
+  const plates = data.overview.plates
+  for (const id of ['base-rhov-mirkwood', 'base-rhov-mountains-of-mirkwood', 'base-rhov-rhun-wood']) {
+    const plate = plates.find((p) => p.ids.includes(id))!
+    expect(plate.levels.length).toBeGreaterThan(1)
+    for (const { z, rect } of plate.levels) {
+      expect(rect.slice(2)).toEqual(plate.bounds.slice(2).map((n) => Math.round(n * z)))
+    }
+  }
+  expect(data.features.some((f) => f.kind === 'area' && f.webs?.length)).toBe(true)
+  expect(data.features.filter((f) => f.kind === 'line' && f.type === 'road' && f.major)).toHaveLength(11)
   expect(data.features).toHaveLength(1606)
   const woods = new Set(data.features.flatMap((f) => (f.kind === 'area' && f.type === 'forest' ? [f.wood] : [])))
   expect(woods).toEqual(new Set([0, 1, 2, 3, 4]))
@@ -79,6 +89,72 @@ test('all chapter and stop frames and survey coordinates', async ({ request }) =
         expect(view.scale).toBeGreaterThan(0)
       }
   }
+})
+
+test('survey lettering, shoreline gaps and the dotted road stay aligned at different scales', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 2093, height: 1323 })
+  await open(page)
+  const ink = async (selector: string, x: number, y: number, width: number, height: number, red: number) =>
+    page.locator(selector).evaluate(
+      (el, [x, y, width, height, red]) => {
+        const c = (el as HTMLCanvasElement).getContext('2d')!
+        const pixels = c.getImageData(x, y, width, height).data
+        let count = 0
+        for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > red && pixels[i + 3] > 120) count++
+        return count
+      },
+      [x, y, width, height, red],
+    )
+  // Sample the underlying terrain separately from the lettering and player.
+  // The upper right of the Sundering Seas name used to contain three arcs.
+  expect(await ink('.sheet', 450, 584, 80, 83, 75)).toBeLessThan(5)
+  expect(await ink('.annotations', 970, 1208, 55, 40, 130)).toBeGreaterThan(130)
+  async function focus(x: number, y: number, z: number) {
+    await page.locator('.geo-map').evaluate(
+      (el, camera) => {
+        const map = (el as HTMLElement & { atlasMap: MapLibre }).atlasMap
+        map.jumpTo(camera)
+      },
+      { center: lngLat([x, y]), zoom: mapZoom(z) },
+    )
+    await expect(page.locator('.sheet')).toHaveAttribute('data-scale', z.toFixed(4))
+    await expect(page.locator('.sheet')).toHaveAttribute('data-centre', x.toFixed(2) + ',' + y.toFixed(2))
+    await settled(page)
+  }
+  const fit = home(2093, 1323).scale
+  await focus(1000 + 40 / fit, 625, fit)
+  expect(await ink('.sheet', 410, 584, 80, 83, 75)).toBeLessThan(5)
+  expect(await ink('.annotations', 930, 1208, 55, 40, 130)).toBeGreaterThan(130)
+  // At Rhûn only the part under the letters disappears. The arc on the
+  // right is part of the reference and must survive the knockout.
+  await focus(1590, 468, 2.5)
+  expect(await ink('.sheet', 1028, 645, 36, 34, 75)).toBeLessThan(4)
+  expect(await ink('.sheet', 1080, 644, 25, 35, 75)).toBeGreaterThan(12)
+  expect(await ink('.annotations', 1018, 644, 56, 35, 130)).toBeGreaterThan(100)
+  // The small peaks at Erebor have filled faces even after the overview fades.
+  await focus(1189, 250.5, 2)
+  expect(await ink('.annotations', 1171, 530, 9, 12, 130)).toBeGreaterThan(50)
+  await focus(1189, 250.5, 5)
+  // Both the range name and the smaller pair of names beneath it are live text.
+  expect(await ink('.annotations', 940, 654, 214, 16, 130)).toBeGreaterThan(250)
+  expect(await ink('.annotations', 974, 675, 145, 13, 130)).toBeGreaterThan(90)
+  // Follow the surveyed road through the cleared canopy and count distinct dots.
+  const dots = await page.locator('.sheet').evaluate((el) => {
+    const c = (el as HTMLCanvasElement).getContext('2d')!
+    const pixels = c.getImageData(780, 792, 120, 3).data
+    let count = 0,
+      previous = false
+    for (let x = 0; x < 120; x++) {
+      let bright = false
+      for (let y = 0; y < 3; y++) if (pixels[(120 * y + x) * 4] > 160) bright = true
+      if (bright && !previous) count++
+      previous = bright
+    }
+    return count
+  })
+  expect(dots).toBeGreaterThan(16)
+  expect(dots).toBeLessThan(26)
 })
 
 test('the fitted sheet moves only along the spare axis and releases after zooming in', async ({ page }) => {

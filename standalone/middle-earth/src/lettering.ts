@@ -1,5 +1,5 @@
-import type { LabelBox } from '@pgmaps/geo-toolkit/map/illustration/labels'
-import { clamp, distance, screen, type Atlas, type Label, type View } from './model'
+import { capRatio, sizeAt, curved, nameOpacity } from './surveyText'
+import { clamp, screen, type Atlas, type Label, type View } from './model'
 import { ink, paper, darkMode } from './terrain'
 import { letterMotion, type LetterFrame } from './letterMotion'
 import LetterWorker from './lettering.worker?worker&inline'
@@ -36,16 +36,6 @@ function loadSheet(source: LetteringSource, signal: AbortSignal) {
   })
 }
 
-function sizeAt(l: Label, z: number) {
-  const region = l.style === 'region' || l.style === 'district'
-  const base = l.size ?? (region ? 14 : 10) / Math.max(1, l.minZoom)
-  // Individual letters laid along the edge of a region have no neighbours
-  // within their run, so they can keep the survey's larger display size.
-  if (region && l.base && l.text.length === 1) return clamp(base * z * 1.08, 7, 38)
-  if (l.base && l.style === 'water' && !l.along) return clamp(base * z * 1.18, 7, 18)
-  return clamp(base * z * 1.04, Math.min(7, base * 1.3), region ? 21 : l.style === 'note' ? 14 : 16)
-}
-
 export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: AbortSignal) {
   const places = atlas.features.filter((f) => f.kind === 'place')
   const labels = atlas.features.filter((f) => f.kind === 'label')
@@ -68,8 +58,15 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
   }
   const runs: Run[] = []
   const ids = new Map<string, number>()
-  function register(text: string, face: Run['face'] = 'Wynn', bold = false, spacing = 0, cut = false) {
-    const run = { text, face, bold, spacing, cut }
+  function register(
+    text: string,
+    face: Run['face'] = 'Wynn',
+    bold = false,
+    spacing = 0,
+    cut?: Run['cut'],
+    fine = false,
+  ) {
+    const run = { text, face, bold, spacing, cut, fine }
     const key = JSON.stringify(run)
     const existing = ids.get(key)
     if (existing !== undefined) return existing
@@ -90,23 +87,109 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
     const side = place.symbol === 'town' && name.text !== 'Hobbiton'
     return [{ name, place, ids, side, extra, secondary }]
   })
+  // A second name for a straight range belongs below the primary name.
+  // Keep curved translations as separate runs on their own baselines.
+  const parents = new Set(labels.filter((l) => !l.along && !l.hidden).map((l) => l.id))
+  const aliases = new Map<string, Label[]>()
+  for (const l of labels) {
+    if (
+      !l.of ||
+      !parents.has(l.of) ||
+      (l.style !== 'range' && l.style !== 'feature') ||
+      l.along ||
+      l.hidden ||
+      anchors.has(placeId(l.of))
+    )
+      continue
+    const group = aliases.get(l.of) ?? []
+    group.push(l)
+    aliases.set(l.of, group)
+  }
+  const canopy = new Path2D()
+  for (const area of atlas.features) {
+    if (area.kind !== 'area' || area.wood !== 0) continue
+    area.poly.forEach(([x, y], i) => (i ? canopy.lineTo(x, y) : canopy.moveTo(x, y)))
+    canopy.closePath()
+  }
+  const context = document.createElement('canvas').getContext('2d')!
+  // The large region names are surveyed one letter at a time. Check the
+  // projected footprint of the whole word so initials never linger alone.
+  const initials = new Map<string, Label[]>()
+  for (const l of labels) {
+    if (l.hidden || l.style !== 'region' || l.text.length !== 1) continue
+    const key = l.id.replace(/-\d+(-name)?$/, '')
+    const group = initials.get(key) ?? []
+    group.push(l)
+    initials.set(key, group)
+  }
+  const words = [...initials.values()].map((group) => {
+    const xs = group.map((l) => l.at[0]),
+      ys = group.map((l) => l.at[1])
+    const pad = (group[0].size ?? 0) * 1.45
+    const glyphs = group.map((l) => {
+      const cut = l.cut === 'gap' && !context.isPointInPath(canopy, ...l.at) ? undefined : l.cut
+      return {
+        l,
+        id: register(l.text, 'Wynn', l.bold, 0, cut, true),
+        fill: cut === 'over' ? register(l.text, 'Wynn', l.bold, 0, 'ink', true) : undefined,
+      }
+    })
+    return { glyphs, width: Math.max(...xs) - Math.min(...xs) + pad, height: Math.max(...ys) - Math.min(...ys) + pad }
+  })
   const printed = labels
-    .filter((l) => !l.hidden)
+    .filter(
+      (l) => !l.hidden && !(l.style === 'region' && l.text.length === 1) && !(l.of && aliases.get(l.of)?.includes(l)),
+    )
     .map((l) => {
       const region = l.style === 'region' || l.style === 'district'
-      const spread = Math.max(region ? 0 : -0.04, l.spread ?? (region ? 0.16 : 0.02))
+      const spread = Math.max(-0.03, l.spread ?? (region ? 0.16 : 0.02)) * capRatio(l)
+      const fine = l.style === 'region' && !l.bold
+      const within = context.isPointInPath(canopy, ...l.at)
+      const relief = within || l.style === 'range' || l.id === 'base-rhov-esgaroth-upon-name'
+      const cut = l.cut === 'gap' && !within ? undefined : (l.cut ?? (relief ? 'forest' : undefined))
+      const group = aliases.get(l.id)
+      const secondary =
+        group &&
+        register(
+          '(' + group.map((a) => a.text.replace(/[()]/g, '')).join(', ') + ')',
+          'Wynn',
+          false,
+          0.034,
+          relief ? 'forest' : undefined,
+          true,
+        )
+      const from = group ? Math.min(...group.map((a) => a.minZoom)) * 0.66 : 0
       const along = l.along && l.along.length >= 2
       const text = l.style === 'note' ? l.text.replace(/(.{7,14})\s/g, '$1\n').trim() : l.text
+      const fill =
+        along && within && !l.base ? Array.from(l.text, (g) => register(g, 'Wynn', l.bold, 0, 'ink', fine)) : undefined
       const ids = along
-        ? Array.from(l.text, (g) => register(g, 'Wynn', l.bold))
-        : text.split('\n').map((t) => register(t, 'Wynn', l.bold, spread, l.cut === 'over'))
+        ? Array.from(l.text, (g) => register(g, 'Wynn', l.bold, 0, fill ? 'over' : undefined, fine))
+        : text
+            .split('\n')
+            .map((t) =>
+              register(
+                t,
+                anchors.has(placeId(l.id)) || l.id === 'base-rhov-esgaroth-upon-name' ? 'Upright' : 'Wynn',
+                l.bold,
+                spread,
+                cut,
+                fine,
+              ),
+            )
       const town = (l.base || l.of) && anchors.has(placeId(l.of ?? l.id))
-      return { l, region, ids, town, along }
+      const nudge =
+        within && l.base ? (group && l.style === 'range' ? 0.5 : l.style === 'feature' && !l.of ? -0.5 : 0) : 0
+      return { l, region, ids, town, along, secondary, from, fill, nudge }
     })
   const townNames = new Map(towns.map(({ name, place }) => [place, name.text]))
   const symbols = places
     .filter((p) => !p.hidden)
-    .map((p) => ({ p, caption: p.name ?? townNames.get(p), id: p.name ? register(p.name, 'Upright') : undefined }))
+    .map((p) => ({
+      p,
+      caption: p.name ?? townNames.get(p),
+      id: p.name ? register(p.name, p.symbol === 'none' ? 'Wynn' : 'Upright') : undefined,
+    }))
   const named = atlas.features
     .filter((f) => f.kind === 'line')
     .flatMap((line) => {
@@ -175,37 +258,114 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         )
       }
     }
-    for (const { l, region, ids, town, along } of printed) {
+    for (const { l, region, ids, town, along, secondary, from, fill, nudge } of printed) {
       if ((z > 1.5 && town) || z < l.minZoom * 0.87 || z > (l.maxZoom ?? Infinity)) continue
       const [x, y] = screen(v, l.at)
       if (!along && !visible(v, x, y, 240)) continue
-      const alpha =
-        (l.minZoom ? clamp((z / l.minZoom - 0.86) * 5) : 1) *
-        clamp(3.2 - z / Math.max(1, l.minZoom) / (l.text.length === 1 ? 1 : 4))
+      const alpha = nameOpacity(l, z)
       if (alpha < 0.02) continue
       const size = sizeAt(l, z)
       const value = translations.get(l.text)
       if (along && l.along) {
-        if (!l.along.some((p) => visible(v, ...screen(v, p), 200))) continue
+        if (l.base && !l.along.some((p) => visible(v, ...screen(v, p), 200))) continue
         const lines = ids.map((id) => run(id, size))
-        const widths = lines.map(({ sprite }) => (sprite.advance + Math.max(-0.04, l.spread ?? 0.04)) * size)
+        const advances = lines.map(({ sprite }) => sprite.advance)
+        const boxes = curved(v, l, advances, size)
+        if (!boxes.length) continue
+        const outlines = motion.sprites(lines)
+        const inkPass = fill && motion.sprites(fill.map((id) => run(id, size)))
         motion.place(
           l,
           l.at,
-          { alternatives: [curved(v, l.along, widths, size)], value, alpha, allowClipping: true },
-          motion.sprites(lines),
+          {
+            alternatives: [boxes],
+            value,
+            alpha,
+            allowClipping: true,
+            allowOverlap: region || l.bold || !l.base,
+          },
+          (c, b) => {
+            inkPass?.(c, b)
+            outlines(c, b)
+          },
         )
       } else {
         const angle = ((l.rot ?? 0) * Math.PI) / 180
-        const dy = ((ids.length - 1) * size) / 2 - (l.base && l.style === 'water' ? size * 0.16 : 0)
+        const leading = size * 1.3 * capRatio(l)
+        const dy = ((ids.length - 1) * leading) / 2
+        const lines = ids.map((id) => run(id, size, leading))
+        const shift = nudge * (l.size ?? 0) * z * clamp((1.7 - z) / 0.5)
+        if (secondary !== undefined && z >= from)
+          lines.push(run(secondary, size * 0.75, leading * 0.75, from ? clamp((z / from - 1) * 4) : 1))
+        const place = town && anchors.get(placeId(l.id))
+        let offset =
+          place && place.symbol === 'town' && l.at[0] > place.at[0] && ids.length > 1
+            ? (lines[0].sprite.advance * size) / 2
+            : 0
+        // In the northern inset the labels flank the Long Lake and the peak.
+        // Keep these callouts clear of the mountain at the capped text size.
+        let rise = 0
+        if (l.id === 'base-rhov-the-lonely-name') {
+          offset = size * 3.6
+          rise = size * 2
+        } else if (l.id === 'base-rhov-esgaroth-upon-name') {
+          offset = -size * 2.9
+          rise = size * 1.35
+        }
         motion.caption(
           l,
           l.at,
-          ids.map((id) => run(id, size)),
-          [[x + dy * Math.sin(angle), y - dy * Math.cos(angle)]],
-          { value, alpha, angle, allowClipping: true, allowOverlap: region || l.text.length === 1 },
+          lines,
+          [[x + offset + dy * Math.sin(angle), y + rise + size * 0.1 + shift - dy * Math.cos(angle)]],
+          {
+            value,
+            alpha,
+            angle,
+            allowClipping: true,
+            allowOverlap: region || secondary !== undefined || (l.base && l.text.includes('\n')),
+          },
         )
       }
+    }
+    for (const { glyphs, width, height } of words) {
+      const first = glyphs[0].l
+      if (
+        z < first.minZoom ||
+        z > (first.maxZoom ?? Infinity) ||
+        width * z * 1.06 > 0.65 * v.width ||
+        height * z * 1.06 > 0.9 * v.height
+      )
+        continue
+      const alpha = nameOpacity(first, z)
+      if (alpha < 0.02) continue
+      const boxes = glyphs.map(({ l, id }) => {
+        const [x, y] = screen(v, l.at),
+          size = sizeAt(l, z)
+        return {
+          x,
+          y: y + size * 0.1,
+          angle: ((l.rot ?? 0) * Math.PI) / 180,
+          width: size * sheet.sprites[id].advance,
+          height: size,
+        }
+      })
+      if (!boxes.some(({ x, y }) => visible(v, x, y))) continue
+      const paint = motion.sprites(glyphs.map(({ l, id }) => run(id, sizeAt(l, z))))
+      // Destination-over paints front to back. Lay all the ink down before
+      // any halos so the outlines cannot obscure neighbouring letters.
+      const inkPass =
+        glyphs[0].fill === undefined
+          ? undefined
+          : motion.sprites(glyphs.map(({ l, id, fill }) => run(fill ?? id, sizeAt(l, z))))
+      motion.place(
+        first,
+        first.at,
+        { alternatives: [boxes], alpha, allowClipping: true, allowOverlap: true },
+        (c, boxes) => {
+          inkPass?.(c, boxes)
+          paint(c, boxes)
+        },
+      )
     }
     for (const { p, id, caption } of symbols) {
       if (shown.has(p.id) || (caption && shown.has(caption)) || z < p.minZoom * 0.9 || z > (p.maxZoom ?? Infinity))
@@ -219,7 +379,39 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         c.save()
         c.translate(x, y)
         c.rotate(-0.05)
-        if (p.symbol === 'ford' || p.symbol === 'bridge') {
+        if (p.id === 'base-rhov-erebor-peak') {
+          // The overview contains this mark. At closer scales it is a group
+          // of shaded summits with the river leaving the foot of the peak.
+          c.globalAlpha = clamp((z - 1.05) / 0.65) * (1 - clamp((z - 16) / 3))
+          const width = Math.min(36 * z, 84)
+          c.translate(0, 7.4 * z)
+          c.scale(width / 100, width / 100)
+          // This layer draws front to back, including the two faces of each peak.
+          for (const [left, right, peak, top, base] of [
+            [-50, 4, -24, -27, -2.5],
+            [-6, 50, 24, -30, -2.5],
+            [-34, 34, 0, -52, 0],
+            [-54, -14, -34, -15, 4],
+            [14, 55, 36, -16, 4],
+          ].reverse()) {
+            c.beginPath()
+            c.moveTo(peak, base)
+            c.lineTo(peak, top)
+            c.lineTo(right, base)
+            c.fillStyle = ink
+            c.fill()
+            c.beginPath()
+            c.moveTo(left, base)
+            c.lineTo(peak, top)
+            c.lineTo(right, base)
+            c.closePath()
+            c.fillStyle = paper
+            c.strokeStyle = ink
+            c.lineWidth = 1.5
+            c.fill()
+            c.stroke()
+          }
+        } else if (p.symbol === 'ford' || p.symbol === 'bridge') {
           c.fillRect(-6, -2, 12, 1.5)
           c.fillRect(-6, 1, 12, 1.5)
         } else if (p.symbol === 'peak' || p.symbol === 'hill') {
@@ -232,6 +424,11 @@ export async function typography(atlas: Atlas, fontData: ArrayBuffer[], signal: 
         c.restore()
       }
       if (p.name && id !== undefined) {
+        if (p.symbol === 'none') {
+          const size = clamp((10.5 * z) / p.minZoom, 10, 18)
+          motion.caption(p, p.at, [run(id, size)], [[x, y]], { value: translations.get(p.name) })
+          continue
+        }
         const dx = p.label?.includes('w') ? -1 : p.label?.includes('e') ? 1 : 0
         const dy = p.label?.includes('s') ? 1 : p.label?.includes('n') ? -1 : 0
         const font = clamp(10 * Math.sqrt(z / Math.max(p.minZoom, 1)), 10, 16)
@@ -288,29 +485,4 @@ export function write(
   c.fillStyle = color
   c.strokeText(text, x, y)
   c.fillText(text, x, y)
-}
-function curved(v: View, points: NonNullable<Label['along']>, widths: number[], size: number) {
-  const path = points.map((p) => screen(v, p))
-  const lengths = [0]
-  for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + distance(path[i], path[i - 1]))
-  let at = (lengths[lengths.length - 1] - widths.reduce((a, b) => a + b, 0)) / 2
-  const boxes: LabelBox[] = []
-  let i = 1
-  for (let j = 0; j < widths.length; j++) {
-    const mid = at + widths[j] / 2
-    while (i < path.length - 1 && lengths[i] < mid) i++
-    const a = path[i - 1],
-      b = path[i]
-    const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
-    const along = mid - lengths[i - 1]
-    boxes.push({
-      x: a[0] + along * Math.cos(angle),
-      y: a[1] + along * Math.sin(angle),
-      angle,
-      width: Math.max(widths[j], 1),
-      height: size,
-    })
-    at += widths[j]
-  }
-  return boxes
 }

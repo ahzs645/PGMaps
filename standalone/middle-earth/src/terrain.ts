@@ -1,5 +1,17 @@
+import { sizeAt, curved, nameOpacity, capRatio } from './surveyText'
 import { paperLayer } from './paper'
-import { clamp, type Area, type Box, type Line, type Point, type Overview, type View } from './model'
+import {
+  clamp,
+  screen,
+  type Area,
+  type Box,
+  type Line,
+  type Point,
+  type Label,
+  type Plate,
+  type Overview,
+  type View,
+} from './model'
 
 type Brush = OffscreenCanvasRenderingContext2D
 export const darkMode = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
@@ -179,7 +191,21 @@ function scatter(
   // coarser one as individual trees or summits become distinguishable.
   const peakSpacing = z < 3 ? 9.8 : z < 8 ? 7.5 : z < 20 ? 4.95 : z < 50 ? 2.65 : 1.65
   const treeSpacing =
-    z < 2.5 ? 4.35 : z < 5 ? 2.95 : z < 10 ? 1.93 : z < 20 ? 1.49 : z < 40 ? 0.89 : z < 72 ? 0.53 : 0.32
+    z < 2.5
+      ? 4.35
+      : z < 5
+        ? 2.95
+        : z < 10
+          ? 1.93
+          : z < 20
+            ? area.wood === 0
+              ? 1.04
+              : 1.49
+            : z < 40
+              ? 0.89
+              : z < 72
+                ? 0.53
+                : 0.32
   const spacing = peaks
     ? peakSpacing / Math.sqrt(density)
     : wood
@@ -222,7 +248,7 @@ function scatter(
       const row = 4 * kind + (z < 1.43 ? 0 : 2) + Number(inner)
       const size =
         treeSpacing *
-        (kind === 0 ? 3.18 : kind === 2 ? 2.38 : kind === 3 ? 2.85 : 2.62) *
+        (kind === 0 ? 3.02 : kind === 2 ? 2.38 : kind === 3 ? 2.85 : 2.62) *
         (0.87 + (0.26 * ((seed >>> 14) & 255)) / 255)
       c.drawImage(woods, ((seed >>> 6) & 15) * tile, row * tile, tile, tile, x - size / 2, y - size / 2, size, size)
       continue
@@ -233,7 +259,110 @@ function scatter(
   c.restore()
 }
 
+// Level artwork is anchored to the survey extent. Interpolate only around
+// level changes and hand back to the individual stamps beyond the last level.
+function plateLevel(c: Brush, source: ImageBitmap, plate: Plate, z: number, alpha: number) {
+  const { levels, bounds } = plate
+  const last = levels[levels.length - 1].z
+  const opacity = clamp((last * 1.82 - z) / (last * 0.33))
+  if (!opacity) return 0
+  let remaining = 1
+  for (let i = 0; i < levels.length; i++) {
+    const level = levels[i],
+      next = levels[i + 1]
+    const blend = next ? clamp((z / Math.sqrt(next.z * level.z) - 0.95) * 10) : 0
+    if (remaining > blend) {
+      c.globalAlpha = alpha * opacity * (remaining - blend) * 0.87
+      c.drawImage(source, ...level.rect, ...bounds)
+    }
+    if (!blend) break
+    remaining = blend
+  }
+  c.globalAlpha = 1
+  return opacity
+}
+
+function webbing(c: Brush, webs: NonNullable<Area['webs']>, z: number) {
+  c.save()
+  c.fillStyle = paper
+  c.strokeStyle = ink
+  c.lineWidth = 0.7 / z
+  for (const [x, y, r, count, rotation] of webs) {
+    const light = c.createRadialGradient(x, y, 0, x, y, r * 1.25)
+    light.addColorStop(0, paper + 'dd')
+    light.addColorStop(0.7, paper + 'bb')
+    light.addColorStop(1, paper + '00')
+    c.fillStyle = light
+    c.fillRect(x - 1.25 * r, y - 1.25 * r, 2.5 * r, 2.5 * r)
+    const ends = Array.from({ length: count }, (_, j) => {
+      const angle = rotation + (Math.PI * 2 * j) / count + 0.18 * Math.sin(7 * rotation + 2.3 * j)
+      const length = r * (0.88 + 0.12 * Math.sin(5 * rotation + 1.7 * j))
+      return [Math.cos(angle) * length, Math.sin(angle) * length]
+    })
+    c.beginPath()
+    for (const [dx, dy] of ends) {
+      c.moveTo(x, y)
+      c.lineTo(x + dx, y + dy)
+    }
+    c.stroke()
+    c.beginPath()
+    for (let ring = 1; ring <= 4; ring++) {
+      const k = ring / 4.4
+      c.moveTo(x + ends[0][0] * k, y + ends[0][1] * k)
+      ends.forEach(([ax, ay], i) => {
+        const [bx, by] = ends[(i + 1) % count]
+        c.quadraticCurveTo(x + 0.41 * (ax + bx) * k, y + 0.41 * (ay + by) * k, x + bx * k, y + by * k)
+      })
+    }
+    c.lineWidth = 1.1 / z
+    c.setLineDash([0.15 / z, 2.5 / z])
+    c.stroke()
+    c.setLineDash([])
+    c.lineWidth = 0.7 / z
+  }
+  c.restore()
+}
+
+// Keep dots phased from the start of each surveyed line, even when either
+// end lies off screen. Major roads have a heavier dot with a pixel-size cap.
+function dottedRoad(c: Brush, road: Line, z: number, crop: Box) {
+  const unit = road.unit && road.unit > 0 ? road.unit : 7
+  const path = road.type === 'path'
+  const pitch = Math.min(((path ? 4.6 : 4.3) * unit) / 7, (road.major ? 5.6 : path ? 8 : 6) / z)
+  const radius = Math.min(
+    (((path ? 0.6 : 0.95) * unit) / 7) * (road.weight ?? 1),
+    (road.major ? 1.72 : path ? 0.95 : 1.4) / z,
+  )
+  let offset = 0,
+    index = 0
+  c.beginPath()
+  for (let i = 1; i < road.pts.length; i++) {
+    const [x, y] = road.pts[i - 1],
+      [u, v] = road.pts[i]
+    const length = Math.hypot(u - x, v - y)
+    if (Math.max(x, u) < crop[0] || Math.min(x, u) > crop[2] || Math.max(y, v) < crop[1] || Math.min(y, v) > crop[3]) {
+      const skip = Math.max(0, Math.ceil((length - offset) / pitch))
+      offset += skip * pitch - length
+      index += skip
+      continue
+    }
+    for (; offset < length; offset += pitch, index++) {
+      const a = x + ((u - x) * offset) / length,
+        b = y + ((v - y) * offset) / length
+      if (a < crop[0] || a > crop[2] || b < crop[1] || b > crop[3]) continue
+      const r = radius * (0.9 + 0.16 * Math.abs(Math.sin(index * 12.9898 + (road.seed ?? 0))))
+      c.moveTo(a + r, b)
+      c.arc(a, b, r, 0, 2 * Math.PI)
+    }
+    offset -= length
+  }
+  c.fillStyle = ink
+  c.fill()
+}
+
 export type TerrainSource = {
+  plates: ImageBitmap
+  seas: { label: Label; advances: number[] }[]
   overview: ImageBitmap
   survey: Overview
   background: ImageBitmap
@@ -243,7 +372,20 @@ export type TerrainSource = {
   woods: ImageBitmap
   dark: boolean
 }
-export function terrain({ overview, survey, background, features, atlas, ratios, woods, dark }: TerrainSource) {
+export function terrain({
+  overview,
+  plates,
+  seas,
+  survey,
+  background,
+  features,
+  atlas,
+  ratios,
+  woods,
+  dark,
+}: TerrainSource) {
+  const marks = new OffscreenCanvas(1, 1),
+    brush = marks.getContext('2d')!
   const bands = survey.bands.map((b) => ({ ...b, path: new Path2D(b.path) })),
     drawPaper = paperLayer(background),
     tiles = stamps()
@@ -275,54 +417,143 @@ export function terrain({ overview, survey, background, features, atlas, ratios,
     const detail = clamp((z - 1.05) / 0.65)
     // Under the dark grade, antialiased ink thickens as small marks merge.
     const strength = dark ? 0.76 + 0.16 * clamp((z - 0.55) / 0.42) + 0.08 * detail : 1
-    if (detail < 1) {
-      c.globalAlpha = (1 - detail) * (dark ? 0.74 : 0.94)
-      c.imageSmoothingQuality = 'medium'
-      c.drawImage(overview, ...survey.bounds)
-      c.imageSmoothingQuality = 'low'
-      c.globalAlpha = 1
+    // The source removes a corridor from the illustration before drawing
+    // dotted roads and waterways. Leave the original paper visible in it.
+    if (marks.width !== c.canvas.width || marks.height !== c.canvas.height) {
+      marks.width = c.canvas.width
+      marks.height = c.canvas.height
+    } else {
+      brush.resetTransform()
+      brush.clearRect(0, 0, marks.width, marks.height)
     }
+    brush.setTransform(c.getTransform())
+    brush.save()
+    brush.lineCap = 'round'
+    brush.lineJoin = 'round'
+    if (detail < 1) {
+      brush.globalAlpha = (1 - detail) * (dark ? 0.86 : 0.96)
+      brush.imageSmoothingQuality = 'medium'
+      brush.drawImage(overview, ...survey.bounds)
+      brush.imageSmoothingQuality = 'low'
+      brush.globalAlpha = 1
+    }
+    if (detail > 0) {
+      const covered = new Map<string, number>()
+      for (const plate of survey.plates) {
+        const [left, top, width, height] = plate.bounds
+        if (!intersects([left, top, left + width, top + height], crop)) continue
+        const weight = plateLevel(brush, plates, plate, z, detail)
+        for (const id of plate.ids) covered.set(id, weight)
+      }
+      brush.strokeStyle = ink
+      for (const { item, box, inside, path } of layers) {
+        if (
+          item.kind !== 'area' ||
+          item.type === 'water' ||
+          item.hidden ||
+          item.minZoom > z * 1.18 ||
+          !intersects(box, crop)
+        )
+          continue
+        const alpha =
+          detail * (1 - (covered.get(item.id) ?? 0)) * (item.base ? 1 : clamp((z / item.minZoom - 0.82) * 4))
+        if (!alpha) continue
+        brush.globalAlpha = alpha
+        const tile = tiles[item.type]
+        if (item.webs) webbing(brush, item.webs, z)
+        else if ((tile || item.type === 'forest' || item.type === 'mountains') && inside)
+          scatter(brush, item, path, box, crop, z, tile, inside, atlas, ratios, woods)
+        else if (item.type !== 'clearing') {
+          brush.lineWidth = 0.8 / z
+          brush.stroke(path)
+        }
+      }
+    }
+    brush.globalCompositeOperation = 'destination-out'
+    for (const { item, box, path } of layers) {
+      if (item.kind !== 'line' || item.hidden || !intersects(box, crop)) continue
+      const water = item.type === 'river' || item.type === 'stream'
+      if (!water && item.type !== 'road' && item.type !== 'path' && item.type !== 'wall') continue
+      if (!item.base && z < item.minZoom * 0.85) continue
+      brush.globalAlpha = item.base ? 1 : clamp((z / item.minZoom - 0.85) / 0.15)
+      brush.lineWidth = (water ? 5.2 : 10.4) / z
+      brush.stroke(path)
+    }
+    brush.restore()
+    c.save()
+    c.resetTransform()
+    c.drawImage(marks, 0, 0)
+    c.restore()
     c.lineJoin = c.lineCap = 'round'
     c.strokeStyle = ink
+    c.save()
+    // Cut sea contours around the complete typeset run. A partial offshore
+    // name at the edge of the view retains the same gap while panning.
+    if (z < 24)
+      for (const { label, advances } of seas) {
+        if (nameOpacity(label, z) < 0.03) continue
+        const size = sizeAt(label, z)
+        if (!label.along) {
+          const [cx, cy] = screen(v, label.at)
+          const cap = size * capRatio(label)
+          advances.forEach((width, i) => {
+            const dy = (i - (advances.length - 1) / 2) * 1.3 * cap
+            const half = (width * size) / 2 + 0.53 * cap
+            c.beginPath()
+            c.rect(x - w / 2 / z, y - h / 2 / z, w / z, h / z)
+            c.rect(x + (cx - w / 2 - half) / z, y + (cy + dy - h / 2 - 0.9 * cap) / z, (2 * half) / z, (2.2 * cap) / z)
+            c.clip('evenodd')
+          })
+          continue
+        }
+        const letters = curved(v, label, advances, size)
+        const xs = letters.map((b) => b.x),
+          ys = letters.map((b) => b.y)
+        const left = Math.min(...xs) - size,
+          top = Math.min(...ys) - size
+        const right = Math.max(...xs) + size,
+          bottom = Math.max(...ys) + size
+        c.beginPath()
+        c.rect(x - w / 2 / z, y - h / 2 / z, w / z, h / z)
+        c.rect(x + (left - w / 2) / z, y + (top - h / 2) / z, (right - left) / z, (bottom - top) / z)
+        c.clip('evenodd')
+      }
     for (const band of bands) {
       if (!intersects(band.box, crop)) continue
       c.globalAlpha = band.alpha * 0.94 * strength
       c.lineWidth = band.width / z
       c.stroke(band.path)
     }
+    c.restore()
     c.globalAlpha = 1
-    for (const { item, path, box, inside } of layers) {
+    for (const { item, path, box } of layers) {
       if (item.hidden || item.minZoom > z * 1.18 || !intersects(box, crop)) continue
       const fade = item.base ? 1 : clamp((z / item.minZoom - 0.82) * 4)
       if (item.kind === 'area') {
-        const alpha = fade * (item.type === 'water' ? strength : detail)
-        if (!alpha) continue
-        c.globalAlpha = alpha
-        const tile = tiles[item.type]
-        if ((tile || item.type === 'forest' || item.type === 'mountains') && inside)
-          scatter(c, item, path, box, crop, z, tile, inside, atlas, ratios, woods)
-        else if (item.type !== 'clearing') {
-          c.lineWidth = (item.type === 'water' ? Math.min(2.2 * z, 2.2) : 0.8) / z
+        if (item.type === 'water') {
+          c.globalAlpha = fade * strength
+          c.strokeStyle = ink
+          c.setLineDash([])
+          c.lineWidth = Math.min(2.2, 2.2 / z)
           c.stroke(path)
         }
         continue
       }
-      const river = item.type === 'river',
-        road = item.type === 'road' || item.type === 'path'
+      if (item.type === 'road' || item.type === 'path') {
+        c.globalAlpha = fade * (item.type === 'road' ? 0.95 : 0.74)
+        dottedRoad(c, item, z, crop)
+        continue
+      }
+      const river = item.type === 'river' || item.type === 'stream'
       const border = item.type === 'border'
-      const width =
-        item.type === 'path'
-          ? 1.6
-          : road
-            ? clamp(1.6 + z * 0.18, 2, 3.7)
-            : river
-              ? clamp(z * 0.15, 1.4, 4)
-              : item.type === 'wall'
-                ? clamp(z / 24, 1, 4)
-                : item.type === 'coast'
-                  ? 2
-                  : 1
-      c.globalAlpha = fade * (item.type === 'path' ? 0.74 : 1) * (item.base && road ? detail : 1) * strength
+      const width = river
+        ? clamp(z * 0.15, 1.4, 4)
+        : item.type === 'wall'
+          ? clamp(z / 24, 1, 4)
+          : item.type === 'coast'
+            ? 2
+            : 1
+      c.globalAlpha = fade * strength
       c.strokeStyle = border ? vermilion : ink
       // Keep the small-scale pen width bounded even on wide estuaries.
       const weight = item.weight ?? 1
@@ -333,7 +564,7 @@ export function terrain({ overview, survey, background, features, atlas, ratios,
           : width * weight
       const stroke = mark + (width * weight - mark) * detail
       c.lineWidth = stroke / z
-      c.setLineDash(road ? [0.15 / z, (item.type === 'path' ? 13 : 5.5) / z] : border ? [14 / z, 6 / z] : [])
+      c.setLineDash(border ? [14 / z, 6 / z] : [])
       c.stroke(path)
       if (river && stroke > 2.8) {
         c.strokeStyle = paper

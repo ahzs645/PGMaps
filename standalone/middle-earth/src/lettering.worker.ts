@@ -1,6 +1,13 @@
 import { ink, paper, setDarkInk } from './terrain'
 
-export type Run = { text: string; face: 'Wynn' | 'Upright'; bold: boolean; spacing: number; cut: boolean }
+export type Run = {
+  text: string
+  face: 'Wynn' | 'Upright'
+  bold: boolean
+  fine: boolean
+  spacing: number
+  cut?: 'gap' | 'over' | 'forest' | 'ink'
+}
 export type LetteringSource = { runs: Run[]; fontData: ArrayBuffer[]; darkMode: boolean }
 export type Sprite = { x: number; y: number; width: number; advance: number }
 export type LetterSheet = { bitmap: ImageBitmap; small: ImageBitmap; sprites: Sprite[]; em: number; height: number }
@@ -12,7 +19,9 @@ async function typeset({ runs, fontData, darkMode }: LetteringSource) {
   const fonts = (self as unknown as { fonts: FontFaceSet }).fonts
   await Promise.all(
     fontData.map(async (bytes, i) => {
-      const face = new FontFace(i === 2 ? 'Upright' : 'Wynn', bytes, { weight: i === 1 ? '700' : '400' })
+      const face = new FontFace(i === 2 ? 'Upright' : 'Wynn', bytes, {
+        weight: i === 1 ? '700' : i === 3 ? '300' : '400',
+      })
       fonts.add(await face.load())
     }),
   )
@@ -21,7 +30,7 @@ async function typeset({ runs, fontData, darkMode }: LetteringSource) {
   const canvas = new OffscreenCanvas(4096, 1)
   const c = canvas.getContext('2d')!
   function font(run: Run) {
-    c.font = (run.bold ? '700 ' : '400 ') + em + 'px ' + run.face
+    c.font = (run.bold ? '700 ' : run.fine ? '300 ' : '400 ') + em + 'px ' + run.face
     c.letterSpacing = run.spacing * em + 'px'
   }
   let x = 0,
@@ -29,7 +38,7 @@ async function typeset({ runs, fontData, darkMode }: LetteringSource) {
   const sprites = runs.map((run) => {
     font(run)
     const advance = c.measureText(run.text).width / em
-    const width = 2 * Math.ceil(((advance + 1) * em) / 2)
+    const width = 2 * Math.ceil(((advance + (run.cut ? 1.5 : 1)) * em) / 2)
     if (x + width > canvas.width) {
       x = 0
       y += height
@@ -42,22 +51,19 @@ async function typeset({ runs, fontData, darkMode }: LetteringSource) {
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.lineJoin = 'round'
-  c.lineWidth = em * 0.29
   c.strokeStyle = paper
   runs.forEach((run, i) => {
     const s = sprites[i]
     const cx = s.x + s.width / 2,
       cy = s.y + height / 2
     font(run)
-    if (run.cut) {
-      c.fillStyle = paper
-      c.beginPath()
-      c.roundRect(cx - em * 0.64, cy - em * 0.72, em * 1.28, em * 1.44, em * 0.42)
-      c.fill()
-    }
+    // Clear along the glyphs. A separate rectangle on each initial made
+    // diagonal names look like a stack of tiles at intermediate scales.
+    c.lineWidth = em * (run.cut === 'forest' ? 0.65 : run.cut ? 0.48 : 0.25)
     c.fillStyle = ink
-    c.strokeText(run.text, cx, cy)
-    c.fillText(run.text, cx, cy)
+    const origin = cx + (run.spacing * em) / 2
+    if (run.cut !== 'ink') c.strokeText(run.text, origin, cy)
+    if (run.cut !== 'over') c.fillText(run.text, origin, cy)
   })
   const bitmap = canvas.transferToImageBitmap()
   const small = await createImageBitmap(bitmap, {

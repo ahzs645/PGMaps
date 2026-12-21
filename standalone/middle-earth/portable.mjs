@@ -6,6 +6,7 @@ const dir = new URL('./dist/', import.meta.url)
 const read = (path) => readFile(new URL(path.replace(/^\//, ''), dir))
 const mime = {
   png: 'image/png',
+  webp: 'image/webp',
   woff2: 'font/woff2',
   jpg: 'image/jpeg',
   json: 'application/json',
@@ -17,6 +18,8 @@ const files = {}
 for (const name of [
   'atlas.json',
   'overview.png',
+  'detail.webp',
+  'WynnFine.woff2',
   'sources.json',
   'paper.jpg',
   'relief.png',

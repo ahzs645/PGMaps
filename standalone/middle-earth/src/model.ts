@@ -9,7 +9,14 @@ export { prefix }
 export type Point = DrawingPoint
 export type Box = [number, number, number, number]
 type Feature = { id: string; minZoom: number; maxZoom?: number; hidden?: boolean; base?: boolean }
-export type Area = Feature & { kind: 'area'; type: string; poly: Point[]; density?: number; wood?: number }
+export type Area = Feature & {
+  kind: 'area'
+  type: string
+  poly: Point[]
+  density?: number
+  wood?: number
+  webs?: [number, number, number, number, number, boolean][]
+}
 export type Line = Feature & {
   kind: 'line'
   type: string
@@ -17,6 +24,9 @@ export type Line = Feature & {
   pts: Point[]
   travel?: string | [Point, string][]
   weight?: number
+  major?: boolean
+  unit?: number
+  seed?: number
 }
 export type Label = Feature & {
   kind: 'label'
@@ -27,6 +37,7 @@ export type Label = Feature & {
   size?: number
   rot?: number
   spread?: number
+  capLimit?: number
   bold?: boolean
   cut?: 'over' | 'gap'
   along?: Point[]
@@ -70,7 +81,13 @@ export type Landmark = {
   scale?: number
   grow?: number
 }
+export type Plate = {
+  ids: string[]
+  bounds: Box
+  levels: { z: number; rect: Box }[]
+}
 export type Overview = {
+  plates: Plate[]
   bounds: Box
   bands: { box: Box; path: string; width: number; alpha: number }[]
 }
