@@ -52,17 +52,22 @@ pinned(ink, '8f7d0cee0e170de140320a000e91775310dc50dd770541dfe3246308822da46d')
 // the pinned release's data initializers in an empty offline browser context.
 // The module identifiers and export point are specific to the digest above.
 async function extract() {
-  const browser = await chromium.launch({ executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH })
+  const browser = await chromium.launch({
+    executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH,
+  })
   try {
-    const tab = await browser.newPage({ offline: true, serviceWorkers: 'block' })
+    const tab = await browser.newPage({
+      offline: true,
+      serviceWorkers: 'block',
+    })
     await tab.route('**/*', (route) => route.abort())
     await tab.addScriptTag({
       content: chunk.replace(
         'var hX=e.i(455998);',
-        'window.catalog = {features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
+        'window.catalog = {engrave:tI,tree:o7,woods:oF,forest:oE,random:eb,features:eu, journeys:ep, books:hJ, drawings:eM(), picks:ec.PICKS,glossary:Object.fromEntries(aq)};return;',
       ),
     })
-    return await tab.evaluate(() => {
+    return await tab.evaluate(({ paths, unit }) => {
       const [, ...modules] = globalThis.TURBOPACK[0]
       function load(id) {
         const index = modules.indexOf(id)
@@ -111,7 +116,11 @@ async function extract() {
                 }
                 group.ids.push(person.id)
               }
-              return cast.map(({ at, ids }) => ({ at, ids, name: story.partyName(ids) }))
+              return cast.map(({ at, ids }) => ({
+                at,
+                ids,
+                name: story.partyName(ids),
+              }))
             }
             const legs = story.legs.filter((l) => !l.hidden && !l.jump && l.t0 >= n - 1 && l.t1 <= n)
             const times = [...new Set([n - 1, ...legs.flatMap((l) => [l.t0, l.t1])])]
@@ -120,25 +129,127 @@ async function extract() {
             return {
               ...chapter,
               box: story.chapterBox(n),
+              roadLength: story.chapterRoad(n),
               limit: story.maxZoom[n] ?? 22,
               scene: story.scenes[n],
               cast: castAt(n),
-              groups: times.map((t, i) => ({ t, cast: castAt((t + (times[i + 1] ?? n)) / 2) })),
-              legs: legs.map(({ who, t0, t1, pts, by, far }) => ({ who, t0, t1, pts, by, far })),
+              groups: times.map((t, i) => ({
+                t,
+                cast: castAt((t + (times[i + 1] ?? n)) / 2),
+              })),
+              legs: legs.map(({ who, t0, t1, pts, by, far }) => ({
+                who,
+                t0,
+                t1,
+                pts,
+                by,
+                far,
+              })),
             }
           }),
         }
       })
-      return JSON.stringify({ features, journeys, books: volumes, landmarks, glossary }, (_, v) =>
-        v instanceof Set ? [...v] : v,
+      // These outlines are identified by path number in the pinned survey.
+      // Bake the engraving at four detail levels once, away from the viewer's
+      // animation loop. The first row is for distant ranges.
+      const outlines = [
+        153, 173, 177, 209, 334, 371, 529, 581, 1391, 1436, 1489, 1596, 1784, 1880, 1898, 1901, 1947, 1965, 2150, 2153,
+        2349, 2415, 2486, 2490, 2507, 2519, 2538,
+      ]
+      const tile = 272
+      const canvas = globalThis.document.createElement('canvas')
+      canvas.width = 9 * tile
+      canvas.height = 4 * 3 * tile
+      const ctx = canvas.getContext('2d')
+      const shapes = []
+      for (const [index, path] of outlines.entries()) {
+        const [left, top, right, bottom, d] = paths[path]
+        const width = right - left,
+          height = bottom - top
+        const scale = 34 / width
+        shapes.push(height / width)
+        const mark = new globalThis.Path2D()
+        mark.addPath(
+          new globalThis.Path2D(d),
+          new globalThis.DOMMatrix([scale / unit, 0, 0, scale / unit, -left * scale, -top * scale]),
+        )
+        for (const [row, k] of [1.15, 1.8, 2.3, 3.1].entries()) {
+          ctx.save()
+          ctx.translate(
+            (index % 9) * tile + 34,
+            (3 * row + Math.floor(index / 9)) * tile + (tile - height * scale * 6) / 2,
+          )
+          ctx.scale(6, 6)
+          globalThis.catalog.engrave(
+            ctx,
+            mark,
+            [0, 0, 34, height * scale],
+            row,
+            6,
+            k,
+            '#1f0b00',
+            '#e1b66f',
+            7919 * index + 31 * row + 20,
+          )
+          ctx.restore()
+        }
+      }
+      // Pack the five woodland styles separately so the surface can use
+      // different stamp sizes for the canopy and the forest margin.
+      const { woods, tree, random, forest } = globalThis.catalog
+      const size = 80
+      const sheet = globalThis.document.createElement('canvas')
+      sheet.width = 16 * size
+      sheet.height = woods.length * 4 * size
+      const brush = sheet.getContext('2d')
+      for (const [index, kind] of woods.entries()) {
+        for (let row = 0; row < 4; row++) {
+          const layer = row % 2 ? 'inner' : 'edge'
+          for (let i = 0; i < 16; i++) {
+            brush.save()
+            brush.translate((i + 0.5) * size, (4 * index + row + 0.5) * size)
+            brush.scale(size / 24, size / 24)
+            const weight = { light: 1.26, old: 1.14, mirkwood: 1.38, lorien: 1.08, fangorn: 1.1 }[kind]
+            tree(brush, kind, layer, random([layer, kind, i].join(':')), row < 2 ? 2.1 : weight)
+            brush.restore()
+          }
+        }
+      }
+      // The survey stores ink coverage in the red channel. Composite it
+      // against the paper now so the viewer only needs one draw per tree.
+      const pixels = brush.getImageData(0, 0, sheet.width, sheet.height)
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const ink = pixels.data[i] / 255
+        pixels.data[i] = 225 - 194 * ink
+        pixels.data[i + 1] = 182 - 171 * ink
+        pixels.data[i + 2] = 111 - 111 * ink
+      }
+      brush.putImageData(pixels, 0, 0)
+      const survey = features.map((f) =>
+        f.kind === 'area' && f.type === 'forest' ? { ...f, wood: woods.indexOf(forest(f.id)) } : f,
       )
-    })
+      return {
+        trees: sheet.toDataURL('image/png').split(',')[1],
+        relief: canvas.toDataURL('image/png').split(',')[1],
+        catalog: JSON.stringify(
+          {
+            features: survey,
+            journeys,
+            books: volumes,
+            landmarks,
+            glossary,
+            peakRatios: shapes,
+          },
+          (_, v) => (v instanceof Set ? [...v] : v),
+        ),
+      }
+    }, JSON.parse(ink))
   } finally {
     await browser.close()
   }
 }
 
-const catalog = await extract()
+const { catalog, relief, trees } = await extract()
 const { features, journeys, books, landmarks } = JSON.parse(catalog)
 const stops = journeys.flatMap((j) => j.stops)
 const chapters = books.flatMap((b) => b.chapters)
@@ -165,6 +276,8 @@ const plate = page
 await save('plate.svg', plate)
 await save('atlas.json', catalog)
 await save('ink.json', ink)
+await save('relief.png', Buffer.from(relief, 'base64'))
+await save('woods.png', Buffer.from(trees, 'base64'))
 await save('letters.json', asset(/\/letters\.json:/))
 await save('paper.jpg', asset(/\/paper\.jpg:/))
 for (const face of ['Wynn', 'WynnUpright'])

@@ -1,10 +1,21 @@
 import { clamp, type Area, type Box, type Line, type Point, type View } from './model'
 
-type Brush = CanvasRenderingContext2D
-export const ink = '#1f0b00'
-export const paper = '#e1b66f'
-export const vermilion = '#a9321a'
-type Ink = { unit: number; width: number; height: number; paths: [number, number, number, number, string][] }
+type Brush = OffscreenCanvasRenderingContext2D
+export const darkMode = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches
+export let ink = darkMode ? '#e0ceb3' : '#1f0b00'
+export let paper = darkMode ? '#241f1b' : '#e1b66f'
+export let vermilion = darkMode ? '#e29371' : '#a9321a'
+export function setDarkInk() {
+  ink = '#e0ceb3'
+  paper = '#241f1b'
+  vermilion = '#e29371'
+}
+export type Ink = {
+  unit: number
+  width: number
+  height: number
+  paths: [number, number, number, number, string][]
+}
 
 function trace(points: Point[]) {
   const path = new Path2D()
@@ -24,7 +35,7 @@ function intersects(a: Box, b: Box) {
 // Cache the engraved overview separately from the labels. At larger scales
 // contours give way to the more detailed survey lines and individual symbols.
 function engraving(source: Ink, letters: number[]) {
-  const image = document.createElement('canvas')
+  const image = new OffscreenCanvas(1, 1)
   image.width = source.width * 2
   image.height = source.height * 2
   const c = image.getContext('2d')!
@@ -45,7 +56,7 @@ function contours(features: (Line | Area)[]) {
   path.lineTo(2000, 1500)
   path.lineTo(2000, -200)
   path.closePath()
-  const image = document.createElement('canvas')
+  const image = new OffscreenCanvas(1, 1)
   image.width = 3000
   image.height = 3400
   const c = image.getContext('2d')!
@@ -68,7 +79,7 @@ function contours(features: (Line | Area)[]) {
   return image
 }
 function grain() {
-  const tile = document.createElement('canvas')
+  const tile = new OffscreenCanvas(1, 1)
   tile.width = tile.height = 256
   const c = tile.getContext('2d')!
   const pixels = c.createImageData(256, 256)
@@ -76,13 +87,13 @@ function grain() {
     let value = Math.imul(i + 1, 15485863)
     value = Math.imul(value ^ (value >>> 13), 0x85ebca6b) >>> 16
     pixels.data.fill(value & 1 ? 255 : 0, i, i + 3)
-    pixels.data[i + 3] = (value >> 1) % 18
+    pixels.data[i + 3] = (value >> 1) % 10
   }
   c.putImageData(pixels, 0, 0)
   return c.createPattern(tile, 'repeat')!
 }
-function texture(image: HTMLImageElement) {
-  const tile = document.createElement('canvas')
+function texture(image: ImageBitmap, dark: boolean) {
+  const tile = new OffscreenCanvas(1, 1)
   tile.width = image.width * 2
   tile.height = image.height * 2
   const c = tile.getContext('2d')!
@@ -91,17 +102,20 @@ function texture(image: HTMLImageElement) {
       c.setTransform(x, 0, 0, y, x < 0 ? tile.width : 0, y < 0 ? tile.height : 0)
       c.drawImage(image, 0, 0)
     }
+  if (dark) {
+    c.resetTransform()
+    c.filter = 'grayscale(1) invert(1) contrast(1.63) brightness(0.83) sepia(0.38)'
+    c.drawImage(tile, 0, 0)
+    c.filter = 'none'
+  }
   return c.createPattern(tile, 'repeat')!
 }
 
 // A small vocabulary of pen strokes. Place marks on a stable sheet grid so a
 // drag never re-seeds a wood or changes where a hill is.
 const marks: Record<string, string> = {
-  forest:
-    'M0 10V4 M-2 4Q-6 4 -5 1Q-8 -2 -5 -4Q-5 -8 -1 -7Q2 -10 4 -6Q8 -5 6 -1Q8 2 4 3Q1 6 -2 4Z M-3 1l2 1 2 -1 M4 2l2 -2 M4 -1l1 -1 M-2 10h4',
   pines: 'M0 8V-6M0 -8L-5 1L-3 0L-6 4H6L3 0L5 1Z',
-  mountains: 'M-10 6L-5 2L0 -7L6 1L11 5L6 4L2 1L1 5L-2 3L-5 5Z M-1 -5L-3 1L-1 0L1 -1 M0 -6L4 2M1 -2L2 2M-6 4L-2 0',
-  hills: 'M-11 5Q-6 1 -4 -2Q0 -9 6 0L10 4Q4 -2 1 -3L4 3L0 -3Q-4 -3 -6 2Z',
+  hills: 'M-11 5C-6 -6 -2 -7 1 -7Q5 -7 10 3Q4 -4 0 -4L4 2L-1 -4Q-6 -4 -11 5Z',
   downs: 'M-12 2Q-8 3 -4 -1Q0 -5 6 0L12 2M1 -2L3 1M4 -1L6 2',
   marsh: 'M-8 1H8M-5 4H5M-2 7H2M-2 -1L-5 -5M0 -1V-7M2 -1L5 -5',
   grass: 'M-4 -1L0 2L3 -3M0 1L-1 -4',
@@ -113,7 +127,7 @@ const marks: Record<string, string> = {
 function stamps() {
   return Object.fromEntries(
     Object.entries(marks).map(([name, path]) => {
-      const tile = document.createElement('canvas')
+      const tile = new OffscreenCanvas(1, 1)
       tile.width = tile.height = 84
       const c = tile.getContext('2d')!
       c.translate(42, 42)
@@ -122,98 +136,102 @@ function stamps() {
       c.strokeStyle = ink
       const mark = new Path2D(path)
       c.fillStyle = name === 'hills' ? ink : paper
-      if (['forest', 'pines', 'mountains', 'hills'].includes(name)) c.fill(mark)
-      c.lineWidth = name === 'fields' ? 0.32 : name === 'downs' ? 0.7 : name === 'forest' ? 1.4 : 1.1
+      if (['pines', 'hills'].includes(name)) c.fill(mark)
+      c.lineWidth = name === 'fields' ? 0.32 : name === 'downs' ? 0.7 : 1.1
       c.stroke(mark)
-      if (name === 'mountains') {
-        c.fillStyle = ink
-        c.fill(new Path2D('M0 -7L5 1L10 5L5 3L1 -1L1 4L0 1Z'))
-      }
       return [name, tile]
     }),
   )
 }
-// Keep the summit spacing in sheet units once the reader can see
-// individual peaks. A fresh, denser grid at each zoom buries the passes.
-function peak(c: Brush, x: number, y: number, z: number) {
-  const seed = x * 17 + y * 23
-  const size = 4.5 + 1.45 * Math.sin(seed)
-  const height = size * (0.45 + 0.15 * Math.sin(seed * 2))
-  const skew = Math.sin(seed * 3) * 0.16
-  c.save()
-  c.translate(x, y)
-  c.scale(size, height)
-  c.lineWidth = clamp(1.6 / z / height, 0.015, 0.052)
-  c.strokeStyle = ink
-  c.fillStyle = paper
-  c.beginPath()
-  c.moveTo(-0.54, 0.34)
-  c.quadraticCurveTo(-0.37, 0.29, skew - 0.08, -0.44)
-  c.quadraticCurveTo(skew, -0.7, skew + 0.1, -0.39)
-  c.quadraticCurveTo(0.34, 0.24, 0.58, 0.34)
-  c.lineTo(0.53, 0.43)
-  c.bezierCurveTo(0.34, 0.2, 0.25, 0.55, 0.08, 0.39)
-  c.lineTo(-0.04, 0.51)
-  c.quadraticCurveTo(-0.15, 0.24, -0.52, 0.42)
-  c.closePath()
-  c.fill()
-  c.stroke()
-  // Short broken hatch strokes shade the lee side. Keep the pen weight
-  // stable in screen pixels as the viewer moves into the pass.
-  const strokes = clamp(Math.round(size * z * 0.19), 6, 52)
-  c.lineWidth *= 0.52
-  for (let i = 0; i < strokes; i++) {
-    const t = i / strokes
-    const sx = skew + (0.48 - skew) * t
-    const sy = -0.53 + 0.89 * Math.pow(t, 0.73)
-    const base = 0.24 + 0.11 * Math.sin(8 * t + seed) + 0.068 * Math.sin(seed + i * 15)
-    c.beginPath()
-    c.moveTo(sx, sy)
-    c.quadraticCurveTo(sx - 0.018, sy + 0.16 * (1 - t), sx + 0.035, Math.max(sy, base))
-    c.stroke()
-    if (t > 0.6 || i % 2) continue
-    c.beginPath()
-    c.moveTo(skew - 0.025 - t * 0.29, -0.46 + t * 0.7)
-    c.lineTo(skew - 0.064 - t * 0.42, 0.07 + t * 0.28 + 0.1 * Math.sin(seed + i))
-    c.stroke()
-  }
-  c.restore()
+// A row of the prepared sheet holds the same survey marks engraved at a
+// different level of detail. Keep the base of each peak on the sheet.
+function drawPeak(
+  c: Brush,
+  atlas: ImageBitmap,
+  ratios: number[],
+  x: number,
+  y: number,
+  z: number,
+  spacing: number,
+  seed: number,
+) {
+  const row = z < 3 ? 0 : z < 8 ? 1 : z < 20 ? 2 : 3
+  const id = (seed >>> 0) % ratios.length
+  const tile = atlas.width / 9
+  const size = spacing * (1.18 + ((seed >>> 11) & 255) / 210) * (z < 3 ? 1.1 : z < 8 ? 1 : z < 20 ? 0.88 : 1.08)
+  const span = (size * 4) / 3
+  c.drawImage(
+    atlas,
+    (id % 9) * tile,
+    (3 * row + Math.floor(id / 9)) * tile,
+    tile,
+    tile,
+    x - span / 2,
+    y - (span + size * ratios[id]) / 2,
+    span,
+    span,
+  )
 }
-function scatter(c: Brush, area: Area, path: Path2D, box: Box, crop: Box, z: number, tile: HTMLCanvasElement) {
+
+// Index polygon edges by latitude band once. Each sample then visits only
+// the few edges that can cross its horizontal ray.
+function insideArea(poly: Point[]) {
+  const rows = new Map<number, [Point, Point][]>()
+  for (const [i, a] of poly.entries()) {
+    const b = poly[(i + 1) % poly.length]
+    for (let y = Math.floor(Math.min(a[1], b[1]) / 4); y <= Math.floor(Math.max(a[1], b[1]) / 4); y++) {
+      let row = rows.get(y)
+      if (!row) rows.set(y, (row = []))
+      row.push([a, b])
+    }
+  }
+  return (x: number, y: number) => {
+    const edges = rows.get(Math.floor(y / 4))
+    if (!edges) return false
+    let winding = 0
+    for (const [a, b] of edges) {
+      if (a[1] > y === b[1] > y) continue
+      const cross = a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])
+      if (cross > x) winding += a[1] < b[1] ? 1 : -1
+    }
+    return winding !== 0
+  }
+}
+function scatter(
+  c: Brush,
+  area: Area,
+  path: Path2D,
+  box: Box,
+  crop: Box,
+  z: number,
+  tile: OffscreenCanvas,
+  inside: (x: number, y: number) => boolean,
+  atlas: ImageBitmap,
+  ratios: number[],
+  woods: ImageBitmap,
+) {
   const field = area.type === 'fields'
-  const base = field
-    ? 46
-    : area.type === 'mountains'
-      ? 24
-      : area.type === 'downs'
-        ? 36
-        : area.type === 'forest'
-          ? 20
-          : 22
+  const base = field ? 46 : area.type === 'downs' ? 36 : 22
   const level = 2 ** Math.round(Math.log2(z))
-  const peaks = area.type === 'mountains' && level >= 8
+  const peaks = area.type === 'mountains'
+  const wood = area.type === 'forest'
+  const density = Math.max(0.15, area.density ?? 1)
+  // Use stable sheet spacing within each level. A denser tile replaces a
+  // coarser one as individual trees or summits become distinguishable.
+  const peakSpacing = z < 3 ? 9.8 : z < 8 ? 7.5 : z < 20 ? 4.95 : z < 50 ? 2.65 : 1.65
+  const treeSpacing = z < 2.5 ? 4.35 : z < 5 ? 2.95 : z < 10 ? 1.93 : z < 20 ? 1.49 : z < 40 ? 0.89 : 0.53
   const spacing = peaks
-    ? 3.05 / (area.density ?? 1)
-    : (base / level / (area.density ?? 1)) *
-      (area.type === 'forest'
-        ? level < 8
-          ? 0.52
-          : 0.65
-        : area.type === 'mountains'
-          ? 0.74
-          : area.type === 'downs'
-            ? 1.35
-            : 1)
+    ? peakSpacing / Math.sqrt(density)
+    : wood
+      ? treeSpacing / Math.sqrt(density)
+      : (base / level / density) * (area.type === 'downs' ? 1.35 : area.type === 'hills' ? 1.29 : 1)
   const left = Math.max(box[0], crop[0]),
     right = Math.min(box[2], crop[2])
   const top = Math.max(box[1], crop[1]),
     bottom = Math.min(box[3], crop[3])
   c.save()
   if (field) c.clip(path)
-  // isPointInPath uses device pixels. Test in sheet coordinates instead.
-  const matrix = c.getTransform()
-  c.resetTransform()
-  const marks: Point[] = []
+  const marks: [number, number, number][] = []
   for (let j = Math.floor(top / spacing); j <= bottom / spacing; j++) {
     for (let i = Math.floor(left / spacing); i <= right / spacing; i++) {
       const seed = Math.imul(i, 2654435761) ^ Math.imul(j, 1597334677)
@@ -224,34 +242,75 @@ function scatter(c: Brush, area: Area, path: Path2D, box: Box, crop: Box, z: num
           dy = (y - 273) / 3.6
         if (dx * dx + dy * dy < 1 || (Math.abs(x - 1016) < 18 && Math.abs(y - 282.5) < 2.8)) continue
       }
-      if (c.isPointInPath(path, x, y)) marks.push([x, y])
+      if (inside(x, y)) marks.push([x, y, seed])
     }
   }
-  c.setTransform(matrix)
-  if (peaks) marks.sort((a, b) => a[1] - b[1])
-  for (const [x, y] of marks) {
+  if (peaks || wood) marks.sort((a, b) => a[1] - b[1])
+  for (const [x, y, seed] of marks) {
     if (peaks) {
-      peak(c, x, y, z)
+      drawPeak(c, atlas, ratios, x, y, z, peakSpacing, seed)
+      continue
+    }
+    if (wood) {
+      // The inner canopy and the exposed edge have different silhouettes.
+      // Sample in sheet coordinates so panning never changes the edge.
+      const kind = area.wood ?? 4
+      const d = spacing * 1.75
+      const inner =
+        kind !== 4 && density >= 0.6 && inside(x - d, y) && inside(x + d, y) && inside(x, y - d) && inside(x, y + d)
+      const tile = woods.width / 16
+      const row = 4 * kind + (z < 1.43 ? 0 : 2) + Number(inner)
+      const size =
+        treeSpacing *
+        (kind === 0 ? 3.18 : kind === 2 ? 2.38 : kind === 3 ? 2.85 : 2.62) *
+        (0.87 + (0.26 * ((seed >>> 14) & 255)) / 255)
+      c.drawImage(woods, ((seed >>> 6) & 15) * tile, row * tile, tile, tile, x - size / 2, y - size / 2, size, size)
       continue
     }
     const size = (base * (1.42 + 0.32 * Math.sin(x * 24 + y * 13))) / Math.sqrt(level * z)
-    if (area.type === 'forest' && level < 8) {
-      c.drawImage(tile, x - size * 0.5, y - size * 0.38, size, size)
-    }
     c.drawImage(tile, x - size / 2, y - size / 2, size, size)
   }
   c.restore()
 }
 
-export function terrain(art: Ink, letters: number[], background: HTMLImageElement, features: (Line | Area)[]) {
+function tint(image: ImageBitmap) {
+  const tinted = new OffscreenCanvas(image.width, image.height)
+  const ctx = tinted.getContext('2d')!
+  ctx.filter = 'grayscale(1) invert(1) contrast(1.4) brightness(0.78) sepia(0.26)'
+  ctx.drawImage(image, 0, 0)
+  image.close()
+  return tinted.transferToImageBitmap()
+}
+export type TerrainSource = {
+  art: Ink
+  letters: number[]
+  background: ImageBitmap
+  features: (Line | Area)[]
+  atlas: ImageBitmap
+  ratios: number[]
+  woods: ImageBitmap
+  dark: boolean
+}
+export function terrain({ art, letters, background, features, atlas, ratios, woods, dark }: TerrainSource) {
+  // Each worker owns one palette. Recolour textures just once on load.
+  if (dark) {
+    setDarkInk()
+    atlas = tint(atlas)
+    woods = tint(woods)
+  }
   const print = engraving(art, letters),
-    pattern = texture(background),
+    pattern = texture(background, dark),
     tiles = stamps(),
     sea = contours(features),
     fibre = grain()
   const layers = features.map((item) => {
     const points = item.kind === 'area' ? item.poly : item.pts
-    return { item, path: trace(points), box: bounds(points) }
+    return {
+      item,
+      path: trace(points),
+      box: bounds(points),
+      inside: item.kind === 'area' ? insideArea(points) : undefined,
+    }
   })
   return (c: Brush, v: View) => {
     const {
@@ -273,10 +332,10 @@ export function terrain(art: Ink, letters: number[], background: HTMLImageElemen
     fibre.setTransform(new DOMMatrix([1 / z, 0, 0, 1 / z, x - dx, y - dy]))
     c.fillStyle = fibre
     c.fillRect(x - dx, y - dy, dx * 2, dy * 2)
-    const detail = clamp((z - 0.8) / 0.85)
+    const detail = clamp((z - 1.05) / 0.65)
     c.imageSmoothingQuality = 'medium'
     if (z < 5) {
-      c.globalAlpha = 0.62 * clamp(5 - z)
+      c.globalAlpha = 0.42 * clamp(5 - z)
       c.drawImage(sea, 0, -200, 1500, 1700)
       c.globalAlpha = 1
     }
@@ -289,14 +348,15 @@ export function terrain(art: Ink, letters: number[], background: HTMLImageElemen
     c.imageSmoothingQuality = 'low'
     c.strokeStyle = ink
     c.lineJoin = c.lineCap = 'round'
-    for (const { item, path, box } of layers) {
+    for (const { item, path, box, inside } of layers) {
       if (item.hidden || item.minZoom > z * 1.18 || !intersects(box, crop)) continue
       const fade = item.base ? detail : clamp((z / item.minZoom - 0.82) * 4)
       if (item.kind === 'area') {
         if (!fade) continue
         c.globalAlpha = fade
         const tile = tiles[item.type]
-        if (tile) scatter(c, item, path, box, crop, z, tile)
+        if ((tile || item.type === 'forest' || item.type === 'mountains') && inside)
+          scatter(c, item, path, box, crop, z, tile, inside, atlas, ratios, woods)
         else if (item.type !== 'clearing') {
           c.lineWidth = (item.type === 'water' ? 1.5 : 0.8) / z
           c.stroke(path)

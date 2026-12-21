@@ -4,7 +4,13 @@ import { readFile, writeFile } from 'node:fs/promises'
 
 const dir = new URL('./dist/', import.meta.url)
 const read = (path) => readFile(new URL(path.replace(/^\//, ''), dir))
-const mime = { woff2: 'font/woff2', jpg: 'image/jpeg', json: 'application/json', svg: 'image/svg+xml' }
+const mime = {
+  png: 'image/png',
+  woff2: 'font/woff2',
+  jpg: 'image/jpeg',
+  json: 'application/json',
+  svg: 'image/svg+xml',
+}
 const data = async (name) => 'data:' + mime[name.split('.').pop()] + ';base64,' + (await read(name)).toString('base64')
 const sources = JSON.parse(await read('sources.json'))
 const files = {}
@@ -14,6 +20,11 @@ for (const name of [
   'letters.json',
   'sources.json',
   'paper.jpg',
+  'relief.png',
+  'woods.png',
+  'WynnBook.woff2',
+  'WynnBold.woff2',
+  'WynnUprightBook.woff2',
   'plate.svg',
   ...sources.groups.flatMap((g) => g.items.map((i) => i.id + '.jpg')),
 ]) {

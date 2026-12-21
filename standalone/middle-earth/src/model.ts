@@ -9,7 +9,7 @@ export { prefix }
 export type Point = DrawingPoint
 export type Box = [number, number, number, number]
 type Feature = { id: string; minZoom: number; maxZoom?: number; hidden?: boolean; base?: boolean }
-export type Area = Feature & { kind: 'area'; type: string; poly: Point[]; density?: number }
+export type Area = Feature & { kind: 'area'; type: string; poly: Point[]; density?: number; wood?: number }
 export type Line = Feature & {
   kind: 'line'
   type: string
@@ -28,6 +28,7 @@ export type Label = Feature & {
   rot?: number
   spread?: number
   bold?: boolean
+  cut?: 'over' | 'gap'
   along?: Point[]
 }
 export type Place = Feature & { kind: 'place'; name?: string; at: Point; symbol: string; label?: string }
@@ -45,6 +46,7 @@ export type Journey = {
   converge?: boolean
 }
 export type Chapter = {
+  roadLength: number
   n: number
   num: number
   part?: string
@@ -59,6 +61,7 @@ export type Chapter = {
 export type Book = { id: string; title: string; short: string; chapters: Chapter[] }
 export type Landmark = { id: string; name: string; at: Point; svg: string }
 export type Atlas = {
+  peakRatios: number[]
   glossary: Record<string, { name?: string; lit?: string }>
   features: (Area | Line | Label | Place | Stop)[]
   landmarks: Landmark[]

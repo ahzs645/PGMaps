@@ -510,12 +510,26 @@ a:focus-visible,
   }
 }
 @media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e0ceb3;
+    --paper: #241f1b;
+    --rule: #e0ceb390;
+    --red: #e29371;
+  }
+  body,
   .atlas,
-  .reveal,
-  .credits,
   #splash {
-    filter: invert(1) grayscale(1) sepia(0.4);
     background: var(--paper);
+  }
+  .panel {
+    background: color-mix(in srgb, var(--paper) 95%, transparent);
+  }
+  .rail span {
+    color: var(--ink);
+  }
+  .reveal img,
+  #splash img {
+    filter: invert(1) grayscale(1) sepia(0.45);
   }
 }
 .atlas .gloss {

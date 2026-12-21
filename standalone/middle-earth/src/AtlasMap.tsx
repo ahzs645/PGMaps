@@ -1,3 +1,4 @@
+import { wheelNavigation } from './wheel'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Map as GeoMap,
@@ -10,16 +11,13 @@ import {
   playMapStory,
   type DrawingFrame,
   type LabelLayout,
-  type StoryStep,
 } from '@pgmaps/geo-toolkit/map'
 import { eventLabel, type Gloss, type Resource } from './art'
 import {
-  cameraCentre,
   clamp,
   distance,
   frame,
   home,
-  length,
   lngLat,
   prefix,
   roadProgress,
@@ -33,6 +31,9 @@ import {
   type Selection,
   type View,
 } from './model'
+import { controls } from './background'
+import { chapterTiming, travelTime } from './timing'
+import type { PlacedLabel } from '@pgmaps/geo-toolkit/map/illustration/labels'
 import { drawDetail } from './scenes'
 import { paper, vermilion } from './terrain'
 
@@ -46,7 +47,7 @@ const dash: Record<string, [number, number]> = {
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const initial = home(innerWidth, innerHeight)
-const flight = 1500
+
 function drawChapter(
   c: CanvasRenderingContext2D,
   view: View,
@@ -111,22 +112,37 @@ function drawChapter(
 type Props = { resource: Resource; selection: Selection; ready: () => void }
 function Survey({ resource, selection, ready }: Props) {
   const { map, isLoaded } = useMap()
-  const layout = useRef<LabelLayout<Gloss> | null>(null)
+  const layout = useRef<((pt: Point) => PlacedLabel<Gloss> | undefined) | null>(null)
   const progress = useRef(1)
   const redraw = useRef<(() => void) | null>(null)
-  const subscribe = useCallback((paint: () => void) => {
-    redraw.current = paint
-    return () => {
-      redraw.current = null
-    }
-  }, [])
+  const subscribe = useCallback(
+    (paint: () => void) => {
+      const stop = resource.names.subscribe(paint)
+      redraw.current = paint
+      return () => {
+        stop()
+        redraw.current = null
+      }
+    },
+    [resource],
+  )
   const [size, setSize] = useState([innerWidth, innerHeight])
   const [scale, setScale] = useState(initial.scale)
   const previous = useRef<Chapter | null>(null)
   const [note, setNote] = useState<{ at: Point; title: string; text?: string } | null>(null)
   const [width, height] = size
-  const target = frame(selection, width, height)
+  const target = useMemo(() => frame(selection, width, height), [selection, width, height])
   const [longitude, latitude] = lngLat(target.at)
+  const flight = useMemo(() => {
+    if (!map || !selection || !('journey' in selection)) return 0
+    const centre = map.getCenter()
+    const from = {
+      ...target,
+      at: coordinates.fromLngLat(centre.lng, centre.lat),
+      scale: coordinates.scale(map.getZoom()),
+    }
+    return travelTime(from, target, 'stop')
+  }, [map, selection, target])
   useFlyToSelection(selection && 'journey' in selection ? { longitude, latitude } : null, {
     focusKey: selection,
     zoom: zoom(target.scale),
@@ -155,6 +171,7 @@ function Survey({ resource, selection, ready }: Props) {
   useEffect(() => {
     if (!map || !isLoaded) return
     map.touchZoomRotate.disableRotation()
+    const detachWheel = wheelNavigation(map)
     // Expose the real map only for local diagnostics (layer and source checks).
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('inspect'))
       Object.assign(map.getContainer(), { atlasMap: map })
@@ -202,15 +219,33 @@ function Survey({ resource, selection, ready }: Props) {
       e.preventDefault()
     }
     resize()
+    // The WebGL canvas can reach its final CSS size after the map's resize
+    // event. Invalidate both buffers on that last layout pass.
+    const observer = new ResizeObserver(() => {
+      const ratio = Math.min(devicePixelRatio, 2)
+      const layer = map.getContainer().querySelector<HTMLCanvasElement>('.sheet')
+      if (
+        layer &&
+        (layer.width !== Math.round(container.clientWidth * ratio) ||
+          layer.height !== Math.round(container.clientHeight * ratio))
+      ) {
+        resize()
+        resource.land.invalidate()
+        resource.names.invalidate()
+      }
+    })
+    observer.observe(container)
     map.on('movestart', start)
     map.on('resize', resize)
     window.addEventListener('keydown', keys)
     return () => {
+      observer.disconnect()
+      detachWheel()
       map.off('movestart', start)
       map.off('resize', resize)
       window.removeEventListener('keydown', keys)
     }
-  }, [map, isLoaded])
+  }, [map, isLoaded, resource])
 
   useEffect(() => {
     if (!note) return
@@ -223,39 +258,32 @@ function Survey({ resource, selection, ready }: Props) {
     const prior = previous.current
     previous.current = chapter
     if (!chapter) return
-    const travel = Math.max(0, ...chapter.legs.filter((l) => !l.far).map((l) => length(l.pts)))
-    const duration = travel ? clamp(((travel * target.scale) / 105) * 1000, 4200, 10500) : 0
-    const camera = { center: [longitude, latitude] as Point, zoom: zoom(target.scale) }
     const still = reduced()
-    const scene = !still && prior?.n === chapter.n - 1 ? chapter.scene : undefined
-    const steps: StoryStep[] = [{ durationMs: flight, camera }]
-    if (scene) {
-      steps.push(
-        { durationMs: duration * scene.u, progress: scene.u },
-        {
-          durationMs: flight,
-          camera: { center: lngLat(cameraCentre(scene.at, scene.z, width, true)), zoom: zoom(scene.z) },
-        },
-        { durationMs: 4500 },
-      )
-      if (scene.u < 1) steps.push({ durationMs: flight, camera }, { durationMs: duration * (1 - scene.u), progress: 1 })
-    } else steps.push({ durationMs: duration, progress: 1 })
+    const centre = map.getCenter()
+    const from = {
+      ...target,
+      at: coordinates.fromLngLat(centre.lng, centre.lat),
+      scale: coordinates.scale(map.getZoom()),
+    }
+    const { steps, progressAt } = chapterTiming(from, target, chapter, prior?.n === chapter.n - 1, still)
     progress.current = 0
     const player = playMapStory(map, {
       steps,
       reducedMotion: still,
       onFrame: (frame) => {
-        if (frame.progress === progress.current) return
-        progress.current = frame.progress
+        const fraction = progressAt(frame.elapsedMs)
+        if (fraction === progress.current) return
+        progress.current = fraction
         redraw.current?.()
       },
     })
     return player.cancel
-  }, [map, isLoaded, chapter, longitude, latitude, target.scale, width])
+  }, [map, isLoaded, chapter, target])
 
   const drawSheet = useCallback(
-    ({ context, view }: DrawingFrame) => {
-      resource.land(context, view)
+    ({ context, view, pixelRatio }: DrawingFrame) => {
+      const { ready } = resource.land.draw(context, { view, ratio: pixelRatio })
+      context.canvas.dataset.terrain = ready ? 'ready' : 'moving'
       setScale(view.scale)
       context.canvas.dataset.centre = view.at.map((x) => x.toFixed(2)).join(',')
       context.canvas.dataset.scale = view.scale.toFixed(4)
@@ -263,21 +291,15 @@ function Survey({ resource, selection, ready }: Props) {
     [resource],
   )
   const drawInk = useCallback(
-    ({ context: ctx, view: v, time }: DrawingFrame) => {
-      const labels = createLabelLayout<Gloss>({
-        width: v.width,
-        height: v.height,
-        zoom: v.scale,
-        obstacles: [
-          {
-            x: v.width / 2,
-            y: v.height - (chapter ? 76 : 47),
-            width: Math.min(v.width - 24, chapter ? 500 : 320),
-            height: chapter ? 105 : 48,
-          },
-          { x: v.width - 77, y: 43, width: 106, height: 39 },
-        ],
-      })
+    ({ context: ctx, view: v, time, pixelRatio }: DrawingFrame) => {
+      const obstacles = controls(v, Boolean(chapter))
+      const labels = createLabelLayout<Gloss>({ ...v, zoom: v.scale, obstacles })
+      const place = labels.place
+      labels.place = (item) => {
+        const placed = place(item)
+        if (placed) obstacles.push(...placed.boxes)
+        return placed
+      }
       if (chapter) drawChapter(ctx, v, chapter, progress.current, labels)
       if (journey && step) {
         const selected = journey.stops[step - 1]
@@ -290,9 +312,18 @@ function Survey({ resource, selection, ready }: Props) {
             eventLabel(ctx, v, labels, event, false)
         }
       }
-      resource.paint(ctx, v, labels)
-      layout.current = labels
       const still = reduced()
+      resource.landmarks(ctx, v, labels)
+      const key = chapter
+        ? 'chapter-' + chapter.n + '-' + (progress.current === 1)
+        : journey
+          ? journey.id + '-' + step
+          : undefined
+      ctx.globalCompositeOperation = 'destination-over'
+      const names = resource.names.draw(ctx, { view: v, ratio: pixelRatio, key, obstacles })
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.canvas.dataset.letters = names.ready ? 'ready' : 'moving'
+      layout.current = (point) => labels.hit(point, 8) ?? names.hit(point)
       return drawDetail(ctx, v, still ? 1000 : time) && !still
     },
     [resource, chapter, journey, step],
@@ -301,7 +332,7 @@ function Survey({ resource, selection, ready }: Props) {
   useEffect(() => {
     if (!map || !isLoaded) return
     const hit = (at: Point) => {
-      const label = layout.current?.hit(at, 8)
+      const label = layout.current?.(at)
       if (!label?.value) return
       return { at, ...label.value }
     }
@@ -349,7 +380,13 @@ function Survey({ resource, selection, ready }: Props) {
               />
             ),
         )}
-      <MapDrawingLayer className="sheet" position="below" coordinates={coordinates} draw={drawSheet} />
+      <MapDrawingLayer
+        className="sheet"
+        position="below"
+        coordinates={coordinates}
+        draw={drawSheet}
+        subscribe={resource.land.subscribe}
+      />
       <MapDrawingLayer
         className="annotations"
         coordinates={coordinates}
@@ -416,6 +453,7 @@ export function AtlasMap(props: Props) {
       zoom={zoom(initial.scale)}
       maxZoom={zoom(96)}
       keyboard={false}
+      scrollZoom={false}
       pitchWithRotate={false}
       dragRotate={false}
       maxPitch={0}

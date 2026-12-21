@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Map as MapLibre } from 'maplibre-gl'
-import { frame, lngLat, screen, segments, sheet, type Atlas } from './src/model'
+import { chapterTiming, travelTime } from './src/timing'
+import { frame, home, lngLat, screen, segments, sheet, type Atlas } from './src/model'
 
 const errors: string[] = []
 test.beforeEach(({ page }) => {
@@ -12,6 +13,11 @@ async function open(page: Page, query = '') {
   await page.goto('/?inspect' + query)
   await expect(page.locator('.reveal')).toHaveCount(0)
   await expect(page.locator('.maplibregl-canvas')).toBeVisible()
+  await settled(page)
+}
+async function settled(page: Page) {
+  await expect(page.locator('.sheet')).toHaveAttribute('data-terrain', 'ready')
+  await expect(page.locator('.annotations')).toHaveAttribute('data-letters', 'ready')
 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const option = (page: Page, name: string) => page.getByRole('option', { name, exact: true })
@@ -29,7 +35,11 @@ async function routes(page: Page) {
 
 test('all chapter and stop frames and survey coordinates', async ({ request }) => {
   const data: Atlas = await (await request.get('/atlas.json')).json()
+  expect(data.peakRatios).toHaveLength(27)
+  expect(data.peakRatios.every((r) => r > 0 && Number.isFinite(r))).toBe(true)
   expect(data.features).toHaveLength(1606)
+  const woods = new Set(data.features.flatMap((f) => (f.kind === 'area' && f.type === 'forest' ? [f.wood] : [])))
+  expect(woods).toEqual(new Set([0, 1, 2, 3, 4]))
   expect(data.landmarks).toHaveLength(64)
   expect(data.journeys.flatMap((j) => j.stops)).toHaveLength(172)
   expect(data.books.map((b) => b.chapters.length)).toEqual([19, 22, 21, 19])
@@ -226,6 +236,7 @@ test('every journey stop and chapter renders in sequence', async ({ page, reques
     await expect
       .poll(async () => Number(await page.locator('.sheet').getAttribute('data-scale')), { intervals: [10, 50, 100] })
       .toBeCloseTo(scale, 3)
+    await settled(page)
   }
   for (const journey of data.journeys) {
     await button(page, 'Journeys').click()
@@ -290,6 +301,7 @@ for (const phone of [false, true]) {
         await expect(page.locator(name)).toHaveAttribute('width', phone ? '780' : '1280')
         await expect(page.locator(name)).toHaveAttribute('height', phone ? '1688' : '800')
       }
+      await settled(page)
       // These locations are the rendered text centres. The survey's original
       // engraving at x=926 (481 on mobile) should no longer consume taps.
       if (phone) await page.touchscreen.tap(258, 375)
@@ -314,8 +326,8 @@ test('resetting during the stone giants holds the user camera through the return
   await expect(sheet).toHaveAttribute('data-scale', '40.0000', { timeout: 21000 })
   await page.keyboard.press('0')
   await expect(sheet).toHaveAttribute('data-scale', '0.5594')
-  // Let the 4.5 s hold and 1.5 s return finish before checking ownership.
-  await page.waitForTimeout(6500)
+  // Let the 4.5 s hold and up to 3.4 s return finish before checking ownership.
+  await page.waitForTimeout(8200)
   await expect(sheet).toHaveAttribute('data-scale', '0.5594')
   await expect(page.locator('.chapter span')).toHaveText('Over Hill and Under Hill')
 })
@@ -359,4 +371,113 @@ test('the painted sheet tracks MapLibre route vertices across zoom and resize', 
   await check(1280, 800)
   await page.setViewportSize({ width: 850, height: 610 })
   await check(850, 610)
+})
+
+test('flights and overlapping movement follow the survey clock', async ({ request }) => {
+  const data: Atlas = await (await request.get('/atlas.json')).json()
+  const book = data.books[0]
+  const from = frame({ book, step: 3 }, 1280, 800)
+  const to = frame({ book, step: 4 }, 1280, 800)
+  const detail = book.chapters[3]
+  expect(detail.roadLength).toBeCloseTo(68.9408, 4)
+  const sequence = chapterTiming(from, to, detail, true, false)
+  expect(sequence.start).toBeCloseTo(sequence.arrive * 0.55)
+  expect(sequence.progressAt(sequence.start)).toBe(0)
+  expect(sequence.progressAt(sequence.pause)).toBe(0.3)
+  expect(sequence.progressAt(sequence.pause + 4500)).toBe(0.3)
+  expect(sequence.progressAt(sequence.resume)).toBe(0.3)
+  expect(sequence.progressAt(sequence.resume + sequence.duration * 0.1)).toBeCloseTo(0.4)
+  expect(sequence.steps.some((s) => s.durationMs === 4500 && !s.camera)).toBe(true)
+  const jumped = chapterTiming(home(1280, 800), to, detail, false, false)
+  expect(jumped.start).toBeCloseTo(jumped.arrive + 252)
+  expect(jumped.steps.filter((s) => s.camera)).toHaveLength(1)
+  const still = chapterTiming(from, to, detail, true, true)
+  expect(still.progressAt(0)).toBe(1)
+  expect(still.steps.filter((s) => s.camera)).toHaveLength(1)
+  expect(travelTime(from, from, 'stop')).toBe(560)
+  expect(travelTime({ ...from, scale: 40 }, { ...to, scale: 40, at: [0, 0] }, 'stop')).toBe(2600)
+  for (const volume of data.books) {
+    for (const [index, ch] of volume.chapters.entries()) {
+      const view = frame({ book: volume, step: index + 1 }, 1280, 800)
+      const timing = chapterTiming(from, view, ch, true, false)
+      expect(timing.steps.every((s) => s.durationMs > 0 && Number.isFinite(s.durationMs))).toBe(true)
+      expect(timing.progressAt(timing.steps.reduce((t, s) => t + s.durationMs, 0))).toBe(1)
+    }
+  }
+})
+
+test('rapid camera changes settle on the same dark artwork and lettering after resize', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await open(page)
+  const sample = async () => {
+    await settled(page)
+    return page.evaluate(() =>
+      ['.sheet', '.annotations'].map((selector) => {
+        const canvas = document.querySelector<HTMLCanvasElement>(selector)!
+        const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+        let bright = 0,
+          dark = 0,
+          transparent = 0
+        for (let i = 0; i < data.length; i += 16) {
+          if (!data[i + 3]) transparent++
+          else if (data[i] > 135) bright++
+          else if (data[i] < 85) dark++
+        }
+        return { bright, dark, transparent }
+      }),
+    )
+  }
+  const original = await sample()
+  expect(original[0].bright).toBeGreaterThan(1000)
+  expect(original[0].dark).toBeGreaterThan(150000)
+  expect(original[0].transparent).toBe(0)
+  expect(original[1].bright).toBeGreaterThan(500)
+  await page.locator('.geo-map').evaluate((element) => {
+    const map = (element as HTMLElement & { atlasMap: MapLibre }).atlasMap
+    const z = map.getZoom()
+    for (let i = 1; i <= 16; i++) {
+      map.jumpTo({ zoom: z + 1 + (i % 5), center: [i - 8, 30 - i] })
+    }
+  })
+  await page.setViewportSize({ width: 980, height: 720 })
+  await expect(page.locator('.sheet')).toHaveAttribute('width', '980')
+  const zoomed = await sample()
+  expect(zoomed).not.toEqual(original)
+  expect(zoomed[0].transparent).toBe(0)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.locator('.sheet')).toHaveAttribute('width', '1280')
+  await page.keyboard.press('0')
+  await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '0.5594')
+  expect(await sample()).toEqual(original)
+})
+
+test('successive mouse wheel notches accumulate at the pointer and reverse', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page)
+  const burst = async (deltaY: number) =>
+    page.locator('.maplibregl-canvas').evaluate((element, dy) => {
+      const map = (element.closest('.geo-map') as HTMLElement & { atlasMap: MapLibre }).atlasMap
+      const anchor = map.unproject([610, 336])
+      const zoom = map.getZoom()
+      for (let i = 0; i < 5; i++)
+        element.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: dy, clientX: 610, clientY: 336, cancelable: true, bubbles: true }),
+        )
+      return new Promise<{ offset: number; factor: number }>((resolve) => {
+        const finish = () =>
+          resolve({
+            offset: map.project(anchor).dist(map.project(map.unproject([610, 336]))),
+            factor: 2 ** (map.getZoom() - zoom),
+          })
+        if (map.isMoving()) map.once('moveend', finish)
+        else finish()
+      })
+    }, deltaY)
+  for (const delta of [-80, 80]) {
+    const { offset, factor } = await burst(delta)
+    expect(offset).toBeLessThan(0.1)
+    expect(factor).toBeCloseTo(Math.exp(-delta * 5 * 0.0024), 4)
+    await settled(page)
+  }
+  await expect(page.locator('.sheet')).toHaveAttribute('data-scale', '0.5594')
 })

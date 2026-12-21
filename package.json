@@ -7,6 +7,7 @@
     "middle-earth:prepare": "node standalone/middle-earth/prepare.mjs",
     "middle-earth:dev": "vite standalone/middle-earth",
     "middle-earth:build": "tsc -p standalone/middle-earth && vite build standalone/middle-earth && node standalone/middle-earth/portable.mjs",
+    "middle-earth:benchmark": "node standalone/middle-earth/benchmark.mjs",
     "middle-earth:compare": "node standalone/middle-earth/compare.mjs",
     "middle-earth:test": "playwright test --config standalone/middle-earth/playwright.config.ts",
     "remediation:sync": "npm --prefix vendor/bcdatamapper run remediation:sync --",

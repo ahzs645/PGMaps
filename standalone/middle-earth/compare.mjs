@@ -64,6 +64,23 @@ async function capture(url, portrait, motion = false) {
     await page.mouse.move(0, 0)
     // Wait for the reference's worker to finish painting after a change.
     if (delay) await page.waitForTimeout(delay)
+    if (url === local && (!motion || title === 'Stone giants' || title === 'Return to the route')) {
+      await page.locator('.sheet[data-terrain="ready"]').waitFor()
+      await page.locator('.annotations[data-letters="ready"]').waitFor()
+    }
+    if (url === local && title === 'Ink reveal') {
+      // Waiting a fixed interval can land before the very first pool if
+      // the browser throttles animation frames during startup.
+      await page.waitForFunction(() => {
+        const canvas = globalThis.document.querySelector('.reveal canvas')
+        if (!canvas) return true
+        if (canvas.width !== globalThis.innerWidth) return false
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+        let exposed = 0
+        for (let i = 3; i < pixels.length; i += 400) if (pixels[i] < 128) exposed++
+        return exposed > pixels.length / 2000
+      })
+    }
     const bytes =
       url === reference && title === 'Stone giants'
         ? await capturePass(page)
@@ -84,7 +101,7 @@ async function capture(url, portrait, motion = false) {
       await shot(
         'Ink reveal',
         'Sample after first paint. The ink pattern and amount revealed vary with the renderer and frame rate.',
-        url === local ? 1740 : 850,
+        url === local ? 950 : 850,
       )
       if (url === reference) await page.locator('a[data-shown=true]').first().waitFor()
       await page.getByRole('button', { name: 'Next chapter', exact: true }).waitFor()
