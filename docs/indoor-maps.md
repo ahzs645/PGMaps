@@ -799,6 +799,15 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    the clear span perpendicular to the model door normal against the
    tile corners. The raised panel goes across that span. Keep the two
    jambs clear of the path and the flat sill available when panels are off.
+   The visitor also projected the deep 04-245 panel onto the outside
+   wall on either side of a post. Remove the same false panels on
+   Floors 2 to 4, keep the actual exterior double door and draw both
+   stepped returns on Floor 2 as solid wall. At 04-S202 the Floor 2
+   guard continues along the exposed slab edge to the outer wall,
+   above the lower flight. The last 1.42 m is inferred from the
+   edge and the existing post. The drawing does not
+   confirm a guard there. Leave the flight beside 04-246 open and keep
+   the display geometry independent of routing.
 
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching

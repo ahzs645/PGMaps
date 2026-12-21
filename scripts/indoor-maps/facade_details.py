@@ -132,20 +132,84 @@ def ground_returns(master, drawing_xy, curves):
                          parts[337947], parts[863143]], grid_size=1)
 
 
-def vestibule_returns(master, drawing_xy, cap):
-    """The cross wall at 04-245 ends on the side of the vestibule, beside the boxed bay."""
-    door, = [d for d in master['doors'] if d['nativeElementId'] == 2092621]
-    if door['levelId'] != 694 or door['hostWallNativeElementId'] != 2092543:
-        raise ValueError('Recheck the vestibule at 04-245.')
+# Same boxed post on three floors of Building 04. Level, perpendicular
+# door, host, jamb and the three sides of the projecting enclosure.
+BOXED_POST = {
+    4400: (694, 2092621, 2092543, 492728, (492804, 492890, 492947)),
+    7400: (400176, 2096063, 2095944, 500509, (500510, 500511, 500512)),
+    10400: (402367, 2130487, 2130480, 501954, (501955, 501956, 501957)),
+}
+
+
+def vestibule_returns(master, drawing_xy, faces, hidden, cap, height):
+    lid, key, host, jamb_id, enclosure = BOXED_POST[height]
+    door, = [d for d in master['doors'] if d['nativeElementId'] == key]
+    if door['levelId'] != lid or door['hostWallNativeElementId'] != host:
+        raise ValueError(f'Recheck the door beside the boxed post at {height}.')
     footprint = projector(master['alignment'])({'ringsFeet': [door['footprintFeet']]})
     opening = sh.Polygon(drawing_xy(np.asarray(footprint.exterior.coords), master['alignment']))
     # Continue the passage under the raised panel when the flat sill is hidden.
-    cap(opening, 4424, 0xdcebf2)
-    keys = {2089649, 2092543, 492728, 2092321, 2089584, 2089559, 2092278}
-    parts = sections_at(master, 694, 4400, keys, drawing_xy)
-    jamb, = [g for g in sh.get_parts(parts.pop(492728)) if g.distance(opening) < 150]
-    wall = sh.union_all([*parts.values(), jamb], grid_size=1)
-    return sh.difference(wall, opening, grid_size=1)
+    cap(opening, height + 24, 0xdcebf2)
+    keys = {host, jamb_id, *enclosure}
+    skins = [*range(2318779, 2318786), *range(2319196, 2319203)]
+    if height == 4400:
+        keys.update({2089649, 2092321, 2089584, 2089559, 2092278, *skins})
+    parts = sections_at(master, lid, height, keys, drawing_xy)
+    jamb, = [g for g in sh.get_parts(parts.pop(jamb_id)) if g.distance(opening) < 150]
+
+    # The visitor also projected this deep door onto the perpendicular
+    # facade. Retire only the blue faces beside the post, including the
+    # small overlapping end. The real double door is over 3 m away.
+    ids = np.flatnonzero(~hidden & (faces[:, 0, 3] == 0x83b9eb)
+                         & np.isin(faces[:, :, 1], [0, 610]).all(1))
+    xy = faces[ids][:, :, [0, 2]]
+    near = sh.contains_xy(opening.buffer(400), *xy.mean(1).T)
+    if near.sum() != (36 if height == 4400 else 24):
+        raise ValueError(f'Recheck the projected panels beside door {key}.')
+    hidden[ids[near]] = True
+
+    # Match the visitor wall's 95 mm half-width at exposed edges. This
+    # covers the backing visible around the post in the overhead view.
+    post = sh.union_all([parts.pop(i) for i in enclosure]).convex_hull.buffer(95, join_style='mitre')
+    if height != 4400:
+        join = sh.Polygon([(-11292, 30948), (-11108, 30894), (-10768, 32060), (-10952, 32114)])
+        wall = sh.union_all([parts[host], jamb, post, join], grid_size=1)
+        return sh.difference(wall, opening, grid_size=1), sh.Polygon()
+
+    # Join the end of the existing wall to the left jamb of exterior
+    # door 2119354. Keep the two measured projections in its silhouette.
+    spine = sh.Polygon([(-12296, 27507), (-12112, 27453), (-9894, 35052),
+                        (-10182, 35136), (-11253, 31369)])
+    # Each stepped casing is a thin skin. Back each piece up to the wall
+    # so the short returns don't leave floating blocks or fill a doorway.
+    casing = []
+    backing = spine.buffer(-10, join_style='mitre')
+    for i in skins:
+        piece = parts.pop(i).buffer(95, join_style='mitre')
+        feet = sh.get_point(sh.shortest_line(sh.points(piece.exterior.coords), backing), -1)
+        casing.append(sh.union(piece, sh.multipoints(feet)).convex_hull)
+    # Continue the edge of the outer jamb through the width of the casing.
+    stop = sh.LineString([(-10182, 35136), (-9606, 34968)]).buffer(200, single_sided=True)
+    skin = sh.difference(sh.union_all(casing, grid_size=1), stop, grid_size=1)
+    wall = sh.union_all([*parts.values(), jamb, spine, post, skin], grid_size=1)
+    # Clear the old stepped pieces right up to the existing outer jamb.
+    trim = sh.Polygon([(-12352, 27606), (-11007, 27214), (-8580, 34819), (-10116, 35267)])
+    return sh.difference(wall, opening, grid_size=1), trim
+
+
+def landing_guard(detail, cap, edge):
+    """Inferred continuation over the lower flight of 04-S202, along the Floor 2 slab edge."""
+    # The last model post is above the lower flight. Connect it to the
+    # outer wall without crossing the descending flight beside 04-246.
+    start, end = np.array([-12771, 38356]), np.array([-12764, 39774])
+    tops = detail[(detail[:, 0, 3] == 0x305465) & (detail[:, :, 1] == 5500).all(1)]
+    if not sh.intersects_xy(sh.polygons(tops[:, :, [0, 2]]), *start).any():
+        raise ValueError('Recheck the upper guard at 04-S202.')
+    bar = sh.set_precision(sh.LineString([start, end]).buffer(25, cap_style='flat'), 1)
+    cap(bar, 5500, 0x305465)
+    edge(bar, 5450, 5500, 0x305465)
+    for x, z in np.rint(np.linspace(start, end, 8)[1:]).astype(int):
+        edge(sh.box(x - 12, z - 12, x + 13, z + 13), 4400, 5450, 0x517485)
 
 
 def rotunda_landings(height):
@@ -227,8 +291,11 @@ def facade_details(level, master, faces, omit, vertices, order, common, plain, r
             clear = sh.box(38200, 155600, 39300, 156550)
             returns = ground_returns(master, drawing_xy, [wall for wall, _ in walls])
             returns = sh.difference(returns, sh.union_all(cuts[:len(axes)]), grid_size=1)
-        elif height == 4400:
-            returns = vestibule_returns(master, drawing_xy, cap)
+        elif height in BOXED_POST:
+            returns, trim = vestibule_returns(master, drawing_xy, faces, hidden, cap, height)
+            clear = sh.union(clear, trim, grid_size=1)
+            if height == 4400:
+                landing_guard(detail, cap, edge)
         mask = sh.union_all([*cuts, clear, returns], grid_size=1)
         if mask.is_empty:
             continue
