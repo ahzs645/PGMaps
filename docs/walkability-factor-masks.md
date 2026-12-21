@@ -33,7 +33,7 @@ npm run data:sync-from-bcdatamapper
 npm run walkability:build-factor-masks
 ```
 
-The script reads the synced files in `public/data`, writes both copies and takes about 25 s. Then commit the bcdatamapper copy there, push it, and move the submodule pointer in PGMaps (`docs/agent-rules/data.md`, **Updating submodule data**).
+The script reads the synced files in `public/data`, writes both copies and takes a few seconds. Then commit the bcdatamapper copy there, push it, and move the submodule pointer in PGMaps (`docs/agent-rules/data.md`, **Updating submodule data**).
 
 `src/maps/pgdata/walkabilityFactorMasks.test.mjs` fails, naming the change, when:
 
@@ -44,12 +44,14 @@ So a bcdatamapper data refresh that touches a walkability source fails PGMaps' u
 
 ## Why not compute them in the browser
 
-Measured on 24 November 2026 (Apple silicon, Node 22):
+Downloads measured on 24 November 2026, geometry on 21 December 2026 (Apple silicon, Node 26):
 
 | | Prebuilt masks | Rasterize in the browser |
 | --- | --- | --- |
 | Download | 13.6 MB raw, about 0.45 MB gzipped (Pages compresses JSON) | 41 MB of source layers |
-| Work before the first result | Decode and combine | About 25 s of geometry work for all 147 masks |
+| Work before the first result | Decode and combine (about 17 ms) | About 0.7 s of geometry for the default options, 2.4 s for all 147 masks |
+
+The geometry took about 5 s for the default options until every band of a factor was read from one grid of distances to its features (`nearestDistanceSquared`), measured to the features themselves. A distance transform over a rasterized layer takes the same time but measures between cell centres, and put 1.3–6.4 % of the masks' cells on the wrong side of a band.
 
 The worker still falls back to rasterizing the source layers when the file is missing or invalid, so a local checkout without synced data still recovers.
 
