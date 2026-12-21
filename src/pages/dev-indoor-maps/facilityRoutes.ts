@@ -383,3 +383,17 @@ export function facilityJourney(code: Facility, from: string, to: string, profil
     warnings: [accessNote(code)],
   }
 }
+
+/** Expose the same bends and split flights the facility router uses for directions. */
+export function facilityPaths(): FacilityPath[] {
+  return edges.flatMap((edge) => {
+    if (edge.flights)
+      return edge.flights.flatMap((flight) => [
+        flight,
+        { level: flight.level, points: flight.points.slice(-1), rise: flight.rise?.slice(-1) },
+      ])
+    const a = nodes.get(edge.from)!
+    if (!edge.transfer) return [{ level: a.level, points: edge.points }]
+    return [a, nodes.get(edge.to)!].map(({ level, at }) => ({ level, points: [at] }))
+  })
+}

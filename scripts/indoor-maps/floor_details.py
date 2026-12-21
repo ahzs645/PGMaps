@@ -16,6 +16,7 @@ from lower_levels import add_lower_levels
 from entrance_surfaces import bridge_door, entrance_parts
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
+from facade_details import facade_details
 from facility_rooms import facility_outlines
 from reviewed_joins import printing_join
 from room_corners import room_corners
@@ -777,6 +778,8 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
             level, master, common_faces, omit, points, order, common, solid_end, rooms, doors, frames)
         points, order, common, solid_end = dining_spiral(
             level, common_faces, omit, points, order, common, solid_end)
+        points, order, common, solid_end = facade_details(
+            level, master, faces, omit, points, order, common, solid_end, rooms, cells, drawing_xy, mesh_writer)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)

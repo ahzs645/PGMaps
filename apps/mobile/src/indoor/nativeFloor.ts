@@ -15,7 +15,7 @@ import {
   type FloorScene,
 } from '@/pages/dev-indoor-maps/mapFloors'
 import { lngLat } from '@/pages/dev-indoor-maps/mercator'
-import { modelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
+import { modelRooms, rotunda } from '@/pages/dev-indoor-maps/modelNumbers'
 import { drawingColours, drawnColour, selectedRoomColour } from '@/pages/dev-indoor-maps/presentation'
 import { readDetails, readFacilityFloors } from '@/pages/dev-indoor-maps/roomAreas'
 import { LIFTS_FROM, showsFrom, selectedRoomLabel } from '@/pages/dev-indoor-maps/roomLabels'
@@ -344,6 +344,10 @@ export function nativeFloor(scene: FloorScene, theatre = false): NativeFloor {
     })
   }
   for (const item of scene.labels) {
+    if (item.id === rotunda) {
+      label(item.at, item.text, showsFrom[item.rank])
+      continue
+    }
     titles[item.id] = selectedRoomLabel(item.id, item)
     label(item.at, item.text, showsFrom[item.rank], item.id)
   }

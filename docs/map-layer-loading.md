@@ -556,6 +556,15 @@ narrow trail forks gave 8 / 7 / 8 / 7 frames on the main campus and
 zero fully empty gesture frames. Requests stayed at zero on the main
 campus and three on the first Sport Centre zoom only.
 
+The vestibule, McCaffray and Rotunda corrections added 2,447 compressed
+bytes to the four floor files. The main campus sampled 9 / 7 / 9 / 8
+frames before and 9 / 7 / 9 / 7 after, with no requests during the zooms.
+The Sport Centre sampled 11 / 7 / 9 / 7 both times, with three requests
+on the first zoom only. Neither view lost its layer or showed a fully
+empty gesture frame. Neither requested the 53,273-byte indoor path file.
+The Developer browser test checks that enabling the overlay fetches it
+once across floor changes and a second toggle.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

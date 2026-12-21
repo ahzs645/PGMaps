@@ -11,7 +11,7 @@ from zipfile import ZipFile
 import numpy as np
 import shapely as sh
 
-from door_display import room_opening
+from door_display import panel_corners, room_opening
 from entrance_surfaces import corridor_posts, post_outline
 from facility_rooms import facility_outlines
 from floor_details import EMBEDDED_COLUMNS, drawing_xy, rings, slab_top
@@ -42,6 +42,122 @@ class FloorBuild(unittest.TestCase):
         length = int.from_bytes(data[:4], 'little')
         faces, _ = decode(data[4:4 + length])
         return faces[:HEADER.unpack_from(data, 4)[3] // 3], payload(data)
+
+    def test_rotunda_arcs_meet_the_returns_without_filling_the_stair(self):
+        tiles = public_tiles(self.pin)
+        for level, y in zip('1234', [1000, 4400, 7400, 10400]):
+            faces, meta = self.cutaway(level)
+            walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], y + 610)
+            for radius, start, end in [(6370, -21, 68), (6370, 100, 228), (4070, 100, 206)]:
+                if radius == 4070 and level == '1':
+                    continue
+                angles = np.deg2rad(np.arange(start, end + 1))
+                line = sh.LineString(np.column_stack((-23760 + radius * np.cos(angles),
+                                                      -8890 + radius * np.sin(angles))))
+                self.assertTrue(walls.buffer(1).covers(line), (level, radius, start))
+            self.assertFalse(sh.contains_xy(walls, -29000, -8890))
+            if level == '4':
+                # Keep the well enclosed where there is no landing.
+                self.assertTrue(sh.contains_xy(walls, -25190, -2920))
+                self.assertTrue(sh.contains_xy(walls, -24780, -4680))
+                continue
+            tile = gzip.decompress(tiles[level])
+            visitor = decode(tile)[0][:HEADER.unpack_from(tile)[4] // 3]
+            visitor = visitor[~np.isin(np.arange(len(visitor)) * 3, meta['overhead'])]
+            base = -1000 if level == '1' else y
+            walls = walls.union(slab_top(visitor[visitor[:, 0, 3] == 0xdeded9], y + 610 - base))
+            angles = np.deg2rad(np.arange(98, 212))
+            run = sh.LineString(np.column_stack((-23760 + 5200 * np.cos(angles), -8890 + 5200 * np.sin(angles))))
+            self.assertGreater(run.distance(walls), 800, level)
+
+    def test_ground_wall_returns_and_closed_facade_bays(self):
+        faces, _ = self.cutaway('1')
+        wall = slab_top(faces[faces[:, 0, 3] == 0xdeded9], 610)
+        self.assertTrue(wall.covers(sh.LineString([(38900, 154761), (42350, 153757)])))
+        self.assertTrue(wall.covers(sh.LineString([(39700, 161229), (44100, 159949)])))
+        for x, z in [(38620, 155400), (39250, 157720), (38650, 156050),  # 03-011
+                     (34704, -38000), (34960, -37110)]:  # 07-100
+            self.assertTrue(sh.contains_xy(wall, x, z), (x, z))
+        self.assertFalse(sh.contains_xy(wall, 35030, -38110))
+
+    def test_deep_vestibule_uses_leaf_width_and_leaves_both_approaches_clear(self):
+        q = np.array([[0, 0], [999, 0], [999, 925], [0, 925]])
+        door = dict(footprintFeet=(q / 304.8).tolist(), normalFeet=[-1, 0])
+        np.testing.assert_equal(panel_corners(door, q), np.roll(q, -1, axis=0))
+        np.testing.assert_equal(panel_corners(dict(door, normalFeet=[0, 1]), q), q)
+        data = gzip.decompress((PAGE / 'floor-details-2.bin').read_bytes())
+        n = HEADER.unpack_from(data, 4)[1]
+        points = np.frombuffer(data, '<i4', n * 4, 4 + HEADER.size).reshape(4, n).T
+        frames = points[payload(data)['passageDoors']['indices']].reshape(-1, 3, 4)
+        blue = slab_top(frames[frames[:, 0, 3] == 0x9ecbf1], 5000)
+        centre = np.array([-11688, 31706])
+        for sign in [-1, 1]:
+            self.assertTrue(blue.contains(sh.Point(centre + sign * np.array([355, -103]))))
+            self.assertFalse(blue.contains(sh.Point(centre + sign * np.array([84, 288]))))
+        faces, _ = self.cutaway('2')
+        wall = slab_top(faces[faces[:, 0, 3] == 0xdeded9], 5010)
+        self.assertGreater(wall.distance(sh.Point(centre)), 450)
+        for x, z in [(-12420, 31910), (-11100, 31600)]:
+            self.assertTrue(sh.contains_xy(wall, x, z))
+
+    def combined_cutaway(self, level, base):
+        detail, meta = self.cutaway(level)
+        tile = gzip.decompress(public_tiles(self.pin)[level])
+        visitor = decode(tile)[0][:HEADER.unpack_from(tile)[4] // 3]
+        visitor = visitor[~np.isin(np.arange(len(visitor)) * 3, meta['overhead'])]
+        visitor[:, :, 1] += base
+        return np.vstack([visitor, detail])
+
+    def test_boxed_post_has_no_projected_doors_on_any_floor(self):
+        for level, base in [('2', 4400), ('3', 7400), ('4', 10400)]:
+            faces = self.combined_cutaway(level, base)
+            blue = slab_top(faces[faces[:, 0, 3] == 0x83b9eb], base + 610)
+            wall = slab_top(faces[faces[:, 0, 3] == 0xdeded9], base + 610)
+            self.assertFalse(blue.intersects(sh.box(-11350, 30900, -10700, 32100)), level)
+            self.assertTrue(wall.covers(sh.LineString([(-11150, 31140), (-10920, 31900)])), level)
+            self.assertTrue(wall.covers(sh.Point(-10590, 31380)), level)
+            self.assertGreater(wall.distance(sh.Point(-11688, 31706)), 380, level)
+
+    def test_04_245_has_one_continuous_facade_up_to_the_exterior_door(self):
+        faces = self.combined_cutaway('2', 4400)
+        blue = slab_top(faces[faces[:, 0, 3] == 0x83b9eb], 5010)
+        wall = slab_top(faces[faces[:, 0, 3] == 0xdeded9], 5010)
+        # Both stepped casings and the real doors beyond them.
+        self.assertTrue(wall.covers(sh.LineString([(-11221, 30890), (-10015, 35030)])))
+        self.assertTrue(wall.covers(sh.LineString([(-10066, 33900), (-9860, 34610)])))
+        self.assertTrue(wall.covers(sh.Point(-11628, 28611)))
+        for x, z in [(-11688, 31706), (-10894, 34594), (-9678, 36060)]:
+            self.assertGreater(wall.distance(sh.Point(x, z)), 400)
+        self.assertTrue(sh.contains_xy(blue, -9678, 36060))
+
+    def test_04_s202_guard_follows_the_slab_edge_and_leaves_the_descent_open(self):
+        detail, _ = self.cutaway('2')
+        rail = slab_top(detail[detail[:, 0, 3] == 0x305465], 5500)
+        exposed = sh.LineString([(-12771, 38356), (-12764, 39774)])
+        self.assertTrue(rail.buffer(1).covers(exposed))
+        # The upper flight immediately beside 04-246 still opens onto Floor 2.
+        entrance = sh.LineString([(-14962, 35992), (-14620, 37164)])
+        self.assertGreater(rail.distance(entrance), 50)
+
+    def test_each_exterior_path_ends_in_an_opening_in_the_combined_drawing(self):
+        entries = [e for packet in ['entrances', 'approaches']
+                   for e in json.loads((PAGE / f'{packet}.json').read_bytes())['candidates']]
+        self.assertEqual([e['room'] for e in entries if 'sill' not in e], ['07-211'])
+        for level, base in [('1', -1000), ('2', 4400), ('3', 7400)]:
+            faces = self.combined_cutaway(level, base)
+            for entry in entries:
+                if entry['floor'] != level or 'sill' not in entry:
+                    continue
+                x, z = np.rint(np.array(entry['via'][entry['sill'] - 1]) * 1000)
+                y = round(entry['height'] * 1000)
+                # Include the existing flat sill on the optional passage switch.
+                local = faces[(np.abs(faces[:, :, 0].mean(1) - x) < 3000)
+                              & (np.abs(faces[:, :, 2].mean(1) - z) < 3000)]
+                panels = slab_top(local[local[:, 0, 3] == 0x83b9eb], y + 610)
+                sills = slab_top(local[local[:, 0, 3] == 0x9ecbf1], y + 25)
+                walls = slab_top(local[local[:, 0, 3] == 0xdeded9], y + 610)
+                self.assertTrue(sh.contains_xy(panels.union(sills), x, z), entry['room'])
+                self.assertFalse(sh.contains_xy(walls, x, z), entry['room'])
 
     def test_dining_spiral_retains_both_flights_at_the_second_floor_opening(self):
         detail, meta = self.cutaway('2')

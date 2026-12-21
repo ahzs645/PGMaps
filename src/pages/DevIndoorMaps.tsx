@@ -31,6 +31,7 @@ import {
   MapPin,
   Presentation,
   Route,
+  ScanLine,
   ShoppingBag,
   Toilet,
   Utensils,
@@ -53,7 +54,14 @@ import { cn } from '@/lib/utils'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { GuideDrawing, GuidePanel, useGuide } from './dev-indoor-maps/CampusGuide'
 import { entryName } from './dev-indoor-maps/guide'
-import { campusAtom, groundAtom, groundIdle, routeAtom } from './dev-indoor-maps/state/web'
+import {
+  campusAtom,
+  groundAtom,
+  groundIdle,
+  indoorPathsAtom,
+  indoorPathsIdle,
+  routeAtom,
+} from './dev-indoor-maps/state/web'
 import { EntrancePanel } from './dev-indoor-maps/EntrancePanel'
 import { reviewEntrances, type Entrance } from './dev-indoor-maps/entrances'
 import { CITY_URL, fitCampus, original } from './dev-indoor-maps/alignment'
@@ -355,6 +363,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         return { at: 'campus' }
     }
   })
+  const [outlineFor, setOutlineFor] = useState<Aim>()
+  const [editing, setEditing] = useState(false)
+  const [showPaths, setShowPaths] = useState(false)
+  const indoor = useRead(showPaths ? indoorPathsAtom : indoorPathsIdle)
   const [lift, setLift] = useState(saved?.lift ?? false)
   const [drawing, setDrawing] = useState<Outline>()
   const trails = mode === 'trails'
@@ -396,6 +408,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const reviewDrawing = import.meta.env.DEV && new URLSearchParams(location.search).get('review') === '1'
   const [result, run] = useOwnedRun(routeAtom)
   const trip = settledSuccess(result)
+  const outline = outlineFor === aim && !trip && !trails && !review
   const problem = failureText(result, 'Could not calculate this route.')
   // A floor and the campus share one angle. Routes and paths outdoors are read from above unless asked.
   const [flatModel, setFlatModel] = useState(requestedView === 'plan')
@@ -770,6 +783,89 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     )
   const chosenPlace = trip ? undefined : interior && room ? facilityPlace(campus.network, room) : (to ?? from)
   const chosenSpot = spotOf(chosenPlace)
+  const developer = (
+    <SidebarSection>
+      <DisclosureRow
+        title="Developer"
+        summary={excludedEntrances.size ? excludedEntrances.size + ' entrances excluded' : undefined}
+        defaultOpen={requestedView === 'developer' || excludedEntrances.size > 0 || outline || showPaths}
+        className="text-sm"
+        contentClassName="space-y-2 [&>button]:w-full [&>button]:justify-start [&>a]:w-full [&>a]:justify-start"
+      >
+        <ToggleRow
+          label="Show indoor paths"
+          icon={Route}
+          tone="violet"
+          active={showPaths}
+          onClick={() => {
+            setShowPaths(!showPaths)
+            if (!showPaths) {
+              setOutlineFor(undefined)
+              if (!here && !trip) showFloor(storey)
+              else snap('collapsed')
+            }
+          }}
+        />
+        {showPaths &&
+          (indoor.error ? (
+            <InlineAlert title="Indoor paths unavailable" tone="warning">
+              {indoor.error}
+              <Button size="xs" variant="outline" onClick={indoor.retry}>
+                Retry
+              </Button>
+            </InlineAlert>
+          ) : (
+            <p role="status" className="text-xs leading-5 text-muted-foreground">
+              {!indoor.data
+                ? 'Loading indoor paths…'
+                : !here
+                  ? 'Open a floor to see its paths.'
+                  : storeyName(here) +
+                    ' · Purple lines show mapped paths. Circles mark floor changes. Access is unverified.'}
+            </p>
+          ))}
+        <Button
+          size="sm"
+          variant={outline ? 'default' : 'outline'}
+          aria-pressed={outline}
+          disabled={!drawing || !!trip}
+          onClick={() => {
+            setOutlineFor(outline ? undefined : aim)
+            snap('collapsed')
+          }}
+        >
+          <MapIcon /> City outline
+        </Button>
+        <Button size="sm" variant="outline" disabled={!drawing || !!trip} onClick={() => setEditing(true)}>
+          <ScanLine /> Match points
+        </Button>
+        {trip && <p className="text-xs text-muted-foreground">Clear the route to compare the campus alignment.</p>}
+        <Button size="sm" variant="outline" onClick={inspectEntrances}>
+          <DoorOpen /> Review entrances{excludedEntrances.size ? ' · ' + excludedEntrances.size + ' excluded' : ''}
+        </Button>
+        {reviewError && (
+          <InlineAlert title="Review unavailable" tone="warning">
+            {reviewError}
+          </InlineAlert>
+        )}
+        {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to="?view=review">Review map decisions</Link>
+          </Button>
+        )}
+        {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to="?view=review&queue=vestibules">Review vestibules</Link>
+          </Button>
+        )}
+        {import.meta.env.DEV && (
+          <Button size="sm" variant="outline" asChild>
+            <Link to="?view=review&queue=surfaces">Review surfaces</Link>
+          </Button>
+        )}
+      </DisclosureRow>
+    </SidebarSection>
+  )
   const directionsPanel = (
     <>
       <SidebarSection
@@ -1068,21 +1164,6 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           </Link>
         </Button>
         {import.meta.env.DEV && (
-          <Button size="sm" variant="outline" asChild>
-            <Link to="?view=review">Review map decisions</Link>
-          </Button>
-        )}
-        {import.meta.env.DEV && (
-          <Button size="sm" variant="outline" asChild>
-            <Link to="?view=review&queue=vestibules">Review vestibules</Link>
-          </Button>
-        )}
-        {import.meta.env.DEV && (
-          <Button size="sm" variant="outline" asChild>
-            <Link to="?view=review&queue=surfaces">Review surfaces</Link>
-          </Button>
-        )}
-        {import.meta.env.DEV && (
           <Button size="sm" variant="outline" onClick={() => switchView('guide')}>
             <BookOpen /> Campus guide
           </Button>
@@ -1093,14 +1174,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           </Link>
         </Button>
       </SidebarSection>
+      {developer}
       <SidebarSection>
-        <DisclosureRow
-          title="About this map"
-          summary={excludedEntrances.size ? excludedEntrances.size + ' entrances excluded' : undefined}
-          defaultOpen={excludedEntrances.size > 0}
-          className="text-sm"
-          contentClassName="space-y-3"
-        >
+        <DisclosureRow title="About this map" className="text-sm" contentClassName="space-y-3">
           <p className="text-xs leading-5 text-muted-foreground">
             The main campus at 3333 University Way uses UNBC’s Revit model and OpenIndoorMaps floor plans on Mapterhorn
             terrain. The parking canopy at 03 follows the City outline. July 2024 LiDAR supplies ground elevations and
@@ -1108,14 +1184,6 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             passage are not surveyed. Path slopes do not show stairs or curbs. Follow posted restrictions and check
             service at amber lift markers.
           </p>
-          <Button size="sm" variant="outline" onClick={inspectEntrances}>
-            <DoorOpen /> Review entrances{excludedEntrances.size ? ' · ' + excludedEntrances.size + ' excluded' : ''}
-          </Button>
-          {reviewError && (
-            <InlineAlert title="Review unavailable" tone="warning">
-              {reviewError}
-            </InlineAlert>
-          )}
           <ul className="space-y-1 text-xs leading-5 text-muted-foreground">
             <li>
               <ExternalLink href={CITY_URL}>
@@ -1275,6 +1343,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       ) : (
         directionsPanel
       )}
+      {((interior && !reviewDrawing) || sport === 'exterior') && developer}
     </MapSidebarShell>
   )
 
@@ -1388,6 +1457,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 network={campus.network}
                 planner={trails ? outdoor : undefined}
                 review={review?.selected}
+                outline={outline}
+                editing={editing}
+                indoorPaths={showPaths ? indoor.data : undefined}
+                onFinishMatching={(saved) => {
+                  setEditing(false)
+                  if (saved) setOutlineFor(undefined)
+                }}
                 trip={trails || review ? undefined : trip}
                 activeStep={index}
                 spot={spot}

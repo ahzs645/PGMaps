@@ -21,6 +21,20 @@ def room_opening(door, records):
     return any(not (r['circulation'] or PASSAGE.search(r.get('name') or '')) for r in sides)
 
 
+def panel_corners(door, corners):
+    """A deep recess can be longer than the leaf is wide, as at 04-245."""
+    normal = door.get('normalFeet')
+    if normal:
+        # The clear width is perpendicular to the native direction of travel.
+        # Keep the tile's own vertices and only rotate a matching rectangle.
+        x, y = normal
+        span = np.ptp(np.asarray(door['footprintFeet']) @ [-y, x]) * 304.8
+        width, depth = np.linalg.norm(np.diff(corners[:3], axis=0), axis=1)
+        if abs(span - depth) <= 4 and width > depth + 4:
+            return np.roll(corners, -1, axis=0)
+    return corners
+
+
 class DoorDisplay:
     def __init__(self, master, drawing_xy):
         self.master = master
@@ -44,6 +58,7 @@ class DoorDisplay:
         footprints = [self.project([d['footprintFeet']]) for d in source]
         centres = sh.STRtree([p.centroid for p in footprints])
         shifts = np.zeros((len(plates), 2))
+        corners = corners.copy()
         optional = fallback.copy()
         for i, plate in enumerate(plates):
             # Same floor, same centre within tile rounding. Do not choose a nearest room.
@@ -61,6 +76,7 @@ class DoorDisplay:
             door = source[hits[0]]
             optional[i] = room_opening(door, self.records)
             if not optional[i]:
+                corners[i] = panel_corners(door, corners[i])
                 shifts[i] = np.subtract(footprints[hits[0]].centroid.coords[0], plate.centroid.coords[0])
 
         # Each jamb can belong to a different wall (09-235-1). Check all

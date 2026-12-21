@@ -18,7 +18,7 @@ export interface WorkerPath {
 type Answer = { path: WorkerPath } | { error: string }
 
 /** The main building's levels under the floor a visitor knows them by (`campus-link.ts`, OpenIndoorMaps). */
-const levelFloors: Record<number, Floor> = {
+export const levelFloors: Record<number, Floor> = {
   1450417: '1',
   311: '1',
   1487816: '1',

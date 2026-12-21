@@ -166,7 +166,7 @@ Building 14 from either guide sheet. In the room search, **NSC** and
 door. **Directions** lets you choose a different start. The stop works in
 either direction. Exclude it from the building panel during field review.
 
-With the default fit the route from 07-240 is 476.3 m across 11 instructions.
+With the default fit the route from 07-240 is 474.3 m across 11 instructions.
 It uses a lift, the 06-201 exit and the bus loop path. The short
 links J16, J15 and J19 are part of the paths they join, and the last
 9.6 m from L02 under the canopy are part of the walk. Confirm that the bus loop
@@ -259,7 +259,7 @@ outdoors** to leave one building and enter another. Two rooms default to an
 indoor route. A trail stop always includes the outdoor network.
 
 - **Try Bus shelter → Bookstore** starts at the shelter and enters near
-  06-201. The default placement gives a 107.6 m trip.
+  06-201. The default placement gives a 107.7 m trip.
 - **Try Bookstore → 10-1060 via outdoors** shows both transfers. The default
   placement gives 334.9 m including 36.5 m outside between 08-156 and 10-1300.
 - **Follow steps** guides you through the trip (**Following a trip** below). Select a numbered entrance label to see
@@ -270,7 +270,7 @@ projected onto the map across all floors. Blue lines follow the walking graph.
 The short links that join the traces were accepted on 18 December 2026: they are
 drawn, named and measured as the walking paths they join, on the web and in Field.
 The original four entrances and the Sport Centre and lab doors were accepted as placed the
-same day. The campus map shows these and the 18 additional approaches as dashed
+same day. The campus map shows these and the 20 additional approaches as dashed
 lines. Directions include the full distance through each estimated threshold.
 Acceptance is not a survey. These trips still cannot be called step-free, and a
 measured mismatch (07-211 below) is still shown.
@@ -316,20 +316,21 @@ floors without adding outdoor warnings.
 
 ### Entrance matches
 
-Open **About this map** and choose **Review entrances**. Select a row to
+Open **Developer** and choose **Review entrances**. Select a row to
 zoom to its stretch. The indoor button opens that stop on its floor.
 Exclude an entrance to keep it out of subsequent trips. Active route links
 retain exclusions on reload.
 **Back to campus** keeps the endpoints so you can calculate a new route.
-The GeoJSON checklist contains 22 main campus entrances for the current fit.
-Blank measurement fields are intentional. The following four stops retain
-their original terrain readings and control the elevation check.
+The GeoJSON checklist contains 24 main campus entrances for the current fit.
+Blank measurement fields are intentional. The following four indoor stops control
+the elevation check. The revised L16 target at n0303 has no independent
+trail reading. Keep the measurement at n0304 with its original point.
 
 | Indoor stop | Floor | Trail point | Gap | Trail point relative to City outline |
 | --- | --- | --- | --- | --- |
-| 06-201 | 2 | L11, partway along e0236 | 11.4 m | On the south outline by construction |
+| 06-201 | 2 | L11, partway along e0236 | 11.5 m | On the south outline by construction |
 | 07-211 | 1 | L18, n0313 | 1.8 m | 2.6 m inside |
-| 04-238 | 2 | L16, n0304 | 6.0 m | About 0.1 m outside |
+| 04-238 | 2 | L16, n0303 | 7.4 m | 2.9 m outside |
 | 10-1314 | 1 | L04, n0079 | 10.9 m | 4.4 m outside |
 
 The four distances use the default fit to City building 187676. At 07-211 both
@@ -357,16 +358,25 @@ are independent of the four original ground samples.
 | Building | Indoor stops and outdoor walks |
 | --- | --- |
 | McCaffray Hall | 03-1052 on W24, 03-1101 on L03 |
-| Research Laboratory | 04-201 on W26 |
+| Research Laboratory | 04-201 on W26, 04-260 and 04-S202 on L11 |
 | Library | 05-165 on W17, 05-180 on W21, 05-185 on W20 |
-| Conference Centre and Student Centre | 06-215 on L01, 06-260 on W25 |
+| Conference Centre and Student Centre | 06-215 on L01, 06-388 on W25 |
 | Agora | 07-100 on W22, 07-201 on W18, 07-302 on W19 |
 | Teaching Laboratory | 08-156 on W28, 08-217 on W26, 08-267 on W27 |
 | Northern Medical | 09-201 on W11, 09-260 on W12, 09-270 on W16 |
 | Teaching and Learning Centre | 10-1300 on W29 |
 
+On Floor 2 the upper walk meets the double doors at the Rotunda
+(04-260) and the landing beside 04-246 (04-S202). The latter uses the
+existing stair key for the landing on this floor. Check whether it
+allows re-entry. The opposite Rotunda terrace has no confirmed through
+connection. L16 reaches 04-238 from n0303 through the outer sill.
+W25 reaches the upper west vestibule on the split third floor above
+06-260. W19 reaches the south doors of the dining hall and follows the
+partition back to the indoor stop.
+
 Pay particular attention to the grade and stairs at 07-100, the upper walk
-over the lecture rooms at 08-267, the west door to the pub at 06-260 and
+over the lecture rooms at 08-267, the upper west entrance at 06-388 and
 the service turnaround at 08-156 and 10-1300. The Facilities plan also
 marks emergency exits. A stair or service door alone does not establish
 a public entrance.
@@ -764,6 +774,41 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    for routing and shared links. A room containing stairs such as the
    Plaza or the Lower Dining Hall remains selectable.
 
+   The Floor 1 Rotunda (04-124) keeps its name on the map and its
+   hallway connections. Web and Field omit the room target, label hit
+   area and search result. Other floors keep their own room identifiers.
+
+   In `facade_details.py`, replace the short wall fragments around the
+   Rotunda on Floors 1 to 4 and the two McCaffray curves with arcs
+   sampled at most two degrees apart. Join the straight partitions to
+   the arcs. Keep the end of 03-015 at its transverse partition in both
+   the room and the paint below. The taper behind 03-021 is enclosed
+   construction. Match each exterior panel to its host and floor before
+   cutting the wall. Test the path endpoint against the combined visitor
+   and detail geometry, including doors already present in the visitor.
+
+   The low wall sections close two small bays between 03-011 and the
+   facade. The diagonal return at 07-100 meets the vestibule post. On
+   Floors 2 and 3 the two radial faces across the Rotunda stair are slab
+   ends. Leave the landings open between the curved guards and keep the
+   well closed on Floor 4. At the rear terrace the outward door swing
+   conflicts with a continuous model wall. The corridor trace stays
+   inside and there is no confirmed walk to the outdoor network there.
+
+   For deep passage recesses such as 04-245, `door_display.py` checks
+   the clear span perpendicular to the model door normal against the
+   tile corners. The raised panel goes across that span. Keep the two
+   jambs clear of the path and the flat sill available when panels are off.
+   The visitor also projected the deep 04-245 panel onto the outside
+   wall on either side of a post. Remove the same false panels on
+   Floors 2 to 4, keep the actual exterior double door and draw both
+   stepped returns on Floor 2 as solid wall. At 04-S202 the Floor 2
+   guard continues along the exposed slab edge to the outer wall,
+   above the lower flight. The last 1.42 m is inferred from the
+   edge and the existing post. The drawing does not
+   confirm a guard there. Leave the flight beside 04-246 open and keep
+   the display geometry independent of routing.
+
    The wall cavity at 07-100 is closed and its display anchor moves
    inside the vestibule. Both 07-100 and 08-156 can be found by searching
    for outdoor access. Their indoor routing keys are unchanged. A new
@@ -996,7 +1041,7 @@ working outdoor graph omits it. Try
 04-238. The indoor worker must return a permitted corridor route with
 both ends matching the reviewed approaches. The two outdoor legs stay
 separate on the map. Excluding 04-238 disables the transfer. The default
-preview totals 296.2 m, including 17.4 m between the paths and the doors.
+preview totals 293.9 m, including 18.9 m between the paths and the doors.
 
 The west sidewalk beside Buildings 4 and 8 (W26 and W27) and the
 turnaround between Buildings 8 and 10 (W28 and W29) also require
@@ -1009,7 +1054,7 @@ indoor leg. The raw trail viewer keeps these networks separate.
 With the default alignment and no exclusions, the walking preview found
 all 2,352 directed trips between different outdoor stops. Of these, 456
 needed a hallway. A separate check paired each of the 49 stops with
-each of the 24 entrance destinations in both directions. Those 2,352
+each of the 26 entrance destinations in both directions. Those 2,548
 trips also returned routes. An itinerary to a vestibule can use another
 door and finish indoors. To check a particular threshold, pair the
 vestibule with its own trail point and exclude the other entrances.
@@ -1083,6 +1128,17 @@ up to the grey Floor 2 deck and along it to Building 08. The deck edge
 lies 5.85 m beyond the City outline on e0236. The displayed bend near
 08 follows the paving.
 
+When a floor is open on the web map, the visible approach ends at the
+outer door on that slab. In the entrance packets, `sill` indexes the
+exterior threshold along the route from the indoor stop. Interior turns
+remain in directions. The path starts on the upper walk or the terrain.
+A short dead end shares the same 3D strip as its approach to spread the
+height change away from the doorway. Remove only those edges from the
+ground drawing while the floor is visible. The trail graph and pick
+geometry stay in place. At 07-100, check the line against the blue
+panel from both sides at a pitch of 50 degrees. Leave 07-211 out of
+this display until the floor mismatch is resolved.
+
 Both ends of L18 around Building 07 meet the same deck. The line follows
 the grey paving north of the lecture theatre to n0252 and around the
 06 vestibule to n0248 via J25. The middle of L18 stays on the terrain.
@@ -1116,8 +1172,25 @@ indoor floors and entrance review keep their original elevations.
 When the campus is small on screen, `campusLabels.ts` moves building numbers up to
 14 pixels apart and hides any that still have no room until you zoom in. The bus
 shelter's label gives way to them: below its stop, then as a picture alone.
-**City outline** shows the reference footprint from above, while the map is far
-enough out to show roofs. Choose **Satellite** under **Basemap** above the
+Open **Developer** in the indoor map sidebar or use
+`/dev/indoor-maps?view=developer` to start with it open. **Show indoor paths**
+opens the current floor and draws its network in purple. Change the floor
+or zoom to another building to inspect its paths. Circles mark floor changes.
+The overlay has no click targets. Directions, room selection and entrance
+exclusions work independently. The lines include estimated connections
+and do not establish access or certify a step-free route. In McCaffray
+Hall the branch serving 03-011 and 03-015 is separate from the main
+corridor. The visitor marks both rooms as requiring permission, with
+outside approach only.
+
+`prepare-entrances.mjs --write` packs the visitor graph in
+`indoor-paths.bin`. Running it without the flag checks the graph, outline
+and coordinates. The browser fetches the packet on first use, adds the
+two lower floors and the Sport Centre and Forestry Laboratory routes from
+the same data as directions, and draws entrance links up to the outer
+sill. Floor labels and paths share the same tilted view and floor height.
+
+**City outline** shows the reference footprint from above. Choose **Satellite** under **Basemap** above the
 zoom buttons for imagery. The address and credits are under **About this map**.
 
 **Match points** opens the PGMaps Georeference tools. The teal image is a
@@ -1367,7 +1440,7 @@ through `@pgmaps/geo-toolkit/indoor`. After updating that revision, run
 `npm run toolkit:build` in PGMaps. Synchronize the public visitor modules
 in OpenIndoorMaps as described in its [campus build guide](https://github.com/ahzs645/openindoormaps/blob/main/docs/unbc-central-hallways.md#public-routing-and-toolkit-updates)
 and rebuild the visitor. Run `node scripts/indoor-maps/prepare-entrances.mjs`
-in PGMaps to check all 22 matches against the public projection.
+in PGMaps to check all 24 matches against the public projection.
 After reviewing changes, use `--write` to regenerate the ground controls
 in `entrances.json` and the additional links and distance table in
 `approaches.json`. When changing `campus-paths.json`, check the ground

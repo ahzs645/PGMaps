@@ -15,6 +15,9 @@ export const printingOffice = {
 export const exteriorVestibules = ['07-100', '08-156']
 export const vestibuleDescription = 'Vestibule · Exterior entrance and exit'
 
+// The public hallway still connects through the Rotunda. Its name is for orientation.
+export const rotunda = '04-124'
+
 // Stair numbers identify route connections. A stair may be recorded as
 // "Unnamed area", and ordinary rooms such as the Plaza can contain stairs.
 export const isStairNumber = (number: string) => /^\d{2}-S\d{3}[A-Z]?$/.test(number)

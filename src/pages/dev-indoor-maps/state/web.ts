@@ -1,3 +1,4 @@
+import { indoorPaths, type IndoorPaths } from '../indoorPaths'
 import type { WindowRequest, WindowComparison } from '@/lib/photoMatching/windowComparison'
 import type { ProfilePoint } from '@/lib/photoMatching/skylineFit'
 import type { checkHorizon, HorizonCheck, FacadeRequest, FacadeResult, WallRequest } from '@/lib/photoMatching/facade'
@@ -381,3 +382,20 @@ export const horizonCheckAtom = requestAtoms((request: HorizonCheck) =>
     .pipe(Atom.withLabel('indoor-maps:compare-terrain')),
 )
 export const horizonCheckIdle = notAsked<ReturnType<typeof checkHorizon>, WorkerFailure>('indoor-maps:no-terrain-check')
+
+export const indoorPathsIdle = notAsked<IndoorPaths, Error>('indoor-maps:paths-idle')
+export const indoorPathsAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      const { manifest, network } = yield* get.result(campusAtom)
+      return yield* Effect.tryPromise({
+        try: async (signal) => {
+          const { default: url } = await import('../indoor-paths.bin?url')
+          return indoorPaths(await files.bytes(url, signal), manifest, network)
+        },
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:paths'))

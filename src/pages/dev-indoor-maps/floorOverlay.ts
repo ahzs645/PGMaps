@@ -1,3 +1,4 @@
+import { rotunda } from './modelNumbers'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -43,6 +44,7 @@ export interface OverlayState {
   scale: number
   dark: boolean
   route?: OverlayRoute
+  paths?: readonly FloorLine[]
   /** The chosen place, by room number. */
   selected?: { storey: Storey; id: string; x: number; z: number }
   hovered?: FloorHit
@@ -148,7 +150,7 @@ interface Fade {
 /** Point-only destinations get a small target once the plan is close enough. */
 const ROOMS_FROM = 5
 /** The screen-space targets. Room surfaces are tested in the floor's coordinates. */
-export type Hits = { box: Box; hit: FloorHit; drawn: boolean }[]
+export type Hits = { box: Box; hit: FloorHit | undefined; drawn: boolean }[]
 
 function drawFloor(
   context: CanvasRenderingContext2D,
@@ -240,6 +242,43 @@ function drawFloor(
   const hover = state.hovered
   if (hover && 'room' in hover && hover.storey === storey && hover.room !== active) highlight(hover.room, false)
   if (active) highlight(active, true)
+
+  // Batch the network into one stroke below directions and labels. Only the
+  // actually drawn floor supplies points, including during a floor change.
+  if (state.paths) {
+    context.save()
+    context.beginPath()
+    const landings: Point[] = []
+    const base = storeyElevation(storey)
+    for (const line of state.paths) {
+      let pen = false
+      for (const [x, z, rise] of line.points) {
+        const p = on(frame.put(x, z, base + rise))
+        if (p) {
+          if (line.points.length === 1) landings.push(p)
+          else if (pen) context.lineTo(...p)
+          else context.moveTo(...p)
+        }
+        pen = !!p
+      }
+    }
+    const purple = dark ? '#d9b7ff' : '#7733ad'
+    context.strokeStyle = halo
+    context.lineWidth = 3.5
+    context.stroke()
+    context.strokeStyle = purple
+    context.lineWidth = 1.8
+    context.stroke()
+    context.beginPath()
+    for (const [x, y] of landings) {
+      context.moveTo(x + 4, y)
+      context.arc(x, y, 4, 0, 2 * Math.PI)
+    }
+    context.fillStyle = halo
+    context.fill()
+    context.stroke()
+    context.restore()
+  }
 
   if (route) {
     const { stretches, steps, start, end } = route.floors
@@ -395,7 +434,7 @@ function drawFloor(
     if (!at || !visible(at, 0)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
-    if (scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
+    if (label.id !== rotunda && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
@@ -430,7 +469,8 @@ function drawFloor(
         context.fillText(text, x, row)
       })
     }
-    if (kept.has(i)) hits.push({ box, hit: { room: label.id, storey }, drawn: true })
+    // A visible landmark also shields the room underneath it at a tilt.
+    if (kept.has(i)) hits.push({ box, hit: label.id === rotunda ? undefined : { room: label.id, storey }, drawn: true })
   })
   context.globalAlpha = 1
   return hits

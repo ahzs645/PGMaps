@@ -12,7 +12,9 @@ import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
 import type { FloorPicker } from './FloorLayers'
 import {
+  deckElevation,
   exteriorCut,
+  venueOf,
   shellGround,
   shellVertices,
   storeyElevation,
@@ -24,7 +26,7 @@ import {
 import { lngLat } from './mercator'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
-import { deckLayers, type DeckWalk } from './deckWalk'
+import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
@@ -170,11 +172,13 @@ export function CampusModel({
   dark,
   floors,
   upperWalk,
+  walks,
 }: {
   fit: FittedTransformation
   dark: boolean
   floors: ReadonlyRef<FloorPicker>
   upperWalk?: DeckWalk
+  walks?: DoorWalk[]
 }) {
   useModelFootprints()
   const frame = useMemo(() => venueFrame('main', fit), [fit])
@@ -195,5 +199,50 @@ export function CampusModel({
   useExterior('unbc-building-187676', 'main', main, floors)
   useExterior('unbc-building-187629', '11', lab, floors)
   useExterior('unbc-sport-roof', '14', centre, floors)
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded || !walks) return
+    // Ground paths are draped on the DEM, cutaways use a rigid model
+    // datum. Bridge the two in 3D before the floor draws its own walls.
+    // Keep the strips together per floor, never a GL layer per door.
+    const ids = new Set<string>()
+    const clear = () => {
+      for (const id of ids) if (map.getLayer(id)) map.removeLayer(id)
+      ids.clear()
+    }
+    let heights: number[] = []
+    const update = () => {
+      const z = map.getCenterElevation()
+      const deck = deckElevation(ground?.base)
+      const next = walks.map(({ path, storey, onDeck, sill, ramp }) => {
+        if (ramp) {
+          const foot = map.queryTerrainElevation(ramp.approach.start) || deck - ramp.approach.rise
+          return foot + (deck + 0.01 - foot) * ramp.fraction
+        }
+        if (onDeck) return deck + 0.01
+        return z ? map.queryTerrainElevation(path[0]) || sill : -terrainOffset(venueOf(storey), 0)
+      })
+      if (next.every((h, i) => h === heights[i])) return
+      heights = next
+      clear()
+      const before = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
+      for (const level of new Set(walks.map((w) => w.storey))) {
+        const venue = venueOf(level)
+        const local = venue === 'main' ? frame : venue === '11' ? lab.frame : centre.frame
+        const strips = walks.flatMap((w, i) => (w.storey === level ? [...doorStrip(local, w, next[i])] : []))
+        const id = 'unbc-entrance-' + level
+        const opacity = () => (floors.current?.storey(venue) === level ? floors.current.cover(venue) : 0)
+        const offset = () => terrainOffset(venue, map.getCenterElevation())
+        map.addLayer(walkLayer(id, local, new Float32Array(strips), dark, offset, true, opacity), before)
+        ids.add(id)
+      }
+    }
+    update()
+    map.on('idle', update)
+    return () => {
+      map.off('idle', update)
+      clear()
+    }
+  }, [map, isLoaded, walks, frame, lab, centre, ground, floors, dark])
   return null
 }
