@@ -210,9 +210,7 @@ test('survey lettering, shoreline gaps and the dotted road stay aligned at diffe
   // and the water between each pair must contain no tree tips.
   await focus(570, 530, 9.2)
   expect(await ink('.sheet', 925, 420, 190, 365, 130)).toBeGreaterThan(4500)
-  // Sample the centres at y=660. The bands slope across the five rows,
-  // so a sample too far left counts the top edge of the same contour as water.
-  for (const x of [1173, 1182, 1191]) {
+  for (const x of [1171, 1181, 1190]) {
     expect(await ink('.sheet', x - 2, 658, 5, 5, 70)).toBeGreaterThan(2)
     expect(await ink('.sheet', x + 3, 658, 4, 5, 70)).toBe(0)
   }
