@@ -224,7 +224,7 @@ const forestryTools: DevEntry[] = [
     href: FOREST_DISTRICT_MAP,
     icon: MapPinned,
     color: 'bg-teal-700',
-    label: '/dev/boundaries',
+    label: '/misc?tab=boundaries',
   },
   {
     title: 'LiDAR forestry',

@@ -329,7 +329,7 @@ function DevBcerBoundaries() {
           aside={
             <div className="flex flex-wrap gap-2">
               <Link
-                to="/dev/boundaries"
+                to="/misc?tab=boundaries"
                 className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground shadow-sm hover:bg-muted touch:h-10"
               >
                 <MapPinned className="size-4" />

@@ -11,6 +11,7 @@ import { MapLoader } from '@/components/ui/map-loader'
 import { useSiteWebMCP } from '@/lib/siteWebMCP'
 import { usePageIcon } from '@/hooks/usePageIcon'
 import Home from '@/pages/Home'
+import MiscSection from '@/maps/pgdata/MiscSection'
 
 const SharedMapLayout = lazy(() =>
   import('@/components/layout/SharedMapLayout').then((m) => ({ default: m.SharedMapLayout })),
@@ -22,7 +23,6 @@ const ScoreBuilderSection = lazy(() => import('@/maps/scorebuilder').then((m) =>
 const EnmodsSection = lazy(() => import('@/maps/enmods/EnmodsSection'))
 const ExplorerSection = lazy(() => import('@/maps/explorer').then((m) => ({ default: m.ExplorerSection })))
 const PGDataSection = lazy(() => import('@/maps/pgdata').then((m) => ({ default: m.PGDataSection })))
-const MiscDataSection = lazy(() => import('@/maps/pgdata/MiscDataSection'))
 const BcAssessmentSection = lazy(() => import('@/maps/bcassessment').then((m) => ({ default: m.BcAssessmentSection })))
 const DevIndoorMaps = lazy(() => import('@/pages/DevIndoorMaps'))
 const DevLibrary = lazy(() => import('@/pages/DevLibrary'))
@@ -37,7 +37,6 @@ const DevNechakoPortal = lazy(() => import('@/pages/DevNechakoPortal'))
 const DevFloodplains = lazy(() => import('@/pages/DevFloodplains'))
 const DevColorPalettes = lazy(() => import('@/pages/DevColorPalettes'))
 const DevIllustratedMap = lazy(() => import('@/pages/DevIllustratedMap'))
-const DevBoundaries = lazy(() => import('@/pages/DevBoundaries'))
 const DevEarlyLearning = lazy(() => import('@/pages/DevEarlyLearning'))
 const DevBcerBoundaries = lazy(() => import('@/pages/DevBcerBoundaries'))
 const DevDesign = lazy(() => import('@/pages/DevDesign'))
@@ -116,10 +115,10 @@ function LegacyProjectRedirect() {
   return <LegacyRedirect to={`/projects/${encodeURIComponent(projectSlug)}`} />
 }
 
-function CensusRedirect() {
+function MiscTabRedirect({ tab }: { tab: 'census' | 'boundaries' }) {
   const { search, hash } = useLocation()
   const params = new URLSearchParams(search)
-  params.set('tab', 'census')
+  params.set('tab', tab)
   return <Navigate to={{ pathname: '/misc', search: `?${params.toString()}`, hash }} replace />
 }
 
@@ -172,9 +171,9 @@ function Application() {
               <Route path="/airquality" element={<AirQualitySection />} />
               <Route path="/pgdata" element={<PGDataSection />} />
             </Route>
-            {/* Census moved into MISC as a tab. */}
-            <Route path="/census" element={<CensusRedirect />} />
-            <Route path="/socioeconomic" element={<CensusRedirect />} />
+            <Route path="/census" element={<MiscTabRedirect tab="census" />} />
+            <Route path="/socioeconomic" element={<MiscTabRedirect tab="census" />} />
+            <Route path="/dev/boundaries" element={<MiscTabRedirect tab="boundaries" />} />
             <Route path="/parks" element={<Navigate to="/pgdata?tab=parks" replace />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectSlug" element={<Projects />} />
@@ -203,7 +202,7 @@ function Application() {
             <Route path="/score-builder" element={<ScoreBuilderSection key="index" lab="index" />} />
             <Route path="/density-lab" element={<ScoreBuilderSection key="density" lab="density" />} />
             <Route path="/correlation-lab" element={<ScoreBuilderSection key="correlate" lab="correlate" />} />
-            <Route path="/misc" element={<MiscDataSection />} />
+            <Route path="/misc" element={<MiscSection />} />
             <Route path="/bc-assessment" element={<BcAssessmentSection />} />
             <Route path="/dev" element={<DevLibrary />} />
             <Route path={INDOOR_PATH} element={<DevIndoorMaps />} />
@@ -218,7 +217,6 @@ function Application() {
             <Route path="/dev/interface" element={<DevInterface />} />
             <Route path="/dev/color-palettes" element={<DevColorPalettes />} />
             <Route path="/dev/illustrated-map" element={<DevIllustratedMap />} />
-            <Route path="/dev/boundaries" element={<DevBoundaries />} />
             <Route path="/dev/early-learning" element={<DevEarlyLearning />} />
             <Route path="/dev/boundaries/bcer" element={<DevBcerBoundaries />} />
             <Route path="/dev/design" element={<DevDesign />} />

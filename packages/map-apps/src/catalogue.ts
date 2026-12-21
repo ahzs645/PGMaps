@@ -300,6 +300,8 @@ export function appAtPath(pathname: string, search: string): MapApp | undefined 
   if (path === '/census' || path === '/socioeconomic') return mapApp('census')
   if (path === '/misc' || path === '/pgdata') {
     const tab = new URLSearchParams(search).get('tab')
+    // The boundary explorer is web-only. A Field link here would open CANUE.
+    if (path === '/misc' && tab === 'boundaries') return undefined
     return (
       MAP_APPS.find((app) => app.path.split('?')[0] === path && app.id === tab) ??
       MAP_APPS.find((app) => app.path === path)

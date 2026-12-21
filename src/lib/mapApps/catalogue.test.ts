@@ -7,12 +7,16 @@ import { phoneLink, readCamera, readPhoneLink, readStoryLocation, storySelection
 import { resolveDataPath } from '../resolveDataPath'
 
 describe('public map destinations', () => {
-  it('matches every tab, lab and main page exactly once', () => {
-    expect(MAP_APPS).toHaveLength(6 + PG_DATA_TABS.length + MISC_TABS.length + SCORE_LABS.length)
+  it('keeps the web-only boundary explorer out of Field links', () => {
+    expect(appAtPath('/misc', '?tab=boundaries')).toBeUndefined()
+  })
+  it('matches every shared tab, lab and main page exactly once', () => {
+    const sharedMiscTabs = MISC_TABS.filter((tab) => tab.id !== 'boundaries')
+    expect(MAP_APPS).toHaveLength(6 + PG_DATA_TABS.length + sharedMiscTabs.length + SCORE_LABS.length)
     expect(new Set(MAP_APPS.map((a) => a.path)).size).toEqual(MAP_APPS.length)
     for (const [path, tabs] of [
       ['/pgdata', PG_DATA_TABS],
-      ['/misc', MISC_TABS],
+      ['/misc', sharedMiscTabs],
     ] as const) {
       for (const { id } of tabs) expect(appAtPath(path + '/', '?extra=1&tab=' + id)?.id).toBe(id)
     }

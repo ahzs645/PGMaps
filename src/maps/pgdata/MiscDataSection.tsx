@@ -4,7 +4,7 @@ import { SurfaceControls, SurfaceLayer, SurfaceKey, useSurfaceLayer } from './Su
 import { defaultSurface } from './surfaceTemperature'
 import { writeDroughtRange } from '../drought/constants'
 import { useAtomSet } from '@effect/atom-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { miscTabAtom } from './state/reads'
 import { PgDataState } from './state/web'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -22,7 +22,6 @@ import {
 } from '@/components/map/useMapTable'
 import { Map as PgMap, MapClusterLayer, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
 import { MapFillLayer, MapHeatmapLayer } from '@/components/ui/map-layers'
-import { SectionTabsBar } from '@/components/layout/SectionTabsBar'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { PG_CENTER } from '@/components/ui/map-styles'
@@ -70,7 +69,7 @@ import { CanueGraphDrawer, MobileCanueBoundaryFeatureCard } from './CanueGraphDr
 import { CanueGridLayers } from './CanueGridLayers'
 import { CanueSidebar } from './CanueSidebar'
 import { useCanueController } from './useCanueController'
-import { MISC_LEGEND_TITLES, MISC_TABS, parseMiscDataTab, type MiscDataTab } from './miscDataTabs'
+import { MISC_LEGEND_TITLES, type MiscDataTab } from './miscDataTabs'
 import {
   CANUE_TIMELINE_WINDOW_OPTIONS,
   MISC_LAYERS,
@@ -276,34 +275,26 @@ function EvChargingLegend({
   )
 }
 
+interface MiscDataSectionProps {
+  activeTab: Exclude<MiscDataTab, 'boundaries'>
+  tabsBar: ReactNode
+}
+
 /** `/misc`: its tabs' reads are atoms of one registry for the visit (`state/`). */
-export default function MiscDataSection() {
+export default function MiscDataSection(props: MiscDataSectionProps) {
   return (
     <PgDataState>
-      <MiscDataTabs />
+      <MiscDataTabs {...props} />
     </PgDataState>
   )
 }
 
-function MiscDataTabs() {
+function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobileViewport = useIsMobile()
-  const activeTab = parseMiscDataTab(searchParams.get('tab'))
   // A tab's read follows the address's tab: mirror it before the tab's hooks read it.
   const setMiscTab = useAtomSet(miscTabAtom)
   useLayoutEffect(() => setMiscTab(activeTab), [activeTab, setMiscTab])
-  const setActiveTab = useCallback(
-    (tab: MiscDataTab) => {
-      const params = new URLSearchParams(searchParams)
-      if (tab === 'canue') params.delete('tab')
-      else params.set('tab', tab)
-      // An open table belongs to the tab it was opened on.
-      params.delete('table')
-      params.delete('row')
-      setSearchParams(params)
-    },
-    [searchParams, setSearchParams],
-  )
   const [activeLayers, setActiveLayers] = useState<MiscLayerId[]>(['trees', 'forests', 'facilities'])
   const [evShowPoints, setEvShowPoints] = useState(() => searchParams.get('evPoints') !== '0')
   const [evShowHeatmap, setEvShowHeatmap] = useState(() => searchParams.get('evHeatmap') === '1')
@@ -477,7 +468,10 @@ function MiscDataTabs() {
   const bcer = useBcerData(activeTab === 'bcer')
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams)
+    // A dataset can finish loading after a tab click but before the router renders the new tab.
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('tab') !== searchParams.get('tab')) return
+    const currentSearch = params.toString()
     if (activeTab !== 'canue') params.set('tab', activeTab)
     else params.delete('tab')
     writeCanueGrid(params, activeTab === 'canue' && !showCanueBoundaries)
@@ -602,7 +596,7 @@ function MiscDataTabs() {
       params.delete('droughtYear')
       writeDroughtRange(params)
     }
-    if (params.toString() !== searchParams.toString()) {
+    if (params.toString() !== currentSearch) {
       setSearchParams(params, { replace: true })
     }
   }, [
@@ -1217,8 +1211,6 @@ function MiscDataTabs() {
       {activeTab === 'bcer' && <BcerSidebar bcer={bcer} />}
     </MapSidebarShell>
   )
-
-  const tabsBar = <SectionTabsBar tabs={MISC_TABS} activeTab={activeTab} onTabChange={setActiveTab} />
 
   if (
     activeTab === 'drought' ||

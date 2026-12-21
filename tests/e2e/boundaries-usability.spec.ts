@@ -9,6 +9,49 @@ async function addBcer(page: Page) {
   await expect(page.getByText('BCER admin zones · Administrative Zone · 4')).toBeVisible()
 }
 
+test('Boundaries opens from MISC and only the BCER comparison stays in Dev', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 920 })
+  await page.goto('/dev', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('a[href="/dev/boundaries/bcer"]')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Boundaries', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'MISC', exact: true }).click()
+  await page.getByRole('button', { name: 'Boundaries', exact: true }).click()
+  await expect(page.getByText('No boundary layers selected.')).toBeVisible()
+  await expect(page).toHaveURL('/misc?tab=boundaries')
+})
+
+test('the mobile MISC menu opens the empty boundary explorer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Main menu' }).click()
+  await page.getByRole('button', { name: 'MISC', exact: true }).click()
+  await page.getByRole('link', { name: 'Boundaries', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible()
+  await expect(page).toHaveURL('/misc?tab=boundaries')
+  await page.getByRole('button', { name: 'Main menu' }).click()
+  await expect(page.getByRole('link', { name: 'Open in PGMaps Field' })).toHaveCount(0)
+})
+
+test('an empty legacy share drops only the boundary state', async ({ page }) => {
+  const emptyState =
+    '1.lz.N4IgbgpgTgzglgewHYgFwEYA0ICGBjAFzkgGUEBXKPCGNAbQF1sYKqIAZCSAG1tWAC%2BzVtQDyAB3xwiNNIOwQkOAEbcIAEwDCimORgAFHFEUFOPPo2YQ1hDfoTcAngHNkAMQR49s1JZBwWbhwCOwcXd09vCyYQAAs4dXVFeydXJA8vGB8-LJsQ9QBJdTQkcm5uKzy7IxMikrLuASA'
+  await page.goto(`/dev/boundaries?s=${emptyState}&ref=example#map`)
+  await expect(page.getByText('No boundary layers selected.')).toBeVisible()
+  await expect(page).toHaveURL('/misc?ref=example&tab=boundaries#map')
+})
+
+test('boundary links restore layers on Back and clear the token with the last layer', async ({ page }) => {
+  await page.goto('/misc?tab=boundaries')
+  await addBcer(page)
+  await expect(page).toHaveURL(/tab=boundaries&s=.+/)
+  await page.getByRole('button', { name: 'Network', exact: true }).click()
+  await expect(page).toHaveURL('/misc?tab=network')
+  await page.goBack()
+  await expect(page.getByText('BCER admin zones · Administrative Zone · 4')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove BCER admin zones', exact: true }).click()
+  await expect(page).toHaveURL('/misc?tab=boundaries')
+})
+
 for (const width of [320, 390, 1024, 1440]) {
   test(`comparison remains usable at ${width}px and only computes on request`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
@@ -18,7 +61,7 @@ for (const width of [320, 390, 1024, 1440]) {
     })
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await page.goto('/dev/boundaries')
+    await page.goto('/misc?tab=boundaries')
     await addBcer(page)
     await page.getByRole('button', { name: 'Compare', exact: true }).first().click()
     await page.getByRole('button', { name: 'Compare', exact: true }).first().click()
@@ -54,7 +97,7 @@ test('a failed boundary source waits for explicit retry', async ({ page }) => {
     if (attempts === 1) await route.fulfill({ status: 503, body: 'Unavailable' })
     else await route.continue()
   })
-  await page.goto('/dev/boundaries')
+  await page.goto('/misc?tab=boundaries')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: /^BCER admin zones/ }).click()
   await page.getByRole('button', { name: /Done/ }).click()
@@ -68,7 +111,7 @@ test('a failed boundary source waits for explicit retry', async ({ page }) => {
 })
 
 test('boundary pages reach past the old cutoff and filters reset paging', async ({ page }) => {
-  await page.goto('/dev/boundaries')
+  await page.goto('/misc?tab=boundaries')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Choose a level for Census boundaries' }).click()
   await page.getByRole('button', { name: 'Census Subdivision', exact: true }).click()
@@ -140,7 +183,7 @@ test('census chunk loading has bounded concurrency and retries only failed chunk
       })
     }
   })
-  await page.goto('/dev/boundaries')
+  await page.goto('/misc?tab=boundaries')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: 'Choose a level for Census boundaries' }).click()
   await page.getByRole('button', { name: 'Dissemination Area', exact: true }).click()
@@ -192,7 +235,7 @@ test('hiding a pending comparison terminates its worker and discards late result
       body: 'self.onmessage = () => { /* Deliberately wait for cancellation. */ }',
     }),
   )
-  await page.goto('/dev/boundaries')
+  await page.goto('/misc?tab=boundaries')
   await addBcer(page)
   await page.getByRole('button', { name: 'Compare', exact: true }).first().click()
   await page.getByRole('button', { name: 'Compare', exact: true }).first().click()
@@ -208,7 +251,7 @@ test('hiding a pending comparison terminates its worker and discards late result
 })
 
 test('global boundary search exposes later pages and resets for a new query', async ({ page }) => {
-  await page.goto('/dev/boundaries')
+  await page.goto('/misc?tab=boundaries')
   const search = page.getByPlaceholder('Search all names, codes, and properties')
   await search.fill('Prince')
   const pagination = page.getByRole('navigation', { name: 'Boundary search pages' })
@@ -252,7 +295,7 @@ test('two active layers wait for an explicit whole-layer comparison', async ({ p
       },
     }),
   )
-  await page.goto('/dev/boundaries')
+  await page.goto('/misc?tab=boundaries')
   await addBcer(page)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: /^Regional district / }).click()
