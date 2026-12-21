@@ -18,7 +18,7 @@ import {
 } from '@/lib/legal/groundInstruments'
 import profile from '../../../../packages/legal-rules/forestry-profile.json'
 import type { Pack } from '../../../../packages/legal-rules/src/contract'
-import type { Block, Plan } from '../plan'
+import { entryOf, type Block, type Plan } from '../plan'
 import type { GroundStage } from './groundRead'
 import { NO_OBLIGATION_CATEGORIES, precedentSummary } from './precedent'
 import {
@@ -205,18 +205,22 @@ export function GroundInstruments({
             <section className="space-y-3 rounded-md border p-3 text-xs" aria-label="Watershed checks">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-semibold">Watershed checks</h4>
-                <Button size="sm" variant="outline" asChild>
-                  <Link
-                    to="/dev/forestry/eca/"
-                    state={{
-                      kind: 'block',
-                      name: block.name,
-                      geometry: groundFootprint(plan, block, schedule).shape.geometry,
-                    }}
-                  >
-                    Check watershed ECA
-                  </Link>
-                </Button>
+                {entryOf(plan, schedule, block.id).year !== null && (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link
+                      to="/dev/forestry/eca/"
+                      state={{
+                        kind: 'block',
+                        name: block.name,
+                        year: entryOf(plan, schedule, block.id).year,
+                        schedule: plan.schedules.find((s) => s.id === schedule)?.name,
+                        geometry: groundFootprint(plan, block, schedule).shape.geometry,
+                      }}
+                    >
+                      Check watershed ECA
+                    </Link>
+                  </Button>
+                )}
               </div>
               <p className="text-muted-foreground">
                 Check the legal map, cumulative disturbance, access and plan terms before setting block boundaries.

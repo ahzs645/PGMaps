@@ -1,3 +1,9 @@
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { CandidateBlock } from './CandidateBlock'
+import { resolvePick, selection, impactRevision } from '../forestry-plan/selection'
+import type { Note } from '../forestry-plan/selection'
+import { practicePlan, scenarios, type Scenario } from '../forestry-plan/scenarios'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -44,7 +50,7 @@ import { SaveExportDialog } from './SaveExportDialog'
 import type { BlockPlanningExport } from './exports'
 import { addBlock, addDisturbance, addShape, setArea, setTitle } from './edits'
 import { importBaseline, importBlocks, importUnit } from './imports'
-import { PLANNING_STEPS, type PlanningCommand, type PlanningEditor } from './interface/commands'
+import { PLANNING_EDITORS, PLANNING_STEPS, type PlanningCommand, type PlanningEditor } from './interface/commands'
 import {
   DEFAULT_PLANNING_HEADER_TOOLS,
   GUIDED_INTERFACE_NAME,
@@ -70,7 +76,7 @@ import { useLayerGallery } from '@/components/layer-gallery/useLayerGallery'
 import { BaseMapGroup, LayerSwitchGroup, type BasemapChoice } from '@/components/map-layers/LayerTree'
 import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { IMAGERY_BASEMAPS, useStoredImageryBasemap } from '@/components/ui/map-satellite-imagery'
-import { storePlan } from './store'
+import { projectWriter, type ProjectInfo } from './store'
 import { planAtom } from './state/plan'
 import { shownAtom, shownChoiceAtom, shownFor } from './state/shown'
 import { ToolState } from '@/lib/state/web/ToolState'
@@ -92,6 +98,7 @@ export interface BlockPlannerProps {
   layouts: PlanningInterface[]
   initialInterface: PlanningInterface
   layoutsFallback: boolean
+  initialProject: ProjectInfo
   initialPlan: Plan
   /** What changed to open the stored plan, or why it could not be opened. */
   initialNotes: string[]
@@ -103,11 +110,44 @@ export interface BlockPlannerProps {
  * page's lazy chunk so Effect never reaches the shell, and started with the plan read from this browser.
  */
 export default function BlockPlanner(props: BlockPlannerProps) {
+  const { state } = useLocation()
+  const [launch] = useState(() => {
+    const requested = state?.projectId === props.initialProject.id ? state?.pick : undefined
+    const picked = resolvePick(props.initialPlan, requested)
+    const years = periodYears(props.initialPlan.area.startYear)
+    const practice: Scenario | undefined =
+      state?.practice && Object.prototype.hasOwnProperty.call(scenarios, state.practice) ? state.practice : undefined
+    const candidate: unknown = state?.candidateBlock
+    const step: PlanningEditor | undefined =
+      candidate || practice ? 'blocks' : PLANNING_EDITORS.includes(state?.forestryStep) ? state.forestryStep : undefined
+    const shown = shownFor(props.initialPlan)
+    if (picked && step !== 'review') {
+      shown.schedule = picked.schedule.id
+      const year = picked.year ?? shown.year
+      shown.year = years.find((y) => y >= year) ?? years[years.length - 1]
+    }
+    return {
+      stale: (state?.projectId && state.projectId !== props.initialProject.id) || (requested && !picked),
+      step,
+      candidate,
+      practice,
+      selected: picked?.block.id,
+      shown,
+      impact: Boolean(picked?.active && state?.impact),
+    }
+  })
+  if (launch.stale)
+    return (
+      <div className="mx-auto max-w-lg space-y-3 p-6">
+        <p role="alert">
+          The selected project or block changed in another tab. Return to Forestry to choose the current version.
+        </p>
+        <ForestryBackLink variant="text" />
+      </div>
+    )
   return (
-    <ToolState
-      initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, shownFor(props.initialPlan)], ...plannerWorkers]}
-    >
-      <BlockPlannerPage {...props} />
+    <ToolState initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, launch.shown], ...plannerWorkers]}>
+      <BlockPlannerPage {...props} launch={launch} />
     </ToolState>
   )
 }
@@ -117,20 +157,39 @@ function BlockPlannerPage({
   initialInterface,
   layoutsFallback,
   initialPlan,
+  initialProject,
   initialNotes,
   storageBroken,
-}: BlockPlannerProps) {
+  launch,
+}: BlockPlannerProps & {
+  launch: { step?: PlanningEditor; candidate: unknown; practice?: Scenario; selected?: string; impact: boolean }
+}) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [staged, setStaged] = useState(Boolean(launch.candidate || launch.practice))
+  function dismiss() {
+    setStaged(false)
+    navigate(location.pathname + location.search + location.hash, { replace: true, state: null })
+  }
   // --- The plan and what is shown ------------------------------------------------------------
   const [plan, setPlan] = useAtom(planAtom)
   const edit = useCallback((change: (plan: Plan) => Plan) => setPlan((current) => change(current)), [setPlan])
   const [notes, setNotes] = useState(initialNotes)
   const [saveError, setSaveError] = useState(
     storageBroken
-      ? 'The stored plan could not be opened, so nothing is saved in this browser until you open or start a plan.'
+      ? 'The stored project could not be opened. Return to Forestry to recover it or open another project.'
       : '',
   )
-  const [saving, setSaving] = useState(!storageBroken)
-  const [selectedBlock, setSelectedBlock] = useState<string | null>(initialPlan.blocks[0]?.id ?? null)
+  const saving = !storageBroken
+  const [writer] = useState(() => projectWriter(initialProject))
+  const [project, setProject] = useState(initialProject)
+  const [switching, setSwitching] = useState(false)
+  const lastSaved = useRef(initialPlan)
+  const timer = useRef<number | undefined>(undefined)
+  const pending = useRef<Plan | null>(null)
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(
+    launch.selected ?? initialPlan.blocks[0]?.id ?? null,
+  )
   const setShownState = useAtomSet(shownChoiceAtom)
   const shown = useAtomValue(shownAtom)
   const years = periodYears(plan.area.startYear)
@@ -139,7 +198,7 @@ function BlockPlannerPage({
     [setShownState],
   )
   const [fitKey, setFitKey] = useState(0)
-  const [comparison, setComparison] = useState<CompareMode>('schedules')
+  const [comparison, setComparison] = useState<CompareMode>(launch.impact ? 'impact' : 'schedules')
   const [playing, setPlaying] = useState(false)
   const analysis = usePlanAnalysis()
   // The old forest layer is the session's: never written to the plan or its record.
@@ -157,28 +216,63 @@ function BlockPlannerPage({
   const patches =
     result?.shown.schedule === shown.schedule && result.shown.year === shown.year ? result.shown.patches : undefined
 
+  // The toolbar awaits its save. Also start one on page hide or when a router
+  // navigation unmounts the planner before the debounce has fired.
+  const flushPending = useCallback(() => {
+    window.clearTimeout(timer.current)
+    const draft = pending.current
+    if (!draft) return
+    pending.current = null
+    void writer
+      .save(draft)
+      .then(() => {
+        lastSaved.current = draft
+        setSaveError('')
+      })
+      .catch((e) => setSaveError(failure(e) + ' Save a plan file to keep a copy.'))
+  }, [writer])
   useEffect(() => {
-    if (!saving) return
-    const timer = window.setTimeout(() => {
-      storePlan(plan)
-        .then(() => setSaveError(''))
-        .catch(() => setSaveError('This browser did not keep the plan. Save the plan file to keep a copy.'))
-    }, 400)
-    return () => window.clearTimeout(timer)
-  }, [plan, saving])
+    window.addEventListener('pagehide', flushPending)
+    return () => {
+      window.removeEventListener('pagehide', flushPending)
+      flushPending()
+    }
+  }, [flushPending])
+  useEffect(() => {
+    pending.current = null
+    if (!saving || switching || plan === lastSaved.current) return
+    pending.current = plan
+    timer.current = window.setTimeout(flushPending, 400)
+    return () => window.clearTimeout(timer.current)
+  }, [plan, saving, switching, flushPending])
 
-  const replacePlan = (next: Plan, nextNotes: string[] = []) => {
-    setPlan(next)
-    setComparison('schedules')
-    setNotes(nextNotes)
-    setSaving(true)
-    setSelectedBlock(next.blocks[0]?.id ?? null)
-    setShownState({ schedule: next.reviewSchedule, year: next.area.startYear })
-    setFitKey((k) => k + 1)
+  // Examples, opened plan files and blank plans have their own checks and autosave slot.
+  async function replacePlan(next: Plan, name: string, nextNotes: string[] = []) {
+    if (switching) return false
+    setSwitching(true)
+    window.clearTimeout(timer.current)
+    pending.current = null
+    try {
+      if (!saving) throw Error('Browser storage is unavailable. Reopen Forestry to retry.')
+      if (plan !== lastSaved.current) await writer.save(plan)
+      const created = await writer.create({ name, plan: next, rows: [] })
+      lastSaved.current = next
+      setProject(created)
+      setPlan(next)
+      setComparison('schedules')
+      setNotes(nextNotes)
+      setSaveError('')
+      setSelectedBlock(next.blocks[0]?.id ?? null)
+      setShownState({ schedule: next.reviewSchedule, year: next.area.startYear })
+      setFitKey((k) => k + 1)
+      return true
+    } catch (e) {
+      setSaveError(failure(e))
+      return false
+    } finally {
+      setSwitching(false)
+    }
   }
-  const confirmReplace = () =>
-    !(plan.blocks.length || plan.baseline.length) ||
-    window.confirm('Replace the plan in this browser? Save the plan file first to keep a copy.')
 
   // --- Drawing ---------------------------------------------------------------------------------
   const sketch = useMapSketch()
@@ -231,8 +325,7 @@ function BlockPlannerPage({
     try {
       const opened = openPlanFile(JSON.parse(await file.text()))
       if (opened.plan.packs.length) await installPacks(opened.plan.packs)
-      if (!confirmReplace()) return
-      replacePlan(opened.plan, opened.notes)
+      if (!(await replacePlan(opened.plan, file.name.replace(/\.json$/i, '') || file.name, opened.notes))) return
       setNotice({ text: `Opened ${file.name}.` })
     } catch (e) {
       setNotice({ text: failure(e), error: true })
@@ -308,6 +401,15 @@ function BlockPlannerPage({
     editorHost,
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialPlan.blocks.length ? 'compare' : 'area') as PlanningEditor)
+  // Reveal the requested editor in guided and ribbon layouts, once per visit.
+  const launched = useRef(false)
+  useEffect(() => {
+    if (launch.step && !launched.current) {
+      launched.current = true
+      setCollapsed(false)
+      selectWorkflow(launch.step)
+    }
+  }, [launch.step, selectWorkflow, setCollapsed])
   const methodsActive = comparison !== 'schedules' && step === 'compare'
   const methods = usePatchMethods(methodsActive ? comparison : 'schedules', selectedBlock)
   const methodTitle = methods.impact ? 'Block impact' : 'Patch methods'
@@ -389,10 +491,10 @@ function BlockPlannerPage({
       case 'controls':
         return setCollapsed(!collapsed)
       case 'newPlan':
-        if (confirmReplace()) replacePlan(emptyPlan())
+        void replacePlan(emptyPlan(), 'New block plan')
         return
       case 'openSample':
-        if (confirmReplace()) replacePlan(samplePlan(), ['Opened the synthetic Prince George sample.'])
+        void replacePlan(samplePlan(), scenarios.princeGeorge, ['Opened the synthetic Prince George sample.'])
         return
       case 'open':
         return planFileInput.current?.click()
@@ -552,9 +654,9 @@ function BlockPlannerPage({
   const [historyOpen, setHistoryOpen] = useState(false)
   const status = historyOpen
     ? undefined
-    : notice
-      ? workspaceNotice(notice, { dismiss: () => setNotice(null) })
-      : workspaceNotice(saveError ? { text: saveError, error: true } : null)
+    : saveError
+      ? workspaceNotice({ text: saveError, error: true })
+      : workspaceNotice(notice, { dismiss: () => setNotice(null) })
   const headerChrome = toolbar ? (
     <>
       <WorkspaceTools
@@ -574,7 +676,7 @@ function BlockPlannerPage({
         disabled={false}
         states={commandStates}
         // A side guide sits under the header, which keeps the way back and the switcher.
-        leading={toolbar.dock === 'top' && <ForestryBackLink />}
+        leading={toolbar.dock === 'top' && <ForestryBackLink onReturn={() => void continuePlan()} />}
         narrowMenu={toolbar.dock === 'top' ? ['chooseInterface'] : undefined}
         switcher={
           toolbar.dock === 'top' && (
@@ -606,7 +708,7 @@ function BlockPlannerPage({
     <div className="px-3">
       <WorkspaceHeader
         title="Block planning"
-        back={<ForestryBackLink />}
+        back={<ForestryBackLink onReturn={() => void continuePlan()} />}
         place={plan.area.ndu && `${plan.area.district} · ${plan.area.ndu}`}
         status={`${scheduleName} · ${shown.year}`}
         notice={status}
@@ -656,6 +758,57 @@ function BlockPlannerPage({
     }[id]
     return id === step ? 'current' : done ? 'done' : 'todo'
   }
+  const chosen = useMemo(
+    () => (selectedBlock ? selection(plan, selectedBlock, shown.schedule) : null),
+    [plan, selectedBlock, shown.schedule],
+  )
+  const [leaving, setLeaving] = useState(false)
+  async function continuePlan(destination: 'checks' | 'eca' | 'impact' = 'checks') {
+    if (leaving || switching) return
+    if (!saving || (destination === 'checks' && !chosen && plan === lastSaved.current)) {
+      navigate('/dev/forestry')
+      return
+    }
+    setLeaving(true)
+    window.clearTimeout(timer.current)
+    pending.current = null
+    try {
+      // Do not let navigation cancel the planner's pending 400 ms save.
+      let impact: Note | undefined
+      if (chosen && destination === 'impact' && methods.impact && methods.answer) {
+        const { before, after } = methods.answer
+        const scope = plan.baseline.length ? '' : ' No past disturbances supplied.'
+        impact = {
+          pick: chosen.pick,
+          tool: 'impact',
+          landscape: impactRevision(plan, chosen.pick.scheduleId),
+          date: new Date().toLocaleString(),
+          summary:
+            methods.options[methods.base].name +
+            ' · ' +
+            shown.year +
+            ' without → with block · ' +
+            before.number +
+            ' → ' +
+            after.number +
+            ' patches · ' +
+            before.total.toFixed(2) +
+            ' → ' +
+            after.total.toFixed(2) +
+            ' ha young forest.' +
+            scope,
+        }
+      }
+      const { id: projectId } = await writer.save(plan, chosen?.pick, impact)
+      lastSaved.current = plan
+      if (destination === 'eca' && chosen)
+        navigate('/dev/forestry/eca/', { state: { forestryRequest: { projectId, pick: chosen.pick, tool: 'eca' } } })
+      else navigate('/dev/forestry', { state: { projectId, pick: chosen?.pick } })
+    } catch (e) {
+      setSaveError(failure(e) + ' Save a plan file before leaving or use the site menu to leave without saving.')
+      setLeaving(false)
+    }
+  }
   const steps = (
     <MapSidebarShell
       title="Planning steps"
@@ -663,6 +816,70 @@ function BlockPlannerPage({
       density="compact"
       data-testid="block-planning-steps"
     >
+      {switching && (
+        <p role="status" className="p-2 text-sm">
+          Opening project…
+        </p>
+      )}
+      {staged && launch.practice && (
+        <div className="m-3 space-y-2 rounded-lg border p-3 text-sm">
+          <h3 className="font-medium">{scenarios[launch.practice]}</h3>
+          <p>This exercise opens as a separate project. Your current work stays in this browser.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={!saving || switching}
+              onClick={async () => {
+                if (!launch.practice || !(await replacePlan(practicePlan(launch.practice), scenarios[launch.practice])))
+                  return
+                dismiss()
+                selectWorkflow(launch.practice === 'princeGeorge' ? 'compare' : 'blocks')
+              }}
+            >
+              Use example
+            </Button>
+            <Button size="sm" variant="outline" onClick={dismiss}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {staged && !!launch.candidate && saving && (
+        <CandidateBlock
+          candidate={launch.candidate}
+          projectName={project.name}
+          plan={plan}
+          close={dismiss}
+          add={(next, id) => {
+            setPlan(next)
+            setSelectedBlock(id)
+            setShown({ schedule: next.reviewSchedule })
+            setFitKey((k) => k + 1)
+            selectWorkflow('blocks')
+            dismiss()
+          }}
+        />
+      )}
+      {!staged && chosen && !drawing && (
+        <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-2">
+          <span className="min-w-0 truncate text-xs font-medium">
+            {project.name} · {chosen.block.name} · {chosen.year ?? 'Uncut'}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!saving || leaving || switching}
+            onClick={() => void continuePlan()}
+          >
+            Block checks
+          </Button>
+          {methodsActive && methods.impact && methods.answer && chosen.active && (
+            <Button size="sm" disabled={!saving || leaving || switching} onClick={() => void continuePlan('impact')}>
+              Keep impact &amp; return
+            </Button>
+          )}
+        </div>
+      )}
       {notes.length > 0 && (
         <InlineAlert tone="info" title="Opened with changes">
           <ul className="list-disc pl-4">
@@ -713,7 +930,12 @@ function BlockPlannerPage({
       {PLANNING_STEPS.map((s) => (
         <section key={s.id} hidden={step !== s.id} aria-label={s.title} data-planning-step={s.id} className="space-y-1">
           {s.id === 'area' && <AreaStep {...stepProps} />}
-          {s.id === 'blocks' && <BlocksStep {...stepProps} />}
+          {s.id === 'blocks' && (
+            <BlocksStep
+              {...stepProps}
+              onEca={chosen && chosen.active && saving && !leaving ? () => void continuePlan('eca') : undefined}
+            />
+          )}
           {s.id === 'schedules' && (
             <SchedulesStep
               {...stepProps}

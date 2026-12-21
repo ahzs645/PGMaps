@@ -289,6 +289,23 @@ function clip(geometry: unknown, unit: Geometry): Shape | null {
   return polygons.length ? { type: 'MultiPolygon', coordinates: polygons } : null
 }
 
+/** The old polygon must lose no ground, even when the clip split it into multiple parts. */
+export function strictlyExtends(prior: Shape, wider: Shape) {
+  try {
+    const previous: Geometry = reader.read(prior)
+    const next: Geometry = reader.read(wider)
+    return (
+      next.getArea() > previous.getArea() &&
+      IsValidOp.isValid(previous) &&
+      IsValidOp.isValid(next) &&
+      OverlayOp.difference(previous, next).isEmpty()
+    )
+  } catch {
+    // A topology error leaves the original untouched and the preview flags the conflict.
+    return false
+  }
+}
+
 /**
  * Reads the chosen sources for a unit. `fromYear` is the earliest year whose young forest is asked
  * about less 20: the planner passes the projection's first year, or 2015 to check the Board's figures.
@@ -354,7 +371,7 @@ export async function readBaseline({
     counts.cutblocks.read = rows.length
     rows.forEach((row, i) => {
       if (i % 200 === 0)
-        onProgress?.(`Clipping cutblocks to the unit… ${i.toLocaleString()} of ${rows.length.toLocaleString()}`)
+        onProgress?.(`Clipping cutblocks to the search area… ${i.toLocaleString()} of ${rows.length.toLocaleString()}`)
       let evidence
       try {
         evidence = bcHarvestEvidence(row.properties)
@@ -378,6 +395,7 @@ export async function readBaseline({
         kind: 'harvest',
         year,
         yearBasis: 'source-attribute',
+        dataBcId: `cut:${evidence.sourceId}`,
         source: `${BASELINE_SOURCE_LABELS.cutblocks}, record ${evidence.sourceId}${evidence.dataSource ? ` (${evidence.dataSource})` : ''}, read ${readOn}`,
         geometry,
       })
@@ -409,6 +427,7 @@ export async function readBaseline({
         kind: 'fire',
         year,
         yearBasis: 'source-attribute',
+        dataBcId: row.id != null ? 'fire:' + row.id : number ? `fire:${number}:${year}` : undefined,
         source: `${BASELINE_SOURCE_LABELS.fires}${number ? `, fire ${number}` : ''}, read ${readOn}`,
         geometry,
       })

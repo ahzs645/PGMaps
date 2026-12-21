@@ -1,11 +1,23 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Download, Scissors, LocateFixed, Pencil, Layers, Route, Undo2, Redo2 } from 'lucide-react'
+import {
+  ArrowUpRight,
+  TreePine,
+  Download,
+  Scissors,
+  LocateFixed,
+  Pencil,
+  Layers,
+  Route,
+  Undo2,
+  Redo2,
+} from 'lucide-react'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import { Button, type ButtonProps } from '@/components/ui/button'
 import { FormField, StyledSelect, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { locationOf } from './projection'
+import { locationOf, onMap } from './projection'
+import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { ha, issueText } from './model'
 import type { Role } from './files'
 import type { Editor } from './useEditor'
@@ -518,6 +530,33 @@ export function Review({ e }: { e: Editor }) {
           </Action>
         </div>
         <UnitList e={e} />
+      </SidebarSection>
+      <SidebarSection title="Harvest plan" icon={TreePine} className={stack}>
+        <p>
+          {e.block?.geometry
+            ? `Choose a harvest year for ${e.block.id} in your current forestry project. Only the saved gross boundary is sent.`
+            : 'Select a block with a saved boundary to plan a harvest.'}
+        </p>
+        <Action
+          disabled={!ready || !e.block?.geometry || e.locked}
+          onClick={() =>
+            e.run(() => {
+              const b = e.block
+              if (!b?.geometry) return
+              const candidateBlock = {
+                name: b.id,
+                geometry: onMap(b.geometry),
+                source: `Cutblock editor · ${b.id} · ${b.source}`,
+                editor: true,
+              }
+              if (JSON.stringify(candidateBlock).length > 300_000)
+                throw Error('Boundary too large to transfer. Import the full polygon as GeoJSON in Block planning.')
+              navigate(FORESTRY_PLANNERS.blocks.href, { state: { candidateBlock } })
+            })
+          }
+        >
+          Schedule selected block <ArrowUpRight />
+        </Action>
       </SidebarSection>
       <SidebarSection title="Send block polygons" icon={Layers} className={stack}>
         <p>

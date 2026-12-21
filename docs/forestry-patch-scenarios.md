@@ -2,6 +2,45 @@
 
 Open **Forestry tools → Block planning** at `/dev/forestry/block-planning`. The planner answers one question: if a block is cut now, later, in another shape or not at all, how does the shared landscape's young-forest patch distribution move against the 2004 Prince George order's Objective C targets over the next fifty years? An empty plan opens on step 1 with **Open the sample** (a synthetic teaching landscape) and **Open a plan file**.
 
+## Follow a block across tools
+
+Open **Forestry tools** at `/dev/forestry/`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits.
+
+For a shaped or revised boundary, open **Cutblock editor → Review → Schedule selected block**. Resolve boundary errors first. Check the project name and harvest year before adding the active block. The planner receives the saved gross polygon, including all parts and holes. Standards units and road buffers remain in the editor. Sending the same polygon again selects the existing block. A changed polygon with the same editor ID and source can be saved as a new version in the schedule under review. The earlier boundary stays available.
+
+Use **Block checks** in the planner to return to Forestry. Pick a block and a schedule. The outline, gross hectares and cut year follow that schedule, including alternate shapes and delays. An uncut block has no proposal to send. Selecting an alternative here leaves the schedule under review unchanged.
+
+| Question                                           | Where to go    | What to supply or check                                                                                                                  |
+| -------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Will two openings become one patch?                | Block impact   | Include neighbouring disturbance history. Check the viewing year, method and connecting gaps. Compare patches covers the wider schedule. |
+| How much timber is supported by inventory?         | Timber volume  | Read inventory or supply field data. Check the source dates and uncovered hectares. A later cut year does not grow the estimate.         |
+| How much of the proposed cut falls in a watershed? | Watershed ECA  | Select an overlapping basin and review the recovery assumptions. The screen adds one block to the available disturbance history.         |
+| How much harvestable land is affected?             | THLB impact    | Supply an official or proxy land base layer. Uncovered area remains unknown.                                                             |
+| Where could a road reach the block?                | Road design    | Start a separate project, load terrain, then compare access or sketch a route.                                                           |
+| Would the harvest be visible?                      | Visual quality | Check the scene, harvest system and viewpoint. The tool adds a proposed polygon. Visibility still needs an assessment.                   |
+
+Each receiving tool asks before copying the boundary. Use **Keep result & return** to store a dated observation in the active project. **Compare saved checks** puts alternatives together. A newer observation replaces the same tool's previous result for the selected block, footprint and schedule. Missing observations mean no result was kept. Checks remain separate from the legal review.
+
+### Work on more than one project
+
+- Pick **New project** on the forestry page to start with a blank plan. Opening an example or another plan file in the planner also creates a separate project. Use the selector above the block to switch back.
+- Open **Manage projects and backups** to rename a project, duplicate it for an alternative layout, download a backup or restore one as a new copy. A backup includes all block geometries, history, review records, saved checks and copied road lines. Treat it as project data when deciding who may receive it. Save full engineering projects and visual sites separately.
+- The project list is local to this browser. Back up work before clearing site storage or moving to another device. A stale tab cannot save over another project. If a conflict appears, use the planner’s **Save & export** to keep a copy of unsaved edits before reloading.
+
+### Trace a proposal from local history to a report
+
+1. With a scheduled block selected, use **Find nearby disturbances**. Pick the search distance and sources, read DataBC and inspect the preview. Add the history to the shared baseline only after checking dates, exclusions and possible duplicates. A local search may cut off patches at the search edge. A wider search can extend an unchanged local record when the new polygon contains its original footprint. Check the expansion count before accepting. If boundaries conflict or you edited a record, the saved version stays in place. Check those records for gaps. Use the reporting-unit reader when a reporting boundary is loaded.
+2. Open **Block impact** and check the method and year. For a larger plan, select **Run comparison**. The planner waits for this action above 50 features or 150,000 characters of project data. Rerun after changing a neighbouring harvest, boundary or baseline. The comparison hides results tied to older inputs.
+3. In **Road design**, create an access project and finish the proposed road. **Keep result & return** saves a copy of the active route in geographic coordinates. Choose the same block and schedule, open **Visual quality** and confirm the viewing corridor. Check the viewpoint settings and run the visibility assessment. A revised road must be kept again to update the plan. A changed route invalidates its old visual result.
+4. Open **Planning report** and select the schedule to map. Green outlines mark scheduled cuts, orange dashes mark saved roads, and grey shows disturbances of all ages within the map view. The report omits the background history layer above 100,000 vertices and keeps the source summaries. Build the preview, review the dated checks, unknowns and data sources, then download PDF or Word. The report draws on saved results and does not run missing assessments.
+
+### Try two decisions
+
+1. In the synthetic **Prince George · Patch size** example, open **Block impact** on the proposed schedule. Inspect the 58.9 m gap and the change from 65.70 to 98.55 ha of young forest. Keep that result, select **Deferred 10 years**, and repeat in 2036.
+2. In **Quesnel · Bouchie Creek**, run **Watershed ECA** for **Smaller cut** and **Deferred 10 years** on the same basin. Keep both and compare the areas and dates. These alternatives change both timing and footprint. Compare each against **Proposed** to isolate one change at a time.
+
+The exercises use synthetic cuts. The watershed exercises start without local patch history or an assigned Prince George reporting unit.
+
 ## The plan
 
 A plan (`pgmaps-block-plan/v2`, `src/pages/block-planning/plan.ts`) has five parts, and only the last two are opinions:

@@ -1,6 +1,6 @@
 import { INDOOR_PATH } from '@/pages/dev-indoor-maps/path'
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom'
+import { lazy, Suspense, useState } from 'react'
+import { Routes, Route, Navigate, Link, Outlet, useLocation, useParams } from 'react-router-dom'
 import { MapPinned } from 'lucide-react'
 import { MiniMapProvider } from '@/components/map/mini-apps/MiniMapProvider'
 import { Shell } from '@/components/layout/Shell'
@@ -63,6 +63,16 @@ const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
 const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
+// Only an explicit trip from a forestry plan needs the saved-plan reader. Keep it out of
+// ordinary tool loads, including the offline and standalone designers.
+const Transfer = lazy(() => import('@/pages/forestry-plan/Transfer'))
+function ForestryVisit() {
+  const { state } = useLocation()
+  // Workspace controls may change search parameters and discard location.state.
+  const [request] = useState(() => state?.forestryRequest)
+  return request ? <Transfer {...request} /> : <Outlet />
+}
+
 const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevInterface = lazy(() => import('@/pages/DevInterface'))
@@ -237,27 +247,37 @@ function Application() {
             <Route path="/dev/forestry/drought-risk" element={<DevForestDrought />} />
             <Route path="/dev/forestry/road-restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/forestry/fresh" element={<DevForestryFresh />} />
-            <Route path="/dev/forestry/eca" element={<WatershedEca />} />
+            <Route element={<ForestryVisit key="WatershedEca" />}>
+              <Route path="/dev/forestry/eca" element={<WatershedEca />} />
+            </Route>
             <Route path="/dev/forestry/castor" element={<DevForestryCastor />} />
             <Route path="/dev/forestry/airphotos" element={<DevAirphotos />} />
             <Route path="/dev/forestry/block-planning" element={<BlockPlanning />} />
             <Route path="/dev/forestry/legal-review" element={<LegalReview />} />
-            <Route path="/dev/forestry/timber-volume" element={<TimberVolume />} />
+            <Route element={<ForestryVisit key="TimberVolume" />}>
+              <Route path="/dev/forestry/timber-volume" element={<TimberVolume />} />
+            </Route>
             <Route path="/dev/forestry/patches" element={<LegacyRedirect to="/dev/forestry/block-planning" />} />
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />
             <Route path="/dev/trace" element={<DevTrace />} />
             <Route path="/dev/forestry/streams" element={<StreamExamples />} />
-            <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
+            <Route element={<ForestryVisit key="DevForestryRoads" />}>
+              <Route path="/dev/forestry/road-design" element={<DevForestryRoads />} />
+            </Route>
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
             <Route path="/help" element={<Help />} />
             <Route path="/help/*" element={<Help />} />
             <Route path="/dev/forestry/block-sheets" element={<DevForestryBlockSheets />} />
             <Route path="/dev/forestry/roads" element={<LegacyRedirect to="/dev/forestry/road-design" />} />
-            <Route path="/dev/forestry/visual-quality" element={<DevForestryVisuals />} />
+            <Route element={<ForestryVisit key="DevForestryVisuals" />}>
+              <Route path="/dev/forestry/visual-quality" element={<DevForestryVisuals />} />
+            </Route>
             <Route path="/dev/forestry/cciss-suitability" element={<DevCcissSuitability />} />
             <Route path="/dev/forestry/avast-volume" element={<DevAvastVolume />} />
-            <Route path="/dev/forestry/thlb-impact" element={<DevThlbImpact />} />
+            <Route element={<ForestryVisit key="DevThlbImpact" />}>
+              <Route path="/dev/forestry/thlb-impact" element={<DevThlbImpact />} />
+            </Route>
             <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
             <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />

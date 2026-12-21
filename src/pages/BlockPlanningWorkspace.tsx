@@ -9,7 +9,7 @@ import {
   type PlanningInterface,
 } from './block-planning/interface/layouts'
 import { emptyPlan, type Plan } from './block-planning/plan'
-import { loadStoredPlan } from './block-planning/store'
+import { loadWorkspace, initialProject, type ProjectInfo } from './block-planning/store'
 import { installPacks } from '../lib/legal/library'
 
 const BlockPlanner = lazy(() => import('./block-planning/BlockPlanner'))
@@ -18,6 +18,7 @@ type Opening = {
   layouts: PlanningInterface[]
   initial: PlanningInterface
   fallback: boolean
+  project: ProjectInfo
   plan: Plan
   notes: string[]
   storageBroken: boolean
@@ -35,11 +36,13 @@ export default function BlockPlanningWorkspace() {
     const controller = new AbortController()
     async function restore() {
       try {
-        const stored = await loadStoredPlan()
-        if (stored?.plan.packs.length) await installPacks(stored.plan.packs)
-        return { plan: stored?.plan ?? emptyPlan(), notes: stored?.notes ?? [], storageBroken: false }
+        const stored = await loadWorkspace()
+        if (stored.unreadable) throw Error(stored.unreadable.message)
+        if (stored.plan.packs.length) await installPacks(stored.plan.packs)
+        return { project: stored.project, plan: stored.plan, notes: stored.notes, storageBroken: false }
       } catch (e) {
         return {
+          project: initialProject,
           plan: emptyPlan(),
           notes: [
             `The plan kept in this browser could not be opened: ${e instanceof Error ? e.message : 'unreadable'}.`,
@@ -73,6 +76,7 @@ export default function BlockPlanningWorkspace() {
               layouts={opening.layouts}
               initialInterface={opening.initial}
               layoutsFallback={opening.fallback}
+              initialProject={opening.project}
               initialPlan={opening.plan}
               initialNotes={opening.notes}
               storageBroken={opening.storageBroken}

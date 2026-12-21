@@ -11,6 +11,7 @@ import { orders } from '@/lib/legal/watershedOrders'
 import { aggregateBoundaries, matchBoundary, type BoundaryFeature } from '../boundaries'
 
 export const choiceAtom = Atom.make(0).pipe(Atom.keepAlive)
+export const transferAtom = Atom.make<Transfer | null>(null).pipe(Atom.keepAlive, Atom.withLabel('eca:transfer'))
 export const settingsAtom = Atom.make({ years: 40, fire: 100, proposal: 0, target: null as number | null }).pipe(
   Atom.keepAlive,
 )

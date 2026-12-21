@@ -20,6 +20,7 @@ import { useRead, useOwnedRun } from '@/lib/state/web/hooks'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { PlanBlockOffer, usePlanBlockRequested, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import { ToolPageHeader } from '@/components/ui/tool-page-header'
 import { Button } from '@/components/ui/button'
 import { SelectField, NumberField, NullableNumberField } from '@/components/ui/form-field'
@@ -27,12 +28,25 @@ import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
-import { estimate, footprint, reference, orders, orderLink, exceeds, type Basin, type Transfer } from './model'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
+import {
+  HISTORY_YEAR,
+  matchingSnapshots,
+  projectClearing,
+  footprint,
+  reference,
+  orders,
+  orderLink,
+  exceeds,
+  type Basin,
+  type Transfer,
+} from './model'
 import {
   examplesAtom,
   historyAtom,
   nearbyAtom,
   choiceAtom,
+  transferAtom,
   settingsAtom,
   bounds,
   showMapAtom,
@@ -99,22 +113,23 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
   )
 }
 
-function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
+function Assessment({
+  basin,
+  block,
+  projection,
+}: {
+  basin: Basin
+  block?: Transfer
+  projection: ReturnType<typeof projectClearing>
+}) {
   const [settings, set] = useAtom(settingsAtom)
   const { years, fire, target } = settings
-  const mapped = useMemo(() => footprint(basin, block?.geometry), [basin, block])
-  const proposal = mapped?.ha ?? settings.proposal
+  const { year, mapped, proposal, rows, now, valid } = projection
   const horsefly = horseflyReference(basin.ref)
   const limit = reference(basin.ref)
   const [tag, unit] = basin.ref?.split('-') ?? []
   const order = orders.find((o) => o.id === tag)
   const checks = order && watershedChecks(order, unit && unit !== 'group' ? Number(unit) : undefined)
-  const rows = [0, 5, 10, 20, 30, 40, 60, 100].map((offset) => ({
-    year: 2026 + offset,
-    ...estimate(basin, years, fire, proposal, offset, mapped),
-  }))
-  const now = rows[0]
-  const valid = proposal <= basin.ha && now.after <= basin.ha + 1e-6 && (!block || proposal > 0)
   function comparison(value: number, strict: boolean, label: string) {
     const delta = (basin.ha * value) / 100 - now.after
     return (
@@ -148,7 +163,15 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
           )}
         </div>
         <section className={panel}>
-          <h2 className="font-semibold">Harvest scenario · 2026</h2>
+          <h2 className="font-semibold">Harvest scenario · {year}</h2>
+          {block?.year !== undefined && (
+            <p className={muted}>
+              {block.schedule && `${block.schedule} · `}Scheduled for {block.year}.{' '}
+              {block.year < HISTORY_YEAR
+                ? 'This cut predates the baseline. Only a hypothetical cut in 2026 is shown.'
+                : 'Only this block is added to the 2026 history. No other new disturbances are modelled.'}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             {mapped ? (
               <div className="text-sm">
@@ -308,6 +331,10 @@ function Assessment({ basin, block }: { basin: Basin; block?: Transfer }) {
                     firePercent: fire,
                     proposalHa: proposal,
                     block: block?.name,
+                    schedule: block?.schedule,
+                    scheduledYear: block?.year,
+                    harvestYear: year,
+                    historyThrough: HISTORY_YEAR,
                     method: 'Linear screening only. Latest recorded disturbance wins. No legal determination.',
                     rows,
                   },
@@ -420,16 +447,28 @@ function Orders() {
   )
 }
 function Workbench() {
-  const input = useLocation().state as Transfer | null
+  const requested = usePlanBlockRequested()
+  const [input, transfer] = useAtom(transferAtom)
   const block = input?.kind === 'block' ? input : undefined
   const examples = useRead(examplesAtom)
   const [index, choose] = useAtom(choiceAtom)
-  const [, set] = useAtom(settingsAtom)
+  const [settings, set] = useAtom(settingsAtom)
   const [history, load] = useOwnedRun(historyAtom)
   const [nearby, search] = useOwnedRun(nearbyAtom)
   const result = settledSuccess(history)
   const places = settledSuccess(nearby)
-  const basin = index < 0 ? result : examples.data?.[index]
+  const snapshots = useMemo(() => {
+    if (block && examples.data) return matchingSnapshots(examples.data, block.geometry)
+    return requested ? undefined : examples.data
+  }, [requested, block, examples.data])
+  const basin = index < 0 ? result : snapshots?.[index]
+  const mapped = useMemo(() => basin && footprint(basin, block?.geometry), [basin, block])
+  const projection = basin && projectClearing(basin, settings, mapped, block?.year)
+  const applied = (candidate: PlanBlock) =>
+    block?.name === candidate.name &&
+    block.year === candidate.year &&
+    block.schedule === candidate.schedule &&
+    shapeSignature(block.geometry) === shapeSignature(candidate.geometry)
   function select(i: number) {
     choose(i)
     set({ years: 40, fire: 100, proposal: 0, target: null })
@@ -448,15 +487,33 @@ function Workbench() {
         eyebrowIcon={Droplets}
         description="Estimate equivalent clearcut area from recorded harvests and fires, then compare proposed clearing with recovery over time."
       />
-      <div className="flex flex-wrap gap-3 text-sm font-medium underline">
-        <Link to="/dev/forestry/block-planning">Block planning</Link>
-        <Link to="/dev/forestry/road-design">Road design · Drainage</Link>
-        <Link to="/dev/forestry/castor">Castor</Link>
-      </div>
+      <PlanBlockOffer
+        action="Use this block"
+        detail="Check this cut against local watershed examples. You can search DataBC separately for other boundaries."
+        onUse={({ name, geometry, schedule, year }) => {
+          search(Atom.Reset)
+          load(Atom.Reset)
+          select(0)
+          transfer({ kind: 'block', name, geometry, schedule, year })
+        }}
+        applied={applied}
+        result={(candidate) =>
+          basin && applied(candidate) && projection?.valid && projection.year === candidate.year
+            ? `${basin.name} (${basin.source ? 'DataBC' : 'snapshot'}) · ${projection.year} ECA ${pct(projection.now.before)} → ${pct(projection.now.percent)} · ${ha(projection.proposal)} in basin · ${settings.years} yr recovery · ${settings.fire}% fire effect`
+            : null
+        }
+      />
+      {!requested && (
+        <div className="flex flex-wrap gap-3 text-sm font-medium underline">
+          <Link to="/dev/forestry/block-planning">Block planning</Link>
+          <Link to="/dev/forestry/road-design">Road design · Drainage</Link>
+          <Link to="/dev/forestry/castor">Castor</Link>
+        </div>
+      )}
       {input && (
         <section className={panel}>
           <h2 className="font-semibold">
-            {block ? 'Proposed block' : 'Upstream catchment'} · {input.name}
+            {requested ? 'Search DataBC' : `${block ? 'Proposed block' : 'Upstream catchment'} · ${input.name}`}
           </h2>
           <p className={muted}>
             Search sends the bounding box and matched forestry watershed IDs to DataBC for fisheries-sensitive and
@@ -505,12 +562,20 @@ function Workbench() {
         </InlineAlert>
       )}
       {examples.loading && <p role="status">Loading provincial examples…</p>}
-      {examples.data && (
+      {block && snapshots && (snapshots.length > 0 || !result) && (
+        <p className={muted}>
+          {snapshots.length
+            ? `${snapshots.length} overlapping snapshot ${snapshots.length === 1 ? 'boundary' : 'boundaries'}. Check each relevant scale. Use the search above for current boundaries.`
+            : 'No local example overlaps this block. Find overlapping watersheds above, then read history for a matching boundary.'}
+        </p>
+      )}
+      {((snapshots && snapshots.length > 0) || result) && (
         <SelectField label="Assessment boundary" value={index} onChange={(e) => select(Number(e.target.value))}>
-          {input && <option value={-1}>{result?.name ?? 'Choose a boundary above'}</option>}
-          {examples.data.map((b, i) => (
+          {input && (result || index < 0) && <option value={-1}>{result?.name ?? 'Choose a boundary above'}</option>}
+          {snapshots?.map((b, i) => (
             <option key={b.name} value={i}>
               {b.name} · {ha(b.ha)}
+              {block ? ' · Snapshot' : ''}
             </option>
           ))}
         </SelectField>
@@ -524,7 +589,7 @@ function Workbench() {
         </p>
       )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
-      {basin && <Assessment key={basin.name} basin={basin} block={block} />}
+      {basin && projection && <Assessment key={basin.name} basin={basin} block={block} projection={projection} />}
       <details className={panel}>
         <summary className="cursor-pointer font-semibold">Try a watershed check in Block planning</summary>
         <p className={muted}>
@@ -585,12 +650,15 @@ function Workbench() {
 }
 export default function WatershedEca() {
   useDocumentTitle('Watershed ECA · PGMaps')
-  const input = useLocation().state
+  const { key, state } = useLocation()
+  const input = usePlanBlockRequested() ? null : (state as Transfer | null)
   return (
     <ToolState
+      key={key}
       initialValues={[
         [workerAtom, historyWorker],
-        [choiceAtom, input ? -1 : 0],
+        [transferAtom, input],
+        [choiceAtom, input?.kind === 'basin' ? -1 : 0],
       ]}
     >
       <Workbench />

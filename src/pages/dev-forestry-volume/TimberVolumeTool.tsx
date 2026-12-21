@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { Maximize, Minimize, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { strToU8, zipSync } from 'fflate'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { PlanBlockOffer, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
 import exampleUrl from '../dev-lidar/volume/vri.generated.json?url'
 import { takeHandedArea } from '@/components/forestry-volume/handoff'
 import type { CommandPresentation } from '@/components/interfaces/CommandButton'
@@ -37,10 +38,18 @@ import { TileLayoutPicker, readSavedTileLayouts, resolveTileLayout } from '@/com
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { joinShapes, type Shape } from '@/lib/geo/albersOverlay'
 import { sketchPolygon } from '@/lib/geo/mapSketch'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
 import type { VriUtilizationRule } from '@/lib/forestry/vriVolume'
 import { saveFileAs } from '@/lib/saveFile'
 import { cn } from '@/lib/utils'
-import { estimatesCsv, fieldPlotsCsv, fieldTreesCsv, piecesGeoJson, volumeReadme } from './exportFiles'
+import {
+  estimatesCsv,
+  fieldPlotsCsv,
+  fieldTreesCsv,
+  piecesGeoJson,
+  volumePlanSummary,
+  volumeReadme,
+} from './exportFiles'
 import { VOLUME_STEPS, type VolumeCommand, type VolumeEditor } from './interface/commands'
 import {
   DEFAULT_VOLUME_HEADER_TOOLS,
@@ -74,6 +83,7 @@ export default function TimberVolumeTool(props: ToolProps) {
 
 function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolProps) {
   const state = useTimberVolume()
+  const fromPlan = usePlanBlockRequested()
   const [heatMap, setHeatMap] = useState(true)
   const [heat, setHeat] = useState<HeatMapStatus | null>(null)
   const [mapShows, setMapShows] = useState('vri')
@@ -136,6 +146,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
   }
   // An area handed from another map's *Timber volume of an area* tool, taken once.
   useEffect(() => {
+    if (fromPlan) return
     const handed = takeHandedArea()
     if (handed) state.addArea(handed.shape, handed.name)
     // Once, on opening.
@@ -395,7 +406,9 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
         title="Timber volume"
         back={<ForestryBackLink />}
         place={state.area?.name}
-        status={state.best ? `Best available: ${state.best.estimate.label}` : 'No area chosen'}
+        status={
+          state.best ? `Best available: ${state.best.estimate.label}` : state.area ? 'See estimates' : 'No area chosen'
+        }
         notice={status}
         tools={active.headerTools ?? DEFAULT_VOLUME_HEADER_TOOLS}
         widgets={widgets}
@@ -509,7 +522,7 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
       onToggleDesktopSidebar={() => setCollapsed(!collapsed)}
       desktopSidebarWidth={380}
       mobileInitialSheetState="full"
-      mobileSnapTo={drawing ? 'collapsed' : 'full'}
+      mobileSnapTo={drawing || state.area?.planFootprint ? 'collapsed' : 'full'}
       mobileSnapKey={drawing ? 'drawing' : 'steps'}
       mobilePeekTitle="Timber volume"
     >
@@ -550,6 +563,20 @@ function TimberVolumePage({ layouts, initialInterface, layoutsFallback }: ToolPr
         )}
       >
         {topChrome}
+        <PlanBlockOffer
+          action="Estimate volume"
+          detail="This sends the boundary to DataBC for inventory and, when enabled, requests biomass tiles for the area."
+          onUse={(block) => {
+            if (drawing) throw Error('Finish or cancel the drawing before adding the block.')
+            const key = shapeSignature(block.geometry)
+            const existing = state.areas.find((a) => a.planFootprint === key)
+            if (existing) state.setSelected(existing.id)
+            else state.addArea(block.geometry, block.name, key)
+            setPhonePane('results')
+          }}
+          applied={(block) => state.area?.planFootprint === shapeSignature(block.geometry)}
+          result={() => (state.bestSettled ? volumePlanSummary(state.best) : null)}
+        />
         {layoutsFallback && (
           <p role="status" className="shrink-0 truncate px-3 text-2xs text-warning">
             Workspace layouts could not be loaded: using the built-in {GUIDED_INTERFACE_NAME}.

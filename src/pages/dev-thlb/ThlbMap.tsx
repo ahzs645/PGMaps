@@ -7,7 +7,7 @@ import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { albersBoxToLngLat, multiPolygonToLngLat } from '../dev-avast/projection'
 import { bboxOf } from '../dev-avast/geometry'
 import { summaryRecord } from './exports'
-import type { AnalysisResult, BBox } from './types'
+import type { AnalysisResult, BBox, PolygonInput } from './types'
 
 function Camera({ box }: { box: BBox | null }) {
   const { map, isLoaded } = useMap()
@@ -27,11 +27,13 @@ function Camera({ box }: { box: BBox | null }) {
 
 export function ThlbMap({
   result,
+  preview,
   selected,
   onSelect,
   table,
 }: {
   result: AnalysisResult | null
+  preview: PolygonInput | null
   selected: string | null
   onSelect: (id: string | null) => void
   table: MapTableController
@@ -39,12 +41,11 @@ export function ThlbMap({
   const data = useMemo(() => {
     const areas: GeoJSON.FeatureCollection = {
       type: 'FeatureCollection',
-      features:
-        result?.areas.map((area, index) => ({
-          type: 'Feature' as const,
-          geometry: multiPolygonToLngLat(area.geometry),
-          properties: { id: area.id, ...summaryRecord(result.rows[index]) },
-        })) ?? [],
+      features: (result?.areas ?? (preview ? [preview] : [])).map((area, index) => ({
+        type: 'Feature' as const,
+        geometry: multiPolygonToLngLat(area.geometry),
+        properties: { id: area.id, ...(result ? summaryRecord(result.rows[index]) : { Area_ID: area.id }) },
+      })),
     }
     // Draw the union ledger: overlapping assessment areas never stack proxy fills.
     const pieces: GeoJSON.FeatureCollection = {
@@ -57,11 +58,11 @@ export function ThlbMap({
         })) ?? [],
     }
     return { areas, pieces }
-  }, [result])
+  }, [result, preview])
   const box = useMemo(() => {
     const areas = selected ? result?.areas.filter((area) => area.id === selected) : result?.areas
-    return areas?.length ? bboxOf(areas.flatMap((area) => area.geometry)) : null
-  }, [result, selected])
+    return areas?.length ? bboxOf(areas.flatMap((area) => area.geometry)) : (preview?.bbox ?? null)
+  }, [result, selected, preview])
   return (
     <Map center={[-123.4, 54.2]} zoom={6} controls={WORKSPACE_MAP_CONTROLS} deferResize={table.deferResize}>
       <MapTableBridge table={table} />
@@ -90,14 +91,18 @@ export function ThlbMap({
         lineOpacity={1}
         selectedId={selected}
         idProperty="id"
-        onFeatureClick={(id) => onSelect(String(id) === selected ? null : String(id))}
+        onFeatureClick={(id) => {
+          if (result) onSelect(String(id) === selected ? null : String(id))
+        }}
         hoverHtml={(p) =>
           mapTooltipHtml({
             title: String(p.Area_ID),
-            rows: [
-              ['Known THLB', `${Number(p.Known_THLB_ha).toFixed(2)} ha`],
-              ['No source', `${Number(p.No_source_ha).toFixed(2)} ha`],
-            ],
+            rows: !result
+              ? [['THLB', 'Not assessed']]
+              : [
+                  ['Known THLB', `${Number(p.Known_THLB_ha).toFixed(2)} ha`],
+                  ['No source', `${Number(p.No_source_ha).toFixed(2)} ha`],
+                ],
           })
         }
       />

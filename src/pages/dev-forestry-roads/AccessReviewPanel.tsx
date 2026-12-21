@@ -161,7 +161,7 @@ export function AccessReviewPanel({ full, ...p }: SidebarProps & { full: boolean
         : null,
     [endKind, roadEnd, active],
   )
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => firstRoad && block?.harvestEvidence?.sourceId === 'plan-block')
   const [site, setSite] = useState('')
   const middle = useMemo(() => {
     if (endKind !== 'block' || !block || reach !== 'inside') return null

@@ -59,9 +59,9 @@ async function stored(factory: IDBFactory, project?: RoadProject): Promise<RoadP
   })
 }
 
-async function openWorkspace() {
+async function openWorkspace(startFromBlock = false) {
   function Harness() {
-    const value = useRoadWorkspace()
+    const value = useRoadWorkspace(startFromBlock)
     useEffect(() => {
       workspace = value
     })
@@ -95,6 +95,29 @@ afterEach(async () => {
 })
 
 describe('road workspace persistence', () => {
+  it('does not load or save the example for a first visit from block planning', async () => {
+    await openWorkspace(true)
+    expect(workspace.projectId).toBeNull()
+    expect(workspace.opening).toBe(true)
+    expect(loadLidarTerrain).not.toHaveBeenCalled()
+    expect((await readLibrary()).entries).toEqual([])
+  })
+
+  it('opens the proposal in its own slot and refuses to leave an invalid draft', async () => {
+    const original = { ...createDemoProject(), name: 'Earlier design' }
+    await writeProject('existing', original, [])
+    await openWorkspace(true)
+    expect(workspace.projectId).toBeNull()
+    expect(workspace.library.map((e) => e.name)).toEqual([original.name])
+    await act(async () => workspace.startProject({ ...original, name: 'Access to North' }, demoTerrain))
+    expect(workspace.opening).toBe(false)
+    await act(async () => workspace.flush({ required: true }))
+    expect((await readLibrary()).entries.map((e) => e.name).sort()).toEqual(['Access to North', original.name])
+    await act(async () => workspace.update((project) => ({ ...project, name: '' })))
+    await expect(workspace.flush({ required: true })).rejects.toThrow(/Could not save the open project/)
+    expect((await readProject('existing'))?.name).toBe(original.name)
+  })
+
   it.each(['open', 'start', 'import'] as const)(
     'leaves temporary training on %s, keeps the library and restores the adopted project on reload',
     async (action) => {

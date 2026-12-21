@@ -1,0 +1,311 @@
+/** Project screening record. Every footprint and observation follows the hub's effective
+ * schedule and revision checks. This report never evaluates a rule or starts an analysis. */
+import type { Block, Document, ImageData } from 'document-kit'
+import { b, heading, p, REPORT_THEME, table, t } from '@/lib/documentKit/blocks'
+import { documentTitle } from '@/lib/documentTitle'
+import { requestedEntry } from '../../block-planning/fieldPlan'
+import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
+import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
+import { checkIds, checks, currentNotes, selection, type Note } from '../selection'
+
+export interface ReportInput {
+  projectName: string
+  plan: Plan
+  rows: Note[]
+}
+export interface ReportOptions {
+  title?: string
+  mapSchedule?: string
+  details: boolean
+}
+
+const label = (tool: Note['tool']) => (tool === 'impact' ? 'Block impact' : checks[tool][0])
+const tools: Note['tool'][] = ['impact', ...checkIds]
+const count = (n: number, what: string) => n + ' ' + what + (n === 1 ? '' : 's')
+const yearsOf = (first: number, last: number) => (first === last ? String(first) : first + '–' + last)
+
+/** One row per scheduled block. An invalid or deferred treatment can have a requested
+ * year but no effective cut. Do not substitute the proposed footprint in that case. */
+export function reportFacts({ plan, rows, projectName }: ReportInput) {
+  let retained = 0
+  const blocks = plan.blocks.map((block, i) => ({
+    number: i + 1,
+    name: block.name,
+    source: block.source,
+    stand: block.stand,
+    entries: plan.schedules.map(({ id, name }) => {
+      const { active, pick, year } = selection(plan, block.id, id)!
+      const reason = active
+        ? ''
+        : year !== null
+          ? 'No measurable area'
+          : requestedEntry(plan, id, block.id).year === null
+            ? 'Uncut'
+            : 'Treatment withheld'
+      const matches = active ? currentNotes(rows, plan, pick) : []
+      const kept = tools.flatMap((tool) => {
+        const result = matches.find((row) => row.tool === tool)
+        return result ? [result] : []
+      })
+      retained += kept.length
+      return { id, name, active, reason, kept }
+    }),
+  }))
+  const schedules = plan.schedules.map(({ id, name }, i) => {
+    const entries = blocks.map((block) => block.entries[i])
+    let first = Infinity,
+      last = -Infinity,
+      area = 0,
+      cuts = 0,
+      saved = 0
+    for (const { active, kept } of entries) {
+      if (!active) continue
+      first = Math.min(first, active.year)
+      last = Math.max(last, active.year)
+      area += active.hectares
+      cuts++
+      saved += kept.length
+    }
+    return { id, name, cuts, area, years: cuts ? yearsOf(first, last) : '—', saved }
+  })
+  const review = schedules.find((s) => s.id === plan.reviewSchedule)!
+  return {
+    projectName,
+    blocks,
+    schedules,
+    review,
+    retained,
+    omitted: rows.length - retained,
+    history: historyText(plan),
+    surroundings: diagramHistory(plan),
+  }
+}
+export type ReportFacts = ReturnType<typeof reportFacts>
+
+// The page is a small locator map. Avoid building a multi-megabyte SVG for
+// a full district. The complete baseline still contributes to all summaries.
+function diagramHistory({ baseline }: Plan) {
+  let vertices = 0
+  for (const { geometry } of baseline) {
+    const parts = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+    for (const rings of parts) {
+      for (const ring of rings) vertices += ring.length
+      if (vertices > 100_000) return null
+    }
+  }
+  return baseline
+}
+
+function historyText(plan: Plan) {
+  const { baseline, area } = plan
+  const out: string[] = []
+  const scope = [area.district, area.ndu].filter(Boolean).join(' · ')
+  if (scope) out.push('Selected reporting unit · ' + scope)
+  if (area.unit) {
+    out.push('Boundary · ' + area.unit.source)
+    out.push(
+      area.patchExtent === 'clipped'
+        ? 'Patches clipped at the reporting boundary.'
+        : 'Whole patches including outside neighbours.',
+    )
+  } else out.push('No reporting boundary in the plan. Check the extent of the mapped history.')
+  const warning = orderBoundaryInfo(area)?.warning
+  if (warning) out.push(warning)
+  const { baselineRead } = area
+  if (baselineRead)
+    out.push(
+      'DataBC reporting unit read · ' +
+        baselineRead.readOn +
+        ' · From ' +
+        baselineRead.fromYear +
+        ' · ' +
+        baselineRead.marginMetres +
+        ' m margin',
+    )
+  const nearby = nearbyHistorySummary(plan)
+  if (nearby) out.push(nearby)
+  const inventory = [area.source, area.snapshotDate].filter(Boolean).join(' · ')
+  if (inventory && inventory !== nearby) out.push('Plan source · ' + inventory)
+  if (!baseline.length)
+    out.push('No past disturbances in the plan. Neighbouring openings may be missing from patch comparisons.')
+  else {
+    let first = Infinity,
+      last = -Infinity,
+      harvest = 0,
+      fire = 0,
+      assumed = 0
+    const sources = new Set<string>()
+    for (const row of baseline) {
+      first = Math.min(first, row.year)
+      last = Math.max(last, row.year)
+      if (row.kind === 'harvest') harvest++
+      if (row.kind === 'fire') fire++
+      if (row.yearBasis === 'editor-default') assumed++
+      if (row.source && row.source !== area.source) {
+        // Group only the local reader's records. Keep distinct read dates,
+        // search distances and source layers, including infrequent fires.
+        const local =
+          row.localClip &&
+          row.source.match(
+            /^(DataBC consolidated cutblocks|DataBC historical fire perimeters), .+, read (\d{4}-\d{2}-\d{2}) · Local read within /,
+          )
+        sources.add(
+          local && row.localClip
+            ? local[1] + ' (' + local[2] + ', ' + row.localClip.marginMetres / 1000 + ' km)'
+            : row.source,
+        )
+      }
+    }
+    out.unshift(
+      yearsOf(first, last) +
+        ' · ' +
+        count(harvest, 'harvest') +
+        ' · ' +
+        count(fire, 'fire') +
+        ' · ' +
+        (baseline.length - harvest - fire) +
+        ' other',
+    )
+    if (assumed)
+      out.push(
+        count(assumed, 'disturbance') + ' with assumed year. Verify the source dates before comparing patch ages.',
+      )
+    if (sources.size)
+      out.push(
+        'Disturbance sources · ' +
+          Array.from(sources).slice(0, 4).join(' · ') +
+          (sources.size > 4 ? ' and ' + (sources.size - 4) + ' more in the plan.' : ''),
+      )
+  }
+  return out
+}
+
+function blockDetails(block: ReportFacts['blocks'][number], details: boolean) {
+  const { stand } = block
+  const body: Block[] = [
+    heading(2, block.number + '   ' + block.name),
+    p('Boundary · ' + (block.source || 'Source not recorded on this block'), { style: 'small', keepWithNext: true }),
+    ...(stand
+      ? [
+          p('Stand age · ' + stand.age + ' years in ' + stand.year + ' · ' + stand.source, {
+            style: 'small',
+            keepWithNext: true,
+          }),
+        ]
+      : []),
+    table(
+      ['Schedule', 'Cut year', 'Footprint', 'Gross ha', 'Checks'],
+      block.entries.map(({ name, active, reason, kept }) =>
+        active
+          ? [name, String(active.year), active.shape, active.hectares.toFixed(2), String(kept.length)]
+          : [name, '—', reason, '—', '—'],
+      ),
+      [25, 14, 32, 16, 13],
+    ),
+  ]
+  if (details)
+    for (const { name, active, kept } of block.entries) {
+      if (!active || !kept.length) continue
+      body.push(heading(3, name + ' · ' + active.year + ' · ' + active.shape))
+      for (const note of kept) {
+        body.push(
+          p([b(label(note.tool)), t('   ·   Saved ' + note.date)], {
+            keepWithNext: true,
+            spacing: { before: 5, after: 2 },
+          }),
+          p(note.summary),
+        )
+      }
+      const missing = tools.filter((tool) => !kept.some((row) => row.tool === tool)).map(label)
+      if (missing.length) body.push(p('No saved result · ' + missing.join(', '), { style: 'small' }))
+    }
+  return body
+}
+
+/** One source for PDF and editable Word. Images are prepared by the browser on request. */
+export function planningDocument(facts: ReportFacts, options: ReportOptions, day: string, image?: ImageData): Document {
+  const { projectName, blocks, schedules, review, retained, omitted, history } = facts
+  const title = documentTitle(options.title, projectName)
+  const overview: Block[] = [
+    p(b('FORESTRY   /   PLANNING REPORT     •     ' + day), { style: 'small' }),
+    heading(1, title),
+    p([
+      ...(projectName === title ? [] : [t(projectName + ' · ')]),
+      b(count(blocks.length, 'block') + ' · ' + count(schedules.length, 'schedule')),
+      t(' · Under review · ' + review.name),
+    ]),
+    heading(2, 'Harvest alternatives'),
+    table(
+      ['Schedule', 'Cuts', 'Harvest years', 'Gross ha', 'Checks'],
+      schedules.map((s) => [s.name, String(s.cuts), s.years, s.area.toFixed(2), String(s.saved)]),
+      [30, 10, 25, 19, 16],
+    ),
+    p(
+      'Gross hectares sum the effective cuts within each schedule. Overlapping ground counts in each block. Compare schedules separately.',
+      { style: 'small' },
+    ),
+  ]
+  if (options.mapSchedule) {
+    const schedule = schedules.find((s) => s.id === options.mapSchedule)
+    if (!schedule) throw Error('Select a current schedule for the overview.')
+    const hasRoad = blocks.some((block) =>
+      block.entries.find((e) => e.id === schedule.id)?.kept.some((n) => n.tool === 'road-design' && n.road),
+    )
+    overview.push(heading(2, 'Footprints · ' + schedule.name))
+    if (!schedule.cuts) overview.push(p('No effective cuts in this schedule.'))
+    else {
+      if (!image) throw Error('Could not draw the overview. Disable it and rebuild the report.')
+      overview.push(
+        {
+          type: 'figure',
+          image,
+          alt: 'Scheduled cut boundaries and saved access alignments',
+          fit: { width: 500, height: 177 },
+        },
+        p(
+          'Green outlines show scheduled cuts.' +
+            (facts.surroundings === null
+              ? ' Detailed disturbance layer omitted at this scale.'
+              : facts.surroundings.length
+                ? ' Grey shows disturbance history within view, including older openings.'
+                : '') +
+            (hasRoad ? ' Orange dashes show saved road alignments.' : '') +
+            ' BC Albers, grid north up. For screening only.',
+          { style: 'small' },
+        ),
+      )
+    }
+  }
+  overview.push(heading(2, 'Disturbance history'), ...history.map((text) => p(text, { style: 'note' })))
+  const body: Block[] = [
+    heading(1, 'Block comparisons'),
+    p(
+      count(retained, 'saved result') +
+        ' · ' +
+        (omitted
+          ? count(omitted, 'earlier result') + ' excluded after changes to the plan.'
+          : 'No earlier results excluded.'),
+    ),
+    p(
+      'Checks count saved observations. Zero means no result was kept. A dash means no effective cut. Verify source coverage and dates before relying on a comparison.',
+      { style: 'note' },
+    ),
+  ]
+  if (!options.details) body.push(p('Result details omitted for this export.'))
+  for (const block of blocks) body.push(...blockDetails(block, options.details))
+  body.push(
+    heading(2, 'How to use these figures'),
+    p(
+      'This record supports screening. Confirm the mapped conditions in the field and complete the separate legal review before deciding on a layout.',
+    ),
+    p(
+      'Timber estimates use their inventory dates. Watershed changes model one block at a time. An access sketch does not establish road feasibility or visibility.',
+      { style: 'note' },
+    ),
+  )
+  return {
+    metadata: { title, subject: 'Forestry planning report' },
+    theme: REPORT_THEME,
+    sections: [{ body: overview }, { body }],
+  }
+}

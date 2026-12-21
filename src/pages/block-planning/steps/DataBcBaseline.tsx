@@ -161,6 +161,12 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
             <legend className="text-2xs text-muted-foreground">
               DataBC from {earliestYear - YOUNG_WINDOW_YEARS} · {whole ? marginKm + ' km buffer' : 'Inside unit only'}
             </legend>
+            {plan.area.nearbyRead && (
+              <p className="text-xs text-muted-foreground">
+                The unit read replaces earlier DataBC records from the checked sources, including local reads. Drawn and
+                imported records stay.
+              </p>
+            )}
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {(['cutblocks', 'fires'] as const).map((s) => (
                 <CheckboxField

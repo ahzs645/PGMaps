@@ -650,6 +650,7 @@ export type SidebarProps = {
    */
   /** Step 1: the road and the proposed cutblocks. */
   setup: ReactNode
+  planBlockOffer?: ReactNode
   /**
    * Step 5: the visual quality objective's rules with the run's figure handed over (`LegalObjectiveCheck`). A review
    * record, never a run input.
@@ -797,6 +798,7 @@ export function Sidebar({
   onOpenExport,
   onAddRoadDisturbance,
   setup,
+  planBlockOffer,
   legalCheck,
   routeCard,
   routeCardOpen,
@@ -1012,7 +1014,7 @@ export function Sidebar({
             }
             subtitle={
               <span className="text-2xs">
-                {formatMeasure(targetAreaHectares(target), 'ha', { maximumFractionDigits: 1 })} · {target.source}
+                {formatMeasure(targetAreaHectares(target), 'ha', { maximumFractionDigits: 2 })} · {target.source}
               </span>
             }
           />
@@ -1203,6 +1205,7 @@ export function Sidebar({
 
       {/* Step 1 — 3.1: the proposal, its objective, and where it may be seen from. */}
       <div {...stepPanelProps('identify')}>
+        {planBlockOffer}
         <StepIntro id="identify" status={via.statuses.identify} summary={summaries.identify} />
         <ToolSection
           title="Start from"

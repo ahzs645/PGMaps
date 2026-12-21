@@ -7,7 +7,15 @@ import { PageBackLink } from './PageBackLink'
  * The way back to the forestry hub. `icon` sits in a tool's sidebar or workspace header;
  * `text` heads a scrolling page, where there is room to spell it out.
  */
-export function ForestryBackLink({ variant = 'icon', className }: { variant?: 'icon' | 'text'; className?: string }) {
+export function ForestryBackLink({
+  variant = 'icon',
+  className,
+  onReturn,
+}: {
+  variant?: 'icon' | 'text'
+  className?: string
+  onReturn?: () => void
+}) {
   // `className` styles the text link only; the icon button keeps its own size.
   if (variant === 'text')
     return (
@@ -17,7 +25,17 @@ export function ForestryBackLink({ variant = 'icon', className }: { variant?: 'i
     )
   return (
     <Button variant="ghost" size="icon-field" asChild>
-      <Link to="/dev/forestry" aria-label="Back to forestry tools" title="Forestry tools">
+      <Link
+        to="/dev/forestry"
+        onClick={(e) => {
+          if (onReturn && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+            e.preventDefault()
+            onReturn()
+          }
+        }}
+        aria-label="Back to forestry tools"
+        title="Forestry tools"
+      >
         <ArrowLeft className="size-4" aria-hidden="true" />
       </Link>
     </Button>

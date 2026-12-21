@@ -19,18 +19,27 @@ export interface Transfer {
   name: string
   geometry: Shape
   kind: 'block' | 'basin'
+  year?: number
+  schedule?: string
 }
+export const HISTORY_YEAR = 2026
 export { orders, reference, orderLink } from '@/lib/legal/watershedOrders'
 export const ha = (geometry: Shape) => area(toAlbers(geometry)) / 10000
 export function overlap(a: Shape, b: Shape) {
   return area(intersection(toAlbers(a), toAlbers(b))) / 10000
 }
 
+/** Whole basins and nested units may both matter. Keep the snapshot order, whole basin first. */
+export function matchingSnapshots(basins: Basin[], block: Shape) {
+  const proposed = toAlbers(block)
+  return basins.filter((b) => intersection(proposed, toAlbers(b.geometry)) !== null)
+}
+
 // Remove later events from earlier ones. A harvest takes precedence over a fire in the same year.
 export function cohorts(events: Omit<Cohort, 'ha'>[]): Cohort[] {
   const buckets = new Map<string, typeof events>()
   for (const e of events) {
-    if (e.year > 2026 || e.year < 1926) continue
+    if (e.year > HISTORY_YEAR || e.year < 1926) continue
     const key = e.year + '-' + e.kind
     const bucket = buckets.get(key) ?? []
     bucket.push(e)
@@ -70,13 +79,15 @@ export function estimate(
   proposal: number,
   offset: number,
   mapped?: ReturnType<typeof footprint>,
+  harvestYear = HISTORY_YEAR,
 ) {
   const weight = (age: number) => Math.max(0, 1 - age / years)
   let harvest = 0,
     burn = 0,
     replaced = 0
   b.rows.forEach((r, i) => {
-    const factor = weight(2026 + offset - r.year) * (r.kind === 'fire' ? fire / 100 : 1)
+    // Historical events age until the scheduled cut. The proposed cut starts at full effect that year.
+    const factor = weight(harvestYear + offset - r.year) * (r.kind === 'fire' ? fire / 100 : 1)
     if (r.kind === 'fire') burn += r.ha * factor
     else harvest += r.ha * factor
     replaced += (mapped?.shares[i] ?? 0) * factor
@@ -85,6 +96,23 @@ export function estimate(
   const after = base - replaced + proposal * weight(offset)
   return { harvest, burn, base, after, percent: (100 * after) / b.ha, before: (100 * base) / b.ha }
 }
+export function projectClearing(
+  basin: Basin,
+  settings: { years: number; fire: number; proposal: number },
+  mapped: ReturnType<typeof footprint>,
+  scheduledYear?: number,
+) {
+  const year = Math.max(HISTORY_YEAR, scheduledYear ?? HISTORY_YEAR)
+  const proposal = mapped?.ha ?? settings.proposal
+  const rows = [0, 5, 10, 20, 30, 40, 60, 100].map((offset) => ({
+    year: year + offset,
+    ...estimate(basin, settings.years, settings.fire, proposal, offset, mapped, year),
+  }))
+  const now = rows[0]
+  const valid = proposal <= basin.ha && now.after <= basin.ha + 1e-6 && (!mapped || proposal > 0)
+  return { year, proposal, mapped, rows, now, valid }
+}
+
 export function exceeds(pct: number, target: number, strict: boolean) {
   return strict ? pct >= target : pct > target
 }

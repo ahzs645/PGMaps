@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { cohorts, estimate, exceeds, footprint, ha, orders, reference, type Basin } from './model'
+import {
+  cohorts,
+  estimate,
+  exceeds,
+  footprint,
+  ha,
+  matchingSnapshots,
+  orders,
+  projectClearing,
+  reference,
+  type Basin,
+} from './model'
 const basins: Basin[] = JSON.parse(readFileSync(new URL('./basins.json', import.meta.url), 'utf8'))
 const geometry: GeoJSON.Polygon = {
   type: 'Polygon',
@@ -39,6 +50,45 @@ it('uses the latest disturbance once and replaces its residual ECA when reharves
   expect(result.percent).toBeCloseTo(100)
   expect(estimate(basin, 40, 50, mapped.ha, 10, mapped).percent).toBeCloseTo(75)
   expect(footprint(basins[0], geometry)?.ha).toBe(0)
+})
+it('offers only intersecting snapshots and keeps nested units alongside the whole watershed', () => {
+  const rectangle = (x: number, y: number): GeoJSON.Polygon => ({
+    type: 'Polygon',
+    coordinates: [
+      [
+        [x, y],
+        [x + 0.008, y],
+        [x + 0.008, y + 0.004],
+        [x, y + 0.004],
+        [x, y],
+      ],
+    ],
+  })
+  const pg = rectangle(-122.03, 54.395)
+  const quesnel = rectangle(-122.641, 53.006)
+  expect(matchingSnapshots(basins, pg).map((b) => b.ref)).toEqual(['001', '001-2'])
+  expect(matchingSnapshots(basins, quesnel).map((b) => b.name)).toEqual(['Quesnel · Bouchie Creek'])
+  expect(matchingSnapshots(basins, geometry)).toEqual([])
+  const both: GeoJSON.MultiPolygon = { type: 'MultiPolygon', coordinates: [pg.coordinates, quesnel.coordinates] }
+  const matches = matchingSnapshots(basins, both)
+  expect(matches).toHaveLength(3)
+  expect(footprint(matches[2], both)?.ha).toBeCloseTo(ha(quesnel), 5)
+})
+it('ages history up to the scheduled cut, then recovers the new cut from that year', () => {
+  const rows = cohorts([{ year: 2016, geometry, kind: 'harvest' }])
+  const basin = { name: 'test', ha: ha(geometry), geometry, rows }
+  const settings = { years: 40, fire: 100, proposal: 0 }
+  const mapped = footprint(basin, geometry)
+  const forecast = projectClearing(basin, settings, mapped, 2036)
+  expect(forecast.valid).toBe(true)
+  expect(forecast.now.year).toBe(2036)
+  expect(forecast.now.before).toBeCloseTo(50)
+  expect(forecast.now.percent).toBeCloseTo(100)
+  expect(forecast.rows[2].year).toBe(2046)
+  expect(forecast.rows[2].percent).toBeCloseTo(75)
+  expect(projectClearing(basin, settings, mapped, 2011).year).toBe(2026)
+  expect(projectClearing(basin, settings, mapped).now.before).toBeCloseTo(75)
+  expect(projectClearing(basin, settings, { ha: 0, shares: [] }, 2036).valid).toBe(false)
 })
 it('keeps the signed order comparators and headwater limits separate', () => {
   expect(exceeds(25, 25, reference('001')!.strict)).toBe(true)

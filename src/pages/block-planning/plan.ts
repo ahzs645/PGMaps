@@ -88,6 +88,22 @@ export const yearBasisLabels: Record<YearBasis, string> = {
 
 export type Shape = Polygon | MultiPolygon
 
+/** Last neighbourhood search accepted by the user, separate from reporting-unit coverage. */
+export interface BaselineNeighbourhood {
+  label: string
+  sources: 'both' | 'cutblocks' | 'fires'
+  fromYear: number
+  throughYear: number
+  marginMetres: number
+  readOn: string
+  added: number
+  expanded?: number
+  duplicates: number
+  /** Subset of the duplicates where the read disagrees with the saved geometry, kind or year. */
+  conflicts?: number
+  omitted: number
+}
+
 export interface Area {
   /** Historic forest district, or '' before the planner chooses one. */
   district: string
@@ -114,6 +130,7 @@ export interface Area {
   patchExtent?: 'whole' | 'clipped'
   /** The last DataBC read: from which year, how far past the unit, and when. */
   baselineRead?: { fromYear: number; marginMetres: number; readOn: string }
+  nearbyRead?: BaselineNeighbourhood
 }
 
 export interface Disturbance {
@@ -123,6 +140,10 @@ export interface Disturbance {
   year: number
   yearBasis: YearBasis
   source?: string
+  /** Stable record identity, independent of how a search clipped the polygon. */
+  dataBcId?: string
+  /** Only an unedited local clipping can be extended by a wider search of the same footprint. */
+  localClip?: { marginMetres: number; revision: string }
   geometry: Shape
 }
 
@@ -779,6 +800,26 @@ function parseArea(value: unknown): Area {
         readOn: r.readOn,
       }
     }),
+    nearbyRead: optional(a, 'nearbyRead', (v) => {
+      const r = object(v, 'area.nearbyRead')
+      if (typeof r.readOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.readOn))
+        throw Error('area.nearbyRead.readOn must be YYYY-MM-DD.')
+      const fromYear = int(r.fromYear, 'area.nearbyRead.fromYear', ...YEAR_RANGE)
+      const duplicates = int(r.duplicates, 'area.nearbyRead.duplicates', 0, 50_000)
+      return {
+        label: text(r.label, 'area.nearbyRead.label', 500),
+        sources: oneOf(r.sources, 'area.nearbyRead.sources', ['both', 'cutblocks', 'fires'] as const),
+        fromYear,
+        throughYear: int(r.throughYear, 'area.nearbyRead.throughYear', fromYear, YEAR_RANGE[1]),
+        marginMetres: int(r.marginMetres, 'area.nearbyRead.marginMetres', 1, 50_000),
+        readOn: r.readOn,
+        added: int(r.added, 'area.nearbyRead.added', 0, 50_000),
+        expanded: optional(r, 'expanded', (n) => int(n, 'area.nearbyRead.expanded', 0, 50_000)),
+        duplicates,
+        conflicts: optional(r, 'conflicts', (n) => int(n, 'area.nearbyRead.conflicts', 0, duplicates)),
+        omitted: int(r.omitted, 'area.nearbyRead.omitted', 0, 50_000),
+      }
+    }),
     unit: optional(a, 'unit', (v) => {
       const u = object(v, 'area.unit')
       return {
@@ -799,6 +840,14 @@ function parseDisturbance(value: unknown, i: number): Disturbance {
     year: int(d.year, `${label} year`, ...YEAR_RANGE),
     yearBasis: oneOf(d.yearBasis, `${label} yearBasis`, yearBases),
     source: optionalText(d, 'source', `${label} source`, 2000),
+    dataBcId: optionalText(d, 'dataBcId', `${label} DataBC id`, 256),
+    localClip: optional(d, 'localClip', (v) => {
+      const clip = object(v, `${label} localClip`)
+      return {
+        marginMetres: int(clip.marginMetres, `${label} localClip margin`, 1, 50_000),
+        revision: text(clip.revision, `${label} localClip revision`, 64),
+      }
+    }),
     geometry: parseShape(d.geometry, `${label} geometry`),
   }
 }

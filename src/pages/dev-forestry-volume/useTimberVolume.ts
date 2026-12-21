@@ -56,6 +56,7 @@ export interface VolumeArea {
   id: string
   name: string
   shape: Shape
+  planFootprint?: string
 }
 
 /** What a brought volume file is: it sets the method, the evidence and the quantity's default. */
@@ -299,12 +300,9 @@ export function useTimberVolume() {
   )
 
   // --- Areas and imports -----------------------------------------------------------------------------
-  const addArea = useCallback((shape: Shape, name?: string) => {
+  const addArea = useCallback((shape: Shape, name?: string, planFootprint?: string) => {
     const id = nextId('area')
-    setAreas((list) => {
-      const next = [...list, { id, name: name ?? `Drawn area ${list.length + 1}`, shape }]
-      return next
-    })
+    setAreas((list) => [...list, { id, name: name ?? `Drawn area ${list.length + 1}`, shape, planFootprint }])
     setSelected(id)
   }, [])
   const removeArea = useCallback((id: string) => {
@@ -426,6 +424,11 @@ export function useTimberVolume() {
     fileSource,
     ...results,
     best,
+    // Reads can still hold the previous area's value in the first render after a selection.
+    bestSettled:
+      !vri.loading &&
+      vri.key.startsWith(`${areaKey}|`) &&
+      rasters.every(({ id }) => rasterReads[id]?.key === areaKey && !rasterReads[id].loading),
     setAside,
     field,
     setField,

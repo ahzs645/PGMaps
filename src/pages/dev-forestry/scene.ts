@@ -4,6 +4,7 @@
  * it can be saved, restored, exported, and turned into map layers.
  */
 
+import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { geometryBounds, type BBox } from '@/lib/geo'
 import type { InventoryEvidence } from './types'
 import type { AssessmentMask, LocalRaster } from './types'
@@ -12,7 +13,7 @@ import { parseRasters } from '@/lib/forestry/terrain/localRaster'
 import type { FormMetadata } from './pdf/fs1252'
 import { parseViaReview, type ViaReview } from './via'
 
-import { polygonAreaMeters, polygonBounds } from './visibility'
+import { polygonBounds } from './visibility'
 import {
   DEFAULT_ANALYSIS_SETTINGS,
   type AnalysisResult,
@@ -195,8 +196,46 @@ export function createSampleScene(): ForestryScene {
   }
 }
 
-export function targetAreaHectares(target: TargetPolygon): number {
-  return polygonAreaMeters(target.geometry) / 10000
+// Display the same gross BC Albers hectares as the plan and GIS export. Project each unchanged shape only once.
+const grossAreas = new WeakMap<TargetPolygon['geometry'], number>()
+export function targetAreaHectares({ geometry }: TargetPolygon): number {
+  const cached = grossAreas.get(geometry)
+  if (cached !== undefined) return cached
+  const hectares = blockAreaHa(geometry)
+  grossAreas.set(geometry, hectares)
+  return hectares
+}
+
+/** Keep a scheduled proposal out of the existing-openings ledger. Its date belongs to the schedule only. */
+export function plannedBlockTarget(
+  block: { name: string; geometry: TargetPolygon['geometry']; schedule: string; shape: string; year: number },
+  targets: TargetPolygon[],
+): TargetPolygon {
+  if (!Number.isInteger(block.year) || block.year < 1900 || block.year > 2200)
+    throw Error('Visual quality supports planned harvest years from 1900 to 2200.')
+  const coordinates = JSON.stringify(block.geometry.coordinates)
+  const existing = targets.find(
+    (t) =>
+      t.role === 'block' &&
+      ((t.source.startsWith('Block planning · ') && t.name === block.name) ||
+        (t.geometry.type === block.geometry.type && JSON.stringify(t.geometry.coordinates) === coordinates)),
+  )
+  if (existing)
+    throw Error(
+      `This site already includes “${existing.name}”. Remove it or start a new site to assess another version.`,
+    )
+  return {
+    id: createId('block'),
+    name: block.name,
+    role: 'block',
+    objectiveId: DEFAULT_VISUAL_QUALITY_CLASS_ID,
+    vac: null,
+    harvestYear: null,
+    clearcutPercent: null,
+    plannedHarvestYear: block.year,
+    geometry: { ...block.geometry, coordinates: JSON.parse(coordinates) },
+    source: `Block planning · ${block.schedule} · ${block.shape}`,
+  }
 }
 
 /** Bounding box covering the viewpoint and every polygon, for fitting the map. */
