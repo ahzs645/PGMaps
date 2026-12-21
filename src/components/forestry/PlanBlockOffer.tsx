@@ -18,6 +18,8 @@ export interface PlanBlock {
   geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon
   hectares: number
   road?: PlanRoad
+  /** The provincial viewpoint that sees most of the block, when the project has looked it up. */
+  viewpoint?: { name: string; lng: number; lat: number }
 }
 
 interface Offer {

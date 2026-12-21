@@ -113,7 +113,7 @@ export function automaticNotes(plan: Plan, rows: Note[], facts: readonly BlockFa
       add(
         'thlb-impact',
         land &&
-          `About ${land.ha.toFixed(1)} of ${hectares.toFixed(1)} ha likely harvestable · managed forest in the inventory, less ${land.closed.toFixed(1)} ha mapped as closed to harvest · an estimate, not the land base of a timber supply review`,
+          `About ${land.ha.toFixed(1)} of ${hectares.toFixed(1)} ha likely harvestable · managed forest in the inventory, ${land.closed > 0.05 ? `less ${land.closed.toFixed(1)} ha mapped as closed to harvest` : 'with nothing mapped as closed to harvest'} · an estimate, not the land base of a timber supply review`,
       )
       add(
         'eca',

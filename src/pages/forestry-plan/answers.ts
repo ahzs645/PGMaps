@@ -801,10 +801,18 @@ function fspAnswer(
       next: 'Pull the boundary inside the plan’s unit, or amend the plan.',
     }
   const text = texts.find((t) => t.fspId === id)
-  const commitments = text && commitmentsOf(text, amendment, mine, answers)
+  const { list, held } = text ? commitmentsOf(text, amendment, mine, answers) : { list: [], held: undefined }
+  const commitments = list.length ? list : undefined
+  // An earlier amendment shows what to look for. It cannot settle what the one in force says.
+  const earlier = held !== undefined && String(held) !== amendment
   const short = commitments?.filter((c) => c.verdict === 'short') ?? []
   const left = commitments?.filter((c) => c.verdict === 'settle') ?? []
-  if (short.length)
+  const answered = !commitments
+    ? ''
+    : left.length === commitments.length
+      ? `${commitments.length} of its commitments bear on the block and still have to be read against it.`
+      : `${commitments.length - left.length} of the ${commitments.length} commitments that bear on the block are answered below.`
+  if (short.length && !earlier)
     return {
       ...base,
       from,
@@ -813,7 +821,7 @@ function fspAnswer(
       next: 'Change the design, or amend the plan.',
       commitments,
     }
-  if (commitments?.length && !left.length && mine.length)
+  if (commitments && !left.length && mine.length && !earlier)
     return {
       ...base,
       from,
@@ -828,14 +836,28 @@ function fspAnswer(
     verdict: 'settle',
     words:
       `${name} ${covers}. ` +
-      (commitments?.length
-        ? `${commitments.length - left.length} of ${commitments.length} commitments are answered below.`
-        : 'Its commitments are not in PGMaps, so they still have to be read against the block.'),
-    next: commitments?.length
-      ? 'Read the ones left and say how the block carries them out.'
-      : 'Read its results and strategies.',
+      (!commitments
+        ? 'Its commitments are not in PGMaps, so they still have to be read against the block.'
+        : earlier
+          ? `PGMaps holds amendment ${held}, an earlier one. ` +
+            (short.length ? `The block falls short of ${joined(short.map((c) => c.id))} there.` : answered)
+          : answered),
+    next: !commitments
+      ? 'Read its results and strategies.'
+      : earlier
+        ? `Check what changed in amendment ${amendment}, then say how the block carries the rest out.`
+        : 'Read the ones left and say how the block carries them out.',
     commitments,
   }
+}
+
+/** The amendment's own text, or else the latest one before it that has been transcribed. */
+function heldText(text: FspText, amendment: string | undefined) {
+  const which = fspStatedText(text, amendment)
+  if (which.state === 'unstated') return
+  return text.revisions
+    .flatMap((r) => (r.text === 'catalogued' && r.amendment <= which.amendment ? [r] : []))
+    .sort((a, b) => b.amendment - a.amendment)[0]
 }
 
 /** Each result or strategy that speaks for the block's unit, answered where the block's own answers settle it. */
@@ -844,12 +866,9 @@ function commitmentsOf(
   amendment: string | undefined,
   units: FspUnit[],
   answers: Answer[],
-): Commitment[] {
-  // Only the amendment's own text speaks for it.
-  const which = fspStatedText(text, amendment)
-  if (which.state !== 'catalogued') return []
-  const revision = text.revisions.find((r) => r.amendment === which.amendment)
-  if (revision?.text !== 'catalogued') return []
+): { list: Commitment[]; held?: number } {
+  const revision = heldText(text, amendment)
+  if (!revision) return { list: [] }
   const numbers = units.flatMap((u) => fspUnitOf(text, u.fduId) ?? [])
   const part = (topic: Topic) => answers.find((a) => a.topic === topic)
   const settle = (p: FspProvision): Pick<Commitment, 'verdict' | 'words'> => {
@@ -857,7 +876,8 @@ function commitmentsOf(
       ? [part('size'), part('beside')]
       : /ss\. 35 and 36/.test(p.heading)
         ? [part('access')]
-        : p.topics.includes('wildlife')
+        : // A clear map does not carry out a wildlife commitment, but closed habitat breaks one.
+          p.topics.includes('wildlife') && part('wildlife')?.verdict === 'short'
           ? [part('wildlife')]
           : []
     const held = same.filter((a) => a !== undefined)
@@ -865,7 +885,7 @@ function commitmentsOf(
     const worst = (['short', 'settle', 'meets', 'none'] as const).find((v) => held.some((a) => a.verdict === v))!
     return { verdict: worst, words: 'See ' + joined(held.map((a) => TOPICS[a.topic].toLowerCase())) + '.' }
   }
-  return revision.provisions
+  const list = revision.provisions
     .filter((p) => p.kind === 'result-or-strategy' && fspProvisionFor(p, numbers))
     .map((p) => ({
       id: p.id,
@@ -874,6 +894,7 @@ function commitmentsOf(
       url: fspPageUrl(fspDocumentOf(revision, p), p.page),
       ...settle(p),
     }))
+  return { list, held: revision.amendment }
 }
 
 /** The reviewer's own answers laid over the ones worked out. */

@@ -7,6 +7,7 @@ import type { AnalysisResult } from './types'
 
 type Proposal = Parameters<typeof plannedBlockTarget>[0] & {
   road?: { name: string; project: string; geometry: GeoJSON.LineString }
+  viewpoint?: { name: string; lng: number; lat: number }
 }
 
 /** Preview the copy without allocating ids, changing the active site or replacing a reviewer's road. */
@@ -61,11 +62,21 @@ export function reviewPlanVisit(scene: ForestryScene, block: Proposal) {
       : fresh
         ? 'Start a separate site without the example road, blocks or landform.'
         : 'Add to the current site. For a separate assessment, choose New site below first.'
-  return { action, detail, fresh, present, existing, sameRoad }
+  // A road is the view to assess when there is one. Never move a viewpoint the reviewer has set.
+  const seat = !present && !road && (fresh || !viewpoint.coordinates.length) ? block.viewpoint : undefined
+  return {
+    action,
+    detail: seat ? `${detail} Looks from ${seat.name}, the provincial viewpoint that sees most of it.` : detail,
+    fresh,
+    present,
+    existing,
+    sameRoad,
+    seat,
+  }
 }
 
 export function applyPlanVisit(scene: ForestryScene, block: Proposal) {
-  const { existing, fresh, sameRoad, present } = reviewPlanVisit(scene, block)
+  const { existing, fresh, sameRoad, present, seat } = reviewPlanVisit(scene, block)
   const { road } = block
   if (road && !validRoadLine(road.geometry))
     throw Error('This centreline cannot be used. Keep a geographic route in Road design and try again.')
@@ -86,7 +97,9 @@ export function applyPlanVisit(scene: ForestryScene, block: Proposal) {
             mode: 'corridor',
             coordinates: road.geometry.coordinates.map(([lng, lat]) => [lng, lat] as [number, number]),
           }
-        : base.viewpoint,
+        : seat
+          ? { id: createId('viewpoint'), name: seat.name, mode: 'spot', coordinates: [[seat.lng, seat.lat]] }
+          : base.viewpoint,
   }
   return { scene: next, target, fresh }
 }

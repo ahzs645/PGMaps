@@ -8900,12 +8900,12 @@ function DevForestryVisuals({
                   const shown = showPlanLegendKey(current, 'block')
                   return block.road ? showPlanLegendKey(shown, 'road') : shown
                 })
-                fitBounds(block.road ? sceneBounds(next) : targetBounds(target), 14)
+                fitBounds(next.viewpoint.coordinates.length ? sceneBounds(next) : targetBounds(target), 14)
               }
               copiedBlockId.current = target.id
               setImportMessage(
                 importNotice.info(
-                  `${target.name} · ${block.year}. Check the harvest system and objective, then ${block.road ? 'review the road and landform.' : 'choose a road or viewpoint.'}`,
+                  `${target.name} · ${block.year}. Check the harvest system and objective, then ${block.road ? 'review the road and landform.' : next.viewpoint.coordinates.length ? `review the view from ${next.viewpoint.name}.` : 'choose a road or viewpoint.'}`,
                 ),
               )
             }}

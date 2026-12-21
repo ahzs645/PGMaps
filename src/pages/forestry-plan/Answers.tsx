@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleCheck, CircleHelp, CircleMinus, CircleX, PenLine } from 'lucide-react'
+import { CircleCheck, CircleHelp, CircleMinus, CircleX } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
@@ -83,164 +83,181 @@ function Edit({
   )
 }
 
-/** The answer to each rule for the working block, worst first, each open to the reviewer's own. */
-export default function Answers({
-  name,
-  answers,
-  schedule,
-  busy,
-  give,
-  withdraw,
-  statePlan,
-  openReview,
-  openCheck,
-}: {
-  name: string
-  answers: Given[]
-  schedule: string
+/** One answer, with what it rests on and the reviewer's way to change it. */
+function Row({ answer: a, busy, give, withdraw, statePlan, openReview, openCheck }: Actions & { answer: Given }) {
+  const [editing, setEditing] = useState(false)
+  const [why, setWhy] = useState(false)
+  const { verdict, words } = spoken(a)
+  const label = TOPICS[a.topic]
+  const { open } = a
+  return (
+    <li aria-label={label} className="min-w-0 border-b py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">{label}</h3>
+        <Badge tone={tones[verdict]}>{VERDICTS[verdict]}</Badge>
+        {a.ruling && <span className="text-xs text-muted-foreground">Your answer · {a.ruling.date}</span>}
+      </div>
+      <p className="mt-1">
+        {words}
+        {!a.ruling && a.next && <span className="text-muted-foreground"> {a.next}</span>}
+      </p>
+      {a.stale && (
+        <p className="mt-1 text-warning" role="status">
+          Something changed since you answered. It now works out as “{VERDICTS[a.verdict].toLowerCase()}”: {a.words}{' '}
+          <button
+            type="button"
+            className="font-medium underline"
+            disabled={busy}
+            onClick={() => give(a, a.ruling!.verdict, a.ruling!.words)}
+          >
+            Keep my answer
+          </button>
+        </p>
+      )}
+      {!a.ruling && a.plans && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {a.plans.map((plan) => (
+            <Button
+              key={plan.id}
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => statePlan(plan.id, plan.amendment)}
+            >
+              Use FSP {plan.id}
+            </Button>
+          ))}
+        </div>
+      )}
+      {editing ? (
+        <Edit
+          answer={a}
+          busy={busy}
+          save={(v, w) => {
+            give(a, v, w)
+            setEditing(false)
+          }}
+          clear={() => {
+            withdraw(a.topic)
+            setEditing(false)
+          }}
+          close={() => setEditing(false)}
+        />
+      ) : (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-primary">
+          {open && (
+            <button
+              type="button"
+              className="underline"
+              onClick={() => ('review' in open ? openReview(open.review) : openCheck(open.check))}
+            >
+              {'review' in open ? 'Open ' + sections[open.review] + ' in Review' : 'Open ' + checks[open.check][0]}
+            </button>
+          )}
+          <button
+            type="button"
+            className="underline"
+            aria-label={'Change the answer on ' + label.toLowerCase()}
+            onClick={() => setEditing(true)}
+          >
+            Change answer
+          </button>
+          <button
+            type="button"
+            className="underline"
+            aria-expanded={why}
+            aria-label={'Why, for ' + label.toLowerCase()}
+            onClick={() => setWhy(!why)}
+          >
+            {why ? 'Hide why' : 'Why?'}
+          </button>
+        </div>
+      )}
+      {why && (
+        <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+          {a.ruling && (
+            <p>
+              Worked out as “{VERDICTS[a.verdict].toLowerCase()}”: {a.words}
+            </p>
+          )}
+          <p>
+            {a.from === 'review'
+              ? 'Rests on what you answered in Review.'
+              : 'Rests on public maps, your design and PGMaps’ measurements. Nobody has confirmed them.'}
+          </p>
+          {a.assumes && <p>Assumes: {a.assumes}</p>}
+          {a.law && <p>{a.law}</p>}
+        </div>
+      )}
+      {a.commitments && a.commitments.length > 0 && (
+        <details className="mt-2 text-xs">
+          <summary className="cursor-pointer font-medium">See the {a.commitments.length} commitments</summary>
+          <ul className="mt-1 divide-y">
+            {a.commitments.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2 py-1.5">
+                <Badge tone={tones[c.verdict]}>{VERDICTS[c.verdict]}</Badge>
+                <span className="min-w-0 grow basis-48">
+                  {c.id} {c.heading}. <span className="text-muted-foreground">{c.words}</span>
+                </span>
+                <a className="text-primary underline" href={c.url} target="_blank" rel="noreferrer">
+                  Page {c.page}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  )
+}
+
+interface Actions {
   busy: boolean
   give: (answer: Given, verdict: Verdict, words: string) => void
   withdraw: (topic: Topic) => void
   statePlan: (id: string, amendment?: string) => void
   openReview: (section: LawSection) => void
   openCheck: (check: Check) => void
-}) {
-  const [editing, setEditing] = useState<Topic | null>(null)
-  const total = overall(answers)
-  const Lead = icons[total.verdict]
+}
+
+/** The block's answer in one line, for the top of the page. */
+export function Headline({ name, answers }: { name: string; answers: Given[] }) {
+  const { verdict, words } = overall(answers)
+  const Lead = icons[verdict]
+  return (
+    <div className="rounded-md border p-3 text-sm">
+      <p className="flex items-center gap-2 font-semibold">
+        <Lead className={'size-5 shrink-0 ' + colours[verdict]} aria-hidden="true" />
+        Does {name} meet the rules?
+      </p>
+      <p className="mt-1">{words}</p>
+      <a className="mt-1 inline-block font-medium text-primary underline" href="#rules">
+        See each answer
+      </a>
+    </div>
+  )
+}
+
+/** The answer to each rule for the working block, worst first, each open to the reviewer's own. */
+export default function Answers({
+  name,
+  answers,
+  schedule,
+  ...actions
+}: Actions & { name: string; answers: Given[]; schedule: string }) {
   const sorted = order.flatMap((v) => answers.filter((a) => spoken(a).verdict === v))
   return (
-    <section aria-label="Does it meet the rules" className="min-w-0">
+    <section aria-label="Does it meet the rules" id="rules" className="min-w-0 scroll-mt-20">
       <h2 className="text-lg font-semibold">Does {name} meet the rules?</h2>
-      <p className="mt-2 flex items-start gap-2 rounded-md bg-muted/60 p-3 text-sm font-medium" role="status">
-        <Lead className={'mt-0.5 size-5 shrink-0 ' + colours[total.verdict]} aria-hidden="true" />
-        <span>{total.words}</span>
-      </p>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-1 text-sm font-medium">{overall(answers).words}</p>
+      <p className="mt-1 text-xs text-muted-foreground">
         For {schedule}. Worked out from your answers in Review, your design and public maps, so it is a planning answer.
         The professional who signs the plan decides. Change any answer you see differently.
       </p>
-      <ul className="mt-2 divide-y">
-        {sorted.map((a) => {
-          const { verdict, words } = spoken(a)
-          const label = TOPICS[a.topic]
-          const open = a.open
-          return (
-            <li key={a.topic} aria-label={label} className="py-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-semibold">{label}</h3>
-                <Badge tone={tones[verdict]}>{VERDICTS[verdict]}</Badge>
-                {a.ruling && <span className="text-xs text-muted-foreground">Your answer · {a.ruling.date}</span>}
-              </div>
-              <p className="mt-1">{words}</p>
-              {a.stale && (
-                <p className="mt-1 text-warning" role="status">
-                  Something changed since you answered. It now works out as “{VERDICTS[a.verdict].toLowerCase()}”:{' '}
-                  {a.words}{' '}
-                  <button
-                    type="button"
-                    className="font-medium underline"
-                    disabled={busy}
-                    onClick={() => give(a, a.ruling!.verdict, a.ruling!.words)}
-                  >
-                    Keep my answer
-                  </button>
-                </p>
-              )}
-              {!a.ruling && a.next && <p className="mt-1 text-muted-foreground">{a.next}</p>}
-              {!a.ruling && a.plans && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {a.plans.map((plan) => (
-                    <Button
-                      key={plan.id}
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => statePlan(plan.id, plan.amendment)}
-                    >
-                      Use FSP {plan.id}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {editing === a.topic ? (
-                <Edit
-                  answer={a}
-                  busy={busy}
-                  save={(v, w) => {
-                    give(a, v, w)
-                    setEditing(null)
-                  }}
-                  clear={() => {
-                    withdraw(a.topic)
-                    setEditing(null)
-                  }}
-                  close={() => setEditing(null)}
-                />
-              ) : (
-                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-primary">
-                  {open && (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => ('review' in open ? openReview(open.review) : openCheck(open.check))}
-                    >
-                      {'review' in open
-                        ? 'Open ' + sections[open.review] + ' in Review'
-                        : 'Open ' + checks[open.check][0]}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 underline"
-                    aria-label={'Change the answer on ' + label.toLowerCase()}
-                    onClick={() => setEditing(a.topic)}
-                  >
-                    <PenLine className="size-3" aria-hidden="true" />
-                    Change answer
-                  </button>
-                </div>
-              )}
-              <details className="mt-1 text-xs text-muted-foreground">
-                <summary className="cursor-pointer">Why</summary>
-                <div className="mt-1 space-y-1">
-                  {a.ruling && (
-                    <p>
-                      Worked out as “{VERDICTS[a.verdict].toLowerCase()}”: {a.words}
-                    </p>
-                  )}
-                  <p>
-                    {a.from === 'review'
-                      ? 'Rests on what you answered in Review.'
-                      : 'Rests on public maps, your design and PGMaps’ measurements. Nobody has confirmed them.'}
-                  </p>
-                  {a.assumes && <p>Assumes: {a.assumes}</p>}
-                  {a.law && <p>{a.law}</p>}
-                </div>
-              </details>
-              {a.commitments && a.commitments.length > 0 && (
-                <details className="mt-1 text-xs">
-                  <summary className="cursor-pointer text-muted-foreground">
-                    {a.commitments.length} commitments that bear on this block
-                  </summary>
-                  <ul className="mt-1 divide-y">
-                    {a.commitments.map((c) => (
-                      <li key={c.id} className="flex flex-wrap items-center gap-2 py-1.5">
-                        <Badge tone={tones[c.verdict]}>{VERDICTS[c.verdict]}</Badge>
-                        <span className="min-w-0 grow basis-48">
-                          {c.id} {c.heading}. <span className="text-muted-foreground">{c.words}</span>
-                        </span>
-                        <a className="text-primary underline" href={c.url} target="_blank" rel="noreferrer">
-                          Page {c.page}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </li>
-          )
-        })}
+      <ul className="mt-2 grid gap-x-8 border-t md:grid-cols-2">
+        {sorted.map((a) => (
+          <Row key={a.topic} answer={a} {...actions} />
+        ))}
       </ul>
     </section>
   )

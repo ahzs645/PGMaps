@@ -13,7 +13,7 @@ import { nearbyHistorySummary } from '../block-planning/nearbyHistory'
 import { shapeSignature } from '../block-planning/records'
 import { changeParts, rememberPick, updateCheck, type ProjectParts, type Workspace } from '../block-planning/store'
 import { sendBlocks, type PlanBlocksForEditor } from '../dev-cutblock/transfer'
-import Answers from './Answers'
+import Answers, { Headline } from './Answers'
 import { answersText } from './answers'
 import { withAutomatic } from './auto/notes'
 import { Checks } from './Checks'
@@ -210,6 +210,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
               </p>
             </div>
           </div>
+          <Headline name={block.name} answers={answers} />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => edit('blocks')}>Edit blocks</Button>
             <Button variant="outline" onClick={() => edit('schedules')}>

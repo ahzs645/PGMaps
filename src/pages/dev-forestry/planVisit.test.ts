@@ -38,6 +38,15 @@ const proposal = {
 }
 
 describe('using a saved road for a visual check', () => {
+  it('stands at the viewpoint found for the block, unless there is a road or a viewpoint already', () => {
+    const viewpoint = { name: 'Viewpoint 5', lng: -122.1, lat: 54.05 }
+    const seated = applyPlanVisit(createEmptyScene(), { ...block, viewpoint }).scene
+    expect(seated.viewpoint).toMatchObject({ mode: 'spot', name: 'Viewpoint 5', coordinates: [[-122.1, 54.05]] })
+    expect(applyPlanVisit(createEmptyScene(), { ...proposal, viewpoint }).scene.viewpoint.name).toBe('Spur A')
+    const chosen = { ...createEmptyScene(), viewpoint: { ...seated.viewpoint, name: 'Mine' } }
+    expect(applyPlanVisit(chosen, { ...block, viewpoint }).scene.viewpoint.name).toBe('Mine')
+  })
+
   it('starts a separate site with the proposed year and independent copies of the block and viewing corridor', () => {
     const sample = createSampleScene()
     const review = reviewPlanVisit(sample, proposal)

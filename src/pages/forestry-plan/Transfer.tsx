@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
-import { PlanBlockContext } from '@/components/forestry/PlanBlockOffer'
+import { PlanBlockContext, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { useRead } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { loadWorkspace, updateCheck, type Workspace } from '../block-planning/store'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
+import { factsFor, type BlockFacts } from './auto/facts'
 import { workspaceAtom } from './state/web'
 import {
   checkIds,
@@ -24,6 +26,13 @@ import {
 
 const changed = 'This project, block or schedule changed. Choose the current footprint in your plan.'
 
+/** The viewpoint that sees most of the block, or nothing when none is known to see it. */
+function bestViewpoint(facts: BlockFacts[], block: PlanBlock) {
+  const known = factsFor(facts, block.blockId, shapeSignature(block.geometry))?.viewpoints ?? []
+  const [best] = known.filter((v) => v.seen).sort((a, b) => b.seen! - a.seen!)
+  return best && { name: best.name, lng: best.lng, lat: best.lat }
+}
+
 function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRevision }: CheckRequest) {
   if (data?.project.id !== projectId || !data) return
   const active = resolvePick(data.plan, pick)?.active
@@ -31,7 +40,9 @@ function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRev
   const block = { ...active, projectId }
   if (!usesRoad(tool)) return block
   const road = roadFor(data.rows, pick)
-  return routeRevisionFor(tool, road) === routeRevision ? { ...block, road } : undefined
+  if (routeRevisionFor(tool, road) !== routeRevision) return
+  const viewpoint = tool === 'visual-quality' && !road ? bestViewpoint(data.facts, active) : undefined
+  return { ...block, road, ...(viewpoint ? { viewpoint } : {}) }
 }
 
 function SelectedBlock(request: CheckRequest) {
