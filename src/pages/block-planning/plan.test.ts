@@ -3,7 +3,7 @@ import { analyze } from '../forest-patches/analysis'
 import { exampleProject } from '../forest-patches/project'
 import { addBlock, addSchedule, followWouldLoop, removeBlock, removeSchedule, setEntry, setOldForest } from './edits'
 import { openPlanFile } from './migrate'
-import { entryOf, footprintName, parsePlan, samplePlan, scheduleHarvests, type Plan } from './plan'
+import { entryOf, footprintName, orderBoundaryInfo, parsePlan, samplePlan, scheduleHarvests, type Plan } from './plan'
 import { analyzePlan, landscapeReady } from './planAnalysis'
 
 const square: Plan['blocks'][number]['shapes'][number]['geometry'] = {
@@ -26,6 +26,25 @@ describe('plan v2', () => {
     expect(entryOf(plan, 'deferred', 'block-1')).toEqual({ year: 2036 })
     expect(entryOf(plan, 'none', 'block-1')).toEqual({ year: null })
     expect(scheduleHarvests(plan, 'none')).toEqual([])
+  })
+
+  it('flags a changed reporting district or sub-unit without relabelling the stored geometry', () => {
+    const unit = {
+      geometry: square,
+      source:
+        'Order units, Prince George · Moist Interior - Mountain (DataBC legal planning objectives, 15 polygons), read 2026-12-20',
+    }
+    const area = { ...samplePlan().area, unit }
+    expect(orderBoundaryInfo(area)).toEqual({
+      name: 'Prince George · Moist Interior - Mountain',
+      polygons: '15',
+      readOn: '2026-12-20',
+      warning: undefined,
+    })
+    expect(orderBoundaryInfo({ ...area, district: 'Vanderhoof' })?.warning).toMatch(/Prince George.*Vanderhoof/)
+    expect(orderBoundaryInfo({ ...area, ndu: 'Moist Interior - Plateau' })?.warning).toMatch(/Mountain.*Plateau/)
+    expect(orderBoundaryInfo({ ...area, unit: { ...unit, source: 'Vanderhoof.geojson' } })).toBeUndefined()
+    expect(orderBoundaryInfo({ ...area, unit: undefined })).toBeUndefined()
   })
 
   it('keeps the unit, the patch extent and the DataBC read through a file', () => {

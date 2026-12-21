@@ -341,6 +341,27 @@ export interface Plan {
   acquisition?: Acquisition
 }
 
+/** Display only. Recognise the citation written by readOrderUnit, never guess an imported file's district. */
+export function orderBoundaryInfo(area: Area) {
+  if (!area.unit) return
+  const source =
+    /^Order units, (.+) \(DataBC legal planning objectives, (\d+) polygons\), read (\d{4}-\d{2}-\d{2})$/.exec(
+      area.unit.source,
+    )
+  if (!source) return
+  const [, name, polygons, readOn] = source
+  const selected = area.district && area.ndu ? area.district + ' · ' + area.ndu : undefined
+  const warning =
+    selected && selected !== name
+      ? 'Boundary mismatch. The loaded boundary covers ' +
+        name +
+        '. The selected reporting unit is ' +
+        selected +
+        '. In Area, match the selection or replace the boundary and review the baseline.'
+      : undefined
+  return { name, polygons, readOn, warning }
+}
+
 /** The unit the patch calculation counts within, or none: the plan's unit unless patches are cut at it. */
 export const countingUnit = (plan: Pick<Plan, 'area'>) =>
   plan.area.unit && plan.area.patchExtent !== 'clipped' ? plan.area.unit.geometry : undefined
