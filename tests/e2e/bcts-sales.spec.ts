@@ -163,3 +163,27 @@ test('mobile filters, dashboard fullscreen and schedule links work with a failed
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Exit fullscreen dashboard' })).toBeVisible()
 })
+
+test('a sale becomes a proposed cut once and keeps its chosen year on a second visit', async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page)
+  async function stageSale() {
+    await page.getByRole('list', { name: 'Filtered sale blocks' }).getByText('TA001 / One').click()
+    await page.getByRole('button', { name: 'Open in Block planning · TA001 · Block One' }).click()
+    await expect(page.getByRole('region', { name: 'Candidate block' })).toContainText('TA001 · Block One')
+  }
+  await stageSale()
+  await page.getByLabel('Proposed harvest year').fill('2031')
+  await page.getByLabel('Proposed harvest year').press('Tab')
+  await page.getByRole('button', { name: 'Add to plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Block checks', exact: true }).click()
+  const plan = page.getByRole('region', { name: 'Block plan', exact: true })
+  await expect(plan).toContainText('Harvest in 2031')
+  await page.goto('/dev/forestry/bcts-sales')
+  await stageSale()
+  await expect(page.getByRole('button', { name: 'Add to plan', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Select existing block' }).click()
+  await page.getByRole('button', { name: 'Block checks', exact: true }).click()
+  await expect(plan).toContainText('1 block ·')
+  await expect(plan).toContainText('Harvest in 2031')
+})

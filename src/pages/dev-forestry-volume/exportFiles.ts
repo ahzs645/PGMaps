@@ -12,12 +12,33 @@ import {
 import type { VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
 import type { BestChoice } from '@/lib/forestry/timberVolume/methods'
 import type { CompiledPlot, CompiledTree } from '@/lib/forestry/timberVolume/fieldSample'
+import { formatNumber } from '@/lib/format'
 
 const cell = (v: unknown) => {
   const s = v === null || v === undefined ? '' : String(v)
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 const fixed = (v: number | null, d: number) => (v === null ? '' : v.toFixed(d))
+
+/** Keep the chosen estimate's definition and support attached to a note sent back to planning. */
+export function volumePlanSummary(best: BestChoice | null): string | null {
+  if (!best || best.estimate.totalM3 === null) return null
+  const { estimate: e, reason } = best
+  const excludedHa = e.excluded.reduce((sum, x) => sum + x.ha, 0)
+  const quantity = QUANTITY_LABELS[e.quantity]
+  const definition = e.definition.startsWith(quantity) ? e.definition : `${quantity} (${e.definition})`
+  return [
+    `${formatNumber(e.totalM3)} m³ over ${e.supportedHa.toFixed(2)} ha · ${definition}.`,
+    e.missingHa > 0.005 || excludedHa > 0.005
+      ? `${e.missingHa.toFixed(2)} ha missing, ${excludedHa.toFixed(2)} ha excluded.`
+      : '',
+    e.dates.length ? `${e.dates.join(' · ')}.` : 'No adjustment to the planned year.',
+    reason,
+    ...e.partial,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 export function estimatesCsv(areaName: string, estimates: readonly VolumeEstimate[]) {
   const header = [

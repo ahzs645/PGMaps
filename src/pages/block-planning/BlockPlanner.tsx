@@ -1,3 +1,9 @@
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { CandidateBlock } from './CandidateBlock'
+import { resolvePick, selection, impactRevision } from '../forestry-plan/selection'
+import { remember, recordNote } from '../forestry-plan/state/web'
+import { practicePlan, scenarios, type Scenario } from '../forestry-plan/scenarios'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -44,7 +50,7 @@ import { SaveExportDialog } from './SaveExportDialog'
 import type { BlockPlanningExport } from './exports'
 import { addBlock, addDisturbance, addShape, setArea, setTitle } from './edits'
 import { importBaseline, importBlocks, importUnit } from './imports'
-import { PLANNING_STEPS, type PlanningCommand, type PlanningEditor } from './interface/commands'
+import { PLANNING_EDITORS, PLANNING_STEPS, type PlanningCommand, type PlanningEditor } from './interface/commands'
 import {
   DEFAULT_PLANNING_HEADER_TOOLS,
   GUIDED_INTERFACE_NAME,
@@ -103,11 +109,33 @@ export interface BlockPlannerProps {
  * page's lazy chunk so Effect never reaches the shell, and started with the plan read from this browser.
  */
 export default function BlockPlanner(props: BlockPlannerProps) {
+  const { state } = useLocation()
+  const [launch] = useState(() => {
+    const picked = resolvePick(props.initialPlan, state?.pick)
+    const years = periodYears(props.initialPlan.area.startYear)
+    const practice: Scenario | undefined =
+      state?.practice && Object.prototype.hasOwnProperty.call(scenarios, state.practice) ? state.practice : undefined
+    const candidate: unknown = state?.candidateBlock
+    const step: PlanningEditor | undefined =
+      candidate || practice ? 'blocks' : PLANNING_EDITORS.includes(state?.forestryStep) ? state.forestryStep : undefined
+    const shown = shownFor(props.initialPlan)
+    if (picked && step !== 'review') {
+      shown.schedule = picked.schedule.id
+      const year = picked.year ?? shown.year
+      shown.year = years.find((y) => y >= year) ?? years[years.length - 1]
+    }
+    return {
+      step,
+      candidate,
+      practice,
+      selected: picked?.block.id,
+      shown,
+      impact: Boolean(picked?.active && state?.impact),
+    }
+  })
   return (
-    <ToolState
-      initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, shownFor(props.initialPlan)], ...plannerWorkers]}
-    >
-      <BlockPlannerPage {...props} />
+    <ToolState initialValues={[[planAtom, props.initialPlan], [shownChoiceAtom, launch.shown], ...plannerWorkers]}>
+      <BlockPlannerPage {...props} launch={launch} />
     </ToolState>
   )
 }
@@ -119,7 +147,17 @@ function BlockPlannerPage({
   initialPlan,
   initialNotes,
   storageBroken,
-}: BlockPlannerProps) {
+  launch,
+}: BlockPlannerProps & {
+  launch: { step?: PlanningEditor; candidate: unknown; practice?: Scenario; selected?: string; impact: boolean }
+}) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [staged, setStaged] = useState(Boolean(launch.candidate || launch.practice))
+  function dismiss() {
+    setStaged(false)
+    navigate(location.pathname + location.search + location.hash, { replace: true, state: null })
+  }
   // --- The plan and what is shown ------------------------------------------------------------
   const [plan, setPlan] = useAtom(planAtom)
   const edit = useCallback((change: (plan: Plan) => Plan) => setPlan((current) => change(current)), [setPlan])
@@ -130,7 +168,9 @@ function BlockPlannerPage({
       : '',
   )
   const [saving, setSaving] = useState(!storageBroken)
-  const [selectedBlock, setSelectedBlock] = useState<string | null>(initialPlan.blocks[0]?.id ?? null)
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(
+    launch.selected ?? initialPlan.blocks[0]?.id ?? null,
+  )
   const setShownState = useAtomSet(shownChoiceAtom)
   const shown = useAtomValue(shownAtom)
   const years = periodYears(plan.area.startYear)
@@ -139,7 +179,7 @@ function BlockPlannerPage({
     [setShownState],
   )
   const [fitKey, setFitKey] = useState(0)
-  const [comparison, setComparison] = useState<CompareMode>('schedules')
+  const [comparison, setComparison] = useState<CompareMode>(launch.impact ? 'impact' : 'schedules')
   const [playing, setPlaying] = useState(false)
   const analysis = usePlanAnalysis()
   // The old forest layer is the session's: never written to the plan or its record.
@@ -308,6 +348,15 @@ function BlockPlannerPage({
     editorHost,
     attachEditor,
   } = useWorkflowPlacement(active, false, (initialPlan.blocks.length ? 'compare' : 'area') as PlanningEditor)
+  // Reveal the requested editor in guided and ribbon layouts, once per visit.
+  const launched = useRef(false)
+  useEffect(() => {
+    if (launch.step && !launched.current) {
+      launched.current = true
+      setCollapsed(false)
+      selectWorkflow(launch.step)
+    }
+  }, [launch.step, selectWorkflow, setCollapsed])
   const methodsActive = comparison !== 'schedules' && step === 'compare'
   const methods = usePatchMethods(methodsActive ? comparison : 'schedules', selectedBlock)
   const methodTitle = methods.impact ? 'Block impact' : 'Patch methods'
@@ -656,6 +705,56 @@ function BlockPlannerPage({
     }[id]
     return id === step ? 'current' : done ? 'done' : 'todo'
   }
+  const chosen = useMemo(
+    () => selectedBlock && selection(plan, selectedBlock, shown.schedule),
+    [plan, selectedBlock, shown.schedule],
+  )
+  const [leaving, setLeaving] = useState(false)
+  async function continuePlan(destination: 'checks' | 'eca' | 'impact' = 'checks') {
+    if (!chosen || !saving || leaving) return
+    setLeaving(true)
+    let saved = false
+    try {
+      // Do not let navigation cancel the planner's pending 400 ms save.
+      await storePlan(plan)
+      saved = true
+      remember(chosen.pick)
+      if (destination === 'impact' && methods.impact && methods.answer) {
+        const { before, after } = methods.answer
+        const scope = plan.baseline.length ? '' : ' No past disturbances supplied.'
+        recordNote({
+          pick: chosen.pick,
+          tool: 'impact',
+          landscape: impactRevision(plan, chosen.pick.scheduleId),
+          date: new Date().toLocaleString(),
+          summary:
+            methods.options[methods.base].name +
+            ' · ' +
+            shown.year +
+            ' without → with block · ' +
+            before.number +
+            ' → ' +
+            after.number +
+            ' patches · ' +
+            before.total.toFixed(2) +
+            ' → ' +
+            after.total.toFixed(2) +
+            ' ha young forest.' +
+            scope,
+        })
+      }
+      if (destination === 'eca')
+        navigate('/dev/forestry/eca/', { state: { forestryRequest: { pick: chosen.pick, tool: 'eca' } } })
+      else navigate('/dev/forestry', { state: { pick: chosen.pick } })
+    } catch {
+      setSaveError(
+        saved
+          ? 'Plan saved. This tab could not keep your result. Copy it before leaving.'
+          : 'The plan could not be saved. Save a plan file before leaving.',
+      )
+      setLeaving(false)
+    }
+  }
   const steps = (
     <MapSidebarShell
       title="Planning steps"
@@ -663,6 +762,61 @@ function BlockPlannerPage({
       density="compact"
       data-testid="block-planning-steps"
     >
+      {staged && launch.practice && (
+        <div className="m-3 space-y-2 rounded-lg border p-3 text-sm">
+          <h3 className="font-medium">{scenarios[launch.practice]}</h3>
+          <p>
+            This synthetic exercise replaces the plan in this browser. Save a copy of any work you want to keep first.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={!saving}
+              onClick={() => {
+                if (!launch.practice || !confirmReplace()) return
+                replacePlan(practicePlan(launch.practice))
+                dismiss()
+                selectWorkflow(launch.practice === 'princeGeorge' ? 'compare' : 'blocks')
+              }}
+            >
+              Use example
+            </Button>
+            <Button size="sm" variant="outline" onClick={dismiss}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {staged && !!launch.candidate && saving && (
+        <CandidateBlock
+          candidate={launch.candidate}
+          plan={plan}
+          close={dismiss}
+          add={(next, id) => {
+            setPlan(next)
+            setSelectedBlock(id)
+            setShown({ schedule: next.reviewSchedule })
+            setFitKey((k) => k + 1)
+            selectWorkflow('blocks')
+            dismiss()
+          }}
+        />
+      )}
+      {!staged && chosen && !drawing && (
+        <div className="flex flex-wrap items-center justify-between gap-1 border-b px-3 py-2">
+          <span className="min-w-0 truncate text-xs font-medium">
+            {chosen.block.name} · {chosen.year ?? 'Uncut'}
+          </span>
+          <Button size="sm" variant="outline" disabled={!saving || leaving} onClick={() => void continuePlan()}>
+            Block checks
+          </Button>
+          {methodsActive && methods.impact && methods.answer && chosen.active && (
+            <Button size="sm" disabled={!saving || leaving} onClick={() => void continuePlan('impact')}>
+              Keep impact &amp; return
+            </Button>
+          )}
+        </div>
+      )}
       {notes.length > 0 && (
         <InlineAlert tone="info" title="Opened with changes">
           <ul className="list-disc pl-4">
@@ -713,7 +867,12 @@ function BlockPlannerPage({
       {PLANNING_STEPS.map((s) => (
         <section key={s.id} hidden={step !== s.id} aria-label={s.title} data-planning-step={s.id} className="space-y-1">
           {s.id === 'area' && <AreaStep {...stepProps} />}
-          {s.id === 'blocks' && <BlocksStep {...stepProps} />}
+          {s.id === 'blocks' && (
+            <BlocksStep
+              {...stepProps}
+              onEca={chosen && chosen.active && saving && !leaving ? () => void continuePlan('eca') : undefined}
+            />
+          )}
           {s.id === 'schedules' && (
             <SchedulesStep
               {...stepProps}

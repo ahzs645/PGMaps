@@ -11,12 +11,13 @@ import type { Fields, InputRole } from './types'
 import type { InputEntry, useInputs } from './useInputs'
 
 type Inputs = ReturnType<typeof useInputs>
-const ROLES: Array<{ role: InputRole; title: string; hint: string }> = [
-  {
-    role: 'areas',
-    title: 'Assessment areas',
-    hint: 'Proposed WHAs or other polygons. Choose a unique area ID; supply all parts of a shapefile together.',
-  },
+type Role = { role: InputRole; title: string; hint: string }
+const AREAS: Role = {
+  role: 'areas',
+  title: 'Assessment areas',
+  hint: 'Proposed WHAs or other polygons. Choose a unique area ID; supply all parts of a shapefile together.',
+}
+const SOURCES: Role[] = [
   {
     role: 'official',
     title: 'Official TSR THLB',
@@ -44,6 +45,8 @@ const ROLES: Array<{ role: InputRole; title: string; hint: string }> = [
   },
 ]
 const ACCEPT = '.shp,.shx,.dbf,.prj,.cpg,.zip,.geojson,.json,.gpkg,.kml,.fgb'
+const ROLES = [AREAS, ...SOURCES]
+const PLAN_ROLES = [...SOURCES, { ...AREAS, title: 'Additional assessment areas (optional)' }]
 
 function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs; disabled: boolean }) {
   const layer = entry.layers.find((item) => item.name === entry.layer)
@@ -117,13 +120,7 @@ function Entry({ entry, inputs, disabled }: { entry: InputEntry; inputs: Inputs;
   )
 }
 
-function RoleInput({
-  role,
-  title,
-  hint,
-  inputs,
-  disabled,
-}: (typeof ROLES)[number] & { inputs: Inputs; disabled: boolean }) {
+function RoleInput({ role, title, hint, inputs, disabled }: Role & { inputs: Inputs; disabled: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const add: Inputs['add'] = async (target, files) => {
     setError(null)
@@ -157,7 +154,15 @@ function RoleInput({
   )
 }
 
-export function InputsPanel({ inputs, disabled }: { inputs: Inputs; disabled: boolean }) {
+export function InputsPanel({
+  inputs,
+  disabled,
+  hasPlanArea,
+}: {
+  inputs: Inputs
+  disabled: boolean
+  hasPlanArea: boolean
+}) {
   return (
     <>
       <SidebarSection title="Public data sources">
@@ -174,7 +179,7 @@ export function InputsPanel({ inputs, disabled }: { inputs: Inputs; disabled: bo
           </ExternalLink>
         </div>
       </SidebarSection>
-      {ROLES.map((role) => (
+      {(hasPlanArea ? PLAN_ROLES : ROLES).map((role) => (
         <RoleInput key={role.role} {...role} inputs={inputs} disabled={disabled} />
       ))}
     </>

@@ -1,3 +1,5 @@
+import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { bboxOf, toMultiPolygon } from '../dev-avast/geometry'
 import { guessField } from '../dev-avast/inputs'
 import { areaHa, union } from './geometry'
@@ -19,6 +21,23 @@ export function finiteNumber(value: unknown): number | null {
   if (value === null || value === undefined || String(value).trim() === '') return null
   const number = typeof value === 'number' ? value : Number(String(value))
   return Number.isFinite(number) ? number : null
+}
+
+/** The plan is already in WGS84. Match the millimetre grid of an imported assessment in BC Albers. */
+export function planAssessment(name: string, shape: GeoJSON.Polygon | GeoJSON.MultiPolygon): PolygonInput {
+  const coordinates = toMultiPolygon(shape).map((polygon) =>
+    polygon.map((ring) => ring.map(([lon, lat]) => lngLatToAlbers(lon, lat).map((v) => Math.round(v * 1000) / 1000))),
+  )
+  const [area] = parsePolygons(
+    {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates }, properties: { AREA_ID: name } }],
+    },
+    'areas',
+    { ...EMPTY_FIELDS, id: 'AREA_ID' },
+    'Block planning',
+  )
+  return { ...area, key: shapeSignature(shape) }
 }
 
 /** GDAL has already reprojected these polygons to EPSG:3005. No simplification. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VolumeEstimate } from '@/lib/forestry/timberVolume/types'
-import { estimatesCsv, volumeReadme } from './exportFiles'
+import { estimatesCsv, volumePlanSummary, volumeReadme } from './exportFiles'
 
 const e: VolumeEstimate = {
   methodId: 'bc_vri_volume_lookup',
@@ -19,6 +19,19 @@ const e: VolumeEstimate = {
 }
 
 describe('timber volume export', () => {
+  it('returns the best estimate with its support, rules and limitations, never a missing volume as zero', () => {
+    const choice = { estimate: { ...e, missingHa: 1.5, partial: ['Dead volume missing.'] }, reason: 'BC VRI' }
+    const note = volumePlanSummary(choice)
+    expect(note).toContain('36,796 m³ over 169.39 ha')
+    expect(note).toContain('Net merchantable volume')
+    expect(note).toContain(e.definition)
+    expect(note).toContain('Projected to 2025-12-31')
+    expect(note).toContain('1.50 ha missing, 0.80 ha excluded')
+    expect(note).toContain('BC VRI')
+    expect(note).toContain('Dead volume missing.')
+    expect(volumePlanSummary(null)).toBeNull()
+    expect(volumePlanSummary({ ...choice, estimate: { ...e, totalM3: null } })).toBeNull()
+  })
   it('writes each estimate with its definition, quoting what needs it', () => {
     const csv = estimatesCsv('Block 1', [e])
     const [header, row] = csv.trim().split('\r\n')

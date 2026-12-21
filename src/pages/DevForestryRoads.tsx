@@ -65,6 +65,8 @@ import { RoadSelect } from './dev-forestry-roads/Controls'
 import { AccessHistoryPanel } from './dev-forestry-roads/AccessHistoryPanel'
 import { loadBcAccessPilotScenario } from './dev-forestry-roads/bcAccessPilotScenario'
 import { loadBcPlannedBlockScenario } from './dev-forestry-roads/bcPlannedBlockScenario'
+import { PlanBlockOffer, usePlanBlockRequested, type PlanBlock } from '@/components/forestry/PlanBlockOffer'
+import { planBlockSite } from './dev-forestry-roads/planBlockSite'
 import {
   awaitingFirstRoad,
   isAccessInvestigation,
@@ -714,7 +716,9 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   const [paneHost, setPaneHost] = useState<HTMLDivElement | null>(null)
   const [taskPaneDocked, setTaskPaneDocked] = useState(false)
   const ribbonPreferences = useRibbonPreferences(active)
-  const w = useRoadWorkspace()
+  const planBlockRequested = usePlanBlockRequested()
+  const w = useRoadWorkspace(planBlockRequested)
+  const [blockProject, setBlockProject] = useState<number>()
   // A live lesson the address asks for (`?tour=station-200&tourMode=practice`).
   const [tourLaunch, setTourLaunch] = useState<TourLaunch | null>(() =>
     readTourLaunch(window.location.search, ROAD_LESSON_IDS),
@@ -2926,7 +2930,13 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
    * open project's: rates, station spacing, section reach and shrink are that project's content, and
    * its rates came with evidence (`rateEvidence`) a new project does not carry.
    */
-  const startOn = (name: string, terrain: RoadProject['terrain'], terrainSource: TerrainSource, centre: Coordinate) => {
+  const startOn = (
+    name: string,
+    terrain: RoadProject['terrain'],
+    terrainSource: TerrainSource,
+    centre: Coordinate,
+    context: ContextFeature[] = [],
+  ) => {
     const placeholder = starterAlignment(centre)
     w.startProject(
       withNewProjectStandards(
@@ -2938,7 +2948,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           activeAlignmentId: placeholder.id,
           workspaceMode: 'design',
           designPlaceholderId: placeholder.id,
-          context: [],
+          context,
           cables: [],
           profiles: [],
         }),
@@ -2948,6 +2958,37 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     setMode('inspect')
     // The next step is the first road: the ribbon moves to its tab, a sidebar to its first-road panel.
     setWorkflowTab('design', { reveal: false })
+  }
+  const saveBeforeLeaving = async () => {
+    if (busy) throw Error('Wait for the current operation to finish.')
+    if (draft.length) throw Error('Finish or cancel the drawing before leaving this project.')
+    if (w.projectId) await w.flush({ required: true })
+  }
+  const designBlockAccess = (block: PlanBlock) => {
+    if (draft.length) throw Error('Finish or cancel the drawing before starting a new project.')
+    const site = planBlockSite(
+      block,
+      w.library.map((entry) => entry.name),
+    )
+    return run(
+      'Loading regional terrain around the proposed block…',
+      async (signal) => {
+        const loaded = await loadRegionalTerrain(site.bounds, signal)
+        if (signal.aborted) return
+        if (w.projectId) await w.flush({ required: true })
+        if (signal.aborted) return
+        pendingStandards.current = null
+        startOn(site.name, loaded.metadata, loaded.source, site.centre, site.context)
+        setBlockProject(w.openedCount + 1)
+        w.dismissSessionRestored()
+        setFitRevision((n) => n + 1)
+        showPane('plan')
+        if (!focusMode) showControls('design')
+        w.setNotice('Use Plan block access to compare routes into the block. Regional terrain is for screening only.')
+      },
+      { label: 'Cancel terrain loading', notice: 'The current project was kept.' },
+      true,
+    )
   }
   const createProject = (start: NewProject) => {
     pendingStandards.current = start.standards ?? null
@@ -7143,7 +7184,40 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     </>
   )
 
-  const workspace = (
+  const planOffer = w.ready && (
+    <PlanBlockOffer
+      key="plan"
+      action="Start new road project"
+      detail="Load regional terrain around the proposed block, then compare access from nearby roads or sketch your own route. Existing projects stay in the project library."
+      onUse={designBlockAccess}
+      beforeReturn={saveBeforeLeaving}
+      applied={() =>
+        blockProject === w.openedCount && project.context.some((f) => f.harvestEvidence?.sourceId === 'plan-block')
+      }
+      result={() => {
+        if (noRoad) return `Road project ${project.name} · no road drawn yet`
+        if (analysis.invalidInput || !Number.isFinite(analysis.length)) return null
+        return `Road project ${project.name} · active route ${alignment.name} · ${Math.round(analysis.length)} m · screening only`
+      }}
+    />
+  )
+  const startFromPlan = planBlockRequested && w.opening && (
+    <div className="mx-auto max-w-xl p-4 sm:pt-12">
+      <h1 className="mx-2 mb-3 text-lg font-semibold">Plan block access</h1>
+      {planOffer}
+      {busy && (
+        <div role="status" className="mx-2 flex items-center gap-2 text-sm">
+          {busy}
+          {w.busyCancel && (
+            <Button size="xs" variant="outline" onClick={w.busyCancel.onCancel}>
+              {w.busyCancel.label}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+  const workspace = startFromPlan || (
     <div
       {...pageDrop.dropProps}
       // The interface's panel canvas and dock (`workspaceFrame.ts`), read by the shared workspace styles.
@@ -7181,6 +7255,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
       )}
       {!distributed && !toolbar?.includeProjectHeader && projectHeader}
       {toolbar?.dock === 'top' && workspaceTools}
+      {planOffer}
       {choosingInterface && (
         <InterfaceChooser
           layouts={layouts}

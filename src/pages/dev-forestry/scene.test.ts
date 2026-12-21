@@ -1,7 +1,61 @@
 import { describe, expect, it } from 'vitest'
 
-import { corridorExposureToGeoJson } from './scene'
+import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
+import {
+  corridorExposureToGeoJson,
+  createEmptyScene,
+  parseScene,
+  plannedBlockTarget,
+  targetAreaHectares,
+} from './scene'
 import type { AnalysisResult, StationResult, TargetVisibility } from './types'
+
+describe('a scheduled block in visual quality', () => {
+  const geometry: GeoJSON.MultiPolygon = {
+    type: 'MultiPolygon',
+    coordinates: [
+      [
+        [
+          [-122, 54],
+          [-122.1, 54],
+          [-122, 54.1],
+          [-122, 54],
+        ],
+      ],
+      [
+        [
+          [-123, 54],
+          [-123.1, 54],
+          [-123, 54.1],
+          [-123, 54],
+        ],
+      ],
+    ],
+  }
+  const block = { name: 'Block 3', year: 2042, schedule: 'Deferred', shape: 'West edge', geometry }
+
+  it('keeps all parts and the planned year through a scene reload without dating a past opening', () => {
+    const target = plannedBlockTarget(block, [])
+    const stored = parseScene({ ...createEmptyScene(), targets: [target] })
+    expect(targetAreaHectares(target)).toEqual(blockAreaHa(geometry))
+    expect(stored?.targets[0]).toMatchObject({
+      role: 'block',
+      name: block.name,
+      source: 'Block planning · Deferred · West edge',
+      geometry,
+      plannedHarvestYear: 2042,
+      harvestYear: null,
+    })
+  })
+
+  it('guards against duplicate proposals, alternate shapes in the same site and years the scene cannot keep', () => {
+    const target = plannedBlockTarget(block, [])
+    expect(() => plannedBlockTarget({ ...block, name: 'Renamed' }, [target])).toThrow('already includes')
+    const alternate = { ...geometry, coordinates: geometry.coordinates.slice(1) }
+    expect(() => plannedBlockTarget({ ...block, geometry: alternate }, [target])).toThrow('already includes')
+    expect(() => plannedBlockTarget({ ...block, year: 2210 }, [])).toThrow('2200')
+  })
+})
 
 function station(index: number, visiblePercent: number): StationResult {
   return {

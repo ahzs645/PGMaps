@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { useAtomValue } from '@effect/atom-react'
 import { PenLine, Shapes, Upload, Waves } from 'lucide-react'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
@@ -27,7 +26,8 @@ export function BlocksStep({
   startDrawing,
   importFiles,
   shown,
-}: StepProps) {
+  onEca,
+}: StepProps & { onEca?: () => void }) {
   const block = plan.blocks.find((b) => b.id === selectedBlock) ?? null
   const shownShape = block
     ? (block.shapes.find((s) => s.id === entryOf(plan, shown.schedule, block.id).shape) ?? block.shapes[0])
@@ -100,14 +100,9 @@ export function BlocksStep({
 
       {block && (
         <ToolSection title={`Selected · ${block.name}`} defaultOpen summary={`${block.shapes.length} shape(s)`}>
-          {shownShape && (
-            <Button size="sm" variant="outline" asChild>
-              <Link
-                to="/dev/forestry/eca/"
-                state={{ kind: 'block', name: block.name + ' · ' + shownShape.name, geometry: shownShape.geometry }}
-              >
-                Check watershed ECA
-              </Link>
+          {shownShape && onEca && (
+            <Button size="sm" variant="outline" onClick={onEca}>
+              Check watershed ECA
             </Button>
           )}
           <label className="block text-xs font-medium">

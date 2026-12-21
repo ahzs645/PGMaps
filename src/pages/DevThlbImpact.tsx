@@ -1,5 +1,6 @@
 import { StepMarker, type StepStatus } from '@/components/ui/step-section'
 import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
+import { PlanBlockOffer, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMemo, useState } from 'react'
 import { TreePine } from 'lucide-react'
@@ -11,14 +12,17 @@ import { FormField, StyledSelect, NumberField } from '@/components/ui/form-field
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { TabBar } from '@/components/ui/tab-bar'
 import { formatNumber } from '@/lib/format'
+import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { bboxOf } from './dev-avast/geometry'
 import { albersBoxToLngLat } from './dev-avast/projection'
 import { InputsPanel } from './dev-thlb/InputsPanel'
+import { planAssessment } from './dev-thlb/inputs'
+import { thlbPlanSummary } from './dev-thlb/exports'
 import { ResultsPanel } from './dev-thlb/ResultsPanel'
 import { ThlbMap } from './dev-thlb/ThlbMap'
 import { inputSignature, useAnalysis } from './dev-thlb/useAnalysis'
 import { useInputs } from './dev-thlb/useInputs'
-import type { Settings, Summary } from './dev-thlb/types'
+import type { PolygonInput, Settings, Summary } from './dev-thlb/types'
 
 type Tab = 'inputs' | 'settings' | 'results'
 
@@ -45,16 +49,19 @@ const AREA_COLUMNS = [
 export default function DevThlbImpact() {
   const inputs = useInputs()
   const analysis = useAnalysis()
+  const fromPlan = usePlanBlockRequested()
+  const [planArea, setPlanArea] = useState<PolygonInput | null>(null)
   const [tab, setTab] = useState<Tab>('inputs')
   const [selected, setSelected] = useState<string | null>(null)
   const [settings, setSettings] = useState<Settings>({ matureAge: 80, reductionPercent: null, demo: false })
   useDocumentTitle('THLB impact · PGMaps')
-  const stale = !!analysis.result && analysis.signature !== inputSignature(inputs.entries, settings)
+  const stale = !!analysis.result && analysis.signature !== inputSignature(inputs.entries, settings, planArea)
+  const hasSource = inputs.entries.some((entry) => entry.role === 'official' || entry.role === 'proxy')
   const ready =
     inputs.pending === 0 &&
     inputs.entries.every((entry) => entry.status === 'ready') &&
-    inputs.entries.some((entry) => entry.role === 'areas') &&
-    inputs.entries.some((entry) => entry.role === 'official' || entry.role === 'proxy')
+    (!!planArea || inputs.entries.some((entry) => entry.role === 'areas')) &&
+    hasSource
   const current = !!analysis.result && !stale
   const statuses: Record<Tab, StepStatus> = {
     inputs: ready ? 'done' : 'current',
@@ -64,11 +71,13 @@ export default function DevThlbImpact() {
   const run = (next = settings) => {
     setSelected(null)
     setTab('results')
-    void analysis.run(inputs.entries, next)
+    void analysis.run(inputs.entries, next, planArea)
   }
+  const preview = settings.demo || current ? null : planArea
+  const mapResult = fromPlan && stale ? null : analysis.result
   // The rows hold the numbers and the areas the shapes; the two share an id.
   const tableSources = useMemo(() => {
-    const result = analysis.result
+    const result = mapResult
     if (!result) return []
     const boxes = new Map(result.areas.map((area) => [area.id, albersBoxToLngLat(bboxOf(area.geometry))]))
     return [
@@ -87,7 +96,7 @@ export default function DevThlbImpact() {
         getRowBounds: (row) => boxes.get(row.id) ?? null,
       }),
     ]
-  }, [analysis.result])
+  }, [mapResult])
   // The map's `Camera` already fits a selected area.
   const table = useMapTable({
     sources: tableSources,
@@ -110,45 +119,78 @@ export default function DevThlbImpact() {
       density="compact"
       className={MAP_SIDEBAR_CLASS}
     >
-      <div className="border-b bg-background px-3 py-3">
-        <p className="mb-3 text-xs leading-5 text-muted-foreground">
-          Intersect assessment polygons with official and proxy THLB. Review source coverage, weighted hectares and
-          optional forest-age and deferral breakdowns.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={analysis.busy || inputs.pending > 0}
-            data-thlb-demo
-            onClick={() => {
-              const next = { ...settings, demo: true }
-              setSettings(next)
-              run(next)
-            }}
-          >
-            Run synthetic example
-          </Button>
-          {settings.demo && (
+      <PlanBlockOffer
+        action="Add assessment area"
+        detail="Add an official or proxy THLB file to measure the block."
+        onUse={(block) => {
+          if (analysis.busy) throw Error('Finish or cancel the current analysis first.')
+          setPlanArea(planAssessment(block.name, block.geometry))
+          setSettings((previous) => ({ ...previous, demo: false }))
+          setSelected(null)
+          setTab('inputs')
+        }}
+        applied={(block) => planArea?.key === shapeSignature(block.geometry)}
+        result={() =>
+          current && analysis.result && !analysis.busy && !inputs.pending && planArea
+            ? thlbPlanSummary(analysis.result, planArea.key)
+            : null
+        }
+      />
+      {planArea && (
+        <div className="space-y-1 border-b px-3 py-2 text-xs" data-thlb-entry="plan">
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 [overflow-wrap:anywhere]">Assessment area · {planArea.id}</span>
+            <Button size="xs" variant="outline" disabled={analysis.busy} onClick={() => setPlanArea(null)}>
+              Remove
+            </Button>
+          </div>
+          {!hasSource && <p>Next, add official or proxy THLB data under Inputs.</p>}
+          {ready && !current && !analysis.busy && tab !== 'results' && (
+            <p>Review assumptions, then run the analysis under Results.</p>
+          )}
+        </div>
+      )}
+      {!fromPlan && (
+        <div className="border-b bg-background px-3 py-3">
+          <p className="mb-3 text-xs leading-5 text-muted-foreground">
+            Intersect assessment polygons with official and proxy THLB. Review source coverage, weighted hectares and
+            optional forest-age and deferral breakdowns.
+          </p>
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
-              disabled={analysis.busy}
+              disabled={analysis.busy || inputs.pending > 0}
+              data-thlb-demo
               onClick={() => {
-                setSettings((current) => ({ ...current, demo: false }))
-                setTab('inputs')
+                const next = { ...settings, demo: true }
+                setSettings(next)
+                run(next)
               }}
             >
-              Use my files
+              Run synthetic example
             </Button>
+            {settings.demo && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={analysis.busy}
+                onClick={() => {
+                  setSettings((current) => ({ ...current, demo: false }))
+                  setTab('inputs')
+                }}
+              >
+                Use my files
+              </Button>
+            )}
+          </div>
+          {settings.demo && (
+            <InlineAlert tone="warning" className="mt-3">
+              Synthetic example mode. Imported files are ignored until you choose “Use my files”.
+            </InlineAlert>
           )}
         </div>
-        {settings.demo && (
-          <InlineAlert tone="warning" className="mt-3">
-            Synthetic example mode. Imported files are ignored until you choose “Use my files”.
-          </InlineAlert>
-        )}
-      </div>
+      )}
       <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-2 pt-1 backdrop-blur">
         <TabBar
           label="THLB analysis steps"
@@ -174,7 +216,7 @@ export default function DevThlbImpact() {
         />
       </div>
       <div {...panel('inputs')}>
-        <InputsPanel inputs={inputs} disabled={analysis.busy} />
+        <InputsPanel inputs={inputs} disabled={analysis.busy} hasPlanArea={!!planArea} />
       </div>
       <div {...panel('settings')}>
         <SidebarSection title="Analysis assumptions">
@@ -250,7 +292,9 @@ export default function DevThlbImpact() {
           </div>
           {!ready && !settings.demo && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Add assessment areas and at least one official or proxy THLB dataset.
+              {planArea
+                ? 'Add at least one official or proxy THLB dataset.'
+                : 'Add assessment areas and at least one official or proxy THLB dataset.'}
             </p>
           )}
           {analysis.message && (
@@ -284,11 +328,12 @@ export default function DevThlbImpact() {
     <MapSectionLayout
       sidebar={sidebar}
       desktopSidebarWidth={420}
+      mobileInitialSheetState={fromPlan ? 'full' : undefined}
       mobilePeekTitle="THLB impact"
       mobilePeekSubtitle={analysis.busy ? analysis.message : 'Assessment areas and harvestable hectares'}
       table={table}
     >
-      <ThlbMap result={analysis.result} selected={selected} onSelect={setSelected} table={table} />
+      <ThlbMap result={mapResult} preview={preview} selected={selected} onSelect={setSelected} table={table} />
     </MapSectionLayout>
   )
 }

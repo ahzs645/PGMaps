@@ -2,6 +2,30 @@
 
 Open **Forestry tools → Block planning** at `/dev/forestry/block-planning`. The planner answers one question: if a block is cut now, later, in another shape or not at all, how does the shared landscape's young-forest patch distribution move against the 2004 Prince George order's Objective C targets over the next fifty years? An empty plan opens on step 1 with **Open the sample** (a synthetic teaching landscape) and **Open a plan file**.
 
+## Follow a block across tools
+
+Open **Forestry tools** at `/dev/forestry/`. Draw or import a GeoJSON polygon, or choose **Open in Block planning** on either timber sales map. Check the boundary and choose the planned harvest year before adding a sale. Gross polygon area can differ from the merchantable area listed for the sale. Selecting an existing sale keeps its edits.
+
+Use **Block checks** in the planner to return to Forestry. Pick a block and a schedule. The outline, gross hectares and cut year follow that schedule, including alternate shapes and delays. An uncut block has no proposal to send. Selecting an alternative here leaves the schedule under review unchanged.
+
+| Question                                           | Where to go    | What to supply or check                                                                                                                  |
+| -------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Will two openings become one patch?                | Block impact   | Include neighbouring disturbance history. Check the viewing year, method and connecting gaps. Compare patches covers the wider schedule. |
+| How much timber is supported by inventory?         | Timber volume  | Read inventory or supply field data. Check the source dates and uncovered hectares. A later cut year does not grow the estimate.         |
+| How much of the proposed cut falls in a watershed? | Watershed ECA  | Select an overlapping basin and review the recovery assumptions. The screen adds one block to the available disturbance history.         |
+| How much harvestable land is affected?             | THLB impact    | Supply an official or proxy land base layer. Uncovered area remains unknown.                                                             |
+| Where could a road reach the block?                | Road design    | Start a separate project, load terrain, then compare access or sketch a route.                                                           |
+| Would the harvest be visible?                      | Visual quality | Check the scene, harvest system and viewpoint. The tool adds a proposed polygon. Visibility still needs an assessment.                   |
+
+Each receiving tool asks before copying the boundary. Changes in the receiving tool stay there. Where available, use **Keep result & return** to store a dated observation in this tab. **Compare saved checks** puts alternatives together. Download the text summary before closing the tab. A newer observation replaces the same tool's previous result for that block and schedule. Missing observations mean no result was kept. The planner's file and review evidence stay separate.
+
+### Try two decisions
+
+1. In the synthetic **Prince George · Patch size** example, open **Block impact** on the proposed schedule. Inspect the 58.9 m gap and the change from 65.70 to 98.55 ha of young forest. Keep that result, select **Deferred 10 years**, and repeat in 2036.
+2. In **Quesnel · Bouchie Creek**, run **Watershed ECA** for **Smaller cut** and **Deferred 10 years** on the same basin. Keep both and compare the areas and dates. These alternatives change both timing and footprint. Compare each against **Proposed** to isolate one change at a time.
+
+Save your own plan before confirming a practice plan. The exercises use synthetic cuts. The watershed exercises have no local patch history or Prince George reporting unit assigned.
+
 ## The plan
 
 A plan (`pgmaps-block-plan/v2`, `src/pages/block-planning/plan.ts`) has five parts, and only the last two are opinions:

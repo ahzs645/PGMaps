@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TIMBER_SALES_MAP } from '../forestryLinks'
+import { PlanSaleBlock } from '../timber-sales/PlanSaleBlock'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows } from '@/components/ui/map-panels'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
@@ -53,12 +54,15 @@ export function Details({ item, onClose, onZoom }: { item: Block | Area; onClose
         }
       >
         {block && p.LICENCE_ID && (
-          <Link
-            className="text-sm font-medium underline underline-offset-2"
-            to={TIMBER_SALES_MAP + '?' + new URLSearchParams({ licence: p.LICENCE_ID, block: p.BLOCK_ID })}
-          >
-            Licence and auction results
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              className="text-sm font-medium underline underline-offset-2"
+              to={TIMBER_SALES_MAP + '?' + new URLSearchParams({ licence: p.LICENCE_ID, block: p.BLOCK_ID })}
+            >
+              Licence and auction results
+            </Link>
+            <PlanSaleBlock licence={p.LICENCE_ID} block={p.BLOCK_ID} geometry={item.geometry} />
+          </div>
         )}
         <KeyValueRows
           variant="grid"

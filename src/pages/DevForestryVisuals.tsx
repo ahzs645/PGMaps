@@ -1,4 +1,5 @@
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { PlanBlockOffer, usePlanBlockRequested } from '@/components/forestry/PlanBlockOffer'
 import { cn } from '@/lib/utils'
 import { StyledSelect } from '@/components/ui/form-field'
 import { useRouteViewshed } from './dev-forestry/useRouteViewshed'
@@ -485,6 +486,7 @@ import {
   createSampleScene,
   corridorExposureToGeoJson,
   draftLineToGeoJson,
+  plannedBlockTarget,
   pointsToGeoJson,
   samplesToGeoJson,
   sceneBounds,
@@ -8101,6 +8103,13 @@ function DevForestryVisuals({
     VIA_STEPS.find((step) => viaStatuses[step.id] === 'current')?.id ?? 'identify',
   )
   selectViaStepRef.current = (step) => selectViaStep(step)
+  const planBlockRequested = usePlanBlockRequested()
+  const copiedBlockId = useRef<string | null>(null)
+  useEffect(() => {
+    if (!planBlockRequested) return
+    selectViaStep('identify')
+    setStepsCollapsed(false)
+  }, [planBlockRequested, selectViaStep, setStepsCollapsed])
   const workspaceRoot = useElementFullscreen<HTMLDivElement>()
   const projectFileInput = useRef<HTMLInputElement>(null)
   const shapeFileInput = useRef<HTMLInputElement>(null)
@@ -8828,6 +8837,12 @@ function DevForestryVisuals({
     />
   )
 
+  // Never bring a demonstration's road, landform or views along with a planner's block.
+  const sampleSite =
+    planBlockRequested &&
+    scene.targets.some(
+      (t) => t.source.startsWith('Sample scenario') || t.source.startsWith('Illustrative driving demo'),
+    )
   const sidebar = (
     <Sidebar
       via={{
@@ -8840,6 +8855,43 @@ function DevForestryVisuals({
         views: viewsProgress,
       }}
       setup={<PreviewWorkflow part="setup" {...previewProps} />}
+      planBlockOffer={
+        planBlockRequested &&
+        !siteCheckpoint.restoring && (
+          <PlanBlockOffer
+            action={sampleSite ? 'Start site with block' : 'Add to scene'}
+            detail={
+              sampleSite
+                ? 'Start a separate site without the example road, blocks or landform.'
+                : 'Add to the current site. For a separate assessment, choose New site below first.'
+            }
+            applied={() =>
+              scene.targets.some((target) => target.id === copiedBlockId.current && target.role === 'block')
+            }
+            onUse={async (block) => {
+              if (sceneRef.current !== scene) throw Error('The site changed. Review the current site and try again.')
+              const target = plannedBlockTarget(block, sampleSite ? [] : scene.targets)
+              if (sampleSite) {
+                const opened = await transitionSite({
+                  scene: { ...createEmptyScene(), targets: [target] },
+                  fill: () => setSelectedTargetId(target.id),
+                })
+                if (!opened) throw Error('Site change cancelled. The block was not added.')
+              } else {
+                addTarget(target)
+                setPlanShow((current) => showPlanLegendKey(current, 'block'))
+                fitBounds(targetBounds(target), 14)
+              }
+              copiedBlockId.current = target.id
+              setImportMessage(
+                importNotice.info(
+                  `Added ${target.name} for ${block.year}. Check the harvest system and objective, then choose a road or viewpoint.`,
+                ),
+              )
+            }}
+          />
+        )
+      }
       legalCheck={
         <Suspense fallback={<p className="px-3 py-2 text-xs text-muted-foreground">Loading the rules…</p>}>
           <LegalObjectiveCheck

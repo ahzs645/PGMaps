@@ -50,7 +50,9 @@ import { useRegionalGround } from './useRegionalGround'
 
 const training = () => new URLSearchParams(location.search).get('example') === 'training'
 
-export function useRoadWorkspace() {
+export function useRoadWorkspace(startFromBlock = false) {
+  // Only the initial request affects startup. Leaving a block offer must not restart a project.
+  const awaitingBlock = useRef(startFromBlock)
   const [trainingSession, setTrainingSession] = useState(training)
   const trainingRef = useRef(trainingSession)
   /** Opening a project or importing data adopts it into normal browser persistence. */
@@ -343,6 +345,9 @@ export function useRoadWorkspace() {
           const stored = await readLibrary()
           libraryLoaded.current = true
           setLibrary(stored.entries)
+          // A new design for a proposed block needs the project list, never the previous project's
+          // terrain or an unrelated training road. Keep the stand-in hidden until startProject.
+          if (awaitingBlock.current) return
           savedId = stored.entries.some((e) => e.id === stored.activeId)
             ? stored.activeId
             : (stored.entries[0]?.id ?? null)
@@ -397,7 +402,7 @@ export function useRoadWorkspace() {
         setLoadingExample(false)
         if (!controller.signal.aborted) {
           // A failed restore leaves the training example open, with the error saying so.
-          setOpening(false)
+          if (!awaitingBlock.current) setOpening(false)
           setBusy('')
           setReady(true)
         }
@@ -462,13 +467,17 @@ export function useRoadWorkspace() {
   }, [project, ready, canPersist, busy, error, persist, trainingSession, currentProject])
 
   /** Saves the open project now, so switching away never loses the last edits. */
-  const flush = useCallback(async () => {
-    try {
-      await persist(parseProject(currentProject()))
-    } catch {
-      // An invalid draft keeps its last valid save, as autosave does.
-    }
-  }, [persist, currentProject])
+  const flush = useCallback(
+    async ({ required = false } = {}) => {
+      try {
+        await persist(parseProject(currentProject()))
+      } catch (error) {
+        if (required) throw Error(`Could not save the open project. ${error instanceof Error ? error.message : ''}`)
+        // An invalid draft keeps its last valid save, as autosave does.
+      }
+    },
+    [persist, currentProject],
+  )
   const openProject = useCallback(
     async (id: string, signal?: AbortSignal) => {
       await flush()

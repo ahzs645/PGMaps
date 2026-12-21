@@ -27,6 +27,7 @@ import { useFetchData } from '@/hooks/useFetchData'
 import { formatNumber } from '@/lib/format'
 import { TIMBER_SALE_LICENCES } from './forestryLinks'
 import { AuctionResults } from './timber-sales/AuctionResults'
+import { PlanSaleBlock } from './timber-sales/PlanSaleBlock'
 import { SaleLayers } from './timber-sales/SaleLayers'
 import type { Auction } from './timber-sales/auction'
 import {
@@ -97,7 +98,10 @@ function ScheduleDetails({ sale, block, onBlock }: { sale: Sale; block?: Block; 
         </SelectField>
         {(block ? [block] : sale.blocks).map((b) => (
           <div key={b.id} className="mt-3 space-y-1.5 border-t pt-2">
-            <TextButton onClick={() => onBlock(b.id)}>Block {b.id}</TextButton>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TextButton onClick={() => onBlock(b.id)}>Block {b.id}</TextButton>
+              <PlanSaleBlock licence={sale.id} block={b.id} geometry={b.geometry} />
+            </div>
             <KeyValueRows
               variant="grid"
               rows={[
@@ -316,6 +320,7 @@ export default function DevTimberSales() {
                   <InlineAlert>No blocks for this licence in the current four-quarter schedule.</InlineAlert>
                 </SidebarSection>
               )}
+              {selected && <ScheduleDetails sale={selected} block={block} onBlock={(blockId) => select(id, blockId)} />}
               <SidebarSection title="Harvesting authority" subtitle="Forest Tenure Administration">
                 {authority.loading && <InlineAlert loading>Checking forest file {id}…</InlineAlert>}
                 {authority.error && (
@@ -332,7 +337,6 @@ export default function DevTimberSales() {
                   <AuthorityDetails records={records} shown={showBoundary} toggle={() => setOutline(!showBoundary)} />
                 )}
               </SidebarSection>
-              {selected && <ScheduleDetails sale={selected} block={block} onBlock={(blockId) => select(id, blockId)} />}
               <Sources />
             </>
           ) : (
