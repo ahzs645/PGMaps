@@ -12,8 +12,9 @@ import numpy as np
 import shapely as sh
 
 from door_display import room_opening
+from entrance_surfaces import corridor_posts, post_outline
 from facility_rooms import facility_outlines
-from floor_details import EMBEDDED_COLUMNS, slab_top
+from floor_details import EMBEDDED_COLUMNS, drawing_xy, slab_top
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, payload, read_patches
 from floor_tiles import HEADER, PAGE, build_tiles, decode, digest, encode, public_tiles, reconcile
 from room_master import FLOORS
@@ -47,6 +48,82 @@ class FloorBuild(unittest.TestCase):
                            (('Hall', 'Vestibule'), False), (('Office', 'Steps'), False)]:
             self.assertEqual(room_opening(dict(state='connected', roomKeys=pair), records), room)
         self.assertFalse(room_opening(dict(state='unmatched', roomKeys=['Office']), records))
+
+    def test_model_projection_rounds_to_mm_and_can_transform_whole_shapes(self):
+        alignment = dict(originGeographic=[-122, 54], projectionLatitude=54)
+        shape = sh.transform(sh.box(0, 0, 1000, 1000), lambda xy: drawing_xy(xy, alignment))
+        self.assertEqual(shape.bounds, (0, 0, 999, 999))
+
+    def test_post_faces_follow_the_door_and_fit_beside_a_diagonal_walk(self):
+        post = sh.Point(0, 0).buffer(200)
+        door = sh.box(230, -50, 1200, 50)
+        square = post_outline(post, door, sh.STRtree([]))
+        self.assertTrue(square.equals(sh.box(-200, -200, 200, 200)))
+        self.assertEqual(sh.get_precision(square), 0)
+        walk = sh.LineString([(0, 380), (380, 0)])
+        self.assertTrue(walk.intersects(square))
+        compact = post_outline(post, door, sh.STRtree([walk]))
+        self.assertTrue(compact.equals(sh.box(-170, -170, 170, 170)))
+        self.assertGreater(compact.distance(walk), 10)
+        self.assertTrue(post_outline(compact, door, sh.STRtree([])).equals(compact))
+
+    def test_post_parts_only_join_across_a_measured_wall(self):
+        post = sh.Point(0, 0).buffer(200)
+        wall = sh.box(-300, -35, 300, 35)
+        parts = sh.STRtree([post.difference(wall)])
+        doors = sh.STRtree([sh.box(230, -50, 1200, 50)])
+        support = sh.box(-500, -500, 1300, 500)
+        for cuts, joined in [([], False), ([wall], True)]:
+            shape, = corridor_posts(parts, sh.STRtree(cuts), doors, support, sh.STRtree([]))
+            self.assertEqual(shape.contains(sh.Point(0, 0)), joined)
+            self.assertFalse(shape.intersects(doors.geometries[0]))
+
+    def test_shaft_returns_follow_served_slabs_and_leave_each_lobby_open(self):
+        for level, h in [('1', 0), ('2', 4400), ('3', 7400), ('4', 10400)]:
+            faces, _ = self.cutaway(level)
+            walls = faces[faces[:, 0, 3] == 0xdeded9]
+            split = 1000 if level == '1' else h
+            stops = [
+                (split, (-30980, -19533), (-28013, -17977)),
+                (split, (-4455, -72054), (-1258, -74058)),
+                (split, (2627, -168906), (4760, -171258)),
+                (split, (22005, -162590), (21088, -160155)),
+                (h, (54120, -32864), (51613, -34589)),
+            ]
+            if level in ('1', '2'):
+                stops.append((-1000 if level == '1' else h, (54742, -82616), (55869, -84027)))
+            if level != '4':
+                stops.append((h, (53507, 18175), (51201, 16393)))
+                stops.append((0, (8835, 103672), (9109, 100671)) if level == '1' else
+                             (9100 if level == '3' else h, (10139, 101644), (7587, 103286)))
+            by_height = {y: slab_top(walls, y + 610) for y in {stop[0] for stop in stops}}
+            for y, jamb, lobby in stops:
+                with self.subTest(level=level, stop=jamb):
+                    self.assertTrue(by_height[y].covers(sh.Point(jamb)))
+                    self.assertFalse(by_height[y].covers(sh.Point(lobby)))
+
+    def test_flat_sills_and_framed_doors_have_clear_openings_at_the_bridge_and_vestibules(self):
+        for level, y, centres in [
+            ('2', 4400, [(-38942, -17865), (-37002, -17390), (-6989, -75680)]),
+            ('3', 7400, [(49353, 15853)]),
+        ]:
+            faces, meta = self.cutaway(level)
+            tile = decode(gzip.decompress(public_tiles(self.pin)[level]))[0]
+            active = np.delete(tile, np.asarray(meta['overhead'], dtype=int) // 3, axis=0)
+            active[:, :, 1] += y
+            common = np.vstack([active, faces])
+            walls = slab_top(common[common[:, 0, 3] == 0xdeded9], y + 610)
+            sills = slab_top(common[common[:, 0, 3] == 0x9ecbf1], y + 25)
+            data = gzip.decompress((PAGE / f'floor-details-{level}.bin').read_bytes())
+            n = HEADER.unpack_from(data, 4)[1]
+            points = np.frombuffer(data, '<i4', n * 4, HEADER.size + 4).reshape(4, n).T
+            frames = points[meta['passageDoors']['indices']].reshape(-1, 3, 4)
+            blue = slab_top(frames[frames[:, 0, 3] == 0x9ecbf1], y + 610)
+            for centre in centres:
+                point = sh.Point(centre)
+                self.assertTrue(sills.contains(point), centre)
+                self.assertTrue(blue.contains(point), centre)
+                self.assertGreater(walls.distance(point), 440, centre)
 
     def test_framed_passages_keep_their_clear_span_and_wall_ends(self):
         # The two sides of 09-235-1 belong to different walls. The deep
@@ -92,6 +169,11 @@ class FloorBuild(unittest.TestCase):
         panels = vertices[frames['indices']].reshape(-1, 3, 4)
         outer = panels[:frames['joinedEnd'] // 3]
         inner = panels[frames['joinedEnd'] // 3:]
+        for height, points in [(-390, [(36972, -85697), (45942, -89181), (54437, -78695), (38655, -74106)]),
+                               (610, [(5608, 91126), (-7613, 45686)])]:
+            blue = slab_top(inner[inner[:, 0, 3] == 0x9ecbf1], height)
+            for point in points:
+                self.assertTrue(blue.contains(sh.Point(point)), point)
         walls = slab_top(faces[faces[:, 0, 3] == 0xdeded9], -390)
         for part, height, points in [(outer, -400, [(20860, -56320), (34080, -60170)]),
                                      (inner, -390, [(21500, -54190), (34700, -58040)])]:
@@ -138,6 +220,16 @@ class FloorBuild(unittest.TestCase):
 
     def test_ground_posts_and_seminar_divider(self):
         faces, data = self.cutaway('1')
+        # Square the post at 07-750 and leave both leaves of the door clear.
+        posts = slab_top(faces[faces[:, 0, 3] == 0xdeded9], 610)
+        self.assertTrue(posts.contains(sh.Point(11980, 11508)))
+        self.assertTrue(posts.contains(sh.Point(11918, 11817)))
+        self.assertGreater(posts.distance(sh.Point(12446, 12748)), 880)
+        # The wall once split this post into two disconnected crescents.
+        self.assertTrue(posts.contains(sh.Point(419, 35706)))
+        bridge, _ = self.cutaway('3')
+        casing = slab_top(bridge[bridge[:, 0, 3] == 0xdeded9], 8010)
+        self.assertTrue(casing.contains(sh.Point(50098, 14545)))
         paint = slab_top(faces[faces[:, 0, 3] == 0xdcebf2], 26)
         for point in [(-15129, -53400), (-13733, -48604), (-12336, -43806),
                       (-8143, -29424), (237, -649), (1630, 4150), (3029, 8942), (4425, 13737)]:

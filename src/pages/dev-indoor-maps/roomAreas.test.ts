@@ -117,7 +117,7 @@ describe('room surfaces on the public floor drawings', () => {
     expect(pick(rooms, 29.357, -6)).not.toBe('07-116')
   })
 
-  it('keeps both 09-200 entrance picks and drops the inner frames only for a joined auditorium', () => {
+  it('keeps all eight entrance picks and drops the inner frames only when joined', () => {
     const drawing = load('1')
     const panels = drawing.details.passageDoors!
     expect(panels.joinedEnd).toBeGreaterThan(0)
@@ -139,6 +139,12 @@ describe('room surfaces on the public floor drawings', () => {
       expect(pick(scene.rooms, 21.177, -55.987)).toBe('09-200-1')
       expect(pick(scene.rooms, 33.468, -59.544)).toBe('09-200-2')
       expect(pick(scene.rooms, 26.737, -57.932)).toBe('09-205')
+      expect(pick(scene.rooms, 37.703, -84.553)).toBe('09-235-1')
+      expect(pick(scene.rooms, 46.227, -87.868)).toBe('09-235-2')
+      expect(pick(scene.rooms, 54.249, -80.194)).toBe('09-290-1')
+      expect(pick(scene.rooms, 37.944, -75.448)).toBe('09-292-1')
+      expect(pick(scene.rooms, 6.779, 90.786)).toBe('07-237')
+      expect(pick(scene.rooms, -6.481, 45.247)).toBe('07-211')
     }
   })
 

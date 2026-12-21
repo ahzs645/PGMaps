@@ -116,7 +116,7 @@ def partition_scan(entries, obstacles):
         yield item, rooms, reason
 
 
-def material_index(master, elevation, drawing_xy, *, columns_only=False):
+def material_index(master, elevation, drawing_xy, *, columns_only=False, group_column_parts=False):
     """Project the native low cut onto this exact visitor plane, including its geographic round trip."""
     alignment = master['alignment']
     local = projector(alignment)
@@ -136,7 +136,12 @@ def material_index(master, elevation, drawing_xy, *, columns_only=False):
             for part in cut['sections']:
                 kind = part['kind']
                 if kind in material and (part['topElevationFeet'] - low) * 304.8 >= 610:
-                    material[kind].extend(project(rings) for rings in part['partsFeet'])
+                    parts = [project(rings) for rings in part['partsFeet']]
+                    if group_column_parts and kind == 'column' and len(parts) > 1:
+                        # One physical post can be split by a wall at the cut plane.
+                        material[kind].append(sh.union_all(parts, grid_size=1))
+                    else:
+                        material[kind].extend(parts)
     if columns_only:
         return sh.STRtree(material['column'])
     doors = [project([d['footprintFeet']]) for d in master['doors']

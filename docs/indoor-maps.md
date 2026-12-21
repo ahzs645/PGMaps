@@ -647,7 +647,18 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    match all five model openings to the visitor sills. Keep 09-205 on
    the room switch. Append the two inner doors and their short partitions
    after `passageDoors.joinedEnd` so joining the vestibules removes only
-   those dividers. Field uses the same four entrance sills at floor level.
+   those dividers. In `entrance_surfaces.py` use the verified shared
+   thresholds for the other six entrances to 09-235, 09-292, 07-212
+   and 07-238. Keep the projection booth off 09-235-2 on the room switch.
+   Field uses the same entrance sills at floor level.
+
+   On Floor 2 the visitor lacks the two thresholds at 04-238 and the
+   one between 08-216 and 08-217. Replace the continuous outer wall at
+   04-238 with the measured returns. Draw each sill in the common pass
+   and its raised panel in the optional pass. The outer double door has
+   only one confirmed indoor side. Keep the existing access rules.
+   At the library bridge to 05-306, the two thin slots in the wall
+   describe a single door. Use its full width between the jambs.
    In the Sport Centre and Forestry Lab, test both sides of each CAD
    opening for a room and supported floor before hiding its marker.
    Keep exterior and stair openings visible. The six separate building
@@ -663,8 +674,22 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    retains its own search and route key. The optional indices reuse the
    cutaway vertex table and leave the original floor and theatre passes intact.
 
-   The shared cutaway also restores the Lift 03 walls at each stop and
-   the three raised sections beside 07-203A. At 07-116, replace the top
+   The shared cutaway follows the reviewed shaft walls at all 32 stops.
+   Lift 03 has a separate return beside the lunch room. For the other
+   eight shafts, choose the low cut at the physical lobby elevation.
+   Building 04 starts at +1 m and the conference lift changes facing.
+   Preserve the opening toward the route node.
+
+   For the cutaway, show the posts within 150 mm of doorways as simple
+   blocks. Keep rectangular faces on their own axes and align round
+   posts to the nearest door. If a new corner falls within 10 mm of
+   a walking line, try 85% of the measured width and depth. Keep the
+   original profile if the smaller block still conflicts. Join split
+   pieces only where a wall fills the gap. The cap sits 10 mm above
+   the room tops, clear of doorways and treads. Room selection and
+   routing retain their measured geometry.
+
+   Keep the three raised sections beside 07-203A. At 07-116, replace the top
    and the matching selection ring together. The thin strip along the
    partition belongs outside the office. Keep the two office corners
    separate and leave the physical column in the routing model.

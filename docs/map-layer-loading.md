@@ -513,6 +513,12 @@ campus zooms sampled 38 / 37 / 39 / 37 frames before and 39 / 37 / 38 / 37
 after. Both runs kept the layer visible without fully empty gesture
 frames, frames over 50 ms or additional requests during the zooms.
 
+Simplifying the entrance posts removed 10,060 bytes from the five
+compressed floor files. With software rendering, the isolated runs
+sampled 8 / 6 / 8 / 6 frames both before and after the change. Both
+kept the campus visible without additional requests during the zooms.
+Use these samples to check coverage only.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

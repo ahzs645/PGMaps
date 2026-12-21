@@ -174,6 +174,15 @@ describe('UNBC visitor in Field', () => {
     expect(floorPick(flat, at(28.395, -3.655), office)).toBe('07-116')
     expect(at(58.416, 126.38).some((f) => f.properties?.kind === 'wall')).toBe(true)
     expect(at(56.35, 126.95).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    // The first 04 lift stop belongs to the raised slab, with a clear lobby.
+    expect(at(-30.98, -19.533).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(-28.013, -17.977).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    expect(at(53.507, 18.175).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(51.201, 16.393).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    // The square corner of the 07-750 post and the adjacent double door.
+    expect(at(11.918, 11.817).some((f) => f.properties?.kind === 'wall')).toBe(true)
+    expect(at(12.446, 12.748).some((f) => f.properties?.kind === 'wall')).toBe(false)
+    expect(at(12.446, 12.748).some((f) => f.properties?.colour === drawingColours.opening)).toBe(true)
     expect(
       at(38.4, -65.1).some((f) => f.properties?.colour === drawingColours.stairs && f.properties.height === 4),
     ).toBe(true)
@@ -182,6 +191,12 @@ describe('UNBC visitor in Field', () => {
       [21.5, -54.19],
       [34.08, -60.17],
       [34.7, -58.04],
+      [36.972, -85.697],
+      [45.942, -89.181],
+      [54.437, -78.695],
+      [38.655, -74.106],
+      [5.608, 91.126],
+      [-7.613, 45.686],
     ]) {
       expect(at(x, z).some((f) => f.properties?.colour === drawingColours.opening)).toBe(true)
     }

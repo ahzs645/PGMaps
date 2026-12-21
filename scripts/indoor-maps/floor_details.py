@@ -12,6 +12,7 @@ from circulation_surfaces import (
     LEVELS, SIDE, WALL, lounge, low_sections, office_corners, stair_finishes, theatre_entries, turning_landing,
 )
 from door_display import DoorDisplay
+from entrance_surfaces import bridge_door, entrance_parts
 from room_recesses import material_index
 from vestibules import DESTINATIONS, PASSAGES, entrances, joined_shape, polygon, shared_door, verify_connections
 from facility_rooms import facility_outlines
@@ -236,7 +237,9 @@ def drawing_xy(xz, alignment):
     ref = np.deg2rad(alignment['projectionLatitude'])
     x, z = xz.T / 6378137000
     north = np.arcsinh(np.tan(lat)) - np.arcsinh(np.tan(lat - z))
-    return np.rint(np.column_stack([x / np.cos(ref), north]) * (6371008800 * np.cos(lat))).astype(int)
+    # Preserve float64 for Shapely's transform callbacks. Mesh writers
+    # convert the rounded coordinates to integer millimetres at the end.
+    return np.rint(np.column_stack([x / np.cos(ref), north]) * (6371008800 * np.cos(lat)))
 
 
 # Reviewed partitions only. A column in open space or at an entrance remains
@@ -610,6 +613,46 @@ def circulation(level, master, faces, omit, vertices, order, common, plain, room
     return list(points), order, common + len(extra), plain + len(extra)
 
 
+def complete_entrances(level, master, faces, omit, vertices, order, common, plain, rooms, doors, frames):
+    """Keep entrances independent of the optional door and stepped seating modes."""
+    points = {tuple(point): i for i, point in enumerate(vertices)}
+    extra = []
+    _, cap, _, edge = mesh_writer(points, extra)
+    _, top, _, rim = mesh_writer(points, frames['indices'])
+    vertices = np.asarray(vertices, dtype=int).reshape(-1, 4)
+    detail = vertices[order[:common]].reshape(-1, 3, 4)
+    panels = vertices[frames['indices']].reshape(-1, 3, 4)
+    if level == '3':
+        replace, wall, span = bridge_door(master, detail, faces, frames, drawing_xy)
+        order[:common] = np.reshape(order[:common], (-1, 3))[~replace].ravel().tolist()
+        common -= int(replace.sum()) * 3
+        plain -= int(replace.sum()) * 3
+        detail = detail[~replace]
+        cap(wall, 8010, WALL)
+        edge(wall, 7400, 8010, SIDE)
+        top(span, 8010, 0x9ecbf1)
+        rim(span, 7400, 8010, 0x84abcb)
+
+    for h, walls, divider, spans in entrance_parts(level, master, faces, omit, detail, panels,
+                                                  rooms, doors, frames, drawing_xy):
+        cap(walls, h + 610, WALL)
+        edge(walls, h, h + 610, SIDE)
+        if level == '2':
+            # The visitor has no sill here. Field and the web flat-door
+            # mode both use the shared base of the passage panel.
+            cap(spans, h + 25, 0x9ecbf1)
+            edge(spans, h, h + 25, 0x84abcb)
+            top(spans, h + 610, 0x9ecbf1)
+            rim(spans, h + 25, h + 610, 0x84abcb)
+            continue
+        # Append after joinedEnd so the inner wall and door are hidden together.
+        for shape, tint, shade in ((divider, WALL, SIDE), (spans, 0x9ecbf1, 0x84abcb)):
+            top(shape, h + 610, tint)
+            rim(shape, h, h + 610, shade)
+    order[common:common] = extra
+    return list(points), order, common + len(extra), plain + len(extra)
+
+
 def write_details(page, output, drawings, model, panels, master, patches, roofs):
     report = []
     for level, height, group in zip(FLOORS, (-2200, 1000, 4400, 7400, 10400), master['floors'], strict=True):
@@ -691,6 +734,8 @@ def write_details(page, output, drawings, model, panels, master, patches, roofs)
             blocks, finishes, variants, lobby)
         points, order, common, solid_end = circulation(
             level, master, common_faces, omit, points, order, common, solid_end, rooms, cells, doors, frames)
+        points, order, common, solid_end = complete_entrances(
+            level, master, common_faces, omit, points, order, common, solid_end, rooms, doors, frames)
         # Length-prefixed indexed drawing, then the matching tile hash and
         # picking rings. The basement has no stair descending below it.
         extra = dict(tile=tile, rooms=rooms, cells=cells, overhead=omit, roomDoors=doors, passageDoors=frames)
