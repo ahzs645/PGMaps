@@ -103,7 +103,11 @@ test('draws terrain-draped visibility polygons, changes comparison colours, and 
     )
     .toBe(true)
   const chart = page.getByRole('img', { name: 'Terrain skyline and current sun altitude' })
-  await expect(chart.locator('[data-graphkit="line"]')).toBeVisible()
+  // FLAT_TILE makes the horizon horizontal, with a zero-height path bounding box.
+  await expect(chart).toBeVisible()
+  const horizon = chart.locator('[data-graphkit="line"]')
+  expect(await horizon.evaluate((node) => (node as SVGPathElement).getTotalLength())).toBeGreaterThan(350)
+  await expect(horizon).toHaveAttribute('stroke', '#e11d48')
   await page.getByRole('button', { name: 'Skyline figure' }).click()
   await page.getByRole('button', { name: 'Edit report figure' }).click()
   const editor = page.locator('.gk-editor').first()
