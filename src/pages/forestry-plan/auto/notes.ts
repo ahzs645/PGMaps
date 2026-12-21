@@ -12,6 +12,7 @@ import type { Plan } from '../../block-planning/plan'
 import { shapeSignature } from '../../block-planning/records'
 import { currentNotes, roadFor, routeRevisionFor, selection, type Check, type Note } from '../selection'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
+import type { Assumptions } from '@/lib/forestry/myDefaults/defaults'
 import { ecaPercent, factsFor, sameBasin, type BasinCut, type BasinFacts, type BlockFacts } from './facts'
 
 export interface NetArea {
@@ -19,12 +20,21 @@ export interface NetArea {
   grossHa: number
   netHa: number
   width: number
+  /** The width is the reviewer's usual one, because the road has none. */
+  usual?: boolean
   summary: string
 }
 type Boundary = GeoJSON.Polygon | GeoJSON.MultiPolygon
 const splits = new WeakMap<Boundary, Map<string, NetArea | null>>()
-/** The block with the ground under its road taken out, or null without a width or a road that meets it. */
-export function netArea(geometry: Boundary, road?: PlanRoad): NetArea | null {
+/**
+ * The block with the ground under its road taken out, or null without a width or a road that meets
+ * it. `usualWidth` stands in for a road with no width of its own.
+ */
+export function netArea(geometry: Boundary, road?: PlanRoad, usualWidth?: number): NetArea | null {
+  if (road && !road.width && usualWidth) {
+    const net = netArea(geometry, { ...road, width: usualWidth })
+    return net && { ...net, usual: true, summary: net.summary + ` · at your usual road width, ${usualWidth} m` }
+  }
   if (!road?.width) return null
   const key = JSON.stringify([road.name, road.width, road.geometry.coordinates])
   const known = splits.get(geometry) ?? new Map<string, NetArea | null>()
@@ -87,7 +97,12 @@ function likelyHarvestable(facts: BlockFacts, ground: GroundRead) {
   return { ha: Math.max(0, facts.land.forestHa - closed), closed }
 }
 
-export function automaticNotes(plan: Plan, rows: Note[], facts: readonly BlockFacts[]): Note[] {
+export function automaticNotes(
+  plan: Plan,
+  rows: Note[],
+  facts: readonly BlockFacts[],
+  { recovery, roadWidth }: Assumptions,
+): Note[] {
   return plan.blocks.flatMap((block) =>
     plan.schedules.flatMap((schedule): Note[] => {
       const { active, pick, year, hectares } = selection(plan, block.id, schedule.id)!
@@ -104,7 +119,7 @@ export function automaticNotes(plan: Plan, rows: Note[], facts: readonly BlockFa
       }
       add(
         'standards-unit-builder',
-        netArea(active.geometry, road)?.summary,
+        netArea(active.geometry, road, roadWidth)?.summary,
         rows.find((n) => n.road === road)?.date ?? '',
       )
       if (!own) return made
@@ -121,9 +136,9 @@ export function automaticNotes(plan: Plan, rows: Note[], facts: readonly BlockFa
           ?.map((basin) => {
             const cuts = basinCuts(plan, schedule.id, facts, basin)
             const without = cuts.filter((c) => c.blockId !== block.id)
-            return `${basin.name}: ${ecaPercent(basin, year, cuts).toFixed(1)}% ECA in ${year}, ${ecaPercent(basin, year, without).toFixed(1)}% without this block`
+            return `${basin.name}: ${ecaPercent(basin, year, cuts, recovery).toFixed(1)}% ECA in ${year}, ${ecaPercent(basin, year, without, recovery).toFixed(1)}% without this block`
           })
-          .concat(own.basins.length ? '40-year straight-line recovery, whole basin' : [])
+          .concat(own.basins.length ? `${recovery}-year straight-line recovery, whole basin` : [])
           .join(' · '),
       )
       add('fuel-types', own.fuelText)
@@ -149,7 +164,7 @@ export function automaticNotes(plan: Plan, rows: Note[], facts: readonly BlockFa
     }),
   )
 }
-export const withAutomatic = (plan: Plan, rows: Note[], facts: readonly BlockFacts[]) => [
+export const withAutomatic = (plan: Plan, rows: Note[], facts: readonly BlockFacts[], assume: Assumptions) => [
   ...rows,
-  ...automaticNotes(plan, rows, facts),
+  ...automaticNotes(plan, rows, facts, assume),
 ]

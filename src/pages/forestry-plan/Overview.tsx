@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useAtom } from '@effect/atom-react'
 import { Check } from 'lucide-react'
+import { areaId, areaLabel } from '@/lib/forestry/myDefaults/defaults'
+import { chooseArea, useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import type { Plan } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
@@ -9,6 +12,7 @@ import type { BlockFacts } from './auto/facts'
 import { groupsOf } from './auto/suggest'
 import { VERDICTS } from './rulings'
 import { Suggest } from './Suggest'
+import { shownGroupAtom } from './state/web'
 import { checkIds, checks, currentNotes, selection, type Note } from './selection'
 
 const columns = [...checkIds, 'impact'] as const
@@ -30,6 +34,7 @@ const tones = { meets: 'success', short: 'danger', settle: 'warning', none: 'neu
  * each meets the rules, which checks it has, and a schedule suggested for the ones shown.
  */
 export function Overview({
+  projectId,
   plan,
   rows,
   facts,
@@ -40,6 +45,7 @@ export function Overview({
   busy,
   change,
 }: {
+  projectId: string
   plan: Plan
   rows: Note[]
   facts: BlockFacts[]
@@ -51,7 +57,11 @@ export function Overview({
   change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
   const schedule = plan.schedules.find((s) => s.id === scheduleId)
-  const [shown, setShown] = useState('')
+  const [picked, setPicked] = useAtom(shownGroupAtom)
+  const mine = useMyDefaults()
+  const home = mine.area
+  // A person's own area is shown until they choose otherwise in this project.
+  const shown = picked?.projectId === projectId ? picked.id : home && areaId(home)
   const groups = groupsOf(plan, scheduleId, facts)
   const group = groups.find((g) => g.id === shown) ?? {
     id: '',
@@ -62,8 +72,13 @@ export function Overview({
     <section aria-label="All blocks" className="mt-5 border-t pt-4">
       <h2 className="text-lg font-semibold">All blocks · {schedule?.name}</h2>
       {groups.length > 0 && (
-        <div className="mt-2 max-w-sm">
-          <SelectField label="Show" value={group.id} onValueChange={setShown}>
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <SelectField
+            label="Show"
+            fieldClassName="w-full max-w-sm"
+            value={group.id}
+            onValueChange={(id) => setPicked({ projectId, id })}
+          >
             <option value="">All blocks ({plan.blocks.length})</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
@@ -71,7 +86,17 @@ export function Overview({
               </option>
             ))}
           </SelectField>
+          {'area' in group && group.id !== (home && areaId(home)) && (
+            <Button size="sm" variant="outline" onClick={() => chooseArea(group.area)}>
+              Make this my area
+            </Button>
+          )}
         </div>
+      )}
+      {home && groups.length > 0 && !groups.some((g) => g.id === areaId(home)) && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          None of the checked blocks is in {areaLabel(home)}, your area, so every block is shown.
+        </p>
       )}
       <div className="mt-2 relative overflow-x-auto">
         <table className="w-full text-sm">
@@ -141,7 +166,7 @@ export function Overview({
         </table>
       </div>
       <Suggest
-        key={scheduleId + group.id}
+        key={scheduleId + group.id + JSON.stringify(mine)}
         plan={plan}
         scheduleId={scheduleId}
         group={group}

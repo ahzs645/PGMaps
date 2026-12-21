@@ -93,13 +93,6 @@ export interface BlockFacts {
 
 /** How far past the block neighbouring cutblocks are read. */
 export const NEIGHBOUR_METRES = 500
-/**
- * Two openings this close are treated as beside each other. The regulation gives no distance: it
- * asks whether work in one could directly affect the other.
- */
-export const BESIDE_METRES = 100
-/** Openings under this age are treated as not yet grown up. The rule itself tests height and stocking. */
-export const GREEN_UP_YEARS = 20
 const LARGE = ['Cariboo', 'Northeast', 'Omineca', 'Skeena']
 const SMALL = ['Kootenay Boundary', 'South Coast', 'Thompson Okanagan', 'West Coast']
 /** The largest net area a cutblock can have in a region (FPPR s. 64). */
@@ -120,9 +113,8 @@ export const withFacts = (facts: readonly BlockFacts[], next: BlockFacts) => [
   ...facts.filter((f) => f.blockId !== next.blockId || f.footprint !== next.footprint),
 ]
 
-/** Recovery the ECA assumes: straight-line back to nothing over 40 years, for harvest and fire alike. */
-export const ECA_YEARS = 40
-const left = (age: number) => (age < 0 ? 0 : Math.max(0, 1 - age / ECA_YEARS))
+/** What is left of a cut or fire after some years: straight-line back to nothing over `recovery` years. */
+const left = (age: number, recovery: number) => (age < 0 ? 0 : Math.max(0, 1 - age / recovery))
 
 export interface BasinCut {
   year: number
@@ -130,20 +122,20 @@ export interface BasinCut {
 }
 
 /** What one cut adds to a basin's equivalent clearcut area in a year, in percent of the basin. */
-export function cutPercent({ year: cutYear, basin }: BasinCut, year: number) {
+export function cutPercent({ year: cutYear, basin }: BasinCut, year: number, recovery: number) {
   if (cutYear > year) return 0
   // A cut replaces what was left of older disturbance on its own ground.
-  const older = basin.history.reduce((sum, h) => sum + h.under * left(year - h.year), 0)
-  return (100 * (basin.blockHa * left(year - cutYear) - older)) / basin.ha
+  const older = basin.history.reduce((sum, h) => sum + h.under * left(year - h.year, recovery), 0)
+  return (100 * (basin.blockHa * left(year - cutYear, recovery) - older)) / basin.ha
 }
 
 /**
  * Equivalent clearcut area in a basin in one year, in percent, with the cuts made by then. `cuts`
- * are the same basin as each block measured it.
+ * are the same basin as each block measured it, and `recovery` the years ground takes to recover.
  */
-export function ecaPercent(basin: BasinFacts, year: number, cuts: readonly BasinCut[]) {
-  const history = basin.history.reduce((sum, h) => sum + h.ha * left(year - h.year), 0)
-  return Math.max(0, (100 * history) / basin.ha + cuts.reduce((sum, cut) => sum + cutPercent(cut, year), 0))
+export function ecaPercent(basin: BasinFacts, year: number, cuts: readonly BasinCut[], recovery: number) {
+  const history = basin.history.reduce((sum, h) => sum + h.ha * left(year - h.year, recovery), 0)
+  return Math.max(0, (100 * history) / basin.ha + cuts.reduce((sum, cut) => sum + cutPercent(cut, year, recovery), 0))
 }
 
 /** The limit an order puts on this basin, unless it counts forest land only, which is not measured here. */

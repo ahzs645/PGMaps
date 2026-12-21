@@ -7,6 +7,7 @@ import { ToolState } from '@/lib/state/web/ToolState'
 import { useRead } from '@/lib/state/web/hooks'
 import { workspaceAtom } from './state/web'
 import { Arriving } from './Arriving'
+import { Defaults } from './Defaults'
 import { parseDesign } from './design'
 import { Roads } from './Roads'
 import { Start } from './Start'
@@ -83,6 +84,7 @@ function CurrentPlan() {
           report={() => setReport(true)}
         />
       )}
+      <Defaults />
       {report && workspace && (
         <Suspense fallback={<p role="status">Opening report…</p>}>
           <PlanningReport

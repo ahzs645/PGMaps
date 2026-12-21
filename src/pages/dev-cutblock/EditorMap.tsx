@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { openingView } from '@/lib/forestry/myDefaults/web'
 import type { MapMouseEvent, StyleSpecification } from 'maplibre-gl'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -165,12 +166,12 @@ export function EditorMap(p: Props) {
       ),
     [p.original],
   )
+  const [view] = useState(() => openingView({ center: [-122.75, 53.88], zoom: 10 }))
   const choosing = p.faces.length > 0
   const selecting = tool === 'idle' && !choosing && !p.locked
   return (
     <Map
-      center={[-122.75, 53.88]}
-      zoom={10}
+      {...view}
       deferResize={p.table.deferResize}
       fallbackStyles={fallbackStyles}
       controls={

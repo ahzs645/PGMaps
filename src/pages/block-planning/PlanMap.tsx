@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { openingView } from '@/lib/forestry/myDefaults/web'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon, Position } from 'geojson'
 import type { StyleSpecification } from 'maplibre-gl'
@@ -536,12 +537,12 @@ function PlanSurface({
   const crossingStates = new Set((crossings?.features ?? []).map((f) => f.properties.state))
   const sketchColour = drawing === 'disturbance' ? MAP_COLOURS.disturbance : MAP_COLOURS.block
   const later = (state: BlockState) => ['==', ['get', 'state'], state]
+  const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 9 }))
   return (
     <div className="relative h-full min-h-0 w-full" data-testid={follower ? 'impact-follower' : 'planning-surface'}>
       <Map
         onMapCreate={onCreate}
-        center={PRINCE_GEORGE}
-        zoom={9}
+        {...view}
         fallbackStyles={OFFLINE_STYLES}
         styleTimeoutMs={4000}
         controls={

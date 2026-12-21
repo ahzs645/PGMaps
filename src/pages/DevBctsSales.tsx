@@ -26,6 +26,7 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { downloadText } from '@/lib/download'
+import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { SalesFilters } from './dev-bcts-sales/Filters'
 import { SalesMap, type CameraTarget } from './dev-bcts-sales/SalesMap'
 import { QuarterChart } from './dev-bcts-sales/Charts'
@@ -96,7 +97,16 @@ function SalesDashboard() {
       ),
     [sales.rows],
   )
-  const initialTarget = useMemo(() => ({ items: blocks }), [blocks])
+  // Opens on a person's own operating area, once its shape is in.
+  const { area: home } = useMyDefaults()
+  const initialTarget = useMemo(() => {
+    const own =
+      home?.kind === 'bcts' &&
+      areas.rows.find(
+        ({ properties: p }) => p.OPERATING_AREA_NAME === home.name && p.TIMBER_SALES_OFFICE_NAME === home.office,
+      )
+    return { items: own ? [own] : blocks }
+  }, [blocks, areas.rows, home])
   const scope = useMemo(() => filterBlocks(blocks, filters), [blocks, filters])
   const visible = useMemo(() => (follow ? inView(scope, bounds) : scope), [scope, bounds, follow])
   const periods = useMemo(() => byPeriod(visible), [visible])

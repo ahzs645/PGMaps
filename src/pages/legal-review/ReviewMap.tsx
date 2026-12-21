@@ -1,5 +1,6 @@
 import { InfoTip } from '@/components/ui/info-tip'
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { openingView } from '@/lib/forestry/myDefaults/web'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FeatureCollection } from 'geojson'
 import type { StyleSpecification } from 'maplibre-gl'
 import { fitMapToPoints, type LngLatPoint } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -93,16 +94,11 @@ export function ReviewMap({ file, summaries, selected, onSelect, sketch, fitKey,
     })
   const polygons = ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false]
   const lines = ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false]
+  const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 9 }))
   const pts = ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false]
   return (
     <div className="relative h-full min-h-0 w-full" data-testid="legal-review-map">
-      <Map
-        center={PRINCE_GEORGE}
-        zoom={9}
-        fallbackStyles={OFFLINE_STYLES}
-        styleTimeoutMs={4000}
-        controls={WORKSPACE_MAP_CONTROLS}
-      >
+      <Map {...view} fallbackStyles={OFFLINE_STYLES} styleTimeoutMs={4000} controls={WORKSPACE_MAP_CONTROLS}>
         <MapFillLayer
           data={data}
           sourceKey="legal-review-areas"

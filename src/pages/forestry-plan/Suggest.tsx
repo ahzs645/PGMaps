@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight, CalendarRange } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_INPUT_CLASS, SelectField } from '@/components/ui/form-field'
+import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { addSchedule, setEntry } from '../block-planning/edits'
 import type { Plan } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
@@ -51,10 +52,11 @@ export function Suggest({
   busy: boolean
   change: (edit: (parts: ProjectParts) => ProjectParts, added?: string) => Promise<void>
 }) {
+  const mine = useMyDefaults()
   const [start, setStart] = useState(String(plan.area.startYear))
-  const [years, setYears] = useState('10')
-  const [even, setEven] = useState<'volume' | 'area'>('area')
-  const [ceiling, setCeiling] = useState('')
+  const [years, setYears] = useState(String(mine.spread))
+  const [even, setEven] = useState<'volume' | 'area'>(mine.even)
+  const [ceiling, setCeiling] = useState(String(mine.ceiling ?? ''))
   const [made, setMade] = useState<{ suggestion: Suggestion; start: number; even: 'volume' | 'area' } | null>(null)
   const [failure, setFailure] = useState('')
   const count = group.blockIds.filter((id) => movable(plan, scheduleId, id)).length
@@ -77,7 +79,8 @@ export function Suggest({
           even,
           ceiling: limit,
           facts,
-          gap: planGaps(plan, scheduleId),
+          assume: mine.assume,
+          gap: planGaps(plan, scheduleId, mine.assume.beside),
         }),
       })
     } catch (e) {

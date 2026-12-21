@@ -99,3 +99,49 @@ test('suggested years join the plan as a schedule of their own', async ({ page }
   await page.getByRole('option', { name: 'Proposed', exact: true }).click()
   await expect(rows.filter({ hasText: '2030' })).toHaveCount(2)
 })
+
+test('one person’s area and assumptions are set once and used everywhere', async ({ page }) => {
+  // Both blocks are in one supply area. Only the west one is in the operating area.
+  await page.route('https://openmaps.gov.bc.ca/**', (route) => {
+    const ask = new URLSearchParams(route.request().postData() ?? route.request().url().split('?')[1])
+    const layer = ask.get('typeNames') ?? ''
+    const filter = ask.get('CQL_FILTER') ?? ''
+    const listed = filter.endsWith('IS NOT NULL')
+    const name = { TIMBER_SALES_OFFICE_NAME: 'Prince George', OPERATING_AREA_NAME: 'Willow Test' }
+    const properties = layer.includes('FADM_TSA')
+      ? { TSA_NUMBER_DESCRIPTION: 'Prince George TSA' }
+      : layer.includes('BCTS_OPERATING') && (listed || filter.includes('-122.49'))
+        ? name
+        : null
+    const features = properties ? [{ type: 'Feature', id: 'a', geometry: null, properties }] : []
+    return route.fulfill({
+      json: { type: 'FeatureCollection', features, numberMatched: features.length, totalFeatures: features.length },
+    })
+  })
+  await page.route('https://delivery.maps.gov.bc.ca/**', (route) =>
+    route.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
+  )
+  await page.route('https://maps.gov.bc.ca/**/query?**', (route) =>
+    route.fulfill({ json: { extent: { xmin: -121.2, ymin: 55.1, xmax: -121, ymax: 55.2 } } }),
+  )
+  await importBlocks(page)
+  await button(page, 'Check South too').click({ timeout: 60_000 })
+  const all = page.getByRole('region', { name: 'All blocks', exact: true })
+  await expect(all.getByText('All blocks (2)')).toBeVisible()
+
+  const mine = page.getByRole('region', { name: 'My defaults' })
+  await mine.getByText('My defaults').click()
+  await mine.getByRole('button', { name: /^My area/ }).click()
+  await page.getByRole('dialog').getByText('BCTS Willow Test operating area').click()
+  await expect(all.getByRole('row')).toHaveCount(2, { timeout: 60_000 })
+  await expect(all).toContainText('BCTS Willow Test operating area (1)')
+  await mine.getByLabel('An opening is grown up after').fill('12')
+  await button(page, 'Why, for openings beside it').click()
+  await expect(rule(page, 'Openings beside it')).toContainText('under 12 years old')
+
+  await page.reload()
+  await expect(mine).toContainText('BCTS Willow Test operating area · 1 assumption changed', { timeout: 45_000 })
+  await expect(all.getByRole('row')).toHaveCount(2)
+  await page.goto('/dev/forestry/cutblock-editor')
+  await expect(page.getByText(/55\.1\d+° N, 121\.1\d+° W/)).toBeVisible({ timeout: 45_000 })
+})

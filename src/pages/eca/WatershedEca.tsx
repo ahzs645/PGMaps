@@ -30,6 +30,7 @@ import { Map, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { downloadText } from '@/lib/download'
+import { myDefaults } from '@/lib/forestry/myDefaults/web'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import {
   HISTORY_YEAR,
@@ -472,7 +473,7 @@ function Workbench() {
     shapeSignature(block.geometry) === shapeSignature(candidate.geometry)
   function select(i: number) {
     choose(i)
-    set({ years: 40, fire: 100, proposal: 0, target: null })
+    set({ years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null })
   }
   function assess(b: Pick<Basin, 'geometry' | 'name' | 'ref'>) {
     select(-1)
@@ -673,6 +674,7 @@ export default function WatershedEca() {
       key={key}
       initialValues={[
         [workerAtom, historyWorker],
+        [settingsAtom, { years: myDefaults().assume.recovery, fire: 100, proposal: 0, target: null }],
         [transferAtom, input],
         [choiceAtom, input?.kind === 'basin' ? -1 : 0],
       ]}

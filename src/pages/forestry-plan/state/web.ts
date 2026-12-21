@@ -10,3 +10,9 @@ export const workspaceAtom = toolRuntime
 
 /** What this visit has read since the project was opened. The store keeps the same. */
 export const gatheredAtom = Atom.make<BlockFacts[]>([]).pipe(Atom.keepAlive, Atom.withLabel('forestry:gathered'))
+
+/** The blocks shown in the list of all blocks: a group's id, '' for all of them. It outlasts a save. */
+export const shownGroupAtom = Atom.make<{ projectId: string; id: string } | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel('forestry:shown-group'),
+)

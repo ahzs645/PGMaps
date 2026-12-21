@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
@@ -13,13 +14,16 @@ import { projectRoads, roadFor, roadRevision, withoutRoad, type PickedBlock, typ
 function Width({ road, busy, save }: { road: PlanRoad; busy: boolean; save: (width: number) => void }) {
   const [value, setValue] = useState(String(road.width ?? ''))
   const width = Number(value)
+  const { roadWidth } = useMyDefaults().assume
   const hint =
     road.widthFrom === 'design'
       ? 'Average of the design, from the top of the cut to the toe of the fill.' +
         (road.clearing ? ` The design clears ${road.clearing} m.` : '')
       : road.width
         ? 'As you entered it.'
-        : 'Needed for the net area. Measure from the top of the cut to the toe of the fill.'
+        : roadWidth
+          ? `Your usual ${roadWidth} m is used until you enter this road’s own width.`
+          : 'Needed for the net area. Measure from the top of the cut to the toe of the fill.'
   return (
     <form
       className="flex w-full flex-wrap items-end gap-2"

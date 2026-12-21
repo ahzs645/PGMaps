@@ -39,6 +39,17 @@ Each receiving tool asks before copying the boundary. Use **Keep result & return
 
 With several blocks, **All blocks** lists each one’s cut year, hectares, checks and answer on the rules for the chosen schedule.
 
+### My defaults
+
+**My defaults** on the Forestry page holds what one person uses every time. It is saved in the browser as you type and applies to every project there. It is not part of a project or its backup.
+
+- **My area** is a timber supply area or a BCTS operating area, picked from the provincial lists. **All blocks** opens on its blocks. The block planner, cutblock editor, THLB, timber volume, fuel type and legal review maps open there while they hold nothing. The BCTS sales schedule opens on an operating area. **Make this my area**, beside the **Show** list, sets it from a block.
+- **My stewardship plan** is used where several plans in force cover a block. If it is not mapped there, the answer says so. A plan you choose for a block comes first.
+- **What the answers assume** covers four numbers the rules do not give: how close counts as beside (100 m), when an opening is grown up (20 years), how long a watershed takes to recover (40 years, also used by Watershed ECA) and the width of a road that has none (not set). Every answer and report names the number it used.
+- **Suggested cut years start from** sets the years to spread over, what to even out and a watershed ceiling.
+
+**Use PGMaps’ own numbers** puts the numbers back and keeps your area and plan. A number an order or plan sets always comes first.
+
 ### Checked for you
 
 The Forestry page reads the public records for the working block when it opens, about 20 seconds a block. It finds the region, timber supply area and BCTS operating area, the mapped orders and stewardship plans, neighbouring cutblocks, the forest inventory, the watersheds with their harvest and fire history, and the provincial viewpoints that might see it. From those it works out timber volume, a harvestable area estimate, watershed ECA, fuel types and visibility. A result you save from a tool replaces the one worked out.
@@ -46,10 +57,10 @@ The Forestry page reads the public records for the working block when it opens, 
 - The block’s outline goes to the BC Data Catalogue’s map services, or a box or point round it. Its name never does. Turn off **Check blocks automatically** to stop this. **Check again** then reads on your click.
 - A part that could not be read is listed under **Not read, so not answered**.
 - The harvestable area is an estimate from the inventory and mapped closures. It is not the land base of a timber supply review.
-- The watershed figure uses a 40-year straight-line recovery over the whole basin.
+- The watershed figure uses a straight-line recovery over the whole basin, 40 years unless **My defaults** says otherwise.
 - Visibility is a line of sight over bare ground from provincial viewpoints within 10 km. It ignores trees, and other viewpoints may matter.
 
-Net area takes the road’s width from its design. For a road without one, enter it under **Roads in this project**.
+Net area takes the road’s width from its design. For a road without one, enter it under **Roads in this project**, or set your usual width in **My defaults**.
 
 ### Does it meet the rules?
 
@@ -58,7 +69,7 @@ The Forestry page answers each rule for the working block in plain words: **Meet
 - Your answers in Review come first, then the plan, then the public maps. **Why?** says which of them an answer rests on, what it assumes and the law behind it.
 - **Change answer** replaces an answer with your own, in your words. It is dated and kept with the project, its backup and the report. If the boundary or the worked-out result changes later, the page asks you to look at it again.
 - A record that was not read leaves the rule **To settle**. It is never taken as clear.
-- Openings count as beside the block within 100 m, and as not grown up for 20 years. The regulation asks for a stocked stand 3 m tall, so a survey can change the answer.
+- Openings count as beside the block within 100 m, and as not grown up for 20 years, unless **My defaults** says otherwise. The regulation asks for a stocked stand 3 m tall, so a survey can change the answer.
 - The stewardship plan is found from the map. Where one plan covers the block, its transcribed commitments are listed with their page. Where PGMaps holds only an earlier amendment, the answer stays **To settle**.
 
 These are planning answers. The professional who signs the plan decides. The legal review in step 5 still only flags provisions, and its exports say so.

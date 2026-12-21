@@ -12,14 +12,13 @@
 import { entryOf, requestedEntry } from '../../block-planning/fieldPlan'
 import type { Plan } from '../../block-planning/plan'
 import { shapeSignature } from '../../block-planning/records'
+import { areaId, areaLabel, type Assumptions, type HomeArea } from '@/lib/forestry/myDefaults/defaults'
 import { selection } from '../selection'
 import {
   basinLimit,
-  BESIDE_METRES,
   cutPercent,
   ecaPercent,
   factsFor,
-  GREEN_UP_YEARS,
   overLimit,
   sameBasin,
   sizeLimit,
@@ -39,6 +38,7 @@ export interface SuggestAsk {
   ceiling?: number
   facts: readonly BlockFacts[]
   gap: (a: string, b: string) => number
+  assume: Assumptions
 }
 export interface Outcome {
   /** Each limit broken that the group has a part in, in plain words. */
@@ -80,7 +80,7 @@ export function movable(plan: Plan, scheduleId: string, blockId: string) {
 }
 
 export function suggestYears(ask: SuggestAsk): Suggestion {
-  const { plan, scheduleId, start, years, facts, gap, even, ceiling } = ask
+  const { plan, scheduleId, start, years, facts, gap, even, ceiling, assume } = ask
   if (!(Number.isInteger(years) && years > 0 && years <= 40)) throw Error('Choose 1 to 40 years.')
   if (!(Number.isInteger(start) && start >= 1900 && start <= 2200)) throw Error('Choose a start year.')
   const chosen = new Set(ask.blockIds)
@@ -104,12 +104,12 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
         amount: chosen.has(block.id) ? (even === 'volume' ? own!.volumeM3! : hectares) : 0,
         free: chosen.has(block.id) && can,
         limit: sizeLimit(own?.place?.region),
-        beside: own?.neighbours?.filter((n) => n.metres <= BESIDE_METRES) ?? [],
+        beside: own?.neighbours?.filter((n) => n.metres <= assume.beside) ?? [],
         basins: own?.basins ?? [],
       },
     ]
   })
-  const next = items.map((a) => items.flatMap((b, j) => (a !== b && gap(a.id, b.id) <= BESIDE_METRES ? [j] : [])))
+  const next = items.map((a) => items.flatMap((b, j) => (a !== b && gap(a.id, b.id) <= assume.beside ? [j] : [])))
   const waters: Water[] = []
   items.forEach((item, i) => {
     for (const basin of item.basins) {
@@ -130,13 +130,13 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
     }
   })
   const horizon = [...new Set([...Array.from({ length: years }, (_, i) => start + i), ...items.map((i) => i.now)])]
-  const background = waters.map((w) => new Map(horizon.map((y) => [y, ecaPercent(w.basin, y, [])])))
+  const background = waters.map((w) => new Map(horizon.map((y) => [y, ecaPercent(w.basin, y, [], assume.recovery)])))
   const added = new Map<string, number>()
   const adds = (w: number, m: number, cut: number, year: number) => {
     const key = [w, m, cut, year].join()
     let value = added.get(key)
     if (value === undefined)
-      added.set(key, (value = cutPercent({ year: cut, basin: waters[w].members[m].basin }, year)))
+      added.set(key, (value = cutPercent({ year: cut, basin: waters[w].members[m].basin }, year, assume.recovery)))
     return value
   }
 
@@ -145,7 +145,7 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
     let over = 0
     items.forEach((item, i) => {
       if (!item.limit) return
-      const young = (year: number) => year <= at[i] && at[i] - year < GREEN_UP_YEARS
+      const young = (year: number) => year <= at[i] && at[i] - year < assume.greenUp
       const with_ = next[i].filter((j) => young(at[j]))
       const old = item.beside.filter((o) => young(o.year))
       if (!with_.length && !old.length) return
@@ -250,20 +250,27 @@ export function suggestYears(ask: SuggestAsk): Suggestion {
 export const suggestedEntries = (plan: Plan, scheduleId: string, suggestion: Suggestion) =>
   suggestion.years.map(({ id, next }) => ({ id, entry: { ...requestedEntry(plan, scheduleId, id), year: next } }))
 
+export interface BlockGroup {
+  id: string
+  label: string
+  area: HomeArea
+  blockIds: string[]
+}
 /** The groups a plan's blocks fall into, for a suggestion or a list. */
 export function groupsOf(plan: Plan, scheduleId: string, facts: readonly BlockFacts[]) {
-  const groups = new Map<string, { id: string; label: string; blockIds: string[] }>()
+  const groups = new Map<string, BlockGroup>()
   for (const block of plan.blocks) {
     const place = factsFor(
       facts,
       block.id,
       shapeSignature(selection(plan, block.id, scheduleId)!.shape.geometry),
     )?.place
-    for (const [id, label] of [
-      place?.tsa && ['tsa:' + place.tsa, place.tsa],
-      place?.operatingArea && ['bcts:' + place.operatingArea, 'BCTS ' + place.operatingArea + ' operating area'],
-    ].filter((x) => Array.isArray(x))) {
-      const group = groups.get(id) ?? { id, label, blockIds: [] }
+    const areas: HomeArea[] = []
+    if (place?.tsa) areas.push({ kind: 'tsa', name: place.tsa })
+    if (place?.operatingArea) areas.push({ kind: 'bcts', name: place.operatingArea, office: place.office })
+    for (const area of areas) {
+      const id = areaId(area)
+      const group = groups.get(id) ?? { id, label: areaLabel(area), area, blockIds: [] }
       group.blockIds.push(block.id)
       groups.set(id, group)
     }

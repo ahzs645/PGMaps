@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { myDefaults } from '@/lib/forestry/myDefaults/web'
 import {
   applyEdit,
   buildFaces,
@@ -59,11 +60,19 @@ function extent(p: Project): Focus {
   const active = p.blocks.find((b) => b.id === p.active)
   return active?.geometry ? [active.geometry] : [...p.lines, ...p.references].map((f) => f.geometry)
 }
-/** Half the width the chosen roads share. A plan's road with no width asks for one; a sketch starts at 25 m. */
+/** Half the width a person's roads usually take, when they have said. */
+function usualHalf() {
+  const { roadWidth } = myDefaults().assume
+  return roadWidth && String(roadWidth / 2)
+}
+/**
+ * Half the width the chosen roads share, else the person's usual one. With neither, a plan's road
+ * asks for a width and a sketch starts at 25 m.
+ */
 function halfWidth(lines: Project['lines'], fallback: string) {
   const widths = new Set(lines.map((l) => l.width))
   const [width] = widths
-  return widths.size === 1 && width ? String(width / 2) : fallback
+  return widths.size === 1 && width ? String(width / 2) : (widths.has(undefined) && usualHalf()) || fallback
 }
 function settings(p: Project) {
   const recipe = p.blocks.find((b) => b.id === p.active)?.recipe

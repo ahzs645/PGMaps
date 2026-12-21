@@ -13,6 +13,7 @@ import { PdfPages } from '@/components/ui/pdf-pages'
 import { SaveAsButton } from '@/components/ui/save-as-button'
 import { withDocumentTitle } from '@/lib/documentTitle'
 import { downloadBlob } from '@/lib/download'
+import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import type { BlockFacts } from '../auto/facts'
@@ -54,7 +55,8 @@ export default function PlanningReport({
   projectName,
   onClose,
 }: Omit<ReportInput, 'answers'> & { facts: BlockFacts[]; rulings: Ruling[]; onClose: () => void }) {
-  const rows = useMemo(() => withAutomatic(plan, saved, facts), [plan, saved, facts])
+  const { assume } = useMyDefaults()
+  const rows = useMemo(() => withAutomatic(plan, saved, facts, assume), [plan, saved, facts, assume])
   const answers = useAnswers(plan, rows, facts, rulings, plan.reviewSchedule)
   const [title, setTitle] = useState<string>()
   const [schedule, setSchedule] = useState(plan.reviewSchedule)

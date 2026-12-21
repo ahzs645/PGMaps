@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { openingView } from '@/lib/forestry/myDefaults/web'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map, MapScaleBar, useMap, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
@@ -63,8 +64,9 @@ export function ThlbMap({
     const areas = selected ? result?.areas.filter((area) => area.id === selected) : result?.areas
     return areas?.length ? bboxOf(areas.flatMap((area) => area.geometry)) : (preview?.bbox ?? null)
   }, [result, selected, preview])
+  const [view] = useState(() => openingView({ center: [-123.4, 54.2], zoom: 6 }))
   return (
-    <Map center={[-123.4, 54.2]} zoom={6} controls={WORKSPACE_MAP_CONTROLS} deferResize={table.deferResize}>
+    <Map {...view} controls={WORKSPACE_MAP_CONTROLS} deferResize={table.deferResize}>
       <MapTableBridge table={table} />
       <Camera box={box} />
       <MapFillLayer

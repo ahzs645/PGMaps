@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { openingView } from '@/lib/forestry/myDefaults/web'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
 import { Map, MapScaleBar, useMap, WORKSPACE_MAP_CONTROLS } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -138,8 +139,9 @@ export function FuelTypeMap({
   /** Fuel types the current read holds, for the legend. */
   shown: ReadonlySet<string>
 }) {
+  const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 13 }, true))
   return (
-    <Map center={PRINCE_GEORGE} zoom={13} controls={WORKSPACE_MAP_CONTROLS}>
+    <Map {...view} controls={WORKSPACE_MAP_CONTROLS}>
       <FuelTypeLayer options={options} onRead={onRead} />
       {block && <BlockOutline block={block} />}
       <MapScaleBar />

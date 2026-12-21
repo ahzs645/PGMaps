@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { openingView } from '@/lib/forestry/myDefaults/web'
 import { fitMapToPoints, type LngLatPoint } from '@pgmaps/geo-toolkit/map/map-fit'
 import { WORKSPACE_MAP_CONTROLS } from '@pgmaps/geo-toolkit/map/map-controls'
 import { RasterViewLayer, useRasterView } from '@/components/raster-data/RasterViewLayer'
@@ -168,9 +169,10 @@ export function VolumeMap({
     [state.vriPieces],
   )
   const shapes = useMemo(() => state.areas.map((a) => a.shape), [state.areas])
+  const [view] = useState(() => openingView({ center: PRINCE_GEORGE, zoom: 13 }, true))
   return (
     <div className="relative h-full min-h-0 w-full" data-testid="timber-volume-map">
-      <Map center={PRINCE_GEORGE} zoom={13} controls={WORKSPACE_MAP_CONTROLS}>
+      <Map {...view} controls={WORKSPACE_MAP_CONTROLS}>
         {heatMap && <HeatMapLayer rules={state.rules} onStatus={onHeatStatus} />}
         {mapShows === 'vri' ? (
           <MapFillLayer

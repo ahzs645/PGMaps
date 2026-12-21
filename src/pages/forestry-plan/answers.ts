@@ -18,21 +18,14 @@ import { GROUND_CATALOGUE } from '@/lib/legal/groundInstruments'
 import { fspDocumentOf, fspPageUrl, fspProvisionFor, fspStatedText, fspUnitOf } from '@/lib/legal/fspText'
 import { unitsFromGroundRead, type FspUnit } from '@/lib/legal/ground/fspUnits'
 import type { GroundInstrumentRead, GroundRead } from '@/lib/legal/ground/groundRecord'
+import { USUAL, type Assumptions } from '@/lib/forestry/myDefaults/defaults'
 import { bctsPlanOf } from '../block-planning/acquire/channels'
 import { recordIdsOf } from '../block-planning/acquire/record'
 import { unreviewedCandidates } from '../block-planning/crossings/candidates'
 import { assessCase, crossingRollup } from '../block-planning/crossings/standing'
 import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record'
 import type { Plan, ReviewCase } from '../block-planning/plan'
-import {
-  basinLimit,
-  BESIDE_METRES,
-  ecaPercent,
-  GREEN_UP_YEARS,
-  overLimit,
-  sizeLimit,
-  type BlockFacts,
-} from './auto/facts'
+import { basinLimit, ecaPercent, overLimit, sizeLimit, type BlockFacts } from './auto/facts'
 import { basinCuts, type NetArea } from './auto/notes'
 import type { LawSection } from './law'
 import { TOPICS, topicIds, VERDICTS, type Ruling, type Topic, type Verdict } from './rulings'
@@ -89,6 +82,10 @@ export interface AnswerInputs {
   hasRoad?: boolean
   /** Plan texts that have loaded, by plan number. */
   texts?: readonly FspText[]
+  /** What to take for granted, where the reviewer set their own. */
+  assume?: Assumptions
+  /** The plan the reviewer usually works under, used where several cover the block. */
+  usualFsp?: string
 }
 
 /** Instruments the answers on land, parks, old growth, wildlife, water, views and the plan speak for. */
@@ -164,7 +161,7 @@ function reviewed(review: ReviewCase | undefined, library: Pack[]) {
 }
 
 export function blockAnswers(input: AnswerInputs): Answer[] {
-  const { plan, blockId, scheduleId, library, facts, notes = [], net, hasRoad } = input
+  const { plan, blockId, scheduleId, library, facts, notes = [], net, hasRoad, assume = USUAL } = input
   const chosen = selection(plan, blockId, scheduleId)
   if (!chosen) return []
   const { fact, raised } = reviewed(plan.reviews[blockId], library)
@@ -404,7 +401,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
     const law = 'Forest Planning and Practices Regulation, s. 65'
     const open = { review: 'block' } as const
     const said = fact('bc.fppr:adjacency')
-    const assumes = `Openings within ${BESIDE_METRES} m count as beside it, and those under ${GREEN_UP_YEARS} years old as not grown up. The rule asks for trees 3 m tall on three quarters of the opening, so a survey can change this.`
+    const assumes = `Openings within ${assume.beside} m count as beside it, and those under ${assume.greenUp} years old as not grown up. The rule asks for trees 3 m tall on three quarters of the opening, so a survey can change this.`
     if (said === false)
       add('beside', {
         verdict: 'meets',
@@ -425,13 +422,13 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       })
     else {
       const mapped = facts.neighbours.filter(
-        (o) => o.metres <= BESIDE_METRES && o.year <= year && year - o.year < GREEN_UP_YEARS,
+        (o) => o.metres <= assume.beside && o.year <= year && year - o.year < assume.greenUp,
       )
       const planned = plan.blocks.flatMap((b) => {
         if (b.id === blockId) return []
         const other = selection(plan, b.id, scheduleId)!
-        const near = (input.gap?.(blockId, b.id) ?? Infinity) <= BESIDE_METRES
-        return near && other.year !== null && other.year <= year && year - other.year < GREEN_UP_YEARS
+        const near = (input.gap?.(blockId, b.id) ?? Infinity) <= assume.beside
+        return near && other.year !== null && other.year <= year && year - other.year < assume.greenUp
           ? [{ year: other.year, ha: other.hectares, name: b.name }]
           : []
       })
@@ -484,7 +481,9 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
               next: 'Shorten or narrow the road. More is allowed only when nothing else is practicable or the road serves timber beyond.',
             }
           : {}),
-        assumes: 'Landings and pits also count towards the 7%. Add them if they stay after logging.',
+        assumes:
+          (net.usual ? `The road has no width of its own, so ${net.width} m is used, as in your defaults. ` : '') +
+          'Landings and pits also count towards the 7%. Add them if they stay after logging.',
         law,
         open,
       })
@@ -541,7 +540,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       const rows = facts.basins.map((basin) => {
         const every = [facts, ...(input.allFacts ?? []).filter((f) => f !== facts)]
         const cuts = basinCuts(plan, scheduleId, every, basin)
-        return { basin, percent: ecaPercent(basin, year, cuts), limit: basinLimit(basin) }
+        return { basin, percent: ecaPercent(basin, year, cuts, assume.recovery), limit: basinLimit(basin) }
       })
       const over = rows.filter((r) => r.limit?.comparable && overLimit(r.limit, r.percent))
       const under = rows.filter((r) => r.limit?.comparable && !over.includes(r))
@@ -549,8 +548,7 @@ export function blockAnswers(input: AnswerInputs): Answer[] {
       const say = (r: (typeof rows)[number]) =>
         `${pct(r.percent)} of ${r.basin.name} would count as clearcut in ${year}` +
         (r.limit ? `, against a limit of ${r.limit.limit}%` : '')
-      const assumes =
-        'Cut and burned ground is taken to recover in a straight line over 40 years, over the whole basin.'
+      const assumes = `Cut and burned ground is taken to recover in a straight line over ${assume.recovery} years, over the whole basin.`
       const incomplete = facts.missing.some((m) => m.part === 'basins')
       if (over.length)
         add('water', {
@@ -781,7 +779,7 @@ function plansInForce(read: GroundRead | undefined): FspUnit[] | null {
 const FSP_FACTS = ['soils', 'timber', 'wildlife', 'water', 'landscape', 'stand', 'visual', 'heritage', 'other'] as const
 
 function fspAnswer(
-  { plan, blockId, facts, texts = [] }: AnswerInputs,
+  { plan, blockId, facts, texts = [], usualFsp }: AnswerInputs,
   ground: GroundRead | undefined,
   fact: (id: string) => Scalar | undefined,
   answers: Answer[],
@@ -812,14 +810,18 @@ function fspAnswer(
     }
   // BC Timber Sales works under its own plan in its operating areas.
   const own = facts?.place?.operatingArea ? ids.filter((id) => bctsPlanOf(id)) : []
-  const id = stated?.id ?? (ids.length === 1 ? ids[0] : own.length === 1 ? own[0] : undefined)
+  const usual = !stated && ids.length > 1 && usualFsp && ids.includes(usualFsp) ? usualFsp : undefined
+  const id = stated?.id ?? (ids.length === 1 ? ids[0] : (usual ?? (own.length === 1 ? own[0] : undefined)))
+  // The plan usually worked under is not here: worth a look before the other plan's commitments are.
+  const elsewhere =
+    !stated && usualFsp && !ids.includes(usualFsp) ? ` Your usual plan, FSP ${usualFsp}, is not mapped over it.` : ''
   if (!id) {
     const plans = ids.map((fspId) => ({ id: fspId, amendment: units!.find((u) => u.fspId === fspId)?.amendment }))
     return {
       ...base,
       from: 'maps',
       verdict: 'settle',
-      words: `${plans.length} plans in force cover this block: ${joined(ids.map((i) => 'FSP ' + i))}.`,
+      words: `${plans.length} plans in force cover this block: ${joined(ids.map((i) => 'FSP ' + i))}.${elsewhere}`,
       next: 'Choose the one you are working under.',
       plans,
     }
@@ -831,6 +833,7 @@ function fspAnswer(
     mine.reduce((sum, u) => sum + (u.sharePercent ?? 0), 0),
   )
   const name = 'FSP ' + id + (amendment ? ', amendment ' + amendment : '')
+  const chose = usual ? `You work under FSP ${usual} here, as in your defaults.` : elsewhere.trim() || undefined
   const covers = !mine.length
     ? 'is the plan you stated. It is not mapped over this block'
     : share >= 99.5
@@ -860,6 +863,7 @@ function fspAnswer(
       from,
       verdict: 'short',
       words: `${name} ${covers}. The rest is outside it.`,
+      assumes: chose,
       next: 'Pull the boundary inside the plan’s unit, or amend the plan.',
     }
   const text = texts.find((t) => t.fspId === id)
@@ -881,6 +885,7 @@ function fspAnswer(
       verdict: 'short',
       words: `${name} ${covers}, but the block falls short of ${short.length === 1 ? 'one of its commitments' : short.length + ' of its commitments'}: ${joined(short.map((c) => c.id))}.`,
       next: 'Change the design, or amend the plan.',
+      assumes: chose,
       commitments,
     }
   if (commitments && !left.length && mine.length && !earlier)
@@ -889,7 +894,7 @@ function fspAnswer(
       from,
       verdict: 'meets',
       words: `${name} ${covers}, and the block fits the ${commitments.length} commitments PGMaps can check.`,
-      assumes: 'Commitments PGMaps has not transcribed are carried out too.',
+      assumes: ['Commitments PGMaps has not transcribed are carried out too.', chose].filter(Boolean).join(' '),
       commitments,
     }
   return {
@@ -909,6 +914,7 @@ function fspAnswer(
       : earlier
         ? `Check what changed in amendment ${amendment}, then say how the block carries the rest out.`
         : 'Read the ones left and say how the block carries them out.',
+    assumes: chose,
     commitments,
   }
 }

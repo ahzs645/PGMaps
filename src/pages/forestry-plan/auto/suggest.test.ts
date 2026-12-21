@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { USUAL } from '@/lib/forestry/myDefaults/defaults'
 import { addBlock } from '../../block-planning/edits'
 import { setEntry } from '../../block-planning/fieldPlan'
 import { emptyPlan, type Plan } from '../../block-planning/plan'
@@ -52,7 +53,8 @@ const ask = (plan: Plan, facts: BlockFacts[], years = 4) => ({
   start: 2030,
   years,
   even: 'area' as const,
-  gap: planGaps(plan, plan.reviewSchedule),
+  gap: planGaps(plan, plan.reviewSchedule, USUAL.beside),
+  assume: USUAL,
 })
 
 describe('suggested years', () => {
@@ -87,11 +89,27 @@ describe('suggested years', () => {
     })
     const facts = factsOf(plan, () => ({ basins: [basin(60)] }))
     // 7.5% left from 2020, and 6% for each block.
-    expect(ecaPercent(basin(60), 2030, [{ year: 2030, basin: basin(60) }])).toBeCloseTo(13.5)
+    expect(ecaPercent(basin(60), 2030, [{ year: 2030, basin: basin(60) }], 40)).toBeCloseTo(13.5)
     const out = suggestYears({ ...ask(plan, facts, 10), ceiling: 19 })
     expect(out.before.problems[0]).toMatch(/Test Creek: 19\.5% cleared in 2030, over 19%/)
     expect(out.after.problems).toEqual([])
     expect(suggestYears(ask(plan, facts, 10)).before.problems).toEqual([])
+  })
+
+  it('keeps the distance, age and recovery given', () => {
+    const plan = planOf([-122, -121.99], [2030, 2030])
+    const facts = factsOf(plan)
+    const far = planGaps(plan, plan.reviewSchedule, 500)(plan.blocks[0].id, plan.blocks[1].id)
+    expect(far).toBeGreaterThan(100)
+    expect(far).toBeLessThan(200)
+    const out = (assume = USUAL) =>
+      suggestYears({ ...ask(plan, facts, 12), assume, gap: planGaps(plan, plan.reviewSchedule, assume.beside) })
+    expect(out().before.problems).toEqual([])
+    const wide = out({ ...USUAL, beside: 200, greenUp: 8 })
+    expect(wide.before.problems).toHaveLength(2)
+    expect(wide.after.problems).toEqual([])
+    const [a, b] = wide.years.map((y) => y.next)
+    expect(Math.abs(a - b)).toBeGreaterThanOrEqual(8)
   })
 
   it('moves only the group chosen', () => {

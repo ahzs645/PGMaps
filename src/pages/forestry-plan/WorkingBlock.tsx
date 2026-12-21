@@ -5,6 +5,7 @@ import { SelectField } from '@/components/ui/form-field'
 import { FORESTRY_PLANNERS } from '@/lib/mapApps/forestryWorkspaces'
 import { featureCenter } from '@/lib/featureBounds'
 import { downloadText } from '@/lib/download'
+import { useMyDefaults } from '@/lib/forestry/myDefaults/web'
 import { lngLatToAlbers } from '@/lib/geo/bcAlbers'
 import { localDayOf } from '@/lib/state/clock'
 import { setRecordIds } from '../block-planning/edits'
@@ -98,7 +99,8 @@ function Footprint({ geometry }: { geometry: GeoJSON.Polygon | GeoJSON.MultiPoly
 export default function WorkingBlock({ workspace, refresh }: { workspace: Workspace; refresh: () => void }) {
   const { project, plan, rows, rulings } = workspace
   const facts = useFacts(workspace)
-  const known = useMemo(() => withAutomatic(plan, rows, facts), [plan, rows, facts])
+  const { assume } = useMyDefaults()
+  const known = useMemo(() => withAutomatic(plan, rows, facts, assume), [plan, rows, facts, assume])
   const projectId = project.id
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -380,6 +382,7 @@ export default function WorkingBlock({ workspace, refresh }: { workspace: Worksp
       </div>
       {plan.blocks.length > 1 && (
         <Overview
+          projectId={projectId}
           plan={plan}
           rows={known}
           facts={facts}

@@ -85,7 +85,9 @@ export function Lookups({
           </Button>
           {waiting.some((b) => b.blockId !== blockId) && (
             <Button size="sm" variant="outline" onClick={() => start({ projectId, blocks: waiting })}>
-              Check the {waiting.length} blocks not checked yet
+              {waiting.length === 1
+                ? 'Check ' + waiting[0].name + ' too'
+                : `Check the ${waiting.length} blocks not checked yet`}
             </Button>
           )}
         </div>
