@@ -1,19 +1,24 @@
 /** Project screening record. Every footprint and observation follows the hub's effective
- * schedule and revision checks. This report never evaluates a rule or starts an analysis. */
+ * schedule and revision checks. The answers to the rules arrive worked out. The report starts no analysis. */
 import type { Block, Document, ImageData } from 'document-kit'
 import { b, heading, p, REPORT_THEME, table, t } from '@/lib/documentKit/blocks'
 import { documentTitle } from '@/lib/documentTitle'
 import { requestedEntry } from '../../block-planning/fieldPlan'
 import { nearbyHistorySummary } from '../../block-planning/nearbyHistory'
 import { orderBoundaryInfo, type Plan } from '../../block-planning/plan'
+import { overall, spoken, type Given } from '../answers'
+import { TOPICS, VERDICTS } from '../rulings'
 import { checkIds, checks, currentNotes, selection, type Note } from '../selection'
 
 export interface ReportInput {
   projectName: string
   plan: Plan
   rows: Note[]
+  /** Each block's answers under the schedule being reviewed, by block. */
+  answers?: ReadonlyMap<string, Given[]>
 }
 export interface ReportOptions {
+  answers?: boolean
   title?: string
   mapSchedule?: string
   comparison?: boolean
@@ -27,13 +32,14 @@ const yearsOf = (first: number, last: number) => (first === last ? String(first)
 
 /** One row per scheduled block. An invalid or deferred treatment can have a requested
  * year but no effective cut. Do not substitute the proposed footprint in that case. */
-export function reportFacts({ plan, rows, projectName }: ReportInput) {
+export function reportFacts({ plan, rows, projectName, answers }: ReportInput) {
   let retained = 0
   const blocks = plan.blocks.map((block, i) => ({
     number: i + 1,
     name: block.name,
     source: block.source,
     stand: block.stand,
+    answers: answers?.get(block.id) ?? [],
     entries: plan.schedules.map(({ id, name }) => {
       const { active, pick, year } = selection(plan, block.id, id)!
       const reason = active
@@ -181,7 +187,11 @@ function historyText(plan: Plan) {
   return out
 }
 
-function blockDetails(block: ReportFacts['blocks'][number], details: boolean) {
+function blockDetails(
+  block: ReportFacts['blocks'][number],
+  { details, answers: answered }: ReportOptions,
+  review: string,
+) {
   const { stand } = block
   const body: Block[] = [
     heading(2, block.number + '   ' + block.name),
@@ -204,13 +214,31 @@ function blockDetails(block: ReportFacts['blocks'][number], details: boolean) {
       [25, 14, 32, 16, 13],
     ),
   ]
+  if (answered && block.answers.length)
+    body.push(
+      heading(3, 'Does it meet the rules? · ' + review),
+      p(b(overall(block.answers).words)),
+      table(
+        ['Rule', 'Answer', 'In words'],
+        block.answers.map((a) => {
+          const { verdict, words } = spoken(a)
+          return [
+            TOPICS[a.topic],
+            VERDICTS[verdict] +
+              (a.ruling ? ' (reviewer, ' + a.ruling.date + (a.stale ? ', to confirm again' : '') + ')' : ''),
+            words + (a.assumes && !a.ruling ? ' Assumes: ' + a.assumes : ''),
+          ]
+        }),
+        [21, 20, 59],
+      ),
+    )
   if (details)
     for (const { name, active, kept } of block.entries) {
       if (!active || !kept.length) continue
       body.push(heading(3, name + ' · ' + active.year + ' · ' + active.shape))
       for (const note of kept) {
         body.push(
-          p([b(label(note.tool)), t('   ·   Saved ' + note.date)], {
+          p([b(label(note.tool)), t('   ·   ' + (note.auto ? 'Worked out ' : 'Saved ') + note.date)], {
             keepWithNext: true,
             spacing: { before: 5, after: 2 },
           }),
@@ -308,11 +336,13 @@ export function planningDocument(
     ),
   ]
   if (!options.details) body.push(p('Result details omitted for this export.'))
-  for (const block of blocks) body.push(...blockDetails(block, options.details))
+  for (const block of blocks) body.push(...blockDetails(block, options, review.name))
   body.push(
     heading(2, 'How to use these figures'),
     p(
-      'This record supports screening. Confirm the mapped conditions in the field and complete the separate legal review before deciding on a layout.',
+      options.answers
+        ? 'The answers to the rules are worked out from the reviewer’s answers, the design and public maps on the day of this report. An answer marked reviewer is theirs. Confirm the mapped conditions in the field. The professional who signs the plan decides.'
+        : 'This record supports screening. Confirm the mapped conditions in the field and complete the legal review before deciding on a layout.',
     ),
     p(
       'Timber estimates use their inventory dates. Watershed changes model one block at a time. An access sketch does not establish road feasibility or visibility.',

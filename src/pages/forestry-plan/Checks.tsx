@@ -21,7 +21,7 @@ export function Checks({
   open,
   remove,
 }: {
-  /** Results that still describe this block. */
+  /** Results that still describe this block: saved from a tool, or worked out from what was read. */
   saved: Note[]
   pick: PickedBlock
   open: (tool: Check | 'impact') => void
@@ -38,8 +38,8 @@ export function Checks({
   return (
     <>
       <p className="mt-1 text-sm text-muted-foreground">
-        {list.filter((id) => saved.some((n) => n.tool === id)).length} of {list.length} saved. Each tool gets a copy of
-        this boundary after you confirm, and leads on to the next.
+        {list.filter((id) => saved.some((n) => n.tool === id)).length} of {list.length} done. Open a tool to check a
+        result yourself or refine it. It gets a copy of this boundary after you confirm.
       </p>
       <div className="mt-2 divide-y">
         {list.map((id) => {
@@ -65,17 +65,21 @@ export function Checks({
                 <div className="mb-2 rounded-md bg-muted/60 p-3 text-sm">
                   <p>{result.summary}</p>
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
-                    <span>Saved in project · {result.date}</span>
-                    <ConfirmRemoveButton
-                      label={'Remove ' + name + ' result'}
-                      question={'Remove this ' + name + ' result?'}
-                      detail={
-                        result.road
-                          ? 'The road and any check that used it will also be removed from this block. The engineering project stays in Road design.'
-                          : undefined
-                      }
-                      onConfirm={() => remove(result)}
-                    />
+                    <span>
+                      {result.auto ? 'Worked out for you' : 'Saved in project'} · {result.date}
+                    </span>
+                    {!result.auto && (
+                      <ConfirmRemoveButton
+                        label={'Remove ' + name + ' result'}
+                        question={'Remove this ' + name + ' result?'}
+                        detail={
+                          result.road
+                            ? 'The road and any check that used it will also be removed from this block. The engineering project stays in Road design.'
+                            : undefined
+                        }
+                        onConfirm={() => remove(result)}
+                      />
+                    )}
                   </div>
                 </div>
               )}

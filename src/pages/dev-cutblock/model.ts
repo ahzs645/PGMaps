@@ -12,7 +12,13 @@ import {
   type Surface,
 } from '@pgmaps/geo-toolkit/editing'
 
-export type Line = { id: string; geometry: Path; temporary: boolean }
+export type Line = {
+  id: string
+  geometry: Path
+  temporary: boolean
+  /** Ground the road takes, in metres across, when the plan or the road design gives it. */
+  width?: number
+}
 export type Unit = NamedSurface & { code: string }
 export type Recipe = { roadIds: string[]; distance: number; exclusions: string[] }
 export type Block = {
@@ -55,7 +61,7 @@ export type PlanSource = {
   project: string
   active: string
   blocks: { id: string; name: string; source: string; geometry: Surface }[]
-  roads: { name: string; geometry: Path }[]
+  roads: { name: string; geometry: Path; width?: number }[]
 }
 /** Open a plan's blocks and roads beside the current work. A block opened before takes the plan's boundary. */
 export function bringPlan(project: Project, plan: PlanSource): Project {
@@ -76,9 +82,19 @@ export function bringPlan(project: Project, plan: PlanSource): Project {
       blocks[at] = { ...reshape(blocks[at], b.geometry), units: [], recipe: undefined }
     if (b.id === plan.active) active = blocks[at < 0 ? blocks.length - 1 : at].id
   }
-  for (const road of plan.roads)
-    if (!lines.some((l) => JSON.stringify(l.geometry) === JSON.stringify(road.geometry)))
-      lines.push({ id: free(lines, road.name), geometry: road.geometry, temporary: false })
+  for (const road of plan.roads) {
+    const at = lines.findIndex((l) => JSON.stringify(l.geometry) === JSON.stringify(road.geometry))
+    if (at < 0) {
+      const made = { id: free(lines, road.name), geometry: road.geometry, temporary: false }
+      lines.push(road.width ? { ...made, width: road.width } : made)
+    } else if (road.width && lines[at].width !== road.width) {
+      lines[at] = { ...lines[at], width: road.width }
+      // A split made at another width no longer describes this road.
+      for (const [i, b] of blocks.entries())
+        if (b.recipe?.roadIds.includes(lines[at].id) && b.recipe.distance * 2 !== road.width)
+          blocks[i] = { ...b, units: [], recipe: undefined }
+    }
+  }
   return { ...project, blocks, lines, active }
 }
 
@@ -176,7 +192,7 @@ export function unitsSummary(b: Block): string {
     `Productive ${sum(['PROD']).toFixed(2)} ha of ${gross.toFixed(2)} ha gross`,
     `permanent access ${access.toFixed(2)} ha (${((100 * access) / gross).toFixed(1)}% of gross)`,
     excluded > 0 && `excluded ${excluded.toFixed(2)} ha`,
-    b.recipe && `${b.recipe.roadIds.join(', ')} buffered ${b.recipe.distance} m each side`,
+    b.recipe && `${b.recipe.roadIds.join(', ')} at ${Number((2 * b.recipe.distance).toFixed(2))} m wide`,
     'planning estimate',
   ]
     .filter(Boolean)

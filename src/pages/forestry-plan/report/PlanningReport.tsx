@@ -15,6 +15,10 @@ import { withDocumentTitle } from '@/lib/documentTitle'
 import { downloadBlob } from '@/lib/download'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
+import type { BlockFacts } from '../auto/facts'
+import { withAutomatic } from '../auto/notes'
+import type { Ruling } from '../rulings'
+import { useAnswers } from '../useAnswers'
 import type { ReportInput } from './report'
 import { planningReportAtom } from './state/web'
 
@@ -42,25 +46,41 @@ function FileActions({ file, stem, extension }: { file: Blob; stem: string; exte
 
 /** The dialog owns one build and releases both files on close. A change to the input,
  * report options or export brand withholds the old preview and both downloads together. */
-export default function PlanningReport({ plan, rows, projectName, onClose }: ReportInput & { onClose: () => void }) {
+export default function PlanningReport({
+  plan,
+  rows: saved,
+  facts,
+  rulings,
+  projectName,
+  onClose,
+}: Omit<ReportInput, 'answers'> & { facts: BlockFacts[]; rulings: Ruling[]; onClose: () => void }) {
+  const rows = useMemo(() => withAutomatic(plan, saved, facts), [plan, saved, facts])
+  const answers = useAnswers(plan, rows, facts, rulings, plan.reviewSchedule)
   const [title, setTitle] = useState<string>()
   const [schedule, setSchedule] = useState(plan.reviewSchedule)
-  const [contents, setContents] = useState<Record<string, string>>({ diagram: 'on', details: 'on', comparison: 'off' })
+  const [contents, setContents] = useState<Record<string, string>>({
+    diagram: 'on',
+    answers: 'on',
+    details: 'on',
+    comparison: 'off',
+  })
   const branding = useBranding()
   const request = useMemo(
     () => ({
       plan,
       rows,
+      answers,
       projectName,
       brand: branding,
       options: {
         ...withDocumentTitle('title', title),
         comparison: contents.comparison === 'on',
         mapSchedule: contents.diagram === 'on' ? schedule : undefined,
+        answers: contents.answers === 'on',
         details: contents.details === 'on',
       },
     }),
-    [plan, rows, projectName, branding, title, schedule, contents],
+    [plan, rows, answers, projectName, branding, title, schedule, contents],
   )
   const [result, build] = useOwnedRun(planningReportAtom)
   const finished = settledSuccess(result)
@@ -92,7 +112,8 @@ export default function PlanningReport({ plan, rows, projectName, onClose }: Rep
               { key: 'diagram', label: 'Footprint diagram', state: contents.diagram },
               { key: 'history', label: 'Disturbance history', state: 'on', locked: 'Sources and coverage' },
               { key: 'blocks', label: 'Block comparisons', state: 'on', locked: 'All blocks' },
-              { key: 'details', label: 'Saved check details', state: contents.details },
+              { key: 'answers', label: 'Does it meet the rules', state: contents.answers },
+              { key: 'details', label: 'Check details', state: contents.details },
             ]}
             onState={(key, state) => setContents((values) => ({ ...values, [key]: state }))}
             onStates={(changes) => setContents((values) => ({ ...values, ...changes }))}
@@ -112,7 +133,7 @@ export default function PlanningReport({ plan, rows, projectName, onClose }: Rep
             </SelectField>
           )}
           <p className="text-xs text-muted-foreground">
-            The report uses saved results that still match the project. It runs no new checks.
+            The report uses results that still match the project. It looks nothing new up.
           </p>
           <Button
             onClick={() => build(request)}

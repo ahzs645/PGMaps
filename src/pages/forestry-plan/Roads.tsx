@@ -1,12 +1,52 @@
 import { useState } from 'react'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FormField, FORM_INPUT_CLASS } from '@/components/ui/form-field'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import type { PlanRoad } from '@/lib/forestry/planRoad'
+import { MAX_ROAD_WIDTH_M, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { lineLengthM } from '../block-planning/crossings/geometry'
 import { changeParts, type Workspace } from '../block-planning/store'
-import { reachText, giveRoad } from './design'
+import { reachText, giveRoad, setRoadWidth } from './design'
 import { projectRoads, roadFor, roadRevision, withoutRoad, type PickedBlock, type selection } from './selection'
+
+/** The width that decides how much of the block the road takes. */
+function Width({ road, busy, save }: { road: PlanRoad; busy: boolean; save: (width: number) => void }) {
+  const [value, setValue] = useState(String(road.width ?? ''))
+  const width = Number(value)
+  const hint =
+    road.widthFrom === 'design'
+      ? 'Average of the design, from the top of the cut to the toe of the fill.' +
+        (road.clearing ? ` The design clears ${road.clearing} m.` : '')
+      : road.width
+        ? 'As you entered it.'
+        : 'Needed for the net area. Measure from the top of the cut to the toe of the fill.'
+  return (
+    <form
+      className="flex w-full flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (validRoadWidth(width)) save(width)
+      }}
+    >
+      <FormField label={'Width of ' + road.name + ' (m)'} hint={hint} className="min-w-0 max-w-xs grow">
+        <input
+          className={FORM_INPUT_CLASS}
+          type="number"
+          min="0.5"
+          max={MAX_ROAD_WIDTH_M}
+          step="0.1"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </FormField>
+      {width !== road.width && (
+        <Button size="sm" variant="outline" type="submit" disabled={busy || !validRoadWidth(width)}>
+          Save width
+        </Button>
+      )}
+    </form>
+  )
+}
 
 /** Every road the project holds, measured against the working block, with the one it uses marked. */
 export function Roads({
@@ -78,6 +118,14 @@ export function Roads({
                   onConfirm={() => void change((parts) => ({ ...parts, roads: withoutRoad(parts.roads, road) }))}
                 />
               )}
+              <Width
+                key={road.width}
+                road={road}
+                busy={busy}
+                save={(width) =>
+                  void change((parts) => setRoadWidth(parts, road, width, new Date().toLocaleString()), chosen?.pick)
+                }
+              />
             </li>
           )
         })}

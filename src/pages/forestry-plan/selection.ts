@@ -11,7 +11,7 @@ export const checks = {
   'road-design': ['Road design', 'Plan access to this boundary in a separate project.'],
   'standards-unit-builder': ['Net area', 'Split the block into road access and productive ground.'],
   'timber-volume': ['Timber volume', 'Estimate standing volume and check inventory coverage.'],
-  'thlb-impact': ['THLB impact', 'Intersect with your harvestable land base layer. Needs your own THLB file.'],
+  'thlb-impact': ['THLB impact', 'Estimate the harvestable part, or intersect with your own THLB file.'],
   eca: ['Watershed ECA', 'Check clearing in an overlapping basin at harvest.'],
   'fuel-types': ['Fuel types', 'List fire behaviour fuel types inside the boundary.'],
   'visual-quality': ['Visual quality', 'Check visibility from a road or viewpoint.'],
@@ -83,21 +83,30 @@ export function impactRevision(plan: Plan, scheduleId: string) {
 /** These read the block's saved road too, so a changed road makes their result out of date. */
 export const usesRoad = (tool: Note['tool']) => tool === 'visual-quality' || tool === 'standards-unit-builder'
 
-export type Note = { pick: PickedBlock; summary: string; date: string; road?: PlanRoad; routeRevision?: string } & (
-  | { tool: Check }
-  | { tool: 'impact'; landscape: string }
-)
+export type Note = {
+  pick: PickedBlock
+  summary: string
+  date: string
+  road?: PlanRoad
+  routeRevision?: string
+  /** Worked out from the block's facts as the page opens. Never stored. */
+  auto?: true
+} & ({ tool: Check } | { tool: 'impact'; landscape: string })
 export function roadFor(rows: Note[], pick: PickedBlock) {
   return rows.find((n) => n.tool === 'road-design' && samePick(n.pick, pick))?.road
 }
 export function roadRevision(road?: PlanRoad) {
   return road && shapeSignature(road.geometry)
 }
+/** The part of the road a check depends on. Only the net area changes with the road's width. */
+export function routeRevisionFor(tool: Note['tool'], road?: PlanRoad) {
+  return road && roadRevision(road) + (tool === 'standards-unit-builder' && road.width ? ':' + road.width : '')
+}
 export function currentNotes(rows: Note[], plan: Plan, pick: PickedBlock) {
   return rows.filter((n) => {
     if (!samePick(n.pick, pick)) return false
     if (n.tool === 'impact') return n.landscape === impactRevision(plan, pick.scheduleId)
-    if (usesRoad(n.tool)) return n.routeRevision === roadRevision(roadFor(rows, pick))
+    if (usesRoad(n.tool)) return n.routeRevision === routeRevisionFor(n.tool, roadFor(rows, pick))
     return true
   })
 }
@@ -109,13 +118,14 @@ export function withoutNote(previous: Note[], target: Note) {
   )
 }
 export function keepNote(previous: Note[], next: Note) {
-  const roadChanged =
-    next.tool === 'road-design' && roadRevision(roadFor(previous, next.pick)) !== roadRevision(next.road)
+  const before = roadFor(previous, next.pick)
+  const roadChanged = (tool: Note['tool']) =>
+    next.tool === 'road-design' &&
+    usesRoad(tool) &&
+    routeRevisionFor(tool, before) !== routeRevisionFor(tool, next.road)
   return [
     next,
-    ...previous.filter(
-      (n) => !samePick(n.pick, next.pick) || (n.tool !== next.tool && !(roadChanged && usesRoad(n.tool))),
-    ),
+    ...previous.filter((n) => !samePick(n.pick, next.pick) || (n.tool !== next.tool && !roadChanged(n.tool))),
   ]
 }
 
@@ -126,7 +136,7 @@ export function checkRequest(projectId: string, rows: Note[], pick: PickedBlock,
     projectId,
     pick,
     tool,
-    ...(usesRoad(tool) ? { routeRevision: roadRevision(roadFor(rows, pick)) } : {}),
+    ...(usesRoad(tool) ? { routeRevision: routeRevisionFor(tool, roadFor(rows, pick)) } : {}),
   }
 }
 
@@ -135,7 +145,7 @@ export function workingSelection(plan: Plan, pick?: PickedBlock) {
   return resolvePick(plan, pick) ?? (plan.blocks[0] ? selection(plan, plan.blocks[0].id, plan.reviewSchedule) : null)
 }
 
-const sameRoad = (a: PlanRoad, b: PlanRoad) => a.name === b.name && a.project === b.project
+export const sameRoad = (a: PlanRoad, b: PlanRoad) => a.name === b.name && a.project === b.project
 /** Roads the project holds: those kept without a block first, then the routes saved on any block. */
 export function projectRoads(roads: PlanRoad[], rows: Note[]): PlanRoad[] {
   const all: PlanRoad[] = []
@@ -157,7 +167,11 @@ export function compareChecks(plan: Plan, blockId: string, rows: Note[]) {
       name,
       scope: cut ? [cut.year, cut.shape, cut.hectares.toFixed(2) + ' ha gross'].join(' · ') : 'No effective cut',
       observations: snapshots.map((note) =>
-        [note.tool === 'impact' ? 'Block impact' : checks[note.tool][0], note.summary, note.date].join(' · '),
+        [
+          note.tool === 'impact' ? 'Block impact' : checks[note.tool][0],
+          note.summary,
+          (note.auto ? 'worked out ' : '') + note.date,
+        ].join(' · '),
       ),
     }
   })
@@ -167,7 +181,7 @@ export function checksText(block: string, source: string, comparison: ReturnType
     [
       'PGMaps · ' + block,
       source,
-      'Saved screening results by schedule. Each result reflects the inputs and date shown. Verify source data before use.',
+      'Screening results by schedule. Each result reflects the inputs and date shown. Verify source data before use.',
       ...comparison.map(({ name, scope, observations }) =>
         ['\n' + name + ' · ' + scope, ...(observations.length ? observations : ['No saved checks'])].join('\n'),
       ),

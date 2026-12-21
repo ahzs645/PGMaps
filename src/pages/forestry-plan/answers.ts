@@ -1,0 +1,931 @@
+/**
+ * A plain answer to each legal question about one block: does it meet the rule, does it fall short,
+ * is something still to settle, or does the rule not reach it. Worked out from the reviewer's own
+ * answers first, then the plan, then the records read automatically (`auto/facts.ts`). Never stored:
+ * evaluated again every time, so an answer always describes the plan as it stands.
+ *
+ * Only the reviewer's own words are kept (`Ruling`). They replace the answer shown until the ground
+ * or the answer under them changes, and then they ask to be looked at again.
+ *
+ * An answer names what it rests on and what it assumes. A record that was not read gives no answer:
+ * it is something to settle, never "none".
+ *
+ * DOM- and network-free.
+ */
+import type { Pack, Scalar } from '../../../packages/legal-rules/src/contract'
+import type { FspProvision, FspText } from '@/lib/legal/fspText'
+import { fspDocumentOf, fspPageUrl, fspProvisionFor, fspStatedText, fspUnitOf } from '@/lib/legal/fspText'
+import { unitsFromGroundRead, type FspUnit } from '@/lib/legal/ground/fspUnits'
+import type { GroundInstrumentRead, GroundRead } from '@/lib/legal/ground/groundRecord'
+import { bctsPlanOf } from '../block-planning/acquire/channels'
+import { recordIdsOf } from '../block-planning/acquire/record'
+import { unreviewedCandidates } from '../block-planning/crossings/candidates'
+import { assessCase, crossingRollup } from '../block-planning/crossings/standing'
+import { groundReadCurrent, groundReadOf } from '../block-planning/ground/record'
+import type { Plan, ReviewCase } from '../block-planning/plan'
+import {
+  basinLimit,
+  BESIDE_METRES,
+  ecaPercent,
+  GREEN_UP_YEARS,
+  overLimit,
+  sizeLimit,
+  type BlockFacts,
+} from './auto/facts'
+import { basinCuts, type NetArea } from './auto/notes'
+import type { LawSection } from './law'
+import { TOPICS, topicIds, VERDICTS, type Ruling, type Topic, type Verdict } from './rulings'
+import { selection, type Check, type Note } from './selection'
+
+export interface Answer {
+  topic: Topic
+  verdict: Verdict
+  /** The answer, in one or two plain sentences. */
+  words: string
+  /** What to do about it, when something is needed. */
+  next?: string
+  /** What the answer takes for granted. */
+  assumes?: string
+  /** The rule it answers. */
+  law?: string
+  /** The reviewer's answers in the legal review, or maps and measurements nobody has confirmed. */
+  from: 'review' | 'maps'
+  /** Where to settle it. */
+  open?: { review: LawSection } | { check: Check }
+  /** For the stewardship plan: each commitment that bears on the block. */
+  commitments?: Commitment[]
+  /** For the stewardship plan: the plans that could apply, when several do. */
+  plans?: { id: string; amendment?: string }[]
+}
+export interface Commitment {
+  id: string
+  heading: string
+  page: number
+  url: string
+  verdict: Verdict
+  words: string
+}
+
+export type Given = Answer & {
+  ruling?: Ruling
+  /** The reviewer's answer was given for other ground, or over a different result. */
+  stale?: boolean
+}
+
+export interface AnswerInputs {
+  plan: Plan
+  blockId: string
+  scheduleId: string
+  library: Pack[]
+  /** The block's own facts, and those of every other block, for watersheds they share. */
+  facts?: BlockFacts
+  allFacts?: readonly BlockFacts[]
+  /** Checks that still describe this block, worked out or saved. */
+  notes?: readonly Note[]
+  /** Gaps between plan blocks, in metres. */
+  gap?: (a: string, b: string) => number
+  net?: NetArea | null
+  hasRoad?: boolean
+  /** Plan texts that have loaded, by plan number. */
+  texts?: readonly FspText[]
+}
+
+const n1 = (value: number) => Number(value.toFixed(1)).toLocaleString('en-CA')
+const ha = (value: number) => n1(value) + ' ha'
+const pct = (value: number) => n1(value) + '%'
+const joined = (items: string[]) =>
+  items.length < 2 ? (items[0] ?? '') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1)
+
+/** The share of a view that can look altered, by objective: the ranges the legal review checks against. */
+const ALTERED: [RegExp, number][] = [
+  [/^(?:P$|preservation)/i, 0],
+  [/^(?:PR$|partial)/i, 7],
+  [/^(?:R$|retention)/i, 1.5],
+  [/^(?:MM$|maximum)/i, 30],
+  [/^(?:M$|modification)/i, 18],
+]
+const OBJECTIVES: Record<string, string> = {
+  P: 'Preservation',
+  R: 'Retention',
+  PR: 'Partial retention',
+  M: 'Modification',
+  MM: 'Maximum modification',
+}
+
+function reviewed(review: ReviewCase | undefined, library: Pack[]) {
+  const facts = new Map<string, Scalar>()
+  const raised = new Map<string, string>()
+  if (review) {
+    for (const [release, set] of Object.entries(review.sets))
+      if (review.selected.includes(release))
+        for (const f of set.facts) if (f.value !== null) facts.set(set.pack + ':' + f.id, f.value)
+    try {
+      for (const r of assessCase(review, library).report.releases)
+        for (const f of r.findings) if (f.status === 'review_required') raised.set(r.pack.id + ':' + f.rule, f.title)
+    } catch {
+      // Review says so itself. The answers fall back to the maps.
+    }
+  }
+  return { fact: (id: string) => facts.get(id), raised }
+}
+
+export function blockAnswers(input: AnswerInputs): Answer[] {
+  const { plan, blockId, scheduleId, library, facts, notes = [], net, hasRoad } = input
+  const chosen = selection(plan, blockId, scheduleId)
+  if (!chosen) return []
+  const { fact, raised } = reviewed(plan.reviews[blockId], library)
+  const kept = groundReadOf(plan, blockId, scheduleId) ?? groundReadOf(plan, blockId, plan.reviewSchedule)
+  const ground = kept && groundReadCurrent(plan, kept) ? kept : facts?.ground
+  const at = (id: string) => ground?.instruments.find((i) => i.instrument === id)
+  const year = chosen.year
+  const gross = chosen.hectares
+  const areaNet = (fact('bc.fppr:nar') as number | undefined) ?? net?.netHa
+  const region = (fact('bc.fppr:region') as string | undefined) ?? facts?.place?.region
+  const limit = sizeLimit(region)
+  const answers: Answer[] = []
+  const add = (topic: Topic, answer: Omit<Answer, 'topic' | 'from'> & { from?: Answer['from'] }) =>
+    answers.push({ topic, from: 'maps', ...answer })
+
+  const GROUND = { review: 'ground' } as const
+  /** Instruments that lie on the block, those that could not be read, and the hectares they cover. */
+  const lie = (ids: string[]) => {
+    const rows = ids.flatMap((id) => at(id) ?? [])
+    return {
+      on: rows.filter((r) => r.features.length),
+      unread: !ground || rows.length < ids.length || rows.some((r) => r.status !== 'read'),
+      ha: rows.reduce((sum, r) => sum + r.coveredHa, 0),
+    }
+  }
+  const unread = (what: string): Omit<Answer, 'topic' | 'from'> => ({
+    verdict: 'settle',
+    words: `${what} not been read for this block yet.`,
+    next: 'Check the block above, or look in Review.',
+    open: GROUND,
+  })
+  const names = (rows: GroundInstrumentRead[]) =>
+    joined([...new Set(rows.flatMap((r) => r.features.map((f) => f.name || f.id)))].slice(0, 3))
+
+  // Land
+  {
+    const context = ground?.context ?? []
+    const other = context.filter(
+      (c) => ['treaty-lands', 'indian-reserves', 'national-parks'].includes(c.layer) && c.features.length,
+    )
+    const contextRead = ['treaty-lands', 'indian-reserves', 'national-parks'].every((id) =>
+      context.some((c) => c.layer === id && c.status === 'read'),
+    )
+    const owned = lie(['private-land', 'federal-land', 'parcel-owner-unsettled'])
+    const held = lie(['tree-farm-licence', 'woodlot-licence', 'community-forest', 'first-nations-woodland-licence'])
+    const said = fact('bc.land-status:land')
+    const law = 'Forest Act and Forest and Range Practices Act, s. 1'
+    const open = { review: 'block' } as const
+    if (said === 'Crown land')
+      add('land', { verdict: 'meets', words: 'Crown land, as you answered.', from: 'review', law, open })
+    else if (said)
+      add('land', {
+        verdict: 'settle',
+        words: `${String(said)}, as you answered. Some or all of the forest practices rules may not reach it.`,
+        next: 'Confirm who can authorize the harvest.',
+        from: 'review',
+        law,
+        open,
+      })
+    else if (other.length)
+      add('land', {
+        verdict: 'short',
+        words: `${ha(other.reduce((sum, c) => sum + c.coveredHa, 0))} of the block is on treaty land, a reserve or a national park. A provincial licence does not cover it.`,
+        next: 'Move the boundary off that land.',
+        law,
+        open: GROUND,
+      })
+    else if (owned.on.length)
+      add('land', {
+        verdict: 'settle',
+        words: `${ha(owned.ha)} of the block (${pct((100 * owned.ha) / gross)}) is mapped as private or federal land, not provincial Crown land.`,
+        next: 'Confirm ownership and the right to harvest, or take that ground out.',
+        law,
+        open,
+      })
+    else if (held.on.length)
+      add('land', {
+        verdict: 'settle',
+        words: `Crown land inside ${joined(held.on.map((r) => r.features[0].id.replace(/^TFL TFL ?/, 'TFL ')))}. Normally only that licence’s holder can harvest here.`,
+        next: 'Say whose licence you are working under.',
+        law,
+        open,
+      })
+    else if (owned.unread || held.unread || !contextRead) add('land', unread('Land ownership has'))
+    else
+      add('land', {
+        verdict: 'meets',
+        words: 'Provincial Crown land, with no private land, reserve or area licence mapped on it.',
+        assumes: 'Maps are not title. A title search settles ownership.',
+        law,
+        open: GROUND,
+      })
+  }
+
+  // Parks and reserves
+  {
+    const closed = lie(['park', 'ecological-reserve'])
+    const other = lie(['protected-area', 'special-purpose-area', 'recreation-site'])
+    const law = 'Park Act and Ecological Reserve Act'
+    if (closed.on.length)
+      add('protected', {
+        verdict: 'short',
+        words: `${ha(closed.ha)} is in ${names(closed.on)}. Logging is not allowed there.`,
+        next: 'Take that ground out of the block.',
+        law,
+        open: GROUND,
+      })
+    else if (other.on.length)
+      add('protected', {
+        verdict: 'settle',
+        words: `${ha(other.ha)} is in ${names(other.on)}, which can restrict logging.`,
+        next: 'Read its terms before going further.',
+        law,
+        open: GROUND,
+      })
+    else if (closed.unread || other.unread) add('protected', unread('Parks and reserves have'))
+    else add('protected', { verdict: 'meets', words: 'No park or reserve is mapped on the block.', law, open: GROUND })
+  }
+
+  // Old growth
+  {
+    const legal = lie(['ogma'])
+    const candidate = lie(['pg-cofa', 'pg-non-legal-ogma-2009'])
+    const law = 'Land use objectives, carried out through the stewardship plan'
+    const unit = ground?.context?.find((c) => c.layer === 'landscape-units')?.features[0]?.name
+    if (legal.on.length)
+      add('oldGrowth', {
+        verdict: 'short',
+        words: `${ha(legal.ha)} is in a legal old growth area, which is set aside from harvest.`,
+        next: 'Take it out, or show the order or your stewardship plan allows this cut.',
+        law,
+        open: GROUND,
+      })
+    else if (candidate.on.length)
+      add('oldGrowth', {
+        verdict: 'settle',
+        words: `${ha(candidate.ha)} is in a candidate old forest area.`,
+        next: 'Check whether it counts towards the old forest you must keep.',
+        law,
+        open: GROUND,
+      })
+    else if (legal.unread) add('oldGrowth', unread('Old growth areas have'))
+    else
+      add('oldGrowth', {
+        verdict: 'meets',
+        words: 'No old growth area is mapped on the block.',
+        assumes: `The old forest target for ${unit ? 'the ' + unit + ' landscape unit' : 'the landscape unit'} is met elsewhere. It is counted across the unit, not block by block.`,
+        law,
+        open: GROUND,
+      })
+  }
+
+  // Wildlife
+  {
+    const closed = lie(['uwr-no-harvest', 'wha-no-harvest'])
+    const terms = lie(['uwr-conditional', 'uwr-uncoded', 'wha-conditional', 'wha-uncoded'])
+    const federal = lie(['federal-critical-habitat'])
+    const law = 'Government Actions Regulation orders'
+    if (closed.on.length)
+      add('wildlife', {
+        verdict: 'short',
+        words: `${ha(closed.ha)} is in a no-harvest zone for ${names(closed.on)}.`,
+        next: 'Take that ground out, or get an exemption.',
+        law,
+        open: GROUND,
+      })
+    else if (terms.on.length)
+      add('wildlife', {
+        verdict: 'settle',
+        words: `${ha(terms.ha)} is in habitat for ${names(terms.on)}, where harvest has conditions.`,
+        next: 'Read the order’s conditions and set the design to them.',
+        law,
+        open: GROUND,
+      })
+    else if (closed.unread || terms.unread) add('wildlife', unread('Wildlife areas have'))
+    else if (federal.on.length)
+      add('wildlife', {
+        verdict: 'settle',
+        words: `No provincial habitat order is mapped here, but ${ha(federal.ha)} is federal critical habitat for ${names(federal.on)}.`,
+        next: 'Ask the district how critical habitat affects this permit.',
+        law: 'Species at Risk Act',
+        open: GROUND,
+      })
+    else
+      add('wildlife', {
+        verdict: 'meets',
+        words: 'No wildlife habitat order is mapped on the block.',
+        law,
+        open: GROUND,
+      })
+  }
+
+  // Size
+  {
+    const law = 'Forest Planning and Practices Regulation, s. 64'
+    const size = areaNet ?? gross
+    const what = areaNet === undefined ? 'before roads come out' : 'net of roads'
+    const own = fact('bc.fppr:nar') !== undefined && fact('bc.fppr:region') !== undefined
+    const open = { review: 'block' } as const
+    if (fact('bc.fppr:minor') === true)
+      add('size', {
+        verdict: 'none',
+        words: 'You hold a minor tenure, which has no size limit.',
+        from: 'review',
+        law,
+        open,
+      })
+    else if (!limit)
+      add('size', {
+        verdict: 'settle',
+        words: 'The size limit depends on the forest region, which is not known yet.',
+        next: 'Check the block above, or choose the region in Review.',
+        law,
+        open,
+      })
+    else if (size <= limit)
+      add('size', {
+        verdict: 'meets',
+        words: `${ha(size)} ${what}, under the ${limit} ha limit in the ${region} region.`,
+        from: own ? 'review' : 'maps',
+        law,
+        open,
+      })
+    else
+      add('size', {
+        verdict: 'short',
+        words: `${ha(size)} ${what}, over the ${limit} ha limit in the ${region} region.`,
+        next: 'Make it smaller. Larger is allowed for salvage, for a design that copies a natural disturbance, where 40% of the basal area stays, or where no point is far from standing trees.',
+        from: own ? 'review' : 'maps',
+        law,
+        open,
+      })
+  }
+
+  // Openings beside it
+  {
+    const law = 'Forest Planning and Practices Regulation, s. 65'
+    const open = { review: 'block' } as const
+    const said = fact('bc.fppr:adjacency')
+    const assumes = `Openings within ${BESIDE_METRES} m count as beside it, and those under ${GREEN_UP_YEARS} years old as not grown up. The rule asks for trees 3 m tall on three quarters of the opening, so a survey can change this.`
+    if (said === false)
+      add('beside', {
+        verdict: 'meets',
+        words: 'No harvested block is beside it, as you answered.',
+        from: 'review',
+        law,
+        open,
+      })
+    else if (year === null)
+      add('beside', { verdict: 'none', words: 'The block is not cut in this schedule.', law, open })
+    else if (!facts?.neighbours)
+      add('beside', {
+        verdict: 'settle',
+        words: 'Neighbouring cutblocks have not been read yet.',
+        next: 'Check the block above.',
+        law,
+        open,
+      })
+    else {
+      const mapped = facts.neighbours.filter(
+        (o) => o.metres <= BESIDE_METRES && o.year <= year && year - o.year < GREEN_UP_YEARS,
+      )
+      const planned = plan.blocks.flatMap((b) => {
+        if (b.id === blockId) return []
+        const other = selection(plan, b.id, scheduleId)!
+        const near = (input.gap?.(blockId, b.id) ?? Infinity) <= BESIDE_METRES
+        return near && other.year !== null && other.year <= year && year - other.year < GREEN_UP_YEARS
+          ? [{ year: other.year, ha: other.hectares, name: b.name }]
+          : []
+      })
+      const total = [...mapped, ...planned].reduce((sum, o) => sum + o.ha, 0) + (areaNet ?? gross)
+      const count = mapped.length + planned.length
+      const with_ = planned.length ? `, including ${joined(planned.map((b) => b.name))} in this plan` : ''
+      if (!count)
+        add('beside', { verdict: 'meets', words: 'No young opening is beside the block.', assumes, law, open })
+      else if (!limit)
+        add('beside', {
+          verdict: 'settle',
+          words: `${count} young ${count === 1 ? 'opening is' : 'openings are'} beside it. The limit depends on the forest region.`,
+          assumes,
+          law,
+          open,
+        })
+      else
+        add('beside', {
+          verdict: total <= limit ? 'meets' : 'short',
+          words: `${count} young ${count === 1 ? 'opening' : 'openings'} beside it${with_}. Together with this block that is ${ha(total)}, ${total <= limit ? 'within' : 'over'} the ${limit} ha limit.`,
+          ...(total > limit
+            ? { next: 'Wait until they grow up, make the block smaller, or show with a survey that they already have.' }
+            : {}),
+          assumes,
+          law,
+          open,
+        })
+    }
+  }
+
+  // Roads
+  {
+    const law = 'Forest Planning and Practices Regulation, s. 36'
+    const open = { check: 'standards-unit-builder' } as const
+    if (!hasRoad)
+      add('access', {
+        verdict: 'settle',
+        words: 'No road is saved for this block, so the ground it takes is not known.',
+        next: 'Design the road, or choose one from the project.',
+        law,
+        open: { check: 'road-design' },
+      })
+    else if (net) {
+      const share = (100 * net.accessHa) / net.grossHa
+      add('access', {
+        verdict: share <= 7 ? 'meets' : 'short',
+        words: `The road takes ${n2(net.accessHa)} ha, ${pct(share)} of the block at ${net.width} m wide. The limit is 7%.`,
+        ...(share > 7
+          ? {
+              next: 'Shorten or narrow the road. More is allowed only when nothing else is practicable or the road serves timber beyond.',
+            }
+          : {}),
+        assumes: 'Landings and pits also count towards the 7%. Add them if they stay after logging.',
+        law,
+        open,
+      })
+    } else
+      add('access', {
+        verdict: 'settle',
+        words: 'The road has no width yet, or does not enter the block.',
+        next: 'Enter the road’s width under Roads in this project.',
+        law,
+        open,
+      })
+  }
+
+  // Wildlife trees
+  {
+    const left = fact('bc.fppr:retention-block') as number | undefined
+    const period = fact('bc.fppr:retention-period') as number | undefined
+    const enough = left !== undefined && left >= 3.5 && (period === undefined || period >= 7)
+    add('retention', {
+      verdict: left === undefined ? 'settle' : enough ? 'meets' : 'short',
+      words:
+        left === undefined
+          ? `Leave at least ${n2(gross * 0.035)} ha of wildlife trees for this block (3.5%), and 7% across the blocks you finish in a year.`
+          : `${pct(left)} of the block is left as wildlife trees; the least is 3.5%.` +
+            (period === undefined ? '' : ` ${pct(period)} across the blocks you finish in the year; the least is 7%.`),
+      ...(left === undefined
+        ? { next: 'Mark the patches you will leave, then enter their share in Review.' }
+        : enough
+          ? {}
+          : { next: 'Leave more trees standing.' }),
+      ...(enough && period === undefined ? { assumes: 'The blocks you finish that year reach 7% together.' } : {}),
+      from: left === undefined ? 'maps' : 'review',
+      law: 'Forest Planning and Practices Regulation, s. 66',
+      open: { review: 'block' },
+    })
+  }
+
+  // Watershed
+  {
+    const law = 'Watershed orders and stewardship plan'
+    const open = { check: 'eca' } as const
+    const community = lie(['community-watershed'])
+    const sensitive = lie(['fisheries-sensitive-watershed'])
+    if (year === null) add('water', { verdict: 'none', words: 'The block is not cut in this schedule.', law, open })
+    else if (!facts?.basins?.length)
+      add('water', {
+        verdict: 'settle',
+        words: 'The watersheds this block is in have not been measured yet.',
+        next: 'Check the block above.',
+        law,
+        open,
+      })
+    else {
+      const rows = facts.basins.map((basin) => {
+        const every = [facts, ...(input.allFacts ?? []).filter((f) => f !== facts)]
+        const cuts = basinCuts(plan, scheduleId, every, basin)
+        return { basin, percent: ecaPercent(basin, year, cuts), limit: basinLimit(basin) }
+      })
+      const over = rows.filter((r) => r.limit?.comparable && overLimit(r.limit, r.percent))
+      const under = rows.filter((r) => r.limit?.comparable && !over.includes(r))
+      const forestOnly = rows.filter((r) => r.limit && !r.limit.comparable)
+      const say = (r: (typeof rows)[number]) =>
+        `${pct(r.percent)} of ${r.basin.name} would count as clearcut in ${year}` +
+        (r.limit ? `, against a limit of ${r.limit.limit}%` : '')
+      const assumes =
+        'Cut and burned ground is taken to recover in a straight line over 40 years, over the whole basin.'
+      const incomplete = facts.missing.some((m) => m.part === 'basins')
+      if (over.length)
+        add('water', {
+          verdict: 'short',
+          words: over.map(say).join('. ') + '.',
+          next: 'Cut later or smaller, or have a hydrologist measure it.',
+          assumes,
+          law,
+          open,
+        })
+      else if (forestOnly.length || incomplete || (sensitive.on.length && !under.length))
+        add('water', {
+          verdict: 'settle',
+          words:
+            [...forestOnly, ...under, ...(forestOnly.length || under.length ? [] : rows)].map(say).join('. ') + '.',
+          next: forestOnly.length
+            ? 'That limit counts forest land only. Have it measured that way.'
+            : 'Some watershed boundaries or limits could not be read. Check the order.',
+          assumes,
+          law,
+          open,
+        })
+      else if (under.length)
+        add('water', { verdict: 'meets', words: under.map(say).join('. ') + '.', assumes, law, open })
+      else if (community.on.length)
+        add('water', {
+          verdict: 'settle',
+          words: `The block is in the ${names(community.on)} community watershed. ${say(rows[0])}. No clearing limit is recorded for it here.`,
+          next: 'Check your plan’s commitments for drinking water.',
+          assumes,
+          law,
+          open,
+        })
+      else
+        add('water', {
+          verdict: sensitive.unread ? 'settle' : 'none',
+          words: `No order limits clearing in this watershed. ${say(rows[0])}.`,
+          assumes,
+          law,
+          open,
+        })
+    }
+  }
+
+  // Streams
+  {
+    const rollup = crossingRollup(plan, blockId, scheduleId, library)
+    const waiting = unreviewedCandidates(plan, blockId, scheduleId).length
+    const law = 'Water Sustainability Act and Forest Planning and Practices Regulation, ss. 55 and 56'
+    const open = { review: 'crossings' } as const
+    if (rollup.standing === 'clear' && !waiting)
+      add('streams', {
+        verdict: 'meets',
+        words: `${rollup.crossings.length} ${rollup.crossings.length === 1 ? 'crossing' : 'crossings'} reviewed, with nothing left to fix.`,
+        from: 'review',
+        law,
+        open,
+      })
+    else if (rollup.standing === 'raised')
+      add('streams', {
+        verdict: 'short',
+        words: `${joined(rollup.worst.map((c) => c.record.label))} ${rollup.worst.length === 1 ? 'needs' : 'need'} an approval or a change.`,
+        next: joined([...new Set(rollup.worst.flatMap((c) => c.raised.map((r) => r.finding.title)))].slice(0, 3)) + '.',
+        from: 'review',
+        law,
+        open,
+      })
+    else
+      add('streams', {
+        verdict: 'settle',
+        words: rollup.standing
+          ? `${rollup.crossings.length} listed, not all answered${waiting ? `, and ${waiting} more found` : ''}.`
+          : waiting
+            ? `${waiting} found where the road meets mapped streams.`
+            : 'No stream crossing has been looked up for this block and its road.',
+        next: rollup.standing || waiting ? 'Answer the questions for each crossing.' : 'Find crossings in Review.',
+        law,
+        open,
+      })
+  }
+
+  // Views
+  {
+    const law = 'Forest Planning and Practices Regulation, ss. 1.1 and 9.2'
+    const open = { check: 'visual-quality' } as const
+    const vqo = lie(['visual-quality-objective'])
+    const scenic = lie(['scenic-area'])
+    const code = vqo.on[0]?.features[0]?.details
+      .find((d) => d.startsWith('Established VQO: '))
+      ?.slice(17)
+      .trim()
+    const objective =
+      (fact('bc.omineca.visual-quality:vqo') as string | undefined) ?? (code && (OBJECTIVES[code] ?? code))
+    const most = objective ? ALTERED.find(([name]) => name.test(objective))?.[1] : undefined
+    const measured = notes.find((n) => n.tool === 'visual-quality' && !n.auto)?.summary
+    const own = fact('bc.omineca.visual-quality:perspective') as number | undefined
+    const altered = own ?? Number(measured?.match(/([\d.]+)% cumulative perspective alteration/)?.[1] ?? NaN)
+    const tested = facts?.viewpoints?.filter((v) => v.seen !== undefined) ?? []
+    const seen = tested.filter((v) => v.seen! > 0)
+    if (objective === 'None established' || (!vqo.unread && !vqo.on.length && !scenic.unread && !scenic.on.length))
+      add('views', {
+        verdict: 'none',
+        words: 'No visual quality objective is mapped on the block.',
+        from: objective ? 'review' : 'maps',
+        law,
+        open,
+      })
+    else if (objective && most !== undefined && Number.isFinite(altered))
+      add('views', {
+        verdict: altered <= most ? 'meets' : 'short',
+        words: `${pct(altered)} of the view would look altered. ${objective} allows up to ${most}%.`,
+        ...(altered > most ? { next: 'Reshape the block, leave trees in the view, or cut in stages.' } : {}),
+        from: own === undefined ? 'maps' : 'review',
+        law,
+        open,
+      })
+    else if (objective && tested.length && !seen.length)
+      add('views', {
+        verdict: 'meets',
+        words: `The objective is ${objective.toLowerCase()}, and the block is hidden by the ground from all ${tested.length} provincial viewpoints within 10 km.`,
+        assumes: 'Only provincial viewpoints were tested. A highway, lake or community may matter too.',
+        law,
+        open,
+      })
+    else if (objective || scenic.on.length)
+      add('views', {
+        verdict: 'settle',
+        words:
+          (objective ? `The objective is ${objective.toLowerCase()}. ` : 'A scenic area with no objective set. ') +
+          (seen.length
+            ? `The block can be seen from ${joined(seen.slice(0, 2).map((v) => `${v.name} (${Math.round(v.seen!)}% of it, ${n1(v.metres / 1000)} km away)`))}.`
+            : 'No provincial viewpoint within 10 km was tested.'),
+        next: 'Measure the view in Visual quality.',
+        law,
+        open,
+      })
+    else add('views', { ...unread('Visual objectives have'), law })
+  }
+
+  answers.push(fspAnswer(input, ground, fact, answers))
+
+  // Permits
+  {
+    const bcts = fact('bc.forest-permits:tenure') === 'BC Timber Sales, under a timber sale licence'
+    const steps: [string, string][] = [
+      [bcts ? 'bcts-fom-notice' : 'fom-published', 'a forest operations map out for public review'],
+      ['site-plan', 'a site plan'],
+      ['cutting-permit', 'a cutting permit'],
+    ]
+    const left = steps.filter(([id]) => fact('bc.forest-permits:' + id) !== true).map(([, name]) => name)
+    add('permits', {
+      verdict: left.length ? 'settle' : 'meets',
+      words: left.length
+        ? `Before logging you still need ${joined(left)}.`
+        : 'The operations map, site plan and cutting permit are in place, as you answered.',
+      ...(left.length ? { next: 'Mark each one in Review once you have it.' } : {}),
+      from: left.length === steps.length ? 'maps' : 'review',
+      law: 'Forest and Range Practices Act, ss. 10 and 15.1, and Forest Act, s. 52.02',
+      open: { review: 'block' },
+    })
+  }
+
+  // Rules raised by the reviewer's own answers that no topic above speaks for.
+  for (const [topic, id] of [
+    ['size', 'bc.fppr:limit-40'],
+    ['size', 'bc.fppr:limit-60'],
+    ['retention', 'bc.fppr:retention-block'],
+    ['retention', 'bc.fppr:retention-period'],
+  ] as const)
+    if (raised.has(id)) {
+      const answer = answers.find((a) => a.topic === topic)!
+      if (answer.verdict !== 'short')
+        Object.assign(answer, {
+          verdict: 'short',
+          words: 'Your answers in Review put this over the limit. ' + raised.get(id) + '.',
+          from: 'review',
+        })
+    }
+  return topicIds.flatMap((id) => answers.find((a) => a.topic === id) ?? [])
+}
+
+const n2 = (value: number) => Number(value.toFixed(2)).toLocaleString('en-CA')
+
+/** Plans whose term has not ended on the day the ground was read. */
+function plansInForce(read: GroundRead | undefined): FspUnit[] | null {
+  const units = unitsFromGroundRead(read)
+  if (!units || !read) return null
+  const ended = new Set(
+    read.instruments
+      .filter((r) => r.instrument === 'fsp-forest-development-unit')
+      .flatMap((r) => r.features)
+      .filter((f) => f.details.some((d) => d.startsWith('Term ends: ') && d.slice(11, 21) < read.readOn))
+      .map((f) => ['FSP', 'FDU', 'Amendment'].map((l) => f.identifiers.find((i) => i.label === l)?.value).join('|')),
+  )
+  return units.filter(
+    (u) => u.status === 'APPROVED' && !u.sliver && !ended.has([u.fspId, u.fduId, u.amendment].join('|')),
+  )
+}
+
+const FSP_FACTS = ['soils', 'timber', 'wildlife', 'water', 'landscape', 'stand', 'visual', 'heritage', 'other'] as const
+
+function fspAnswer(
+  { plan, blockId, facts, texts = [] }: AnswerInputs,
+  ground: GroundRead | undefined,
+  fact: (id: string) => Scalar | undefined,
+  answers: Answer[],
+): Answer {
+  const base = {
+    topic: 'fsp' as const,
+    law: 'Forest and Range Practices Act, ss. 3 and 21',
+    open: { review: 'fsp' as const },
+  }
+  const stated = recordIdsOf(plan, blockId).fsp
+  const units = plansInForce(ground)
+  const ids = [...new Set((units ?? []).map((u) => u.fspId))]
+  if (!stated && !units)
+    return {
+      ...base,
+      from: 'maps',
+      verdict: 'settle',
+      words: 'Stewardship plans have not been read for this block yet.',
+      next: 'Check the block above.',
+    }
+  if (!stated && !ids.length)
+    return {
+      ...base,
+      from: 'maps',
+      verdict: 'short',
+      words: 'No approved stewardship plan in force is mapped over this block.',
+      next: 'A plan has to cover it before a permit. The map can be out of date, so check with the district.',
+    }
+  // BC Timber Sales works under its own plan in its operating areas.
+  const own = facts?.place?.operatingArea ? ids.filter((id) => bctsPlanOf(id)) : []
+  const id = stated?.id ?? (ids.length === 1 ? ids[0] : own.length === 1 ? own[0] : undefined)
+  if (!id) {
+    const plans = ids.map((fspId) => ({ id: fspId, amendment: units!.find((u) => u.fspId === fspId)?.amendment }))
+    return {
+      ...base,
+      from: 'maps',
+      verdict: 'settle',
+      words: `${plans.length} plans in force cover this block: ${joined(ids.map((i) => 'FSP ' + i))}.`,
+      next: 'Choose the one you are working under.',
+      plans,
+    }
+  }
+  const mine = (units ?? []).filter((u) => u.fspId === id)
+  const amendment = stated?.amendment ?? mine[0]?.amendment
+  const share = Math.min(
+    100,
+    mine.reduce((sum, u) => sum + (u.sharePercent ?? 0), 0),
+  )
+  const name = 'FSP ' + id + (amendment ? ', amendment ' + amendment : '')
+  const covers = !mine.length
+    ? 'is the plan you stated. It is not mapped over this block'
+    : share >= 99.5
+      ? 'covers the whole block'
+      : `covers ${pct(share)} of the block`
+  // The reviewer's own answers to what the plan asks come first.
+  const said = FSP_FACTS.map((k) => fact('bc.forest-permits:fsp-' + k))
+  const from = stated || said.some((v) => v !== undefined) ? ('review' as const) : ('maps' as const)
+  if (said.some((v) => String(v ?? '').includes('falls short')))
+    return {
+      ...base,
+      from: 'review',
+      verdict: 'short',
+      words: `${name} ${covers}, but you answered that the design falls short of one of its commitments.`,
+      next: 'Change the design, or amend the plan.',
+    }
+  if (said.every((v) => v !== undefined))
+    return {
+      ...base,
+      from: 'review',
+      verdict: mine.length && share < 99.5 ? 'short' : 'meets',
+      words: `${name} ${covers}, and you answered that the design carries out every commitment that bears on it.`,
+    }
+  if (mine.length && share < 99.5)
+    return {
+      ...base,
+      from,
+      verdict: 'short',
+      words: `${name} ${covers}. The rest is outside it.`,
+      next: 'Pull the boundary inside the plan’s unit, or amend the plan.',
+    }
+  const text = texts.find((t) => t.fspId === id)
+  const commitments = text && commitmentsOf(text, amendment, mine, answers)
+  const short = commitments?.filter((c) => c.verdict === 'short') ?? []
+  const left = commitments?.filter((c) => c.verdict === 'settle') ?? []
+  if (short.length)
+    return {
+      ...base,
+      from,
+      verdict: 'short',
+      words: `${name} ${covers}, but the block falls short of ${short.length === 1 ? 'one of its commitments' : short.length + ' of its commitments'}: ${joined(short.map((c) => c.id))}.`,
+      next: 'Change the design, or amend the plan.',
+      commitments,
+    }
+  if (commitments?.length && !left.length && mine.length)
+    return {
+      ...base,
+      from,
+      verdict: 'meets',
+      words: `${name} ${covers}, and the block fits the ${commitments.length} commitments PGMaps can check.`,
+      assumes: 'Commitments PGMaps has not transcribed are carried out too.',
+      commitments,
+    }
+  return {
+    ...base,
+    from,
+    verdict: 'settle',
+    words:
+      `${name} ${covers}. ` +
+      (commitments?.length
+        ? `${commitments.length - left.length} of ${commitments.length} commitments are answered below.`
+        : 'Its commitments are not in PGMaps, so they still have to be read against the block.'),
+    next: commitments?.length
+      ? 'Read the ones left and say how the block carries them out.'
+      : 'Read its results and strategies.',
+    commitments,
+  }
+}
+
+/** Each result or strategy that speaks for the block's unit, answered where the block's own answers settle it. */
+function commitmentsOf(
+  text: FspText,
+  amendment: string | undefined,
+  units: FspUnit[],
+  answers: Answer[],
+): Commitment[] {
+  // Only the amendment's own text speaks for it.
+  const which = fspStatedText(text, amendment)
+  if (which.state !== 'catalogued') return []
+  const revision = text.revisions.find((r) => r.amendment === which.amendment)
+  if (revision?.text !== 'catalogued') return []
+  const numbers = units.flatMap((u) => fspUnitOf(text, u.fduId) ?? [])
+  const part = (topic: Topic) => answers.find((a) => a.topic === topic)
+  const settle = (p: FspProvision): Pick<Commitment, 'verdict' | 'words'> => {
+    const same = /ss\. 64 and 65/.test(p.heading)
+      ? [part('size'), part('beside')]
+      : /ss\. 35 and 36/.test(p.heading)
+        ? [part('access')]
+        : p.topics.includes('wildlife')
+          ? [part('wildlife')]
+          : []
+    const held = same.filter((a) => a !== undefined)
+    if (!held.length) return { verdict: 'settle', words: 'Read this one and say how the block carries it out.' }
+    const worst = (['short', 'settle', 'meets', 'none'] as const).find((v) => held.some((a) => a.verdict === v))!
+    return { verdict: worst, words: 'See ' + joined(held.map((a) => TOPICS[a.topic].toLowerCase())) + '.' }
+  }
+  return revision.provisions
+    .filter((p) => p.kind === 'result-or-strategy' && fspProvisionFor(p, numbers))
+    .map((p) => ({
+      id: p.id,
+      heading: p.heading,
+      page: p.page,
+      url: fspPageUrl(fspDocumentOf(revision, p), p.page),
+      ...settle(p),
+    }))
+}
+
+/** The reviewer's own answers laid over the ones worked out. */
+export function withRulings(
+  answers: Answer[],
+  rulings: readonly Ruling[],
+  blockId: string,
+  footprint: string,
+): Given[] {
+  return answers.map((answer) => {
+    const ruling = rulings.find((r) => r.blockId === blockId && r.topic === answer.topic)
+    if (!ruling) return answer
+    return { ...answer, ruling, stale: ruling.footprint !== footprint || ruling.replaced !== answer.verdict }
+  })
+}
+/** What an answer says now: the reviewer's words when they gave them. */
+export const spoken = (a: Given) =>
+  a.ruling ? { verdict: a.ruling.verdict, words: a.ruling.words } : { verdict: a.verdict, words: a.words }
+
+/** The block's answer in one line. */
+export function overall(answers: Given[]): { verdict: Verdict; words: string } {
+  const said = answers.map((a) => ({ label: TOPICS[a.topic], ...spoken(a) }))
+  const short = said.filter((a) => a.verdict === 'short')
+  const left = said.filter((a) => a.verdict === 'settle')
+  const more = left.length ? ` ${left.length} more to settle.` : ''
+  if (short.length)
+    return {
+      verdict: 'short',
+      words: `Not yet. ${joined(short.map((a) => a.label))} ${short.length === 1 ? 'does' : 'do'} not meet the rules.${more}`,
+    }
+  if (left.length)
+    return {
+      verdict: 'settle',
+      words: `Nothing falls short so far. ${left.length} ${left.length === 1 ? 'thing is' : 'things are'} left to settle: ${joined(left.map((a) => a.label.toLowerCase()))}.`,
+    }
+  return { verdict: 'meets', words: 'Yes. The block meets every rule checked here.' }
+}
+
+/** The answers as text, for a download or a report. */
+export function answersText(answers: Given[], schedule: string) {
+  const total = overall(answers)
+  return [
+    'Does it meet the rules? · ' + schedule,
+    total.words,
+    ...answers.map((a) => {
+      const { verdict, words } = spoken(a)
+      const who = a.ruling
+        ? `your answer, ${a.ruling.date}`
+        : a.from === 'review'
+          ? 'from your review'
+          : 'from maps, not confirmed'
+      return `${TOPICS[a.topic]}: ${VERDICTS[verdict]}. ${words} (${who}${a.law ? '. ' + a.law : ''})`
+    }),
+  ].join('\n')
+}

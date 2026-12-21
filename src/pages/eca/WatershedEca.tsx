@@ -9,8 +9,10 @@ import {
 import { bivouacGazette, bivouacPlan } from '@/lib/legal/watershedOrders'
 import { watershedChecks, sourceOf } from '@/lib/legal/watershedOrders'
 import { historyWorker } from './state/web'
+import { basinsToMeasure } from './nearby'
+import { shapeBounds } from '../block-planning/baselineImport'
 import { basemapStyles } from '@/components/ui/map-satellite-imagery'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAtom } from '@effect/atom-react'
 import { Atom } from 'effect/reactivity'
@@ -48,7 +50,6 @@ import {
   choiceAtom,
   transferAtom,
   settingsAtom,
-  bounds,
   showMapAtom,
   workerAtom,
 } from './state/assessment'
@@ -82,7 +83,7 @@ function BasinMap({ basin, block }: { basin: Basin; block?: Transfer }) {
         <Map
           key={basin.name}
           styles={basemapStyles(showMap ? 'map' : 'none')}
-          bounds={bounds(basin.geometry)}
+          bounds={shapeBounds(basin.geometry)}
           fitBoundsOptions={{ padding: 30 }}
           controls={WORKSPACE_MAP_CONTROLS}
         >
@@ -477,6 +478,14 @@ function Workbench() {
     select(-1)
     load(b)
   }
+  // A block from the plan needs no choosing: measure it in the boundary an order limits, or the one that holds it.
+  const [arrived, setArrived] = useState<Transfer | null>(null)
+  useEffect(() => {
+    if (!arrived || !places) return
+    setArrived(null)
+    const [first] = basinsToMeasure(places.matches)
+    if (first) assess(first)
+  })
   const error = failureText(history, 'History unavailable') || failureText(nearby, 'Watershed lookup failed')
   return (
     <div className="mx-auto max-w-6xl space-y-5 pgmaps-toolbar-inset pb-12 pt-[var(--pgmaps-toolbar-top)] md:pt-6">
@@ -489,12 +498,15 @@ function Workbench() {
       />
       <PlanBlockOffer
         action="Use this block"
-        detail="Check this cut against local watershed examples. You can search DataBC separately for other boundaries."
+        detail="Finds the watersheds this block is in, picks one and reads its harvest and fire history. The block's bounding box is sent to DataBC. You can choose another boundary after."
         onUse={({ name, geometry, schedule, year }) => {
           search(Atom.Reset)
           load(Atom.Reset)
           select(0)
-          transfer({ kind: 'block', name, geometry, schedule, year })
+          const next: Transfer = { kind: 'block', name, geometry, schedule, year }
+          transfer(next)
+          search(next)
+          setArrived(next)
         }}
         applied={applied}
         result={(candidate) =>

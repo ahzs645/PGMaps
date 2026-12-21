@@ -29,8 +29,8 @@ export default function Law({
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Reviewed for {review?.name}
-        {scheduleId !== plan.reviewSchedule && ', not the schedule chosen above'}. These counts come from your answers
-        and mapped records. They show what to settle, not that the block complies.
+        {scheduleId !== plan.reviewSchedule && ', not the schedule chosen above'}. Work through the full review here.
+        What you answer there replaces what was worked out above.
       </p>
       <ul className="mt-2 divide-y">
         {lines.map((line) => (

@@ -59,11 +59,23 @@ function extent(p: Project): Focus {
   const active = p.blocks.find((b) => b.id === p.active)
   return active?.geometry ? [active.geometry] : [...p.lines, ...p.references].map((f) => f.geometry)
 }
+/** Half the width the chosen roads share. A plan's road with no width asks for one; a sketch starts at 25 m. */
+function halfWidth(lines: Project['lines'], fallback: string) {
+  const widths = new Set(lines.map((l) => l.width))
+  const [width] = widths
+  return widths.size === 1 && width ? String(width / 2) : fallback
+}
 function settings(p: Project) {
   const recipe = p.blocks.find((b) => b.id === p.active)?.recipe
+  const lines = recipe?.roadIds ?? (p.lines.length === 1 ? [p.lines[0].id] : [])
   return {
-    lines: recipe?.roadIds ?? (p.lines.length === 1 ? [p.lines[0].id] : []),
-    distance: String(recipe?.distance ?? 25),
+    lines,
+    distance: recipe
+      ? String(recipe.distance)
+      : halfWidth(
+          p.lines.filter((l) => lines.includes(l.id)),
+          '25',
+        ),
     exclusions: recipe?.exclusions ?? [],
   }
 }
@@ -191,13 +203,16 @@ export function useEditor(initialStep: Step) {
     const next = bringPlan(project, {
       ...plan,
       blocks: plan.blocks.map((b) => ({ ...b, geometry: projected(b.geometry) })),
-      roads: plan.roads.map((r) => ({ name: r.name, geometry: projected(r.geometry) })),
+      roads: plan.roads.map((r) => ({ name: r.name, geometry: projected(r.geometry), width: r.width })),
     })
     if (project.active === next.active) restoreSettings(next)
     commit(next, 'Opened from your plan. Send the blocks back from Review when they are ready.', true)
     const used = plan.roads.map((r) => JSON.stringify(projected(r.geometry)))
-    if (!next.blocks.find((b) => b.id === next.active)?.recipe)
-      setLineIds(next.lines.filter((l) => used.includes(JSON.stringify(l.geometry))).map((l) => l.id))
+    if (!next.blocks.find((b) => b.id === next.active)?.recipe) {
+      const roads = next.lines.filter((l) => used.includes(JSON.stringify(l.geometry)))
+      setLineIds(roads.map((l) => l.id))
+      if (roads.length) setDistance(halfWidth(roads, ''))
+    }
   }
   async function openExample(id: string) {
     setBusy(true)

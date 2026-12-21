@@ -328,7 +328,7 @@ export function UnitList({ e }: { e: Editor }) {
       ))}
       {b.recipe && (
         <p className="py-2 text-muted-foreground">
-          {b.recipe.distance} m per side · {b.recipe.roadIds.join(', ')}
+          {Number((2 * b.recipe.distance).toFixed(2))} m wide · {b.recipe.roadIds.join(', ')}
         </p>
       )}
     </div>
@@ -346,8 +346,13 @@ export function Units({ e }: { e: Editor }) {
         label="Buffer each side (m)"
         hint={
           distance > 0
-            ? 'Total width ' + Number((distance * 2).toFixed(4)) + ' m · planning assumption'
-            : 'Enter a positive distance.'
+            ? 'Total width ' +
+              Number((distance * 2).toFixed(4)) +
+              ' m · ' +
+              (e.selectedLines.some((l) => l.width === distance * 2)
+                ? 'the width kept with the road'
+                : 'planning assumption')
+            : 'Enter half the width the road takes, from the top of the cut to the toe of the fill.'
         }
       >
         <input

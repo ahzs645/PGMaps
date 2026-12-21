@@ -1,3 +1,4 @@
+import { validRoadWidth } from '@/lib/forestry/planRoad'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
 import type { Surface, Path } from '@pgmaps/geo-toolkit/editing'
 import { featureName, toFeatures } from '../dev-forestry/shapeImport'
@@ -36,7 +37,8 @@ export function restore(text: string): Project {
   if (!Array.isArray(p.compare) || p.compare.some((id) => !p.references.some((r) => r.id === id)))
     throw Error('Invalid comparison layers.')
   for (const l of p.lines) {
-    if (typeof l.temporary !== 'boolean') throw Error('Invalid line record.')
+    if (typeof l.temporary !== 'boolean' || (l.width !== undefined && !validRoadWidth(l.width)))
+      throw Error('Invalid line record.')
     check(l.geometry, true)
   }
   for (const r of p.references) check(r.geometry)

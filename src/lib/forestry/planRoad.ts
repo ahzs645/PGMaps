@@ -1,5 +1,30 @@
 /** A road a plan keeps: its centreline, and the road project it was designed in. */
-export type PlanRoad = { name: string; project: string; geometry: GeoJSON.LineString }
+export type PlanRoad = {
+  name: string
+  project: string
+  geometry: GeoJSON.LineString
+  /** Ground the road takes, in metres across: from the top of the cut to the toe of the fill. */
+  width?: number
+  /** Where the width came from. Absent when no width is known. */
+  widthFrom?: RoadWidthSource
+  /** Mean cleared width of the designed road, in metres. Wider than the road itself. */
+  clearing?: number
+}
+export type RoadWidthSource = 'design' | 'entered'
+
+export const MAX_ROAD_WIDTH_M = 200
+export const validRoadWidth = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0.5 && value <= MAX_ROAD_WIDTH_M
+
+/** The width fields of a road read from outside, dropping any that do not read. */
+export function readRoadWidth(road: Record<string, unknown>): Pick<PlanRoad, 'width' | 'widthFrom' | 'clearing'> {
+  if (!validRoadWidth(road.width)) return {}
+  return {
+    width: road.width,
+    widthFrom: road.widthFrom === 'design' ? 'design' : 'entered',
+    ...(validRoadWidth(road.clearing) ? { clearing: road.clearing } : {}),
+  }
+}
 
 /** Only a geographic 2D centreline can serve as a viewing corridor in Visual quality. */
 export function validRoadLine(geometry: unknown): geometry is GeoJSON.LineString {

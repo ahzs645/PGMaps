@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import { planBlockSite, planRoute, roadSiteMatches } from './planBlockSite'
+import type { RoadStation } from './types'
 import { parseProject, serializeProject } from './project'
 import { createDemoProject } from './terrain'
 
@@ -57,7 +58,16 @@ describe('keeping a route for Visual quality', () => {
     [-122.74, 53.8],
     [-122.73, 53.81],
   ]
-  const analysis = { length: 2104, centerline }
+  const section = { complete: true, leftDaylightM: 4, rightDaylightM: 5, clearingWidthM: 15 }
+  const analysis = {
+    length: 2104,
+    centerline,
+    stations: [
+      { chainage: 0, ...section },
+      { chainage: 1000, ...section },
+      { chainage: 2104, ...section, rightDaylightM: 7 },
+    ] as RoadStation[],
+  }
   const project = createDemoProject()
 
   it('copies every point of the fitted road, independent of edits to either copy', () => {
@@ -66,9 +76,18 @@ describe('keeping a route for Visual quality', () => {
       name: 'Spur',
       project: project.name,
       geometry: { type: 'LineString', coordinates: centerline },
+      width: 9.5,
+      widthFrom: 'design',
+      clearing: 15,
     })
     route!.geometry.coordinates[1][0] = -123
     expect(centerline[1][0]).toBe(-122.74)
+  })
+
+  it('gives no width when most of the road has no complete section', () => {
+    const stations = analysis.stations.map((s, i) => (i === 2 ? { ...s, complete: false } : s))
+    expect(planRoute(project, 'Spur', { ...analysis, stations })).not.toHaveProperty('width')
+    expect(planRoute(project, 'Spur', { ...analysis, stations: [] })).not.toHaveProperty('width')
   })
 
   it('excludes placeholders, unmapped planes and results left on screen after errors', () => {

@@ -207,11 +207,21 @@ describe('blocks opened from a plan', () => {
     expect(again.lines).toHaveLength(1)
     expect(ha(again.blocks[1].geometry)).toBeCloseTo(2, 3)
   })
+  it('takes the width of a designed road, and drops a split made at another width', () => {
+    const wide = (width?: number) => ({ ...plan, roads: plan.roads.map((r) => ({ ...r, width })) })
+    const first = bringPlan(emptyProject(), wide(9))
+    expect(first.lines[0].width).toBe(9)
+    expect(restore(draft(first)).lines[0].width).toBe(9)
+    const split = replace(first, buildUnits(first.blocks[0], first.lines, 4.5))
+    expect(bringPlan(split, wide(9)).blocks[0].units).toHaveLength(2)
+    expect(bringPlan(split, wide()).blocks[0].units).toHaveLength(2)
+    expect(bringPlan(split, wide(12)).blocks[0]).toMatchObject({ units: [], recipe: undefined })
+  })
   it('states the split with its road and width', () => {
     const { blocks, lines } = bringPlan(emptyProject(), plan)
     const built = buildUnits(blocks[0], lines, 10)
     expect(unitsSummary(built)).toBe(
-      'Productive 1.60 ha of 2.00 ha gross · permanent access 0.40 ha (20.0% of gross) · Main buffered 10 m each side · planning estimate',
+      'Productive 1.60 ha of 2.00 ha gross · permanent access 0.40 ha (20.0% of gross) · Main at 20 m wide · planning estimate',
     )
   })
 })

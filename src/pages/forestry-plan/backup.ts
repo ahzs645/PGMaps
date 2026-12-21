@@ -1,10 +1,18 @@
-import { validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
+import { validRoadLine, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { distinct, list, oneOf, strictObject, text } from '@/lib/jsonGuards'
 import { openPlanFile } from '../block-planning/migrate'
 import type { Plan } from '../block-planning/plan'
+import { topicIds, VERDICTS, type Ruling, type Verdict } from './rulings'
 import { checkIds, usesRoad, type Note, type PickedBlock } from './selection'
 
-export type ProjectFile = { name: string; plan: Plan; rows: Note[]; pick?: PickedBlock; roads?: PlanRoad[] }
+export type ProjectFile = {
+  name: string
+  plan: Plan
+  rows: Note[]
+  pick?: PickedBlock
+  roads?: PlanRoad[]
+  answers?: Ruling[]
+}
 
 const format = 'pgmaps-forestry-project/v1'
 // The file chooser checks bytes before reading or parsing a backup. Apply the same limit on export.
@@ -37,11 +45,20 @@ function readPick(value: unknown, at: string, observation = false): PickedBlock 
   }
 }
 
-function readRoad(value: unknown, at: string) {
-  const road = strictObject(value, at, ['name', 'project', 'geometry'])
+function readRoad(value: unknown, at: string): PlanRoad {
+  const road = strictObject(value, at, ['name', 'project', 'geometry', 'width', 'widthFrom', 'clearing'])
   const geometry = strictObject(road.geometry, at + ' geometry', ['type', 'coordinates'])
   if (!validRoadLine(geometry)) throw Error(at + ' must have a valid WGS84 road line.')
-  return { name: text(road.name, at + ' name'), project: text(road.project, at + ' project'), geometry }
+  const kept: PlanRoad = { name: text(road.name, at + ' name'), project: text(road.project, at + ' project'), geometry }
+  if (road.width === undefined && road.widthFrom === undefined && road.clearing === undefined) return kept
+  if (!validRoadWidth(road.width)) throw Error(at + ' has an invalid width.')
+  if (road.clearing !== undefined && !validRoadWidth(road.clearing)) throw Error(at + ' has an invalid cleared width.')
+  return {
+    ...kept,
+    width: road.width,
+    widthFrom: oneOf(road.widthFrom, at + ' width source', ['design', 'entered'] as const),
+    ...(road.clearing === undefined ? {} : { clearing: road.clearing }),
+  }
 }
 
 function readNote(value: unknown, index: number): Note {
@@ -65,15 +82,32 @@ function readNote(value: unknown, index: number): Note {
   if (row.road !== undefined) return { ...base, tool, road: readRoad(row.road, at + ' road') }
   if (row.routeRevision !== undefined) {
     const routeRevision = text(row.routeRevision, at + ' road reference')
-    if (!/^LineString:[1-9]\d{0,8}:[0-9a-f]{8}$/.test(routeRevision))
+    if (!/^LineString:[1-9]\d{0,8}:[0-9a-f]{8}(?::\d{1,3}(?:\.\d+)?)?$/.test(routeRevision))
       throw Error(at + ' has an invalid road reference.')
     return { ...base, tool, routeRevision }
   }
   return { ...base, tool }
 }
 
+const verdicts = Object.keys(VERDICTS) as Verdict[]
+function readRuling(value: unknown, index: number): Ruling {
+  const at = 'Your answer ' + (index + 1)
+  const row = strictObject(value, at, ['blockId', 'topic', 'verdict', 'words', 'date', 'footprint', 'replaced'])
+  const footprint = text(row.footprint, at + ' footprint')
+  if (!/^(?:Multi)?Polygon:[1-9]\d{0,8}:[0-9a-f]{8}$/.test(footprint)) throw Error(at + ' has an invalid footprint.')
+  return {
+    blockId: text(row.blockId, at + ' block'),
+    topic: oneOf(row.topic, at + ' topic', topicIds),
+    verdict: oneOf(row.verdict, at + ' answer', verdicts),
+    words: text(row.words, at + ' wording', 5000),
+    date: text(row.date, at + ' date'),
+    footprint,
+    replaced: oneOf(row.replaced, at + ' earlier answer', verdicts),
+  }
+}
+
 export function readProjectFile(value: unknown): ProjectFile {
-  const file = strictObject(value, 'Forestry project', ['format', 'name', 'plan', 'rows', 'pick', 'roads'])
+  const file = strictObject(value, 'Forestry project', ['format', 'name', 'plan', 'rows', 'pick', 'roads', 'answers'])
   if (file.format !== format) throw Error('Choose a PGMaps forestry project backup (v1).')
   const name = text(file.name, 'Project name', 100)
   const { plan, notes } = openPlanFile(file.plan)
@@ -94,12 +128,25 @@ export function readProjectFile(value: unknown): ProjectFile {
     roads.map((r) => JSON.stringify([r.project, r.name])),
     'Duplicate project roads.',
   )
-  return { name, plan, rows, pick, ...(roads.length ? { roads } : {}) }
+  const answers = file.answers === undefined ? [] : list(file.answers, 'Your answers', 100_000).map(readRuling)
+  distinct(
+    answers.map((r) => JSON.stringify([r.blockId, r.topic])),
+    'Duplicate answers for the same block and rule.',
+  )
+  return { name, plan, rows, pick, ...(roads.length ? { roads } : {}), ...(answers.length ? { answers } : {}) }
 }
 
-export function writeProjectFile({ name, plan, rows, pick, roads }: ProjectFile): string {
+export function writeProjectFile({ name, plan, rows, pick, roads, answers }: ProjectFile): string {
   // Omit browser-local IDs and storage metadata. Only write a file this reader can reopen.
-  const project = readProjectFile({ format, name, plan, rows, pick, ...(roads?.length ? { roads } : {}) })
+  const project = readProjectFile({
+    format,
+    name,
+    plan,
+    rows,
+    pick,
+    ...(roads?.length ? { roads } : {}),
+    ...(answers?.length ? { answers } : {}),
+  })
   const json = JSON.stringify({ format, ...project })
   if (json.length > MAX_PROJECT_FILE_BYTES || new TextEncoder().encode(json).byteLength > MAX_PROJECT_FILE_BYTES)
     throw Error('This project exceeds the 100 MB backup limit.')

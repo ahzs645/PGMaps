@@ -3,7 +3,15 @@ import { setEntry } from '../block-planning/edits'
 import { emptyPlan } from '../block-planning/plan'
 import { readProjectFile, writeProjectFile, type ProjectFile } from './backup'
 import { practicePlan } from './scenarios'
-import { currentNotes, impactRevision, resolvePick, roadRevision, selection, type Note } from './selection'
+import {
+  currentNotes,
+  impactRevision,
+  resolvePick,
+  roadRevision,
+  routeRevisionFor,
+  selection,
+  type Note,
+} from './selection'
 
 const plan = practicePlan('princeGeorge')
 const block = plan.blocks[0]
@@ -42,6 +50,39 @@ describe('portable forestry project', () => {
     expect(resolvePick(reopened.plan, reopened.pick)?.year).toBe(2036)
     expect(currentNotes(reopened.rows, reopened.plan, pick)).toEqual(rows)
     expect(reopened.rows[0].road?.geometry).not.toBe(road.geometry)
+  })
+
+  it('carries road widths and the reviewer’s own answers', () => {
+    const wide = { ...road, width: 18.5, widthFrom: 'design' as const, clearing: 24 }
+    const answer = {
+      blockId: block.id,
+      topic: 'views' as const,
+      verdict: 'meets' as const,
+      words: 'Screened by the retained strip.',
+      date: '2026-12-21',
+      footprint: 'Polygon:5:0123abcd',
+      replaced: 'settle' as const,
+    }
+    const kept: ProjectFile = {
+      ...project,
+      rows: [
+        { ...observation, tool: 'road-design', road: wide },
+        {
+          ...observation,
+          tool: 'standards-unit-builder',
+          routeRevision: routeRevisionFor('standards-unit-builder', wide),
+        },
+      ],
+      answers: [answer],
+    }
+    const reopened = readProjectFile(JSON.parse(writeProjectFile(kept)))
+    expect(reopened).toEqual(kept)
+    expect(currentNotes(reopened.rows, reopened.plan, pick)).toHaveLength(2)
+    const refuse = (change: object) => expect(() => readProjectFile({ ...file, ...change })).toThrow()
+    refuse({ answers: [answer, answer] })
+    refuse({ answers: [{ ...answer, topic: 'weather' }] })
+    refuse({ answers: [{ ...answer, footprint: '' }] })
+    refuse({ roads: [{ ...wide, width: 900 }] })
   })
 
   it('carries roads that wait for a block, and refuses the same road twice', () => {

@@ -1,7 +1,7 @@
 /**
  * What the plan's legal review holds for one block, in counts and names, for the Forestry page. Read
  * from the reviews as they stand every time and never stored. It says what is raised, what still
- * needs an answer and what is not recorded. It never says a block or a plan complies.
+ * needs an answer and what is not recorded. Whether the block meets each rule is `answers.ts`.
  *
  * DOM- and network-free.
  */

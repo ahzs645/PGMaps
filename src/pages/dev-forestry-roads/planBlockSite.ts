@@ -1,4 +1,4 @@
-import { validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
+import { validRoadLine, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { LOCAL_PLANE_EPSG } from '@/lib/geo/projectedCrs'
 import type { PlanBlock } from '@/components/forestry/PlanBlockOffer'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
@@ -7,7 +7,7 @@ import { importContextGeoJson } from './project'
 import { ROAD_SCENARIOS } from './scenarios'
 import { distinctProjectName } from './roadLifecycle'
 import { awaitingFirstRoad, isAccessInvestigation } from './investigationWorkspace'
-import type { Coordinate, RoadAnalysis, RoadProject } from './types'
+import type { Coordinate, RoadAnalysis, RoadProject, RoadStation } from './types'
 
 type Proposal = Pick<PlanBlock, 'name' | 'geometry' | 'schedule' | 'shape' | 'year'>
 
@@ -78,11 +78,45 @@ export function roadSiteMatches(block: Proposal, context: RoadProject['context']
   )
 }
 
+const tenth = (n: number) => Math.round(n * 10) / 10
+
+/**
+ * The mean ground width of the design, cut top to fill toe, and its mean cleared width, weighted by
+ * length. Nothing when less than half the road has complete sections: a part does not speak for the whole.
+ */
+export function designWidths(
+  stations: readonly Pick<
+    RoadStation,
+    'chainage' | 'complete' | 'leftDaylightM' | 'rightDaylightM' | 'clearingWidthM'
+  >[],
+  length: number,
+): Pick<PlanRoad, 'width' | 'widthFrom' | 'clearing'> {
+  let measured = 0
+  let road = 0
+  let cleared = 0
+  const across = (s: (typeof stations)[number]) =>
+    s.complete && s.leftDaylightM !== null && s.rightDaylightM !== null ? s.leftDaylightM + s.rightDaylightM : null
+  for (let i = 1; i < stations.length; i++) {
+    const [a, b] = [stations[i - 1], stations[i]]
+    const [from, to] = [across(a), across(b)]
+    const run = b.chainage - a.chainage
+    if (from === null || to === null || !(run > 0)) continue
+    measured += run
+    road += (run * (from + to)) / 2
+    cleared += (run * ((a.clearingWidthM ?? from) + (b.clearingWidthM ?? to))) / 2
+  }
+  if (!measured || measured < length / 2) return {}
+  const width = tenth(road / measured)
+  const clearing = tenth(cleared / measured)
+  if (!validRoadWidth(width)) return {}
+  return { width, widthFrom: 'design', ...(validRoadWidth(clearing) ? { clearing } : {}) }
+}
+
 /** Share the fitted centreline of the committed alignment, never a sketch or the placeholder. */
 export function planRoute(
   project: RoadProject,
   name: string,
-  analysis: Pick<RoadAnalysis, 'centerline' | 'length' | 'invalidInput'>,
+  analysis: Pick<RoadAnalysis, 'centerline' | 'length' | 'invalidInput' | 'stations'>,
 ): PlanRoad | undefined {
   if (
     awaitingFirstRoad(project) ||
@@ -104,6 +138,7 @@ export function planRoute(
     name: name.trim(),
     project: project.name.trim(),
     geometry: { type: 'LineString', coordinates: analysis.centerline.map(([lng, lat]) => [lng, lat]) },
+    ...designWidths(analysis.stations, analysis.length),
   }
 }
 

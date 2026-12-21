@@ -10,6 +10,9 @@ import {
 } from '../forestry-plan/selection'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 import type { ProjectFile } from '../forestry-plan/backup'
+import type { Ruling } from '../forestry-plan/rulings'
+import { factsFor, withFacts, type BlockFacts } from '../forestry-plan/auto/facts'
+import { groundFootprint, groundReadCurrent, groundReadOf, saveGroundRead } from './ground/record'
 import { openPlanFile, type Opened } from './migrate'
 import { emptyPlan, type Plan } from './plan'
 
@@ -26,6 +29,10 @@ const parked = (id: string) => 'plan:' + id
 const observations = (id: string) => 'checks:' + id
 /** Roads the project keeps before any block uses them. A road saved on a block stays with its check. */
 const alignments = (id: string) => 'roads:' + id
+/** What was read automatically for each block. It can always be read again, so a backup leaves it out. */
+const lookups = (id: string) => 'facts:' + id
+/** The reviewer's own answers. */
+const answers = (id: string) => 'answers:' + id
 
 export type ProjectInfo = { id: string; name: string; revision: number; updated?: number; pick?: PickedBlock }
 export type Workspace = Opened & {
@@ -33,6 +40,8 @@ export type Workspace = Opened & {
   projects: ProjectInfo[]
   rows: Note[]
   roads: PlanRoad[]
+  rulings: Ruling[]
+  facts: BlockFacts[]
   stored: boolean
   unreadable?: { raw: unknown; message: string }
 }
@@ -59,6 +68,20 @@ async function keptRoads(id: string): Promise<PlanRoad[]> {
   return ((await table.get(alignments(id))) as PlanRoad[] | undefined) ?? []
 }
 
+const kept = async <T>(key: string) => ((await table.get(key)) as T[] | undefined) ?? []
+
+/** Let the review open on orders already read automatically, for blocks where the reviewer has not read them. */
+function withLookups(plan: Plan, facts: BlockFacts[]) {
+  const schedule = plan.reviewSchedule
+  return plan.blocks.reduce((next, block) => {
+    const own = groundReadOf(plan, block.id, schedule)
+    if (own && groundReadCurrent(plan, own)) return next
+    const { shape, signature } = groundFootprint(plan, block, schedule)
+    const ground = factsFor(facts, block.id, signature)?.ground
+    return ground ? saveGroundRead(next, { ...ground, schedule, shape: shape.id }) : next
+  }, plan)
+}
+
 export async function loadWorkspace(): Promise<Workspace> {
   return db.transaction('r', table, async () => {
     const list = await projects()
@@ -70,11 +93,13 @@ export async function loadWorkspace(): Promise<Workspace> {
       projects: list,
       rows: await checks(project.id),
       roads: await keptRoads(project.id),
+      rulings: await kept<Ruling>(answers(project.id)),
+      facts: await kept<BlockFacts>(lookups(project.id)),
       stored: raw !== undefined,
     }
     try {
       const opened = raw === undefined ? { plan: emptyPlan(), notes: [] } : openPlanFile(raw)
-      return { ...opened, ...base }
+      return { ...opened, plan: withLookups(opened.plan, base.facts), ...base }
     } catch (e) {
       // Keep management and the raw recovery file available if just one project fails to parse.
       return {
@@ -130,7 +155,7 @@ export function changeProject(expected: ProjectInfo, change: ProjectChange) {
     const old = await table.get('current')
     if (change.kind === 'remove') {
       list.shift()
-      await table.bulkDelete([observations(current.id), alignments(current.id)])
+      await table.bulkDelete([observations, alignments, lookups, answers].map((key) => key(current.id)))
     } else {
       if (old !== undefined) await table.put(old, parked(current.id))
       else list.shift() // No user work yet.
@@ -139,13 +164,21 @@ export function changeProject(expected: ProjectInfo, change: ProjectChange) {
       const file =
         change.kind === 'create'
           ? change.file
-          : { name: initialProject.name, plan: emptyPlan(), rows: [], pick: undefined, roads: undefined }
+          : {
+              name: initialProject.name,
+              plan: emptyPlan(),
+              rows: [],
+              pick: undefined,
+              roads: undefined,
+              answers: undefined,
+            }
       openPlanFile(file.plan)
       const id = crypto.randomUUID()
       list.unshift({ id, revision: 0, name: uniqueName(list, file.name), pick: file.pick })
       await table.put(file.plan, 'current')
       await table.put(file.rows, observations(id))
       if (file.roads?.length) await table.put(file.roads, alignments(id))
+      if (file.answers?.length) await table.put(file.answers, answers(id))
       return
     }
     const next = change.kind === 'open' ? list.find((p) => p.id === change.id) : list[0]
@@ -171,6 +204,14 @@ export function rememberPick(expected: ProjectInfo, pick: PickedBlock) {
   })
 }
 
+/** Keep what was read for a block. It changes nothing the user made, so an open editor stays current. */
+export function rememberFacts(projectId: string, facts: BlockFacts) {
+  return db.transaction('rw', table, async () => {
+    if (!(await projects()).some((p) => p.id === projectId)) return
+    await table.put(withFacts(await kept<BlockFacts>(lookups(projectId)), facts), lookups(projectId))
+  })
+}
+
 export function updateCheck(project: ProjectInfo, note: Note, remove = false) {
   return update(project, async (current) => {
     const rows = await checks(current.id)
@@ -184,8 +225,8 @@ export function updateCheck(project: ProjectInfo, note: Note, remove = false) {
   })
 }
 
-export type ProjectParts = { plan: Plan; rows: Note[]; roads: PlanRoad[]; pick?: PickedBlock }
-/** Change the plan, its saved checks and its roads together, or not at all. */
+export type ProjectParts = { plan: Plan; rows: Note[]; roads: PlanRoad[]; rulings: Ruling[]; pick?: PickedBlock }
+/** Change the plan, its saved checks, its roads and the reviewer's answers together, or not at all. */
 export function changeParts(expected: ProjectInfo, change: (parts: ProjectParts) => ProjectParts) {
   return update(expected, async (current) => {
     const raw = await table.get('current')
@@ -194,6 +235,7 @@ export function changeParts(expected: ProjectInfo, change: (parts: ProjectParts)
       plan,
       rows: await checks(current.id),
       roads: await keptRoads(current.id),
+      rulings: await kept<Ruling>(answers(current.id)),
       pick: current.pick,
     })
     openPlanFile(next.plan)
@@ -201,6 +243,7 @@ export function changeParts(expected: ProjectInfo, change: (parts: ProjectParts)
     if (raw === undefined || next.plan !== plan) await table.put(next.plan, 'current')
     await table.put(next.rows, observations(current.id))
     await table.put(next.roads, alignments(current.id))
+    await table.put(next.rulings, answers(current.id))
     current.pick = next.pick
   })
 }

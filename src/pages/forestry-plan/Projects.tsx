@@ -57,6 +57,7 @@ export function Projects({
       plan: fresh.plan,
       pick: fresh.project.pick,
       roads: fresh.roads,
+      answers: fresh.rulings,
     }
   }
   async function build() {

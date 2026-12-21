@@ -6,13 +6,13 @@
 import type { Position } from 'geojson'
 import type { PlanDesign } from '@/components/forestry/PlanLink'
 import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
-import { validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
+import { readRoadWidth, validRoadLine, type PlanRoad } from '@/lib/forestry/planRoad'
 import { shapeSignature } from '@/lib/geo/shapeSignature'
 import { distanceM, distanceToPolygonsM, lineLengthM, polygonParts } from '../block-planning/crossings/geometry'
 import { importBlocks } from '../block-planning/imports'
 import { parseShape, type Plan } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
-import { keepNote, selection, withRoad, withoutRoad, type PickedBlock } from './selection'
+import { keepNote, sameRoad, selection, withRoad, withoutRoad, type PickedBlock } from './selection'
 
 const words = (value: unknown, most = 200) =>
   typeof value === 'string' && value.trim() && value.length <= most ? value.trim() : null
@@ -38,7 +38,7 @@ export function parseDesign(value: unknown): PlanDesign | null {
       const label = words(name)
       const home = words(project)
       if (!label || !home || !validRoadLine(geometry)) return null
-      parsed.road = { name: label, project: home, geometry }
+      parsed.road = { name: label, project: home, geometry, ...readRoadWidth(road as Record<string, unknown>) }
     }
     return parsed.road || parsed.blocks.length ? parsed : null
   } catch {
@@ -85,6 +85,7 @@ export function reachText(road: PlanRoad, block: GeoJSON.Polygon | GeoJSON.Multi
 export const roadSummary = (road: PlanRoad, block?: GeoJSON.Polygon | GeoJSON.MultiPolygon) =>
   `Road project ${road.project} · route ${road.name} · ${metres(lineLengthM(road.geometry.coordinates))}` +
   (block ? ', ' + reachText(road, block) : '') +
+  (road.width ? ` · ${road.width} m wide` : '') +
   ' · screening only'
 
 /** Save a project road on one scheduled block, as the road designer would for a trip that began here. */
@@ -104,6 +105,25 @@ export function giveRoad(parts: ProjectParts, road: PlanRoad, pick: PickedBlock,
     }),
     pick,
   }
+}
+
+/** State how wide a road is, wherever the project keeps it. The net area made at another width goes. */
+export function setRoadWidth(parts: ProjectParts, road: PlanRoad, width: number, date: string): ProjectParts {
+  const next: PlanRoad = {
+    name: road.name,
+    project: road.project,
+    geometry: road.geometry,
+    width,
+    widthFrom: 'entered',
+  }
+  let rows = parts.rows
+  for (const n of parts.rows)
+    if (n.tool === 'road-design' && n.road && sameRoad(n.road, road)) {
+      const held = selection(parts.plan, n.pick.blockId, n.pick.scheduleId)
+      const current = held?.pick.revision === n.pick.revision ? held.shape.geometry : undefined
+      rows = keepNote(rows, { ...n, date, road: next, summary: current ? roadSummary(next, current) : n.summary })
+    }
+  return { ...parts, rows, roads: parts.roads.map((r) => (sameRoad(r, road) ? next : r)) }
 }
 
 export interface DesignChoice {

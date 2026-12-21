@@ -15,7 +15,7 @@ import {
   keepNote,
   resolvePick,
   roadFor,
-  roadRevision,
+  routeRevisionFor,
   usesRoad,
   type Check,
   type CheckRequest,
@@ -31,7 +31,7 @@ function proposed(data: Workspace | undefined, { projectId, pick, tool, routeRev
   const block = { ...active, projectId }
   if (!usesRoad(tool)) return block
   const road = roadFor(data.rows, pick)
-  return roadRevision(road) === routeRevision ? { ...block, road } : undefined
+  return routeRevisionFor(tool, road) === routeRevision ? { ...block, road } : undefined
 }
 
 function SelectedBlock(request: CheckRequest) {
@@ -56,7 +56,7 @@ function SelectedBlock(request: CheckRequest) {
       summary,
       date: new Date().toLocaleString(),
       ...(tool === 'road-design' && road ? { road } : {}),
-      ...(usesRoad(tool) && block.road ? { routeRevision: roadRevision(block.road) } : {}),
+      ...(usesRoad(tool) && block.road ? { routeRevision: routeRevisionFor(tool, block.road) } : {}),
     }
     await updateCheck(data.project, note)
     return keepNote(data.rows, note)

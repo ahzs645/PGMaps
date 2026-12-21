@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyPlan, samplePlan } from '../block-planning/plan'
 import type { ProjectParts } from '../block-planning/store'
-import { giveRoad, joinDesign, parseDesign, reachText } from './design'
-import { currentNotes, projectRoads, roadFor, selection } from './selection'
+import { giveRoad, joinDesign, parseDesign, reachText, setRoadWidth } from './design'
+import { currentNotes, projectRoads, roadFor, routeRevisionFor, selection } from './selection'
 
 const square = (x: number, y: number, size = 0.004): GeoJSON.Polygon => ({
   type: 'Polygon',
@@ -28,7 +28,7 @@ const road = {
   },
 }
 const design = { source: 'Road design · Access', road, blocks: [{ name: 'Bench', geometry: square(-122.5, 53.9) }] }
-const empty: ProjectParts = { plan: emptyPlan(2026), rows: [], roads: [] }
+const empty: ProjectParts = { plan: emptyPlan(2026), rows: [], roads: [], rulings: [] }
 
 describe('a design that joins the plan', () => {
   it('reads only complete work', () => {
@@ -66,6 +66,24 @@ describe('a design that joins the plan', () => {
     expect(selection(joined.plan, joined.pick!.blockId, joined.plan.reviewSchedule)?.year).toBe(2027)
     expect(currentNotes(joined.rows, joined.plan, joined.pick!)[0]).toMatchObject({ tool: 'road-design', road })
     expect(joinDesign(joined, design, choice, 'later').plan.blocks).toHaveLength(1)
+  })
+
+  it('keeps a road width wherever the road is kept, and drops only the net area made at another', () => {
+    const choice = { blocks: [0], year: 2027, road: { keep: true, serves: { added: 0 } } }
+    const joined = joinDesign(empty, design, choice, 'today')
+    const note = (tool: 'standards-unit-builder' | 'visual-quality') => ({
+      tool,
+      pick: joined.pick!,
+      date: 'today',
+      summary: tool,
+      routeRevision: routeRevisionFor(tool, road),
+    })
+    const rows = [note('standards-unit-builder'), note('visual-quality'), ...joined.rows]
+    const wide = setRoadWidth({ ...joined, rows, roads: [{ ...road, name: 'Spur' }] }, road, 14, 'later')
+    expect(roadFor(wide.rows, wide.pick!)).toMatchObject({ width: 14, widthFrom: 'entered' })
+    expect(wide.rows.map((n) => n.tool)).toEqual(['road-design', 'visual-quality'])
+    expect(wide.rows[0].summary).toContain('14 m wide')
+    expect(wide.roads[0].width).toBeUndefined()
   })
 
   it('measures the road against the boundary', () => {

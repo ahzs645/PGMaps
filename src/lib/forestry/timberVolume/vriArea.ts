@@ -54,7 +54,16 @@ export const VRI_AREA_MAX_FEATURES = 6000
 export async function readVriForArea(
   shape: Shape,
   fetch: Fetch,
-  { signal, onPage }: { signal?: AbortSignal; onPage?: (count: number) => void } = {},
+  {
+    signal,
+    onPage,
+    fields = VRI_AREA_FIELDS,
+  }: {
+    signal?: AbortSignal
+    onPage?: (count: number) => void
+    /** The attributes to ask for, when one read serves more than the volume. */
+    fields?: readonly string[]
+  } = {},
 ): Promise<{ features: RawFeature[]; truncated: boolean }> {
   let truncated = false
   const features = await readAcrossParts(
@@ -65,7 +74,7 @@ export async function readVriForArea(
         signal,
         layer: VRI_LAYER,
         filter,
-        propertyName: VRI_AREA_FIELDS.join(','),
+        propertyName: fields.join(','),
         sortBy: 'FEATURE_ID',
         cap: Math.max(1, VRI_AREA_MAX_FEATURES - seen),
         onPage: (count) => onPage?.(seen + count),
