@@ -1,3 +1,5 @@
+import { GRAPH_KIT_REPORT_FILES } from '../standalone/graph-kit.mjs'
+
 /**
  * What the forestry road designer is, as files: one list that the boundary check
  * (`check-boundary.mjs`), the standalone build (`vite.road-design.config.ts`) and the export
@@ -36,18 +38,7 @@ export const SHARED = [
   'src/vite-env.d.ts',
   // The legal rules the designer's Legal review evaluates (docs/forestry-road-design/legal-review.md).
   'packages/legal-rules/',
-  // Portable chart code for the shared report writer. The React editor stays outside the tool.
-  ...[
-    'report',
-    'report-browser',
-    'report-core',
-    'report-data',
-    'report-distribution',
-    'report-xy',
-    'analysis',
-    'analysis-svg',
-    'profile',
-  ].map((entry) => `vendor/graph-kit/src/${entry}.ts`),
+  ...GRAPH_KIT_REPORT_FILES,
 ]
 
 /** Folders and files from `public/` the designer loads at run time, copied into its build as they are. */
