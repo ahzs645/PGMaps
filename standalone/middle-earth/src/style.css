@@ -150,10 +150,18 @@ a:focus-visible,
   border: 1px solid var(--rule);
   outline: 1px solid var(--rule);
   outline-offset: -5px;
-  background:
-    linear-gradient(#e1b66f9e, #e1b66f9e),
-    url(/paper.jpg) center/900px;
-  box-shadow: 0 6px 18px -8px #38140085;
+  position: relative;
+  isolation: isolate;
+  box-shadow:
+    0 1px #1f0b0014,
+    0 6px 18px -8px #1f0b0059;
+}
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #e1b66f url(/paper.jpg) center/900px;
 }
 .colophon {
   position: fixed;
@@ -521,8 +529,8 @@ a:focus-visible,
   #splash {
     background: var(--paper);
   }
-  .panel {
-    background: color-mix(in srgb, var(--paper) 95%, transparent);
+  .panel::before {
+    filter: invert(1) grayscale(1) contrast(1.7) brightness(0.76) sepia(0.5);
   }
   .rail span {
     color: var(--ink);

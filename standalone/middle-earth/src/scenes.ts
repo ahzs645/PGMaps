@@ -1,10 +1,9 @@
 import { clamp, screen, type Point, type View } from './model'
-import { ink, paper, vermilion } from './terrain'
+import { ink, paper } from './terrain'
 
 // Small animated details tied to sheet coordinates. The reader can find these
 // by exploring or by advancing to a chapter with a close-up.
 const details: [Point, string][] = [
-  [[633.65, 304.6], 'sparks'],
   [[1012.7, 274], 'stones'],
   [[1030.5, 303.8], 'birds'],
   [[1092, 252], 'bees'],
@@ -63,9 +62,147 @@ function stoneThrow(c: CanvasRenderingContext2D, phase: number, scale: number) {
   c.fillRect(-5, -5, 10, 10)
 }
 
-export function drawDetail(c: CanvasRenderingContext2D, v: View, time: number) {
+const partyClocks = new WeakMap<CanvasRenderingContext2D, { start: number; last: number; alpha: number }>()
+const bursts = ['sphere', 'rings', 'willow', 'butterflies', 'sphere', 'dragon'] as const
+
+// Sparks are drawn in map ink. Launch one at a time from the party field
+// and let the last embers fall as the next rocket rises.
+function partyFireworks(c: CanvasRenderingContext2D, v: View, time: number, still: boolean) {
+  const [x, y] = screen(v, [633.65, 304.6])
+  let clock = partyClocks.get(c)
+  if (still || v.scale < 0.75 * 44 || x < -260 || x > v.width + 260 || y < -260 || y > v.height + 260) {
+    partyClocks.delete(c)
+    return false
+  }
+  const awake = v.scale >= 0.9 * 44
+  if (!clock) {
+    if (!awake) return false
+    clock = { start: time, last: time, alpha: 0 }
+    partyClocks.set(c, clock)
+  }
+  // Between the two zoom thresholds let an existing burst fade out, but
+  // don't begin a new show until the reader zooms back to the party.
+  const fade = clamp(time - clock.last, 0, 100) / 1100
+  clock.last = time
+  clock.alpha = clamp(clock.alpha + (awake ? fade : -fade))
+  if (!awake && !clock.alpha) {
+    partyClocks.delete(c)
+    return false
+  }
+  const strength = clock.alpha
+  const elapsed = (time - clock.start) / 1000
+  const latest = Math.floor(elapsed / 1.9)
+  const noise = (n: number) => {
+    const value = Math.sin(127.1 * n) * 43758.5453
+    return value - Math.floor(value)
+  }
+  c.save()
+  c.translate(x + 52, y + 30)
+  c.fillStyle = c.strokeStyle = ink
+  c.lineCap = 'round'
+  const dot = (dx: number, dy: number, radius: number, opacity: number) => {
+    c.globalAlpha = strength * opacity
+    c.beginPath()
+    c.arc(dx, dy, radius, 0, Math.PI * 2)
+    c.fill()
+  }
+  for (let launch = Math.max(0, latest - 3); launch <= latest; launch++) {
+    const age = elapsed - 1.9 * launch
+    const burst = bursts[launch % bursts.length]
+    const height = burst === 'dragon' ? 120 : 112 + noise(launch + 7) * 50
+    const range = burst === 'dragon' ? 40 : 60 + noise(launch + 1) * 110
+    const flight = Math.sqrt(height / 35)
+    const t = age - flight
+    if (t < 0) {
+      for (let i = 0; i < 3; i++) {
+        const u = (age - i * 0.05) / flight
+        if (u >= 0) dot(range * u, height * u * (u - 2) + 1.2 * i, i ? 0.7 : 1.5, i ? 0.45 / i : 1)
+      }
+      continue
+    }
+    if (burst === 'dragon') {
+      if (t >= 4) continue
+      const expand = 1 - (1 - clamp(t / 0.7)) ** 3
+      const fall = Math.max(0, t - 2.6)
+      const origin = range + 10 * Math.min(t, 2.6)
+      const centre = -height - 6 * Math.sin(Math.PI * clamp(t / 2.6)) + 17.5 * fall ** 2
+      for (let i = 0; i <= 28; i++) {
+        const drift = fall * (noise(i) - 0.5) * 10
+        const at = origin + (2 * i - 34) * expand + drift
+        const mid = centre + 4 * Math.sin(0.2 * i + 3 * t) * expand
+        const alpha = 1 - fall / 1.4
+        dot(at, mid, i % 4 ? 0.95 : 1.25, alpha)
+        if (i > 9 && i < 23) {
+          const span = (22 - i) * expand
+          for (const side of [-1, 1]) dot(at, mid + side * span * (1.2 + Math.sin(7 * t)), 1, alpha)
+        }
+      }
+      continue
+    }
+    // A spark follows a ballistic path with linear drag. Join its present
+    // position to the one a short time earlier to draw the fading trail.
+    const drift = range / flight / 4
+    function ring(count: number, life: number, speed: number, drag: number, gravity: number, offset = 0) {
+      if (t > life) return
+      const willow = burst === 'willow'
+      const sphere = burst === 'sphere'
+      const earlier = Math.max(0, t - (willow ? 0.32 : 0.07))
+      const run = -Math.expm1(-drag * t) / drag
+      const tail = -Math.expm1(-drag * earlier) / drag
+      const wind = burst === 'butterflies' ? 0 : willow ? 0.5 * drift : drift
+      const fade = 1 - (t / life) ** 1.6
+      c.lineWidth = willow ? 1 : 1.2
+      for (let i = 0; i < count; i++) {
+        let angle = (2 * Math.PI * i) / count + offset
+        let velocity = speed
+        if (sphere) {
+          angle += 0.4 * noise(3 * launch + i)
+          velocity *= 0.45 + 0.55 * noise(5 * launch + i)
+        } else if (willow) velocity *= 0.8 + 0.2 * noise(launch + i)
+        const vx = Math.cos(angle) * velocity + wind
+        const vy = Math.sin(angle) * velocity - gravity / drag
+        const dx = range + vx * run
+        const dy = -height + vy * run + (t * gravity) / drag
+        const dim = t > 0.6 * life && noise(Math.floor(20 * elapsed) + launch + i + (count === 14 ? 50 : 0)) < 0.35
+        dot(dx, dy, willow ? 0.8 : 1, dim ? fade * 0.2 : fade)
+        c.beginPath()
+        c.moveTo(range + vx * tail, -height + vy * tail + (earlier * gravity) / drag)
+        c.lineTo(dx, dy)
+        c.stroke()
+      }
+    }
+    if (burst === 'sphere') ring(26, 1.7, 62, 2.4, 42)
+    else if (burst === 'rings') {
+      ring(22, 1.8, 66, 2.4, 35)
+      ring(14, 1.8, 36, 2.4, 35, 0.2)
+    } else if (burst === 'willow') ring(18, 3, 40, 1.6, 77, 0.1)
+    else if (t < 3.2) {
+      ring(10, 0.6, 30, 3, 21)
+      const travel = -Math.expm1(-1.6 * t) / 1.6
+      c.globalAlpha = strength * (1 - (t / 3.2) ** 2)
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3 + 0.5
+        const dx = range + 40 * Math.cos(angle) * travel + 4 * Math.sin(3 * t + i)
+        const dy = -height + 28 * Math.sin(angle) * travel + 4 * t ** 2
+        const wing = 0.3 + 0.7 * Math.abs(Math.sin(14 * t + 1.3 * i))
+        for (const side of [-1, 1]) {
+          c.beginPath()
+          c.moveTo(dx, dy)
+          c.lineTo(dx + side * wing * 3.4, dy - 2.6)
+          c.lineTo(dx + side * wing * 2.6, dy + 1.4)
+          c.fill()
+        }
+      }
+    }
+  }
+  c.restore()
+  return true
+}
+
+export function drawDetail(c: CanvasRenderingContext2D, v: View, time: number, still = false) {
+  let visible = partyFireworks(c, v, time, still)
   if (v.scale < 26) return false
-  let visible = false
+  if (still) time = 1000
   for (const [at, kind] of details) {
     const [x, y] = screen(v, at)
     if (x < 0 || x > v.width || y < 0 || y > v.height) continue
@@ -77,32 +214,20 @@ export function drawDetail(c: CanvasRenderingContext2D, v: View, time: number) {
     c.lineWidth = 1.5
     c.lineCap = 'round'
     const phase = time * 0.001
-    if (kind === 'sparks' || kind === 'lights') {
+    if (kind === 'lights') {
       for (let i = 0; i < 4; i++) {
         const t = (phase * 0.42 + i * 0.31) % 1
         const cx = Math.sin(i * 7) * 115,
-          cy = kind === 'sparks' ? -90 + i * 16 : i * 25 - 40
+          cy = i * 25 - 40
         c.save()
         c.translate(cx, cy)
         c.globalAlpha *= Math.sin(t * Math.PI)
         c.fillStyle = '#fff5c2'
         c.shadowColor = '#ffe39b'
         c.shadowBlur = 10
-        if (kind === 'lights') {
-          c.beginPath()
-          c.arc(0, 6 * Math.cos(phase + i), 5, 0, Math.PI * 2)
-          c.fill()
-        } else {
-          c.strokeStyle = i % 2 ? vermilion : '#fff5c2'
-          c.lineWidth = 2
-          for (let j = 0; j < 16; j++) {
-            c.rotate(Math.PI / 8)
-            c.beginPath()
-            c.moveTo(t * 44, 0)
-            c.lineTo(t * 56, 0)
-            c.stroke()
-          }
-        }
+        c.beginPath()
+        c.arc(0, 6 * Math.cos(phase + i), 5, 0, Math.PI * 2)
+        c.fill()
         c.restore()
       }
     } else if (kind === 'web') {

@@ -2,7 +2,7 @@ import type { LabelBox } from '@pgmaps/geo-toolkit/map/illustration/labels'
 import { home, screen, type View } from './model'
 
 export type Camera = { view: View; ratio: number }
-export type Painting = Camera & { bitmap: ImageBitmap }
+export type Painting = Camera & { bitmap: ImageBitmap; blank: ImageBitmap }
 export function controls(v: View, reading: boolean): LabelBox[] {
   return [
     {
@@ -59,11 +59,47 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
     clearTimeout(settle)
     deferred = undefined
   }
+  const stencil = document.createElement('canvas')
+  const mask = stencil.getContext('2d')!
+  function startMask(c: CanvasRenderingContext2D) {
+    if (stencil.width !== c.canvas.width || stencil.height !== c.canvas.height) {
+      stencil.width = c.canvas.width
+      stencil.height = c.canvas.height
+    } else {
+      mask.resetTransform()
+      mask.clearRect(0, 0, stencil.width, stencil.height)
+    }
+    mask.globalAlpha = 1
+    mask.globalCompositeOperation = 'source-over'
+    mask.setTransform(c.getTransform())
+    return mask
+  }
+  function revealPaper(c: CanvasRenderingContext2D, view: View) {
+    const layer = current!
+    const [x, y] = screen(view, layer.view.at)
+    const k = view.scale / layer.view.scale
+    const width = padded(layer.view.width) * k,
+      height = padded(layer.view.height) * k
+    mask.setTransform(c.getTransform())
+    mask.globalAlpha = 1
+    mask.globalCompositeOperation = 'source-in'
+    mask.drawImage(layer.blank, x - width / 2, y - height / 2, width, height)
+    c.save()
+    c.resetTransform()
+    c.globalAlpha = 1
+    c.globalCompositeOperation = 'destination-over'
+    c.drawImage(stencil, 0, 0)
+    c.restore()
+  }
+  function close(layer?: Painting) {
+    layer?.bitmap.close()
+    layer?.blank.close()
+  }
   function dispose() {
     cancelPending()
     worker.terminate()
-    current?.bitmap.close()
-    if (overview !== current) overview?.bitmap.close()
+    close(current)
+    if (overview !== current) close(overview)
     repaint = undefined
   }
   function subscribe(redraw: () => void) {
@@ -118,47 +154,51 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
     c.drawImage(layer.bitmap, x - w / 2, y - h / 2, w, h)
     return { ready }
   }
-  return new Promise<{ draw: typeof draw; subscribe: typeof subscribe; invalidate: typeof invalidate }>(
-    (resolve, reject) => {
-      if (signal.aborted) {
+  return new Promise<{
+    startMask: typeof startMask
+    revealPaper: typeof revealPaper
+    draw: typeof draw
+    subscribe: typeof subscribe
+    invalidate: typeof invalidate
+  }>((resolve, reject) => {
+    if (signal.aborted) {
+      dispose()
+      reject(signal.reason)
+      return
+    }
+    signal.addEventListener(
+      'abort',
+      () => {
         dispose()
         reject(signal.reason)
+      },
+      { once: true },
+    )
+    worker.onerror = (event) => {
+      // A later worker failure must not close the bitmap still on screen.
+      if (current) {
+        worker.terminate()
+        busy = true
         return
       }
-      signal.addEventListener(
-        'abort',
-        () => {
-          dispose()
-          reject(signal.reason)
-        },
-        { once: true },
-      )
-      worker.onerror = (event) => {
-        // A later worker failure must not close the bitmap still on screen.
-        if (current) {
-          worker.terminate()
-          busy = true
-          return
-        }
-        dispose()
-        reject(new Error(event.message))
+      dispose()
+      reject(new Error(event.message))
+    }
+    worker.onmessage = ({ data }: MessageEvent<Painting>) => {
+      if (signal.aborted) {
+        close(data)
+        return
       }
-      worker.onmessage = ({ data }: MessageEvent<Painting>) => {
-        if (signal.aborted) {
-          data.bitmap.close()
-          return
-        }
-        const first = !current
-        if (current !== overview) current?.bitmap.close()
-        busy = false
-        current = data
-        if (first) {
-          overview = data
-          resolve({ draw, subscribe, invalidate })
-        } else update = requestAnimationFrame(invalidate)
-      }
-      const view = home(innerWidth, innerHeight)
-      worker.postMessage({ source, view, ratio: Math.min(devicePixelRatio, 2) }, transfer)
-    },
-  )
+      const first = !current
+      if (current !== overview) close(current)
+      busy = false
+      current = data
+      if (first) {
+        overview = data
+        resolve({ draw, subscribe, invalidate, startMask, revealPaper })
+      } else update = requestAnimationFrame(invalidate)
+    }
+    const view = home(innerWidth, innerHeight)
+    worker.postMessage({ source, view, ratio: Math.min(devicePixelRatio, 2) }, transfer)
+  })
 }

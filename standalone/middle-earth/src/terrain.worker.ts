@@ -5,7 +5,9 @@ const prepare = surface()
 self.onmessage = ({ data }: MessageEvent<Camera & { source?: TerrainSource }>) => {
   if (data.source) render = terrain(data.source)
   const { canvas, context, view } = prepare(data)
-  render(context, view)
+  const blank = render(context, view)
   const bitmap = canvas.transferToImageBitmap()
-  self.postMessage({ view: data.view, ratio: data.ratio, bitmap } satisfies Painting, { transfer: [bitmap] })
+  self.postMessage({ view: data.view, ratio: data.ratio, bitmap, blank } satisfies Painting, {
+    transfer: [bitmap, blank],
+  })
 }

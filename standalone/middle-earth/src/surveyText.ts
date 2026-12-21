@@ -19,7 +19,7 @@ export function capRatio(l: Label) {
 export function sizeAt(l: Label, z: number) {
   if (l.cap && l.capLimit) {
     const k = Math.min(1, l.capLimit / (l.cap * z))
-    const scale = l.clearance && l.along ? 2 ** (Math.round(32 * Math.log2(k)) / 32) : k
+    const scale = l.along ? 2 ** (Math.round(32 * Math.log2(k)) / 32) : k
     return (l.cap * z * scale) / capRatio(l)
   }
   const region = l.style === 'region' || l.style === 'district'
@@ -58,113 +58,172 @@ export function glossOpacity(l: Label, z: number) {
   return 1
 }
 
-// Distances stay in survey coordinates. A long river can span thousands
-// of vertices, but a frame needs only the tangents under its letters.
-export function printedCurve(l: Label) {
-  const points = l.along!
-  const distances = [0]
-  for (let i = 1; i < points.length; i++) distances.push(distances[i - 1] + distance(points[i - 1], points[i]))
-  const length = distances.at(-1)!
-  function point(at: number): Point {
-    let lo = 0,
-      hi = points.length - 1
-    while (hi > lo + 1) {
-      const mid = (lo + hi) >> 1
-      if (distances[mid] < at) lo = mid
-      else hi = mid
-    }
-    const t = (at - distances[lo]) / (distances[hi] - distances[lo] || 1)
-    const [x, y] = points[lo],
-      [r, b] = points[hi]
-    return [x + t * (r - x), y + t * (b - y)]
+// Paths keep their survey direction and cumulative arc length. Resample only
+// when a bend would be tight compared with the current letter height.
+type Path = ReturnType<typeof measure>
+type Span = [number, number]
+function measure(points: Point[]) {
+  const lengths = new Float64Array(points.length)
+  for (let i = 1; i < points.length; i++) lengths[i] = lengths[i - 1] + distance(points[i - 1], points[i])
+  return { points, lengths, length: lengths[lengths.length - 1] }
+}
+function pointAt({ points, lengths }: Path, at: number): Point {
+  let a = 0,
+    b = points.length - 1
+  while (b > a + 1) {
+    const mid = (a + b) >> 1
+    if (lengths[mid] < at) a = mid
+    else b = mid
   }
-  return (v: View, advances: number[], size: number) => {
-    let fraction = l.fraction ?? 0.5
-    if (l.river) {
-      const t = clamp(16 * Math.log2(v.scale) + 28, 0, l.river.length - 1)
-      const a = l.river[Math.floor(t)],
-        b = l.river[Math.ceil(t)]
-      if (a < 0) return []
-      fraction = b < 0 ? a : a + (b - a) * (t - Math.floor(t))
-    }
-    const centre = fraction * length
-    const [cx, cy] = screen(v, point(centre))
-    const cap = size * capRatio(l)
-    const tracking = (l.typeface?.spread ?? l.spread ?? 0.04) * cap
-    const widths = l.advances?.map((w) => w * cap) ?? advances.map((w) => w * size)
-    const width = widths.reduce((sum, w) => sum + w, 0) + tracking * (widths.length - 1)
-    if (cx < -width || cy < -width || cx > v.width + width || cy > v.height + width) return []
-    const lift = (l.lift ?? 0) * cap
-    let offset = -width / 2
-    const direction = point(centre + width / 2 / v.scale)[0] < point(centre - width / 2 / v.scale)[0] ? -1 : 1
-    const boxes = widths.map((w) => {
-      const at = centre + (direction * (offset + w / 2)) / v.scale
-      const sample = Math.max(w, 0.8 * cap) / v.scale
-      const [a, b] = point(at - sample),
-        [r, s] = point(at + sample)
-      const angle = Math.atan2(direction * (s - b), direction * (r - a))
-      const [x, y] = screen(v, point(at))
-      offset += w + tracking
-      const dy = 0.18 * size - direction * lift
-      return { x: x - dy * Math.sin(angle), y: y + dy * Math.cos(angle), angle, width: Math.max(w, 1), height: size }
-    })
-    return boxes
+  const t = (at - lengths[a]) / (lengths[b] - lengths[a] || 1)
+  return [points[a][0] + (points[b][0] - points[a][0]) * t, points[a][1] + (points[b][1] - points[a][1]) * t]
+}
+function soften(path: Path, cap: number) {
+  const radius = cap * 2.5
+  const interval = Math.max(radius / 8, path.length / 4000, 0.001)
+  const n = Math.max(1, Math.ceil(path.length / interval))
+  const half = Math.max(1, Math.round(radius / interval))
+  const xs = new Float64Array(n + 2),
+    ys = new Float64Array(n + 2)
+  for (let i = 0; i <= n; i++) {
+    const [x, y] = pointAt(path, (path.length * i) / n)
+    xs[i + 1] = xs[i] + x
+    ys[i + 1] = ys[i] + y
   }
+  const result: Point[] = []
+  for (let i = 0; i <= n; i++) {
+    const r = Math.min(half, i, n - i)
+    const avg = (s: Float64Array) => (s[i + r + 1] - s[i - r]) / (2 * r + 1)
+    result.push([avg(xs), avg(ys)])
+  }
+  return measure(result)
+}
+function project(path: Path, [x, y]: Point) {
+  let best = Infinity,
+    arc = 0
+  for (let i = 1; i < path.points.length; i++) {
+    const [a, b] = path.points[i - 1]
+    const dx = path.points[i][0] - a,
+      dy = path.points[i][1] - b
+    const t = clamp(((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))
+    const err = (x - a - t * dx) ** 2 + (y - b - t * dy) ** 2
+    if (err < best) {
+      best = err
+      arc = path.lengths[i - 1] + t * (path.lengths[i] - path.lengths[i - 1])
+    }
+  }
+  return arc
+}
+// Keep the visible stretches separate when a river leaves and re-enters
+// the viewport. The chosen anchor must never land in an invisible gap.
+function spans(path: Path, v: View, cap: number) {
+  const margin = Math.max(1.6 * cap, 28 / v.scale)
+  const rx = v.width / (2 * v.scale) - margin,
+    ry = v.height / (2 * v.scale) - margin
+  const visible: Span[] = []
+  let first = -1
+  for (let i = 0; i < path.points.length; i++) {
+    const p = path.points[i]
+    const inside = Math.abs(p[0] - v.at[0]) < rx && Math.abs(p[1] - v.at[1]) < ry
+    if (inside && first < 0) first = i
+    if (first >= 0 && (!inside || i + 1 === path.points.length)) {
+      visible.push([path.lengths[first], path.lengths[inside ? i : i - 1]])
+      first = -1
+    }
+  }
+  return visible
+}
+function reaches(visible: Span[], length: number, width: number, junctions: number[], gap: number) {
+  // Prefer the reach between two tributaries, then allow junctions, and
+  // finally the end caps. Never squeeze a long name across a short reach.
+  const fit = (s: Span[]) => s.filter(([a, b]) => b - a >= width)
+  const inside = fit(visible.map(([a, b]) => [Math.max(a, gap / 2), Math.min(b, length - gap / 2)]))
+  if (!inside.length) return fit(visible)
+  let open = inside
+  for (const j of junctions) {
+    const split: Span[] = []
+    for (const [a, b] of open) {
+      if (j + gap <= a || j - gap >= b) split.push([a, b])
+      else split.push([a, j - gap], [j + gap, b])
+    }
+    open = fit(split)
+  }
+  return open.length ? open : inside
 }
 
-export function curved(v: View, l: Label, advances: number[], size: number) {
-  const points = l.along!
-  const tracking = Math.max(-0.03, l.spread ?? 0.04) * capRatio(l) * size
-  const widths = advances.map((a) => a * size)
-  const path = points.map((p) => screen(v, p))
-  const lengths = [0]
-  for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + distance(path[i], path[i - 1]))
-  const total = lengths[lengths.length - 1]
-  const width = widths.reduce((a, b) => a + b, 0) + tracking * (widths.length - 1)
-  // Re-centre detail names on the visible river.
-  let start = total,
-    end = 0
-  for (let i = 1; i < path.length; i++) {
-    let lo = 0,
-      hi = 1
-    for (const axis of [0, 1] as const) {
-      const a = path[i - 1][axis],
-        delta = path[i][axis] - a
-      const bound = axis ? v.height : v.width
-      if (!delta) {
-        if (a < 0 || a > bound) lo = 2
-        continue
-      }
-      const t0 = -a / delta,
-        t1 = (bound - a) / delta
-      lo = Math.max(lo, Math.min(t0, t1))
-      hi = Math.min(hi, Math.max(t0, t1))
+export function printedCurve(l: Label) {
+  const raw = measure(l.along!)
+  const cache = new Map<number, { path: Path; forks: number[] }>()
+  const [left, top, right, bottom] = raw.points.reduce(
+    ([x, y, r, b], [u, v]) => [Math.min(x, u), Math.min(y, v), Math.max(r, u), Math.max(b, v)],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  )
+  return (v: View, advances: number[], size: number, includeGloss = false, delta = 0): LabelBox[] => {
+    const z = v.scale
+    if (
+      left > v.at[0] + v.width / 2 / z ||
+      right < v.at[0] - v.width / 2 / z ||
+      top > v.at[1] + v.height / 2 / z ||
+      bottom < v.at[1] - v.height / 2 / z
+    )
+      return []
+    const cap = (size * capRatio(l)) / z
+    const key = l.smoothPath ? Math.round(Math.log2(cap) * 1e6) : 0
+    let entry = cache.get(key)
+    if (!entry) {
+      const path = l.smoothPath ? soften(raw, cap) : raw
+      entry = { path, forks: (l.junctions ?? []).map((p) => project(path, p)) }
+      if (cache.size >= 3) cache.delete(cache.keys().next().value!)
+      cache.set(key, entry)
     }
-    if (lo > hi) continue
-    const d = lengths[i] - lengths[i - 1]
-    start = Math.min(start, lengths[i - 1] + lo * d)
-    end = Math.max(end, lengths[i - 1] + hi * d)
-  }
-  if (end - start < width * 0.45) return []
-  let at = (start + end - width) / 2 - Math.min(size, (total - end + start) * 0.16)
-  const boxes: LabelBox[] = []
-  let i = 1
-  for (let j = 0; j < widths.length; j++) {
-    const mid = at + widths[j] / 2
-    while (i < path.length - 1 && lengths[i] < mid) i++
-    const a = path[i - 1],
-      b = path[i]
-    const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
-    const along = mid - lengths[i - 1]
-    const dy = size * 0.07
-    boxes.push({
-      x: a[0] + along * Math.cos(angle) - dy * Math.sin(angle),
-      y: a[1] + along * Math.sin(angle) + dy * Math.cos(angle),
-      angle,
-      width: Math.max(widths[j], 1),
-      height: size,
+    const { path, forks } = entry
+    const track = l.typeface?.spread ?? l.spread ?? 0.04
+    const widths = l.advances ?? advances.map((a) => a / capRatio(l))
+    const units = l.centers
+      ? widths[0] - 2 * l.centers[0]
+      : widths.reduce((sum, n) => sum + n, 0) + track * (widths.length - 1)
+    const half = (units * cap) / 2
+    const trueCap = Math.min(l.cap ?? cap, (l.capLimit ?? Infinity) / z)
+    const width = units * trueCap
+    const visible = spans(path, v, trueCap)
+    const candidates = l.junctions ? reaches(visible, path.length, width, forks, 1.2 * trueCap + 14 / z) : visible
+    if (!candidates.length) return []
+    const aim = (l.choices?.[Math.floor(4 * Math.log2(z) + 1e-6)] ?? l.fraction ?? 0.5) * path.length
+    const cost = ([a, b]: Span) => Math.max(0, a - aim, aim - b)
+    const [lo, hi] = candidates.reduce((best, s) => (cost(s) < cost(best) ? s : best))
+    const centre = (hi - lo < width ? (lo + hi) / 2 : clamp(aim, lo + width / 2, hi - width / 2)) + (delta * width) / 2
+    if (delta && (centre < width / 2 || centre + width / 2 > path.length)) return []
+    const dir = pointAt(path, centre + half)[0] < pointAt(path, centre - half)[0] ? -1 : 1
+    const lift = (l.lift ?? 0) * cap * z
+    function glyph(at: number, w: number, rise: number, em: number) {
+      const sample = Math.max(w, 0.8) * cap
+      const [x0, y0] = pointAt(path, at - sample),
+        [x1, y1] = pointAt(path, at + sample)
+      const angle = Math.atan2(dir * (y1 - y0), dir * (x1 - x0))
+      const [x, y] = screen(v, pointAt(path, at))
+      const dy = 0.16 * em - dir * lift + rise
+      return {
+        x: x - dy * Math.sin(angle),
+        y: y + dy * Math.cos(angle),
+        angle,
+        width: Math.max(w * cap * z, 1),
+        height: em,
+      }
+    }
+    let offset = -units / 2
+    const boxes = widths.map((w, i) => {
+      const at = centre + dir * ((l.centers?.[i] ?? offset + w / 2) * cap)
+      offset += w + track
+      return glyph(at, w, 0, size)
     })
-    at += widths[j] + tracking
+    if (includeGloss && l.translation && l.gloss) {
+      const ratio = l.gloss.ratio
+      const rise = cap * z * (0.62 + 0.72 * ratio)
+      const { centers, advances } = l.translation
+      for (let i = 0; i < centers.length; i++)
+        boxes.push(glyph(centre + dir * centers[i] * cap, advances[i], rise, size * ratio))
+    }
+    if (delta && boxes.some((b) => b.x < 12 || b.y < 12 || b.x > v.width - 12 || b.y > v.height - 12)) return []
+    return boxes
   }
-  return boxes
 }

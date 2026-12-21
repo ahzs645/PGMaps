@@ -38,7 +38,7 @@ import { controls } from './background'
 import { chapterTiming, travelTime } from './timing'
 import type { PlacedLabel } from '@pgmaps/geo-toolkit/map/illustration/labels'
 import { drawDetail } from './scenes'
-import { vermilion } from './terrain'
+import { ink, vermilion } from './terrain'
 
 // MapLibre owns only the route lines. Use a small transparent WebGL buffer
 // when no route is visible, preserving CSS dimensions for interaction and
@@ -269,18 +269,25 @@ function Survey({ resource, selection, ready }: Props) {
       ) {
         resize()
         resource.land.invalidate()
-        redraw.current?.()
       }
     })
     observer.observe(canvas)
+    let resumeFrame = 0
     const finishMove = () => {
-      if (resume.current) redraw.current?.()
+      // A wheel burst interrupts the previous flight on every input.
+      // Only resume the independent animation after the last one.
+      if (!resume.current || resumeFrame) return
+      resumeFrame = requestAnimationFrame(() => {
+        resumeFrame = 0
+        if (resume.current && !map.isMoving()) redraw.current?.()
+      })
     }
     map.on('moveend', finishMove)
     map.on('movestart', start)
     map.on('resize', resize)
     window.addEventListener('keydown', keys)
     return () => {
+      cancelAnimationFrame(resumeFrame)
       observer.disconnect()
       detachWheel()
       map.off('moveend', finishMove)
@@ -323,6 +330,18 @@ function Survey({ resource, selection, ready }: Props) {
     return player.cancel
   }, [map, isLoaded, chapter, target])
 
+  // A long jump may reach a view outside the previous paper bitmap.
+  // Refresh the lettering stencil when the replacement sheet is ready.
+  const subscribeSheet = useCallback(
+    (paint: () => void) =>
+      resource.land.subscribe(() => {
+        paint()
+        // Movement already repaints the annotations. Only an idle map
+        // needs another pass for the freshly resolved paper.
+        if (!map?.isMoving()) redraw.current?.()
+      }),
+    [resource, map],
+  )
   const drawSheet = useCallback(
     ({ context, view, pixelRatio }: DrawingFrame) => {
       const { ready } = resource.land.draw(context, { view, ratio: pixelRatio })
@@ -338,7 +357,9 @@ function Survey({ resource, selection, ready }: Props) {
       const obstacles = controls(v, Boolean(chapter))
       const labels = createLabelLayout<Gloss>({ ...v, zoom: v.scale, obstacles })
       const still = reduced()
-      const motion = resource.names.frame(ctx, v, labels, time, still, pixelRatio)
+      const zooming = !still && !!map?.isZooming()
+      const mask = zooming ? undefined : resource.land.startMask(ctx)
+      const motion = resource.names.frame(ctx, v, labels, time, still, pixelRatio, mask)
       if (chapter) drawChapter(ctx, v, chapter, progress.current, motion)
       if (journey && step) {
         const selected = journey.stops[step - 1]
@@ -351,16 +372,18 @@ function Survey({ resource, selection, ready }: Props) {
             eventLabel(ctx, v, labels, motion, event, false)
         }
       }
-      const shown = resource.landmarks(ctx, v, labels)
+      const shown = resource.landmarks(ctx, v, labels, mask)
       ctx.globalCompositeOperation = 'destination-over'
-      const names = resource.names.draw(ctx, v, motion, shown)
+      const names = resource.names.draw(ctx, v, motion, shown, mask)
+      if (mask) resource.land.revealPaper(ctx, v)
+      const flowing = !still && resource.current(ctx, v, time, ink)
       ctx.globalCompositeOperation = 'source-over'
-      ctx.canvas.dataset.letters = names.moving ? 'moving' : 'ready'
+      ctx.canvas.dataset.letters = names.moving || shown.moving ? 'moving' : 'ready'
       layout.current = (point) => labels.hit(point, 8) ?? names.hit(point)
       // MapDrawingLayer already repaints on each move. Start its own
       // animation loop only to finish transitions after the camera stops.
-      const animate = (drawDetail(ctx, v, still ? 1000 : time) && !still) || names.moving
-      resume.current = animate && Boolean(map?.isMoving())
+      const animate = (drawDetail(ctx, v, time, still) && !still) || names.moving || shown.moving || flowing
+      resume.current = zooming || (animate && Boolean(map?.isMoving()))
       return animate && !resume.current
     },
     [resource, chapter, journey, step, map],
@@ -422,7 +445,7 @@ function Survey({ resource, selection, ready }: Props) {
         position="below"
         coordinates={coordinates}
         draw={drawSheet}
-        subscribe={resource.land.subscribe}
+        subscribe={subscribeSheet}
       />
       <MapDrawingLayer
         className="annotations"

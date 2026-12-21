@@ -8,7 +8,7 @@ import { screen, type Point, type View } from './model'
 import type { Gloss } from './lettering'
 import type { LetterSheet, Sprite } from './lettering.worker'
 
-type Line = { sprite: Sprite; shade?: Sprite; size: number; height: number; alpha?: number }
+type Line = { shift?: number; sprite: Sprite; size: number; height: number; alpha?: number }
 type Painter = (c: CanvasRenderingContext2D, boxes: readonly LabelBox[]) => void
 type Options = { value?: Gloss; alpha?: number; allowClipping?: boolean; allowOverlap?: boolean; angle?: number }
 type Placement = {
@@ -62,7 +62,9 @@ export function letterMotion(sheet: LetterSheet) {
     time: number,
     still: boolean,
     ratio: number,
+    mask?: CanvasRenderingContext2D,
   ) => {
+    const { a: sx, d: sy } = c.getTransform()
     const instant = still || last === undefined
     const dt = last === undefined ? 0 : Math.max(0, time - last)
     last = time
@@ -87,11 +89,13 @@ export function letterMotion(sheet: LetterSheet) {
       at: Point,
       candidate: LabelCandidate<Gloss> & { alpha?: number },
       paint: Painter,
+      slot?: number,
     ) {
       const { value, alpha = 1, ...geometry } = candidate
       const result = layout.place(geometry)
       if (!result) return false
-      const { boxes, index } = result
+      const { boxes } = result
+      const index = slot ?? result.index
       const origin = screen(view, at)
       const old = previous.get(key)
       // Ignore momentary gaps opening up between two passing labels.
@@ -108,48 +112,43 @@ export function letterMotion(sheet: LetterSheet) {
       return (c, boxes) => {
         const alpha = c.globalAlpha
         for (let i = 0; i < boxes.length; i++) {
-          const { x, y, angle } = boxes[i]
+          const { x, y, angle = 0 } = boxes[i]
           const { sprite: s, size, alpha: weight = 1 } = lines[i]
           c.globalAlpha = alpha * weight
           const k = size / sheet.em
           const w = s.width * k,
             h = sheet.height * k
           const res = size * ratio < 15 ? 0.5 : 1
-          if (angle) {
-            c.save()
-            c.translate(x, y)
-            c.rotate(angle)
-          }
-          c.drawImage(
-            res === 1 ? sheet.bitmap : sheet.small,
-            s.x * res,
-            s.y * res,
-            s.width * res,
-            sheet.height * res,
-            (angle ? 0 : x) - w / 2,
-            (angle ? 0 : y) - h / 2,
-            w,
-            h,
-          )
-          // The survey clears the canopy around a fading name with
-          // overlapping strokes. Accumulate that coverage in one pass,
-          // behind the ink, so the outline can precede the letters.
-          const shade = lines[i].shade
-          if (shade && alpha < 1) {
-            c.globalAlpha = 1 - (1 - alpha) ** 10
-            c.drawImage(
+          const cosine = Math.cos(angle),
+            sine = Math.sin(angle)
+          const stamp = (target: CanvasRenderingContext2D, row: number) => {
+            if (angle) target.setTransform(sx * cosine, sy * sine, -sx * sine, sy * cosine, sx * x, sy * y)
+            target.drawImage(
               res === 1 ? sheet.bitmap : sheet.small,
-              shade.x * res,
-              shade.y * res,
-              shade.width * res,
+              s.x * res,
+              row * res,
+              s.width * res,
               sheet.height * res,
               (angle ? 0 : x) - w / 2,
               (angle ? 0 : y) - h / 2,
               w,
               h,
             )
+            if (angle) target.setTransform(sx, 0, 0, sy, 0, 0)
           }
-          if (angle) c.restore()
+          if (!mask) {
+            stamp(c, s.maskY ?? s.y)
+            continue
+          }
+          stamp(c, s.y)
+          if (s.maskY !== undefined) {
+            const a = alpha * weight
+            // Repeated canopy passes in the survey clear the background
+            // sooner than the lettering reaches full opacity.
+            mask.globalAlpha = s.wide ? 1 - (1 - a) ** 10 : a
+            stamp(mask, s.maskY)
+            mask.globalAlpha = 1
+          }
         }
       }
     }
@@ -157,9 +156,9 @@ export function letterMotion(sheet: LetterSheet) {
       const { angle = 0, ...rest } = options
       const alternatives = anchors.map(([x, y]) => {
         let offset = 0
-        return lines.map(({ sprite, size, height = size }) => {
+        return lines.map(({ sprite, size, height = size, shift = 0 }) => {
           const box = {
-            x: x - offset * Math.sin(angle),
+            x: x + shift - offset * Math.sin(angle),
             y: y + offset * Math.cos(angle),
             width: sprite.advance * size,
             height,

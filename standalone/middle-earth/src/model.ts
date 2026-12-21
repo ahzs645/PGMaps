@@ -14,6 +14,11 @@ export type Area = Feature & {
   type: string
   poly: Point[]
   density?: number
+  openWood?: boolean
+  forestGrid?: import('./vegetation').ForestGrid
+  shore?: Point
+  fieldWater?: number[]
+  settlement?: import('./settlementArt').SettlementArt
   samples?: number[]
   wood?: number
   webs?: [number, number, number, number, number, boolean][]
@@ -25,11 +30,19 @@ export type Line = Feature & {
   pts: Point[]
   travel?: string | [Point, string][]
   weight?: number
+  channel?: import('./rivers').Channel
   major?: boolean
   unit?: number
   seed?: number
 }
 type Lettering = {
+  display?: string
+  offsets?: Record<number, Point>
+  mark?: string
+  town?: [number, number, number, number][]
+  shifts?: Record<number, Point>
+  extent?: Point
+  glyphs?: [number, number, number][]
   typeface?: { upright: boolean; weight: number; spread: number; ratio: number }
   cap?: number
   capLimit?: number
@@ -52,12 +65,28 @@ export type Label = Feature &
     bold?: boolean
     cut?: 'over' | 'gap'
     along?: Point[]
+    centers?: number[]
+    translation?: { centers: number[]; advances: number[] }
     advances?: number[]
-    river?: number[]
+    junctions?: Point[]
+    choices?: Record<number, number>
+    smoothPath?: boolean
     fraction?: number
     lift?: number
   }
-export type Place = Feature & Lettering & { kind: 'place'; name?: string; at: Point; symbol: string; label?: string }
+export type Place = Feature &
+  Lettering & {
+    detailZ?: number
+    unit?: number
+    limit?: number
+    crossing?: import('./crossings').Crossing
+    kind: 'place'
+    alt?: string
+    name?: string
+    at: Point
+    symbol: string
+    label?: string
+  }
 export type Stop = Feature & { kind: 'event'; at: Point; title: string; date?: string; text?: string; label?: string }
 export type Journey = {
   id: string
@@ -86,6 +115,7 @@ export type Chapter = {
 }
 export type Book = { id: string; title: string; short: string; chapters: Chapter[] }
 export type Landmark = {
+  presentation?: import('./crossings').Presentation
   id: string
   name: string
   at: Point
@@ -111,6 +141,7 @@ export type Atlas = {
   peakRatios: number[]
   glossary: Record<string, { name?: string; lit?: string }>
   features: (Area | Line | Label | Place | Stop)[]
+  inscriptions: Label[]
   landmarks: Landmark[]
   journeys: Journey[]
   books: Book[]

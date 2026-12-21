@@ -1,6 +1,11 @@
+import { settlementArt } from './settlementArt'
+import { parcelGrid } from './fields'
+import { riverBanks } from './rivers'
+import { dottedRoad } from './roads'
+import { wasteLayer } from './waste'
 import { zoomOpacity } from './surveyText'
 import { contourGaps, shoreline } from './shore'
-import { vegetation, prepareVegetation } from './vegetation'
+import { vegetation } from './vegetation'
 import { paperLayer } from './paper'
 import {
   clamp,
@@ -48,8 +53,6 @@ const marks: Record<string, string> = {
   downs: 'M-12 2Q-8 3 -4 -1Q0 -5 6 0L12 2M1 -2L3 1M4 -1L6 2',
   grass: 'M-4 -1L0 2L3 -3M0 1L-1 -4',
   scrub: 'M-6 2L-4 -1L-1 1L1 -3L4 1L6 -1',
-  waste: 'M-5 1L-3 1M0 -2L1 -2M4 0L6 0',
-  fields: 'M-9 -5L6 -8L9 6L-7 7Z M-4 -6L-2 7 M0 -6L2 6 M4 -7L6 6',
   webs: 'M-5 -6L4 5M6 -5L-6 6M-5 0L0 -5L5 0L0 5Z',
 }
 function stamps() {
@@ -65,7 +68,7 @@ function stamps() {
       const mark = new Path2D(path)
       c.fillStyle = name === 'hills' ? ink : paper
       if (name === 'hills') c.fill(mark)
-      c.lineWidth = name === 'fields' ? 0.32 : name === 'downs' ? 0.7 : 1.1
+      c.lineWidth = name === 'downs' ? 0.7 : 1.1
       c.stroke(mark)
       return [name, tile]
     }),
@@ -125,52 +128,10 @@ function insideArea(poly: Point[]) {
     return winding !== 0
   }
 }
-// Divide a field polygon into adjoining parcels once the pen strokes of
-// the individual field symbols would be visible. Keep boundaries fixed in
-// sheet space so a pan cannot change the subdivisions.
-function fieldBoundaries(c: Brush, path: Path2D, box: Box, crop: Box, z: number) {
-  const [left, top, right, bottom] = box
-  const radius = Math.hypot(right - left, bottom - top) / 2
-  // Cull offscreen branches in field coordinates without changing the seed
-  // of any visible parcel as the viewport moves.
-  const angle = 0.37
-  const dx = (crop[0] + crop[2] - left - right) / 2
-  const dy = (crop[1] + crop[3] - top - bottom) / 2
-  const px = dx * Math.cos(angle) + dy * Math.sin(angle)
-  const py = dy * Math.cos(angle) - dx * Math.sin(angle)
-  const extent = Math.hypot(crop[2] - crop[0], crop[3] - crop[1]) / 2 + 1 / z
-  c.save()
-  c.clip(path)
-  c.translate((left + right) / 2, (top + bottom) / 2)
-  c.rotate(angle)
-  c.beginPath()
-  function split(x: number, y: number, w: number, h: number, seed: number) {
-    if (Math.max(w, h) < 1.2 || x > px + extent || x + w < px - extent || y > py + extent || y + h < py - extent) return
-    const t = 0.35 + ((Math.imul(seed, 2654435761) >>> 8) % 301) / 1000
-    if (w > h) {
-      c.moveTo(x + w * t, y)
-      c.lineTo(x + w * t, y + h)
-      split(x, y, w * t, h, 2 * seed)
-      split(x + w * t, y, w * (1 - t), h, 2 * seed + 1)
-    } else {
-      c.moveTo(x, y + h * t)
-      c.lineTo(x + w, y + h * t)
-      split(x, y, w, h * t, 2 * seed)
-      split(x, y + h * t, w, h * (1 - t), 2 * seed + 1)
-    }
-  }
-  split(-radius, -radius, 2 * radius, 2 * radius, 1)
-  c.strokeStyle = ink
-  c.lineWidth = 0.55 / z
-  c.globalAlpha *= 0.68
-  c.stroke()
-  c.restore()
-}
 
 function scatter(
   c: Brush,
   area: Area,
-  path: Path2D,
   box: Box,
   crop: Box,
   z: number,
@@ -180,9 +141,7 @@ function scatter(
   ratios: number[],
   woods: ImageBitmap,
 ) {
-  const field = area.type === 'fields'
-  if (field && z >= 32) return fieldBoundaries(c, path, box, crop, z)
-  const base = field ? 46 : area.type === 'downs' ? 36 : 22
+  const base = area.type === 'downs' ? 36 : 22
   const level = 2 ** Math.round(Math.log2(z))
   const peaks = area.type === 'mountains'
   const wood = area.type === 'forest'
@@ -216,7 +175,6 @@ function scatter(
   const top = Math.max(box[1], crop[1]),
     bottom = Math.min(box[3], crop[3])
   c.save()
-  if (field) c.clip(path)
   const marks: [number, number, number][] = []
   for (let j = Math.floor(top / spacing); j <= bottom / spacing; j++) {
     for (let i = Math.floor(left / spacing); i <= right / spacing; i++) {
@@ -241,9 +199,9 @@ function scatter(
       // The inner canopy and the exposed edge have different silhouettes.
       // Sample in sheet coordinates so panning never changes the edge.
       const kind = area.wood ?? 4
-      const d = spacing * 1.75
-      const inner =
-        kind !== 4 && density >= 0.6 && inside(x - d, y) && inside(x + d, y) && inside(x, y - d) && inside(x, y + d)
+      const d = spacing * (kind === 4 ? 3.2 : 1.75)
+      const inner = density >= 0.6 && inside(x - d, y) && inside(x + d, y) && inside(x, y - d) && inside(x, y + d)
+      if (kind === 4 && ((seed >>> 22) & 1023) / 1024 > (inner ? 0.92 * 0.9 : 0.92)) continue
       const tile = woods.width / 16
       const row = 4 * kind + (z < 1.43 ? 0 : 2) + Number(inner)
       const size =
@@ -261,10 +219,14 @@ function scatter(
 
 // Level artwork is anchored to the survey extent. Interpolate only around
 // level changes and hand back to the individual stamps beyond the last level.
+function plateWeight({ levels }: Plate, z: number) {
+  const last = levels[levels.length - 1].z
+  return clamp((last * 1.82 - z) / (last * 0.33))
+}
+
 function plateLevel(c: Brush, source: ImageBitmap, plate: Plate, z: number, alpha: number) {
   const { levels, bounds } = plate
-  const last = levels[levels.length - 1].z
-  const opacity = clamp((last * 1.82 - z) / (last * 0.33))
+  const opacity = plateWeight(plate, z)
   if (!opacity) return 0
   let remaining = 1
   for (let i = 0; i < levels.length; i++) {
@@ -323,43 +285,6 @@ function webbing(c: Brush, webs: NonNullable<Area['webs']>, z: number) {
   c.restore()
 }
 
-// Keep dots phased from the start of each surveyed line, even when either
-// end lies off screen. Major roads have a heavier dot with a pixel-size cap.
-function dottedRoad(c: Brush, road: Line, z: number, crop: Box) {
-  const unit = road.unit && road.unit > 0 ? road.unit : 7
-  const path = road.type === 'path'
-  const pitch = Math.min(((path ? 4.6 : 4.3) * unit) / 7, (road.major ? 5.6 : path ? 8 : 6) / z)
-  const radius = Math.min(
-    (((path ? 0.6 : 0.95) * unit) / 7) * (road.weight ?? 1),
-    (road.major ? 1.72 : path ? 0.95 : 1.4) / z,
-  )
-  let offset = 0,
-    index = 0
-  c.beginPath()
-  for (let i = 1; i < road.pts.length; i++) {
-    const [x, y] = road.pts[i - 1],
-      [u, v] = road.pts[i]
-    const length = Math.hypot(u - x, v - y)
-    if (Math.max(x, u) < crop[0] || Math.min(x, u) > crop[2] || Math.max(y, v) < crop[1] || Math.min(y, v) > crop[3]) {
-      const skip = Math.max(0, Math.ceil((length - offset) / pitch))
-      offset += skip * pitch - length
-      index += skip
-      continue
-    }
-    for (; offset < length; offset += pitch, index++) {
-      const a = x + ((u - x) * offset) / length,
-        b = y + ((v - y) * offset) / length
-      if (a < crop[0] || a > crop[2] || b < crop[1] || b > crop[3]) continue
-      const r = radius * (0.9 + 0.16 * Math.abs(Math.sin(index * 12.9898 + (road.seed ?? 0))))
-      c.moveTo(a + r, b)
-      c.arc(a, b, r, 0, 2 * Math.PI)
-    }
-    offset -= length
-  }
-  c.fillStyle = ink
-  c.fill()
-}
-
 export type TerrainSource = {
   plates: ImageBitmap
   seas: (Label | Place)[]
@@ -386,18 +311,31 @@ export function terrain({
 }: TerrainSource) {
   const marks = new OffscreenCanvas(1, 1),
     brush = marks.getContext('2d')!
+  const plain = new OffscreenCanvas(1, 1)
+  const page = plain.getContext('2d', { alpha: false })!
+  const grade = 'invert(1) grayscale(1) contrast(1.66) brightness(0.76) sepia(0.5)'
   const coast = shoreline(features)
-  const symbols = prepareVegetation(woods)
+  const rivers = riverBanks(features)
+  const waste = wasteLayer(
+    features.filter((item): item is Area => item.kind === 'area' && item.type === 'waste' && !item.hidden),
+  )
   const bands = survey.bands.map((b) => ({ ...b, path: new Path2D(b.path) })),
     drawPaper = paperLayer(background),
     tiles = stamps()
+  const clearings = features.flatMap((item) =>
+    item.kind === 'area' && item.type === 'clearing' ? [insideArea(item.poly)] : [],
+  )
   const layers = features.map((item) => {
     const points = item.kind === 'area' ? item.poly : item.pts
+    const box = bounds(points)
+    const inside = item.kind === 'area' ? insideArea(points) : undefined
     return {
       item,
       path: trace(points, item.kind === 'area'),
-      box: bounds(points),
-      inside: item.kind === 'area' ? insideArea(points) : undefined,
+      box,
+      inside,
+      field:
+        item.kind === 'area' && item.type === 'fields' && inside ? parcelGrid(item, box, inside, clearings) : undefined,
     }
   })
   return (c: Brush, v: View) => {
@@ -414,6 +352,15 @@ export function terrain({
     c.translate(w / 2 - x * z, h / 2 - y * z)
     c.scale(z, z)
     drawPaper(c, v)
+    // Keep the unprinted paper at exactly the same world origin, resolution
+    // and grain phase. Names can then reveal it without repainting terrain.
+    if (plain.width !== c.canvas.width || plain.height !== c.canvas.height) {
+      plain.width = c.canvas.width
+      plain.height = c.canvas.height
+    }
+    if (dark) page.filter = grade
+    page.drawImage(c.canvas, 0, 0)
+    const blank = plain.transferToImageBitmap()
     // Blend the distant forest and relief into individual survey symbols.
     // Keep water, roads and annotations independent of the relief resolution.
     const detail = clamp((z - 1.05) / 0.65)
@@ -440,44 +387,51 @@ export function terrain({
       brush.globalAlpha = 1
     }
     if (detail > 0) {
+      waste(brush, crop, z, ink)
       const covered = new Map<string, number>()
       // Paint mixed woodland first. The opaque silhouettes in the
       // relief plates then clear the trees beneath the mountains.
       brush.imageSmoothingQuality = 'medium'
       const woodWeight = clamp((19 - z) / 3)
-      if (woodWeight)
-        for (const { item, box } of layers) {
-          if (item.kind !== 'area' || item.type !== 'forest' || !item.samples || !intersects(box, crop)) continue
-          vegetation(brush, item, symbols, crop, z, detail * woodWeight)
-          covered.set(item.id, woodWeight)
-        }
+      for (const { item, box } of layers) {
+        if (item.kind !== 'area' || item.type !== 'forest' || !item.samples || !intersects(box, crop)) continue
+        // A single plate at Rhûn already contains both woods and peaks.
+        // Only paint its individual trees as that plate recedes.
+        const plate = survey.plates.find((p) => p.ids.includes(item.id))
+        const weight = (item.openWood || item.forestGrid ? 1 : woodWeight) * (plate ? 1 - plateWeight(plate, z) : 1)
+        if (weight) vegetation(brush, item, woods, crop, z, detail * weight)
+        covered.set(item.id, weight)
+      }
       for (const plate of survey.plates) {
         const [left, top, width, height] = plate.bounds
         if (!intersects([left, top, left + width, top + height], crop)) continue
         const weight = plateLevel(brush, plates, plate, z, detail)
-        for (const id of plate.ids) covered.set(id, weight)
+        for (const id of plate.ids) covered.set(id, (covered.get(id) ?? 0) + weight)
       }
       brush.strokeStyle = ink
-      for (const { item, box, inside, path } of layers) {
+      for (const { item, box, inside, path, field } of layers) {
         if (
           item.kind !== 'area' ||
           item.type === 'water' ||
+          item.type === 'waste' ||
           item.hidden ||
           !zoomOpacity(item, z) ||
           !intersects(box, crop)
         )
           continue
         if (item.samples && item.type !== 'forest') {
-          vegetation(brush, item, symbols, crop, z, detail)
+          vegetation(brush, item, woods, crop, z, detail)
           continue
         }
         const alpha = detail * (1 - (covered.get(item.id) ?? 0)) * zoomOpacity(item, z)
         if (!alpha) continue
         brush.globalAlpha = alpha
         const tile = tiles[item.type]
-        if (item.webs) webbing(brush, item.webs, z)
+        if (field) field.draw(brush, crop, z, ink)
+        else if (item.settlement) settlementArt(brush, item.settlement, z, ink)
+        else if (item.webs) webbing(brush, item.webs, z)
         else if ((tile || item.type === 'forest' || item.type === 'mountains') && inside)
-          scatter(brush, item, path, box, crop, z, tile, inside, atlas, ratios, woods)
+          scatter(brush, item, box, crop, z, tile, inside, atlas, ratios, woods)
         else if (item.type !== 'clearing') {
           brush.lineWidth = 0.8 / z
           brush.stroke(path)
@@ -492,13 +446,14 @@ export function terrain({
       if (!water && item.type !== 'road' && item.type !== 'path' && item.type !== 'wall') continue
       brush.globalAlpha = zoomOpacity(item, z)
       if (!brush.globalAlpha) continue
-      brush.lineWidth = (water ? 5.2 : 10.4) / z
+      brush.lineWidth = (water ? (item.type === 'river' ? 5.25 : 4.8) : 10.4) / z
       brush.stroke(path)
     }
     // The offshore distance test thins vegetation at the shore. The
     // vector clip also catches the few tips of branches over the water.
     brush.globalAlpha = 1
     brush.fill(coast.water, 'evenodd')
+    rivers(brush, z, crop, ink, strength * 0.94)
     brush.restore()
     c.save()
     c.resetTransform()
@@ -535,38 +490,28 @@ export function terrain({
           c.globalAlpha = fade * strength
           c.strokeStyle = ink
           c.setLineDash([])
-          c.lineWidth = Math.min(2.2, 2.2 / z)
+          c.lineWidth = Math.min(item.shore?.[0] ?? 2.2, (item.shore?.[1] ?? 2.2) / z)
           c.stroke(path)
         }
         continue
       }
       if (item.type === 'road' || item.type === 'path') {
-        c.globalAlpha = fade * (item.type === 'road' ? 0.95 : 0.74)
-        dottedRoad(c, item, z, crop)
+        c.globalAlpha = 0.94 * fade * (item.type === 'path' ? 0.8 : 1)
+        dottedRoad(c, item, z, crop, ink)
         continue
       }
-      const river = item.type === 'river' || item.type === 'stream'
+      if (item.type === 'river' || item.type === 'stream') continue
       const border = item.type === 'border'
-      const width = river
-        ? clamp(z * 0.3, 1.75, 4)
-        : item.type === 'wall'
-          ? clamp(z / 24, 1, 4)
-          : item.type === 'coast'
-            ? 2.6
-            : 1
+      const width = item.type === 'wall' ? clamp(z / 24, 1, 4) : item.type === 'coast' ? 2.6 : 1
       c.globalAlpha = fade * strength
       c.strokeStyle = border ? vermilion : ink
       // Keep the small-scale pen width bounded even on wide estuaries.
       const weight = item.weight ?? 1
-      const mark = river
-        ? Math.min(1.95 * weight * z, 2.05)
-        : item.type === 'coast'
-          ? Math.min(2.2 * z * weight, 2.2)
-          : width * weight
+      const mark = item.type === 'coast' ? Math.min(2.2 * z * weight, 2.2) : width * weight
       const stroke = mark + (width * weight - mark) * detail
       c.lineWidth = stroke / z
       c.setLineDash(border ? [14 / z, 6 / z] : [])
-      if (item.type === 'coast' || river) {
+      if (item.type === 'coast') {
         c.save()
         c.globalAlpha *= 0.28
         c.lineWidth = (stroke + 1.2) / z
@@ -574,11 +519,6 @@ export function terrain({
         c.restore()
       }
       c.stroke(path)
-      if (river && z > 7.5 && stroke > 2.8) {
-        c.strokeStyle = paper
-        c.lineWidth = Math.max(0.6, stroke - 1.9) / z
-        c.stroke(path)
-      }
     }
     c.restore()
     // The reference grades the completed sheet, including its ink and grain.
@@ -588,9 +528,10 @@ export function terrain({
     if (dark) {
       c.save()
       c.resetTransform()
-      c.filter = 'invert(1) grayscale(1) contrast(1.66) brightness(0.76) sepia(0.5)'
+      c.filter = grade
       c.drawImage(c.canvas, 0, 0)
       c.restore()
     }
+    return blank
   }
 }
