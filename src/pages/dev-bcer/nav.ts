@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useSetUrlParams } from '@/hooks/useUrlState'
 import type { BcerGasUnit } from '@/lib/bcer/types'
 
@@ -6,6 +7,8 @@ export type BcerView = 'wells' | 'dashboard' | 'operators' | 'areas' | 'formatio
 
 /** Moves between the explorer's views; every pick lives in the URL so it can be shared. */
 export function useBcerNav() {
+  const [params] = useSearchParams()
+  const row = params.get('row')
   const setParams = useSetUrlParams()
   const go = useCallback(
     (view: BcerView, params: Record<string, string | null> = {}) =>
@@ -14,7 +17,14 @@ export function useBcerNav() {
   )
   return {
     view: go,
-    well: useCallback((waNum: number) => go('wells', { well: String(waNum) }), [go]),
+    well: useCallback(
+      (waNum: number | null) => {
+        const well = waNum == null ? null : String(waNum)
+        // A previous table row would reopen its well on reload after a new map or profile pick.
+        go('wells', { well, row: row === well ? row : null })
+      },
+      [go, row],
+    ),
     operator: useCallback((id: number | null) => go('operators', { operator: id == null ? null : String(id) }), [go]),
     area: useCallback((code: number | null) => go('areas', { area: code == null ? null : String(code) }), [go]),
     formation: useCallback(

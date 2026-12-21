@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
-import { EmptyHint, ListState, ResultRow } from '@/components/ui/result-list'
+import { ListState } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
@@ -10,14 +10,12 @@ import {
   EMPTY_EXPLORER_FILTERS,
   GAS_UNIT_LABELS,
   GAS_UNIT_OPTIONS,
-  cleanText,
   convertGas,
   explorerSeries,
   explorerWells,
   formatMonth,
   formatValue,
   valueCounts,
-  wellTitle,
   type ExplorerFilters,
 } from '@/lib/bcer/data'
 import { loadBcer, useBcerResource } from '@/lib/bcer/load'
@@ -27,30 +25,12 @@ import type {
   BcerGasUnit,
   BcerOrientationFilter,
   BcerProductionExplorer,
-  BcerWell,
 } from '@/lib/bcer/types'
 import { ColumnChart, Panel, RankedChart, SeriesChart } from './charts'
 import type { BcerNav } from './nav'
+import { WellTable } from './WellTable'
 
 const ORIENTATION_COLORS = ['#f97316', '#2563eb']
-
-function WellLinks({ wells, nav, label }: { wells: readonly BcerWell[]; nav: BcerNav; label: string }) {
-  if (!wells.length) return <EmptyHint>No wells.</EmptyHint>
-  return (
-    <div role="list" aria-label={label}>
-      {wells.map((well) => (
-        <div role="listitem" key={well.waNum}>
-          <ResultRow
-            title={`WA ${well.waNum}`}
-            subtitle={`${wellTitle(well)} · ${cleanText(well.operator)}`}
-            trailing={<span className="text-xs tabular-nums">{formatValue(well.gasProd3Yr, 0)}</span>}
-            onClick={() => nav.well(well.waNum)}
-          />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export function DashboardView({
   nav,
@@ -219,12 +199,14 @@ export function DashboardView({
             label="Wells by orientation"
           />
         </Panel>
-        <Panel title="Recent wells" aside="3-yr gas, 000 m³">
-          <WellLinks wells={data.recentWells} nav={nav} label="Recent wells" />
-        </Panel>
-        <Panel title="Top producers" aside="3-yr gas, 000 m³" className="lg:col-span-2">
-          <WellLinks wells={data.productionLeaders} nav={nav} label="Top producers" />
-        </Panel>
+        <WellTable label="Recent wells" wells={data.recentWells} nav={nav} fileName="bcer-recent-wells" />
+        <WellTable
+          label="Top producers"
+          wells={data.productionLeaders}
+          nav={nav}
+          fileName="bcer-top-producers"
+          className="lg:col-span-2"
+        />
       </div>
     </div>
   )

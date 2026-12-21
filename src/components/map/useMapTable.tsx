@@ -165,6 +165,8 @@ export interface MapTableOptions {
    * page's own switch) and `layout.bottomPane` fills its container rather than docking.
    */
   fill?: boolean
+  /** Page controls that filter the table's source, next to the table search. */
+  toolbarFilters?: ReactNode
   /** Match the surrounding Button size. Defaults to sm. */
   buttonSize?: MapTableButtonSize
   buttonTouchSize?: ButtonProps['touchSize']
@@ -223,6 +225,7 @@ export function useMapTable({
   flyOnSelect = true,
   inlineButton = false,
   fill = false,
+  toolbarFilters,
   buttonSize,
   buttonTouchSize,
   buttonClassName,
@@ -373,6 +376,7 @@ export function useMapTable({
       viewModeToggle
       resizable={!fill}
       fill={fill}
+      toolbarFilters={toolbarFilters}
       collapsibleSearch
       sortable
       renderColumnStats={renderColumnStats}

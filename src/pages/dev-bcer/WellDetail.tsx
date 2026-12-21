@@ -47,6 +47,7 @@ import type { BcerGasUnit, BcerWell, BcerWellDetail } from '@/lib/bcer/types'
 import { ColumnChart, GroupedColumnChart, Panel, RankedChart, SeriesChart } from './charts'
 import type { BcerNav } from './nav'
 import { RecordTable } from './RecordTable'
+import { WellTable } from './WellTable'
 
 const SECTIONS = [
   { value: 'overview', label: 'Overview' },
@@ -598,7 +599,10 @@ function AnalyticsSection({ well, wells, nav }: { well: BcerWellDetail; wells: r
   const overview = well.overview
   const decline = useMemo(() => declineMetrics(well.productionSeries), [well.productionSeries])
   const peers = useMemo(() => peerSet(overview, wells), [overview, wells])
-  const similar = useMemo(() => similarWells(overview, wells), [overview, wells])
+  const similar = useMemo(
+    () => similarWells(overview, wells).map(({ well, score }) => ({ ...well, score })),
+    [overview, wells],
+  )
   const areaWells = useMemo(
     () => wells.filter((item) => cleanText(item.areaDesc) && cleanText(item.areaDesc) === cleanText(overview.areaDesc)),
     [overview.areaDesc, wells],
@@ -675,35 +679,7 @@ function AnalyticsSection({ well, wells, nav }: { well: BcerWellDetail; wells: r
         )}
       </Panel>
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Similar wells" aside="Area, formation, orientation, operator, timing and output">
-          {similar.length ? (
-            <ul className="divide-y rounded-md border">
-              {similar.map(({ well: item, score }) => (
-                <li key={item.waNum}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted/50"
-                    onClick={() => nav.well(item.waNum)}
-                  >
-                    <span className="min-w-0">
-                      <span className="block font-medium text-primary">WA {item.waNum}</span>
-                      <span className="block truncate text-sm">{wellTitle(item)}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {cleanText(item.areaDesc) || '—'} / {cleanText(item.formDesc) || '—'}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right text-xs tabular-nums">
-                      <span className="block text-sm">{formatValue(item.gasProd3Yr, 0)}</span>
-                      <span className="text-muted-foreground">match {formatValue(score, 0)}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyHint>No comparable wells.</EmptyHint>
-          )}
-        </Panel>
+        <WellTable wells={similar} label="Similar wells" fileName={`well-${overview.waNum}-similar`} nav={nav} />
         <Panel title="Data coverage">
           <ul className="grid grid-cols-2 gap-2 text-sm">
             {coverage(well).map((item) => (
@@ -721,21 +697,12 @@ function AnalyticsSection({ well, wells, nav }: { well: BcerWellDetail; wells: r
             ))}
           </ul>
         </Panel>
-        <Panel title={`Top wells in ${cleanText(overview.areaDesc) || 'this area'}`} aside="3-yr gas, 000 m³">
-          <RecordTable
-            rows={[...areaWells]
-              .sort((a, b) => b.gasProd3Yr - a.gasProd3Yr)
-              .slice(0, 10)
-              .map((item) => ({
-                wa: item.waNum,
-                well: wellTitle(item),
-                operator: cleanText(item.operator),
-                gas_3_yr: item.gasProd3Yr,
-              }))}
-            label="Top wells in the area"
-            empty="No area wells."
-          />
-        </Panel>
+        <WellTable
+          label={`Top wells in ${cleanText(overview.areaDesc) || 'this area'}`}
+          wells={[...areaWells].sort((a, b) => b.gasProd3Yr - a.gasProd3Yr).slice(0, 10)}
+          nav={nav}
+          fileName={`well-${overview.waNum}-top-area`}
+        />
         <Panel title={`Leading operators in ${cleanText(overview.areaDesc) || 'this area'}`} aside="3-yr gas, 000 m³">
           <RecordTable
             rows={operatorLeaders(areaWells, 10).map((item) => ({
@@ -750,21 +717,12 @@ function AnalyticsSection({ well, wells, nav }: { well: BcerWellDetail; wells: r
         <Panel title="Well timeline">
           <RecordTable rows={timeline(well)} label="Well timeline" empty="No dated events." maxHeight="max-h-96" />
         </Panel>
-        <Panel title={`Top wells in ${cleanText(overview.formDesc) || 'this formation'}`} aside="3-yr gas, 000 m³">
-          <RecordTable
-            rows={[...formationWells]
-              .sort((a, b) => b.gasProd3Yr - a.gasProd3Yr)
-              .slice(0, 10)
-              .map((item) => ({
-                wa: item.waNum,
-                well: wellTitle(item),
-                area: cleanText(item.areaDesc),
-                gas_3_yr: item.gasProd3Yr,
-              }))}
-            label="Top wells in the formation"
-            empty="No formation wells."
-          />
-        </Panel>
+        <WellTable
+          label={`Top wells in ${cleanText(overview.formDesc) || 'this formation'}`}
+          wells={[...formationWells].sort((a, b) => b.gasProd3Yr - a.gasProd3Yr).slice(0, 10)}
+          nav={nav}
+          fileName={`well-${overview.waNum}-top-formation`}
+        />
       </div>
     </div>
   )

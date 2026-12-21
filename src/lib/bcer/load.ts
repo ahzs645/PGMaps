@@ -69,7 +69,8 @@ export function useBcerResource<T>(key: string | null, load: () => Promise<T>): 
   return {
     data: current ? state.data : null,
     error: current ? state.error : null,
-    loading: key !== null && (!current || (state.data === null && state.error === null)),
+    // A completed well lookup can return null when the export has no detail record.
+    loading: key !== null && !current,
     retry,
   }
 }

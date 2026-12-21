@@ -34,7 +34,6 @@ export function DimensionView({
       (index.data?.items ?? []).map((item) => ({
         key: String(item.code),
         title: cleanText(item.desc) || `Code ${item.code}`,
-        subtitle: `Code ${item.code}`,
         wells: item.wellCount,
         gas: item.totalGas3Yr,
       })),
@@ -44,27 +43,24 @@ export function DimensionView({
   const title = words.many.charAt(0).toUpperCase() + words.many.slice(1)
 
   return (
-    <div className="grid items-start gap-3 p-3 lg:grid-cols-[clamp(320px,30vw,440px)_minmax(0,1fr)]">
-      <ProfileIndex
-        items={items}
-        selectedKey={code == null ? null : String(code)}
-        onSelect={(key) => open(Number(key))}
-        noun={[words.one, words.many]}
-        loading={index.loading}
-        header={
-          <>
-            <h2 className="text-base font-semibold">{title}</h2>
-            {index.error && (
-              <InlineAlert tone="error">
-                {index.error}
-                <Button variant="outline" size="sm" className="ml-2" onClick={index.retry}>
-                  Retry
-                </Button>
-              </InlineAlert>
-            )}
-          </>
-        }
-      />
+    <div className="grid items-start gap-3 p-3 grid-cols-1 lg:grid-cols-[minmax(22rem,42%)_minmax(0,1fr)]">
+      {index.error ? (
+        <InlineAlert tone="error">
+          {index.error}
+          <Button variant="outline" size="sm" className="ml-2" onClick={index.retry}>
+            Retry
+          </Button>
+        </InlineAlert>
+      ) : (
+        <ProfileIndex
+          items={items}
+          selectedKey={code == null ? null : String(code)}
+          onSelect={(key) => open(Number(key))}
+          kind={kind}
+          title={title}
+          loading={index.loading}
+        />
+      )}
       {code != null ? (
         <DimensionProfile key={`${kind}-${code}`} kind={kind} code={code} nav={nav} unit={unit} />
       ) : (
@@ -80,8 +76,8 @@ export function DimensionView({
             onSelect={(key) => open(Number(key))}
           />
           <EmptyHint>
-            Pick an {words.one === 'area' ? 'area' : words.one} to see its wells, operators,{' '}
-            {kind === 'area' ? 'formations' : 'areas'} and production by fiscal year.
+            Select a bar or table row to see wells, operators, {kind === 'area' ? 'formations' : 'areas'} and production
+            by fiscal year.
           </EmptyHint>
         </Panel>
       )}
@@ -155,7 +151,7 @@ function DimensionProfile({
           <EmptyHint>No fiscal-year production.</EmptyHint>
         )}
       </Panel>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         <Panel title="Top operators" aside="Pick a bar to open the operator">
           <RankedChart
             data={operatorBreakdown.slice(0, 12).map((item) => ({
@@ -183,7 +179,7 @@ function DimensionProfile({
             }}
           />
         </Panel>
-        <Panel title="Orientation">
+        <Panel title="Orientation" className="lg:col-span-2 2xl:col-span-1">
           <RankedChart
             data={orientationBreakdown.map((item) => ({
               key: item.orientation,
@@ -196,10 +192,8 @@ function DimensionProfile({
             label="Wells by orientation"
           />
         </Panel>
-        <Panel title="Wells" aside="Highest 3-yr gas first">
-          <ProfileWells wells={wells} nav={nav} fileName={`bcer-${kind}-${code}-wells`} />
-        </Panel>
       </div>
+      <ProfileWells wells={wells} nav={nav} fileName={`bcer-${kind}-${code}-wells`} />
     </article>
   )
 }

@@ -56,14 +56,14 @@ export function OperatorsView({
     [items, rank],
   )
   return (
-    <div className="grid items-start gap-3 p-3 lg:grid-cols-[clamp(320px,30vw,440px)_minmax(0,1fr)]">
+    <div className="grid items-start gap-3 p-3 grid-cols-1 lg:grid-cols-[minmax(22rem,42%)_minmax(0,1fr)]">
       <ProfileIndex
         items={items}
         selectedKey={operatorId == null ? null : String(operatorId)}
         onSelect={(key) => nav.operator(Number(key))}
-        noun={['operator', 'operators']}
+        kind="operator"
+        title="Operators"
         loading={wellsLoading}
-        header={<h2 className="text-base font-semibold">Operators</h2>}
       />
       {operatorId != null ? (
         <OperatorProfile key={operatorId} operatorId={operatorId} nav={nav} />
@@ -91,7 +91,7 @@ export function OperatorsView({
             label="Top operators"
             onSelect={(key) => nav.operator(Number(key))}
           />
-          <EmptyHint>Pick an operator, here or in the list, to open its profile.</EmptyHint>
+          <EmptyHint>Select a bar or table row to open an operator’s profile.</EmptyHint>
         </Panel>
       )}
     </div>
@@ -138,7 +138,7 @@ function OperatorProfile({ operatorId, nav }: { operatorId: number; nav: BcerNav
           ]}
         />
       </header>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         <Panel title="Wells by area" aside="Pick a bar to open the area">
           <RankedChart
             data={areaBreakdown
@@ -167,7 +167,7 @@ function OperatorProfile({ operatorId, nav }: { operatorId: number; nav: BcerNav
             }}
           />
         </Panel>
-        <Panel title="Orientation">
+        <Panel title="Orientation" className="lg:col-span-2 2xl:col-span-1">
           <RankedChart
             data={orientationBreakdown.map((item) => ({
               key: item.orientation,
@@ -180,10 +180,8 @@ function OperatorProfile({ operatorId, nav }: { operatorId: number; nav: BcerNav
             label="Operator wells by orientation"
           />
         </Panel>
-        <Panel title="Wells" aside="Highest 3-yr gas first">
-          <ProfileWells wells={wells} nav={nav} fileName={`bcer-operator-${operatorId}-wells`} />
-        </Panel>
       </div>
+      <ProfileWells wells={wells} nav={nav} fileName={`bcer-operator-${operatorId}-wells`} />
     </article>
   )
 }

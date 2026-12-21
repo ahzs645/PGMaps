@@ -183,6 +183,8 @@ interface MapFeatureTablePanelProps<TRow, TLayerId extends string> {
   resizable?: boolean
   /** Collapses search to an icon that expands on click, like Felt. */
   collapsibleSearch?: boolean
+  /** Additional filter controls beside search. Allow them to wrap in narrow panels. */
+  toolbarFilters?: ReactNode
   /**
    * Desktop pane height in px. Pass together with `onHeightChange` and feed the
    * same value to MapSectionLayout's `bottomPaneHeight` so the pane docks across
@@ -276,6 +278,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
   viewModeToggle = false,
   resizable = false,
   collapsibleSearch = false,
+  toolbarFilters,
   height: controlledHeight,
   onHeightChange,
   onResizeStart,
@@ -414,6 +417,7 @@ export function MapFeatureTablePanel<TRow, TLayerId extends string>({
       selectedRowId={selectedRowId}
       viewModeToggle={viewModeToggle}
       collapsibleSearch={collapsibleSearch}
+      toolbarFilters={toolbarFilters}
       paneActions={paneActions}
       sortable={sortable}
       sort={sort}
@@ -692,6 +696,7 @@ function TableBody<TRow, TLayerId extends string>({
   selectedRowId,
   viewModeToggle,
   collapsibleSearch,
+  toolbarFilters,
   paneActions,
   sortable,
   sort,
@@ -729,6 +734,7 @@ function TableBody<TRow, TLayerId extends string>({
   selectedRowId: string | null
   viewModeToggle: boolean
   collapsibleSearch: boolean
+  toolbarFilters?: ReactNode
   paneActions?: TablePaneActions
   sortable: boolean
   sort: TableSort | null
@@ -756,10 +762,21 @@ function TableBody<TRow, TLayerId extends string>({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 border-b border-border px-3 py-2">
-        <div className="flex items-center gap-2 max-sm:flex-wrap">
+      <div
+        className={cn(
+          'shrink-0 border-b border-border px-3 py-2',
+          toolbarFilters && 'px-2 [container-type:inline-size]',
+        )}
+      >
+        <div className={cn('flex items-center', toolbarFilters ? 'flex-wrap gap-1' : 'gap-2 max-sm:flex-wrap')}>
           {activeLayer && !canPickLayer && (
-            <h2 className={cn('flex min-w-0 items-center gap-2 px-2 max-sm:flex-1', headingClass)}>
+            <h2
+              className={cn(
+                'flex min-w-0 items-center gap-2 px-2 max-sm:flex-1',
+                headingClass,
+                toolbarFilters && '[@container(max-width:46rem)]:sr-only',
+              )}
+            >
               <LayerSwatch color={activeLayer.color} shape={activeLayer.shape ?? 'fill'} />
               <span className="truncate">{activeLayer.label}</span>
             </h2>
@@ -810,9 +827,14 @@ function TableBody<TRow, TLayerId extends string>({
             </>
           )}
 
-          <div className="hidden min-w-0 flex-1 sm:block" />
+          {!toolbarFilters && <div className="hidden min-w-0 flex-1 sm:block" />}
 
-          <span className="hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline">
+          <span
+            className={cn(
+              'hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground sm:inline',
+              toolbarFilters && 'mr-auto [@container(max-width:38rem)]:sr-only',
+            )}
+          >
             {rows.length === totalRowCount
               ? labels.rows(totalRowCount.toLocaleString(labels.locale ?? DEFAULT_LOCALE))
               : labels.shownOf(
@@ -832,6 +854,7 @@ function TableBody<TRow, TLayerId extends string>({
             </button>
           )}
 
+          {toolbarFilters}
           <TableSearch labels={labels} query={query} collapsible={collapsibleSearch} onQueryChange={onQueryChange} />
 
           {(exportable || columnPicker) && (
@@ -1151,9 +1174,7 @@ function TableGrid<TRow>({
             </div>
           </div>
 
-          {rows.length === 0 ? (
-            <div className="px-3 py-8 text-center text-muted-foreground">{emptyMessage}</div>
-          ) : virtualize ? (
+          {virtualize ? (
             <div role="rowgroup" className="relative" style={{ height: virtualizer.getTotalSize() }}>
               {virtualItems.map((virtualRow) => {
                 const row = rows[virtualRow.index]
@@ -1199,6 +1220,12 @@ function TableGrid<TRow>({
           )}
         </div>
       </div>
+      {/* Centre the message in the visible pane, even when the columns scroll sideways. */}
+      {rows.length === 0 && (
+        <div role="status" className="sticky left-0 px-3 py-8 text-center text-sm text-muted-foreground">
+          {emptyMessage}
+        </div>
+      )}
     </div>
   )
 }

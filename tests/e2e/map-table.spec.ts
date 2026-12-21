@@ -24,6 +24,107 @@ const headerWidths = (scope: ReturnType<typeof pane>) =>
       ),
     )
 
+test('BCER keeps the map above the filters and the full well table below them', async ({ page }) => {
+  await stubBasemap(page)
+  const wells = [
+    { waNum: 101, wellName: 'North', surfLon: -122, surfLat: 57, orientation: 'HZ', gasProd3Yr: 2, gasProd5Yr: 3 },
+    { waNum: 102, wellName: 'South', surfLon: null, surfLat: null, orientation: null, gasProd3Yr: 0, gasProd5Yr: 0 },
+  ]
+  await page.route('**/BCER/data/**', (route) => {
+    const url = route.request().url()
+    const json = url.endsWith('/wells/search.json.gz')
+      ? wells
+      : url.endsWith('/manifest.json.gz')
+        ? { batches: [] }
+        : {}
+    return route.fulfill({ json })
+  })
+  await page.goto('/dev/bcer/')
+  const browser = page.getByRole('region', { name: 'Well browser' })
+  const map = browser.locator('.maplibregl-canvas')
+  const search = browser.getByRole('textbox', { name: 'Search wells by name or WA number' })
+  const table = browser.getByRole('table')
+  await expect(table).toHaveAttribute('aria-rowcount', '2')
+  await expect(map).toBeVisible()
+  expect((await map.boundingBox())!.y).toBeLessThan((await search.boundingBox())!.y)
+  expect((await search.boundingBox())!.y).toBeLessThan((await table.boundingBox())!.y)
+
+  const results = browser.getByRole('region', { name: 'Oil and gas wells' })
+  const filters = results.getByRole('button', { name: 'More filters' })
+  const tableSearch = results.getByRole('button', { name: 'Search table' })
+  expect((await filters.boundingBox())!.y).toBe((await tableSearch.boundingBox())!.y)
+  await results.getByRole('button', { name: 'Producing only' }).click()
+  await expect(table).toHaveAttribute('aria-rowcount', '1')
+  await expect(table).toContainText('North')
+  await results.getByRole('button', { name: 'Clear 1 filter' }).click()
+  await tableSearch.click()
+  const query = results.getByRole('textbox', { name: 'Search table' })
+  await query.fill('Vertical')
+  await expect(table).toHaveAttribute('aria-rowcount', '1')
+  await expect(table).toContainText('South')
+  await query.press('Escape')
+  await expect(table).toHaveAttribute('aria-rowcount', '2')
+
+  await table.getByRole('cell', { name: '101' }).click()
+  await expect(browser.getByLabel('Selected well WA 101')).toBeInViewport()
+  await page.getByRole('button', { name: 'Close details' }).click()
+  await search.fill('South')
+  await expect(table).toHaveAttribute('aria-rowcount', '1')
+  await table.getByRole('cell', { name: '102' }).click()
+  await expect(page).toHaveURL(/[?&]row=102\b/)
+  await expect(page.getByText(/WA 102 has no detail record/)).toBeVisible()
+  await expect(browser.getByLabel(/Selected well WA/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close details' }).click()
+  await expect(page).not.toHaveURL(/[?&](well|row)=/)
+  await expect(search).toHaveValue('South')
+  await expect(table).toHaveAttribute('aria-rowcount', '1')
+
+  await page.goto('/dev/bcer/?table=wells&row=101')
+  await expect(table.getByRole('row', { selected: true })).toContainText('North')
+  await expect(map).toBeVisible()
+  await expect(browser.getByLabel('Selected well WA 101')).toBeVisible()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tableSearch.click()
+  await query.fill('missing well')
+  await expect(table).toHaveAttribute('aria-rowcount', '0')
+  await results.scrollIntoViewIfNeeded()
+  await expect(results.getByText('No rows', { exact: true })).toBeInViewport({ ratio: 1 })
+})
+
+test('BCER profile tables open wells without restoring an earlier table selection', async ({ page }) => {
+  await stubBasemap(page)
+  const well = {
+    waNum: 203,
+    wellName: 'East well',
+    operator: 'East Energy',
+    operatorId: 5,
+    gasProd3Yr: 9,
+    gasProd5Yr: 12,
+  }
+  const summary = { operator: well.operator, operatorId: 5, wellCount: 1, horizontalCount: 1, verticalCount: 0 }
+  const files: Record<string, unknown> = {
+    'wells/search': [well],
+    'operators/5': { summary, wells: [well], areaBreakdown: [], formationBreakdown: [], orientationBreakdown: [] },
+    'wells/detail/manifest': { batches: [] },
+  }
+  await page.route('**/BCER/data/**', (route) => {
+    const key = route.request().url().split('/BCER/data/')[1].replace('.json.gz', '')
+    return route.fulfill({ json: files[key] ?? {} })
+  })
+  await page.goto('/dev/bcer/?view=operators&table=wells&row=101&well=101')
+  const operators = page.getByRole('region', { name: 'Operators', exact: true })
+  await operators.getByRole('cell', { name: 'East Energy' }).click()
+  await expect(page).toHaveURL(/[?&]operator=5\b/)
+  await expect(page).toHaveURL(/[?&]row=101\b/)
+  const profile = page.getByRole('article', { name: 'Operator East Energy' })
+  await profile.getByRole('cell', { name: 'East well' }).click()
+  await expect(page).toHaveURL(/[?&]well=203\b/)
+  await expect(page).not.toHaveURL(/[?&]row=/)
+  await page.reload()
+  await expect(page.getByRole('row', { selected: true })).toContainText('East well')
+})
+
 for (const width of [1280, 390, 320]) {
   test.describe(`map table controls at ${width}px`, () => {
     const touch = width < 640
