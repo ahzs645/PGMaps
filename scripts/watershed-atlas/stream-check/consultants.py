@@ -5,7 +5,7 @@ from pathlib import Path
 
 text = " ".join(Path(sys.argv[1]).read_text().split())
 matches = re.findall(
-    r"(Confirmed Fish-Bearing|Unconfirmed Fish-Bearing|Non-Fish-Bearing|No Data \(Default Unconfirmed Fish-Bearing\)) ([\dA-Za-z-]+) (S[1-6]|NCD|NVC|-) ([\d,]+) ([\d,]+)",
+    r"(Confirmed Fish-Bearing|Unconfirmed Fish-Bearing|Non-Fish-Bearing|No Data \(Default Unconfirmed Fish-Bearing\)) ([\dA-Za-z-]+) (S[1-6]|HC[-_ ‐‑‒–—−]?NCD|NCD|NVC|-) ([\d,]+) ([\d,]+)",
     text,
 )
 rows = [

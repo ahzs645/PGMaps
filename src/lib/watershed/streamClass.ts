@@ -13,6 +13,17 @@ export const RIPARIAN_RULES = {
   consolidatedTo: '2026-11-03',
 } as const
 
+export const DRAINAGE_CLASSES = ['NCD', 'HC-NCD', 'NVC'] as const
+
+/** Keep the source spelling on the assessment. Only normalize whole class codes for comparisons. */
+export function drainageClass(value?: string) {
+  const code = value
+    ?.trim()
+    .toUpperCase()
+    .replace(/^HC\s*[-_‐‑‒–—−]?\s*NCD$/, 'HC-NCD')
+  return DRAINAGE_CLASSES.find((item) => item === code)
+}
+
 export const RIPARIAN_CLASSES = ['S1-A', 'S1-B', 'S2', 'S3', 'S4', 'S5', 'S6'] as const
 export type RiparianClass = (typeof RIPARIAN_CLASSES)[number]
 
@@ -109,6 +120,16 @@ function protectedClass(widthM: number, oneKmAverageM: number | null | undefined
 const unprotectedClass = (widthM: number): RiparianClass => (widthM > 3 ? 'S5' : 'S6')
 
 export function suggestRiparianClass(assessment: StreamAssessment): ClassSuggestion {
+  const drainage = drainageClass(assessment.importedClass)
+  if (drainage)
+    return {
+      riparianClass: null,
+      basis: [`Source drainage class ${drainage}`],
+      outstanding:
+        drainage === 'HC-NCD'
+          ? ['Verify downstream connectivity and permanent barriers to fish access in the field']
+          : ['Verify drainage type in the field'],
+    }
   const { channelWidthM: width, fish, communityWatershed: watershed, oneKmAverageWidthM: average } = assessment
   const basis: string[] = []
   const outstanding: string[] = []

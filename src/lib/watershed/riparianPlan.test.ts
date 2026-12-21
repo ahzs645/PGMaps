@@ -112,3 +112,16 @@ it('leaves a context with no reach evidence to the standard map legend and symbo
   expect(riparianOverlay([bare]).features).toHaveLength(0)
   expect(riparianOverlay([bare, reach('r2', 'S3')]).features[0].properties?.symbol).toBe('unknown')
 })
+
+it('exports the connected drainage code and the original text without prescribing widths', () => {
+  const f = reach('1', 'hc–ncd')
+  expect(reachClass(f)).toMatchObject({ code: 'HC-NCD', group: 'drainage', basis: 'source', flags: [] })
+  expect(riparianPlan([f]).features[0].properties).toMatchObject({
+    code: 'HC-NCD',
+    sourceClass: 'hc–ncd',
+    symbol: 'drainage',
+    rrzM: null,
+    rmzM: null,
+  })
+  expect(reachClass(reach('2', 'possible HC-NCD')).flags).toContain('Unrecognized source class')
+})

@@ -1,4 +1,4 @@
-import { RIPARIAN_WIDTHS, streamStatus, type StreamAssessment } from './streamClass'
+import { drainageClass, RIPARIAN_WIDTHS, streamStatus, type StreamAssessment } from './streamClass'
 import { screenStream, type ReachHydrology } from './streamScreen'
 
 /** A separate record for plan attributes. Order and gradient are never legal class codes. */
@@ -67,7 +67,7 @@ function recognized(value?: string) {
     ?.trim()
     .toUpperCase()
     .replace(/^S1[ -]?([AB])$/, 'S1-$1')
-  return code && /^(S[1-6]|S1-[AB]|NCD|NVC)$/.test(code) ? code : undefined
+  return code && /^(S[1-6]|S1-[AB])$/.test(code) ? code : drainageClass(code)
 }
 
 export function reachClass(
@@ -80,13 +80,7 @@ export function reachClass(
   const reviewed = status === 'reviewed' ? a?.reviewedClass : undefined
   const code = reviewed ?? source ?? reading.candidate
   const basis = reviewed ? 'reviewed' : source ? 'source' : code ? 'provisional' : 'unclassified'
-  const group = !code
-    ? 'unknown'
-    : code === 'NCD' || code === 'NVC'
-      ? 'drainage'
-      : /^S[56]$/.test(code)
-        ? 'S5–S6'
-        : 'S1–S4'
+  const group = !code ? 'unknown' : drainageClass(code) ? 'drainage' : /^S[56]$/.test(code) ? 'S5–S6' : 'S1–S4'
   const standard = code && code in RIPARIAN_WIDTHS ? RIPARIAN_WIDTHS[code as keyof typeof RIPARIAN_WIDTHS] : undefined
   const r = f.streamReach
   const supplied =

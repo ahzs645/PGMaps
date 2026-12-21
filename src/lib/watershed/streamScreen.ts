@@ -1,5 +1,5 @@
 import { classEdgesNear, modelledChannelWidthM, OTHER_STREAM_EDGE_M } from './modelledWidth'
-import { EMPTY_STREAM_ASSESSMENT, suggestRiparianClass, type StreamAssessment } from './streamClass'
+import { drainageClass, EMPTY_STREAM_ASSESSMENT, suggestRiparianClass, type StreamAssessment } from './streamClass'
 
 /** Inputs tied to a mapped reach. The rainfall is an upstream annual mean, never a storm intensity. */
 export interface ReachHydrology {
@@ -30,8 +30,7 @@ export interface StreamInputs {
 
 /** BC FPPR s.47 scenarios. Never use a width, DEM gradient or passage barrier as a fish determination. */
 export function screenStream({ assessment = EMPTY_STREAM_ASSESSMENT, reach, diameterM }: StreamInputs) {
-  const supplied = assessment.importedClass?.trim().toUpperCase()
-  const excluded = supplied === 'NCD' || supplied === 'NVC'
+  const excluded = !!drainageClass(assessment.importedClass)
   const calculated = modelledChannelWidthM(reach?.upstreamAreaHa ?? 0, reach?.mapUpstreamMm ?? 0)
   const value = assessment.channelWidthM ?? reach?.channelWidthM ?? calculated
   const widthM = excluded || value === null || !Number.isFinite(value) || value <= 0 ? null : value
@@ -71,7 +70,7 @@ export function screenStream({ assessment = EMPTY_STREAM_ASSESSMENT, reach, diam
     communityWatershed: assessment.communityWatershed,
     candidate: suggestion.riparianClass,
     alternatives: suggestion.alternatives,
-    outstanding: excluded ? ['Verify drainage type in the field'] : suggestion.outstanding,
+    outstanding: suggestion.outstanding,
     widthRatio: ratio,
     constriction: ratio === null ? null : constrictionBand(ratio),
   } as const
